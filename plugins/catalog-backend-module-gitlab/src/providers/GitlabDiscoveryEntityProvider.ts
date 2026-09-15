@@ -508,6 +508,18 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       `Received push event for ${event.project.path_with_namespace}`,
     );
 
+    const targetBranch =
+      this.config.branch ??
+      event.project.default_branch ??
+      this.config.fallbackBranch;
+
+    if (targetBranch && event.ref !== `refs/heads/${targetBranch}`) {
+      this.logger.debug(
+        `Skipping push event for ${event.project.path_with_namespace} targeting ${event.ref}`,
+      );
+      return;
+    }
+
     const project = await this.gitLabClient.getProjectById(event.project_id);
 
     if (!project) {
