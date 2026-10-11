@@ -129,7 +129,7 @@ export async function readDatabaseConfig(
   configPaths?: string[],
   targetDir?: string,
 ) {
-  const rootDir = targetPaths.rootDir;
+  const rootDir = targetPaths.installationRootDir;
   const configBaseDir = targetDir ?? rootDir;
   const source = ConfigSources.default({
     rootDir,

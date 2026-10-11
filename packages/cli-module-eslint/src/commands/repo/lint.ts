@@ -122,7 +122,9 @@ export default async ({ args, info }: CliCommandContext) => {
   const cacheContext = useSuccessCache
     ? {
         entries: await cache.read(),
-        lockfile: await Lockfile.load(targetPaths.resolveRoot('yarn.lock')),
+        lockfile: await Lockfile.load(
+          targetPaths.resolveWorkspaceRoot('yarn.lock'),
+        ),
       }
     : undefined;
 
@@ -140,7 +142,7 @@ export default async ({ args, info }: CliCommandContext) => {
 
   // This formatter uses the cwd to format file paths, so let's have that happen from the root instead
   if (format === 'eslint-formatter-friendly') {
-    process.chdir(targetPaths.rootDir);
+    process.chdir(targetPaths.installationRootDir);
   }
 
   // Make sure lint output is colored unless the user explicitly disabled it
@@ -160,7 +162,7 @@ export default async ({ args, info }: CliCommandContext) => {
       const lintOptions = parseLintScript(pkg.packageJson.scripts?.lint);
       const base = {
         fullDir: pkg.dir,
-        relativeDir: relativePath(targetPaths.rootDir, pkg.dir),
+        relativeDir: relativePath(targetPaths.installationRootDir, pkg.dir),
         lintOptions,
         parentHash: undefined,
       };
@@ -196,7 +198,7 @@ export default async ({ args, info }: CliCommandContext) => {
       shouldCache: Boolean(cacheContext),
       maxWarnings: maxWarnings ?? '-1',
       successCache: cacheContext?.entries,
-      rootDir: targetPaths.rootDir,
+      rootDir: targetPaths.installationRootDir,
       // The eval'd worker resolves modules relative to the current working
       // directory rather than this package, which breaks with strict
       // node_modules layouts such as pnpm's. Resolving the paths up front
@@ -354,7 +356,10 @@ export default async ({ args, info }: CliCommandContext) => {
   }
 
   if (outputFile && errorOutput) {
-    await fs.writeFile(targetPaths.resolveRoot(outputFile), errorOutput);
+    await fs.writeFile(
+      targetPaths.resolveInstallationRoot(outputFile),
+      errorOutput,
+    );
   }
 
   if (cacheContext) {
