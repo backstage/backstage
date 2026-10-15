@@ -20,7 +20,12 @@ import {
   OpaqueCliPackageCommand,
 } from '@internal/cli';
 import type { CliCommandRegistration } from '@internal/cli';
-import { CliCommand, CliModule, CliPackageCommand } from './types';
+import {
+  CliCommand,
+  CliModule,
+  CliPackageCommand,
+  CliRepoCommandOptions,
+} from './types';
 
 /**
  * Creates a new CLI plugin that provides commands to the Backstage CLI.
@@ -63,6 +68,12 @@ export function createCliModule(options: {
      * that enables it only for matching packages.
      */
     addPackageCommand: (command: CliPackageCommand) => void;
+    /**
+     * Registers a `repo` command that runs the given `package` command in
+     * every package of the workspace, with support for `--since`,
+     * `--include-dependents` and `--watch`.
+     */
+    addRepoCommand: (options: CliRepoCommandOptions) => void;
   }) => Promise<void>;
 }): CliModule {
   if (!options.packageJson.name) {
@@ -87,8 +98,41 @@ export function createCliModule(options: {
       }),
     );
   };
+  const addRepoCommand = (repoOptions: CliRepoCommandOptions) => {
+    const { path, packageCommand, ...rest } = repoOptions;
+    if (path[0] !== 'repo' || path.length < 2) {
+      throw new Error(
+        `Repo command "${path.join(' ')}" from "${
+          options.packageJson.name
+        }" must have a path that starts with "repo"`,
+      );
+    }
+    if (packageCommand[0] !== 'package' || packageCommand.length < 2) {
+      throw new Error(
+        `Repo command "${path.join(' ')}" from "${
+          options.packageJson.name
+        }" must target a package command, got "${packageCommand.join(' ')}"`,
+      );
+    }
+    addCommand({
+      path,
+      description: rest.description,
+      deprecated: rest.deprecated,
+      experimental: rest.experimental,
+      execute: async context => {
+        const mod = await import('./repoCommand/runRepoCommand');
+        // Native dynamic imports of CommonJS only expose the exports object
+        // as the default export, same as for command loaders in runCli.
+        const { runRepoCommand } =
+          typeof mod.runRepoCommand === 'function'
+            ? mod
+            : (mod as unknown as { default: typeof mod }).default;
+        await runRepoCommand({ ...repoOptions }, context);
+      },
+    });
+  };
   const commandsPromise = Promise.resolve()
-    .then(() => options.init({ addCommand, addPackageCommand }))
+    .then(() => options.init({ addCommand, addPackageCommand, addRepoCommand }))
     .then(() => commands);
 
   return OpaqueCliModule.createInstance('v1', {

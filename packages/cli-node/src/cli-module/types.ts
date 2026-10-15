@@ -158,6 +158,65 @@ export interface CliPackageCommand extends Omit<CliCommand, 'path'> {
 }
 
 /**
+ * Options for registering an automatic repo command with
+ * `addRepoCommand`.
+ *
+ * The resulting command runs the given `package` command once per package in
+ * the workspace, in a separate subprocess, and supports the `--since`,
+ * `--include-dependents` and `--watch` flags.
+ *
+ * @public
+ */
+export interface CliRepoCommandOptions {
+  /**
+   * The path of the repo command, for example `['repo', 'test']`. Must start
+   * with `repo`.
+   */
+  path: string[];
+  /**
+   * A short description of the command, displayed in help output.
+   */
+  description: string;
+  /**
+   * The package command to run for each package, for example
+   * `['package', 'test']`. Must start with `package`.
+   */
+  packageCommand: string[];
+  /**
+   * The `package.json` script that opts a package in to the repo command. A
+   * package is included if this script starts with
+   * `backstage-cli <packageCommand>`, and any further arguments in the script
+   * are passed on to the package command.
+   *
+   * Defaults to the last segment of `packageCommand`.
+   */
+  scriptName?: string;
+  /**
+   * Arguments that are always passed to the package command, for example
+   * `['--no-watch']`.
+   */
+  packageArgs?: string[];
+  /**
+   * Whether `--since` also includes the local dependents of changed packages.
+   * Users can override this with `--include-dependents` or
+   * `--no-include-dependents`, and it also applies to `--watch` re-runs.
+   *
+   * Defaults to `true`, because a change in a package can break the packages
+   * that depend on it, so selecting only the changed packages would silently
+   * miss regressions. Set to `false` for commands where that is not the case.
+   */
+  includeDependents?: boolean;
+  /**
+   * If `true`, the command is deprecated and hidden from help output.
+   */
+  deprecated?: boolean;
+  /**
+   * If `true`, the command is experimental and hidden from help output.
+   */
+  experimental?: boolean;
+}
+
+/**
  * An opaque representation of a Backstage CLI plugin, created
  * using {@link createCliModule}.
  *

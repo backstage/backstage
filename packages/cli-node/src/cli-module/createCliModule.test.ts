@@ -69,4 +69,37 @@ describe('createCliModule', () => {
     };
     expect(unwrapCliCommand(command)).toEqual({ command });
   });
+
+  it('validates the paths passed to addRepoCommand', async () => {
+    const register = (options: { path: string[]; packageCommand: string[] }) =>
+      OpaqueCliModule.toInternal(
+        createCliModule({
+          packageJson: { name: '@example/repo' },
+          init: async reg => {
+            reg.addRepoCommand({ description: 'Test', ...options });
+          },
+        }),
+      ).commands;
+
+    await expect(
+      register({ path: ['repo', 'test'], packageCommand: ['package', 'test'] }),
+    ).resolves.toEqual([expect.objectContaining({ path: ['repo', 'test'] })]);
+
+    await expect(
+      register({ path: ['lint'], packageCommand: ['package', 'lint'] }),
+    ).rejects.toThrow(
+      'Repo command "lint" from "@example/repo" must have a path that starts with "repo"',
+    );
+    await expect(
+      register({ path: ['repo'], packageCommand: ['package', 'lint'] }),
+    ).rejects.toThrow('must have a path that starts with "repo"');
+    await expect(
+      register({ path: ['repo', 'test'], packageCommand: ['repo', 'test'] }),
+    ).rejects.toThrow(
+      'Repo command "repo test" from "@example/repo" must target a package command, got "repo test"',
+    );
+    await expect(
+      register({ path: ['repo', 'test'], packageCommand: ['package'] }),
+    ).rejects.toThrow('must target a package command');
+  });
 });

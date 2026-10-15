@@ -113,6 +113,7 @@ export interface CliCommand {
         }>;
       };
   experimental?: boolean;
+  isEnabled?: (context: CliPackageContext) => boolean | Promise<boolean>;
   path: string[];
 }
 
@@ -144,6 +145,18 @@ export interface CliPackageContext {
 }
 
 // @public
+export interface CliRepoCommandOptions {
+  deprecated?: boolean;
+  description: string;
+  experimental?: boolean;
+  includeDependents?: boolean;
+  packageArgs?: string[];
+  packageCommand: string[];
+  path: string[];
+  scriptName?: string;
+}
+
+// @public
 export type ConcurrentTasksOptions<TItem> = {
   concurrencyFactor?: number;
   items: Iterable<TItem>;
@@ -158,6 +171,7 @@ export function createCliModule(options: {
   init: (registry: {
     addCommand: (command: CliCommand) => void;
     addPackageCommand: (command: CliPackageCommand) => void;
+    addRepoCommand: (options: CliRepoCommandOptions) => void;
   }) => Promise<void>;
 }): CliModule;
 

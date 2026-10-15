@@ -96,7 +96,8 @@ The `createCliModule` function accepts an options object with two fields:
   imported `package.json`. The name is used in error messages when command
   conflicts occur.
 - **`init`** — An async callback that receives a registry object. Use the
-  registry's `addCommand` method to register commands.
+  registry's `addCommand` method to register commands, and `addRepoCommand` to
+  register a repo command that runs a package command for every package.
 
 The `init` callback runs when the module is loaded, not when a command is
 executed. Keep it lightweight and use the deferred loader pattern for commands
@@ -208,6 +209,33 @@ A module that is installed on its own and has `if` set does not replace
 the matching command in a default module set. The default command stays
 available as the fallback. Setting `if` on a command outside `package`, for
 example by passing it to `addCommand`, is an error.
+
+### Automatic repo commands
+
+Use `reg.addRepoCommand` to register a `repo` command that runs a `package`
+command for each package in the workspace, in a separate process for each package:
+
+```ts
+reg.addRepoCommand({
+  path: ['repo', 'test'],
+  description: 'Run the tests of each package in the repository',
+  packageCommand: ['package', 'test'],
+  packageArgs: ['--no-watch'],
+  includeDependents: true,
+});
+```
+
+The `path` must start with `repo` and `packageCommand` must start with
+`package`. A package is included if the script named by `scriptName` in its
+`package.json` starts with `backstage-cli <packageCommand>`. The script name
+defaults to the last segment of `packageCommand`, and any further arguments in
+the script are passed on. Arguments in `packageArgs` are always appended.
+Set `includeDependents` to choose whether `--since` and `--watch` also run the
+local dependents of changed packages. It defaults to `true`, and the
+`--include-dependents` and `--no-include-dependents` flags override it.
+
+The generated command supports `--since <ref>`, `--include-dependents` and
+`--watch`, and forwards any other arguments to the package command.
 
 ## Command context
 
