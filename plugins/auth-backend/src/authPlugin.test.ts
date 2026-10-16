@@ -34,6 +34,10 @@ import { httpAuthServiceFactory } from '@backstage/backend-defaults/httpAuth';
 import { authServiceFactory } from '@backstage/backend-defaults/auth';
 
 describe('authPlugin', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('should provide an OpenID configuration', async () => {
     const { server } = await startTestBackend({
       features: [
@@ -320,9 +324,12 @@ describe('authPlugin', () => {
               },
               auth: {
                 ...mockProvidersConfig,
-                experimentalDynamicClientRegistration: {
-                  enabled: true,
-                },
+                staticClients: [
+                  {
+                    clientId: 'mcp-client',
+                    redirectUris: ['http://localhost:8080/callback'],
+                  },
+                ],
                 experimentalRefreshToken: {
                   enabled: true,
                 },
@@ -352,22 +359,19 @@ describe('authPlugin', () => {
         },
       });
 
-      // 2. Register OAuth client and complete authorization_code flow with offline_access
-      const regRes = await request(server)
-        .post('/api/auth/v1/register')
-        .send({
-          client_name: 'MCP Client',
-          redirect_uris: ['http://localhost:8080/callback'],
-        })
-        .expect(201);
-
+      // 2. Complete authorization_code flow with offline_access for configured static client
+      const verifier = randomBytes(32).toString('base64url');
       const authRes = await request(server)
         .get('/api/auth/v1/authorize')
         .query({
-          client_id: regRes.body.client_id,
+          client_id: 'mcp-client',
           redirect_uri: 'http://localhost:8080/callback',
           response_type: 'code',
           scope: 'openid offline_access',
+          code_challenge: createHash('sha256')
+            .update(verifier)
+            .digest('base64url'),
+          code_challenge_method: 'S256',
         })
         .expect(302);
 
@@ -387,8 +391,10 @@ describe('authPlugin', () => {
         .post('/api/auth/v1/token')
         .send({
           grant_type: 'authorization_code',
+          client_id: 'mcp-client',
           code,
           redirect_uri: 'http://localhost:8080/callback',
+          code_verifier: verifier,
         })
         .expect(200);
 

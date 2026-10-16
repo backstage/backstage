@@ -1433,6 +1433,7 @@ describe('OidcRouter', () => {
         expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
           claims: {
             sub: MOCK_USER_ENTITY_REF,
+            ent: [MOCK_USER_ENTITY_REF],
             client_id: client.clientId,
           },
         });
@@ -1634,7 +1635,7 @@ describe('OidcRouter', () => {
         });
 
         it('should re-resolve ownership entity refs from the catalog and update user info on refresh while preserving custom claims', async () => {
-          const { server, tokenResponse, mocks } =
+          const { server, tokenResponse, mocks, client } =
             await doAuthFlowWithOfflineAccess(databaseId);
 
           // Simulate initial interactive sign-in where user belonged to team-alpha and had a custom claim
@@ -1675,6 +1676,7 @@ describe('OidcRouter', () => {
             claims: {
               sub: MOCK_USER_ENTITY_REF,
               ent: [MOCK_USER_ENTITY_REF, 'group:default/team-beta'],
+              client_id: client.clientId,
             },
           });
           await expect(
@@ -1711,6 +1713,7 @@ describe('OidcRouter', () => {
             claims: {
               sub: MOCK_USER_ENTITY_REF,
               ent: [MOCK_USER_ENTITY_REF],
+              client_id: client.clientId,
             },
           });
           await expect(
@@ -1723,7 +1726,7 @@ describe('OidcRouter', () => {
             },
           });
 
-          // Simulate transient user_info write error after token rotation; refresh should still return rotated tokens
+          // Simulate transient user_info write error before token rotation; refresh should be rejected without rotating token
           jest
             .spyOn(mocks.userInfo, 'addUserInfo')
             .mockRejectedValueOnce(new Error('Database write failed'));
@@ -1731,6 +1734,17 @@ describe('OidcRouter', () => {
             token: 'mock-refreshed-token-3',
           });
 
+          const failedThirdRefresh = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: secondRefresh.body.refresh_token,
+            })
+            .expect(400);
+
+          expect(failedThirdRefresh.body.error).toBe('invalid_grant');
+
+          // Retrying with the same refresh token succeeds once DB write recovers
           const thirdRefresh = await request(server)
             .post('/api/auth/v1/token')
             .send({
@@ -1750,6 +1764,7 @@ describe('OidcRouter', () => {
             .mockResolvedValue({
               ownershipEntityRefs: [
                 MOCK_USER_ENTITY_REF,
+                'Group:Default/Custom-Parent-Group',
                 'group:default/custom-parent-group',
               ],
             });
@@ -1757,7 +1772,7 @@ describe('OidcRouter', () => {
             resolveOwnershipEntityRefs,
           };
 
-          const { server, tokenResponse, mocks } =
+          const { server, tokenResponse, mocks, client } =
             await doAuthFlowWithOfflineAccess(
               databaseId,
               undefined,
@@ -1802,6 +1817,7 @@ describe('OidcRouter', () => {
             claims: {
               sub: MOCK_USER_ENTITY_REF,
               ent: [MOCK_USER_ENTITY_REF, 'group:default/custom-parent-group'],
+              client_id: client.clientId,
             },
           });
           await expect(
