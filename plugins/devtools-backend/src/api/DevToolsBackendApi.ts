@@ -31,6 +31,7 @@ import ping from 'ping';
 import os from 'node:os';
 import fs from 'node:fs';
 import { Lockfile } from '../util/Lockfile';
+import { PnpmLockfile } from '../util/PnpmLockfile';
 import { memoize } from 'lodash';
 import { toError } from '@backstage/errors';
 import { LoggerService } from '@backstage/backend-plugin-api';
@@ -221,8 +222,7 @@ export class DevToolsBackendApi {
       backstageJson = JSON.parse(buffer.toString());
     }
 
-    const lockfilePath = targetPaths.resolveWorkspaceRoot('yarn.lock');
-    const lockfile = await Lockfile.load(lockfilePath);
+    const lockfile = await loadLockfile();
 
     const prefixes = ['@backstage', '@internal'].concat(
       this.config.getOptionalStringArray('devTools.info.packagePrefixes') ?? [],
@@ -252,4 +252,35 @@ export class DevToolsBackendApi {
 
     return info;
   }
+}
+
+// Picks the lockfile the same way as the Backstage CLI as far as needed here:
+// the packageManager field of the root package.json, or else its
+// devEngines.packageManager field, first, then whether there is a pnpm
+// lockfile, and otherwise Yarn.
+async function loadLockfile(): Promise<{
+  keys(): IterableIterator<string>;
+  get(name: string): Array<{ version: string }> | undefined;
+}> {
+  const packageJson = await fs.promises
+    .readFile(targetPaths.resolveWorkspaceRoot('package.json'), 'utf8')
+    .then(content => JSON.parse(content))
+    .catch(() => undefined);
+  const declared = packageJson?.packageManager;
+  const devEngineNames: unknown[] = [packageJson?.devEngines?.packageManager]
+    .flat()
+    .map(entry => entry?.name);
+  const declaredName =
+    typeof declared === 'string'
+      ? declared.split('@')[0]
+      : devEngineNames.find(name => name === 'yarn' || name === 'pnpm');
+
+  const pnpmLockfilePath = targetPaths.resolveWorkspaceRoot('pnpm-lock.yaml');
+  const usePnpm =
+    declaredName === 'pnpm' ||
+    (declaredName !== 'yarn' && fs.existsSync(pnpmLockfilePath));
+
+  return usePnpm
+    ? PnpmLockfile.load(pnpmLockfilePath)
+    : Lockfile.load(targetPaths.resolveWorkspaceRoot('yarn.lock'));
 }
