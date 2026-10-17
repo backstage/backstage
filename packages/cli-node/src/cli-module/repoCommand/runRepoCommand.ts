@@ -19,7 +19,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import chokidar from 'chokidar';
 import { ExitCodeError, run, targetPaths } from '@backstage/cli-common';
-import { Lockfile, PackageGraph } from '../../monorepo';
+import { PackageGraph } from '../../monorepo';
+import { YarnLockfile } from '../../pacman';
 import type { BackstagePackage } from '../../monorepo';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
@@ -345,7 +346,7 @@ async function runPackages(
     ? createPackageHasher({
         graph: cacheSettings.graph,
         // Loaded for each run, so that a watch run sees lockfile changes
-        lockfile: await Lockfile.load(
+        lockfile: await YarnLockfile.load(
           targetPaths.resolveWorkspaceRoot('yarn.lock'),
         ),
         sharedFiles: cacheSettings.sharedFiles,

@@ -18,7 +18,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { runOutput } from '@backstage/cli-common';
-import type { Lockfile, PackageGraph } from '../../monorepo';
+import type { PackageGraph } from '../../monorepo';
+import type { Lockfile } from '../../pacman';
 import type { SelectedPackage } from './types';
 
 /** Bump when the way hashes are calculated changes */
