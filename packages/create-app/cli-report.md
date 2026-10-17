@@ -8,6 +8,7 @@
 Usage: backstage-create-app [options]
 
 Options:
+  --package-manager <name>
   --path [directory]
   --skip-install
   --template-path [directory]
