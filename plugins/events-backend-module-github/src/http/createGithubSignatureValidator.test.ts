@@ -97,7 +97,7 @@ describe('createGithubSignatureValidator', () => {
         body: payloadBuffer,
         encoding: 'utf-8',
       },
-    } as Partial<RequestDetails> as unknown as RequestDetails;
+    } as RequestDetails;
   };
 
   it('missing secret without dangerouslyAllowUnauthenticatedEvents rejects with HTTP 403 and warns once at creation', async () => {

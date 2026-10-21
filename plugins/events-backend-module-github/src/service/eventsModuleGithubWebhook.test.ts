@@ -40,7 +40,7 @@ describe('eventsModuleGithubWebhook', () => {
         body: payloadBuffer,
         encoding: 'utf-8',
       },
-    } as Partial<RequestDetails> as unknown as RequestDetails;
+    } as RequestDetails;
   };
 
   it('should add ingress and reject with 403 when no secret is configured', async () => {
