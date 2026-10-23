@@ -125,7 +125,7 @@ export function createCliModule(options: {
     runTargets.push({ name, options: runTarget });
   };
   const initPromise = Promise.resolve().then(() =>
-    options.init({ addCommand, addRunTarget }),
+    options.init({ addCommand, addPackageCommand, addRunTarget }),
   );
   const commandsPromise = initPromise.then(() => commands);
   const runTargetsPromise = initPromise.then(() => runTargets);
