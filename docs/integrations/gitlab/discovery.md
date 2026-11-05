@@ -269,6 +269,9 @@ reduced project response does not include `marked_for_deletion_on`.
 
 ### Glob pattern considerations
 
+Brace patterns such as `catalog-info.{yaml,yml}` match both file extensions in the
+repository root. Use `**/catalog-info.{yaml,yml}` to include nested directories.
+
 The GitLab search API does not support glob patterns. Configuring a glob pattern
 with `useSearch: true` causes the provider refresh to fail. Set `useSearch: false`
 to use glob patterns.

@@ -157,6 +157,7 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     });
     this.catalogFileMatcher = new Minimatch(this.config.catalogFile, {
       dot: true,
+      magicalBraces: true,
     });
   }
 

@@ -408,6 +408,66 @@ describe('GitlabDiscoveryEntityProvider - refresh', () => {
     expect(applyMutation).toHaveBeenCalledWith(previousMutation);
   });
 
+  it.each(['catalog-info.{yaml,yml}', '**/catalog-info.{yaml,yml}'])(
+    'should discover brace pattern %s using the repository tree',
+    async entityFilename => {
+      const baseConfig =
+        mock.config_single_integration_wildcard_entity_filename;
+      const config = new ConfigReader({
+        ...baseConfig,
+        catalog: {
+          providers: {
+            gitlab: {
+              'test-id': {
+                ...baseConfig.catalog.providers.gitlab['test-id'],
+                entityFilename,
+              },
+            },
+          },
+        },
+      });
+      server.use(
+        http.get(
+          'https://example.com/api/v4/projects/:id/repository/tree',
+          () =>
+            HttpResponse.json(
+              [
+                'catalog-info.yaml',
+                'catalog-info.yml',
+                'service/catalog-info.yaml',
+                'README.md',
+              ].map(filePath => ({
+                id: filePath,
+                name: filePath.split('/').pop(),
+                path: filePath,
+                type: 'blob',
+              })),
+              { headers: { 'x-next-page': '' } },
+            ),
+        ),
+      );
+      const applyMutation = jest.fn();
+      const provider = GitlabDiscoveryEntityProvider.fromConfig(config, {
+        logger,
+        schedule: new PersistingTaskRunner(),
+      })[0];
+      await provider.connect({ applyMutation, refresh: jest.fn() });
+      await provider.refresh(logger);
+
+      expect(applyMutation).toHaveBeenCalledTimes(1);
+      const targets = applyMutation.mock.calls[0][0].entities.map(
+        (entity: any) => entity.entity.spec.target,
+      );
+      const baseUrl = 'https://example.com/group1/test-repo1/-/blob/main/';
+      expect(targets).toContain(`${baseUrl}catalog-info.yaml`);
+      expect(targets).toContain(`${baseUrl}catalog-info.yml`);
+      expect(targets).not.toContain(`${baseUrl}README.md`);
+      expect(targets.includes(`${baseUrl}service/catalog-info.yaml`)).toBe(
+        entityFilename.startsWith('**/'),
+      );
+    },
+  );
+
   it('should filter fork projects', async () => {
     const config = new ConfigReader(mock.config_single_integration_skip_forks);
     const schedule = new PersistingTaskRunner();
