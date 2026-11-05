@@ -444,20 +444,10 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       signal?.throwIfAborted();
       res.scanned++;
 
-      let matchingFiles: string[] = [];
-
-      try {
-        matchingFiles = await this.getProjectCatalogFiles(
-          project,
-          this.gitLabClient,
-        );
-      } catch (error) {
-        this.logger.warn(
-          `Skipping project ${project.path_with_namespace} due to error while scanning catalog files`,
-          error,
-        );
-        continue;
-      }
+      const matchingFiles = await this.getProjectCatalogFiles(
+        project,
+        this.gitLabClient,
+      );
 
       for (const catalogFile of matchingFiles) {
         res.matches.push({ project, catalogFile });

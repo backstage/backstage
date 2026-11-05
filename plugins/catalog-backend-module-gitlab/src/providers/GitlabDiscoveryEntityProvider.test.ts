@@ -311,50 +311,101 @@ describe('GitlabDiscoveryEntityProvider - refresh', () => {
     );
   });
 
-  it('should continue discovery when one project tree scan fails', async () => {
-    const config = new ConfigReader(
-      mock.config_single_integration_wildcard_entity_filename,
-    );
-    const schedule = new PersistingTaskRunner();
-    const entityProviderConnection: EntityProviderConnection = {
-      applyMutation: jest.fn(),
-      refresh: jest.fn(),
-    };
-    const provider = GitlabDiscoveryEntityProvider.fromConfig(config, {
-      logger,
-      schedule,
-    })[0];
+  it.each([
+    {
+      mode: 'glob patterns',
+      config: mock.config_single_integration_wildcard_entity_filename,
+      method: 'listProjectTree',
+    },
+    {
+      mode: 'exact filenames',
+      config: mock.config_single_integration,
+      method: 'hasFile',
+    },
+  ])(
+    'should preserve the snapshot when a project scan fails using $mode',
+    async ({ config, method }) => {
+      const schedule = new PersistingTaskRunner();
+      const applyMutation = jest.fn();
+      const entityProviderConnection: EntityProviderConnection = {
+        applyMutation,
+        refresh: jest.fn(),
+      };
+      const provider = GitlabDiscoveryEntityProvider.fromConfig(
+        new ConfigReader(config),
+        { logger, schedule },
+      )[0];
 
-    const originalListProjectTree = (provider as any).gitLabClient
-      .listProjectTree;
-    (provider as any).gitLabClient.listProjectTree = jest
-      .fn()
-      .mockImplementation(async (projectId: number, options: unknown) => {
-        if (projectId === 1) {
-          throw new TypeError('fetch failed');
-        }
+      await provider.connect(entityProviderConnection);
+      await provider.refresh(logger);
+      const previousMutation = applyMutation.mock.calls[0][0];
+      expect(previousMutation.type).toBe('full');
+      expect(previousMutation.entities.length).toBeGreaterThan(0);
+      applyMutation.mockClear();
 
-        return originalListProjectTree.call(
-          (provider as any).gitLabClient,
-          projectId,
-          options,
-        );
+      const client = (provider as any).gitLabClient;
+      const originalScan = client[method];
+      const error = new TypeError('fetch failed');
+      const scan = jest
+        .spyOn(client, method)
+        .mockImplementation(async (...args: unknown[]) => {
+          if (args[0] === 2) {
+            throw error;
+          }
+          return originalScan.apply(client, args);
+        });
+
+      await expect(provider.refresh(logger)).rejects.toThrow(error);
+      expect(scan.mock.calls[0][0]).toBe(1);
+      expect(scan.mock.calls.map(args => args[0])).toEqual([1, 2]);
+      expect(applyMutation).not.toHaveBeenCalled();
+
+      scan.mockRestore();
+      await expect(provider.refresh(logger)).resolves.toBeUndefined();
+      expect(applyMutation).toHaveBeenCalledTimes(1);
+      expect(applyMutation).toHaveBeenCalledWith(previousMutation);
+
+      applyMutation.mockClear();
+      const emptyScan = jest
+        .spyOn(client, method)
+        .mockResolvedValue(method === 'hasFile' ? false : { items: [] });
+      await provider.refresh(logger);
+      expect(applyMutation).toHaveBeenCalledTimes(1);
+      expect(applyMutation).toHaveBeenCalledWith({
+        type: 'full',
+        entities: [],
       });
+      emptyScan.mockRestore();
+    },
+  );
 
-    await provider.connect(entityProviderConnection);
-    await expect(provider.refresh(logger)).resolves.toBeUndefined();
+  it('should not apply a mutation when a repository tree request returns 503', async () => {
+    const applyMutation = jest.fn();
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(
+      new ConfigReader(mock.config_single_integration_wildcard_entity_filename),
+      { logger, schedule: new PersistingTaskRunner() },
+    )[0];
+    await provider.connect({ applyMutation, refresh: jest.fn() });
+    await provider.refresh(logger);
+    const previousMutation = applyMutation.mock.calls[0][0];
+    applyMutation.mockClear();
 
-    const mutationCalls = (entityProviderConnection.applyMutation as jest.Mock)
-      .mock.calls;
-    const lastCall = mutationCalls[mutationCalls.length - 1][0];
-    const targets = lastCall.entities.map(
-      (entity: any) => entity.entity.spec.target,
+    server.use(
+      http.get(
+        'https://example.com/api/v4/projects/2/repository/tree',
+        () => new HttpResponse(null, { status: 503 }),
+      ),
     );
 
-    expect(targets.length).toBeGreaterThan(0);
-    expect(
-      targets.some((target: string) => target.includes('/test-repo1/')),
-    ).toBe(false);
+    await expect(provider.refresh(logger)).rejects.toThrow(
+      'Expected 200 but got 503',
+    );
+    expect(applyMutation).not.toHaveBeenCalled();
+
+    server.resetHandlers();
+    await provider.refresh(logger);
+    expect(applyMutation).toHaveBeenCalledTimes(1);
+    expect(applyMutation).toHaveBeenCalledWith(previousMutation);
   });
 
   it('should filter fork projects', async () => {

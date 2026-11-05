@@ -279,6 +279,11 @@ an exact filename with `useSearch: true` when available, and consider GitLab's
 [REST API rate limits](https://docs.gitlab.com/ee/api/rest/index.html#rate-limits)
 when choosing the refresh schedule.
 
+If a project scan throws an error, for example because of a network failure or a
+repository-tree 5xx response, the scheduled refresh fails without replacing the
+provider's previous catalog locations. Repository-tree 404 responses are treated
+as skipped projects instead.
+
 When [events support](#events-support) is configured, the glob pattern is also
 matched against the full paths of files added, modified, or removed in push events.
 This lets matching changes update the catalog between scheduled refreshes. Push
