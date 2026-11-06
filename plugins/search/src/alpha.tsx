@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { RiSearch2Line } from '@remixicon/react';
+import { RiSearchLine } from '@remixicon/react';
 import { z } from 'zod/v4';
 
 import { discoveryApiRef, fetchApiRef } from '@backstage/core-plugin-api';
@@ -68,7 +68,7 @@ export const searchPage = PageBlueprint.makeWithOverrides({
       path: '/search',
       routeRef: rootRouteRef,
       title: _searchTranslationRef('page.title'),
-      icon: <RiSearch2Line size="1em" />,
+      icon: <RiSearchLine size="1em" />,
       loader: async () => {
         const { SearchPage } = await import('./alpha/SearchPage');
         const items = inputs.items.map(item =>
@@ -118,7 +118,7 @@ const homePageSearchBarWidget = HomePageWidgetBlueprint.make({
 export default createFrontendPlugin({
   pluginId: 'search',
   title: 'Search',
-  icon: <RiSearch2Line size="1em" />,
+  icon: <RiSearchLine size="1em" />,
   info: { packageJson: () => import('../package.json') },
   extensions: [searchApi, searchPage, homePageSearchBarWidget],
   routes: {
