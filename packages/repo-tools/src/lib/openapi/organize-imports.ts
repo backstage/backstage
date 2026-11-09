@@ -16,16 +16,19 @@
 
 import fs from 'node:fs';
 import { join } from 'node:path';
-import ts from 'typescript';
+import type * as TypeScript from 'typescript';
+import { requireProjectTool } from '../projectTools';
+
+type TypeScriptModule = typeof TypeScript;
 
 /**
  * Merges duplicate imports and removes unused ones in a single file, using
  * the same logic as the "Organize Imports" action of the TypeScript language
  * service.
  */
-function organizeFileImports(filePath: string): void {
+function organizeFileImports(ts: TypeScriptModule, filePath: string): void {
   const content = fs.readFileSync(filePath, 'utf8');
-  const host: ts.LanguageServiceHost = {
+  const host: TypeScript.LanguageServiceHost = {
     getCompilationSettings: () => ({}),
     getScriptFileNames: () => [filePath],
     getScriptVersion: () => '0',
@@ -69,12 +72,19 @@ function organizeFileImports(filePath: string): void {
  * @param directory - Absolute path to the directory to process
  */
 export function organizeImportsInDirectory(directory: string): void {
+  organizeImportsWith(
+    requireProjectTool('typescript').require<TypeScriptModule>('typescript'),
+    directory,
+  );
+}
+
+function organizeImportsWith(ts: TypeScriptModule, directory: string): void {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     const entryPath = join(directory, entry.name);
     if (entry.isDirectory()) {
-      organizeImportsInDirectory(entryPath);
+      organizeImportsWith(ts, entryPath);
     } else if (entry.name.endsWith('.ts')) {
-      organizeFileImports(entryPath);
+      organizeFileImports(ts, entryPath);
     }
   }
 }
