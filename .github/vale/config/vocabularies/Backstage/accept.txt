@@ -26,6 +26,7 @@ asciidoc
 async
 Atlassian
 autocomplete
+autoincrement
 autofix
 autofixed
 autologout
@@ -121,6 +122,7 @@ debounces
 debouncing
 debuggability
 declaratively
+dedupe
 deduplicate
 deduplicated
 deduplication
