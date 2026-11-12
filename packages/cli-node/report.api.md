@@ -113,7 +113,6 @@ export interface CliCommand {
         }>;
       };
   experimental?: boolean;
-  isEnabled?: (context: CliPackageContext) => boolean | Promise<boolean>;
   path: string[];
 }
 

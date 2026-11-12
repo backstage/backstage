@@ -271,11 +271,11 @@ async function runCommandLevel(options: {
               version,
             });
           } else {
-            const selected = await resolveCommandVariant(
-              OpaqueCommandLeafNode.toInternal(node).variants,
-              () => findCliPackageContext(process.cwd()),
+            await executeCommand(
+              OpaqueCommandLeafNode.toInternal(node).command,
+              commandArgs,
+              programName,
             );
-            await executeCommand(selected, commandArgs, programName);
             await flushStdio();
             process.exit(process.exitCode ?? 0);
           }
