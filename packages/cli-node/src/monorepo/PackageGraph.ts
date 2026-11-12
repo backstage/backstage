@@ -19,7 +19,11 @@ import { Package } from '@manypkg/get-packages';
 import { isChildPath, targetPaths } from '@backstage/cli-common';
 import { PackageRole } from '../roles';
 import { GitUtils } from '../git';
-import { detectPackageManager, Lockfile, LockfileDiff } from '../pacman';
+import {
+  detectPackageManager,
+  PackageManagerLockfile,
+  LockfileDiff,
+} from '../pacman';
 import { listWorkspacePackages } from './listWorkspacePackages';
 import { JsonValue } from '@backstage/types';
 
@@ -401,8 +405,8 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
       // Load the lockfile in the working tree and the one at the ref and diff
       // them. Anything that prevents an accurate diff means that we can't tell
       // which packages are affected, so we assume that all of them are.
-      let thisLockfile: Lockfile;
-      let otherLockfile: Lockfile;
+      let thisLockfile: PackageManagerLockfile;
+      let otherLockfile: PackageManagerLockfile;
       let diff: LockfileDiff;
       try {
         const packageManager = await detectPackageManager();
@@ -448,7 +452,11 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
       // installed both before and after the change. The resolved version stays
       // the same, so no code is added or dropped. For example, a new `^1.2.0`
       // range that resolves to the already installed 1.2.3.
-      const resolvesInBoth = (name: string, range: string, from: Lockfile) => {
+      const resolvesInBoth = (
+        name: string,
+        range: string,
+        from: PackageManagerLockfile,
+      ) => {
         const version = from.get(name)?.find(q => q.range === range)?.version;
         return (
           version !== undefined &&

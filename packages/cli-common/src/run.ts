@@ -166,7 +166,9 @@ export function run(args: string[], options: RunOptions = {}): RunChildProcess {
  *
  * @remarks
  *
- * On error, both stdout and stderr are attached to the error object as properties.
+ * Fails when the command exits with a non-zero exit code, or when a signal
+ * ends it, since its output may then be incomplete. On error, both stdout and
+ * stderr are attached to the error object as properties.
  *
  * @public
  */
@@ -182,7 +184,7 @@ export async function runOutput(
   }
 
   try {
-    await run(args, {
+    const child = run(args, {
       ...options,
       onStdout: data => {
         stdoutChunks.push(data);
@@ -192,7 +194,13 @@ export async function runOutput(
         stderrChunks.push(data);
         options?.onStderr?.(data);
       },
-    }).waitForExit();
+    });
+    await child.waitForExit();
+    if (child.signalCode) {
+      throw new Error(
+        `Command '${args.join(' ')}' was ended by ${child.signalCode}`,
+      );
+    }
 
     return Buffer.concat(stdoutChunks).toString().trim();
   } catch (error) {
