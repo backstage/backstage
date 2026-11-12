@@ -26,7 +26,10 @@ import {
   SuccessCache,
   createScriptOptionsParser,
 } from '@backstage/cli-node';
-import { detectPackageManager, Lockfile } from '@backstage/cli-node/alpha';
+import {
+  detectPackageManager,
+  PackageManagerLockfile,
+} from '@backstage/cli-node/alpha';
 import type { CliCommandContext } from '@backstage/cli-node';
 import { targetPaths } from '@backstage/cli-common';
 
@@ -119,7 +122,9 @@ export default async ({ args, info }: CliCommandContext) => {
     name: 'lint',
     basePath: successCacheDir,
   });
-  let cacheContext: { entries: Set<string>; lockfile: Lockfile } | undefined;
+  let cacheContext:
+    | { entries: Set<string>; lockfile: PackageManagerLockfile }
+    | undefined;
   if (useSuccessCache) {
     // The cache keys depend on the lockfile, so without one there is no cache
     const packageManager = await detectPackageManager();
