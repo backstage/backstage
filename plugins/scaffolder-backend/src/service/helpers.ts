@@ -150,6 +150,28 @@ export function parseNumberParam(
   });
 }
 
+const ISO_TIMESTAMP =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+export function parseDateParam(
+  value: unknown,
+  name: string,
+): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (
+    typeof value !== 'string' ||
+    !ISO_TIMESTAMP.test(value) ||
+    Number.isNaN(Date.parse(value))
+  ) {
+    throw new InputError(
+      `Invalid ${name} parameter, expected an ISO 8601 timestamp`,
+    );
+  }
+  return new Date(value).toISOString();
+}
+
 export function flattenParams<T>(...params: (undefined | T | T[])[]): T[] {
   return [...params].flat().filter(Boolean) as T[];
 }
