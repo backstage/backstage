@@ -27,7 +27,7 @@ import {
   EventsService,
   EventsServiceSubscribeOptions,
 } from './EventsService';
-import { DefaultApiClient } from '../generated';
+import { DefaultApiBackendClient } from '../schema/openapi/generated';
 import { ResponseError } from '@backstage/errors';
 
 const POLL_BACKOFF_START_MS = 1_000;
@@ -119,7 +119,7 @@ class PluginEventsService implements EventsService {
   private readonly localBus: LocalEventBus;
   private readonly logger: LoggerService;
   private readonly mode: EventBusMode;
-  private client?: DefaultApiClient;
+  private client?: DefaultApiBackendClient;
   private readonly auth?: AuthService;
 
   constructor(
@@ -128,7 +128,7 @@ class PluginEventsService implements EventsService {
     logger: LoggerService,
     mode: EventBusMode,
     private readonly instanceId?: string,
-    client?: DefaultApiClient,
+    client?: DefaultApiBackendClient,
     auth?: AuthService,
   ) {
     this.pluginId = pluginId;
@@ -464,8 +464,9 @@ export class DefaultEventsService implements EventsService {
   ): EventsService {
     const client =
       options && this.mode !== 'never'
-        ? new DefaultApiClient({
-            discoveryApi: options.discovery,
+        ? new DefaultApiBackendClient({
+            discovery: options.discovery,
+            auth: options.auth,
             fetchApi: { fetch }, // use native node fetch
           })
         : undefined;
