@@ -33,9 +33,9 @@ describe('CronJobDrawer', () => {
     expect(getAllByText('dice-roller-cronjob')).toHaveLength(2);
     expect(getAllByText('CronJob')).toHaveLength(2);
     expect(getByText('YAML')).toBeInTheDocument();
-    expect(getByText('Schedule')).toBeInTheDocument();
+    expect(getByText('schedule')).toBeInTheDocument();
     expect(getByText('30 5 * * *')).toBeInTheDocument();
-    expect(getByText('Starting Deadline Seconds')).toBeInTheDocument();
-    expect(getByText('Last Schedule Time')).toBeInTheDocument();
+    expect(getByText('startingDeadlineSeconds')).toBeInTheDocument();
+    expect(getByText('lastScheduleTime')).toBeInTheDocument();
   });
 });

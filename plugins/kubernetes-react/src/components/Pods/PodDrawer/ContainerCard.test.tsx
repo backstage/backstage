@@ -59,8 +59,8 @@ describe('ContainerCard', () => {
     expect(screen.getByText('Status: Running')).toBeInTheDocument();
     expect(screen.getByText('some-name')).toBeInTheDocument();
     expect(screen.getByText('gcr.io/some-proj/some-image')).toBeInTheDocument();
-    expect(screen.getAllByText('✅')).toHaveLength(5);
-    expect(screen.queryByText('❌')).toBeNull();
+    expect(screen.getAllByRole('img', { name: 'true' })).toHaveLength(6);
+    expect(screen.queryByRole('img', { name: 'false' })).toBeNull();
   });
 
   it('show unhealthy when all checks fail', async () => {
@@ -88,8 +88,8 @@ describe('ContainerCard', () => {
     );
     expect(screen.getByText('some-name')).toBeInTheDocument();
     expect(screen.getByText('gcr.io/some-proj/some-image')).toBeInTheDocument();
-    expect(screen.getAllByText('❌')).toHaveLength(5);
-    expect(screen.queryByText('✅')).toBeNull();
+    expect(screen.getAllByRole('img', { name: 'false' })).toHaveLength(5);
+    expect(screen.queryByRole('img', { name: 'true' })).toBeNull();
   });
 
   it('show correct checks for completed container', async () => {
@@ -128,7 +128,7 @@ describe('ContainerCard', () => {
       screen.getByText('Execution time: 1 hour, 0 minutes, 0 seconds'),
     ).toBeInTheDocument();
     expect(screen.getByText('Status: Completed')).toBeInTheDocument();
-    expect(screen.getAllByText('✅')).toHaveLength(2);
-    expect(screen.queryByText('❌')).toBeNull();
+    expect(screen.getAllByRole('img', { name: 'true' })).toHaveLength(2);
+    expect(screen.queryByRole('img', { name: 'false' })).toBeNull();
   });
 });

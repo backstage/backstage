@@ -35,20 +35,20 @@ describe('HorizontalPodAutoscalersDrawer', () => {
     expect(screen.getByText('HorizontalPodAutoscaler')).toBeInTheDocument();
     expect(screen.getByText('YAML')).toBeInTheDocument();
     expect(
-      screen.getByText('Target CPU Utilization Percentage'),
+      screen.getByText('targetCPUUtilizationPercentage'),
     ).toBeInTheDocument();
     expect(screen.getByText('50')).toBeInTheDocument();
     expect(
-      screen.getByText('Current CPU Utilization Percentage'),
+      screen.getByText('currentCPUUtilizationPercentage'),
     ).toBeInTheDocument();
     expect(screen.getByText('30')).toBeInTheDocument();
-    expect(screen.getByText('Min Replicas')).toBeInTheDocument();
+    expect(screen.getByText('minReplicas')).toBeInTheDocument();
     expect(screen.getByText('10')).toBeInTheDocument();
-    expect(screen.getByText('Max Replicas')).toBeInTheDocument();
+    expect(screen.getByText('maxReplicas')).toBeInTheDocument();
     expect(screen.getByText('15')).toBeInTheDocument();
-    expect(screen.getByText('Current Replicas')).toBeInTheDocument();
+    expect(screen.getByText('currentReplicas')).toBeInTheDocument();
     expect(screen.getByText('13')).toBeInTheDocument();
-    expect(screen.getByText('Desired Replicas')).toBeInTheDocument();
+    expect(screen.getByText('desiredReplicas')).toBeInTheDocument();
     expect(screen.getByText('14')).toBeInTheDocument();
   });
 });

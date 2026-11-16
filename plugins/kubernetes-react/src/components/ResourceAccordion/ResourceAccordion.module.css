@@ -1,0 +1,86 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+@layer components {
+  /*
+   * The trigger and the start content share the first grid row, so the
+   * trigger covers the whole row while the start content sits on top of it.
+   */
+  .root {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+  }
+
+  /*
+   * Stretched, so that the whole row toggles when the start content is taller.
+   * The doubled class overrides BUI's trigger whatever the order of the styles.
+   */
+  .trigger.trigger {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    align-self: stretch;
+    align-items: stretch;
+    min-height: 3rem;
+  }
+
+  /* As wide as the second column, without the margin and the 1rem icon */
+  .status {
+    max-width: calc(40% - var(--bui-space-3) - 1rem);
+    margin-left: auto;
+    overflow-wrap: anywhere;
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--bui-space-1);
+    margin-right: var(--bui-space-3);
+  }
+
+  /*
+   * Only the buttons and links of the start content take clicks, so the
+   * rest of the row still toggles the accordion.
+   */
+  .start {
+    grid-row: 1;
+    grid-column: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--bui-space-4);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+
+  .start :is(button, a) {
+    pointer-events: auto;
+  }
+
+  .panel {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  /* Side by side, in as many columns as there is room for */
+  .group {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    align-items: start;
+    gap: var(--bui-space-4);
+  }
+}

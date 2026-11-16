@@ -74,16 +74,22 @@ describe('PendingPodContent', () => {
     );
     expect(screen.getByText('Pod is Pending. Conditions:')).toBeInTheDocument();
 
-    expect(screen.getByText('Initialized - (1 day ago)')).toBeInTheDocument();
-    expect(screen.getByText('PodScheduled - (1 day ago)')).toBeInTheDocument();
-    expect(
-      screen.getByText('ContainersReady - (1 day ago)'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Ready - (1 day ago)')).toBeInTheDocument();
-
-    expect(screen.queryAllByLabelText('Status ok')).toHaveLength(4);
-    expect(screen.queryByLabelText('Status warning')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Status error')).not.toBeInTheDocument();
+    expect(screen.getByText('Initialized - (1 day ago)')).toHaveAttribute(
+      'data-status',
+      'success',
+    );
+    expect(screen.getByText('PodScheduled - (1 day ago)')).toHaveAttribute(
+      'data-status',
+      'success',
+    );
+    expect(screen.getByText('ContainersReady - (1 day ago)')).toHaveAttribute(
+      'data-status',
+      'success',
+    );
+    expect(screen.getByText('Ready - (1 day ago)')).toHaveAttribute(
+      'data-status',
+      'success',
+    );
   });
 
   it('show startup conditions - all fail', async () => {
@@ -130,26 +136,22 @@ describe('PendingPodContent', () => {
       screen.getByText(
         'Initialized - (InitializedFailureReason 1 hour ago) - reason why Initialized failed',
       ),
-    ).toBeInTheDocument();
+    ).toHaveAttribute('data-status', 'danger');
     expect(
       screen.getByText(
         'PodScheduled - (PodScheduledFailureReason 1 hour ago) - reason why PodScheduled failed',
       ),
-    ).toBeInTheDocument();
+    ).toHaveAttribute('data-status', 'danger');
     expect(
       screen.getByText(
         'ContainersReady - (ContainersReadyFailureReason 1 hour ago) - reason why ContainersReady failed',
       ),
-    ).toBeInTheDocument();
+    ).toHaveAttribute('data-status', 'danger');
     expect(
       screen.getByText(
         'Ready - (ReadyFailureReason 1 hour ago) - reason why Ready failed',
       ),
-    ).toBeInTheDocument();
-
-    expect(screen.queryByLabelText('Status ok')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Status warning')).not.toBeInTheDocument();
-    expect(screen.queryAllByLabelText('Status error')).toHaveLength(4);
+    ).toHaveAttribute('data-status', 'danger');
   });
 
   it('show startup conditions - show unknown', async () => {
@@ -175,10 +177,6 @@ describe('PendingPodContent', () => {
       screen.getByText(
         'Initialized - (1 hour ago) dont know what is happening',
       ),
-    ).toBeInTheDocument();
-
-    expect(screen.queryByLabelText('Status ok')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Status warning')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Status error')).not.toBeInTheDocument();
+    ).toHaveAttribute('data-status', 'warning');
   });
 });

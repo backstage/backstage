@@ -15,11 +15,7 @@
  */
 
 import * as deployments from '../../__fixtures__/2-deployments.json';
-import {
-  renderInTestApp,
-  TestApiProvider,
-  textContentMatcher,
-} from '@backstage/test-utils';
+import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { DeploymentDrawer } from './DeploymentDrawer';
 import { kubernetesClusterLinkFormatterApiRef } from '../../api';
 
@@ -38,18 +34,16 @@ describe('DeploymentDrawer', () => {
     expect(getAllByText('dice-roller')).toHaveLength(2);
     expect(getAllByText('Deployment')).toHaveLength(2);
     expect(getByText('YAML')).toBeInTheDocument();
-    expect(getByText('Strategy')).toBeInTheDocument();
-    expect(getByText('rollingUpdate:')).toBeInTheDocument();
-    expect(getByText(textContentMatcher('maxSurge: 25%'))).toBeInTheDocument();
-    expect(
-      getByText(textContentMatcher('maxUnavailable: 25%')),
-    ).toBeInTheDocument();
-    expect(
-      getByText(textContentMatcher('type: RollingUpdate')),
-    ).toBeInTheDocument();
-    expect(getByText('Min Ready Seconds')).toBeInTheDocument();
+    expect(getByText('strategy')).toBeInTheDocument();
+    expect(getByText('rollingUpdate')).toBeInTheDocument();
+    expect(getByText('maxSurge')).toBeInTheDocument();
+    expect(getByText('maxUnavailable')).toBeInTheDocument();
+    expect(getAllByText('25%')).toHaveLength(2);
+    expect(getByText('type')).toBeInTheDocument();
+    expect(getByText('RollingUpdate')).toBeInTheDocument();
+    expect(getByText('minReadySeconds')).toBeInTheDocument();
     expect(getByText('???')).toBeInTheDocument();
-    expect(getByText('Progress Deadline Seconds')).toBeInTheDocument();
+    expect(getByText('progressDeadlineSeconds')).toBeInTheDocument();
     expect(getByText('600')).toBeInTheDocument();
     expect(getByText('Progressing')).toBeInTheDocument();
     expect(getByText('Available')).toBeInTheDocument();

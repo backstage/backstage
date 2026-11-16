@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
+import { Status } from '@backstage/ui-devx';
+import { Flex } from '@backstage/ui';
+import { ResourceAccordion } from '../ResourceAccordion';
 import { ReactNode, useContext } from 'react';
-import Accordion from '@material-ui/core/Accordion';
-import AccordionDetails from '@material-ui/core/AccordionDetails';
-import AccordionSummary from '@material-ui/core/AccordionSummary';
-import Grid from '@material-ui/core/Grid';
-import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
 import type { V1Pod, V1DaemonSet } from '@kubernetes/client-node';
 import { PodsTable } from '../Pods';
 import { DaemonSetDrawer } from './DaemonSetsDrawer';
@@ -28,7 +26,6 @@ import {
   GroupedResponsesContext,
   PodNamesWithErrorsContext,
 } from '../../hooks';
-import { StatusError, StatusOK } from '@backstage/core-components';
 import { READY_COLUMNS, RESOURCE_COLUMNS } from '../Pods/PodsTable';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { kubernetesReactTranslationRef } from '../../translation';
@@ -43,53 +40,30 @@ type DaemonSetAccordionProps = {
   children?: ReactNode;
 };
 
-type DaemonSetSummaryProps = {
-  daemonset: V1DaemonSet;
+type DaemonSetStatusProps = {
   numberOfCurrentPods: number;
   numberOfPodsWithErrors: number;
   children?: ReactNode;
 };
 
-const DaemonSetSummary = ({
-  daemonset,
+const DaemonSetStatus = ({
   numberOfCurrentPods,
   numberOfPodsWithErrors,
-}: DaemonSetSummaryProps) => {
+}: DaemonSetStatusProps) => {
   const { t } = useTranslationRef(kubernetesReactTranslationRef);
   return (
-    <Grid
-      container
-      direction="row"
-      justifyContent="space-between"
-      alignItems="center"
-      spacing={0}
-    >
-      <Grid xs={4} item>
-        <DaemonSetDrawer daemonset={daemonset} />
-      </Grid>
-      <Grid
-        item
-        container
-        xs={4}
-        direction="column"
-        justifyContent="flex-start"
-        alignItems="flex-end"
-        spacing={0}
-      >
-        <Grid item>
-          <StatusOK>{t('pods.pods', { count: numberOfCurrentPods })}</StatusOK>
-        </Grid>
-        <Grid item>
-          {numberOfPodsWithErrors > 0 ? (
-            <StatusError>
-              {t('cluster.podsWithErrors', { count: numberOfPodsWithErrors })}
-            </StatusError>
-          ) : (
-            <StatusOK>{t('cluster.noPodsWithErrors')}</StatusOK>
-          )}
-        </Grid>
-      </Grid>
-    </Grid>
+    <>
+      <Status status="success">
+        {t('pods.pods', { count: numberOfCurrentPods })}
+      </Status>
+      {numberOfPodsWithErrors > 0 ? (
+        <Status status="danger">
+          {t('cluster.podsWithErrors', { count: numberOfPodsWithErrors })}
+        </Status>
+      ) : (
+        <Status status="success">{t('cluster.noPodsWithErrors')}</Status>
+      )}
+    </>
   );
 };
 
@@ -104,21 +78,22 @@ const DaemonSetAccordion = ({
   );
 
   return (
-    <Accordion TransitionProps={{ unmountOnExit: true }} variant="outlined">
-      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-        <DaemonSetSummary
-          daemonset={daemonset}
+    <ResourceAccordion
+      label={daemonset.metadata?.name ?? 'unknown object'}
+      kind="DaemonSet"
+      start={<DaemonSetDrawer daemonset={daemonset} />}
+      status={
+        <DaemonSetStatus
           numberOfCurrentPods={ownedPods.length}
           numberOfPodsWithErrors={podsWithErrors.length}
         />
-      </AccordionSummary>
-      <AccordionDetails>
-        <PodsTable
-          pods={ownedPods}
-          extraColumns={[READY_COLUMNS, RESOURCE_COLUMNS]}
-        />
-      </AccordionDetails>
-    </Accordion>
+      }
+    >
+      <PodsTable
+        pods={ownedPods}
+        extraColumns={[READY_COLUMNS, RESOURCE_COLUMNS]}
+      />
+    </ResourceAccordion>
   );
 };
 
@@ -126,22 +101,14 @@ export const DaemonSetsAccordions = ({}: DaemonSetsAccordionsProps) => {
   const groupedResponses = useContext(GroupedResponsesContext);
 
   return (
-    <Grid
-      container
-      direction="column"
-      justifyContent="flex-start"
-      alignItems="flex-start"
-    >
+    <Flex direction="column" gap="4">
       {groupedResponses.daemonSets.map((daemonset, i) => (
-        <Grid container item key={i} xs>
-          <Grid item xs>
-            <DaemonSetAccordion
-              ownedPods={getOwnedResources(daemonset, groupedResponses.pods)}
-              daemonset={daemonset}
-            />
-          </Grid>
-        </Grid>
+        <DaemonSetAccordion
+          key={i}
+          ownedPods={getOwnedResources(daemonset, groupedResponses.pods)}
+          daemonset={daemonset}
+        />
       ))}
-    </Grid>
+    </Flex>
   );
 };

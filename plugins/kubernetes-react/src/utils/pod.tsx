@@ -15,30 +15,30 @@
  */
 
 import type {
-  V1Pod,
   V1PodCondition,
   V1DeploymentCondition,
 } from '@kubernetes/client-node';
-import { Fragment, ReactNode } from 'react';
-import Chip from '@material-ui/core/Chip';
-import {
-  StatusAborted,
-  StatusError,
-  StatusOK,
-  SubvalueCell,
-} from '@backstage/core-components';
+import { ReactNode } from 'react';
+import { Text } from '@backstage/ui';
+import { Status } from '@backstage/ui-devx';
 import { ClientPodStatus } from '@backstage/plugin-kubernetes-common';
 import { Pod } from 'kubernetes-models/v1/Pod';
 import { bytesToMiB, formatMillicores } from './resources';
 
-export const imageChips = (pod: V1Pod): ReactNode => {
-  const containerStatuses = pod.status?.containerStatuses ?? [];
-  const images = containerStatuses.map((cs, i) => {
-    return <Chip key={i} label={`${cs.name}=${cs.image}`} size="small" />;
-  });
-
-  return <div>{images}</div>;
-};
+const ValueWithDetails = ({
+  value,
+  details,
+}: {
+  value: ReactNode;
+  details?: ReactNode;
+}) => (
+  <div>
+    <div>{value}</div>
+    <Text as="p" variant="body-small" color="secondary">
+      {details}
+    </Text>
+  </div>
+);
 
 export const containersReady = (pod: Pod): string => {
   const containerStatuses = pod.status?.containerStatuses ?? [];
@@ -63,19 +63,17 @@ export const containerStatuses = (pod: Pod): ReactNode => {
     const terminated = next.state.terminated;
 
     const renderCell = (reason: string | undefined) => (
-      <Fragment key={`${pod.metadata?.name}-${next.name}`}>
-        <SubvalueCell
-          value={
-            reason === 'Completed' ? (
-              <StatusOK>Container: {next.name}</StatusOK>
-            ) : (
-              <StatusError>Container: {next.name}</StatusError>
-            )
-          }
-          subvalue={reason}
-        />
-        <br />
-      </Fragment>
+      <ValueWithDetails
+        key={`${pod.metadata?.name}-${next.name}`}
+        value={
+          reason === 'Completed' ? (
+            <Status status="success">Container: {next.name}</Status>
+          ) : (
+            <Status status="danger">Container: {next.name}</Status>
+          )
+        }
+        details={reason}
+      />
     );
 
     if (waiting) {
@@ -90,7 +88,7 @@ export const containerStatuses = (pod: Pod): ReactNode => {
   }, [] as ReactNode[]);
 
   if (errors.length === 0) {
-    return <StatusOK>OK</StatusOK>;
+    return <Status status="success">OK</Status>;
   }
 
   return errors;
@@ -102,17 +100,17 @@ export const renderCondition = (
   const status = condition.status;
 
   if (status === 'True') {
-    return [condition.type, <StatusOK>True</StatusOK>];
+    return [condition.type, <Status status="success">True</Status>];
   } else if (status === 'False') {
     return [
       condition.type,
-      <SubvalueCell
-        value={<StatusError>False</StatusError>}
-        subvalue={condition.message ?? ''}
+      <ValueWithDetails
+        value={<Status status="danger">False</Status>}
+        details={condition.message ?? ''}
       />,
     ];
   }
-  return [condition.type, <StatusAborted />];
+  return [condition.type, <Status status="aborted">Unknown</Status>];
 };
 
 // visible for testing
@@ -140,12 +138,12 @@ export const podStatusToCpuUtil = (podStatus: ClientPodStatus): ReactNode => {
   const cpuUtil = podStatus.cpu;
 
   return (
-    <SubvalueCell
+    <ValueWithDetails
       value={`requests: ${currentToDeclaredResourceToPerc(
         cpuUtil.currentUsage,
         cpuUtil.requestTotal,
       )} of ${formatMillicores(cpuUtil.requestTotal)}`}
-      subvalue={`limits: ${currentToDeclaredResourceToPerc(
+      details={`limits: ${currentToDeclaredResourceToPerc(
         cpuUtil.currentUsage,
         cpuUtil.limitTotal,
       )} of ${formatMillicores(cpuUtil.limitTotal)}`}
@@ -159,12 +157,12 @@ export const podStatusToMemoryUtil = (
   const memUtil = podStatus.memory;
 
   return (
-    <SubvalueCell
+    <ValueWithDetails
       value={`requests: ${currentToDeclaredResourceToPerc(
         memUtil.currentUsage,
         memUtil.requestTotal,
       )} of ${bytesToMiB(memUtil.requestTotal)}`}
-      subvalue={`limits: ${currentToDeclaredResourceToPerc(
+      details={`limits: ${currentToDeclaredResourceToPerc(
         memUtil.currentUsage,
         memUtil.limitTotal,
       )} of ${bytesToMiB(memUtil.limitTotal)}`}

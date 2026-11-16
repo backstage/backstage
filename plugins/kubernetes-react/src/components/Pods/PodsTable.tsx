@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ReactNode, useContext } from 'react';
+import { ReactNode, useContext, useMemo } from 'react';
 import { PodDrawer } from './PodDrawer';
 import {
   containersReady,
@@ -23,13 +23,12 @@ import {
   podStatusToMemoryUtil,
   totalRestarts,
 } from '../../utils/pod';
-import { Table, TableColumn } from '@backstage/core-components';
 import { ClusterContext } from '../../hooks/Cluster';
 import { useMatchingErrors } from '../../hooks/useMatchingErrors';
 import { Pod } from 'kubernetes-models/v1/Pod';
 import type { V1Pod } from '@kubernetes/client-node';
 import { usePodMetrics } from '../../hooks/usePodMetrics';
-import Typography from '@material-ui/core/Typography';
+import { ResourceTable, ResourceTableColumn } from '../ResourceTable';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { kubernetesReactTranslationRef } from '../../translation';
 
@@ -65,6 +64,8 @@ export type PodsTablesProps = {
   children?: ReactNode;
 };
 
+type PodRow = Pod & { id: string };
+
 const PodDrawerTrigger = ({ pod }: { pod: Pod }) => {
   const errors = useMatchingErrors({
     kind: 'Pod',
@@ -87,7 +88,7 @@ const Cpu = ({ clusterName, pod }: { clusterName: string; pod: Pod }) => {
   const { t } = useTranslationRef(kubernetesReactTranslationRef);
 
   if (!metrics) {
-    return <Typography>{t('podsTable.unknown')}</Typography>;
+    return <>{t('podsTable.unknown')}</>;
   }
 
   return <>{podStatusToCpuUtil(metrics)}</>;
@@ -98,7 +99,7 @@ const Memory = ({ clusterName, pod }: { clusterName: string; pod: Pod }) => {
   const { t } = useTranslationRef(kubernetesReactTranslationRef);
 
   if (!metrics) {
-    return <Typography>{t('podsTable.unknown')}</Typography>;
+    return <>{t('podsTable.unknown')}</>;
   }
 
   return <>{podStatusToMemoryUtil(metrics)}</>;
@@ -113,89 +114,71 @@ export const PodsTable = ({ pods, extraColumns = [] }: PodsTablesProps) => {
   const cluster = useContext(ClusterContext);
   const { t } = useTranslationRef(kubernetesReactTranslationRef);
 
-  const READY: TableColumn<Pod>[] = [
-    {
-      title: t('podsTable.columns.containersReady'),
-      align: 'center',
-      render: containersReady,
-      width: 'auto',
-    },
-    {
-      title: t('podsTable.columns.totalRestarts'),
-      align: 'center',
-      render: totalRestarts,
-      type: 'numeric',
-      width: 'auto',
-    },
-  ];
+  const showReady = extraColumns.includes(READY_COLUMNS);
+  const showResources = extraColumns.includes(RESOURCE_COLUMNS);
 
-  const defaultColumns: TableColumn<Pod>[] = [
-    {
-      title: t('podsTable.columns.id'),
-      field: 'metadata.uid',
-      hidden: true,
-    },
-    {
-      title: t('podsTable.columns.name'),
-      highlight: true,
-      render: (pod: Pod) => {
-        return <PodDrawerTrigger pod={pod} />;
-      },
-    },
-    {
-      title: t('podsTable.columns.phase'),
-      render: (pod: Pod) => pod.status?.phase ?? t('podsTable.unknown'),
-      width: 'auto',
-    },
-    {
-      title: t('podsTable.columns.status'),
-      render: containerStatuses,
-    },
-  ];
-  const columns: TableColumn<Pod>[] = [...defaultColumns];
-
-  if (extraColumns.includes(READY_COLUMNS)) {
-    columns.push(...READY);
-  }
-  if (extraColumns.includes(RESOURCE_COLUMNS)) {
-    const resourceColumns: TableColumn<Pod>[] = [
+  const columns = useMemo(() => {
+    const result: ResourceTableColumn<PodRow>[] = [
       {
-        title: t('podsTable.columns.cpuUsage'),
-        render: (pod: Pod) => {
-          return <Cpu clusterName={cluster.name} pod={pod} />;
-        },
-        width: 'auto',
+        id: 'name',
+        label: t('podsTable.columns.name'),
+        render: pod => <PodDrawerTrigger pod={pod} />,
+        isRowHeader: true,
+        size: 2,
       },
       {
-        title: t('podsTable.columns.memoryUsage'),
-        render: (pod: Pod) => {
-          return <Memory clusterName={cluster.name} pod={pod} />;
-        },
-        width: 'auto',
+        id: 'phase',
+        label: t('podsTable.columns.phase'),
+        render: pod => pod.status?.phase ?? t('podsTable.unknown'),
+      },
+      {
+        id: 'status',
+        label: t('podsTable.columns.status'),
+        render: containerStatuses,
+        size: 2,
       },
     ];
-    columns.push(...resourceColumns);
-  }
+    if (showReady) {
+      result.push(
+        {
+          id: 'containersReady',
+          label: t('podsTable.columns.containersReady'),
+          render: containersReady,
+        },
+        {
+          id: 'totalRestarts',
+          label: t('podsTable.columns.totalRestarts'),
+          render: totalRestarts,
+        },
+      );
+    }
+    if (showResources) {
+      result.push(
+        {
+          id: 'cpuUsage',
+          label: t('podsTable.columns.cpuUsage'),
+          render: pod => <Cpu clusterName={cluster.name} pod={pod} />,
+          size: 1.5,
+        },
+        {
+          id: 'memoryUsage',
+          label: t('podsTable.columns.memoryUsage'),
+          render: pod => <Memory clusterName={cluster.name} pod={pod} />,
+          size: 1.5,
+        },
+      );
+    }
+    return result;
+  }, [t, cluster.name, showReady, showResources]);
 
-  const tableStyle = {
-    minWidth: '0',
-    width: '100%',
-  };
-
-  return (
-    <div style={tableStyle}>
-      <Table
-        options={{ paging: true, search: false, emptyRowsWhenPaging: false }}
-        // It was observed that in some instances the pod drawer closes when new data (like CPU usage) is available and the table reloads.
-        // Mapping the metadata UID to the tables ID fixes this problem.
-        data={
-          (pods as Pod[]).map((pod: Pod) => ({
-            ...pod,
-            id: pod?.metadata?.uid,
-          })) as any as Pod[]
-        }
-        columns={columns}
-      />
-    </div>
+  const data = useMemo(
+    () =>
+      (pods as Pod[]).map((pod, i) => ({
+        ...pod,
+        id: pod.metadata?.uid ?? pod.metadata?.name ?? String(i),
+      })) as PodRow[],
+    [pods],
   );
+
+  return <ResourceTable columns={columns} data={data} />;
 };

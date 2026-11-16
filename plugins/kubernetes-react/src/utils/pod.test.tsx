@@ -18,8 +18,9 @@ import {
   currentToDeclaredResourceToPerc,
   podStatusToCpuUtil,
   podStatusToMemoryUtil,
+  renderCondition,
 } from './pod';
-import { SubvalueCell } from '@backstage/core-components';
+import { render, screen } from '@testing-library/react';
 
 describe('pod', () => {
   describe('currentToDeclaredResourceToPerc', () => {
@@ -39,41 +40,55 @@ describe('pod', () => {
   });
   describe('podStatusToCpuUtil', () => {
     it('does use correct units', () => {
-      const result = podStatusToCpuUtil({
-        cpu: {
-          // ~50m
-          currentUsage: 0.0496,
-          // 50m
-          requestTotal: 0.05,
-          // 100m
-          limitTotal: 0.1,
-        },
-      } as any);
-      expect(result).toStrictEqual(
-        <SubvalueCell
-          subvalue="limits: 50% of 100m"
-          value="requests: 99% of 50m"
-        />,
+      render(
+        <>
+          {podStatusToCpuUtil({
+            cpu: {
+              // ~50m
+              currentUsage: 0.0496,
+              // 50m
+              requestTotal: 0.05,
+              // 100m
+              limitTotal: 0.1,
+            },
+          } as any)}
+        </>,
       );
+      expect(screen.getByText('requests: 99% of 50m')).toBeInTheDocument();
+      expect(screen.getByText('limits: 50% of 100m')).toBeInTheDocument();
     });
   });
   describe('podStatusToMemoryUtil', () => {
     it('does use correct units', () => {
-      const result = podStatusToMemoryUtil({
-        memory: {
-          // ~91.5 MiB
-          currentUsage: '95948800',
-          // 320 MiB
-          limitTotal: '335544320',
-          // 192 MiB
-          requestTotal: '201326592',
-        },
-      } as any);
-      expect(result).toStrictEqual(
-        <SubvalueCell
-          subvalue="limits: 28% of 320MiB"
-          value="requests: 47% of 192MiB"
-        />,
+      render(
+        <>
+          {podStatusToMemoryUtil({
+            memory: {
+              // ~91.5 MiB
+              currentUsage: '95948800',
+              // 320 MiB
+              limitTotal: '335544320',
+              // 192 MiB
+              requestTotal: '201326592',
+            },
+          } as any)}
+        </>,
+      );
+      expect(screen.getByText('requests: 47% of 192MiB')).toBeInTheDocument();
+      expect(screen.getByText('limits: 28% of 320MiB')).toBeInTheDocument();
+    });
+  });
+  describe('renderCondition', () => {
+    it('names an unknown status', () => {
+      const [type, status] = renderCondition({
+        type: 'Available',
+        status: 'Unknown',
+      });
+      render(<>{status}</>);
+      expect(type).toBe('Available');
+      expect(screen.getByText('Unknown')).toHaveAttribute(
+        'data-status',
+        'aborted',
       );
     });
   });

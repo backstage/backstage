@@ -14,15 +14,11 @@
  * limitations under the License.
  */
 
-import { ReactNode } from 'react';
+import { ReactNode, useMemo } from 'react';
 import { PersistentVolumesDrawer } from './PersistentVolumesDrawer';
-import { Table, TableColumn } from '@backstage/core-components';
 import type { V1PersistentVolume } from '@kubernetes/client-node';
-import {
-  StatusError,
-  StatusOK,
-  StatusPending,
-} from '@backstage/core-components';
+import { Status } from '@backstage/ui-devx';
+import { ResourceTable, ResourceTableColumn } from '../ResourceTable';
 import { getPersistentVolumeType } from '../../utils/persistentVolumes';
 
 export type PersistentVolumesTableProps = {
@@ -42,111 +38,86 @@ const renderPhaseStatus = (persistentVolume: V1PersistentVolume) => {
   const phase = persistentVolume.status?.phase;
 
   if (phase === 'Bound') {
-    return <StatusOK>Bound</StatusOK>;
+    return <Status status="success">Bound</Status>;
   }
   if (phase === 'Available') {
-    return <StatusPending>Available</StatusPending>;
+    return <Status status="pending">Available</Status>;
   }
   if (phase === 'Released') {
-    return <StatusPending>Released</StatusPending>;
+    return <Status status="pending">Released</Status>;
   }
   if (phase === 'Pending') {
-    return <StatusPending>Pending</StatusPending>;
+    return <Status status="pending">Pending</Status>;
   }
   if (phase === 'Failed') {
-    return <StatusError>Failed</StatusError>;
+    return <Status status="danger">Failed</Status>;
   }
   return <>{phase ?? 'Unknown'}</>;
 };
 
+const columns: ResourceTableColumn<V1PersistentVolume & { id: string }>[] = [
+  {
+    id: 'name',
+    isRowHeader: true,
+    label: 'name',
+    render: persistentVolume => {
+      return (
+        <PersistentVolumeDrawerTrigger persistentVolume={persistentVolume} />
+      );
+    },
+    size: 2,
+  },
+  { id: 'phase', label: 'phase', render: renderPhaseStatus, size: 1 },
+  {
+    id: 'status',
+    label: 'status',
+    render: persistentVolume => persistentVolume.status?.phase ?? 'Unknown',
+    size: 1,
+  },
+  {
+    id: 'capacity',
+    label: 'capacity',
+    render: persistentVolume =>
+      persistentVolume.spec?.capacity?.storage ?? 'N/A',
+    size: 1,
+  },
+  {
+    id: 'type',
+    label: 'type',
+    render: persistentVolume => {
+      const driver = persistentVolume.spec?.csi?.driver;
+      return getPersistentVolumeType(driver) ?? 'N/A';
+    },
+    size: 1.5,
+  },
+  {
+    id: 'claim',
+    label: 'claim',
+    render: persistentVolume => {
+      const claim = persistentVolume.spec?.claimRef;
+      if (claim?.namespace && claim?.name) {
+        return `${claim.namespace}/${claim.name}`;
+      }
+      return 'N/A';
+    },
+    size: 3,
+  },
+];
+
 export const PersistentVolumesTable = ({
   persistentVolumes,
 }: PersistentVolumesTableProps) => {
-  const defaultColumns: TableColumn<V1PersistentVolume>[] = [
-    {
-      title: 'ID',
-      field: 'metadata.uid',
-      hidden: true,
-    },
-    {
-      title: 'name',
-      highlight: true,
-      render: (persistentVolume: V1PersistentVolume) => {
-        return (
-          <PersistentVolumeDrawerTrigger persistentVolume={persistentVolume} />
-        );
-      },
-      cellStyle: {
-        width: '20%',
-      },
-    },
-    {
-      title: 'phase',
-      render: renderPhaseStatus,
-      cellStyle: {
-        width: '9%',
-      },
-    },
-    {
-      title: 'status',
-      render: (persistentVolume: V1PersistentVolume) =>
-        persistentVolume.status?.phase ?? 'Unknown',
-      cellStyle: {
-        width: '9%',
-      },
-    },
-    {
-      title: 'capacity',
-      render: (persistentVolume: V1PersistentVolume) =>
-        persistentVolume.spec?.capacity?.storage ?? 'N/A',
-      cellStyle: {
-        width: '10%',
-      },
-    },
-    {
-      title: 'type',
-      render: (persistentVolume: V1PersistentVolume) => {
-        const driver = persistentVolume.spec?.csi?.driver;
-        return getPersistentVolumeType(driver) ?? 'N/A';
-      },
-      cellStyle: {
-        width: '15%',
-      },
-    },
-    {
-      title: 'claim',
-      render: (persistentVolume: V1PersistentVolume) => {
-        const claim = persistentVolume.spec?.claimRef;
-        if (claim?.namespace && claim?.name) {
-          return `${claim.namespace}/${claim.name}`;
-        }
-        return 'N/A';
-      },
-      cellStyle: {
-        width: '37%',
-      },
-    },
-  ];
-
-  const columns: TableColumn<V1PersistentVolume>[] = [...defaultColumns];
-
-  const tableStyle = {
-    minWidth: '0',
-    width: '100%',
-  };
-
-  return (
-    <div style={tableStyle}>
-      <Table
-        options={{ paging: true, search: false, emptyRowsWhenPaging: false }}
-        data={
-          persistentVolumes.map((pv: V1PersistentVolume) => ({
-            ...pv,
-            id: pv?.metadata?.uid,
-          })) as any as V1PersistentVolume[]
-        }
-        columns={columns}
-      />
-    </div>
+  const data = useMemo(
+    () =>
+      persistentVolumes.map((persistentVolume, i) => ({
+        ...persistentVolume,
+        id:
+          persistentVolume.metadata?.uid ??
+          persistentVolume.metadata?.name ??
+          String(i),
+      })),
+    [persistentVolumes],
   );
+
+  return <ResourceTable columns={columns} data={data} />;
 };

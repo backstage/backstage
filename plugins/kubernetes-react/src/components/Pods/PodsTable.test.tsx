@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import * as pod from './__fixtures__/pod.json';
 import * as crashingPod from './__fixtures__/crashing-pod.json';
 import { renderInTestApp } from '@backstage/test-utils';
@@ -176,5 +178,30 @@ describe('PodsTable', () => {
     expect(screen.getByText('Container: side-car')).toBeInTheDocument();
     expect(screen.getByText('Container: other-side-car')).toBeInTheDocument();
     expect(screen.getAllByText('CrashLoopBackOff')).toHaveLength(2);
+  });
+
+  it('should keep the pod drawer open when the data is refreshed', async () => {
+    let refresh = (_pods: any[]) => {};
+    const Pods = () => {
+      const [pods, setPods] = useState<any[]>([pod]);
+      refresh = setPods;
+      return <PodsTable pods={pods as any} />;
+    };
+    await renderInTestApp(kubernetesProviders()(<Pods />));
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'dice-roller-6c8646bfd-2m5hv' }),
+    );
+    expect(await screen.findByText('Containers')).toBeInTheDocument();
+
+    act(() =>
+      refresh([
+        { ...pod, status: { ...pod.status, podIP: '10.0.0.99' } },
+        { ...pod, metadata: { ...pod.metadata, uid: 'new', name: 'new-pod' } },
+      ]),
+    );
+
+    expect(await screen.findByText(/10\.0\.0\.99/)).toBeInTheDocument();
+    expect(screen.getByText('new-pod')).toBeInTheDocument();
   });
 });

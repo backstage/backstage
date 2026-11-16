@@ -19,9 +19,10 @@ import {
   DetectedError,
   DetectedErrorsByCluster,
 } from '@backstage/plugin-kubernetes-common';
-import { Table, TableColumn } from '@backstage/core-components';
+import { Card, CardBody, CardHeader, Text } from '@backstage/ui';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { kubernetesReactTranslationRef } from '../../translation';
+import { ResourceTable, ResourceTableColumn } from '../ResourceTable';
 
 /**
  *
@@ -34,6 +35,7 @@ export type ErrorReportingProps = {
 };
 
 interface Row {
+  id: string;
   cluster: ClusterAttributes;
   error: DetectedError;
 }
@@ -57,43 +59,52 @@ export const ErrorReporting = ({
   clusters,
 }: ErrorReportingProps) => {
   const { t } = useTranslationRef(kubernetesReactTranslationRef);
-  const errors = Array.from(detectedErrors.entries())
-    .flatMap(([clusterName, resourceErrors]) => {
-      return resourceErrors.map(e => ({
-        cluster: clusters.find(c => c.name === clusterName)!,
-        error: e,
-      }));
-    })
-    .sort(sortBySeverity);
+  const errors = useMemo(
+    () =>
+      Array.from(detectedErrors.entries())
+        .flatMap(([clusterName, resourceErrors]) =>
+          resourceErrors.map((error, i) => ({
+            id: `${clusterName}-${i}`,
+            cluster: clusters.find(c => c.name === clusterName)!,
+            error,
+          })),
+        )
+        .sort(sortBySeverity),
+    [detectedErrors, clusters],
+  );
 
-  const columns: TableColumn<Row>[] = useMemo(
+  const columns = useMemo<ResourceTableColumn<Row>[]>(
     () => [
       {
-        title: String(t('errorReporting.columns.cluster')),
-        width: '10%',
-        render: (row: Row) => row.cluster.title || row.cluster.name,
+        id: 'cluster',
+        label: t('errorReporting.columns.cluster'),
+        render: row => row.cluster.title || row.cluster.name,
+        size: 1.2,
       },
       {
-        title: String(t('errorReporting.columns.namespace')),
-        width: '10%',
-        render: (row: Row) => row.error.sourceRef.namespace,
+        id: 'namespace',
+        label: t('errorReporting.columns.namespace'),
+        render: row => row.error.sourceRef.namespace,
+        size: 1.2,
       },
       {
-        title: String(t('errorReporting.columns.kind')),
-        width: '10%',
-        render: (row: Row) => row.error.sourceRef.kind,
+        id: 'kind',
+        label: t('errorReporting.columns.kind'),
+        render: row => row.error.sourceRef.kind,
+        size: 1.6,
       },
       {
-        title: String(t('errorReporting.columns.name')),
-        width: '30%',
-        render: (row: Row) => {
-          return <>{row.error.sourceRef.name} </>;
-        },
+        id: 'name',
+        label: t('errorReporting.columns.name'),
+        render: row => row.error.sourceRef.name,
+        isRowHeader: true,
+        size: 3,
       },
       {
-        title: String(t('errorReporting.columns.messages')),
-        width: '40%',
-        render: (row: Row) => row.error.message,
+        id: 'messages',
+        label: t('errorReporting.columns.messages'),
+        render: row => row.error.message,
+        size: 4,
       },
     ],
     [t],
@@ -102,12 +113,16 @@ export const ErrorReporting = ({
   return (
     <>
       {errors.length !== 0 && (
-        <Table
-          title={t('errorReporting.title')}
-          data={errors}
-          columns={columns}
-          options={{ paging: true, search: false, emptyRowsWhenPaging: false }}
-        />
+        <Card>
+          <CardHeader>
+            <Text as="h2" variant="title-small" weight="bold">
+              {t('errorReporting.title')}
+            </Text>
+          </CardHeader>
+          <CardBody>
+            <ResourceTable columns={columns} data={errors} />
+          </CardBody>
+        </Card>
       )}
     </>
   );

@@ -31,6 +31,10 @@ describe('ResourceUtilization', () => {
 
     expect(screen.getByText('some-title: 15%')).toBeInTheDocument();
     expect(screen.getByText('usage: 10%')).toBeInTheDocument();
+    expect(screen.getByRole('meter', { name: 'some-title' })).toHaveAttribute(
+      'aria-valuenow',
+      '10',
+    );
   });
 
   it('no usage when compressed', async () => {
