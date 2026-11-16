@@ -20,7 +20,7 @@
 // ******************************************************************
 
 import { Remote } from '../models/Remote.model';
-import { DefaultApiIsomorphicClient } from './Api.isomorphic.client';
+import { BackstageDynamicFeaturesClient } from './Api.isomorphic.client';
 import { GetRemotes,RequestOptions,TypedResponse } from './Api.types';
 
 /**
@@ -30,13 +30,13 @@ import { GetRemotes,RequestOptions,TypedResponse } from './Api.types';
  *
  * @public
  */
-export class DefaultApiFrontendClient {
-    private readonly client: DefaultApiIsomorphicClient;
+export class BackstageDynamicFeaturesFrontendClient {
+    private readonly client: BackstageDynamicFeaturesClient;
 
     constructor(options: {
         fetchApi: { fetch: typeof fetch };
     }) {
-        this.client = new DefaultApiIsomorphicClient({
+        this.client = new BackstageDynamicFeaturesClient({
             discoveryApi: {
                 getBaseUrl: async (pluginId: string) => `plugin://${pluginId}`,
             },
@@ -46,7 +46,7 @@ export class DefaultApiFrontendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getRemotes}
+     * {@inheritDoc BackstageDynamicFeaturesClient.getRemotes}
      */
     public async getRemotes(
         // @ts-ignore

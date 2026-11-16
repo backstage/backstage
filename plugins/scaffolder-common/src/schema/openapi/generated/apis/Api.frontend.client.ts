@@ -29,7 +29,7 @@ import { Scaffold201Response } from '../models/Scaffold201Response.model';
 import { SerializedTask } from '../models/SerializedTask.model';
 import { SerializedTaskEvent } from '../models/SerializedTaskEvent.model';
 import { TemplateParameterSchema } from '../models/TemplateParameterSchema.model';
-import { DefaultApiIsomorphicClient } from './Api.isomorphic.client';
+import { ScaffolderClient } from './Api.isomorphic.client';
 import { Autocomplete,CancelTask,DryRun,GetTask,GetTemplateParameterSchema,ListActions,ListTasks,ListTemplatingExtensions,RequestOptions,Retry,Scaffold,StreamLogsPolling,TypedResponse } from './Api.types';
 
 /**
@@ -39,13 +39,13 @@ import { Autocomplete,CancelTask,DryRun,GetTask,GetTemplateParameterSchema,ListA
  *
  * @public
  */
-export class DefaultApiFrontendClient {
-    private readonly client: DefaultApiIsomorphicClient;
+export class ScaffolderFrontendClient {
+    private readonly client: ScaffolderClient;
 
     constructor(options: {
         fetchApi: { fetch: typeof fetch };
     }) {
-        this.client = new DefaultApiIsomorphicClient({
+        this.client = new ScaffolderClient({
             discoveryApi: {
                 getBaseUrl: async (pluginId: string) => `plugin://${pluginId}`,
             },
@@ -55,7 +55,7 @@ export class DefaultApiFrontendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.listActions}
+     * {@inheritDoc ScaffolderClient.listActions}
      */
     public async listActions(
         // @ts-ignore
@@ -67,7 +67,7 @@ export class DefaultApiFrontendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.autocomplete}
+     * {@inheritDoc ScaffolderClient.autocomplete}
      */
     public async autocomplete(
         // @ts-ignore
@@ -79,7 +79,7 @@ export class DefaultApiFrontendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.cancelTask}
+     * {@inheritDoc ScaffolderClient.cancelTask}
      */
     public async cancelTask(
         // @ts-ignore
@@ -90,7 +90,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getTask}
+     * {@inheritDoc ScaffolderClient.getTask}
      */
     public async getTask(
         // @ts-ignore
@@ -101,7 +101,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.listTasks}
+     * {@inheritDoc ScaffolderClient.listTasks}
      */
     public async listTasks(
         // @ts-ignore
@@ -112,7 +112,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.retry}
+     * {@inheritDoc ScaffolderClient.retry}
      */
     public async retry(
         // @ts-ignore
@@ -123,7 +123,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.scaffold}
+     * {@inheritDoc ScaffolderClient.scaffold}
      */
     public async scaffold(
         // @ts-ignore
@@ -134,7 +134,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.streamLogsPolling}
+     * {@inheritDoc ScaffolderClient.streamLogsPolling}
      */
     public async streamLogsPolling(
         // @ts-ignore
@@ -146,7 +146,7 @@ export class DefaultApiFrontendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.dryRun}
+     * {@inheritDoc ScaffolderClient.dryRun}
      */
     public async dryRun(
         // @ts-ignore
@@ -157,7 +157,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getTemplateParameterSchema}
+     * {@inheritDoc ScaffolderClient.getTemplateParameterSchema}
      */
     public async getTemplateParameterSchema(
         // @ts-ignore
@@ -169,7 +169,7 @@ export class DefaultApiFrontendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.listTemplatingExtensions}
+     * {@inheritDoc ScaffolderClient.listTemplatingExtensions}
      */
     public async listTemplatingExtensions(
         // @ts-ignore
