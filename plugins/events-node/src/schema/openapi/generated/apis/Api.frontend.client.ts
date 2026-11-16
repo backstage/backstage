@@ -20,7 +20,7 @@
 // ******************************************************************
 
 import { GetSubscriptionEvents200Response } from '../models/GetSubscriptionEvents200Response.model';
-import { DefaultApiIsomorphicClient } from './Api.isomorphic.client';
+import { EventsClient } from './Api.isomorphic.client';
 import { GetSubscriptionEvents,PostEvent,PutSubscription,RequestOptions,TypedResponse } from './Api.types';
 
 /**
@@ -30,13 +30,13 @@ import { GetSubscriptionEvents,PostEvent,PutSubscription,RequestOptions,TypedRes
  *
  * @public
  */
-export class DefaultApiFrontendClient {
-    private readonly client: DefaultApiIsomorphicClient;
+export class EventsFrontendClient {
+    private readonly client: EventsClient;
 
     constructor(options: {
         fetchApi: { fetch: typeof fetch };
     }) {
-        this.client = new DefaultApiIsomorphicClient({
+        this.client = new EventsClient({
             discoveryApi: {
                 getBaseUrl: async (pluginId: string) => `plugin://${pluginId}`,
             },
@@ -46,7 +46,7 @@ export class DefaultApiFrontendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getSubscriptionEvents}
+     * {@inheritDoc EventsClient.getSubscriptionEvents}
      */
     public async getSubscriptionEvents(
         // @ts-ignore
@@ -57,7 +57,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.postEvent}
+     * {@inheritDoc EventsClient.postEvent}
      */
     public async postEvent(
         // @ts-ignore
@@ -68,7 +68,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.putSubscription}
+     * {@inheritDoc EventsClient.putSubscription}
      */
     public async putSubscription(
         // @ts-ignore

@@ -43,7 +43,7 @@ import { AnalyzeLocation,CreateLocation,DeleteEntityByUid,DeleteLocation,GetEnti
  *
  * @public
  */
-export class DefaultApiIsomorphicClient {
+export class CatalogClient {
     private readonly discoveryApi: DiscoveryApi;
     private readonly fetchApi: FetchApi;
 

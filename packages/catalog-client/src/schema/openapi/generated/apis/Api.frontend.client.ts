@@ -29,7 +29,7 @@ import { EntityFacetsResponse } from '../models/EntityFacetsResponse.model';
 import { GetLocations200ResponseInner } from '../models/GetLocations200ResponseInner.model';
 import { Location } from '../models/Location.model';
 import { LocationsQueryResponse } from '../models/LocationsQueryResponse.model';
-import { DefaultApiIsomorphicClient } from './Api.isomorphic.client';
+import { CatalogClient } from './Api.isomorphic.client';
 import { AnalyzeLocation,CreateLocation,DeleteEntityByUid,DeleteLocation,GetEntities,GetEntitiesByQuery,GetEntitiesByRefs,GetEntityAncestryByName,GetEntityByName,GetEntityByUid,GetEntityFacets,GetLocation,GetLocationByEntity,GetLocations,GetLocationsByQuery,QueryEntitiesByPredicate,QueryEntityFacetsByPredicate,RefreshEntity,RequestOptions,TypedResponse,UpdateLocation,ValidateEntity } from './Api.types';
 
 /**
@@ -39,13 +39,13 @@ import { AnalyzeLocation,CreateLocation,DeleteEntityByUid,DeleteLocation,GetEnti
  *
  * @public
  */
-export class DefaultApiFrontendClient {
-    private readonly client: DefaultApiIsomorphicClient;
+export class CatalogFrontendClient {
+    private readonly client: CatalogClient;
 
     constructor(options: {
         fetchApi: { fetch: typeof fetch };
     }) {
-        this.client = new DefaultApiIsomorphicClient({
+        this.client = new CatalogClient({
             discoveryApi: {
                 getBaseUrl: async (pluginId: string) => `plugin://${pluginId}`,
             },
@@ -55,7 +55,7 @@ export class DefaultApiFrontendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.deleteEntityByUid}
+     * {@inheritDoc CatalogClient.deleteEntityByUid}
      */
     public async deleteEntityByUid(
         // @ts-ignore
@@ -66,7 +66,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getEntities}
+     * {@inheritDoc CatalogClient.getEntities}
      */
     public async getEntities(
         // @ts-ignore
@@ -77,7 +77,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getEntitiesByQuery}
+     * {@inheritDoc CatalogClient.getEntitiesByQuery}
      */
     public async getEntitiesByQuery(
         // @ts-ignore
@@ -88,7 +88,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getEntitiesByRefs}
+     * {@inheritDoc CatalogClient.getEntitiesByRefs}
      */
     public async getEntitiesByRefs(
         // @ts-ignore
@@ -99,7 +99,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getEntityAncestryByName}
+     * {@inheritDoc CatalogClient.getEntityAncestryByName}
      */
     public async getEntityAncestryByName(
         // @ts-ignore
@@ -110,7 +110,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getEntityByName}
+     * {@inheritDoc CatalogClient.getEntityByName}
      */
     public async getEntityByName(
         // @ts-ignore
@@ -121,7 +121,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getEntityByUid}
+     * {@inheritDoc CatalogClient.getEntityByUid}
      */
     public async getEntityByUid(
         // @ts-ignore
@@ -132,7 +132,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getEntityFacets}
+     * {@inheritDoc CatalogClient.getEntityFacets}
      */
     public async getEntityFacets(
         // @ts-ignore
@@ -143,7 +143,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.queryEntitiesByPredicate}
+     * {@inheritDoc CatalogClient.queryEntitiesByPredicate}
      */
     public async queryEntitiesByPredicate(
         // @ts-ignore
@@ -154,7 +154,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.queryEntityFacetsByPredicate}
+     * {@inheritDoc CatalogClient.queryEntityFacetsByPredicate}
      */
     public async queryEntityFacetsByPredicate(
         // @ts-ignore
@@ -165,7 +165,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.refreshEntity}
+     * {@inheritDoc CatalogClient.refreshEntity}
      */
     public async refreshEntity(
         // @ts-ignore
@@ -176,7 +176,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.validateEntity}
+     * {@inheritDoc CatalogClient.validateEntity}
      */
     public async validateEntity(
         // @ts-ignore
@@ -188,7 +188,7 @@ export class DefaultApiFrontendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.analyzeLocation}
+     * {@inheritDoc CatalogClient.analyzeLocation}
      */
     public async analyzeLocation(
         // @ts-ignore
@@ -199,7 +199,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.createLocation}
+     * {@inheritDoc CatalogClient.createLocation}
      */
     public async createLocation(
         // @ts-ignore
@@ -210,7 +210,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.deleteLocation}
+     * {@inheritDoc CatalogClient.deleteLocation}
      */
     public async deleteLocation(
         // @ts-ignore
@@ -221,7 +221,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getLocation}
+     * {@inheritDoc CatalogClient.getLocation}
      */
     public async getLocation(
         // @ts-ignore
@@ -232,7 +232,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getLocationByEntity}
+     * {@inheritDoc CatalogClient.getLocationByEntity}
      */
     public async getLocationByEntity(
         // @ts-ignore
@@ -243,7 +243,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getLocations}
+     * {@inheritDoc CatalogClient.getLocations}
      */
     public async getLocations(
         // @ts-ignore
@@ -254,7 +254,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getLocationsByQuery}
+     * {@inheritDoc CatalogClient.getLocationsByQuery}
      */
     public async getLocationsByQuery(
         // @ts-ignore
@@ -265,7 +265,7 @@ export class DefaultApiFrontendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.updateLocation}
+     * {@inheritDoc CatalogClient.updateLocation}
      */
     public async updateLocation(
         // @ts-ignore

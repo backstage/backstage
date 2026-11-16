@@ -43,7 +43,7 @@ import { Autocomplete,CancelTask,DryRun,GetTask,GetTemplateParameterSchema,ListA
  *
  * @public
  */
-export class DefaultApiIsomorphicClient {
+export class ScaffolderClient {
     private readonly discoveryApi: DiscoveryApi;
     private readonly fetchApi: FetchApi;
 

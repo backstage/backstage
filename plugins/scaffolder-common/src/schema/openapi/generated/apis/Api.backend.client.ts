@@ -31,7 +31,7 @@ import { SerializedTaskEvent } from '../models/SerializedTaskEvent.model';
 import { TemplateParameterSchema } from '../models/TemplateParameterSchema.model';
 import { pluginId } from '../pluginId';
 import { AuthApi } from '../types/auth';
-import { DefaultApiIsomorphicClient } from './Api.isomorphic.client';
+import { ScaffolderClient } from './Api.isomorphic.client';
 import { Autocomplete,BackendRequestOptions,CancelTask,DryRun,GetTask,GetTemplateParameterSchema,ListActions,ListTasks,ListTemplatingExtensions,Retry,Scaffold,StreamLogsPolling,TypedResponse } from './Api.types';
 
 /**
@@ -41,9 +41,9 @@ import { Autocomplete,BackendRequestOptions,CancelTask,DryRun,GetTask,GetTemplat
  *
  * @public
  */
-export class DefaultApiBackendClient {
+export class ScaffolderBackendClient {
     private readonly auth: AuthApi;
-    private readonly client: DefaultApiIsomorphicClient;
+    private readonly client: ScaffolderClient;
 
     constructor(options: {
         discovery: { getBaseUrl(pluginId: string): Promise<string> };
@@ -51,7 +51,7 @@ export class DefaultApiBackendClient {
         fetchApi?: { fetch: typeof fetch };
     }) {
         this.auth = options.auth;
-        this.client = new DefaultApiIsomorphicClient({
+        this.client = new ScaffolderClient({
             discoveryApi: options.discovery,
             fetchApi: options.fetchApi || { fetch },
         });
@@ -59,7 +59,7 @@ export class DefaultApiBackendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.listActions}
+     * {@inheritDoc ScaffolderClient.listActions}
      */
     public async listActions(
         // @ts-ignore
@@ -76,7 +76,7 @@ export class DefaultApiBackendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.autocomplete}
+     * {@inheritDoc ScaffolderClient.autocomplete}
      */
     public async autocomplete(
         // @ts-ignore
@@ -93,7 +93,7 @@ export class DefaultApiBackendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.cancelTask}
+     * {@inheritDoc ScaffolderClient.cancelTask}
      */
     public async cancelTask(
         // @ts-ignore
@@ -109,7 +109,7 @@ export class DefaultApiBackendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getTask}
+     * {@inheritDoc ScaffolderClient.getTask}
      */
     public async getTask(
         // @ts-ignore
@@ -125,7 +125,7 @@ export class DefaultApiBackendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.listTasks}
+     * {@inheritDoc ScaffolderClient.listTasks}
      */
     public async listTasks(
         // @ts-ignore
@@ -141,7 +141,7 @@ export class DefaultApiBackendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.retry}
+     * {@inheritDoc ScaffolderClient.retry}
      */
     public async retry(
         // @ts-ignore
@@ -157,7 +157,7 @@ export class DefaultApiBackendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.scaffold}
+     * {@inheritDoc ScaffolderClient.scaffold}
      */
     public async scaffold(
         // @ts-ignore
@@ -173,7 +173,7 @@ export class DefaultApiBackendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.streamLogsPolling}
+     * {@inheritDoc ScaffolderClient.streamLogsPolling}
      */
     public async streamLogsPolling(
         // @ts-ignore
@@ -190,7 +190,7 @@ export class DefaultApiBackendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.dryRun}
+     * {@inheritDoc ScaffolderClient.dryRun}
      */
     public async dryRun(
         // @ts-ignore
@@ -206,7 +206,7 @@ export class DefaultApiBackendClient {
     }
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.getTemplateParameterSchema}
+     * {@inheritDoc ScaffolderClient.getTemplateParameterSchema}
      */
     public async getTemplateParameterSchema(
         // @ts-ignore
@@ -223,7 +223,7 @@ export class DefaultApiBackendClient {
 
 
     /**
-     * {@inheritDoc DefaultApiIsomorphicClient.listTemplatingExtensions}
+     * {@inheritDoc ScaffolderClient.listTemplatingExtensions}
      */
     public async listTemplatingExtensions(
         // @ts-ignore
