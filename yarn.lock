@@ -2212,7 +2212,7 @@ __metadata:
     "@rollup/plugin-json": "npm:^6.0.0"
     "@rollup/plugin-node-resolve": "npm:^15.0.0"
     "@rollup/plugin-yaml": "npm:^4.0.0"
-    "@rspack/core": "npm:^2.3.2"
+    "@rspack/core": "npm:^2.4.0"
     "@rspack/dev-server": "npm:^2.2.1"
     "@rspack/plugin-react-refresh": "npm:^2.0.2"
     "@swc/core": "npm:^1.15.6"
@@ -12236,15 +12236,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@napi-rs/wasm-runtime@npm:1.2.7, @napi-rs/wasm-runtime@npm:^1.1.4, @napi-rs/wasm-runtime@npm:^1.1.5":
-  version: 1.2.7
-  resolution: "@napi-rs/wasm-runtime@npm:1.2.7"
+"@napi-rs/wasm-runtime@npm:1.3.1, @napi-rs/wasm-runtime@npm:^1.1.4, @napi-rs/wasm-runtime@npm:^1.1.5":
+  version: 1.3.1
+  resolution: "@napi-rs/wasm-runtime@npm:1.3.1"
   dependencies:
-    "@tybys/wasm-util": "npm:^0.10.3"
+    "@tybys/wasm-util": "npm:^0.11.0"
   peerDependencies:
-    "@emnapi/core": ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
-    "@emnapi/runtime": ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
-  checksum: 10/e95ccbdeaab96c5f7e6e11c6bb3deb4ed47a795188990f6a025488d8611b82aa2c6c24f3017a6c04747fa4a5975962ed59bb89a44540431a52dac770a8afc165
+    "@emnapi/core": ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6 || 2.0.0-rc.1
+    "@emnapi/runtime": ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6 || 2.0.0-rc.1
+  checksum: 10/ec8a8696ddb96a6c5559b2cce39ed65d25076aeeaf5caea7da6bac35bf01e13f9bba96f707648f6ca2e8b01b9635b52a7704fd83d50ce460c85d437f89be9d60
   languageName: node
   linkType: hard
 
@@ -16171,126 +16171,126 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rspack/binding-darwin-arm64@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-darwin-arm64@npm:2.3.7"
+"@rspack/binding-darwin-arm64@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-darwin-arm64@npm:2.4.0"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"@rspack/binding-darwin-x64@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-darwin-x64@npm:2.3.7"
+"@rspack/binding-darwin-x64@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-darwin-x64@npm:2.4.0"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"@rspack/binding-linux-arm64-gnu@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-linux-arm64-gnu@npm:2.3.7"
+"@rspack/binding-linux-arm64-gnu@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-linux-arm64-gnu@npm:2.4.0"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@rspack/binding-linux-arm64-musl@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-linux-arm64-musl@npm:2.3.7"
+"@rspack/binding-linux-arm64-musl@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-linux-arm64-musl@npm:2.4.0"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
-"@rspack/binding-linux-ppc64-gnu@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-linux-ppc64-gnu@npm:2.3.7"
+"@rspack/binding-linux-ppc64-gnu@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-linux-ppc64-gnu@npm:2.4.0"
   conditions: os=linux & cpu=ppc64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@rspack/binding-linux-riscv64-gnu@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-linux-riscv64-gnu@npm:2.3.7"
+"@rspack/binding-linux-riscv64-gnu@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-linux-riscv64-gnu@npm:2.4.0"
   conditions: os=linux & cpu=riscv64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@rspack/binding-linux-riscv64-musl@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-linux-riscv64-musl@npm:2.3.7"
+"@rspack/binding-linux-riscv64-musl@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-linux-riscv64-musl@npm:2.4.0"
   conditions: os=linux & cpu=riscv64 & libc=musl
   languageName: node
   linkType: hard
 
-"@rspack/binding-linux-s390x-gnu@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-linux-s390x-gnu@npm:2.3.7"
+"@rspack/binding-linux-s390x-gnu@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-linux-s390x-gnu@npm:2.4.0"
   conditions: os=linux & cpu=s390x & libc=glibc
   languageName: node
   linkType: hard
 
-"@rspack/binding-linux-x64-gnu@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-linux-x64-gnu@npm:2.3.7"
+"@rspack/binding-linux-x64-gnu@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-linux-x64-gnu@npm:2.4.0"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@rspack/binding-linux-x64-musl@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-linux-x64-musl@npm:2.3.7"
+"@rspack/binding-linux-x64-musl@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-linux-x64-musl@npm:2.4.0"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
-"@rspack/binding-wasm32-wasi@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-wasm32-wasi@npm:2.3.7"
+"@rspack/binding-wasm32-wasi@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-wasm32-wasi@npm:2.4.0"
   dependencies:
     "@emnapi/core": "npm:2.0.0-beta.3"
     "@emnapi/runtime": "npm:2.0.0-beta.3"
-    "@napi-rs/wasm-runtime": "npm:1.2.7"
+    "@napi-rs/wasm-runtime": "npm:1.3.1"
   conditions: cpu=wasm32
   languageName: node
   linkType: hard
 
-"@rspack/binding-win32-arm64-msvc@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-win32-arm64-msvc@npm:2.3.7"
+"@rspack/binding-win32-arm64-msvc@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-win32-arm64-msvc@npm:2.4.0"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
 
-"@rspack/binding-win32-ia32-msvc@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-win32-ia32-msvc@npm:2.3.7"
+"@rspack/binding-win32-ia32-msvc@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-win32-ia32-msvc@npm:2.4.0"
   conditions: os=win32 & cpu=ia32
   languageName: node
   linkType: hard
 
-"@rspack/binding-win32-x64-msvc@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding-win32-x64-msvc@npm:2.3.7"
+"@rspack/binding-win32-x64-msvc@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding-win32-x64-msvc@npm:2.4.0"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
 
-"@rspack/binding@npm:2.3.7":
-  version: 2.3.7
-  resolution: "@rspack/binding@npm:2.3.7"
+"@rspack/binding@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/binding@npm:2.4.0"
   dependencies:
-    "@rspack/binding-darwin-arm64": "npm:2.3.7"
-    "@rspack/binding-darwin-x64": "npm:2.3.7"
-    "@rspack/binding-linux-arm64-gnu": "npm:2.3.7"
-    "@rspack/binding-linux-arm64-musl": "npm:2.3.7"
-    "@rspack/binding-linux-ppc64-gnu": "npm:2.3.7"
-    "@rspack/binding-linux-riscv64-gnu": "npm:2.3.7"
-    "@rspack/binding-linux-riscv64-musl": "npm:2.3.7"
-    "@rspack/binding-linux-s390x-gnu": "npm:2.3.7"
-    "@rspack/binding-linux-x64-gnu": "npm:2.3.7"
-    "@rspack/binding-linux-x64-musl": "npm:2.3.7"
-    "@rspack/binding-wasm32-wasi": "npm:2.3.7"
-    "@rspack/binding-win32-arm64-msvc": "npm:2.3.7"
-    "@rspack/binding-win32-ia32-msvc": "npm:2.3.7"
-    "@rspack/binding-win32-x64-msvc": "npm:2.3.7"
+    "@rspack/binding-darwin-arm64": "npm:2.4.0"
+    "@rspack/binding-darwin-x64": "npm:2.4.0"
+    "@rspack/binding-linux-arm64-gnu": "npm:2.4.0"
+    "@rspack/binding-linux-arm64-musl": "npm:2.4.0"
+    "@rspack/binding-linux-ppc64-gnu": "npm:2.4.0"
+    "@rspack/binding-linux-riscv64-gnu": "npm:2.4.0"
+    "@rspack/binding-linux-riscv64-musl": "npm:2.4.0"
+    "@rspack/binding-linux-s390x-gnu": "npm:2.4.0"
+    "@rspack/binding-linux-x64-gnu": "npm:2.4.0"
+    "@rspack/binding-linux-x64-musl": "npm:2.4.0"
+    "@rspack/binding-wasm32-wasi": "npm:2.4.0"
+    "@rspack/binding-win32-arm64-msvc": "npm:2.4.0"
+    "@rspack/binding-win32-ia32-msvc": "npm:2.4.0"
+    "@rspack/binding-win32-x64-msvc": "npm:2.4.0"
   dependenciesMeta:
     "@rspack/binding-darwin-arm64":
       optional: true
@@ -16320,15 +16320,15 @@ __metadata:
       optional: true
     "@rspack/binding-win32-x64-msvc":
       optional: true
-  checksum: 10/168954fee2bbfe1584667f50868785255da1cbd5b9d9a3625329dbcdac2bb04c3717ac739519caec22a0c69c9c7a70a02858195dc28488b4d742e93290561743
+  checksum: 10/38417a9061f1390fb7067952d4020140914d31188fb8bc06f2e77f18ca6e9c6cafaaebad95a3ba517292acfb40736cd88118d1ec787f714cf2e9ed71f437d6d6
   languageName: node
   linkType: hard
 
-"@rspack/core@npm:^2.3.2":
-  version: 2.3.7
-  resolution: "@rspack/core@npm:2.3.7"
+"@rspack/core@npm:^2.3.2, @rspack/core@npm:^2.4.0":
+  version: 2.4.0
+  resolution: "@rspack/core@npm:2.4.0"
   dependencies:
-    "@rspack/binding": "npm:2.3.7"
+    "@rspack/binding": "npm:2.4.0"
   peerDependencies:
     "@module-federation/runtime-tools": ^0.24.1 || ^2.0.0
     "@swc/helpers": ^0.5.23
@@ -16337,7 +16337,7 @@ __metadata:
       optional: true
     "@swc/helpers":
       optional: true
-  checksum: 10/a488d2b2a35a3f8c1a2ff160110d447e441684c95c1739696c1a294b768d7c2488555b481962b2a410fc1b5439c07d5cafdc056d9e8a8cccc95c44cf2a1c82ed
+  checksum: 10/3339be0a3bbe386ce2eedc4924769c4ebeb2185cb50f9c2d0e97b3ce101bc990f58f71636e42153a286736c7e5d70457f2ee06bd4bcaef29825d704704501133
   languageName: node
   linkType: hard
 
@@ -18840,12 +18840,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tybys/wasm-util@npm:^0.10.3":
-  version: 0.10.4
-  resolution: "@tybys/wasm-util@npm:0.10.4"
-  dependencies:
-    tslib: "npm:^2.4.0"
-  checksum: 10/da910a0439afad49a6427e4d16fcd5a52199cb471e07c262e1dd5ed7664908e6f142f4dca1b09895c53f4ca4402663042d760f41c9fa7ff33f76c662739646df
+"@tybys/wasm-util@npm:^0.11.0":
+  version: 0.11.3
+  resolution: "@tybys/wasm-util@npm:0.11.3"
+  checksum: 10/bda5a98b69f0a7ad418d07036dbba0bd0183b883ec86f492d01f5b05a10d729512e681564d67e679ddacabb6e4bcb51ff463223b028d881457daad0d95b6b651
   languageName: node
   linkType: hard
 

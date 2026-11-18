@@ -405,6 +405,8 @@ export async function createConfig(
       chunkFilename: isDev
         ? '[name].chunk.js'
         : `static/[name].[contenthash:${STATIC_ASSET_HASH_LENGTH}].chunk.js`,
+      cssFilename: `static/[name].[contenthash:${STATIC_ASSET_HASH_LENGTH}].css`,
+      cssChunkFilename: `static/[name].[id].[contenthash:${STATIC_ASSET_HASH_LENGTH}].css`,
       ...(isDev
         ? {
             devtoolModuleFilenameTemplate: (info: any) =>

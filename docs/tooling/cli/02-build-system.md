@@ -19,7 +19,7 @@ is similar to for example
 tooling you get with
 [create-react-app](https://github.com/facebook/create-react-app). The Backstage
 build system relies heavily on existing open source tools from the JavaScript
-and TypeScript ecosystem, such as [Webpack](https://webpack.js.org/),
+and TypeScript ecosystem, such as [Rspack](https://rspack.rs/),
 [Rollup](https://rollupjs.org/), [Jest](https://jestjs.io/), and
 [ESLint](https://eslint.org/).
 
@@ -426,19 +426,20 @@ createDevApp({ features: [myPlugin] });
 
 For the legacy frontend system, the `@backstage/dev-utils` package provides equivalent helpers.
 
-The frontend development bundling is currently based on
-[Webpack](https://webpack.js.org/) and
-[Webpack Dev Server](https://webpack.js.org/configuration/dev-server/). The
-Webpack configuration itself varies very little between the frontend development
-and production bundling, so we'll dive more into the configuration in the
-production section below. The main differences are that `process.env.NODE_ENV`
-is set to `'development'`, minification is disabled, cheap source maps are used,
-and [React Refresh](https://github.com/pmmmwh/react-refresh-webpack-plugin#readme)
-is enabled.
+The frontend development bundling is based on [Rspack](https://rspack.rs/) and
+its [dev server](https://rspack.rs/config/dev-server). The Rspack configuration
+itself varies very little between the frontend development and production
+bundling, so we'll dive more into the configuration in the production section
+below. The main differences are that `process.env.NODE_ENV` is set to
+`'development'`, minification is disabled, cheap source maps are used, styles
+are injected from JavaScript instead of being written to separate files, and
+[React Refresh](https://github.com/rstackjs/rspack-plugin-react-refresh) is
+enabled.
 
-If you prefer to run type checking and linting as part of the Webpack process,
-you can enable usage of the
-[`ForkTsCheckerWebpackPlugin`](https://www.npmjs.com/package/fork-ts-checker-webpack-plugin)
+If you prefer to run type checking and linting as part of the Rspack process,
+you can enable
+[`ts-checker-rspack-plugin`](https://www.npmjs.com/package/ts-checker-rspack-plugin)
+and [`eslint-rspack-plugin`](https://www.npmjs.com/package/eslint-rspack-plugin)
 by passing the `--check` flag. Although as mentioned above, the recommended way
 to handle these checks during development is to use an editor that has built-in
 support for them instead.
@@ -453,7 +454,7 @@ build a production bundle of an individual plugin.
 The output of the bundling process is written to the `dist` folder in the package.
 
 Just like the development bundling, the production bundling is based on
-[Webpack](https://webpack.js.org/). It uses the
+[Rspack](https://rspack.rs/). It uses the
 [`HtmlWebpackPlugin`](https://webpack.js.org/plugins/html-webpack-plugin/) to
 generate the `index.html` entry point, and includes a default template that's
 included with the CLI. You can replace the bundled template by adding
@@ -462,14 +463,13 @@ constants, `publicPath` which is the public base path that the bundle is
 intended to be served at, as well as `config` which is your regular frontend
 scoped configuration from `@backstage/config`.
 
-The Webpack configuration also includes a custom plugin for resolving packages
-correctly from linked in packages, a few fallbacks for some
-Node.js modules like `'buffer'` and `'events'`, a plugin that writes the
-frontend configuration to the bundle as `process.env.APP_CONFIG`, and lastly minification handled by
-[esbuild](https://esbuild.github.io/) using the
-[`esbuild-loader`](https://npm.im/esbuild-loader). There are of course also a
-set of loaders configured, which you can read more about in the
-[loaders](#loaders) and [transpilation](#transpilation) sections.
+The Rspack configuration also includes a custom plugin for resolving packages
+correctly from linked in packages, a few fallbacks for some Node.js modules like
+`'buffer'` and `'events'`, a plugin that injects the frontend configuration into
+`index.html`, Rspack's built-in CSS support, and lastly minification of
+JavaScript with SWC and of CSS with Lightning CSS, both built into Rspack. There
+are of course also a set of loaders configured, which you can read more about in
+the [loaders](#loaders) and [transpilation](#transpilation) sections.
 
 During the build, the following constants are also set:
 
@@ -535,7 +535,7 @@ If you want to inspect the running Node.js process, the `--inspect` and
 ### Backend Production
 
 The backend production bundling uses a completely different setup than the other
-bundling options. Rather than using Webpack, the backend production bundling
+bundling options. Rather than using Rspack, the backend production bundling
 instead collects the backend packages and all of their local dependencies into a
 deployment archive. The archive is written to `dist/bundle.tar.gz`, and contains
 the packaged version of each of these packages. The layout of the packages in

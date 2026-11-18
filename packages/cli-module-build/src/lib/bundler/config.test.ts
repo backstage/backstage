@@ -124,6 +124,13 @@ describe('createConfig', () => {
     expect(remoteConfig.lazyCompilation).toBe(false);
   });
 
+  it('writes stylesheets next to the scripts, with a content hash', async () => {
+    const { output } = await createConfig(paths, createOptions());
+    const hash = `[contenthash:${STATIC_ASSET_HASH_LENGTH}]`;
+    expect(output?.cssFilename).toBe(`static/[name].${hash}.css`);
+    expect(output?.cssChunkFilename).toBe(`static/[name].[id].${hash}.css`);
+  });
+
   // WebPack resolves the filename of the module federation runtime's chunk
   // before the chunk has a content hash, which fails on a hashed name.
   it('leaves the hash out of WebPack remote filenames until it exists', async () => {
