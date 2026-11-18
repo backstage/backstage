@@ -4,6 +4,37 @@
 
 ```ts
 // @alpha
+export function analyzeGerritWebhookEvent(
+  eventType: string,
+  eventPayload: unknown,
+  options: AnalyzeGerritWebhookEventOptions,
+): Promise<AnalyzeGerritWebhookEventResult>;
+
+// @alpha
+export interface AnalyzeGerritWebhookEventOptions {
+  gitilesBaseUrl: string;
+}
+
+// @alpha
+export type AnalyzeGerritWebhookEventResult =
+  | {
+      result: 'unsupported-event';
+      event: string;
+    }
+  | {
+      result: 'ignored';
+      reason: string;
+    }
+  | {
+      result: 'aborted';
+      reason: string;
+    }
+  | {
+      result: 'ok';
+      events: import('@backstage/plugin-catalog-node/alpha').CatalogScmEvent[];
+    };
+
+// @alpha
 const _feature: import('@backstage/backend-plugin-api').BackendFeature;
 
 export default _feature;
