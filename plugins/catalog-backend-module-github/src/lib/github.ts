@@ -909,8 +909,9 @@ export const createGraphqlClient = (args: {
     | undefined;
   baseUrl: string;
   logger: LoggerService;
+  signal?: AbortSignal;
 }): typeof graphql => {
-  const { headers, baseUrl, logger } = args;
+  const { headers, baseUrl, logger, signal } = args;
   const ThrottledOctokit = Octokit.plugin(throttling, retry);
   const octokit = new ThrottledOctokit({
     throttle: {
@@ -948,6 +949,7 @@ export const createGraphqlClient = (args: {
   const client = octokit.graphql.defaults({
     headers,
     baseUrl,
+    ...(signal && { request: { signal } }),
   });
 
   return client;
