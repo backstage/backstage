@@ -33,15 +33,25 @@ import { ResponseError } from '@backstage/errors';
  */
 export class BitbucketServerClient {
   private readonly config: BitbucketServerIntegrationConfig;
+  private readonly signal?: AbortSignal;
 
   static fromConfig(options: {
     config: BitbucketServerIntegrationConfig;
+    signal?: AbortSignal;
   }): BitbucketServerClient {
     return new BitbucketServerClient(options);
   }
 
-  constructor(options: { config: BitbucketServerIntegrationConfig }) {
+  /**
+   * @param options - The integration config, and an optional signal that
+   * aborts the requests made by this client.
+   */
+  constructor(options: {
+    config: BitbucketServerIntegrationConfig;
+    signal?: AbortSignal;
+  }) {
     this.config = options.config;
+    this.signal = options.signal;
   }
 
   async listProjects(options: {
@@ -75,7 +85,7 @@ export class BitbucketServerClient {
       : options.path;
     return fetch(
       `${this.config.apiBaseUrl}/projects/${options.projectKey}/repos/${options.repo}/raw/${normalizedPath}`,
-      getBitbucketServerRequestOptions(this.config),
+      this.requestOptions(),
     );
   }
 
@@ -84,10 +94,7 @@ export class BitbucketServerClient {
     repo: string;
   }): Promise<BitbucketServerRepository> {
     const request = `${this.config.apiBaseUrl}/projects/${options.projectKey}/repos/${options.repo}`;
-    const response = await fetch(
-      request,
-      getBitbucketServerRequestOptions(this.config),
-    );
+    const response = await fetch(request, this.requestOptions());
     if (response.ok) {
       return response.json();
     }
@@ -104,10 +111,7 @@ export class BitbucketServerClient {
     repo: string;
   }): Promise<BitbucketServerDefaultBranch> {
     const request = `${this.config.apiBaseUrl}/projects/${options.projectKey}/repos/${options.repo}/default-branch`;
-    const response = await fetch(
-      request,
-      getBitbucketServerRequestOptions(this.config),
-    );
+    const response = await fetch(request, this.requestOptions());
     if (response.ok) {
       return response.json();
     }
@@ -126,6 +130,13 @@ export class BitbucketServerClient {
 
     return {
       path: `${base.protocol}//${base.host}/projects/${options.projectKey}/repos/${options.repo}${options.path}`,
+    };
+  }
+
+  private requestOptions(): RequestInit {
+    return {
+      ...getBitbucketServerRequestOptions(this.config),
+      signal: this.signal,
     };
   }
 
@@ -153,16 +164,14 @@ export class BitbucketServerClient {
   }
 
   private async request(req: Request): Promise<Response> {
-    return fetch(req, getBitbucketServerRequestOptions(this.config)).then(
-      (response: Response) => {
-        if (!response.ok) {
-          throw new Error(
-            `Unexpected response for ${req.method} ${req.url}. Expected 200 but got ${response.status} - ${response.statusText}`,
-          );
-        }
-        return response;
-      },
-    );
+    return fetch(req, this.requestOptions()).then((response: Response) => {
+      if (!response.ok) {
+        throw new Error(
+          `Unexpected response for ${req.method} ${req.url}. Expected 200 but got ${response.status} - ${response.statusText}`,
+        );
+      }
+      return response;
+    });
   }
 }
 
