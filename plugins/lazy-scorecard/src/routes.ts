@@ -15,8 +15,10 @@
  */
 import { createRouteRef } from '@backstage/frontend-plugin-api';
 
-export const rootRouteRef = createRouteRef();
+export const rootRouteRef = createRouteRef({ id: 'page:lazy-scorecard' });
 
-export const overviewRouteRef = createRouteRef();
+export const overviewRouteRef = createRouteRef({
+  id: 'sub-page:lazy-scorecard/overview',
+});
 
-export const checksRouteRef = createRouteRef();
+export const checksRouteRef = createRouteRef({ id: 'sub-page:lazy-scorecard/checks' });
