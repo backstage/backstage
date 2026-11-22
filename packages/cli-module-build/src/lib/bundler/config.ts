@@ -155,6 +155,13 @@ export async function createConfig(
     const ESLintPlugin = webpack
       ? (require('eslint-webpack-plugin') as typeof import('eslint-webpack-plugin'))
       : ESLintRspackPlugin;
+    // The ESLint 8 type definitions don't include `loadESLint` and `configType`
+    const { loadESLint } = require('eslint') as {
+      loadESLint(options: {
+        cwd: string;
+      }): Promise<{ configType: 'flat' | 'eslintrc' }>;
+    };
+    const { configType } = await loadESLint({ cwd: paths.targetPath });
     plugins.push(
       new TsCheckerPlugin({
         typescript: { configFile: paths.targetTsConfig, memoryLimit: 8192 },
@@ -163,6 +170,11 @@ export async function createConfig(
         cache: false, // Cache seems broken
         context: paths.targetPath,
         files: ['**/*.(ts|tsx|mts|cts|js|jsx|mjs|cjs)'],
+        ...(configType === 'flat' && {
+          configType,
+          // ESLint 8 only exports the flat config implementation from here
+          eslintPath: require.resolve('eslint/use-at-your-own-risk'),
+        }),
       }),
     );
   }

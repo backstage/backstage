@@ -16,6 +16,8 @@
 
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import { ConfigReader } from '@backstage/config';
+import ESLintRspackPlugin from 'eslint-rspack-plugin';
+import ESLintWebpackPlugin from 'eslint-webpack-plugin';
 import webpack from 'webpack';
 import { createConfig } from './config';
 import { BundlingPaths } from './paths';
@@ -207,5 +209,35 @@ describe('createConfig', () => {
 
     expect(await pluginNames({})).toContain('ReactRefreshRspackPlugin');
     expect(await pluginNames({ webpack })).toContain('ReactRefreshPlugin');
+  });
+
+  it('lints with the config format that the package uses', async () => {
+    mockDir.setContent({ 'package.json': '{}' });
+    const appPaths = { ...paths, targetPath: mockDir.path };
+
+    async function getESLintOptions(options: Partial<BundlingOptions>) {
+      const { plugins } = await createConfig(
+        appPaths,
+        createOptions({ checksEnabled: true, ...options }),
+      );
+      const plugin = plugins?.find(
+        p =>
+          p instanceof ESLintRspackPlugin || p instanceof ESLintWebpackPlugin,
+      ) as ESLintRspackPlugin | ESLintWebpackPlugin;
+      return plugin.options;
+    }
+
+    expect(await getESLintOptions({})).not.toHaveProperty('configType');
+    expect(await getESLintOptions({ webpack })).not.toHaveProperty(
+      'configType',
+    );
+
+    mockDir.addContent({ 'eslint.config.js': 'module.exports = [];' });
+    const flatOptions = {
+      configType: 'flat',
+      eslintPath: require.resolve('eslint/use-at-your-own-risk'),
+    };
+    expect(await getESLintOptions({})).toMatchObject(flatOptions);
+    expect(await getESLintOptions({ webpack })).toMatchObject(flatOptions);
   });
 });
