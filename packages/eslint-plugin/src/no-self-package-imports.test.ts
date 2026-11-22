@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-import { RuleTester } from 'eslint';
 import path from 'node:path';
 import rule from '../rules/no-self-package-imports';
+import { RuleTester } from './__testUtils__/ruleTester';
 
 const RULE = 'no-self-package-imports';
 const FIXTURE = path.resolve(__dirname, '__fixtures__/monorepo');
@@ -39,8 +39,8 @@ afterAll(() => {
 process.chdir(FIXTURE);
 
 const ruleTester = new RuleTester({
-  parser: require.resolve('@typescript-eslint/parser'),
-  parserOptions: {
+  languageOptions: {
+    parser: require('@typescript-eslint/parser'),
     sourceType: 'module',
     ecmaVersion: 2021,
   },
