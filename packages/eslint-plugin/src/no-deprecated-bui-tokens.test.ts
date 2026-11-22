@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-import { RuleTester } from 'eslint';
 import rule from '../rules/no-deprecated-bui-tokens';
+import { RuleTester } from './__testUtils__/ruleTester';
 
 const ruleTester = new RuleTester({
-  parserOptions: {
+  languageOptions: {
     sourceType: 'module',
     ecmaVersion: 2021,
   },
@@ -235,19 +235,15 @@ ruleTester.run('no-deprecated-bui-tokens', rule, {
     // Inline style usage patterns (JSX)
     {
       code: `const el = <div style={{ background: 'var(--bui-bg-danger)' }} />`,
-      parserOptions: {
-        sourceType: 'module',
-        ecmaVersion: 2021,
-        ecmaFeatures: { jsx: true },
+      languageOptions: {
+        parserOptions: { ecmaFeatures: { jsx: true } },
       },
       errors: [{ messageId: 'deprecated', data: { token: '--bui-bg-danger' } }],
     },
     {
       code: `const el = <div style={{ color: 'var(--bui-fg-success)' }} />`,
-      parserOptions: {
-        sourceType: 'module',
-        ecmaVersion: 2021,
-        ecmaFeatures: { jsx: true },
+      languageOptions: {
+        parserOptions: { ecmaFeatures: { jsx: true } },
       },
       errors: [
         { messageId: 'deprecated', data: { token: '--bui-fg-success' } },

@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-import { Linter, RuleTester } from 'eslint';
+import { Linter } from 'eslint';
 import fs from 'node:fs';
 import { join as joinPath } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import rule from '../rules/no-undeclared-imports';
+import { RuleTester } from './__testUtils__/ruleTester';
 
 jest.mock('child_process', () => ({
   execFileSync: jest.fn(),
@@ -70,7 +71,7 @@ afterAll(() => {
 process.chdir(FIXTURE);
 
 const ruleTester = new RuleTester({
-  parserOptions: {
+  languageOptions: {
     sourceType: 'module',
     ecmaVersion: 2021,
   },
@@ -346,17 +347,20 @@ ruleTester.run(RULE, rule, {
 });
 
 describe('fixer package manager', () => {
-  const config: Linter.Config = {
-    parserOptions: { sourceType: 'module', ecmaVersion: 2021 },
-    rules: { [RULE]: 'error' },
-  };
+  const config: Linter.FlatConfig[] = [
+    {
+      files: ['**/*.ts'],
+      languageOptions: { sourceType: 'module', ecmaVersion: 2021 },
+      plugins: { test: { rules: { [RULE]: rule } } },
+      rules: { [`test/${RULE}`]: 'error' },
+    },
+  ];
   const barDir = joinPath(FIXTURE, 'packages/bar');
   const barFile = joinPath(barDir, 'src/index.ts');
   const execOptions = { cwd: barDir, stdio: 'inherit' };
 
   function lint(code: string) {
-    const linter = new Linter();
-    linter.defineRule(RULE, rule);
+    const linter = new Linter({ configType: 'flat' });
     return linter.verify(code, config, { filename: barFile });
   }
 
@@ -393,8 +397,7 @@ describe('fixer package manager', () => {
     const aDir = joinPath(pnpmFixture, 'packages/a');
     process.chdir(pnpmFixture);
     try {
-      const linter = new Linter();
-      linter.defineRule(RULE, rule);
+      const linter = new Linter({ configType: 'flat' });
       const lintA = (code: string) =>
         linter.verify(code, config, {
           filename: joinPath(aDir, 'src/index.ts'),
@@ -430,8 +433,7 @@ describe('fixer package manager', () => {
     const aDir = joinPath(pnpmFixture, 'packages/a');
     process.chdir(pnpmFixture);
     try {
-      const linter = new Linter();
-      linter.defineRule(RULE, rule);
+      const linter = new Linter({ configType: 'flat' });
       const lintA = (code: string) =>
         linter.verify(code, config, {
           filename: joinPath(aDir, 'src/index.ts'),
@@ -464,8 +466,7 @@ describe('fixer package manager', () => {
     const aDir = joinPath(installationDir, 'packages/a');
     process.chdir(installationDir);
     try {
-      const linter = new Linter();
-      linter.defineRule(RULE, rule);
+      const linter = new Linter({ configType: 'flat' });
       const lintA = (code: string) =>
         linter.verify(code, config, {
           filename: joinPath(aDir, 'src/index.ts'),
