@@ -2236,7 +2236,7 @@ __metadata:
     embedded-postgres: "npm:18.3.0-beta.17"
     esbuild: "npm:^0.28.1"
     esbuild-loader: "npm:^4.0.0"
-    eslint: "npm:^8.6.0"
+    eslint: "npm:^8.57.1"
     eslint-rspack-plugin: "npm:^4.2.1"
     eslint-webpack-plugin: "npm:^4.2.0"
     fork-ts-checker-webpack-plugin: "npm:^9.0.0"
@@ -2330,6 +2330,7 @@ __metadata:
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@backstage/eslint-plugin": "workspace:^"
+    "@types/eslint": "npm:^8.56.10"
     "@typescript-eslint/eslint-plugin": "npm:^8.17.0"
     "@typescript-eslint/parser": "npm:^8.16.0"
     chalk: "npm:^4.0.0"
@@ -2403,6 +2404,7 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
+    "@types/eslint": "npm:^8.56.10"
     "@types/fs-extra": "npm:^11.0.0"
     "@typescript-eslint/eslint-plugin": "npm:^8.17.0"
     "@typescript-eslint/parser": "npm:^8.16.0"
@@ -27414,7 +27416,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint@npm:^8.57.1, eslint@npm:^8.6.0":
+"eslint@npm:^8.57.1":
   version: 8.57.1
   resolution: "eslint@npm:8.57.1"
   dependencies:
