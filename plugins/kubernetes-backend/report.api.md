@@ -142,7 +142,7 @@ export class KubernetesProxy {
   constructor(options: KubernetesProxyOptions);
   createRequestHandler(
     options: KubernetesProxyCreateRequestHandlerOptions,
-  ): import('http-proxy-middleware').RequestHandler;
+  ): import('express').RequestHandler;
 }
 
 // @public

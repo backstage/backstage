@@ -28,7 +28,7 @@ import {
 } from '@backstage/plugin-kubernetes-common';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import type { Cluster } from '@kubernetes/client-node';
-import { createProxyMiddleware, RequestHandler } from 'http-proxy-middleware';
+import { createProxyMiddleware } from 'http-proxy-middleware';
 import fs from 'node:fs';
 
 import {
@@ -38,12 +38,14 @@ import {
 } from '@backstage/plugin-kubernetes-node';
 
 import {
+  ProxyMiddleware,
   ProxyMiddlewareCache,
   resolveProxyMiddlewareCacheOptions,
 } from './ProxyMiddlewareCache';
 
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { IncomingHttpHeaders } from 'node:http';
+import { format } from 'node:util';
 import {
   AuditorService,
   DiscoveryService,
@@ -52,6 +54,12 @@ import {
   PermissionsService,
 } from '@backstage/backend-plugin-api';
 import { ProxyAuditSession } from './ProxyAuditSession';
+
+// Query strings can contain secrets, such as the command of an exec request, so
+// they are left out of the logs
+function formatLogMessage(...args: unknown[]): string {
+  return format(...args).replace(/\?\S+/g, '');
+}
 
 const PROXY_PREPARED_TARGET = Symbol('kubernetesProxyPreparedTarget');
 
@@ -284,12 +292,24 @@ export class KubernetesProxy {
     }
 
     const requestPath = req.originalUrl || req.url || '';
-    const rewrittenPath = requestPath.replace(
-      new RegExp(
-        `^${(req.baseUrl || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
-      ),
-      url.pathname || '',
-    );
+    const [path, ...query] = requestPath
+      .replace(
+        new RegExp(
+          `^${(req.baseUrl || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
+        ),
+        url.pathname || '',
+      )
+      .split('?');
+    // Collapse repeated slashes, such as the ones from joining a cluster URL
+    // that ends with a slash, except after the first "http:" and "https:",
+    // like earlier versions of http-proxy-middleware did
+    const rewrittenPath = [
+      path
+        .replace(/\/+/g, '/')
+        .replace('http:/', 'http://')
+        .replace('https:/', 'https://'),
+      ...query,
+    ].join('?');
 
     return { proxyTarget: target, rewrittenPath, cluster };
   }
@@ -300,18 +320,21 @@ export class KubernetesProxy {
   // per-request via the PROXY_PREPARED_TARGET symbol stashed on each req by
   // prepareProxyTarget. Entries are refreshed after a TTL or when cluster details
   // change.
-  private getOrCreateMiddleware(cluster: ClusterDetails): RequestHandler {
+  private getOrCreateMiddleware(cluster: ClusterDetails): ProxyMiddleware {
     let middleware = this.middlewareCache.get(cluster);
     if (!middleware) {
       const logger = this.logger.child({ cluster: cluster.name });
-      middleware = createProxyMiddleware({
-        logProvider: () => ({
-          log: logger.info.bind(logger),
-          debug: logger.debug.bind(logger),
-          info: logger.info.bind(logger),
-          warn: logger.warn.bind(logger),
-          error: logger.error.bind(logger),
-        }),
+      middleware = createProxyMiddleware<Request, Response>({
+        // http-proxy-middleware logs each proxied request at the info level
+        logger: {
+          info: (...args: unknown[]) => logger.debug(formatLogMessage(...args)),
+          warn: (...args: unknown[]) => logger.warn(formatLogMessage(...args)),
+          error: (...args: unknown[]) =>
+            logger.error(formatLogMessage(...args)),
+        },
+        // Do not keep connections to the cluster alive, like earlier versions
+        // of http-proxy-middleware
+        agent: false,
         // ws must be false to prevent http-proxy-middleware from auto-subscribing
         // to the server's 'upgrade' event, which would bypass Express routing and
         // skip audit event creation for WebSocket requests.
@@ -324,28 +347,35 @@ export class KubernetesProxy {
         pathRewrite: (_path, req) => {
           return (req as any)[PROXY_PREPARED_TARGET]?.rewrittenPath ?? _path;
         },
-        onError: (error, req, res) => {
-          const wrappedError = new ForwardedError(
-            `Cluster '${cluster.name}' request error`,
-            error,
-          );
+        on: {
+          error: (error, req, res) => {
+            const wrappedError = new ForwardedError(
+              `Cluster '${cluster.name}' request error`,
+              error,
+            );
 
-          logger.error('Kubernetes proxy error', wrappedError);
+            logger.error('Kubernetes proxy error', wrappedError);
 
-          if (typeof (res as { status?: unknown }).status !== 'function') {
-            return;
-          }
+            // The connection to the cluster can also break after the response
+            // has started, for example while following logs
+            if (
+              typeof (res as { status?: unknown }).status !== 'function' ||
+              (res as Response).headersSent
+            ) {
+              return;
+            }
 
-          const body: ErrorResponseBody = {
-            error: serializeError(wrappedError, {
-              includeStack: process.env.NODE_ENV === 'development',
-            }),
-            request: { method: req.method, url: req.originalUrl },
-            response: { statusCode: 500 },
-          };
-          res.status(500).json(body);
+            const body: ErrorResponseBody = {
+              error: serializeError(wrappedError, {
+                includeStack: process.env.NODE_ENV === 'development',
+              }),
+              request: { method: req.method, url: req.originalUrl },
+              response: { statusCode: 500 },
+            };
+            (res as Response).status(500).json(body);
+          },
+          proxyReqWs: ProxyAuditSession.handleWebSocketProxyReq,
         },
-        onProxyReqWs: ProxyAuditSession.handleWebSocketProxyReq,
       });
       this.middlewareCache.set(cluster, middleware);
     }
@@ -362,7 +392,7 @@ export class KubernetesProxy {
     req: Request,
     res: Response,
     next: NextFunction,
-    middleware: RequestHandler,
+    middleware: ProxyMiddleware,
     auditSession: ProxyAuditSession,
     onSocketClose: () => void,
   ): boolean {
@@ -377,7 +407,7 @@ export class KubernetesProxy {
       auditSession.prepareForWebSocketUpgrade(req, onSocketClose);
 
       try {
-        middleware.upgrade!(req, req.socket, undefined);
+        middleware.upgrade(req, req.socket, Buffer.alloc(0));
       } catch (error) {
         req.socket.removeListener('close', onSocketClose);
         auditSession.finalize(

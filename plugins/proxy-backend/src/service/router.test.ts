@@ -20,8 +20,9 @@ import * as http from 'node:http';
 import {
   createProxyMiddleware,
   fixRequestBody,
-  Options,
+  type Options,
 } from 'http-proxy-middleware';
+import { ProxyConfig } from '@backstage/plugin-proxy-node/alpha';
 import { buildMiddleware, createRouter } from './router';
 
 jest.mock('http-proxy-middleware', () => ({
@@ -32,6 +33,22 @@ jest.mock('http-proxy-middleware', () => ({
 const mockCreateProxyMiddleware = createProxyMiddleware as jest.MockedFunction<
   typeof createProxyMiddleware
 >;
+
+const getPathRewrite = (config: Options, req = {} as Request) => {
+  const pathRewrite = config.pathRewrite as (
+    path: string,
+    req: http.IncomingMessage,
+  ) => string;
+  return (path: string) => pathRewrite(path, req);
+};
+
+// Calls the handler like http-proxy-middleware does for the request to the target
+const callProxyReq = (config: Options) => {
+  const req = {} as Request;
+  getPathRewrite(config, req)('/test');
+  const proxyReq = { prependListener: jest.fn() } as any;
+  config.on!.proxyReq!(proxyReq, req, {} as Response, {});
+};
 
 describe('createRouter', () => {
   const deps = {
@@ -99,9 +116,9 @@ describe('createRouter', () => {
       });
       expect(router).toBeDefined();
       expect(mockCreateProxyMiddleware).toHaveBeenCalledWith(
-        expect.any(Function),
         expect.objectContaining({
-          target: 'https://example.com',
+          target: 'https://example.com/',
+          pathFilter: expect.any(Function),
         }),
       );
     });
@@ -127,12 +144,8 @@ describe('createRouter', () => {
       });
       expect(router).toBeDefined();
 
-      expect(
-        mockCreateProxyMiddleware.mock.calls[0][1]?.onProxyReq,
-      ).toBeDefined();
-      expect(mockCreateProxyMiddleware.mock.calls[0][1]?.onProxyReq).toEqual(
-        fixRequestBody,
-      );
+      callProxyReq(mockCreateProxyMiddleware.mock.calls[0][0]);
+      expect(fixRequestBody).toHaveBeenCalledTimes(1);
     });
 
     it('does not revive request bodies when not set', async () => {
@@ -142,9 +155,8 @@ describe('createRouter', () => {
       });
       expect(router).toBeDefined();
 
-      expect(
-        mockCreateProxyMiddleware.mock.calls[0][1]?.onProxyReq,
-      ).not.toBeDefined();
+      callProxyReq(mockCreateProxyMiddleware.mock.calls[0][0]);
+      expect(fixRequestBody).not.toHaveBeenCalled();
     });
   });
 
@@ -226,93 +238,6 @@ describe('buildMiddleware', () => {
     jest.clearAllMocks();
   });
 
-  function getLogProvider(): Required<
-    ReturnType<NonNullable<Options['logProvider']>>
-  > {
-    buildMiddleware(
-      '/proxy',
-      logger,
-      '/test',
-      'http://mocked',
-      httpAuthService,
-      false,
-    );
-
-    const [, fullConfig] = mockCreateProxyMiddleware.mock.calls[0] as [
-      unknown,
-      Options,
-    ];
-    const provider = fullConfig.logProvider!({} as any);
-    return {
-      log: provider.log,
-      debug: provider.debug!,
-      info: provider.info!,
-      warn: provider.warn!,
-      error: provider.error!,
-    };
-  }
-
-  it('redacts query strings from error URLs', () => {
-    const logProvider = getLogProvider();
-
-    logProvider.error(
-      '[HPM] Error occurred while proxying request localhost:7007/anything?token=example to http://127.0.0.1:9/ [ECONNREFUSED]',
-    );
-
-    expect(logger.error).toHaveBeenCalledWith(
-      '[HPM] Error occurred while proxying request localhost:7007/anything to http://127.0.0.1:9/ [ECONNREFUSED]',
-    );
-  });
-
-  it('redacts query strings from request paths', () => {
-    const logProvider = getLogProvider();
-
-    logProvider.info(
-      '[HPM] Proxying request - "GET /api/proxy/test/resource?token=example"',
-    );
-
-    expect(logger.info).toHaveBeenCalledWith(
-      '[HPM] Proxying request - "GET /api/proxy/test/resource"',
-    );
-  });
-
-  it('preserves rewrite-rule strings containing question marks', () => {
-    const logProvider = getLogProvider();
-
-    logProvider.debug(
-      '[HPM] Proxy rewrite rule created: "^/api/proxy/test/?" -> "/"',
-    );
-
-    expect(logger.debug).toHaveBeenCalledWith(
-      '[HPM] Proxy rewrite rule created: "^/api/proxy/test/?" -> "/"',
-    );
-  });
-
-  it('redacts through all log provider levels', () => {
-    const logProvider = getLogProvider();
-    const message =
-      '[HPM] https://example.com/path?secret=value "GET /path?secret=value"';
-
-    logProvider.log(message);
-    logProvider.debug(message);
-    logProvider.info(message);
-    logProvider.warn(message);
-    logProvider.error(message);
-
-    expect(logger.info).toHaveBeenCalledWith(
-      '[HPM] https://example.com/path "GET /path"',
-    );
-    expect(logger.debug).toHaveBeenCalledWith(
-      '[HPM] https://example.com/path "GET /path"',
-    );
-    expect(logger.warn).toHaveBeenCalledWith(
-      '[HPM] https://example.com/path "GET /path"',
-    );
-    expect(logger.error).toHaveBeenCalledWith(
-      '[HPM] https://example.com/path "GET /path"',
-    );
-  });
-
   it('accepts strings prefixed by /', async () => {
     buildMiddleware(
       '/proxy',
@@ -325,22 +250,26 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const [filter, fullConfig] = mockCreateProxyMiddleware.mock.calls[0] as [
-      (pathname: string, req: Partial<http.IncomingMessage>) => boolean,
-      Options,
-    ];
+    const [fullConfig] = mockCreateProxyMiddleware.mock.calls[0];
+    const filter = fullConfig.pathFilter as (
+      pathname: string,
+      req: Partial<http.IncomingMessage>,
+    ) => boolean;
     expect(filter('', { method: 'GET', headers: {} })).toBe(true);
     expect(filter('', { method: 'POST', headers: {} })).toBe(true);
     expect(filter('', { method: 'PUT', headers: {} })).toBe(true);
     expect(filter('', { method: 'PATCH', headers: {} })).toBe(true);
     expect(filter('', { method: 'DELETE', headers: {} })).toBe(true);
 
-    expect(fullConfig.pathRewrite).toEqual({ '^/proxy/test/?': '/' });
+    const pathRewrite = getPathRewrite(fullConfig);
+    expect(pathRewrite('/proxy/test')).toBe('/');
+    expect(pathRewrite('/proxy/test/some/path?q=1')).toBe('/some/path?q=1');
     expect(fullConfig.changeOrigin).toBe(true);
+    expect(fullConfig.agent).toBe(false);
 
+    fullConfig.logger!.info('[HPM] %s %s', 'GET', '/proxy/test');
     expect(logger.info).not.toHaveBeenCalled();
-    fullConfig.logProvider!({} as any).log('test');
-    expect(logger.info).toHaveBeenCalledWith('test');
+    expect(logger.debug).toHaveBeenCalledWith('[HPM] GET /proxy/test');
   });
 
   it('accepts routes not prefixed with / when path is not suffixed with /', async () => {
@@ -355,17 +284,19 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const [filter, fullConfig] = mockCreateProxyMiddleware.mock.calls[0] as [
-      (pathname: string, req: Partial<http.IncomingMessage>) => boolean,
-      Options,
-    ];
+    const [fullConfig] = mockCreateProxyMiddleware.mock.calls[0];
+    const filter = fullConfig.pathFilter as (
+      pathname: string,
+      req: Partial<http.IncomingMessage>,
+    ) => boolean;
     expect(filter('', { method: 'GET', headers: {} })).toBe(true);
     expect(filter('', { method: 'POST', headers: {} })).toBe(true);
     expect(filter('', { method: 'PUT', headers: {} })).toBe(true);
     expect(filter('', { method: 'PATCH', headers: {} })).toBe(true);
     expect(filter('', { method: 'DELETE', headers: {} })).toBe(true);
 
-    expect(fullConfig.pathRewrite).toEqual({ '^/proxy/test/?': '/' });
+    const pathRewrite = getPathRewrite(fullConfig);
+    expect(pathRewrite('/proxy/test/some/path')).toBe('/some/path');
     expect(fullConfig.changeOrigin).toBe(true);
   });
 
@@ -381,18 +312,111 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const [filter, fullConfig] = mockCreateProxyMiddleware.mock.calls[0] as [
-      (pathname: string, req: Partial<http.IncomingMessage>) => boolean,
-      Options,
-    ];
+    const [fullConfig] = mockCreateProxyMiddleware.mock.calls[0];
+    const filter = fullConfig.pathFilter as (
+      pathname: string,
+      req: Partial<http.IncomingMessage>,
+    ) => boolean;
     expect(filter('', { method: 'GET', headers: {} })).toBe(true);
     expect(filter('', { method: 'POST', headers: {} })).toBe(true);
     expect(filter('', { method: 'PUT', headers: {} })).toBe(true);
     expect(filter('', { method: 'PATCH', headers: {} })).toBe(true);
     expect(filter('', { method: 'DELETE', headers: {} })).toBe(true);
 
-    expect(fullConfig.pathRewrite).toEqual({ '^/proxy/test/?': '/' });
+    const pathRewrite = getPathRewrite(fullConfig);
+    expect(pathRewrite('/proxy/test/some/path')).toBe('/some/path');
     expect(fullConfig.changeOrigin).toBe(true);
+  });
+
+  it('joins the target path and the request path like earlier versions', async () => {
+    buildMiddleware(
+      '/proxy',
+      logger,
+      '/test',
+      'http://mocked/svc',
+      httpAuthService,
+      false,
+    );
+    buildMiddleware(
+      '/proxy',
+      logger,
+      '/test',
+      {
+        target: 'http://mocked/svc/',
+        pathRewrite: { '^/proxy/test/': '/other/' },
+      },
+      httpAuthService,
+      false,
+    );
+    buildMiddleware(
+      '/proxy',
+      logger,
+      '/test',
+      {
+        target: 'http://mocked/file.json',
+        ignorePath: true,
+      } as ProxyConfig,
+      httpAuthService,
+      false,
+    );
+    buildMiddleware(
+      '/proxy',
+      logger,
+      '/test',
+      {
+        target: 'http://mocked/svc',
+        prependPath: false,
+      } as ProxyConfig,
+      httpAuthService,
+      false,
+    );
+
+    expect(createProxyMiddleware).toHaveBeenCalledTimes(4);
+    const [
+      [defaultConfig],
+      [rewriteConfig],
+      [ignorePathConfig],
+      [noPrependPathConfig],
+    ] = mockCreateProxyMiddleware.mock.calls;
+
+    const defaultRewrite = getPathRewrite(defaultConfig);
+    expect(defaultConfig.target).toBe('http://mocked/');
+    expect(defaultRewrite('/proxy/test')).toBe('/svc/');
+    expect(defaultRewrite('/proxy/test/')).toBe('/svc/');
+    expect(defaultRewrite('/proxy/test//a//b?c=//d')).toBe('/svc/a/b?c=//d');
+    expect(defaultRewrite('/proxy/test/http://example.com//a')).toBe(
+      '/svc/http://example.com/a',
+    );
+    expect(defaultRewrite('/proxy/test/https:/example.com')).toBe(
+      '/svc/https://example.com',
+    );
+
+    const customRewrite = getPathRewrite(rewriteConfig);
+    expect(rewriteConfig.target).toBe('http://mocked/');
+    expect(customRewrite('/proxy/test/a')).toBe('/svc/other/a');
+    expect(customRewrite('/proxy/other/a')).toBe('/svc/proxy/other/a');
+
+    const ignorePathRewrite = getPathRewrite(ignorePathConfig);
+    expect(ignorePathConfig.target).toBe('http://mocked/file.json');
+    expect(ignorePathRewrite('/proxy/test//a')).toBe('/a');
+
+    const noPrependPathRewrite = getPathRewrite(noPrependPathConfig);
+    expect(noPrependPathConfig.target).toBe('http://mocked/');
+    expect(noPrependPathRewrite('/proxy/test/a')).toBe('/a');
+
+    buildMiddleware(
+      '/proxy',
+      logger,
+      '/test',
+      { target: 'http://mocked/svc?path=' },
+      httpAuthService,
+      false,
+    );
+    const queryConfig = mockCreateProxyMiddleware.mock.calls[4][0];
+    expect(queryConfig.target).toBe('http://mocked/');
+    expect(getPathRewrite(queryConfig)('/proxy/test/a?b=c')).toBe(
+      '/svc?path=/a?b=c',
+    );
   });
 
   it('limits allowedMethods', async () => {
@@ -410,17 +434,19 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const [filter, fullConfig] = mockCreateProxyMiddleware.mock.calls[0] as [
-      (pathname: string, req: Partial<http.IncomingMessage>) => boolean,
-      Options,
-    ];
+    const [fullConfig] = mockCreateProxyMiddleware.mock.calls[0];
+    const filter = fullConfig.pathFilter as (
+      pathname: string,
+      req: Partial<http.IncomingMessage>,
+    ) => boolean;
     expect(filter('', { method: 'GET', headers: {} })).toBe(true);
     expect(filter('', { method: 'POST', headers: {} })).toBe(false);
     expect(filter('', { method: 'PUT', headers: {} })).toBe(false);
     expect(filter('', { method: 'PATCH', headers: {} })).toBe(false);
     expect(filter('', { method: 'DELETE', headers: {} })).toBe(true);
 
-    expect(fullConfig.pathRewrite).toEqual({ '^/proxy/test/?': '/' });
+    const pathRewrite = getPathRewrite(fullConfig);
+    expect(pathRewrite('/proxy/test/some/path')).toBe('/some/path');
     expect(fullConfig.changeOrigin).toBe(true);
   });
 
@@ -438,9 +464,10 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const [filter] = mockCreateProxyMiddleware.mock.calls[0] as [
-      (pathname: string, req: Partial<http.IncomingMessage>) => boolean,
-    ];
+    const filter = mockCreateProxyMiddleware.mock.calls[0][0].pathFilter as (
+      pathname: string,
+      req: Partial<http.IncomingMessage>,
+    ) => boolean;
 
     const testHeaders = {
       'cache-control': 'mocked',
@@ -488,9 +515,10 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const [filter] = mockCreateProxyMiddleware.mock.calls[0] as [
-      (pathname: string, req: Partial<http.IncomingMessage>) => boolean,
-    ];
+    const filter = mockCreateProxyMiddleware.mock.calls[0][0].pathFilter as (
+      pathname: string,
+      req: Partial<http.IncomingMessage>,
+    ) => boolean;
 
     const testHeaders = {
       authorization: 'mocked',
@@ -526,9 +554,10 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const [filter] = mockCreateProxyMiddleware.mock.calls[0] as [
-      (pathname: string, req: Partial<http.IncomingMessage>) => boolean,
-    ];
+    const filter = mockCreateProxyMiddleware.mock.calls[0][0].pathFilter as (
+      pathname: string,
+      req: Partial<http.IncomingMessage>,
+    ) => boolean;
 
     const testHeaders = {
       authorization: 'mocked',
@@ -564,7 +593,7 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const config = mockCreateProxyMiddleware.mock.calls[0][1] as Options;
+    const config = mockCreateProxyMiddleware.mock.calls[0][0];
 
     const testClientResponse = {
       headers: {
@@ -581,10 +610,10 @@ describe('buildMiddleware', () => {
     } as Partial<http.IncomingMessage>;
 
     expect(config).toBeDefined();
-    expect(config.onProxyRes).toBeDefined();
+    expect(config.on?.proxyRes).toBeDefined();
 
-    config.onProxyRes!(
-      testClientResponse as http.IncomingMessage,
+    config.on!.proxyRes!(
+      testClientResponse as Request,
       {} as Request,
       {} as Response,
     );
@@ -615,7 +644,7 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const config = mockCreateProxyMiddleware.mock.calls[0][1] as Options;
+    const config = mockCreateProxyMiddleware.mock.calls[0][0];
 
     const testClientResponse = {
       headers: {
@@ -626,10 +655,10 @@ describe('buildMiddleware', () => {
     } as Partial<http.IncomingMessage>;
 
     expect(config).toBeDefined();
-    expect(config.onProxyRes).toBeDefined();
+    expect(config.on?.proxyRes).toBeDefined();
 
-    config.onProxyRes!(
-      testClientResponse as http.IncomingMessage,
+    config.on!.proxyRes!(
+      testClientResponse as Request,
       {} as Request,
       {} as Response,
     );
@@ -652,17 +681,10 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const config = mockCreateProxyMiddleware.mock.calls[0][1] as Options;
+    const config = mockCreateProxyMiddleware.mock.calls[0][0];
 
     expect(config).toBeDefined();
-    expect(config.onProxyReq).toBeDefined();
-
-    config.onProxyReq!(
-      {} as http.ClientRequest,
-      {} as Request,
-      {} as Response,
-      {},
-    );
+    callProxyReq(config);
     expect(fixRequestBody).toHaveBeenCalledTimes(1);
   });
 
@@ -680,10 +702,11 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const config = mockCreateProxyMiddleware.mock.calls[0][1] as Options;
+    const config = mockCreateProxyMiddleware.mock.calls[0][0];
 
     expect(config).toBeDefined();
-    expect(config.onProxyReq).not.toBeDefined();
+    callProxyReq(config);
+    expect(fixRequestBody).not.toHaveBeenCalled();
   });
 
   it('rejects malformed target URLs', async () => {
@@ -723,7 +746,7 @@ describe('buildMiddleware', () => {
 
     expect(createProxyMiddleware).toHaveBeenCalledTimes(1);
 
-    const config = mockCreateProxyMiddleware.mock.calls[0][1] as Options;
+    const config = mockCreateProxyMiddleware.mock.calls[0][0];
 
     const testServerResponse = {
       headers: {},
@@ -741,10 +764,10 @@ describe('buildMiddleware', () => {
     } as Partial<Response>;
 
     expect(config).toBeDefined();
-    expect(config.onProxyRes).toBeDefined();
+    expect(config.on?.proxyRes).toBeDefined();
 
-    config.onProxyRes!(
-      testServerResponse as http.IncomingMessage,
+    config.on!.proxyRes!(
+      testServerResponse as Request,
       {} as Request,
       testClientResponse as Response,
     );

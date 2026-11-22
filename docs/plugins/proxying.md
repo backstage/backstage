@@ -99,8 +99,8 @@ pathRewrite:
 credentials: require
 ```
 
-When the target is an object, it is given verbatim to `http-proxy-middleware`
-except with the following caveats for convenience:
+When the target is an object, its options are passed on to version 4 of
+`http-proxy-middleware`, except with the following caveats for convenience:
 
 - If `changeOrigin` is not specified, it is set to `true`. This is the most
   commonly useful value.
@@ -108,7 +108,8 @@ except with the following caveats for convenience:
   the entire prefix and route. In the above example, a rewrite of
   `'^/api/proxy/larger-example/v1/': '/'` is added. That means that a request to
   `/api/proxy/larger-example/v1/some/path` will be translated to a request to
-  `http://larger.example.com:8080/svc.v1/some/path`.
+  `http://larger.example.com:8080/svc.v1/some/path`. Path rewrites are matched
+  against the full request path, including the `/api/proxy` prefix.
 - If `credentials` is not specified, it is set to `require`.
 
 There are also additional settings:

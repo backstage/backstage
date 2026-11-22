@@ -5699,7 +5699,7 @@ __metadata:
     "@types/express": "npm:^4.17.6"
     eventsource: "npm:^4.0.0"
     express: "npm:^4.22.0"
-    http-proxy-middleware: "npm:^3.0.7"
+    http-proxy-middleware: "npm:^4.2.2"
     wait-for-expect: "npm:^4.0.0"
   languageName: unknown
   linkType: soft
@@ -5823,7 +5823,6 @@ __metadata:
     "@kubernetes/client-node": "npm:1.4.0"
     "@smithy/signature-v4": "npm:^4.1.0"
     "@types/express": "npm:^4.17.6"
-    "@types/http-proxy-middleware": "npm:^1.0.0"
     "@types/luxon": "npm:^3.0.0"
     "@types/node-fetch": "npm:^2.6.13"
     "@types/split2": "npm:^4.2.0"
@@ -5831,7 +5830,7 @@ __metadata:
     "@types/ws": "npm:^8.18.2"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
-    http-proxy-middleware: "npm:^2.0.6"
+    http-proxy-middleware: "npm:^4.2.2"
     ipaddr.js: "npm:^2.3.0"
     luxon: "npm:^3.0.0"
     msw: "npm:^3.0.4"
@@ -6435,10 +6434,9 @@ __metadata:
     "@backstage/plugin-proxy-node": "workspace:^"
     "@backstage/types": "workspace:^"
     "@types/express": "npm:^4.17.6"
-    "@types/http-proxy-middleware": "npm:^1.0.0"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
-    http-proxy-middleware: "npm:^2.0.0"
+    http-proxy-middleware: "npm:^4.2.2"
     msw: "npm:^3.0.4"
   languageName: unknown
   linkType: soft
@@ -6451,8 +6449,6 @@ __metadata:
     "@backstage/backend-test-utils": "workspace:^"
     "@backstage/cli": "workspace:^"
     "@backstage/config": "workspace:^"
-    "@types/http-proxy-middleware": "npm:^1.0.0"
-    http-proxy-middleware: "npm:^2.0.0"
   languageName: unknown
   linkType: soft
 
@@ -19608,16 +19604,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/http-proxy-middleware@npm:^1.0.0":
-  version: 1.0.0
-  resolution: "@types/http-proxy-middleware@npm:1.0.0"
-  dependencies:
-    http-proxy-middleware: "npm:*"
-  checksum: 10/643ce3ec3b9f302328eadd8d6487c01dd8702dd17beaa1bcf35c3cdb4c9eaf512ffd3c8aa8c66790900ec60315ecdbbc8895244203c5296fdd24843d451496ae
-  languageName: node
-  linkType: hard
-
-"@types/http-proxy@npm:^1.17.15, @types/http-proxy@npm:^1.17.4, @types/http-proxy@npm:^1.17.8":
+"@types/http-proxy@npm:^1.17.4, @types/http-proxy@npm:^1.17.8":
   version: 1.17.17
   resolution: "@types/http-proxy@npm:1.17.17"
   dependencies:
@@ -30842,20 +30829,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"http-proxy-middleware@npm:*":
-  version: 4.2.2
-  resolution: "http-proxy-middleware@npm:4.2.2"
-  dependencies:
-    debug: "npm:^4.4.3"
-    httpxy: "npm:^0.5.6"
-    is-glob: "npm:^4.0.3"
-    is-plain-obj: "npm:^4.1.0"
-    micromatch: "npm:^4.0.8"
-  checksum: 10/bfd40263620b327be51e64748851ba23606842f428411ed3db602604e232853fa771c81bf4a1967bf98b0b9abcadad8fd343acbd20fa7de86fb57397baa04592
-  languageName: node
-  linkType: hard
-
-"http-proxy-middleware@npm:^2.0.0, http-proxy-middleware@npm:^2.0.6, http-proxy-middleware@npm:^2.0.9":
+"http-proxy-middleware@npm:^2.0.9":
   version: 2.0.12
   resolution: "http-proxy-middleware@npm:2.0.12"
   dependencies:
@@ -30873,17 +30847,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"http-proxy-middleware@npm:^3.0.7":
-  version: 3.0.11
-  resolution: "http-proxy-middleware@npm:3.0.11"
+"http-proxy-middleware@npm:^4.2.2":
+  version: 4.2.3
+  resolution: "http-proxy-middleware@npm:4.2.3"
   dependencies:
-    "@types/http-proxy": "npm:^1.17.15"
-    debug: "npm:^4.3.6"
-    http-proxy: "npm:^1.18.1"
+    debug: "npm:^4.4.3"
+    httpxy: "npm:^0.5.6"
     is-glob: "npm:^4.0.3"
-    is-plain-object: "npm:^5.0.0"
+    is-plain-obj: "npm:^4.1.0"
     micromatch: "npm:^4.0.8"
-  checksum: 10/e566e618e3033a42f733a205cfb0bfe465c6b344bd60c05443309b84c68d917e857263c8adeb0a7801113d397ee2a513db2185220c6fe3ba4581db7696aea486
+  checksum: 10/697f071ec160cda583ea310c92839a765fdfca1a4b2e8a11455db1b1e9739d496baad6a3026bef48190d1f2d9ece46ad6b0b83a9e99e84d0608ac49a69a204d2
   languageName: node
   linkType: hard
 
