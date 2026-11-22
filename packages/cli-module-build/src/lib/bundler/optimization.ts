@@ -45,26 +45,37 @@ export const optimization = (
     type: /^(?!css\/mini-extract$)/,
   };
 
-  const MinifyPlugin = webpack
-    ? require('esbuild-loader').EsbuildPlugin
-    : SwcJsMinimizerRspackPlugin;
-
-  return {
-    minimize: !isDev,
-    minimizer: [
-      new MinifyPlugin({
+  let minimizer: RspackOptionsNormalized['optimization']['minimizer'];
+  if (webpack) {
+    const { EsbuildPlugin } =
+      require('esbuild-loader') as typeof import('esbuild-loader');
+    // With the iife format, esbuild wraps its output in a function, which would
+    // break the variable assignment in the module federation remote entry, so
+    // that file is minified separately without it.
+    minimizer = [
+      new EsbuildPlugin({
         target: 'ES2024',
         format: 'iife',
         exclude: 'remoteEntry.js',
       }),
-      // Avoid iife wrapping of module federation remote entry as it breaks the variable assignment
-      new MinifyPlugin({
+      new EsbuildPlugin({
         target: 'ES2024',
         format: undefined,
         include: 'remoteEntry.js',
       }),
-      webpack ? undefined : new LightningCssMinimizerRspackPlugin(),
-    ],
+    ];
+  } else {
+    // The SWC minimizer doesn't wrap its output, so the module federation
+    // remote entry needs no special handling.
+    minimizer = [
+      new SwcJsMinimizerRspackPlugin(),
+      new LightningCssMinimizerRspackPlugin(),
+    ];
+  }
+
+  return {
+    minimize: !isDev,
+    minimizer,
     runtimeChunk: 'single',
     splitChunks: {
       automaticNameDelimiter: '-',
