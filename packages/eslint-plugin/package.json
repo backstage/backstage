@@ -34,7 +34,9 @@
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
+    "@types/eslint": "^8.56.10",
     "@types/estree": "^1.0.5",
+    "@typescript-eslint/parser": "^8.16.0",
     "eslint": "^8.57.1"
   }
 }

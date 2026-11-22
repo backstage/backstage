@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-import { RuleTester } from 'eslint';
 import { join as joinPath } from 'node:path';
 import rule from '../rules/no-undeclared-imports';
+import { RuleTester } from './__testUtils__/ruleTester';
 
 jest.mock('child_process', () => ({
   execFileSync: jest.fn(),
@@ -68,7 +68,7 @@ afterAll(() => {
 process.chdir(FIXTURE);
 
 const ruleTester = new RuleTester({
-  parserOptions: {
+  languageOptions: {
     sourceType: 'module',
     ecmaVersion: 2021,
   },
