@@ -13,10 +13,56 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { catalogIncrementalIngestionPlugin } from './plugin';
+import {
+  createExtensionTester,
+  mockApis,
+} from '@backstage/frontend-test-utils';
+import {
+  catalogIncrementalIngestionApi,
+  catalogIncrementalIngestionPlugin,
+} from './plugin';
+import { ApiBlueprint, coreApis } from '@backstage/frontend-plugin-api';
+import {
+  catalogIncrementalIngestionApiRef,
+  CatalogIncrementalIngestionClient,
+} from './api';
 
-describe('catalog-incremental-ingestion', () => {
-  it('should export plugin', () => {
+describe('catalog-incremental-ingestion plugin', () => {
+  it('should export plugin with the correct name', () => {
     expect(catalogIncrementalIngestionPlugin).toBeDefined();
+    expect(catalogIncrementalIngestionPlugin.pluginId).toBe(
+      'catalog-incremental-ingestion',
+    );
+  });
+
+  describe('catalogIncrementalIngestionApi', () => {
+    it('registers the catalogIncrementalIngestionApi', () => {
+      const tester = createExtensionTester(catalogIncrementalIngestionApi);
+      const apiFactory = tester.get(ApiBlueprint.dataRefs.factory);
+
+      expect(apiFactory.api).toBe(catalogIncrementalIngestionApiRef);
+    });
+
+    it('declares discoveryApi and fetchApi as deps', () => {
+      const tester = createExtensionTester(catalogIncrementalIngestionApi);
+      const apiFactory = tester.get(ApiBlueprint.dataRefs.factory);
+
+      expect(apiFactory.deps).toMatchObject({
+        discoveryApi: coreApis.discovery,
+        fetchApi: coreApis.fetch,
+      });
+    });
+
+    it('factory produces a CatalogIncrementalIngestionClient', () => {
+      const tester = createExtensionTester(catalogIncrementalIngestionApi);
+      const apiFactory = tester.get(ApiBlueprint.dataRefs.factory);
+
+      const instance = apiFactory.factory({
+        discoveryApi: mockApis.discovery(),
+        fetchApi: mockApis.fetch(),
+      });
+
+      expect(instance).toBeInstanceOf(CatalogIncrementalIngestionClient);
+    });
   });
 });

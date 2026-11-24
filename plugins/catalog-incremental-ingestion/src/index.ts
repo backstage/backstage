@@ -14,3 +14,15 @@
  * limitations under the License.
  */
 export { catalogIncrementalIngestionPlugin as default } from './plugin';
+export {
+  catalogIncrementalIngestionApiRef,
+  CatalogIncrementalIngestionClient,
+} from './api';
+export type {
+  CatalogIncrementalIngestionApi,
+  IncrementalIngestionHealth,
+  IncrementalIngestionProviderStatus,
+  IncrementalIngestionProvider,
+  IncrementalIngestionMark,
+  IncrementalIngestionMarks,
+} from './types';
