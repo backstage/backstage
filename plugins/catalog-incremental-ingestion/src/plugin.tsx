@@ -13,10 +13,32 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { createFrontendPlugin } from '@backstage/frontend-plugin-api';
+import {
+  ApiBlueprint,
+  coreApis,
+  createFrontendPlugin,
+} from '@backstage/frontend-plugin-api';
+import {
+  catalogIncrementalIngestionApiRef,
+  CatalogIncrementalIngestionClient,
+} from './api/api';
 
+export const catalogIncrementalIngestionApi = ApiBlueprint.make({
+  params: defineParams =>
+    defineParams({
+      api: catalogIncrementalIngestionApiRef,
+      deps: {
+        discoveryApi: coreApis.discovery,
+        fetchApi: coreApis.fetch,
+      },
+      factory: ({ discoveryApi, fetchApi }) =>
+        new CatalogIncrementalIngestionClient(discoveryApi, fetchApi),
+    }),
+});
+
+/** @public */
 export const catalogIncrementalIngestionPlugin = createFrontendPlugin({
   pluginId: 'catalog-incremental-ingestion',
   info: { packageJson: () => import('../package.json') },
-  extensions: [],
+  extensions: [catalogIncrementalIngestionApi],
 });

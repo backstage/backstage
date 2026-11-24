@@ -14,3 +14,6 @@
  * limitations under the License.
  */
 import '@testing-library/jest-dom';
+
+global.setImmediate = require('node:timers').setImmediate;
+global.clearImmediate = require('node:timers').clearImmediate;
