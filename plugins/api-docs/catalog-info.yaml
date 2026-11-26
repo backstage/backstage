@@ -6,5 +6,5 @@ metadata:
   description: A Backstage plugin that helps represent API entities in the frontend
 spec:
   lifecycle: experimental
-  type: backstage-frontend-plugin
+  type: backstage-frontend-plugin-module
   owner: sda-se-reviewers
