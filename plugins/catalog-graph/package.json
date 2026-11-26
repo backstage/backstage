@@ -2,8 +2,8 @@
   "name": "@backstage/plugin-catalog-graph",
   "version": "0.6.10-next.0",
   "backstage": {
-    "role": "frontend-plugin",
-    "pluginId": "catalog-graph",
+    "role": "frontend-plugin-module",
+    "pluginId": "catalog",
     "pluginPackages": [
       "@backstage/plugin-catalog-graph"
     ]

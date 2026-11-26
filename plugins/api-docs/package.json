@@ -3,8 +3,8 @@
   "version": "0.14.7-next.0",
   "description": "A Backstage plugin that helps represent API entities in the frontend",
   "backstage": {
-    "role": "frontend-plugin",
-    "pluginId": "api-docs",
+    "role": "frontend-plugin-module",
+    "pluginId": "catalog",
     "pluginPackages": [
       "@backstage/plugin-api-docs"
     ]
