@@ -102,7 +102,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     expect(await getMaxGeneration(knex)).toBe('0');
     expect(
       await readEntityChanges(knex, { afterGeneration: '0', limit: 2 }),
-    ).toEqual({ rows: [], nextGeneration: '0' });
+    ).toEqual({ rows: [], nextGeneration: '0', caughtUp: true });
 
     await seed(knex, [
       { ref: 'component:default/legacy', generation: null },
@@ -134,6 +134,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     expect(second).toEqual({
       rows: [{ entityRef: 'component:default/e', deleted: true }],
       nextGeneration: '3',
+      caughtUp: true,
     });
 
     // Legacy rows without a generation never show up
@@ -155,6 +156,15 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       { ref: 'group:default/g2', generation: 6, owner: 'me' },
       { ref: 'group:default/g3', generation: 7, owner: 'me' },
     ]);
+
+    // A window with no matches moves the position on without being caught up
+    const skipped = await readEntityChanges(knex, {
+      afterGeneration: '0',
+      limit: 1,
+      filter: { 'spec.owner': 'me' },
+      windowSize: 3,
+    });
+    expect(skipped).toEqual({ rows: [], nextGeneration: '3', caughtUp: false });
 
     // Windows of three rows: a window with no matches moves the position on,
     // then the matching groups show up
@@ -188,6 +198,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       'group:default/g2',
     ]);
     expect(first.nextGeneration).toBe('6');
+    expect(first.caughtUp).toBe(false);
     expect(
       await readEntityChanges(knex, {
         afterGeneration: '6',
@@ -197,6 +208,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     ).toEqual({
       rows: [{ entityRef: 'group:default/g3', deleted: false }],
       nextGeneration: '7',
+      caughtUp: true,
     });
   });
 
@@ -262,6 +274,10 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       entityRefs: ['component:default/theirs-1'],
       filter,
     });
-    expect(filteredOut).toEqual({ rows: [], nextGeneration: '4' });
+    expect(filteredOut).toEqual({
+      rows: [],
+      nextGeneration: '4',
+      caughtUp: true,
+    });
   });
 });

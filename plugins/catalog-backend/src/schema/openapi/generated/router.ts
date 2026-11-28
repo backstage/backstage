@@ -1413,10 +1413,11 @@ export const spec = {
             "name": "entityRef",
             "in": "query",
             "required": false,
-            "description": "Only read changes to these entity refs, repeated for several. A ref\ncovers every entity that has it over time, including one that is\ndeleted and created again.\n",
+            "description": "Only read changes to these entity refs, repeated for several. A ref\ncovers every entity that has it over time, including one that is\ndeleted and created again. At most 100.\n",
             "explode": true,
             "schema": {
               "type": "array",
+              "maxItems": 100,
               "items": {
                 "type": "string"
               }
@@ -1505,7 +1506,8 @@ export const spec = {
                   },
                   "entityRefs": {
                     "type": "array",
-                    "description": "Only read changes to these entity refs. A ref covers every entity that has it over time, including one that is deleted and created again.",
+                    "description": "Only read changes to these entity refs, at most 100. A ref covers every entity that has it over time, including one that is deleted and created again.",
+                    "maxItems": 100,
                     "items": {
                       "type": "string"
                     }

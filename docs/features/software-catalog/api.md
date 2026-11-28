@@ -788,8 +788,8 @@ Reads changed refs after a position. Pass either `afterGeneration` (a position,
 or `last` to start at the end), or a `cursor` from an earlier response. Other
 parameters:
 
-- `entityRef`: only read changes to this entity ref, repeated for several,
-  for example `entityRef=user:default/jane&entityRef=group:default/team`.
+- `entityRef`: only read changes to this entity ref, repeated for up to 100
+  refs, for example `entityRef=user:default/jane&entityRef=group:default/team`.
 - `limit`: the maximum number of rows to read. A response can hold more refs
   than this, since changes committed together are never split.
 - `block`: if `true` and nothing new is available, the response has status

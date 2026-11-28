@@ -35,7 +35,7 @@ export interface UpsertEntityChangeSubscriptionRequest  {
     */
     'afterGeneration'?: string;
     /**
-    * Only read changes to these entity refs. A ref covers every entity that has it over time, including one that is deleted and created again.
+    * Only read changes to these entity refs, at most 100. A ref covers every entity that has it over time, including one that is deleted and created again.
     */
     'entityRefs'?: Array<string>;
 }

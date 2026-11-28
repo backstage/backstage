@@ -154,14 +154,22 @@ export class EntityChangesService {
       }).then(page => ({
         nextGeneration: page.nextGeneration,
         entityRefs: visibleRefs(page.rows),
+        caughtUp: page.caughtUp,
       }));
 
     const page = afterLast
-      ? { nextGeneration: afterGeneration, entityRefs: [] }
+      ? { nextGeneration: afterGeneration, entityRefs: [], caughtUp: true }
       : await read(afterGeneration, limit);
 
-    if (page.entityRefs.length || !block) {
-      return { type: 'data', ...page, filtered: visibility.filtered };
+    // Only wait when caught up. A filtered read that is behind returns right
+    // away, so that the caller keeps reading through the backlog.
+    if (page.entityRefs.length || !block || !page.caughtUp) {
+      return {
+        type: 'data',
+        entityRefs: page.entityRefs,
+        nextGeneration: page.nextGeneration,
+        filtered: visibility.filtered,
+      };
     }
 
     const listener = this.#listener.setupListener({
@@ -225,12 +233,17 @@ export class EntityChangesService {
       }).then(page => ({
         nextGeneration: page.nextGeneration,
         entityRefs: visibleRefs(page.rows),
+        caughtUp: page.caughtUp,
       }));
 
+    // Whether this request skipped as many windows as it may while still
+    // behind, in which case the caller should read again rather than wait
+    let behind = false;
     if (subscription.state === 'idle') {
       let position = subscription.lastAcknowledgedGeneration;
       for (let i = 0; i < MAX_SKIPPED_WINDOWS; ++i) {
         const page = await read(position);
+        behind = false;
         if (page.nextGeneration === position) {
           break;
         }
@@ -247,6 +260,7 @@ export class EntityChangesService {
             break;
           }
           position = page.nextGeneration;
+          behind = !page.caughtUp;
           continue;
         }
 
@@ -269,7 +283,7 @@ export class EntityChangesService {
       }
     }
 
-    if (!block) {
+    if (!block || behind) {
       return { type: 'data', entityRefs: [], filtered: visibility.filtered };
     }
 
