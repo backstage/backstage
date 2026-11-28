@@ -1206,10 +1206,11 @@ paths:
           description: |
             Only read changes to these entity refs, repeated for several. A ref
             covers every entity that has it over time, including one that is
-            deleted and created again.
+            deleted and created again. At most 100.
           explode: true
           schema:
             type: array
+            maxItems: 100
             items:
               type: string
         - name: limit
@@ -1284,7 +1285,8 @@ paths:
                   description: Where a new subscription starts, or `last` (the default) to start at the end.
                 entityRefs:
                   type: array
-                  description: Only read changes to these entity refs. A ref covers every entity that has it over time, including one that is deleted and created again.
+                  description: Only read changes to these entity refs, at most 100. A ref covers every entity that has it over time, including one that is deleted and created again.
+                  maxItems: 100
                   items:
                     type: string
               additionalProperties: false

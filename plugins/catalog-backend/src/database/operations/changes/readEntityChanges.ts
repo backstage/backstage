@@ -34,6 +34,12 @@ export type ReadEntityChangesResult = {
    * that it isn't allowed to see.
    */
   nextGeneration: string;
+  /**
+   * True if the read reached the highest generation, so that there is nothing
+   * more to read right now. A filtered read can return no rows without being
+   * caught up, when a whole window was filtered out.
+   */
+  caughtUp: boolean;
 };
 
 /**
@@ -91,9 +97,9 @@ type ChangeRow = {
  * @remarks
  *
  * A page never splits a generation, so it can hold more rows than the limit.
- * When a permission filter is given, live rows are filtered through the search
- * table. Tombstones have no search rows, so they are all returned along with
- * the body they replaced, for the caller to filter in memory.
+ * When a permission filter is given, rows are filtered through the search
+ * table. Tombstones have no search rows and so never pass a filter: readers
+ * whose access depends on conditions are not told about deletions.
  *
  * With a filter, matches can be sparse, so a read first picks a window of at
  * most `windowSize` generations from the index, without filtering, and only
@@ -119,7 +125,7 @@ export async function readEntityChanges(
   // read doesn't return there have been filtered out.
   const maxGeneration = await getMaxGeneration(knex);
   if (BigInt(maxGeneration) <= BigInt(afterGeneration)) {
-    return { rows: [], nextGeneration: afterGeneration };
+    return { rows: [], nextGeneration: afterGeneration, caughtUp: true };
   }
 
   const select = (range: { upTo: string } | { exactly: string }) => {
@@ -239,6 +245,7 @@ export async function readEntityChanges(
       deleted: Boolean(Number(row.deleted)),
     })),
     nextGeneration: full ? String(rows[rows.length - 1].generation) : windowEnd,
+    caughtUp: !full && windowEnd === maxGeneration,
   };
 }
 
