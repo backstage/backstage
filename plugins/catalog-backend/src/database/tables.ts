@@ -162,8 +162,8 @@ export type DbEntityChangeSubscriptionsRow = {
   ack_timeout_at: string | number | Date | null;
   last_sent_generation: string | number;
   last_acknowledged_generation: string | number;
-  /** JSON array of scope entries, or null for everything. */
-  scope: string | null;
+  /** JSON array of entity refs to limit reads to, or null for all. */
+  entity_refs: string | null;
 };
 
 /**

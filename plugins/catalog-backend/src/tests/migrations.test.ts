@@ -1828,7 +1828,7 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       state: 'idle',
       last_sent_generation: '9007199254740993',
       last_acknowledged_generation: '9007199254740993',
-      scope: '[{"kind":"user"}]',
+      entity_refs: '["user:default/me"]',
     });
     // Positions are 64-bit integers, beyond what a JavaScript number can hold
     const [subscription] = await knex('entity_change_subscriptions').select({

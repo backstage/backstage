@@ -39,7 +39,10 @@ export interface EntityChangeSubscription  {
     * The acknowledged position, which reads continue from.
     */
     'afterGeneration': string;
-    'scope'?: Array<string>;
+    /**
+    * The entity refs that reads are limited to, if any.
+    */
+    'entityRefs'?: Array<string>;
 }
 
 
