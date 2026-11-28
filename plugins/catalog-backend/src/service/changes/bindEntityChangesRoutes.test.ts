@@ -114,6 +114,18 @@ describe('entity change routes', () => {
       JSON.stringify({ v: 1, afterGeneration: '0', limit: 1001, block: false }),
     ).toString('base64url');
     await request(app).get(`/entities/changes?cursor=${oversized}`).expect(400);
+    const tooManyRefs = Buffer.from(
+      JSON.stringify({
+        v: 1,
+        afterGeneration: '0',
+        entityRefs: Array.from({ length: 101 }, (_, i) => `user:default/u${i}`),
+        limit: 10,
+        block: false,
+      }),
+    ).toString('base64url');
+    await request(app)
+      .get(`/entities/changes?cursor=${tooManyRefs}`)
+      .expect(400);
 
     const first = await request(app)
       .get(

@@ -153,6 +153,8 @@ export type DbFinalEntitiesRow = {
  */
 export type DbEntityChangeSubscriptionsRow = {
   subscription_id: string;
+  /** Changes if the subscription is deleted and created again. */
+  instance_id: string;
   /** The principal that created the subscription, and may use it. */
   owner: string;
   created_at: string | number | Date;

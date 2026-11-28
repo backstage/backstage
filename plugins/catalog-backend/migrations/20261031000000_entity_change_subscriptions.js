@@ -26,6 +26,12 @@ exports.up = async function up(knex) {
         .primary()
         .comment('Unique ID of the subscription');
       table
+        .string('instance_id')
+        .notNullable()
+        .comment(
+          'Random ID of this instance of the subscription, which changes if it is deleted and created again',
+        );
+      table
         .text('owner')
         .notNullable()
         .comment('The principal that created the subscription');
