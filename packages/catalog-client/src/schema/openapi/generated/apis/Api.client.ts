@@ -544,7 +544,7 @@ export class DefaultApiClient {
      * **Experimental.** Reads refs of entities that may have changed after a position, in commit order. Deletions are included. This is a hint, not a diff: read the current state of each ref through `/entities/by-refs`.  To bootstrap, first take a cursor with `afterGeneration=last`, then do a full read through `/entities/by-query`, following its cursors without offsets or custom sort fields, and then continue from the cursor. Changes made during the full read are delivered again, so consumers must be idempotent.  These endpoints are experimental until deletion tracking is enabled in all deployments, and may change. 
      * @param cursor - A cursor from a previous response. Replaces all other parameters.
      * @param afterGeneration - Read changes after this position, or &#x60;last&#x60; to start at the end.
-     * @param entityRef - Only read changes to these entity refs, repeated for several. A ref covers every entity that has it over time, including one that is deleted and created again. 
+     * @param entityRef - Only read changes to these entity refs, repeated for several. A ref covers every entity that has it over time, including one that is deleted and created again. At most 100. 
      * @param limit - The maximum number of rows to scan. A page is never split within a generation, so it can hold more refs than this.
      * @param block - If nothing new is available, respond with 202 and hold the request open until there may be new changes, or until a timeout. Then read again. 
      */
