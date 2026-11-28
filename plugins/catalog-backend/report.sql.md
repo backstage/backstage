@@ -71,6 +71,7 @@ AS $function$
 | `active_at`                    | `timestamp with time zone` | false    | -          | `CURRENT_TIMESTAMP` |
 | `created_at`                   | `timestamp with time zone` | false    | -          | `CURRENT_TIMESTAMP` |
 | `entity_refs`                  | `text`                     | true     | -          | -                   |
+| `instance_id`                  | `character varying`        | false    | 255        | -                   |
 | `last_acknowledged_generation` | `bigint`                   | false    | -          | -                   |
 | `last_sent_generation`         | `bigint`                   | false    | -          | -                   |
 | `owner`                        | `text`                     | false    | -          | -                   |

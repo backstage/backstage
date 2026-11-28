@@ -254,6 +254,7 @@ export class EntityChangesService {
           // directly, since there is nothing to acknowledge.
           const skipped = await skipEntityChangeSubscription(this.#knex, {
             subscriptionId,
+            instanceId: subscription.instanceId,
             fromGeneration: position,
             toGeneration: page.nextGeneration,
           });
@@ -267,6 +268,7 @@ export class EntityChangesService {
 
         const ackId = await sendEntityChangeSubscription(this.#knex, {
           subscriptionId,
+          instanceId: subscription.instanceId,
           fromGeneration: position,
           toGeneration: page.nextGeneration,
           ackTimeout: this.#ackTimeout,
@@ -296,7 +298,11 @@ export class EntityChangesService {
           this.#knex,
           subscriptionId,
         );
-        if (current?.state !== 'idle') {
+        if (current?.instanceId !== subscription.instanceId) {
+          // Deleted, or created again: let the caller read and find out
+          return true;
+        }
+        if (current.state !== 'idle') {
           return false;
         }
         const page = await read(current.lastAcknowledgedGeneration);
