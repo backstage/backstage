@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { useEffect, useState } from 'react';
 import { Progress, WarningPanel } from '@backstage/core-components';
 import { appThemeApiRef, useApi } from '@backstage/core-plugin-api';
 import { Alert, Box, Text } from '@backstage/ui';
@@ -21,6 +22,41 @@ import useObservable from 'react-use/esm/useObservable';
 import ReactJson from 'react-json-view';
 import { useConfig } from '../../../hooks';
 import { ConfigError } from '@backstage/plugin-devtools-common';
+
+const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)';
+
+function usePrefersDarkTheme(): boolean {
+  const [prefersDark, setPrefersDark] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(DARK_MEDIA_QUERY).matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return undefined;
+    }
+
+    const mediaQuery = window.matchMedia(DARK_MEDIA_QUERY);
+    setPrefersDark(mediaQuery.matches);
+
+    const listener = (event: MediaQueryListEvent) => {
+      setPrefersDark(event.matches);
+    };
+
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', listener);
+      return () => mediaQuery.removeEventListener('change', listener);
+    }
+    mediaQuery.addListener(listener);
+    return () => mediaQuery.removeListener(listener);
+  }, []);
+
+  return prefersDark;
+}
 
 export const WarningContent = ({ error }: { error: ConfigError }) => {
   if (!error.messages) {
@@ -47,9 +83,17 @@ export const ConfigContent = () => {
     appThemeApi.activeThemeId$(),
     appThemeApi.getActiveThemeId(),
   );
-  const activeTheme = appThemeApi
-    .getInstalledThemes()
-    .find(t => t.id === activeThemeId);
+  const prefersDark = usePrefersDarkTheme();
+  const installedThemes = appThemeApi.getInstalledThemes();
+  const activeTheme =
+    (activeThemeId !== undefined
+      ? installedThemes.find(t => t.id === activeThemeId)
+      : undefined) ??
+    (prefersDark
+      ? installedThemes.find(t => t.variant === 'dark')
+      : undefined) ??
+    installedThemes.find(t => t.variant === 'light') ??
+    installedThemes[0];
   const isDark = activeTheme?.variant === 'dark';
   const { configInfo, loading, error } = useConfig();
 
