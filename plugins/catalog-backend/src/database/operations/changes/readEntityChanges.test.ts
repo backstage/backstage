@@ -17,6 +17,7 @@
 import { TestDatabases } from '@backstage/backend-test-utils';
 import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../migrations';
+import { FilterPredicate } from '@backstage/filter-predicates';
 import { getMaxGeneration, readEntityChanges } from './readEntityChanges';
 import { parseEntityChangeRefs } from './entityRefs';
 
@@ -241,6 +242,44 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     expect(await read(['group:other/team', 'group:missing/team'])).toEqual([
       { entityRef: 'group:other/team', deleted: true },
     ]);
+  });
+
+  it('applies filters correctly to tombstones, long lists and windows', async () => {
+    const knex = await databases.init(id);
+    await applyDatabaseMigrations(knex);
+    await seed(knex, [
+      { ref: 'component:default/c8', generation: 8, owner: 'them' },
+      { ref: 'component:default/c9', generation: 9, owner: 'them' },
+      { ref: 'component:default/gone', generation: 10, deleted: true },
+      { ref: 'component:default/mine', generation: 11, owner: 'me' },
+    ]);
+    const read = (filter: FilterPredicate, windowSize?: number) =>
+      readEntityChanges(knex, {
+        afterGeneration: '0',
+        // The window is never smaller than the limit
+        limit: windowSize ?? 10,
+        filter,
+        windowSize,
+      });
+
+    // A negated condition doesn't match tombstones, which have no search rows
+    expect((await read({ $not: { 'spec.owner': 'them' } })).rows).toEqual([
+      { entityRef: 'component:default/mine', deleted: false },
+    ]);
+
+    // Long lists can be matched through a join, which must apply to the
+    // whole query
+    const owners = Array.from({ length: 20 }, (_, i) => `owner-${i}`);
+    expect(
+      (await read({ 'spec.owner': { $in: [...owners, 'me'] } })).rows,
+    ).toEqual([{ entityRef: 'component:default/mine', deleted: false }]);
+
+    // Windows end at the right generation across a change in digit count
+    await expect(read({ 'spec.owner': 'me' }, 2)).resolves.toEqual({
+      rows: [],
+      nextGeneration: '9',
+      caughtUp: false,
+    });
   });
 
   it('advances past rows that are filtered out', async () => {

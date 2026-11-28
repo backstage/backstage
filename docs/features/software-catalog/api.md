@@ -785,8 +785,8 @@ again now and then.
 ### `GET /entities/changes`
 
 Reads changed refs after a position. Pass either `afterGeneration` (a position,
-or `last` to start at the end), or a `cursor` from an earlier response. Other
-parameters:
+or `last` to start at the end), or a `cursor` from an earlier response. A
+position beyond the latest change responds with `400`. Other parameters:
 
 - `entityRef`: only read changes to this entity ref, repeated for up to 100
   refs, for example `entityRef=user:default/jane&entityRef=group:default/team`.
@@ -861,6 +861,12 @@ Acknowledges a batch, so that the subscription moves past it.
 Releases a batch without acknowledging it, so that it can be read again right
 away, for example when a consumer is shutting down. Don't use it for errors
 that will happen again, since the subscription then can't move on.
+
+### `DELETE /entities/changes/subscriptions/<subscriptionId>`
+
+Deletes a subscription. Use it when a consumer is retired, rather than waiting
+for the subscription to expire. Responds with `204`, or `404` if the
+subscription doesn't exist for the caller.
 
 ## Locations
 

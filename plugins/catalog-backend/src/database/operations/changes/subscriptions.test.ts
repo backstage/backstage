@@ -56,6 +56,9 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     await knex('final_entities')
       .where('entity_id', 'a')
       .update({ generation: 7 });
+    await knex('catalog_generation_counter')
+      .where('id', 1)
+      .update({ generation: 7 });
 
     const random = await upsertEntityChangeSubscription(knex, { owner });
     expect(random.subscriptionId).toMatch(/^[0-9a-f-]{36}$/);

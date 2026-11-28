@@ -86,6 +86,14 @@ export type DeleteEntityByUid = {
 /**
   * @public
   */
+export type DeleteEntityChangeSubscription = {
+    path: {
+            subscriptionId: string,
+    },
+}
+/**
+  * @public
+  */
 export type GetEntities = {
     query: {
         fields?: Array<string>,
@@ -357,6 +365,33 @@ export class DefaultApiClient {
     }
 
     /**
+     * **Experimental.** Deletes a subscription. Use this when a consumer is retired, rather than waiting for the subscription to expire. 
+     * @param subscriptionId - 
+     */
+    public async deleteEntityChangeSubscription(
+        // @ts-ignore
+        request: DeleteEntityChangeSubscription,
+        options?: RequestOptions
+    ): Promise<TypedResponse<void >> {
+        const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
+
+        const uriTemplate = `/entities/changes/subscriptions/{subscriptionId}`;
+
+        const uri = parser.parse(uriTemplate).expand({
+            subscriptionId: request.path.subscriptionId,
+        })
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+            headers: {
+                'Content-Type': 'application/json',
+                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+            },
+            method: 'DELETE',
+            
+        });
+    }
+
+    /**
      * Get all entities matching a given filter.
      * @param fields - By default the full entities are returned, but you can pass in a &#x60;fields&#x60; query parameter which selects what parts of the entity data to retain. This makes the response smaller and faster to transfer, and may allow the catalog to perform more efficient queries.  The query parameter value is a comma separated list of simplified JSON paths like above. Each path corresponds to the key of either a value, or of a subtree root that you want to keep in the output. The rest is pruned away. For example, specifying &#x60;?fields&#x3D;metadata.name,metadata.annotations,spec&#x60; retains only the &#x60;name&#x60; and &#x60;annotations&#x60; fields of the &#x60;metadata&#x60; of each entity (it\&#39;ll be an object with at most two keys), keeps the entire &#x60;spec&#x60; unchanged, and cuts out all other roots such as &#x60;relations&#x60;.  Some more real world usable examples:  - Return only enough data to form the full ref of each entity:    &#x60;/entities/by-query?fields&#x3D;kind,metadata.namespace,metadata.name&#x60; 
      * @param limit - Number of records to return in the response.
@@ -543,7 +578,7 @@ export class DefaultApiClient {
     /**
      * **Experimental.** Reads refs of entities that may have changed after a position, in commit order. Deletions are included. This is a hint, not a diff: read the current state of each ref through `/entities/by-refs`.  To bootstrap, first take a cursor with `afterGeneration=last`, then do a full read through `/entities/by-query`, following its cursors without offsets or custom sort fields, and then continue from the cursor. Changes made during the full read are delivered again, so consumers must be idempotent.  These endpoints are experimental until deletion tracking is enabled in all deployments, and may change. 
      * @param cursor - A cursor from a previous response. Replaces all other parameters.
-     * @param afterGeneration - Read changes after this position, or &#x60;last&#x60; to start at the end.
+     * @param afterGeneration - Read changes after this position, or &#x60;last&#x60; to start at the end. A position beyond the latest change responds with 400.
      * @param entityRef - Only read changes to these entity refs, repeated for several. A ref covers every entity that has it over time, including one that is deleted and created again. At most 100. 
      * @param limit - The maximum number of rows to scan. A page is never split within a generation, so it can hold more refs than this.
      * @param block - If nothing new is available, respond with 202 and hold the request open until there may be new changes, or until a timeout. Then read again. 
