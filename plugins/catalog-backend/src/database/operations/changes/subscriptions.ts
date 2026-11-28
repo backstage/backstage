@@ -43,6 +43,12 @@ export type EntityChangeSubscriptionOwner = string;
 
 export type EntityChangeSubscription = {
   subscriptionId: string;
+  /**
+   * Identifies this instance of the subscription. Updates based on an earlier
+   * read are fenced on it, so that they can't apply to a subscription that was
+   * deleted and created again with the same ID in the meantime.
+   */
+  instanceId: string;
   createdAt: Date;
   activeAt: Date;
   state: 'idle' | 'waiting';
@@ -91,6 +97,7 @@ export async function upsertEntityChangeSubscription(
     await knex<DbEntityChangeSubscriptionsRow>(TABLE)
       .insert({
         subscription_id: subscriptionId,
+        instance_id: randomUUID(),
         owner: options.owner,
         created_at: new Date(),
         active_at: new Date(),
@@ -208,12 +215,14 @@ export async function skipEntityChangeSubscription(
   knex: Knex,
   options: {
     subscriptionId: string;
+    instanceId: string;
     fromGeneration: string;
     toGeneration: string;
   },
 ): Promise<boolean> {
   const count = await knex<DbEntityChangeSubscriptionsRow>(TABLE)
     .where('subscription_id', options.subscriptionId)
+    .where('instance_id', options.instanceId)
     .where('state', 'idle')
     .where('last_acknowledged_generation', options.fromGeneration)
     .update({
@@ -233,6 +242,7 @@ export async function sendEntityChangeSubscription(
   knex: Knex,
   options: {
     subscriptionId: string;
+    instanceId: string;
     fromGeneration: string;
     toGeneration: string;
     ackTimeout: HumanDuration;
@@ -241,6 +251,7 @@ export async function sendEntityChangeSubscription(
   const ackId = randomUUID();
   const count = await knex<DbEntityChangeSubscriptionsRow>(TABLE)
     .where('subscription_id', options.subscriptionId)
+    .where('instance_id', options.instanceId)
     .where('state', 'idle')
     .where('last_acknowledged_generation', options.fromGeneration)
     .update({
@@ -375,6 +386,7 @@ async function get(
     })
     .select(
       'subscription_id',
+      'instance_id',
       'owner',
       'created_at',
       'active_at',
@@ -394,6 +406,7 @@ async function get(
 function toSubscription(row: SubscriptionRow): EntityChangeSubscription {
   return {
     subscriptionId: row.subscription_id,
+    instanceId: row.instance_id,
     createdAt: toDate(row.created_at),
     activeAt: toDate(row.active_at),
     state: row.state,

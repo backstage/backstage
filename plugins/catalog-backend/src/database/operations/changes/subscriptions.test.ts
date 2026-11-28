@@ -20,6 +20,7 @@ import { applyDatabaseMigrations } from '../../migrations';
 import { parseEntityChangeRefs } from './entityRefs';
 import {
   ackEntityChangeSubscription,
+  deleteEntityChangeSubscription,
   cleanUpEntityChangeSubscriptions,
   nackEntityChangeSubscription,
   sendEntityChangeSubscription,
@@ -130,7 +131,7 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
   it('hands each batch to one reader and moves on only when acknowledged', async () => {
     const knex = await databases.init(id);
     await applyDatabaseMigrations(knex);
-    await upsertEntityChangeSubscription(knex, {
+    const { instanceId } = await upsertEntityChangeSubscription(knex, {
       owner,
       subscriptionId: 's',
       afterGeneration: '0',
@@ -139,6 +140,7 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     const send = (fromGeneration: string, toGeneration: string) =>
       sendEntityChangeSubscription(knex, {
         subscriptionId: 's',
+        instanceId,
         fromGeneration,
         toGeneration,
         ackTimeout: { minutes: 1 },
@@ -202,6 +204,7 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     expect(
       await skipEntityChangeSubscription(knex, {
         subscriptionId: 's',
+        instanceId,
         fromGeneration: '0',
         toGeneration: '9',
       }),
@@ -209,6 +212,7 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     expect(
       await skipEntityChangeSubscription(knex, {
         subscriptionId: 's',
+        instanceId,
         fromGeneration: '5',
         toGeneration: '9',
       }),
@@ -219,18 +223,83 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     ).toBe('9');
   });
 
+  it('fences updates from a read of a deleted subscription', async () => {
+    const knex = await databases.init(id);
+    await applyDatabaseMigrations(knex);
+    const old = await upsertEntityChangeSubscription(knex, {
+      owner,
+      subscriptionId: 's',
+      afterGeneration: '0',
+    });
+
+    // A reader read the old instance, which was then deleted and created
+    // again at the same position, with different entity refs
+    expect(
+      await deleteEntityChangeSubscription(knex, {
+        subscriptionId: 's',
+        owner: 'user:default/other',
+      }),
+    ).toBe(false);
+    expect(
+      await deleteEntityChangeSubscription(knex, {
+        subscriptionId: 's',
+        owner,
+      }),
+    ).toBe(true);
+    const replacement = await upsertEntityChangeSubscription(knex, {
+      owner,
+      subscriptionId: 's',
+      afterGeneration: '0',
+      entityRefs: ['component:default/a'],
+    });
+    expect(replacement.instanceId).not.toBe(old.instanceId);
+
+    // The reader can neither skip nor claim a batch of the replacement
+    const range = { fromGeneration: '0', toGeneration: '5' };
+    expect(
+      await skipEntityChangeSubscription(knex, {
+        subscriptionId: 's',
+        instanceId: old.instanceId,
+        ...range,
+      }),
+    ).toBe(false);
+    expect(
+      await sendEntityChangeSubscription(knex, {
+        subscriptionId: 's',
+        instanceId: old.instanceId,
+        ackTimeout: { minutes: 1 },
+        ...range,
+      }),
+    ).toBeUndefined();
+    const current = await touchEntityChangeSubscription(knex, 's', owner);
+    expect(current.state).toBe('idle');
+    expect(current.lastAcknowledgedGeneration).toBe('0');
+
+    // While the current instance can
+    expect(
+      await skipEntityChangeSubscription(knex, {
+        subscriptionId: 's',
+        instanceId: replacement.instanceId,
+        ...range,
+      }),
+    ).toBe(true);
+  });
+
   it('releases timed out batches and deletes unused subscriptions', async () => {
     const knex = await databases.init(id);
     await applyDatabaseMigrations(knex);
+    const instanceIds = new Map<string, string>();
     for (const subscriptionId of ['timed-out', 'unused', 'kept']) {
-      await upsertEntityChangeSubscription(knex, {
+      const created = await upsertEntityChangeSubscription(knex, {
         owner,
         subscriptionId,
         afterGeneration: '0',
       });
+      instanceIds.set(subscriptionId, created.instanceId);
     }
     const timedOut = await sendEntityChangeSubscription(knex, {
       subscriptionId: 'timed-out',
+      instanceId: instanceIds.get('timed-out')!,
       fromGeneration: '0',
       toGeneration: '2',
       ackTimeout: { seconds: 0 },
@@ -261,6 +330,7 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
 
     await sendEntityChangeSubscription(knex, {
       subscriptionId: 'kept',
+      instanceId: instanceIds.get('kept')!,
       fromGeneration: '0',
       toGeneration: '2',
       ackTimeout: { seconds: 0 },
