@@ -222,5 +222,24 @@ describe('entity change routes', () => {
       .get('/entities/changes/subscriptions/s/read')
       .expect(200);
     expect(empty.body).toEqual({ items: [] });
+
+    // Empty IDs and positions beyond the latest change are rejected
+    await request(app)
+      .post('/entities/changes/subscriptions')
+      .send({ subscriptionId: '' })
+      .expect(400);
+    await request(app)
+      .post('/entities/changes/subscriptions')
+      .send({ subscriptionId: 'future', afterGeneration: '1000' })
+      .expect(400);
+    await request(app)
+      .get('/entities/changes?afterGeneration=1000')
+      .expect(400);
+
+    await request(app).delete('/entities/changes/subscriptions/s').expect(204);
+    await request(app).delete('/entities/changes/subscriptions/s').expect(404);
+    await request(app)
+      .get('/entities/changes/subscriptions/s/read')
+      .expect(404);
   });
 });

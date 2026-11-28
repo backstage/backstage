@@ -1404,7 +1404,7 @@ export const spec = {
             "name": "afterGeneration",
             "in": "query",
             "required": false,
-            "description": "Read changes after this position, or `last` to start at the end.",
+            "description": "Read changes after this position, or `last` to start at the end. A position beyond the latest change responds with 400.",
             "schema": {
               "type": "string"
             }
@@ -1497,12 +1497,13 @@ export const spec = {
                 "properties": {
                   "subscriptionId": {
                     "type": "string",
+                    "minLength": 1,
                     "maxLength": 250,
                     "description": "A unique ID. A random one is created if left out."
                   },
                   "afterGeneration": {
                     "type": "string",
-                    "description": "Where a new subscription starts, or `last` (the default) to start at the end."
+                    "description": "Where a new subscription starts, or `last` (the default) to start at the end. A position beyond the latest change responds with 400."
                   },
                   "entityRefs": {
                     "type": "array",
@@ -1518,6 +1519,42 @@ export const spec = {
             }
           }
         }
+      }
+    },
+    "/entities/changes/subscriptions/{subscriptionId}": {
+      "delete": {
+        "operationId": "DeleteEntityChangeSubscription",
+        "tags": [
+          "Entity"
+        ],
+        "description": "**Experimental.** Deletes a subscription. Use this when a consumer is\nretired, rather than waiting for the subscription to expire.\n",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "$ref": "#/components/responses/ErrorResponse"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorResponse"
+          }
+        },
+        "security": [
+          {},
+          {
+            "JWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/entities/changes/subscriptions/{subscriptionId}/read": {

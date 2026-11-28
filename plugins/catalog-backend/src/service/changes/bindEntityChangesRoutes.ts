@@ -136,6 +136,16 @@ export function bindEntityChangesRoutes(
         });
         res.status(200).end();
       },
+    )
+    .delete(
+      '/entities/changes/subscriptions/:subscriptionId',
+      async (req, res) => {
+        await entityChanges.deleteSubscription({
+          subscriptionId: req.params.subscriptionId,
+          credentials: await httpAuth.credentials(req),
+        });
+        res.status(204).end();
+      },
     );
 }
 

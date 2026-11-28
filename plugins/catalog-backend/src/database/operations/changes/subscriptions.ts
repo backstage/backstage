@@ -20,7 +20,11 @@ import { Knex } from 'knex';
 import lodashChunk from 'lodash/chunk';
 import { randomUUID } from 'node:crypto';
 import { DbEntityChangeSubscriptionsRow } from '../../tables';
-import { generationAsText, getMaxGeneration } from './readEntityChanges';
+import {
+  assertKnownGeneration,
+  generationAsText,
+  getMaxGeneration,
+} from './readEntityChanges';
 
 const TABLE = 'entity_change_subscriptions';
 
@@ -77,10 +81,13 @@ export async function upsertEntityChangeSubscription(
   // which only matters on creation
   let existing = await touch(knex, subscriptionId, options.owner);
   if (!existing) {
-    const position =
-      !options.afterGeneration || options.afterGeneration === 'last'
-        ? await getMaxGeneration(knex)
-        : options.afterGeneration;
+    let position: string;
+    if (!options.afterGeneration || options.afterGeneration === 'last') {
+      position = await getMaxGeneration(knex);
+    } else {
+      await assertKnownGeneration(knex, options.afterGeneration);
+      position = options.afterGeneration;
+    }
     await knex<DbEntityChangeSubscriptionsRow>(TABLE)
       .insert({
         subscription_id: subscriptionId,
@@ -292,6 +299,24 @@ export async function nackEntityChangeSubscription(
     .where('state', 'waiting')
     .where('ack_id', options.ackId)
     .update({ state: 'idle', ack_id: null, ack_timeout_at: null });
+  return count === 1;
+}
+
+/**
+ * Deletes a subscription. Returns false if it doesn't exist, or belongs to
+ * another owner.
+ */
+export async function deleteEntityChangeSubscription(
+  knex: Knex,
+  options: {
+    subscriptionId: string;
+    owner: EntityChangeSubscriptionOwner;
+  },
+): Promise<boolean> {
+  const count = await knex<DbEntityChangeSubscriptionsRow>(TABLE)
+    .where('subscription_id', options.subscriptionId)
+    .where('owner', options.owner)
+    .delete();
   return count === 1;
 }
 
