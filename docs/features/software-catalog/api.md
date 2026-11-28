@@ -769,10 +769,11 @@ is missed. Don't use offsets or custom sort fields in step 2: when an entity
 is deleted between pages, an offset can skip a different entity that never
 changes, and so never shows up in the feed either.
 
-You can limit the changes to a scope: a list of entries on the form `kind`,
-`kind:namespace` or `kind:namespace/name`, for example `user` and `group`.
-Only parts of the entity ref can be scoped on. Filter on other fields yourself,
-after reading the entities back.
+You can limit the changes to a list of entity refs. A ref covers every entity
+that has it over time, so if an entity is deleted and another one is created
+with the same ref, you get both changes. Check `metadata.uid` in the entities
+you read back if you need to tell them apart. To follow other subsets of the
+catalog, read all changes and filter on the entities you read back.
 
 If your access to the catalog depends on permission conditions, the results
 are filtered for you and marked with `filtered: true`. Deletions are left out
@@ -787,8 +788,8 @@ Reads changed refs after a position. Pass either `afterGeneration` (a position,
 or `last` to start at the end), or a `cursor` from an earlier response. Other
 parameters:
 
-- `scope`: scope entries, repeated for several, for example
-  `scope=user&scope=group`.
+- `entityRef`: only read changes to this entity ref, repeated for several,
+  for example `entityRef=user:default/jane&entityRef=group:default/team`.
 - `limit`: the maximum number of rows to read. A response can hold more refs
   than this, since changes committed together are never split.
 - `block`: if `true` and nothing new is available, the response has status
@@ -824,13 +825,13 @@ The request body is JSON, on the form
 {
   "subscriptionId": "my-service",
   "afterGeneration": "last",
-  "scope": ["user", "group"]
+  "entityRefs": ["user:default/jane", "group:default/team"]
 }
 ```
 
 All fields are optional. Without a `subscriptionId`, a random one is created.
-The position and scope are set when the subscription is created and can't
-change later. Asking for a different scope responds with `409`. Use one
+The position and entity refs are set when the subscription is created and
+can't change later. Asking for different entity refs responds with `409`. Use one
 subscription for each service, or for each set of callers with the same
 permissions. Subscriptions are deleted after about 30 days without use.
 

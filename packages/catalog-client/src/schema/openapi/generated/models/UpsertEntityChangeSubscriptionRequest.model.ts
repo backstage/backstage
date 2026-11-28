@@ -35,9 +35,9 @@ export interface UpsertEntityChangeSubscriptionRequest  {
     */
     'afterGeneration'?: string;
     /**
-    * Scope entries, each on the form `kind`, `kind:namespace` or `kind:namespace/name`.
+    * Only read changes to these entity refs. A ref covers every entity that has it over time, including one that is deleted and created again.
     */
-    'scope'?: Array<string>;
+    'entityRefs'?: Array<string>;
 }
 
 

@@ -144,7 +144,7 @@ export type GetEntityChanges = {
     query: {
         cursor?: string,
         afterGeneration?: string,
-        scope?: Array<string>,
+        entityRef?: Array<string>,
         limit?: number,
         block?: boolean,
     },

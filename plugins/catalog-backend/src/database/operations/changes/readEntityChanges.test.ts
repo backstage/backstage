@@ -18,7 +18,7 @@ import { TestDatabases } from '@backstage/backend-test-utils';
 import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../migrations';
 import { getMaxGeneration, readEntityChanges } from './readEntityChanges';
-import { parseEntityChangeScope } from './scope';
+import { parseEntityChangeRefs } from './entityRefs';
 
 jest.setTimeout(60_000);
 const databases = TestDatabases.create();
@@ -142,7 +142,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     );
   });
 
-  it('bounds each scoped read to a window, and reads exact refs by ref', async () => {
+  it('bounds each filtered read to a window, and reads given refs by ref', async () => {
     const knex = await databases.init(id);
     await applyDatabaseMigrations(knex);
     await seed(knex, [
@@ -151,17 +151,16 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       { ref: 'component:default/c3', generation: 3 },
       { ref: 'component:default/c4', generation: 4 },
       { ref: 'component:default/c5', generation: 5 },
-      { ref: 'group:default/g1', generation: 6 },
-      { ref: 'group:default/g2', generation: 6 },
-      { ref: 'group:default/g3', generation: 7 },
+      { ref: 'group:default/g1', generation: 6, owner: 'me' },
+      { ref: 'group:default/g2', generation: 6, owner: 'me' },
+      { ref: 'group:default/g3', generation: 7, owner: 'me' },
     ]);
-    const groups = parseEntityChangeScope(['group']);
 
-    // Windows of three rows: a window of only components moves the position
-    // on without matches, then the groups show up
+    // Windows of three rows: a window with no matches moves the position on,
+    // then the matching groups show up
     const pages = await readAll(knex, {
       limit: 1,
-      scope: groups,
+      filter: { 'spec.owner': 'me' },
       windowSize: 3,
     });
     expect(pages.map(p => p.sort())).toEqual([
@@ -170,8 +169,8 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       ['group:default/g3'],
     ]);
 
-    // Exact refs are paged in memory, without splitting a generation
-    const exact = parseEntityChangeScope([
+    // Given refs are paged in memory, without splitting a generation
+    const entityRefs = parseEntityChangeRefs([
       'group:default/g3',
       'group:default/g2',
       'group:default/g1',
@@ -180,7 +179,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     const first = await readEntityChanges(knex, {
       afterGeneration: '0',
       limit: 2,
-      scope: exact,
+      entityRefs,
       windowSize: 1,
     });
     expect(first.rows.map(r => r.entityRef).sort()).toEqual([
@@ -193,7 +192,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       await readEntityChanges(knex, {
         afterGeneration: '6',
         limit: 2,
-        scope: exact,
+        entityRefs,
       }),
     ).toEqual({
       rows: [{ entityRef: 'group:default/g3', deleted: false }],
@@ -201,7 +200,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     });
   });
 
-  it('scopes by kind, namespace and exact ref, including tombstones', async () => {
+  it('limits reads to exact entity refs, including tombstones', async () => {
     const knex = await databases.init(id);
     await applyDatabaseMigrations(knex);
     await seed(knex, [
@@ -210,36 +209,25 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       { ref: 'group:other/team', generation: 3, deleted: true },
       { ref: 'component:default/foo', generation: 4 },
       { ref: 'component:default/foo_bar', generation: 5 },
-      { ref: 'component:defaultx/foo', generation: 6 },
     ]);
 
-    const read = async (scope: string[]) =>
+    const read = async (entityRefs: string[]) =>
       (
         await readEntityChanges(knex, {
           afterGeneration: '0',
           limit: 100,
-          scope: parseEntityChangeScope(scope),
+          entityRefs: parseEntityChangeRefs(entityRefs),
         })
-      ).rows
-        .map(r => r.entityRef)
-        .sort();
+      ).rows.sort((a, b) => a.entityRef.localeCompare(b.entityRef));
 
-    expect(await read(['User', 'group'])).toEqual([
-      'group:default/team',
-      'group:other/team',
-      'user:default/alice',
+    // Refs are matched exactly and case insensitively, with the default
+    // namespace filled in
+    expect(await read(['Component:default/Foo', 'user:alice'])).toEqual([
+      { entityRef: 'component:default/foo', deleted: false },
+      { entityRef: 'user:default/alice', deleted: false },
     ]);
-    expect(await read(['group:other'])).toEqual(['group:other/team']);
-    expect(await read(['component:default'])).toEqual([
-      'component:default/foo',
-      'component:default/foo_bar',
-    ]);
-    expect(await read(['component:default/foo'])).toEqual([
-      'component:default/foo',
-    ]);
-    expect(await read(['component:default/foo', 'user'])).toEqual([
-      'component:default/foo',
-      'user:default/alice',
+    expect(await read(['group:other/team', 'group:missing/team'])).toEqual([
+      { entityRef: 'group:other/team', deleted: true },
     ]);
   });
 
@@ -271,7 +259,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     const filteredOut = await readEntityChanges(knex, {
       afterGeneration: '1',
       limit: 10,
-      scope: parseEntityChangeScope(['component:default/theirs-1']),
+      entityRefs: ['component:default/theirs-1'],
       filter,
     });
     expect(filteredOut).toEqual({ rows: [], nextGeneration: '4' });

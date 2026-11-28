@@ -26,10 +26,10 @@
 | `ack_timeout_at`               | `timestamp with time zone` | true     | -          | -                   |
 | `active_at`                    | `timestamp with time zone` | false    | -          | `CURRENT_TIMESTAMP` |
 | `created_at`                   | `timestamp with time zone` | false    | -          | `CURRENT_TIMESTAMP` |
+| `entity_refs`                  | `text`                     | true     | -          | -                   |
 | `last_acknowledged_generation` | `bigint`                   | false    | -          | -                   |
 | `last_sent_generation`         | `bigint`                   | false    | -          | -                   |
 | `owner`                        | `text`                     | false    | -          | -                   |
-| `scope`                        | `text`                     | true     | -          | -                   |
 | `state`                        | `character varying`        | false    | 255        | -                   |
 | `subscription_id`              | `character varying`        | false    | 255        | -                   |
 

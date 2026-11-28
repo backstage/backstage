@@ -20,7 +20,7 @@ import { z } from 'zod/v3';
 const cursorSchema = z.object({
   v: z.literal(1),
   afterGeneration: z.string().regex(/^\d+$/),
-  scope: z.array(z.string()).optional(),
+  entityRefs: z.array(z.string()).optional(),
   // The same bound as the limit query parameter
   limit: z.number().int().positive().max(1000),
   block: z.boolean(),

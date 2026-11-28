@@ -21,7 +21,6 @@ import lodashChunk from 'lodash/chunk';
 import { randomUUID } from 'node:crypto';
 import { DbEntityChangeSubscriptionsRow } from '../../tables';
 import { generationAsText, getMaxGeneration } from './readEntityChanges';
-import { EntityChangeScopeEntry } from './scope';
 
 const TABLE = 'entity_change_subscriptions';
 
@@ -46,7 +45,8 @@ export type EntityChangeSubscription = {
   ackId?: string;
   /** The acknowledged position, which reads continue from. */
   lastAcknowledgedGeneration: string;
-  scope?: EntityChangeScopeEntry[];
+  /** The entity refs that reads are limited to, if any. */
+  entityRefs?: string[];
 };
 
 /**
@@ -54,10 +54,10 @@ export type EntityChangeSubscription = {
  *
  * @remarks
  *
- * The owner, position and scope are set when the subscription is created and
- * can't be changed later. Asking for a different scope is a conflict, so that
- * a consumer whose configuration changed doesn't silently follow the old
- * scope. So is using an ID that another owner already has.
+ * The owner, position and entity refs are set when the subscription is
+ * created and can't be changed later. Asking for different entity refs is a
+ * conflict, so that a consumer whose configuration changed doesn't silently
+ * follow the old ones. So is using an ID that another owner already has.
  */
 export async function upsertEntityChangeSubscription(
   knex: Knex,
@@ -65,11 +65,13 @@ export async function upsertEntityChangeSubscription(
     owner: EntityChangeSubscriptionOwner;
     subscriptionId?: string;
     afterGeneration?: string;
-    scope?: EntityChangeScopeEntry[];
+    entityRefs?: string[];
   },
 ): Promise<EntityChangeSubscription> {
   const subscriptionId = options.subscriptionId ?? randomUUID();
-  const scope = options.scope?.length ? JSON.stringify(options.scope) : null;
+  const entityRefs = options.entityRefs?.length
+    ? JSON.stringify(options.entityRefs)
+    : null;
 
   // Touching an existing row first avoids reading the maximum generation,
   // which only matters on creation
@@ -88,7 +90,7 @@ export async function upsertEntityChangeSubscription(
         state: 'idle',
         last_sent_generation: position,
         last_acknowledged_generation: position,
-        scope,
+        entity_refs: entityRefs,
       })
       .onConflict('subscription_id')
       .ignore();
@@ -103,9 +105,9 @@ export async function upsertEntityChangeSubscription(
     }
   }
 
-  if (existing.scope !== scope) {
+  if (existing.entity_refs !== entityRefs) {
     throw new ConflictError(
-      `Subscription ${subscriptionId} already exists with a different scope`,
+      `Subscription ${subscriptionId} already exists with different entity refs`,
     );
   }
 
@@ -354,7 +356,7 @@ async function get(
       'state',
       'ack_id',
       'ack_timeout_at',
-      'scope',
+      'entity_refs',
       generationAsText(
         knex,
         'last_acknowledged_generation',
@@ -372,7 +374,7 @@ function toSubscription(row: SubscriptionRow): EntityChangeSubscription {
     state: row.state,
     ...(row.ack_id && { ackId: row.ack_id }),
     lastAcknowledgedGeneration: String(row.last_acknowledged_generation),
-    ...(row.scope && { scope: JSON.parse(row.scope) }),
+    ...(row.entity_refs && { entityRefs: JSON.parse(row.entity_refs) }),
   };
 }
 

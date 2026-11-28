@@ -60,9 +60,11 @@ exports.up = async function up(knex) {
         .notNullable()
         .comment('The position after the last acknowledged batch');
       table
-        .text('scope')
+        .text('entity_refs')
         .nullable()
-        .comment('JSON array of scope entries, or null for everything');
+        .comment(
+          'JSON array of entity refs to limit reads to, or null for all',
+        );
     });
   }
 };
