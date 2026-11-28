@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { InputError } from '@backstage/errors';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { Knex } from 'knex';
 import { applyEntityFilterToQuery } from '../../../service/request/applyEntityFilterToQuery';
@@ -55,6 +56,31 @@ export async function getMaxGeneration(knex: Knex): Promise<string> {
     .select({ generation: generationAsText(knex, 'MAX(generation)') })
     .first();
   return row?.generation ?? '0';
+}
+
+/**
+ * Throws if a position is beyond any generation that has been allocated, so
+ * that a reader doesn't silently wait for positions that may be far off.
+ *
+ * @remarks
+ *
+ * The highest published generation can go down when the entity that has it
+ * is deleted, so positions are checked against the allocation counter, which
+ * never does.
+ */
+export async function assertKnownGeneration(
+  knex: Knex,
+  generation: string,
+): Promise<void> {
+  const row = await knex('catalog_generation_counter')
+    .where('id', 1)
+    .select({ generation: generationAsText(knex, 'generation') })
+    .first();
+  if (BigInt(generation) > BigInt(row?.generation ?? '0')) {
+    throw new InputError(
+      `Position ${generation} is beyond the latest catalog change`,
+    );
+  }
 }
 
 /**
@@ -125,6 +151,9 @@ export async function readEntityChanges(
   // read doesn't return there have been filtered out.
   const maxGeneration = await getMaxGeneration(knex);
   if (BigInt(maxGeneration) <= BigInt(afterGeneration)) {
+    if (BigInt(maxGeneration) < BigInt(afterGeneration)) {
+      await assertKnownGeneration(knex, afterGeneration);
+    }
     return { rows: [], nextGeneration: afterGeneration, caughtUp: true };
   }
 
@@ -153,17 +182,16 @@ export async function readEntityChanges(
     query = applyEntityChangeRefs(query, entityRefs);
 
     if (filter) {
-      // Only live rows can pass the filter, since tombstones have no search
-      // rows. Readers whose access depends on conditions are therefore not
-      // told about deletions.
-      query = query.where(live =>
-        applyEntityFilterToQuery({
-          filter,
-          targetQuery: live,
-          onEntityIdField: 'final_entities.entity_id',
-          knex,
-        }),
-      );
+      // Only live rows may pass the filter. Tombstones have no search rows,
+      // so a negated condition would otherwise match them. Readers whose
+      // access depends on conditions are therefore not told about deletions.
+      // The filter is applied to the root query, since it can add joins.
+      query = applyEntityFilterToQuery({
+        filter,
+        targetQuery: query.whereNotNull('final_entities.final_entity'),
+        onEntityIdField: 'final_entities.entity_id',
+        knex,
+      });
     }
 
     return query;
@@ -196,7 +224,8 @@ export async function readEntityChanges(
         .select({ generation: generationAsText(knex, 'generation') })
         .where('generation', '>', afterGeneration)
         .where('generation', '<=', maxGeneration)
-        .orderBy('generation', 'asc')
+        // Qualified, since the bare name would sort by the text alias
+        .orderBy('final_entities.generation', 'asc')
         .offset(windowSize - 1)
         .limit(1)
         .first();

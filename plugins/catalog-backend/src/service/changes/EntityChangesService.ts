@@ -36,6 +36,7 @@ import {
 } from '../../database/operations/changes/readEntityChanges';
 import {
   ackEntityChangeSubscription,
+  deleteEntityChangeSubscription,
   EntityChangeSubscription,
   EntityChangeSubscriptionOwner,
   getEntityChangeSubscription,
@@ -340,6 +341,23 @@ export class EntityChangesService {
     ) {
       throw new NotFoundError(
         `Subscription ${options.subscriptionId} has no batch with that ack ID`,
+      );
+    }
+  }
+
+  async deleteSubscription(options: {
+    subscriptionId: string;
+    credentials: BackstageCredentials;
+  }): Promise<void> {
+    await this.#visibility(options.credentials);
+    if (
+      !(await deleteEntityChangeSubscription(this.#knex, {
+        subscriptionId: options.subscriptionId,
+        owner: subscriptionOwner(options.credentials),
+      }))
+    ) {
+      throw new NotFoundError(
+        `Subscription ${options.subscriptionId} not found`,
       );
     }
   }

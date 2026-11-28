@@ -31,7 +31,7 @@ export interface UpsertEntityChangeSubscriptionRequest  {
     */
     'subscriptionId'?: string;
     /**
-    * Where a new subscription starts, or `last` (the default) to start at the end.
+    * Where a new subscription starts, or `last` (the default) to start at the end. A position beyond the latest change responds with 400.
     */
     'afterGeneration'?: string;
     /**

@@ -68,6 +68,15 @@ export type DeleteEntityByUid = {
 /**
   * @public
   */
+export type DeleteEntityChangeSubscription = {
+    path: {
+            subscriptionId: string,
+    },
+    response:  void  |   Error  |   Error  
+}
+/**
+  * @public
+  */
 export type GetEntities = {
     query: {
         fields?: Array<string>,
@@ -297,6 +306,9 @@ export type EndpointMap = {
     
     
     '#_delete|/entities/by-uid/{uid}': DeleteEntityByUid,
+    
+    
+    '#_delete|/entities/changes/subscriptions/{subscriptionId}': DeleteEntityChangeSubscription,
     
     
     '#get|/entities': GetEntities,
