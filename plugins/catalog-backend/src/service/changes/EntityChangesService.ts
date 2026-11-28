@@ -34,7 +34,6 @@ import {
   getMaxGeneration,
   readEntityChanges,
 } from '../../database/operations/changes/readEntityChanges';
-import { EntityChangeScopeEntry } from '../../database/operations/changes/scope';
 import {
   ackEntityChangeSubscription,
   EntityChangeSubscription,
@@ -131,13 +130,13 @@ export class EntityChangesService {
    */
   async readChanges(options: {
     afterGeneration: string;
-    scope?: EntityChangeScopeEntry[];
+    entityRefs?: string[];
     limit: number;
     block: boolean;
     credentials: BackstageCredentials;
     signal: AbortSignal;
   }): Promise<EntityChangesReadResult> {
-    const { scope, limit, block, credentials, signal } = options;
+    const { entityRefs, limit, block, credentials, signal } = options;
     const visibility = await this.#visibility(credentials);
 
     // Starting from the end has nothing to return yet
@@ -150,7 +149,7 @@ export class EntityChangesService {
       readEntityChanges(this.#knex, {
         afterGeneration: from,
         limit: readLimit,
-        scope,
+        entityRefs,
         filter: visibility.filtered ? visibility.filter : undefined,
       }).then(page => ({
         nextGeneration: page.nextGeneration,
@@ -182,7 +181,7 @@ export class EntityChangesService {
   async upsertSubscription(options: {
     subscriptionId?: string;
     afterGeneration?: string;
-    scope?: EntityChangeScopeEntry[];
+    entityRefs?: string[];
     credentials: BackstageCredentials;
   }): Promise<EntityChangeSubscription> {
     await this.#visibility(options.credentials);
@@ -194,7 +193,7 @@ export class EntityChangesService {
         options.afterGeneration === 'last'
           ? options.afterGeneration
           : parseGeneration(options.afterGeneration),
-      scope: options.scope,
+      entityRefs: options.entityRefs,
     });
   }
 
@@ -221,7 +220,7 @@ export class EntityChangesService {
       readEntityChanges(this.#knex, {
         afterGeneration: from,
         limit,
-        scope: subscription.scope,
+        entityRefs: subscription.entityRefs,
         filter: visibility.filtered ? visibility.filter : undefined,
       }).then(page => ({
         nextGeneration: page.nextGeneration,

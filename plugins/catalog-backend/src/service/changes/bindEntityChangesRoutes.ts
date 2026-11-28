@@ -17,10 +17,7 @@
 import { HttpAuthService } from '@backstage/backend-plugin-api';
 import { InputError } from '@backstage/errors';
 import express from 'express';
-import {
-  parseEntityChangeScope,
-  stringifyEntityChangeScope,
-} from '../../database/operations/changes/scope';
+import { parseEntityChangeRefs } from '../../database/operations/changes/entityRefs';
 import { EntityChangeSubscription } from '../../database/operations/changes/subscriptions';
 import { createOpenApiRouter } from '../../schema/openapi';
 import { decodeEntityChangesCursor, encodeEntityChangesCursor } from './cursor';
@@ -49,16 +46,16 @@ export function bindEntityChangesRoutes(
         throw new InputError('Either cursor or afterGeneration is required');
       }
 
-      // A cursor replaces all other parameters, including an absent scope
-      const scope = parseEntityChangeScope(
-        cursor ? cursor.scope : req.query.scope,
-      );
+      // A cursor replaces all other parameters, including absent entity refs
+      const entityRefs = cursor
+        ? cursor.entityRefs
+        : parseEntityChangeRefs(req.query.entityRef);
       const limit = cursor?.limit ?? req.query.limit ?? DEFAULT_LIMIT;
       const block = cursor?.block ?? req.query.block ?? false;
 
       const result = await entityChanges.readChanges({
         afterGeneration: cursor?.afterGeneration ?? req.query.afterGeneration!,
-        scope,
+        entityRefs,
         limit,
         block,
         credentials: await httpAuth.credentials(req),
@@ -68,7 +65,7 @@ export function bindEntityChangesRoutes(
       const pageInfo = {
         cursor: encodeEntityChangesCursor({
           afterGeneration: result.nextGeneration,
-          scope: stringifyEntityChangeScope(scope),
+          entityRefs,
           limit,
           block,
         }),
@@ -90,7 +87,7 @@ export function bindEntityChangesRoutes(
       const subscription = await entityChanges.upsertSubscription({
         subscriptionId: body.subscriptionId,
         afterGeneration: body.afterGeneration,
-        scope: parseEntityChangeScope(body.scope),
+        entityRefs: parseEntityChangeRefs(body.entityRefs),
         credentials: await httpAuth.credentials(req),
       });
       res.json({ subscription: toResponseSubscription(subscription) });
@@ -179,8 +176,6 @@ function toResponseSubscription(subscription: EntityChangeSubscription) {
     createdAt: subscription.createdAt.toISOString(),
     lastActiveAt: subscription.activeAt.toISOString(),
     afterGeneration: subscription.lastAcknowledgedGeneration,
-    ...(subscription.scope && {
-      scope: stringifyEntityChangeScope(subscription.scope),
-    }),
+    ...(subscription.entityRefs && { entityRefs: subscription.entityRefs }),
   };
 }

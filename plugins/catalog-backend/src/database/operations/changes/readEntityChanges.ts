@@ -18,11 +18,7 @@ import { FilterPredicate } from '@backstage/filter-predicates';
 import { Knex } from 'knex';
 import { applyEntityFilterToQuery } from '../../../service/request/applyEntityFilterToQuery';
 import { DbFinalEntitiesRow } from '../../tables';
-import {
-  applyEntityChangeScope,
-  EntityChangeScopeEntry,
-  isExactEntityChangeScope,
-} from './scope';
+import { applyEntityChangeRefs } from './entityRefs';
 
 export type EntityChangeRow = {
   entityRef: string;
@@ -77,8 +73,8 @@ export function generationAsText(
 }
 
 /**
- * The most rows that one read scans before filtering, when a scope or
- * permission filter could make matches sparse.
+ * The most rows that one read scans before filtering, when a permission
+ * filter could make matches sparse.
  */
 const DEFAULT_WINDOW_SIZE = 5000;
 
@@ -99,23 +95,23 @@ type ChangeRow = {
  * table. Tombstones have no search rows, so they are all returned along with
  * the body they replaced, for the caller to filter in memory.
  *
- * With a scope or a filter, matches can be sparse, so a read first picks a
- * window of at most `windowSize` generations from the index, without
- * filtering, and only looks for matches within it. That bounds the work of
- * each read; a window with no matches still moves the position past it. A
- * scope that names exact refs is instead read through the ref index.
+ * With a filter, matches can be sparse, so a read first picks a window of at
+ * most `windowSize` generations from the index, without filtering, and only
+ * looks for matches within it. That bounds the work of each read; a window
+ * with no matches still moves the position past it. A read limited to given
+ * entity refs is instead read through the ref index.
  */
 export async function readEntityChanges(
   knex: Knex,
   options: {
     afterGeneration: string;
     limit: number;
-    scope?: EntityChangeScopeEntry[];
+    entityRefs?: string[];
     filter?: FilterPredicate;
     windowSize?: number;
   },
 ): Promise<ReadEntityChangesResult> {
-  const { afterGeneration, limit, scope, filter } = options;
+  const { afterGeneration, limit, entityRefs, filter } = options;
   const windowSize = Math.max(options.windowSize ?? DEFAULT_WINDOW_SIZE, limit);
 
   // Capturing the maximum first bounds the scan, and lets a short page skip
@@ -148,7 +144,7 @@ export async function readEntityChanges(
         }
       });
 
-    query = applyEntityChangeScope(query, scope);
+    query = applyEntityChangeRefs(query, entityRefs);
 
     if (filter) {
       // Only live rows can pass the filter, since tombstones have no search
@@ -171,7 +167,7 @@ export async function readEntityChanges(
   let full: boolean;
   let windowEnd = maxGeneration;
 
-  if (isExactEntityChangeScope(scope)) {
+  if (entityRefs?.length) {
     // Each ref has at most one row, so read them all through the ref index
     // without ordering in SQL, and page in memory
     rows = ((await select({ upTo: maxGeneration })) as ChangeRow[]).sort(
@@ -187,7 +183,7 @@ export async function readEntityChanges(
       rows = rows.slice(0, end);
     }
   } else {
-    if (scope?.length || filter) {
+    if (filter) {
       // The generation that ends a window of windowSize rows, read from the
       // index alone. If there are fewer rows, the window ends at the maximum.
       const edge = await knex<DbFinalEntitiesRow>('final_entities')

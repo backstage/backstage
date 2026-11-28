@@ -17,7 +17,7 @@
 import { TestDatabases } from '@backstage/backend-test-utils';
 import { ConflictError, NotFoundError } from '@backstage/errors';
 import { applyDatabaseMigrations } from '../../migrations';
-import { parseEntityChangeScope } from './scope';
+import { parseEntityChangeRefs } from './entityRefs';
 import {
   ackEntityChangeSubscription,
   cleanUpEntityChangeSubscriptions,
@@ -33,7 +33,7 @@ const databases = TestDatabases.create();
 const owner = 'service:plugin:test';
 
 describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
-  it('creates subscriptions once, with a fixed position and scope', async () => {
+  it('creates subscriptions once, with a fixed position and entity refs', async () => {
     const knex = await databases.init(id);
     await applyDatabaseMigrations(knex);
     // Final rows need a candidate until tombstones drop that foreign key
@@ -60,31 +60,38 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     const random = await upsertEntityChangeSubscription(knex, { owner });
     expect(random.subscriptionId).toMatch(/^[0-9a-f-]{36}$/);
     expect(random.lastAcknowledgedGeneration).toBe('7');
-    expect(random.scope).toBeUndefined();
+    expect(random.entityRefs).toBeUndefined();
 
-    const scope = parseEntityChangeScope(['group', 'user']);
+    const entityRefs = parseEntityChangeRefs([
+      'group:default/team',
+      'user:default/me',
+    ]);
     const created = await upsertEntityChangeSubscription(knex, {
       owner,
       subscriptionId: 'mirror',
       afterGeneration: '3',
-      scope,
+      entityRefs,
     });
     expect(created).toEqual(
       expect.objectContaining({
         subscriptionId: 'mirror',
         state: 'idle',
         lastAcknowledgedGeneration: '3',
-        scope,
+        entityRefs,
       }),
     );
 
-    // The position is only used on creation, and the scope can't change
+    // The position is only used on creation, and the entity refs can't change
     await expect(
       upsertEntityChangeSubscription(knex, {
         owner,
         subscriptionId: 'mirror',
         afterGeneration: 'last',
-        scope: parseEntityChangeScope(['user', 'group', 'user']),
+        entityRefs: parseEntityChangeRefs([
+          'user:default/me',
+          'group:default/team',
+          'User:default/Me',
+        ]),
       }),
     ).resolves.toEqual(
       expect.objectContaining({ lastAcknowledgedGeneration: '3' }),
@@ -93,7 +100,7 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
       upsertEntityChangeSubscription(knex, {
         owner,
         subscriptionId: 'mirror',
-        scope: parseEntityChangeScope(['user']),
+        entityRefs: parseEntityChangeRefs(['user:default/me']),
       }),
     ).rejects.toThrow(ConflictError);
     await expect(
@@ -109,7 +116,7 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
       upsertEntityChangeSubscription(knex, {
         owner: 'user:default/other',
         subscriptionId: 'mirror',
-        scope,
+        entityRefs,
       }),
     ).rejects.toThrow(ConflictError);
     await expect(

@@ -107,7 +107,7 @@ describe('entity change routes', () => {
       .get('/entities/changes?afterGeneration=nope')
       .expect(400);
     await request(app)
-      .get('/entities/changes?afterGeneration=0&scope=a:b:c')
+      .get('/entities/changes?afterGeneration=0&entityRef=no-kind')
       .expect(400);
     await request(app).get('/entities/changes?cursor=garbage').expect(400);
     const oversized = Buffer.from(
@@ -117,39 +117,51 @@ describe('entity change routes', () => {
 
     const first = await request(app)
       .get(
-        '/entities/changes?afterGeneration=0&scope=component&scope=user&limit=1',
+        `/entities/changes?afterGeneration=0&entityRef=${encodeURIComponent(
+          'Component:default/a',
+        )}&entityRef=${encodeURIComponent('user:u')}&limit=1`,
       )
       .expect(200);
     expect(first.body.items).toEqual([{ entityRef: 'component:default/a' }]);
     expect(first.header['cache-control']).toBe('no-store');
 
-    // The cursor keeps the scope and limit
+    // The cursor keeps the entity refs and limit
     const second = await request(app)
       .get(`/entities/changes?cursor=${first.body.pageInfo.cursor}`)
       .expect(200);
     expect(second.body.items).toEqual([{ entityRef: 'user:default/u' }]);
 
-    // An unscoped cursor stays unscoped, even if a scope is passed along
-    const unscoped = await request(app)
+    // A cursor without entity refs stays that way, even if some are passed along
+    const unlimited = await request(app)
       .get('/entities/changes?afterGeneration=0&limit=1')
       .expect(200);
-    const unscopedNext = await request(app)
+    const unlimitedNext = await request(app)
       .get(
-        `/entities/changes?cursor=${unscoped.body.pageInfo.cursor}&scope=component`,
+        `/entities/changes?cursor=${
+          unlimited.body.pageInfo.cursor
+        }&entityRef=${encodeURIComponent('component:default/a')}`,
       )
       .expect(200);
-    expect(unscopedNext.body.items).toEqual([{ entityRef: 'user:default/u' }]);
+    expect(unlimitedNext.body.items).toEqual([{ entityRef: 'user:default/u' }]);
 
     // Starting at the end returns no items, just a cursor
     const last = await request(app)
-      .get('/entities/changes?afterGeneration=last&scope=component&block=false')
+      .get(
+        `/entities/changes?afterGeneration=last&entityRef=${encodeURIComponent(
+          'component:default/b',
+        )}&block=false`,
+      )
       .expect(200);
     expect(last.body.items).toEqual([]);
 
     // A blocking read answers 202, and ends the body with a cursor to read
     // again with once something new may have arrived
     const blocked = request(app)
-      .get('/entities/changes?afterGeneration=last&scope=component&block=true')
+      .get(
+        `/entities/changes?afterGeneration=last&entityRef=${encodeURIComponent(
+          'component:default/b',
+        )}&block=true`,
+      )
       .then(res => res);
     await new Promise(resolve => setTimeout(resolve, 200));
     await publish(knex, 'component:default/b', 3);
@@ -169,19 +181,23 @@ describe('entity change routes', () => {
 
     const created = await request(app)
       .post('/entities/changes/subscriptions')
-      .send({ subscriptionId: 's', afterGeneration: '0', scope: ['Component'] })
+      .send({
+        subscriptionId: 's',
+        afterGeneration: '0',
+        entityRefs: ['Component:default/A'],
+      })
       .expect(200);
     expect(created.body.subscription).toEqual({
       subscriptionId: 's',
       createdAt: expect.any(String),
       lastActiveAt: expect.any(String),
       afterGeneration: '0',
-      scope: ['component'],
+      entityRefs: ['component:default/a'],
     });
 
     await request(app)
       .post('/entities/changes/subscriptions')
-      .send({ subscriptionId: 's', scope: ['user'] })
+      .send({ subscriptionId: 's', entityRefs: ['user:default/u'] })
       .expect(409);
     await request(app)
       .get('/entities/changes/subscriptions/missing/read')

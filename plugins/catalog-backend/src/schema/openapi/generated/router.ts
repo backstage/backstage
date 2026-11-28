@@ -962,8 +962,9 @@ export const spec = {
             "type": "string",
             "description": "The acknowledged position, which reads continue from."
           },
-          "scope": {
+          "entityRefs": {
             "type": "array",
+            "description": "The entity refs that reads are limited to, if any.",
             "items": {
               "type": "string"
             }
@@ -1409,10 +1410,10 @@ export const spec = {
             }
           },
           {
-            "name": "scope",
+            "name": "entityRef",
             "in": "query",
             "required": false,
-            "description": "Only read refs within these entries, each on the form `kind`,\n`kind:namespace` or `kind:namespace/name`. Only parts of the ref\ncan be scoped on.\n",
+            "description": "Only read changes to these entity refs, repeated for several. A ref\ncovers every entity that has it over time, including one that is\ndeleted and created again.\n",
             "explode": true,
             "schema": {
               "type": "array",
@@ -1450,7 +1451,7 @@ export const spec = {
         "tags": [
           "Entity"
         ],
-        "description": "**Experimental.** Creates a subscription, or marks an existing one as\nactive. Call this before reading, whether or not the subscription\nexists. The position and scope are set at creation and can't change\nlater; asking for a different scope responds with 409. Subscriptions\nare deleted after a long period without use.\n\nA subscription tracks a position on behalf of a consumer, and several\nreplicas of that consumer can share it. Each read hands one replica a\nbatch that it must acknowledge. A subscription belongs to the\nprincipal that created it, and doesn't exist for anyone else; using\nan ID that another principal already has responds with 409. Callers\nwithout an identity can't use subscriptions.\n",
+        "description": "**Experimental.** Creates a subscription, or marks an existing one as\nactive. Call this before reading, whether or not the subscription\nexists. The position and entity refs are set at creation and can't\nchange later; asking for different entity refs responds with 409. Subscriptions\nare deleted after a long period without use.\n\nA subscription tracks a position on behalf of a consumer, and several\nreplicas of that consumer can share it. Each read hands one replica a\nbatch that it must acknowledge. A subscription belongs to the\nprincipal that created it, and doesn't exist for anyone else; using\nan ID that another principal already has responds with 409. Callers\nwithout an identity can't use subscriptions.\n",
         "responses": {
           "200": {
             "description": "Ok",
@@ -1502,9 +1503,9 @@ export const spec = {
                     "type": "string",
                     "description": "Where a new subscription starts, or `last` (the default) to start at the end."
                   },
-                  "scope": {
+                  "entityRefs": {
                     "type": "array",
-                    "description": "Scope entries, each on the form `kind`, `kind:namespace` or `kind:namespace/name`.",
+                    "description": "Only read changes to these entity refs. A ref covers every entity that has it over time, including one that is deleted and created again.",
                     "items": {
                       "type": "string"
                     }

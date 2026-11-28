@@ -26,7 +26,6 @@ import { createConditionTransformer } from '@backstage/plugin-permission-node';
 import { HumanDuration } from '@backstage/types';
 import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../database/migrations';
-import { parseEntityChangeScope } from '../../database/operations/changes/scope';
 import { permissionRules } from '../../permissions/rules';
 import { EntityChangeListener } from './EntityChangeListener';
 import { EntityChangesService } from './EntityChangesService';
@@ -187,7 +186,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
 
     const result = await service.readChanges({
       afterGeneration: 'last',
-      scope: parseEntityChangeScope(['component']),
+      entityRefs: ['component:default/b'],
       limit: 100,
       block: true,
       credentials,
@@ -201,7 +200,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     }
 
     const wait = result.wait();
-    await publish(knex, 'user:default/outside-scope', 2);
+    await publish(knex, 'user:default/not-asked-for', 2);
     await publish(knex, 'component:default/b', 3);
     listener.notify();
     await expect(wait).resolves.toBe('ready');
@@ -209,7 +208,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     await expect(
       service.readChanges({
         afterGeneration: result.nextGeneration,
-        scope: parseEntityChangeScope(['component']),
+        entityRefs: ['component:default/b'],
         limit: 100,
         block: true,
         credentials,
