@@ -782,6 +782,14 @@ entity IDs in the same order as master.
 The `500` rows are pages of 500 components ordered by name, the shape of a
 client walking a result set in large pages.
 
+The change only applies to pages that continue from a cursor of a sorted
+query, so scenarios 2-12, 15-19 and 21 were not measured again. Instead,
+their method calls were run against master and this change, with the 3, 10,
+40 and 120 claim lists where they apply, and sorted and unsorted for
+scenario 21. All 47 calls generated the same 72 SQL statements with the same
+bindings. Scenarios 9 and 11 do not go through `DefaultEntitiesCatalog`,
+which is the only file this change modifies.
+
 ### Results
 
 | Case                                       |     master | this change | Index entries discarded before the cursor |
