@@ -752,3 +752,55 @@ noise of master: those plans already built the set first.
   more than 100 entities. It fixed scenario 14 with 99 claims including the
   largest group (22.9 s to 5.0 s), but scenario 14 with 40 or 99 claims went
   from 2.6 s to 4.8 s and scenario 12 from 3.5 s to 4.3 s.
+
+## Hashed probes in sorted queries (2026-11-29)
+
+A sorted query walks the index of the sort field and checks the filter on
+each row it reads, so it probes lists per row whatever the page size. Lists
+of 10 to 99 values inside an `$any` or a `$not` are now hashed in those
+probes, as they already were on pages of up to 100 entities. Unsorted queries
+keep the threshold of 100 values.
+
+### Setup
+
+- **Database**: production-scale staging replica, PostgreSQL 18.6, about 780K
+  `final_entities` rows.
+- **Method**: each list query captured from `queryEntities`, then one warm-up
+  and three `EXPLAIN (ANALYZE, BUFFERS)` runs; the median is reported. The
+  rows returned were compared with master for every case.
+- **Claims**: real owner groups, 3, 10 and 40 groups after the largest, and
+  120 including the largest, in the permission filter of this file.
+- **Groups**: two `$any` branches, each a `kind` and a `spec.type` list of 5
+  to 99 values, sorted and unsorted, on pages of 20, 100, 500 and 10,000.
+
+### Results
+
+| Case                                              |    master | this change |
+| ------------------------------------------------- | --------: | ----------: |
+| Scenario 14, deep sorted dataset page, 10 claims  |    3.98 s |      3.33 s |
+| Scenario 14, deep sorted dataset page, 40 claims  |    9.55 s |      3.24 s |
+| 500 components, 40 claims, first page             |    790 ms |      256 ms |
+| 500 components, 40 claims, after `m`              |   1066 ms |      470 ms |
+| 500 components, 10 claims, first page             |    310 ms |      266 ms |
+| Groups of 50 types, page of 500                   |     86 ms |       63 ms |
+| Groups of 50 types, page of 10,000                |    1.45 s |      0.93 s |
+| Groups of 99 types, page of 10,000 after `m`      |    1.83 s |      1.31 s |
+| Scenario 12 with permission, 3/10/40/120 claims   | 5.5-5.9 s |   5.6-5.9 s |
+| Scenario 13 with permission, 40 claims (same SQL) |    608 ms |      621 ms |
+| Scenario 20 with permission, 40 claims (same SQL) |    436 ms |      442 ms |
+
+All 75 cases returned the same rows as master, and none got slower beyond
+noise. Scenario 12 with permission changes its SQL but kept its plan time
+within 2% for every claim list. The remaining calls of scenarios 2-8, 10 and
+15-21, with every claim list, generate the same SQL as master.
+
+### Rules that were measured and not used
+
+- The hashed probe from 10 values in every query. The sorted cases above got
+  the same gains, but unsorted deep pages got slower, since PostgreSQL could
+  no longer compute the claims condition once as a hashed set from the index
+  on the values: scenario 13 with 10 claims went from 0.40 s to 1.07 s, and
+  with 40 claims from 0.61 s to 1.05 s.
+- A lower threshold of 5 values. A sorted page of 500 with 5 types got about
+  25% faster, but with 2 types it took twice as long, so the threshold stays
+  at 10 until shorter lists are measured more widely.

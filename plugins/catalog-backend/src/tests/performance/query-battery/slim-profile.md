@@ -31,8 +31,8 @@ requested anyway. Never fall back to a smaller matrix silently.
   conditions of the filter, or from `INDIRECT_IN_MIN_VALUES` values (100)
   inside an `$any` or a `$not` and not on pages of up to 100 entities. Lists
   on any field, broad ones included, that stay per row are hashed in the
-  probe from 100 values, and on pages of up to 100 entities from 10 values,
-  with or without permissions. See `src/service/request/longInLists.ts`. Only
+  probe from 100 values, and from 10 values on pages of up to 100 entities
+  and in sorted queries of any page size, with or without permissions. See `src/service/request/longInLists.ts`. Only
   requests whose lists are all shorter than 10 values produce the same SQL
   in every case.
 - **Check:** compare the generated SQL strings, not the claim count. Read the

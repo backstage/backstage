@@ -43,7 +43,8 @@ reference SQL. A list that is a direct condition of the filter is a set from
 permission predicate, is a set only from 100 values and not on a page of up
 to 100 entities. A list that stays per row is matched against a hash of the
 list, as `(value || '') = ANY(:claims)` in a probe with `OFFSET 0`, from 100
-values, and on pages of up to 100 entities from 10 values. See
+values, and from 10 values on pages of up to 100 entities and in sorted
+queries of any page size. See
 `src/service/request/longInLists.ts` for the details.
 For any variant with 10 or more claims, capture the SQL that the method call
 actually generates (for example with knex query logging) and measure that
@@ -702,9 +703,9 @@ const permission = {
 
 In page queries, and in all queries on other databases, `<permission>` in the
 reference SQL below stands for the following. This is the per-row form,
-which is used for fewer than 10 claims, and for fewer than 100 claims on pages
-of more than 100 entities; otherwise, capture the generated SQL as described
-in [How to run](#how-to-run).
+which is used for fewer than 10 claims, and for fewer than 100 claims in
+unsorted queries of more than 100 entities; otherwise, capture the generated
+SQL as described in [How to run](#how-to-run).
 
 ```sql
 (
