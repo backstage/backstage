@@ -785,12 +785,13 @@ keep the threshold of 100 values.
 | Groups of 50 types, page of 500                   |     86 ms |       63 ms |
 | Groups of 50 types, page of 10,000                |    1.45 s |      0.93 s |
 | Groups of 99 types, page of 10,000 after `m`      |    1.83 s |      1.31 s |
-| Scenario 12 with permission, 3/10/40/120 claims   | 5.5-5.9 s |   5.6-5.9 s |
+| Scenario 12 with permission, 3/10/40 claims       | 5.5-5.9 s |   5.6-5.9 s |
+| Scenario 12 with permission, 120 claims           |    3.12 s |      3.17 s |
 | Scenario 13 with permission, 40 claims (same SQL) |    608 ms |      621 ms |
 | Scenario 20 with permission, 40 claims (same SQL) |    436 ms |      442 ms |
 
 All 75 cases returned the same rows as master, and none got slower beyond
-noise. Scenario 12 with permission changes its SQL but kept its plan time
+noise. Scenario 12 with permission changes its SQL but kept its execution time
 within 2% for every claim list. The remaining calls of scenarios 2-8, 10 and
 15-21, with every claim list, generate the same SQL as master.
 
