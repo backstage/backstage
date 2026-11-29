@@ -414,6 +414,10 @@ attributes. For example, a script that starts requests early can use
 <script async fetchpriority="high" src="<%= sources.preload %>"></script>
 ```
 
+The dev server rebuilds a script when you change it and then reloads the page,
+but it only finds the files in the folder when it starts. Restart it after you
+add or rename a file.
+
 The app configuration is added to the end of the `<head>` of the page. A script
 that reads it must therefore come after that, for example at the start of the
 `<body>`.

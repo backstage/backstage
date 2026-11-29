@@ -113,13 +113,14 @@ export async function buildBundle(options: BuildOptions) {
       );
     }
 
-    // Added last, so that the stats of the app bundles keep their positions.
-    // The app compilers depend on this one, so it still runs first.
+    // Added first, so that a failure to build a source is the first error
+    // that is reported, rather than the failure of the templates that refer
+    // to it. The app compilers depend on this one, so it also runs first.
     if (publicSources.config) {
       for (const config of configs) {
         config.dependencies = [PUBLIC_SOURCES_COMPILER_NAME];
       }
-      configs.push(publicSources.config);
+      configs.unshift(publicSources.config);
     }
   }
 
@@ -175,7 +176,9 @@ export async function buildBundle(options: BuildOptions) {
   if (!stats) {
     throw new Error('No stats returned');
   }
-  const [mainStats, authStats] = stats.stats;
+  const [mainStats, authStats] = stats.stats.filter(
+    s => s.compilation.name !== PUBLIC_SOURCES_COMPILER_NAME,
+  );
 
   if (statsJsonEnabled) {
     // No @types/bfj

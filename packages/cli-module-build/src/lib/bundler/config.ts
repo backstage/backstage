@@ -201,8 +201,21 @@ export async function createConfig(
       },
       template: paths.targetHtml,
       // A function, so that the output files of the public sources are read
-      // once their compiler has finished
-      templateParameters: () => ({
+      // once their compiler has finished. It replaces the plugin's own
+      // parameters, which templates may also use, so those are included too.
+      templateParameters: (
+        compilation: any,
+        assets: any,
+        assetTags: any,
+        pluginOptions: any,
+      ) => ({
+        compilation,
+        webpackConfig: compilation.options,
+        htmlWebpackPlugin: {
+          tags: assetTags,
+          files: assets,
+          options: pluginOptions,
+        },
         publicPath,
         config: frontendConfig,
         ...(publicSources && {
