@@ -554,6 +554,12 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       if (cursor.orderFieldValues.length === 2) {
         // The first will be the sortField value, the second the entity_id
         const [first, second] = cursor.orderFieldValues;
+        const after = isFetchingBackwards !== isOrderingDescending ? '<' : '>';
+        // Redundant with the condition below, but usable as an index range,
+        // so the ordered scan starts at the cursor instead of the beginning.
+        if (first !== null) {
+          dbQuery.andWhere('filtered.value', `${after}=`, first);
+        }
         dbQuery.andWhere(function nested() {
           this.where(
             'filtered.value',

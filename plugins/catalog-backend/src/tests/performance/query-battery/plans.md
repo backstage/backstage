@@ -4457,3 +4457,235 @@ Planning:
 Planning Time: 2.208 ms
 Execution Time: 80882.884 ms
 ```
+
+## Cursor range condition (2026-11-29)
+
+Plans of this change and of master on the beta read replica described in
+`baseline.md`. Claim lists are shown as bound by the generated SQL. The exact
+JSON plans for both are in `plans.json` under keys starting with `cursor`.
+
+## cursor 20 late component page, permission, 3 claims (this change)
+
+```text
+Limit  (cost=1.80..32902.61 rows=21 width=1093) (actual time=0.312..5.174 rows=21.00 loops=1)
+  Buffers: shared hit=2193
+  ->  Nested Loop  (cost=1.80..9116658.85 rows=5819 width=1093) (actual time=0.311..5.171 rows=21.00 loops=1)
+        Buffers: shared hit=2193
+        ->  Nested Loop  (cost=1.11..8919763.50 rows=53361 width=1130) (actual time=0.295..4.378 rows=85.00 loops=1)
+              Buffers: shared hit=1746
+              ->  Index Only Scan using search_key_value_entity_idx on search  (cost=0.69..51931.13 rows=93457 width=73) (actual time=0.055..0.147 rows=85.00 loops=1)
+                    Index Cond: ((key = 'metadata.name'::text) AND (value IS NOT NULL) AND (value >= 't'::text))
+                    Filter: (((value)::text > 't'::text) OR ((value)::text = 't'::text))
+                    Heap Fetches: 14
+                    Index Searches: 1
+                    Buffers: shared hit=97
+              ->  Index Scan using final_entities_pkey on final_entities  (cost=0.42..94.88 rows=1 width=1057) (actual time=0.049..0.049 rows=1.00 loops=85)
+                    Index Cond: ((entity_id)::text = (search.entity_id)::text)
+                    Filter: ((final_entity IS NOT NULL) AND (((search.value)::text > 't'::text) OR (((search.value)::text = 't'::text) AND ((entity_id)::text > ''::text))) AND ((ANY ((entity_id)::text = (hashed SubPlan 8).col1)) OR (NOT (ANY ((entity_id)::text = (hashed SubPlan 10).col1)))) AND ((NOT EXISTS(SubPlan 11)) OR (NOT EXISTS(SubPlan 13)) OR (NOT (ANY ((entity_id)::text = (hashed SubPlan 16).col1)))) AND (EXISTS(SubPlan 1) OR (ANY ((entity_id)::text = (hashed SubPlan 4).col1)) OR (NOT EXISTS(SubPlan 5))))
+                    Index Searches: 85
+                    Buffers: shared hit=1649
+                    SubPlan 8
+                      ->  Index Only Scan using search_key_value_entity_idx on search search_flt_4  (cost=0.69..8.71 rows=1 width=32) (actual time=0.019..0.019 rows=0.00 loops=1)
+                            Index Cond: ((key = 'spec.custom'::text) AND (value = 'x'::text))
+                            Heap Fetches: 0
+                            Index Searches: 1
+                            Buffers: shared hit=5
+                    SubPlan 10
+                      ->  Index Only Scan using search_key_value_entity_idx on search search_flt_5  (cost=0.69..9.55 rows=43 width=32) (actual time=0.022..0.033 rows=18.00 loops=1)
+                            Index Cond: ((key = 'kind'::text) AND (value = 'template'::text))
+                            Heap Fetches: 2
+                            Index Searches: 1
+                            Buffers: shared hit=24
+                    SubPlan 11
+                      ->  Index Only Scan using search_entity_key_value_idx on search search_flt_6  (cost=0.69..8.71 rows=1 width=0) (actual time=0.012..0.012 rows=0.00 loops=85)
+                            Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'spec.a'::text))
+                            Heap Fetches: 0
+                            Index Searches: 85
+                            Buffers: shared hit=425
+                    SubPlan 13
+                      ->  Index Only Scan using search_entity_key_value_idx on search search_flt_7  (cost=0.69..8.71 rows=1 width=0) (never executed)
+                            Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'spec.b'::text))
+                            Heap Fetches: 0
+                            Index Searches: 0
+                    SubPlan 16
+                      ->  Index Only Scan using search_key_value_entity_idx on search search_flt_8  (cost=0.69..9.55 rows=43 width=32) (never executed)
+                            Index Cond: ((key = 'kind'::text) AND (value = 'template'::text))
+                            Heap Fetches: 0
+                            Index Searches: 0
+                    SubPlan 1
+                      ->  Index Only Scan using search_entity_key_value_idx on search search_flt_1  (cost=0.69..18.12 rows=1 width=0) (actual time=0.013..0.013 rows=0.00 loops=85)
+                            Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'relations.ownedby'::text) AND (value = ANY ('{group:default/202-squad,group:default/warpspeed,group:default/manuscript}'::text[])))
+                            Heap Fetches: 0
+                            Index Searches: 85
+                            Buffers: shared hit=425
+                    SubPlan 4
+                      ->  Index Only Scan using search_key_value_entity_idx on search search_flt_2  (cost=0.69..18.18 rows=5 width=32) (actual time=0.071..0.071 rows=0.00 loops=1)
+                            Index Cond: ((key = 'metadata.annotations.example.com/readers'::text) AND (value = ANY ('{group:default/202-squad,group:default/warpspeed,group:default/manuscript}'::text[])))
+                            Heap Fetches: 0
+                            Index Searches: 1
+                            Buffers: shared hit=5
+                    SubPlan 5
+                      ->  Index Only Scan using search_entity_key_value_idx on search search_flt_3  (cost=0.69..8.71 rows=1 width=0) (actual time=0.011..0.011 rows=0.00 loops=85)
+                            Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'metadata.annotations.example.com/readers'::text))
+                            Heap Fetches: 0
+                            Index Searches: 85
+                            Buffers: shared hit=425
+        ->  Index Only Scan using search_entity_key_value_idx on search search_flt  (cost=0.69..3.69 rows=1 width=37) (actual time=0.009..0.009 rows=0.25 loops=85)
+              Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'kind'::text) AND (value = 'component'::text))
+              Heap Fetches: 3
+              Index Searches: 85
+              Buffers: shared hit=447
+Planning:
+  Buffers: shared hit=88
+Planning Time: 5.267 ms
+Execution Time: 5.339 ms
+```
+
+## cursor 20 late component page, permission, 3 claims (master)
+
+```text
+Limit  (cost=1.80..32723.54 rows=21 width=1093) (actual time=491.237..496.553 rows=21.00 loops=1)
+  Buffers: shared hit=505135
+  ->  Nested Loop  (cost=1.80..38483878.77 rows=24698 width=1093) (actual time=491.236..496.548 rows=21.00 loops=1)
+        Buffers: shared hit=505135
+        ->  Nested Loop  (cost=1.11..37648244.12 rows=226467 width=1130) (actual time=491.215..495.805 rows=85.00 loops=1)
+              Buffers: shared hit=504688
+              ->  Index Only Scan using search_key_value_entity_idx on search  (cost=0.69..204015.08 rows=396639 width=73) (actual time=490.802..490.887 rows=85.00 loops=1)
+                    Index Cond: ((key = 'metadata.name'::text) AND (value IS NOT NULL))
+                    Filter: (((value)::text > 't'::text) OR ((value)::text = 't'::text))
+                    Rows Removed by Filter: 742728
+                    Heap Fetches: 177239
+                    Index Searches: 1
+                    Buffers: shared hit=503039
+              ->  Index Scan using final_entities_pkey on final_entities  (cost=0.42..94.39 rows=1 width=1057) (actual time=0.057..0.057 rows=1.00 loops=85)
+                    Index Cond: ((entity_id)::text = (search.entity_id)::text)
+                    Filter: ((final_entity IS NOT NULL) AND (((search.value)::text > 't'::text) OR (((search.value)::text = 't'::text) AND ((entity_id)::text > ''::text))) AND ((ANY ((entity_id)::text = (hashed SubPlan 8).col1)) OR (NOT (ANY ((entity_id)::text = (hashed SubPlan 10).col1)))) AND ((NOT EXISTS(SubPlan 11)) OR (NOT EXISTS(SubPlan 13)) OR (NOT (ANY ((entity_id)::text = (hashed SubPlan 16).col1)))) AND (EXISTS(SubPlan 1) OR (ANY ((entity_id)::text = (hashed SubPlan 4).col1)) OR (NOT EXISTS(SubPlan 5))))
+                    Index Searches: 85
+                    Buffers: shared hit=1649
+                    SubPlan 8
+                      ->  Index Only Scan using search_key_value_entity_idx on search search_flt_4  (cost=0.69..8.71 rows=1 width=32) (actual time=0.037..0.038 rows=0.00 loops=1)
+                            Index Cond: ((key = 'spec.custom'::text) AND (value = 'x'::text))
+                            Heap Fetches: 0
+                            Index Searches: 1
+                            Buffers: shared hit=5
+                    SubPlan 10
+                      ->  Index Only Scan using search_key_value_entity_idx on search search_flt_5  (cost=0.69..9.55 rows=43 width=32) (actual time=0.041..0.049 rows=18.00 loops=1)
+                            Index Cond: ((key = 'kind'::text) AND (value = 'template'::text))
+                            Heap Fetches: 2
+                            Index Searches: 1
+                            Buffers: shared hit=24
+                    SubPlan 11
+                      ->  Index Only Scan using search_entity_key_value_idx on search search_flt_6  (cost=0.69..8.71 rows=1 width=0) (actual time=0.015..0.015 rows=0.00 loops=85)
+                            Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'spec.a'::text))
+                            Heap Fetches: 0
+                            Index Searches: 85
+                            Buffers: shared hit=425
+                    SubPlan 13
+                      ->  Index Only Scan using search_entity_key_value_idx on search search_flt_7  (cost=0.69..8.71 rows=1 width=0) (never executed)
+                            Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'spec.b'::text))
+                            Heap Fetches: 0
+                            Index Searches: 0
+                    SubPlan 16
+                      ->  Index Only Scan using search_key_value_entity_idx on search search_flt_8  (cost=0.69..9.55 rows=43 width=32) (never executed)
+                            Index Cond: ((key = 'kind'::text) AND (value = 'template'::text))
+                            Heap Fetches: 0
+                            Index Searches: 0
+                    SubPlan 1
+                      ->  Index Only Scan using search_entity_key_value_idx on search search_flt_1  (cost=0.69..18.12 rows=1 width=0) (actual time=0.015..0.015 rows=0.00 loops=85)
+                            Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'relations.ownedby'::text) AND (value = ANY ('{group:default/202-squad,group:default/warpspeed,group:default/manuscript}'::text[])))
+                            Heap Fetches: 0
+                            Index Searches: 85
+                            Buffers: shared hit=425
+                    SubPlan 4
+                      ->  Index Only Scan using search_key_value_entity_idx on search search_flt_2  (cost=0.69..18.18 rows=5 width=32) (actual time=0.043..0.043 rows=0.00 loops=1)
+                            Index Cond: ((key = 'metadata.annotations.example.com/readers'::text) AND (value = ANY ('{group:default/202-squad,group:default/warpspeed,group:default/manuscript}'::text[])))
+                            Heap Fetches: 0
+                            Index Searches: 1
+                            Buffers: shared hit=5
+                    SubPlan 5
+                      ->  Index Only Scan using search_entity_key_value_idx on search search_flt_3  (cost=0.69..8.71 rows=1 width=0) (actual time=0.011..0.011 rows=0.00 loops=85)
+                            Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'metadata.annotations.example.com/readers'::text))
+                            Heap Fetches: 0
+                            Index Searches: 85
+                            Buffers: shared hit=425
+        ->  Index Only Scan using search_entity_key_value_idx on search search_flt  (cost=0.69..3.69 rows=1 width=37) (actual time=0.008..0.008 rows=0.25 loops=85)
+              Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'kind'::text) AND (value = 'component'::text))
+              Heap Fetches: 3
+              Index Searches: 85
+              Buffers: shared hit=447
+Planning:
+  Buffers: shared hit=413
+Planning Time: 6.776 ms
+Execution Time: 497.136 ms
+```
+
+## cursor 500 components after r (this change)
+
+```text
+Limit  (cost=1001.83..21147.09 rows=501 width=1093) (actual time=17.377..63.460 rows=501.00 loops=1)
+  Buffers: shared hit=46179
+  ->  Gather Merge  (cost=1001.83..912886.64 rows=22678 width=1093) (actual time=17.375..63.352 rows=501.00 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=46179
+        ->  Nested Loop  (cost=1.80..909269.01 rows=9449 width=1093) (actual time=0.594..35.782 rows=189.33 loops=3)
+              Buffers: shared hit=46179
+              ->  Nested Loop  (cost=1.11..597618.55 rows=86643 width=1130) (actual time=0.126..16.809 rows=1544.33 loops=3)
+                    Buffers: shared hit=22482
+                    ->  Parallel Index Only Scan using search_key_value_entity_idx on search  (cost=0.69..71763.67 rows=87137 width=73) (actual time=0.081..1.622 rows=1544.33 loops=3)
+                          Index Cond: ((key = 'metadata.name'::text) AND (value IS NOT NULL) AND (value >= 'r'::text))
+                          Filter: (((value)::text > 'r'::text) OR ((value)::text = 'r'::text))
+                          Heap Fetches: 820
+                          Index Searches: 1
+                          Buffers: shared hit=3948
+                    ->  Index Scan using final_entities_pkey on final_entities  (cost=0.42..6.02 rows=1 width=1057) (actual time=0.009..0.009 rows=1.00 loops=4633)
+                          Index Cond: ((entity_id)::text = (search.entity_id)::text)
+                          Filter: ((final_entity IS NOT NULL) AND (((search.value)::text > 'r'::text) OR (((search.value)::text = 'r'::text) AND ((entity_id)::text > ''::text))))
+                          Index Searches: 4633
+                          Buffers: shared hit=18534
+              ->  Index Only Scan using search_entity_key_value_idx on search search_flt  (cost=0.69..3.60 rows=1 width=37) (actual time=0.012..0.012 rows=0.12 loops=4633)
+                    Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'kind'::text) AND (value = 'component'::text))
+                    Heap Fetches: 61
+                    Index Searches: 4633
+                    Buffers: shared hit=23697
+Planning:
+  Buffers: shared hit=72
+Planning Time: 1.644 ms
+Execution Time: 63.573 ms
+```
+
+## cursor 500 components after r (master)
+
+```text
+Limit  (cost=1001.83..20683.83 rows=501 width=1093) (actual time=175.454..223.202 rows=501.00 loops=1)
+  Buffers: shared hit=486490
+  ->  Gather Merge  (cost=1001.83..2528626.35 rows=64340 width=1093) (actual time=175.452..223.148 rows=501.00 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=486490
+        ->  Nested Loop  (cost=1.80..2520199.89 rows=26808 width=1093) (actual time=164.174..199.689 rows=179.67 loops=3)
+              Buffers: shared hit=486490
+              ->  Nested Loop  (cost=1.11..1636001.46 rows=245819 width=1130) (actual time=163.760..180.204 rows=1495.33 loops=3)
+                    Buffers: shared hit=463549
+                    ->  Parallel Index Only Scan using search_key_value_entity_idx on search  (cost=0.69..189285.26 rows=247220 width=73) (actual time=163.691..165.063 rows=1495.33 loops=3)
+                          Index Cond: ((key = 'metadata.name'::text) AND (value IS NOT NULL))
+                          Filter: (((value)::text > 'r'::text) OR ((value)::text = 'r'::text))
+                          Rows Removed by Filter: 220020
+                          Heap Fetches: 160475
+                          Index Searches: 1
+                          Buffers: shared hit=445603
+                    ->  Index Scan using final_entities_pkey on final_entities  (cost=0.42..5.84 rows=1 width=1057) (actual time=0.010..0.010 rows=1.00 loops=4486)
+                          Index Cond: ((entity_id)::text = (search.entity_id)::text)
+                          Filter: ((final_entity IS NOT NULL) AND (((search.value)::text > 'r'::text) OR (((search.value)::text = 'r'::text) AND ((entity_id)::text > ''::text))))
+                          Index Searches: 4486
+                          Buffers: shared hit=17946
+              ->  Index Only Scan using search_entity_key_value_idx on search search_flt  (cost=0.69..3.60 rows=1 width=37) (actual time=0.013..0.013 rows=0.12 loops=4486)
+                    Index Cond: ((entity_id = (final_entities.entity_id)::text) AND (key = 'kind'::text) AND (value = 'component'::text))
+                    Heap Fetches: 59
+                    Index Searches: 4486
+                    Buffers: shared hit=22941
+Planning:
+  Buffers: shared hit=72
+Planning Time: 1.579 ms
+Execution Time: 223.383 ms
+```
