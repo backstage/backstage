@@ -32,10 +32,17 @@ import { resolveBrowserslistTarget } from './browserslistTarget';
 /** The name of the compiler that builds the public sources. */
 export const PUBLIC_SOURCES_COMPILER_NAME = 'public-sources';
 
-const SOURCE_EXTENSIONS = ['.ts', '.mts', '.js', '.mjs'];
+// Only extensions that the script loaders below transpile
+const SOURCE_EXTENSIONS = ['.ts', '.js'];
+
+// Source names must work as `sources.name` in the index template
+const SOURCE_NAME_PATTERN = /^[A-Za-z_$][\w$]*$/;
 
 // Matches `<%= sources.name %>` in the index template
 const SOURCE_PLACEHOLDER_PATTERN = /<%=\s*sources\.([A-Za-z_$][\w$]*)\s*%>/g;
+
+// Matches any remaining tag that uses sources, in some other form
+const UNSUPPORTED_SOURCE_PATTERN = /<%[^%]*\bsources\b[^%]*%>/;
 
 /**
  * Finds the files in the public sources folder, keyed by their name without
@@ -50,7 +57,8 @@ export async function findPublicSources(
     return {};
   }
 
-  const sources: Record<string, string> = {};
+  // No prototype, so that names like `constructor` are not taken
+  const sources: Record<string, string> = Object.create(null);
   for (const file of (await fs.readdir(dir)).sort()) {
     const ext = extname(file);
     if (!SOURCE_EXTENSIONS.includes(ext) || file.endsWith('.d.ts')) {
@@ -61,6 +69,14 @@ export async function findPublicSources(
       continue;
     }
     const name = basename(file, ext);
+    if (!SOURCE_NAME_PATTERN.test(name)) {
+      throw new Error(
+        `Public source ${path} must have a name that only contains letters, digits, _ and $, and does not start with a digit, so that the index template can refer to it as sources.${name.replace(
+          /\W/g,
+          '_',
+        )}`,
+      );
+    }
     if (sources[name]) {
       throw new Error(
         `Public sources ${sources[name]} and ${path} have the same name, rename one of them`,
@@ -144,10 +160,19 @@ export class PublicSourcesRegistry {
    * of the template is left for the app backend to render at runtime.
    */
   resolvePlaceholders(template: string): string {
-    return template.replace(
+    const resolved = template.replace(
       SOURCE_PLACEHOLDER_PATTERN,
       (_match, name: string) => `<%= publicPath %>/${this.getFile(name)}`,
     );
+    // The app backend renders the result without `sources`, so any other
+    // use of it would fail there at runtime
+    const unsupported = resolved.match(UNSUPPORTED_SOURCE_PATTERN);
+    if (unsupported) {
+      throw new Error(
+        `The index template uses public sources in an unsupported way, '${unsupported[0]}', refer to each one as <%= sources.name %> instead`,
+      );
+    }
+    return resolved;
   }
 }
 
@@ -259,10 +284,14 @@ export function createPublicSourcesConfig(
     output: {
       path: outputPath ?? paths.targetDist,
       publicPath: `${publicPath}/`,
+      // In development, a folder of their own keeps them from shadowing the
+      // app's own scripts, such as main.js
       filename: isDev
-        ? '[name].js'
+        ? `${PUBLIC_SOURCES_COMPILER_NAME}/[name].js`
         : `static/[name].[contenthash:${STATIC_ASSET_HASH_LENGTH}].js`,
       iife: true,
+      // Dynamic imports are inlined too, rather than loaded as chunks
+      asyncChunks: false,
     },
     plugins: [
       new bundler.DefinePlugin({
