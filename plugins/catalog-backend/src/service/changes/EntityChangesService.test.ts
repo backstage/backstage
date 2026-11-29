@@ -97,7 +97,11 @@ async function publish(
   await knex('final_entities').where('entity_id', id).update({ generation });
 }
 
-function setup(knex: Knex, blockDuration: HumanDuration = { seconds: 5 }) {
+function setup(
+  knex: Knex,
+  blockDuration: HumanDuration = { seconds: 5 },
+  windowSize?: number,
+) {
   const authorizeConditional = jest.fn().mockResolvedValue(allow);
   const permissions = {
     ...mockServices.permissions(),
@@ -114,6 +118,7 @@ function setup(knex: Knex, blockDuration: HumanDuration = { seconds: 5 }) {
     permissions,
     transformConditions: createConditionTransformer(rules),
     listener,
+    windowSize,
   });
   return { service, listener, authorizeConditional };
 }
@@ -258,6 +263,47 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     const abortedWait = aborted.wait();
     controller.abort();
     await expect(abortedWait).resolves.toBe('aborted');
+  });
+
+  it('wakes a filtered reader when hidden changes fill a whole window', async () => {
+    const setupResult = setup(knex, { seconds: 5 }, 2);
+    listener = setupResult.listener;
+    const { service, authorizeConditional } = setupResult;
+    authorizeConditional.mockResolvedValue(onlyComponents);
+    const read = (afterGeneration: string) =>
+      service.readChanges({
+        afterGeneration,
+        limit: 1,
+        block: true,
+        credentials,
+        signal: new AbortController().signal,
+      });
+
+    const result = await read('last');
+    if (result.type !== 'block') {
+      throw new Error('expected a wait');
+    }
+    const wait = result.wait();
+    await publish(knex, 'user:default/hidden-1', 1);
+    await publish(knex, 'user:default/hidden-2', 2);
+    await publish(knex, 'user:default/hidden-3', 3);
+    await publish(knex, 'component:default/visible', 4);
+    listener.notify();
+    await expect(wait).resolves.toBe('ready');
+
+    // Reading again moves past the hidden window right away, without waiting
+    await expect(read('0')).resolves.toEqual({
+      type: 'data',
+      entityRefs: [],
+      nextGeneration: '2',
+      filtered: true,
+    });
+    await expect(read('2')).resolves.toEqual({
+      type: 'data',
+      entityRefs: ['component:default/visible'],
+      nextGeneration: '4',
+      filtered: true,
+    });
   });
 
   it('wakes a blocked subscription reader when another reader releases a batch', async () => {

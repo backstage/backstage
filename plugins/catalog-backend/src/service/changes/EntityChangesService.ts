@@ -110,6 +110,7 @@ export class EntityChangesService {
   readonly #transformConditions: ConditionTransformer<EntityFilter>;
   readonly #listener: EntityChangeListener;
   readonly #ackTimeout: HumanDuration;
+  readonly #windowSize?: number;
 
   constructor(options: {
     knex: Knex;
@@ -117,12 +118,15 @@ export class EntityChangesService {
     transformConditions: ConditionTransformer<EntityFilter>;
     listener: EntityChangeListener;
     ackTimeout?: HumanDuration;
+    /** How many rows a filtered read scans at most; only for tests. */
+    windowSize?: number;
   }) {
     this.#knex = options.knex;
     this.#permissions = options.permissions;
     this.#transformConditions = options.transformConditions;
     this.#listener = options.listener;
     this.#ackTimeout = options.ackTimeout ?? { seconds: 30 };
+    this.#windowSize = options.windowSize;
   }
 
   /**
@@ -152,6 +156,7 @@ export class EntityChangesService {
         limit: readLimit,
         entityRefs,
         filter: visibility.filtered ? visibility.filter : undefined,
+        windowSize: this.#windowSize,
       }).then(page => ({
         nextGeneration: page.nextGeneration,
         entityRefs: visibleRefs(page.rows),
@@ -175,8 +180,12 @@ export class EntityChangesService {
 
     const listener = this.#listener.setupListener({
       signal,
+      // Also ready when a window was entirely filtered out without reaching
+      // the end, so that the caller reads again and moves past it
       checker: () =>
-        read(page.nextGeneration, limit).then(p => p.entityRefs.length > 0),
+        read(page.nextGeneration, limit).then(
+          p => p.entityRefs.length > 0 || !p.caughtUp,
+        ),
     });
 
     return {
@@ -231,6 +240,7 @@ export class EntityChangesService {
         limit,
         entityRefs: subscription.entityRefs,
         filter: visibility.filtered ? visibility.filter : undefined,
+        windowSize: this.#windowSize,
       }).then(page => ({
         nextGeneration: page.nextGeneration,
         entityRefs: visibleRefs(page.rows),
@@ -306,7 +316,7 @@ export class EntityChangesService {
           return false;
         }
         const page = await read(current.lastAcknowledgedGeneration);
-        return page.entityRefs.length > 0;
+        return page.entityRefs.length > 0 || !page.caughtUp;
       },
     });
 
