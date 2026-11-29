@@ -811,7 +811,11 @@ which is the only file this change modifies.
 | 500 components after `m`                   |     147 ms |       65 ms |                               364,473 → 0 |
 | 500 components after `r`                   |     220 ms |       60 ms |                               660,060 → 0 |
 
-Pages of 20 to 500 entities no longer get slower with depth. Deep pages of
+In these cases, pages of 20 to 500 entities no longer get slower with depth.
+This holds when ties on the sort value are small, as for names and titles here.
+The bound skips earlier sort values, not earlier entity IDs within a tie, so
+paging through a large group of entities with the same sort value still scans
+the part of the group before the cursor. Deep pages of
 10,000 entities improve less, since most of their time goes to the 10,000
 rows they match, and with a permission to checking each of them against it;
 that remains the scenario 14 bottleneck.
