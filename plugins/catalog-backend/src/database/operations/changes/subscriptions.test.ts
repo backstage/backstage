@@ -21,6 +21,7 @@ import { parseEntityChangeRefs } from './entityRefs';
 import {
   ackEntityChangeSubscription,
   deleteEntityChangeSubscription,
+  getEntityChangeSubscriptionInstance,
   cleanUpEntityChangeSubscriptions,
   nackEntityChangeSubscription,
   sendEntityChangeSubscription,
@@ -356,7 +357,7 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
       }),
     ).toBe(false);
 
-    await sendEntityChangeSubscription(knex, {
+    const kept = await sendEntityChangeSubscription(knex, {
       subscriptionId: 'kept',
       instanceId: instanceIds.get('kept')!,
       fromGeneration: '0',
@@ -364,6 +365,25 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
       ackTimeout: { seconds: 0 },
     });
     await expire();
+
+    // A batch past its deadline can't be acknowledged, even before anything
+    // has released it, and the position stays where it was
+    expect(
+      await ackEntityChangeSubscription(knex, {
+        subscriptionId: 'kept',
+        owner,
+        ackId: kept!,
+      }),
+    ).toBe(false);
+    expect(
+      (
+        await getEntityChangeSubscriptionInstance(
+          knex,
+          instanceIds.get('kept')!,
+        )
+      )?.lastAcknowledgedGeneration,
+    ).toBe('0');
+
     await cleanUpEntityChangeSubscriptions(knex, {
       retentionAfterInactive: { days: 30 },
     });

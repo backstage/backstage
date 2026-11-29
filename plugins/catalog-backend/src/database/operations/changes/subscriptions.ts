@@ -272,8 +272,8 @@ export async function sendEntityChangeSubscription(
 
 /**
  * Acknowledges the batch that was last sent, moving the position past it.
- * Returns false if the ack ID doesn't match, for example because the batch
- * timed out and was released.
+ * Returns false if the ack ID doesn't match, or the batch is past its
+ * deadline, whether or not it has been released yet.
  */
 export async function ackEntityChangeSubscription(
   knex: Knex,
@@ -288,6 +288,9 @@ export async function ackEntityChangeSubscription(
     .where('owner', options.owner)
     .where('state', 'waiting')
     .where('ack_id', options.ackId)
+    // A batch past its deadline may already be on its way to another reader,
+    // even if it hasn't been released yet
+    .where('ack_timeout_at', '>=', new Date())
     .update({
       state: 'idle',
       ack_id: null,
