@@ -228,7 +228,7 @@ describe('entity change routes', () => {
       .expect(404);
     await request(app)
       .post(`/entities/changes/subscriptions/s/ack/${batch.body.ackId}`)
-      .expect(200);
+      .expect(204);
 
     const empty = await request(app)
       .get('/entities/changes/subscriptions/s/read')

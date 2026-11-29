@@ -123,7 +123,7 @@ export function bindEntityChangesRoutes(
           ackId: req.params.ackId,
           credentials: await httpAuth.credentials(req),
         });
-        res.status(200).end();
+        res.status(204).end();
       },
     )
     .post(
@@ -134,7 +134,7 @@ export function bindEntityChangesRoutes(
           ackId: req.params.ackId,
           credentials: await httpAuth.credentials(req),
         });
-        res.status(200).end();
+        res.status(204).end();
       },
     )
     .delete(

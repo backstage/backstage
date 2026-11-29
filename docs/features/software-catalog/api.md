@@ -850,17 +850,22 @@ the form
 
 When the response has an `ackId`, handle the batch and then acknowledge it.
 Until then, reads of the same subscription return nothing. A batch that isn't
-acknowledged within about 30 seconds is sent again.
+acknowledged within about 30 seconds is sent again, and acknowledging it after
+that responds with `404`. Choose a `limit` that lets a batch be handled well
+within that time, and release a batch you won't finish, for example when
+shutting down.
 
 ### `POST /entities/changes/subscriptions/<subscriptionId>/ack/<ackId>`
 
-Acknowledges a batch, so that the subscription moves past it.
+Acknowledges a batch, so that the subscription moves past it. Responds with
+`204`.
 
 ### `POST /entities/changes/subscriptions/<subscriptionId>/nack/<ackId>`
 
 Releases a batch without acknowledging it, so that it can be read again right
 away, for example when a consumer is shutting down. Don't use it for errors
-that will happen again, since the subscription then can't move on.
+that will happen again, since the subscription then can't move on. Responds
+with `204`.
 
 ### `DELETE /entities/changes/subscriptions/<subscriptionId>`
 

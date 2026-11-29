@@ -1648,8 +1648,8 @@ export const spec = {
         ],
         "description": "**Experimental.** Acknowledges a batch, so that the subscription moves\npast it.\n",
         "responses": {
-          "200": {
-            "description": "Ok"
+          "204": {
+            "description": "Done"
           },
           "404": {
             "$ref": "#/components/responses/ErrorResponse"
@@ -1692,8 +1692,8 @@ export const spec = {
         ],
         "description": "**Experimental.** Releases a batch without acknowledging it, so that it\ncan be read again right away. Use this when a consumer can't finish a\nbatch, for example while shutting down. Don't use it for errors that\nwill happen again, since the subscription then can't move on.\n",
         "responses": {
-          "200": {
-            "description": "Ok"
+          "204": {
+            "description": "Done"
           },
           "404": {
             "$ref": "#/components/responses/ErrorResponse"

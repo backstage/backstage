@@ -1383,8 +1383,8 @@ paths:
         **Experimental.** Acknowledges a batch, so that the subscription moves
         past it.
       responses:
-        '200':
-          description: Ok
+        '204':
+          description: Done
         '404':
           $ref: '#/components/responses/ErrorResponse'
         default:
@@ -1414,8 +1414,8 @@ paths:
         batch, for example while shutting down. Don't use it for errors that
         will happen again, since the subscription then can't move on.
       responses:
-        '200':
-          description: Ok
+        '204':
+          description: Done
         '404':
           $ref: '#/components/responses/ErrorResponse'
         default:
