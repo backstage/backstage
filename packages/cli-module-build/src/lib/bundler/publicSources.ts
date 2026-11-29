@@ -41,8 +41,31 @@ const SOURCE_NAME_PATTERN = /^[A-Za-z_$][\w$]*$/;
 // Matches `<%= sources.name %>` in the index template
 const SOURCE_PLACEHOLDER_PATTERN = /<%=\s*sources\.([A-Za-z_$][\w$]*)\s*%>/g;
 
-// Matches any remaining tag that uses sources, in some other form
-const UNSUPPORTED_SOURCE_PATTERN = /<%[^%]*\bsources\b[^%]*%>/;
+// Matches each template tag, with its code as the first group
+const TEMPLATE_TAG_PATTERN = /<%[=-]?([\s\S]*?)%>/g;
+
+// Matches string literals in template code
+const STRING_LITERAL_PATTERN =
+  /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g;
+
+// Matches the sources variable in template code, but not a property or
+// object key with the same name
+const SOURCES_VARIABLE_PATTERN = /(?<![\w$.])sources\b(?!\s*:)/;
+
+/**
+ * Finds the first template tag that still uses the sources variable, after
+ * the supported references have been replaced.
+ */
+function findUnsupportedSourceUse(template: string): string | undefined {
+  for (const [tag, code] of template.matchAll(TEMPLATE_TAG_PATTERN)) {
+    if (
+      SOURCES_VARIABLE_PATTERN.test(code.replace(STRING_LITERAL_PATTERN, "''"))
+    ) {
+      return tag;
+    }
+  }
+  return undefined;
+}
 
 /**
  * Finds the files in the public sources folder, keyed by their name without
@@ -69,6 +92,12 @@ export async function findPublicSources(
       continue;
     }
     const name = basename(file, ext);
+    // Rspack assigns entries to an ordinary object, where __proto__ is lost
+    if (name === '__proto__') {
+      throw new Error(
+        `Public source ${path} can't be named __proto__, rename it`,
+      );
+    }
     if (!SOURCE_NAME_PATTERN.test(name)) {
       throw new Error(
         `Public source ${path} must have a name that only contains letters, digits, _ and $, and does not start with a digit, so that the index template can refer to it as sources.${name.replace(
@@ -168,10 +197,10 @@ export class PublicSourcesRegistry {
     );
     // The app backend renders the result without `sources`, so any other
     // use of it would fail there at runtime
-    const unsupported = resolved.match(UNSUPPORTED_SOURCE_PATTERN);
+    const unsupported = findUnsupportedSourceUse(resolved);
     if (unsupported) {
       throw new Error(
-        `The index template uses public sources in an unsupported way, '${unsupported[0]}', refer to each one as <%= sources.name %> instead`,
+        `The index template uses public sources in an unsupported way, '${unsupported}', refer to each one as <%= sources.name %> instead`,
       );
     }
     return resolved;

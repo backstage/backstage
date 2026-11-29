@@ -236,12 +236,27 @@ describe('public sources', () => {
       "The public source 'preload' has not been built, see the errors from building the public sources",
     );
     named.setFiles(new Map([['preload', 'static/preload.js']]));
+    // Other uses of the word are left alone
+    const unrelated = [
+      "<%= config.getString('app.sources') %>",
+      '<% const x = { sources: 1 } %><%= "sources[0]" %>',
+      '<!-- sources -->',
+    ].join('');
+    expect(named.resolvePlaceholders(unrelated)).toBe(unrelated);
     expect(() =>
       named.resolvePlaceholders(
         `<%= sources.preload %><%= sources['preload'] %>`,
       ),
     ).toThrow(
       "The index template uses public sources in an unsupported way, '<%= sources['preload'] %>', refer to each one as <%= sources.name %> instead",
+    );
+
+    mockDir.setContent({
+      'package.json': '{}',
+      'public-sources/__proto__.ts': '',
+    });
+    await expect(findPublicSources(paths)).rejects.toThrow(
+      /__proto__\.ts can't be named __proto__, rename it$/,
     );
 
     mockDir.setContent({
