@@ -26,13 +26,18 @@
  * the ownership claims of a user in conditional permission policies, that
  * multiplies into entities times list length and pages can take minutes.
  *
- * On a small page, a probe of a list of `IN_SUBQUERY_MIN_VALUES` values or
- * more therefore hashes the list instead, see `hashedProbeMinValues`, which
- * makes each probe cost about the same whatever the list length. Elsewhere,
- * only lists of `INDIRECT_IN_MIN_VALUES` values or more are hashed: on a deep
- * page or a stream with a shorter list, PostgreSQL can build the matching set
- * once from the index on the values, which beats even the hashed probe (with
- * 40 claims, scenario 13 took 0.43 s that way and 1.1 s with hashed probes).
+ * On a small page or in a sorted query, a probe of a list of
+ * `IN_SUBQUERY_MIN_VALUES` values or more therefore hashes the list instead,
+ * see `hashedProbeMinValues`, which makes each probe cost about the same
+ * whatever the list length. A sorted query walks the index of the sort field
+ * and checks the filter on each row it reads, so it probes per row on any
+ * page size (with 40 claims, deep sorted pages of scenario 14 went from 9.5 s
+ * to 3.3 s, and pages of 500 components from 1.1 s to 0.48 s). Elsewhere, only
+ * lists of `INDIRECT_IN_MIN_VALUES` values or more are hashed: on an unsorted
+ * deep page or a stream with a shorter list, PostgreSQL can build the
+ * matching set once from the index on the values, which beats even the hashed
+ * probe (with 40 claims, scenario 13 took 0.43 s that way and 1.1 s with
+ * hashed probes).
  *
  * Where even a hashed probe costs more, long lists are matched as a set of
  * entity IDs that is computed once per query, in one of two forms:
@@ -278,8 +283,13 @@ export type LongInList = {
  * against a hash of the list rather than as part of the index condition. See
  * the top of this file.
  */
-export function hashedProbeMinValues(options: { smallPage: boolean }): number {
-  return options.smallPage ? IN_SUBQUERY_MIN_VALUES : INDIRECT_IN_MIN_VALUES;
+export function hashedProbeMinValues(options: {
+  smallPage: boolean;
+  sorted?: boolean;
+}): number {
+  return options.smallPage || options.sorted
+    ? IN_SUBQUERY_MIN_VALUES
+    : INDIRECT_IN_MIN_VALUES;
 }
 
 /**

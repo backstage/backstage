@@ -40,7 +40,11 @@ const databases = TestDatabases.create();
 describe('PostgreSQL query generation', () => {
   function compile(
     filter: FilterPredicate,
-    options?: { matchLongInListsPerRow?: boolean; smallPage?: boolean },
+    options?: {
+      matchLongInListsPerRow?: boolean;
+      smallPage?: boolean;
+      sorted?: boolean;
+    },
   ) {
     const knex = knexFactory({ client: 'pg' });
     const query = knex('final_entities').select('*');
@@ -243,6 +247,20 @@ describe('PostgreSQL query generation', () => {
         },
       ).sql,
     ).toContain(plainPerRow);
+    // Sorted queries check the filter on each row they read in sort order, so
+    // they hash from the lower threshold on any page size
+    expect(compile(anyOwned, { sorted: true }).sql).toContain(hashedPerRow);
+    expect(
+      compile(
+        { $any: [groups(IN_SUBQUERY_MIN_VALUES - 1), absent] },
+        {
+          sorted: true,
+        },
+      ).sql,
+    ).toContain(plainPerRow);
+    expect(
+      form(compile({ $any: [ownedLong, absent] }, { sorted: true }).sql),
+    ).toBe('in');
     for (const filter of [owned, ownedLong]) {
       expect(compile(filter, { matchLongInListsPerRow: true }).sql).toContain(
         filter === owned ? plainPerRow : hashedPerRow,

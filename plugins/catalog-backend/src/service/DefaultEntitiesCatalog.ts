@@ -443,6 +443,10 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
           // conditions are cheaper to probe per row there. The count has no
           // limit and reads every match, so it is never a small page.
           smallPage: !options?.asSet && limit <= SMALL_PAGE_LIMIT,
+          // The list follows the index of the sort field and checks the
+          // filter on each row, so it probes per row on any page size.
+          // The count is not sorted.
+          sorted: !options?.asSet && Boolean(sortField),
         };
         if (options?.asSet && this.useSetFilter(filter)) {
           applySetEntityFilterToQuery(filterOptions);

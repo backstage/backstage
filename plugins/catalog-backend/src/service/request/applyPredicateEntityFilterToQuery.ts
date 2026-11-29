@@ -110,12 +110,13 @@ function joinLongInSets(options: {
   onEntityIdField: string;
   knex: Knex;
   smallPage: boolean;
+  sorted: boolean;
 }): InSets {
-  const { rootQuery, onEntityIdField, knex, smallPage } = options;
+  const { rootQuery, onEntityIdField, knex, smallPage, sorted } = options;
   const inSets: InSets = {
     aliases: new Map(),
     forms: new WeakMap(),
-    hashFrom: hashedProbeMinValues({ smallPage }),
+    hashFrom: hashedProbeMinValues({ smallPage, sorted }),
   };
 
   for (const { filter, keyAnyCase, value, form } of findLongInLists(
@@ -171,6 +172,13 @@ export function applyPredicateEntityFilterToQuery(options: {
    * shorter long lists are hashed in those probes, see `longInLists.ts`.
    */
   smallPage?: boolean;
+  /**
+   * Whether the query is ordered by a sort field. Its rows are then read in
+   * the order of the sort index and the filter is checked on each of them,
+   * so shorter long lists are hashed in those probes too, see
+   * `longInLists.ts`.
+   */
+  sorted?: boolean;
 }): Knex.QueryBuilder {
   const { filter, targetQuery, onEntityIdField, knex } = options;
   const inSets =
@@ -182,6 +190,7 @@ export function applyPredicateEntityFilterToQuery(options: {
           onEntityIdField,
           knex,
           smallPage: Boolean(options.smallPage),
+          sorted: Boolean(options.sorted),
         })
       : NO_IN_SETS);
 

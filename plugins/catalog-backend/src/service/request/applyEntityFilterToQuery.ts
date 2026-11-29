@@ -25,6 +25,7 @@ export function applyEntityFilterToQuery(options: {
   knex: Knex;
   matchLongInListsPerRow?: boolean;
   smallPage?: boolean;
+  sorted?: boolean;
 }): Knex.QueryBuilder {
   const {
     filter,
@@ -33,6 +34,7 @@ export function applyEntityFilterToQuery(options: {
     knex,
     matchLongInListsPerRow,
     smallPage,
+    sorted,
   } = options;
 
   if (!filter) {
@@ -46,5 +48,6 @@ export function applyEntityFilterToQuery(options: {
     knex,
     matchLongInListsPerRow,
     smallPage,
+    sorted,
   });
 }
