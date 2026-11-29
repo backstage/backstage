@@ -133,7 +133,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       limit: 2,
     });
     expect(second).toEqual({
-      rows: [{ entityRef: 'component:default/e', deleted: true }],
+      rows: [{ entityRef: 'component:default/e' }],
       nextGeneration: '3',
       caughtUp: true,
     });
@@ -207,7 +207,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
         entityRefs,
       }),
     ).toEqual({
-      rows: [{ entityRef: 'group:default/g3', deleted: false }],
+      rows: [{ entityRef: 'group:default/g3' }],
       nextGeneration: '7',
       caughtUp: true,
     });
@@ -236,11 +236,11 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     // Refs are matched exactly and case insensitively, with the default
     // namespace filled in
     expect(await read(['Component:default/Foo', 'user:alice'])).toEqual([
-      { entityRef: 'component:default/foo', deleted: false },
-      { entityRef: 'user:default/alice', deleted: false },
+      { entityRef: 'component:default/foo' },
+      { entityRef: 'user:default/alice' },
     ]);
     expect(await read(['group:other/team', 'group:missing/team'])).toEqual([
-      { entityRef: 'group:other/team', deleted: true },
+      { entityRef: 'group:other/team' },
     ]);
   });
 
@@ -264,7 +264,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
 
     // A negated condition doesn't match tombstones, which have no search rows
     expect((await read({ $not: { 'spec.owner': 'them' } })).rows).toEqual([
-      { entityRef: 'component:default/mine', deleted: false },
+      { entityRef: 'component:default/mine' },
     ]);
 
     // Long lists can be matched through a join, which must apply to the
@@ -272,7 +272,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     const owners = Array.from({ length: 20 }, (_, i) => `owner-${i}`);
     expect(
       (await read({ 'spec.owner': { $in: [...owners, 'me'] } })).rows,
-    ).toEqual([{ entityRef: 'component:default/mine', deleted: false }]);
+    ).toEqual([{ entityRef: 'component:default/mine' }]);
 
     // Windows end at the right generation across a change in digit count
     await expect(read({ 'spec.owner': 'me' }, 2)).resolves.toEqual({
@@ -302,9 +302,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       filter,
     });
     expect(page.nextGeneration).toBe('4');
-    expect(page.rows).toEqual([
-      { entityRef: 'component:default/mine', deleted: false },
-    ]);
+    expect(page.rows).toEqual([{ entityRef: 'component:default/mine' }]);
 
     // Scanning only rows that are all filtered out still moves forward
     const filteredOut = await readEntityChanges(knex, {
