@@ -763,10 +763,11 @@ the cursor as a filter: the scenario 14 anti-pattern. The cost of a page grew
 with its depth, so walking a whole result set was quadratic in index entries
 read, even for a client that paged with cursors.
 
-The condition now also has a redundant `value >= :v` (`<=` when the order is
-descending or the page is fetched backwards). It does not change which rows
-match, but it is a range on `search_key_value_entity_idx`, so the ordered
-scan starts at the cursor.
+The condition now also has a redundant `value >= :v`, or `value <= :v` when
+exactly one of descending order and fetching backwards applies. It does not
+change which rows match, but it is a range on `search_key_value_entity_idx`,
+so the ordered scan starts at the cursor. The reference SQL of scenarios 14
+and 20 in `queries.md` includes it.
 
 ### How it was measured
 
