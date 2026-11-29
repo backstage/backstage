@@ -3,7 +3,7 @@
   "kind": "client",
   "spec": {
     "path": "../../../../../../plugins/catalog-backend/src/schema/openapi.yaml",
-    "sha256": "600a12eb367e89c6f6806b5ddb25ebec5cdd7b361572a7af73c3b2ed18227931"
+    "sha256": "16fd54c17e39b70d4ffdf09ea8df1b0e51ac85c799ad3259a0aea9aa3c7eaf81"
   },
   "generator": {
     "openapiGenerator": "7.18.0",

@@ -23,8 +23,6 @@ import { applyEntityChangeRefs } from './entityRefs';
 
 export type EntityChangeRow = {
   entityRef: string;
-  /** True if the row is a tombstone. */
-  deleted: boolean;
 };
 
 export type ReadEntityChangesResult = {
@@ -113,7 +111,6 @@ const DEFAULT_WINDOW_SIZE = 5000;
 type ChangeRow = {
   entityRef: string;
   generation: string;
-  deleted: number | string | boolean;
 };
 
 /**
@@ -163,9 +160,6 @@ export async function readEntityChanges(
         entityRef: 'final_entities.entity_ref',
         generation: generationAsText(knex, 'final_entities.generation'),
         generationOrder: 'final_entities.generation',
-        deleted: knex.raw(
-          'CASE WHEN final_entities.final_entity IS NULL THEN 1 ELSE 0 END',
-        ),
       })
       .modify(qb => {
         if ('upTo' in range) {
@@ -269,10 +263,7 @@ export async function readEntityChanges(
   }
 
   return {
-    rows: rows.map(row => ({
-      entityRef: row.entityRef,
-      deleted: Boolean(Number(row.deleted)),
-    })),
+    rows: rows.map(row => ({ entityRef: row.entityRef })),
     nextGeneration: full ? String(rows[rows.length - 1].generation) : windowEnd,
     caughtUp: !full && windowEnd === maxGeneration,
   };

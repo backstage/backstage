@@ -285,6 +285,26 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     ).toBe(true);
   });
 
+  it('writes activity at most once a minute', async () => {
+    const knex = await databases.init(id);
+    await applyDatabaseMigrations(knex);
+    await upsertEntityChangeSubscription(knex, { owner, subscriptionId: 's' });
+    const setActive = (msAgo: number) =>
+      knex('entity_change_subscriptions')
+        .where('subscription_id', 's')
+        .update({ active_at: new Date(Date.now() - msAgo) });
+
+    // Recent activity is left as it is
+    await setActive(30_000);
+    const recent = await touchEntityChangeSubscription(knex, 's', owner);
+    expect(Date.now() - recent.activeAt.getTime()).toBeGreaterThan(20_000);
+
+    // Older activity is brought up to date
+    await setActive(120_000);
+    const stale = await touchEntityChangeSubscription(knex, 's', owner);
+    expect(Date.now() - stale.activeAt.getTime()).toBeLessThan(20_000);
+  });
+
   it('releases timed out batches and deletes unused subscriptions', async () => {
     const knex = await databases.init(id);
     await applyDatabaseMigrations(knex);

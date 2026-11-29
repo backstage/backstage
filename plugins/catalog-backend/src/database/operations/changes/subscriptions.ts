@@ -28,6 +28,9 @@ import {
 
 const TABLE = 'entity_change_subscriptions';
 
+/** How often, at most, a subscription's activity time is written. */
+const ACTIVITY_RESOLUTION_MS = 60_000;
+
 type SubscriptionRow = Omit<
   DbEntityChangeSubscriptionsRow,
   'last_sent_generation'
@@ -363,12 +366,18 @@ async function touch(
   subscriptionId: string,
   owner: EntityChangeSubscriptionOwner,
 ): Promise<SubscriptionRow | undefined> {
-  // MySQL reports unchanged rows as unaffected, so the count can't be used
-  // to tell whether the subscription exists.
+  // Activity only decides when unused subscriptions expire, after days, so
+  // it is written at most once a minute, to spare the row a write on every
+  // poll. The condition is part of the update, so it stays a single atomic
+  // statement. The count can't tell whether the subscription exists, since
+  // the row may be recent enough, and MySQL reports unchanged rows as
+  // unaffected; the read below does that.
+  const now = Date.now();
   await knex<DbEntityChangeSubscriptionsRow>(TABLE)
     .where('subscription_id', subscriptionId)
     .where('owner', owner)
-    .update({ active_at: new Date() });
+    .where('active_at', '<', new Date(now - ACTIVITY_RESOLUTION_MS))
+    .update({ active_at: new Date(now) });
   return get(knex, subscriptionId, owner);
 }
 
