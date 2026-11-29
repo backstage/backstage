@@ -1452,7 +1452,7 @@ export const spec = {
         "tags": [
           "Entity"
         ],
-        "description": "**Experimental.** Creates a subscription, or marks an existing one as\nactive. Call this before reading, whether or not the subscription\nexists. The position and entity refs are set at creation and can't\nchange later; asking for different entity refs responds with 409. Subscriptions\nare deleted after a long period without use.\n\nA subscription tracks a position on behalf of a consumer, and several\nreplicas of that consumer can share it. Each read hands one replica a\nbatch that it must acknowledge. A subscription belongs to the\nprincipal that created it, and doesn't exist for anyone else; using\nan ID that another principal already has responds with 409. Callers\nwithout an identity can't use subscriptions.\n",
+        "description": "**Experimental.** Creates a subscription, or marks an existing one as\nactive. Call this before reading, whether or not the subscription\nexists. The position and entity refs are set at creation and can't\nchange later; asking for different entity refs responds with 409. Subscriptions\nare deleted after a long period without use.\n\nA subscription tracks a position on behalf of a consumer, and several\nreplicas of that consumer can share it. Each read hands one replica a\nbatch that it must acknowledge. A subscription belongs to the\nprincipal that created it, and its ID is scoped to that principal:\nanother principal using the same ID gets a separate subscription.\nCallers without an identity can't use subscriptions.\n",
         "responses": {
           "200": {
             "description": "Ok",

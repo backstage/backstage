@@ -772,7 +772,7 @@ export class DefaultApiClient {
     }
 
     /**
-     * **Experimental.** Creates a subscription, or marks an existing one as active. Call this before reading, whether or not the subscription exists. The position and entity refs are set at creation and can\'t change later; asking for different entity refs responds with 409. Subscriptions are deleted after a long period without use.  A subscription tracks a position on behalf of a consumer, and several replicas of that consumer can share it. Each read hands one replica a batch that it must acknowledge. A subscription belongs to the principal that created it, and doesn\'t exist for anyone else; using an ID that another principal already has responds with 409. Callers without an identity can\'t use subscriptions. 
+     * **Experimental.** Creates a subscription, or marks an existing one as active. Call this before reading, whether or not the subscription exists. The position and entity refs are set at creation and can\'t change later; asking for different entity refs responds with 409. Subscriptions are deleted after a long period without use.  A subscription tracks a position on behalf of a consumer, and several replicas of that consumer can share it. Each read hands one replica a batch that it must acknowledge. A subscription belongs to the principal that created it, and its ID is scoped to that principal: another principal using the same ID gets a separate subscription. Callers without an identity can\'t use subscriptions. 
      * @param upsertEntityChangeSubscriptionRequest - 
      */
     public async upsertEntityChangeSubscription(

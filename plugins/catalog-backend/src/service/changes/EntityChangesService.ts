@@ -39,7 +39,7 @@ import {
   deleteEntityChangeSubscription,
   EntityChangeSubscription,
   EntityChangeSubscriptionOwner,
-  getEntityChangeSubscription,
+  getEntityChangeSubscriptionInstance,
   nackEntityChangeSubscription,
   sendEntityChangeSubscription,
   skipEntityChangeSubscription,
@@ -302,14 +302,14 @@ export class EntityChangesService {
 
     const listener = this.#listener.setupListener({
       signal,
-      subscriptionId,
+      subscriptionInstanceId: subscription.instanceId,
       checker: async () => {
-        const current = await getEntityChangeSubscription(
+        const current = await getEntityChangeSubscriptionInstance(
           this.#knex,
-          subscriptionId,
+          subscription.instanceId,
         );
-        if (current?.instanceId !== subscription.instanceId) {
-          // Deleted, or created again: let the caller read and find out
+        if (!current) {
+          // Deleted: let the caller read again and find out
           return true;
         }
         if (current.state !== 'idle') {
@@ -407,10 +407,12 @@ function visibleRefs(rows: EntityChangeRow[]) {
 }
 
 /**
- * Subscriptions belong to the principal that created them. All replicas of a
- * service share its principal, so they can share a subscription. Callers
- * without an identity are rejected: they would all share one owner, and could
- * claim or skip past each other's batches.
+ * Subscriptions belong to the principal that created them, and their IDs are
+ * scoped to it. All replicas of a service share its principal, so they can
+ * share a subscription, while other callers, even with the same ID, get a
+ * subscription of their own. That way a reader with other permissions can
+ * never skip past changes on another consumer's behalf. Callers without an
+ * identity are rejected: they would all share one owner.
  */
 function subscriptionOwner(
   credentials: BackstageCredentials,
@@ -419,16 +421,26 @@ function subscriptionOwner(
     | BackstageUserPrincipal
     | BackstageServicePrincipal
     | BackstageNonePrincipal;
+  let owner: EntityChangeSubscriptionOwner;
   switch (principal.type) {
     case 'user':
-      return `user:${principal.userEntityRef}`;
+      owner = `user:${principal.userEntityRef}`;
+      break;
     case 'service':
-      return `service:${principal.subject}`;
+      owner = `service:${principal.subject}`;
+      break;
     default:
       throw new NotAllowedError(
         'Subscriptions require an authenticated user or service',
       );
   }
+  // The owner is part of the key, which is limited in length
+  if (owner.length > 255) {
+    throw new NotAllowedError(
+      'Subscriptions are not supported for identities this long',
+    );
+  }
+  return owner;
 }
 
 function parseGeneration(value: string): string {

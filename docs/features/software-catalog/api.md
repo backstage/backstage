@@ -814,10 +814,14 @@ Creates a subscription, or marks an existing one as active. A subscription
 keeps track of a consumer's position on the server, and several replicas of
 the same consumer can share it. Call this every time a consumer starts.
 
-A subscription belongs to the user or service that created it, and only that
-caller can read from it or acknowledge its batches. For others, it doesn't
-exist, and creating one with the same ID responds with 409. Callers without an
-identity can't use subscriptions; they can still use `GET /entities/changes`.
+A subscription belongs to the user or service that created it, and its ID is
+scoped to that caller. All replicas of a backend plugin share the plugin's
+identity, so they share its subscriptions. A different caller that uses the
+same ID gets a separate subscription with its own position, so callers with
+different identities can't share a subscription, and a caller whose identity
+changes, for example a plugin that is renamed, starts a new one. Callers
+without an identity can't use subscriptions; they can still use
+`GET /entities/changes`.
 
 The request body is JSON, on the form
 
@@ -831,9 +835,8 @@ The request body is JSON, on the form
 
 All fields are optional. Without a `subscriptionId`, a random one is created.
 The position and entity refs are set when the subscription is created and
-can't change later. Asking for different entity refs responds with `409`. Use one
-subscription for each service, or for each set of callers with the same
-permissions. Subscriptions are deleted after about 30 days without use.
+can't change later. Asking for different entity refs responds with `409`.
+Subscriptions are deleted after about 30 days without use.
 
 ### `GET /entities/changes/subscriptions/<subscriptionId>/read`
 
