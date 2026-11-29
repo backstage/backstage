@@ -133,7 +133,9 @@ export class PublicSourcesRegistry {
     }
     const file = this.#files.get(name);
     if (!file) {
-      throw new Error(`The public source '${name}' has not been built`);
+      throw new Error(
+        `The public source '${name}' has not been built, see the errors from building the public sources`,
+      );
     }
     return file;
   }
@@ -275,6 +277,9 @@ export function createPublicSourcesConfig(
       mainFields: ['browser', 'module', 'main'],
     },
     module: { rules: scriptLoaders },
+    performance: {
+      hints: false, // like the app, which checks the gzip size instead
+    },
     optimization: {
       minimize: !isDev,
       minimizer: [new MinifyPlugin({ target: 'ES2024', format: 'iife' })],

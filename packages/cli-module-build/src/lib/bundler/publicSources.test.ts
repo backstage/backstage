@@ -142,6 +142,7 @@ describe('public sources', () => {
       'public/index.html': [
         '<html><head>',
         '<script async src="<%= sources.preload %>"></script>',
+        '<meta name="file" content="<%= htmlWebpackPlugin.options.filename %>">',
         '</head><body></body></html>',
       ].join('\n'),
       'public-sources/preload.ts': 'console.log("preload");',
@@ -166,14 +167,15 @@ describe('public sources', () => {
       publicSources: publicSources.registry,
     });
     appConfig.dependencies = [PUBLIC_SOURCES_COMPILER_NAME];
-    await run([appConfig, publicSources.config!]);
+    await run([publicSources.config!, appConfig]);
 
     const file = publicSources.registry.getFile('preload');
     const read = (name: string) =>
       fs.readFile(resolvePath(paths.targetDist, name), 'utf8');
-    await expect(read('index.html')).resolves.toContain(
-      `<script async src="/app/${file}"></script>`,
-    );
+    const html = await read('index.html');
+    expect(html).toContain(`<script async src="/app/${file}"></script>`);
+    // The parameters of the plugin itself are still available
+    expect(html).toContain('<meta name="file" content="index.html">');
     // The app backend only knows the public path when rendering this one
     const template = await read('index.html.tmpl');
     expect(template).toContain(
@@ -231,7 +233,7 @@ describe('public sources', () => {
       "The index template refers to the public source 'other', which does not exist, the available sources are: preload",
     );
     expect(() => named.getFile('preload')).toThrow(
-      "The public source 'preload' has not been built",
+      "The public source 'preload' has not been built, see the errors from building the public sources",
     );
     named.setFiles(new Map([['preload', 'static/preload.js']]));
     expect(() =>
