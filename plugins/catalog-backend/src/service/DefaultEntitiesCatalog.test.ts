@@ -1063,6 +1063,80 @@ describe.each(databases.eachSupportedId())(
         },
       );
 
+      it('should only check for the sort field in the count when some entities can lack it', async () => {
+        await createDatabase();
+
+        const entities: Entity[] = ['a', 'b', 'c', 'd'].map(name => ({
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name },
+          spec: name === 'd' ? {} : { owner: `o-${name}` },
+        }));
+        await Promise.all(entities.map(e => addEntityToSearch(e)));
+
+        const catalog = new DefaultEntitiesCatalog({
+          database: knex,
+          logger: mockServices.logger.mock(),
+        });
+
+        const sqls: string[] = [];
+        const onQuery = (q: { sql: string }) => sqls.push(q.sql);
+        const countSql = () => {
+          const result = sqls.filter(sql => sql.includes('count(*)'));
+          sqls.length = 0;
+          expect(result).toHaveLength(1);
+          return result[0];
+        };
+
+        knex.on('query', onQuery);
+        try {
+          // Every entity has a name, so the count skips the check
+          const byName = await catalog.queryEntities({
+            filter: { kind: 'k' },
+            orderFields: [{ field: 'metadata.name', order: 'asc' }],
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          expect(byName.totalItems).toBe(4);
+          expect(countSql()).not.toMatch(
+            /["`]search["`]\.["`]value["`] is not null/,
+          );
+
+          // Not every entity has an owner, so the count still checks for it
+          // and matches the entities that the pages can reach
+          const byOwner = await catalog.queryEntities({
+            filter: { kind: 'k' },
+            orderFields: [{ field: 'spec.owner', order: 'asc' }],
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          expect(byOwner.totalItems).toBe(3);
+          expect(countSql()).toMatch(
+            /["`]search["`]\.["`]value["`] is not null/,
+          );
+          const owners: string[] = [];
+          let response = byOwner;
+          for (;;) {
+            owners.push(
+              ...entitiesResponseToObjects(response.items).map(
+                e => e!.metadata.name,
+              ),
+            );
+            if (!response.pageInfo.nextCursor) {
+              break;
+            }
+            response = await catalog.queryEntities({
+              cursor: response.pageInfo.nextCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+          }
+          expect(owners).toEqual(['a', 'b', 'c']);
+        } finally {
+          knex.removeListener('query', onQuery);
+        }
+      });
+
       it('should return paginated entities and scroll the items accordingly', async () => {
         await createDatabase();
 

@@ -64,6 +64,17 @@ import { processRawEntitiesResult } from './response';
  * see `request/longInLists.ts`.
  */
 const SMALL_PAGE_LIMIT = 100;
+
+// Search keys that every entity has a non-null value for, because the
+// stitcher always writes them (see `buildEntitySearch`) in the same
+// transaction as the final entity. Sorting by one of them cannot exclude
+// any entity, so the count does not need to check for the sort field.
+const ALWAYS_PRESENT_SORT_KEYS = new Set([
+  'kind',
+  'metadata.name',
+  'metadata.namespace',
+  'metadata.uid',
+]);
 const DEFAULT_LIMIT = 200;
 
 function parsePagination(input?: EntityPagination): EntityPagination {
@@ -534,7 +545,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         .whereNotNull('final_entities.final_entity')
         .count('*', { as: 'count' });
 
-      if (sortField) {
+      if (sortField && !ALWAYS_PRESENT_SORT_KEYS.has(sortKey!)) {
         countQuery.whereExists(
           this.database('search')
             .select(this.database.raw(1))
