@@ -56,10 +56,12 @@ describe('public sources', () => {
       'public-sources': {
         'preload.ts': [
           "import { greeting } from './lib/greeting';",
-          'declare global { interface Window { greeting?: string } }',
+          'declare global { interface Window { greeting?: string; later?: string } }',
           'window.greeting = greeting;',
+          "import('./lib/later').then(m => { window.later = m.later; });",
         ].join('\n'),
         'lib/greeting.ts': "export const greeting: string = 'hello';",
+        'lib/later.ts': "export const later: string = 'later';",
         'theme.js': 'document.documentElement.dataset.theme = "dark";',
         'types.d.ts': 'export {};',
         'README.md': 'not a source',
@@ -111,11 +113,14 @@ describe('public sources', () => {
       ),
     ).toHaveLength(2);
 
-    // Running it in the page does what the source says
-    const window: { greeting?: string } = {};
+    // Running it in the page does what the source says, including the
+    // dynamic import, which is inlined rather than loaded as a chunk
+    const window: { greeting?: string; later?: string } = {};
     // eslint-disable-next-line no-new-func
     new Function('window', output)(window);
     expect(window.greeting).toBe('hello');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(window.later).toBe('later');
 
     // The index template gets full paths, and the raw template for the app
     // backend gets paths relative to its public path placeholder
@@ -177,6 +182,33 @@ describe('public sources', () => {
     expect(template).not.toContain('sources.');
   });
 
+  it('keeps development output apart from the app scripts', async () => {
+    mockDir.setContent({
+      'package.json': '{}',
+      'src/index.ts': '',
+      'public-sources': {
+        'main.ts': 'console.log("main");',
+        'constructor.js': 'console.log("constructor");',
+        'other.mts': 'export {};',
+      },
+    });
+    const paths = resolveBundlingPaths({
+      entry: 'src/index',
+      targetDir: mockDir.path,
+    });
+
+    const { registry, config } = await preparePublicSources(paths, {
+      isDev: true,
+      publicPath: '',
+    });
+    await run(config!);
+    expect(registry.getFile('main')).toBe('public-sources/main.js');
+    expect(registry.getFile('constructor')).toBe(
+      'public-sources/constructor.js',
+    );
+    expect(() => registry.getFile('other')).toThrow(/does not exist/);
+  });
+
   it('reports sources that do not exist', async () => {
     mockDir.setContent({ 'package.json': '{}', 'src/index.ts': '' });
     const paths = resolveBundlingPaths({
@@ -200,6 +232,22 @@ describe('public sources', () => {
     );
     expect(() => named.getFile('preload')).toThrow(
       "The public source 'preload' has not been built",
+    );
+    named.setFiles(new Map([['preload', 'static/preload.js']]));
+    expect(() =>
+      named.resolvePlaceholders(
+        `<%= sources.preload %><%= sources['preload'] %>`,
+      ),
+    ).toThrow(
+      "The index template uses public sources in an unsupported way, '<%= sources['preload'] %>', refer to each one as <%= sources.name %> instead",
+    );
+
+    mockDir.setContent({
+      'package.json': '{}',
+      'public-sources/theme-init.ts': '',
+    });
+    await expect(findPublicSources(paths)).rejects.toThrow(
+      /theme-init\.ts must have a name .* as sources\.theme_init$/,
     );
   });
 });

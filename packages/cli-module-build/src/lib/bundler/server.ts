@@ -210,7 +210,14 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
   const publicSourcesWatcher = publicSources?.config
     ? await watchPublicSources(publicSources.config, {
         webpack,
-        onRebuild: triggerReload,
+        // The app compilation doesn't change, so the browser has to be told
+        // to reload in both the Rspack and the legacy Webpack mode
+        onRebuild: () => {
+          devServer?.sendMessage(
+            devServer.webSocketServer?.clients ?? [],
+            'static-changed',
+          );
+        },
       })
     : undefined;
 

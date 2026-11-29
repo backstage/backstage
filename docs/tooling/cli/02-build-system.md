@@ -390,7 +390,8 @@ such scripts in TypeScript or JavaScript in a `public-sources` folder next to
 `public` in your app package. Each file directly in that folder is built into a
 standalone script, and can import other files, for example from a subfolder.
 The template refers to the built script by the file name without its extension,
-through the `sources` constant:
+through the `sources` constant. Source files must use the `.ts` or `.js`
+extension, and their names can only contain letters, digits, `_` and `$`:
 
 ```html
 <script src="<%= sources.theme %>"></script>
