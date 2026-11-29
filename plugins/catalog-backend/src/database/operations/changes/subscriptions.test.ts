@@ -115,17 +115,25 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
       touchEntityChangeSubscription(knex, 'missing', owner),
     ).rejects.toThrow(NotFoundError);
 
-    // Only the owner can use a subscription
-    await expect(
-      upsertEntityChangeSubscription(knex, {
-        owner: 'user:default/other',
+    // IDs are scoped to the owner: another owner using the same ID gets a
+    // separate subscription, with its own position and settings
+    const others = await upsertEntityChangeSubscription(knex, {
+      owner: 'user:default/other',
+      subscriptionId: 'mirror',
+      afterGeneration: '0',
+    });
+    expect(others).toEqual(
+      expect.objectContaining({
         subscriptionId: 'mirror',
-        entityRefs,
+        lastAcknowledgedGeneration: '0',
       }),
-    ).rejects.toThrow(ConflictError);
-    await expect(
-      touchEntityChangeSubscription(knex, 'mirror', 'user:default/other'),
-    ).rejects.toThrow(NotFoundError);
+    );
+    expect(others.instanceId).not.toBe(created.instanceId);
+    expect(others.entityRefs).toBeUndefined();
+    expect(
+      (await touchEntityChangeSubscription(knex, 'mirror', owner))
+        .lastAcknowledgedGeneration,
+    ).toBe('3');
   });
 
   it('hands each batch to one reader and moves on only when acknowledged', async () => {

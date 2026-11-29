@@ -1245,9 +1245,9 @@ paths:
         A subscription tracks a position on behalf of a consumer, and several
         replicas of that consumer can share it. Each read hands one replica a
         batch that it must acknowledge. A subscription belongs to the
-        principal that created it, and doesn't exist for anyone else; using
-        an ID that another principal already has responds with 409. Callers
-        without an identity can't use subscriptions.
+        principal that created it, and its ID is scoped to that principal:
+        another principal using the same ID gets a separate subscription.
+        Callers without an identity can't use subscriptions.
       responses:
         '200':
           description: Ok

@@ -30,13 +30,14 @@
 | `instance_id`                  | `character varying`        | false    | 255        | -                   |
 | `last_acknowledged_generation` | `bigint`                   | false    | -          | -                   |
 | `last_sent_generation`         | `bigint`                   | false    | -          | -                   |
-| `owner`                        | `text`                     | false    | -          | -                   |
+| `owner`                        | `character varying`        | false    | 255        | -                   |
 | `state`                        | `character varying`        | false    | 255        | -                   |
 | `subscription_id`              | `character varying`        | false    | 255        | -                   |
 
 ### Indices
 
-- `entity_change_subscriptions_pkey` (`subscription_id`) unique primary
+- `entity_change_subscriptions_instance_id_unique` (`instance_id`) unique
+- `entity_change_subscriptions_pkey` (`owner`, `subscription_id`) unique primary
 
 ## Table `final_entities`
 
