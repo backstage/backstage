@@ -810,6 +810,6 @@ that remains the scenario 14 bottleneck.
 A row comparison `(value, entity_id) > (:v, :id)` was also measured. It is
 only a range on the index when both columns come from `search`, which means
 selecting `search.entity_id` instead of `final_entities.entity_id` in the
-list CTE; it then measured the same as the redundant bound. On the CTE's
-`final_entities.entity_id` it was applied after the join, and a page was 16
-times slower than master.
+list CTE; it then measured the same as the redundant bound. On the
+`final_entities.entity_id` of the CTE it was applied after the join, and a
+page was 16 times slower than master.
