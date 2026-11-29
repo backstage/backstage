@@ -20,7 +20,7 @@ import {
   mockServices,
   TestDatabases,
 } from '@backstage/backend-test-utils';
-import { NotAllowedError } from '@backstage/errors';
+import { NotAllowedError, NotFoundError } from '@backstage/errors';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { createConditionTransformer } from '@backstage/plugin-permission-node';
 import { HumanDuration } from '@backstage/types';
@@ -348,6 +348,48 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     expect(Date.now() - started).toBeLessThan(2000);
     await expect(read(false)).resolves.toEqual(
       expect.objectContaining({ entityRefs: ['component:default/a'] }),
+    );
+  });
+
+  it('keeps subscriptions with the same ID apart for different callers', async () => {
+    const setupResult = setup(knex);
+    listener = setupResult.listener;
+    const { service, authorizeConditional } = setupResult;
+    await publish(knex, 'user:default/u1', 1);
+    await publish(knex, 'component:default/a', 2);
+    const indexer = mockCredentials.service('plugin:indexer');
+    const read = (caller: typeof credentials | typeof indexer) =>
+      service.readSubscription({
+        subscriptionId: 'mirror',
+        limit: 1,
+        block: false,
+        credentials: caller,
+        signal: new AbortController().signal,
+      });
+
+    await service.upsertSubscription({
+      subscriptionId: 'mirror',
+      afterGeneration: '0',
+      credentials: indexer,
+    });
+
+    // Another caller doesn't see the service's subscription
+    await expect(read(credentials)).rejects.toThrow(NotFoundError);
+
+    // With its own subscription of the same ID and narrower permissions, it
+    // skips the users it can't see, without moving the service's position
+    await service.upsertSubscription({
+      subscriptionId: 'mirror',
+      afterGeneration: '0',
+      credentials,
+    });
+    authorizeConditional.mockResolvedValue(onlyComponents);
+    await expect(read(credentials)).resolves.toEqual(
+      expect.objectContaining({ entityRefs: ['component:default/a'] }),
+    );
+    authorizeConditional.mockResolvedValue(allow);
+    await expect(read(indexer)).resolves.toEqual(
+      expect.objectContaining({ entityRefs: ['user:default/u1'] }),
     );
   });
 

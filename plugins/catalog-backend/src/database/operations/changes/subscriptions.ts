@@ -67,10 +67,11 @@ export type EntityChangeSubscription = {
  *
  * @remarks
  *
- * The owner, position and entity refs are set when the subscription is
- * created and can't be changed later. Asking for different entity refs is a
- * conflict, so that a consumer whose configuration changed doesn't silently
- * follow the old ones. So is using an ID that another owner already has.
+ * Subscription IDs are scoped to their owner, so different owners can use
+ * the same ID without affecting each other. The position and entity refs are
+ * set when the subscription is created and can't be changed later. Asking for
+ * different entity refs is a conflict, so that a consumer whose configuration
+ * changed doesn't silently follow the old ones.
  */
 export async function upsertEntityChangeSubscription(
   knex: Knex,
@@ -109,16 +110,13 @@ export async function upsertEntityChangeSubscription(
         last_acknowledged_generation: position,
         entity_refs: entityRefs,
       })
-      .onConflict('subscription_id')
+      .onConflict(['owner', 'subscription_id'])
       .ignore();
-    existing = await get(knex, subscriptionId);
+    // Another reader may have created it concurrently, in which case its
+    // settings are the ones that apply
+    existing = await get(knex, subscriptionId, options.owner);
     if (!existing) {
       throw new NotFoundError(`Subscription ${subscriptionId} not found`);
-    }
-    if (existing.owner !== options.owner) {
-      throw new ConflictError(
-        `Subscription ${subscriptionId} already exists with a different owner`,
-      );
     }
   }
 
@@ -132,37 +130,41 @@ export async function upsertEntityChangeSubscription(
 }
 
 /**
- * Reads a subscription without marking it as active.
+ * Reads an instance of a subscription without marking it as active. Returns
+ * undefined if it was deleted, even if another one with the same ID has been
+ * created since.
  */
-export async function getEntityChangeSubscription(
+export async function getEntityChangeSubscriptionInstance(
   knex: Knex,
-  subscriptionId: string,
+  instanceId: string,
 ): Promise<EntityChangeSubscription | undefined> {
-  const row = await get(knex, subscriptionId);
+  const row = await select(knex)
+    .where('instance_id', instanceId)
+    .first<SubscriptionRow | undefined>();
   return row ? toSubscription(row) : undefined;
 }
 
 /**
- * Reads a token for the state of each given subscription, in one batch. The
- * token changes whenever a batch is sent, acknowledged or released, so a
- * waiter can tell that it may be able to read again. Missing subscriptions
- * are left out.
+ * Reads a token for the state of each given subscription instance, in one
+ * batch. The token changes whenever a batch is sent, acknowledged or
+ * released, so a waiter can tell that it may be able to read again. Deleted
+ * instances are left out.
  */
 export async function getEntityChangeSubscriptionStates(
   knex: Knex,
-  subscriptionIds: string[],
+  instanceIds: string[],
 ): Promise<Map<string, string>> {
   const result = new Map<string, string>();
-  for (const chunk of lodashChunk(subscriptionIds, 500)) {
+  for (const chunk of lodashChunk(instanceIds, 500)) {
     const rows: Array<
       Pick<
         DbEntityChangeSubscriptionsRow,
-        'subscription_id' | 'state' | 'ack_id' | 'last_acknowledged_generation'
+        'instance_id' | 'state' | 'ack_id' | 'last_acknowledged_generation'
       >
     > = await knex<DbEntityChangeSubscriptionsRow>(TABLE)
-      .whereIn('subscription_id', chunk)
+      .whereIn('instance_id', chunk)
       .select(
-        'subscription_id',
+        'instance_id',
         'state',
         'ack_id',
         generationAsText(
@@ -173,7 +175,7 @@ export async function getEntityChangeSubscriptionStates(
       );
     for (const row of rows) {
       result.set(
-        row.subscription_id,
+        row.instance_id,
         `${row.state}:${row.ack_id ?? ''}:${row.last_acknowledged_generation}`,
       );
     }
@@ -384,32 +386,31 @@ async function touch(
 async function get(
   knex: Knex,
   subscriptionId: string,
-  owner?: EntityChangeSubscriptionOwner,
+  owner: EntityChangeSubscriptionOwner,
 ): Promise<SubscriptionRow | undefined> {
-  return knex<DbEntityChangeSubscriptionsRow>(TABLE)
+  return select(knex)
     .where('subscription_id', subscriptionId)
-    .modify(qb => {
-      if (owner !== undefined) {
-        qb.where('owner', owner);
-      }
-    })
-    .select(
-      'subscription_id',
-      'instance_id',
-      'owner',
-      'created_at',
-      'active_at',
-      'state',
-      'ack_id',
-      'ack_timeout_at',
-      'entity_refs',
-      generationAsText(
-        knex,
-        'last_acknowledged_generation',
-        'last_acknowledged_generation',
-      ),
-    )
-    .first() as Promise<SubscriptionRow | undefined>;
+    .where('owner', owner)
+    .first<SubscriptionRow | undefined>();
+}
+
+function select(knex: Knex) {
+  return knex<DbEntityChangeSubscriptionsRow>(TABLE).select(
+    'subscription_id',
+    'instance_id',
+    'owner',
+    'created_at',
+    'active_at',
+    'state',
+    'ack_id',
+    'ack_timeout_at',
+    'entity_refs',
+    generationAsText(
+      knex,
+      'last_acknowledged_generation',
+      'last_acknowledged_generation',
+    ),
+  );
 }
 
 function toSubscription(row: SubscriptionRow): EntityChangeSubscription {

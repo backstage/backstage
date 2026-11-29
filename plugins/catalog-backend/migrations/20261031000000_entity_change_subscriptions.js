@@ -22,19 +22,21 @@ exports.up = async function up(knex) {
     await knex.schema.createTable('entity_change_subscriptions', table => {
       table.comment('Persistent subscriptions to entity changes');
       table
+        .string('owner')
+        .notNullable()
+        .comment('The principal that created the subscription');
+      table
         .string('subscription_id')
-        .primary()
-        .comment('Unique ID of the subscription');
+        .notNullable()
+        .comment('ID of the subscription, unique for each owner');
+      table.primary(['owner', 'subscription_id']);
       table
         .string('instance_id')
         .notNullable()
+        .unique()
         .comment(
           'Random ID of this instance of the subscription, which changes if it is deleted and created again',
         );
-      table
-        .text('owner')
-        .notNullable()
-        .comment('The principal that created the subscription');
       table
         .dateTime('created_at')
         .notNullable()

@@ -26,8 +26,8 @@ export type EntityChangeWaitResult = 'ready' | 'timeout' | 'aborted';
 type Waiter = {
   /** Whether the waiter has not yet been checked since it registered. */
   fresh: boolean;
-  /** The subscription that the waiter reads from, if any. */
-  subscriptionId?: string;
+  /** The instance of the subscription that the waiter reads from, if any. */
+  subscriptionInstanceId?: string;
   /** The subscription state seen at the previous poll. */
   subscriptionState?: string;
   wake(): void;
@@ -92,13 +92,14 @@ export class EntityChangeListener {
    *
    * @param checker - Returns true when there is data for the caller.
    * @param signal - Aborts the wait, for example when the client disconnects.
-   * @param subscriptionId - The subscription being read, so that changes to
-   *   its state also wake the waiter.
+   * @param subscriptionInstanceId - The instance of the subscription being
+   *   read, so that changes to its state, or its deletion, also wake the
+   *   waiter.
    */
   setupListener(options: {
     checker: () => Promise<boolean>;
     signal: AbortSignal;
-    subscriptionId?: string;
+    subscriptionInstanceId?: string;
   }): {
     waitForUpdate(): Promise<EntityChangeWaitResult>;
   } {
@@ -111,7 +112,7 @@ export class EntityChangeListener {
 
     const waiter: Waiter = {
       fresh: true,
-      subscriptionId: options.subscriptionId,
+      subscriptionInstanceId: options.subscriptionInstanceId,
       wake: () => {
         if (checking) {
           checkAgain = true;
@@ -199,19 +200,22 @@ export class EntityChangeListener {
     this.#pollAgain = false;
     try {
       const waiters = [...this.#waiters];
-      const subscriptionIds = new Set(
-        waiters.flatMap(w => (w.subscriptionId ? [w.subscriptionId] : [])),
+      const instanceIds = new Set(
+        waiters.flatMap(w =>
+          w.subscriptionInstanceId ? [w.subscriptionInstanceId] : [],
+        ),
       );
       const [generation, subscriptionStates] = await Promise.all([
         getMaxGeneration(this.#knex),
-        getEntityChangeSubscriptionStates(this.#knex, [...subscriptionIds]),
+        getEntityChangeSubscriptionStates(this.#knex, [...instanceIds]),
       ]);
       const changed = generation !== this.#highestGeneration;
       this.#highestGeneration = generation;
       for (const waiter of waiters) {
         let subscriptionChanged = false;
-        if (waiter.subscriptionId) {
-          const state = subscriptionStates.get(waiter.subscriptionId) ?? '';
+        if (waiter.subscriptionInstanceId) {
+          const state =
+            subscriptionStates.get(waiter.subscriptionInstanceId) ?? '';
           subscriptionChanged = state !== waiter.subscriptionState;
           waiter.subscriptionState = state;
         }
