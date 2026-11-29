@@ -44,13 +44,14 @@ const SOURCE_PLACEHOLDER_PATTERN = /<%=\s*sources\.([A-Za-z_$][\w$]*)\s*%>/g;
 // Matches each template tag, with its code as the first group
 const TEMPLATE_TAG_PATTERN = /<%[=-]?([\s\S]*?)%>/g;
 
-// Matches string literals in template code
-const STRING_LITERAL_PATTERN =
-  /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g;
+// Matches quoted string literals in template code. Template literals are
+// left in, since their interpolations are code.
+const STRING_LITERAL_PATTERN = /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g;
 
-// Matches the sources variable in template code, but not a property or
-// object key with the same name
-const SOURCES_VARIABLE_PATTERN = /(?<![\w$.])sources\b(?!\s*:)/;
+// Matches the word sources in template code, unless it's a property. This
+// errs on the side of rejecting, for example an object key with that name,
+// rather than parsing the code.
+const SOURCES_VARIABLE_PATTERN = /(?<![\w$.])sources\b/;
 
 /**
  * Finds the first template tag that still uses the sources variable, after

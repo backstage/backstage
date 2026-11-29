@@ -239,10 +239,18 @@ describe('public sources', () => {
     // Other uses of the word are left alone
     const unrelated = [
       "<%= config.getString('app.sources') %>",
-      '<% const x = { sources: 1 } %><%= "sources[0]" %>',
+      '<%= "sources[0]" %>',
       '<!-- sources -->',
     ].join('');
     expect(named.resolvePlaceholders(unrelated)).toBe(unrelated);
+    for (const tag of [
+      '<%= `${sources.preload}` %>',
+      '<% const s = true ? sources : null; %>',
+    ]) {
+      expect(() => named.resolvePlaceholders(tag)).toThrow(
+        `The index template uses public sources in an unsupported way, '${tag}'`,
+      );
+    }
     expect(() =>
       named.resolvePlaceholders(
         `<%= sources.preload %><%= sources['preload'] %>`,
