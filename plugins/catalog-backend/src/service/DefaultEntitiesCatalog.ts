@@ -65,16 +65,15 @@ import { processRawEntitiesResult } from './response';
  */
 const SMALL_PAGE_LIMIT = 100;
 
-// Search keys that every entity has a non-null value for, because the
+// Search keys that every entity has exactly one search row for, because the
 // stitcher always writes them (see `buildEntitySearch`) in the same
-// transaction as the final entity. Sorting by one of them cannot exclude
-// any entity, so the count does not need to check for the sort field.
-const ALWAYS_PRESENT_SORT_KEYS = new Set([
-  'kind',
-  'metadata.name',
-  'metadata.namespace',
-  'metadata.uid',
-]);
+// transaction as the final entity. The value of that row is null only when
+// it is too long to index, so an entity lacks a value for such a sort field
+// exactly when it has a null row for it. The count checks for that rare null
+// row instead of probing every match for a value. `metadata.namespace` is not
+// one of them, since an entity without a namespace gets both a null row and a
+// row for the default namespace.
+const SINGLE_ROW_SORT_KEYS = new Set(['kind', 'metadata.name', 'metadata.uid']);
 const DEFAULT_LIMIT = 200;
 
 function parsePagination(input?: EntityPagination): EntityPagination {
@@ -545,7 +544,15 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         .whereNotNull('final_entities.final_entity')
         .count('*', { as: 'count' });
 
-      if (sortField && !ALWAYS_PRESENT_SORT_KEYS.has(sortKey!)) {
+      if (sortField && SINGLE_ROW_SORT_KEYS.has(sortKey!)) {
+        countQuery.whereNotExists(
+          this.database('search')
+            .select(this.database.raw(1))
+            .whereRaw('search.entity_id = final_entities.entity_id')
+            .where('search.key', sortKey!)
+            .whereNull('search.value'),
+        );
+      } else if (sortField) {
         countQuery.whereExists(
           this.database('search')
             .select(this.database.raw(1))

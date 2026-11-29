@@ -826,3 +826,36 @@ selecting `search.entity_id` instead of `final_entities.entity_id` in the
 list CTE; it then measured the same as the redundant bound. On the
 `final_entities.entity_id` of the CTE it was applied after the join, and a
 page was 16 times slower than master.
+
+## Sort field check in counts (2026-11-29)
+
+When sorted by `kind`, `metadata.name` or `metadata.uid`, the count of
+`queryEntities` checks for a null search row of the sort field
+(`NOT EXISTS (... value IS NULL)`) instead of probing every match for a
+non-null one. Every entity has exactly one search row for these keys, null
+only when the value is too long to index, so both forms count the same
+entities. Other sort fields, `metadata.namespace` included, keep the
+`EXISTS (... value IS NOT NULL)` check. The reference SQL of scenarios 15
+and 18 is updated accordingly.
+
+### Results
+
+Production-scale staging replica, PostgreSQL 18.6, about 780K
+`final_entities` rows, best of three `EXPLAIN ANALYZE` runs of the count
+sorted by `metadata.name`. The totals were the same in every case.
+
+| Filter                                 | Matches | master | this change |
+| -------------------------------------- | ------: | -----: | ----------: |
+| `kind` and `spec.type` in two values   |   8,064 | 276 ms |      270 ms |
+| `kind`, broad                          | 283,769 | 2.02 s |      501 ms |
+| `kind` and `spec.type`, broad          | 212,623 | 2.05 s |      550 ms |
+| three broad equalities                 | 283,769 | 1.89 s |      1.10 s |
+| two `$any` branches of `kind` and type | 219,299 | 6.77 s |      1.52 s |
+
+### Rules that were measured and not used
+
+- Dropping the check for these keys and `metadata.namespace`. It was a little
+  faster (365 ms instead of 501 ms for the broad `kind` count), but an entity
+  whose name is longer than the indexed maximum of 200 characters, which
+  custom field validators can allow, would be counted without being on any
+  sorted page.
