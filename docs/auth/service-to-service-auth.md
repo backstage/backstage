@@ -193,7 +193,7 @@ backend:
             department: platform
             scope:
               $contains:
-                $in: [catalog:read, catalog:write]
+                $any: [catalog:read, catalog:write]
       - type: jwks
         options:
           url: https://another-example.com/.well-known/jwks.json
