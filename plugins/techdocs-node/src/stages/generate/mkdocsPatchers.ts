@@ -123,6 +123,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null;
 }
 
+// PluginMutations records changes the plugin sanitizer makes that remove nothing, and
+// so warn about nothing, but still leave the parsed configuration different from the
+// file on disk.
+type PluginMutations = { normalized: boolean };
+
 function normalizeMkdocsPlugins(plugins: unknown): unknown[] | undefined {
   if (Array.isArray(plugins)) {
     return plugins;
@@ -139,7 +144,16 @@ function sanitizeMkdocsPlugins(
   plugins: unknown,
   allowedPlugins: Set<string>,
   removedPlugins: Set<string>,
+  mutations: PluginMutations,
 ): unknown[] {
+  // Anything that is not already an array is normalized into one below, which changes
+  // the parsed configuration even when no plugin is removed. That change has to reach
+  // the file: patchMkdocsYmlWithPlugins expects an array, and given a mapping it
+  // throws and aborts generation for a configuration MkDocs accepts.
+  if (!Array.isArray(plugins)) {
+    mutations.normalized = true;
+  }
+
   if (plugins instanceof UnknownTag) {
     removedPlugins.add('dynamically configured plugin name');
     return [];
@@ -190,6 +204,7 @@ function sanitizeMkdocsPlugins(
               config.plugins,
               allowedPlugins,
               removedPlugins,
+              mutations,
             ),
           },
         };
@@ -705,11 +720,17 @@ export const sanitizeMkdocsYml = async (
       additionalAllowedPlugins?.forEach(plugin => allowedPlugins.add(plugin));
 
       const removedPlugins = new Set<string>();
+      const mutations: PluginMutations = { normalized: false };
       sanitized.plugins = sanitizeMkdocsPlugins(
         sanitized.plugins,
         allowedPlugins,
         removedPlugins,
+        mutations,
       );
+
+      if (mutations.normalized) {
+        didSanitize = true;
+      }
 
       if (removedPlugins.size > 0) {
         didSanitize = true;
