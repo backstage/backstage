@@ -1528,6 +1528,33 @@ markdown_extensions:
       });
     });
 
+    it('should rewrite a config whose plugins are a mapping, even when none are removed', async () => {
+      // A mapping is normalized to an array, and the generator calls
+      // Array.prototype.includes on the result afterwards. Leaving the normalization
+      // unwritten aborts generation for a configuration MkDocs accepts.
+      const original = `site_name: Test site name
+plugins:
+  techdocs-core:
+`;
+      mockDir.setContent({ 'mkdocs_mapping_plugins.yml': original });
+
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_mapping_plugins.yml'),
+        mockLogger,
+      );
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_mapping_plugins.yml'),
+        'utf8',
+      );
+      expect(after).not.toBe(original);
+      expect(yaml.load(after)).toEqual({
+        site_name: 'Test site name',
+        plugins: [{ 'techdocs-core': null }],
+      });
+      expect(warn).not.toHaveBeenCalled();
+    });
+
     it('should remove multiple disallowed keys and list them all in the warning', async () => {
       const mkdocsWithMultipleDisallowed = `site_name: Test
 hooks:
