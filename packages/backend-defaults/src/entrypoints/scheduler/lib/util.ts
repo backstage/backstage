@@ -149,10 +149,15 @@ export function serializeError(error: Error): string {
  * - `shutdown`: the worker stopped, for example because the backend is
  *   shutting down or the task was deregistered
  * - `timeout`: the run exceeded its configured timeout
- * - `ticket-lost`: another host took over the run, for example after it was
- *   cancelled
+ * - `cancelled`: the run was cancelled on this host
+ * - `ticket-lost`: the run's ticket was invalidated, for example because it was
+ *   cancelled from another host or handed over to another one
  */
-export type TaskAbortCause = 'shutdown' | 'timeout' | 'ticket-lost';
+export type TaskAbortCause =
+  | 'shutdown'
+  | 'timeout'
+  | 'cancelled'
+  | 'ticket-lost';
 
 // Kept by the scheduler itself rather than passed as an abort reason, so that
 // task functions keep seeing standard abort errors.

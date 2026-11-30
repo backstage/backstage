@@ -270,6 +270,7 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
             if (
               error instanceof Error &&
               abortCause !== 'shutdown' &&
+              abortCause !== 'cancelled' &&
               abortCause !== 'ticket-lost'
             ) {
               span.recordException(error);
@@ -284,13 +285,14 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
         labels.result = 'failed';
         throw ex;
       } finally {
-        // Timeouts are always failures, and runs handed over to another host
+        // Timeouts are always failures, and cancelled or handed-over runs
         // are always aborted. A shutdown only aborts runs that stopped because
         // of it; a task that returned normally still completed its work.
         const abortCause = getTaskAbortCause(abort);
         if (abortCause === 'timeout') {
           labels.result = 'failed';
         } else if (
+          abortCause === 'cancelled' ||
           abortCause === 'ticket-lost' ||
           (abortCause === 'shutdown' && labels.result === 'failed')
         ) {

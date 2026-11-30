@@ -109,9 +109,7 @@ export class LocalTaskWorker {
     if (!this.taskAbortController) {
       throw new ConflictError(`Task ${this.taskId} is not running`);
     }
-    // Matches the distributed worker, where cancelling a run invalidates its
-    // ticket
-    abortTask(this.taskAbortController, 'ticket-lost');
+    abortTask(this.taskAbortController, 'cancelled');
   }
 
   taskState(): TaskApiTasksResponse['taskState'] {
@@ -199,7 +197,7 @@ export class LocalTaskWorker {
       this.#taskState.lastRunError = serializeError(error);
     } else if (thrown && !abortCause) {
       this.#taskState.lastRunError = serializeError(thrown.error);
-    } else if (abortCause === 'ticket-lost') {
+    } else if (abortCause === 'cancelled') {
       // Matches what the distributed worker records when a run is cancelled
       if (thrown) {
         this.logger.debug(
