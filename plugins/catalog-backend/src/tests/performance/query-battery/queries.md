@@ -641,7 +641,8 @@ WITH filtered(entity_id, final_entity, value) AS (
     )
 )
 SELECT * FROM filtered
-WHERE value > 's' OR (value = 's' AND entity_id > 'e')
+WHERE value >= 's'
+  AND (value > 's' OR (value = 's' AND entity_id > 'e'))
 ORDER BY value ASC, entity_id ASC
 LIMIT 10001;
 ```
@@ -1143,6 +1144,7 @@ than reusing one and changing the filter.
 **Reference SQL**: Scenario 1 with the cursor condition added:
 
 ```sql
+AND search.value >= 't'
 AND (search.value > 't' OR (search.value = 't' AND final_entities.entity_id > ''))
 ```
 

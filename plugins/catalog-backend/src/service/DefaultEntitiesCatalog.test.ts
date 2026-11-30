@@ -973,6 +973,96 @@ describe.each(databases.eachSupportedId())(
     });
 
     describe('queryEntities', () => {
+      it.each(['asc', 'desc'] as const)(
+        'should page through tied sort values with a range condition on the cursor, %s',
+        async order => {
+          await createDatabase();
+
+          // Titles tie in pairs, so pages split ties and the entity ID
+          // tie-breaker decides the order within them.
+          const entities = [
+            ['a', 'x', '00000000-0000-0000-0000-000000000004'],
+            ['b', 'x', '00000000-0000-0000-0000-000000000002'],
+            ['c', 'y', '00000000-0000-0000-0000-000000000003'],
+            ['d', 'y', '00000000-0000-0000-0000-000000000001'],
+            ['e', 'z', '00000000-0000-0000-0000-000000000005'],
+          ].map(([name, title, uid]) => entityFrom(name, { title, uid }));
+          await Promise.all(entities.map(e => addEntityToSearch(e)));
+
+          const catalog = new DefaultEntitiesCatalog({
+            database: knex,
+            logger: mockServices.logger.mock(),
+          });
+
+          const sorted = [...entities].sort((x, y) => {
+            const byTitle = x.metadata.title!.localeCompare(y.metadata.title!);
+            const cmp =
+              byTitle || x.metadata.uid!.localeCompare(y.metadata.uid!);
+            return order === 'asc' ? cmp : -cmp;
+          });
+          const expected = sorted.map(e => e.metadata.name);
+
+          const queries: string[] = [];
+          const onQuery = (q: { sql: string }) => queries.push(q.sql);
+          knex.on('query', onQuery);
+
+          const names = (r: { items: unknown }) =>
+            entitiesResponseToObjects(r.items as any).map(
+              e => e!.metadata.name,
+            );
+
+          // Forward
+          const forward: string[] = [];
+          let response = await catalog.queryEntities({
+            filter: { 'spec.should_include_this': { $exists: true } },
+            orderFields: [{ field: 'metadata.title', order }],
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          forward.push(...names(response));
+          const pages = [response];
+          while (response.pageInfo.nextCursor) {
+            response = await catalog.queryEntities({
+              cursor: response.pageInfo.nextCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+            forward.push(...names(response));
+            pages.push(response);
+          }
+          expect(forward).toEqual(expected);
+
+          // Backward, from the last page
+          const backward: string[] = [];
+          response = pages[pages.length - 1];
+          while (response.pageInfo.prevCursor) {
+            response = await catalog.queryEntities({
+              cursor: response.pageInfo.prevCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+            backward.unshift(...names(response));
+          }
+          expect([...backward, ...names(pages[pages.length - 1])]).toEqual(
+            expected,
+          );
+
+          knex.removeListener('query', onQuery);
+
+          // Every page after the first bounds the sort value on its own, so
+          // that the ordered scan can start at the cursor.
+          const pageQueries = queries.filter(
+            q =>
+              /with [`"]filtered[`"]/i.test(q) &&
+              /[`"]filtered[`"]\.[`"]entity_id[`"] [<>]/.test(q),
+          );
+          expect(pageQueries.length).toBeGreaterThan(0);
+          for (const q of pageQueries) {
+            expect(q).toMatch(/[`"]filtered[`"]\.[`"]value[`"] [<>]= /);
+          }
+        },
+      );
+
       it('should return paginated entities and scroll the items accordingly', async () => {
         await createDatabase();
 

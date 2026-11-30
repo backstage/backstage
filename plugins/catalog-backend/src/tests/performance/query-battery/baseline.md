@@ -752,3 +752,77 @@ noise of master: those plans already built the set first.
   more than 100 entities. It fixed scenario 14 with 99 claims including the
   largest group (22.9 s to 5.0 s), but scenario 14 with 40 or 99 claims went
   from 2.6 s to 4.8 s and scenario 12 from 3.5 s to 4.3 s.
+
+## Cursor range condition (2026-11-29)
+
+A sorted page after the first has a cursor condition of the form
+`value > :v OR (value = :v AND entity_id > :id)`. PostgreSQL cannot use that
+disjunction as a range on the search index of the sort field, so the ordered
+scan started at the first value of the key and discarded every entry before
+the cursor as a filter: the scenario 14 anti-pattern. The cost of a page grew
+with its depth, so walking a whole result set was quadratic in index entries
+read, even for a client that paged with cursors.
+
+The condition now also has a redundant `value >= :v`, or `value <= :v` when
+exactly one of descending order and fetching backwards applies. It does not
+change which rows match, but it is a range on `search_key_value_entity_idx`,
+so the ordered scan starts at the cursor. The reference SQL of scenarios 14
+and 20 in `queries.md` includes it.
+
+### How it was measured
+
+On the beta read replica (PostgreSQL 18.6, `work_mem = 32MB`, 778,510
+non-null final entities). Each case ran `DefaultEntitiesCatalog.queryEntities`
+with a synthetic cursor, captured the list query it generated, and ran
+`EXPLAIN (ANALYZE, BUFFERS)` once to warm up and three times to measure. The
+median is shown. The permission variants use the predicate from scenarios
+15-19, with claim lists of the 3, 10 and 40 largest owners after the
+largest, and of the 120 largest including it. Every case returned the same
+entity IDs in the same order as master.
+
+The `500` rows are pages of 500 components ordered by name, the shape of a
+client walking a result set in large pages.
+
+The change only applies to pages that continue from a cursor of a sorted
+query, so scenarios 2-12, 15-19 and 21 were not measured again. Instead,
+their method calls were run against master and this change, with the 3, 10,
+40 and 120 claim lists where they apply, and sorted and unsorted for
+scenario 21. All 47 calls generated the same 72 SQL statements with the same
+bindings. Scenarios 9 and 11 do not go through `DefaultEntitiesCatalog`,
+which is the only file this change modifies.
+
+### Results
+
+| Case                                       |     master | this change | Index entries discarded before the cursor |
+| ------------------------------------------ | ---------: | ----------: | ----------------------------------------: |
+| 1. First page (no cursor)                  |     3.3 ms |      3.2 ms |                                         — |
+| 13. Deep dataset ID page                   |     347 ms |      354 ms |                                         — |
+| 14. Deep dataset name page                 |     718 ms |      585 ms |                               680,043 → 0 |
+| 14. descending                             |     519 ms |      403 ms |                               644,643 → 0 |
+| 14. fetched backwards                      |     388 ms |      351 ms |                                98,466 → 0 |
+| 14. with permission, 3 claims              |     3.16 s |      2.77 s |                               680,043 → 0 |
+| 14. with permission, 10 claims             |     3.97 s |      3.60 s |                               680,043 → 0 |
+| 14. with permission, 40 claims             |     9.46 s |      9.00 s |                               680,043 → 0 |
+| 14. with permission, 120 incl. the largest |     5.08 s |      4.93 s |                           217,513 → 4,894 |
+| 20. Late group page                        |     192 ms |       17 ms |                               742,728 → 0 |
+| 20. Late component page                    |     192 ms |       18 ms |                               742,728 → 0 |
+| 20. Late group page, with permission       | 434-443 ms |  2.6-2.8 ms |                            742,728 → 0-39 |
+| 20. Late component page, with permission   | 438-453 ms |  5.4-5.7 ms |                            742,728 → 0-85 |
+| 500 components after `m`                   |     147 ms |       65 ms |                               364,473 → 0 |
+| 500 components after `r`                   |     220 ms |       60 ms |                               660,060 → 0 |
+
+In these cases, pages of 20 to 500 entities no longer get slower with depth.
+This holds when ties on the sort value are small, as for names and titles here.
+The bound skips earlier sort values, not earlier entity IDs within a tie, so
+paging through a large group of entities with the same sort value still scans
+the part of the group before the cursor. Deep pages of
+10,000 entities improve less, since most of their time goes to the 10,000
+rows they match, and with a permission to checking each of them against it;
+that remains the scenario 14 bottleneck.
+
+A row comparison `(value, entity_id) > (:v, :id)` was also measured. It is
+only a range on the index when both columns come from `search`, which means
+selecting `search.entity_id` instead of `final_entities.entity_id` in the
+list CTE; it then measured the same as the redundant bound. On the
+`final_entities.entity_id` of the CTE it was applied after the join, and a
+page was 16 times slower than master.
