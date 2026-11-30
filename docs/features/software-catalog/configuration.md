@@ -193,6 +193,16 @@ which operate in a service context. Grant the permission to users who should be
 able to inspect those sources, and keep `backend.reading.allow` scoped according
 to the [Backstage threat model](../../overview/threat-model.md#common-backend-configuration).
 
+## Location update permissions
+
+The catalog location update endpoint, `PUT /locations/:id`, requires both the
+`catalog.location.create` and `catalog.location.delete` permissions when the
+permission system is enabled. Updating a location that changes its target
+replaces the location and the entities that it holds, so it needs the same
+permissions as the equivalent delete and create operations. Make sure that your
+permission policies grant `catalog.location.delete` to users who need to update
+locations, in addition to `catalog.location.create`.
+
 ## Automatic removal of orphaned entities
 
 Entities can become orphaned through multiple means, such as when a catalog-info YAML file is moved from one place to another in the version control system without updating the registration in the catalog. The default behavior is to automatically remove orphaned entities. You can read more about orphaned entities [here](life-of-an-entity.md#orphaning).
