@@ -16,5 +16,6 @@
 import { createDevApp } from '@backstage/frontend-dev-utils';
 
 import plugin from '../src';
+import devtoolsPlugin from '@backstage/plugin-devtools/alpha';
 
-createDevApp({ features: [plugin] });
+createDevApp({ features: [plugin, devtoolsPlugin] });

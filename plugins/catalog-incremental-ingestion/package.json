@@ -36,7 +36,10 @@
     "@backstage/core-components": "workspace:^",
     "@backstage/errors": "workspace:^",
     "@backstage/frontend-plugin-api": "workspace:^",
+    "@backstage/plugin-catalog-common": "workspace:^",
+    "@backstage/plugin-permission-react": "workspace:^",
     "@backstage/ui": "workspace:^",
+    "luxon": "^3.5.0",
     "react-use": "^17.2.4"
   },
   "peerDependencies": {
@@ -47,6 +50,8 @@
     "@backstage/frontend-defaults": "workspace:^",
     "@backstage/frontend-dev-utils": "workspace:^",
     "@backstage/frontend-test-utils": "workspace:^",
+    "@backstage/plugin-devtools": "workspace:^",
+    "@backstage/plugin-permission-common": "workspace:^",
     "@testing-library/dom": "^10.0.0",
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^16.0.0",

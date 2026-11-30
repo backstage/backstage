@@ -19,9 +19,14 @@ import {
 } from '@backstage/frontend-test-utils';
 import {
   catalogIncrementalIngestionApi,
+  catalogIncrementalIngestionDevToolsContent,
   catalogIncrementalIngestionPlugin,
 } from './plugin';
-import { ApiBlueprint, coreApis } from '@backstage/frontend-plugin-api';
+import {
+  ApiBlueprint,
+  coreApis,
+  coreExtensionData,
+} from '@backstage/frontend-plugin-api';
 import {
   catalogIncrementalIngestionApiRef,
   CatalogIncrementalIngestionClient,
@@ -63,6 +68,22 @@ describe('catalog-incremental-ingestion plugin', () => {
       });
 
       expect(instance).toBeInstanceOf(CatalogIncrementalIngestionClient);
+    });
+  });
+
+  describe('catalogIncrementalIngestionDevToolsContent', () => {
+    it('attaches to the devtools page', () => {
+      expect(catalogIncrementalIngestionDevToolsContent).toMatchObject({
+        attachTo: { id: 'page:devtools', input: 'pages' },
+      });
+    });
+
+    it('mounts at the incremental-ingestion sub-path', () => {
+      const tester = createExtensionTester(
+        catalogIncrementalIngestionDevToolsContent,
+      );
+      const path = tester.get(coreExtensionData.routePath);
+      expect(path).toBe('incremental-ingestion');
     });
   });
 });
