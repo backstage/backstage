@@ -28,18 +28,27 @@ import { MouseEvent, useState, useCallback } from 'react';
 import { DateTime } from 'luxon';
 
 /**
- * Converts input datetime which lacks timezone info into user's local time so that they can
- * easily understand the times.
+ * Formats an ingestion timestamp in the user's local time.
+ *
+ * ISO strings keep their offset. SQLite stores `created_at` as
+ * `YYYY-MM-DD HH:MM:SS` in UTC, which `fromISO` does not accept.
  */
-export const convertTimeToLocalTimezone = (dateTime: string | Date) => {
-  const isoDateTime =
-    typeof dateTime === 'string' ? dateTime : dateTime.toISOString();
+export const convertTimeToLocalTimezone = (
+  dateTime: string | Date | number,
+) => {
+  const raw =
+    typeof dateTime === 'string' ? dateTime : new Date(dateTime).toISOString();
 
-  const strDateTime = DateTime.fromISO(isoDateTime, {
-    zone: DateTime.local().zoneName,
-  });
+  const iso = DateTime.fromISO(raw, { setZone: true });
+  const parsed = iso.isValid ? iso : DateTime.fromSQL(raw, { zone: 'utc' });
 
-  return strDateTime.toFormat('yyyy-MM-dd hh:mm:ss ZZZZ');
+  if (!parsed.isValid) {
+    return 'unknown';
+  }
+
+  return parsed
+    .setZone(DateTime.local().zoneName)
+    .toFormat('yyyy-MM-dd hh:mm:ss ZZZZ');
 };
 
 export const IncrementalIngestionContent = () => {
@@ -160,7 +169,7 @@ export const IncrementalIngestionContent = () => {
         />
       )}
       <Table
-        options={{ pageSize: 20, search: true }}
+        options={{ pageSize: 20, search: true, emptyRowsWhenPaging: false }}
         columns={columns}
         data={data?.providers ?? []}
         emptyContent={
@@ -172,21 +181,30 @@ export const IncrementalIngestionContent = () => {
         }
         onRowClick={handleRowClick}
       />
-      {marksLoading && <Progress />}
-      {marksError && <ErrorPanel error={marksError} />}
-      {marks?.kind === 'message' && (
-        <Alert
-          status="info"
-          title={marks.message}
-          style={{ placeSelf: 'center', margin: 'var(--bui-space-4)' }}
-        />
-      )}
-      {marks?.kind === 'records' && (
-        <Table
-          options={{ pageSize: 20, search: true }}
-          columns={markColumns}
-          data={marks.records}
-        />
+      {selectedProvider && marksLoading && <Progress />}
+      {selectedProvider && !marksLoading && (
+        <>
+          {(marksError || marks) && <Text>{selectedProvider}</Text>}
+          {marksError && <ErrorPanel error={marksError} />}
+          {marks?.kind === 'message' && (
+            <Alert
+              status="info"
+              title={marks.message}
+              style={{ placeSelf: 'center', margin: 'var(--bui-space-4)' }}
+            />
+          )}
+          {marks?.kind === 'records' && (
+            <Table
+              options={{
+                pageSize: 20,
+                search: true,
+                emptyRowsWhenPaging: false,
+              }}
+              columns={markColumns}
+              data={marks.records}
+            />
+          )}
+        </>
       )}
     </>
   );

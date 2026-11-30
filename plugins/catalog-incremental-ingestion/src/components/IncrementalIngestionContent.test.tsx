@@ -19,9 +19,25 @@ import { mockApis, renderInTestApp } from '@backstage/frontend-test-utils';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { catalogIngestionReadPermission } from '@backstage/plugin-catalog-common/alpha';
 import { RequirePermission } from '@backstage/plugin-permission-react';
+import { DateTime } from 'luxon';
 import { catalogIncrementalIngestionApiRef } from '../api';
-import { CatalogIncrementalIngestionApi } from '../types';
+import {
+  CatalogIncrementalIngestionApi,
+  IncrementalIngestionMark,
+  IncrementalIngestionMarks,
+} from '../types';
 import { IncrementalIngestionContent } from './IncrementalIngestionContent';
+
+const mark = (
+  sequence: number,
+  createdAt: string,
+): IncrementalIngestionMark => ({
+  id: `mark-${sequence}`,
+  sequence,
+  ingestion_id: 'ingestion-1',
+  cursor: { page: 'secret-cursor' },
+  created_at: createdAt,
+});
 
 function createApi(
   overrides: Partial<jest.Mocked<CatalogIncrementalIngestionApi>> = {},
@@ -86,6 +102,74 @@ describe('IncrementalIngestionContent', () => {
     expect(await screen.findByText('7')).toBeInTheDocument();
     expect(screen.queryByText('secret-cursor')).not.toBeInTheDocument();
     expect(api.getMarks).toHaveBeenCalledWith('local-pages');
+  });
+
+  it('formats a SQLite mark timestamp instead of Invalid DateTime', async () => {
+    const createdAt = '2026-11-29 16:00:00';
+    const api = createApi({
+      getMarks: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['getMarks']>,
+        [string]
+      >(async () => ({
+        kind: 'records',
+        records: [mark(7, createdAt)],
+      })),
+    });
+
+    renderContent(api);
+
+    await userEvent.click(await screen.findByText('local-pages'));
+
+    const expected = DateTime.fromSQL(createdAt, { zone: 'utc' })
+      .setZone(DateTime.local().zoneName)
+      .toFormat('yyyy-MM-dd hh:mm:ss ZZZZ');
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.queryByText('Invalid DateTime')).not.toBeInTheDocument();
+  });
+
+  it('hides the previous marks while the next provider loads', async () => {
+    let releaseSecond: (value: IncrementalIngestionMarks) => void = () => {};
+    const secondMarks = new Promise<IncrementalIngestionMarks>(resolve => {
+      releaseSecond = resolve;
+    });
+    const api = createApi({
+      listProviders: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['listProviders']>,
+        []
+      >(async () => ['local-pages', 'local-resting']),
+      getMarks: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['getMarks']>,
+        [string]
+      >(name => {
+        if (name === 'local-resting') {
+          return secondMarks;
+        }
+        return Promise.resolve({
+          kind: 'records',
+          records: [mark(7, '2026-11-29T15:00:00.000Z')],
+        });
+      }),
+    });
+
+    renderContent(api);
+
+    await userEvent.click(await screen.findByText('local-pages'));
+    expect(await screen.findByText('7')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByText('local-resting'));
+
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+    expect(screen.queryByText('7')).not.toBeInTheDocument();
+    expect(screen.getAllByText('local-pages')).toHaveLength(1);
+
+    releaseSecond({
+      kind: 'records',
+      records: [mark(3, '2026-11-29T16:00:00.000Z')],
+    });
+
+    expect(await screen.findByText('3')).toBeInTheDocument();
+    expect(screen.queryByText('7')).not.toBeInTheDocument();
+    expect(screen.getAllByText('local-resting').length).toBeGreaterThan(1);
   });
 
   it('shows an empty alert when there are no providers', async () => {
