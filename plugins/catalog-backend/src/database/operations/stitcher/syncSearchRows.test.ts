@@ -18,6 +18,7 @@ import { TestDatabases } from '@backstage/backend-test-utils';
 import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../migrations';
 import { DbSearchRow } from '../../tables';
+import { buildEntitySearch } from './buildEntitySearch';
 import { syncSearchRows } from './syncSearchRows';
 
 jest.setTimeout(60_000);
@@ -86,6 +87,23 @@ describe.each(databases.eachSupportedId())('syncSearchRows, %p', databaseId => {
       ]),
     );
     expect(rows).toHaveLength(3);
+  });
+
+  it('keeps one row per key for values equal to the null sentinel', async () => {
+    const entries = buildEntitySearch('e1', {
+      apiVersion: 'a',
+      kind: 'k',
+      metadata: { name: '\x01', namespace: 'default', uid: 'u' },
+    });
+
+    await syncRows(entries);
+
+    const nameRows = (await getSearchRows()).filter(
+      r => r.key === 'metadata.name',
+    );
+    expect(nameRows).toEqual([
+      expect.objectContaining({ value: null, original_value: null }),
+    ]);
   });
 
   it('uses the caller transaction without savepoints and rolls back all chunks', async () => {
