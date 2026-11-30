@@ -101,7 +101,7 @@ export const jwksTokenHandler = createExternalTokenHandler<JWKSTokenContext>({
       const { sub } = payload;
       if (sub) {
         if (
-          context.claims &&
+          context.claims !== undefined &&
           !evaluateFilterPredicate(context.claims, toClaimsFilterValue(payload))
         ) {
           return undefined;
