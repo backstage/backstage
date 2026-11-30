@@ -155,9 +155,13 @@ function collectDeclDeps(entryPath: string): string[] {
 }
 
 /**
- * Parse a declaration file and return every module specifier it references:
- * imports, re-exports, `import()` types, `import = require()` declarations,
- * and ambient module declarations.
+ * Parse a declaration file and return every module specifier it references
+ * through imports, re-exports, `import()` types and `import = require()`
+ * declarations. Ambient `declare module '...'` declarations are left out:
+ * a module that is both imported and augmented is already covered by the
+ * import itself, while standalone declarations (wildcard shims like
+ * `declare module '*.svg'`, or types provided for an untyped library)
+ * supply types rather than consume them.
  */
 function parseModuleSpecifiers(filePath: string, src: string): string[] {
   const sourceFile = ts.createSourceFile(
@@ -187,8 +191,6 @@ function parseModuleSpecifiers(filePath: string, src: string): string[] {
       ts.isStringLiteral(node.argument.literal)
     ) {
       specifiers.push(node.argument.literal.text);
-    } else if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) {
-      specifiers.push(node.name.text);
     }
     ts.forEachChild(node, visit);
   };
@@ -228,6 +230,7 @@ function findAllDeps(declSrc: string, specifiers: string[]) {
  * missing or incorrect in package.json
  */
 function checkTypes(pkg: Package, root: string) {
+  const realRoot = fs.realpathSync(root);
   const allDeps = getPackageExportDetails(pkg.packageJson).flatMap(exp => {
     const entryPath = resolvePath(pkg.dir, 'dist', exp.distPath);
     return collectDeclDeps(entryPath);
@@ -241,7 +244,7 @@ function checkTypes(pkg: Package, root: string) {
       dep = dep.slice(0, -2);
     }
     try {
-      const typeDep = findTypesPackage(dep, pkg, root);
+      const typeDep = findTypesPackage(dep, pkg, realRoot);
       if (typeDep) {
         typeDeps.push(typeDep);
       }
@@ -261,7 +264,7 @@ function checkTypes(pkg: Package, root: string) {
  * e.g. ESM-only packages, TypeScript itself is asked to resolve the types as
  * a last resort before the dependency is reported as missing.
  */
-function findTypesPackage(dep: string, pkg: Package, root: string) {
+function findTypesPackage(dep: string, pkg: Package, realRoot: string) {
   try {
     require.resolve(`@types/${dep}/package.json`, { paths: [pkg.dir] });
     return `@types/${dep}`;
@@ -280,68 +283,92 @@ function findTypesPackage(dep: string, pkg: Package, root: string) {
           require.resolve(`${dep}.d.ts`, { paths: [pkg.dir] });
           return undefined;
         } catch {
-          // And finally, ask TypeScript itself whether it finds type
-          // declarations for the specifier, in case `require.resolve` fails
-          // us due to "exports": ESM-only packages may expose no "require"
-          // or "default" export condition, so require.resolve fails even
-          // though the dependency is installed and its types work. This
-          // applies the same exports, typesVersions and types condition
-          // rules that a build of the package would. The resolved file must
-          // be declarations rather than plain JavaScript, and must be inside
-          // the repo root, so that packages installed outside the repo
-          // can't mask a missing dependency.
-          const resolution = ts.resolveModuleName(
-            dep,
-            resolvePath(pkg.dir, 'index.d.ts'),
-            moduleResolutionOptions,
-            ts.sys,
-          );
-          const resolvedFile = resolution.resolvedModule?.resolvedFileName;
-          const realRoot = fs.realpathSync(root);
-          const relFile = resolvedFile
-            ? relativePath(realRoot, resolvedFile)
-            : '..';
-          if (
-            resolvedFile &&
-            /\.(d\.)?[cm]?ts$/.test(resolvedFile) &&
-            !relFile.startsWith('..') &&
-            !isAbsolute(relFile)
-          ) {
+          // ESM-only packages may expose no "require" or "default" export
+          // condition, so require.resolve fails even though the dependency
+          // is installed and its types work.
+          if (resolvesTypesWithinRepo(dep, pkg, realRoot)) {
             return undefined;
           }
           // Some type-only modules ship a bare .d.ts file next to the
-          // specifier path, which the exports gate can also hide. Search the
-          // node_modules directories that Node itself would search for the
-          // package, limited to the repo root.
-          const segments = dep.split('/');
-          const packageName = segments[0].startsWith('@')
-            ? segments.slice(0, 2).join('/')
-            : segments[0];
-          const searchPaths =
-            createRequire(resolvePath(pkg.dir, 'package.json')).resolve.paths(
-              packageName,
-            ) || [];
-          for (const searchDir of searchPaths) {
-            if (!fs.existsSync(searchDir)) {
-              continue;
-            }
-            const relDir = relativePath(realRoot, fs.realpathSync(searchDir));
-            if (
-              relDir === '..' ||
-              relDir.startsWith(`..${sep}`) ||
-              isAbsolute(relDir)
-            ) {
-              continue;
-            }
-            if (fs.existsSync(resolvePath(searchDir, `${dep}.d.ts`))) {
-              return undefined;
-            }
+          // specifier path, which the exports gate can also hide.
+          if (bareDeclExistsWithinRepo(dep, pkg, realRoot)) {
+            return undefined;
           }
           throw mkErr('MissingDepError', `No types for ${dep}`, { dep });
         }
       }
     }
   }
+}
+
+/**
+ * Ask TypeScript itself whether it finds type declarations for the given
+ * specifier, in case `require.resolve` fails us due to "exports". This
+ * applies the same exports, typesVersions and types condition rules that a
+ * build of the package would. The resolved file must be declarations rather
+ * than plain JavaScript, and must be inside the repo root, so that packages
+ * installed outside the repo can't mask a missing dependency.
+ *
+ * Note that this relies on a node_modules layout being present on disk; a
+ * package manager without one would need an equivalent resolution API.
+ */
+function resolvesTypesWithinRepo(
+  dep: string,
+  pkg: Package,
+  realRoot: string,
+): boolean {
+  const resolution = ts.resolveModuleName(
+    dep,
+    resolvePath(pkg.dir, 'index.d.ts'),
+    moduleResolutionOptions,
+    ts.sys,
+  );
+  const resolvedFile = resolution.resolvedModule?.resolvedFileName;
+  if (!resolvedFile || !/\.(d\.)?[cm]?ts$/.test(resolvedFile)) {
+    return false;
+  }
+  const relFile = relativePath(realRoot, resolvedFile);
+  return (
+    relFile !== '..' && !relFile.startsWith(`..${sep}`) && !isAbsolute(relFile)
+  );
+}
+
+/**
+ * Look for a bare .d.ts file next to the specifier path, in the node_modules
+ * directories that Node itself would search for the package, limited to the
+ * repo root so that packages installed outside the repo can't mask a missing
+ * dependency.
+ */
+function bareDeclExistsWithinRepo(
+  dep: string,
+  pkg: Package,
+  realRoot: string,
+): boolean {
+  const segments = dep.split('/');
+  const packageName = segments[0].startsWith('@')
+    ? segments.slice(0, 2).join('/')
+    : segments[0];
+  const searchPaths =
+    createRequire(resolvePath(pkg.dir, 'package.json')).resolve.paths(
+      packageName,
+    ) || [];
+  for (const searchDir of searchPaths) {
+    if (!fs.existsSync(searchDir)) {
+      continue;
+    }
+    const relDir = relativePath(realRoot, fs.realpathSync(searchDir));
+    if (
+      relDir === '..' ||
+      relDir.startsWith(`..${sep}`) ||
+      isAbsolute(relDir)
+    ) {
+      continue;
+    }
+    if (fs.existsSync(resolvePath(searchDir, `${dep}.d.ts`))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
