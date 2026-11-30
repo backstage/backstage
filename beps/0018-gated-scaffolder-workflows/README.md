@@ -56,10 +56,11 @@ A template author marks a step as gated by writing an action that suspends. Beca
 
 ```ts
 async handler(ctx) {
-  // Runs once. On the replay that follows resume, the memoised id is returned
-  // instead of filing a second request.
+  // Runs once per attempt. On the replay that follows resume, the memoised id is
+  // returned instead of filing a second request. A retry is a new attempt, so it
+  // files a new request and approvers are asked again.
   const requestId = await ctx.checkpoint({
-    key: 'file-approval-request',
+    key: `file-approval-request-${ctx.task.attempt}`,
     fn: async () => fileApprovalRequest(ctx.input),
   });
 
@@ -110,6 +111,8 @@ Add `waiting` to `TaskStatus`. Transitions:
 
 The retry route does not apply to a `waiting` task. `retryTask` only reopens `cancelled`, `completed`, `failed` and `skipped` tasks, so retrying a waiting task returns 409, as it does for a running one.
 
+Retrying a failed or cancelled gated task asks again at any gate whose step did not complete. Each task carries an attempt number that `retryTask` increments in the transaction it already runs, and suspensions are unique per attempt, so the gate can park again on the same key. The action reads the attempt as `ctx.task.attempt`. Checkpoints survive a retry, so a gate's own request checkpoint must include the attempt in its key, or the retry gets the earlier request back and nobody is asked again. The reference action does this. With task recovery enabled the runner skips completed steps on any run, so a gate whose step finished is not asked again.
+
 In a dry run, including the template editor, `ctx.suspend` does not park. It logs that the step would wait and returns at once with an empty payload and `timedOut: false`, so the rest of the template can still be exercised.
 
 A `waiting` task holds no worker, so cancellation cannot use the existing in-process worker signal. This needs two changes to existing behaviour: `cancelTask` today only inserts a `cancelled` event and leaves the status alone, relying on the running worker to observe it, and `completeTask` accepts only `processing` as the prior status. Cancelling a parked task therefore becomes a status-guarded update from `waiting`, with `completeTask` accepting `waiting` for the `cancelled` transition. Cancellation is delivered as a status-guarded DB update (`WHERE status = 'waiting'`) plus an emitted event, mirroring the timeout sweep rather than the in-process cancel path. The same transaction consumes the live suspension with `outcome = 'cancelled'`. A cancelled task therefore leaves no live row for the timeout sweep to pick up.
@@ -124,7 +127,8 @@ The task table gains the `waiting` status, and suspensions live in their own tab
 | ---------------- | -------------------------------------------------------------------------------- |
 | `id`             | primary key                                                                      |
 | `task_id`        | foreign key to `tasks.id`, cascade delete                                        |
-| `key`            | caller-owned, unique within a task                                               |
+| `key`            | caller-owned, unique within a task attempt                                       |
+| `attempt`        | the task attempt the suspension belongs to                                       |
 | `reason`         | free-form, surfaced in events and UI                                             |
 | `resume_on`      | JSON, the declared triggers                                                      |
 | `policy_context` | JSON, plugin data; core never evaluates it (see Resume endpoint and permissions) |
@@ -136,7 +140,7 @@ The task table gains the `waiting` status, and suspensions live in their own tab
 | `resumed_by`     | nullable, the authenticated caller recorded server-side                          |
 | `trigger_id`     | nullable, the trigger that resumed the suspension                                |
 
-`UNIQUE (task_id, key)` is the row that concurrent resume calls contend on, and a composite `(consumed_at, expires_at)` index serves the timeout sweep; composite rather than partial, because partial indexes are not portable across the database connectors `backend-defaults` ships. A child table `scaffolder_task_suspension_principals (suspension_id, trigger_id, entity_ref)` holds the entity refs each trigger declares as able to resume, so permission rules can filter with a plain `IN` rather than a JSON path.
+`UNIQUE (task_id, key, attempt)` is the row that concurrent resume calls contend on, and a composite `(consumed_at, expires_at)` index serves the timeout sweep; composite rather than partial, because partial indexes are not portable across the database connectors `backend-defaults` ships. A child table `scaffolder_task_suspension_principals (suspension_id, trigger_id, entity_ref)` holds the entity refs each trigger declares as able to resume, so permission rules can filter with a plain `IN` rather than a JSON path.
 
 Nothing prunes task rows today, so suspensions live as long as their tasks. `payload` is cleared when the task reaches a terminal state, alongside the existing task-secrets wipe, leaving metadata-sized rows that grow at the same rate as `tasks` and `task_events`.
 
@@ -178,7 +182,7 @@ Two sweeps act on stale tasks, and both filter `status = 'processing'`: `listSta
 
 The design targets multiple replicas and restarts, so the following must be explicit:
 
-- Resume, consume and re-queue are one transaction holding two guarded compare-and-sets, not a single statement, because the suspension lives in its own table. First `UPDATE scaffolder_task_suspensions SET consumed_at = now(), outcome = 'resumed', payload = ?, resumed_by = ? WHERE task_id = ? AND key = ? AND consumed_at IS NULL`; zero rows rolls the transaction back, and the caller gets 404 for an unknown key or 409 for one already consumed. Then `UPDATE tasks SET status = 'open', last_heartbeat_at = now() WHERE id = ? AND status = 'waiting'`, mirroring `retryTask`; zero rows there means the task was cancelled or swept, and the rollback undoes the consume with it, so the two tables cannot disagree. Nothing is queued in memory: the existing `claim()` poll picks the task up because it is `open`.
+- Resume, consume and re-queue are one transaction holding two guarded compare-and-sets, not a single statement, because the suspension lives in its own table. First `UPDATE scaffolder_task_suspensions SET consumed_at = now(), outcome = 'resumed', payload = ?, resumed_by = ? WHERE task_id = ? AND key = ? AND attempt = ? AND consumed_at IS NULL`; zero rows rolls the transaction back, and the caller gets 404 for an unknown key or 409 for one already consumed. Then `UPDATE tasks SET status = 'open', last_heartbeat_at = now() WHERE id = ? AND status = 'waiting'`, mirroring `retryTask`; zero rows there means the task was cancelled or swept, and the rollback undoes the consume with it, so the two tables cannot disagree. Nothing is queued in memory: the existing `claim()` poll picks the task up because it is `open`.
 - Both statements are compare-and-sets rather than read-then-write, so read committed is sufficient and no explicit row locking is required. PostgreSQL and MySQL serialise contenders on the `(task_id, key)` unique key, and the loser matches zero rows once the winner commits; SQLite serialises writers at the database level.
 - Timeout is the mirror image of the same transaction, with `expires_at <= now() AND consumed_at IS NULL` on the first statement and `outcome = 'timed_out'`. Resume and timeout therefore compete for the same row and exactly one transaction commits. The sweep also selects only suspensions whose task is still `waiting`. A live row that the cancel transaction missed is then ignored, so it cannot be retried every tick and crowd out real timeouts.
 - Ordering contract: the runner serializes the workspace before the transaction that inserts the suspension and flips the task to `waiting`. A resume handled by another replica therefore cannot restore a partial workspace. A resume that arrives before that transaction commits finds nothing to consume and returns 404, and the caller retries.
@@ -208,9 +212,9 @@ An inbound third-party webhook is deliberately out of core; a plugin can authent
 
 Timeout is enforced by a scheduled sweep that consumes waiting suspensions whose `expires_at` has passed, records a `timed_out` outcome and returns the task to `open`. It is restart-safe because it is a pure DB predicate with no in-memory timers, and it extends the existing heartbeat/recovery sweep machinery rather than adding a parallel subsystem. The sweep processes a bounded batch per tick, so a mass expiry after an outage cannot queue every parked task at once and head-of-line block ordinary work.
 
-Timeout and resume share one mechanism, and the action observes which one happened: `ctx.suspend` returns `{ timedOut: true }` on a replay that follows a timeout. A consumed suspension always returns its stored outcome on replay rather than parking again, which is what stops a timed-out replay re-parking on the same key; parking again requires a new key.
+Timeout and resume share one mechanism, and the action observes which one happened: `ctx.suspend` returns `{ timedOut: true }` on a replay that follows a timeout. A consumed suspension in the current attempt always returns its stored outcome on replay rather than parking again, which is what stops a timed-out replay re-parking on the same key; parking again requires a new key.
 
-Because an action author could ignore `timedOut` and continue provisioning after a wait nobody answered, core does not rely on the author here: a replay carrying a timeout outcome forces the suspended step to fail once its handler returns, whatever it returned. Silence therefore cannot approve. Re-parking lifts the force. A handler that observes `timedOut`, notifies again and calls `suspend` with a new key parks normally. The force applies only when the handler returns without parking again. Re-ask and escalation therefore stay inside one step, and a timed-out gate can only finish by waiting again or failing. Forcing the step rather than the task is what makes compensation ordinary: `taskState.failed` flips, and any step whose `if` invokes `${{ failure() }}` or `${{ always() }}` runs, so cleaning up an abandoned gate is template-level work rather than something every gated action must implement.
+Because an action author could ignore `timedOut` and continue provisioning after a wait nobody answered, core does not rely on the author here: when the task's most recently consumed suspension in the current attempt timed out, the suspended step is forced to fail once its handler returns without parking again, whatever it returned. Silence therefore cannot approve. The rule also covers a run restarted after a crash, which no suspension returned to `open`. A handler that observes `timedOut`, notifies again and calls `suspend` with a new key parks normally. Once that key is answered, the earlier timeout no longer forces anything, so an approved re-ask completes the step. Re-ask and escalation therefore stay inside one step, and a timed-out gate can only finish by waiting again or failing. Forcing the step rather than the task is what makes compensation ordinary: `taskState.failed` flips, and any step whose `if` invokes `${{ failure() }}` or `${{ always() }}` runs, so cleaning up an abandoned gate is template-level work rather than something every gated action must implement.
 
 A gate that waits for a human decision should declare a timeout, and the reference action declares one. Declaring one stays optional for the gate author, because some waits, such as waiting for a merge, have no natural bound, and a value every author had to set would be set high enough to mean nothing.
 
@@ -242,7 +246,7 @@ Downgrade is the operationally important case, because this feature deliberately
 
 ### Test plan
 
-- DB migration up/down, including the suspensions table and its principals child table.
+- DB migration up/down, including the suspensions table, its principals child table and the task attempt number.
 - Restart recovery: a `waiting` task survives a backend restart and is not re-run or swept.
 - Replay correctness: pre-suspend checkpointed work runs once across suspend/resume.
 - Single-consumption: concurrent double-resume yields exactly one enqueue + one 409.
@@ -269,6 +273,8 @@ Downgrade is the operationally important case, because this feature deliberately
 - Cancelling a `waiting` task moves it to `cancelled` through the status-guarded path, with no worker involved, and consumes its suspension so the timeout sweep never selects it.
 - A handler that swallows the suspend signal and throws its own error fails the step with no suspension written, and the task is never `waiting`.
 - A timed-out replay that notifies again and parks on a new key waits normally and is not forced to fail.
+- An approved re-ask completes: key A times out, the handler parks on key B, B is approved, and the step succeeds.
+- Retrying a failed or cancelled gated task increments the attempt, parks again on the same key, files a new request through an attempt-keyed checkpoint, and skips gates whose steps completed.
 - A resumed task keeps its pre-suspend log: resume does not emit the event type that trims the frontend view.
 - With task recovery disabled, or with no workspace provider configured, `ctx.suspend` throws a configuration error and the task does not park.
 
