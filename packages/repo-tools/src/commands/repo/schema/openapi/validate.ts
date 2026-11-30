@@ -32,9 +32,17 @@ import {
 } from '../../../../lib/openapi/helpers';
 import { verifyManifest } from '../../../../lib/openapi/manifest';
 
-async function validateManifest(directoryPath: string) {
+async function validateManifest(directoryPath: string, strict: boolean) {
   const result = await verifyManifest(directoryPath);
   if (!result) {
+    return;
+  }
+  if (strict) {
+    // Warnings are failures in strict mode.
+    const problems = [...result.errors, ...result.warnings];
+    if (problems.length > 0) {
+      throw new Error(problems.join('\n'));
+    }
     return;
   }
   for (const warning of result.warnings) {
@@ -45,10 +53,10 @@ async function validateManifest(directoryPath: string) {
   }
 }
 
-async function validate(directoryPath: string) {
+async function validate(directoryPath: string, strict: boolean) {
   // Runs for every package with generated output, including clients that have
   // no local spec.
-  await validateManifest(directoryPath);
+  await validateManifest(directoryPath, strict);
 
   let openapiPath = '';
   try {
@@ -85,8 +93,12 @@ async function validate(directoryPath: string) {
   }
 }
 
-export async function bulkCommand(paths: string[] = []): Promise<void> {
-  const resultsList = await runner(paths, dir => validate(dir));
+export async function bulkCommand(
+  paths: string[] = [],
+  options: { strict?: boolean } = {},
+): Promise<void> {
+  const strict = Boolean(options.strict);
+  const resultsList = await runner(paths, dir => validate(dir, strict));
 
   let failed = false;
   for (const { relativeDir, resultText } of resultsList) {
