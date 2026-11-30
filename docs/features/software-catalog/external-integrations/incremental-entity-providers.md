@@ -354,6 +354,15 @@ in a [permission policy](../../../permissions/overview.md). The catalog backend
 registers these permissions automatically. Backstage permits basic permissions
 by default, so you must configure a policy to restrict these operations.
 
+The read endpoints are also available as an **Incremental Ingestion** tab in
+[DevTools](https://github.com/backstage/backstage/tree/master/plugins/devtools)
+from
+[`@backstage/plugin-catalog-incremental-ingestion`](https://github.com/backstage/backstage/tree/master/plugins/catalog-incremental-ingestion).
+The tab lists providers, their status, and the marks for the current cycle. It
+does not call the management routes. See the
+[plugin README](https://github.com/backstage/backstage/tree/master/plugins/catalog-incremental-ingestion)
+for installation.
+
 :::caution
 The cleanup endpoint removes records for all providers. Use it with care —
 it can cause orphan entities if providers do not re-ingest promptly.
