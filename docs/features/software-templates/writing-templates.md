@@ -257,7 +257,9 @@ You may want to mark things as secret and make sure that these values are protec
 
 You can define this property as any normal parameter, however the consumption of this parameter will not be available through `${{ parameters.myKey }}` you will instead need to use `${{ secrets.myKey }}` in your `template.yaml`.
 
-Parameters will be automatically masked in the review step.
+Secret fields (`ui:field: Secret`) and password fields (`ui:widget: password`) are automatically masked in the review step. You can also set a custom mask with `ui:backstage.review.mask`. A field shown in review is masked if any parameter step marks it as secret or password, or sets a review mask for it, even if that step is hidden by a `when` condition or another step declares the field first.
+
+If you provide a custom review step component, pass its `formData` to `ReviewState` as `formState`, its visible `steps` as `schemas`, its `allSteps` as `maskSchemas`, and its `schemaFormState` as `schemaFormState`. The complete `schemaFormState` includes values from hidden steps and is needed to resolve conditional schemas for masking; don't display it directly. Use `formData` for the values that will be submitted.
 
 ```yaml
 apiVersion: scaffolder.backstage.io/v1beta3
