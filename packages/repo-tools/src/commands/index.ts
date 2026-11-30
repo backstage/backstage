@@ -108,6 +108,10 @@ function registerRepoCommand(program: Command) {
     .description(
       'Validate that all OpenAPI schemas are valid and set up correctly.',
     )
+    .option(
+      '--strict',
+      'Fail on warnings about generated code, such as a missing manifest or outdated generator templates.',
+    )
     .action(
       lazy(() => import('./repo/schema/openapi/validate'), 'bulkCommand'),
     );

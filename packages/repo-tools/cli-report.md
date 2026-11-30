@@ -265,6 +265,7 @@ Options:
 Usage: backstage-repo-tools repo schema openapi validate [options] [paths...]
 
 Options:
+  --strict
   -h, --help
 ```
 

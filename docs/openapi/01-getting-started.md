@@ -60,6 +60,8 @@ yarn backstage-repo-tools package schema openapi validate
 
 This checks that the spec parses correctly and conforms to the OpenAPI specification. It is a good idea to run this before generating any code from the spec.
 
+To check every package in the repository at once, run `yarn backstage-repo-tools repo schema openapi validate`. By default, a missing `.openapi-manifest.json` or a generator or template version that differs from the installed one only prints a warning. Pass `--strict` to make those warnings fail the command, which is useful in CI to catch generated code that was not regenerated after a template change.
+
 For style and best-practice linting, you can additionally run:
 
 ```bash

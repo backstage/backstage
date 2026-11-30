@@ -70,4 +70,18 @@ describe('validate command', () => {
     );
     expect(process.exit).toHaveBeenCalledWith(1);
   });
+
+  it('fails on manifest warnings only in strict mode', async () => {
+    mockVerify.mockResolvedValue({
+      errors: [],
+      warnings: ['no manifest, regenerate it'],
+    });
+
+    await bulkCommand([], { strict: true });
+
+    expect(console.log).toHaveBeenCalledWith(
+      expect.stringContaining('no manifest, regenerate it'),
+    );
+    expect(process.exit).toHaveBeenCalledWith(1);
+  });
 });
