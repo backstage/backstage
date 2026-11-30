@@ -67,6 +67,12 @@ export interface BackstageTokenPayload {
   uip: string;
 
   /**
+   * The claims of the user token that the user identity proof was signed
+   * over, in order
+   */
+  uipc: string[];
+
+  /**
    * Any other custom claims that the adopter may have added
    */
   [claim: string]: JsonValue;

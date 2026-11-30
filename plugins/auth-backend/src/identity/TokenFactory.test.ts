@@ -81,6 +81,7 @@ describe('TokenFactory', () => {
       iat: expect.any(Number),
       exp: expect.any(Number),
       uip: expect.any(String),
+      uipc: ['sub', 'iat', 'exp'],
     });
     expect(verifyResult.payload.exp).toBe(
       verifyResult.payload.iat! + keyDurationSeconds,
@@ -133,6 +134,7 @@ describe('TokenFactory', () => {
     });
     const keyStore = createLocalJWKSet(await factory.listPublicKeys());
     const { payload, protectedHeader } = await jwtVerify(token, keyStore);
+    expect(payload.uipc).toEqual(['sub', 'iat', 'exp', 'iss']);
 
     // Emulate the reconstruction of a limited user token
     const limitedUserToken = [
@@ -144,12 +146,11 @@ describe('TokenFactory', () => {
         }),
       ),
       base64url.encode(
-        JSON.stringify({
-          sub: payload.sub,
-          iat: payload.iat,
-          exp: payload.exp,
-          iss: payload.iss,
-        }),
+        JSON.stringify(
+          Object.fromEntries(
+            (payload.uipc as string[]).map(claim => [claim, payload[claim]]),
+          ),
+        ),
       ),
       payload.uip,
     ].join('.');

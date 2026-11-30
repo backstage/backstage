@@ -68,7 +68,7 @@ export async function issueUserToken({
 
   const signingKey = await importJWK(key);
 
-  const uip = await createUserIdentityClaim({
+  const { uip, uipc } = await createUserIdentityClaim({
     header: {
       typ: tokenTypes.limitedUser.typParam,
       alg: key.alg,
@@ -89,6 +89,7 @@ export async function issueUserToken({
     iat,
     exp,
     uip,
+    uipc,
   };
 
   const tokenClaims = omitClaimsFromToken
@@ -149,7 +150,8 @@ interface BackstageUserIdentityProofPayload {
 
 /**
  * Creates a string claim that can be used as part of reconstructing a limited
- * user token. The output of this function is only the signature part of a JWS.
+ * user token. The `uip` output is only the signature part of a JWS, and `uipc`
+ * lists the payload claims that were signed, in order.
  */
 async function createUserIdentityClaim(options: {
   header: {
@@ -159,13 +161,14 @@ async function createUserIdentityClaim(options: {
   };
   payload: BackstageUserIdentityProofPayload;
   key: CryptoKey | Uint8Array;
-}): Promise<string> {
+}): Promise<{ uip: string; uipc: string[] }> {
   // NOTE: We reconstruct the header and payload structures carefully to
   // perfectly guarantee ordering. The reason for this is that we store only
   // the signature part of these to reduce duplication within the Backstage
   // token. Anyone who wants to make an actual JWT based on all this must be
   // able to do the EXACT reconstruction of the header and payload parts, to
-  // then append the signature.
+  // then append the signature. The payload claims are listed in the `uipc`
+  // claim of the user token so that the payload can be reconstructed from it.
 
   const header = {
     typ: options.header.typ,
@@ -188,5 +191,5 @@ async function createUserIdentityClaim(options: {
     .done()
     .sign();
 
-  return jws.signatures[0].signature;
+  return { uip: jws.signatures[0].signature, uipc: Object.keys(payload) };
 }
