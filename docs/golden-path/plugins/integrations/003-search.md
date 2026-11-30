@@ -96,14 +96,29 @@ shape of a TODO search document.
 
 The collator needs a way to read every TODO before copying them into Search.
 The request comes from the Search backend rather than a signed-in user, so
-allow only requests made by another Backstage backend plugin:
+accept only service credentials. A service principal alone is not enough: any
+backend plugin, and any external access token that is allowed to call the todo
+plugin, would also qualify, and could then read private TODOs. Plugin-to-plugin
+tokens are signed by the backend and carry the calling plugin's ID, so also
+require that the caller is the `search` plugin:
 
 ```ts title="plugins/todo-backend/src/router.ts"
+import { NotAllowedError } from '@backstage/errors';
+
 router.get('/todos/index', async (req, res) => {
-  await httpAuth.credentials(req, { allow: ['service'] });
+  const credentials = await httpAuth.credentials(req, { allow: ['service'] });
+  if (credentials.principal.subject !== 'plugin:search') {
+    throw new NotAllowedError('Only the search plugin may index TODOs');
+  }
   res.json(await todoList.listTodos());
 });
 ```
+
+External access tokens use an `external:` subject, so they cannot pass this
+check. If you also configure
+[external access](../../../auth/service-to-service-auth.md) for other
+integrations, add `accessRestrictions` so those tokens cannot target the todo
+plugin at all.
 
 Register this route before the scaffolded `router.get('/todos/:id', ...)` route.
 Express matches routes in registration order, so if the parameterized route

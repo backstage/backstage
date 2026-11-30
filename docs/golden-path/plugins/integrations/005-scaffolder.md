@@ -29,13 +29,16 @@ the action to add onboarding TODOs to an existing Component:
 ```text
 User runs a Software Template
   -> template calls todo:create
-  -> todo:create asks the todo backend to create TODOs
+  -> todo:create asks the todo backend to create all the TODOs in one request
   -> TODOs appear in the Component tab, Search, and Notifications
 ```
 
-The action calls the same todo backend route as the frontend. It does not write
-to the TODO database directly. This means the ownership check from the
-Permissions chapter still decides whether the user may create the TODOs.
+The action calls the todo backend instead of writing to the TODO database
+directly. This means the ownership check from the Permissions chapter still
+decides whether the user may create the TODOs. The action sends every TODO in a
+single batch request, and the backend saves them together or not at all. A
+failed template run therefore never leaves some TODOs created, and retrying it
+does not duplicate them.
 
 ### Prerequisites
 
@@ -62,7 +65,116 @@ Name the module `todo` when prompted, then add its dependencies:
 yarn workspace @internal/backstage-plugin-scaffolder-backend-module-todo add @backstage/errors @backstage/plugin-scaffolder-node
 ```
 
-### Step 2: Implement `todo:create`
+### Step 2: Add a batch endpoint to the todo backend
+
+Creating TODOs one request at a time is not atomic. If a later request failed,
+the earlier TODOs would already be saved, and running the template again would
+create them twice. Instead, add a `POST /todos/batch` route that checks
+ownership once, limits the batch size, and saves every TODO in a single
+database insert.
+
+Add the batch method to the service. It looks up the Component once and inserts
+all rows in one statement, so either every TODO is saved or none is:
+
+```ts title="plugins/todo-backend/src/services/TodoListService.ts"
+async createTodoBatch(
+  input: {
+    entityRef: string;
+    items: { title: string; dueAt?: string }[];
+  },
+  options: {
+    credentials: BackstageCredentials<BackstageUserPrincipal>;
+  },
+): Promise<TodoItem[]> {
+  const entity = await this.#catalog.getEntityByRef(input.entityRef, {
+    credentials: options.credentials,
+  });
+  if (!entity) {
+    throw new NotFoundError('Entity not found');
+  }
+
+  const forEntityRef = stringifyEntityRef(entity);
+  const entityDisplay = entity.metadata.title ?? input.entityRef;
+  const createdBy = options.credentials.principal.userEntityRef;
+  const createdAt = new Date().toISOString();
+
+  const todos: TodoItem[] = input.items.map(item => ({
+    id: crypto.randomUUID(),
+    title: `[${entityDisplay}] ${item.title}`,
+    createdBy,
+    forEntityRef,
+    dueAt: item.dueAt,
+    createdAt,
+  }));
+
+  await this.#database('todo').insert(
+    todos.map(todo => this.toDatabaseRow(todo)),
+  );
+  return todos;
+}
+```
+
+Import `NotFoundError` from `@backstage/errors` in the service. Then add the
+route. Move the Component lookup and ownership check from
+`POST /todos` into a shared helper so that both routes enforce the same rule:
+
+```ts title="plugins/todo-backend/src/router.ts"
+const MAX_BATCH_SIZE = 20;
+
+const todoBatchSchema = z.object({
+  entityRef: z.string(),
+  items: z
+    .array(
+      z.object({
+        title: z.string(),
+        dueAt: z.string().datetime().optional(),
+      }),
+    )
+    .min(1)
+    .max(MAX_BATCH_SIZE),
+});
+
+async function assertOwnsEntity(
+  entityRef: string,
+  credentials: BackstageCredentials<BackstageUserPrincipal>,
+) {
+  const entity = await catalog.getEntityByRef(entityRef, { credentials });
+  if (!entity) {
+    throw new NotFoundError('Entity not found');
+  }
+
+  const { ownershipEntityRefs } = await userInfo.getUserInfo(credentials);
+  const ownsEntity = (entity.relations ?? []).some(
+    relation =>
+      relation.type === RELATION_OWNED_BY &&
+      ownershipEntityRefs.includes(relation.targetRef),
+  );
+  if (!ownsEntity) {
+    throw new NotAllowedError(
+      'Only the owning Group may create TODOs for this entity',
+    );
+  }
+}
+
+router.post('/todos/batch', async (req, res) => {
+  const parsed = todoBatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    throw new InputError(parsed.error.toString());
+  }
+
+  const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+  await assertOwnsEntity(parsed.data.entityRef, credentials);
+
+  const items = await todoList.createTodoBatch(parsed.data, { credentials });
+  res.status(201).json({ items });
+});
+```
+
+Call `assertOwnsEntity` from `POST /todos` as well, in place of the inline check
+from the Permissions chapter. Register `/todos/batch` before the parameterized
+`/todos/:id` route, as you did for `/todos/index` in the Search chapter.
+
+### Step 3: Implement `todo:create`
 
 The action receives a Component reference and a list of TODO titles. When a
 user runs the template, the action passes that user's identity to the todo
@@ -101,7 +213,8 @@ export function createTodoAction(options: {
                 dueAt: z.string().datetime().optional(),
               }),
             )
-            .min(1),
+            .min(1)
+            .max(20),
         }),
       output: z =>
         z.object({
@@ -114,32 +227,28 @@ export function createTodoAction(options: {
         onBehalfOf: await ctx.getInitiatorCredentials(),
         targetPluginId: 'todo',
       });
-      const ids: string[] = [];
 
-      for (const item of ctx.input.items) {
-        const response = await fetch(`${baseUrl}/todos`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            title: item.title,
-            entityRef: ctx.input.entityRef,
-            dueAt: item.dueAt,
-          }),
-          signal: ctx.signal,
-        });
+      const response = await fetch(`${baseUrl}/todos/batch`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          entityRef: ctx.input.entityRef,
+          items: ctx.input.items,
+        }),
+        signal: ctx.signal,
+      });
 
-        if (!response.ok) {
-          throw new InputError(
-            `Failed to create TODO: ${response.status} ${response.statusText}`,
-          );
-        }
-
-        const todo = await response.json();
-        ids.push(todo.id);
+      if (!response.ok) {
+        throw new InputError(
+          `Failed to create TODOs: ${response.status} ${response.statusText}`,
+        );
       }
+
+      const { items } = await response.json();
+      const ids: string[] = items.map((todo: { id: string }) => todo.id);
 
       ctx.output('ids', ids);
     },
@@ -147,12 +256,12 @@ export function createTodoAction(options: {
 }
 ```
 
-The `POST /todos` route must perform the ownership check from the Permissions
-chapter. The action sends a request as the user who started the template, not
+The `POST /todos/batch` route must perform the ownership check from the
+Permissions chapter. The action sends a request as the user who started the template, not
 as an unrestricted backend service. Do not let the Component selected in the
 template bypass that check.
 
-### Step 3: Register the action
+### Step 4: Register the action
 
 ```ts title="plugins/scaffolder-backend-module-todo/src/module.ts"
 import {
@@ -194,7 +303,7 @@ Restart the backend, then open `http://localhost:3000/create/actions`. Search
 the **Installed actions** page for `todo:create` and confirm that it shows the
 expected input and output.
 
-### Step 4: Create an onboarding template
+### Step 5: Create an onboarding template
 
 Use an
 [entity picker](../../../features/software-templates/ui-options-examples.md#entitypicker)
@@ -254,7 +363,7 @@ If `catalog.locations` already exists, add only the new list item rather than a
 second `catalog` block. Also replace `group:default/backstage-admins` in the
 template's `spec.owner` with a Group that exists in your Catalog.
 
-### Step 5: Verify the workflow
+### Step 6: Verify the workflow
 
 1. Sign in as a member of a component's owning Group.
 2. Open **Create**, run **Add component onboarding TODOs**, and select that
@@ -266,7 +375,7 @@ template's `spec.owner` with a Group that exists in your Catalog.
    create request.
 
 If the action succeeds for a non-owner, first check that it sends the identity
-of the user who started the template. Then check that `POST /todos` applies the
+of the user who started the template. Then check that `POST /todos/batch` applies the
 Component ownership rule from the Permissions chapter.
 
 ### What you did
