@@ -58,15 +58,47 @@ accept a `credentials` argument directly instead of a token. For those, just
 pass in the credentials as acquired above, instead of making a token. The client
 code will know what to do with those credentials internally.
 
-This flow has only one configuration option to set in your app-config:
-`backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can be set to `true`
-if you for some reason need to completely disable both the issuing and
-verification of tokens between backend plugins. This makes your backends
+This flow has only one permanent configuration option to set in your
+app-config: `backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can be
+set to `true` if you for some reason need to completely disable both the
+issuing and verification of tokens between backend plugins. This makes your backends
 insecure and callable by anyone without auth, so only use this as a last resort
 and when your deployment is behind a secure ingress like a VPN.
 
 External callers cannot leverage this flow; it's only used internally by backend
 plugins calling other backend plugins.
+
+There are also experimental options for adding issuer claims to these tokens,
+which are described in [Issuer Claims](#issuer-claims).
+
+### Issuer Claims
+
+Two experimental configuration options make the tokens used in this flow carry
+an `iss` (issuer) claim. These options are temporary. When they're removed, all
+tokens will always include an issuer claim.
+
+`backend.auth.experimentalPluginTokenIssuer` adds the issuer to the
+plugin-to-plugin tokens that a backend issues. The setting only affects the
+backend it's configured on, and backends on older versions ignore the claim, so
+you can enable it at any time.
+
+```yaml
+backend:
+  auth:
+    experimentalPluginTokenIssuer: true
+```
+
+`auth.experimentalUserIdentityProofIssuer` adds the issuer to the limited user
+tokens that backends send along with on-behalf-of requests. Only the auth
+backend reads this setting. Before you enable it, upgrade every backend in your
+deployment to a version of `@backstage/backend-defaults` that supports it.
+Otherwise, on-behalf-of requests from backends running older versions will
+fail.
+
+```yaml
+auth:
+  experimentalUserIdentityProofIssuer: true
+```
 
 ### Static Keys for Plugin-to-Plugin Auth
 
