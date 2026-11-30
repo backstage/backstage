@@ -24,11 +24,8 @@ import { z } from 'zod/v4';
 import { RiMindMap } from '@remixicon/react';
 import { EntityCardBlueprint } from '@backstage/plugin-catalog-react/alpha';
 import { catalogGraphRouteRef, catalogEntityRouteRef } from './routes';
-import {
-  catalogGraphApiRef,
-  DefaultCatalogGraphApi,
-  Direction,
-} from '@backstage/plugin-catalog-graph';
+import { catalogGraphApiRef, DefaultCatalogGraphApi } from './api';
+import { Direction } from './lib/types';
 
 const CatalogGraphEntityCard = EntityCardBlueprint.makeWithOverrides({
   name: 'relations',
