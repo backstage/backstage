@@ -23,6 +23,9 @@ import docco from 'react-syntax-highlighter/dist/esm/styles/hljs/docco';
 
 import { CopyTextButton } from '../CopyTextButton';
 
+// Avoid running untrusted, long snippets through vulnerable language grammars.
+const MAX_HIGHLIGHT_LENGTH = 4096;
+
 /**
  * Properties for {@link CodeSnippet}
  *
@@ -97,26 +100,38 @@ export function CodeSnippet(props: CodeSnippetProps) {
 
   return (
     <Box position="relative">
-      <LightAsync
-        customStyle={customStyle}
-        language={language}
-        style={mode}
-        showLineNumbers={showLineNumbers}
-        wrapLines
-        wrapLongLines={wrapLongLines}
-        lineNumberStyle={{ color: theme.palette.textVerySubtle }}
-        lineProps={(lineNumber: number) =>
-          highlightedNumbers?.includes(lineNumber)
-            ? {
-                style: {
-                  backgroundColor: highlightColor,
-                },
-              }
-            : {}
-        }
-      >
-        {text}
-      </LightAsync>
+      {text.length > MAX_HIGHLIGHT_LENGTH ? (
+        <pre
+          style={{
+            overflowX: 'auto',
+            whiteSpace: wrapLongLines ? 'pre-wrap' : 'pre',
+            ...customStyle,
+          }}
+        >
+          <code>{text}</code>
+        </pre>
+      ) : (
+        <LightAsync
+          customStyle={customStyle}
+          language={language}
+          style={mode}
+          showLineNumbers={showLineNumbers}
+          wrapLines
+          wrapLongLines={wrapLongLines}
+          lineNumberStyle={{ color: theme.palette.textVerySubtle }}
+          lineProps={(lineNumber: number) =>
+            highlightedNumbers?.includes(lineNumber)
+              ? {
+                  style: {
+                    backgroundColor: highlightColor,
+                  },
+                }
+              : {}
+          }
+        >
+          {text}
+        </LightAsync>
+      )}
       {showCopyCodeButton && (
         <Box position="absolute" top={0} right={0}>
           <CopyTextButton text={text} />
