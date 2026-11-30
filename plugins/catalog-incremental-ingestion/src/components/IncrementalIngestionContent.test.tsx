@@ -24,20 +24,32 @@ import { CatalogIncrementalIngestionApi } from '../types';
 import { IncrementalIngestionContent } from './IncrementalIngestionContent';
 
 function createApi(
-  overrides: Partial<CatalogIncrementalIngestionApi> = {},
+  overrides: Partial<jest.Mocked<CatalogIncrementalIngestionApi>> = {},
 ): jest.Mocked<CatalogIncrementalIngestionApi> {
   return {
-    getHealth: jest.fn().mockResolvedValue({ healthy: true }),
-    listProviders: jest.fn().mockResolvedValue(['local-pages']),
-    getProvider: jest.fn().mockResolvedValue({
+    getHealth: jest.fn<
+      ReturnType<CatalogIncrementalIngestionApi['getHealth']>,
+      []
+    >(async () => ({ healthy: true })),
+    listProviders: jest.fn<
+      ReturnType<CatalogIncrementalIngestionApi['listProviders']>,
+      []
+    >(async () => ['local-pages']),
+    getProvider: jest.fn<
+      ReturnType<CatalogIncrementalIngestionApi['getProvider']>,
+      [string]
+    >(async () => ({
       success: true,
       status: {
         current_action: 'resting',
         next_action_at: '2026-11-29T15:00:00.000Z',
       },
       last_error: null,
-    }),
-    getMarks: jest.fn().mockResolvedValue({
+    })),
+    getMarks: jest.fn<
+      ReturnType<CatalogIncrementalIngestionApi['getMarks']>,
+      [string]
+    >(async () => ({
       kind: 'records',
       records: [
         {
@@ -48,7 +60,7 @@ function createApi(
           created_at: '2026-11-29T15:00:00.000Z',
         },
       ],
-    }),
+    })),
     ...overrides,
   };
 }
@@ -78,7 +90,10 @@ describe('IncrementalIngestionContent', () => {
 
   it('shows an empty alert when there are no providers', async () => {
     const api = createApi({
-      listProviders: jest.fn().mockResolvedValue([]),
+      listProviders: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['listProviders']>,
+        []
+      >(async () => []),
     });
 
     renderContent(api);
@@ -91,10 +106,13 @@ describe('IncrementalIngestionContent', () => {
 
   it('shows the duplicate provider names above the table', async () => {
     const api = createApi({
-      getHealth: jest.fn().mockResolvedValue({
+      getHealth: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['getHealth']>,
+        []
+      >(async () => ({
         healthy: false,
         duplicateIngestions: ['local-duplicate'],
-      }),
+      })),
     });
 
     renderContent(api);
@@ -107,10 +125,13 @@ describe('IncrementalIngestionContent', () => {
 
   it('shows the restarting message instead of a marks table', async () => {
     const api = createApi({
-      getMarks: jest.fn().mockResolvedValue({
+      getMarks: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['getMarks']>,
+        [string]
+      >(async () => ({
         kind: 'message',
         message: 'No records yet (provider is restarting)',
-      }),
+      })),
     });
 
     renderContent(api);
@@ -125,9 +146,12 @@ describe('IncrementalIngestionContent', () => {
 
   it('shows an error panel when the provider list fails', async () => {
     const api = createApi({
-      listProviders: jest
-        .fn()
-        .mockRejectedValue(new Error('catalog unavailable')),
+      listProviders: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['listProviders']>,
+        []
+      >(async () => {
+        throw new Error('catalog unavailable');
+      }),
     });
 
     renderContent(api);

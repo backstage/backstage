@@ -1,20 +1,34 @@
-# catalog-incremental-ingestion
+# Catalog Incremental Ingestion
 
-Welcome to the catalog-incremental-ingestion plugin!
+Frontend plugin that adds an **Incremental Ingestion** tab to
+[DevTools](https://github.com/backstage/backstage/tree/master/plugins/devtools).
+The tab lists incremental entity providers, the current action and next action
+for each one, the last error, and the ingestion marks for a selected provider.
 
-_This plugin was created through the Backstage CLI_
+## Requirements
 
-## Getting started
+Install
+[`@backstage/plugin-catalog-backend-module-incremental-ingestion`](https://github.com/backstage/backstage/tree/master/plugins/catalog-backend-module-incremental-ingestion)
+on the backend, and register at least one incremental entity provider. Without
+that module, the tab's request returns a 404. The routes are described in the
+[incremental entity providers](https://backstage.io/docs/features/software-catalog/external-integrations/incremental-entity-providers)
+documentation.
 
-Your plugin has been added to the app in this repository, meaning you'll be able
-to access it by running `yarn start` in the root directory, and then navigating
-to [/catalog-incremental-ingestion](http://localhost:3000/catalog-incremental-ingestion).
+## Installation
 
-This plugin is built with Backstage's [frontend
-system](https://backstage.io/docs/frontend-system/architecture/index), and you
-can find more information about building plugins in the [plugin builder
-documentation](https://backstage.io/docs/frontend-system/building-plugins/index).
+```shell
+yarn --cwd packages/app add @backstage/plugin-catalog-incremental-ingestion
+```
 
-You can also serve the plugin in isolation by running `yarn start` in the plugin directory.
-This method of serving the plugin provides quicker iteration speed and a faster startup and hot reloads.
-It is only meant for local development, and the setup for it can be found inside the [/dev](./dev) directory.
+The tab appears under DevTools when
+[`@backstage/plugin-devtools`](https://github.com/backstage/backstage/tree/master/plugins/devtools)
+is installed. The subpage does not need an `app.extensions` entry.
+
+For more details, see
+[installing plugins](https://backstage.io/docs/frontend-system/building-apps/installing-plugins).
+
+## Development
+
+Serve the plugin in isolation by running `yarn start` in this directory. That
+is only meant for local development, and the setup lives in the
+[/dev](./dev) directory.

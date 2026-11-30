@@ -47,7 +47,6 @@
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
-    "@backstage/frontend-defaults": "workspace:^",
     "@backstage/frontend-dev-utils": "workspace:^",
     "@backstage/frontend-test-utils": "workspace:^",
     "@backstage/plugin-devtools": "workspace:^",
