@@ -49,7 +49,7 @@ export const TechDocsReaderEntityCard = (
   );
 
   return (
-    <Card className={styles.entityCard}>
+    <Card>
       <CardBody className={styles.cardBody}>
         <dl className={styles.definitionList}>
           <div className={styles.definitionGroup}>
