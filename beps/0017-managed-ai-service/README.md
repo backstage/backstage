@@ -75,8 +75,8 @@ Conversation, task, and streaming operations ship as Backstage-owned types in
 permissions, credentials, storage, multi-instance ownership, and audit.
 Everything the service controls fails closed: missing configuration,
 uncertified routes, requests that cannot be inspected, and authorization or
-storage errors all block dispatch before reaching a provider. (Backstage's own default
-permission policy remains under adopter control; see
+storage errors all block dispatch before reaching a provider. (Backstage's
+own default permission policy remains under adopter control; see
 [Permissions and access control](#permissions-and-access-control).)
 
 A reference implementation exists in
@@ -177,15 +177,12 @@ Two boundaries keep the harness safe:
   further calls on a released or lease-lost handle are rejected.
 - Restricted API and single authority. Capabilities that could bypass the
   guard (raw providers, auth handles, mutable model registries) are omitted, and
-  unsupported access fails closed. Opening a harness binds a single immutable
-  credentials object for the lifetime of that live namespace; a later open
-  presenting a different credentials object (even for the same principal) is
-  rejected so two callers' credentials can never mix (see
+  unsupported access fails closed. Opening a harness binds one immutable
+  credentials object for the lifetime of that live namespace: concurrent
+  requests for the same principal share the live namespace when they present
+  the same credentials object, while presenting a different credentials object
+  is rejected so two callers' credentials can never mix (see
   [Limitations and Open Questions](#limitations-and-open-questions)).
-
-Concurrent requests for the same principal share a live namespace when they
-present the same credentials object; the single-authority rule rejects a
-different credentials object, not additional handles.
 
 Higher-level helpers, such as the `ai:generate` and `ai:transform` scaffolder
 actions in `@backstage/plugin-scaffolder-backend-module-ai`, are built strictly
@@ -349,7 +346,7 @@ an SDK that exposes no request-scoped hook.
 
 ## API Design
 
-The service exposes six public contracts. Converging on these interfaces is
+The service exposes seven public contracts. Converging on these interfaces is
 the main decision for this BEP; internal storage, guard, and adapter code can
 evolve behind them without breaking callers.
 
@@ -361,10 +358,9 @@ interface is Backstage-owned end to end: no third-party types appear in it.
 Core services that leaked implementation libraries before (the database service
 exposes Knex, the HTTP router exposes Express) turned every upstream major bump
 into an ecosystem-wide breaking change, so Pi Durable types stay inside
-`@backstage/ai-node`. This constrains the service interface, not consumers: a
-plugin that explicitly depends on Pi Durable may still use it directly, like
-any other library, with the service's guarantees covering its managed paths
-only.
+`@backstage/ai-node`. Plugins that explicitly depend on Pi Durable can still
+use it directly like any other library; the service's guarantees simply cover
+its managed paths.
 
 ```ts
 // @backstage/ai-node (alpha)
@@ -384,6 +380,15 @@ export interface AiService {
  * plugin never reads another plugin's config.
  */
 export type ConfigAtPath = Readonly<{ root: Config; path: string }>;
+
+/** Harness features a plugin can request. */
+export type AiFeatureName = 'tools' | 'codemode';
+
+/**
+ * Opaque context bound to one admission; carries the caller and cancellation
+ * state that guarded operations run under.
+ */
+export type AiContext = object;
 
 export type OpenHarnessOptions = Readonly<{
   /** Stable session identity; namespaces are keyed by (trusted pluginId, sessionId). */
@@ -420,11 +425,7 @@ export type OpenHarnessOptions = Readonly<{
  * and never cancels admitted durable work; calls on a released handle reject.
  */
 export interface ManagedHarness {
-  /**
-   * Session, document, task, and lifecycle operations: commit, snapshot,
-   * watchDoc, getTask, waitForTask, resume, wake, inspect, usage, and the
-   * peers listed in the operation inventory below.
-   */
+  /** Session, document, task, and lifecycle operations; see AiSession. */
   readonly session: AiSession;
   /** Conversation operations: submit, wait, watch, fork. */
   readonly conversation: AiConversation;
@@ -439,8 +440,8 @@ export interface ManagedHarness {
 The types a consumer needs for custom work are Backstage-owned declarations of
 the guarded operation subset. Pi Durable implements them underneath through an
 internal adapter behind the compile-checked allowlist of permitted Pi APIs,
-pinned to an exact version, so upstream type changes break our adapter at
-compile time instead of shifting adopter-facing types:
+so upstream type changes break our adapter at compile time instead of shifting
+adopter-facing types:
 
 ```ts
 /** Plugin-supplied definitions: models, tools, prompts, extensions. */
@@ -449,6 +450,28 @@ export interface AiRegistry {
   uninstall(module: AiModule): void;
   snapshot(): AiRegistrySnapshot;
   subscribe(listener: () => void): () => void;
+}
+
+/** A named bundle the registry installs: tools, prompt sections, tasks. */
+export type AiModule = Readonly<{
+  name: string;
+  /** Code-mode namespace of this module's tools: listed in the
+   * code-mode section while this module is selected. */
+  namespace?: { name: string; description: string; instructions?: string };
+  tools?: readonly AiToolRegistration[];
+  sections?: readonly AiPromptSection[];
+  tasks?: readonly AiTaskDefinition[];
+  /** Lifecycle and generation hooks, as Backstage-owned function types. */
+  hooks?: readonly AiHookRegistration[];
+  /** Middleware wraps applied where this module is selected. */
+  wraps?: readonly AiWrap[];
+}>;
+
+/** Immutable view of one published registry state. */
+export interface AiRegistrySnapshot {
+  installed(): readonly AiModule[];
+  tools(): readonly { module: AiModule; tool: AiToolRegistration }[];
+  sections(): readonly { module: AiModule; section: AiPromptSection }[];
 }
 
 /** A durable conversation. */
@@ -467,15 +490,179 @@ export interface AiConversation {
   abort(context: AiContext): Promise<void>;
   waitForIdle(context: AiContext): Promise<void>;
   configure(change: AiAgentChange, context: AiContext): Promise<void>;
-  // plus reset, compact, commit, entries, and context-view operations
+  reset(handoff: string | undefined, context: AiContext): Promise<void>;
+  compact(
+    instructions: string | undefined,
+    context: AiContext,
+  ): Promise<AiTaskId>;
+  commit<T>(
+    change: (tx: AiTx) => T | Promise<T>,
+    context: AiContext,
+  ): Promise<T>;
+  entries(
+    query: AiEntryQuery,
+    limit: number,
+    cursor: AiCursor | undefined,
+    context: AiContext,
+  ): Promise<AiPage<AiEntryRecord, AiCursor>>;
 }
 
-/** What a plugin submits: prompt input, model selection, settings. */
-export type AiSubmissionDraft = Readonly<{
-  prompt: AiPromptInput;
-  model?: AiModelRef;
-  thinkingLevel?: AiThinkingLevel;
+/** Session, document, task, and lifecycle operations. */
+export interface AiSession {
+  readonly closed: Promise<AiSessionEnd>;
+  root(context: AiContext): Promise<AiConversation>;
+  conversation(
+    id: AiConversationId,
+    context: AiContext,
+  ): Promise<AiConversation | undefined>;
+  createConversation(
+    options: AiConversationOptions,
+    context: AiContext,
+  ): Promise<AiConversation>;
+  observeConversation(
+    id: AiConversationId,
+    listener: (view: AiConversationView) => void,
+    context: AiContext,
+  ): Promise<AiObservation<AiConversationView>>;
+  commit<T>(
+    change: (tx: AiTx) => T | Promise<T>,
+    context: AiContext,
+  ): Promise<T>;
+  snapshot<T extends object>(
+    token: AiDocToken<T>,
+    context: AiContext,
+  ): Promise<Readonly<T> | undefined>;
+  snapshotAsOf<T extends object>(
+    token: AiRewindableDocToken<T>,
+    conversationId: AiConversationId,
+    at: AiEntryId,
+    context: AiContext,
+  ): Promise<Readonly<T> | undefined>;
+  watchDoc<T extends object>(
+    token: AiDocToken<T>,
+    context: AiContext,
+  ): Promise<AiWatchHandle<Readonly<T>>>;
+  observeDoc<T extends object>(
+    token: AiDocToken<T>,
+    listener: (view: Readonly<T>) => void,
+    context: AiContext,
+  ): Promise<AiObservation<Readonly<T>> | undefined>;
+  observeCommits(listener: (entry: AiEntryRecord) => void): () => void;
+  subscribeClose(listener: () => void): () => void;
+  getTask(id: AiTaskId, context: AiContext): Promise<AiTaskRecord | undefined>;
+  waitForTask(id: AiTaskId, context: AiContext): Promise<AiSettledTask>;
+  abortTask(id: AiTaskId, context: AiContext): Promise<'marked' | 'terminal'>;
+  /** Deliver a typed value to a sleeping task's wait key. */
+  signal<T>(
+    taskId: AiTaskId,
+    token: AiSignalToken<T>,
+    key: string,
+    value: T,
+    context: AiContext,
+  ): Promise<AiSignalResult>;
+  watchTaskGraph(context: AiContext): Promise<AiWatchHandle<AiTaskGraph>>;
+  observeTaskGraph(
+    listener: (graph: AiTaskGraph) => void,
+  ): Promise<AiObservation<AiTaskGraph>>;
+  submission(
+    id: AiSubmissionId,
+    context: AiContext,
+  ): Promise<AiSubmission | undefined>;
+  abortSubmission(
+    id: AiSubmissionId,
+    context: AiContext,
+  ): Promise<'aborted' | 'already_placed' | 'settled' | 'not_found'>;
+  waitForIdle(context: AiContext): Promise<void>;
+  resume(): void;
+  wake(): AiWake;
+  inspect(context: AiContext): Promise<AiInspection>;
+  usage(context: AiContext): Promise<AiUsage>;
+}
+
+/** Opaque identifiers. */
+export type AiConversationId = string;
+export type AiEntryId = string;
+export type AiSubmissionId = string;
+export type AiTaskId = string;
+
+/** Provider and model resolved through the registry. */
+export type AiModelRef = Readonly<{ provider: string; modelId: string }>;
+
+export type AiThinkingLevel =
+  | 'off'
+  | 'minimal'
+  | 'low'
+  | 'medium'
+  | 'high'
+  | 'xhigh'
+  | 'max';
+
+/** Defines a typed signal kind for waking sleeping tasks: a unique name, a
+ * positive version, a schema, and an optional migration from older stored
+ * values. */
+export function defineSignal<T>(spec: {
+  name: string;
+  version: number;
+  schema: unknown;
+  migrate?: (value: unknown, fromVersion: number) => T;
+}): AiSignalToken<T>;
+
+/** A typed signal kind: values of type `T` delivered under string keys to
+ * sleeping tasks. */
+export interface AiSignalToken<T> {
+  readonly name: string;
+  readonly version: number;
+  key(key: string): { readonly signal: string; readonly key: string };
+}
+
+/** What a delivery did: delivered, duplicate key, schema-invalid value,
+ * closed task or expired key, or no such task. */
+export type AiSignalResult =
+  | 'delivered'
+  | 'duplicate'
+  | 'invalid'
+  | 'closed'
+  | 'not_found';
+
+/** What a plugin submits: user input, a document write, or a continue. */
+export type AiSubmissionDraft =
+  | {
+      readonly type: 'input';
+      readonly content: AiUserInput;
+      /** What happens when the conversation is mid-turn. */
+      readonly whenBusy?: 'steer' | 'followUp' | 'reject';
+      /** Deliver the settled record to a sleeping task under this key. */
+      readonly notify?: { taskId: AiTaskId; key: string };
+    }
+  | { readonly type: 'write'; readonly entry: AiEntryDraft }
+  | { readonly type: 'continue' };
+
+/** A placed submission the caller can settle or abort. */
+export interface AiSubmission {
+  readonly id: AiSubmissionId;
+  status(context: AiContext): Promise<AiSubmissionRecord>;
+  wait(context: AiContext): Promise<AiSettledSubmissionRecord>;
+  abort(context: AiContext): Promise<'aborted' | 'already_placed' | 'settled'>;
+}
+
+/** Model and reasoning changes for a conversation. */
+export type AiAgentChange = Readonly<{
+  model?: AiModelRef | null;
+  thinkingLevel?: AiThinkingLevel | null;
 }>;
+
+/** An attached observer: the value at attachment, and how to detach it. */
+export type AiObservation<T> = Readonly<{
+  readonly value: T;
+  detach(): void;
+}>;
+
+/** Push-based view of a conversation or task graph. */
+export interface AiWatchHandle<T> extends AsyncIterable<T> {
+  close(): void;
+}
+
+export type AiConversationWatch = AiWatchHandle<AiConversationView>;
 
 /** Guarded tool calls, present when the tools feature was granted. */
 export interface GuardedToolOperations {
@@ -524,31 +711,104 @@ export interface AiAuditLog {
     query: AiAuditQuery,
   ): Promise<AiAuditPage>;
 }
+
+export type AiAuditQuery = Readonly<{
+  pluginId: string;
+  sessionId: string;
+  /** Opaque cursor from a previous page. */
+  cursor?: string;
+  /** Page size, 1 to 500; defaults to 100. */
+  limit?: number;
+}>;
+
+export type AiAuditPage = Readonly<{
+  readonly items: readonly AiAuditEventView[];
+  readonly nextCursor?: string;
+}>;
+
+/** Creates the session-level definition registry. */
+export function createAiRegistry(): AiRegistry;
+
+/** One declared tool. */
+export type ToolDeclaration = Readonly<{
+  name: string;
+  description?: string;
+}>;
+
+/** The result of one mediated tool dispatch. */
+export type ToolCallResult = Readonly<{
+  value: unknown;
+  outcome: 'completed' | 'failed' | 'cancelled';
+}>;
+
+/**
+ * A tool module: a local tool that runs in process (`run`), or an HTTP tool
+ * server mediated through the guarded transport (`destination`,
+ * `destinationTemplates`, `validateToolCall`, `adapter`).
+ */
+export type ToolModule = Readonly<{
+  id: string;
+  tools: readonly ToolDeclaration[];
+  destination?(toolName: string): string;
+  destinationTemplates?: readonly string[];
+  validateToolCall?(
+    envelope: ToolCallEnvelope,
+    request: Request,
+  ): Promise<void>;
+  adapter?: Readonly<{
+    kind: 'tool';
+    invoke(input: ToolDispatchInput): Promise<ToolCallResult>;
+  }>;
+  run?(input: ToolDispatchInput): Promise<ToolCallResult>;
+}>;
+
+/**
+ * A certified provider module, trimmed to its certification-critical
+ * members; see [Certified provider modules](#certified-provider-modules).
+ */
+export type ProviderModule = Readonly<{
+  id: string;
+  certifiedOperations: readonly string[];
+  destinationTemplates: readonly string[];
+  validateEnvelope(operation: string, request: Request): Promise<void>;
+}>;
+
+/** Creates the composition-root module registry. */
+export function createAiModuleRegistry(initial: {
+  providerModules: readonly ProviderModule[];
+  toolModules: readonly ToolModule[];
+}): AiModuleRegistry;
 ```
 
-The exact signatures are what the alpha period settles; the operation set they
-cover is fixed, and every operation below is already mediated by the guard.
-Session, document, task, and lifecycle operations sit on `AiSession`;
-conversation operations on `AiConversation`:
+Every mediated operation is a method on `AiSession` or `AiConversation`;
+signatures may be refined during alpha while the operation set stays fixed.
+All remaining referenced types are declared alongside these interfaces in
+`@backstage/ai-node` with no Pi imports: message parts (`AiUserInput`), entry
+and task records, document and conversation views, snapshots, wake and
+inspection results, doc and session-end tokens, and the request and response
+envelopes are plain JSON values, while tool, prompt-section, task, hook, and
+wrap registrations carry functions using Backstage-owned shapes.
+`createAiRegistry` builds the per-session definition registry passed to
+`openHarness`, whereas `createAiModuleRegistry` builds the composition-root
+registry of certified `ProviderModule` and `ToolModule` entries; the
+overlapping names may be revisited during alpha. The transactional forms
+(`admit` on conversations and the `tx` forms of `commit`) carry over behind the
+same adapter. Companion read interfaces sit beside `AiService` in
+`@backstage/ai-node`: `createAiHttpSupport` builds `AiHttpSupport` for
+`@backstage/plugin-ai-backend` (model listing, session listing, and session
+ownership), and `AiAuditLog` handles journal reads, including the
+`GET /v1/sessions/:sessionId/audit` endpoint, under `ai.audit.read` plus
+session ownership.
 
-- Session and documents: `commit`, `snapshot`, `snapshotAsOf`, `watchDoc`,
-  `observeDoc`, `observeCommits`, `subscribeClose`, `closed`
-- Conversations: `root`, `conversation`, `createConversation`, `submit`,
-  `fork`, `watch`, `observeConversation`, `abort`
-- Tasks and submissions: `getTask`, `waitForTask`, `abortTask`,
-  `watchTaskGraph`, `observeTaskGraph`, `submission`, `abortSubmission`,
-  `waitForIdle`
-- Session lifecycle: `resume`, `wake`, `inspect`, `usage`
-
-The `Ai`-prefixed data types (`AiSubmission`, `AiConversationWatch`, task and
-entry types) are owned declarations of the same shapes, and the `Tx`-style
-transaction overloads on `submit` and `commit` carry over behind the same
-adapter. Discovery and audit reads sit beside `AiService` as companion
-interfaces exported from `@backstage/ai-node`, created with
-`createAiHttpSupport` and wired into the host: `AiHttpSupport` backs the HTTP
-surface of `@backstage/plugin-ai-backend` (model listing, session listing,
-session ownership, and the per-session audit endpoint), and `AiAuditLog`
-serves journal reads under `ai.audit.read` plus session ownership.
+Tasks can also wait on typed signals defined with `defineSignal` (name,
+version, schema, and optional migration). Callers deliver values through
+`session.signal(taskId, token, key, value, context)` and receive a status
+indicating whether the value was durably accepted, duplicated an existing key,
+failed schema validation, or hit a closed or missing task. A sleeping task
+wakes on the first listed key that holds a value, tools read signals through
+their execution API inside the guard, and a submission can route its settled
+record to a task's wait key via `notify`. Signals commit through the same
+durable store as submissions, so a delivered signal survives a restart.
 
 Owning the types also decouples consumer API stability from upstream Pi
 breaking changes, so Pi can be upgraded or replaced behind the adapter once
@@ -583,7 +843,7 @@ const { conversation, context, tools, release } = await ai.openHarness({
 try {
   // Submit a prompt; the guard journals the intent before any send.
   await conversation.submit(
-    { prompt: { text: 'Summarize this catalog entity' } },
+    { type: 'input', content: 'Summarize this catalog entity' },
     context,
   );
 
@@ -593,9 +853,14 @@ try {
     publish(view.messages.at(-1));
   }
 
-  // Fork before a risky follow-up, keeping the original untouched.
-  const scratch = await conversation.fork(entryId, {}, context);
-  await scratch.submit({ prompt: { text: 'Now draft action items' } }, context);
+  // Fork from the conversation's latest entry before a risky follow-up,
+  // keeping the original branch untouched.
+  const page = await conversation.entries({}, 1, undefined, context);
+  const scratch = await conversation.fork(page.items.at(-1)!.id, {}, context);
+  await scratch.submit(
+    { type: 'input', content: 'Now draft action items' },
+    context,
+  );
 
   // Point the conversation at a different model.
   await conversation.configure(
@@ -658,6 +923,12 @@ const docsSearch: ToolModule = {
   },
 };
 
+// Long-running tools checkpoint their progress through the same execution
+// API and park: sleep until a deadline or a signal key, with the checkpoint
+// restored and the run resumed after a crash or restart instead of
+// re-executed from scratch. A registration can also declare how a cancelled
+// call is cleaned up.
+
 // Both register at the composition root, alongside provider modules.
 const moduleRegistry = createAiModuleRegistry({
   providerModules: [anthropic],
@@ -685,7 +956,7 @@ sequenceDiagram
     AI-->>PL: reject: no harness, nothing admitted
   else admitted
     AI->>DB: acquire namespace lease (fence token)
-    AI-->>PL: { conversation, context, tools, release }
+    AI-->>PL: { session, conversation, context, tools, release }
     PL->>AI: conversation operations (submit, wait, watch, fork)
     Note over AI: every model/tool attempt runs guarded dispatch
     PL->>AI: release()
@@ -761,14 +1032,15 @@ Adding a provider requires only module registration. A module ships only if
 its conformance suite passes; routes outside its certified set are rejected
 before dispatch.
 
-| Interface                   | Contract                                                                                     | Primary consumer            |
-| :-------------------------- | :------------------------------------------------------------------------------------------- | :-------------------------- |
-| `openHarness`               | Single entry point; admission checks, lease, guarded conversation surface, explicit release  | Consuming plugins           |
-| Conversation operations     | Backstage-owned conversation, task, fork, and stream types; Pi Durable implements underneath | Consuming plugins           |
-| Module registration         | Certified routes, envelope validation, pinned adapter, tools, conformance suite              | Module authors              |
-| Model and session discovery | Permission-filtered model listing and session ownership checks                               | Consuming plugins           |
-| Scoped credential stores    | `org`/`service` read-only from config, `user` encrypted in the database                      | Adopters and administrators |
-| Journal read                | `ai.audit.read` plus session ownership; redacted, identity-only rows                         | Auditors and tooling        |
+| Interface                           | Contract                                                                                                        | Primary consumer            |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------- | :-------------------------- |
+| `openHarness`                       | Single entry point; admission checks, lease, guarded session and conversation handles, explicit release         | Consuming plugins           |
+| Session and conversation operations | Backstage-owned session, document, conversation, task, fork, and stream types; Pi Durable implements underneath | Consuming plugins           |
+| Module registration                 | Certified routes, envelope validation, pinned adapter, tools, conformance suite                                 | Module authors              |
+| Model and session discovery         | Permission-filtered model listing and session ownership checks                                                  | Consuming plugins           |
+| Settlement events                   | `ai.submissionSettled` and `ai.taskSettled` topics on the events service                                        | Consuming plugins           |
+| Scoped credential stores            | `org`/`service` read-only from config, `user` encrypted in the database                                         | Adopters and administrators |
+| Journal read                        | `ai.audit.read` plus session ownership; redacted, identity-only rows                                            | Auditors and tooling        |
 
 ## Design Details
 
@@ -870,8 +1142,9 @@ enforce per-attempt authorization.
 OAuth token refreshes run as guarded operations recorded in the journal under
 a cross-process `(scope, provider)` lock. Once a refresh starts, caller
 cancellation does not abort it, because losing the only valid refresh token
-is worse than completing the write. Custom AI gateways and enterprise proxies (such as Cloudflare AI
-Gateway or OpenAI-compatible routers) are supported by wrapping certified
+is worse than completing the write. Custom AI gateways and enterprise
+proxies (such as Cloudflare AI Gateway or OpenAI-compatible routers) are
+supported by wrapping certified
 provider modules onto path-prefixed base URLs without weakening route
 certification.
 
@@ -926,6 +1199,13 @@ per-attempt checks on tool operations. Two tool categories ship initially:
 - Local tools, operating under an identity-only audit boundary;
   `@backstage/ai-node-shell` is the reference raw-shell module.
 
+Within the HTTP tool category, a certified `backstage:*` tool family targets
+internal Backstage APIs. Instead of static `destinationTemplates`, those tools
+resolve target base URLs through the discovery service and authenticate calls
+on behalf of the original caller through Backstage's auth service and guarded
+fetch, so catalog, scaffolder, and search tools need no per-plugin HTTP
+configuration.
+
 The sandboxed code-mode extension (`@backstage/ai-node-codemode`) is enabled
 only when a harness declares a permission-checked feature request.
 Classification calls use the same guarded dispatch path as any other model
@@ -967,11 +1247,23 @@ Crash recovery distinguishes three states:
 - Unknown dispatch outcome: an outbound send was recorded before a crash with
   no matching outcome row.
 
+In-process timers cannot deliver deadlines that land after a restart, so
+parked tools and sleeping tasks store database-clock deadlines instead. One
+backend-wide scheduled task registered with Backstage's scheduler service
+scans namespaces for due deadlines and expired leases and calls `resume()`.
+Automatic cross-restart resumption for persisted sessions depends on the
+versioned resolver registration described in [Limitations and open
+questions](#limitations-and-open-questions); until that lands, scheduled wakes
+apply to namespaces whose owning plugin has reopened or registered a
+resolver. Graceful shutdown drains admitted work and releases leases through a
+lifecycle shutdown hook, so a clean stop leaves no fenced work behind.
+
 Service-origin work resumes only under the originating plugin's own service
 credentials. Across a backend restart, existing handles end while sessions
 persist and reopen on demand once the owning plugin opens the namespace with a
-matching registry. Configuration sets defaults only for new conversations (including
-persisted model and thinking-level choices); reopening an existing conversation
+matching registry. Configuration sets defaults only for new conversations
+(including persisted model and thinking-level choices); reopening an existing
+conversation
 never resets its state or forks, and attempting to generate with no selected
 model fails with actionable guidance.
 
@@ -1004,10 +1296,14 @@ the initiating user, expire automatically, and never return stored credentials.
 
 Metrics and health reporting subscribe to a typed event emitter (covering
 denials, dispatch outcomes, lease contention, journal appends, and pruning),
-keeping instrumentation out of the guard, journal, and storage code. Session
-events stream to the submitter over SSE, broadcast to the session owner's other
-active connections via Backstage's signals service, and send completion
-notifications to disconnected clients.
+keeping instrumentation out of the guard, journal, and storage code. Because watch handles are async iterables, a single adapter publishes
+conversation and task-graph updates to the session owner's signals channel,
+streams them to the submitter over SSE, and derives completion notifications
+for disconnected clients from the same settle event.
+Settlement also publishes `ai.submissionSettled` and `ai.taskSettled` on
+Backstage's events service, so plugins such as catalog ingest, search
+indexing, or scaffolder pipelines can react to finished AI work without
+holding a harness handle.
 
 ### Test utilities
 
@@ -1082,7 +1378,7 @@ recovery) ship in the initial release, subject to the boundaries in
 [Limitations and Open Questions](#limitations-and-open-questions).
 
 All new service exports ship under `/alpha` entry points, and the Pi Durable
-dependency is pinned to an exact version while upstream Pi remains
+dependency follows Pi's 1.x line while upstream Pi remains
 experimental. Because Pi Durable is the runtime engine underneath, the service
 stays experimental until Pi Durable reaches a stable release and the
 Backstage-owned operation types have settled.
@@ -1110,14 +1406,16 @@ Remaining work before graduation:
 
 ## Dependencies
 
-- Pi Durable 1.5.2 (`@earendil-works/pi-durable`, `pi-ai`, `chord`): the
-  execution engine, pinned to an exact version, ESM-only, Node >= 22.19.0.
-  Compatibility with the Backstage backend build (CJS emission importing ESM
-  dependencies) is handled by existing CLI runtime transforms and verified in
-  the test matrix.
+- Pi Durable (`@earendil-works/pi-durable`, `pi-ai`, `chord`): the execution
+  engine, tracked within Pi's 1.x line, where the compile-checked allowlist
+  makes any breaking change fail the build. Pi is ESM-only and requires
+  Node >= 22.19.0; compatibility with the Backstage backend build (CJS
+  emission importing ESM dependencies) is handled by existing CLI runtime
+  transforms and verified in the test matrix.
 - Backstage permission framework: all authorization, with no implicit bypass
   for service callers.
-- Backstage core services: database, auth, lifecycle, signals, notifications,
+- Backstage core services: database, auth, discovery, lifecycle, scheduler,
+  signals, events, notifications,
   plugin metadata, plus the auditor service as a best-effort mirror.
 - [BEP-0013: AI skills for Backstage development](../0013-backstage-ai/README.md):
   complementary; BEP-0013 covers AI-assisted development guidance, while this
@@ -1140,8 +1438,8 @@ custom provider adapters. That would shift maintenance effort toward re-solving
 streaming, retries, forks, and replay (problems Pi Durable already solves)
 instead of focusing on identity, permissions, credentials, durability, and
 audit. Wrapping Pi keeps upstream improvements behind Backstage-owned types. A
-compile-checked allowlist of permitted Pi APIs, pinned to an exact version,
-makes upstream drift fail the build instead of changing behavior silently.
+compile-checked allowlist of permitted Pi APIs makes upstream drift fail the
+build instead of changing behavior silently.
 
 ### An AI SDK with a durable execution platform
 
