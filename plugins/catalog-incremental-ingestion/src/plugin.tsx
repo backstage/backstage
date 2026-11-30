@@ -17,11 +17,13 @@ import {
   ApiBlueprint,
   coreApis,
   createFrontendPlugin,
+  SubPageBlueprint,
 } from '@backstage/frontend-plugin-api';
 import {
   catalogIncrementalIngestionApiRef,
   CatalogIncrementalIngestionClient,
 } from './api/api';
+import { catalogIngestionReadPermission } from '@backstage/plugin-catalog-common/alpha';
 
 export const catalogIncrementalIngestionApi = ApiBlueprint.make({
   params: defineParams =>
@@ -36,9 +38,36 @@ export const catalogIncrementalIngestionApi = ApiBlueprint.make({
     }),
 });
 
+export const catalogIncrementalIngestionDevToolsContent = SubPageBlueprint.make(
+  {
+    attachTo: { id: 'page:devtools', input: 'pages' },
+    params: {
+      path: 'incremental-ingestion',
+      title: 'Incremental Ingestion',
+      loader: async () => {
+        const [m, { Container }, { RequirePermission }] = await Promise.all([
+          import('./components'),
+          import('@backstage/ui'),
+          import('@backstage/plugin-permission-react'),
+        ]);
+        return (
+          <Container>
+            <RequirePermission permission={catalogIngestionReadPermission}>
+              <m.IncrementalIngestionContent />
+            </RequirePermission>
+          </Container>
+        );
+      },
+    },
+  },
+);
+
 /** @public */
 export const catalogIncrementalIngestionPlugin = createFrontendPlugin({
   pluginId: 'catalog-incremental-ingestion',
   info: { packageJson: () => import('../package.json') },
-  extensions: [catalogIncrementalIngestionApi],
+  extensions: [
+    catalogIncrementalIngestionApi,
+    catalogIncrementalIngestionDevToolsContent,
+  ],
 });

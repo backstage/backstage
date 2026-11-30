@@ -1,0 +1,163 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { mockApis, renderInTestApp } from '@backstage/frontend-test-utils';
+import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import { catalogIngestionReadPermission } from '@backstage/plugin-catalog-common/alpha';
+import { RequirePermission } from '@backstage/plugin-permission-react';
+import { catalogIncrementalIngestionApiRef } from '../api';
+import { CatalogIncrementalIngestionApi } from '../types';
+import { IncrementalIngestionContent } from './IncrementalIngestionContent';
+
+function createApi(
+  overrides: Partial<CatalogIncrementalIngestionApi> = {},
+): jest.Mocked<CatalogIncrementalIngestionApi> {
+  return {
+    getHealth: jest.fn().mockResolvedValue({ healthy: true }),
+    listProviders: jest.fn().mockResolvedValue(['local-pages']),
+    getProvider: jest.fn().mockResolvedValue({
+      success: true,
+      status: {
+        current_action: 'resting',
+        next_action_at: '2026-11-29T15:00:00.000Z',
+      },
+      last_error: null,
+    }),
+    getMarks: jest.fn().mockResolvedValue({
+      kind: 'records',
+      records: [
+        {
+          id: 'mark-1',
+          sequence: 7,
+          ingestion_id: 'ingestion-1',
+          cursor: { page: 'secret-cursor' },
+          created_at: '2026-11-29T15:00:00.000Z',
+        },
+      ],
+    }),
+    ...overrides,
+  };
+}
+
+function renderContent(api: CatalogIncrementalIngestionApi) {
+  return renderInTestApp(<IncrementalIngestionContent />, {
+    apis: [[catalogIncrementalIngestionApiRef, api]],
+  });
+}
+
+describe('IncrementalIngestionContent', () => {
+  it('shows a provider and its marks after the row is clicked', async () => {
+    const api = createApi();
+
+    renderContent(api);
+
+    expect(await screen.findByText('local-pages')).toBeInTheDocument();
+    expect(screen.getByText('resting')).toBeInTheDocument();
+    expect(api.getMarks).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByText('local-pages'));
+
+    expect(await screen.findByText('7')).toBeInTheDocument();
+    expect(screen.queryByText('secret-cursor')).not.toBeInTheDocument();
+    expect(api.getMarks).toHaveBeenCalledWith('local-pages');
+  });
+
+  it('shows an empty alert when there are no providers', async () => {
+    const api = createApi({
+      listProviders: jest.fn().mockResolvedValue([]),
+    });
+
+    renderContent(api);
+
+    expect(
+      await screen.findByText('No incremental providers'),
+    ).toBeInTheDocument();
+    expect(api.getProvider).not.toHaveBeenCalled();
+  });
+
+  it('shows the duplicate provider names above the table', async () => {
+    const api = createApi({
+      getHealth: jest.fn().mockResolvedValue({
+        healthy: false,
+        duplicateIngestions: ['local-duplicate'],
+      }),
+    });
+
+    renderContent(api);
+
+    expect(
+      await screen.findByText('Duplicate ingestions: local-duplicate'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('local-pages')).toBeInTheDocument();
+  });
+
+  it('shows the restarting message instead of a marks table', async () => {
+    const api = createApi({
+      getMarks: jest.fn().mockResolvedValue({
+        kind: 'message',
+        message: 'No records yet (provider is restarting)',
+      }),
+    });
+
+    renderContent(api);
+
+    await userEvent.click(await screen.findByText('local-pages'));
+
+    expect(
+      await screen.findByText('No records yet (provider is restarting)'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('7')).not.toBeInTheDocument();
+  });
+
+  it('shows an error panel when the provider list fails', async () => {
+    const api = createApi({
+      listProviders: jest
+        .fn()
+        .mockRejectedValue(new Error('catalog unavailable')),
+    });
+
+    renderContent(api);
+
+    expect(await screen.findByText('catalog unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('local-pages')).not.toBeInTheDocument();
+  });
+
+  it('hides the content when the read permission is denied', async () => {
+    const api = createApi();
+
+    renderInTestApp(
+      <RequirePermission
+        permission={catalogIngestionReadPermission}
+        errorPage={<h1>Not found</h1>}
+      >
+        <IncrementalIngestionContent />
+      </RequirePermission>,
+      {
+        apis: [
+          [catalogIncrementalIngestionApiRef, api],
+          mockApis.permission({ authorize: AuthorizeResult.DENY }),
+        ],
+      },
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Not found' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('local-pages')).not.toBeInTheDocument();
+    expect(api.getHealth).not.toHaveBeenCalled();
+  });
+});
