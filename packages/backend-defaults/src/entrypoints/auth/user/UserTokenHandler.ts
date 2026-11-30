@@ -19,14 +19,17 @@ import { AuthenticationError } from '@backstage/errors';
 import { tokenTypes } from '@backstage/plugin-auth-node';
 import {
   base64url,
-  compactVerify,
   decodeJwt,
   decodeProtectedHeader,
-  errors,
   jwtVerify,
   JWTVerifyOptions,
 } from 'jose';
 import { JwksClient } from '../JwksClient';
+
+/**
+ * The claims that a user identity proof must always be signed over
+ */
+const REQUIRED_PROOF_CLAIMS = ['sub', 'iat', 'exp'];
 
 /**
  * An identity client to interact with auth-backend and authenticate Backstage
@@ -110,7 +113,7 @@ export class UserTokenHandler {
     return undefined;
   }
 
-  async createLimitedUserToken(backstageToken: string) {
+  createLimitedUserToken(backstageToken: string) {
     const [headerRaw, payloadRaw] = backstageToken.split('.');
     const header = JSON.parse(
       new TextDecoder().decode(base64url.decode(headerRaw)),
@@ -140,6 +143,32 @@ export class UserTokenHandler {
       );
     }
 
+    // User tokens from older auth backends don't list the claims of the user
+    // identity proof, in which case it is always signed over the required ones
+    const proofClaims: unknown = payload.uipc ?? REQUIRED_PROOF_CLAIMS;
+    if (
+      !Array.isArray(proofClaims) ||
+      !proofClaims.every(claim => typeof claim === 'string')
+    ) {
+      throw new AuthenticationError(
+        'Failed to create limited user token, invalid user identity proof claims',
+      );
+    }
+    for (const claim of REQUIRED_PROOF_CLAIMS) {
+      if (!proofClaims.includes(claim)) {
+        throw new AuthenticationError(
+          `Failed to create limited user token, user identity proof is missing required claim '${claim}'`,
+        );
+      }
+    }
+    for (const claim of proofClaims) {
+      if (!Object.hasOwn(payload, claim)) {
+        throw new AuthenticationError(
+          `Failed to create limited user token, user identity proof claim '${claim}' is missing from the token`,
+        );
+      }
+    }
+
     // NOTE: The order and properties in both the header and payload must match
     //       the usage in plugins/auth-backend/src/identity/issueUserToken.ts
     const limitedUserToken = [
@@ -151,53 +180,14 @@ export class UserTokenHandler {
         }),
       ),
       base64url.encode(
-        JSON.stringify({
-          sub: payload.sub,
-          iat: payload.iat,
-          exp: payload.exp,
-          iss: payload.iss,
-        }),
+        JSON.stringify(
+          Object.fromEntries(proofClaims.map(claim => [claim, payload[claim]])),
+        ),
       ),
       payload.uip,
     ].join('.');
 
-    // TODO: Remove this fallback along with `auth.experimentalUserIdentityProofIssuer`.
-    // Auth backends without the flag enabled sign the user identity proof
-    // without the issuer, in which case we need to omit it as well.
-    if (payload.iss && !(await this.#hasValidSignature(limitedUserToken))) {
-      const [limitedHeader, , signature] = limitedUserToken.split('.');
-      const legacyLimitedUserToken = [
-        limitedHeader,
-        base64url.encode(
-          JSON.stringify({
-            sub: payload.sub,
-            iat: payload.iat,
-            exp: payload.exp,
-          }),
-        ),
-        signature,
-      ].join('.');
-      return {
-        token: legacyLimitedUserToken,
-        expiresAt: new Date(payload.exp * 1000),
-      };
-    }
-
     return { token: limitedUserToken, expiresAt: new Date(payload.exp * 1000) };
-  }
-
-  async #hasValidSignature(token: string): Promise<boolean> {
-    try {
-      await compactVerify(token, this.jwksClient.getKey);
-      return true;
-    } catch (error) {
-      // Only a signature mismatch indicates a proof signed without the issuer,
-      // any other failure such as being unable to fetch keys is unexpected
-      if (error instanceof errors.JWSSignatureVerificationFailed) {
-        return false;
-      }
-      throw error;
-    }
   }
 
   isLimitedUserToken(token: string): boolean {

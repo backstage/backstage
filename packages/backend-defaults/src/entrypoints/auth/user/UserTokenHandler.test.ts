@@ -340,9 +340,7 @@ describe('UserTokenHandler', () => {
         header: { alg: 'ES256' },
         payload: {},
       });
-      const result = await userTokenHandler.createLimitedUserToken(
-        backstageToken,
-      );
+      const result = userTokenHandler.createLimitedUserToken(backstageToken);
       expect(result).toEqual({
         token: backstageToken,
         expiresAt: expect.any(Date),
@@ -352,16 +350,14 @@ describe('UserTokenHandler', () => {
     it('should return the original token if it is already a limited user token', async () => {
       const backstageToken = await createToken({
         header: { typ: 'vnd.backstage.user', alg: 'ES256' },
-        payload: { sub: 'mock', uip: 'proof' },
+        payload: { sub: 'mock', iat: 1, exp: 2, uip: 'proof' },
         signature: 'some-signature',
       });
-      const result = await userTokenHandler.createLimitedUserToken(
-        backstageToken,
-      );
+      const result = userTokenHandler.createLimitedUserToken(backstageToken);
       expect(result).toEqual({
         token: await createToken({
           header: { typ: 'vnd.backstage.limited-user', alg: 'ES256' },
-          payload: { sub: 'mock' },
+          payload: { sub: 'mock', iat: 1, exp: 2 },
           signature: 'proof',
         }),
         expiresAt: expect.any(Date),
@@ -374,9 +370,9 @@ describe('UserTokenHandler', () => {
         payload: {},
       });
 
-      await expect(
-        userTokenHandler.createLimitedUserToken(backstageToken),
-      ).rejects.toThrow(
+      expect(() => {
+        userTokenHandler.createLimitedUserToken(backstageToken);
+      }).toThrow(
         new AuthenticationError(
           'Failed to create limited user token, invalid token type',
         ),
@@ -395,9 +391,9 @@ describe('UserTokenHandler', () => {
         },
       });
 
-      await expect(
+      expect(() =>
         userTokenHandler.createLimitedUserToken(backstageToken),
-      ).rejects.toThrow(
+      ).toThrow(
         new AuthenticationError(
           'Failed to create limited user token, missing user identity proof',
         ),
@@ -418,9 +414,7 @@ describe('UserTokenHandler', () => {
         signature: 'sig',
       });
 
-      const result = await userTokenHandler.createLimitedUserToken(
-        backstageToken,
-      );
+      const result = userTokenHandler.createLimitedUserToken(backstageToken);
       expect(result).toEqual({
         token: await createToken({
           header: { typ: 'vnd.backstage.limited-user', alg: 'ES256' },
@@ -480,7 +474,7 @@ describe('UserTokenHandler', () => {
       parts.payload.uip = uip;
       const token = await createToken(parts);
 
-      const result = await userTokenHandler.createLimitedUserToken(token);
+      const result = userTokenHandler.createLimitedUserToken(token);
       await expect(userTokenHandler.verifyToken(result.token)).resolves.toEqual(
         {
           userEntityRef: 'user:development/guest',
@@ -488,7 +482,7 @@ describe('UserTokenHandler', () => {
       );
     });
 
-    it('should create limited tokens from proofs signed with or without the issuer', async () => {
+    it('should create limited tokens from the listed user identity proof claims', async () => {
       jest.useFakeTimers({
         doNotFake: ['nextTick'],
         now: 1712071714 * 1000 + 600_000,
@@ -502,14 +496,24 @@ describe('UserTokenHandler', () => {
         sub: 'user:development/guest',
         iat: 1712071714,
         exp: 1712075314,
+        iss: 'http://localhost:7007/api/auth',
+        extra: 'claim',
       };
-      const iss = 'http://localhost:7007/api/auth';
 
-      async function createUserToken(proofPayload: JsonObject) {
+      async function createUserToken(uipc: string[]) {
         const {
           signatures: [{ signature: uip }],
         } = await new GeneralSign(
-          new TextEncoder().encode(JSON.stringify(proofPayload)),
+          new TextEncoder().encode(
+            JSON.stringify(
+              Object.fromEntries(
+                uipc.map(claim => [
+                  claim,
+                  claims[claim as keyof typeof claims],
+                ]),
+              ),
+            ),
+          ),
         )
           .addSignature(await importJWK(mockPrivateKey))
           .setProtectedHeader({ ...header, typ: 'vnd.backstage.limited-user' })
@@ -517,54 +521,63 @@ describe('UserTokenHandler', () => {
           .sign();
         return createToken({
           header,
-          payload: { iss, ...claims, aud: 'backstage', ent: [], uip },
+          payload: { ...claims, aud: 'backstage', ent: [], uip, uipc },
           signature: 'sig',
         });
       }
 
-      const withIssuer = await userTokenHandler.createLimitedUserToken(
-        await createUserToken({ ...claims, iss }),
-      );
-      expect(decodeJwt(withIssuer.token)).toEqual({ ...claims, iss });
-      await expect(
-        userTokenHandler.verifyToken(withIssuer.token),
-      ).resolves.toEqual({ userEntityRef: 'user:development/guest' });
-
-      const withoutIssuer = await userTokenHandler.createLimitedUserToken(
-        await createUserToken(claims),
-      );
-      expect(decodeJwt(withoutIssuer.token)).toEqual(claims);
-      await expect(
-        userTokenHandler.verifyToken(withoutIssuer.token),
-      ).resolves.toEqual({ userEntityRef: 'user:development/guest' });
+      for (const uipc of [
+        ['sub', 'iat', 'exp'],
+        ['sub', 'iat', 'exp', 'iss'],
+        ['iss', 'extra', 'sub', 'iat', 'exp'],
+      ]) {
+        const { token } = userTokenHandler.createLimitedUserToken(
+          await createUserToken(uipc),
+        );
+        expect(Object.keys(decodeJwt(token))).toEqual(uipc);
+        await expect(userTokenHandler.verifyToken(token)).resolves.toEqual({
+          userEntityRef: 'user:development/guest',
+        });
+      }
     });
 
-    it('should not fall back to the legacy limited token if keys cannot be fetched', async () => {
-      server.use(
-        http.get(
-          'http://localhost:0/api/auth/.well-known/jwks.json',
-          () => new HttpResponse(null, { status: 500 }),
+    it('should reject invalid user identity proof claims', async () => {
+      const createUserToken = (payload: JsonObject) =>
+        createToken({
+          header: { typ: 'vnd.backstage.user', alg: 'ES256' },
+          payload: {
+            sub: 'mock',
+            iat: 1,
+            exp: 2,
+            uip: 'proof',
+            ...payload,
+          },
+          signature: 'sig',
+        });
+
+      const invalid = await createUserToken({ uipc: 'sub' });
+      expect(() => userTokenHandler.createLimitedUserToken(invalid)).toThrow(
+        new AuthenticationError(
+          'Failed to create limited user token, invalid user identity proof claims',
         ),
       );
-
-      const backstageToken = await createToken({
-        header: { typ: 'vnd.backstage.user', alg: 'ES256', kid: 'mock' },
-        payload: {
-          iss: 'http://localhost:7007/api/auth',
-          aud: 'backstage',
-          sub: 'mock',
-          ent: ['mock'],
-          iat: 1,
-          exp: 2,
-          uip: 'proof',
-        },
-        signature: 'sig',
+      const missingRequired = await createUserToken({ uipc: ['sub', 'iat'] });
+      expect(() =>
+        userTokenHandler.createLimitedUserToken(missingRequired),
+      ).toThrow(
+        new AuthenticationError(
+          "Failed to create limited user token, user identity proof is missing required claim 'exp'",
+        ),
+      );
+      const missingFromToken = await createUserToken({
+        uipc: ['sub', 'iat', 'exp', 'iss'],
       });
-
-      await expect(
-        userTokenHandler.createLimitedUserToken(backstageToken),
-      ).rejects.toThrow(
-        /Expected 200 OK from the JSON Web Key Set HTTP response/,
+      expect(() =>
+        userTokenHandler.createLimitedUserToken(missingFromToken),
+      ).toThrow(
+        new AuthenticationError(
+          "Failed to create limited user token, user identity proof claim 'iss' is missing from the token",
+        ),
       );
     });
   });
