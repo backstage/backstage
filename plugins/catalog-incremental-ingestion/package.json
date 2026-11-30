@@ -1,6 +1,7 @@
 {
   "name": "@backstage/plugin-catalog-incremental-ingestion",
   "version": "0.1.0",
+  "description": "DevTools tab for incremental entity providers",
   "license": "Apache-2.0",
   "main": "src/index.ts",
   "types": "src/index.ts",
@@ -18,9 +19,17 @@
   "publishConfig": {
     "access": "public"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "plugins/catalog-incremental-ingestion"
+  },
   "backstage": {
     "role": "frontend-plugin",
-    "pluginId": "catalog-incremental-ingestion"
+    "pluginId": "catalog-incremental-ingestion",
+    "pluginPackages": [
+      "@backstage/plugin-catalog-incremental-ingestion"
+    ]
   },
   "sideEffects": false,
   "scripts": {
@@ -43,7 +52,15 @@
     "react-use": "^17.2.4"
   },
   "peerDependencies": {
-    "react": "^16.13.1 || ^17.0.0 || ^18.0.0"
+    "@types/react": "^18.0.0",
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0",
+    "react-router-dom": "^6.30.2"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
@@ -55,8 +72,11 @@
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^16.0.0",
     "@testing-library/user-event": "^14.0.0",
+    "@types/react": "^18.0.0",
     "msw": "^3.0.4",
-    "react": "^16.13.1 || ^17.0.0 || ^18.0.0"
+    "react": "^18.0.2",
+    "react-dom": "^18.0.2",
+    "react-router-dom": "^6.30.2"
   },
   "files": [
     "dist"
