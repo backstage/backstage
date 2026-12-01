@@ -15,10 +15,10 @@
  */
 
 // The base of the configs created by ./eslint-factory.js, which extends this
-// file by its path. ESLint resolves the shareable configs that a config file
-// extends from the location of that file, so the ones below are loaded from
-// the dependencies of this package, even when they aren't hoisted to the root
-// of the repository.
+// file by its path. The shareable configs below are referenced by path too, so
+// that they're loaded from the dependencies of this package, even when they
+// aren't hoisted to the root of the repository, and so that knip sees that
+// this package uses them.
 //
 // Plugins are different: the eslintrc format resolves every plugin from the
 // directory of the config file of the package being linted, no matter which
@@ -26,14 +26,15 @@
 // config that declares it first, and from the default location if that fails,
 // so the plugins below and those of the extended configs are loaded from their
 // dependencies as well. It is applied when ESLint loads this file, before any
-// of these plugins are loaded.
+// of these plugins are loaded. Plugins can only be referenced by name, so the
+// knip config of @backstage/repo-tools ignores the ones below.
 require('@rushstack/eslint-patch/modern-module-resolution');
 
 module.exports = {
   extends: [
-    '@spotify/eslint-config-base',
-    '@spotify/eslint-config-typescript',
-    'prettier',
+    require.resolve('@spotify/eslint-config-base'),
+    require.resolve('@spotify/eslint-config-typescript'),
+    require.resolve('eslint-config-prettier'),
     'plugin:jest/recommended',
     'plugin:@backstage/recommended',
   ],

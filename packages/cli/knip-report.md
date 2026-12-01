@@ -1,28 +1,20 @@
 # Knip report
 
-## Unused dependencies (19)
+## Unused dependencies (11)
 
-| Name                              | Location          | Severity |
-| :-------------------------------- | :---------------- | :------- |
-| @spotify/eslint-config-typescript | package.json:55:6 | error    |
-| @typescript-eslint/eslint-plugin  | package.json:59:6 | error    |
-| @backstage/cli-module-test-jest   | package.json:48:6 | error    |
-| eslint-plugin-unused-imports      | package.json:70:6 | error    |
-| @backstage/cli-module-build       | package.json:47:6 | error    |
-| @spotify/eslint-config-base       | package.json:53:6 | error    |
-| @backstage/eslint-plugin          | package.json:50:6 | error    |
-| eslint-config-prettier            | package.json:64:6 | error    |
-| @manypkg/get-packages             | package.json:51:6 | error    |
-| eslint-plugin-import              | package.json:65:6 | error    |
-| eslint-plugin-jest                | package.json:66:6 | error    |
-| jest-css-modules                  | package.json:73:6 | error    |
-| cross-fetch                       | package.json:62:6 | error    |
-| @swc/jest                         | package.json:57:6 | error    |
-| pirates                           | package.json:74:6 | error    |
-| postcss                           | package.json:75:6 | error    |
-| sucrase                           | package.json:76:6 | error    |
-| glob                              | package.json:72:6 | error    |
-| yaml                              | package.json:77:6 | error    |
+| Name                            | Location          | Severity |
+| :------------------------------ | :---------------- | :------- |
+| @backstage/cli-module-test-jest | package.json:48:6 | error    |
+| @backstage/cli-module-build     | package.json:47:6 | error    |
+| @manypkg/get-packages           | package.json:51:6 | error    |
+| jest-css-modules                | package.json:73:6 | error    |
+| cross-fetch                     | package.json:62:6 | error    |
+| @swc/jest                       | package.json:57:6 | error    |
+| pirates                         | package.json:74:6 | error    |
+| postcss                         | package.json:75:6 | error    |
+| sucrase                         | package.json:76:6 | error    |
+| glob                            | package.json:72:6 | error    |
+| yaml                            | package.json:77:6 | error    |
 
 ## Unused devDependencies (15)
 
