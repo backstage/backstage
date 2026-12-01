@@ -474,3 +474,30 @@ export const tablePrimitivesSnippet = `<TableRoot>
     ))}
   </TableBody>
 </TableRoot>`;
+
+export const tableResizablePrimitivesSnippet = `import {
+  CellText,
+  Column,
+  ResizableTableContainer,
+  Row,
+  TableBody,
+  TableHeader,
+  TableRoot,
+} from '@backstage/ui';
+
+<ResizableTableContainer style={{ overflow: 'auto' }}>
+  <TableRoot aria-label="Components">
+    <TableHeader>
+      <Column id="name" isRowHeader isResizable defaultWidth="2fr">
+        Name
+      </Column>
+      <Column id="owner">Owner</Column>
+    </TableHeader>
+    <TableBody>
+      <Row id="catalog">
+        <CellText title="Catalog" />
+        <CellText title="Platform" />
+      </Row>
+    </TableBody>
+  </TableRoot>
+</ResizableTableContainer>`;

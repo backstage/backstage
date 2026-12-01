@@ -48,6 +48,7 @@ import {
   tableCombinedSnippet,
   tableCustomRowSnippet,
   tablePrimitivesSnippet,
+  tableResizablePrimitivesSnippet,
   tableCellRequirementSnippet,
 } from './snippets';
 import { ChangelogComponent } from '@/components/ChangelogComponent';
@@ -259,6 +260,10 @@ Use a render function for `rowConfig` when you need to customize individual rows
 When the `Table` component doesn't support your use case, you can compose with the lower-level primitives: `TableRoot`, `TableHeader`, `TableBody`, `Column`, and `Row`.
 
 <Snippet preview={<PrimitivesExample />} code={tablePrimitivesSnippet} />
+
+To make a column resizable, wrap `TableRoot` in `ResizableTableContainer` and set `isResizable` on the `Column`.
+
+<CodeBlock code={tableResizablePrimitivesSnippet} />
 
 ## API Reference
 

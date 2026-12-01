@@ -525,7 +525,7 @@ export const columnPropDefs: Record<string, PropDef> = {
     type: 'boolean',
     default: 'false',
     description:
-      'Whether users can resize the column with a pointer or keyboard.',
+      'Whether users can resize the column with a pointer or keyboard. When you use TableRoot directly, wrap it in a ResizableTableContainer.',
   },
   isRowHeader: {
     type: 'boolean',
