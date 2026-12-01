@@ -23,7 +23,35 @@ import docco from 'react-syntax-highlighter/dist/esm/styles/hljs/docco';
 
 import { CopyTextButton } from '../CopyTextButton';
 
-// Avoid running untrusted, long snippets through vulnerable language grammars.
+// Include the aliases used by highlight.js for the grammars in the advisory.
+const REDOS_LANGUAGES = new Set([
+  'bash',
+  'sh',
+  'zsh',
+  'livescript',
+  'ls',
+  'scilab',
+  'sci',
+  'stan',
+  'stanfuncs',
+  'csharp',
+  'cs',
+  'c#',
+  'perl',
+  'pl',
+  'pm',
+  'markdown',
+  'md',
+  'mkdown',
+  'mkd',
+  'powershell',
+  'ps',
+  'ps1',
+  'r',
+  'xquery',
+  'xpath',
+  'xq',
+]);
 const MAX_HIGHLIGHT_LENGTH = 4096;
 
 /**
@@ -97,12 +125,16 @@ export function CodeSnippet(props: CodeSnippetProps) {
   const theme = useTheme();
   const mode = theme.palette.type === 'dark' ? dark : docco;
   const highlightColor = theme.palette.type === 'dark' ? '#256bf3' : '#e6ffed';
+  const skipHighlighting =
+    text.length > MAX_HIGHLIGHT_LENGTH &&
+    REDOS_LANGUAGES.has(language.toLowerCase());
 
   return (
     <Box position="relative">
-      {text.length > MAX_HIGHLIGHT_LENGTH ? (
+      {skipHighlighting ? (
         <pre
           style={{
+            ...mode.hljs,
             overflowX: 'auto',
             whiteSpace: wrapLongLines ? 'pre-wrap' : 'pre',
             ...customStyle,

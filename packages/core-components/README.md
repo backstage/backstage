@@ -18,7 +18,9 @@ yarn add @backstage/core-components
 
 ## Code snippets
 
-`CodeSnippet` syntax-highlights snippets of up to 4,096 UTF-16 code units. Longer
-snippets are displayed in full as plain text without syntax highlighting or
-line numbers to avoid excessive processing of untrusted input. The copy button,
-when enabled, still copies the entire snippet.
+`CodeSnippet` syntax-highlights snippets of any size for most languages. For
+bash, LiveScript, Scilab, Stan, C#, Perl, Markdown, PowerShell, R, and XQuery
+(including their highlight.js aliases), snippets longer than 4,096 UTF-16 code
+units are displayed in full without syntax highlighting or line numbers to avoid
+excessive processing of untrusted input. These snippets retain the selected
+theme, and the copy button, when enabled, still copies the entire snippet.
