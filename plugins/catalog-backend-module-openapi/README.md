@@ -21,65 +21,9 @@ yarn --cwd packages/backend add @backstage/plugin-catalog-backend-module-openapi
 backend.add(import('@backstage/plugin-catalog-backend-module-openapi'));
 ```
 
-This will add the `jsonSchemaRefPlaceholderResolver` for
-the placeholder resolver keys `asyncapi` and `openapi`.
+This registers the `jsonSchemaRefPlaceholderResolver` for the `openapi` and `asyncapi` placeholder keys, so you can use `$openapi` and `$asyncapi` in your API entity definitions.
 
-This allows you to use the `$openapi` placeholder when referencing your OpenAPI specification and `$asyncapi` when referencing your AsyncAPI specifications. This will then resolve all `$ref` instances in your specification.
+## Documentation
 
-You can also use this resolver for other kind of yaml files to resolve $ref pointer.
-
-```yaml
-apiVersion: backstage.io/v1alpha1
-kind: API
-metadata:
-  name: example
-  description: Example API
-spec:
-  type: openapi
-  lifecycle: production
-  owner: team
-  definition:
-    $openapi: ./spec/openapi.yaml # by using $openapi Backstage will now resolve all $ref instances
-```
-
-### Adding the plugin to your `packages/backend` (old backend system)
-
-#### **jsonSchemaRefPlaceholderResolver**
-
-The placeholder resolver can be added by importing `jsonSchemaRefPlaceholderResolver` in `src/plugins/catalog.ts` in your `backend` package and adding the following.
-
-```ts
-builder.setPlaceholderResolver('openapi', jsonSchemaRefPlaceholderResolver);
-builder.setPlaceholderResolver('asyncapi', jsonSchemaRefPlaceholderResolver);
-```
-
-This allows you to use the `$openapi` placeholder when referencing your OpenAPI specification and `$asyncapi` when referencing your AsyncAPI specifications. This will then resolve all `$ref` instances in your specification.
-
-You can also use this resolver for other kind of yaml files to resolve $ref pointer.
-
-```yaml
-apiVersion: backstage.io/v1alpha1
-kind: API
-metadata:
-  name: example
-  description: Example API
-spec:
-  type: openapi
-  lifecycle: production
-  owner: team
-  definition:
-    $openapi: ./spec/openapi.yaml # by using $openapi Backstage will now resolve all $ref instances
-```
-
-#### **OpenAPIRefProcessor** (deprecated)
-
-The processor can be added by importing `OpenApiRefProcessor` in `src/plugins/catalog.ts` in your `backend` package and adding the following.
-
-```ts
-builder.addProcessor(
-  OpenApiRefProcessor.fromConfig(env.config, {
-    logger: env.logger,
-    reader: env.reader,
-  }),
-);
-```
+See [OpenAPI and AsyncAPI $ref Resolution](https://backstage.io/docs/features/software-catalog/openapi-asyncapi-refs)
+for usage, example entities, and setup for the old backend system.
