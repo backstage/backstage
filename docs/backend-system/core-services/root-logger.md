@@ -158,5 +158,17 @@ Winston transport members for existing code that inspects or wraps transports.
 Use `DefaultRootLoggerServiceOptions` for new implementations; its transport
 contract only requires a writable stream in object mode.
 
+#### Log message arguments
+
+The second argument of the logger methods is metadata, either an `Error` or an object that is added to the log entry. It is not used for printf-style interpolation, even if you supply a custom `format.splat()`. Interpolate values into the message before you log it, and pass structured data as metadata:
+
+```ts
+logger.info(`Processed ${count} entities`, { source: 'my-provider' });
+```
+
+#### Uncaught exceptions and unhandled rejections
+
+The `handleExceptions` and `handleRejections` flags on a custom Winston transport do not install process handlers. The backend logs uncaught exceptions and unhandled rejections through the root logger, so attach your transports to the root logger to receive them. Configure any separate crash reporting, flushing and process exit behavior explicitly.
+
 `WinstonLoggerLevelOverride` and `WinstonLoggerLevelOverrideMatchers` remain
 deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
