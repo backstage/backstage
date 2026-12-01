@@ -33,6 +33,7 @@ import {
   DbStitchQueueRow,
 } from '../../tables';
 import { buildEntitySearch } from './buildEntitySearch';
+import { writeSearchDocument } from './writeSearchDocument';
 import { markDeferredStitchCompleted } from './markDeferredStitchCompleted';
 import { markDeferredStitchFailed } from './markDeferredStitchFailed';
 import { syncSearchRows } from './syncSearchRows';
@@ -559,6 +560,7 @@ async function writeEntity(options: {
       : options.searchEntries.map(e => ({ ...e, entity_id: slotId }));
 
   await syncSearchRows(tx, slotId, searchEntries);
+  await writeSearchDocument(tx, slotId, searchEntries);
 
   // On PostgreSQL a deferred trigger allocates the generation during COMMIT.
   // Elsewhere, allocate last: all publication locks are already held. Do not
