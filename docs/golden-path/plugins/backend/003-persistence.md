@@ -162,36 +162,40 @@ Let's make sure that we don't forget to add a `down` migration as well!
 Now, we need to actually tell our `knex` client to automatically apply these migrations. We'll add the `database` service to our plugin's `init` function.
 
 import {
-  coreServices,
-  createBackendPlugin,
-+  resolvePackagePath,
-} from '@backstage/backend-plugin-api';
+coreServices,
+createBackendPlugin,
+
+- resolvePackagePath,
+  } from '@backstage/backend-plugin-api';
 
 // ...
 
       deps: {
         httpAuth: coreServices.httpAuth,
         httpRouter: coreServices.httpRouter,
-+        logger: coreServices.logger,
-+        database: coreServices.database,
+
+-        logger: coreServices.logger,
+-        database: coreServices.database,
         todoList: todoListServiceRef,
       },
--      async init({ httpAuth, httpRouter, todoList }) {
-+      async init({ httpAuth, logger, httpRouter, database, todoList }) {
-+        const knex = await database.getClient();
-+
-+        if (!database.migrations?.skip) {
-+          logger.info('Running database migrations...');
-+
-+          const migrationsDir = resolvePackagePath(
-+            '@internal/backstage-plugin-todo-backend',
-+            'migrations',
-+          );
-+
-+          await knex.migrate.latest({
-+            directory: migrationsDir,
-+          });
-+        }
+
+*      async init({ httpAuth, httpRouter, todoList }) {
+
+-      async init({ httpAuth, logger, httpRouter, database, todoList }) {
+-        const knex = await database.getClient();
+-
+-        if (!database.migrations?.skip) {
+-          logger.info('Running database migrations...');
+-
+-          const migrationsDir = resolvePackagePath(
+-            '@internal/backstage-plugin-todo-backend',
+-            'migrations',
+-          );
+-
+-          await knex.migrate.latest({
+-            directory: migrationsDir,
+-          });
+-        }
 
         httpRouter.use(
           await createRouter({
@@ -199,7 +203,8 @@ import {
             todoList,
           }),
         );
-```
+
+````
 
 Walking through what we've written -
 
@@ -209,12 +214,13 @@ Walking through what we've written -
 
 We also need to do 1 more thing
 
+```diff file="package.json"
 "files": [
 -    "dist"
 +    "dist",
 +    "migrations"
   ],
-```
+````
 
 This will make sure the migrations in our plugin work for all users.
 
@@ -224,6 +230,7 @@ For those who want more details, the full [Knex migration docs](https://knexjs.o
 
 Now that we have our table, we need to add types for it to protect against runtime incompatibilities. For now, these are hand written.
 
+```diff title="src/services/TodoListService.ts"
 +export interface TodoDatabaseRow {
 +  title: string;
 +  id: string;
