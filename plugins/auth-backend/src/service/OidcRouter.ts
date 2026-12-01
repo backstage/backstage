@@ -29,7 +29,7 @@ import { OfflineAccessService } from './OfflineAccessService';
 import { json } from 'express';
 import { z } from 'zod/v4';
 import { fromZodError } from 'zod-validation-error/v4';
-import { OidcError } from './OidcError';
+import { OidcAuthorizationError, OidcError } from './OidcError';
 
 function ensureTrailingSlash(url: string): string {
   return url.endsWith('/') ? url : `${url}/`;
@@ -256,20 +256,8 @@ export class OidcRouter {
 
           return res.redirect(authSessionRedirectUrl.toString());
         } catch (error) {
-          if (OidcError.isOidcError(error)) {
-            const errorParams = new URLSearchParams();
-            errorParams.append('error', error.body.error);
-            errorParams.append(
-              'error_description',
-              error.body.error_description,
-            );
-            if (state) {
-              errorParams.append('state', state);
-            }
-
-            const redirectUrl = new URL(redirectUri);
-            redirectUrl.search = errorParams.toString();
-            return res.redirect(redirectUrl.toString());
+          if (error instanceof OidcAuthorizationError) {
+            return res.redirect(error.redirectUrl);
           }
           throw error;
         }
@@ -350,18 +338,13 @@ export class OidcRouter {
             userEntityRef,
           });
 
-          const errorParams = new URLSearchParams();
-          errorParams.append('error', 'access_denied');
-          errorParams.append('error_description', 'User denied the request');
-          if (session.state) {
-            errorParams.append('state', session.state);
-          }
-
-          const redirectUrl = new URL(session.redirectUri);
-          redirectUrl.search = errorParams.toString();
-
           return res.json({
-            redirectUrl: redirectUrl.toString(),
+            redirectUrl: this.oidc.createAuthorizationError(
+              session.redirectUri,
+              'access_denied',
+              'User denied the request',
+              session.state,
+            ).redirectUrl,
           });
         } catch (error) {
           throw OidcError.fromError(error);

@@ -31,7 +31,7 @@ import { OidcDatabase } from '../database/OidcDatabase';
 import { DateTime } from 'luxon';
 import matcher from 'matcher';
 import { OfflineAccessService } from './OfflineAccessService';
-import { OidcError } from './OidcError';
+import { OidcAuthorizationError, OidcError } from './OidcError';
 import { validateCimdUrl, fetchCimdMetadata } from './CimdClient';
 import { readBackstageTokenExpiration } from './readTokenExpiration';
 
@@ -307,9 +307,57 @@ export class OidcService {
       code_challenge_methods_supported: ['S256'],
       ...((cimdEnabled || staticClientsEnabled) && {
         revocation_endpoint: `${this.baseUrl}/v1/revoke`,
+        ...(this.authorizationResponseIssuer && {
+          authorization_response_iss_parameter_supported: true,
+        }),
       }),
       ...(cimdEnabled && { client_id_metadata_document_supported: true }),
     };
+  }
+
+  private get authorizationResponseIssuer(): string | undefined {
+    const issuer = URL.parse(this.baseUrl);
+    if (issuer?.protocol === 'https:' && !/[?#]/.test(this.baseUrl)) {
+      return this.baseUrl;
+    }
+    return undefined;
+  }
+
+  private createAuthorizationResponse(
+    redirectUri: string,
+    params: Record<string, string>,
+    state?: string,
+  ): string {
+    const redirectUrl = new URL(redirectUri);
+    for (const [name, value] of Object.entries(params)) {
+      redirectUrl.searchParams.set(name, value);
+    }
+    if (state) {
+      redirectUrl.searchParams.set('state', state);
+    }
+    const issuer = this.authorizationResponseIssuer;
+    if (issuer) {
+      redirectUrl.searchParams.set('iss', issuer);
+    }
+    return redirectUrl.toString();
+  }
+
+  public createAuthorizationError(
+    redirectUri: string,
+    error: string,
+    description: string,
+    state?: string,
+  ): OidcAuthorizationError {
+    // Callers must validate the redirect URI before building a client response.
+    return new OidcAuthorizationError(
+      error,
+      description,
+      this.createAuthorizationResponse(
+        redirectUri,
+        { error, error_description: description },
+        state,
+      ),
+    );
   }
 
   public isCimdEnabled(): boolean {
@@ -363,20 +411,33 @@ export class OidcService {
       codeChallengeMethod,
     } = opts;
 
-    if (responseType !== 'code') {
-      throw new InputError('Only authorization code flow is supported');
-    }
-
     const client = await this.resolveClient({ clientId, redirectUri });
 
+    if (responseType !== 'code') {
+      throw this.createAuthorizationError(
+        redirectUri,
+        'unsupported_response_type',
+        'Only authorization code flow is supported',
+        state,
+      );
+    }
+
     if (!codeChallenge) {
-      throw new InputError(
+      throw this.createAuthorizationError(
+        redirectUri,
+        'invalid_request',
         'PKCE is required for all clients. Provide a code_challenge parameter.',
+        state,
       );
     }
 
     if (codeChallengeMethod !== 'S256') {
-      throw new InputError('Invalid code_challenge_method');
+      throw this.createAuthorizationError(
+        redirectUri,
+        'invalid_request',
+        'Invalid code_challenge_method',
+        state,
+      );
     }
 
     const sessionId = crypto.randomUUID();
@@ -548,15 +609,12 @@ export class OidcService {
       expiresAt: codeExpiresAt,
     });
 
-    const redirectUrl = new URL(session.redirectUri);
-
-    redirectUrl.searchParams.append('code', authorizationCode);
-    if (session.state) {
-      redirectUrl.searchParams.append('state', session.state);
-    }
-
     return {
-      redirectUrl: redirectUrl.toString(),
+      redirectUrl: this.createAuthorizationResponse(
+        session.redirectUri,
+        { code: authorizationCode },
+        session.state,
+      ),
     };
   }
 

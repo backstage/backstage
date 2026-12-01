@@ -59,6 +59,7 @@ const TEST_CODE_CHALLENGE = crypto
   .createHash('sha256')
   .update('test-code-verifier')
   .digest('base64url');
+const TEST_ISSUER = 'https://backstage.example.com/api/auth';
 
 jest.setTimeout(60_000);
 
@@ -133,7 +134,7 @@ describe('OidcRouter', () => {
     const oidcService = OidcService.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      baseUrl: TEST_ISSUER,
       userInfo: userInfoDatabase,
       oidc: oidcDatabase,
       config: mockConfig,
@@ -143,7 +144,7 @@ describe('OidcRouter', () => {
     const oidcRouter = OidcRouter.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      baseUrl: TEST_ISSUER,
       appUrl: 'http://localhost:3000',
       logger: mockLogger,
       userInfo: userInfoDatabase,
@@ -672,10 +673,11 @@ describe('OidcRouter', () => {
     describe('auth flow', () => {
       it('should create an authorization session via authorization endpoint', async () => {
         const { router } = await createRouter(databaseId);
+        const redirectUri = 'https://example.com/callback?context=portal';
 
         const client = createCimdClient({
           clientName: 'Test Client',
-          redirectUris: ['https://example.com/callback'],
+          redirectUris: [redirectUri],
           responseTypes: ['code'],
           grantTypes: ['authorization_code'],
           scope: 'openid',
@@ -701,22 +703,71 @@ describe('OidcRouter', () => {
           ],
         });
 
+        const query = {
+          client_id: client.clientId,
+          redirect_uri: redirectUri,
+          response_type: 'code',
+          code_challenge: TEST_CODE_CHALLENGE,
+          code_challenge_method: 'S256',
+          scope: 'openid',
+          state: 'test-state',
+        };
         const response = await request(server)
           .get('/api/auth/v1/authorize')
-          .query({
-            client_id: client.clientId,
-            redirect_uri: 'https://example.com/callback',
-            response_type: 'code',
-            code_challenge: TEST_CODE_CHALLENGE,
-            code_challenge_method: 'S256',
-            scope: 'openid',
-            state: 'test-state',
-          })
+          .query(query)
           .expect(302);
 
         const location = new URL(response.header.location);
         expect(location.origin).toBe('http://localhost:3000');
         expect(location.pathname).toMatch(/^\/oauth2\/authorize\/[a-f0-9-]+$/);
+        expect(location.searchParams.has('iss')).toBe(false);
+
+        const invalidRequest = await request(server)
+          .get('/api/auth/v1/authorize')
+          .query({ ...query, code_challenge_method: 'plain' })
+          .expect(302);
+        const errorLocation = new URL(invalidRequest.header.location);
+        expect(`${errorLocation.origin}${errorLocation.pathname}`).toBe(
+          'https://example.com/callback',
+        );
+        expect(Object.fromEntries(errorLocation.searchParams)).toEqual({
+          context: 'portal',
+          error: 'invalid_request',
+          error_description: 'Invalid code_challenge_method',
+          state: 'test-state',
+          iss: TEST_ISSUER,
+        });
+
+        const { state: _state, ...queryWithoutState } = query;
+        const unsupportedResponse = await request(server)
+          .get('/api/auth/v1/authorize')
+          .query({ ...queryWithoutState, response_type: 'token' })
+          .expect(302);
+        const unsupportedLocation = new URL(
+          unsupportedResponse.header.location,
+        );
+        expect(Object.fromEntries(unsupportedLocation.searchParams)).toEqual({
+          context: 'portal',
+          error: 'unsupported_response_type',
+          error_description: 'Only authorization code flow is supported',
+          iss: TEST_ISSUER,
+        });
+
+        const invalidRedirect = await request(server)
+          .get('/api/auth/v1/authorize')
+          .query({
+            ...query,
+            redirect_uri: 'https://example.com/unregistered',
+            code_challenge_method: 'plain',
+          })
+          .expect(400);
+        expect(invalidRedirect.header).not.toHaveProperty('location');
+
+        const invalidClient = await request(server)
+          .get('/api/auth/v1/authorize')
+          .query({ ...query, client_id: 'https://invalid.example/client.json' })
+          .expect(400);
+        expect(invalidClient.header).not.toHaveProperty('location');
       });
 
       it('should get auth session details', async () => {
@@ -782,9 +833,11 @@ describe('OidcRouter', () => {
           router,
         } = await createRouter(databaseId);
 
+        const redirectUri =
+          'https://example.com/callback?context=portal&iss=old';
         const client = createCimdClient({
           clientName: 'Test Client',
-          redirectUris: ['https://example.com/callback'],
+          redirectUris: [redirectUri],
           responseTypes: ['code'],
           grantTypes: ['authorization_code'],
           scope: 'openid',
@@ -794,7 +847,7 @@ describe('OidcRouter', () => {
           codeChallenge: TEST_CODE_CHALLENGE,
           codeChallengeMethod: 'S256',
           clientId: client.clientId,
-          redirectUri: 'https://example.com/callback',
+          redirectUri,
           responseType: 'code',
           scope: 'openid',
           state: 'test-state',
@@ -826,6 +879,15 @@ describe('OidcRouter', () => {
 
         auth.isPrincipal.mockReturnValueOnce(true);
 
+        const metadata = await request(server)
+          .get('/api/auth/.well-known/openid-configuration')
+          .expect(200);
+        expect(metadata.body).toMatchObject({
+          authorization_response_iss_parameter_supported: true,
+          client_id_metadata_document_supported: true,
+          issuer: TEST_ISSUER,
+        });
+
         const response = await request(server)
           .post(`/api/auth/v1/sessions/${authSession.id}/approve`)
           .set('Authorization', `Bearer ${MOCK_USER_TOKEN}`)
@@ -834,8 +896,14 @@ describe('OidcRouter', () => {
         const redirectUrl = new URL(response.body.redirectUrl);
         expect(redirectUrl.origin).toBe('https://example.com');
         expect(redirectUrl.pathname).toBe('/callback');
-        expect(redirectUrl.searchParams.get('code')).toBeDefined();
+        expect(redirectUrl.searchParams.get('code')).toMatch(
+          /^[a-zA-Z0-9_-]+$/,
+        );
+        expect(redirectUrl.searchParams.get('context')).toBe('portal');
         expect(redirectUrl.searchParams.get('state')).toBe('test-state');
+        expect(redirectUrl.searchParams.getAll('iss')).toEqual([
+          metadata.body.issuer,
+        ]);
       });
 
       it('should reject auth session', async () => {
@@ -900,6 +968,7 @@ describe('OidcRouter', () => {
           'User denied the request',
         );
         expect(redirectUrl.searchParams.get('state')).toBe('test-state');
+        expect(redirectUrl.searchParams.get('iss')).toBe(TEST_ISSUER);
       });
     });
 
