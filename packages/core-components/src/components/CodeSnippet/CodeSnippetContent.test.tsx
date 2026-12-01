@@ -61,9 +61,17 @@ describe('<CodeSnippet /> highlighting limit', () => {
     expect(container.querySelector('pre code')).not.toBeInTheDocument();
   });
 
-  it('keeps highlighting long snippets in unaffected languages', async () => {
+  it('keeps highlighting long snippets outside the six guarded grammars', async () => {
     const text = 'a'.repeat(4097);
-    for (const language of ['yaml', 'json', 'javascript']) {
+    for (const language of [
+      'yaml',
+      'json',
+      'markdown',
+      'powershell',
+      'r',
+      'xquery',
+      'javascript',
+    ]) {
       jest.clearAllMocks();
       const { container } = await renderInTestApp(
         <CodeSnippet
@@ -83,7 +91,7 @@ describe('<CodeSnippet /> highlighting limit', () => {
 
   it('avoids highlighting long snippets with affected language aliases', async () => {
     const text = 'a'.repeat(4097);
-    for (const language of ['sh', 'sci', 'c#', 'pm', 'md', 'ps1', 'r', 'xq']) {
+    for (const language of ['sh', 'sci', 'c#', 'pm']) {
       jest.clearAllMocks();
       const { container } = await renderInTestApp(
         <CodeSnippet text={text} language={language} />,
