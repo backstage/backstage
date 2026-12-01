@@ -2,4 +2,4 @@
 '@backstage/core-components': patch
 ---
 
-Display code snippets longer than 4,096 UTF-16 code units as plain text instead of syntax-highlighting them, while keeping the full text available for reading and copying.
+Avoid syntax-highlighting long snippets in ReDoS-affected grammars while preserving highlighting for other languages and keeping the full text available for reading and copying.
