@@ -159,9 +159,8 @@ Let's make sure that we don't forget to add a `down` migration as well!
 };
 ```
 
-Now, we need to actually tell our `knex` client to automatically apply these migrations. We'll add the `database` service to our plugin's `init` function, in plugins/todo-backend/src/plugin.ts.
+Now, we need to actually tell our `knex` client to automatically apply these migrations. We'll add the `database` service to our plugin's `init` function.
 
-```diff file="src/plugin.ts"
 import {
   coreServices,
   createBackendPlugin,
@@ -208,9 +207,8 @@ Walking through what we've written -
 1. `const migrationsDir = resolvePackagePath` - ensure the correct migrations directory is passed regardless of environment.
 1. `await knex.migrate.latest(` - actually run the migration, calls our `up` method we wrote above.
 
-We also need to do 1 more thing, in plugins/todo-backend/package.json
+We also need to do 1 more thing
 
-```diff file="package.json"
 "files": [
 -    "dist"
 +    "dist",
@@ -224,9 +222,8 @@ For those who want more details, the full [Knex migration docs](https://knexjs.o
 
 ### Defining our types
 
-Now that we have our table, we need to add types for it to protect against runtime incompatibilities. For now, these are hand written. In plugins/todo-backend/src/services/TodoListService.ts
+Now that we have our table, we need to add types for it to protect against runtime incompatibilities. For now, these are hand written.
 
-```diff title="src/services/TodoListService.ts"
 +export interface TodoDatabaseRow {
 +  title: string;
 +  id: string;
