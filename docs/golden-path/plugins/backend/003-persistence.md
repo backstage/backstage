@@ -161,6 +161,7 @@ Let's make sure that we don't forget to add a `down` migration as well!
 
 Now, we need to actually tell our `knex` client to automatically apply these migrations. We'll add the `database` service to our plugin's `init` function.
 
+```diff file="src/plugin.ts"
 import {
 coreServices,
 createBackendPlugin,
@@ -204,7 +205,7 @@ createBackendPlugin,
           }),
         );
 
-````
+```
 
 Walking through what we've written -
 
@@ -220,7 +221,7 @@ We also need to do 1 more thing
 +    "dist",
 +    "migrations"
   ],
-````
+```
 
 This will make sure the migrations in our plugin work for all users.
 
