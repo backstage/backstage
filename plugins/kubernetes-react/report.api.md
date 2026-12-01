@@ -88,6 +88,7 @@ export interface ClusterLinksFormatterOptions {
 export type ClusterProps = {
   clusterObjects: ClusterObjects;
   podsWithErrors: Set<string>;
+  groupBy?: 'namespace' | 'type';
   children?: ReactNode;
 };
 
@@ -572,6 +573,15 @@ export const kubernetesReactTranslationRef: TranslationRef<
     readonly 'cluster.podsWithErrors_one': '{{count}} pod with errors';
     readonly 'cluster.podsWithErrors_other': '{{count}} pods with errors';
     readonly 'cluster.noPodsWithErrors': 'No pods with errors';
+    readonly 'cluster.namespace': 'Namespace';
+    readonly 'cluster.clusterScoped': 'Cluster-scoped';
+    readonly 'cluster.resources': 'resources';
+    readonly 'cluster.resources_one': '{{count}} resource';
+    readonly 'cluster.resources_other': '{{count}} resources';
+    readonly 'cluster.resourceTypeGroups.workloads': 'Workloads';
+    readonly 'cluster.resourceTypeGroups.networking': 'Networking';
+    readonly 'cluster.resourceTypeGroups.configuration': 'Configuration';
+    readonly 'cluster.resourceTypeGroups.storage': 'Storage';
     readonly 'pods.pods_one': '{{count}} pod';
     readonly 'pods.pods_other': '{{count}} pods';
     readonly 'podsTable.unknown': 'unknown';
