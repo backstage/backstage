@@ -23,7 +23,7 @@ import docco from 'react-syntax-highlighter/dist/esm/styles/hljs/docco';
 
 import { CopyTextButton } from '../CopyTextButton';
 
-// Include the aliases used by highlight.js for the grammars in the advisory.
+// Include the highlight.js aliases for the six live-confirmed grammars.
 const REDOS_LANGUAGES = new Set([
   'bash',
   'sh',
@@ -40,17 +40,6 @@ const REDOS_LANGUAGES = new Set([
   'perl',
   'pl',
   'pm',
-  'markdown',
-  'md',
-  'mkdown',
-  'mkd',
-  'powershell',
-  'ps',
-  'ps1',
-  'r',
-  'xquery',
-  'xpath',
-  'xq',
 ]);
 const MAX_HIGHLIGHT_LENGTH = 4096;
 
