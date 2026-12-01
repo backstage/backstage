@@ -28,6 +28,7 @@ import { createHash } from 'node:crypto';
 import stableStringify from 'fast-json-stable-stringify';
 import { DbFinalEntitiesRow, DbStitchQueueRow } from '../../tables';
 import { buildEntitySearch } from './buildEntitySearch';
+import { writeSearchDocument } from './writeSearchDocument';
 import { markDeferredStitchCompleted } from './markDeferredStitchCompleted';
 import { markDeferredStitchFailed } from './markDeferredStitchFailed';
 import { syncSearchRows } from './syncSearchRows';
@@ -324,6 +325,7 @@ export async function performStitching(options: {
           }
 
           await syncSearchRows(tx, entityId, searchEntries);
+          await writeSearchDocument(tx, entityId, searchEntries);
 
           // On PostgreSQL a deferred trigger allocates the generation during
           // COMMIT. Elsewhere, allocate last: all publication locks are already
