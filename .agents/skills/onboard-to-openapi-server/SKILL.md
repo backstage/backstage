@@ -176,12 +176,12 @@ Only do this if the user explicitly asked for it.
    ```json
    "generate": "backstage-repo-tools package schema openapi generate --server --client-package <client-pkg-dir>"
    ```
-3. Re-run `yarn --cwd <plugin-dir> generate`. The client package's `src/generated/` will be emptied and rewritten with `apis/<Name>Api.client.ts`, `models/`, and `pluginId.ts`.
+3. Re-run `yarn --cwd <plugin-dir> generate`. The client package's `src/schema/openapi/generated/` will be emptied and rewritten with `apis/` (the `<PluginId>Client`, `<PluginId>FrontendClient` and `<PluginId>BackendClient` classes plus shared request types), `models/`, and `pluginId.ts`.
 4. Run `yarn build:api-reports` from the repo root, since the client package's public surface changed.
 5. `yarn tsc` again from the repo root.
 6. Lint the client package: `yarn lint --fix <client-pkg-dir>`.
 
-[`plugins/events-node/src/generated/`](https://github.com/backstage/backstage/tree/master/plugins/events-node/src/generated) is a reference for what a client output looks like.
+[`plugins/events-node/src/schema/openapi/generated/`](https://github.com/backstage/backstage/tree/master/plugins/events-node/src/schema/openapi/generated) is a reference for what a client output looks like.
 
 ## Optional: migrate router tests to `wrapServer`
 
@@ -230,7 +230,7 @@ These all live in [`backstage/backstage`](https://github.com/backstage/backstage
 | Generate command source            | [`packages/repo-tools/src/commands/package/schema/openapi/generate/`](https://github.com/backstage/backstage/tree/master/packages/repo-tools/src/commands/package/schema/openapi/generate) |
 | Spec lint command source           | [`packages/repo-tools/src/commands/repo/schema/openapi/lint.ts`](https://github.com/backstage/backstage/blob/master/packages/repo-tools/src/commands/repo/schema/openapi/lint.ts)          |
 | `wrapServer` implementation        | [`packages/backend-openapi-utils/src/testUtils.ts`](https://github.com/backstage/backstage/blob/master/packages/backend-openapi-utils/src/testUtils.ts)                                    |
-| Client output reference            | [`plugins/events-node/src/generated/`](https://github.com/backstage/backstage/tree/master/plugins/events-node/src/generated)                                                               |
+| Client output reference            | [`plugins/events-node/src/schema/openapi/generated/`](https://github.com/backstage/backstage/tree/master/plugins/events-node/src/schema/openapi/generated)                                 |
 
 ## Things to refuse / hand back to the user
 
