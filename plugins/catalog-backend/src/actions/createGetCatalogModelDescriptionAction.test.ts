@@ -220,11 +220,10 @@ describe('createGetCatalogModelDescriptionAction', () => {
   it('should include the JSON schema and relation fields of each kind', async () => {
     const description = await describeModel(model);
 
-    // v1alpha1 and v1beta1 share a schema and are grouped, the spec type is separate
-    expect(description.match(/#### JSON Schema/g)).toHaveLength(2);
-    expect(description).toContain(
-      '#### JSON Schema (backstage.io/v1alpha1, backstage.io/v1beta1)',
-    );
+    // Every version and spec type has its own schema
+    expect(description.match(/#### JSON Schema/g)).toHaveLength(3);
+    expect(description).toContain('#### JSON Schema (backstage.io/v1alpha1)');
+    expect(description).toContain('#### JSON Schema (backstage.io/v1beta1)');
     expect(description).toContain(
       '#### JSON Schema (backstage.io/v1alpha1; spec.type: "service")',
     );
@@ -240,10 +239,10 @@ describe('createGetCatalogModelDescriptionAction', () => {
     ]);
     expect(schema.properties.spec.required).toEqual(['owner', 'lifecycle']);
 
-    // Base fields are described separately and not repeated for every kind
-    expect(schema.properties).not.toHaveProperty('apiVersion');
-    expect(schema.properties).not.toHaveProperty('kind');
-    expect(schema.properties).not.toHaveProperty('metadata');
+    // The base entity fields are part of every kind schema
+    expect(schema.properties).toHaveProperty('apiVersion');
+    expect(schema.properties).toHaveProperty('kind');
+    expect(schema.properties).toHaveProperty('metadata');
 
     // Relations are not part of the schema, so they are listed next to it
     expect(description).toContain(
@@ -264,7 +263,7 @@ describe('createGetCatalogModelDescriptionAction', () => {
     expect(component.properties.spec.required).toEqual(
       expect.arrayContaining(['owner', 'lifecycle']),
     );
-    expect(component.properties).not.toHaveProperty('metadata');
+    expect(component.properties).toHaveProperty('metadata');
     expect(description).toContain(
       '* "spec.owner": relation "ownedBy" [default kind: Group; allowed kinds: Group, User]',
     );
@@ -273,7 +272,7 @@ describe('createGetCatalogModelDescriptionAction', () => {
     );
   });
 
-  it('should only group versions with identical schemas', async () => {
+  it('should describe every version and spec type separately', async () => {
     const description = await describeModel(
       createModelWithSpecSchema(
         [
@@ -297,21 +296,25 @@ describe('createGetCatalogModelDescriptionAction', () => {
       ),
     );
 
-    expect(description).toContain(
-      '#### JSON Schema (example.com/v1, example.com/v2)',
-    );
-    expect(description).toContain('#### JSON Schema (example.com/v3)');
-    expect(description).toContain(
-      '#### JSON Schema (example.com/v1, example.com/v2; spec.type: "a")',
-    );
-    expect(description.match(/#### JSON Schema/g)).toHaveLength(3);
+    const schemaOf = (label: string) =>
+      jsonBlocks(
+        description.slice(description.indexOf(`#### JSON Schema (${label})`)),
+      )[0];
 
-    const [v12, v3, typed] = jsonBlocks(description);
-    expect(v12.properties.spec.properties.mode.enum).toEqual(['fast']);
-    expect(v3.properties.spec.properties.mode.enum).toEqual(['fast', 'slow']);
-    expect(typed.properties.spec.properties.extra_a).toEqual({
-      type: 'string',
-    });
+    expect(description.match(/#### JSON Schema/g)).toHaveLength(5);
+    expect(
+      schemaOf('example.com/v1').properties.spec.properties.mode.enum,
+    ).toEqual(['fast']);
+    expect(
+      schemaOf('example.com/v3').properties.spec.properties.mode.enum,
+    ).toEqual(['fast', 'slow']);
+    expect(
+      schemaOf('example.com/v2; spec.type: "a"').properties.spec.properties
+        .extra_a,
+    ).toEqual({ type: 'string' });
+    expect(
+      schemaOf('example.com/v2').properties.spec.properties,
+    ).not.toHaveProperty('extra_a');
   });
 
   it('should keep every property of nested schemas without summarizing', async () => {

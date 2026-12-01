@@ -26,7 +26,6 @@ import {
   compileCatalogModel,
   defaultCatalogEntityModel,
 } from '@backstage/catalog-model/alpha';
-import { JsonObject } from '@backstage/types';
 import { ModelHolder } from '../model/ModelHolder';
 
 const PREAMBLE = `# Catalog Model
@@ -114,9 +113,6 @@ export const createGetCatalogModelDescriptionAction = ({
   });
 };
 
-// Fields shared by all entities, which are described separately
-const BASE_FIELDS = ['apiVersion', 'kind', 'metadata'];
-
 // Compile the default model once (if needed) and cache it
 let defaultModel: CatalogModel | undefined;
 
@@ -182,91 +178,52 @@ ${kind.versions
   .join('\n')}
 
 ${kind.description}
-${describeSchemaGroups(resolveSchemaGroups(kind, model))}`;
+${describeVersionSchemas(resolveVersionSchemas(kind, model))}`;
 }
 
-type SchemaGroup = {
+type VersionSchema = {
   schema: string;
   relationFields: string[];
-  apiVersions: string[];
+  apiVersion: string;
   specType?: string;
 };
 
-// Removes the fields shared by all entities from a kind schema, since they are
-// described separately and would otherwise be repeated for every kind
-function omitBaseFields(schema: JsonObject): JsonObject {
-  const { properties, required, ...rest } = schema;
-  const result: JsonObject = { ...rest };
-  if (
-    properties &&
-    typeof properties === 'object' &&
-    !Array.isArray(properties)
-  ) {
-    const remaining = Object.fromEntries(
-      Object.entries(properties).filter(
-        ([name]) => !BASE_FIELDS.includes(name),
-      ),
-    );
-    if (Object.keys(remaining).length) {
-      result.properties = remaining;
-    }
-  }
-  if (Array.isArray(required)) {
-    const remaining = required.filter(
-      name => typeof name !== 'string' || !BASE_FIELDS.includes(name),
-    );
-    if (remaining.length) {
-      result.required = remaining;
-    }
-  }
-  return result;
-}
-
-// Resolves the JSON schema of every version of a kind, grouping versions (per
-// spec type) whose schemas and relation fields are identical.
-function resolveSchemaGroups(
+// Resolves the JSON schema of every version (and spec type) of a kind
+function resolveVersionSchemas(
   kind: CatalogModelKindSummary,
   model: CatalogModel,
-): SchemaGroup[] {
-  const groups = new Map<string, SchemaGroup>();
-  for (const version of kind.versions) {
+): VersionSchema[] {
+  return kind.versions.flatMap(version => {
     const resolved = model.getKind({
       kind: kind.names.kind,
       apiVersion: version.apiVersion,
       spec: version.specType ? { type: version.specType } : undefined,
     });
     if (!resolved) {
-      continue;
+      return [];
     }
-    const schema = JSON.stringify(omitBaseFields(resolved.jsonSchema), null, 2);
-    const relationFields = resolved.relationFields.map(describeRelationField);
-    const key = JSON.stringify([schema, relationFields, version.specType]);
-    const group = groups.get(key);
-    if (group) {
-      group.apiVersions.push(version.apiVersion);
-    } else {
-      groups.set(key, {
-        schema,
-        relationFields,
-        apiVersions: [version.apiVersion],
+    return [
+      {
+        schema: JSON.stringify(resolved.jsonSchema, null, 2),
+        relationFields: resolved.relationFields.map(describeRelationField),
+        apiVersion: version.apiVersion,
         specType: version.specType,
-      });
-    }
-  }
-  return [...groups.values()];
+      },
+    ];
+  });
 }
 
-function describeSchemaGroups(groups: SchemaGroup[]): string {
-  const blocks = groups.map(group => {
-    const label = `${group.apiVersions.join(', ')}${
-      group.specType ? `; spec.type: "${group.specType}"` : ''
+function describeVersionSchemas(versions: VersionSchema[]): string {
+  const blocks = versions.map(version => {
+    const label = `${version.apiVersion}${
+      version.specType ? `; spec.type: "${version.specType}"` : ''
     }`;
-    const relations = group.relationFields.length
-      ? `\nRelation fields:\n\n${group.relationFields
+    const relations = version.relationFields.length
+      ? `\nRelation fields:\n\n${version.relationFields
           .map(f => `* ${f}`)
           .join('\n')}\n`
       : '';
-    return `#### JSON Schema (${label})\n\n\`\`\`json\n${group.schema}\n\`\`\`\n${relations}`;
+    return `#### JSON Schema (${label})\n\n\`\`\`json\n${version.schema}\n\`\`\`\n${relations}`;
   });
   return blocks.length ? `\n${blocks.join('\n')}` : '';
 }
