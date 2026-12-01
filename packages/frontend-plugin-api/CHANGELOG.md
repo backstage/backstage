@@ -1,5 +1,11 @@
 # @backstage/frontend-plugin-api
 
+## 1.1.0-next.0
+
+### Minor Changes
+
+- 8b7ece0: Added an optional `preserveLocation` option to `IdentityApi.signOut` that requests that the app navigates back to the current location after signing out.
+
 ## 1.0.0
 
 ### Major Changes
