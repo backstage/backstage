@@ -15,6 +15,7 @@
  */
 
 import { renderInTestApp } from '@backstage/test-utils';
+import { createTheme, ThemeProvider } from '@material-ui/core/styles';
 import LightAsync from 'react-syntax-highlighter/dist/esm/light-async';
 import { CopyTextButton } from '../CopyTextButton';
 import { CodeSnippet } from './CodeSnippetContent';
@@ -46,16 +47,63 @@ describe('<CodeSnippet /> highlighting limit', () => {
     expect(LightAsync).not.toHaveBeenCalled();
     expect(container.querySelector('pre code')?.textContent).toBe(text);
     expect(container.querySelector('pre')).toHaveStyle('white-space: pre-wrap');
+    expect(container.querySelector('pre')).toHaveStyle('background: #f8f8ff');
     expect(jest.mocked(CopyTextButton).mock.calls[0][0].text).toBe(text);
   });
 
   it('still highlights snippets at the length limit', async () => {
     const text = 'a'.repeat(4096);
     const { container } = await renderInTestApp(
-      <CodeSnippet text={text} language="javascript" />,
+      <CodeSnippet text={text} language="bash" />,
     );
 
     expect(LightAsync).toHaveBeenCalled();
     expect(container.querySelector('pre code')).not.toBeInTheDocument();
+  });
+
+  it('keeps highlighting long snippets in unaffected languages', async () => {
+    const text = 'a'.repeat(4097);
+    for (const language of ['yaml', 'json', 'javascript']) {
+      jest.clearAllMocks();
+      const { container } = await renderInTestApp(
+        <CodeSnippet
+          text={text}
+          language={language}
+          showLineNumbers
+          highlightedNumbers={[1]}
+        />,
+      );
+
+      expect(jest.mocked(LightAsync).mock.calls[0][0]).toEqual(
+        expect.objectContaining({ language, showLineNumbers: true }),
+      );
+      expect(container.querySelector('pre code')).not.toBeInTheDocument();
+    }
+  });
+
+  it('avoids highlighting long snippets with affected language aliases', async () => {
+    const text = 'a'.repeat(4097);
+    for (const language of ['sh', 'sci', 'c#', 'pm', 'md', 'ps1', 'r', 'xq']) {
+      jest.clearAllMocks();
+      const { container } = await renderInTestApp(
+        <CodeSnippet text={text} language={language} />,
+      );
+
+      expect(LightAsync).not.toHaveBeenCalled();
+      expect(container.querySelector('pre code')?.textContent).toBe(text);
+    }
+  });
+
+  it('retains the dark theme for unhighlighted snippets', async () => {
+    const text = 'a'.repeat(4097);
+    const { container } = await renderInTestApp(
+      <ThemeProvider theme={createTheme({ palette: { type: 'dark' } })}>
+        <CodeSnippet text={text} language="bash" />
+      </ThemeProvider>,
+    );
+
+    expect(LightAsync).not.toHaveBeenCalled();
+    expect(container.querySelector('pre')).toHaveStyle('background: #444');
+    expect(container.querySelector('pre')).toHaveStyle('color: #ddd');
   });
 });
