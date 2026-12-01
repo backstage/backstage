@@ -121,9 +121,9 @@ export const createStreamableRouter = ({
 
       const { status, code, message } = toJsonRpcError(err);
       if (status >= 500) {
-        logger.error(error.message);
+        logger.error(err.message);
       } else {
-        logger.warn(error.message);
+        logger.warn(err.message);
       }
 
       if (!res.headersSent) {
