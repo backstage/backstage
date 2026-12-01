@@ -1,5 +1,19 @@
 # example-backend
 
+## 0.0.57-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-defaults@0.20.0-next.1
+  - @backstage/plugin-catalog-backend@4.0.7-next.1
+  - @backstage/plugin-auth-backend@0.31.2-next.1
+  - @backstage/plugin-scaffolder-backend@4.3.2-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.1
+  - @backstage/plugin-techdocs-backend@2.4.4-next.1
+  - @backstage/plugin-catalog-backend-module-openapi@0.2.29-next.1
+  - @backstage/plugin-scaffolder-backend-module-github@0.10.5-next.1
+
 ## 0.0.57-next.0
 
 ### Patch Changes

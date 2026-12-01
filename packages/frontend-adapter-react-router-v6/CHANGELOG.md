@@ -1,5 +1,12 @@
 # @backstage/frontend-adapter-react-router-v6
 
+## 0.2.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+
 ## 0.2.0
 
 ### Minor Changes
