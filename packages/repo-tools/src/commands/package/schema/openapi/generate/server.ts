@@ -35,7 +35,10 @@ import {
   getRelativePathToFile,
   toGeneratorAdditionalProperties,
 } from '../../../../../lib/openapi/helpers';
-import { writeManifest } from '../../../../../lib/openapi/manifest';
+import {
+  computeSpecHash,
+  writeManifest,
+} from '../../../../../lib/openapi/manifest';
 
 async function generateSpecFile() {
   const openapiPath = await getPathToCurrentOpenApiSpec();
@@ -83,6 +86,7 @@ async function generate(
   abortSignal?: AbortController,
 ) {
   const resolvedOpenapiPath = await getPathToCurrentOpenApiSpec();
+  const specSha256 = await computeSpecHash(resolvedOpenapiPath);
   const resolvedOutputDirectory = await getRelativePathToFile(OUTPUT_PATH);
 
   await fs.emptyDir(resolvedOutputDirectory);
@@ -164,6 +168,7 @@ async function generate(
     generatedDir: resolvedOutputDirectory,
     specPath: resolvedOpenapiPath,
     additionalProperties,
+    expectedSpecSha256: specSha256,
   });
 }
 
