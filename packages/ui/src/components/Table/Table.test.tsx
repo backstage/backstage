@@ -15,7 +15,17 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { CellText, Table, type ColumnConfig } from '.';
+import { ResizableTableContainer } from '../../react-aria-components';
+import {
+  CellText,
+  Column,
+  Row,
+  Table,
+  TableBody,
+  TableHeader,
+  TableRoot,
+  type ColumnConfig,
+} from '.';
 
 type Item = {
   id: string;
@@ -64,5 +74,31 @@ describe('Table', () => {
 
     expect(screen.queryByRole('slider')).toBeNull();
     expect(container.querySelector('.bui-TableResizableContainer')).toBeNull();
+  });
+});
+
+describe('TableRoot', () => {
+  it('supports resizable columns inside a ResizableTableContainer', () => {
+    render(
+      <ResizableTableContainer>
+        <TableRoot aria-label="Items">
+          <TableHeader>
+            <Column id="name" isRowHeader isResizable>
+              Name
+            </Column>
+          </TableHeader>
+          <TableBody>
+            <Row id="item-1">
+              <CellText title="First item" />
+            </Row>
+          </TableBody>
+        </TableRoot>
+      </ResizableTableContainer>,
+    );
+
+    expect(screen.getByRole('rowheader', { name: 'First item' })).toBeVisible();
+    expect(
+      screen.getByRole('slider', { name: 'Resizer Name' }),
+    ).toBeInTheDocument();
   });
 });

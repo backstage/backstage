@@ -92,7 +92,10 @@ export interface RowProps<T>
 export type ColumnOwnProps = {
   children?: React.ReactNode;
   className?: string;
-  /** Enables users to resize the column using a pointer or keyboard. */
+  /**
+   * Enables users to resize the column using a pointer or keyboard.
+   * When you use {@link TableRoot} directly, wrap it in a `ResizableTableContainer`.
+   */
   isResizable?: boolean;
 };
 
