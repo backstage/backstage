@@ -43,28 +43,28 @@ or consumer contract is fundamentally different.
 
 Before writing code, decide:
 
-| Decision                                              | Questions                                                                                                  |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Type key                                              | Is the lowercase key unique and recognizable in configuration?                                             |
-| Title                                                 | What human-readable name should tooling display?                                                           |
-| [Cardinality](./01-concepts.md#cardinality)           | Can an adopter configure one instance or multiple independently addressable instances?                     |
-| [Lookup strategy](./01-concepts.md#lookup-strategies) | Can a resource URL identify the connection by host, or does the system need an existing non-host strategy? |
-| Connection fields                                     | Which endpoint and static settings are shared by every authentication method?                              |
-| Authentication methods                                | Which static credential shapes can consumers explicitly support?                                           |
-| Selection                                             | If several entries are eligible, which one should be returned for a query?                                 |
-| Validation                                            | Which rules span multiple fields or authentication entries?                                                |
+| Decision                                              | Questions                                                                              |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Type key                                              | Is the lowercase key unique and recognizable in configuration?                         |
+| Title                                                 | What human-readable name should tooling display?                                       |
+| [Cardinality](./01-concepts.md#cardinality)           | Can an adopter configure one instance or multiple independently addressable instances? |
+| [Lookup strategy](./01-concepts.md#lookup-strategies) | Does the provider distinguish instances by origin and path, by host, or by account?    |
+| Connection fields                                     | Which endpoint and static settings are shared by every authentication method?          |
+| Authentication methods                                | Which static credential shapes can consumers explicitly support?                       |
+| Selection                                             | If several entries are eligible, which one should be returned for a query?             |
+| Validation                                            | Which rules span multiple fields or authentication entries?                            |
 
-The built-in implementation supports `host` and `aws`
-[lookup strategies](./01-concepts.md#lookup-strategies). A new strategy is a wider
-framework change because both the common configuration pipeline and Node.js
-lookup implementation must understand its query and identity.
+The framework supports host and base URL identities for URL queries, plus
+singleton selection for AWS account queries. Choose an identity that distinguishes
+the provider's installations before selecting credentials. Adding another identity
+kind requires support in both configuration validation and service lookup.
 
 ## Add the connection type definition
 
 Create a file in `packages/connections/src/schema`. New TypeScript files must
 include the repository's Apache 2.0 header.
 
-This example defines a host-based type with token and unauthenticated methods:
+This example defines a base-URL-based type with token and unauthenticated methods:
 
 ```ts title="packages/connections/src/schema/acme.ts"
 import { z } from 'zod/v4';
@@ -104,16 +104,24 @@ export const AcmeConnectionType = createConnectionType({
 validation and default titles:
 
 ```ts
-getLookupIdentity: config => ({
-  key: 'host',
-  value: new URL(config.baseUrl).host,
-}),
+// Origin and installation path, including descendants (the default):
+...withBaseUrl(z.object({})),
+
+// Host only, when paths do not distinguish installations:
+...withBaseUrl(z.object({}), { identity: ctx => ctx.getHostLookupIdentity() }),
 ```
 
-The URL helper supplies this callback without adding `host` to returned data.
-The framework compares a `host` identity with the host parsed from the query's
-`url`. URL-based types derive their host identity from `baseUrl`. AWS returns `undefined`
-to select its singleton connection before choosing account credentials.
+You can explicitly select `{ identity: ctx => ctx.getBaseUrlLookupIdentity() }`,
+or override
+`getLookupIdentity` after spreading the helper when the definition needs its
+own identity derivation. `getBaseUrlLookupIdentity` and `getHostLookupIdentity`
+are standalone named exports from their respective helper modules.
+The context methods bind these helpers to the parsed connection configuration.
+The callback determines matching, uniqueness and
+default titles; it does not add fields to returned data. See
+[lookup strategies](./01-concepts.md#lookup-strategies) for path boundaries and
+overlap rules. AWS returns `undefined` to select its singleton connection before
+choosing account credentials.
 
 Each type must declare at least one authentication method. Add `none` only
 when consumers can use the system without authentication. An empty method
@@ -128,8 +136,8 @@ any provider-specific HTTPS or host checks as additional refinements.
 
 Spread `withBaseUrl` into the definition as above, passing a Zod object schema
 for any additional connection fields. It adds a required `baseUrl` using
-`connectionBaseUrlSchema` and supplies `getHostLookupIdentity` as the lookup
-callback. It does not add an API URL field.
+`connectionBaseUrlSchema` and supplies `getBaseUrlLookupIdentity` by default.
+It does not add an API URL field.
 
 For definitions that also need an API URL, `withConnectionBaseUrl` accepts a
 schema declaring `baseUrl` and optional `apiBaseUrl` with
@@ -138,9 +146,9 @@ instance URL. Explicit API overrides can use another host, such as an internal e
 Provider checks run for supplied URLs and the fallback. API transforms must not
 replace the fallback with an automatically derived API destination.
 
-Lookup still matches hosts only. Deployments at different paths on the same
-host cannot be distinguished and are rejected as duplicates. Designing lookup
-by instance URL or path is a separate follow-up.
+`withConnectionBaseUrl` retains host identity. Prefer `withBaseUrl` with an
+explicit optional API field when the provider needs base URL identity and a
+consumer-defined API fallback.
 
 ### Avoid reserved fields
 

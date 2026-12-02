@@ -6,7 +6,7 @@ description: Configure and consume Gerrit connections
 
 The `gerrit` connection type represents a Gerrit code review host and its
 Gitiles endpoint. It has [multiton cardinality](../01-concepts.md#cardinality) and
-uses the `host` [lookup strategy](../01-concepts.md#lookup-strategies).
+uses the `baseUrl` [lookup strategy](../01-concepts.md#lookup-strategies).
 
 ## Configure Gerrit
 
@@ -42,8 +42,7 @@ Use `none` explicitly when Gerrit and Gitiles permit unauthenticated access.
 ## Lookup and selection
 
 The consumer supplies a [lookup query](../01-concepts.md#lookup-queries) containing
-a Gerrit URL. The service selects the connection whose `baseUrl` host matches the
-parsed URL host exactly.
+a Gerrit URL. The service uses [base URL matching](../01-concepts.md#lookup-strategies) to select the connection.
 
 When more than one authentication entry is visible to the calling plugin, the
 first visible entry is selected. Use
