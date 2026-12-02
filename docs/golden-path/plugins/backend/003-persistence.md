@@ -153,7 +153,7 @@ Let's make sure that we don't forget to add a `down` migration as well!
 /**
  * @param {import('knex').Knex} knex
  */
-- exports.up = function up(knex) {
+- exports.down = function up(knex) {
 + exports.down = async function down(knex) {
 +  await knex.schema.dropTable('todo');
 };
@@ -166,7 +166,7 @@ import {
 coreServices,
 createBackendPlugin,
 
-- resolvePackagePath,
++ resolvePackagePath,
   } from '@backstage/backend-plugin-api';
 
 // ...
@@ -175,28 +175,28 @@ createBackendPlugin,
         httpAuth: coreServices.httpAuth,
         httpRouter: coreServices.httpRouter,
 
--        logger: coreServices.logger,
--        database: coreServices.database,
++        logger: coreServices.logger,
++        database: coreServices.database,
         todoList: todoListServiceRef,
       },
 
-*      async init({ httpAuth, httpRouter, todoList }) {
+-      async init({ httpAuth, httpRouter, todoList }) {
 
--      async init({ httpAuth, logger, httpRouter, database, todoList }) {
--        const knex = await database.getClient();
--
--        if (!database.migrations?.skip) {
--          logger.info('Running database migrations...');
--
--          const migrationsDir = resolvePackagePath(
--            '@internal/backstage-plugin-todo-backend',
--            'migrations',
--          );
--
--          await knex.migrate.latest({
--            directory: migrationsDir,
--          });
--        }
++      async init({ httpAuth, logger, httpRouter, database, todoList }) {
++        const knex = await database.getClient();
++
++        if (!database.migrations?.skip) {
++          logger.info('Running database migrations...');
++
++          const migrationsDir = resolvePackagePath(
++            '@internal/backstage-plugin-todo-backend',
++            'migrations',
++          );
++
++          await knex.migrate.latest({
++            directory: migrationsDir,
++          });
++        }
 
         httpRouter.use(
           await createRouter({
