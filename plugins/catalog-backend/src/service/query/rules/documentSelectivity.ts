@@ -156,7 +156,7 @@ function collectLeaves(filter: FilterPredicate, out: Leaf[]) {
 
 /**
  * How many entities each filter condition matches, capped at
- * selectiveMax + 1 and cached for a while. One instance per catalog.
+ * `selectiveMax` + 1 and cached for a while. One instance per catalog.
  *
  * The counts only steer how queries are shaped, never what they return, so
  * an expired count is still used while a fresh one is fetched in the
@@ -174,7 +174,7 @@ export class SearchDocumentCounts {
     this.thresholds = { ...DEFAULT_THRESHOLDS, ...thresholds };
   }
 
-  /** The capped count of a leaf, or more than selectiveMax if unknown. */
+  /** The capped count of a leaf, or more than `selectiveMax` if unknown. */
   count(leaf: Leaf): number {
     return (
       this.#counts.get(leafId(leaf))?.n ?? this.thresholds.selectiveMax + 1

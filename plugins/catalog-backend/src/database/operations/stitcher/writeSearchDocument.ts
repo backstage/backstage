@@ -19,7 +19,7 @@ import { DbSearchRow } from '../../tables';
 import { buildEntityDocument } from './buildEntityDocument';
 
 /**
- * Whether the search_documents table exists for this database: it is only
+ * Whether the `search_documents` table exists for this database: it is only
  * created on PostgreSQL.
  */
 export function hasSearchDocuments(knex: Knex): boolean {
@@ -50,7 +50,7 @@ const UPDATE = `
 
 /**
  * Writes the search document of an entity as part of publishing it, in the
- * same transaction as its final_entities row and search rows. The stitcher
+ * same transaction as its `final_entities` row and search rows. The stitcher
  * always has the newest state, so this overwrites whatever is there.
  */
 export async function writeSearchDocument(
@@ -96,8 +96,8 @@ export async function backfillSearchDocuments(
     return 0;
   }
   return knex.transaction(async tx => {
-    // Lock the final_entities rows before checking their hashes, in the same
-    // order as the stitcher, which writes final_entities before the document
+    // Lock the `final_entities` rows before checking their hashes, in the same
+    // order as the stitcher, which writes `final_entities` before the document
     // in one transaction. While the locks are held no stitch can publish
     // these entities, so a document is only written while its hash is the
     // published one, and never replaces a document of a newer publication.

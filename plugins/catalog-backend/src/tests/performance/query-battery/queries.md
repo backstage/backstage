@@ -1302,7 +1302,7 @@ and on, and check that the results are the same.
 `metadata.namespace` become conditions on the columns of the same names in
 `search_documents` (alias `sdoc`). The `name` column only drives sorting by
 `metadata.name`, and a full-text filter on that field alone in that sort.
-Filters on `metadata.name` are containments like those on other fields. Other equality, `$in` and
+Filters on `metadata.name` become `sdoc.doc @>` checks like those on other fields. Other equality, `$in` and
 `$exists` conditions become `sdoc.doc @> :containment` checks, answered by the
 GIN index on `doc` when selective, and checked per row otherwise. `$hasPrefix`
 and the full-text filter keep their `search` table probes. A `$in` list of

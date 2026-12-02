@@ -81,7 +81,7 @@ export async function performStitching(options: {
   entityRef: string;
   stitchTicket: string;
   stitchLeaseExpiresAt: StitchLeaseExpiresAt;
-  /** Whether to also write the search_documents row, see SearchDocuments */
+  /** Whether to also write the `search_documents` row, see `SearchDocuments` */
   writeSearchDocuments?: boolean;
 }): Promise<'changed' | 'unchanged' | 'abandoned'> {
   const { knex, logger, entityRef, stitchTicket, stitchLeaseExpiresAt } =

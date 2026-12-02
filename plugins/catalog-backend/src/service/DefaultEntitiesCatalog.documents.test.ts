@@ -99,14 +99,14 @@ function testEntities(): Entity[] {
       spec: { children: [] },
     });
   }
-  // A custom kind with several values for spec.type
+  // A custom kind with several values for `spec.type`
   entities.push({
     apiVersion: 'example.com/v1',
     kind: 'Custom',
     metadata: { uid: uid(++n), name: 'custom-multi', namespace: 'default' },
     spec: { type: ['a', 'b'] },
   });
-  // A spec.type too long to index
+  // A `spec.type` too long to index
   entities.push({
     apiVersion: 'backstage.io/v1alpha1',
     kind: 'Component',
@@ -387,7 +387,7 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
           ).resolves.toEqual({ ids: [], totalItems: 0 });
         }
         // Totals agree with the lists while it has no document, except for
-        // the set-based counts of $any and $not filters
+        // the set-based counts of `$any` and `$not` filters
         for (const filter of [undefined, { kind: formerKind }]) {
           for (const orderFields of orders) {
             const page = await walk(documents, {

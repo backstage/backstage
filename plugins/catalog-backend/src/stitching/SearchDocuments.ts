@@ -32,7 +32,7 @@ const READINESS_RECHECK_MS = 60_000;
 const IDLE_PASS_INTERVAL_MS = 10 * 60_000;
 
 /**
- * The search_documents table: whether queries may use it, and the background
+ * The `search_documents` table: whether queries may use it, and the background
  * task that fills it in. All of it only happens while
  * `catalog.experimental.documentQueries` is enabled, on PostgreSQL.
  *
@@ -90,7 +90,7 @@ export class SearchDocuments {
   }
 
   /**
-   * Whether queries should use the search_documents table right now.
+   * Whether queries should use the `search_documents` table right now.
    */
   async isActive(): Promise<boolean> {
     if (!this.#enabled) {

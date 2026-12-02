@@ -17,7 +17,7 @@
 // @ts-check
 
 /**
- * Adds the search_documents table on PostgreSQL: one row per published
+ * Adds the `search_documents` table on PostgreSQL: one row per published
  * entity, holding its search index as a single JSONB document plus a few
  * fixed columns, used by the experimental document query engine.
  *
@@ -39,11 +39,11 @@
  *   two-valued. `\x01` is never an indexed value.
  * - `doc_version` is the format version of the row, so that a new format
  *   is filled in by the same background task.
- * - `hash` is the final_entities hash the row was built from.
+ * - `hash` is the `final_entities` hash the row was built from.
  *
- * A trigger on final_entities deletes the document of an entity whenever its
+ * A trigger on `final_entities` deletes the document of an entity whenever its
  * hash changes to one that the document was not built from, or the entity is
- * no longer published. This holds for every writer of final_entities,
+ * no longer published. This holds for every writer of `final_entities`,
  * including an older version of the catalog during a rolling deployment or a
  * replica with the feature disabled, so a document never describes anything
  * but the published version of its entity. A stitch with the feature enabled
