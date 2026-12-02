@@ -206,6 +206,26 @@ AS $function$
 - `search_facets_covering_idx` (`key`, `original_value`, `entity_id`)
 - `search_key_value_entity_idx` (`key`, `value`, `entity_id`)
 
+## Table `search_documents`
+
+| Column        | Type                | Nullable | Max Length | Default    |
+| ------------- | ------------------- | -------- | ---------- | ---------- |
+| `doc`         | `jsonb`             | false    | -          | -          |
+| `doc_version` | `integer`           | false    | -          | -          |
+| `entity_id`   | `character varying` | false    | 255        | -          |
+| `hash`        | `character varying` | false    | 255        | -          |
+| `kind`        | `text`              | false    | -          | `''::text` |
+| `name`        | `text`              | false    | -          | `''::text` |
+| `namespace`   | `text`              | false    | -          | `''::text` |
+| `spec_type`   | `text`              | false    | -          | `''::text` |
+
+### Indices
+
+- `search_documents_doc_idx` (`doc`)
+- `search_documents_kind_type_name_idx` (`kind`, `spec_type`, `name`, `entity_id`)
+- `search_documents_name_idx` (`name`, `entity_id`)
+- `search_documents_pkey` (`entity_id`) unique primary
+
 ## Table `stitch_queue`
 
 | Column           | Type                       | Nullable | Max Length | Default |
