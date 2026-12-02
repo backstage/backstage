@@ -141,10 +141,14 @@ export function parseRepoArgs(
       `Arguments can't be passed to the package command from "${name}", remove "--" and everything after it`,
     );
   }
-  // The short form with the value attached, like -pfoo, is split up
-  const args = allArgs.flatMap(arg =>
-    /^-p./.test(arg) ? ['-p', arg.slice(2)] : [arg],
-  );
+  // The short form with the value attached, like -pfoo or -p=foo, is split up
+  const args = allArgs.flatMap(arg => {
+    if (!/^-p(=|.)/.test(arg)) {
+      return [arg];
+    }
+    const rest = arg.slice(2);
+    return ['-p', rest.startsWith('=') ? rest.slice(1) : rest];
+  });
 
   const { flags } = cli(
     {
@@ -228,9 +232,12 @@ export function parseRepoArgs(
       arg.startsWith('--concurrency=') ||
       arg.startsWith('--package=') ||
       arg.startsWith('--success-cache-dir=') ||
-      KNOWN_BOOLEAN_FLAGS.has(arg)
+      KNOWN_BOOLEAN_FLAGS.has(arg) ||
+      /^--(no-)?(verbose|success-cache|watch|include-dependents)=(true|false)$/.test(
+        arg,
+      )
     ) {
-      // consumed
+      // consumed, cleye handles an explicit boolean value
     } else if (targetFlagMatch && declaredFlagTypes.has(targetFlagMatch[1])) {
       // A flag declared by the target, consumed with its value if it takes one
       if (

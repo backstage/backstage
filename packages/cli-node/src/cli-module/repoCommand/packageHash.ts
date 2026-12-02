@@ -58,6 +58,7 @@ export function createPackageHasher(options: {
   target: {
     name: string;
     packageCommand: string[];
+    scriptName: string;
   };
   deps?: PackageHasherDeps;
 }) {
@@ -104,6 +105,7 @@ export function createPackageHasher(options: {
         process.version,
         target.name,
         target.packageCommand.join(' '),
+        target.scriptName,
         JSON.stringify([...item.scriptArgs, ...packageArgs]),
         lockfile.getDependencyTreeHash(name),
         await hashDir(item.pkg.dir),

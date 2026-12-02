@@ -99,11 +99,6 @@ async function loadRunner() {
  */
 export function createRunCommand(
   targets: Map<string, RegisteredRunTarget>,
-  /** Overrides the lazily loaded implementation, for testing */
-  runner?: (
-    options: CliRunTargetOptions & { name: string },
-    context: CliCommandContext,
-  ) => Promise<void>,
 ): CliCommand {
   return {
     path: ['repo', 'run'],
@@ -137,7 +132,7 @@ export function createRunCommand(
             .join(', ')}`,
         );
       }
-      const run = runner ?? (await loadRunner());
+      const run = await loadRunner();
       await run(
         { ...target.options, name },
         {

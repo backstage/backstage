@@ -15,6 +15,12 @@
  */
 
 import { createRunCommand, mergeRunTargets } from './runTargets';
+import { runRepoCommand } from './runRepoCommand';
+
+jest.mock('./runRepoCommand', () => ({
+  ...jest.requireActual('./runRepoCommand'),
+  runRepoCommand: jest.fn(),
+}));
 
 const options = {
   description: 'Run tests',
@@ -68,15 +74,15 @@ describe('createRunCommand', () => {
   ]);
   const info = { usage: 'cli repo run', name: 'repo run' };
 
-  const runRepoCommand = jest.fn();
+  const runRepoCommandMock = runRepoCommand as jest.Mock;
 
   beforeEach(() => {
-    runRepoCommand.mockReset();
+    runRepoCommandMock.mockReset();
     jest.spyOn(process.stdout, 'write').mockReturnValue(true);
   });
 
   it('lists targets, dispatches, and rejects unknown targets', async () => {
-    const command = createRunCommand(targets, runRepoCommand);
+    const command = createRunCommand(targets);
     const execute = command.execute as (c: any) => Promise<void>;
     expect(command.path).toEqual(['repo', 'run']);
 
@@ -84,10 +90,10 @@ describe('createRunCommand', () => {
     expect(process.stdout.write).toHaveBeenCalledWith(
       expect.stringContaining('test  Run tests'),
     );
-    expect(runRepoCommand).not.toHaveBeenCalled();
+    expect(runRepoCommandMock).not.toHaveBeenCalled();
 
     await execute({ args: ['test', '--since', 'main'], info });
-    expect(runRepoCommand).toHaveBeenCalledWith(
+    expect(runRepoCommandMock).toHaveBeenCalledWith(
       { ...options, name: 'test' },
       {
         args: ['--since', 'main'],

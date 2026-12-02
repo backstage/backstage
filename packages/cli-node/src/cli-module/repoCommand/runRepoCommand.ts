@@ -211,6 +211,9 @@ async function runPackages(
         target: {
           name: cacheSettings.targetName,
           packageCommand: options.packageCommand,
+          scriptName:
+            options.scriptName ??
+            options.packageCommand[options.packageCommand.length - 1],
         },
       })
     : undefined;
