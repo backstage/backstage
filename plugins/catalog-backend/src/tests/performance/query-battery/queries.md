@@ -1319,12 +1319,27 @@ select :i as i, (select count(*) from (
 
 When a leaf matches few entities, the query is run in two phases: the IDs of
 the matching entities from the GIN index, then a page of `id = any(:ids)`
-with the whole filter checked again per row.
+with the whole filter checked again per row. The first phase reads
+`search_documents` alone, in a materialized CTE with the limit outside of it:
+
+```sql
+with matching as materialized (
+  select sdoc.entity_id from search_documents sdoc where <filter>
+) select entity_id from matching limit 5001
+```
+
+If it finds more than 5,000 entities, the query is planned again in one phase.
 
 **Healthy plan**:
 
 - A selective containment condition as a `Bitmap Index Scan` on
   `search_documents_doc_idx`.
+- The first phase as a `Bitmap Heap Scan` on `search_documents`, never a
+  `Seq Scan` or a `Hash Join`. With the limit inside the query, or a join to
+  `final_entities`, the fixed estimate for `@>` conditions (several of them
+  joined by OR seem to match tens of thousands of rows) can make a
+  sequential scan that stops early, or a join of the whole table, look
+  cheaper, while it reads all of it for a result of a hundred rows.
 - A sorted page with a long list matched as a set, or with a filter known to
   match at most 5,000 entities, sorted after matching (`sdoc.name || ''`)
   rather than walking `search_documents_name_idx`.
