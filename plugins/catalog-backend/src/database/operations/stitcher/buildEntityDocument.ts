@@ -17,7 +17,7 @@
 import { DbSearchDocumentRow, DbSearchRow } from '../../tables';
 
 /**
- * The format version of search_documents rows. Bump it whenever the shape of
+ * The format version of `search_documents` rows. Bump it whenever the shape of
  * the document or the fixed columns changes; the background task then
  * rewrites every row in the new format, and reads wait until it has.
  */
@@ -27,7 +27,7 @@ export const SEARCH_DOCUMENT_VERSION = 1;
  * The value stored in a fixed column when it cannot answer for the key on its
  * own: the key is missing, its value is too long to index, or it has several
  * values. Queries then check the document for such rows. Never an indexed
- * value, since buildEntitySearch indexes values equal to it as null.
+ * value, since `buildEntitySearch` indexes values equal to it as null.
  */
 export const NO_VALUE = '\x01';
 
@@ -43,8 +43,8 @@ export const SEARCH_DOCUMENT_COLUMNS = {
 } as const;
 
 /**
- * Builds the search_documents row of an entity from its search rows, as
- * produced by buildEntitySearch. Both the stitcher and the background task
+ * Builds the `search_documents` row of an entity from its search rows, as
+ * produced by `buildEntitySearch`. Both the stitcher and the background task
  * use this, so a row is the same whichever of them wrote it.
  */
 export function buildEntityDocument(

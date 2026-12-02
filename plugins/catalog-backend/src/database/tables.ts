@@ -204,7 +204,7 @@ export type DbSearchRow = {
 };
 
 /**
- * A row of the search_documents table, PostgreSQL only. See the migration
+ * A row of the `search_documents` table, PostgreSQL only. See the migration
  * that creates it for the meaning of each column.
  */
 export type DbSearchDocumentRow = {

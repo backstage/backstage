@@ -736,7 +736,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
   }
 
   /**
-   * Applies a filter on final_entities, with the document query engine if it
+   * Applies a filter on `final_entities`, with the document query engine if it
    * is active.
    */
   private applyFilter<T extends Knex.QueryBuilder>(
