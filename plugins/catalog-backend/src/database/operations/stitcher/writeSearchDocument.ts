@@ -95,21 +95,36 @@ export async function backfillSearchDocuments(
   if (!hasSearchDocuments(knex) || rows.length === 0) {
     return;
   }
-  const values = rows.map(() => VALUES).join(', ');
-  const bindings = rows.flatMap(r =>
-    rowValues(r.entityId, r.hash, r.searchRows),
-  );
-  await knex.raw(
-    `insert into search_documents ${COLUMNS}
-     select v.* from (values ${values}) as v ${COLUMNS}
-     where exists (select 1 from final_entities fe
-                   where fe.entity_id = v.entity_id
-                     and fe.final_entity is not null
-                     and fe.hash = v.hash)
-     on conflict (entity_id) do update set ${UPDATE}
-     where search_documents.doc_version <= excluded.doc_version
-       and (search_documents.doc_version < excluded.doc_version
-            or search_documents.hash <> excluded.hash)`,
-    bindings,
-  );
+  await knex.transaction(async tx => {
+    // Lock the final_entities rows before checking their hashes, in the same
+    // order as the stitcher, which writes final_entities before the document
+    // in one transaction. While the locks are held no stitch can publish
+    // these entities, so a document is only written while its hash is the
+    // published one, and never replaces a document of a newer publication.
+    const locked: Array<{ entity_id: string; hash: string }> = await tx(
+      'final_entities',
+    )
+      .whereIn(
+        'entity_id',
+        rows.map(r => r.entityId),
+      )
+      .whereNotNull('final_entity')
+      .orderBy('entity_id')
+      .forShare()
+      .select('entity_id', 'hash');
+    const current = new Map(locked.map(r => [r.entity_id, r.hash]));
+    const writable = rows.filter(r => current.get(r.entityId) === r.hash);
+    if (writable.length === 0) {
+      return;
+    }
+    await tx.raw(
+      `insert into search_documents ${COLUMNS}
+       values ${writable.map(() => VALUES).join(', ')}
+       on conflict (entity_id) do update set ${UPDATE}
+       where search_documents.doc_version <= excluded.doc_version
+         and (search_documents.doc_version < excluded.doc_version
+              or search_documents.hash <> excluded.hash)`,
+      writable.flatMap(r => rowValues(r.entityId, r.hash, r.searchRows)),
+    );
+  });
 }
