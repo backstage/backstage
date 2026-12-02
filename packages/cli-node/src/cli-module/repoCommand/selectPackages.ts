@@ -41,6 +41,7 @@ export function selectPackages(options: {
     const scriptArgs = parseScriptArgs(
       pkg.packageJson.scripts?.[options.scriptName],
       options.packageCommand,
+      pkg.packageJson.name,
     );
     if (scriptArgs) {
       result.push({ pkg, scriptArgs });
@@ -130,7 +131,7 @@ export function filterByChanged(options: {
  */
 export function mapFilesToPackages(
   files: string[],
-  packages: SelectedPackage[],
+  packages: ReadonlyArray<{ pkg: BackstagePackage }>,
 ): Set<string> {
   const dirs = packages
     .map(({ pkg }) => ({ name: pkg.packageJson.name, dir: pkg.dir }))

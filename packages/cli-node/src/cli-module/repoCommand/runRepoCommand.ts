@@ -20,6 +20,7 @@ import { promisify } from 'node:util';
 import chokidar from 'chokidar';
 import { ExitCodeError, run, targetPaths } from '@backstage/cli-common';
 import { Lockfile, PackageGraph } from '../../monorepo';
+import type { BackstagePackage } from '../../monorepo';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
 import { InputError } from '@backstage/errors';
@@ -59,9 +60,126 @@ async function isGitIgnored(file: string): Promise<boolean> {
   }
 }
 
+/**
+ * A `--watch` session. The watcher is started before the initial run, so
+ * that edits made while it is running are queued and re-run afterwards.
+ */
+function createWatchSession(options: {
+  /** All packages, used to map changed files to their owning package */
+  packages: Array<{ pkg: BackstagePackage }>;
+  selected: SelectedPackage[];
+  graph: PackageGraph;
+  target: RunRepoOptions;
+  settings: RunSettings;
+  includeDependents: boolean;
+  interrupt: RunInterrupt;
+}) {
+  const {
+    packages,
+    selected,
+    graph,
+    target,
+    settings,
+    includeDependents,
+    interrupt,
+  } = options;
+  const pending = new Set<string>();
+  const gitIgnoreCache = new Map<string, Promise<boolean>>();
+  let timer: NodeJS.Timeout | undefined;
+  // True while a run is in flight, including the initial run
+  let running = true;
+
+  function scheduleFlush() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      flush().catch(error => {
+        process.stderr.write(
+          `Failed to re-run packages: ${error.stack ?? error}\n`,
+        );
+      });
+    }, DEBOUNCE_MS);
+  }
+
+  async function flush() {
+    timer = undefined;
+    if (running) {
+      return;
+    }
+    running = true;
+    try {
+      while (pending.size > 0) {
+        const changedNames = Array.from(pending);
+        pending.clear();
+        const toRun = filterByChanged({
+          selected,
+          graph,
+          changedNames,
+          includeDependents,
+        });
+        const failed = await runPackages(toRun, target, settings, interrupt);
+        if (failed.length > 0) {
+          interrupt.trackFailure();
+          reportFailures(failed);
+        }
+      }
+    } finally {
+      running = false;
+      if (pending.size > 0) {
+        scheduleFlush();
+      }
+    }
+  }
+
+  const watcher = chokidar.watch(
+    packages.map(({ pkg }) => pkg.dir),
+    {
+      ignored: IGNORED_WATCH_PATHS,
+      ignoreInitial: true,
+    },
+  );
+  watcher.on('all', (_event, file) => {
+    const owners = mapFilesToPackages([file], packages);
+    if (owners.size === 0) {
+      return;
+    }
+    let ignoredPromise = gitIgnoreCache.get(file);
+    if (!ignoredPromise) {
+      ignoredPromise = isGitIgnored(file);
+      gitIgnoreCache.set(file, ignoredPromise);
+    }
+    void ignoredPromise.then(ignored => {
+      if (ignored) {
+        return;
+      }
+      for (const name of owners) {
+        pending.add(name);
+      }
+      scheduleFlush();
+    });
+  });
+
+  return {
+    /** Marks the initial run as finished, flushing anything that was queued */
+    initialRunFinished() {
+      running = false;
+      if (pending.size > 0) {
+        scheduleFlush();
+      }
+    },
+    /** Never resolves, the watch runs until the process is interrupted */
+    done(): Promise<never> {
+      return new Promise<never>(() => {});
+    },
+  };
+}
+
 interface RunSettings {
   concurrency: number;
   verbose: boolean;
+  /** Values of the flags the target declared, to forward to the package command */
+  forwardArgs?: string[];
+  /** Names of packages skipped by the target's includePackage gate, with the reason */
+  preSkipped?: string[];
   successCache?: {
     cache: SuccessCache;
     lockfile: Lockfile;
@@ -96,7 +214,13 @@ async function runPackages(
         },
       })
     : undefined;
-  reporter.begin(selected.map(item => item.pkg.packageJson.name));
+  reporter.begin([
+    ...(settings.preSkipped ?? []),
+    ...selected.map(item => item.pkg.packageJson.name),
+  ]);
+  for (const name of settings.preSkipped ?? []) {
+    reporter.onSkipped(name, 'not enabled');
+  }
   const stopListening = interrupt.onInterrupt(() => reporter.interrupt());
 
   const runOne = async (item: SelectedPackage) => {
@@ -123,6 +247,7 @@ async function runPackages(
           packageCommand: options.packageCommand,
           selected: item,
           packageArgs: options.packageArgs,
+          forwardArgs: settings.forwardArgs,
         }),
         {
           cwd: item.pkg.dir,
@@ -137,7 +262,7 @@ async function runPackages(
       untrack = interrupt.track(child);
       await child.waitForExit();
     } catch (e) {
-      error = e;
+      error = e as Error;
       if (!interrupt.interrupted) {
         failed.push(name);
       }
@@ -154,7 +279,7 @@ async function runPackages(
       status = 'FAIL';
     }
     if (error && !interrupt.interrupted && !(error instanceof ExitCodeError)) {
-      reporter.message(`${name}: ${error.stack ?? error}`);
+      reporter.message(`${name}: ${error.message}`);
     }
     reporter.onFinish(name, status);
     untrack();
@@ -198,7 +323,7 @@ async function runPackages(
   return failed;
 }
 
-function reportFailures(failed: string[], verbose: boolean) {
+function reportFailures(failed: string[]) {
   if (failed.length > 0) {
     process.stdout.write(
       `\n${failed.length} package(s) failed:\n${failed
@@ -206,11 +331,6 @@ function reportFailures(failed: string[], verbose: boolean) {
         .map(name => `  ${name}\n`)
         .join('')}`,
     );
-    if (!verbose) {
-      process.stdout.write(
-        '\nRe-run with --verbose to see the output of each package.\n',
-      );
-    }
   }
 }
 
@@ -239,7 +359,7 @@ async function runRepoCommandInternal(
   context: CliCommandContext,
   interrupt: RunInterrupt,
 ): Promise<void> {
-  const flags = parseRepoArgs(context.args, context.info.usage);
+  const flags = parseRepoArgs(context.args, context.info.usage, options.flags);
   if (!Number.isInteger(flags.concurrency) || flags.concurrency < 1) {
     throw new InputError(
       `Invalid --concurrency value, expected a positive integer but got ${flags.concurrency}`,
@@ -272,16 +392,12 @@ async function runRepoCommandInternal(
         )}" matches ${unmatched.map(value => `"${value}"`).join(', ')}`,
       );
     }
-    // Dependents of named packages are only included when explicitly asked for
-    selected =
-      flags.includeDependents === true
-        ? filterByChanged({
-            selected,
-            graph,
-            changedNames: matched.map(({ pkg }) => pkg.packageJson.name),
-            includeDependents: true,
-          })
-        : matched;
+    selected = filterByChanged({
+      selected,
+      graph,
+      changedNames: matched.map(({ pkg }) => pkg.packageJson.name),
+      includeDependents,
+    });
   }
 
   if (flags.since) {
@@ -296,16 +412,39 @@ async function runRepoCommandInternal(
       includeDependents,
     });
     if (selected.length === 0) {
-      console.log(`No packages changed since ${flags.since}`);
+      process.stdout.write(`No packages changed since ${flags.since}\n`);
       return;
     }
   }
 
+  // The gate applies after all selection refinements, so that a package
+  // that is filtered out is reported as skipped, not as unmatched
+  let preSkipped: string[] | undefined;
+  if (options.includePackage) {
+    const included: SelectedPackage[] = [];
+    const skipped: string[] = [];
+    for (const item of selected) {
+      if (options.includePackage(item.pkg)) {
+        included.push(item);
+      } else {
+        skipped.push(item.pkg.packageJson.name);
+      }
+    }
+    selected = included;
+    preSkipped = skipped;
+  }
+
   if (selected.length === 0) {
-    console.log(
+    if (preSkipped?.length) {
+      process.stdout.write(
+        `No packages are enabled for "${scriptName}" (${preSkipped.length} skipped by the target's includePackage gate)\n`,
+      );
+      return;
+    }
+    process.stdout.write(
       `No packages have a "${scriptName}" script that runs "backstage-cli ${options.packageCommand.join(
         ' ',
-      )}"`,
+      )}"\n`,
     );
     return;
   }
@@ -313,6 +452,8 @@ async function runRepoCommandInternal(
   const settings: RunSettings = {
     concurrency: flags.concurrency,
     verbose: flags.verbose,
+    forwardArgs: flags.forwardArgs,
+    preSkipped,
     successCache: flags.successCache
       ? {
           cache: SuccessCache.create({
@@ -325,8 +466,24 @@ async function runRepoCommandInternal(
         }
       : undefined,
   };
+  // The watcher is set up before the initial run, so that edits made while
+  // it is running are queued and re-run afterwards
+  const watch = flags.watch
+    ? createWatchSession({
+        packages: packages.map(pkg => ({ pkg })),
+        selected,
+        graph,
+        target: options,
+        settings,
+        includeDependents,
+        interrupt,
+      })
+    : undefined;
   const failed = await runPackages(selected, options, settings, interrupt);
-  reportFailures(failed, flags.verbose);
+  if (failed.length > 0) {
+    interrupt.trackFailure();
+    reportFailures(failed);
+  }
 
   if (!flags.watch) {
     if (failed.length > 0) {
@@ -334,84 +491,6 @@ async function runRepoCommandInternal(
     }
     return;
   }
-
-  await watchPackages(
-    selected,
-    graph,
-    options,
-    flags,
-    settings,
-    includeDependents,
-    interrupt,
-  );
-}
-
-async function watchPackages(
-  selected: SelectedPackage[],
-  graph: PackageGraph,
-  options: RunRepoOptions,
-  flags: ReturnType<typeof parseRepoArgs>,
-  settings: RunSettings,
-  includeDependents: boolean,
-  interrupt: RunInterrupt,
-): Promise<never> {
-  const pending = new Set<string>();
-  let timer: NodeJS.Timeout | undefined;
-  let running = false;
-
-  const flush = async () => {
-    timer = undefined;
-    if (running) {
-      return; // re-triggered when the current run finishes
-    }
-    running = true;
-    try {
-      while (pending.size > 0) {
-        const changedNames = Array.from(pending);
-        pending.clear();
-        const toRun = filterByChanged({
-          selected,
-          graph,
-          changedNames,
-          includeDependents,
-        });
-        reportFailures(
-          await runPackages(toRun, options, settings, interrupt),
-          flags.verbose,
-        );
-      }
-    } finally {
-      running = false;
-    }
-  };
-
-  const watcher = chokidar.watch(
-    selected.map(({ pkg }) => pkg.dir),
-    {
-      ignored: IGNORED_WATCH_PATHS,
-      ignoreInitial: true,
-    },
-  );
-  watcher.on('all', (_event, file) => {
-    const names = mapFilesToPackages([file], selected);
-    if (names.size === 0 || Array.from(names).every(n => pending.has(n))) {
-      return;
-    }
-    isGitIgnored(file).then(ignored => {
-      if (ignored) {
-        return;
-      }
-      names.forEach(name => pending.add(name));
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        flush().catch(error => {
-          process.stderr.write(
-            `Failed to re-run packages: ${error.stack ?? error}\n`,
-          );
-        });
-      }, DEBOUNCE_MS);
-    });
-  });
-
-  return new Promise<never>(() => {});
+  watch!.initialRunFinished();
+  await watch!.done();
 }

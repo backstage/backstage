@@ -43,6 +43,8 @@ export interface RepoCommandFlags {
   verbose: boolean;
   successCache: boolean;
   successCacheDir?: string;
+  /** Values of the flags the target declared, formatted to forward to the package command */
+  forwardArgs: string[];
 }
 
 /**
@@ -51,9 +53,88 @@ export interface RepoCommandFlags {
  *
  * @internal
  */
+const RESERVED_FLAG_NAMES = new Set([
+  'since',
+  'package',
+  'includeDependents',
+  'concurrency',
+  'verbose',
+  'successCache',
+  'successCacheDir',
+  'watch',
+]);
+
+function kebabFlagName(key: string) {
+  return key.replace(/([A-Z])/g, part => `-${part.toLowerCase()}`);
+}
+
+/**
+ * Validates the flags of a run target, so that invalid targets fail when
+ * they are registered, not on the first run.
+ *
+ * @internal
+ */
+export function validateTargetFlags(
+  flags: Record<string, { type: unknown; description?: string }> | undefined,
+  targetName: string,
+  moduleName: string,
+) {
+  for (const [key, flag] of Object.entries(flags ?? {})) {
+    if (!/^[a-z][a-zA-Z0-9]*$/.test(key)) {
+      throw new InputError(
+        `Run target "${targetName}" from "${moduleName}" declares the flag "${key}", flag names must be camelCase identifiers`,
+      );
+    }
+    if (RESERVED_FLAG_NAMES.has(key)) {
+      throw new InputError(
+        `Run target "${targetName}" from "${moduleName}" declares the reserved flag "--${kebabFlagName(
+          key,
+        )}"`,
+      );
+    }
+    const validType =
+      flag?.type === String ||
+      flag?.type === Number ||
+      flag?.type === Boolean ||
+      (Array.isArray(flag?.type) &&
+        flag.type.length === 1 &&
+        (flag.type[0] === String || flag.type[0] === Number));
+    if (!validType) {
+      throw new InputError(
+        `Run target "${targetName}" from "${moduleName}" declares the flag "${key}" with an unsupported type, use String, Number, Boolean, or an array of String or Number`,
+      );
+    }
+  }
+}
+
+function formatForwardArgs(
+  flags: Record<string, { type: unknown }>,
+  values: Record<string, unknown>,
+): string[] {
+  const result = new Array<string>();
+  for (const key of Object.keys(flags)) {
+    const value = values[key];
+    if (value === undefined) {
+      continue;
+    }
+    const name = `--${kebabFlagName(key)}`;
+    if (typeof value === 'boolean') {
+      result.push(value ? name : `--no-${kebabFlagName(key)}`);
+    } else if (Array.isArray(value)) {
+      for (const item of value) {
+        result.push(name, String(item));
+      }
+    } else {
+      result.push(name, String(value));
+    }
+  }
+  return result;
+}
+
 export function parseRepoArgs(
   allArgs: string[],
   name: string,
+  targetFlags?: Record<string, { type: any; description?: string }>,
 ): RepoCommandFlags {
   if (allArgs.includes('--')) {
     throw new InputError(
@@ -70,6 +151,7 @@ export function parseRepoArgs(
       name,
       booleanFlagNegation: true,
       flags: {
+        ...(targetFlags as Record<string, any>),
         since: {
           type: String,
           description: 'Only include packages changed since the specified ref',
@@ -120,9 +202,19 @@ export function parseRepoArgs(
     [...args],
   );
 
+  const declaredFlagTypes = new Map<string, unknown>(
+    Object.entries(targetFlags ?? {}).map(([key, flag]) => [
+      kebabFlagName(key),
+      (flag as any)?.type,
+    ]),
+  );
+  const isBooleanTargetFlag = (kebab: string) =>
+    declaredFlagTypes.get(kebab) === Boolean;
+
   const selectors = new Array<string>();
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
+    const targetFlagMatch = /^--([a-z][a-zA-Z0-9-]*)(=|$)/.exec(arg);
     if (
       arg === '--since' ||
       arg === '--concurrency' ||
@@ -139,6 +231,20 @@ export function parseRepoArgs(
       KNOWN_BOOLEAN_FLAGS.has(arg)
     ) {
       // consumed
+    } else if (targetFlagMatch && declaredFlagTypes.has(targetFlagMatch[1])) {
+      // A flag declared by the target, consumed with its value if it takes one
+      if (
+        targetFlagMatch[2] === '' &&
+        !isBooleanTargetFlag(targetFlagMatch[1])
+      ) {
+        i += 1;
+      }
+    } else if (
+      arg.startsWith('--no-') &&
+      declaredFlagTypes.has(arg.slice('--no-'.length)) &&
+      isBooleanTargetFlag(arg.slice('--no-'.length))
+    ) {
+      // A negated boolean flag declared by the target
     } else if (arg.startsWith('-')) {
       throw new InputError(`Unknown option "${arg}" for "${name}"`);
     } else {
@@ -149,6 +255,10 @@ export function parseRepoArgs(
   return {
     since: flags.since || undefined,
     packages: [...flags.package, ...selectors],
+    forwardArgs: formatForwardArgs(
+      targetFlags ?? {},
+      flags as unknown as Record<string, unknown>,
+    ),
     includeDependents: flags.includeDependents,
     watch: flags.watch,
     concurrency: flags.concurrency,
@@ -167,6 +277,7 @@ export function parseRepoArgs(
 export function parseScriptArgs(
   script: string | undefined,
   packageCommand: string[],
+  packageName?: string,
 ): string[] | undefined {
   const prefix = `backstage-cli ${packageCommand.join(' ')}`;
   if (!script || !script.startsWith(prefix)) {
@@ -176,7 +287,14 @@ export function parseScriptArgs(
   if (rest && !/^\s/.test(rest)) {
     return undefined;
   }
-  return parseShellArgs(rest.trim()).filter(
-    (e): e is string => typeof e === 'string',
-  );
+  const tokens = parseShellArgs(rest.trim());
+  const unsupported = tokens.find(token => typeof token !== 'string');
+  if (unsupported) {
+    throw new InputError(
+      `Can't determine the arguments of "${script}" in package "${
+        packageName ?? 'unknown'
+      }", remove the shell syntax "${String(unsupported)}" from the script`,
+    );
+  }
+  return tokens as string[];
 }

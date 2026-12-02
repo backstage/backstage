@@ -27,6 +27,8 @@ export function buildInvocation(options: {
   packageCommand: string[];
   selected: SelectedPackage;
   packageArgs?: string[];
+  /** Values of the flags the target declared, from the command line */
+  forwardArgs?: string[];
 }): string[] {
   return [
     options.execPath,
@@ -34,5 +36,6 @@ export function buildInvocation(options: {
     ...options.packageCommand,
     ...options.selected.scriptArgs,
     ...(options.packageArgs ?? []),
+    ...(options.forwardArgs ?? []),
   ];
 }

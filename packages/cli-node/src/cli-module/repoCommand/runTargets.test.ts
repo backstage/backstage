@@ -44,6 +44,22 @@ describe('mergeRunTargets', () => {
       'Conflicting run target "test" registered by "@a/one" and "@a/two" with different options',
     );
   });
+
+  it('ignores cosmetic differences when detecting conflicts', () => {
+    const merged = mergeRunTargets([
+      { name: 'test', options, moduleName: '@a/one' },
+      {
+        name: 'test',
+        options: {
+          ...options,
+          description: 'A differently worded description',
+          scriptName: undefined,
+        },
+        moduleName: '@a/two',
+      },
+    ]);
+    expect(Array.from(merged.keys())).toEqual(['test']);
+  });
 });
 
 describe('createRunCommand', () => {

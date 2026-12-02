@@ -30,8 +30,8 @@ export interface RunReporter {
   onStart(name: string): void;
   onOutput(name: string, data: Buffer): void;
   onFinish(name: string, status: PackageStatus): void;
-  /** Called instead of onStart and onFinish for a package that is skipped because it is unchanged */
-  onSkipped(name: string): void;
+  /** Called instead of onStart and onFinish for a package that is skipped. The reason defaults to "unchanged". */
+  onSkipped(name: string, reason?: string): void;
   /** Prints a message that must always be visible */
   message(text: string): void;
   /** Called when the run is interrupted, shows running packages as interrupted */
@@ -42,6 +42,38 @@ export interface RunReporter {
 
 const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const SPINNER_INTERVAL_MS = 80;
+/** How many lines of a package's output are kept to print when it fails */
+const MAX_TAIL_LINES = 50;
+
+/**
+ * Keeps the last lines of a package's output, so that the output of a
+ * failing package can be shown without running with `--verbose`.
+ */
+class OutputTail {
+  #partial = '';
+  readonly #lines = new Array<string>();
+
+  push(data: Buffer) {
+    const text = this.#partial + data.toString();
+    const lines = text.split(/\r?\n/);
+    this.#partial = lines.pop() ?? '';
+    this.#lines.push(...lines);
+    if (this.#lines.length > MAX_TAIL_LINES) {
+      this.#lines.splice(0, this.#lines.length - MAX_TAIL_LINES);
+    }
+  }
+
+  /** Returns the buffered lines and clears the buffer */
+  drain(): string[] {
+    const lines = [...this.#lines];
+    if (this.#partial) {
+      lines.push(this.#partial);
+    }
+    this.#partial = '';
+    this.#lines.length = 0;
+    return lines;
+  }
+}
 
 function statusLabel(status: PackageStatus): string {
   switch (status) {
@@ -91,8 +123,8 @@ class VerboseReporter implements RunReporter {
     this.write(`[${name}] ${statusLabel(status)}\n`);
   }
 
-  onSkipped(name: string) {
-    this.write(`[${name}] ${statusLabel('SKIPPED')} (unchanged)\n`);
+  onSkipped(name: string, reason = 'unchanged') {
+    this.write(`[${name}] ${statusLabel('SKIPPED')} (${reason})\n`);
   }
 
   message(text: string) {
@@ -108,11 +140,28 @@ class VerboseReporter implements RunReporter {
   end() {}
 }
 
+/** Prints the buffered tail of a failing package's output */
+function drainTail(
+  write: (text: string) => void,
+  name: string,
+  tail: OutputTail | undefined,
+) {
+  const lines = tail?.drain() ?? [];
+  if (lines.length === 0) {
+    return;
+  }
+  write(`[${name}] last output:\n`);
+  for (const line of lines) {
+    write(`[${name}] ${line}\n`);
+  }
+}
+
 /** Prints one line for each finished package, used when not on a terminal. */
 class LineReporter implements RunReporter {
   #total = 0;
   #done = 0;
   readonly #running = new Set<string>();
+  readonly #tails = new Map<string, OutputTail>();
 
   constructor(private readonly write: (text: string) => void) {}
 
@@ -125,20 +174,31 @@ class LineReporter implements RunReporter {
     this.#running.add(name);
   }
 
-  onOutput() {}
+  onOutput(name: string, data: Buffer) {
+    let tail = this.#tails.get(name);
+    if (!tail) {
+      tail = new OutputTail();
+      this.#tails.set(name, tail);
+    }
+    tail.push(data);
+  }
 
   onFinish(name: string, status: PackageStatus) {
     this.#running.delete(name);
     this.#done += 1;
+    if (status === 'FAIL') {
+      drainTail(this.write, name, this.#tails.get(name));
+    }
+    this.#tails.delete(name);
     this.write(
       `${statusLabel(status)} ${name} (${this.#done}/${this.#total})\n`,
     );
   }
 
-  onSkipped(name: string) {
+  onSkipped(name: string, reason = 'unchanged') {
     this.#done += 1;
     this.write(
-      `${statusLabel('SKIPPED')} ${name} (unchanged) (${this.#done}/${
+      `${statusLabel('SKIPPED')} ${name} (${reason}) (${this.#done}/${
         this.#total
       })\n`,
     );
@@ -164,6 +224,7 @@ class LineReporter implements RunReporter {
  */
 class LiveReporter implements RunReporter {
   readonly #running = new Set<string>();
+  readonly #tails = new Map<string, OutputTail>();
   #queued = 0;
   #passed = 0;
   #skipped = 0;
@@ -195,13 +256,23 @@ class LiveReporter implements RunReporter {
     this.#draw();
   }
 
-  onOutput() {}
+  onOutput(name: string, data: Buffer) {
+    let tail = this.#tails.get(name);
+    if (!tail) {
+      tail = new OutputTail();
+      this.#tails.set(name, tail);
+    }
+    tail.push(data);
+  }
 
   onSkipped() {
     this.#queued -= 1;
     this.#skipped += 1;
     this.#draw();
   }
+
+  // The reason is not shown on the terminal view, skipped packages are
+  // counted together and listed by the other reporters
 
   onFinish(name: string, status: PackageStatus) {
     this.#running.delete(name);
@@ -212,9 +283,11 @@ class LiveReporter implements RunReporter {
     }
     if (status === 'FAIL') {
       this.#failed += 1;
+      drainTail(this.write, name, this.#tails.get(name));
     } else {
       this.#interrupted += 1;
     }
+    this.#tails.delete(name);
     this.#print(`${statusLabel(status)} ${name}\n`);
   }
 

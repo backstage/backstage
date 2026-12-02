@@ -108,6 +108,36 @@ export interface CliCommand {
 }
 
 /**
+ * A flag that a run target declares and forwards to the package command.
+ *
+ * The flag is accepted by `repo run <name>` and the value is passed on to
+ * the package command, after the command's own arguments. This makes it
+ * possible to expose ad-hoc options, such as a build mode or a test filter,
+ * without putting them in each package's script.
+ *
+ * The flag is named after its key on the command line, in kebab-case, so the
+ * key `maxWarnings` is accepted as `--max-warnings`. Array flags can be
+ * repeated.
+ *
+ * @public
+ */
+export interface CliRunTargetFlag {
+  /**
+   * The value type of the flag, either `String`, `Number`, `Boolean`, or an
+   * array of `String` or `Number` for a flag that can be repeated.
+   */
+  type:
+    | StringConstructor
+    | NumberConstructor
+    | BooleanConstructor
+    | Array<StringConstructor | NumberConstructor>;
+  /**
+   * A short description of the flag, shown in the help output of the target.
+   */
+  description?: string;
+}
+
+/**
  * Options for registering a run target with `addRunTarget`.
  *
  * A run target is invoked as `backstage-cli repo run <name>`. It runs the
@@ -142,6 +172,23 @@ export interface CliRunTargetOptions {
    * `['--no-watch']`.
    */
   packageArgs?: string[];
+  /**
+   * Flags that the target declares and forwards to the package command, for
+   * example `{ mode: { type: String } }` to accept `repo run <name> --mode`.
+   * The value passed to the flag is forwarded to every package command. The
+   * forwarded values are appended after `packageArgs`.
+   */
+  flags?: Record<string, CliRunTargetFlag>;
+  /**
+   * An optional gate that decides whether the target applies to a package.
+   * Packages for which this returns `false` are skipped. This makes it
+   * possible to run a command only in packages that are configured for it,
+   * for example packages that have a build tool's configuration file.
+   */
+  includePackage?: (pkg: {
+    dir: string;
+    packageJson: { name: string };
+  }) => boolean;
   /**
    * Whether `--since` also includes the local dependents of changed packages.
    * Users can override this with `--include-dependents` or

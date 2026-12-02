@@ -146,6 +146,8 @@ describe('repo command helpers', () => {
       concurrency: 3,
       verbose: true,
       successCache: false,
+      successCacheDir: undefined,
+      forwardArgs: [],
       packages: ['cli-node'],
     });
     expect(parseRepoArgs(['--since=x', 'src/'], 'repo test')).toMatchObject({

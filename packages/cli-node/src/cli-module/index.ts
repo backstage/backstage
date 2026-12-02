@@ -21,5 +21,6 @@ export type {
   CliCommand,
   CliCommandContext,
   CliModule,
+  CliRunTargetFlag,
   CliRunTargetOptions,
 } from './types';

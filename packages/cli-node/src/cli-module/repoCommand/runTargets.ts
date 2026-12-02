@@ -31,6 +31,22 @@ export interface RegisteredRunTarget {
 }
 
 /**
+ * Reduces target options to what identifies the behavior, so that modules
+ * can register the same target with only cosmetic differences, such as a
+ * different description, without raising a conflict.
+ */
+function canonicalOptions(options: CliRunTargetOptions) {
+  const canonical: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(options)) {
+    if (key === 'description' || value === undefined) {
+      continue;
+    }
+    canonical[key] = value;
+  }
+  return canonical;
+}
+
+/**
  * Merges the run targets of all modules. A target name may be registered by
  * several modules only if the options are identical.
  *
@@ -44,8 +60,13 @@ export function mergeRunTargets(
     const existing = merged.get(target.name);
     if (!existing) {
       merged.set(target.name, target);
-    } else if (!isDeepStrictEqual(existing.options, target.options)) {
-      throw new Error(
+    } else if (
+      !isDeepStrictEqual(
+        canonicalOptions(existing.options),
+        canonicalOptions(target.options),
+      )
+    ) {
+      throw new InputError(
         `Conflicting run target "${target.name}" registered by "${existing.moduleName}" and "${target.moduleName}" with different options`,
       );
     }
@@ -92,7 +113,7 @@ export function createRunCommand(
       if (!name || name === '--help' || name === '-h') {
         process.stdout.write(
           [
-            `${context.info.usage} <target> [options]`,
+            `Usage: ${context.info.usage} <target> [options]`,
             '',
             'Run a package command in every package of the repository.',
             '',

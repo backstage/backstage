@@ -22,7 +22,7 @@ import type { Lockfile, PackageGraph } from '../../monorepo';
 import type { SelectedPackage } from './selectPackages';
 
 /** Bump when the way hashes are calculated changes */
-const IMPLEMENTATION_VERSION = 'v1';
+const IMPLEMENTATION_VERSION = 'v2';
 
 /** @internal */
 export interface PackageHasherDeps {
@@ -72,18 +72,20 @@ export function createPackageHasher(options: {
         const files = (await deps.listFiles(dir)).sort();
         const hash = crypto.createHash('sha1');
         for (const file of files) {
-          let content: Buffer;
+          let content: Buffer | undefined;
           try {
             content = await deps.readFile(path.resolve(dir, file));
           } catch (error) {
-            // Tracked files that have been deleted are not part of the contents
-            if (error.code === 'ENOENT') {
+            // Tracked files that have been deleted still affect the result,
+            // so they are hashed by name instead of by contents
+            if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+              hash.update(`${file}\0deleted\0`);
               continue;
             }
             throw error;
           }
           hash.update(`${file}\0`);
-          hash.update(content);
+          hash.update(content!);
           hash.update('\0');
         }
         return hash.digest('hex');
