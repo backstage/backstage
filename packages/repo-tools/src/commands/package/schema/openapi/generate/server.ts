@@ -27,7 +27,7 @@ import {
   OUTPUT_PATH,
   TS_SCHEMA_PATH,
 } from '../../../../../lib/openapi/constants';
-import { deduplicateImports } from '../../../../../lib/openapi/dedupe-imports';
+import { organizeImportsInDirectory } from '../../../../../lib/openapi/organize-imports';
 import { targetPaths } from '@backstage/cli-common';
 import {
   getOpenApiGeneratorKey,
@@ -129,13 +129,8 @@ async function generate(
     },
   );
 
-  // Deduplicate imports in generated files
-  const generatedFiles = await fs.readdir(resolvedOutputDirectory);
-  for (const file of generatedFiles) {
-    if (file.endsWith('.ts')) {
-      deduplicateImports(resolve(resolvedOutputDirectory, file));
-    }
-  }
+  // Merge duplicate imports and remove unused ones in generated files
+  organizeImportsInDirectory(resolvedOutputDirectory);
 
   await exec(
     `yarn backstage-cli package lint --fix ${resolvedOutputDirectory}`,
