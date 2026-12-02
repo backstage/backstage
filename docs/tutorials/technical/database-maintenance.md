@@ -1,18 +1,19 @@
 ---
-id: maintenance
+id: database-maintenance
 title: Database maintenance
-description: Back up, restore, upgrade, and tune the PostgreSQL database behind a Backstage instance
+description: Frequently asked questions about backing up, restoring, upgrading, and tuning the PostgreSQL database behind a Backstage instance
 ---
 
 Audience: Admins
 
-This page covers the recurring database tasks that come with running Backstage:
-taking backups, restoring them, upgrading, and tuning connections. The commands
-assume PostgreSQL, which is the
-[recommended database](./index.md#choose-a-database-system) for a deployment.
+This FAQ answers common questions about the recurring database tasks that come
+with running Backstage: taking backups, restoring them, upgrading, and tuning
+connections. The commands assume PostgreSQL, which is the
+[recommended database](../../getting-started/config/database.md#choose-a-database-system)
+for a deployment.
 
-The examples use these environment variables, matching the ones in
-[Database](../getting-started/config/database.md):
+The examples use these environment variables, matching the ones in the
+[database setup guide](../../getting-started/config/database.md):
 
 ```shell
 export POSTGRES_HOST=127.0.0.1
@@ -26,7 +27,7 @@ one-off command, use a
 [password file](https://www.postgresql.org/docs/current/libpq-pgpass.html)
 instead, so the password does not end up in your shell history.
 
-## Find the databases Backstage created
+## How do I find the databases Backstage created?
 
 Backstage spreads its data over one database per plugin, so the first step in
 most of these tasks is listing them. The default names begin with
@@ -60,16 +61,16 @@ psql -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" \
   "SELECT schema_name FROM information_schema.schemata ORDER BY schema_name;"
 ```
 
-## Back up
+## What should I back up?
 
 Which databases you need depends on what you are protecting against.
-[What the database holds](./index.md#what-the-database-holds) lists the contents
+[What the database holds](../../getting-started/config/database.md#what-the-database-holds) lists the contents
 of each one and whether Backstage can rebuild it. The catalog shows why a backup
 is worth taking even when much of the data is reproducible. Entity providers
 re-ingest the entities they own, but a location that someone registered through
 the UI exists only in the database.
 
-### Dump each plugin database
+## How do I back up each plugin database?
 
 Writing one archive per database keeps the dumps independent, so you can restore
 a single plugin without touching the others:
@@ -85,7 +86,7 @@ done
 The custom format is compressed, and lets `pg_restore` filter and reorder the
 contents during a restore.
 
-### Dump the whole server
+## How do I back up the whole PostgreSQL server?
 
 If Backstage has the server to itself, `pg_dumpall` captures every database in a
 single file, along with the roles that own them:
@@ -107,7 +108,7 @@ your provider.
 
 :::
 
-## Restore
+## How do I restore a database backup?
 
 Restoring replaces live data, so stop every Backstage backend instance first.
 A running backend writes to these databases continuously, and applies migrations
@@ -151,7 +152,7 @@ psql -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" \
   -d postgres -f backstage-cluster.sql
 ```
 
-## Upgrade Backstage
+## How do I upgrade Backstage?
 
 Plugins apply their pending migrations when the backend starts, so a Backstage
 upgrade needs no separate migration step. The database work is in making sure
@@ -172,10 +173,10 @@ running code does not know about:
 Backend failed to start up Error: The migration directory is corrupt, the following files are missing: 20230428155633_sessions.js
 ```
 
-[Manual Rollback using Knex](../tutorials/manual-knex-rollback.md) covers the
+[Manual Rollback using Knex](../manual-knex-rollback.md) covers the
 commands for inspecting and rolling back a plugin's migrations.
 
-### Apply migrations as a separate step
+## Can I apply migrations as a separate step?
 
 Set `skipMigrations` to stop plugins from migrating at startup, either for
 everything or for one plugin:
@@ -196,7 +197,7 @@ runtime. Apply the migrations yourself with the Knex CLI before the backend
 starts. The commands take the same shape as the rollback ones, using
 `migrate:latest` in place of `migrate:down`.
 
-## Upgrade PostgreSQL
+## How do I upgrade PostgreSQL?
 
 Backstage connects to whichever server its connection configuration names, and
 does not need to know the server version. A PostgreSQL upgrade is therefore a
@@ -209,7 +210,7 @@ Two things to keep in mind:
 
 - Stay inside the supported range. The project supports the five most recent
   major versions, listed under
-  [PostgreSQL Releases](../overview/versioning-policy.md#postgresql-releases).
+  [PostgreSQL Releases](../../overview/versioning-policy.md#postgresql-releases).
 - Stop the backend instances for the duration, or expect connection errors while
   the server restarts.
 
@@ -217,7 +218,7 @@ To move to a different server rather than upgrade in place, dump from the old
 one, restore into the new one as described above, and then update
 `backend.database.connection`.
 
-## Tune connections
+## How do I tune database connections?
 
 Each plugin gets its own connection pool. Backstage sets the pool minimum to 0
 and otherwise uses the Knex defaults, which allow up to 10 connections per pool.
@@ -262,7 +263,7 @@ backend:
 ## Common issues
 
 <details>
-  <summary>`permission denied to create database`</summary>
+  <summary>Why do I see `permission denied to create database`?</summary>
 
 Backstage creates any database it cannot find when it starts, which requires a
 user with `CREATEDB`. The check that precedes it reads `pg_database`, so the
@@ -282,36 +283,36 @@ backend:
     ensureExists: false
 ```
 
-See [Configuring Plugin Databases](../tutorials/configuring-plugin-databases.md#privileges)
+See [Configuring Plugin Databases](../configuring-plugin-databases.md#privileges)
 for the full set of privileges.
 
 </details>
 
 <details>
-  <summary>`sorry, too many clients already`</summary>
+  <summary>Why do I see `sorry, too many clients already`?</summary>
 
 The combined connection pools exceed the server's `max_connections`. See
-[Tune connections](#tune-connections) for the arithmetic and the options.
+[Tune connections](#how-do-i-tune-database-connections) for the arithmetic and the options.
 
 </details>
 
 <details>
-  <summary>The portal is up but empty after a restore or migration</summary>
+  <summary>Why is the portal up but empty after a restore or migration?</summary>
 
 Backstage creates any database it cannot find and migrates it, so a connection
 pointed at the wrong host or database name produces a working portal with no
 data. Check the `backend.database.connection` values the instance actually
 loaded, then confirm the databases you restored are the ones it opened by
 listing them as described in
-[Find the databases Backstage created](#find-the-databases-backstage-created).
+[Find the databases Backstage created](#how-do-i-find-the-databases-backstage-created).
 
 </details>
 
 ## Further reading
 
-- [Database](./index.md) explains how Backstage uses a database and which
-  systems you can choose.
-- [Configuring Plugin Databases](../tutorials/configuring-plugin-databases.md)
+- [Database](../../getting-started/config/database.md) explains how Backstage
+  uses a database and which systems you can choose.
+- [Configuring Plugin Databases](../configuring-plugin-databases.md)
   covers per-plugin clients, connections, and database names.
 - [PostgreSQL backup and restore](https://www.postgresql.org/docs/current/backup.html)
   documents `pg_dump`, `pg_restore`, and continuous archiving in full.

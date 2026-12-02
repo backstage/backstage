@@ -128,6 +128,6 @@ Enabling `schemaPrefix` on an existing deployment creates new prefixed schemas a
 
 If you want to read more about the database configuration, here are some helpful links:
 
-- [Database](../database/index.md) for how Backstage uses a database and which database systems you can choose from.
-- [Database maintenance](../database/maintenance.md) for backups, restores, upgrades, and connection tuning.
+- [Database](../getting-started/config/database.md) for how Backstage uses a database and which database systems you can choose from.
+- [Database maintenance](./technical/database-maintenance.md) for backups, restores, upgrades, and connection tuning.
 - [Configuring Plugin Databases](./configuring-plugin-databases.md) for per-plugin clients, connections, and database names.

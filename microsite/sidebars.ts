@@ -483,14 +483,6 @@ export default {
     ),
     sidebarElementWithIndex(
       {
-        label: 'Database',
-        description:
-          'Choose, set up, and maintain the database that backs a Backstage instance.',
-      },
-      ['database/index', 'database/maintenance'],
-    ),
-    sidebarElementWithIndex(
-      {
         label: 'Framework',
         description: 'Core framework concepts and architecture.',
       },
@@ -748,6 +740,7 @@ export default {
           },
           [
             'tutorials/configuring-plugin-databases',
+            'tutorials/technical/database-maintenance',
             'tutorials/manual-knex-rollback',
             'tutorials/switching-sqlite-postgres',
             'tutorials/using-backstage-proxy-within-plugin',
