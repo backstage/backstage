@@ -224,7 +224,7 @@ The `values.railsArguments` object supports the following options. Each one is o
 | `template`           | `string`  | Path to an application template. It can be a file system path or a URL.                                                                     |
 | `webpacker`          | `string`  | Preconfigure Webpack with a framework: `react`, `vue`, `angular`, `elm` or `stimulus`.                                                      |
 | `database`           | `string`  | Preconfigure the database: `mysql`, `postgresql`, `sqlite3`, `oracle`, `sqlserver`, `jdbcmysql`, `jdbcsqlite3`, `jdbcpostgresql` or `jdbc`. |
-| `railsVersion`       | `string`  | Point the Gemfile to a specific Rails version: `dev`, `edge`, `master` or `fromImage`.                                                      |
+| `railsVersion`       | `string`  | Point the `Gemfile` to a specific Rails version: `dev`, `edge`, `master` or `fromImage`.                                                    |
 
 The action has no outputs. The generated application is written to the workspace so that later steps, such as `publish:github`, can use it.
 
