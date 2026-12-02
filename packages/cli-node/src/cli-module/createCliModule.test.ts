@@ -132,4 +132,30 @@ describe('createCliModule', () => {
       register({ 'max-warnings': { type: Number } }),
     ).rejects.toThrow('camelCase identifiers');
   });
+
+  it('validates the worker budget of a run target', async () => {
+    const register = (workerArgs: unknown) =>
+      OpaqueCliModule.toInternal(
+        createCliModule({
+          packageJson: { name: '@example/repo' },
+          init: async reg =>
+            reg.addRunTarget('test', {
+              description: 'Test',
+              packageCommand: ['package', 'test'],
+              workerArgs: workerArgs as never,
+            }),
+        }),
+      ).runTargets;
+
+    const args = (n: number) => [`--maxWorkers=${n}`];
+    await expect(
+      register({ flag: '--maxWorkers', args }),
+    ).resolves.toHaveLength(1);
+    await expect(register({ flag: 'maxWorkers', args })).rejects.toThrow(
+      'declares invalid workerArgs',
+    );
+    await expect(
+      register({ flag: '--maxWorkers', args: '--maxWorkers=1' }),
+    ).rejects.toThrow('declares invalid workerArgs');
+  });
 });

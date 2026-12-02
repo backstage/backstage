@@ -120,6 +120,15 @@ export function createCliModule(options: {
       );
     }
     validateTargetFlags(runTarget.flags, name, options.packageJson.name);
+    if (
+      runTarget.workerArgs &&
+      (!/^--[a-zA-Z][a-zA-Z0-9-]*$/.test(runTarget.workerArgs.flag) ||
+        typeof runTarget.workerArgs.args !== 'function')
+    ) {
+      throw new InputError(
+        `Run target "${name}" from "${options.packageJson.name}" declares invalid workerArgs, expected a "--flag" name and an args function`,
+      );
+    }
     if (runTargets.some(target => target.name === name)) {
       throw new InputError(
         `Run target "${name}" is registered more than once by "${options.packageJson.name}"`,

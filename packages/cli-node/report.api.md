@@ -167,6 +167,10 @@ export interface CliRunTargetOptions {
   packageArgs?: string[];
   packageCommand: string[];
   scriptName?: string;
+  workerArgs?: {
+    flag: string;
+    args: (workers: number) => string[];
+  };
 }
 
 // @public

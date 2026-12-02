@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -137,6 +138,10 @@ function createWatchSession(options: {
       ignoreInitial: true,
     },
   );
+  const ready = new Promise<void>((resolve, reject) => {
+    watcher.once('ready', () => resolve());
+    watcher.once('error', reject);
+  });
   watcher.on('all', (_event, file) => {
     const owner = matchers.find(
       ({ dir }) => file === dir || file.startsWith(dir + path.sep),
@@ -159,6 +164,8 @@ function createWatchSession(options: {
   });
 
   return {
+    /** Resolves once the watcher has finished its initial scan */
+    ready,
     /** Marks the initial run as finished, flushing anything that was queued */
     initialRunFinished() {
       running = false;
@@ -178,6 +185,8 @@ interface RunSettings {
   verbose: boolean;
   /** Values of the flags the target declared, to forward to the package command */
   forwardArgs?: string[];
+  /** The number of workers that each package command may use */
+  workers: number;
   /** Names of packages skipped by the target's includePackage gate, with the reason */
   preSkipped?: string[];
   successCache?: {
@@ -186,6 +195,32 @@ interface RunSettings {
     graph: PackageGraph;
     targetName: string;
   };
+}
+
+/** Treats `--maxWorkers` and `--max-workers` as the same flag */
+function normalizeFlag(flag: string) {
+  return flag.replace(/-/g, '').toLowerCase();
+}
+
+/**
+ * The arguments that give a package its share of the CPU budget, unless the
+ * flag has been set by the target, the package script or the user.
+ */
+function workerArgs(
+  options: CliRunTargetOptions,
+  item: SelectedPackage,
+  settings: RunSettings,
+): string[] {
+  const { workerArgs: spec } = options;
+  if (!spec) {
+    return [];
+  }
+  const alreadySet = [
+    ...item.scriptArgs,
+    ...(options.packageArgs ?? []),
+    ...(settings.forwardArgs ?? []),
+  ].some(arg => normalizeFlag(arg.split('=')[0]) === normalizeFlag(spec.flag));
+  return alreadySet ? [] : spec.args(settings.workers);
 }
 
 async function runPackages(
@@ -251,6 +286,7 @@ async function runPackages(
           ...item.scriptArgs,
           ...(options.packageArgs ?? []),
           ...(settings.forwardArgs ?? []),
+          ...workerArgs(options, item, settings),
         ],
         {
           cwd: item.pkg.dir,
@@ -273,8 +309,9 @@ async function runPackages(
     if (!started) {
       reporter.onStart(name);
     }
-    // A child that was killed by a signal resolves as a success, so the
-    // result is not trustworthy once an interrupt has been received.
+    // A child that was killed by a signal rejects with a SignalError, which
+    // is a failure. Once an interrupt has been received the result is not
+    // meaningful either way, so it is reported as interrupted.
     let status: PackageStatus = 'PASS';
     if (interrupt.interrupted) {
       status = 'INTERRUPTED';
@@ -452,8 +489,11 @@ async function runRepoCommandInternal(
     return;
   }
 
+  // Packages run side by side, so each one only gets its share of the CPUs
+  const effectiveConcurrency = Math.min(flags.concurrency, selected.length);
   const settings: RunSettings = {
     concurrency: flags.concurrency,
+    workers: Math.max(1, Math.floor(os.cpus().length / effectiveConcurrency)),
     verbose: flags.verbose,
     forwardArgs: flags.forwardArgs,
     preSkipped,
@@ -482,6 +522,8 @@ async function runRepoCommandInternal(
         interrupt,
       })
     : undefined;
+  // Edits made before the watcher has scanned the packages would be missed
+  await watch?.ready;
   const failed = await runPackages(selected, options, settings, interrupt);
   if (failed.length > 0) {
     interrupt.trackFailure();

@@ -67,8 +67,12 @@ target of `repo run`. Only packages that have `backstage-cli package test` in
 their `test` script are included, and any further arguments in that script are
 passed on.
 
-At most 8 packages run at the same time, which you can change with
-`--concurrency`. In a terminal the command shows a live view with the number of
+By default, half as many packages as there are CPU cores run at the same time. You can
+change this with `--concurrency` or the `BACKSTAGE_CLI_CONCURRENCY` environment
+variable. Each package gets its share of the CPU cores for Jest workers, calculated as
+the CPU count divided by the number of packages that run at the same time, so
+the machine is not oversubscribed. A `--maxWorkers` option in the `test` script
+of a package takes precedence. In a terminal the command shows a live view with the number of
 passed, failed, running and queued packages, and the packages that are running.
 Failed packages are listed as they finish, together with the last lines of their
 output, so a failure in CI shows what went wrong without `--verbose`. Without a
@@ -121,7 +125,7 @@ Options:
   --watch                  Re-run packages when their files change
   --success-cache          Skip packages that passed before and have not changed since
   --success-cache-dir <path>  Set the success cache location (default: node_modules/.cache/backstage-cli)
-  --concurrency <n>        Maximum number of packages to run at the same time (default: 8)
+  --concurrency <n>        Maximum number of packages to run at the same time (default: half the CPU count)
   --verbose                Stream the output of each package instead of a progress view
   -h, --help               display help for command
 ```

@@ -745,6 +745,19 @@ describe('runCli', () => {
       'Conflicting run target "test" registered by "@example/one" and "@example/two"',
     );
 
+    await expect(
+      runCli({
+        modules: [
+          module('@example/one', {
+            ...target,
+            workerArgs: { flag: '--maxWorkers', args: () => [] },
+          }),
+          module('@example/two'),
+        ],
+        name: 'example-cli',
+      }),
+    ).rejects.toThrow('Conflicting run target "test"');
+
     writes.length = 0;
     process.argv = ['node', 'cli', 'repo'];
     await runCli({

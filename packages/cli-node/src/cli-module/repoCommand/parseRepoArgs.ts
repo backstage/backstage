@@ -17,6 +17,7 @@
 import { cli } from 'cleye';
 import { parse as parseShellArgs } from 'shell-quote';
 import { InputError } from '@backstage/errors';
+import { getEnvironmentConcurrency } from '../../concurrency/concurrency';
 import type { RepoCommandFlags } from './types';
 
 function kebabFlagName(key: string) {
@@ -42,8 +43,10 @@ const BUILT_IN_FLAGS = {
   },
   concurrency: {
     type: Number,
-    default: 8,
-    description: 'Maximum number of packages to run at the same time',
+    // Resolved when parsing, so that BACKSTAGE_CLI_CONCURRENCY is read late
+    default: () => getEnvironmentConcurrency(),
+    description:
+      'Maximum number of packages to run at the same time, (default: half the CPU count)',
   },
   verbose: {
     type: Boolean,

@@ -276,11 +276,30 @@ reg.addRunTarget('vite', {
 Packages that fail the gate are reported as `SKIPPED` with the reason `not
 enabled`, and are not run.
 
+The `workerArgs` option splits the CPU budget between packages and the workers
+that each package command starts, which avoids oversubscribing the machine when
+several packages run at once. It takes the name of the flag that sets the worker
+count and a function that returns the arguments for a given number of workers,
+which is the CPU count divided by the number of packages running at the same
+time, and at least 1. The arguments are not added to a package that already
+passes the flag in `packageArgs`, its script, or a declared flag:
+
+```ts
+reg.addRunTarget('test', {
+  description: 'Run the tests of each package',
+  packageCommand: ['package', 'test'],
+  workerArgs: {
+    flag: '--maxWorkers',
+    args: workers => [`--maxWorkers=${workers}`],
+  },
+});
+```
+
 The `includeDependents` option sets whether selection also runs the local
 dependents of the selected packages. It defaults to `true`, and the
 `--include-dependents` and `--no-include-dependents` flags override it. The
 command also supports `--since <ref>`, `--watch`, `--concurrency <n>`
-(default 8), `--verbose`, `-p, --package <selector>`, and `--success-cache`
+(default half the CPU count, or `BACKSTAGE_CLI_CONCURRENCY`), `--verbose`, `-p, --package <selector>`, and `--success-cache`
 with `--success-cache-dir`, which skips packages that passed before and have
 not changed since. In a terminal it shows a progress view, and without one it
 prints one line per finished package. The output of a failing package is

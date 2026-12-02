@@ -251,6 +251,102 @@ describe('runRepoCommand', () => {
     ]);
   });
 
+  it('splits the CPU budget between packages and lets explicit flags win', async () => {
+    jest
+      .spyOn(PackageGraph, 'listTargetPackages')
+      .mockResolvedValue(['a', 'b', 'c', 'd'].map(pkg));
+    jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
+    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+    const withWorkers = {
+      ...options,
+      flags: { maxWorkers: { type: Number } },
+      workerArgs: {
+        flag: '--maxWorkers',
+        args: (workers: number) => [`--maxWorkers=${workers}`],
+      },
+    };
+    const runArgs = () => runMock.mock.calls.map(c => c[0].slice(2));
+
+    await runRepoCommand(
+      withWorkers,
+      { ...context, args: ['--concurrency', '2'] },
+      new RunInterrupt(jest.fn()),
+    );
+    expect(runArgs()).toHaveLength(4);
+    for (const args of runArgs()) {
+      expect(args).toEqual(['package', 'test', '--no-watch', '--maxWorkers=4']);
+    }
+
+    // Never fewer than one worker, and only as many as packages that can run
+    runMock.mockClear();
+    await runRepoCommand(
+      withWorkers,
+      { ...context, args: ['--concurrency', '64', 'a', 'b'] },
+      new RunInterrupt(jest.fn()),
+    );
+    expect(runArgs()).toHaveLength(2);
+    expect(runArgs()[0]).toContain('--maxWorkers=4');
+    runMock.mockClear();
+    await runRepoCommand(
+      withWorkers,
+      { ...context, args: ['--concurrency', '16'] },
+      new RunInterrupt(jest.fn()),
+    );
+    expect(runArgs()[0]).toContain('--maxWorkers=2');
+    jest.spyOn(os, 'cpus').mockReturnValue([{}] as any);
+    runMock.mockClear();
+    await runRepoCommand(
+      withWorkers,
+      { ...context, args: ['--concurrency', '4'] },
+      new RunInterrupt(jest.fn()),
+    );
+    expect(runArgs()[0]).toContain('--maxWorkers=1');
+
+    // A flag that the user declared, or the package script sets, is kept
+    jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
+    runMock.mockClear();
+    await runRepoCommand(
+      withWorkers,
+      { ...context, args: ['a', '--max-workers', '1'] },
+      new RunInterrupt(jest.fn()),
+    );
+    expect(runArgs()).toHaveLength(1);
+    expect(runArgs()[0]).toEqual([
+      'package',
+      'test',
+      '--no-watch',
+      '--max-workers',
+      '1',
+    ]);
+
+    runMock.mockClear();
+    jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue([
+      {
+        ...pkg('a'),
+        packageJson: {
+          ...pkg('a').packageJson,
+          scripts: { test: 'backstage-cli package test --maxWorkers=2' },
+        },
+      },
+      pkg('b'),
+    ]);
+    await runRepoCommand(
+      withWorkers,
+      { ...context, args: ['--concurrency', '1'] },
+      new RunInterrupt(jest.fn()),
+    );
+    const byDir = Object.fromEntries(
+      runMock.mock.calls.map(c => [c[1].cwd, c[0].slice(2)]),
+    );
+    expect(byDir['/repo/a']).toEqual([
+      'package',
+      'test',
+      '--maxWorkers=2',
+      '--no-watch',
+    ]);
+    expect(byDir['/repo/b']).toContain('--maxWorkers=8');
+  });
+
   it('skips packages that are not enabled for the target', async () => {
     runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
 

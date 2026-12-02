@@ -210,6 +210,27 @@ export interface CliRunTargetOptions {
    */
   flags?: Record<string, CliRunTargetFlag>;
   /**
+   * Splits the CPU budget between packages and the workers that each package
+   * command may start, such as the Jest workers of a test run.
+   *
+   * `repo run` runs several packages at once, and a command that sizes its own
+   * worker pool by the CPU count would oversubscribe the machine. For each
+   * package, `args` is called with the number of workers that the package may
+   * use, which is the CPU count divided by the number of packages running at
+   * the same time, and never less than 1. The returned arguments are appended
+   * to the package command.
+   *
+   * Nothing is appended for a package where `flag` is already passed, either
+   * in `packageArgs`, in the package script, or as a declared flag, so that an
+   * explicit choice always wins.
+   */
+  workerArgs?: {
+    /** The flag that sets the worker count, for example `--maxWorkers` */
+    flag: string;
+    /** Returns the arguments to pass for the given worker budget */
+    args: (workers: number) => string[];
+  };
+  /**
    * An optional gate that decides whether the target applies to a package.
    * Packages for which this returns `false` are skipped. This makes it
    * possible to run a command only in packages that are configured for it,
