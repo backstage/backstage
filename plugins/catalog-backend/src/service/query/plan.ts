@@ -26,7 +26,7 @@
 
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { sortsAfterMatching } from './rules/longInLists';
-import { needsSetFilter } from './filters/searchSets';
+import { needsSetFilter } from './rules/setFilter';
 import {
   isSmallDocumentResult,
   SearchDocumentCounts,
