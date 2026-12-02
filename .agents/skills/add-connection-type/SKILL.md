@@ -26,11 +26,12 @@ scopes or API gateways without a provider contract that supports it.
 
 ## Implement the definition
 
-Use `createConnectionType` with `zod/v4`. For a URL-based provider, follow
-[the Grafana definition](../../../packages/connections/src/schema/grafana.ts):
-spread `withBaseUrl(z.object({ ... }))` into the definition and use
-`connectionBaseUrlSchema` for API roots. This adds required `baseUrl` and its
-lookup identity; do not add a configured or returned `host` field.
+Use `createConnectionType` with `zod/v4`. For URL fields, use
+`connectionBaseUrlSchema` and inspect shared helpers before reusing them.
+Choose `getLookupIdentity` to distinguish the provider instances, accounts or
+environments that consumers need to select. Verify that a helper's lookup
+behavior fits that choice; adding a `baseUrl` field does not establish the right
+identity. Do not add a configured or returned `host` field.
 
 Use the shared HTTP(S) validation rather than repeating HTTPS-only or DNS
 hostname checks. See the endpoint reference for accepted roots and joining
@@ -115,7 +116,9 @@ For URL fields, cover omitted optional API roots, explicit different-host or
 internal addresses, encoded context paths and both trailing-slash forms. Resolve
 relative paths directly against parsed or service-returned roots; do not repair
 URLs inside the test. Assert lookup identity, host absence in returned runtime
-and public types, duplicate-host handling and plugin-scoped credentials. Exercise
+and public types, duplicate-identity handling and plugin-scoped credentials.
+Test resource URLs that should match and ones that should not, including paths
+on the same host when they distinguish installations or environments. Exercise
 legacy conversion when changed.
 
 Follow repository setup and required checks, including focused tests, formatting
