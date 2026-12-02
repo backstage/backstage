@@ -36,18 +36,22 @@ const IDLE_PASS_INTERVAL_MS = 10 * 60_000;
  * task that fills it in. All of it only happens while
  * `catalog.experimental.documentQueries` is enabled, on PostgreSQL.
  *
- * The stitcher writes a document for every entity it publishes. The
- * background task writes one for every published entity whose document is
- * missing, of an older format version, or stale: built from another
- * final_entities hash than the entity's, because it was published by a
- * replica without the feature, such as an older version of the catalog
- * during a rolling deployment. Once a run finds nothing to write, the task
- * waits ten minutes before the next full pass.
+ * The stitcher writes a document for every entity it publishes. A trigger
+ * deletes the document of an entity that is published by any other writer,
+ * such as an older version of the catalog during a rolling deployment or a
+ * replica with the feature disabled, so a document never describes anything
+ * but the published version of its entity: such an entity is left out of
+ * document queries until it has a document again. The background task writes
+ * one for every published entity whose document is missing, of an older
+ * format version, or (should the trigger be missing) built from another hash.
+ *
+ * Once a full pass finds nothing to write, the task only checks for missing
+ * documents, which is cheaper, and makes another full pass when there are
+ * some, or ten minutes later.
  *
  * Queries use the table once no published entity is left with a missing or
  * outdated document. It then stays ready until the next restart, since a new
- * format version only arrives with a new deployment. Stale documents do not
- * reset it: they only lag behind until the next run rewrites them.
+ * format version only arrives with a new deployment.
  */
 export class SearchDocuments {
   readonly #knex: Knex;
@@ -130,10 +134,13 @@ export class SearchDocuments {
       timeout: { minutes: 10 },
       signal: abortController.signal,
       fn: async signal => {
-        if (Date.now() < this.#idleUntil) {
-          return;
-        }
         try {
+          if (
+            Date.now() < this.#idleUntil &&
+            (await this.#pendingEntityIds(1)).length === 0
+          ) {
+            return;
+          }
           const written = await this.backfill(signal);
           if (written > 0) {
             this.#logger.info(`Wrote ${written} search documents`);

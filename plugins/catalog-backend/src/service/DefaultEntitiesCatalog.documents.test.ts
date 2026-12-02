@@ -338,6 +338,86 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
   });
 
   it.each(thresholdVariants.map(t => [JSON.stringify(t), t]))(
+    'never matches the values of an earlier publication, thresholds %s',
+    async (_label, thresholds) => {
+      const searchDocuments = new SearchDocuments({
+        knex,
+        logger,
+        enabled: true,
+      });
+      await searchDocuments.backfill();
+      const documents = new DefaultEntitiesCatalog({
+        database: knex,
+        logger,
+        searchDocuments,
+        searchDocumentCounts: new SearchDocumentCounts(thresholds),
+      });
+      const target = uid(1);
+      const [{ value: formerKind, original_value: formerOriginal }] =
+        await knex('search')
+          .where({ entity_id: target, key: 'kind' })
+          .select('value', 'original_value');
+      const [{ hash: formerHash }] = await knex('final_entities')
+        .where('entity_id', target)
+        .select('hash');
+      const ids = async (filter: FilterPredicate) =>
+        (await walk(documents, { filter })).ids;
+      expect(await ids({ kind: formerKind })).toContain(target);
+
+      // Published by a writer that does not write documents, such as an
+      // older version of the catalog: new values, no new document
+      await knex.transaction(async tx => {
+        await tx('final_entities')
+          .where('entity_id', target)
+          .update({ hash: 'newer' });
+        await tx('search')
+          .where({ entity_id: target, key: 'kind' })
+          .update({ value: 'moved', original_value: 'Moved' });
+      });
+      try {
+        for (const orderFields of orders) {
+          const former = await walk(documents, {
+            filter: { kind: formerKind },
+            orderFields,
+          });
+          expect(former.ids).not.toContain(target);
+          // Left out until it has a document again
+          await expect(
+            walk(documents, { filter: { kind: 'moved' }, orderFields }),
+          ).resolves.toEqual({ ids: [], totalItems: 0 });
+        }
+        await expect(
+          documents.facets({
+            filter: { kind: formerKind },
+            facets: ['metadata.uid'],
+            credentials: mockCredentials.none(),
+          }),
+        ).resolves.not.toMatchObject({
+          facets: {
+            'metadata.uid': expect.arrayContaining([
+              expect.objectContaining({ value: target }),
+            ]),
+          },
+        });
+
+        await searchDocuments.backfill();
+        expect(await ids({ kind: 'moved' })).toEqual([target]);
+        expect(await ids({ kind: formerKind })).not.toContain(target);
+      } finally {
+        await knex.transaction(async tx => {
+          await tx('final_entities')
+            .where('entity_id', target)
+            .update({ hash: formerHash });
+          await tx('search')
+            .where({ entity_id: target, key: 'kind' })
+            .update({ value: formerKind, original_value: formerOriginal });
+        });
+        await searchDocuments.backfill();
+      }
+    },
+  );
+
+  it.each(thresholdVariants.map(t => [JSON.stringify(t), t]))(
     'answers every query like the search table, thresholds %s',
     async (_label, thresholds) => {
       await new SearchDocuments({ knex, logger, enabled: true }).backfill();

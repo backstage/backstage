@@ -39,10 +39,16 @@
  *   two-valued. `\x01` is never an indexed value.
  * - `doc_version` is the format version of the row, so that a new format
  *   is filled in by the same background task.
- * - `hash` is the final_entities hash the row was built from. A row whose
- *   hash differs from the entity's is stale, for example because an older
- *   version of the catalog published the entity during a rolling deployment,
- *   or while the feature was disabled, and the background task rewrites it.
+ * - `hash` is the final_entities hash the row was built from.
+ *
+ * A trigger on final_entities deletes the document of an entity whenever its
+ * hash changes to one that the document was not built from, or the entity is
+ * no longer published. This holds for every writer of final_entities,
+ * including an older version of the catalog during a rolling deployment or a
+ * replica with the feature disabled, so a document never describes anything
+ * but the published version of its entity. A stitch with the feature enabled
+ * writes the new document in the same transaction; otherwise the entity has
+ * no document until the background task writes one.
  *
  * Other databases keep using the search table only.
  */
@@ -101,6 +107,25 @@ exports.up = async function up(knex) {
   await knex.raw(
     'CREATE STATISTICS search_documents_kind_type_stats (dependencies, ndistinct, mcv) ON kind, spec_type FROM search_documents',
   );
+  await knex.raw(`
+    CREATE FUNCTION search_documents_invalidate() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+    BEGIN
+      DELETE FROM search_documents
+      WHERE entity_id = NEW.entity_id
+        AND (NEW.final_entity IS NULL OR hash IS DISTINCT FROM NEW.hash);
+      RETURN NULL;
+    END
+    $$
+  `);
+  await knex.raw(`
+    CREATE TRIGGER search_documents_invalidate
+    AFTER UPDATE OF hash, final_entity ON final_entities
+    FOR EACH ROW
+    WHEN (OLD.hash IS DISTINCT FROM NEW.hash
+          OR (NEW.final_entity IS NULL AND OLD.final_entity IS NOT NULL))
+    EXECUTE FUNCTION search_documents_invalidate()
+  `);
 };
 
 /** @param {import('knex').Knex} knex */
@@ -108,5 +133,9 @@ exports.down = async function down(knex) {
   if (knex.client.config.client !== 'pg') {
     return;
   }
+  await knex.raw(
+    'DROP TRIGGER IF EXISTS search_documents_invalidate ON final_entities',
+  );
+  await knex.raw('DROP FUNCTION IF EXISTS search_documents_invalidate()');
   await knex.schema.dropTable('search_documents');
 };
