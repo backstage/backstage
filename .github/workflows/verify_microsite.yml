@@ -9,6 +9,7 @@ on:
       - 'mkdocs.yml'
       - 'mkdocs-ci.yml'
       - 'docs/**'
+      - '.agents/skills/**'
 
 permissions:
   contents: read
@@ -29,12 +30,12 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        uses: step-security/harden-runner@v2
         with:
           egress-policy: audit
 
       - name: find latest release ref
-        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        uses: actions/github-script@v9
         id: find-release
         with:
           script: |
@@ -89,24 +90,24 @@ jobs:
           result-encoding: string
 
       - name: checkout latest release
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.find-release.outputs.result }}
 
-      - name: Use Node.js 22.x
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - name: Use Node.js 24.x
+        uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 24.22.1
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
-        uses: backstage/actions/yarn-install@a9e1b58ad52aaf319264e18c3ff6887a4c824b52 # v0.7.13
+        uses: backstage/actions/yarn-install@v0.7.13
         with:
-          cache-prefix: ${{ runner.os }}-v22.x
+          cache-prefix: ${{ runner.os }}-v24.x
 
       # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
       - name: restore package-docs cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache/restore@v6
         with:
           path: .cache/package-docs
           key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-stable-${{ github.run_id }}
@@ -117,14 +118,14 @@ jobs:
         run: yarn backstage-repo-tools package-docs
 
       - name: upload API reference
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@v7
         with:
           name: stable-reference
           path: type-docs/
 
       # Always save success cache even if there were failures, that way it can be used in re-triggered builds
       - name: save package-docs cache
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache/save@v6
         if: always()
         with:
           path: .cache/package-docs
@@ -139,7 +140,7 @@ jobs:
         run: yarn docusaurus gen-api-docs all
 
       - name: upload OpenAPI API docs
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@v7
         with:
           name: stable-openapi-docs
           path: docs/**/api/**/*
@@ -156,27 +157,27 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        uses: step-security/harden-runner@v2
         with:
           egress-policy: audit
 
       - name: checkout master
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@v7
 
-      - name: Use Node.js 22.x
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - name: Use Node.js 24.x
+        uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 24.22.1
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
-        uses: backstage/actions/yarn-install@a9e1b58ad52aaf319264e18c3ff6887a4c824b52 # v0.7.13
+        uses: backstage/actions/yarn-install@v0.7.13
         with:
-          cache-prefix: ${{ runner.os }}-v22.x
+          cache-prefix: ${{ runner.os }}-v24.x
 
       # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
       - name: restore package-docs cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache/restore@v6
         with:
           path: .cache/package-docs
           key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-next-${{ github.run_id }}
@@ -187,14 +188,14 @@ jobs:
         run: yarn backstage-repo-tools package-docs
 
       - name: upload API reference
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@v7
         with:
           name: next-reference
           path: type-docs/
 
       # Always save success cache even if there were failures, that way it can be used in re-triggered builds
       - name: save package-docs cache
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache/save@v6
         if: always()
         with:
           path: .cache/package-docs
@@ -204,7 +205,7 @@ jobs:
         run: yarn build-storybook
 
       - name: Upload Storybook
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@v7
         with:
           name: storybook
           path: dist-storybook
@@ -220,7 +221,7 @@ jobs:
         run: yarn docusaurus gen-api-docs all
 
       - name: upload OpenAPI API docs
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@v7
         with:
           name: next-openapi-docs
           path: docs/**/api/**/*
@@ -228,7 +229,8 @@ jobs:
           retention-days: 1
 
   build-microsite:
-    runs-on: ubuntu-latest
+    # Python 3.9 is not available on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
 
     env:
       CI: true
@@ -242,17 +244,17 @@ jobs:
     name: Microsite
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        uses: step-security/harden-runner@v2
         with:
           egress-policy: audit
 
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@v7
 
-      - name: Use Node.js 22.x
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - name: Use Node.js 24.x
+        uses: actions/setup-node@v7
         with:
-          node-version: 22.x
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+          node-version: 24.22.1
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.9'
 
@@ -272,11 +274,15 @@ jobs:
         run: yarn prettier:check
         working-directory: microsite
 
+      - name: typecheck
+        run: yarn typecheck
+        working-directory: microsite
+
       - name: verify yarn dependency duplicates
         run: node scripts/verify-lockfile-duplicates.js
 
       - name: download stable OpenAPI API docs
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@v8
         with:
           name: stable-openapi-docs
           path: docs
@@ -308,7 +314,7 @@ jobs:
         run: git clean -fdx docs/
 
       - name: checkout master
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@v7
         with:
           clean: false
 
@@ -316,7 +322,7 @@ jobs:
         run: mkdocs build --strict --config-file mkdocs-ci.yml
 
       - name: download next OpenAPI API docs
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@v8
         with:
           name: next-openapi-docs
           path: docs

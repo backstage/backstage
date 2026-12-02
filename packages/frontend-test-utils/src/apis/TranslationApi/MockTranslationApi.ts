@@ -33,9 +33,6 @@ const DEFAULT_LANGUAGE = 'en';
 
 /**
  * Mock implementation of {@link @backstage/frontend-plugin-api#TranslationApi}.
- *
- * @public
- * @deprecated Use `mockApis.translation()` instead.
  */
 export class MockTranslationApi implements TranslationApi {
   static create() {
@@ -52,7 +49,7 @@ export class MockTranslationApi implements TranslationApi {
       fallbackNS: false,
 
       // Disable resource loading on init, meaning i18n will be ready to use immediately
-      initImmediate: false,
+      initAsync: false,
     });
 
     i18n.init();

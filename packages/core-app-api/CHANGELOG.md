@@ -1,5 +1,85 @@
 # @backstage/core-app-api
 
+## 1.20.9-next.1
+
+### Patch Changes
+
+- a518f65: Added support for the `preserveLocation` option in `IdentityApi.signOut`, allowing `AutoLogout` to preserve deep links upon disconnected session expiry. Note that when `preserveLocation` is enabled (including on idle auto-logout), the configured `signOutTargetUrl` is skipped, so apps pointing `signOutTargetUrl` at a proxy logout endpoint will no longer end the proxy session on idle auto-logout.
+- c046db6: The legacy React Aria router bridge now leaves absolute and protocol-relative link URLs to the browser instead of passing them to React Router's `navigate`. React Aria client-navigates same-origin absolute URLs, and since React Router 6.30.5 those resolved to broken in-app paths such as `/https:/example.com/page`.
+- Updated dependencies
+  - @backstage/ui@0.20.1-next.0
+  - @backstage/core-plugin-api@1.13.1-next.0
+
+## 1.20.9-next.0
+
+### Patch Changes
+
+- Bumped version to account for a patch release.
+
+## 1.20.8-next.0
+
+### Patch Changes
+
+- e2378df: Updated dependency `i18next` to `^26.0.0`.
+
+## 1.20.7
+
+### Patch Changes
+
+- 9c97ff4: Fixed the OAuth "Login Required" popup (`OAuthRequestDialog`) appearing after a transient network failure during a background token refresh — for example right after the machine wakes from sleep, when the session has not actually expired.
+- 25297de: Fixed translation subscriptions failing when an abandoned language load rejects after switching to a language whose translations are already available.
+- 2aa14e3: Backstage UI links and collections now use client-side navigation at their consuming route scope, and apps with a custom `Router` that provides no React Router context render without failing at startup. See the [1.57 migration notes](https://backstage.io/docs/frontend-system/architecture/migrations#157) for detailed migration steps.
+- 7285912: Translation snapshots now provide `t` while resources are loading, using available messages and language fallbacks. Check `ready` before rendering to wait for the selected language.
+- 8688124: Fix unexpected sign-in prompts when multiple tabs refresh a session at the same time with an auth provider that rotates refresh tokens. Refresh requests are coordinated across tabs in browsers that support the Web Locks API.
+- Updated dependencies
+  - @backstage/core-plugin-api@1.13.0
+  - @backstage/ui@0.20.0
+  - @backstage/version-bridge@1.1.0
+  - @backstage/config@1.3.11
+
+## 1.20.7-next.2
+
+### Patch Changes
+
+- 25297de: Fixed translation subscriptions failing when an abandoned language load rejects after switching to a language whose translations are already available.
+- 2aa14e3: Backstage UI links and collections now use client-side navigation at their consuming route scope, and apps with a custom `Router` that provides no React Router context render without failing at startup. See the [1.57 migration notes](https://backstage.io/docs/frontend-system/architecture/migrations#157) for detailed migration steps.
+- 8688124: Fix unexpected sign-in prompts when multiple tabs refresh a session at the same time with an auth provider that rotates refresh tokens. Refresh requests are coordinated across tabs in browsers that support the Web Locks API.
+- Updated dependencies
+  - @backstage/ui@0.20.0-next.0
+  - @backstage/config@1.3.11-next.0
+  - @backstage/core-plugin-api@1.12.12-next.2
+
+## 1.20.7-next.1
+
+### Patch Changes
+
+- 9c97ff4: Fixed the OAuth "Login Required" popup (`OAuthRequestDialog`) appearing after a transient network failure during a background token refresh — for example right after the machine wakes from sleep, when the session has not actually expired.
+- Updated dependencies
+  - @backstage/core-plugin-api@1.12.12-next.1
+
+## 1.20.7-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-plugin-api@1.12.12-next.0
+
+## 1.20.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/ui@0.19.0
+  - @backstage/config@1.3.10
+  - @backstage/core-plugin-api@1.12.11
+
+## 1.20.6-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/ui@0.19.0-next.0
+
 ## 1.20.6-next.0
 
 ### Patch Changes

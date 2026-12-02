@@ -61,6 +61,168 @@ it('runs the refresh state maintenance migration without a transaction wrapper',
 });
 
 describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
+  if (databaseId.startsWith('POSTGRES')) {
+    it('installs and removes the commit-time generation trigger', async () => {
+      const knex = await databases.init(databaseId);
+      await migrateUntilBefore(
+        knex,
+        '20261013000000_final_entity_generations.js',
+      );
+      const readTrigger = async () => {
+        const { rows } = await knex.raw(`
+          SELECT t.tgdeferrable, t.tginitdeferred, p.proconfig
+          FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+          WHERE t.tgrelid = 'final_entities'::regclass
+            AND t.tgname = 'final_entities_assign_generation_at_commit'
+        `);
+        return rows;
+      };
+      const functions = async () =>
+        (
+          await knex.raw(
+            "SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'final_entities_assign_generation_at_commit'",
+          )
+        ).rows[0].n;
+      await migrateUpOnce(knex);
+      const [trigger] = await readTrigger();
+      expect(trigger).toMatchObject({
+        tgdeferrable: true,
+        tginitdeferred: true,
+      });
+      expect(trigger.proconfig).toEqual([
+        expect.stringMatching(/^search_path=/),
+      ]);
+      await migrateDownOnce(knex);
+      expect(await readTrigger()).toEqual([]);
+      expect(await functions()).toBe(0);
+    });
+
+    it('preserves a prebuilt generation index and repairs an interrupted build', async () => {
+      const knex = await databases.init(databaseId);
+      await knex.migrate.latest({ directory: migrationsDir });
+      const migration = jest.requireActual<{ up: (db: Knex) => Promise<void> }>(
+        '../../migrations/20261013000000_final_entity_generations',
+      );
+      const readIndex = async () => {
+        const { rows } = await knex.raw(`
+          SELECT c.oid, i.indisvalid, i.indnkeyatts, i.indnatts,
+                 pg_get_expr(i.indpred, i.indrelid) AS predicate
+          FROM pg_class c JOIN pg_index i ON i.indexrelid = c.oid
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE c.relname = 'final_entities_generation_idx'
+            AND n.nspname = current_schema()
+        `);
+        return rows[0];
+      };
+      const index = await readIndex();
+      expect(index).toMatchObject({
+        indisvalid: true,
+        indnkeyatts: 1,
+        indnatts: 2,
+        predicate: '(generation IS NOT NULL)',
+      });
+      await migration.up(knex);
+      expect(await readIndex()).toEqual(index);
+      await knex.raw('DROP INDEX CONCURRENTLY final_entities_generation_idx');
+      await knex('refresh_state').insert(
+        ['one', 'two'].map(id => ({
+          entity_id: id,
+          entity_ref: `k:ns/${id}`,
+          unprocessed_entity: '{}',
+          errors: '[]',
+          next_update_at: knex.fn.now(),
+          last_discovery_at: knex.fn.now(),
+        })),
+      );
+      await knex('final_entities').insert(
+        ['one', 'two'].map(id => ({
+          entity_id: id,
+          entity_ref: `k:ns/${id}`,
+          hash: 'h',
+          final_entity: '{}',
+        })),
+      );
+      // Writing only the generation does not fire the allocation trigger,
+      // so both rows keep the same value.
+      await knex('final_entities').update({ generation: 5 });
+      // Failed concurrent uniqueness validation leaves a real invalid index.
+      await expect(
+        knex.raw(
+          'CREATE UNIQUE INDEX CONCURRENTLY final_entities_generation_idx ON final_entities (generation)',
+        ),
+      ).rejects.toMatchObject({ code: '23505' });
+      expect((await readIndex()).indisvalid).toBe(false);
+      await migration.up(knex);
+      expect(await readIndex()).toMatchObject({
+        indisvalid: true,
+        indnkeyatts: 1,
+        indnatts: 2,
+        predicate: '(generation IS NOT NULL)',
+      });
+    });
+  }
+
+  it('adds publication generations without backfilling or resetting existing data', async () => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(
+      knex,
+      '20261013000000_final_entity_generations.js',
+    );
+
+    const migration = jest.requireActual<{
+      up: (db: Knex) => Promise<void>;
+    }>('../../migrations/20261013000000_final_entity_generations');
+    await knex('refresh_state').insert({
+      entity_id: 'legacy',
+      entity_ref: 'k:ns/legacy',
+      unprocessed_entity: '{}',
+      errors: '[]',
+      next_update_at: knex.fn.now(),
+      last_discovery_at: knex.fn.now(),
+    });
+    await knex('final_entities').insert({
+      entity_id: 'legacy',
+      entity_ref: 'k:ns/legacy',
+      hash: 'h',
+      final_entity: '{}',
+    });
+    await knex('search').insert({
+      entity_id: 'legacy',
+      key: 'kind',
+      value: 'k',
+    });
+    const original = await knex('final_entities');
+    const search = await knex('search');
+    await migrateUpOnce(knex);
+    expect(await knex.schema.hasColumn('final_entities', 'generation')).toBe(
+      true,
+    );
+    expect(await knex('final_entities')).toEqual(
+      original.map(row => ({ ...row, generation: null })),
+    );
+    expect(await knex('search')).toEqual(search);
+    await knex('catalog_generation_counter')
+      .where('id', 1)
+      .update({ generation: '123' });
+    await migration.up(knex);
+    expect(
+      String((await knex('catalog_generation_counter').first()).generation),
+    ).toBe('123');
+    await migrateDownOnce(knex);
+    expect(await knex.schema.hasColumn('final_entities', 'generation')).toBe(
+      false,
+    );
+    expect(await knex.schema.hasTable('catalog_generation_counter')).toBe(
+      false,
+    );
+    expect(await knex('final_entities')).toEqual(original);
+    expect(await knex('search')).toEqual(search);
+    await migrateUpOnce(knex);
+    expect(
+      String((await knex('catalog_generation_counter').first()).generation),
+    ).toBe('0');
+  });
+
   it('latest version correctly cascades deletions', async () => {
     const knex = await databases.init(databaseId);
     await knex.migrate.latest({ directory: migrationsDir });
@@ -1650,5 +1812,53 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
 
     await migrateDownOnce(knex);
     expect(await hasAutovacuumOptions()).toBe(false);
+  });
+
+  it('20261007000000_stitch_failure_count.js', async () => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(knex, '20261007000000_stitch_failure_count.js');
+
+    await knex('stitch_queue').insert({
+      entity_ref: 'component:default/existing',
+      stitch_ticket: 'existing-ticket',
+      next_stitch_at: '2099-01-01 00:00:00',
+    });
+    const existing = await knex('stitch_queue').first();
+
+    await migrateUpOnce(knex);
+    expect(await knex('stitch_queue').first()).toEqual({
+      ...existing,
+      failure_count: 0,
+    });
+
+    // Older workers omit the new column when enqueueing during a rollout.
+    await knex('stitch_queue').insert({
+      entity_ref: 'component:default/new',
+      stitch_ticket: 'new-ticket',
+      next_stitch_at: '2099-01-02 00:00:00',
+    });
+    const inserted = await knex('stitch_queue')
+      .where('entity_ref', 'component:default/new')
+      .first();
+    expect(inserted.failure_count).toBe(0);
+
+    await knex('stitch_queue')
+      .where('entity_ref', existing.entity_ref)
+      .update({ failure_count: 3 });
+    await migrateDownOnce(knex);
+    expect(await knex.schema.hasColumn('stitch_queue', 'failure_count')).toBe(
+      false,
+    );
+    const { failure_count: _failureCount, ...newRequest } = inserted;
+    expect(await knex('stitch_queue').orderBy('entity_ref')).toEqual([
+      existing,
+      newRequest,
+    ]);
+
+    await migrateUpOnce(knex);
+    expect(await knex('stitch_queue').orderBy('entity_ref')).toEqual([
+      { ...existing, failure_count: 0 },
+      { ...newRequest, failure_count: 0 },
+    ]);
   });
 });

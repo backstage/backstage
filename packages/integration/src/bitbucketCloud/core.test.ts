@@ -69,6 +69,18 @@ describe('bitbucketCloud core', () => {
       ).toBeUndefined();
     });
 
+    it('authenticates with Bearer token when token only is provided', async () => {
+      const withTokenOnly: BitbucketCloudIntegrationConfig = {
+        host: BITBUCKET_CLOUD_HOST,
+        apiBaseUrl: BITBUCKET_CLOUD_API_BASE_URL,
+        token: 'my-bearer-token',
+      };
+      expect(
+        (await getBitbucketCloudRequestOptions(withTokenOnly)).headers
+          .Authorization,
+      ).toEqual('Bearer my-bearer-token');
+    });
+
     it('handles OAuth token fetch errors', async () => {
       // Test error handling
       worker.use(
@@ -284,6 +296,20 @@ describe('bitbucketCloud core', () => {
         config,
       );
       expect(defaultBranch).toEqual('main');
+    });
+
+    it('rejects path traversal encoded into the workspace', async () => {
+      const config: BitbucketCloudIntegrationConfig = {
+        host: 'bitbucket.org',
+        apiBaseUrl: 'https://api.bitbucket.org/2.0',
+      };
+
+      await expect(
+        getBitbucketCloudDefaultBranch(
+          'https://bitbucket.org/%252e%252e%252f%252e%252e%252fvictim/mock/src/main',
+          config,
+        ),
+      ).rejects.toThrow(/path traversal is not allowed/);
     });
   });
 });

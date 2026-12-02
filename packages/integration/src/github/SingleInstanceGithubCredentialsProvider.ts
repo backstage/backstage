@@ -19,7 +19,7 @@ import { GithubAppConfig, GithubIntegrationConfig } from './config';
 import { createAppAuth } from '@octokit/auth-app';
 import { Octokit, RestEndpointMethodTypes } from '@octokit/rest';
 import { DateTime } from 'luxon';
-import { cloneDeep } from 'lodash';
+import lodash from 'lodash';
 import {
   GithubCredentials,
   GithubCredentialsProvider,
@@ -206,7 +206,20 @@ class GithubAppManager {
   }
 
   async getPublicInstallationToken(): Promise<{ accessToken: string }> {
-    const [installation] = await this.getCachedInstallations();
+    const installations = await this.getCachedInstallations();
+    const allowedOwners = this.allowedInstallationOwners;
+
+    // Only installations whose owner is within the allow list of this app
+    // may provide the public access fallback token; an app without an
+    // allow list allows all installations
+    const installation = allowedOwners
+      ? installations.find(
+          inst =>
+            inst.account &&
+            'login' in inst.account &&
+            allowedOwners.includes(inst.account.login?.toLowerCase()),
+        )
+      : installations[0];
 
     if (!installation) {
       throw new Error(`No installation found for public app`);
@@ -245,7 +258,22 @@ class GithubAppManager {
   }
 
   async getInstallations(): Promise<Installations> {
-    return cloneDeep(await this.getCachedInstallations());
+    const installations = await this.getCachedInstallations();
+    const allowedOwners = this.allowedInstallationOwners;
+    if (!allowedOwners) {
+      return lodash.cloneDeep(installations);
+    }
+
+    // Only installations whose owner is within the allow list of this app
+    // are exposed through installation enumeration
+    return lodash.cloneDeep(
+      installations.filter(
+        installation =>
+          installation.account &&
+          'login' in installation.account &&
+          allowedOwners.includes(installation.account.login?.toLowerCase()),
+      ),
+    );
   }
 
   private async getCachedInstallations(
@@ -261,7 +289,10 @@ class GithubAppManager {
     if (!this.pendingInstallations) {
       const pending = this.appClient
         .paginate(this.appClient.apps.listInstallations)
-        .then(data => {
+        .then(response => {
+          // GitHub has been observed to return null entries in this list,
+          // which would make every lookup against the cached list throw
+          const data = response.filter(Boolean);
           const now = DateTime.local();
           this.installationsCache = {
             data,
