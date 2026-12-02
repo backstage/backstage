@@ -574,7 +574,7 @@ export class CatalogBuilder {
           }
           await processingEngine.start();
           await stitcher.start();
-          stopSearchDocuments = searchDocuments.start(scheduler);
+          stopSearchDocuments = await searchDocuments.start(scheduler);
         },
         async stop() {
           stopSearchDocuments?.();

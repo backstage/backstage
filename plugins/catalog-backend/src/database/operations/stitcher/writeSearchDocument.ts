@@ -91,11 +91,11 @@ export async function writeSearchDocument(
 export async function backfillSearchDocuments(
   knex: Knex,
   rows: Array<{ entityId: string; hash: string; searchRows: DbSearchRow[] }>,
-): Promise<void> {
+): Promise<number> {
   if (!hasSearchDocuments(knex) || rows.length === 0) {
-    return;
+    return 0;
   }
-  await knex.transaction(async tx => {
+  return knex.transaction(async tx => {
     // Lock the final_entities rows before checking their hashes, in the same
     // order as the stitcher, which writes final_entities before the document
     // in one transaction. While the locks are held no stitch can publish
@@ -115,9 +115,9 @@ export async function backfillSearchDocuments(
     const current = new Map(locked.map(r => [r.entity_id, r.hash]));
     const writable = rows.filter(r => current.get(r.entityId) === r.hash);
     if (writable.length === 0) {
-      return;
+      return 0;
     }
-    await tx.raw(
+    const result = await tx.raw(
       `insert into search_documents ${COLUMNS}
        values ${writable.map(() => VALUES).join(', ')}
        on conflict (entity_id) do update set ${UPDATE}
@@ -126,5 +126,7 @@ export async function backfillSearchDocuments(
               or search_documents.hash <> excluded.hash)`,
       writable.flatMap(r => rowValues(r.entityId, r.hash, r.searchRows)),
     );
+    // Rows inserted or updated, without those the conflict clause skipped
+    return result.rowCount ?? 0;
   });
 }

@@ -157,9 +157,17 @@ function collectLeaves(filter: FilterPredicate, out: Leaf[]) {
 /**
  * How many entities each filter condition matches, capped at
  * selectiveMax + 1 and cached for a while. One instance per catalog.
+ *
+ * The counts only steer how queries are shaped, never what they return, so
+ * an expired count is still used while a fresh one is fetched in the
+ * background. Only a condition without any count makes a request wait. Each
+ * condition has at most one count query in flight, and expiry times are
+ * spread out, so that conditions counted together, or by replicas started
+ * together, are not all counted again at the same moment.
  */
 export class SearchDocumentCounts {
-  readonly #counts = new Map<string, { n: number; at: number }>();
+  readonly #counts = new Map<string, { n: number; expiresAt: number }>();
+  readonly #inFlight = new Map<string, Promise<void>>();
   readonly thresholds: SearchDocumentThresholds;
 
   constructor(thresholds?: Partial<SearchDocumentThresholds>) {
@@ -178,9 +186,8 @@ export class SearchDocumentCounts {
   }
 
   /**
-   * Looks up the counts of all conditions of the filter that are not cached,
-   * with one bounded scan of the search index per condition, all in one
-   * statement.
+   * Makes sure that every condition of the filter has a count: waits for
+   * those without one, and refreshes expired ones in the background.
    */
   async prime(knex: Knex, filter: FilterPredicate | undefined): Promise<void> {
     if (!filter) {
@@ -190,21 +197,61 @@ export class SearchDocumentCounts {
     collectLeaves(filter, leaves);
     const now = Date.now();
     const seen = new Set<string>();
-    const missing = leaves.filter(leaf => {
+    const waitFor = new Set<Promise<void>>();
+    const unknown: Leaf[] = [];
+    const expired: Leaf[] = [];
+    for (const leaf of leaves) {
       const id = leafId(leaf);
       if (seen.has(id)) {
-        return false;
+        continue;
       }
       seen.add(id);
       const cached = this.#counts.get(id);
-      return !cached || now - cached.at > COUNT_TTL_MS;
-    });
-    if (missing.length === 0) {
-      return;
+      const inFlight = this.#inFlight.get(id);
+      if (inFlight) {
+        if (!cached) {
+          waitFor.add(inFlight);
+        }
+      } else if (!cached) {
+        unknown.push(leaf);
+      } else if (now >= cached.expiresAt) {
+        expired.push(leaf);
+      }
     }
+    if (unknown.length > 0) {
+      // Expired ones go along, since a statement is being sent anyway
+      waitFor.add(this.#fetch(knex, [...unknown, ...expired]));
+    } else if (expired.length > 0) {
+      // A failed refresh leaves the expired counts, and a later request
+      // tries again
+      this.#fetch(knex, expired).catch(() => {});
+    }
+    await Promise.all(waitFor);
+  }
+
+  /**
+   * Counts the leaves with one bounded scan of the search index each, all in
+   * one statement.
+   */
+  #fetch(knex: Knex, leaves: Leaf[]): Promise<void> {
+    const ids = leaves.map(leafId);
+    const fetching: Promise<void> = this.#query(knex, leaves).finally(() => {
+      for (const id of ids) {
+        if (this.#inFlight.get(id) === fetching) {
+          this.#inFlight.delete(id);
+        }
+      }
+    });
+    for (const id of ids) {
+      this.#inFlight.set(id, fetching);
+    }
+    return fetching;
+  }
+
+  async #query(knex: Knex, leaves: Leaf[]): Promise<void> {
     const parts: string[] = [];
     const bindings: Knex.Value[] = [];
-    missing.forEach((leaf, i) => {
+    leaves.forEach((leaf, i) => {
       if (leaf.values) {
         parts.push(
           'select ? as i, (select count(*) from (select 1 from search where key = ? and value = any(?::text[]) limit ?) x) as n',
@@ -224,10 +271,13 @@ export class SearchDocumentCounts {
     });
     const result = await knex.raw(parts.join(' union all '), bindings);
     for (const row of result.rows as Array<{ i: number; n: string }>) {
-      const id = leafId(missing[Number(row.i)]);
+      const id = leafId(leaves[Number(row.i)]);
       // Re-inserted, so that the map stays in the order of lookup
       this.#counts.delete(id);
-      this.#counts.set(id, { n: Number(row.n), at: Date.now() });
+      this.#counts.set(id, {
+        n: Number(row.n),
+        expiresAt: Date.now() + countTtlMs(),
+      });
     }
     // Conditions such as the claims of permission filters vary by user, so
     // the oldest entries are dropped beyond a fixed size
@@ -238,6 +288,11 @@ export class SearchDocumentCounts {
       this.#counts.delete(id);
     }
   }
+}
+
+/** A count's time to live: COUNT_TTL_MS, spread by up to a fifth either way */
+function countTtlMs(): number {
+  return COUNT_TTL_MS * (0.8 + 0.4 * Math.random());
 }
 
 /**

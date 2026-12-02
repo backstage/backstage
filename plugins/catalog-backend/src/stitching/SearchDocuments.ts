@@ -123,12 +123,12 @@ export class SearchDocuments {
   /**
    * Starts the background task, if enabled. Returns a function that stops it.
    */
-  start(scheduler: SchedulerService): () => void {
+  async start(scheduler: SchedulerService): Promise<() => void> {
     if (!this.#enabled) {
       return () => {};
     }
     const abortController = new AbortController();
-    scheduler.scheduleTask({
+    await scheduler.scheduleTask({
       id: 'catalog_search_document_backfill',
       frequency: { seconds: 30 },
       timeout: { minutes: 10 },
@@ -202,8 +202,9 @@ export class SearchDocuments {
           entry.searchRows.push(row);
         }
       }
-      await backfillSearchDocuments(this.#knex, [...byEntity.values()]);
-      written += byEntity.size;
+      written += await backfillSearchDocuments(this.#knex, [
+        ...byEntity.values(),
+      ]);
     }
     return written;
   }
