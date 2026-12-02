@@ -1860,7 +1860,7 @@ __metadata:
     safe-stable-stringify: "npm:^2.5.0"
     selfsigned: "npm:^2.0.0"
     supertest: "npm:^7.0.0"
-    tar: "npm:^7.5.21"
+    tar: "npm:^8.0.0"
     triple-beam: "npm:^1.4.1"
     wait-for-expect: "npm:^4.0.0"
     winston: "npm:^3.2.1"
@@ -2211,7 +2211,7 @@ __metadata:
     shell-quote: "npm:^1.9.0"
     style-loader: "npm:^3.3.1"
     swc-loader: "npm:^0.2.3"
-    tar: "npm:^7.5.21"
+    tar: "npm:^8.0.0"
     ts-checker-rspack-plugin: "npm:^1.6.1"
     ts-morph: "npm:^24.0.0"
     util: "npm:^0.12.3"
@@ -6523,7 +6523,7 @@ __metadata:
     lodash: "npm:^4.17.21"
     msw: "npm:^3.0.4"
     p-limit: "npm:^3.1.0"
-    tar: "npm:^7.5.21"
+    tar: "npm:^8.0.0"
     winston: "npm:^3.2.1"
     winston-transport: "npm:^4.7.0"
     zod: "npm:^3.25.76 || ^4.0.0"
@@ -7455,7 +7455,7 @@ __metadata:
     minimatch: "npm:^11.0.1"
     openapi-types: "npm:^12.0.0"
     p-limit: "npm:^3.0.2"
-    tar: "npm:^7.5.21"
+    tar: "npm:^8.0.0"
     ts-morph: "npm:^24.0.0"
     typedoc: "npm:^0.28.0"
     yaml-diff-patch: "npm:^2.0.0"
@@ -43935,7 +43935,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:^7.4.3, tar@npm:^7.5.21, tar@npm:^7.5.3, tar@npm:^7.5.4, tar@npm:^7.5.7":
+"tar@npm:^7.4.3, tar@npm:^7.5.3, tar@npm:^7.5.4, tar@npm:^7.5.7":
   version: 7.5.23
   resolution: "tar@npm:7.5.23"
   dependencies:
@@ -43945,6 +43945,13 @@ __metadata:
     minizlib: "npm:^3.1.0"
     yallist: "npm:^5.0.0"
   checksum: 10/b8550890576aa494ae1e3bfa85040bb302fb592fd9c64de9972c937ee9a54b3302cac5906d4c81cc0855eabd23b8ef3d0f0d90e499d9d7bc8d17fed3aa81d4f1
+  languageName: node
+  linkType: hard
+
+"tar@npm:^8.0.0":
+  version: 8.0.0
+  resolution: "tar@npm:8.0.0"
+  checksum: 10/0e661f5d61ff80c951248716a841551a1bfe330b09498642e495aeadf7410a09dda15776beb3b218040c3377bfff4e5b29c97ce38618c52610115cb9ef1438f4
   languageName: node
   linkType: hard
 
