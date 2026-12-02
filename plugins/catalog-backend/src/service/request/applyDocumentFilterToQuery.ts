@@ -695,12 +695,6 @@ function matchBound(
 }
 
 /**
- * Whether a filter is known to match few entities and has document
- * conditions, so that queries should collect its matches before ordering and
- * use the two-phase form. Filters answered from the fixed columns alone are
- * left to the planner, which has real statistics for them.
- */
-/**
  * Whether a sorted query of the filter should sort its matches rather than
  * walk the sort index, because a long `$in` list that is a direct condition
  * of the filter, reached from the root through `$all` only, is matched as a
@@ -735,6 +729,12 @@ export function sortsDocumentsAfterMatching(
   });
 }
 
+/**
+ * Whether a filter is known to match few entities and has document
+ * conditions, so that queries should collect its matches before ordering and
+ * use the two-phase form. Filters answered from the fixed columns alone are
+ * left to the planner, which has real statistics for them.
+ */
 export function isSmallDocumentResult(
   filter: FilterPredicate | undefined,
   counts: SearchDocumentCounts,
