@@ -434,6 +434,42 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
     },
   );
 
+  it('plans again when the first phase finds more than expected', async () => {
+    await new SearchDocuments({ knex, logger, enabled: true }).backfill();
+    const reference = new DefaultEntitiesCatalog({ database: knex, logger });
+    // Stale counts that call every condition small
+    const counts = new SearchDocumentCounts({
+      selectiveMax: 50_000,
+      smallResultMax: 2,
+      longList: 50,
+    });
+    jest.spyOn(counts, 'count').mockReturnValue(1);
+    const documents = new DefaultEntitiesCatalog({
+      database: knex,
+      logger,
+      searchDocuments: new SearchDocuments({ knex, logger, enabled: true }),
+      searchDocumentCounts: counts,
+    });
+    const sqls: string[] = [];
+    const onQuery = (q: { sql: string }) => sqls.push(q.sql);
+    knex.on('query', onQuery);
+    try {
+      for (const orderFields of orders) {
+        const request = {
+          filter: { 'spec.lifecycle': 'production' },
+          orderFields,
+        };
+        const expected = await walk(reference, request);
+        expect(expected.ids.length).toBeGreaterThan(2);
+        await expect(walk(documents, request)).resolves.toEqual(expected);
+      }
+    } finally {
+      knex.removeListener('query', onQuery);
+    }
+    // The ID arrays never carried the overflowing result
+    expect(sqls.some(sql => sql.includes('any(?::text[])'))).toBe(false);
+  });
+
   it.each(thresholdVariants.map(t => [JSON.stringify(t), t]))(
     'answers every query like the search table, thresholds %s',
     async (_label, thresholds) => {

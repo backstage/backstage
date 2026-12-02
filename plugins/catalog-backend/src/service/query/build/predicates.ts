@@ -42,16 +42,21 @@ export type EntityQueryContext = {
 
 /**
  * The first of two phases, see `EntityQueryPlan.prefetchIds`: the IDs of the
- * entities that match the filter.
+ * entities that match the filter, or undefined if there are more than the
+ * small result that the plan expected. The counts are capped and cached, so
+ * a filter can match more entities than they said, and the caller then plans
+ * again without this phase instead of sending a huge array.
  */
 export async function fetchMatchingIds(
   knex: Knex,
   filter: FilterPredicate,
   documents: SearchDocumentCounts,
-): Promise<string[]> {
+): Promise<string[] | undefined> {
+  const max = documents.thresholds.smallResultMax;
   const idQuery = knex('final_entities')
     .select('final_entities.entity_id')
-    .whereNotNull('final_entities.final_entity');
+    .whereNotNull('final_entities.final_entity')
+    .limit(max + 1);
   applyDocumentFilterToQuery({
     filter,
     targetQuery: idQuery,
@@ -60,7 +65,10 @@ export async function fetchMatchingIds(
     counts: documents,
     joinDocuments: true,
   });
-  return (await idQuery).map((row: { entity_id: string }) => row.entity_id);
+  const ids = (await idQuery).map(
+    (row: { entity_id: string }) => row.entity_id,
+  );
+  return ids.length > max ? undefined : ids;
 }
 
 /**

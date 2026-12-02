@@ -65,7 +65,9 @@ export function buildEntityDocument(
   }
 
   const keys = [...values.keys()].sort();
-  const doc: Record<string, string[]> = {};
+  // Without a prototype, so that a key such as __proto__ is an own property
+  // like any other, and is serialized
+  const doc: Record<string, string[]> = Object.create(null);
   for (const key of keys) {
     doc[key] = [...values.get(key)!].sort();
   }

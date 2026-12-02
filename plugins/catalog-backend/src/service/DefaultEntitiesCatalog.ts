@@ -432,7 +432,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
 
     // The document query engine, see `query/filters/documents.ts`
     const documents = await this.activeDocumentCounts(combinedFilter);
-    const plan = planEntityQuery({
+    const planOptions = {
       filter: combinedFilter,
       sortKey,
       fullTextFields: normalizedFullTextFilterTerm
@@ -441,17 +441,28 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       limit,
       isPostgres: this.database.client.config.client === 'pg',
       documents,
-    });
+    };
+    let plan = planEntityQuery(planOptions);
+
+    // The first of two phases, see `EntityQueryPlan.prefetchIds`. If it
+    // finds more entities than expected, plan again without it.
+    let matchingIds: string[] | undefined;
+    if (plan.prefetchIds && documents && combinedFilter) {
+      matchingIds = await fetchMatchingIds(
+        this.database,
+        combinedFilter,
+        documents,
+      );
+      if (!matchingIds) {
+        plan = planEntityQuery({ ...planOptions, prefetchAllowed: false });
+      }
+    }
 
     const ctx: EntityQueryContext = {
       knex: this.database,
       filter: combinedFilter,
       documents,
-      // The first of two phases, see `EntityQueryPlan.prefetchIds`
-      matchingIds:
-        plan.prefetchIds && documents && combinedFilter
-          ? await fetchMatchingIds(this.database, combinedFilter, documents)
-          : undefined,
+      matchingIds,
       fullText: normalizedFullTextFilterTerm
         ? { term: normalizedFullTextFilterTerm, fields: textFilterFields }
         : undefined,
