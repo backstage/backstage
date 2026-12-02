@@ -1289,6 +1289,54 @@ base separately from target lookup.
 - Work on outer `refresh_state` that grows with the catalog size rather
   than with the number of matched candidates.
 
+## 25. Document query engine (`catalog.experimental.documentQueries`)
+
+**User action**: Any of scenarios 1-21, on PostgreSQL, with the experimental
+document engine enabled and every published entity holding a current row in
+`search_documents`.
+
+**Method calls**: The same as scenarios 1-21. Run each one with the flag off
+and on, and check that the results are the same.
+
+**How the SQL differs**: Filters on `kind`, `spec.type`,
+`metadata.namespace` and `metadata.name` become conditions on the columns of
+the same names in `search_documents` (alias `sdoc`). Other equality, `$in` and
+`$exists` conditions become `sdoc.doc @> :containment` checks, answered by the
+GIN index on `doc` when selective, and checked per row otherwise. `$hasPrefix`
+and the full-text filter keep their `search` table probes. A `$in` list of
+more than 50 values on a field without a column becomes
+`entity_id in (select entity_id from search where key = :key and value = any(:values))`.
+Sorting by `metadata.name` is driven by `search_documents_name_idx`. The engine
+first counts each leaf of the filter, capped, with one statement per request:
+
+```sql
+select :i as i, (select count(*) from (
+  select 1 from search where key = :key and value = any(:values) limit :cap
+) x) as n
+```
+
+When a leaf matches few entities, the query is run in two phases: the IDs of
+the matching entities from the GIN index, then a page of `id = any(:ids)`
+with the whole filter checked again per row.
+
+**Healthy plan**:
+
+- A selective containment condition as a `Bitmap Index Scan` on
+  `search_documents_doc_idx`.
+- A sorted page with a long list matched as a set, or with a filter known to
+  match at most 5,000 entities, sorted after matching (`sdoc.name || ''`)
+  rather than walking `search_documents_name_idx`.
+- The background task: windows of 5,000 `final_entities` rows in key order,
+  each left joined to `search_documents`, and nothing else once caught up.
+
+**Anti-patterns**:
+
+- A Nested Loop over a Materialize of an ID set while walking
+  `search_documents_name_idx`, as in global anti-pattern 7.
+- A per-row `doc @>` check over a large share of the catalog when one of the
+  leaves is selective.
+- A full join of `final_entities` and `search_documents` per backfill batch.
+
 ---
 
 ## Global anti-patterns
