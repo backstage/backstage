@@ -52,21 +52,13 @@ import { LoggerService } from '@backstage/backend-plugin-api';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { applyEntityFilterToQuery } from './query/filters/applyEntityFilterToQuery';
 import { applyDocumentFilterToQuery } from './query/filters/documents';
-import {
-  ROW_CHECK_COUNTS,
-  SearchDocumentCounts,
-} from './query/rules/documentSelectivity';
-import { FilterForm, FullTextForm, planEntityQuery } from './query/plan';
-import {
-  SEARCH_DOCUMENT_ALIAS,
-  SEARCH_DOCUMENT_NAME_COLUMN,
-} from './query/documentShape';
-import { NO_VALUE } from '../database/operations/stitcher/buildEntityDocument';
+import { SearchDocumentCounts } from './query/rules/documentSelectivity';
+import { planEntityQuery } from './query/plan';
+import { buildListQuery } from './query/build/list';
+import { buildCountQuery } from './query/build/count';
+import { buildFacetsQuery } from './query/build/facets';
+import { EntityQueryContext, fetchMatchingIds } from './query/build/predicates';
 import { SearchDocuments } from '../stitching/SearchDocuments';
-import {
-  applySetEntityFilterToQuery,
-  needsSetFilter,
-} from './query/filters/searchSets';
 import { entityFilterToFilterPredicate } from './request/entityFilterToFilterPredicate';
 import { processRawEntitiesResult } from './response';
 
@@ -451,288 +443,38 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       documents,
     });
 
-    // The first of two phases, see `EntityQueryPlan.prefetchIds`
-    let matchingIds: string[] | undefined;
-    if (plan.prefetchIds && documents && combinedFilter) {
-      const idQuery = this.database('final_entities')
-        .select('final_entities.entity_id')
-        .whereNotNull('final_entities.final_entity');
-      applyDocumentFilterToQuery({
-        filter: combinedFilter,
-        targetQuery: idQuery,
-        onEntityIdField: 'final_entities.entity_id',
-        knex: this.database,
-        counts: documents,
-        joinDocuments: true,
-      });
-      matchingIds = (await idQuery).map(
-        (row: { entity_id: string }) => row.entity_id,
-      );
-    }
-
-    // Applies the filter and the full text filter to the list CTE or the
-    // count query, in the forms that the plan chose for it
-    const applyPredicates = (
-      q: Knex.QueryBuilder,
-      options: {
-        filter: FilterForm;
-        fullText: FullTextForm;
-        smallPage: boolean;
-        /** The entity ID column of the target query */
-        idField: string;
-        /** Whether search_documents is already joined in the target query */
-        documentsJoined: boolean;
-      },
-    ) => {
-      const { idField } = options;
-      if (combinedFilter) {
-        if (options.filter === 'rowCheck') {
-          // A check per row, so that the ID array still drives the plan
-          q.whereRaw('?? = any(?::text[])', [idField, matchingIds!]);
-          applyDocumentFilterToQuery({
-            filter: combinedFilter,
-            targetQuery: q,
-            onEntityIdField: idField,
-            knex: this.database,
-            counts: ROW_CHECK_COUNTS,
-            joinDocuments: !options.documentsJoined,
-          });
-        } else if (options.filter === 'documents') {
-          applyDocumentFilterToQuery({
-            filter: combinedFilter,
-            targetQuery: q,
-            onEntityIdField: idField,
-            knex: this.database,
-            counts: documents!,
-            joinDocuments: !options.documentsJoined,
-          });
-        } else {
-          const filterOptions = {
-            filter: combinedFilter,
-            targetQuery: q,
-            onEntityIdField: idField,
-            knex: this.database,
-            smallPage: options.smallPage,
-          };
-          if (options.filter === 'set') {
-            applySetEntityFilterToQuery(filterOptions);
-          } else {
-            applyEntityFilterToQuery(filterOptions);
-          }
-        }
-      }
-
-      if (normalizedFullTextFilterTerm) {
-        const pattern = `%${normalizedFullTextFilterTerm.toLowerCase()}%`;
-        if (options.fullText === 'nameColumn') {
-          q.andWhereRaw(`${SEARCH_DOCUMENT_NAME_COLUMN} like ?`, pattern);
-        } else if (options.fullText === 'sortRow') {
-          q.andWhereRaw('search.value like ?', pattern);
-        } else {
-          const matchQuery = this.database<DbSearchRow>('search')
-            .select('search.entity_id')
-            .whereIn(
-              'search.key',
-              textFilterFields.map(field => field.toLowerCase()),
-            )
-            .andWhere(function keyFilter() {
-              this.andWhereRaw('search.value like ?', pattern);
-            });
-          q.andWhere(idField, 'in', matchQuery);
-        }
-      }
+    const ctx: EntityQueryContext = {
+      knex: this.database,
+      filter: combinedFilter,
+      documents,
+      // The first of two phases, see `EntityQueryPlan.prefetchIds`
+      matchingIds:
+        plan.prefetchIds && documents && combinedFilter
+          ? await fetchMatchingIds(this.database, combinedFilter, documents)
+          : undefined,
+      fullText: normalizedFullTextFilterTerm
+        ? { term: normalizedFullTextFilterTerm, fields: textFilterFields }
+        : undefined,
     };
-
-    // The list CTE. When a sort field is specified, the search table for
-    // that key drives the query via INNER JOIN so that the covering index
-    // walks rows in sort order, letting LIMIT short-circuit. Entities
-    // that lack the sort field are excluded — this aligns totalItems with
-    // the set reachable through cursor pagination.
-    const dbQuery = this.database.with(
-      'filtered',
-      ['entity_id', 'final_entity', ...(sortField ? ['value'] : [])],
-      inner => {
-        if (plan.list.driver === 'documentName') {
-          inner
-            .from(`search_documents as ${SEARCH_DOCUMENT_ALIAS}`)
-            .innerJoin(
-              'final_entities',
-              'final_entities.entity_id',
-              `${SEARCH_DOCUMENT_ALIAS}.entity_id`,
-            )
-            .whereNot(SEARCH_DOCUMENT_NAME_COLUMN, NO_VALUE)
-            .whereNotNull('final_entities.final_entity')
-            .select({
-              entity_id: `${SEARCH_DOCUMENT_ALIAS}.entity_id`,
-              final_entity: 'final_entities.final_entity',
-              value: SEARCH_DOCUMENT_NAME_COLUMN,
-            });
-          applyPredicates(inner, {
-            filter: plan.list.filter,
-            fullText: plan.list.fullText,
-            smallPage: plan.list.smallPage,
-            idField: 'final_entities.entity_id',
-            documentsJoined: true,
-          });
-          return;
-        }
-        if (plan.list.driver === 'searchSortRows') {
-          inner
-            .from('search')
-            .innerJoin(
-              'final_entities',
-              'final_entities.entity_id',
-              'search.entity_id',
-            )
-            .where('search.key', sortKey!)
-            .whereNotNull('search.value')
-            .whereNotNull('final_entities.final_entity')
-            .select({
-              entity_id: plan.list.idColumn,
-              final_entity: 'final_entities.final_entity',
-              value: 'search.value',
-            });
-        } else {
-          inner
-            .from<DbFinalEntitiesRow>('final_entities')
-            .whereNotNull('final_entity')
-            .select({
-              entity_id: 'final_entities.entity_id',
-              final_entity: 'final_entities.final_entity',
-            });
-        }
-
-        applyPredicates(inner, {
-          filter: plan.list.filter,
-          fullText: plan.list.fullText,
-          smallPage: plan.list.smallPage,
-          idField: 'final_entities.entity_id',
-          documentsJoined: false,
-        });
-      },
-    );
-
-    // The list query references the CTE exactly once, allowing Postgres
-    // 12+ to inline it and short-circuit on LIMIT.
-    dbQuery.from('filtered').select('*');
-
-    // Standalone count query — runs concurrently with the list so the
-    // CTE stays single-referenced and inlineable.
-    let countQuery: Knex.QueryBuilder | undefined;
-    if (shouldComputeTotalItems) {
-      const countFromDocuments = plan.count.source === 'documents';
-      const countId = countFromDocuments
-        ? `${SEARCH_DOCUMENT_ALIAS}.entity_id`
-        : 'final_entities.entity_id';
-      countQuery = countFromDocuments
-        ? this.database(`search_documents as ${SEARCH_DOCUMENT_ALIAS}`).count(
-            '*',
-            { as: 'count' },
-          )
-        : this.database('final_entities')
-            .whereNotNull('final_entities.final_entity')
-            .count('*', { as: 'count' });
-
-      if (plan.count.sortKeyCondition === 'documentName') {
-        countQuery.whereNot(SEARCH_DOCUMENT_NAME_COLUMN, NO_VALUE);
-      } else if (plan.count.sortKeyCondition === 'noNullRow') {
-        countQuery.whereNotExists(
-          this.database('search')
-            .select(this.database.raw(1))
-            .whereRaw(`search.entity_id = ${countId}`)
-            .where('search.key', sortKey!)
-            .whereNull('search.value'),
-        );
-      } else if (plan.count.sortKeyCondition === 'valueRowExists') {
-        countQuery.whereExists(
-          this.database('search')
-            .select(this.database.raw(1))
-            .whereRaw(`search.entity_id = ${countId}`)
-            .where('search.key', sortKey!)
-            .whereNotNull('search.value'),
-        );
-      }
-
-      applyPredicates(countQuery, {
-        filter: plan.count.filter,
-        fullText: plan.count.fullText,
-        smallPage: false,
-        idField: countId,
-        documentsJoined: countFromDocuments,
-      });
-    }
-
-    const isOrderingDescending = sortField?.order === 'desc';
-
-    // Move forward (or backward) in the set to the correct cursor position
-    if (cursor.orderFieldValues) {
-      if (cursor.orderFieldValues.length === 2) {
-        // The first will be the sortField value, the second the entity_id
-        const [first, second] = cursor.orderFieldValues;
-        const after = isFetchingBackwards !== isOrderingDescending ? '<' : '>';
-        if (plan.list.cursor === 'rowComparison' && first !== null) {
-          // A row comparison on the columns of the index that the ordered
-          // scan follows, so that a page inside a large group of equal values
-          // seeks to the cursor instead of reading the group from its start
-          dbQuery.whereRaw(
-            `("filtered"."value", "filtered"."entity_id") ${after} (?, ?)`,
-            [first, second],
-          );
-        } else {
-          // Redundant with the condition below, but usable as an index range,
-          // so the ordered scan starts at the cursor instead of the beginning.
-          if (first !== null) {
-            dbQuery.andWhere('filtered.value', `${after}=`, first);
-          }
-          dbQuery.andWhere(function nested() {
-            this.where(
-              'filtered.value',
-              isFetchingBackwards !== isOrderingDescending ? '<' : '>',
-              first,
-            )
-              .orWhere('filtered.value', '=', first)
-              .andWhere(
-                'filtered.entity_id',
-                isFetchingBackwards !== isOrderingDescending ? '<' : '>',
-                second,
-              );
-          });
-        }
-      } else if (cursor.orderFieldValues.length === 1) {
-        // This will be the entity_id
-        const [first] = cursor.orderFieldValues;
-        dbQuery.andWhere('entity_id', isFetchingBackwards ? '<' : '>', first);
-      }
-    }
-
-    let order = sortField?.order ?? 'asc';
-    if (isFetchingBackwards) {
-      order = invertOrder(order);
-    }
-    // See `EntityQueryPlan.list.sortAfterMatching`
-    const sortExpression = plan.list.sortAfterMatching
-      ? this.database.raw(`("filtered"."value" || '')`)
-      : 'filtered.value';
-    const idExpression = plan.list.idOrderAfterMatching
-      ? this.database.raw(`("filtered"."entity_id" || '')`)
-      : 'filtered.entity_id';
-    dbQuery.orderBy([
-      ...(sortField ? [{ column: sortExpression, order }] : []),
-      { column: idExpression, order },
-    ]);
-
-    // Apply a manually set initial offset
-    if (
-      isQueryEntitiesInitialRequest(request) &&
-      request.offset !== undefined
-    ) {
-      dbQuery.offset(request.offset);
-    }
-    // fetch an extra item to check if there are more items.
-    dbQuery.limit(isFetchingBackwards ? limit : limit + 1);
+    const dbQuery = buildListQuery(ctx, plan, {
+      sortField,
+      sortKey,
+      orderFieldValues: cursor.orderFieldValues,
+      isFetchingBackwards,
+      offset: isQueryEntitiesInitialRequest(request)
+        ? request.offset
+        : undefined,
+      limit,
+    });
+    const countQuery = shouldComputeTotalItems
+      ? buildCountQuery(ctx, plan, sortKey)
+      : undefined;
 
     // Run list and count queries concurrently
-    const [rows, countResult] = await Promise.all([
+    const [rows, countResult]: [
+      Array<DbSearchRow & DbFinalEntitiesRow>,
+      Array<{ count: number | string }> | undefined,
+    ] = await Promise.all([
       limit > 0 ? dbQuery : Promise.resolve([]),
       countQuery ?? Promise.resolve(undefined),
     ]);
@@ -960,57 +702,11 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
 
   async facets(request: EntityFacetsRequest): Promise<EntityFacetsResponse> {
     const documents = await this.activeDocumentCounts(request.filter);
-    const query = this.database<DbSearchRow>('search')
-      .whereIn(
-        'search.key',
-        request.facets.map(f => f.toLowerCase()),
-      )
-      .whereNotNull('search.original_value')
-      .select({
-        facet: 'search.key',
-        value: 'search.original_value',
-        count: this.database.raw('count(*)'),
-      })
-      .groupBy(['search.key', 'search.original_value'])
-      .orderBy(['search.key', 'search.original_value']);
-
-    if (request.filter && this.useSetFilter(request.filter)) {
-      query.whereExists(
-        this.database('final_entities')
-          .select(this.database.raw('1'))
-          .whereRaw('?? = ??', ['final_entities.entity_id', 'search.entity_id'])
-          .whereNotNull('final_entities.final_entity'),
-      );
-      applySetEntityFilterToQuery({
-        filter: request.filter,
-        targetQuery: query,
-        onEntityIdField: 'search.entity_id',
-        knex: this.database,
-      });
-    } else if (request.filter) {
-      // Build a subquery that finds matching entity IDs via
-      // final_entities, so that the EXISTS-based filters correlate
-      // against one-row-per-entity rather than the much larger search
-      // table. The whereNotNull guard on final_entity excludes
-      // not-yet-stitched (or future tombstoned) entities.
-      const entityIdSubquery = this.database('final_entities')
-        .select('final_entities.entity_id')
-        .whereNotNull('final_entities.final_entity');
-
-      this.applyFilter(entityIdSubquery, request.filter, documents);
-
-      // Use INNER JOIN rather than `WHERE search.entity_id IN (...)`. The
-      // results are the same but the JOIN form gives the planner more
-      // freedom in join shape and ordering. On PostgreSQL with large
-      // search tables, the IN form tends to materialize the full filtered
-      // entity set up front and spill to temp; the JOIN form lets the
-      // planner pick a much cheaper plan based on actual selectivities.
-      query.innerJoin(
-        entityIdSubquery.as('filtered_entities'),
-        'search.entity_id',
-        'filtered_entities.entity_id',
-      );
-    }
+    const query = buildFacetsQuery(this.database, {
+      facets: request.facets,
+      filter: request.filter,
+      documents,
+    });
 
     const rows = await query;
 
@@ -1068,13 +764,6 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     await this.documentCounts.prime(this.database, filter);
     return this.documentCounts;
   }
-
-  // For queries over the whole filtered set; see query battery scenarios 15-19
-  private useSetFilter(filter: FilterPredicate): boolean {
-    return (
-      this.database.client.config.client === 'pg' && needsSetFilter(filter)
-    );
-  }
 }
 
 function parseCursorFromRequest(
@@ -1105,10 +794,6 @@ function parseCursorFromRequest(
   return {
     totalItemsMode: 'include',
   };
-}
-
-function invertOrder(order: EntityOrder['order']) {
-  return order === 'asc' ? 'desc' : 'asc';
 }
 
 function sortFieldsFromRow(
