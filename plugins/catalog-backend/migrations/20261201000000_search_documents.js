@@ -50,6 +50,14 @@
  * writes the new document in the same transaction; otherwise the entity has
  * no document until the background task writes one.
  *
+ * Every stitch replaces the row of its entity, and since `doc` is indexed and
+ * changes, never as a HOT update. Like the other tables that churn on stitch
+ * (see `20260608000000_search_autovacuum_and_ndistinct.js`), autovacuum runs
+ * after 1% of the rows change rather than 20%, for the table and its TOAST
+ * table. This keeps the visibility map fresh for index-only scans of the
+ * name indexes, and keeps the pending list of the GIN index short, which
+ * selective queries otherwise scan linearly until vacuum merges it.
+ *
  * Other databases keep using the search table only.
  */
 
@@ -95,6 +103,13 @@ exports.up = async function up(knex) {
   await knex.raw(
     'ALTER TABLE search_documents ALTER COLUMN doc SET STATISTICS 0',
   );
+  await knex.raw(`
+    ALTER TABLE search_documents SET (
+      autovacuum_vacuum_scale_factor = 0.01,
+      autovacuum_analyze_scale_factor = 0.01,
+      toast.autovacuum_vacuum_scale_factor = 0.01
+    )
+  `);
   await knex.raw(
     'CREATE INDEX search_documents_doc_idx ON search_documents USING gin (doc jsonb_path_ops)',
   );

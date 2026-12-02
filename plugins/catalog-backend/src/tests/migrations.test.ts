@@ -2098,4 +2098,46 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       { ...newRequest, failure_count: 0 },
     ]);
   });
+
+  it('20261201000000_search_documents.js', async () => {
+    const knex = await databases.init(databaseId);
+    const client = knex.client.config.client;
+    const isPg = typeof client === 'string' && client.includes('pg');
+
+    await migrateUntilBefore(knex, '20261201000000_search_documents.js');
+    await migrateUpOnce(knex);
+    expect(await knex.schema.hasTable('search_documents')).toBe(isPg);
+
+    if (isPg) {
+      const table = await knex.raw(
+        `SELECT reloptions FROM pg_class WHERE oid = 'search_documents'::regclass`,
+      );
+      expect(table.rows[0].reloptions).toEqual(
+        expect.arrayContaining([
+          'autovacuum_vacuum_scale_factor=0.01',
+          'autovacuum_analyze_scale_factor=0.01',
+        ]),
+      );
+      const toast = await knex.raw(
+        `SELECT t.reloptions FROM pg_class c JOIN pg_class t ON t.oid = c.reltoastrelid
+         WHERE c.oid = 'search_documents'::regclass`,
+      );
+      expect(toast.rows[0].reloptions).toEqual([
+        'autovacuum_vacuum_scale_factor=0.01',
+      ]);
+      const trigger = await knex.raw(
+        `SELECT 1 FROM pg_trigger WHERE tgname = 'search_documents_invalidate'`,
+      );
+      expect(trigger.rows).toHaveLength(1);
+    }
+
+    await migrateDownOnce(knex);
+    expect(await knex.schema.hasTable('search_documents')).toBe(false);
+    if (isPg) {
+      const trigger = await knex.raw(
+        `SELECT 1 FROM pg_trigger WHERE tgname = 'search_documents_invalidate'`,
+      );
+      expect(trigger.rows).toHaveLength(0);
+    }
+  });
 });
