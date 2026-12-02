@@ -5,8 +5,6 @@ ACLs
 addon
 addons
 ADRs
-agentic
-Agentic
 airbrake
 argocd
 Airbrake
@@ -65,7 +63,6 @@ camelCase
 CDNs
 Chai
 Chainguard
-Checkstyle
 changeset
 changesets
 chanwit
@@ -241,7 +238,6 @@ JaCoCo
 JavaScript
 jenkins
 Jira
-JUnit
 jq
 js
 json
@@ -441,7 +437,6 @@ rerenders
 resizable
 resolver's
 resourcequotas
-restaging
 retryable
 reusability
 Reusability

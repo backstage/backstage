@@ -280,7 +280,7 @@ Both lint commands accept `--fix`, `--format`, `--output-file`, and
 cache flags are no-ops because Oxlint checks every selected package. Supported formats
 are `default`, `checkstyle`, `github`, `gitlab`, `json`, `junit`, `sarif`,
 `stylish`, and `unix`. JSON, SARIF, and GitLab Code Quality reports merge across
-config groups. Grouped Checkstyle and JUnit reports are rejected before linting
+config groups. Grouped `checkstyle` and `junit` reports are rejected before linting
 when multiple config groups are selected. The CLI runs all groups, writes the
 complete report, then exits nonzero if any lint or audit error occurred.
 
@@ -296,7 +296,7 @@ Changing a package's lint script also changes its staged-file linting. Only
 the selected files are passed to the linter; other package files are not
 autofixed. Files outside workspace packages, and packages without a lint
 script, use the default `backstage-cli package lint` command. Prettier runs
-after lint fixes, and lint-staged handles partial staging and restaging.
+after lint fixes, and lint-staged handles partially staged files.
 
 ## Type Checking
 
