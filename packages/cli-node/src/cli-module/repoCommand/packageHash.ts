@@ -19,7 +19,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { runOutput } from '@backstage/cli-common';
 import type { Lockfile, PackageGraph } from '../../monorepo';
-import type { SelectedPackage } from './selectPackages';
+import type { SelectedPackage } from './types';
 
 /** Bump when the way hashes are calculated changes */
 const IMPLEMENTATION_VERSION = 'v1';
@@ -58,6 +58,7 @@ export function createPackageHasher(options: {
   target: {
     name: string;
     packageCommand: string[];
+    scriptName: string;
   };
   deps?: PackageHasherDeps;
 }) {
@@ -76,8 +77,10 @@ export function createPackageHasher(options: {
           try {
             content = await deps.readFile(path.resolve(dir, file));
           } catch (error) {
-            // Tracked files that have been deleted are not part of the contents
-            if (error.code === 'ENOENT') {
+            // Tracked files that have been deleted still affect the result,
+            // so they are hashed by name instead of by contents
+            if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+              hash.update(`${file}\0deleted\0`);
               continue;
             }
             throw error;
@@ -102,6 +105,7 @@ export function createPackageHasher(options: {
         process.version,
         target.name,
         target.packageCommand.join(' '),
+        target.scriptName,
         JSON.stringify([...item.scriptArgs, ...packageArgs]),
         lockfile.getDependencyTreeHash(name),
         await hashDir(item.pkg.dir),

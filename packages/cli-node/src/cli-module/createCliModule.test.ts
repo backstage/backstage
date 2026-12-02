@@ -107,4 +107,29 @@ describe('createCliModule', () => {
       'Run target "test" is registered more than once by "@example/repo"',
     );
   });
+
+  it('validates the flags of a run target', async () => {
+    const register = (flags: unknown) =>
+      OpaqueCliModule.toInternal(
+        createCliModule({
+          packageJson: { name: '@example/repo' },
+          init: async reg =>
+            reg.addRunTarget('test', {
+              description: 'Test',
+              packageCommand: ['package', 'test'],
+              flags: flags as never,
+            }),
+        }),
+      ).runTargets;
+
+    await expect(register({ since: { type: String } })).rejects.toThrow(
+      'reserved flag "--since"',
+    );
+    await expect(register({ mode: { type: 'string' } })).rejects.toThrow(
+      'unsupported type',
+    );
+    await expect(
+      register({ 'max-warnings': { type: Number } }),
+    ).rejects.toThrow('camelCase identifiers');
+  });
 });

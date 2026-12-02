@@ -16,18 +16,23 @@
 
 import { isDeepStrictEqual } from 'node:util';
 import { InputError } from '@backstage/errors';
-import type {
-  CliCommand,
-  CliCommandContext,
-  CliRunTargetOptions,
-} from '../types';
+import type { CliCommand, CliRunTargetOptions } from '../types';
+import type { RegisteredRunTarget } from './types';
 
-/** @internal */
-export interface RegisteredRunTarget {
-  name: string;
-  options: CliRunTargetOptions;
-  /** The name of the package that registered the target */
-  moduleName: string;
+/**
+ * Reduces target options to what identifies the behavior, so that modules
+ * can register the same target with only cosmetic differences, such as a
+ * different description, without raising a conflict.
+ */
+function canonicalOptions(options: CliRunTargetOptions) {
+  const canonical: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(options)) {
+    if (key === 'description' || value === undefined) {
+      continue;
+    }
+    canonical[key] = value;
+  }
+  return canonical;
 }
 
 /**
@@ -44,8 +49,13 @@ export function mergeRunTargets(
     const existing = merged.get(target.name);
     if (!existing) {
       merged.set(target.name, target);
-    } else if (!isDeepStrictEqual(existing.options, target.options)) {
-      throw new Error(
+    } else if (
+      !isDeepStrictEqual(
+        canonicalOptions(existing.options),
+        canonicalOptions(target.options),
+      )
+    ) {
+      throw new InputError(
         `Conflicting run target "${target.name}" registered by "${existing.moduleName}" and "${target.moduleName}" with different options`,
       );
     }
@@ -78,11 +88,6 @@ async function loadRunner() {
  */
 export function createRunCommand(
   targets: Map<string, RegisteredRunTarget>,
-  /** Overrides the lazily loaded implementation, for testing */
-  runner?: (
-    options: CliRunTargetOptions & { name: string },
-    context: CliCommandContext,
-  ) => Promise<void>,
 ): CliCommand {
   return {
     path: ['repo', 'run'],
@@ -92,7 +97,7 @@ export function createRunCommand(
       if (!name || name === '--help' || name === '-h') {
         process.stdout.write(
           [
-            `${context.info.usage} <target> [options]`,
+            `Usage: ${context.info.usage} <target> [options]`,
             '',
             'Run a package command in every package of the repository.',
             '',
@@ -116,7 +121,7 @@ export function createRunCommand(
             .join(', ')}`,
         );
       }
-      const run = runner ?? (await loadRunner());
+      const run = await loadRunner();
       await run(
         { ...target.options, name },
         {

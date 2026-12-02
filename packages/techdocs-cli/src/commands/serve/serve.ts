@@ -17,7 +17,7 @@
 import { OptionValues } from 'commander';
 import path from 'node:path';
 import openBrowser from 'react-dev-utils/openBrowser';
-import { findOwnPaths, RunOnOutput } from '@backstage/cli-common';
+import { findOwnPaths, RunOnOutput, SignalError } from '@backstage/cli-common';
 import HTTPServer from '../../lib/httpServer';
 import { runEngineServer } from '../../lib/server';
 import { createLogger } from '../../lib/utility';
@@ -191,7 +191,16 @@ export default async function serve(opts: OptionValues) {
       );
     });
 
-  await docsChildProcess.waitForExit();
+  try {
+    await docsChildProcess.waitForExit();
+  } catch (error) {
+    // The dev server was stopped with a signal, such as Ctrl+C or a CI
+    // teardown killing the process group, which is not a failure
+    if (error instanceof SignalError) {
+      return;
+    }
+    throw error;
+  }
 
   if (configIsTemporary) {
     process.on('exit', async () => {

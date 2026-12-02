@@ -32,7 +32,7 @@ import {
 } from './resolveCommandVariant';
 import type { CliCommand, CliModule, CliPackageCommand } from './types';
 import { createRunCommand, mergeRunTargets } from './repoCommand/runTargets';
-import type { RegisteredRunTarget } from './repoCommand/runTargets';
+import type { RegisteredRunTarget } from './repoCommand/types';
 
 interface HelpNode {
   id?: string;

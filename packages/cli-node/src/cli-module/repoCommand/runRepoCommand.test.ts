@@ -17,7 +17,7 @@
 import fs from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
-import { ExitCodeError, run } from '@backstage/cli-common';
+import { ExitCodeError, run, SignalError } from '@backstage/cli-common';
 import { Lockfile, PackageGraph } from '../../monorepo';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
@@ -97,14 +97,16 @@ describe('runRepoCommand', () => {
     jest
       .spyOn(PackageGraph.prototype, 'listChangedPackages')
       .mockResolvedValue([]);
-    const log = jest.spyOn(console, 'log').mockImplementation();
+    jest.mocked(process.stdout.write).mockClear();
 
     await runRepoCommand(options, {
       ...context,
       args: ['--since', 'main'],
     });
 
-    expect(log).toHaveBeenCalledWith('No packages changed since main');
+    expect(process.stdout.write).toHaveBeenCalledWith(
+      'No packages changed since main\n',
+    );
     expect(runMock).not.toHaveBeenCalled();
   });
 
@@ -176,6 +178,99 @@ describe('runRepoCommand', () => {
     expect(output).not.toContain('package(s) failed');
   });
 
+  it('treats a signal-terminated child as a failure and prints its last output', async () => {
+    runMock.mockImplementation((args: string[], opts: any) => ({
+      waitForExit: async () => {
+        opts.onStdout(Buffer.from('out line\nboom failure\n'));
+        throw new SignalError('SIGKILL', args.join(' '));
+      },
+    }));
+
+    await expect(
+      runRepoCommand(
+        options,
+        { ...context, args: ['a', '--no-include-dependents'] },
+        new RunInterrupt(jest.fn()),
+      ),
+    ).rejects.toThrow(ExitCodeError);
+
+    const output = jest
+      .mocked(process.stdout.write)
+      .mock.calls.map(c => String(c[0]))
+      .join('');
+    expect(output).toContain('FAIL a');
+    expect(output).toContain('boom failure');
+  });
+
+  it('forwards declared flags to the package command', async () => {
+    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+
+    await runRepoCommand(
+      {
+        ...options,
+        flags: {
+          mode: { type: String },
+          maxWarnings: { type: Number },
+          fix: { type: Boolean },
+          tag: { type: [String] },
+        },
+      },
+      {
+        ...context,
+        args: [
+          'a',
+          '--no-include-dependents',
+          '--mode',
+          'production',
+          '--max-warnings',
+          '3',
+          '--fix',
+          '--tag',
+          'x',
+          '--tag',
+          'y',
+        ],
+      },
+      new RunInterrupt(jest.fn()),
+    );
+
+    expect(runMock).toHaveBeenCalledTimes(1);
+    expect(runMock.mock.calls[0][0].slice(2)).toEqual([
+      'package',
+      'test',
+      '--no-watch',
+      '--mode',
+      'production',
+      '--max-warnings',
+      '3',
+      '--fix',
+      '--tag',
+      'x',
+      '--tag',
+      'y',
+    ]);
+  });
+
+  it('skips packages that are not enabled for the target', async () => {
+    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+
+    await runRepoCommand(
+      {
+        ...options,
+        includePackage: targetPkg => targetPkg.packageJson.name !== 'b',
+      },
+      { ...context, args: ['--no-include-dependents'] },
+      new RunInterrupt(jest.fn()),
+    );
+
+    expect(runMock.mock.calls.map(c => c[1].cwd)).toEqual(['/repo/a']);
+    const output = jest
+      .mocked(process.stdout.write)
+      .mock.calls.map(c => String(c[0]))
+      .join('');
+    expect(output).toContain('SKIPPED b (not enabled)');
+  });
+
   it('limits concurrency, hides logs by default and shows them with --verbose', async () => {
     jest
       .spyOn(PackageGraph, 'listTargetPackages')
@@ -221,7 +316,7 @@ describe('runRepoCommand', () => {
     ).rejects.toThrow('Invalid --concurrency value');
   });
 
-  it('runs only the named packages, with dependents only when asked for', async () => {
+  it('applies the target includeDependents default to named packages too', async () => {
     jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue([
       pkg('a'),
       {
@@ -241,18 +336,22 @@ describe('runRepoCommand', () => {
       return runMock.mock.calls.map(c => c[1].cwd).sort();
     };
 
-    expect(await ran(['-p', 'a'])).toEqual(['/repo/a']);
-    expect(await ran(['a', 'c'])).toEqual(['/repo/a', '/repo/c']);
-    expect(await ran(['-p', 'a', '-p', 'c'])).toEqual(['/repo/a', '/repo/c']);
-    expect(await ran(['-p', 'a', '--include-dependents'])).toEqual([
+    expect(await ran(['-p', 'a'])).toEqual(['/repo/a', '/repo/b']);
+    expect(await ran(['a', 'c'])).toEqual(['/repo/a', '/repo/b', '/repo/c']);
+    expect(await ran(['-p', 'a', '-p', 'c'])).toEqual([
       '/repo/a',
       '/repo/b',
+      '/repo/c',
+    ]);
+    expect(await ran(['-p', 'a', '--no-include-dependents'])).toEqual([
+      '/repo/a',
     ]);
     jest
       .spyOn(PackageGraph.prototype, 'listChangedPackages')
       .mockResolvedValue([{ name: 'a' } as any]);
     expect(await ran(['-p', 'a', '-p', 'c', '--since', 'main'])).toEqual([
       '/repo/a',
+      '/repo/b',
     ]);
     await expect(ran(['-p', 'a', '-p', 'zzz', '-p', 'yyy'])).rejects.toThrow(
       'matches "zzz", "yyy"',

@@ -818,7 +818,7 @@ Options:
 ### `backstage-cli repo run`
 
 ```
-Usage: <none>
+Usage: backstage-cli repo run <target> [options]
 
 Commands:
   test

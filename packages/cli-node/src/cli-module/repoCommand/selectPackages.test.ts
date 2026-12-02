@@ -15,7 +15,6 @@
  */
 
 import { PackageGraph } from '../../monorepo';
-import { buildInvocation } from './buildInvocation';
 import { parseRepoArgs, parseScriptArgs } from './parseRepoArgs';
 import {
   filterByChanged,
@@ -104,6 +103,22 @@ describe('repo command helpers', () => {
         'test',
       ]),
     ).toEqual(['--a', 'b c']);
+    expect(
+      parseScriptArgs('cross-env CI=true backstage-cli package test', [
+        'package',
+        'test',
+      ]),
+    ).toEqual([]);
+    expect(
+      parseScriptArgs('yarn backstage-cli package test --coverage', [
+        'package',
+        'test',
+      ]),
+    ).toEqual(['--coverage']);
+    expect(parseScriptArgs('vitest', ['package', 'test'])).toBeUndefined();
+    expect(
+      parseScriptArgs('echo backstage-cli package test', ['package', 'test']),
+    ).toBeUndefined();
   });
 
   it('filters by changed packages with and without dependents', () => {
@@ -146,6 +161,8 @@ describe('repo command helpers', () => {
       concurrency: 3,
       verbose: true,
       successCache: false,
+      successCacheDir: undefined,
+      forwardArgs: [],
       packages: ['cli-node'],
     });
     expect(parseRepoArgs(['--since=x', 'src/'], 'repo test')).toMatchObject({
@@ -176,18 +193,6 @@ describe('repo command helpers', () => {
     expect(parseRepoArgs(['--include-dependents'], 'x').includeDependents).toBe(
       true,
     );
-  });
-
-  it('assembles the invocation in order', () => {
-    expect(
-      buildInvocation({
-        execPath: 'node',
-        cliPath: 'cli.js',
-        packageCommand: ['package', 'test'],
-        selected: { pkg: packages[0], scriptArgs: ['--s'] },
-        packageArgs: ['--no-watch'],
-      }),
-    ).toEqual(['node', 'cli.js', 'package', 'test', '--s', '--no-watch']);
   });
 
   it('maps files to the owning package by longest dir', () => {

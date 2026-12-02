@@ -164,7 +164,7 @@ Commands:
 ### `backstage-cli-module-test-jest repo run`
 
 ```
-Usage: <none>
+Usage: @backstage/cli-module-test-jest repo run <target> [options]
 
 Commands:
   test

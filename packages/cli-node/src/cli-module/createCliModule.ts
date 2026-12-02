@@ -26,6 +26,8 @@ import {
   CliPackageCommand,
   CliRunTargetOptions,
 } from './types';
+import { InputError } from '@backstage/errors';
+import { validateTargetFlags } from './repoCommand/parseRepoArgs';
 
 /**
  * Creates a new CLI plugin that provides commands to the Backstage CLI.
@@ -77,7 +79,7 @@ export function createCliModule(options: {
   }) => Promise<void>;
 }): CliModule {
   if (!options.packageJson.name) {
-    throw new Error(
+    throw new InputError(
       'The packageJson provided to createCliModule must have a name',
     );
   }
@@ -101,7 +103,7 @@ export function createCliModule(options: {
   const runTargets: Array<{ name: string; options: CliRunTargetOptions }> = [];
   const addRunTarget = (name: string, runTarget: CliRunTargetOptions) => {
     if (!name || /\s/.test(name)) {
-      throw new Error(
+      throw new InputError(
         `Run target "${name}" from "${options.packageJson.name}" must have a non-empty name without whitespace`,
       );
     }
@@ -109,7 +111,7 @@ export function createCliModule(options: {
       runTarget.packageCommand[0] !== 'package' ||
       runTarget.packageCommand.length < 2
     ) {
-      throw new Error(
+      throw new InputError(
         `Run target "${name}" from "${
           options.packageJson.name
         }" must target a package command, got "${runTarget.packageCommand.join(
@@ -117,8 +119,9 @@ export function createCliModule(options: {
         )}"`,
       );
     }
+    validateTargetFlags(runTarget.flags, name, options.packageJson.name);
     if (runTargets.some(target => target.name === name)) {
-      throw new Error(
+      throw new InputError(
         `Run target "${name}" is registered more than once by "${options.packageJson.name}"`,
       );
     }

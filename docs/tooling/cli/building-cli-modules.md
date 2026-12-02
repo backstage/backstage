@@ -235,24 +235,65 @@ script named by `scriptName` in its `package.json` starts with
 of `packageCommand`, and any further arguments in the script are passed on.
 Arguments in `packageArgs` are always appended.
 
-The `includeDependents` option sets whether `--since` and `--watch` also run the
-local dependents of changed packages. It defaults to `true`, and the
+A target can declare its own flags, which are accepted by `repo run <name>`
+and forwarded to the package command, after `packageArgs`:
+
+```ts
+reg.addRunTarget('vite', {
+  description: 'Build each package with Vite',
+  packageCommand: ['package', 'build'],
+  flags: {
+    mode: { type: String, description: 'The build mode to use' },
+    maxWarnings: { type: Number },
+    fix: { type: Boolean },
+    tag: { type: [String] },
+  },
+});
+```
+
+Running `repo run vite --mode production --max-warnings 0 --fix --tag a --tag b`
+then builds each package with those arguments. On the command line the flags are
+kebab-case, so `maxWarnings` is passed as `--max-warnings`. Boolean flags can be
+negated with `--no-`, such as `--no-fix`, and array flags can be repeated. The
+flag names `since`, `package`, `include-dependents`, `concurrency`, `verbose`,
+`success-cache`, `success-cache-dir` and `watch` are reserved, and registration
+fails if a target declares one of them.
+
+A target can also limit which packages it applies to with `includePackage`.
+It takes a package and returns whether the target should run there, which is
+useful when a command only makes sense in packages configured for it:
+
+```ts
+import { existsSync } from 'node:fs';
+
+reg.addRunTarget('vite', {
+  description: 'Build each package with Vite',
+  packageCommand: ['package', 'build'],
+  includePackage: ({ dir }) => existsSync(`${dir}/vite.config.ts`),
+});
+```
+
+Packages that fail the gate are reported as `SKIPPED` with the reason `not
+enabled`, and are not run.
+
+The `includeDependents` option sets whether selection also runs the local
+dependents of the selected packages. It defaults to `true`, and the
 `--include-dependents` and `--no-include-dependents` flags override it. The
 command also supports `--since <ref>`, `--watch`, `--concurrency <n>`
 (default 8), `--verbose`, `-p, --package <selector>`, and `--success-cache`
 with `--success-cache-dir`, which skips packages that passed before and have
-not changed since. By default it shows a
-progress view, or one line for each finished package when not in a terminal,
-and only shows package output with `--verbose`.
+not changed since. In a terminal it shows a progress view, and without one it
+prints one line per finished package. The output of a failing package is
+printed, and `--verbose` streams the output of every package.
 
 Positional arguments and `--package` values select packages. A selector is a
 package name, a glob on the name with or without its scope, or a package
-directory relative to the current directory. Selected packages do not include
-their dependents unless `--include-dependents` is passed, and with `--since` the
-result is the intersection. A selector that matches no package for the target is
-an error. Arguments can't be passed to the package command, which runs with the
-`packageArgs` of the target and the extra arguments from the package script
-only. Unknown options and `--` are errors.
+directory relative to the current directory. Selected packages include their
+local dependents unless `--no-include-dependents` is passed, and with `--since`
+the result is the intersection. A selector that matches no package for the
+target is an error. Unknown options and `--` are errors, unless the target
+declared them with `flags`, in which case they are forwarded to the package
+command.
 
 Several modules can register the same target name only if their options are
 identical. Otherwise the CLI fails with an error that names both modules.
