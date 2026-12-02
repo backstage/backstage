@@ -152,6 +152,21 @@ const logger = DefaultRootLoggerService.create({
 When overriding the root logger, register configuration secrets for redaction as
 shown in the previous example. An empty `transports` array disables output.
 
+The logger does not perform printf-style interpolation. Build the full message
+before you log it, and pass structured metadata as the second argument, which
+accepts an `Error` or an object:
+
+```ts
+logger.info(`Processed ${count} entities`, { source: 'my-provider' });
+```
+
+Unhandled rejections and uncaught exceptions are logged through the root
+logger, tagged with the `unhandledRejection` or `uncaughtException` type, so
+attach your custom `transports` to the root logger to receive them. The
+`handleExceptions` and `handleRejections` flags on Winston transports do not
+install process handlers, so configure any separate crash reporting, flushing
+and process exit behavior explicitly.
+
 `WinstonLogger` remains available as a deprecated alias for
 `DefaultRootLoggerService`. The deprecated `WinstonLoggerOptions` type retains
 Winston transport members for existing code that inspects or wraps transports.
