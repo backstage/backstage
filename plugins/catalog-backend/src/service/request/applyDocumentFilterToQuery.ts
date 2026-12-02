@@ -447,8 +447,11 @@ function applyLeaf(
   if (key === KEYS_KEY || (isObject(value) && '$hasPrefix' in value)) {
     // Not answerable from the GIN index; keep the search table probe
     const sub = searchExists(ctx.knex, ctx.onEntityIdField);
-    applyFieldCondition(sub, key, value);
-    q.whereExists(sub);
+    if (applyFieldCondition(sub, key, value)) {
+      q.whereExists(sub);
+    } else {
+      q.whereNotExists(sub);
+    }
     return;
   }
 

@@ -211,6 +211,8 @@ const filters: Array<FilterPredicate | undefined> = [
   { 'spec.type': { $in: [NO_VALUE, 'service'] } },
   { $not: { kind: NO_VALUE } },
   { '?keys': 'kind' },
+  { '?keys': { $exists: false } },
+  { '?keys': { $exists: true } },
   JSON.parse('{"constructor":"x"}'),
   { 'metadata.annotations.no-such-key': { $exists: false } },
 ];
