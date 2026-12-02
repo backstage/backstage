@@ -56,6 +56,7 @@ import {
   NO_VALUE,
 } from '../../database/operations/stitcher/buildEntityDocument';
 import { applyFieldCondition } from './applyPredicateEntityFilterToQuery';
+import { applyEntityFilterToQuery } from './applyEntityFilterToQuery';
 import { searchExists } from './searchSubquery';
 
 /** The alias of the search_documents table in compiled queries. */
@@ -97,6 +98,9 @@ const DEFAULT_THRESHOLDS: SearchDocumentThresholds = {
 
 const COUNT_TTL_MS = 10 * 60 * 1000;
 
+/** The most condition counts kept in memory. */
+const MAX_CACHED_COUNTS = 10_000;
+
 /**
  * A condition whose match count decides how it is compiled: a key with a list
  * of values, or the existence of a key.
@@ -137,35 +141,40 @@ function relationLeafOf(target: Record<string, unknown>): Leaf | undefined {
     return { key };
   }
   if (typeof ref === 'string') {
-    return { key, values: [ref.toLowerCase()] };
+    return { key, values: matchableValues([ref]) };
   }
   if (isObject(ref) && Array.isArray(ref.$in)) {
-    return {
-      key,
-      values: ref.$in.map((x: unknown) => String(x).toLowerCase()),
-    };
+    return { key, values: matchableValues(ref.$in) };
   }
   return undefined;
 }
 
+/**
+ * The values a condition can match, lowercased like the search index. Never
+ * NO_VALUE: buildEntitySearch indexes it as null, so it matches nothing.
+ */
+function matchableValues(values: unknown[]): string[] {
+  return values.map(v => String(v).toLowerCase()).filter(v => v !== NO_VALUE);
+}
+
 /** The leaf of a field condition, if it has one. */
 function leafOf(key: string, value: unknown): Leaf | undefined {
+  if (key === KEYS_KEY) {
+    return undefined;
+  }
   if (isPrimitive(value)) {
-    return { key, values: [String(value).toLowerCase()] };
+    return { key, values: matchableValues([value]) };
   }
   if (isObject(value) && '$exists' in value) {
     return { key };
   }
   if (isObject(value) && '$in' in value && Array.isArray(value.$in)) {
-    return {
-      key,
-      values: value.$in.map((x: unknown) => String(x).toLowerCase()),
-    };
+    return { key, values: matchableValues(value.$in) };
   }
   if (isObject(value) && '$contains' in value) {
     const target = value.$contains;
     if (isPrimitive(target)) {
-      return { key, values: [String(target).toLowerCase()] };
+      return { key, values: matchableValues([target]) };
     }
     if (isObject(target) && key === 'relations') {
       return relationLeafOf(target);
@@ -269,17 +278,37 @@ export class SearchDocumentCounts {
     });
     const result = await knex.raw(parts.join(' union all '), bindings);
     for (const row of result.rows as Array<{ i: number; n: string }>) {
-      this.#counts.set(leafId(missing[Number(row.i)]), {
-        n: Number(row.n),
-        at: Date.now(),
-      });
+      const id = leafId(missing[Number(row.i)]);
+      // Re-inserted, so that the map stays in the order of lookup
+      this.#counts.delete(id);
+      this.#counts.set(id, { n: Number(row.n), at: Date.now() });
+    }
+    // Conditions such as the claims of permission filters vary by user, so
+    // the oldest entries are dropped beyond a fixed size
+    for (const id of this.#counts.keys()) {
+      if (this.#counts.size <= MAX_CACHED_COUNTS) {
+        break;
+      }
+      this.#counts.delete(id);
     }
   }
 }
 
+/**
+ * Counts that call no condition selective, so that every condition compiles
+ * to a check on the row at hand, which no index answers. For re-checking a
+ * filter on rows that are already known, such as a list of IDs.
+ */
+export const ROW_CHECK_COUNTS = new SearchDocumentCounts({
+  selectiveMax: -1,
+  longList: Infinity,
+});
+
 /** The column that answers a field condition, if any. */
 function columnFor(key: string, value: FilterPredicateValue) {
-  const column = COLUMNS[key];
+  const column = Object.prototype.hasOwnProperty.call(COLUMNS, key)
+    ? COLUMNS[key]
+    : undefined;
   if (!column) {
     return undefined;
   }
@@ -413,7 +442,9 @@ function applyLeaf(
 ) {
   const column = forceDoc ? undefined : columnFor(key, value);
 
-  if (isObject(value) && '$hasPrefix' in value) {
+  // The document key that lists the keys is not entity data, so a field of
+  // that name keeps the search table semantics
+  if (key === KEYS_KEY || (isObject(value) && '$hasPrefix' in value)) {
     // Not answerable from the GIN index; keep the search table probe
     const sub = searchExists(ctx.knex, ctx.onEntityIdField);
     applyFieldCondition(sub, key, value);
@@ -422,8 +453,10 @@ function applyLeaf(
   }
 
   if (isPrimitive(value)) {
-    const v = String(value).toLowerCase();
-    if (column) {
+    const [v] = matchableValues([value]);
+    if (v === undefined) {
+      q.whereRaw('1 = 0');
+    } else if (column) {
       whereColumnIn(q, column, key, [v]);
     } else {
       whereContains(q, ctx, key, v);
@@ -437,7 +470,7 @@ function applyLeaf(
   }
 
   if (isObject(value) && '$in' in value && Array.isArray(value.$in)) {
-    const values = value.$in.map((v: unknown) => String(v).toLowerCase());
+    const values = matchableValues(value.$in);
     if (values.length === 0) {
       q.whereRaw('1 = 0');
       return;
@@ -480,7 +513,12 @@ function applyLeaf(
   if (isObject(value) && '$contains' in value) {
     const target = value.$contains;
     if (isPrimitive(target)) {
-      whereContains(q, ctx, key, String(target).toLowerCase());
+      const [v] = matchableValues([target]);
+      if (v === undefined) {
+        q.whereRaw('1 = 0');
+      } else {
+        whereContains(q, ctx, key, v);
+      }
       return;
     }
     if (isObject(target) && key === 'relations') {
@@ -490,7 +528,11 @@ function applyLeaf(
         return;
       }
       if (leaf && leaf.values) {
-        applyLeaf(q, ctx, leaf.key, { $in: leaf.values }, true);
+        if (leaf.values.length === 0) {
+          q.whereRaw('1 = 0');
+        } else {
+          applyLeaf(q, ctx, leaf.key, { $in: leaf.values }, true);
+        }
         return;
       }
     }
@@ -581,6 +623,14 @@ export function applyDocumentFilterToQuery(options: {
   joinDocuments?: boolean;
 }): Knex.QueryBuilder {
   const { filter, targetQuery, onEntityIdField, knex, counts } = options;
+  // Compiles the filter for the search table into SQL that is never run,
+  // only so that an invalid filter fails with the same errors as there
+  applyEntityFilterToQuery({
+    filter,
+    targetQuery: knex.queryBuilder().from('final_entities'),
+    onEntityIdField,
+    knex,
+  }).toSQL();
   if (options.joinDocuments) {
     targetQuery.innerJoin(
       `search_documents as ${SEARCH_DOCUMENT_ALIAS}`,
@@ -621,6 +671,11 @@ function matchBound(
   }
   let bound = Infinity;
   for (const [k, v] of Object.entries(filter)) {
+    // The count of a key bounds the entities that have it, not those that
+    // lack it
+    if (isObject(v) && '$exists' in v && !v.$exists) {
+      continue;
+    }
     const leaf = leafOf(k.toLowerCase(), v);
     if (!leaf) {
       continue;

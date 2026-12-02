@@ -29,14 +29,20 @@ const READINESS_RECHECK_MS = 60_000;
 
 /**
  * The search_documents table: whether queries may use it, and the background
- * task that fills it in.
+ * task that fills it in. All of it only happens while
+ * `catalog.experimental.documentQueries` is enabled, on PostgreSQL.
  *
  * The stitcher writes a document for every entity it publishes. The
- * background task writes one for every published entity that has none, or
- * one of an older format version. Queries use the table once
- * `catalog.experimental.documentQueries` is enabled and no such entity is
- * left. Once ready it stays ready until the next restart, since a new format
- * version only arrives with a new deployment.
+ * background task writes one for every published entity whose document is
+ * missing, of an older format version, or stale: built from another
+ * final_entities hash than the entity's, because it was published by a
+ * replica without the feature, such as an older version of the catalog
+ * during a rolling deployment.
+ *
+ * Queries use the table once no published entity is left with a missing or
+ * outdated document. It then stays ready until the next restart, since a new
+ * format version only arrives with a new deployment. Stale documents do not
+ * reset it: they only lag behind until the next run rewrites them.
  */
 export class SearchDocuments {
   readonly #knex: Knex;
@@ -46,15 +52,20 @@ export class SearchDocuments {
   #checkedAt = 0;
   #checking: Promise<boolean> | undefined;
 
+  /** Whether the feature is enabled in the configuration. */
+  static isEnabled(config: Config): boolean {
+    return (
+      config.getOptionalBoolean('catalog.experimental.documentQueries') ?? false
+    );
+  }
+
   static fromConfig(
     config: Config,
     options: { knex: Knex; logger: LoggerService },
   ): SearchDocuments {
     return new SearchDocuments({
       ...options,
-      enabled:
-        config.getOptionalBoolean('catalog.experimental.documentQueries') ??
-        false,
+      enabled: SearchDocuments.isEnabled(config),
     });
   }
 
@@ -89,7 +100,7 @@ export class SearchDocuments {
 
   async #checkReady(): Promise<boolean> {
     this.#checkedAt = Date.now();
-    const pending = await this.#pendingEntityIds(1);
+    const pending = await this.#pendingEntityIds(1, '', { staleToo: false });
     if (pending.length === 0) {
       this.#ready = true;
       this.#logger.info(
@@ -112,9 +123,9 @@ export class SearchDocuments {
       frequency: { seconds: 30 },
       timeout: { minutes: 10 },
       signal: abortController.signal,
-      fn: async () => {
+      fn: async signal => {
         try {
-          const written = await this.backfill(abortController.signal);
+          const written = await this.backfill(signal);
           if (written > 0) {
             this.#logger.info(`Wrote ${written} search documents`);
           }
@@ -139,27 +150,50 @@ export class SearchDocuments {
         break;
       }
       after = ids[ids.length - 1];
-      const rows = await this.#knex<DbSearchRow>('search')
-        .whereIn('entity_id', ids)
-        .select('entity_id', 'key', 'value', 'original_value');
-      const byEntity = new Map<string, DbSearchRow[]>(ids.map(id => [id, []]));
-      for (const row of rows) {
-        byEntity.get(row.entity_id)?.push(row);
+      // The hash and the search rows of each entity in one statement, so
+      // that they are from the same publication
+      const rows: Array<DbSearchRow & { hash: string }> = await this.#knex(
+        'final_entities',
+      )
+        .leftJoin('search', 'search.entity_id', 'final_entities.entity_id')
+        .whereIn('final_entities.entity_id', ids)
+        .whereNotNull('final_entities.final_entity')
+        .select({
+          entity_id: 'final_entities.entity_id',
+          hash: 'final_entities.hash',
+          key: 'search.key',
+          value: 'search.value',
+          original_value: 'search.original_value',
+        });
+      const byEntity = new Map<
+        string,
+        { entityId: string; hash: string; searchRows: DbSearchRow[] }
+      >();
+      for (const { hash, ...row } of rows) {
+        let entry = byEntity.get(row.entity_id);
+        if (!entry) {
+          entry = { entityId: row.entity_id, hash, searchRows: [] };
+          byEntity.set(row.entity_id, entry);
+        }
+        if (row.key !== null) {
+          entry.searchRows.push(row);
+        }
       }
-      await backfillSearchDocuments(
-        this.#knex,
-        [...byEntity].map(([entityId, searchRows]) => ({
-          entityId,
-          searchRows,
-        })),
-      );
-      written += ids.length;
+      await backfillSearchDocuments(this.#knex, [...byEntity.values()]);
+      written += byEntity.size;
     }
     return written;
   }
 
-  /** Published entities without a current search document, in ID order. */
-  async #pendingEntityIds(limit: number, after = ''): Promise<string[]> {
+  /**
+   * Published entities without a current search document, in ID order:
+   * missing, of an older format version, or (with staleToo) stale.
+   */
+  async #pendingEntityIds(
+    limit: number,
+    after = '',
+    options: { staleToo: boolean } = { staleToo: true },
+  ): Promise<string[]> {
     const rows = await this.#knex('final_entities')
       .leftJoin(
         'search_documents',
@@ -171,11 +205,12 @@ export class SearchDocuments {
       .where(inner =>
         inner
           .whereNull('search_documents.entity_id')
-          .orWhere(
-            'search_documents.doc_version',
-            '<',
-            SEARCH_DOCUMENT_VERSION,
-          ),
+          .orWhere('search_documents.doc_version', '<', SEARCH_DOCUMENT_VERSION)
+          .modify(q => {
+            if (options.staleToo) {
+              q.orWhereRaw('search_documents.hash <> final_entities.hash');
+            }
+          }),
       )
       .orderBy('final_entities.entity_id')
       .limit(limit)

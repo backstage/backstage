@@ -34,10 +34,11 @@ describe('buildEntityDocument', () => {
         { type: 'ownedBy', targetRef: 'group:default/team-b' },
       ],
     });
-    const result = buildEntityDocument('e1', rows);
+    const result = buildEntityDocument('e1', 'h', rows);
 
     expect(result.entity_id).toBe('e1');
     expect(result.doc_version).toBe(SEARCH_DOCUMENT_VERSION);
+    expect(result.hash).toBe('h');
     expect(result.doc.kind).toEqual(['component']);
     expect(result.doc['metadata.tags']).toEqual(['a', 'b']);
     expect(result.doc['relations.ownedby']).toEqual([
@@ -62,7 +63,7 @@ describe('buildEntityDocument', () => {
       metadata: { name: 'n', description: null as any },
       spec: { type: 'x'.repeat(201) },
     });
-    const result = buildEntityDocument('e1', rows);
+    const result = buildEntityDocument('e1', 'h', rows);
 
     expect(result.doc['metadata.description']).toEqual([]);
     expect(result.doc['spec.type']).toEqual([]);
@@ -75,6 +76,7 @@ describe('buildEntityDocument', () => {
   it('stores NO_VALUE in a column when the key is missing or has several values', () => {
     const missing = buildEntityDocument(
       'e1',
+      'h',
       buildEntitySearch('e1', {
         apiVersion: 'a/v1',
         kind: 'Group',
@@ -87,6 +89,7 @@ describe('buildEntityDocument', () => {
 
     const several = buildEntityDocument(
       'e1',
+      'h',
       buildEntitySearch('e1', {
         apiVersion: 'a/v1',
         kind: 'Custom',
@@ -101,6 +104,7 @@ describe('buildEntityDocument', () => {
   it('never uses NO_VALUE as a document value', () => {
     const result = buildEntityDocument(
       'e1',
+      'h',
       buildEntitySearch('e1', {
         apiVersion: 'a/v1',
         kind: 'Component',

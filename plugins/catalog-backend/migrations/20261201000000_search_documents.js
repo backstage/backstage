@@ -39,6 +39,10 @@
  *   two-valued. `\x01` is never an indexed value.
  * - `doc_version` is the format version of the row, so that a new format
  *   is filled in by the same background task.
+ * - `hash` is the final_entities hash the row was built from. A row whose
+ *   hash differs from the entity's is stale, for example because an older
+ *   version of the catalog published the entity during a rolling deployment,
+ *   or while the feature was disabled, and the background task rewrites it.
  *
  * Other databases keep using the search table only.
  */
@@ -69,6 +73,10 @@ exports.up = async function up(knex) {
       .integer('doc_version')
       .notNullable()
       .comment('The format version this row was written with');
+    table
+      .string('hash')
+      .notNullable()
+      .comment('The final_entities hash of the entity this row was built from');
     for (const column of ['kind', 'spec_type', 'namespace', 'name']) {
       table
         .text(column)

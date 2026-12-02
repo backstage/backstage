@@ -81,6 +81,8 @@ export async function performStitching(options: {
   entityRef: string;
   stitchTicket: string;
   stitchLeaseExpiresAt: StitchLeaseExpiresAt;
+  /** Whether to also write the search_documents row, see SearchDocuments */
+  writeSearchDocuments?: boolean;
 }): Promise<'changed' | 'unchanged' | 'abandoned'> {
   const { knex, logger, entityRef, stitchTicket, stitchLeaseExpiresAt } =
     options;
@@ -308,6 +310,7 @@ export async function performStitching(options: {
           searchEntries,
           stitchTicket,
           stitchLeaseExpiresAt,
+          writeSearchDocuments: options.writeSearchDocuments,
         }),
       ),
     );
@@ -476,6 +479,7 @@ async function writeEntity(options: {
   searchEntries: DbSearchRow[];
   stitchTicket: string;
   stitchLeaseExpiresAt: StitchLeaseExpiresAt;
+  writeSearchDocuments?: boolean;
 }): Promise<'changed' | 'abandoned'> {
   const { tx, entityRef, candidateId, entity, hash, stitchTicket } = options;
   const isMySQL = String(tx.client.config.client).includes('mysql');
@@ -560,7 +564,9 @@ async function writeEntity(options: {
       : options.searchEntries.map(e => ({ ...e, entity_id: slotId }));
 
   await syncSearchRows(tx, slotId, searchEntries);
-  await writeSearchDocument(tx, slotId, searchEntries);
+  if (options.writeSearchDocuments) {
+    await writeSearchDocument(tx, slotId, hash, searchEntries);
+  }
 
   // On PostgreSQL a deferred trigger allocates the generation during COMMIT.
   // Elsewhere, allocate last: all publication locks are already held. Do not
