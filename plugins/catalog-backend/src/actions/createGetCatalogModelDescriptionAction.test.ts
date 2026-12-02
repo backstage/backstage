@@ -77,6 +77,7 @@ const model: CatalogModel = {
               path: 'spec.owner',
               relation: 'ownedBy',
               defaultKind: 'Group',
+              defaultNamespace: 'default',
               allowedKinds: ['Group', 'User'],
             },
           ],
@@ -246,7 +247,7 @@ describe('createGetCatalogModelDescriptionAction', () => {
 
     // Relations are not part of the schema, so they are listed next to it
     expect(description).toContain(
-      '* "spec.owner": relation "ownedBy" [default kind: Group; allowed kinds: Group, User]',
+      '* "spec.owner": relation "ownedBy" [default kind: Group; default namespace: default; allowed kinds: Group, User]',
     );
   });
 
@@ -265,10 +266,10 @@ describe('createGetCatalogModelDescriptionAction', () => {
     );
     expect(component.properties).toHaveProperty('metadata');
     expect(description).toContain(
-      '* "spec.owner": relation "ownedBy" [default kind: Group; allowed kinds: Group, User]',
+      `* "spec.owner": relation "ownedBy" [default kind: Group; default namespace: the entity's own; allowed kinds: Group, User]`,
     );
     expect(description).toContain(
-      '* "spec.dependencyOf": relation "dependencyOf"',
+      `* "spec.dependencyOf": relation "dependencyOf" [default namespace: the entity's own]`,
     );
   });
 

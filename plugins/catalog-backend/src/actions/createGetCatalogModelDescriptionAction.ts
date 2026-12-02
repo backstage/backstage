@@ -233,6 +233,12 @@ function describeRelationField(
 ): string {
   const details = [
     field.defaultKind ? `default kind: ${field.defaultKind}` : undefined,
+    field.defaultNamespace === 'inherit'
+      ? "default namespace: the entity's own"
+      : undefined,
+    field.defaultNamespace === 'default'
+      ? 'default namespace: default'
+      : undefined,
     field.allowedKinds?.length
       ? `allowed kinds: ${field.allowedKinds.join(', ')}`
       : undefined,
