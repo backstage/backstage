@@ -50,13 +50,21 @@
  * writes the new document in the same transaction; otherwise the entity has
  * no document until the background task writes one.
  *
- * Every stitch replaces the row of its entity, and since `doc` is indexed and
- * changes, never as a HOT update. Like the other tables that churn on stitch
+ * Every stitch that publishes a new hash deletes the row of its entity
+ * through the trigger and inserts a new one, so each leaves a dead tuple and
+ * new entries in every index. Like the other tables that churn on stitch
  * (see `20260608000000_search_autovacuum_and_ndistinct.js`), autovacuum runs
  * after 1% of the rows change rather than 20%, for the table and its TOAST
- * table. This keeps the visibility map fresh for index-only scans of the
- * name indexes, and keeps the pending list of the GIN index short, which
- * selective queries otherwise scan linearly until vacuum merges it.
+ * table, which keeps the visibility map fresh for index-only scans of the
+ * name indexes.
+ *
+ * The GIN index has no pending list (`fastupdate = off`), so every insert
+ * adds its entries to the index directly. With a pending list, the planner
+ * charges every GIN scan for reading all of it, so as it grows, filters with
+ * several containments switch to sequential scans; and the writer that
+ * reaches its size limit merges all of it. Measured on 778k entities, the
+ * direct insert adds about 0.2 ms to a stitch, against about 8 ms for the
+ * search rows of the same entity.
  *
  * Other databases keep using the search table only.
  */
@@ -111,7 +119,7 @@ exports.up = async function up(knex) {
     )
   `);
   await knex.raw(
-    'CREATE INDEX search_documents_doc_idx ON search_documents USING gin (doc jsonb_path_ops)',
+    'CREATE INDEX search_documents_doc_idx ON search_documents USING gin (doc jsonb_path_ops) WITH (fastupdate = off)',
   );
   await knex.raw(
     'CREATE INDEX search_documents_kind_type_name_idx ON search_documents (kind, spec_type, name, entity_id)',

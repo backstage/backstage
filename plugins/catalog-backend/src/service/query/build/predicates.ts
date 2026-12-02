@@ -20,7 +20,10 @@ import { DbSearchRow } from '../../../database/tables';
 import { applyEntityFilterToQuery } from '../filters/applyEntityFilterToQuery';
 import { applyDocumentFilterToQuery } from '../filters/documents';
 import { applySetEntityFilterToQuery } from '../filters/searchSets';
-import { SEARCH_DOCUMENT_NAME_COLUMN } from '../documentShape';
+import {
+  SEARCH_DOCUMENT_ALIAS,
+  SEARCH_DOCUMENT_NAME_COLUMN,
+} from '../documentShape';
 import {
   ROW_CHECK_COUNTS,
   SearchDocumentCounts,
@@ -53,19 +56,34 @@ export async function fetchMatchingIds(
   documents: SearchDocumentCounts,
 ): Promise<string[] | undefined> {
   const max = documents.thresholds.smallResultMax;
-  const idQuery = knex('final_entities')
-    .select('final_entities.entity_id')
-    .whereNotNull('final_entities.final_entity')
-    .limit(max + 1);
+  // `search_documents` alone, without `final_entities`: a document exists only
+  // for a published entity, and the second phase checks the IDs against
+  // `final_entities` again. With a join, the planner would choose its kind
+  // from the same estimate, and join the whole table.
+  const idQuery = knex({ [SEARCH_DOCUMENT_ALIAS]: 'search_documents' }).select(
+    `${SEARCH_DOCUMENT_ALIAS}.entity_id`,
+  );
   applyDocumentFilterToQuery({
     filter,
     targetQuery: idQuery,
-    onEntityIdField: 'final_entities.entity_id',
+    onEntityIdField: `${SEARCH_DOCUMENT_ALIAS}.entity_id`,
     knex,
     counts: documents,
-    joinDocuments: true,
+    joinDocuments: false,
   });
-  const ids = (await idQuery).map(
+  // The limit stays outside of a materialized CTE, so that the planner plans
+  // the filter for all of its matches. A limit on the query itself lets it
+  // expect to stop early: with its fixed estimate for containments, several
+  // of them joined by OR seem to match tens of thousands of rows, and a
+  // sequential scan that stops after a few percent of the table looks cheap,
+  // while it reads the whole table for a small result. A CTE scan still
+  // stops reading at the limit.
+  const limited = knex
+    .withMaterialized('matching', idQuery)
+    .select('entity_id')
+    .from('matching')
+    .limit(max + 1);
+  const ids = (await limited).map(
     (row: { entity_id: string }) => row.entity_id,
   );
   return ids.length > max ? undefined : ids;
