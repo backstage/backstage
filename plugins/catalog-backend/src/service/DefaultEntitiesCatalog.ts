@@ -50,8 +50,8 @@ import {
 } from './util';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { FilterPredicate } from '@backstage/filter-predicates';
-import { applyEntityFilterToQuery } from './request/applyEntityFilterToQuery';
-import { sortsAfterMatching } from './request/longInLists';
+import { applyEntityFilterToQuery } from './query/filters/applyEntityFilterToQuery';
+import { sortsAfterMatching } from './query/rules/longInLists';
 import {
   applyDocumentFilterToQuery,
   isSmallDocumentResult,
@@ -60,19 +60,19 @@ import {
   SEARCH_DOCUMENT_ALIAS,
   SEARCH_DOCUMENT_NAME_COLUMN,
   SearchDocumentCounts,
-} from './request/applyDocumentFilterToQuery';
+} from './query/filters/documents';
 import { NO_VALUE } from '../database/operations/stitcher/buildEntityDocument';
 import { SearchDocuments } from '../stitching/SearchDocuments';
 import {
   applySetEntityFilterToQuery,
   needsSetFilter,
-} from './request/applySetEntityFilterToQuery';
+} from './query/filters/searchSets';
 import { entityFilterToFilterPredicate } from './request/entityFilterToFilterPredicate';
 import { processRawEntitiesResult } from './response';
 
 /**
  * The largest limit at which a page is matched as one that can stop early,
- * see `request/longInLists.ts`.
+ * see `query/rules/longInLists.ts`.
  */
 const SMALL_PAGE_LIMIT = 100;
 
@@ -445,7 +445,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     // Cursors of permissioned requests carry the permission filter and the
     // request filter separately. They are applied as one filter, the same way
     // the first page combines them, since how a long `$in` list is matched
-    // depends on its siblings (see `request/longInLists.ts`).
+    // depends on its siblings (see `query/rules/longInLists.ts`).
     const cursorFilters = [
       ...(cursor.filter ? [entityFilterToFilterPredicate(cursor.filter)] : []),
       ...(cursor.query ? [cursor.query] : []),

@@ -19,18 +19,15 @@ import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
-import { applyDatabaseMigrations } from '../../database/migrations';
-import { buildEntitySearch } from '../../database/operations/stitcher/buildEntitySearch';
+import { applyDatabaseMigrations } from '../../../database/migrations';
+import { buildEntitySearch } from '../../../database/operations/stitcher/buildEntitySearch';
 import {
   DbFinalEntitiesRow,
   DbRefreshStateRow,
   DbSearchRow,
-} from '../../database/tables';
+} from '../../../database/tables';
 import { applyEntityFilterToQuery } from './applyEntityFilterToQuery';
-import {
-  applySetEntityFilterToQuery,
-  needsSetFilter,
-} from './applySetEntityFilterToQuery';
+import { applySetEntityFilterToQuery, needsSetFilter } from './searchSets';
 
 jest.setTimeout(60_000);
 
