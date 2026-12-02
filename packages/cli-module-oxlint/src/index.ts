@@ -15,13 +15,15 @@
  */
 import { createCliModule } from '@backstage/cli-node';
 import packageJson from '../package.json';
+import { resolveOxlintConfig } from './lib/oxlint';
 
 export default createCliModule({
   packageJson,
   init: async reg => {
-    reg.addCommand({
-      path: ['package', 'lint'],
+    reg.addPackageCommand({
+      path: ['lint'],
       description: 'Lint a package using oxlint',
+      if: ({ dir }) => Boolean(resolveOxlintConfig(dir)),
       execute: { loader: () => import('./commands/package/lint') },
     });
 
