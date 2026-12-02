@@ -88,6 +88,83 @@ describe('built-in OpenSearch providers', () => {
       expect(options.auth).toBeUndefined();
     });
 
+    it('passes a private CA into the client TLS settings without disabling verification', async () => {
+      const ca =
+        '-----BEGIN CERTIFICATE-----\nprivate-ca\n-----END CERTIFICATE-----';
+      const config = new ConfigReader({
+        node: 'https://opensearch.internal:9200',
+        clientOptions: { ssl: { ca } },
+      });
+
+      const options = await defaultOpenSearchProvider.createClientOptions({
+        config,
+        logger,
+      });
+
+      expect(options.ssl).toEqual({ ca, rejectUnauthorized: true });
+    });
+
+    it('accepts multiple private CAs and mTLS credentials', async () => {
+      const config = new ConfigReader({
+        node: 'https://opensearch.internal:9200',
+        clientOptions: {
+          ssl: {
+            ca: ['ca-one', 'ca-two'],
+            cert: 'client-cert',
+            key: 'client-key',
+          },
+        },
+      });
+
+      const options = await defaultOpenSearchProvider.createClientOptions({
+        config,
+        logger,
+      });
+
+      expect(options.ssl).toEqual({
+        ca: ['ca-one', 'ca-two'],
+        cert: 'client-cert',
+        key: 'client-key',
+        rejectUnauthorized: true,
+      });
+    });
+
+    it('preserves an explicitly disabled verification for local development', async () => {
+      const config = new ConfigReader({
+        node: 'https://localhost:9200',
+        clientOptions: { ssl: { rejectUnauthorized: false } },
+      });
+
+      const options = await defaultOpenSearchProvider.createClientOptions({
+        config,
+        logger,
+      });
+
+      expect(options.ssl).toEqual({ rejectUnauthorized: false });
+    });
+
+    it('rejects an invalid private CA configuration', async () => {
+      const config = new ConfigReader({
+        node: 'https://opensearch.internal:9200',
+        clientOptions: { ssl: { ca: 42 } },
+      });
+
+      await expect(
+        defaultOpenSearchProvider.createClientOptions({ config, logger }),
+      ).rejects.toThrow(/must be a PEM-encoded certificate/);
+    });
+
+    it('does not set TLS options when no SSL configuration is present', async () => {
+      const config = new ConfigReader({ node: 'https://localhost:9200' });
+
+      const options = await defaultOpenSearchProvider.createClientOptions({
+        config,
+        logger,
+      });
+
+      expect(options.ssl).toBeUndefined();
+    });
+
     it('honors TLS settings and lets the custom auth provider take precedence over static auth', async () => {
       const config = new ConfigReader({
         node: 'http://localhost:9200',
@@ -162,7 +239,7 @@ describe('built-in OpenSearch providers', () => {
       });
     });
 
-    it('supports OpenSearch Serverless with the aoss service', async () => {
+    it('supports OpenSearch Serverless with an explicit aoss service', async () => {
       const config = new ConfigReader({
         node: 'https://backstage.eu-west-1.aoss.amazonaws.com',
         service: 'aoss',
@@ -175,6 +252,51 @@ describe('built-in OpenSearch providers', () => {
       })) as any;
 
       expect(options.signerDetails.service).toBe('aoss');
+      expect(options.service).toBe('aoss');
+    });
+
+    it('infers the aoss service from a Serverless node URL', async () => {
+      const config = new ConfigReader({
+        node: 'https://backstage.eu-west-1.aoss.amazonaws.com',
+      });
+
+      const options = (await awsOpenSearchProvider.createClientOptions({
+        config,
+        logger,
+        credentialProvider,
+      })) as any;
+
+      expect(options.signerDetails.service).toBe('aoss');
+      expect(options.service).toBe('aoss');
+    });
+
+    it('exposes the resolved es service for standard managed clusters', async () => {
+      const config = new ConfigReader({ node });
+
+      const options = (await awsOpenSearchProvider.createClientOptions({
+        config,
+        logger,
+        credentialProvider,
+      })) as any;
+
+      expect(options.signerDetails.service).toBe('es');
+      expect(options.service).toBe('es');
+    });
+
+    it('lets an explicit service override the inferred Serverless service', async () => {
+      const config = new ConfigReader({
+        node: 'https://backstage.eu-west-1.aoss.amazonaws.com',
+        service: 'es',
+      });
+
+      const options = (await awsOpenSearchProvider.createClientOptions({
+        config,
+        logger,
+        credentialProvider,
+      })) as any;
+
+      expect(options.signerDetails.service).toBe('es');
+      expect(options.service).toBe('es');
     });
 
     it('rejects custom auth providers because AWS uses SigV4', async () => {
@@ -192,6 +314,21 @@ describe('built-in OpenSearch providers', () => {
       ).rejects.toThrow(
         'Custom auth provider is not supported with the AWS OpenSearch provider',
       );
+    });
+
+    it('requires an HTTPS node URL so SigV4 traffic is not sent in cleartext', async () => {
+      const config = new ConfigReader({
+        node: 'http://localhost:9200',
+        service: 'es',
+      });
+
+      await expect(
+        awsOpenSearchProvider.createClientOptions({
+          config,
+          logger,
+          credentialProvider,
+        }),
+      ).rejects.toThrow(/requires an HTTPS node URL/);
     });
 
     it('requires AWS credentials and a single node URL', async () => {

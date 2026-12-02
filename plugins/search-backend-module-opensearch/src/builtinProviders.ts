@@ -21,6 +21,19 @@ import { createOpenSearchAuthTransport } from './engines/OpenSearchAuthTransport
 import type { OpenSearchClientOptions } from './engines/OpenSearchClientOptions';
 import type { OpenSearchProvider } from './providers';
 
+/**
+ * Resolves the AWS service used for SigV4 signing. An explicit configuration
+ * overrides the service inferred from the node URL by `aws4`.
+ */
+export function resolveAwsService(config: Config, node: string): 'es' | 'aoss' {
+  const requestSigner = new RequestSigner(node);
+  const service = config.getOptionalString('service') ?? requestSigner.service;
+  if (service !== 'es' && service !== 'aoss') {
+    throw new Error(`Unrecognized service type: ${service}`);
+  }
+  return service;
+}
+
 function readNode(config: Config): string | string[] {
   const node = config.get('node');
   if (
@@ -34,6 +47,25 @@ function readNode(config: Config): string | string[] {
   );
 }
 
+/** Reads a PEM-encoded certificate (or list of certificates) from config. */
+function readCertificate(
+  value: unknown,
+  name: string,
+): string | string[] | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (Array.isArray(value) && value.every(item => typeof item === 'string')) {
+    return value;
+  }
+  throw new Error(
+    `Invalid OpenSearch TLS configuration: ${name} must be a PEM-encoded certificate or a list of PEM-encoded certificates`,
+  );
+}
+
 function readSsl(config: Config): OpenSearchClientOptions['ssl'] {
   const sslConfig = config
     .getOptionalConfig('clientOptions')
@@ -41,8 +73,16 @@ function readSsl(config: Config): OpenSearchClientOptions['ssl'] {
   if (!sslConfig) {
     return undefined;
   }
+  const ca = readCertificate(sslConfig.getOptional('ca'), 'ca');
+  const cert = readCertificate(sslConfig.getOptional('cert'), 'cert');
+  const key = readCertificate(sslConfig.getOptional('key'), 'key');
   return {
-    rejectUnauthorized: sslConfig.getOptionalBoolean('rejectUnauthorized'),
+    ...(ca !== undefined ? { ca } : {}),
+    ...(cert !== undefined ? { cert } : {}),
+    ...(key !== undefined ? { key } : {}),
+    // Verification stays enabled unless explicitly disabled for local use.
+    rejectUnauthorized:
+      sslConfig.getOptionalBoolean('rejectUnauthorized') ?? true,
   };
 }
 
@@ -74,6 +114,7 @@ export const defaultOpenSearchProvider: OpenSearchProvider = {
           }
         : undefined;
 
+    const ssl = readSsl(config);
     return {
       node: readNode(config),
       ...(basicAuth ? { auth: basicAuth } : {}),
@@ -81,7 +122,7 @@ export const defaultOpenSearchProvider: OpenSearchProvider = {
       ...(authProvider
         ? { Transport: createOpenSearchAuthTransport(authProvider) }
         : {}),
-      ...(readSsl(config) ? { ssl: readSsl(config) } : {}),
+      ...(ssl ? { ssl } : {}),
     };
   },
 };
@@ -113,21 +154,35 @@ export const awsOpenSearchProvider: OpenSearchProvider = {
       );
     }
 
-    const requestSigner = new RequestSigner(node);
-    const service =
-      config.getOptionalString('service') ?? requestSigner.service;
-    if (service !== 'es' && service !== 'aoss') {
-      throw new Error(`Unrecognized service type: ${service}`);
+    let nodeUrl: URL;
+    try {
+      nodeUrl = new URL(node);
+    } catch {
+      throw new Error(
+        'Invalid OpenSearch configuration: node must be a valid URL',
+      );
     }
+    if (nodeUrl.protocol !== 'https:') {
+      throw new Error(
+        'Invalid OpenSearch configuration: the AWS provider requires an HTTPS node URL to protect SigV4 credentials',
+      );
+    }
+
+    const service = resolveAwsService(config, node);
+    const requestSigner = new RequestSigner(node);
+    const ssl = readSsl(config);
 
     return {
       node,
+      // Record the resolved service so the engine applies the same value when
+      // deciding whether a completion refresh is supported.
+      service,
       ...AwsSigv4Signer({
         region: config.getOptionalString('region') ?? requestSigner.region,
         service,
         getCredentials: async () => credentialProvider.sdkCredentialProvider(),
       }),
-      ...(readSsl(config) ? { ssl: readSsl(config) } : {}),
+      ...(ssl ? { ssl } : {}),
     };
   },
 };

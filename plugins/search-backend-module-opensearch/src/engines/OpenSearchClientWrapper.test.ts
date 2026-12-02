@@ -49,6 +49,15 @@ describe('OpenSearchClientWrapper', () => {
     expect(Client).toHaveBeenCalledWith(options);
   });
 
+  it('does not forward internal AWS service metadata to the OpenSearch client', () => {
+    OpenSearchClientWrapper.fromClientOptions({
+      ...options,
+      service: 'aoss',
+    });
+
+    expect(Client).toHaveBeenLastCalledWith(options);
+  });
+
   it('adds index tolerance options to searches', async () => {
     const body = { query: { match_all: {} } };
     const result = (await wrapper.search({

@@ -31,6 +31,7 @@ jest.mock('./OpenSearchClientWrapper', () => {
     deleteIndex: jest.fn(),
     putIndexTemplate: jest.fn(),
     updateAliases: jest.fn(),
+    getAlias: jest.fn(),
     indexExists: jest.fn(),
   };
   return {
@@ -163,6 +164,92 @@ describe('OpenSearchSearchEngine', () => {
       );
     });
 
+    it('infers skipRefresh from a Serverless node when service is omitted', async () => {
+      const config = new ConfigReader({
+        search: {
+          opensearch: {
+            provider: 'aws',
+            node: 'https://backstage.eu-west-1.aoss.amazonaws.com',
+          },
+        },
+      });
+
+      const engine = await OpenSearchSearchEngine.fromConfig({
+        config,
+        logger,
+      });
+      await engine.getIndexer('docs');
+
+      expect(indexerModule.OpenSearchSearchEngineIndexer).toHaveBeenCalledWith(
+        expect.objectContaining({ skipRefresh: true }),
+      );
+    });
+
+    it('uses skipRefresh for an explicitly configured Serverless service', async () => {
+      const config = new ConfigReader({
+        search: {
+          opensearch: {
+            provider: 'aws',
+            node: 'https://backstage.eu-west-1.aoss.amazonaws.com',
+            service: 'aoss',
+          },
+        },
+      });
+
+      const engine = await OpenSearchSearchEngine.fromConfig({
+        config,
+        logger,
+      });
+      await engine.getIndexer('docs');
+
+      expect(indexerModule.OpenSearchSearchEngineIndexer).toHaveBeenCalledWith(
+        expect.objectContaining({ skipRefresh: true }),
+      );
+    });
+
+    it('does not skip refresh for standard OpenSearch Service', async () => {
+      const config = new ConfigReader({
+        search: {
+          opensearch: {
+            provider: 'aws',
+            node: 'https://search-backstage.eu-west-1.es.amazonaws.com',
+          },
+        },
+      });
+
+      const engine = await OpenSearchSearchEngine.fromConfig({
+        config,
+        logger,
+      });
+      await engine.getIndexer('docs');
+
+      expect(indexerModule.OpenSearchSearchEngineIndexer).toHaveBeenCalledWith(
+        expect.objectContaining({ skipRefresh: false }),
+      );
+    });
+
+    it('honors an explicit service override for skipRefresh', async () => {
+      const config = new ConfigReader({
+        search: {
+          opensearch: {
+            provider: 'aws',
+            node: 'https://backstage.eu-west-1.aoss.amazonaws.com',
+            service: 'es',
+          },
+        },
+      });
+
+      const engine = await OpenSearchSearchEngine.fromConfig({
+        config,
+        logger,
+      });
+      await engine.getIndexer('docs');
+
+      expect(indexerModule.OpenSearchSearchEngineIndexer).toHaveBeenCalledWith(
+        expect.objectContaining({ skipRefresh: false }),
+      );
+    });
+
     it('uses a custom provider selected by config', async () => {
       const createClientOptions = jest
         .fn()
@@ -186,6 +273,38 @@ describe('OpenSearchSearchEngine', () => {
       expect(
         wrapperModule.OpenSearchClientWrapper.fromClientOptions,
       ).toHaveBeenCalledWith({ node: 'http://custom:9200' });
+    });
+
+    it('skips refresh when a custom provider resolves the aoss service', async () => {
+      const provider = {
+        id: 'managed',
+        createClientOptions: jest.fn().mockResolvedValue({
+          node: 'https://custom.aoss.amazonaws.com',
+          service: 'aoss',
+        }),
+      };
+      const config = new ConfigReader({
+        search: {
+          opensearch: { provider: 'managed', node: 'http://unused:9200' },
+        },
+      });
+
+      const engine = await OpenSearchSearchEngine.fromConfig({
+        config,
+        logger,
+        providers: { managed: provider },
+      });
+      await engine.getIndexer('docs');
+
+      expect(
+        wrapperModule.OpenSearchClientWrapper.fromClientOptions,
+      ).toHaveBeenCalledWith({
+        node: 'https://custom.aoss.amazonaws.com',
+        service: 'aoss',
+      });
+      expect(indexerModule.OpenSearchSearchEngineIndexer).toHaveBeenCalledWith(
+        expect.objectContaining({ skipRefresh: true }),
+      );
     });
 
     it('rejects unknown providers with the available provider ids', async () => {
@@ -304,6 +423,80 @@ describe('OpenSearchSearchEngine', () => {
           },
         },
       ]);
+    });
+
+    it('preserves false, zero and negative scalar filter values', () => {
+      const result = newEngine().translate({
+        term: 'search term',
+        filters: {
+          enabled: false,
+          active: true,
+          count: 0,
+          delta: -2,
+          name: 'component',
+          ignored: undefined,
+          missing: null,
+          blank: '',
+        },
+      } as any);
+
+      expect((result.openSearchQuery as any).query.bool.filter).toEqual([
+        { match: { enabled: 'false' } },
+        { match: { active: 'true' } },
+        { match: { count: '0' } },
+        { match: { delta: '-2' } },
+        { match: { 'name.keyword': 'component' } },
+      ]);
+    });
+
+    it('requires a search term match when filters are present', () => {
+      const withFilters = newEngine().translate({
+        term: 'search term',
+        filters: { kind: 'component' },
+      });
+      expect((withFilters.openSearchQuery as any).query.bool).toEqual({
+        filter: [{ match: { 'kind.keyword': 'component' } }],
+        should: [
+          {
+            multi_match: {
+              fields: ['*'],
+              query: 'search term',
+              fuzziness: 'auto',
+              prefix_length: 0,
+            },
+          },
+        ],
+        minimum_should_match: 1,
+      });
+
+      const withoutFilters = newEngine().translate({ term: 'search term' });
+      expect(
+        (withoutFilters.openSearchQuery as any).query.bool.minimum_should_match,
+      ).toBe(1);
+
+      const multipleClauses = newEngine().translate({
+        term: '"exact phrase" other',
+        filters: { kind: 'component' },
+      });
+      expect(
+        (multipleClauses.openSearchQuery as any).query.bool.should,
+      ).toHaveLength(2);
+      expect(
+        (multipleClauses.openSearchQuery as any).query.bool
+          .minimum_should_match,
+      ).toBe(1);
+    });
+
+    it('keeps match-all semantics when no search term is supplied', () => {
+      const result = newEngine().translate({
+        term: '',
+        filters: { kind: 'component' },
+      });
+
+      expect((result.openSearchQuery as any).query.bool).toEqual({
+        filter: [{ match: { 'kind.keyword': 'component' } }],
+        should: [{ match_all: {} }],
+      });
     });
 
     it('uses phrase queries for quoted terms and applies fuzziness settings', () => {
@@ -490,6 +683,9 @@ describe('OpenSearchSearchEngine', () => {
       await newEngine().getIndexer('docs');
       const onError = mockIndexer.on.mock.calls[0][1];
       mockWrapper.deleteIndex.mockResolvedValue({});
+      mockWrapper.getAlias.mockResolvedValue({
+        body: { 'docs-index__100': { aliases: { docs__search: {} } } },
+      });
 
       await onError(new Error('indexing failed'));
 

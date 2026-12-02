@@ -85,7 +85,9 @@ export interface Config {
       /**
        * Defines the name of the field in each document that will be used to
        * identify documents during a batch upload. If not provided, a custom
-       * ID will be generated for each document.
+       * ID will be generated for each document. Supported values are non-empty
+       * strings, finite numbers (including zero and negatives) and booleans;
+       * other value types cause the indexing run to fail.
        */
       batchKeyField?: string;
       /** Options for configuring highlight settings */
@@ -140,8 +142,26 @@ export interface Config {
       clientOptions?: {
         ssl?: {
           /**
+           * PEM-encoded certificate authority (or authorities) used to verify
+           * the OpenSearch server certificate. Use this for clusters signed by
+           * a private CA instead of disabling verification.
+           */
+          ca?: string | string[];
+          /**
+           * PEM-encoded client certificate used for mutual TLS.
+           */
+          cert?: string | string[];
+          /**
+           * PEM-encoded private key for the client certificate.
+           *
+           * @visibility secret
+           */
+          key?: string | string[];
+          /**
            * If true the server will reject any connection which is not
-           * authorized with the list of supplied CAs.
+           * authorized with the list of supplied CAs. Disabling this makes the
+           * connection vulnerable to interception and should only be done in
+           * local development.
            * @default true
            */
           rejectUnauthorized?: boolean;

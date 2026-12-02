@@ -17,6 +17,7 @@
 import type { LoggerService } from '@backstage/backend-plugin-api';
 import { BatchSearchEngineIndexer } from '@backstage/plugin-search-backend-node';
 import type { IndexableDocument } from '@backstage/plugin-search-common';
+import type { BulkStats } from '@opensearch-project/opensearch/lib/Helpers.js';
 import { Readable } from 'node:stream';
 import { OpenSearchClientWrapper } from './OpenSearchClientWrapper';
 
@@ -44,6 +45,72 @@ function duration(startTimestamp: [number, number]): string {
 }
 
 /**
+ * Resolves a bulk `_id` from the configured document field.
+ *
+ * Supported identifiers are non-empty strings, finite numbers (including `0`
+ * and negatives) and booleans. Other values are rejected rather than being
+ * coerced into ambiguous strings such as `[object Object]`.
+ */
+function getDocumentId(
+  doc: IndexableDocument,
+  batchKeyField?: string,
+): string | undefined {
+  if (!batchKeyField) {
+    return undefined;
+  }
+  const value = (doc as unknown as Record<string, unknown>)[batchKeyField];
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+  if (
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    (typeof value === 'number' && Number.isFinite(value))
+  ) {
+    return String(value);
+  }
+  throw new Error(
+    `Invalid document id for batchKeyField '${batchKeyField}': expected a non-empty string, a finite number, or a boolean`,
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function getSafeError(error: unknown, operation: string): Error {
+  if (
+    error instanceof Error &&
+    error.message.startsWith('Invalid document id for batchKeyField ')
+  ) {
+    return error;
+  }
+
+  const errorType =
+    error instanceof Error && error.name === 'ResponseError'
+      ? 'ResponseError'
+      : 'Error';
+  const meta = isRecord(error) && isRecord(error.meta) ? error.meta : undefined;
+  const statusCode =
+    typeof meta?.statusCode === 'number' &&
+    Number.isInteger(meta.statusCode) &&
+    meta.statusCode >= 100 &&
+    meta.statusCode <= 599
+      ? meta.statusCode
+      : undefined;
+  const safeError = new Error(
+    `${operation} failed (${errorType}${
+      statusCode !== undefined ? `, HTTP ${statusCode}` : ''
+    })`,
+  );
+  safeError.name = errorType;
+  if (statusCode !== undefined) {
+    Object.assign(safeError, { meta: { statusCode } });
+  }
+  return safeError;
+}
+
+/**
  * Writes documents to a new OpenSearch index and moves the search alias to it
  * once indexing completes.
  *
@@ -64,7 +131,7 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
   private readonly sourceStream: Readable;
   private readonly clientWrapper: OpenSearchClientWrapper;
   private readonly configuredBatchSize: number;
-  private readonly bulkResult: Promise<any>;
+  private readonly bulkResult: Promise<BulkStats>;
   private bulkClientError?: Error;
 
   constructor(options: OpenSearchSearchEngineIndexerOptions) {
@@ -86,20 +153,27 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
 
     // eslint-disable-next-line consistent-this
     const that = this;
-    this.bulkResult = this.clientWrapper.bulk({
-      datasource: this.sourceStream,
-      onDocument(doc) {
-        that.processed++;
-        return {
-          index: { _index: that.indexName },
-          ...(options.batchKeyField && doc[options.batchKeyField]
-            ? { _id: doc[options.batchKeyField] }
-            : {}),
-        };
-      },
-      refreshOnCompletion:
-        options.skipRefresh !== true ? that.indexName : false,
-    });
+    this.bulkResult = this.clientWrapper
+      .bulk({
+        datasource: this.sourceStream,
+        onDocument(doc) {
+          that.processed++;
+          const id = getDocumentId(doc, options.batchKeyField);
+          return {
+            index: {
+              _index: that.indexName,
+              ...(id !== undefined ? { _id: id } : {}),
+            },
+          };
+        },
+        refreshOnCompletion:
+          options.skipRefresh !== true ? that.indexName : false,
+      })
+      .catch(error => {
+        const safeError = getSafeError(error, 'OpenSearch bulk indexing');
+        this.bulkClientError = safeError;
+        throw safeError;
+      });
 
     this.bulkResult.catch(e => {
       this.bulkClientError = e;
@@ -107,25 +181,29 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
   }
 
   async initialize(): Promise<void> {
-    this.logger.info(`Started indexing documents for index ${this.type}`);
+    try {
+      this.logger.info(`Started indexing documents for index ${this.type}`);
 
-    const indices = await this.clientWrapper.listIndices({
-      index: this.constructIndexName('*'),
-    });
+      const indices = await this.clientWrapper.listIndices({
+        index: this.constructIndexName('*'),
+      });
 
-    for (const [key, details] of Object.entries(
-      indices.body as Record<string, { aliases?: Record<string, unknown> }>,
-    )) {
-      this.hasExistingIndices = true;
-      // Keep the index currently behind the alias so that in-flight queries
-      // can complete; it is removed by the next indexing run instead.
-      if (details?.aliases?.[this.alias]) {
-        continue;
+      for (const [key, details] of Object.entries(
+        indices.body as Record<string, { aliases?: Record<string, unknown> }>,
+      )) {
+        this.hasExistingIndices = true;
+        // Keep the index currently behind the alias so that in-flight queries
+        // can complete; it is removed by the next indexing run instead.
+        if (details?.aliases?.[this.alias]) {
+          continue;
+        }
+        this.removableIndices.push(key);
       }
-      this.removableIndices.push(key);
-    }
 
-    await this.clientWrapper.createIndex({ index: this.indexName });
+      await this.clientWrapper.createIndex({ index: this.indexName });
+    } catch (error) {
+      throw getSafeError(error, 'OpenSearch index initialization');
+    }
   }
 
   async index(documents: IndexableDocument[]): Promise<void> {
@@ -140,6 +218,32 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
     this.sourceStream.push(null);
     const result = await this.bulkResult;
 
+    // The bulk helper resolves with statistics rather than rejecting when
+    // individual documents fail. Never swap aliases based on an incomplete
+    // index: the engine's error handler will clean up the partial index and
+    // leave the currently aliased index untouched.
+    if (
+      !result ||
+      typeof result.failed !== 'number' ||
+      typeof result.successful !== 'number' ||
+      typeof result.aborted !== 'boolean'
+    ) {
+      throw new Error(
+        `Bulk indexing failed for ${this.indexName}: unexpected bulk result`,
+      );
+    }
+    if (
+      result.aborted ||
+      result.failed > 0 ||
+      result.successful < this.processed
+    ) {
+      throw new Error(
+        `Bulk indexing failed for ${this.indexName}: ${result.failed} of ${
+          result.total
+        } documents failed${result.aborted ? ' (bulk operation aborted)' : ''}`,
+      );
+    }
+
     if (this.processed === 0) {
       this.logger.warn(
         `Index for ${this.indexName} of ${this.type} was not ${
@@ -149,7 +253,8 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
       try {
         await this.clientWrapper.deleteIndex({ index: this.indexName });
       } catch (error) {
-        this.logger.error(`Unable to clean up OpenSearch index: ${error}`);
+        const safeError = getSafeError(error, 'OpenSearch index cleanup');
+        this.logger.error(`Unable to clean up OpenSearch index: ${safeError}`);
       }
       return;
     }
@@ -158,18 +263,22 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
       `Indexing completed for index ${this.indexName} of ${
         this.type
       } in ${duration(this.startTimestamp)}`,
-      result,
+      { ...result },
     );
 
     // Allow errors to bubble up so that the created index can be cleaned up.
-    await this.clientWrapper.updateAliases({
-      actions: [
-        {
-          remove: { index: this.constructIndexName('*'), alias: this.alias },
-        },
-        { add: { index: this.indexName, alias: this.alias } },
-      ],
-    });
+    try {
+      await this.clientWrapper.updateAliases({
+        actions: [
+          {
+            remove: { index: this.constructIndexName('*'), alias: this.alias },
+          },
+          { add: { index: this.indexName, alias: this.alias } },
+        ],
+      });
+    } catch (error) {
+      throw getSafeError(error, 'OpenSearch alias update');
+    }
 
     if (this.removableIndices.length) {
       this.logger.info('Removing stale search indices', {
@@ -193,8 +302,14 @@ export class OpenSearchSearchEngineIndexer extends BatchSearchEngineIndexer {
       for (const chunk of chunks) {
         try {
           await this.clientWrapper.deleteIndex({ index: chunk });
-        } catch (e) {
-          this.logger.warn(`Failed to remove stale search indices: ${e}`);
+        } catch (error) {
+          const safeError = getSafeError(
+            error,
+            'OpenSearch stale index cleanup',
+          );
+          this.logger.warn(
+            `Failed to remove stale search indices: ${safeError}`,
+          );
         }
       }
     }

@@ -72,7 +72,9 @@ export interface OpenSearchAuthProvider {
 }
 
 // @public
-export type OpenSearchClientOptions = ClientOptions;
+export type OpenSearchClientOptions = ClientOptions & {
+  service?: 'es' | 'aoss';
+};
 
 // @public
 export type OpenSearchClientResponse<TBody = any> = {
@@ -106,6 +108,14 @@ export class OpenSearchClientWrapper {
   static fromClientOptions(
     options: OpenSearchClientOptions,
   ): OpenSearchClientWrapper;
+  getAlias(options: { name: string }): OpenSearchClientResponsePromise<
+    Record<
+      string,
+      {
+        aliases?: Record<string, unknown>;
+      }
+    >
+  >;
   // (undocumented)
   indexExists(options: {
     index: string | string[];

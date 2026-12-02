@@ -19,6 +19,21 @@ import type { ClientOptions } from '@opensearch-project/opensearch';
 /**
  * Options passed to the `@opensearch-project/opensearch` client.
  *
+ * The `service` field records the AWS service resolved by the provider. It is
+ * used by the search engine to derive indexing behavior (for example,
+ * OpenSearch Serverless does not support a completion refresh) and is ignored
+ * by the client itself.
+ *
+ * @remarks
+ *
+ * `service` is intentionally public: providers registered through the
+ * `opensearchProviderExtensionPoint` must be able to report the service they
+ * resolved so that signing and bulk-refresh behavior stay consistent. It is
+ * optional and additive, so existing client options and providers are
+ * unaffected.
+ *
  * @public
  */
-export type OpenSearchClientOptions = ClientOptions;
+export type OpenSearchClientOptions = ClientOptions & {
+  service?: 'es' | 'aoss';
+};

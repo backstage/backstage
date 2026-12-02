@@ -141,6 +141,12 @@ export type OpenSearchSearchEngineOptions = {
   batchKeyField?: string;
   highlightOptions?: OpenSearchHighlightOptions;
   queryOptions?: OpenSearchQueryConfig;
+  /**
+   * Skips the bulk completion refresh. Defaults to true when the provider
+   * resolved the AWS Serverless (`aoss`) service, which does not support it.
+   * An explicit `false` is ignored for Serverless, but is honored for other
+   * OpenSearch services where a refresh is supported.
+   */
   skipRefresh?: boolean;
 };
 
@@ -155,6 +161,39 @@ const DEFAULT_PROVIDER_ID = 'default';
 
 function isBlank(str: string) {
   return (isEmpty(str) && !isNumber(str)) || nan(str);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function getSafeErrorDetails(error: unknown): {
+  errorType: string;
+  statusCode?: number;
+} {
+  let errorType = 'UnknownError';
+  if (error instanceof Error) {
+    if (error.message.startsWith('Invalid document id for batchKeyField ')) {
+      errorType = 'InvalidDocumentIdError';
+    } else if (error.name === 'ResponseError') {
+      errorType = 'ResponseError';
+    } else {
+      errorType = 'Error';
+    }
+  }
+  const meta = isRecord(error) && isRecord(error.meta) ? error.meta : undefined;
+  const statusCode =
+    typeof meta?.statusCode === 'number' &&
+    Number.isInteger(meta.statusCode) &&
+    meta.statusCode >= 100 &&
+    meta.statusCode <= 599
+      ? meta.statusCode
+      : undefined;
+
+  return {
+    errorType,
+    ...(statusCode !== undefined ? { statusCode } : {}),
+  };
 }
 
 /**
@@ -184,7 +223,7 @@ export class OpenSearchSearchEngine implements SearchEngine {
       batchKeyField,
       highlightOptions,
       queryOptions,
-      skipRefresh = false,
+      skipRefresh,
     } = options;
 
     this.aliasPostfix = aliasPostfix;
@@ -192,7 +231,12 @@ export class OpenSearchSearchEngine implements SearchEngine {
     this.logger = logger;
     this.batchSize = batchSize;
     this.batchKeyField = batchKeyField;
-    this.skipRefresh = skipRefresh;
+    // Use the service resolved by the provider (including inference from the
+    // node URL) so that signing and refresh behavior never disagree. Serverless
+    // does not support the bulk helper's completion refresh, so that decision
+    // is authoritative even if an explicit `skipRefresh: false` was supplied.
+    this.skipRefresh =
+      clientOptions.service === 'aoss' || (skipRefresh ?? false);
     this.clientWrapper =
       OpenSearchClientWrapper.fromClientOptions(clientOptions);
     const uuidTag = randomUUID();
@@ -268,7 +312,6 @@ export class OpenSearchSearchEngine implements SearchEngine {
       highlightOptions:
         osConfig.getOptional<OpenSearchHighlightOptions>('highlightOptions'),
       queryOptions: osConfig.getOptional<OpenSearchQueryConfig>('queryOptions'),
-      skipRefresh: osConfig.getOptionalString('service') === 'aoss',
     });
 
     for (const indexTemplate of readIndexTemplateConfig(osConfig)) {
@@ -314,31 +357,70 @@ export class OpenSearchSearchEngine implements SearchEngine {
       skipRefresh: this.skipRefresh,
     });
 
-    // Attempt cleanup upon failure.
+    // Attempt cleanup upon failure, but only after verifying that the new
+    // index is not referenced by the alias. A rejected client promise does not
+    // prove that OpenSearch did not apply the alias update.
     indexer.on('error', async e => {
-      indexerLogger.error(`Failed to index documents for type ${type}`, e);
-      let cleanupError: Error | undefined;
-
-      // A failure may occur before the indexer finished initializing, so retry
-      // removal of the dangling index a few times.
-      for (let attempt = 0; attempt < 5; attempt++) {
-        try {
-          await this.clientWrapper.deleteIndex({ index: indexer.indexName });
-          cleanupError = undefined;
-          break;
-        } catch (err) {
-          cleanupError = err as Error;
+      indexerLogger.error(
+        `Failed to index documents for type ${type}`,
+        getSafeErrorDetails(e),
+      );
+      try {
+        const targets = await this.readAliasTargets(alias, indexerLogger);
+        if (!targets) {
+          indexerLogger.warn(
+            `Unable to determine the state of alias ${alias} after indexing failure. Index ${indexer.indexName} was preserved: manual reconciliation and cleanup are required.`,
+          );
+          return;
         }
-        await new Promise(resolve => setTimeout(resolve, 1000));
-      }
+        if (targets.length !== 1) {
+          indexerLogger.warn(
+            targets.length > 1
+              ? `Alias ${alias} has multiple indices after indexing failure: ${targets.join(
+                  ', ',
+                )}. Index ${
+                  indexer.indexName
+                } was preserved: manual reconciliation is required.`
+              : `Alias ${alias} references no indices after indexing failure. Index ${indexer.indexName} was preserved: manual reconciliation is required.`,
+          );
+          return;
+        }
+        if (targets[0] === indexer.indexName) {
+          indexerLogger.warn(
+            `Alias transition for ${alias} may have succeeded despite the client error. Active index ${indexer.indexName} was preserved and must not be deleted.`,
+          );
+          return;
+        }
 
-      if (cleanupError) {
+        let cleanupError: Error | undefined;
+        // A failure may occur before the indexer finished initializing, so
+        // retry removal of the unpublished index a few times.
+        for (let attempt = 0; attempt < 5; attempt++) {
+          try {
+            await this.clientWrapper.deleteIndex({ index: indexer.indexName });
+            cleanupError = undefined;
+            break;
+          } catch (err) {
+            cleanupError = err as Error;
+          }
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+
+        if (cleanupError) {
+          indexerLogger.error(
+            `Unable to clean up OpenSearch index ${indexer.indexName}`,
+            getSafeErrorDetails(cleanupError),
+          );
+        } else {
+          indexerLogger.info(
+            `Removed partial, failed index ${indexer.indexName}`,
+          );
+        }
+      } catch (err) {
+        // EventEmitter does not await listeners; never reject here.
         indexerLogger.error(
-          `Unable to clean up OpenSearch index ${indexer.indexName}: ${cleanupError}`,
-        );
-      } else {
-        indexerLogger.info(
-          `Removed partial, failed index ${indexer.indexName}`,
+          `Unexpected error while reconciling alias ${alias}`,
+          getSafeErrorDetails(err),
         );
       }
     });
@@ -444,7 +526,11 @@ export class OpenSearchSearchEngine implements SearchEngine {
     const { term, filters = {}, types, pageCursor } = query;
 
     const filter = Object.entries(filters)
-      .filter(([, value]) => Boolean(value))
+      // Keep meaningful scalar values such as `false` and `0`; only omit
+      // values that are absent or have no searchable representation.
+      .filter(
+        ([, value]) => value !== undefined && value !== null && value !== '',
+      )
       .map(([key, value]) => {
         if (
           typeof value === 'string' ||
@@ -474,8 +560,9 @@ export class OpenSearchSearchEngine implements SearchEngine {
 
     const queries: object[] = [];
     const phraseTerms = term.match(/"[^"]*"/g);
+    const hasSearchTerm = !isBlank(term);
 
-    if (isBlank(term)) {
+    if (!hasSearchTerm) {
       queries.push({ match_all: {} });
     } else if (phraseTerms && phraseTerms.length > 0) {
       let restTerm = term;
@@ -528,7 +615,17 @@ export class OpenSearchSearchEngine implements SearchEngine {
 
     return {
       openSearchQuery: {
-        query: { bool: { filter, should: queries } },
+        query: {
+          bool: {
+            filter,
+            should: queries,
+            // A non-empty `filter` makes OpenSearch default
+            // `minimum_should_match` to zero, which would return documents
+            // matching only the filters. Require a text-query match whenever
+            // a search term was supplied.
+            ...(hasSearchTerm ? { minimum_should_match: 1 } : {}),
+          },
+        },
         from: page * pageSize,
         size: pageSize,
         ...highlight,
@@ -549,6 +646,48 @@ export class OpenSearchSearchEngine implements SearchEngine {
   private constructSearchAlias(type: string) {
     const postfix = this.aliasPostfix ? `__${this.aliasPostfix}` : '';
     return `${this.indexPrefix}${type}${postfix}`;
+  }
+
+  /** Returns alias targets, or undefined when the state cannot be determined. */
+  private async readAliasTargets(
+    alias: string,
+    logger: LoggerService,
+  ): Promise<string[] | undefined> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const response = await this.clientWrapper.getAlias({ name: alias });
+        const body = response?.body;
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          logger.warn(
+            `Unexpected alias state returned by OpenSearch for alias ${alias}; the new index will be preserved.`,
+          );
+          return undefined;
+        }
+        const entries = Object.entries(body);
+        if (
+          entries.some(
+            ([index, details]) =>
+              !index ||
+              index === 'error' ||
+              !isRecord(details) ||
+              !isRecord(details.aliases) ||
+              !Object.prototype.hasOwnProperty.call(details.aliases, alias) ||
+              !isRecord(details.aliases[alias]),
+          )
+        ) {
+          logger.warn(
+            `Unexpected alias state returned by OpenSearch for alias ${alias}; the new index will be preserved.`,
+          );
+          return undefined;
+        }
+        return entries.map(([index]) => index);
+      } catch {
+        if (attempt < 2) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+      }
+    }
+    return undefined;
   }
 }
 

@@ -429,8 +429,9 @@ search:
       apiKey: base64EncodedKey
 ```
 
-TLS verification can be adjusted for clusters with private certificate
-authorities:
+Server certificates are verified by default. For a cluster whose certificate
+was issued by a private certificate authority, configure that CA as a trusted
+certificate instead of disabling verification:
 
 ```yaml
 search:
@@ -438,14 +439,38 @@ search:
     node: https://opensearch.internal:9200
     clientOptions:
       ssl:
-        rejectUnauthorized: false
+        ca: |
+          -----BEGIN CERTIFICATE-----
+          ...contents of the private CA certificate...
+          -----END CERTIFICATE-----
 ```
+
+A list of PEM-encoded CAs can be supplied instead of a single string. Mutual
+TLS can be configured with `cert` and `key` in the same section.
+
+:::danger[Never disable certificate verification in production]
+
+`clientOptions.ssl.rejectUnauthorized: false` disables server identity
+verification and exposes credentials and search data to interception. It is
+only intended for local development against a self-signed endpoint:
+
+```yaml
+search:
+  opensearch:
+    node: https://localhost:9200
+    clientOptions:
+      ssl:
+        rejectUnauthorized: false # development only; never use in production
+```
+
+:::
 
 ### Amazon OpenSearch Service
 
 The `aws` provider signs requests using AWS Signature Version 4 (SigV4). It
 uses the default Amazon Web Services credential chain, so no credentials are
-stored in `app-config.yaml`.
+stored in `app-config.yaml`. It requires an HTTPS node URL so that signed
+requests and search data are not sent in cleartext.
 
 ```yaml
 search:
@@ -508,7 +533,10 @@ export default createBackendModule({
 Select the provider with `search.opensearch.provider: my-provider` and register
 the module in your backend. A provider can also replace a built-in id so that
 connection or authentication behavior for `default` or `aws` can be
-customized. Registering the same custom id twice is an error.
+customized. Registering the same custom id twice is an error. A provider for a
+Serverless endpoint should return `service: 'aoss'` from `createClientOptions`
+so that indexing skips the completion refresh, which Serverless does not
+support.
 
 For tokens that rotate, `opensearchAuthExtensionPoint` supplies headers before
 each request and takes precedence over static `auth` configuration:
@@ -540,8 +568,13 @@ export default createBackendModule({
 
 ### Indexing and query options
 
-Batch size, batch key field, index prefix, highlighting and query fuzziness
-follow the same semantics as the Elasticsearch engine.
+Batch size, batch key field, index prefix, highlighting and query fuzziness use
+the same configuration keys as the Elasticsearch engine. Unlike the legacy
+Elasticsearch engine, this module preserves `false` and `0` filter values and
+uses falsy scalar `batchKeyField` values (other than empty strings) as document
+IDs. When `batchKeyField` is set, its value must be a non-empty string, a finite
+number (including zero and negatives) or a boolean. Other value types fail the
+indexing run instead of being coerced into an ambiguous document ID.
 
 ```yaml
 search:

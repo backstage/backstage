@@ -47,7 +47,9 @@ export class OpenSearchClientWrapper {
   static fromClientOptions(
     options: OpenSearchClientOptions,
   ): OpenSearchClientWrapper {
-    return new OpenSearchClientWrapper(new OpenSearchClient(options));
+    const clientOptions = { ...options };
+    delete clientOptions.service;
+    return new OpenSearchClientWrapper(new OpenSearchClient(clientOptions));
   }
 
   search(options: {
@@ -79,6 +81,19 @@ export class OpenSearchClientWrapper {
 
   listIndices(options: { index: string }): OpenSearchClientResponsePromise {
     return this.client.indices.get(options) as OpenSearchClientResponsePromise;
+  }
+
+  /** Returns the indices currently referenced by an alias. */
+  getAlias(options: {
+    name: string;
+  }): OpenSearchClientResponsePromise<
+    Record<string, { aliases?: Record<string, unknown> }>
+  > {
+    return this.client.indices.getAlias(
+      options,
+    ) as OpenSearchClientResponsePromise<
+      Record<string, { aliases?: Record<string, unknown> }>
+    >;
   }
 
   indexExists(options: {
