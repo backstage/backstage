@@ -124,8 +124,8 @@ allows warnings, matching the ESLint module. Relative output paths resolve from
 the package directory for `package lint` and repository root for `repo lint`.
 Supported formats are `default`, `checkstyle`,
 `github`, `gitlab`, `json`, `junit`, `sarif`, `stylish`, and `unix`. JSON, SARIF,
-and GitLab Code Quality reports are merged across config groups. Checkstyle and
-JUnit are rejected before linting when a command selects multiple config
+and GitLab Code Quality reports are merged across config groups. `checkstyle` and
+`junit` are rejected before linting when a command selects multiple config
 groups, and a run with no groups writes an empty report. `repo lint` accepts
 `--success-cache` and `--success-cache-dir` for
 script compatibility, but Oxlint always checks selected packages and does not
