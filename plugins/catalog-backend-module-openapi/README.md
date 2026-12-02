@@ -26,4 +26,4 @@ This registers the `jsonSchemaRefPlaceholderResolver` for the `openapi` and `asy
 ## Documentation
 
 See [OpenAPI and AsyncAPI $ref Resolution](https://backstage.io/docs/features/software-catalog/openapi-asyncapi-refs)
-for usage, example entities, and setup for the old backend system.
+for usage and example entities.

@@ -54,36 +54,3 @@ spec:
 The path is resolved relative to the location of the entity descriptor, and can
 also be an absolute URL that one of your configured
 [integrations](../../integrations/index.md) can read.
-
-## Old backend system
-
-If your backend has not been migrated to the
-[new backend system](../../backend-system/index.md), register the placeholder
-resolver on the catalog builder in `packages/backend/src/plugins/catalog.ts`
-instead:
-
-```ts title="packages/backend/src/plugins/catalog.ts"
-import { jsonSchemaRefPlaceholderResolver } from '@backstage/plugin-catalog-backend-module-openapi';
-
-builder.setPlaceholderResolver('openapi', jsonSchemaRefPlaceholderResolver);
-builder.setPlaceholderResolver('asyncapi', jsonSchemaRefPlaceholderResolver);
-```
-
-The entity definition is the same as shown in the usage section above.
-
-### OpenApiRefProcessor
-
-:::caution Deprecated
-`OpenApiRefProcessor` is deprecated. Use the placeholder resolver instead.
-:::
-
-If you still rely on the processor, add it to the catalog builder:
-
-```ts title="packages/backend/src/plugins/catalog.ts"
-builder.addProcessor(
-  OpenApiRefProcessor.fromConfig(env.config, {
-    logger: env.logger,
-    reader: env.reader,
-  }),
-);
-```
