@@ -51,14 +51,12 @@ import {
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { applyEntityFilterToQuery } from './query/filters/applyEntityFilterToQuery';
-import { sortsAfterMatching } from './query/rules/longInLists';
 import { applyDocumentFilterToQuery } from './query/filters/documents';
 import {
-  isSmallDocumentResult,
-  sortsDocumentsAfterMatching,
   ROW_CHECK_COUNTS,
   SearchDocumentCounts,
 } from './query/rules/documentSelectivity';
+import { FilterForm, FullTextForm, planEntityQuery } from './query/plan';
 import {
   SEARCH_DOCUMENT_ALIAS,
   SEARCH_DOCUMENT_NAME_COLUMN,
@@ -72,21 +70,6 @@ import {
 import { entityFilterToFilterPredicate } from './request/entityFilterToFilterPredicate';
 import { processRawEntitiesResult } from './response';
 
-/**
- * The largest limit at which a page is matched as one that can stop early,
- * see `query/rules/longInLists.ts`.
- */
-const SMALL_PAGE_LIMIT = 100;
-
-// Search keys that every entity has exactly one search row for, because the
-// stitcher always writes them (see `buildEntitySearch`) in the same
-// transaction as the final entity. The value of that row is null only when
-// it is too long to index, so an entity lacks a value for such a sort field
-// exactly when it has a null row for it. The count checks for that rare null
-// row instead of probing every match for a value. `metadata.namespace` is not
-// one of them, since an entity without a namespace gets both a null row and a
-// row for the default namespace.
-const SINGLE_ROW_SORT_KEYS = new Set(['kind', 'metadata.name', 'metadata.uid']);
 const DEFAULT_LIMIT = 200;
 
 function parsePagination(input?: EntityPagination): EntityPagination {
@@ -455,18 +438,22 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     const combinedFilter: FilterPredicate | undefined =
       cursorFilters.length > 1 ? { $all: cursorFilters } : cursorFilters[0];
 
-    // The document query engine, see `applyDocumentFilterToQuery`
+    // The document query engine, see `query/filters/documents.ts`
     const documents = await this.activeDocumentCounts(combinedFilter);
+    const plan = planEntityQuery({
+      filter: combinedFilter,
+      sortKey,
+      fullTextFields: normalizedFullTextFilterTerm
+        ? textFilterFields
+        : undefined,
+      limit,
+      isPostgres: this.database.client.config.client === 'pg',
+      documents,
+    });
 
-    // A filter known to match few entities is answered in two phases: its
-    // matching entity IDs first, then the list and count queries on an array
-    // of them, which PostgreSQL estimates exactly by its length
+    // The first of two phases, see `EntityQueryPlan.prefetchIds`
     let matchingIds: string[] | undefined;
-    if (
-      documents &&
-      combinedFilter &&
-      isSmallDocumentResult(combinedFilter, documents)
-    ) {
+    if (plan.prefetchIds && documents && combinedFilter) {
       const idQuery = this.database('final_entities')
         .select('final_entities.entity_id')
         .whereNotNull('final_entities.final_entity');
@@ -483,96 +470,64 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       );
     }
 
-    // With the document engine and a sort on metadata.name, the name column
-    // of the search_documents table drives the list instead of the search
-    // table
-    const documentsDriveName = !!documents && sortKey === 'metadata.name';
-
-    // Shared predicate logic applied to both the list CTE and the
-    // standalone count query so they stay in sync. The `searchInScope`
-    // flag indicates whether a `search` table is already joined in the
-    // target query (true for the list CTE when a sort field is set),
-    // enabling a fast-path LIKE on the already-joined row.
+    // Applies the filter and the full text filter to the list CTE or the
+    // count query, in the forms that the plan chose for it
     const applyPredicates = (
       q: Knex.QueryBuilder,
-      options?: {
-        searchInScope?: boolean;
-        asSet?: boolean;
+      options: {
+        filter: FilterForm;
+        fullText: FullTextForm;
+        smallPage: boolean;
         /** The entity ID column of the target query */
-        idField?: string;
+        idField: string;
         /** Whether search_documents is already joined in the target query */
-        documentsJoined?: boolean;
+        documentsJoined: boolean;
       },
     ) => {
-      const idField = options?.idField ?? 'final_entities.entity_id';
-      const applyFilter = (filter: FilterPredicate) => {
-        if (matchingIds) {
-          // The filter is checked again on these rows, in case one of them
-          // changed after the first phase. A check per row, so that the
-          // ID array still drives the plan
-          q.whereRaw('?? = any(?::text[])', [idField, matchingIds]);
+      const { idField } = options;
+      if (combinedFilter) {
+        if (options.filter === 'rowCheck') {
+          // A check per row, so that the ID array still drives the plan
+          q.whereRaw('?? = any(?::text[])', [idField, matchingIds!]);
           applyDocumentFilterToQuery({
-            filter,
+            filter: combinedFilter,
             targetQuery: q,
             onEntityIdField: idField,
             knex: this.database,
             counts: ROW_CHECK_COUNTS,
-            joinDocuments: !options?.documentsJoined,
+            joinDocuments: !options.documentsJoined,
           });
-          return;
-        }
-        if (documents && !(options?.asSet && this.useSetFilter(filter))) {
+        } else if (options.filter === 'documents') {
           applyDocumentFilterToQuery({
-            filter,
+            filter: combinedFilter,
             targetQuery: q,
             onEntityIdField: idField,
             knex: this.database,
-            counts: documents,
-            joinDocuments: !options?.documentsJoined,
+            counts: documents!,
+            joinDocuments: !options.documentsJoined,
           });
-          return;
-        }
-        const filterOptions = {
-          filter,
-          targetQuery: q,
-          onEntityIdField: idField,
-          knex: this.database,
-          // A small page can stop early, so long lists that are not direct
-          // conditions are cheaper to probe per row there. The count has no
-          // limit and reads every match, so it is never a small page.
-          smallPage: !options?.asSet && limit <= SMALL_PAGE_LIMIT,
-        };
-        if (options?.asSet && this.useSetFilter(filter)) {
-          applySetEntityFilterToQuery(filterOptions);
         } else {
-          applyEntityFilterToQuery(filterOptions);
+          const filterOptions = {
+            filter: combinedFilter,
+            targetQuery: q,
+            onEntityIdField: idField,
+            knex: this.database,
+            smallPage: options.smallPage,
+          };
+          if (options.filter === 'set') {
+            applySetEntityFilterToQuery(filterOptions);
+          } else {
+            applyEntityFilterToQuery(filterOptions);
+          }
         }
-      };
-      if (combinedFilter) {
-        applyFilter(combinedFilter);
       }
 
       if (normalizedFullTextFilterTerm) {
-        if (
-          documentsDriveName &&
-          options?.documentsJoined &&
-          textFilterFields.length === 1 &&
-          textFilterFields[0] === sortKey
-        ) {
-          q.andWhereRaw(
-            `${SEARCH_DOCUMENT_NAME_COLUMN} like ?`,
-            `%${normalizedFullTextFilterTerm.toLowerCase()}%`,
-          );
-        } else if (
-          options?.searchInScope &&
-          sortField &&
-          textFilterFields.length === 1 &&
-          textFilterFields[0] === sortKey
-        ) {
-          q.andWhereRaw(
-            'search.value like ?',
-            `%${normalizedFullTextFilterTerm.toLowerCase()}%`,
-          );
+        const pattern = `%${normalizedFullTextFilterTerm.toLowerCase()}%`;
+        if (options.fullText === 'nameColumn') {
+          q.andWhereRaw(`${SEARCH_DOCUMENT_NAME_COLUMN} like ?`, pattern);
+        } else if (options.fullText === 'sortRow') {
+          q.andWhereRaw('search.value like ?', pattern);
         } else {
           const matchQuery = this.database<DbSearchRow>('search')
             .select('search.entity_id')
@@ -581,10 +536,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
               textFilterFields.map(field => field.toLowerCase()),
             )
             .andWhere(function keyFilter() {
-              this.andWhereRaw(
-                'search.value like ?',
-                `%${normalizedFullTextFilterTerm.toLowerCase()}%`,
-              );
+              this.andWhereRaw('search.value like ?', pattern);
             });
           q.andWhere(idField, 'in', matchQuery);
         }
@@ -600,7 +552,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       'filtered',
       ['entity_id', 'final_entity', ...(sortField ? ['value'] : [])],
       inner => {
-        if (sortField && documentsDriveName) {
+        if (plan.list.driver === 'documentName') {
           inner
             .from(`search_documents as ${SEARCH_DOCUMENT_ALIAS}`)
             .innerJoin(
@@ -615,10 +567,16 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
               final_entity: 'final_entities.final_entity',
               value: SEARCH_DOCUMENT_NAME_COLUMN,
             });
-          applyPredicates(inner, { documentsJoined: true });
+          applyPredicates(inner, {
+            filter: plan.list.filter,
+            fullText: plan.list.fullText,
+            smallPage: plan.list.smallPage,
+            idField: 'final_entities.entity_id',
+            documentsJoined: true,
+          });
           return;
         }
-        if (sortField) {
+        if (plan.list.driver === 'searchSortRows') {
           inner
             .from('search')
             .innerJoin(
@@ -630,11 +588,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
             .whereNotNull('search.value')
             .whereNotNull('final_entities.final_entity')
             .select({
-              // With the document engine, the ID of the search row, so that
-              // the row-comparison cursor below matches the search index
-              entity_id: documents
-                ? 'search.entity_id'
-                : 'final_entities.entity_id',
+              entity_id: plan.list.idColumn,
               final_entity: 'final_entities.final_entity',
               value: 'search.value',
             });
@@ -648,7 +602,13 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
             });
         }
 
-        applyPredicates(inner, { searchInScope: !!sortField });
+        applyPredicates(inner, {
+          filter: plan.list.filter,
+          fullText: plan.list.fullText,
+          smallPage: plan.list.smallPage,
+          idField: 'final_entities.entity_id',
+          documentsJoined: false,
+        });
       },
     );
 
@@ -660,23 +620,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     // CTE stays single-referenced and inlineable.
     let countQuery: Knex.QueryBuilder | undefined;
     if (shouldComputeTotalItems) {
-      // With the document engine, search_documents holds exactly the
-      // published entities, so the count needs nothing else, unless the
-      // set-based form for $any and $not handles the filter
-      // A list restricted to entities with a document, by a filter or by the
-      // name sort, is counted the same way, since an entity can lack one for
-      // a while after another writer published it. The set-based count does
-      // not check for a document, which would double its cost, so it can
-      // include such entities until they have one again.
-      const setFilterCount =
-        !!documents &&
-        !!combinedFilter &&
-        !matchingIds &&
-        this.useSetFilter(combinedFilter);
-      const countFromDocuments =
-        !!documents &&
-        !setFilterCount &&
-        (!!combinedFilter || documentsDriveName);
+      const countFromDocuments = plan.count.source === 'documents';
       const countId = countFromDocuments
         ? `${SEARCH_DOCUMENT_ALIAS}.entity_id`
         : 'final_entities.entity_id';
@@ -689,9 +633,9 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
             .whereNotNull('final_entities.final_entity')
             .count('*', { as: 'count' });
 
-      if (countFromDocuments && documentsDriveName) {
+      if (plan.count.sortKeyCondition === 'documentName') {
         countQuery.whereNot(SEARCH_DOCUMENT_NAME_COLUMN, NO_VALUE);
-      } else if (sortField && SINGLE_ROW_SORT_KEYS.has(sortKey!)) {
+      } else if (plan.count.sortKeyCondition === 'noNullRow') {
         countQuery.whereNotExists(
           this.database('search')
             .select(this.database.raw(1))
@@ -699,7 +643,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
             .where('search.key', sortKey!)
             .whereNull('search.value'),
         );
-      } else if (sortField) {
+      } else if (plan.count.sortKeyCondition === 'valueRowExists') {
         countQuery.whereExists(
           this.database('search')
             .select(this.database.raw(1))
@@ -710,7 +654,9 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       }
 
       applyPredicates(countQuery, {
-        asSet: true,
+        filter: plan.count.filter,
+        fullText: plan.count.fullText,
+        smallPage: false,
         idField: countId,
         documentsJoined: countFromDocuments,
       });
@@ -724,7 +670,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         // The first will be the sortField value, the second the entity_id
         const [first, second] = cursor.orderFieldValues;
         const after = isFetchingBackwards !== isOrderingDescending ? '<' : '>';
-        if (documents && first !== null) {
+        if (plan.list.cursor === 'rowComparison' && first !== null) {
           // A row comparison on the columns of the index that the ordered
           // scan follows, so that a page inside a large group of equal values
           // seeks to the cursor instead of reading the group from its start
@@ -763,33 +709,13 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     if (isFetchingBackwards) {
       order = invertOrder(order);
     }
-    // With a sort field, a list that is matched as a set of entity IDs is
-    // sorted after matching, see `sortsAfterMatching`
-    // With the document engine, the same for its own sets, and a filter
-    // known to match few entities is sorted after matching too, see
-    // `sortsDocumentsAfterMatching` and `isSmallDocumentResult`
-    const smallDocumentResult =
-      !!documents &&
-      !!combinedFilter &&
-      isSmallDocumentResult(combinedFilter, documents);
-    const sortExpression =
-      sortField &&
-      this.database.client.config.client === 'pg' &&
-      combinedFilter &&
-      (documents
-        ? smallDocumentResult ||
-          sortsDocumentsAfterMatching(combinedFilter, documents)
-        : sortsAfterMatching(combinedFilter, {
-            smallPage: limit <= SMALL_PAGE_LIMIT,
-          }))
-        ? this.database.raw(`("filtered"."value" || '')`)
-        : 'filtered.value';
-    // The same for an unsorted page, which would otherwise walk the primary
-    // key and check every row
-    const idExpression =
-      !sortField && smallDocumentResult
-        ? this.database.raw(`("filtered"."entity_id" || '')`)
-        : 'filtered.entity_id';
+    // See `EntityQueryPlan.list.sortAfterMatching`
+    const sortExpression = plan.list.sortAfterMatching
+      ? this.database.raw(`("filtered"."value" || '')`)
+      : 'filtered.value';
+    const idExpression = plan.list.idOrderAfterMatching
+      ? this.database.raw(`("filtered"."entity_id" || '')`)
+      : 'filtered.entity_id';
     dbQuery.orderBy([
       ...(sortField ? [{ column: sortExpression, order }] : []),
       { column: idExpression, order },
