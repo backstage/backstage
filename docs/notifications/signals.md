@@ -60,11 +60,11 @@ export const myPlugin = createBackendPlugin({
 
 The service has a single method, `publish`, which takes the following fields:
 
-| Field        | Description                                                                                                                                                          |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Field        | Description                                                                                                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `recipients` | Who receives the signal. Use `{ type: 'broadcast' }` for all subscribers, or `{ type: 'user', entityRef }` for one user, where `entityRef` can also be a list of refs. |
-| `channel`    | The name of the channel that subscribers listen to. Use a name that is unique to your plugin.                                                                        |
-| `message`    | A JSON object with the payload of the signal.                                                                                                                        |
+| `channel`    | The name of the channel that subscribers listen to. Use a name that is unique to your plugin.                                                                          |
+| `message`    | A JSON object with the payload of the signal.                                                                                                                          |
 
 For example, to send a message to every subscriber:
 
