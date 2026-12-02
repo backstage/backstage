@@ -180,12 +180,18 @@ The configuration factory also provides utilities for extending the configuratio
 ### Oxlint (experimental)
 
 The `@backstage/cli-module-oxlint` package adds Oxlint commands to the Backstage
-CLI. Oxlint is a Rust-based linter. The module requires Node.js 22.12 or later
-in the supported Node 22 or 24 release lines.
+CLI. Oxlint is a Rust-based linter. The module requires Node.js ^24.15 or
+^26.13.
 
 By default, `backstage-cli package lint` and `backstage-cli repo lint` use
-ESLint. Adding `@backstage/cli-module-oxlint` to the project root opts its CLI
-lint commands into Oxlint. This does not migrate ESLint configuration or source
+ESLint. Adding `@backstage/cli-module-oxlint` to the project root does not
+replace package lint wholesale: `package lint` is toggled per package, so a
+package with an Oxlint config (such as `.oxlintrc.js`, discovered from the
+package directory upward) lints with Oxlint, while packages without one keep
+using the bundled ESLint lint. `repo lint` is an all-or-nothing replacement:
+installing the module replaces the bundled repo lint for the whole repository,
+and packages without an Oxlint config then fail loudly. This does not migrate
+ESLint configuration or source
 suppressions. Keep `.eslintrc.js` files and `.eslintignore` while migrating; run
 Oxlint against selected packages before changing the project's default lint
 workflow.
