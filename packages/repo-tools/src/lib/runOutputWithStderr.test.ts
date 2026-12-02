@@ -38,4 +38,15 @@ describe('runOutputWithStderr', () => {
       ]),
     ).rejects.toThrow(/terminated by signal SIGKILL/);
   });
+
+  it('captures output written after the child has exited', async () => {
+    const script =
+      'require("child_process").spawn(process.execPath, ["-e", ' +
+      '"setTimeout(() => console.log(\\"late\\"), 200)"], ' +
+      '{ stdio: "inherit" }); process.exit(0)';
+
+    await expect(runOutputWithStderr(['node', '-e', script])).resolves.toBe(
+      'late',
+    );
+  });
 });

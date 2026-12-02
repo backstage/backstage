@@ -29,12 +29,23 @@ export class SignalTerminatedError extends Error {
 
 /**
  * Like `child.waitForExit()`, but also rejects if the child was terminated by
- * a signal, which waitForExit treats as a successful exit.
+ * a signal, which waitForExit treats as a successful exit. It also waits for the
+ * child's stdio streams to close before settling.
  */
 export async function waitForExitOrSignal(
   child: RunChildProcess,
 ): Promise<void> {
-  await child.waitForExit();
+  // waitForExit settles on `exit`, which can be before the stdio streams are
+  // drained. Wait for `close` too so that captured output is complete.
+  const closed = new Promise<void>(resolve => {
+    child.once('close', () => resolve());
+    child.once('error', () => resolve());
+  });
+  try {
+    await child.waitForExit();
+  } finally {
+    await closed;
+  }
   if (child.signalCode) {
     throw new SignalTerminatedError(child.signalCode);
   }

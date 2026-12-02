@@ -29,6 +29,7 @@ import {
 import { organizeImportsInDirectory } from '../../../../../lib/openapi/organize-imports';
 import { targetPaths } from '@backstage/cli-common';
 import { runOutputWithStderr } from '../../../../../lib/runOutputWithStderr';
+import { SignalTerminatedError } from '../../../../../lib/waitForExitOrSignal';
 import {
   getOpenApiGeneratorKey,
   getPathToCurrentOpenApiSpec,
@@ -187,6 +188,10 @@ export async function command(
     if (err.name === 'AbortError') {
       console.debug('Server generation aborted.');
       return;
+    }
+    // An interrupted run must stop the command, even in watch mode.
+    if (err instanceof SignalTerminatedError) {
+      throw err;
     }
     if (isWatch) {
       console.log(chalk.red(`Server generation failed:`));
