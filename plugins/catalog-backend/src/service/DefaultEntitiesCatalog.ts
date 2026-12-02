@@ -661,9 +661,20 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       // With the document engine, search_documents holds exactly the
       // published entities, so the count needs nothing else, unless the
       // set-based form for $any and $not handles the filter
+      // A list restricted to entities with a document, by a filter or by the
+      // name sort, is counted the same way, since an entity can lack one for
+      // a while after another writer published it. The set-based count does
+      // not check for a document, which would double its cost, so it can
+      // include such entities until they have one again.
+      const setFilterCount =
+        !!documents &&
+        !!combinedFilter &&
+        !matchingIds &&
+        this.useSetFilter(combinedFilter);
       const countFromDocuments =
         !!documents &&
-        !(combinedFilter && !matchingIds && this.useSetFilter(combinedFilter));
+        !setFilterCount &&
+        (!!combinedFilter || documentsDriveName);
       const countId = countFromDocuments
         ? `${SEARCH_DOCUMENT_ALIAS}.entity_id`
         : 'final_entities.entity_id';
