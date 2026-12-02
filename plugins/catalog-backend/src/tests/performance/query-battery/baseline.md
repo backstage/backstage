@@ -926,18 +926,18 @@ master.
 
 ### Faster
 
-| Query                                        |        off |         on |
-| -------------------------------------------- | ---------: | ---------: |
-| 12 ordered selective OR                      |      2.0 s |     133 ms |
-| 12 with permissions, 3-40 claims             |      2.6 s |  78-139 ms |
-| 13 deep dataset ID                           |     490 ms |      69 ms |
-| 14 deep dataset name                         |      1.3 s |     119 ms |
-| 14 with permissions, 3-40 claims             | 8.6-12.0 s | 228-346 ms |
-| Selective `$any` of 500 values               |      6.0 s |      14 ms |
-| `metadata.namespace` `$in`                   |      1.5 s |     143 ms |
-| `$not` namespace                             |      5.9 s |      1.2 s |
-| 500 ownedBy under permissions, 40-120 claims |    26-28 s |  0.5-1.1 s |
-| Owned page, 40 claims                        |      1.8 s |     595 ms |
+| Query                                                           |        off |         on |
+| --------------------------------------------------------------- | ---------: | ---------: |
+| 12 ordered selective OR                                         |      2.0 s |     133 ms |
+| 12 with permissions, 3-40 claims                                |      2.6 s |  78-139 ms |
+| 13 deep dataset ID                                              |     490 ms |      69 ms |
+| 14 deep dataset name                                            |      1.3 s |     119 ms |
+| 14 with permissions, 3-40 claims                                | 8.6-12.0 s | 228-346 ms |
+| Selective `$any` of 500 values                                  |      6.0 s |      14 ms |
+| `metadata.namespace` `$in`                                      |      1.5 s |     143 ms |
+| `$not` namespace                                                |      5.9 s |      1.2 s |
+| 500 `relations.ownedBy` values under permissions, 40-120 claims |    26-28 s |  0.5-1.1 s |
+| Owned page, 40 claims                                           |      1.8 s |     595 ms |
 
 ### Same
 
