@@ -52,15 +52,17 @@ import { LoggerService } from '@backstage/backend-plugin-api';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { applyEntityFilterToQuery } from './query/filters/applyEntityFilterToQuery';
 import { sortsAfterMatching } from './query/rules/longInLists';
+import { applyDocumentFilterToQuery } from './query/filters/documents';
 import {
-  applyDocumentFilterToQuery,
   isSmallDocumentResult,
   sortsDocumentsAfterMatching,
   ROW_CHECK_COUNTS,
+  SearchDocumentCounts,
+} from './query/rules/documentSelectivity';
+import {
   SEARCH_DOCUMENT_ALIAS,
   SEARCH_DOCUMENT_NAME_COLUMN,
-  SearchDocumentCounts,
-} from './query/filters/documents';
+} from './query/documentShape';
 import { NO_VALUE } from '../database/operations/stitcher/buildEntityDocument';
 import { SearchDocuments } from '../stitching/SearchDocuments';
 import {

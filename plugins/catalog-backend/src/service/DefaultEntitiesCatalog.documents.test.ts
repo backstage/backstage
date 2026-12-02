@@ -34,7 +34,7 @@ import { DefaultEntitiesCatalog } from './DefaultEntitiesCatalog';
 import {
   SearchDocumentCounts,
   SearchDocumentThresholds,
-} from './query/filters/documents';
+} from './query/rules/documentSelectivity';
 
 jest.setTimeout(120_000);
 
