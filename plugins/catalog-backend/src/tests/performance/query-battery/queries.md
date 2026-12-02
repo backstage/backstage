@@ -1298,9 +1298,11 @@ document engine enabled and every published entity holding a current row in
 **Method calls**: The same as scenarios 1-21. Run each one with the flag off
 and on, and check that the results are the same.
 
-**How the SQL differs**: Filters on `kind`, `spec.type`,
-`metadata.namespace` and `metadata.name` become conditions on the columns of
-the same names in `search_documents` (alias `sdoc`). Other equality, `$in` and
+**How the SQL differs**: Filters on `kind`, `spec.type` and
+`metadata.namespace` become conditions on the columns of the same names in
+`search_documents` (alias `sdoc`). The `name` column only drives sorting by
+`metadata.name`, and a full-text filter on that field alone in that sort.
+Filters on `metadata.name` are containments like those on other fields. Other equality, `$in` and
 `$exists` conditions become `sdoc.doc @> :containment` checks, answered by the
 GIN index on `doc` when selective, and checked per row otherwise. `$hasPrefix`
 and the full-text filter keep their `search` table probes. A `$in` list of
