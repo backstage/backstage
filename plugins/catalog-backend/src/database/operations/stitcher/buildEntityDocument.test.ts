@@ -116,4 +116,15 @@ describe('buildEntityDocument', () => {
     expect(result.name).toBe(NO_VALUE);
     expect(result.spec_type).toBe(NO_VALUE);
   });
+
+  it('keeps a key named __proto__', () => {
+    const result = buildEntityDocument('e1', 'h', [
+      { entity_id: 'e1', key: '__proto__', original_value: 'X', value: 'x' },
+    ]);
+    expect(Object.entries(result.doc)).toEqual([
+      ['__proto__', ['x']],
+      [KEYS_KEY, ['__proto__']],
+    ]);
+    expect(JSON.stringify(result.doc)).toContain('"__proto__":["x"]');
+  });
 });

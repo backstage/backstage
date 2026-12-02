@@ -21,14 +21,14 @@ own:
      conditions on the search table.
    - `searchSets.ts`: sets of entity IDs combined with union, intersect and
      except.
-   - `documents.ts`: conditions on the search_documents table.
+   - `documents.ts`: conditions on the `search_documents` table.
 4. **Build** (`build/`): the queries, carrying out a plan.
    - `list.ts`, `count.ts`: the list and count queries of `queryEntities`.
    - `predicates.ts`: applies the filter and the full text filter in the form
      the plan chose, and fetches the IDs of the first phase.
    - `facets.ts`: the facets query.
 
-`documentShape.ts` holds the layout of the search_documents table as queries
+`documentShape.ts` holds the layout of the `search_documents` table as queries
 see it, shared by the document compiler and its rules.
 
 When changing anything here, see `AGENTS.md` at the root of the plugin: the

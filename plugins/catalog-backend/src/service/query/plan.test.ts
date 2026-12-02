@@ -159,6 +159,17 @@ describe('planEntityQuery', () => {
       expect(sorted.list.idOrderAfterMatching).toBe(false);
     });
 
+    it('does without the first phase when it found too many', () => {
+      const p = plan({
+        documents: small,
+        filter: { 'spec.x': 'y' },
+        prefetchAllowed: false,
+      });
+      expect(p.prefetchIds).toBe(false);
+      expect(p.list.filter).toBe('documents');
+      expect(p.count.filter).toBe('documents');
+    });
+
     it('leaves filters on the fixed columns alone to the planner', () => {
       expect(
         plan({ documents: small, filter: { kind: 'component' } }).prefetchIds,
