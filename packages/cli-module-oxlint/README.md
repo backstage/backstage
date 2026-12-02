@@ -1,7 +1,7 @@
 # @backstage/cli-module-oxlint
 
-Oxlint-powered lint commands for the Backstage CLI. Requires Node.js 22.12 or
-later in the supported Node 22 or 24 release lines.
+Oxlint-powered lint commands for the Backstage CLI. Requires Node.js ^24.15
+or ^26.13.
 
 ## Commands
 
@@ -10,16 +10,21 @@ later in the supported Node 22 or 24 release lines.
 | `package lint` | Lint selected package files with Oxlint. |
 | `repo lint`    | Lint repository packages with Oxlint.    |
 
-Add the module as a development dependency to opt the project into its
-`package lint` and `repo lint` commands:
+Install the module as a development dependency to make Oxlint available:
 
 ```shell
 yarn add --dev @backstage/cli-module-oxlint
 ```
 
-Keep ESLint configuration and lint commands until you choose to switch the
-project. The module does not migrate source comments or ESLint configuration
-for you.
+Installing the module does not replace package lint wholesale. `package lint`
+is toggled per package: a package with an Oxlint config (`.oxlintrc.js` and
+similar, discovered from the package directory upward) lints with Oxlint, and
+packages without one fall back to the bundled ESLint lint automatically.
+`repo lint` remains an all-or-nothing replacement: installing the module
+replaces the bundled repo lint for the whole repository, and packages without
+an Oxlint config then fail loudly. Keep ESLint configuration and lint commands
+until you choose to switch the project. The module does not migrate source
+comments or ESLint configuration for you.
 
 ## Configuration
 
@@ -42,8 +47,9 @@ methods. Use `createConfig` for a workspace root without a package role and
 `createConfigForRole` when the role is supplied directly. The root config uses
 common-library policy; packages without local configs inherit it. If neither
 the package nor any parent directory up to the repository root has an Oxlint
-config, the lint commands fail instead of running Oxlint's built-in defaults,
-which would skip every Backstage rule. The factory
+config, `package lint` falls back to the bundled ESLint lint, while `repo lint`
+fails for the package instead of running Oxlint's built-in defaults, which
+would skip every Backstage rule. The factory
 does not enumerate the workspace or aggregate package roles. The package
 directory anchors the config's role and file scopes, so put each config in the
 directory passed to the factory.
