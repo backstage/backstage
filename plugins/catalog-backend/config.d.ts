@@ -182,7 +182,7 @@ export interface Config {
      */
     experimental?: {
       /**
-       * Answer entity queries from the search_documents table, which holds the
+       * Answer entity queries from the `search_documents` table, which holds the
        * search index of each entity as one document with a GIN index, instead
        * of from the search table. PostgreSQL only; other databases ignore it.
        *

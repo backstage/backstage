@@ -15,7 +15,7 @@
  */
 
 /**
- * The shape of the search_documents table as compiled queries see it: its
+ * The shape of the `search_documents` table as compiled queries see it: its
  * alias, the fixed columns and how filter values map onto them. Shared by the
  * document filter compiler and the selectivity rules.
  */
@@ -23,7 +23,7 @@
 import { FilterPredicateValue } from '@backstage/filter-predicates';
 import { NO_VALUE } from '../../database/operations/stitcher/buildEntityDocument';
 
-/** The alias of the search_documents table in compiled queries. */
+/** The alias of the `search_documents` table in compiled queries. */
 export const SEARCH_DOCUMENT_ALIAS = 'sdoc';
 
 export const DOC = `${SEARCH_DOCUMENT_ALIAS}.doc`;
@@ -35,7 +35,7 @@ const COLUMNS: Record<string, string> = {
   'metadata.namespace': `${SEARCH_DOCUMENT_ALIAS}.namespace`,
 };
 
-/** The name column, used for sorting by metadata.name. */
+/** The name column, used for sorting by `metadata.name`. */
 export const SEARCH_DOCUMENT_NAME_COLUMN = `${SEARCH_DOCUMENT_ALIAS}.name`;
 
 export function isObject(v: unknown): v is Record<string, any> {
@@ -50,7 +50,7 @@ export function isPrimitive(v: unknown): v is string | number | boolean {
 
 /**
  * The values a condition can match, lowercased like the search index. Never
- * NO_VALUE: buildEntitySearch indexes it as null, so it matches nothing.
+ * `NO_VALUE`: `buildEntitySearch` indexes it as null, so it matches nothing.
  */
 export function matchableValues(values: unknown[]): string[] {
   return values.map(v => String(v).toLowerCase()).filter(v => v !== NO_VALUE);

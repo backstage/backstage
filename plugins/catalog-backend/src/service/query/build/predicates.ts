@@ -27,7 +27,7 @@ import {
 } from '../rules/documentSelectivity';
 import { FilterForm, FullTextForm } from '../plan';
 
-/** What the queries of one queryEntities call are built from. */
+/** What the queries of one `queryEntities` call are built from. */
 export type EntityQueryContext = {
   knex: Knex;
   /** The request filter combined with the permission filter, if any */
@@ -84,7 +84,7 @@ export function applyPredicates(
     smallPage: boolean;
     /** The entity ID column of the target query */
     idField: string;
-    /** Whether search_documents is already joined in the target query */
+    /** Whether `search_documents` is already joined in the target query */
     documentsJoined: boolean;
   },
 ) {

@@ -186,7 +186,7 @@ describe('planEntityQuery', () => {
     });
 
     it('sorts after matching a long list that it matches as a set', () => {
-      // more than the 50 values of the default longList threshold
+      // more than the 50 values of the default `longList` threshold
       const many = Array.from({ length: 60 }, (_, i) => `group:default/g${i}`);
       const filter = { 'relations.ownedBy': { $in: many } };
       expect(

@@ -61,9 +61,9 @@ export const SINGLE_ROW_SORT_KEYS = new Set([
  *   `filters/searchTable.ts`
  * - `set`: sets of entity IDs combined with union, intersect and except, for
  *   the whole filtered set of a count, see `filters/searchSets.ts`
- * - `documents`: conditions on search_documents, see `filters/documents.ts`
+ * - `documents`: conditions on `search_documents`, see `filters/documents.ts`
  * - `rowCheck`: the IDs found by the first phase, with the whole filter
- *   checked again per row on search_documents, in case an entity changed in
+ *   checked again per row on `search_documents`, in case an entity changed in
  *   between
  */
 export type FilterForm = 'search' | 'set' | 'documents' | 'rowCheck';
@@ -71,7 +71,7 @@ export type FilterForm = 'search' | 'set' | 'documents' | 'rowCheck';
 /**
  * How a query applies the full text filter:
  *
- * - `nameColumn`: a LIKE on the name column of search_documents, which
+ * - `nameColumn`: a LIKE on the name column of `search_documents`, which
  *   already drives the query
  * - `sortRow`: a LIKE on the search row of the sort field, which already
  *   drives the query
@@ -92,11 +92,11 @@ export type EntityQueryPlan = {
     /**
      * The table that drives the list:
      *
-     * - `entities`: final_entities, for an unsorted list
+     * - `entities`: `final_entities`, for an unsorted list
      * - `searchSortRows`: the search rows of the sort field, so that their
      *   covering index walks rows in sort order and the limit can stop early
-     * - `documentName`: the name column of search_documents, the same for a
-     *   sort on metadata.name with the document engine
+     * - `documentName`: the name column of `search_documents`, the same for a
+     *   sort on `metadata.name` with the document engine
      */
     driver: 'entities' | 'searchSortRows' | 'documentName';
     /** With `searchSortRows`, the ID column of the list */
@@ -122,8 +122,8 @@ export type EntityQueryPlan = {
   };
   count: {
     /**
-     * The table that is counted: search_documents holds a row per published
-     * entity with a document, final_entities one per published entity.
+     * The table that is counted: `search_documents` holds a row per published
+     * entity with a document, `final_entities` one per published entity.
      */
     source: 'entities' | 'documents';
     filter: FilterForm;
@@ -172,13 +172,13 @@ export function planEntityQuery(options: {
     !!filter &&
     isSmallDocumentResult(filter, documents);
 
-  // With the document engine and a sort on metadata.name, the name column
-  // of search_documents drives the list instead of the search table
+  // With the document engine and a sort on `metadata.name`, the name column
+  // of `search_documents` drives the list instead of the search table
   const documentsDriveName = !!documents && sortKey === 'metadata.name';
 
   const listFilter = filterForm({ prefetchIds, set: false, documents });
 
-  // Queries over the whole filtered set use the set form for $any and $not,
+  // Queries over the whole filtered set use the set form for `$any` and `$not`,
   // see query battery scenarios 15-19. The document engine has its own form
   // for those, except for the count.
   const setFilterCount = useSetFilter && !prefetchIds;

@@ -73,9 +73,9 @@ export function buildFacetsQuery(
     });
   } else if (filter) {
     // Build a subquery that finds matching entity IDs via
-    // final_entities, so that the EXISTS-based filters correlate
+    // `final_entities`, so that the EXISTS-based filters correlate
     // against one-row-per-entity rather than the much larger search
-    // table. The whereNotNull guard on final_entity excludes
+    // table. The `whereNotNull` guard on `final_entity` excludes
     // not-yet-stitched (or future tombstoned) entities.
     const entityIdSubquery = knex('final_entities')
       .select('final_entities.entity_id')

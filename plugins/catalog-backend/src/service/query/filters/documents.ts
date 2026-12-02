@@ -15,7 +15,7 @@
  */
 
 /**
- * Compiles filter predicates against the search_documents table (PostgreSQL
+ * Compiles filter predicates against the `search_documents` table (PostgreSQL
  * only), the document query engine. See the migration that creates the table
  * for its layout.
  *
@@ -39,7 +39,7 @@
  *   an array of them, which PostgreSQL estimates exactly. See
  *   `isSmallDocumentResult`.
  *
- * kind, spec.type and metadata.namespace are answered from fixed columns,
+ * kind, `spec.type` and `metadata.namespace` are answered from fixed columns,
  * which do have reliable statistics. A column holds `\x01` when it cannot
  * answer on its own (missing, too long, or several values), and such rows fall
  * back to the document, so the result is always the same as the search table's.
@@ -313,7 +313,7 @@ function applyNode(
 }
 
 /**
- * Applies a filter to a query using the search_documents table, which must
+ * Applies a filter to a query using the `search_documents` table, which must
  * be joined as SEARCH_DOCUMENT_ALIAS unless `joinDocuments` is set.
  */
 export function applyDocumentFilterToQuery(options: {
@@ -322,7 +322,7 @@ export function applyDocumentFilterToQuery(options: {
   onEntityIdField: string;
   knex: Knex;
   counts: SearchDocumentCounts;
-  /** Join the search_documents table on `onEntityIdField` first */
+  /** Join the `search_documents` table on `onEntityIdField` first */
   joinDocuments?: boolean;
 }): Knex.QueryBuilder {
   const { filter, targetQuery, onEntityIdField, knex, counts } = options;

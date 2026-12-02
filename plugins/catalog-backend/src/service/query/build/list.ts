@@ -26,7 +26,7 @@ import { EntityQueryPlan } from '../plan';
 import { applyPredicates, EntityQueryContext } from './predicates';
 
 /**
- * The list query of a queryEntities call, as planned: a page of rows with
+ * The list query of a `queryEntities` call, as planned: a page of rows with
  * `entity_id`, `final_entity` and, when sorted, the sort `value`, in order,
  * from the cursor position, with one extra row when fetching forward.
  */
@@ -49,7 +49,7 @@ export function buildListQuery(
   // The list CTE. When a sort field is specified, the search table for
   // that key drives the query via INNER JOIN so that the covering index
   // walks rows in sort order, letting LIMIT short-circuit. Entities
-  // that lack the sort field are excluded — this aligns totalItems with
+  // that lack the sort field are excluded — this aligns `totalItems` with
   // the set reachable through cursor pagination.
   const dbQuery = knex.with(
     'filtered',
@@ -124,7 +124,7 @@ export function buildListQuery(
   // Move forward (or backward) in the set to the correct cursor position
   if (options.orderFieldValues) {
     if (options.orderFieldValues.length === 2) {
-      // The first will be the sortField value, the second the entity_id
+      // The first will be the `sortField` value, the second the `entity_id`
       const [first, second] = options.orderFieldValues;
       const after = isFetchingBackwards !== isOrderingDescending ? '<' : '>';
       if (plan.list.cursor === 'rowComparison' && first !== null) {
@@ -156,7 +156,7 @@ export function buildListQuery(
         });
       }
     } else if (options.orderFieldValues.length === 1) {
-      // This will be the entity_id
+      // This will be the `entity_id`
       const [first] = options.orderFieldValues;
       dbQuery.andWhere('entity_id', isFetchingBackwards ? '<' : '>', first);
     }

@@ -24,7 +24,7 @@ import { EntityQueryPlan } from '../plan';
 import { applyPredicates, EntityQueryContext } from './predicates';
 
 /**
- * The count query of a queryEntities call, as planned. It runs concurrently
+ * The count query of a `queryEntities` call, as planned. It runs concurrently
  * with the list, so that the list's CTE stays referenced once and can be
  * inlined.
  */
