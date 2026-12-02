@@ -19,7 +19,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { runOutput } from '@backstage/cli-common';
 import type { Lockfile, PackageGraph } from '../../monorepo';
-import type { SelectedPackage } from './selectPackages';
+import type { SelectedPackage } from './types';
 
 /** Bump when the way hashes are calculated changes */
 const IMPLEMENTATION_VERSION = 'v1';

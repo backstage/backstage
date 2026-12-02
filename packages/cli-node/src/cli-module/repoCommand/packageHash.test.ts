@@ -80,7 +80,11 @@ describe('createPackageHasher', () => {
     createPackageHasher({
       graph,
       lockfile,
-      target: { name: target, packageCommand: ['package', 'test'] },
+      target: {
+        name: target,
+        packageCommand: ['package', 'test'],
+        scriptName: 'test',
+      },
       deps,
     })({ pkg: nodes.get(name), scriptArgs: [] } as any, args);
 

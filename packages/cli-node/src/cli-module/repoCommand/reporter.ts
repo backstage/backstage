@@ -88,58 +88,6 @@ function statusLabel(status: PackageStatus): string {
   }
 }
 
-/**
- * Streams the output of each package as it arrives, with a name prefix on
- * every line.
- */
-class VerboseReporter implements RunReporter {
-  readonly #partial = new Map<string, string>();
-  readonly #running = new Set<string>();
-
-  constructor(private readonly write: (text: string) => void) {}
-
-  begin() {}
-
-  onStart(name: string) {
-    this.#running.add(name);
-  }
-
-  onOutput(name: string, data: Buffer) {
-    const text = (this.#partial.get(name) ?? '') + data.toString();
-    const lines = text.split(/\r?\n/);
-    this.#partial.set(name, lines.pop() ?? '');
-    if (lines.length > 0) {
-      this.write(lines.map(line => `[${name}] ${line}\n`).join(''));
-    }
-  }
-
-  onFinish(name: string, status: PackageStatus) {
-    this.#running.delete(name);
-    const rest = this.#partial.get(name);
-    this.#partial.delete(name);
-    if (rest) {
-      this.write(`[${name}] ${rest}\n`);
-    }
-    this.write(`[${name}] ${statusLabel(status)}\n`);
-  }
-
-  onSkipped(name: string, reason = 'unchanged') {
-    this.write(`[${name}] ${statusLabel('SKIPPED')} (${reason})\n`);
-  }
-
-  message(text: string) {
-    this.write(`${text}\n`);
-  }
-
-  interrupt() {
-    for (const name of this.#running) {
-      this.onFinish(name, 'INTERRUPTED');
-    }
-  }
-
-  end() {}
-}
-
 /** Prints the buffered tail of a failing package's output */
 function drainTail(
   write: (text: string) => void,
@@ -156,25 +104,20 @@ function drainTail(
   }
 }
 
-/** Prints one line for each finished package, used when not on a terminal. */
-class LineReporter implements RunReporter {
-  #total = 0;
-  #done = 0;
-  readonly #running = new Set<string>();
+/** Streams nothing, keeps the book-keeping the reporters share */
+abstract class BaseReporter implements RunReporter {
+  protected readonly running = new Set<string>();
   readonly #tails = new Map<string, OutputTail>();
 
-  constructor(private readonly write: (text: string) => void) {}
+  constructor(protected readonly write: (text: string) => void) {}
 
-  begin(names: string[]) {
-    this.#total = names.length;
-    this.#done = 0;
+  abstract begin(names: string[]): void;
+
+  onStart(name: string): void {
+    this.running.add(name);
   }
 
-  onStart(name: string) {
-    this.#running.add(name);
-  }
-
-  onOutput(name: string, data: Buffer) {
+  onOutput(name: string, data: Buffer): void {
     let tail = this.#tails.get(name);
     if (!tail) {
       tail = new OutputTail();
@@ -183,19 +126,83 @@ class LineReporter implements RunReporter {
     tail.push(data);
   }
 
-  onFinish(name: string, status: PackageStatus) {
-    this.#running.delete(name);
-    this.#done += 1;
+  protected finishTail(name: string, status: PackageStatus): void {
     if (status === 'FAIL') {
       drainTail(this.write, name, this.#tails.get(name));
     }
     this.#tails.delete(name);
+  }
+
+  abstract onFinish(name: string, status: PackageStatus): void;
+
+  abstract onSkipped(name: string, reason?: string): void;
+
+  message(text: string): void {
+    this.write(`${text}\n`);
+  }
+
+  interrupt(): void {
+    for (const name of [...this.running]) {
+      this.onFinish(name, 'INTERRUPTED');
+    }
+  }
+
+  end(): void {}
+}
+
+/**
+ * Streams the output of each package as it arrives, with a name prefix on
+ * every line.
+ */
+class VerboseReporter extends BaseReporter {
+  readonly #partial = new Map<string, string>();
+
+  begin() {}
+
+  override onOutput(name: string, data: Buffer): void {
+    const text = (this.#partial.get(name) ?? '') + data.toString();
+    const lines = text.split(/\r?\n/);
+    this.#partial.set(name, lines.pop() ?? '');
+    if (lines.length > 0) {
+      this.write(lines.map(line => `[${name}] ${line}\n`).join(''));
+    }
+  }
+
+  onFinish(name: string, status: PackageStatus): void {
+    this.running.delete(name);
+    const rest = this.#partial.get(name);
+    this.#partial.delete(name);
+    if (rest) {
+      this.write(`[${name}] ${rest}\n`);
+    }
+    this.write(`[${name}] ${statusLabel(status)}\n`);
+  }
+
+  onSkipped(name: string, reason = 'unchanged'): void {
+    this.write(`[${name}] ${statusLabel('SKIPPED')} (${reason})\n`);
+  }
+}
+
+/** Prints one line for each finished package, used when not on a terminal. */
+class LineReporter extends BaseReporter {
+  #total = 0;
+  #done = 0;
+
+  begin(names: string[]): void {
+    this.#total = names.length;
+    this.#done = 0;
+  }
+
+  onFinish(name: string, status: PackageStatus): void {
+    this.running.delete(name);
+    this.#done += 1;
+    this.finishTail(name, status);
     this.write(
       `${statusLabel(status)} ${name} (${this.#done}/${this.#total})\n`,
     );
   }
 
-  onSkipped(name: string, reason = 'unchanged') {
+  onSkipped(name: string, reason = 'unchanged'): void {
     this.#done += 1;
     this.write(
       `${statusLabel('SKIPPED')} ${name} (${reason}) (${this.#done}/${
@@ -203,18 +210,6 @@ class LineReporter implements RunReporter {
       })\n`,
     );
   }
-
-  message(text: string) {
-    this.write(`${text}\n`);
-  }
-
-  interrupt() {
-    for (const name of this.#running) {
-      this.onFinish(name, 'INTERRUPTED');
-    }
-  }
-
-  end() {}
 }
 
 /**
@@ -222,9 +217,7 @@ class LineReporter implements RunReporter {
  * for each running package. Failures are printed above the block as they
  * happen so that they stay in the scrollback.
  */
-class LiveReporter implements RunReporter {
-  readonly #running = new Set<string>();
-  readonly #tails = new Map<string, OutputTail>();
+class LiveReporter extends BaseReporter {
   #queued = 0;
   #passed = 0;
   #skipped = 0;
@@ -234,9 +227,7 @@ class LiveReporter implements RunReporter {
   #drawnLines = 0;
   #timer?: NodeJS.Timeout;
 
-  constructor(private readonly write: (text: string) => void) {}
-
-  begin(names: string[]) {
+  begin(names: string[]): void {
     this.#queued = names.length;
     this.#passed = 0;
     this.#skipped = 0;
@@ -250,22 +241,13 @@ class LiveReporter implements RunReporter {
     this.#draw();
   }
 
-  onStart(name: string) {
+  override onStart(name: string): void {
     this.#queued -= 1;
-    this.#running.add(name);
+    super.onStart(name);
     this.#draw();
   }
 
-  onOutput(name: string, data: Buffer) {
-    let tail = this.#tails.get(name);
-    if (!tail) {
-      tail = new OutputTail();
-      this.#tails.set(name, tail);
-    }
-    tail.push(data);
-  }
-
-  onSkipped() {
+  override onSkipped(): void {
     this.#queued -= 1;
     this.#skipped += 1;
     this.#draw();
@@ -274,8 +256,8 @@ class LiveReporter implements RunReporter {
   // The reason is not shown on the terminal view, skipped packages are
   // counted together and listed by the other reporters
 
-  onFinish(name: string, status: PackageStatus) {
-    this.#running.delete(name);
+  onFinish(name: string, status: PackageStatus): void {
+    this.running.delete(name);
     if (status === 'PASS') {
       this.#passed += 1;
       this.#draw();
@@ -283,35 +265,30 @@ class LiveReporter implements RunReporter {
     }
     if (status === 'FAIL') {
       this.#failed += 1;
-      drainTail(this.write, name, this.#tails.get(name));
     } else {
       this.#interrupted += 1;
     }
-    this.#tails.delete(name);
+    this.finishTail(name, status);
     this.#print(`${statusLabel(status)} ${name}\n`);
   }
 
-  message(text: string) {
-    this.#print(`${text}\n`);
-  }
-
-  interrupt() {
+  interrupt(): void {
     this.#stop();
-    for (const name of this.#running) {
+    for (const name of this.running) {
       this.#interrupted += 1;
       this.write(`${statusLabel('INTERRUPTED')} ${name}\n`);
     }
-    this.#running.clear();
+    this.running.clear();
     this.#queued = 0;
     this.write(`${this.#summary()}\n`);
   }
 
-  end() {
+  override end(): void {
     this.#stop();
     this.write(`${this.#summary()}\n`);
   }
 
-  #stop() {
+  #stop(): void {
     if (this.#timer) {
       clearInterval(this.#timer);
       this.#timer = undefined;
@@ -319,13 +296,13 @@ class LiveReporter implements RunReporter {
     this.#clear();
   }
 
-  #print(text: string) {
+  #print(text: string): void {
     this.#clear();
     this.write(text);
     this.#draw();
   }
 
-  #clear() {
+  #clear(): void {
     if (this.#drawnLines > 0) {
       this.write(`\x1b[${this.#drawnLines}A\x1b[0J`);
       this.#drawnLines = 0;
@@ -340,19 +317,19 @@ class LiveReporter implements RunReporter {
       ...(this.#interrupted > 0
         ? [chalk.yellow(`${this.#interrupted} interrupted`)]
         : []),
-      ...(this.#running.size > 0 ? [`${this.#running.size} running`] : []),
+      ...(this.running.size > 0 ? [`${this.running.size} running`] : []),
       ...(this.#queued > 0 ? [`${this.#queued} queued`] : []),
     ].join(' · ');
   }
 
-  #draw() {
+  #draw(): void {
     this.#clear();
     const spinner = chalk.cyan(
       SPINNER_FRAMES[this.#frame % SPINNER_FRAMES.length],
     );
     const lines = [
       this.#summary(),
-      ...Array.from(this.#running).map(name => `  ${spinner} ${name}`),
+      ...Array.from(this.running).map(name => `  ${spinner} ${name}`),
     ];
     this.write(`${lines.join('\n')}\n`);
     this.#drawnLines = lines.length;

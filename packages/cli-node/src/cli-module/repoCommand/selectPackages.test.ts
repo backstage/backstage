@@ -15,7 +15,6 @@
  */
 
 import { PackageGraph } from '../../monorepo';
-import { buildInvocation } from './buildInvocation';
 import { parseRepoArgs, parseScriptArgs } from './parseRepoArgs';
 import {
   filterByChanged,
@@ -194,18 +193,6 @@ describe('repo command helpers', () => {
     expect(parseRepoArgs(['--include-dependents'], 'x').includeDependents).toBe(
       true,
     );
-  });
-
-  it('assembles the invocation in order', () => {
-    expect(
-      buildInvocation({
-        execPath: 'node',
-        cliPath: 'cli.js',
-        packageCommand: ['package', 'test'],
-        selected: { pkg: packages[0], scriptArgs: ['--s'] },
-        packageArgs: ['--no-watch'],
-      }),
-    ).toEqual(['node', 'cli.js', 'package', 'test', '--s', '--no-watch']);
   });
 
   it('maps files to the owning package by longest dir', () => {

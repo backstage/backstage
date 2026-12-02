@@ -28,14 +28,13 @@ import type { CliCommandContext, CliRunTargetOptions } from '../types';
 import { RunInterrupt } from './interrupt';
 import { createReporter } from './reporter';
 import type { PackageStatus } from './reporter';
+import type { SelectedPackage } from './types';
 import { parseRepoArgs } from './parseRepoArgs';
-import { buildInvocation } from './buildInvocation';
 import {
   filterByChanged,
   matchPackages,
-  mapFilesToPackages,
+  buildPackageMatchers,
   selectPackages,
-  SelectedPackage,
 } from './selectPackages';
 
 const execFileAsync = promisify(execFile);
@@ -130,6 +129,7 @@ function createWatchSession(options: {
     }
   }
 
+  const matchers = buildPackageMatchers(packages);
   const watcher = chokidar.watch(
     packages.map(({ pkg }) => pkg.dir),
     {
@@ -138,8 +138,10 @@ function createWatchSession(options: {
     },
   );
   watcher.on('all', (_event, file) => {
-    const owners = mapFilesToPackages([file], packages);
-    if (owners.size === 0) {
+    const owner = matchers.find(
+      ({ dir }) => file === dir || file.startsWith(dir + path.sep),
+    );
+    if (!owner) {
       return;
     }
     let ignoredPromise = gitIgnoreCache.get(file);
@@ -151,9 +153,7 @@ function createWatchSession(options: {
       if (ignored) {
         return;
       }
-      for (const name of owners) {
-        pending.add(name);
-      }
+      pending.add(owner.name);
       scheduleFlush();
     });
   });
@@ -244,14 +244,14 @@ async function runPackages(
       reporter.onStart(name);
       started = true;
       const child = run(
-        buildInvocation({
-          execPath: process.execPath,
-          cliPath: process.argv[1],
-          packageCommand: options.packageCommand,
-          selected: item,
-          packageArgs: options.packageArgs,
-          forwardArgs: settings.forwardArgs,
-        }),
+        [
+          process.execPath,
+          process.argv[1],
+          ...options.packageCommand,
+          ...item.scriptArgs,
+          ...(options.packageArgs ?? []),
+          ...(settings.forwardArgs ?? []),
+        ],
         {
           cwd: item.pkg.dir,
           onStdout: push,

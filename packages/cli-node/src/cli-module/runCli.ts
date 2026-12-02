@@ -28,7 +28,7 @@ import type { Renderers } from 'cleye';
 import { CommandGraph } from './CommandGraph';
 import type { CliCommand, CliModule } from './types';
 import { createRunCommand, mergeRunTargets } from './repoCommand/runTargets';
-import type { RegisteredRunTarget } from './repoCommand/runTargets';
+import type { RegisteredRunTarget } from './repoCommand/types';
 
 interface HelpNode {
   id?: string;

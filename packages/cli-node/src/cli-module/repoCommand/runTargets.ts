@@ -16,19 +16,8 @@
 
 import { isDeepStrictEqual } from 'node:util';
 import { InputError } from '@backstage/errors';
-import type {
-  CliCommand,
-  CliCommandContext,
-  CliRunTargetOptions,
-} from '../types';
-
-/** @internal */
-export interface RegisteredRunTarget {
-  name: string;
-  options: CliRunTargetOptions;
-  /** The name of the package that registered the target */
-  moduleName: string;
-}
+import type { CliCommand, CliRunTargetOptions } from '../types';
+import type { RegisteredRunTarget } from './types';
 
 /**
  * Reduces target options to what identifies the behavior, so that modules

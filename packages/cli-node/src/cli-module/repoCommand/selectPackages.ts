@@ -16,14 +16,8 @@
 
 import path from 'node:path';
 import type { BackstagePackage, PackageGraph } from '../../monorepo';
+import type { SelectedPackage } from './types';
 import { parseScriptArgs } from './parseRepoArgs';
-
-/** @internal */
-export interface SelectedPackage {
-  pkg: BackstagePackage;
-  /** Extra arguments taken from the package script */
-  scriptArgs: string[];
-}
 
 /**
  * Selects the packages that have opted in to a repo command through their
@@ -133,13 +127,10 @@ export function mapFilesToPackages(
   files: string[],
   packages: ReadonlyArray<{ pkg: BackstagePackage }>,
 ): Set<string> {
-  const dirs = packages
-    .map(({ pkg }) => ({ name: pkg.packageJson.name, dir: pkg.dir }))
-    .sort((a, b) => b.dir.length - a.dir.length);
-
+  const matchers = buildPackageMatchers(packages);
   const result = new Set<string>();
   for (const file of files) {
-    const owner = dirs.find(
+    const owner = matchers.find(
       ({ dir }) => file === dir || file.startsWith(dir + path.sep),
     );
     if (owner) {
@@ -147,4 +138,19 @@ export function mapFilesToPackages(
     }
   }
   return result;
+}
+
+/**
+ * Builds the package directory matchers once, sorted from longest to
+ * shortest directory, so that mapping many files does not rebuild the
+ * matcher list for every file or call.
+ *
+ * @internal
+ */
+export function buildPackageMatchers(
+  packages: ReadonlyArray<{ pkg: BackstagePackage }>,
+): ReadonlyArray<{ name: string; dir: string }> {
+  return packages
+    .map(({ pkg }) => ({ name: pkg.packageJson.name, dir: pkg.dir }))
+    .sort((a, b) => b.dir.length - a.dir.length);
 }
