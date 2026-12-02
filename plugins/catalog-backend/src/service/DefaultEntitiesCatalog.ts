@@ -55,6 +55,7 @@ import { sortsAfterMatching } from './request/longInLists';
 import {
   applyDocumentFilterToQuery,
   isSmallDocumentResult,
+  sortsDocumentsAfterMatching,
   ROW_CHECK_COUNTS,
   SEARCH_DOCUMENT_ALIAS,
   SEARCH_DOCUMENT_NAME_COLUMN,
@@ -751,8 +752,9 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     }
     // With a sort field, a list that is matched as a set of entity IDs is
     // sorted after matching, see `sortsAfterMatching`
-    // With the document engine, a filter known to match few entities is
-    // sorted after matching too, see `isSmallDocumentResult`
+    // With the document engine, the same for its own sets, and a filter
+    // known to match few entities is sorted after matching too, see
+    // `sortsDocumentsAfterMatching` and `isSmallDocumentResult`
     const smallDocumentResult =
       !!documents &&
       !!combinedFilter &&
@@ -762,7 +764,8 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       this.database.client.config.client === 'pg' &&
       combinedFilter &&
       (documents
-        ? smallDocumentResult
+        ? smallDocumentResult ||
+          sortsDocumentsAfterMatching(combinedFilter, documents)
         : sortsAfterMatching(combinedFilter, {
             smallPage: limit <= SMALL_PAGE_LIMIT,
           }))
