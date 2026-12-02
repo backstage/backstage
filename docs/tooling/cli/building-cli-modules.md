@@ -218,21 +218,21 @@ reg.addRunTarget('vite', {
 });
 ```
 
-`repo run vite --mode production --max-warnings 0 --fix --tag a --tag b` then
-runs `backstage-cli package build --mode production --max-warnings 0 --fix
---tag a --tag b` in each package. Flag keys are camelCase on the command
-line, converted to kebab-case, so `maxWarnings` is accepted as
-`--max-warnings`. Boolean flags support negation, such as `--no-fix`, and
-array flags can be repeated. The flag names `since`, `package`,
-`include-dependents`, `concurrency`, `verbose`, `success-cache`,
-`success-cache-dir` and `watch` are reserved, and are rejected when the
-target is registered.
+Running `repo run vite --mode production --max-warnings 0 --fix --tag a --tag b`
+then builds each package with those arguments. On the command line the flags are
+kebab-case, so `maxWarnings` is passed as `--max-warnings`. Boolean flags can be
+negated with `--no-`, such as `--no-fix`, and array flags can be repeated. The
+flag names `since`, `package`, `include-dependents`, `concurrency`, `verbose`,
+`success-cache`, `success-cache-dir` and `watch` are reserved, and registration
+fails if a target declares one of them.
 
-A target can also limit which packages it applies to with `includePackage`,
-which is useful when a command only makes sense in packages that are
-configured for it:
+A target can also limit which packages it applies to with `includePackage`.
+It takes a package and returns whether the target should run there, which is
+useful when a command only makes sense in packages configured for it:
 
 ```ts
+import { existsSync } from 'node:fs';
+
 reg.addRunTarget('vite', {
   description: 'Build each package with Vite',
   packageCommand: ['package', 'build'],
@@ -240,19 +240,18 @@ reg.addRunTarget('vite', {
 });
 ```
 
-Packages that do not pass the gate are reported as `SKIPPED` with the reason
-`not enabled`, and are not run.
+Packages that fail the gate are reported as `SKIPPED` with the reason `not
+enabled`, and are not run.
 
-The `includeDependents` option sets whether `--since` and `--watch` also run the
-local dependents of changed packages. It defaults to `true`, and the
+The `includeDependents` option sets whether selection also runs the local
+dependents of the selected packages. It defaults to `true`, and the
 `--include-dependents` and `--no-include-dependents` flags override it. The
 command also supports `--since <ref>`, `--watch`, `--concurrency <n>`
 (default 8), `--verbose`, `-p, --package <selector>`, and `--success-cache`
 with `--success-cache-dir`, which skips packages that passed before and have
-not changed since. By default it shows a
-progress view, or one line for each finished package when not in a terminal,
-and shows the output of a failing package, and streams all output with
-`--verbose`.
+not changed since. In a terminal it shows a progress view, and without one it
+prints one line per finished package. The output of a failing package is
+printed, and `--verbose` streams the output of every package.
 
 Positional arguments and `--package` values select packages. A selector is a
 package name, a glob on the name with or without its scope, or a package
