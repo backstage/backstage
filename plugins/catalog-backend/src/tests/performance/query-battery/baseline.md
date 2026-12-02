@@ -495,7 +495,7 @@ differences are run-to-run variation.
 On PostgreSQL, a long `$in` list on a field other than `kind`,
 `metadata.namespace`, `spec.type` and `spec.lifecycle` can be matched as a set
 of entity IDs computed once per query, instead of a per-row `= ANY(array)`
-probe. The rule, from `src/service/request/longInLists.ts`:
+probe. The rule, from `src/service/query/rules/longInLists.ts`:
 
 - A list that is a direct condition of the filter, reached from the root
   through `$all` only, is a set from 10 values. It is an IN set when a

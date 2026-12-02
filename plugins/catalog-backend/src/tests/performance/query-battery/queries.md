@@ -45,7 +45,7 @@ permission predicate, is a set only from 100 values and not on a page of up
 to 100 entities. A list that stays per row is matched against a hash of the
 list, as `(value || '') = ANY(:claims)` in a probe with `OFFSET 0`, from 100
 values, and on pages of up to 100 entities from 10 values. See
-`src/service/request/longInLists.ts` for the details.
+`src/service/query/rules/longInLists.ts` for the details.
 For any variant with 10 or more claims, capture the SQL that the method call
 actually generates (for example with knex query logging) and measure that
 instead.
@@ -1374,7 +1374,7 @@ These should NEVER appear in any of the above queries:
    under a LIMIT when it expects the matches to be spread evenly in sort
    order. Sorted queries with a long list that is a direct condition should
    instead build the set first, hash join it, and sort the matches, see
-   `sortsAfterMatching` in `src/service/request/longInLists.ts`.
+   `sortsAfterMatching` in `src/service/query/rules/longInLists.ts`.
 
 Facets and count queries (scenarios 15-18) have no LIMIT and must visit the
 whole filtered set. For those queries, a bounded spill of an intermediate set
