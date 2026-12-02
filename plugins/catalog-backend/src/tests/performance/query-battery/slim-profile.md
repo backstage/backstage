@@ -32,7 +32,7 @@ requested anyway. Never fall back to a smaller matrix silently.
   inside an `$any` or a `$not` and not on pages of up to 100 entities. Lists
   on any field, broad ones included, that stay per row are hashed in the
   probe from 100 values, and on pages of up to 100 entities from 10 values,
-  with or without permissions. See `src/service/request/longInLists.ts`. Only
+  with or without permissions. See `src/service/query/rules/longInLists.ts`. Only
   requests whose lists are all shorter than 10 values produce the same SQL
   in every case.
 - **Check:** compare the generated SQL strings, not the claim count. Read the

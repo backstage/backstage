@@ -54,8 +54,8 @@ import { Knex } from 'knex';
 import {
   KEYS_KEY,
   NO_VALUE,
-} from '../../database/operations/stitcher/buildEntityDocument';
-import { applyFieldCondition } from './applyPredicateEntityFilterToQuery';
+} from '../../../database/operations/stitcher/buildEntityDocument';
+import { applyFieldCondition } from './searchTable';
 import { applyEntityFilterToQuery } from './applyEntityFilterToQuery';
 import { searchExists } from './searchSubquery';
 

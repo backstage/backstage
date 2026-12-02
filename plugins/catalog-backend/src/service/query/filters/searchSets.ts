@@ -20,7 +20,7 @@ import {
   applyFieldCondition,
   assertObjectPredicate,
   isObject,
-} from './applyPredicateEntityFilterToQuery';
+} from './searchTable';
 import { SEARCH_FLT_ALIAS as S } from './searchSubquery';
 
 type SetSql = Knex.QueryBuilder | Knex.Raw;
