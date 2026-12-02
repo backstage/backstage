@@ -25,6 +25,7 @@ import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../database/migrations';
 import { buildEntitySearch } from '../database/operations/stitcher/buildEntitySearch';
 import {
+  NO_VALUE,
   buildEntityDocument,
   SEARCH_DOCUMENT_VERSION,
 } from '../database/operations/stitcher/buildEntityDocument';
@@ -203,6 +204,15 @@ const filters: Array<FilterPredicate | undefined> = [
   { kind: { $in: [] } },
   { $any: [] },
   { kind: 'no-such-kind' },
+  // edge cases: the marker of the fixed columns as a value, the document's
+  // list of keys as a field, an inherited property name, and the absence of
+  // a key that no entity has
+  { 'spec.type': NO_VALUE },
+  { 'spec.type': { $in: [NO_VALUE, 'service'] } },
+  { $not: { kind: NO_VALUE } },
+  { '?keys': 'kind' },
+  JSON.parse('{"constructor":"x"}'),
+  { 'metadata.annotations.no-such-key': { $exists: false } },
 ];
 
 const orders = [
@@ -260,20 +270,28 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
     const documents = new SearchDocuments({ knex, logger, enabled: true });
     await expect(documents.isActive()).resolves.toBe(false);
 
-    // A row of the current version must be left alone, an outdated one
-    // rewritten
-    const [current, outdated] = [uid(1), uid(2)];
+    // A current row must be left alone; an outdated one, or one built from
+    // another hash, rewritten
+    const [current, outdated, stale] = [uid(1), uid(2), uid(3)];
     const marker = { marker: ['kept'] };
     await knex('search_documents').insert([
       {
         entity_id: current,
         doc: JSON.stringify(marker),
         doc_version: SEARCH_DOCUMENT_VERSION,
+        hash: 'h',
       },
       {
         entity_id: outdated,
         doc: JSON.stringify(marker),
         doc_version: SEARCH_DOCUMENT_VERSION - 1,
+        hash: 'h',
+      },
+      {
+        entity_id: stale,
+        doc: JSON.stringify(marker),
+        doc_version: SEARCH_DOCUMENT_VERSION,
+        hash: 'older',
       },
     ]);
 
@@ -287,7 +305,7 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
       const expected =
         row.entity_id === current
           ? { ...row, doc: marker }
-          : buildEntityDocument(row.entity_id, searchRows);
+          : buildEntityDocument(row.entity_id, 'h', searchRows);
       expect(row).toEqual(expected);
     }
 
@@ -300,6 +318,21 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
     await expect(
       new SearchDocuments({ knex, logger, enabled: false }).isActive(),
     ).resolves.toBe(false);
+
+    // A stale row does not hold back readiness, and is rewritten
+    await knex('search_documents')
+      .where('entity_id', stale)
+      .update({ hash: 'older', doc: JSON.stringify(marker) });
+    await expect(
+      new SearchDocuments({ knex, logger, enabled: true }).isActive(),
+    ).resolves.toBe(true);
+    await expect(documents.backfill()).resolves.toBe(1);
+    const [rewritten] = await knex('search_documents').where(
+      'entity_id',
+      stale,
+    );
+    expect(rewritten.hash).toBe('h');
+    expect(rewritten.doc).not.toEqual(marker);
   });
 
   it.each(thresholdVariants.map(t => [JSON.stringify(t), t]))(
@@ -351,6 +384,16 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
           await reference.entities(entitiesRequest),
         );
       }
+
+      // An invalid filter fails the same way
+      const invalid = {
+        relations: { $contains: { type: 'ownedBy', badKey: 'x' } },
+      } as unknown as FilterPredicate;
+      const error = await walk(reference, { filter: invalid }).catch(e => e);
+      expect(error.name).toBe('InputError');
+      await expect(walk(documents, { filter: invalid })).rejects.toThrow(
+        error.message,
+      );
 
       const fullText = {
         orderFields: name,

@@ -49,6 +49,7 @@ export const SEARCH_DOCUMENT_COLUMNS = {
  */
 export function buildEntityDocument(
   entityId: string,
+  hash: string,
   searchRows: DbSearchRow[],
 ): Omit<DbSearchDocumentRow, 'doc'> & { doc: Record<string, string[]> } {
   const values = new Map<string, Set<string>>();
@@ -81,6 +82,7 @@ export function buildEntityDocument(
     entity_id: entityId,
     doc,
     doc_version: SEARCH_DOCUMENT_VERSION,
+    hash,
     kind: column('kind'),
     spec_type: column('spec.type'),
     namespace: column('metadata.namespace'),

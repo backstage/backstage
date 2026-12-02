@@ -55,6 +55,7 @@ import { sortsAfterMatching } from './request/longInLists';
 import {
   applyDocumentFilterToQuery,
   isSmallDocumentResult,
+  ROW_CHECK_COUNTS,
   SEARCH_DOCUMENT_ALIAS,
   SEARCH_DOCUMENT_NAME_COLUMN,
   SearchDocumentCounts,
@@ -174,7 +175,6 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         primaryOrder,
         limit,
         offset,
-
         documents,
       );
     } else {
@@ -504,7 +504,18 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       const idField = options?.idField ?? 'final_entities.entity_id';
       const applyFilter = (filter: FilterPredicate) => {
         if (matchingIds) {
+          // The filter is checked again on these rows, in case one of them
+          // changed after the first phase. A check per row, so that the
+          // ID array still drives the plan
           q.whereRaw('?? = any(?::text[])', [idField, matchingIds]);
+          applyDocumentFilterToQuery({
+            filter,
+            targetQuery: q,
+            onEntityIdField: idField,
+            knex: this.database,
+            counts: ROW_CHECK_COUNTS,
+            joinDocuments: !options?.documentsJoined,
+          });
           return;
         }
         if (documents && !(options?.asSet && this.useSetFilter(filter))) {
@@ -1077,7 +1088,6 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     return { facets };
   }
 
-  // For queries over the whole filtered set; see query battery scenarios 15-19
   /**
    * Applies a filter on final_entities, with the document query engine if it
    * is active.
@@ -1119,6 +1129,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     return this.documentCounts;
   }
 
+  // For queries over the whole filtered set; see query battery scenarios 15-19
   private useSetFilter(filter: FilterPredicate): boolean {
     return (
       this.database.client.config.client === 'pg' && needsSetFilter(filter)
