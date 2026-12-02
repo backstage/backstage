@@ -386,6 +386,23 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
             walk(documents, { filter: { kind: 'moved' }, orderFields }),
           ).resolves.toEqual({ ids: [], totalItems: 0 });
         }
+        // Totals agree with the lists while it has no document, except for
+        // the set-based counts of $any and $not filters
+        for (const filter of [undefined, { kind: formerKind }]) {
+          for (const orderFields of orders) {
+            const page = await walk(documents, {
+              ...(filter ? { filter } : {}),
+              orderFields,
+            });
+            // Unique IDs: an entity with several values of the sort field is
+            // listed once per value, by either engine
+            expect([filter, orderFields, page.totalItems]).toEqual([
+              filter,
+              orderFields,
+              new Set(page.ids).size,
+            ]);
+          }
+        }
         await expect(
           documents.facets({
             filter: { kind: formerKind },

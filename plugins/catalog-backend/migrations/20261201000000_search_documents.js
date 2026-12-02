@@ -109,7 +109,9 @@ exports.up = async function up(knex) {
   );
   await knex.raw(`
     CREATE FUNCTION search_documents_invalidate() RETURNS trigger
-    LANGUAGE plpgsql AS $$
+    LANGUAGE plpgsql
+    SET search_path FROM CURRENT
+    AS $$
     BEGIN
       DELETE FROM search_documents
       WHERE entity_id = NEW.entity_id
