@@ -57,7 +57,10 @@ export class CachedPermissionLoader {
       { credentials },
     );
 
-    this.cache.set(cacheKey, decision.result, { ttl: 5000 });
+    // Cache writes are best-effort; authorization has already completed.
+    Promise.resolve(
+      this.cache.set(cacheKey, decision.result, { ttl: 5000 }),
+    ).catch(() => {});
 
     return decision.result === AuthorizeResult.ALLOW;
   }
@@ -73,6 +76,8 @@ export class CachedPermissionLoader {
           timeout = setTimeout(cancelAfter, this.readTimeout);
         }),
       ])) as string | undefined;
+    } catch {
+      return undefined;
     } finally {
       clearTimeout(timeout);
     }

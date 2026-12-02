@@ -90,4 +90,18 @@ describe('CachedPermissionLoader', () => {
       jest.useRealTimers();
     }
   });
+
+  it('treats cache failures as misses and still enforces the decision', async () => {
+    cache.get.mockRejectedValue(new Error('cache read failed'));
+    cache.set.mockRejectedValue(new Error('cache write failed'));
+    permissions.authorize.mockResolvedValue([{ result: AuthorizeResult.DENY }]);
+
+    const loader = new CachedPermissionLoader({ permissions, cache });
+
+    await expect(loader.isAllowed(userCredentials, entityRef)).resolves.toBe(
+      false,
+    );
+    expect(permissions.authorize).toHaveBeenCalledTimes(1);
+    expect(cache.set).toHaveBeenCalledTimes(1);
+  });
 });
