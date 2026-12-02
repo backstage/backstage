@@ -104,6 +104,22 @@ describe('repo command helpers', () => {
         'test',
       ]),
     ).toEqual(['--a', 'b c']);
+    expect(
+      parseScriptArgs('cross-env CI=true backstage-cli package test', [
+        'package',
+        'test',
+      ]),
+    ).toEqual([]);
+    expect(
+      parseScriptArgs('yarn backstage-cli package test --coverage', [
+        'package',
+        'test',
+      ]),
+    ).toEqual(['--coverage']);
+    expect(parseScriptArgs('vitest', ['package', 'test'])).toBeUndefined();
+    expect(
+      parseScriptArgs('echo backstage-cli package test', ['package', 'test']),
+    ).toBeUndefined();
   });
 
   it('filters by changed packages with and without dependents', () => {

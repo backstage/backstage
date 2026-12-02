@@ -277,7 +277,9 @@ export function parseRepoArgs(
 
 /**
  * Returns the extra arguments of a package script if it invokes the given
- * `backstage-cli` command, or undefined if it does not.
+ * `backstage-cli` command, or undefined if it does not. Command wrappers
+ * (`yarn`, `npx`, `cross-env`, environment assignments) before the command
+ * are allowed and ignored.
  *
  * @internal
  */
@@ -286,16 +288,54 @@ export function parseScriptArgs(
   packageCommand: string[],
   packageName?: string,
 ): string[] | undefined {
-  const prefix = `backstage-cli ${packageCommand.join(' ')}`;
-  if (!script || !script.startsWith(prefix)) {
+  if (!script) {
     return undefined;
   }
-  const rest = script.slice(prefix.length);
-  if (rest && !/^\s/.test(rest)) {
+  const tokens = parseShellArgs(script);
+  // Command wrappers and environment assignments that a script legitimately
+  // uses before the command, such as `cross-env CI=true yarn backstage-cli`.
+  // Anything else before the command means the script does not run it.
+  const skippable = new Set([
+    'cross-env',
+    'env',
+    'yarn',
+    'npm',
+    'npx',
+    'pnpx',
+    'bunx',
+    'run',
+  ]);
+  let commandIndex = -1;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (
+      typeof token === 'object' ||
+      (typeof token === 'string' && /^[A-Za-z_][A-Za-z0-9_]*=/.test(token))
+    ) {
+      // An environment assignment like CI=true
+      continue;
+    }
+    if (token === 'backstage-cli') {
+      commandIndex = i;
+      break;
+    }
+    if (typeof token === 'string' && skippable.has(token)) {
+      continue;
+    }
     return undefined;
   }
-  const tokens = parseShellArgs(rest.trim());
-  const unsupported = tokens.find(token => typeof token !== 'string');
+  if (commandIndex === -1) {
+    return undefined;
+  }
+  const command = tokens.slice(commandIndex + 1);
+  if (
+    command.length < packageCommand.length ||
+    packageCommand.some((part, index) => command[index] !== part)
+  ) {
+    return undefined;
+  }
+  const rest = command.slice(packageCommand.length);
+  const unsupported = rest.find(token => typeof token !== 'string');
   if (unsupported) {
     throw new InputError(
       `Can't determine the arguments of "${script}" in package "${
@@ -303,5 +343,5 @@ export function parseScriptArgs(
       }", remove the shell syntax "${String(unsupported)}" from the script`,
     );
   }
-  return tokens as string[];
+  return rest as string[];
 }
