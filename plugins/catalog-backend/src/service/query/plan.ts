@@ -152,16 +152,25 @@ export function planEntityQuery(options: {
   isPostgres: boolean;
   /** The counts of the document query engine, if it is active */
   documents: SearchDocumentCounts | undefined;
+  /**
+   * False when the first phase found more entities than expected, so that
+   * the plan does without it
+   */
+  prefetchAllowed?: boolean;
 }): EntityQueryPlan {
   const { filter, sortKey, fullTextFields, limit, isPostgres, documents } =
     options;
+  const prefetchAllowed = options.prefetchAllowed ?? true;
   const sorted = sortKey !== undefined;
   const useSetFilter = !!filter && isPostgres && needsSetFilter(filter);
   const smallPage = limit <= SMALL_PAGE_LIMIT;
 
   // A filter known to match few entities is answered in two phases
   const prefetchIds =
-    !!documents && !!filter && isSmallDocumentResult(filter, documents);
+    prefetchAllowed &&
+    !!documents &&
+    !!filter &&
+    isSmallDocumentResult(filter, documents);
 
   // With the document engine and a sort on metadata.name, the name column
   // of search_documents drives the list instead of the search table
