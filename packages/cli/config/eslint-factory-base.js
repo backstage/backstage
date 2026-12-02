@@ -22,13 +22,13 @@
 //
 // Plugins are different: the eslintrc format resolves every plugin from the
 // directory of the config file of the package being linted, no matter which
-// config declares it. This patch makes ESLint resolve each plugin from the
-// config that declares it first, and from the default location if that fails,
-// so the plugins below and those of the extended configs are loaded from their
-// dependencies as well. It is applied when ESLint loads this file, before any
-// of these plugins are loaded. Plugins can only be referenced by name, so the
-// knip config of @backstage/repo-tools ignores the ones below.
-require('@rushstack/eslint-patch/modern-module-resolution');
+// config declares it. When a plugin isn't found there, this patch makes ESLint
+// resolve it from the config that declares it, so the plugins below and those
+// of the extended configs are loaded from their dependencies as well. It is
+// applied when ESLint loads this file, before any of these plugins are loaded.
+// Plugins can only be referenced by name, so the knip config of
+// @backstage/repo-tools ignores the ones below.
+require('./eslint-resolve-plugins');
 
 module.exports = {
   extends: [

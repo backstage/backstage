@@ -43,10 +43,25 @@ describe('eslint-factory', () => {
   // linted can't load anything from its own location, like in a repository
   // where the dependencies of the CLI aren't hoisted.
   const mockDir = createMockDirectory();
+  const factoryPath = require.resolve('../config/eslint-factory');
+
+  function lint(): string[] {
+    const output = execFileSync(
+      process.execPath,
+      [
+        '-e',
+        lintScript,
+        JSON.stringify({
+          dir: mockDir.path,
+          eslintPath: require.resolve('eslint'),
+        }),
+      ],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    return JSON.parse(output);
+  }
 
   it('loads the configs, parser and plugins from the CLI', () => {
-    const factoryPath = require.resolve('../config/eslint-factory');
-
     mockDir.setContent({
       'package.json': JSON.stringify({
         name: 'test-plugin',
@@ -84,22 +99,9 @@ describe('eslint-factory', () => {
       ].join('\n'),
     });
 
-    const output = execFileSync(
-      process.execPath,
-      [
-        '-e',
-        lintScript,
-        JSON.stringify({
-          dir: mockDir.path,
-          eslintPath: require.resolve('eslint'),
-        }),
-      ],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-    );
-
     // ESLint fails if any plugin can't be loaded, and these rules show that the
     // plugins of the base config and the shared configs it extends are active
-    expect(JSON.parse(output)).toEqual(
+    expect(lint()).toEqual(
       expect.arrayContaining([
         'config.d.ts: unused-imports/no-unused-imports',
         'src/index.tsx: import/newline-after-import',
@@ -109,5 +111,34 @@ describe('eslint-factory', () => {
         'src/index.test.ts: jest/no-focused-tests',
       ]),
     );
+  });
+
+  it('uses the copy of a plugin that the package declares itself', () => {
+    mockDir.setContent({
+      'package.json': JSON.stringify({
+        name: 'test-library',
+        backstage: { role: 'node-library' },
+      }),
+      '.eslintrc.js': `module.exports = require(${JSON.stringify(
+        factoryPath,
+      )})(__dirname, { root: true, plugins: ['jest'] });`,
+      // A copy of the plugin at another path than the one the CLI uses. ESLint
+      // fails with a conflict if the configs load the plugin from both paths.
+      'node_modules/eslint-plugin-jest/package.json': JSON.stringify({
+        name: 'eslint-plugin-jest',
+        main: 'index.js',
+      }),
+      'node_modules/eslint-plugin-jest/index.js': `module.exports = require(${JSON.stringify(
+        require.resolve('eslint-plugin-jest'),
+      )});`,
+      'src/index.test.ts': [
+        "it.only('runs', () => {",
+        '  expect(1).toBe(1);',
+        '});',
+        '',
+      ].join('\n'),
+    });
+
+    expect(lint()).toEqual(['src/index.test.ts: jest/no-focused-tests']);
   });
 });
