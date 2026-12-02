@@ -697,6 +697,41 @@ function matchBound(
  * use the two-phase form. Filters answered from the fixed columns alone are
  * left to the planner, which has real statistics for them.
  */
+/**
+ * Whether a sorted query of the filter should sort its matches rather than
+ * walk the sort index, because a long `$in` list that is a direct condition
+ * of the filter, reached from the root through `$all` only, is matched as a
+ * set of entity IDs. The same as `sortsAfterMatching` of the search table
+ * engine, for the lists that this engine matches as sets.
+ */
+export function sortsDocumentsAfterMatching(
+  filter: FilterPredicate | undefined,
+  counts: SearchDocumentCounts,
+): boolean {
+  if (!isObject(filter)) {
+    return false;
+  }
+  if ('$all' in filter) {
+    return (filter.$all as FilterPredicate[]).some(f =>
+      sortsDocumentsAfterMatching(f, counts),
+    );
+  }
+  if ('$any' in filter || '$not' in filter) {
+    return false;
+  }
+  return Object.entries(filter).some(([k, v]) => {
+    const key = k.toLowerCase();
+    return (
+      isObject(v) &&
+      '$in' in v &&
+      Array.isArray(v.$in) &&
+      key !== KEYS_KEY &&
+      !columnFor(key, v) &&
+      matchableValues(v.$in).length > counts.thresholds.longList
+    );
+  });
+}
+
 export function isSmallDocumentResult(
   filter: FilterPredicate | undefined,
   counts: SearchDocumentCounts,
