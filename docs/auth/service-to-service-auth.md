@@ -68,25 +68,12 @@ and when your deployment is behind a secure ingress like a VPN.
 External callers cannot leverage this flow; it's only used internally by backend
 plugins calling other backend plugins.
 
-There are also experimental options for adding issuer claims to these tokens,
-which are described in [Issuer Claims](#issuer-claims).
+Plugin-to-plugin tokens include an `iss` (issuer) claim set to the external
+base URL of the plugin that issued them. There's also an experimental option for
+adding the issuer to limited user tokens, which is described in
+[Issuer Claims](#issuer-claims).
 
 ### Issuer Claims
-
-Two experimental configuration options make the tokens used in this flow carry
-an `iss` (issuer) claim. These options are temporary. When they're removed, all
-tokens will always include an issuer claim.
-
-`backend.auth.experimentalPluginTokenIssuer` adds the issuer to the
-plugin-to-plugin tokens that a backend issues. The setting only affects the
-backend it's configured on, and backends on older versions ignore the claim, so
-you can enable it at any time.
-
-```yaml
-backend:
-  auth:
-    experimentalPluginTokenIssuer: true
-```
 
 `auth.experimentalUserIdentityProofIssuer` adds the issuer to the limited user
 tokens that backends send along with on-behalf-of requests. Only the auth
@@ -99,6 +86,9 @@ fail.
 auth:
   experimentalUserIdentityProofIssuer: true
 ```
+
+This option is temporary. When it's removed, limited user tokens will always
+include an issuer claim.
 
 ### Static Keys for Plugin-to-Plugin Auth
 
