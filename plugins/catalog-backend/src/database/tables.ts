@@ -211,6 +211,7 @@ export type DbSearchDocumentRow = {
   entity_id: string;
   doc: string | Record<string, string[]>;
   doc_version: number;
+  hash: string;
   kind: string;
   spec_type: string;
   namespace: string;

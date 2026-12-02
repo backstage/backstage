@@ -159,6 +159,7 @@ it.each(databases.eachSupportedId())(
       knex,
       logger,
       ...(await getStitchClaim(knex, 'component:default/n')),
+      writeSearchDocuments: true,
     });
 
     const isPostgres = databaseId.startsWith('POSTGRES');
@@ -166,10 +167,47 @@ it.each(databases.eachSupportedId())(
       isPostgres,
     );
     const searchRows = await knex('search').where('entity_id', 'my-id');
+    const [{ hash }] = await knex('final_entities').where('entity_id', 'my-id');
     const documents = isPostgres ? await knex('search_documents') : [];
     expect(documents).toEqual(
-      isPostgres ? [buildEntityDocument('my-id', searchRows)] : [],
+      isPostgres ? [buildEntityDocument('my-id', hash, searchRows)] : [],
     );
+  },
+);
+
+it.each(databases.eachSupportedId())(
+  'writes no search document unless enabled, for %p',
+  async databaseId => {
+    const knex = await databases.init(databaseId);
+    await applyDatabaseMigrations(knex);
+    const logger = mockServices.logger.mock();
+
+    await knex<DbRefreshStateRow>('refresh_state').insert({
+      entity_id: 'my-id',
+      entity_ref: 'component:default/n',
+      unprocessed_entity: JSON.stringify({}),
+      processed_entity: JSON.stringify({
+        apiVersion: 'a',
+        kind: 'Component',
+        metadata: { name: 'n', namespace: 'default' },
+        spec: { type: 'service' },
+      }),
+      errors: '[]',
+      next_update_at: knex.fn.now(),
+      last_discovery_at: knex.fn.now(),
+    });
+    await markForStitching({ knex, entityRefs: ['component:default/n'] });
+    await performStitching({
+      knex,
+      logger,
+      ...(await getStitchClaim(knex, 'component:default/n')),
+    });
+
+    await expect(knex('search')).resolves.not.toHaveLength(0);
+    const documents = databaseId.startsWith('POSTGRES')
+      ? await knex('search_documents')
+      : [];
+    expect(documents).toEqual([]);
   },
 );
 
