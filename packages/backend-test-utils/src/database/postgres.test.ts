@@ -17,12 +17,12 @@
 import knexFactory, { Knex } from 'knex';
 import { isDockerDisabledForTests } from '../util/isDockerDisabledForTests';
 import { startPostgresContainer, PostgresEngine } from './postgres';
-import { Engine, TestDatabaseId, allDatabases } from './types';
+import { Engine, allDatabases } from './types';
 
 const itIfDocker = isDockerDisabledForTests() ? it.skip : it;
 const ourDatabaseIds = Object.entries(allDatabases)
   .filter(([, properties]) => properties.driver === 'pg')
-  .map(([id]) => id as TestDatabaseId);
+  .map(([id]) => id as keyof typeof allDatabases);
 
 jest.setTimeout(120_000);
 

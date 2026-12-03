@@ -223,8 +223,37 @@ const { server } = await startTestBackend({
 });
 ```
 
-When running locally, the tests only run against SQLite for the sake of speed.
-When the `CI` environment variable is set, all given database engines are used.
+To run PostgreSQL tests without Docker, add `embedded-postgres` as a development
+dependency in the plugin package or at the workspace root. With that dependency
+installed, `TestDatabases.create()` runs against `POSTGRES_EMBEDDED` alone. It
+resolves the package from the test file, so a plugin can override the workspace
+version. To upgrade all plugins using the workspace version, update that one dependency.
+
+To test multiple PostgreSQL versions side by side, install the additional
+versions under npm aliases named `embedded-postgres-<major>`. For example:
+
+```json
+{
+  "devDependencies": {
+    "embedded-postgres": "18.3.0-beta.17",
+    "embedded-postgres-16": "npm:embedded-postgres@16.13.0-beta.17"
+  }
+}
+```
+
+Select the versions in a test file or set a default for the package in its Jest
+setup file:
+
+```ts
+TestDatabases.setDefaults({
+  ids: ['POSTGRES_EMBEDDED', 'POSTGRES_EMBEDDED_16'],
+});
+```
+
+An explicit `ids` list in `create` overrides `setDefaults`. Without configured IDs
+or an installed `embedded-postgres`, the default is to run against all supported
+databases. SQLite and embedded PostgreSQL can run locally. Docker-based IDs run
+when `CI` is set or Docker is explicitly enabled.
 
 If you do not want or are unable to use docker based database engines, e.g. if
 your CI environment is able to supply databases natively, the `TestDatabases`

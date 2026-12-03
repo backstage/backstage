@@ -14,10 +14,14 @@
  * limitations under the License.
  */
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID as uuid } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import getPort from 'get-port';
 import knexFactory, { Knex } from 'knex';
 import { parse as parsePgConnectionString } from 'pg-connection-string';
-import { randomUUID as uuid } from 'node:crypto';
 import { waitForReady } from '../util/waitForReady';
 import { Engine, TEST_POOL_CONFIG, TestDatabaseProperties } from './types';
 import { dropDatabases } from './dropDatabases';
@@ -98,6 +102,38 @@ export class PostgresEngine implements Engine {
       }
     }
 
+    if (properties.embeddedPackagePath) {
+      const { default: EmbeddedPostgres } = (await import(
+        pathToFileURL(properties.embeddedPackagePath).href
+      )) as typeof import('embedded-postgres');
+      const host = '127.0.0.1';
+      const port = await getPort({ host });
+      const connection = { host, port, user: 'postgres', password: uuid() };
+      const databaseDir = await mkdtemp(join(tmpdir(), 'backstage-test-pg-'));
+      let lastMessage: string | undefined;
+      const pg = new EmbeddedPostgres({
+        ...connection,
+        databaseDir,
+        persistent: false,
+        postgresFlags: ['-h', host, '-F'],
+        onLog(message) {
+          lastMessage = message;
+        },
+      });
+      try {
+        await pg.initialise();
+        await pg.start();
+      } catch (error) {
+        // A failed start means the server process has already exited.
+        await rm(databaseDir, { recursive: true, force: true });
+        throw (
+          error ??
+          new Error(`Failed to start ${properties.name}: ${lastMessage}`)
+        );
+      }
+      return new PostgresEngine(properties, connection, () => pg.stop());
+    }
+
     if (dockerImageName) {
       const { connection, stopContainer } = await startPostgresContainer(
         dockerImageName,
@@ -105,25 +141,25 @@ export class PostgresEngine implements Engine {
       return new PostgresEngine(properties, connection, stopContainer);
     }
 
-    throw new Error(`Test databasee for ${properties.name} not configured`);
+    throw new Error(`Test database for ${properties.name} not configured`);
   }
 
   readonly #properties: TestDatabaseProperties;
   readonly #connection: Knex.PgConnectionConfig;
   readonly #knexInstances: Knex[];
   readonly #databaseNames: string[];
-  readonly #stopContainer?: () => Promise<void>;
+  readonly #stopServer?: () => Promise<void>;
 
   constructor(
     properties: TestDatabaseProperties,
     connection: Knex.PgConnectionConfig,
-    stopContainer?: () => Promise<void>,
+    stopServer?: () => Promise<void>,
   ) {
     this.#properties = properties;
     this.#connection = connection;
     this.#knexInstances = [];
     this.#databaseNames = [];
-    this.#stopContainer = stopContainer;
+    this.#stopServer = stopServer;
   }
 
   async createDatabaseInstance(): Promise<Knex> {
@@ -170,7 +206,7 @@ export class PostgresEngine implements Engine {
     }
 
     try {
-      await this.#stopContainer?.();
+      await this.#stopServer?.();
     } catch {
       // Best-effort
     }

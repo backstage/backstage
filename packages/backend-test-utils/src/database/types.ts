@@ -28,6 +28,8 @@ export interface Engine {
  * @public
  */
 export type TestDatabaseId =
+  | 'POSTGRES_EMBEDDED'
+  | `POSTGRES_EMBEDDED_${number}`
   | 'POSTGRES_18'
   | 'POSTGRES_17'
   | 'POSTGRES_16'
@@ -43,11 +45,14 @@ export type TestDatabaseId =
 export type TestDatabaseProperties = {
   name: string;
   driver: string;
+  embeddedPackagePath?: string;
   dockerImageName?: string;
   connectionStringEnvironmentVariableName?: string;
 };
 
-export const allDatabases: Record<TestDatabaseId, TestDatabaseProperties> =
+type StaticDatabaseId = Exclude<TestDatabaseId, `POSTGRES_EMBEDDED${string}`>;
+
+export const allDatabases: Record<StaticDatabaseId, TestDatabaseProperties> =
   Object.freeze({
     POSTGRES_18: {
       name: 'Postgres 18.x',

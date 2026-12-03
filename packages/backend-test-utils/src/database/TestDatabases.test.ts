@@ -23,11 +23,32 @@ const dbs = TestDatabases.create();
 
 describe.each(dbs.eachSupportedId())('TestDatabases, %p', databaseId => {
   it('creates distinct databases', async () => {
-    const db1 = await dbs.init(databaseId);
-    const db2 = await dbs.init(databaseId);
+    const [db1, db2] = await Promise.all([
+      dbs.init(databaseId),
+      dbs.init(databaseId),
+    ]);
     await db1.schema.createTable('a', table => table.string('x').primary());
     await db2.schema.createTable('a', table => table.string('y').primary());
     await expect(db1.select({ a: db1.raw('1') })).resolves.toEqual([{ a: 1 }]);
+  });
+});
+
+describe('embedded Postgres selection', () => {
+  TestDatabases.setDefaults({ ids: ['POSTGRES_EMBEDDED_16'] });
+  const versioned = TestDatabases.create({ disableDocker: true });
+  const explicit = TestDatabases.create({ ids: ['SQLITE_3'] });
+  TestDatabases.setDefaults({});
+
+  it('uses the unversioned package by default and honors configured IDs', async () => {
+    expect(dbs.eachSupportedId()).toEqual([['POSTGRES_EMBEDDED']]);
+    expect(versioned.eachSupportedId()).toEqual([['POSTGRES_EMBEDDED_16']]);
+    expect(explicit.eachSupportedId()).toEqual([['SQLITE_3']]);
+    const db = await versioned.init('POSTGRES_EMBEDDED_16');
+    const result = await db.raw('SHOW server_version_num');
+    expect(result.rows[0].server_version_num).toMatch(/^16\d{4}$/);
+    expect(() =>
+      TestDatabases.create({ ids: ['POSTGRES_EMBEDDED_99'] }),
+    ).toThrow('embedded-postgres-99');
   });
 });
 
@@ -35,7 +56,7 @@ describe('shutdown', () => {
   it('shuts down independent database engines concurrently', async () => {
     const databases = TestDatabases.create({ ids: [] });
     const internal = databases as unknown as {
-      engineByTestDatabaseId: Map<string, Engine>;
+      engineByTestDatabaseId: Map<string, Promise<Engine>>;
       shutdown(): Promise<void>;
     };
     const started: string[] = [];
@@ -53,7 +74,10 @@ describe('shutdown', () => {
     });
 
     for (const name of ['first', 'second']) {
-      internal.engineByTestDatabaseId.set(name, createEngine(name));
+      internal.engineByTestDatabaseId.set(
+        name,
+        Promise.resolve(createEngine(name)),
+      );
     }
 
     const shutdown = internal.shutdown();

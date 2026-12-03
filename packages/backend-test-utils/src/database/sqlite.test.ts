@@ -15,11 +15,11 @@
  */
 
 import { SqliteEngine } from './sqlite';
-import { TestDatabaseId, allDatabases } from './types';
+import { allDatabases } from './types';
 
 const ourDatabaseIds = Object.entries(allDatabases)
   .filter(([, properties]) => properties.driver.includes('sqlite'))
-  .map(([id]) => id as TestDatabaseId);
+  .map(([id]) => id as keyof typeof allDatabases);
 
 describe('SqliteEngine', () => {
   it.each(ourDatabaseIds)(
