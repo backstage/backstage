@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+import { coreApis } from '@backstage/frontend-plugin-api';
 import { ActionsPage } from './ActionsPage';
 import {
   ScaffolderApi,
@@ -23,11 +25,8 @@ import {
   TestApiRegistry,
   TestApiProvider,
 } from '@backstage/test-utils';
-import {
-  appHistoryApiRef,
-  useAppLocation,
-} from '@backstage/frontend-plugin-api';
-import { createMockAppHistory } from '@backstage/frontend-test-utils';
+import { useAppLocation } from '@backstage/frontend-plugin-api';
+import { mockApis } from '@backstage/frontend-test-utils';
 import { ApiProvider } from '@backstage/core-app-api';
 import { rootRouteRef } from '../../routes';
 import { userEvent } from '@testing-library/user-event';
@@ -733,7 +732,7 @@ describe('ActionsPage', () => {
   it.each([false, true])(
     'updates action fragments through the active history (app history: %s)',
     async withAppHistory => {
-      const history = createMockAppHistory({
+      const history = mockApis.appHistory({
         initialLocation: '/create/actions',
       });
       function Location() {
@@ -760,7 +759,7 @@ describe('ActionsPage', () => {
       await renderInTestApp(
         <ApiProvider apis={apis}>
           {withAppHistory ? (
-            <TestApiProvider apis={[[appHistoryApiRef, history]]}>
+            <TestApiProvider apis={[[coreApis.appHistory, history]]}>
               <ActionsPage />
               <Location />
             </TestApiProvider>

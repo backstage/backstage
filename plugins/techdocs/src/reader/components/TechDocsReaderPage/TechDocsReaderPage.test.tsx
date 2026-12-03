@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import { ReactNode } from 'react';
 import { scmIntegrationsApiRef } from '@backstage/integration-react';
 
@@ -46,11 +48,11 @@ import {
   discoveryApiRef,
   fetchApiRef,
 } from '@backstage/core-plugin-api';
-import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
-import { createMockAppHistory } from '@backstage/frontend-test-utils';
+
+import { mockApis as ftuMockApis } from '@backstage/frontend-test-utils';
 
 const mockNavigate = jest.fn();
-let appHistory: ReturnType<typeof createMockAppHistory> | undefined;
+let appHistory: ReturnType<typeof ftuMockApis.appHistory> | undefined;
 
 const mockEntityMetadata = {
   locationMetadata: {
@@ -132,7 +134,7 @@ const Wrapper = ({ children }: { children: ReactNode }) => {
   return (
     <TestApiProvider
       apis={[
-        ...(appHistory ? [[appHistoryApiRef, appHistory] as const] : []),
+        ...(appHistory ? [[coreApis.appHistory, appHistory] as const] : []),
         [fetchApiRef, fetchApiMock],
         [discoveryApiRef, mockApis.discovery()],
         [scmIntegrationsApiRef, {}],
@@ -309,7 +311,7 @@ describe('<TechDocsReaderPage />', () => {
   describe('external TechDocs redirect', () => {
     beforeEach(() => {
       mockNavigate.mockClear();
-      appHistory = createMockAppHistory({ navigate: mockNavigate });
+      appHistory = ftuMockApis.appHistory({ navigate: mockNavigate });
       catalogApiMock.getEntityByRef.mockReset();
       catalogApiMock.getEntityByRef.mockResolvedValue(mockEntityMetadata);
     });

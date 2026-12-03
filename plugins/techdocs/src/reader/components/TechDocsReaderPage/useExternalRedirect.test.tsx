@@ -14,17 +14,14 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import { renderHook, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { useExternalRedirect } from './useExternalRedirect';
 import { TestApiProvider } from '@backstage/test-utils';
-import {
-  appHistoryApiRef,
-  routeResolutionApiRef,
-} from '@backstage/frontend-plugin-api';
-import {
-  createMockAppHistory,
-  createMockRouteResolutionApi,
-} from '@backstage/frontend-test-utils';
+import { routeResolutionApiRef } from '@backstage/frontend-plugin-api';
+import { mockApis } from '@backstage/frontend-test-utils';
 import { rootDocsRouteRef } from '../../../routes';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { TECHDOCS_EXTERNAL_ANNOTATION } from '@backstage/plugin-techdocs-common';
@@ -35,26 +32,28 @@ describe('useExternalRedirect', () => {
     getEntityByRef: jest.fn(),
   };
 
-  let appHistory: ReturnType<typeof createMockAppHistory>;
-  const routes = createMockRouteResolutionApi({
+  let appHistory: ReturnType<typeof mockApis.appHistory>;
+  const routes = mockApis.routeResolution({
     routes: [[rootDocsRouteRef, '/docs/:namespace/:kind/:name']],
   });
 
   const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <TestApiProvider
-      apis={[
-        [catalogApiRef, mockCatalogApi],
-        [appHistoryApiRef, appHistory],
-        [routeResolutionApiRef, routes],
-      ]}
-    >
-      {children}
-    </TestApiProvider>
+    <MemoryRouter>
+      <TestApiProvider
+        apis={[
+          [catalogApiRef, mockCatalogApi],
+          [coreApis.appHistory, appHistory],
+          [routeResolutionApiRef, routes],
+        ]}
+      >
+        {children}
+      </TestApiProvider>
+    </MemoryRouter>
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
-    appHistory = createMockAppHistory({ navigate: mockNavigate });
+    appHistory = mockApis.appHistory({ navigate: mockNavigate });
   });
 
   it('should not show progress when entity has no external annotation', async () => {

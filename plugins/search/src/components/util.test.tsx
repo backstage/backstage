@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
-import { createMockAppHistory } from '@backstage/frontend-test-utils';
-import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
+import { mockApis } from '@backstage/frontend-test-utils';
+
 import { useEffect } from 'react';
 import { useNavigateToQuery } from './util';
 import { rootRouteRef } from '../plugin';
@@ -36,7 +38,7 @@ describe('util', () => {
 
       await renderInTestApp(
         <TestApiProvider
-          apis={[[appHistoryApiRef, createMockAppHistory({ navigate })]]}
+          apis={[[coreApis.appHistory, mockApis.appHistory({ navigate })]]}
         >
           <MyComponent />
         </TestApiProvider>,

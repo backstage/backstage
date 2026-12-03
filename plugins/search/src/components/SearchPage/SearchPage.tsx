@@ -14,11 +14,9 @@
  * limitations under the License.
  */
 
-import {
-  appHistoryApiRef,
-  useApiHolder,
-  useAppLocation,
-} from '@backstage/frontend-plugin-api';
+import { coreApis } from '@backstage/frontend-plugin-api';
+
+import { useApiHolder, useAppLocation } from '@backstage/frontend-plugin-api';
 
 import { useEffect, useRef } from 'react';
 import usePrevious from 'react-use/esm/usePrevious';
@@ -32,7 +30,7 @@ import { JsonObject } from '@backstage/types';
 
 export const UrlUpdater = () => {
   const location = useAppLocation();
-  const appHistory = useApiHolder().get(appHistoryApiRef);
+  const appHistory = useApiHolder().get(coreApis.appHistory);
   const observedSearch = useRef<string>();
   const {
     term,

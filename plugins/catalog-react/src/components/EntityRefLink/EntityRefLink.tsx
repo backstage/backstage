@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import { CompoundEntityRef, Entity } from '@backstage/catalog-model';
 import { Link, LinkProps } from '@backstage/core-components';
 import {
@@ -22,7 +24,6 @@ import {
   useRouteRef,
 } from '@backstage/core-plugin-api';
 import {
-  appHistoryApiRef,
   routeResolutionApiRef,
   useAppHref,
   type RouteRef,
@@ -105,7 +106,7 @@ export const EntityRefLink = forwardRef<any, EntityRefLinkProps>(
     const apiHolder = useApiHolder();
     const analytics = useAnalytics();
     const routeResolutionApi = apiHolder.get(routeResolutionApiRef);
-    const appHistory = apiHolder.get(appHistoryApiRef);
+    const appHistory = apiHolder.get(coreApis.appHistory);
     const routeParams = useMemo(
       () => entityRouteParams(entityRef, { encodeParams: true }),
       [entityRef],

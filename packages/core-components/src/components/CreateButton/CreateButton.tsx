@@ -17,9 +17,7 @@
 import Button from '@material-ui/core/Button';
 import IconButton from '@material-ui/core/IconButton';
 import useMediaQuery from '@material-ui/core/useMediaQuery';
-import type { LinkProps } from 'react-router-dom';
-import { createPath } from '@internal/frontend';
-import { UnstyledLink } from '../Link/Link';
+import { Link as RouterLink, LinkProps } from 'react-router-dom';
 import AddCircleOutline from '@material-ui/icons/AddCircleOutline';
 import { Theme } from '@material-ui/core/styles';
 
@@ -54,29 +52,16 @@ export function CreateButton(props: CreateButtonProps) {
 
   return isXSScreen ? (
     <IconButton
-      component={UnstyledLink}
+      component={RouterLink}
       color="primary"
       title={title}
       size="small"
-      to={
-        typeof to === 'string'
-          ? to
-          : createPath({ ...to, pathname: to.pathname ?? '' })
-      }
+      to={to}
     >
       <AddCircleOutline />
     </IconButton>
   ) : (
-    <Button
-      component={UnstyledLink}
-      variant="contained"
-      color="primary"
-      to={
-        typeof to === 'string'
-          ? to
-          : createPath({ ...to, pathname: to.pathname ?? '' })
-      }
-    >
+    <Button component={RouterLink} variant="contained" color="primary" to={to}>
       {title}
     </Button>
   );

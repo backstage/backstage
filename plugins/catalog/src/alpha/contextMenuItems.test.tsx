@@ -92,18 +92,19 @@ function renderMenuItem(
   };
 
   return renderInTestApp(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <EntityProvider entity={entity}>
-        <EntityContextMenu contextMenuItems={[item]} />
-        <RouterProbe />
-      </EntityProvider>
-    </SWRConfig>,
+    <ReactRouterV6PageRouter>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <EntityProvider entity={entity}>
+          <EntityContextMenu contextMenuItems={[item]} />
+          <RouterProbe />
+        </EntityProvider>
+      </SWRConfig>
+    </ReactRouterV6PageRouter>,
     {
       // The menu items themselves route with React Router v6 — `useLocation`
       // for the entity URL, `useSearchParams` for the inspector — and so does
       // `RouterProbe` above, which is how this test observes them. Mirrors the
       // adapter the catalog entity page declares in its loader.
-      router: ReactRouterV6PageRouter,
       initialRouteEntries: ['/entity'],
       ...options,
     },
@@ -261,14 +262,13 @@ describe('context menu items', () => {
     } satisfies DialogApiDialog;
     unmount();
     await renderInTestApp(
-      <>
-        {renderDialog({ dialog })}
-        <RouterProbe />
-      </>,
-      {
-        router: ReactRouterV6PageRouter,
-        initialRouteEntries: ['/entity'],
-      },
+      <ReactRouterV6PageRouter>
+        <>
+          {renderDialog({ dialog })}
+          <RouterProbe />
+        </>
+      </ReactRouterV6PageRouter>,
+      { initialRouteEntries: ['/entity'] },
     );
     expect(close).not.toHaveBeenCalled();
     act(() => navigateTo('/catalog/default/component/other'));

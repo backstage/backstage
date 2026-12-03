@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import {
   mockApis,
   renderInTestApp,
@@ -21,11 +23,11 @@ import {
 } from '@backstage/test-utils';
 import { resolveUrlToRelative, useNavigateUrl } from './useNavigateUrl';
 import { useEffect } from 'react';
-import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
-import { createMockAppHistory } from '@backstage/frontend-test-utils';
+
+import { mockApis as ftuMockApis } from '@backstage/frontend-test-utils';
 import { configApiRef } from '@backstage/core-plugin-api';
 
-let appHistory: ReturnType<typeof createMockAppHistory>;
+let appHistory: ReturnType<typeof ftuMockApis.appHistory>;
 describe('resolveUrlToRelative', () => {
   it('does nothing when app.baseUrl has no subpath', () => {
     const url = 'http://localhost:3000/test';
@@ -48,7 +50,7 @@ const Component = ({ to }: { to: string }) => {
 
 describe('useNavigateUrl', () => {
   beforeEach(() => {
-    appHistory = createMockAppHistory();
+    appHistory = ftuMockApis.appHistory();
   });
   it('navigates to the desired page as expected', async () => {
     const baseUrl = 'http://localhost:3000';
@@ -56,7 +58,7 @@ describe('useNavigateUrl', () => {
       <TestApiProvider
         apis={[
           [configApiRef, mockApis.config({ data: { app: { baseUrl } } })],
-          [appHistoryApiRef, appHistory],
+          [coreApis.appHistory, appHistory],
         ]}
       >
         <Component to={`${baseUrl}/test`} />
@@ -73,7 +75,7 @@ describe('useNavigateUrl', () => {
       <TestApiProvider
         apis={[
           [configApiRef, mockApis.config({ data: { app: { baseUrl } } })],
-          [appHistoryApiRef, appHistory],
+          [coreApis.appHistory, appHistory],
         ]}
       >
         <Component to={`${baseUrl}/test`} />
@@ -90,7 +92,7 @@ describe('useNavigateUrl', () => {
       <TestApiProvider
         apis={[
           [configApiRef, mockApis.config({ data: { app: { baseUrl } } })],
-          [appHistoryApiRef, appHistory],
+          [coreApis.appHistory, appHistory],
         ]}
       >
         <Component to="/test" />

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import {
   ANNOTATION_ORIGIN_LOCATION,
   Entity,
@@ -41,20 +43,13 @@ import {
   TestApiProvider,
   TestApiRegistry,
 } from '@backstage/test-utils';
-import {
-  createMockAppHistory,
-  createMockRouteResolutionApi,
-  mockApis,
-} from '@backstage/frontend-test-utils';
+import { mockApis } from '@backstage/frontend-test-utils';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { EntityLayout } from './EntityLayout';
 import { rootRouteRef, unregisterRedirectRouteRef } from '../../routes';
 import { useNavigate } from 'react-router-dom';
 import { ReactNode, useEffect } from 'react';
-import {
-  appHistoryApiRef,
-  routeResolutionApiRef,
-} from '@backstage/frontend-plugin-api';
+import { routeResolutionApiRef } from '@backstage/frontend-plugin-api';
 
 /**
  * Resolves only `entityRouteRef` so descendant `EntityRefLink`s can render
@@ -62,7 +57,7 @@ import {
  * Unmapped refs throw so legacy `useRouteRef` falls back to mountedRoutes.
  */
 function createEntityLayoutRouteResolutionApi() {
-  return createMockRouteResolutionApi({
+  return mockApis.routeResolution({
     resolve: anyRouteRef => {
       if ((anyRouteRef as unknown) === (entityRouteRef as unknown)) {
         return () => '/mock';
@@ -390,7 +385,7 @@ describe('EntityLayout - CleanUpAfterRemoval', () => {
           [alertApiRef, alertApi],
           [starredEntitiesApiRef, new MockStarredEntitiesApi()],
           [permissionApiRef, mockApis.permission()],
-          [appHistoryApiRef, createMockAppHistory({ navigate })],
+          [coreApis.appHistory, mockApis.appHistory({ navigate })],
           [routeResolutionApiRef, createEntityLayoutRouteResolutionApi()],
         ]}
       >
@@ -440,7 +435,7 @@ describe('EntityLayout - CleanUpAfterRemoval', () => {
           [alertApiRef, alertApi],
           [starredEntitiesApiRef, new MockStarredEntitiesApi()],
           [permissionApiRef, mockApis.permission()],
-          [appHistoryApiRef, createMockAppHistory({ navigate })],
+          [coreApis.appHistory, mockApis.appHistory({ navigate })],
           [routeResolutionApiRef, createEntityLayoutRouteResolutionApi()],
         ]}
       >

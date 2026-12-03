@@ -14,23 +14,22 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { type ComponentProps, type PropsWithChildren } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import {
   mockApis,
   renderInTestApp,
   TestApiProvider,
 } from '@backstage/test-utils';
 import {
-  createMockAppHistory,
-  createMockRouteResolutionApi,
+  mockApis as ftuMockApis,
   renderInTestApp as renderInFrontendTestApp,
 } from '@backstage/frontend-test-utils';
-import {
-  appHistoryApiRef,
-  routeResolutionApiRef,
-} from '@backstage/frontend-plugin-api';
+import { routeResolutionApiRef } from '@backstage/frontend-plugin-api';
 import { analyticsApiRef } from '@backstage/core-plugin-api';
 import { entityRouteRef } from '../../routes';
 import { EntityRefLink } from './EntityRefLink';
@@ -212,9 +211,9 @@ describe('<EntityRefLink />', () => {
     );
   });
 
-  it('navigates via the app history without a React Router provider', () => {
+  it('navigates via the app history without a page router', () => {
     const navigate = jest.fn();
-    const appHistory = createMockAppHistory({ navigate });
+    const appHistory = ftuMockApis.appHistory({ navigate });
 
     const entity = {
       apiVersion: 'v1',
@@ -230,14 +229,16 @@ describe('<EntityRefLink />', () => {
         apis={[
           [
             routeResolutionApiRef,
-            createMockRouteResolutionApi({
+            ftuMockApis.routeResolution({
               routes: [[entityRouteRef, '/catalog/:namespace/:kind/:name']],
             }),
           ],
-          [appHistoryApiRef, appHistory],
+          [coreApis.appHistory, appHistory],
         ]}
       >
-        <EntityRefLink entityRef={entity} />
+        <MemoryRouter>
+          <EntityRefLink entityRef={entity} />
+        </MemoryRouter>
       </TestApiProvider>,
     );
 
@@ -252,7 +253,7 @@ describe('<EntityRefLink />', () => {
 
   it('renders a basename-prefixed href and reports clicks to analytics', () => {
     const analyticsApi = mockApis.analytics();
-    const appHistory = createMockAppHistory({ basename: '/backstage' });
+    const appHistory = ftuMockApis.appHistory({ basename: '/backstage' });
 
     const entity = {
       apiVersion: 'v1',
@@ -268,15 +269,17 @@ describe('<EntityRefLink />', () => {
         apis={[
           [
             routeResolutionApiRef,
-            createMockRouteResolutionApi({
+            ftuMockApis.routeResolution({
               routes: [[entityRouteRef, '/catalog/:namespace/:kind/:name']],
             }),
           ],
-          [appHistoryApiRef, appHistory],
+          [coreApis.appHistory, appHistory],
           [analyticsApiRef, analyticsApi],
         ]}
       >
-        <EntityRefLink entityRef={entity} noTrack={false} />
+        <MemoryRouter>
+          <EntityRefLink entityRef={entity} noTrack={false} />
+        </MemoryRouter>
       </TestApiProvider>,
     );
 
@@ -309,7 +312,7 @@ describe('<EntityRefLink />', () => {
       },
     };
 
-    const { appHistory } = renderInFrontendTestApp(
+    const { apis } = renderInFrontendTestApp(
       <EntityRefLink entityRef={entity} />,
       {
         // Missing framework resolution falls back to the legacy route binding.
@@ -319,6 +322,7 @@ describe('<EntityRefLink />', () => {
         apis: [[routeResolutionApiRef, { resolve: () => undefined }]],
       },
     );
+    const appHistory = apis.get(coreApis.appHistory)!;
 
     const navigateSpy = jest.spyOn(appHistory, 'navigate');
 
@@ -333,7 +337,7 @@ describe('<EntityRefLink />', () => {
 
   it('does not framework-navigate for modified clicks or target=_blank', () => {
     const navigate = jest.fn();
-    const appHistory = createMockAppHistory({ navigate });
+    const appHistory = ftuMockApis.appHistory({ navigate });
 
     const entity = {
       apiVersion: 'v1',
@@ -349,14 +353,16 @@ describe('<EntityRefLink />', () => {
         apis={[
           [
             routeResolutionApiRef,
-            createMockRouteResolutionApi({
+            ftuMockApis.routeResolution({
               routes: [[entityRouteRef, '/catalog/:namespace/:kind/:name']],
             }),
           ],
-          [appHistoryApiRef, appHistory],
+          [coreApis.appHistory, appHistory],
         ]}
       >
-        <EntityRefLink entityRef={entity} target="_blank" />
+        <MemoryRouter>
+          <EntityRefLink entityRef={entity} target="_blank" />
+        </MemoryRouter>
       </TestApiProvider>,
     );
 
@@ -368,14 +374,16 @@ describe('<EntityRefLink />', () => {
         apis={[
           [
             routeResolutionApiRef,
-            createMockRouteResolutionApi({
+            ftuMockApis.routeResolution({
               routes: [[entityRouteRef, '/catalog/:namespace/:kind/:name']],
             }),
           ],
-          [appHistoryApiRef, appHistory],
+          [coreApis.appHistory, appHistory],
         ]}
       >
-        <EntityRefLink entityRef={entity} />
+        <MemoryRouter>
+          <EntityRefLink entityRef={entity} />
+        </MemoryRouter>
       </TestApiProvider>,
     );
 
@@ -407,24 +415,26 @@ describe('<EntityRefLink />', () => {
 
   it('preserves native activation and forwards replace and state to the app history', () => {
     const navigate = jest.fn();
-    const appHistory = createMockAppHistory({
+    const appHistory = ftuMockApis.appHistory({
       navigate,
       basename: '/backstage',
     });
     const wrapper = ({ children }: PropsWithChildren) => (
-      <TestApiProvider
-        apis={[
-          [
-            routeResolutionApiRef,
-            createMockRouteResolutionApi({
-              routes: [[entityRouteRef, '/catalog/:namespace/:kind/:name']],
-            }),
-          ],
-          [appHistoryApiRef, appHistory],
-        ]}
-      >
-        {children}
-      </TestApiProvider>
+      <MemoryRouter>
+        <TestApiProvider
+          apis={[
+            [
+              routeResolutionApiRef,
+              ftuMockApis.routeResolution({
+                routes: [[entityRouteRef, '/catalog/:namespace/:kind/:name']],
+              }),
+            ],
+            [coreApis.appHistory, appHistory],
+          ]}
+        >
+          {children}
+        </TestApiProvider>
+      </MemoryRouter>
     );
     const entityLink = (
       props: Partial<ComponentProps<typeof EntityRefLink>>,
@@ -550,16 +560,18 @@ describe('<EntityRefLink />', () => {
           apis={[
             [
               routeResolutionApiRef,
-              createMockRouteResolutionApi({
+              ftuMockApis.routeResolution({
                 resolve: () => () => to,
               }),
             ],
-            [appHistoryApiRef, createMockAppHistory({ navigate })],
+            [coreApis.appHistory, ftuMockApis.appHistory({ navigate })],
           ]}
         >
-          <EntityRefLink entityRef="component:default/software">
-            Software
-          </EntityRefLink>
+          <MemoryRouter>
+            <EntityRefLink entityRef="component:default/software">
+              Software
+            </EntityRefLink>
+          </MemoryRouter>
         </TestApiProvider>,
       );
 

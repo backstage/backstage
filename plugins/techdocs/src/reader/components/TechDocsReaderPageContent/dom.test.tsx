@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { coreApis } from '@backstage/frontend-plugin-api';
 import { act, screen } from '@testing-library/react';
 import { renderInTestApp } from '@backstage/frontend-test-utils';
 import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
@@ -33,26 +34,29 @@ describe('useInitialRedirect', () => {
     'handles default path %s at subpath %s',
     async (defaultPath, subpath, redirects) => {
       const initialPath = `/docs/default/Component/backstage-demo${subpath}`;
-      const { appHistory } = renderInTestApp(
-        <Routes>
-          <Route
-            path="*"
-            element={<TestComponent defaultPath={defaultPath} />}
-          />
-        </Routes>,
+      const { apis } = renderInTestApp(
+        <ReactRouterV6PageRouter>
+          <Routes>
+            <Route
+              path="*"
+              element={<TestComponent defaultPath={defaultPath} />}
+            />
+          </Routes>
+        </ReactRouterV6PageRouter>,
         {
-          router: ReactRouterV6PageRouter,
           mountPath: '/docs/:namespace/:kind/:name',
           initialRouteEntries: ['/start', initialPath],
         },
       );
       await screen.findByText('Test');
-      expect(appHistory.getSnapshot().location.pathname).toBe(
-        redirects ? initialPath + defaultPath : initialPath,
-      );
+      expect(
+        apis.get(coreApis.appHistory)!.getSnapshot().location.pathname,
+      ).toBe(redirects ? initialPath + defaultPath : initialPath);
       // A default document replaces the initial URL instead of adding a history entry.
-      act(() => appHistory.navigate(-1));
-      expect(appHistory.getSnapshot().location.pathname).toBe('/start');
+      act(() => apis.get(coreApis.appHistory)!.navigate(-1));
+      expect(
+        apis.get(coreApis.appHistory)!.getSnapshot().location.pathname,
+      ).toBe('/start');
     },
   );
 });

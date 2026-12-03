@@ -577,7 +577,7 @@ export function useRouteRef<Params extends AnyParams>(
 
 // @public
 export function useRouteRefParams<Params extends AnyParams>(
-  routeRef: RouteRef<Params> | SubRouteRef<Params>,
+  _routeRef: RouteRef<Params> | SubRouteRef<Params>,
 ): Params;
 
 export { vmwareCloudAuthApiRef };
