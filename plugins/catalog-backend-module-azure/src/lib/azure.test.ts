@@ -597,7 +597,7 @@ describe('azure', () => {
     const itemsUrl =
       'https://dev.azure.com/shopify/Engineering%20Platform/_apis/git/repositories/b1a4f3f4-9d36-4bb8-a0be-2bd36a3a6bd5/items';
 
-    it('checks the file on the default branch or on the given branch', async () => {
+    it('checks the file on the default branch or on the given branch and ignores folders', async () => {
       const requestedUrls: string[] = [];
       server.use(
         http.get('https://dev.azure.com/shopify/*', ({ request }) => {
@@ -610,6 +610,13 @@ describe('azure', () => {
             (branch === null || branch === 'main')
           ) {
             return HttpResponse.json({ gitObjectType: 'blob' });
+          }
+          if (params.get('path') === '/catalog') {
+            return HttpResponse.json({
+              gitObjectType: 'tree',
+              isFolder: true,
+              path: '/catalog',
+            });
           }
           return new HttpResponse(null, { status: 404 });
         }),
@@ -636,12 +643,14 @@ describe('azure', () => {
       await expect(exists('/catalog-info.yaml', 'missing')).resolves.toBe(
         false,
       );
+      await expect(exists('/catalog')).resolves.toBe(false);
 
       expect(requestedUrls).toEqual([
         `${itemsUrl}?path=%2Fcatalog-info.yaml&%24format=json&api-version=6.0`,
         `${itemsUrl}?path=%2Fcatalog-info.yaml&%24format=json&api-version=6.0&versionDescriptor.version=main&versionDescriptor.versionType=branch`,
         `${itemsUrl}?path=%2Fmissing.yaml&%24format=json&api-version=6.0`,
         `${itemsUrl}?path=%2Fcatalog-info.yaml&%24format=json&api-version=6.0&versionDescriptor.version=missing&versionDescriptor.versionType=branch`,
+        `${itemsUrl}?path=%2Fcatalog&%24format=json&api-version=6.0`,
       ]);
     });
 

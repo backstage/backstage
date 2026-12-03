@@ -64,6 +64,11 @@ export interface GitRepository {
   };
 }
 
+interface GitItem {
+  // `blob` for a file and `tree` for a folder
+  gitObjectType: string;
+}
+
 const isCloud = (host: string) => {
   if (host === 'dev.azure.com') {
     return true;
@@ -224,5 +229,7 @@ export async function fileExists(
     );
   }
 
-  return true;
+  // A folder at the path is found with a 200 as well
+  const item: GitItem = await response.json();
+  return item.gitObjectType === 'blob';
 }
