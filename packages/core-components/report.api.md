@@ -1581,6 +1581,8 @@ export interface TableProps<T extends object = {}>
   initialState?: TableState;
   // (undocumented)
   isLoading?: boolean;
+  // @deprecated
+  onDoubleRowClick?: MaterialTableProps<T>['onRowDoubleClick'];
   // (undocumented)
   onStateChange?: (state: TableState) => any;
   // (undocumented)

@@ -289,6 +289,8 @@ export interface TableProps<T extends object = {}>
   isLoading?: boolean;
   onStateChange?: (state: TableState) => any;
   options?: object;
+  /** Called when a row is double-clicked. @deprecated Use `onRowDoubleClick` instead. */
+  onDoubleRowClick?: MaterialTableProps<T>['onRowDoubleClick'];
 }
 
 export interface TableOptions<T extends object = {}> extends Options<T> {}
@@ -364,6 +366,7 @@ export function Table<T extends object = {}>(props: TableProps<T>) {
     onStateChange,
     components,
     isLoading: loading,
+    onDoubleRowClick,
     style,
     ...restProps
   } = props;
@@ -500,6 +503,7 @@ export function Table<T extends object = {}>(props: TableProps<T>) {
         }
         data={tableData}
         style={{ width: '100%', ...style }}
+        onRowDoubleClick={restProps.onRowDoubleClick ?? onDoubleRowClick}
         localization={{
           ...localization,
           body: {

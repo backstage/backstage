@@ -15,6 +15,7 @@
  */
 
 import { renderInTestApp } from '@backstage/test-utils';
+import { fireEvent } from '@testing-library/react';
 import { Table } from './Table';
 
 const column1 = {
@@ -50,6 +51,23 @@ describe('<Table />', () => {
   it('renders loading without exploding', async () => {
     const rendered = await renderInTestApp(<Table {...minProps} isLoading />);
     expect(rendered.getByTestId('loading-indicator')).toBeInTheDocument();
+  });
+
+  it('supports the deprecated onDoubleRowClick callback', async () => {
+    const onDoubleRowClick = jest.fn();
+    const rendered = await renderInTestApp(
+      <Table {...minProps} onDoubleRowClick={onDoubleRowClick} />,
+    );
+
+    const row = rendered.getByText('first value, first row').closest('tr')!;
+    fireEvent.click(row);
+    fireEvent.click(row);
+
+    expect(onDoubleRowClick).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ col1: 'first value, first row' }),
+      expect.any(Function),
+    );
   });
 
   describe('with style rows', () => {
