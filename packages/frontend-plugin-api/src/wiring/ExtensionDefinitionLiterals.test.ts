@@ -46,7 +46,7 @@ const page = PageBlueprint.make({
   },
 });
 
-const rootRouteRef = createRouteRef({ id: 'lazy-demo.root' });
+const rootRouteRef = createRouteRef({ extensionId: 'lazy-demo.root' });
 const pageWithRouteId = PageBlueprint.make({
   name: 'with-id',
   params: { path: '/with-id', routeRef: rootRouteRef },
@@ -147,8 +147,12 @@ PageBlueprint.make({
 });
 
 // A route ref ID must match the ID of the extension that it is passed to
-const scorecardRouteRef = createRouteRef({ id: 'page:lazy-scorecard' });
-const checksRouteRef = createRouteRef({ id: 'sub-page:lazy-scorecard/checks' });
+const scorecardRouteRef = createRouteRef({
+  extensionId: 'page:lazy-scorecard',
+});
+const checksRouteRef = createRouteRef({
+  extensionId: 'sub-page:lazy-scorecard/checks',
+});
 const scorecardPage = PageBlueprint.make({
   params: { path: '/scorecard', routeRef: scorecardRouteRef },
 });

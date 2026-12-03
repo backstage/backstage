@@ -46,7 +46,7 @@ describe('RouteRef', () => {
   });
 
   it('should be created with an ID that is recorded in its type', () => {
-    const routeRef = createRouteRef({ id: 'my-route', params: ['x'] });
+    const routeRef = createRouteRef({ extensionId: 'my-route', params: ['x'] });
     const typed: RouteRef<{ x: string }> & { readonly I: 'my-route' } =
       routeRef;
     // @ts-expect-error the ID is a literal type
