@@ -1,5 +1,5 @@
 ---
-'@backstage/core-components': patch
+'@backstage/core-components': minor
 ---
 
 Updated `@material-table/core` to `^4.3.45`
