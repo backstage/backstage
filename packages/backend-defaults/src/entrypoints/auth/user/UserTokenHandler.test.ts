@@ -451,6 +451,80 @@ describe('UserTokenHandler', () => {
         userEntityRef: parts.payload.sub,
       });
     });
+
+    it('should validate the issuer when strict issuer validation is enabled', async () => {
+      const issuedAt = 1712071714;
+      jest.useFakeTimers({
+        doNotFake: ['nextTick'],
+        now: issuedAt * 1000 + 600_000,
+      });
+
+      let jwksRequests = 0;
+      server.use(
+        http.get('http://localhost:0/api/auth/.well-known/jwks.json', () => {
+          jwksRequests += 1;
+          return HttpResponse.json({ keys: [mockPublicKey] });
+        }),
+      );
+
+      const strictHandler = UserTokenHandler.create({
+        discovery: mockServices.discovery(),
+        logger,
+        strictIssuerValidation: true,
+      });
+      const payload = {
+        sub: 'user:development/guest',
+        iat: issuedAt,
+        exp: issuedAt + 3600,
+      };
+      const userHeader = {
+        typ: 'vnd.backstage.user',
+        alg: 'ES256',
+        kid: mockPublicKey.kid,
+      };
+      const limitedHeader = {
+        ...userHeader,
+        typ: 'vnd.backstage.limited-user',
+      };
+      const issuer = 'http://localhost:0/api/auth';
+
+      for (const header of [
+        userHeader,
+        limitedHeader,
+        { alg: 'ES256', kid: mockPublicKey.kid },
+      ]) {
+        await expect(
+          strictHandler.verifyToken(
+            await createToken({
+              header,
+              payload: { ...payload, iss: issuer, aud: 'backstage' },
+            }),
+          ),
+        ).resolves.toEqual({ userEntityRef: payload.sub });
+      }
+      expect(jwksRequests).toBe(1);
+
+      for (const [header, iss] of [
+        [userHeader, 'http://localhost:0/api/other'],
+        [userHeader, `${issuer}/`],
+        [limitedHeader, undefined],
+        [limitedHeader, 'https://evil.example.com/api/auth'],
+      ] as const) {
+        await expect(
+          strictHandler.verifyToken(
+            await createToken({ header, payload: { ...payload, iss } }),
+          ),
+        ).rejects.toThrow('Failed user token verification, invalid issuer');
+      }
+
+      // The default handler does not validate the issuer
+      await expect(
+        userTokenHandler.verifyToken(
+          await createToken({ header: limitedHeader, payload }),
+        ),
+      ).resolves.toEqual({ userEntityRef: payload.sub });
+      expect(jwksRequests).toBe(2);
+    });
   });
 
   describe('createLimitedUserToken', () => {

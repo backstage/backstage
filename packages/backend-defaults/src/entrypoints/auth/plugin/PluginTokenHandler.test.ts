@@ -19,7 +19,7 @@ import {
   registerMswTestHooks,
 } from '@backstage/backend-test-utils';
 import { DefaultPluginTokenHandler } from './PluginTokenHandler';
-import { decodeJwt } from 'jose';
+import { base64url, decodeJwt } from 'jose';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
@@ -238,6 +238,72 @@ describe('PluginTokenHandler', () => {
         ['second', 2],
       ]),
     );
+  });
+
+  it('validates the issuer when strict issuer validation is enabled', async () => {
+    let requests = 0;
+    server.use(
+      http.get(
+        'http://localhost:7007/api/:pluginId/.backstage/auth/v1/jwks.json',
+        () => {
+          requests += 1;
+          return HttpResponse.json({ keys: [mockPublicKey] });
+        },
+      ),
+    );
+    const createStrictHandler = (externalHost: string) =>
+      DefaultPluginTokenHandler.create({
+        discovery: mockServices.discovery.mock({
+          getBaseUrl: async pluginId => `http://localhost:7007/api/${pluginId}`,
+          getExternalBaseUrl: async pluginId =>
+            `https://${externalHost}/api/${pluginId}`,
+        }),
+        keyDuration: { hours: 1 },
+        logger: mockServices.logger.mock(),
+        ownPluginId: 'test',
+        keySource: {
+          getPrivateSigningKey: async () => mockPrivateKey,
+          listKeys: jest.fn(),
+        },
+        strictIssuerValidation: true,
+      });
+    const handler = createStrictHandler('backstage.example.com');
+
+    const { token } = await handler.issueToken({
+      pluginId: 'source',
+      targetPluginId: 'test',
+    });
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+    expect(requests).toBe(2);
+
+    // Signed with a trusted key, but issued under a different external URL
+    const { token: otherHostToken } = await createStrictHandler(
+      'other.example.com',
+    ).issueToken({ pluginId: 'source', targetPluginId: 'test' });
+    // Issued by a different plugin than the subject
+    const [header] = token.split('.');
+    const mismatchedPayload = base64url.encode(
+      JSON.stringify({
+        ...decodeJwt(token),
+        iss: 'https://backstage.example.com/api/other',
+      }),
+    );
+    for (const invalidToken of [
+      otherHostToken,
+      `${header}.${mismatchedPayload}.sig`,
+    ]) {
+      await expect(handler.verifyToken(invalidToken)).rejects.toThrow(
+        'Invalid plugin token: invalid issuer',
+      );
+    }
+    expect(requests).toBe(2);
+
+    // The default handler does not validate the issuer
+    await expect(createHandler().verifyToken(otherHostToken)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
   });
 
   it('runs issueToken', async () => {

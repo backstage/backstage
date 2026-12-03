@@ -42,26 +42,58 @@ export class UserTokenHandler {
   static create(options: {
     discovery: DiscoveryService;
     logger: LoggerService;
+    strictIssuerValidation?: boolean;
   }): UserTokenHandler {
     const jwksClient = new JwksClient(async () => {
       const url = await options.discovery.getBaseUrl('auth');
       return new URL(`${url}/.well-known/jwks.json`);
     });
-    return new UserTokenHandler(jwksClient, options.logger);
+    return new UserTokenHandler(
+      jwksClient,
+      options.logger,
+      options.strictIssuerValidation ? options.discovery : undefined,
+    );
   }
 
   private readonly jwksClient: JwksClient;
   private readonly logger: LoggerService;
+  private readonly issuerDiscovery?: DiscoveryService;
 
-  constructor(jwksClient: JwksClient, logger: LoggerService) {
+  /**
+   * @param issuerDiscovery - When provided, the issuer of every user token
+   * must match the external base URL of the auth plugin.
+   */
+  constructor(
+    jwksClient: JwksClient,
+    logger: LoggerService,
+    issuerDiscovery?: DiscoveryService,
+  ) {
     this.jwksClient = jwksClient;
     this.logger = logger;
+    this.issuerDiscovery = issuerDiscovery;
   }
 
   async verifyToken(token: string) {
     const verifyOpts = this.#getTokenVerificationOptions(token);
     if (!verifyOpts) {
       return undefined;
+    }
+
+    if (this.issuerDiscovery) {
+      const issuer = await this.issuerDiscovery.getExternalBaseUrl('auth');
+      // Reject unexpected issuers before any keys are fetched
+      let tokenIssuer: string | undefined;
+      try {
+        tokenIssuer = decodeJwt(token).iss;
+      } catch {
+        /* rejected below */
+      }
+      if (tokenIssuer !== issuer) {
+        throw new AuthenticationError(
+          'Failed user token verification, invalid issuer',
+        );
+      }
+      verifyOpts.issuer = issuer;
     }
 
     // Verify a limited token, ensuring the necessarily claims are present and token type is correct
