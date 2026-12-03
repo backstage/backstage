@@ -43,7 +43,7 @@ Options:
 ### `backstage-repo-tools generate-catalog-info`
 
 ```
-Usage: backstage-repo-tools generate-catalog-info [options]
+Usage: backstage-repo-tools generate-catalog-info [flags...]
 
 Options:
   --ci
@@ -92,7 +92,7 @@ Commands:
 ### `backstage-repo-tools lint legacy-backend-exports`
 
 ```
-Usage: backstage-repo-tools lint legacy-backend-exports [options] [paths...]
+Usage: backstage-repo-tools lint legacy-backend-exports [flags...] [paths...]
 
 Options:
   -h, --help
@@ -194,7 +194,7 @@ Options:
 ### `backstage-repo-tools peer-deps`
 
 ```
-Usage: backstage-repo-tools peer-deps [options]
+Usage: backstage-repo-tools peer-deps [flags...]
 
 Options:
   --fix
@@ -288,7 +288,7 @@ Options:
 ### `backstage-repo-tools type-deps`
 
 ```
-Usage: backstage-repo-tools type-deps [options]
+Usage: backstage-repo-tools type-deps [flags...]
 
 Options:
   -h, --help

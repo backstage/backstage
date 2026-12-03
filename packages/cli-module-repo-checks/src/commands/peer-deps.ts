@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { cli } from 'cleye';
+import type { CliCommandContext } from '@backstage/cli-node';
 import { resolve as resolvePath } from 'node:path';
 import { getPackages, Package } from '@manypkg/get-packages';
 import { writeFileSync } from 'node:fs';
@@ -29,27 +31,25 @@ const desiredLocalVersionsOfDependencies = {
   '@types/react': '^18.0.0',
   react: '^18.0.2',
   'react-dom': '^18.0.2',
+  'react-router-dom': '^6.30.2',
 };
 
 const peerDependencies = {
-  '@types/react': '^18.0.0',
-  react: '^18.0.0',
-  'react-dom': '^18.0.0',
-};
-
-// Packages that still support React 17, which are the old frontend system APIs
-const peerDependenciesReact17And18 = {
   '@types/react': '^17.0.0 || ^18.0.0',
   react: '^17.0.0 || ^18.0.0',
   'react-dom': '^17.0.0 || ^18.0.0',
+  'react-router-dom': '^6.30.2',
 };
 
-const react17Packages = new Set([
-  '@backstage/core-app-api',
-  '@backstage/core-compat-api',
-  '@backstage/core-components',
-  '@backstage/core-plugin-api',
-]);
+// Packages that have dropped React 17 support and only support React 18+
+const peerDependenciesReact18Only = {
+  '@types/react': '^18.0.0',
+  react: '^18.0.0',
+  'react-dom': '^18.0.0',
+  'react-router-dom': '^6.30.2',
+};
+
+const react18OnlyPackages = new Set(['@backstage/ui']);
 
 const groupsOfPeerDependencies = [['@types/react', 'react', 'react-dom']];
 
@@ -92,8 +92,8 @@ const matchesDependency = (dep: string, packageJson: ExtendedPackageJSON) => {
 };
 
 const getExpectedPeerDependencies = (packageJson: ExtendedPackageJSON) => {
-  if (react17Packages.has(packageJson.name!)) {
-    return peerDependenciesReact17And18;
+  if (react18OnlyPackages.has(packageJson.name!)) {
+    return peerDependenciesReact18Only;
   }
   return peerDependencies;
 };
@@ -109,7 +109,7 @@ const matchesPeerDependency = (
   );
 };
 
-export default async ({ fix }: { fix: boolean }) => {
+const peerDeps = async ({ fix }: { fix: boolean }) => {
   let failed = false;
   const attemptToApplyFix = (fn: () => void) => {
     if (fix) {
@@ -270,4 +270,24 @@ export default async ({ fix }: { fix: boolean }) => {
     console.error('Some packages have incorrect peer dependencies');
     process.exit(1);
   }
+};
+
+export default async ({ args, info }: CliCommandContext) => {
+  const {
+    flags: { fix },
+  } = cli(
+    {
+      name: info.usage,
+      flags: {
+        fix: {
+          type: Boolean,
+          description: 'Fix the issues found',
+        },
+      },
+    },
+    undefined,
+    args,
+  );
+
+  await peerDeps({ fix: Boolean(fix) });
 };

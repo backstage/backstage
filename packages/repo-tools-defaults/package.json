@@ -31,6 +31,7 @@
   },
   "dependencies": {
     "@backstage/cli-module-package-manager-patch": "workspace:^",
+    "@backstage/cli-module-repo-checks": "workspace:^",
     "@backstage/cli-module-report-api": "workspace:^",
     "@backstage/cli-node": "workspace:^"
   },

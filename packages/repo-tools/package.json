@@ -46,7 +46,6 @@
     "@apidevtools/swagger-parser": "^10.1.0",
     "@apisyouwonthate/style-guide": "^1.4.0",
     "@backstage/backend-plugin-api": "workspace:^",
-    "@backstage/catalog-model": "workspace:^",
     "@backstage/cli-common": "workspace:^",
     "@backstage/cli-node": "workspace:^",
     "@backstage/config-loader": "workspace:^",
@@ -63,7 +62,6 @@
     "@stoplight/types": "^14.0.0",
     "chalk": "^4.0.0",
     "chokidar": "^3.5.3",
-    "codeowners-utils": "^1.0.2",
     "command-exists": "^1.2.9",
     "commander": "^14.0.3",
     "diff": "^9.0.0",
@@ -77,8 +75,6 @@
     "openapi-types": "^12.0.0",
     "p-limit": "^3.0.2",
     "semver": "^7.5.3",
-    "ts-morph": "^24.0.0",
-    "yaml-diff-patch": "^2.0.0",
     "zod": "^3.25.76 || ^4.0.0"
   },
   "devDependencies": {
