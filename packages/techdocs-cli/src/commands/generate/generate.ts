@@ -70,6 +70,8 @@ export default async function generate(opts: OptionValues) {
   const disableExternalFonts = opts.disableExternalFonts;
   const defaultPlugins = opts.defaultPlugin;
   const dangerouslyAllowAdditionalKeys = opts.dangerouslyAllowAdditionalKeys;
+  const dangerouslyAllowAdditionalPlugins =
+    opts.dangerouslyAllowAdditionalPlugins;
   const dangerouslyAllowAdditionalExtensions =
     opts.dangerouslyAllowAdditionalExtensions;
 
@@ -97,6 +99,7 @@ export default async function generate(opts: OptionValues) {
           disableExternalFonts,
           defaultPlugins,
           dangerouslyAllowAdditionalKeys,
+          dangerouslyAllowAdditionalPlugins,
           dangerouslyAllowAdditionalExtensions,
         },
       },
