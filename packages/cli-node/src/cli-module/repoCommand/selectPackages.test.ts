@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { getEnvironmentConcurrency } from '../../concurrency/concurrency';
 import { PackageGraph } from '../../monorepo';
 import { parseRepoArgs, parseScriptArgs } from './parseRepoArgs';
 import {
@@ -176,7 +177,8 @@ describe('repo command helpers', () => {
       since: 'x',
       includeDependents: undefined,
       watch: false,
-      concurrency: 8,
+      // The default depends on the CPU count and BACKSTAGE_CLI_CONCURRENCY
+      concurrency: getEnvironmentConcurrency(),
       verbose: false,
       packages: ['src/'],
     });

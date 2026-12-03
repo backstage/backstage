@@ -27,8 +27,8 @@ export class SignalError extends CustomErrorBase {
   constructor(signal: NodeJS.Signals | string, command?: string) {
     super(
       command
-        ? `Command '${command}' was terminated by signal ${signal}`
-        : `Child was terminated by signal ${signal}`,
+        ? `Command '${command}' was terminated by ${signal}`
+        : `Child was terminated by ${signal}`,
     );
     this.signal = signal;
   }

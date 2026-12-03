@@ -89,7 +89,13 @@ export function createRunCommand(
             .join(', ')}`,
         );
       }
-      const { runRepoCommand } = await import('./runRepoCommand');
+      const mod = await import('./runRepoCommand');
+      // Native dynamic imports of CommonJS only expose the exports object
+      // as the default export, same as for command loaders in runCli.
+      const { runRepoCommand } =
+        typeof mod.runRepoCommand === 'function'
+          ? mod
+          : (mod as unknown as { default: typeof mod }).default;
       await runRepoCommand(
         { ...target.options, name },
         {
