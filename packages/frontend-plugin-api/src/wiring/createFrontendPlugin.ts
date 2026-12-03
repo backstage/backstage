@@ -117,6 +117,46 @@ export type FrontendPluginLiterals = {
 };
 
 /**
+ * The error that is reported for an extension that was given a route ref with
+ * an ID that does not match the ID of the extension.
+ *
+ * @ignore
+ */
+type RouteRefIdMismatch<TExpected, TActual> = {
+  'The ID of the route ref must match the ID of the extension': {
+    expected: TExpected;
+    actual: TActual;
+  };
+};
+
+/**
+ * Checks each extension that was given a route ref created with an ID, and
+ * requires that ID to match the ID that the extension gets in the plugin.
+ *
+ * @ignore
+ */
+type ValidateRouteRefIds<
+  TExtensions extends readonly ExtensionDefinition[],
+  TId extends string,
+> = {
+  -readonly [K in keyof TExtensions]: TExtensions[K] extends ExtensionDefinition<
+    infer IParams
+  >
+    ? IParams['literals'] extends {
+        params: { routeRef: { id: infer IRouteRefId extends string } };
+      }
+      ? ResolveExtensionId<TExtensions[K], TId> extends infer IExpected
+        ? [IExpected] extends [never]
+          ? unknown
+          : [IRouteRefId] extends [IExpected]
+          ? unknown
+          : RouteRefIdMismatch<IExpected, IRouteRefId>
+        : unknown
+      : unknown
+    : unknown;
+};
+
+/**
  * A variant of the {@link FrontendPlugin} interface that can also be used to install overrides for the plugin.
  *
  * @public
@@ -279,7 +319,9 @@ export function createFrontendPlugin<
     TExtensions,
     TTitle,
     TIf
-  >,
+  > & {
+    extensions?: ValidateRouteRefIds<TExtensions, TId>;
+  },
 ): OverridableFrontendPlugin<
   TRoutes,
   TExternalRoutes,
