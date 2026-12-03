@@ -26,6 +26,7 @@ export const LinkDefinition = defineComponent<LinkOwnProps>()({
   styles,
   classNames: {
     root: 'bui-Link',
+    wrapper: 'bui-LinkWrapper',
     icon: 'bui-LinkIcon',
   },
   analytics: true,

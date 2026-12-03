@@ -2548,6 +2548,7 @@ export const LinkDefinition: {
   };
   readonly classNames: {
     readonly root: 'bui-Link';
+    readonly wrapper: 'bui-LinkWrapper';
     readonly icon: 'bui-LinkIcon';
   };
   readonly analytics: true;
@@ -2605,6 +2606,7 @@ export interface LinkProps
     >,
     LinkOwnProps {
   routerOptions?: BUINavigationOptions;
+  target?: string;
 }
 
 // @public

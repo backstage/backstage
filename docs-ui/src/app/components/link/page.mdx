@@ -7,6 +7,7 @@ import {
   linkUsageSnippet,
   defaultSnippet,
   externalLinkSnippet,
+  newTabSnippet,
   allVariantsSnippet,
   allColorsSnippet,
   weightSnippet,
@@ -15,6 +16,7 @@ import {
 import {
   Default,
   ExternalLink,
+  NewTab,
   AllVariants,
   AllColors,
   Weight,
@@ -51,19 +53,44 @@ export const reactAriaUrls = {
 ### External link
 
 Links whose `href` starts with `http://` or `https://` are treated as external
-by default. An external link icon is shown after the link text, and the link
-always opens in a new tab with `rel="noopener noreferrer"`, regardless of any
-`target` passed. Other schemes such as `mailto:` are not treated as external,
-since they usually open in another application.
+by default. Other schemes such as `mailto:` and `tel:` are not, since they open
+in another application.
 
-Use `external="always"` to force this behavior for any `href`, or
-`external="no"` to opt out of it.
+External links get `rel="noreferrer noopener"`, so the destination does not
+learn which page the user came from. Pass your own `rel` to replace it.
+
+An external link icon after the link text tells users that the link leaves
+Backstage. The icon is a link of its own that opens the destination in a new
+tab, while the link text opens it in the current tab.
+
+Use `external="always"` to treat any `href` as external, or `external="no"` to
+opt out.
 
 <Snippet
   align="center"
   py={4}
   preview={<ExternalLink />}
   code={externalLinkSnippet}
+  layout="side-by-side"
+/>
+
+### Opening in a new tab
+
+Links open in the current tab, including external links. This follows
+[WCAG technique G200](https://www.w3.org/WAI/WCAG22/Techniques/general/G200):
+opening a new tab without being asked takes the choice away from users and can
+disorient people who use assistive technology. Users who want a new tab can use
+the external link icon or their browser.
+
+Opening a link in a new tab is not recommended. If you have to, for example to
+keep unsaved form input on the current page, pass `target="_blank"`. The
+external link icon is then a plain indicator instead of a second link.
+
+<Snippet
+  align="center"
+  py={4}
+  preview={<NewTab />}
+  code={newTabSnippet}
   layout="side-by-side"
 />
 

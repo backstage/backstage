@@ -122,13 +122,34 @@
     white-space: nowrap;
   }
 
+  .bui-LinkWrapper {
+    display: inline-flex;
+    align-items: baseline;
+    max-width: 100%;
+    min-width: 0;
+
+    & > .bui-Link:first-child {
+      min-width: 0;
+    }
+
+    /* The icon link that opens the destination in a new tab. */
+    & > .bui-Link:last-child {
+      flex-shrink: 0;
+      margin-inline-start: 0.25em;
+      text-decoration-line: none;
+
+      & > .bui-LinkIcon {
+        margin-inline-start: 0;
+      }
+    }
+  }
+
   .bui-LinkIcon {
     display: inline-block;
     width: 1em;
     height: 1em;
     margin-inline-start: 0.25em;
     vertical-align: -0.125em;
-    flex-shrink: 0;
   }
 
   .bui-Link[data-standalone] {

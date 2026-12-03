@@ -56,15 +56,30 @@ export const ExternalLink = meta.story({
 
 export const ExternalLinkComparison = meta.story({
   render: () => (
-    <Flex gap="4" direction="column">
-      <Link href="/" children="Internal link (auto)" />
+    <Flex gap="4" direction="column" align="start">
+      <Link href="/" children="Internal link" />
       <Link
         href="https://backstage.io"
-        children="External link (auto, detected from https://)"
+        children="https: link (external, opens in the same tab)"
+      />
+      <Link
+        href="http://backstage.io"
+        children="http: link (external, opens in the same tab)"
       />
       <Link
         href="mailto:hello@backstage.io"
-        children="Mail link (auto, not external)"
+        children="mailto: link (not external)"
+      />
+      <Link href="tel:+123456789" children="tel: link (not external)" />
+      <Link
+        href="https://backstage.io"
+        target="_blank"
+        children='External link with target="_blank" (not recommended)'
+      />
+      <Link
+        href="https://backstage.io"
+        rel="noopener"
+        children="External link with a custom rel"
       />
       <Link href="/" external="always" children="Internal link (always)" />
       <Link
@@ -80,7 +95,14 @@ export const ExternalLinkComparison = meta.story({
       <Link
         href="https://backstage.io"
         variant="title-medium"
+        color="info"
         children="Title external link"
+      />
+      <Link
+        href="https://backstage.io"
+        truncate
+        style={{ width: '240px' }}
+        children="Truncated external link with a rather long text"
       />
     </Flex>
   ),

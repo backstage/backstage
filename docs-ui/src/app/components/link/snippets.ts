@@ -4,11 +4,18 @@ export const linkUsageSnippet = `import { Link } from '@backstage/ui';
 
 export const defaultSnippet = `<Link href="/">Sign up for Backstage</Link>`;
 
-export const externalLinkSnippet = `<Flex gap="4" direction="column">
-  <Link href="https://backstage.io">Detected external link</Link>
-  <Link href="/" external="always">Internal link opened externally</Link>
-  <Link href="https://backstage.io" external="no">Plain https link</Link>
+export const externalLinkSnippet = `<Flex gap="4" direction="column" align="start">
+  <Link href="https://backstage.io">https: link</Link>
+  <Link href="http://backstage.io">http: link</Link>
+  <Link href="mailto:hello@backstage.io">mailto: link</Link>
+  <Link href="tel:+123456789">tel: link</Link>
+  <Link href="/" external="always">Always external</Link>
+  <Link href="https://backstage.io" external="no">Never external</Link>
 </Flex>`;
+
+export const newTabSnippet = `<Link href="https://backstage.io" target="_blank">
+  Opens in a new tab
+</Link>`;
 
 export const allVariantsSnippet = `<Flex gap="4" direction="column">
   <Link href="#" variant="title-large">title-large</Link>
