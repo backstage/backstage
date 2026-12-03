@@ -908,7 +908,9 @@ export function createFrontendPlugin<
     TExtensions,
     TTitle,
     TIf
-  >,
+  > & {
+    extensions?: ValidateRouteRefIds<TExtensions, TId>;
+  },
 ): OverridableFrontendPlugin<
   TRoutes,
   TExternalRoutes,
@@ -1156,7 +1158,7 @@ export interface ExtensionBlueprint<
   dataRefs: T['dataRefs'];
   // (undocumented)
   make<
-    TName extends string | undefined,
+    const TName extends string | undefined,
     const TParamsInput extends AnyParamsInput_2<NonNullable<T['params']>>,
     UParentInputs extends ExtensionDataRef,
     const TAttachTo extends
@@ -1201,7 +1203,7 @@ export interface ExtensionBlueprint<
     };
   }>;
   makeWithOverrides<
-    TName extends string | undefined,
+    const TName extends string | undefined,
     UFactoryOutput extends ExtensionDataValue<any, any>,
     UNewOutput extends ExtensionDataRef,
     UParentInputs extends ExtensionDataRef,
