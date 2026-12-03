@@ -5,10 +5,11 @@ or ^26.13.
 
 ## Commands
 
-| Command        | Description                              |
-| :------------- | :--------------------------------------- |
-| `package lint` | Lint selected package files with Oxlint. |
-| `repo lint`    | Lint repository packages with Oxlint.    |
+| Command         | Description                              |
+| :-------------- | :--------------------------------------- |
+| `package lint`  | Lint selected package files with Oxlint. |
+| `repo lint`     | Lint repository packages with Oxlint.    |
+| `repo run lint` | Run `package lint` in each package.      |
 
 Install the module as a development dependency to make Oxlint available:
 

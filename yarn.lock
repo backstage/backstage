@@ -2405,7 +2405,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/cli-module-oxlint@workspace:packages/cli-module-oxlint":
+"@backstage/cli-module-oxlint@workspace:*, @backstage/cli-module-oxlint@workspace:packages/cli-module-oxlint":
   version: 0.0.0-use.local
   resolution: "@backstage/cli-module-oxlint@workspace:packages/cli-module-oxlint"
   dependencies:
@@ -41788,6 +41788,7 @@ __metadata:
   dependencies:
     "@backstage/cli": "workspace:*"
     "@backstage/cli-defaults": "workspace:*"
+    "@backstage/cli-module-oxlint": "workspace:*"
     "@backstage/create-app": "workspace:*"
     "@backstage/e2e-test-utils": "workspace:*"
     "@backstage/errors": "workspace:^"
