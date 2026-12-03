@@ -16,7 +16,10 @@
 
 import chalk from 'chalk';
 import { CliInitializer } from './wiring/CliInitializer';
-import { discoverCliModules } from './wiring/discoverCliModules';
+import {
+  discoverCliModules,
+  isTypeScriptModule,
+} from './wiring/discoverCliModules';
 
 (async () => {
   const initializer = new CliInitializer();
@@ -24,6 +27,9 @@ import { discoverCliModules } from './wiring/discoverCliModules';
   const discoveredModules = discoverCliModules();
 
   if (discoveredModules.length > 0) {
+    if (discoveredModules.some(isTypeScriptModule)) {
+      require('@backstage/cli-node/config/nodeTransform.cjs');
+    }
     for (const resolvedPath of discoveredModules) {
       initializer.add(import(resolvedPath));
     }

@@ -17,8 +17,23 @@
 import { targetPaths } from '@backstage/cli-common';
 import { PackageRoles } from '@backstage/cli-node';
 import fs from 'node:fs';
-import { resolve as resolvePath } from 'node:path';
+import { extname, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+const TS_EXTENSIONS = new Set(['.ts', '.mts', '.cts', '.tsx']);
+
+/**
+ * Returns true if the given file URL or path points to a TypeScript module.
+ */
+export function isTypeScriptModule(moduleUrl: string): boolean {
+  try {
+    return TS_EXTENSIONS.has(
+      extname(new URL(moduleUrl).pathname).toLowerCase(),
+    );
+  } catch {
+    return TS_EXTENSIONS.has(extname(moduleUrl).toLowerCase());
+  }
+}
 
 /**
  * Scans the target project root's package.json for dependencies that are CLI
