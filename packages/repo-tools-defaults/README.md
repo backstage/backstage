@@ -4,7 +4,11 @@ The default set of CLI modules for the Backstage repo tools CLI. Installing this
 
 ## Included Modules
 
-The commands of `@backstage/repo-tools` are moving into separate CLI module packages. This package doesn't include any modules yet, and each module is added here as its commands move.
+The commands of `@backstage/repo-tools` are moving into separate CLI module packages, and each module is added here as its commands move.
+
+| Module                                                                 | Description                                       |
+| :--------------------------------------------------------------------- | :------------------------------------------------ |
+| [`@backstage/cli-module-schema-openapi`](../cli-module-schema-openapi) | OpenAPI schema generation, validation and diffing |
 
 ## Documentation
 

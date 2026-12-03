@@ -13,8 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+import { cli } from 'cleye';
+import type { CliCommandContext } from '@backstage/cli-node';
 import chalk from 'chalk';
-import { OptionValues } from 'commander';
 import { command as generateClient } from './client';
 import { command as generateServer } from './server';
 import chokidar from 'chokidar';
@@ -26,7 +28,15 @@ import { debounce } from 'lodash';
 import { block } from '../../../../../lib/runner';
 import { SignalTerminatedError } from '../../../../../lib/waitForExitOrSignal';
 
-export async function command(opts: OptionValues) {
+type Options = {
+  clientPackage?: string;
+  server?: boolean;
+  clientAdditionalProperties?: string;
+  serverAdditionalProperties?: string;
+  watch?: boolean;
+};
+
+export async function command(opts: Options) {
   if (!opts.clientPackage && !opts.server) {
     console.log(
       chalk.red('Either --client-package or --server must be defined.'),
@@ -125,3 +135,55 @@ export async function command(opts: OptionValues) {
     }
   }
 }
+
+export default async ({ args, info }: CliCommandContext) => {
+  const {
+    flags: {
+      clientPackage,
+      server,
+      clientAdditionalProperties,
+      serverAdditionalProperties,
+      watch,
+    },
+  } = cli(
+    {
+      name: info.usage,
+      flags: {
+        clientPackage: {
+          type: String,
+          description:
+            'Top-level path to where the client should be generated, ie packages/catalog-client.',
+        },
+        server: {
+          type: Boolean,
+          description: 'Generate server stub',
+        },
+        clientAdditionalProperties: {
+          type: String,
+          description:
+            'Additional properties that can be passed to @openapitools/openapi-generator-cli',
+        },
+        serverAdditionalProperties: {
+          type: String,
+          description:
+            'Additional properties that can be passed to @openapitools/openapi-generator-cli',
+        },
+        watch: {
+          type: Boolean,
+          description:
+            'Watch the OpenAPI spec for changes and regenerate on save.',
+        },
+      },
+    },
+    undefined,
+    args,
+  );
+
+  await command({
+    clientPackage,
+    server,
+    clientAdditionalProperties,
+    serverAdditionalProperties,
+    watch,
+  });
+};

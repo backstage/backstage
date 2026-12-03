@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 The Backstage Authors
+ * Copyright 2024 The Backstage Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,20 +14,14 @@
  * limitations under the License.
  */
 
-import chalk from 'chalk';
-import {
-  getPathToCurrentOpenApiSpec,
-  loadAndValidateOpenApiYaml,
-} from '../../../../lib/openapi/helpers';
+import commandExists from 'command-exists';
 
-export async function command() {
+export async function ensureOasdiffInstalled() {
   try {
-    const resolvedOpenapiPath = await getPathToCurrentOpenApiSpec();
-    await loadAndValidateOpenApiYaml(resolvedOpenapiPath);
-    console.log(chalk.green('OpenAPI spec is valid.'));
-  } catch (err) {
-    console.log(chalk.red('OpenAPI spec validation failed:'));
-    console.error(err);
-    process.exit(1);
+    await commandExists('oasdiff');
+  } catch {
+    throw new Error(
+      `oasdiff is not installed. Please install it to use this command: https://github.com/oasdiff/oasdiff#installation`,
+    );
   }
 }

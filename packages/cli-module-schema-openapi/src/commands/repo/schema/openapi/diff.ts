@@ -13,9 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+import { cli } from 'cleye';
+import type { CliCommandContext } from '@backstage/cli-node';
 import { PackageGraph } from '@backstage/cli-node';
 import { resolvePackagePath } from '@backstage/backend-plugin-api';
-import { OptionValues } from 'commander';
 import { targetPaths } from '@backstage/cli-common';
 import { runOutputWithStderr } from '../../../../lib/runOutputWithStderr';
 import { SignalTerminatedError } from '../../../../lib/waitForExitOrSignal';
@@ -23,15 +25,19 @@ import {
   DEFAULT_BASE_REF,
   YAML_SCHEMA_PATH,
 } from '../../../../lib/openapi/constants';
-import { ensureOasdiffInstalled } from '../../../util';
+import { ensureOasdiffInstalled } from '../../../../lib/util';
 import chalk from 'chalk';
 import { relative as relativePath, join, sep, posix } from 'node:path';
 import { pathExists } from 'fs-extra';
 
+type Options = {
+  since?: string;
+};
+
 // Output is parsed or printed as-is, so don't let run() force colors
 const noColor = { env: { FORCE_COLOR: undefined } };
 
-export async function command(opts: OptionValues) {
+export async function command(opts: Options) {
   await ensureOasdiffInstalled();
 
   let packages = await PackageGraph.listTargetPackages();
@@ -75,7 +81,7 @@ export async function command(opts: OptionValues) {
   console.log(`### Summary for commit (${sha})\n`);
 
   const templatePath = resolvePackagePath(
-    '@backstage/repo-tools',
+    '@backstage/cli-module-schema-openapi',
     'templates/oasdiff-changelog.tmpl',
   );
 
@@ -132,3 +138,24 @@ export async function command(opts: OptionValues) {
     process.exit(1);
   }
 }
+
+export default async ({ args, info }: CliCommandContext) => {
+  const {
+    flags: { since },
+  } = cli(
+    {
+      name: info.usage,
+      flags: {
+        since: {
+          type: String,
+          description: 'Diff the API against a specific ref',
+          default: DEFAULT_BASE_REF,
+        },
+      },
+    },
+    undefined,
+    args,
+  );
+
+  await command({ since });
+};

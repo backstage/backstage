@@ -149,38 +149,38 @@ Commands:
 ### `backstage-repo-tools package schema openapi diff`
 
 ```
-Usage: backstage-repo-tools package schema openapi diff [options]
+Usage: backstage-repo-tools package schema openapi diff [flags...]
 
 Options:
   --ignore
   --json
-  --since <ref>
+  --since <string>
   -h, --help
 ```
 
 ### `backstage-repo-tools package schema openapi fuzz`
 
 ```
-Usage: backstage-repo-tools package schema openapi fuzz [options]
+Usage: backstage-repo-tools package schema openapi fuzz [flags...]
 
 Options:
   --debug
-  --exclude-checks <excludeChecks>
-  --limit <limit>
-  --workers <workers>
+  --exclude-checks <string>
+  --limit <string>
+  --workers <string>
   -h, --help
 ```
 
 ### `backstage-repo-tools package schema openapi generate`
 
 ```
-Usage: backstage-repo-tools package schema openapi generate [options]
+Usage: backstage-repo-tools package schema openapi generate [flags...]
 
 Options:
-  --client-additional-properties [properties]
-  --client-package [package]
+  --client-additional-properties <string>
+  --client-package <string>
   --server
-  --server-additional-properties [properties]
+  --server-additional-properties <string>
   --watch
   -h, --help
 ```
@@ -188,7 +188,7 @@ Options:
 ### `backstage-repo-tools package schema openapi validate`
 
 ```
-Usage: backstage-repo-tools package schema openapi validate [options]
+Usage: backstage-repo-tools package schema openapi validate [flags...]
 
 Options:
   -h, --help
@@ -252,27 +252,27 @@ Commands:
 ### `backstage-repo-tools repo schema openapi diff`
 
 ```
-Usage: backstage-repo-tools repo schema openapi diff [options]
+Usage: backstage-repo-tools repo schema openapi diff [flags...]
 
 Options:
-  --since <ref>
+  --since <string>
   -h, --help
 ```
 
 ### `backstage-repo-tools repo schema openapi fuzz`
 
 ```
-Usage: backstage-repo-tools repo schema openapi fuzz [options]
+Usage: backstage-repo-tools repo schema openapi fuzz [flags...]
 
 Options:
-  --since <ref>
+  --since <string>
   -h, --help
 ```
 
 ### `backstage-repo-tools repo schema openapi lint`
 
 ```
-Usage: backstage-repo-tools repo schema openapi lint [options] [paths...]
+Usage: backstage-repo-tools repo schema openapi lint [flags...] [paths...]
 
 Options:
   --strict
@@ -282,7 +282,7 @@ Options:
 ### `backstage-repo-tools repo schema openapi validate`
 
 ```
-Usage: backstage-repo-tools repo schema openapi validate [options] [paths...]
+Usage: backstage-repo-tools repo schema openapi validate [flags...] [paths...]
 
 Options:
   -h, --help
