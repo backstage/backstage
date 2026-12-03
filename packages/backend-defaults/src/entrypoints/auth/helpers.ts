@@ -21,6 +21,7 @@ import {
   BackstageServicePrincipal,
   BackstageUserPrincipal,
 } from '@backstage/backend-plugin-api';
+import { isError } from '@backstage/errors';
 import { JsonObject } from '@backstage/types';
 import { errors } from 'jose';
 import { InternalBackstageCredentials } from './types';
@@ -38,8 +39,7 @@ export function getTokenVerificationErrorLogMetadata(
     return { code: error.code };
   }
 
-  // Errors from key resolution can have arbitrary names.
-  return { name: error instanceof TypeError ? 'TypeError' : 'Error' };
+  return { name: isError(error) ? error.name : 'Error' };
 }
 
 export function createCredentialsWithServicePrincipal(

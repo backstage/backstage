@@ -220,12 +220,27 @@ describe('UserTokenHandler', () => {
         metadata: { code: 'ERR_JWKS_TIMEOUT' },
       },
       {
+        failure: 'is aborted',
+        fetchError: new DOMException('Dummy abort', 'AbortError'),
+        metadata: { name: 'AbortError' },
+      },
+      {
         failure: 'fails to fetch',
-        fetchError: Object.assign(new TypeError('Dummy fetch failure'), {
-          name: 'dummy-custom-error-name',
+        fetchError: new TypeError('Dummy fetch failure'),
+        metadata: { name: 'TypeError' },
+      },
+      {
+        failure: 'fails with a custom error',
+        fetchError: Object.assign(new Error('Dummy custom failure'), {
+          name: 'CustomKeyLookupError',
           code: 'dummy-custom-error-code',
         }),
-        metadata: { name: 'TypeError' },
+        metadata: { name: 'CustomKeyLookupError' },
+      },
+      {
+        failure: 'fails without an error name',
+        fetchError: { message: 'Dummy unnamed failure' },
+        metadata: { name: 'Error' },
       },
     ])(
       'should log safe diagnostics when the verification key lookup $failure',
