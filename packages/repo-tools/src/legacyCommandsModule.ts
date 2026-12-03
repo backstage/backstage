@@ -43,11 +43,6 @@ export const LEGACY_COMMANDS: Array<Omit<CliCommand, 'execute'>> = [
     description: 'Create or fix info yaml files for all backstage packages',
   },
   {
-    path: ['generate-patch'],
-    description:
-      'Generate a patch for the selected package in the target repository',
-  },
-  {
     path: ['knip-reports'],
     description: 'Generate a knip report for selected packages',
   },
