@@ -84,7 +84,6 @@ jest.mock('node:crypto', () => ({
 
 jest.mock('node:child_process', () => ({ spawn: jest.fn() }));
 jest.mock('fs-extra', () => ({ readFile: jest.fn() }));
-jest.mock('glob', () => ({ sync: jest.fn().mockReturnValue([]) }));
 jest.mock('yaml', () => ({ parse: jest.fn() }));
 jest.mock('inquirer', () => ({ prompt: jest.fn() }));
 
