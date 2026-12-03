@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { resolvePackagePath } from '@backstage/backend-plugin-api';
 import fs from 'fs-extra';
 import { join } from 'node:path';
 import os from 'node:os';
@@ -128,7 +129,23 @@ describe('openapi manifest', () => {
     let result = await verifyManifest(pkg);
     expect(result!.errors).toEqual([]);
     expect(result!.warnings).toHaveLength(1);
-    expect(result!.warnings[0]).toContain('generator version');
+    expect(result!.warnings[0]).toContain('different generator version.');
+
+    manifest.generator.templateSha256 = 'outdated';
+    await fs.writeJson(manifestPath, manifest);
+    result = await verifyManifest(pkg);
+    expect(result!.warnings[0]).toContain(
+      'different generator version and templates.',
+    );
+
+    manifest.generator.openapiGenerator = (
+      await fs.readJson(
+        resolvePackagePath('@backstage/repo-tools', 'openapitools.json'),
+      )
+    )['generator-cli'].version;
+    await fs.writeJson(manifestPath, manifest);
+    result = await verifyManifest(pkg);
+    expect(result!.warnings[0]).toContain('different templates.');
 
     await fs.remove(manifestPath);
     result = await verifyManifest(pkg);

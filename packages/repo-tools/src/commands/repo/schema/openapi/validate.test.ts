@@ -92,11 +92,11 @@ describe('validate command', () => {
 
     let result = await run();
     expect(result.failed).toBe(false);
-    expect(result.output).toContain('different generator version or templates');
+    expect(result.output).toContain('different templates.');
 
     result = await run({ strict: true });
     expect(result.failed).toBe(true);
-    expect(result.output).toContain('different generator version or templates');
+    expect(result.output).toContain('different templates.');
     expect(result.output).toContain('generate --client-package');
 
     // Hand-edited generated files are an error regardless of the mode.
