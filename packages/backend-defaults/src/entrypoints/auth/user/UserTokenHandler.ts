@@ -21,11 +21,11 @@ import {
   base64url,
   decodeJwt,
   decodeProtectedHeader,
-  errors,
   jwtVerify,
   JWTVerifyOptions,
 } from 'jose';
 import { JwksClient } from '../JwksClient';
+import { getTokenVerificationErrorLogMetadata } from '../helpers';
 
 /**
  * An identity client to interact with auth-backend and authenticate Backstage
@@ -53,9 +53,6 @@ export class UserTokenHandler {
     this.logger = logger;
   }
 
-  /**
-   * Verifies a user token. Warnings include a fixed reason and omit token contents.
-   */
   async verifyToken(token: string) {
     const verifyOpts = this.#getTokenVerificationOptions(token);
     if (!verifyOpts) {
@@ -67,21 +64,11 @@ export class UserTokenHandler {
       token,
       this.jwksClient.getKey,
       verifyOpts,
-    ).catch((error: unknown) => {
-      // Verification errors can carry the decoded token payload.
-      let reason = 'other';
-      if (error instanceof errors.JWTExpired) {
-        reason = 'expired';
-      } else if (error instanceof errors.JWSSignatureVerificationFailed) {
-        reason = 'invalid-signature';
-      } else if (error instanceof errors.JWTClaimValidationFailed) {
-        reason = 'invalid-claims';
-      } else if (error instanceof errors.JWKSNoMatchingKey) {
-        reason = 'key-not-found';
-      } else if (error instanceof errors.JWKSTimeout) {
-        reason = 'key-lookup-timeout';
-      }
-      this.logger.warn('Failed to verify incoming user token', { reason });
+    ).catch(error => {
+      this.logger.warn(
+        'Failed to verify incoming user token',
+        getTokenVerificationErrorLogMetadata(error),
+      );
       throw new AuthenticationError('Failed user token verification');
     });
 

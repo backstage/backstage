@@ -21,9 +21,26 @@ import {
   BackstageServicePrincipal,
   BackstageUserPrincipal,
 } from '@backstage/backend-plugin-api';
+import { JsonObject } from '@backstage/types';
+import { errors } from 'jose';
 import { InternalBackstageCredentials } from './types';
 import { AccessRestrictionsMap } from './external/types';
 import { createHash } from 'node:crypto';
+
+export function getTokenVerificationErrorLogMetadata(
+  error: unknown,
+): JsonObject {
+  // JOSE errors can carry the decoded token payload, including in their cause.
+  if (error instanceof errors.JWTClaimValidationFailed) {
+    return { code: error.code, claim: error.claim, reason: error.reason };
+  }
+  if (error instanceof errors.JOSEError) {
+    return { code: error.code };
+  }
+
+  // Errors from key resolution can have arbitrary names.
+  return { name: error instanceof TypeError ? 'TypeError' : 'Error' };
+}
 
 export function createCredentialsWithServicePrincipal(
   sub: string,
