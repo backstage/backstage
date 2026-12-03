@@ -223,16 +223,21 @@ export async function verifyManifest(
     errors.push(`${problems.join('\n')}\n${fix}`);
   }
 
+  const changed: string[] = [];
+  if (manifest.generator.openapiGenerator !== (await readGeneratorVersion())) {
+    changed.push('generator version');
+  }
   if (
-    manifest.generator.openapiGenerator !== (await readGeneratorVersion()) ||
     manifest.generator.templateSha256 !==
-      (await computeTemplateHash(manifest.kind))
+    (await computeTemplateHash(manifest.kind))
   ) {
+    changed.push('templates');
+  }
+  if (changed.length > 0) {
     warnings.push(
-      `\`${OUTPUT_PATH}\` was generated with a different generator version or templates. ${fix.replace(
-        'Fix: run',
-        'Consider running',
-      )}`,
+      `\`${OUTPUT_PATH}\` was generated with a different ${changed.join(
+        ' and ',
+      )}. ${fix.replace('Fix: run', 'Consider running')}`,
     );
   }
 
