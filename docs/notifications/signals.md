@@ -98,7 +98,18 @@ To receive signals in a frontend plugin, subscribe to the same channel with the 
 
 ## Using the events service directly
 
-Signals are published to the `signals` topic of the events system, so you can also publish them with the `EventsService` from `@backstage/plugin-events-node`. The payload must have the same shape as the one passed to `publish`:
+Signals are published to the `signals` topic of the events system, so you can also publish them with the `EventsService` from `@backstage/plugin-events-node`. Inject it into your plugin or module with `eventsServiceRef`, in the same way as `signalsServiceRef` above:
+
+```ts
+import { eventsServiceRef } from '@backstage/plugin-events-node';
+
+// In the deps of registerInit:
+deps: {
+  events: eventsServiceRef,
+},
+```
+
+The payload must have the same shape as the one passed to `publish`:
 
 ```ts
 await events.publish({
