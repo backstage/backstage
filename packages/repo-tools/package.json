@@ -77,7 +77,6 @@
     "openapi-types": "^12.0.0",
     "p-limit": "^3.0.2",
     "semver": "^7.5.3",
-    "tar": "^8.0.2",
     "ts-morph": "^24.0.0",
     "yaml-diff-patch": "^2.0.0",
     "zod": "^3.25.76 || ^4.0.0"
