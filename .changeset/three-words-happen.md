@@ -8,4 +8,4 @@
 '@backstage/ui': patch
 ---
 
-Some packages falsely stated `glob` as a depenendency. These are removed. Where it was used, it has been replace with NodeJS File System glob matching
+Some packages falsely stated `glob` as a dependency. These are removed. Where it was used, it has been replace with NodeJS File System glob matching
