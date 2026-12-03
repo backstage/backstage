@@ -46,7 +46,7 @@ describe('createReporter', () => {
     reporter.onOutput('a', Buffer.from('one\ntw'));
     reporter.onOutput('a', Buffer.from('o\nthree'));
     reporter.onFinish('a', 'FAIL');
-    expect(strip()).toBe('[a] one\n[a] two\n[a] three\n[a] FAIL\n');
+    expect(strip()).toBe('[a] one\n[a] two\n[a] three\nFAIL a (1/1)\n');
   });
 
   it('redraws a live view in place on a terminal', () => {
@@ -90,11 +90,12 @@ describe('createReporter', () => {
     const line = setup({ verbose: false, isTTY: false });
     line.reporter.begin(['a', 'b']);
     line.reporter.onSkipped('a');
-    expect(line.strip()).toBe('SKIPPED a (unchanged) (1/2)\n');
+    expect(line.strip()).toBe('SKIPPED a (1/2)\n');
 
     const verbose = setup({ verbose: true, isTTY: false });
+    verbose.reporter.begin(['a']);
     verbose.reporter.onSkipped('a');
-    expect(verbose.strip()).toBe('[a] SKIPPED (unchanged)\n');
+    expect(verbose.strip()).toBe('SKIPPED a (1/1)\n');
 
     const live = setup({ verbose: false, isTTY: true });
     live.reporter.begin(['a', 'b']);
@@ -103,5 +104,20 @@ describe('createReporter', () => {
     expect(live.strip()).toContain(
       '0 passed · 1 skipped · 0 failed · 1 queued',
     );
+  });
+
+  it('clears the live block before printing the output of a failure', () => {
+    const { reporter, writes } = setup({ verbose: false, isTTY: true });
+    reporter.begin(['a']);
+    reporter.onStart('a');
+    reporter.onOutput('a', Buffer.from('boom\n'));
+    writes.length = 0;
+    reporter.onFinish('a', 'FAIL');
+    reporter.end();
+
+    const clear = writes.findIndex(t => t.endsWith('A\x1b[0J'));
+    const output = writes.findIndex(t => t.includes('last output'));
+    expect(clear).toBeGreaterThanOrEqual(0);
+    expect(clear).toBeLessThan(output);
   });
 });

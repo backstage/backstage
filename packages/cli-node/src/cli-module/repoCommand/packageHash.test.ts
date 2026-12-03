@@ -32,6 +32,7 @@ describe('createPackageHasher', () => {
     a: { 'src/index.ts': 'a1' },
     b: { 'src/index.ts': 'b1' },
     c: { 'src/index.ts': 'c1' },
+    shared: { 'root.json': 'root1' },
   };
   const nodes = new Map([
     ['a', node('a', ['b'])],
@@ -76,17 +77,23 @@ describe('createPackageHasher', () => {
     getDependencyTreeHash: (name: string) => `lock-${name}`,
   };
 
-  const hash = (name: string, args: string[] = [], target = 'test') =>
+  const hash = (
+    name: string,
+    args: string[] = [],
+    target = 'test',
+    env: Record<string, string> = {},
+  ) =>
     createPackageHasher({
       graph,
       lockfile,
+      sharedFiles: ['/repo/shared/root.json'],
       target: {
         name: target,
         packageCommand: ['package', 'test'],
         scriptName: 'test',
       },
       deps,
-    })({ pkg: nodes.get(name), scriptArgs: [] } as any, args);
+    })({ pkg: nodes.get(name), scriptArgs: [], scriptEnv: env } as any, args);
 
   it('changes with its own contents, transitive dependencies, args and target', async () => {
     const base = await hash('a');
@@ -94,6 +101,7 @@ describe('createPackageHasher', () => {
 
     expect(await hash('a', ['--x'])).not.toBe(base);
     expect(await hash('a', [], 'other')).not.toBe(base);
+    expect(await hash('a', [], 'test', { A: '1' })).not.toBe(base);
     // Only the package itself matters for a package without dependents
     const cBase = await hash('c');
 
@@ -102,6 +110,10 @@ describe('createPackageHasher', () => {
     expect(await hash('c')).not.toBe(cBase);
     files.c['src/index.ts'] = 'c1';
 
+    // Shared configuration affects every package
+    files.shared['root.json'] = 'root2';
+    expect(await hash('a')).not.toBe(base);
+    files.shared['root.json'] = 'root1';
     files.a['src/new.ts'] = 'uncommitted';
     expect(await hash('a')).not.toBe(base);
     expect(await hash('c')).toBe(cBase);

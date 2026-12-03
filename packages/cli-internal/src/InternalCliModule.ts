@@ -97,7 +97,8 @@ export const OpaqueCliModule = OpaqueType.create<{
     readonly version: 'v1';
     readonly packageName: string;
     readonly commands: Promise<ReadonlyArray<CliCommandRegistration>>;
-    readonly runTargets: Promise<
+    /** Missing in modules created before run targets were introduced */
+    readonly runTargets?: Promise<
       ReadonlyArray<{ name: string; options: CliRunTargetOptions }>
     >;
   };

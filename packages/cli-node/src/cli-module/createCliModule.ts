@@ -27,7 +27,6 @@ import {
   CliRunTargetOptions,
 } from './types';
 import { InputError } from '@backstage/errors';
-import { validateTargetFlags } from './repoCommand/parseRepoArgs';
 
 /**
  * Creates a new CLI plugin that provides commands to the Backstage CLI.
@@ -117,21 +116,6 @@ export function createCliModule(options: {
         }" must target a package command, got "${runTarget.packageCommand.join(
           ' ',
         )}"`,
-      );
-    }
-    validateTargetFlags(runTarget.flags, name, options.packageJson.name);
-    if (
-      runTarget.workerArgs &&
-      (!/^--[a-zA-Z][a-zA-Z0-9-]*$/.test(runTarget.workerArgs.flag) ||
-        typeof runTarget.workerArgs.args !== 'function')
-    ) {
-      throw new InputError(
-        `Run target "${name}" from "${options.packageJson.name}" declares invalid workerArgs, expected a "--flag" name and an args function`,
-      );
-    }
-    if (runTargets.some(target => target.name === name)) {
-      throw new InputError(
-        `Run target "${name}" is registered more than once by "${options.packageJson.name}"`,
       );
     }
     runTargets.push({ name, options: runTarget });

@@ -110,7 +110,7 @@ describe('runRepoCommand', () => {
     expect(runMock).not.toHaveBeenCalled();
   });
 
-  it('uses the command default for dependents unless overridden', async () => {
+  it('includes dependents by default unless overridden', async () => {
     jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue([
       pkg('a'),
       {
@@ -133,10 +133,7 @@ describe('runRepoCommand', () => {
     };
 
     expect(await count({}, [])).toBe(2);
-    expect(await count({ includeDependents: false }, [])).toBe(1);
-    expect(
-      await count({ includeDependents: false }, ['--include-dependents']),
-    ).toBe(2);
+    expect(await count({}, ['--include-dependents'])).toBe(2);
     expect(await count({}, ['--no-include-dependents'])).toBe(1);
   });
 
@@ -202,53 +199,26 @@ describe('runRepoCommand', () => {
     expect(output).toContain('boom failure');
   });
 
-  it('forwards declared flags to the package command', async () => {
-    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
-
-    await runRepoCommand(
+  it('passes the environment assignments of the package script to the command', async () => {
+    jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue([
       {
-        ...options,
-        flags: {
-          mode: { type: String },
-          maxWarnings: { type: Number },
-          fix: { type: Boolean },
-          tag: { type: [String] },
+        ...pkg('a'),
+        packageJson: {
+          ...pkg('a').packageJson,
+          scripts: {
+            test: 'NODE_OPTIONS=--experimental-vm-modules backstage-cli package test',
+          },
         },
       },
-      {
-        ...context,
-        args: [
-          'a',
-          '--no-include-dependents',
-          '--mode',
-          'production',
-          '--max-warnings',
-          '3',
-          '--fix',
-          '--tag',
-          'x',
-          '--tag',
-          'y',
-        ],
-      },
-      new RunInterrupt(jest.fn()),
-    );
+    ]);
+    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+
+    await runRepoCommand(options, context, new RunInterrupt(jest.fn()));
 
     expect(runMock).toHaveBeenCalledTimes(1);
-    expect(runMock.mock.calls[0][0].slice(2)).toEqual([
-      'package',
-      'test',
-      '--no-watch',
-      '--mode',
-      'production',
-      '--max-warnings',
-      '3',
-      '--fix',
-      '--tag',
-      'x',
-      '--tag',
-      'y',
-    ]);
+    expect(runMock.mock.calls[0][1].env).toEqual({
+      NODE_OPTIONS: '--experimental-vm-modules',
+    });
   });
 
   it('splits the CPU budget between packages and lets explicit flags win', async () => {
@@ -259,11 +229,7 @@ describe('runRepoCommand', () => {
     runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
     const withWorkers = {
       ...options,
-      flags: { maxWorkers: { type: Number } },
-      workerArgs: {
-        flag: '--maxWorkers',
-        args: (workers: number) => [`--maxWorkers=${workers}`],
-      },
+      workerArgs: (workers: number) => [`--maxWorkers=${workers}`],
     };
     const runArgs = () => runMock.mock.calls.map(c => c[0].slice(2));
 
@@ -302,23 +268,8 @@ describe('runRepoCommand', () => {
     );
     expect(runArgs()[0]).toContain('--maxWorkers=1');
 
-    // A flag that the user declared, or the package script sets, is kept
+    // A flag that the package script sets is kept
     jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
-    runMock.mockClear();
-    await runRepoCommand(
-      withWorkers,
-      { ...context, args: ['a', '--max-workers', '1'] },
-      new RunInterrupt(jest.fn()),
-    );
-    expect(runArgs()).toHaveLength(1);
-    expect(runArgs()[0]).toEqual([
-      'package',
-      'test',
-      '--no-watch',
-      '--max-workers',
-      '1',
-    ]);
-
     runMock.mockClear();
     jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue([
       {
@@ -345,26 +296,6 @@ describe('runRepoCommand', () => {
       '--no-watch',
     ]);
     expect(byDir['/repo/b']).toContain('--maxWorkers=8');
-  });
-
-  it('skips packages that are not enabled for the target', async () => {
-    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
-
-    await runRepoCommand(
-      {
-        ...options,
-        includePackage: targetPkg => targetPkg.packageJson.name !== 'b',
-      },
-      { ...context, args: ['--no-include-dependents'] },
-      new RunInterrupt(jest.fn()),
-    );
-
-    expect(runMock.mock.calls.map(c => c[1].cwd)).toEqual(['/repo/a']);
-    const output = jest
-      .mocked(process.stdout.write)
-      .mock.calls.map(c => String(c[0]))
-      .join('');
-    expect(output).toContain('SKIPPED b (not enabled)');
   });
 
   it('limits concurrency, hides logs by default and shows them with --verbose', async () => {
@@ -412,7 +343,7 @@ describe('runRepoCommand', () => {
     ).rejects.toThrow('Invalid --concurrency value');
   });
 
-  it('applies the target includeDependents default to named packages too', async () => {
+  it('includes dependents of named packages too', async () => {
     jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue([
       pkg('a'),
       {
@@ -497,7 +428,7 @@ describe('runRepoCommand', () => {
           .mock.calls.map(c => String(c[0]))
           .join('')
           .replace(ansi, ''),
-      ).toContain('SKIPPED a (unchanged)');
+      ).toContain('SKIPPED a');
 
       // A changed hash invalidates the entry
       versions.a = '2';

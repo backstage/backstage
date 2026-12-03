@@ -48,6 +48,7 @@ describe('matchPackages', () => {
       packageJson: { name },
     } as any,
     scriptArgs: [],
+    scriptEnv: {},
   }));
   const names = (values: string[]) => {
     const { matched, unmatched } = matchPackages({
@@ -102,19 +103,25 @@ describe('repo command helpers', () => {
         'package',
         'test',
       ]),
-    ).toEqual(['--a', 'b c']);
+    ).toEqual({ args: ['--a', 'b c'], env: {} });
     expect(
       parseScriptArgs('cross-env CI=true backstage-cli package test', [
         'package',
         'test',
       ]),
-    ).toEqual([]);
+    ).toEqual({ args: [], env: { CI: 'true' } });
+    expect(
+      parseScriptArgs(
+        'NODE_OPTIONS=--experimental-vm-modules backstage-cli package test',
+        ['package', 'test'],
+      )?.env,
+    ).toEqual({ NODE_OPTIONS: '--experimental-vm-modules' });
     expect(
       parseScriptArgs('yarn backstage-cli package test --coverage', [
         'package',
         'test',
       ]),
-    ).toEqual(['--coverage']);
+    ).toEqual({ args: ['--coverage'], env: {} });
     expect(parseScriptArgs('vitest', ['package', 'test'])).toBeUndefined();
     expect(
       parseScriptArgs('echo backstage-cli package test', ['package', 'test']),
@@ -162,7 +169,6 @@ describe('repo command helpers', () => {
       verbose: true,
       successCache: false,
       successCacheDir: undefined,
-      forwardArgs: [],
       packages: ['cli-node'],
     });
     expect(parseRepoArgs(['--since=x', 'src/'], 'repo test')).toMatchObject({
@@ -197,12 +203,12 @@ describe('repo command helpers', () => {
 
   it('maps files to the owning package by longest dir', () => {
     const selected = [
-      { pkg: pkg('a'), scriptArgs: [] },
+      { pkg: pkg('a'), scriptArgs: [], scriptEnv: {} },
       {
         pkg: { ...pkg('nested'), dir: '/repo/packages/a/nested' },
         scriptArgs: [],
       },
-      { pkg: pkg('ab'), scriptArgs: [] },
+      { pkg: pkg('ab'), scriptArgs: [], scriptEnv: {} },
     ];
     expect(
       mapFilesToPackages(

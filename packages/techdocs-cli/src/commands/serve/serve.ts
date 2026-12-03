@@ -195,11 +195,11 @@ export default async function serve(opts: OptionValues) {
     await docsChildProcess.waitForExit();
   } catch (error) {
     // The dev server was stopped with a signal, such as Ctrl+C or a CI
-    // teardown killing the process group, which is not a failure
-    if (error instanceof SignalError) {
-      return;
+    // teardown killing the process group, which is not a failure. The
+    // temporary config is still cleaned up below.
+    if (!(error instanceof SignalError)) {
+      throw error;
     }
-    throw error;
   }
 
   if (configIsTemporary) {

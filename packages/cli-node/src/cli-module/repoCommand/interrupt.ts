@@ -57,15 +57,15 @@ export class RunInterrupt {
   readonly #listeners = new Set<() => void>();
   readonly #exit: (code: number) => void;
   #signal?: keyof typeof SIGNAL_EXIT_CODES;
-  #failures = 0;
+  #failed = false;
 
   constructor(exit: (code: number) => void = code => process.exit(code)) {
     this.#exit = exit;
   }
 
-  /** Counts a failed package, used to exit with code 1 on interrupt */
-  trackFailure() {
-    this.#failures += 1;
+  /** Records that a package failed, so that an interrupt exits with code 1 */
+  markFailed() {
+    this.#failed = true;
   }
 
   /** True once an interrupt signal has been received */
@@ -127,7 +127,7 @@ export class RunInterrupt {
   #exitCode() {
     // A failed package anywhere in the session means the run failed, even
     // when the user interrupts the watch afterwards
-    return this.#failures > 0 ? 1 : SIGNAL_EXIT_CODES[this.#signal ?? 'SIGINT'];
+    return this.#failed ? 1 : SIGNAL_EXIT_CODES[this.#signal ?? 'SIGINT'];
   }
 
   #killAll() {

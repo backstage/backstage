@@ -30,8 +30,8 @@ export interface RunReporter {
   onStart(name: string): void;
   onOutput(name: string, data: Buffer): void;
   onFinish(name: string, status: PackageStatus): void;
-  /** Called instead of onStart and onFinish for a package that is skipped. The reason defaults to "unchanged". */
-  onSkipped(name: string, reason?: string): void;
+  /** Called instead of onStart and onFinish for a package that is skipped */
+  onSkipped(name: string): void;
   /** Prints a message that must always be visible */
   message(text: string): void;
   /** Called when the run is interrupted, shows running packages as interrupted */
@@ -135,7 +135,7 @@ abstract class BaseReporter implements RunReporter {
 
   abstract onFinish(name: string, status: PackageStatus): void;
 
-  abstract onSkipped(name: string, reason?: string): void;
+  abstract onSkipped(name: string): void;
 
   message(text: string): void {
     this.write(`${text}\n`);
@@ -151,15 +151,32 @@ abstract class BaseReporter implements RunReporter {
 }
 
 /**
- * Streams the output of each package as it arrives, with a name prefix on
- * every line.
+ * Used when not on a terminal. Prints one line for each finished package, and
+ * with `verbose` also streams the output of each package as it arrives, with
+ * a name prefix on every line.
  */
-class VerboseReporter extends BaseReporter {
+class PlainReporter extends BaseReporter {
   readonly #partial = new Map<string, string>();
+  #total = 0;
+  #done = 0;
 
-  begin() {}
+  constructor(
+    write: (text: string) => void,
+    private readonly verbose: boolean,
+  ) {
+    super(write);
+  }
+
+  begin(names: string[]): void {
+    this.#total = names.length;
+    this.#done = 0;
+  }
 
   override onOutput(name: string, data: Buffer): void {
+    if (!this.verbose) {
+      super.onOutput(name, data);
+      return;
+    }
     const text = (this.#partial.get(name) ?? '') + data.toString();
     const lines = text.split(/\r?\n/);
     this.#partial.set(name, lines.pop() ?? '');
@@ -170,44 +187,22 @@ class VerboseReporter extends BaseReporter {
 
   onFinish(name: string, status: PackageStatus): void {
     this.running.delete(name);
+    this.#done += 1;
     const rest = this.#partial.get(name);
     this.#partial.delete(name);
     if (rest) {
       this.write(`[${name}] ${rest}\n`);
     }
-    this.write(`[${name}] ${statusLabel(status)}\n`);
-  }
-
-  onSkipped(name: string, reason = 'unchanged'): void {
-    this.write(`[${name}] ${statusLabel('SKIPPED')} (${reason})\n`);
-  }
-}
-
-/** Prints one line for each finished package, used when not on a terminal. */
-class LineReporter extends BaseReporter {
-  #total = 0;
-  #done = 0;
-
-  begin(names: string[]): void {
-    this.#total = names.length;
-    this.#done = 0;
-  }
-
-  onFinish(name: string, status: PackageStatus): void {
-    this.running.delete(name);
-    this.#done += 1;
     this.finishTail(name, status);
     this.write(
       `${statusLabel(status)} ${name} (${this.#done}/${this.#total})\n`,
     );
   }
 
-  onSkipped(name: string, reason = 'unchanged'): void {
+  onSkipped(name: string): void {
     this.#done += 1;
     this.write(
-      `${statusLabel('SKIPPED')} ${name} (${reason}) (${this.#done}/${
-        this.#total
-      })\n`,
+      `${statusLabel('SKIPPED')} ${name} (${this.#done}/${this.#total})\n`,
     );
   }
 }
@@ -253,9 +248,6 @@ class LiveReporter extends BaseReporter {
     this.#draw();
   }
 
-  // The reason is not shown on the terminal view, skipped packages are
-  // counted together and listed by the other reporters
-
   onFinish(name: string, status: PackageStatus): void {
     this.running.delete(name);
     if (status === 'PASS') {
@@ -268,6 +260,9 @@ class LiveReporter extends BaseReporter {
     } else {
       this.#interrupted += 1;
     }
+    // The live block is cleared first, so that the output of the failure is
+    // written where the block was and the block is not cleared from below it
+    this.#clear();
     this.finishTail(name, status);
     this.#print(`${statusLabel(status)} ${name}\n`);
   }
@@ -342,10 +337,7 @@ export function createReporter(options: {
   isTTY: boolean;
   write: (text: string) => void;
 }): RunReporter {
-  if (options.verbose) {
-    return new VerboseReporter(options.write);
-  }
-  return options.isTTY
+  return options.isTTY && !options.verbose
     ? new LiveReporter(options.write)
-    : new LineReporter(options.write);
+    : new PlainReporter(options.write, options.verbose);
 }

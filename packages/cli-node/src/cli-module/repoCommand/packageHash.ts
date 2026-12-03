@@ -54,6 +54,8 @@ const defaultDeps: PackageHasherDeps = {
 export function createPackageHasher(options: {
   graph: PackageGraph;
   lockfile: Lockfile;
+  /** Files outside of the packages that affect all of them, for example the root package.json */
+  sharedFiles?: string[];
   /** Identifies what is being run, which is part of every hash */
   target: {
     name: string;
@@ -64,6 +66,7 @@ export function createPackageHasher(options: {
 }) {
   const { graph, lockfile, target } = options;
   const deps = options.deps ?? defaultDeps;
+  const sharedFiles = options.sharedFiles ?? [];
   const dirHashes = new Map<string, Promise<string>>();
 
   const hashDir = (dir: string) => {
@@ -96,6 +99,22 @@ export function createPackageHasher(options: {
     return result;
   };
 
+  const hashSharedFiles = async () => {
+    const hash = crypto.createHash('sha1');
+    for (const file of sharedFiles) {
+      try {
+        hash.update(`${file}\0`);
+        hash.update(await deps.readFile(file));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+          throw error;
+        }
+      }
+    }
+    return hash.digest('hex');
+  };
+  let sharedHash: Promise<string> | undefined;
+
   return async (item: SelectedPackage, packageArgs: string[]) => {
     const name = item.pkg.packageJson.name;
     const hash = crypto.createHash('sha1');
@@ -107,6 +126,8 @@ export function createPackageHasher(options: {
         target.packageCommand.join(' '),
         target.scriptName,
         JSON.stringify([...item.scriptArgs, ...packageArgs]),
+        JSON.stringify(item.scriptEnv),
+        await (sharedHash ??= hashSharedFiles()),
         lockfile.getDependencyTreeHash(name),
         await hashDir(item.pkg.dir),
       ].join('\0'),

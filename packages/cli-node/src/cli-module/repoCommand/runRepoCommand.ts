@@ -67,6 +67,8 @@ async function isGitIgnored(file: string): Promise<boolean> {
 function createWatchSession(options: {
   /** All packages, used to map changed files to their owning package */
   packages: Array<{ pkg: BackstagePackage }>;
+  /** Files that affect every package, a change re-runs the whole selection */
+  sharedFiles: string[];
   selected: SelectedPackage[];
   graph: PackageGraph;
   target: RunRepoOptions;
@@ -76,6 +78,7 @@ function createWatchSession(options: {
 }) {
   const {
     packages,
+    sharedFiles,
     selected,
     graph,
     target,
@@ -118,7 +121,7 @@ function createWatchSession(options: {
         });
         const failed = await runPackages(toRun, target, settings, interrupt);
         if (failed.length > 0) {
-          interrupt.trackFailure();
+          interrupt.markFailed();
           reportFailures(failed);
         }
       }
@@ -132,7 +135,7 @@ function createWatchSession(options: {
 
   const matchers = buildPackageMatchers(packages);
   const watcher = chokidar.watch(
-    packages.map(({ pkg }) => pkg.dir),
+    [...packages.map(({ pkg }) => pkg.dir), ...sharedFiles],
     {
       ignored: IGNORED_WATCH_PATHS,
       ignoreInitial: true,
@@ -143,6 +146,11 @@ function createWatchSession(options: {
     watcher.once('error', reject);
   });
   watcher.on('all', (_event, file) => {
+    if (sharedFiles.includes(file)) {
+      selected.forEach(({ pkg }) => pending.add(pkg.packageJson.name));
+      scheduleFlush();
+      return;
+    }
     const owner = matchers.find(
       ({ dir }) => file === dir || file.startsWith(dir + path.sep),
     );
@@ -183,16 +191,13 @@ function createWatchSession(options: {
 interface RunSettings {
   concurrency: number;
   verbose: boolean;
-  /** Values of the flags the target declared, to forward to the package command */
-  forwardArgs?: string[];
   /** The number of workers that each package command may use */
   workers: number;
-  /** Names of packages skipped by the target's includePackage gate, with the reason */
-  preSkipped?: string[];
   successCache?: {
     cache: SuccessCache;
-    lockfile: Lockfile;
     graph: PackageGraph;
+    /** Files that affect every package, such as the root package.json */
+    sharedFiles: string[];
     targetName: string;
   };
 }
@@ -204,23 +209,25 @@ function normalizeFlag(flag: string) {
 
 /**
  * The arguments that give a package its share of the CPU budget, unless the
- * flag has been set by the target, the package script or the user.
+ * package script already sets the same flag.
  */
 function workerArgs(
   options: CliRunTargetOptions,
   item: SelectedPackage,
   settings: RunSettings,
 ): string[] {
-  const { workerArgs: spec } = options;
-  if (!spec) {
-    return [];
-  }
-  const alreadySet = [
-    ...item.scriptArgs,
-    ...(options.packageArgs ?? []),
-    ...(settings.forwardArgs ?? []),
-  ].some(arg => normalizeFlag(arg.split('=')[0]) === normalizeFlag(spec.flag));
-  return alreadySet ? [] : spec.args(settings.workers);
+  const args = options.workerArgs?.(settings.workers) ?? [];
+  const flag = args[0]?.split('=')[0];
+  const alreadySet =
+    flag !== undefined &&
+    item.scriptArgs.some(
+      arg => normalizeFlag(arg.split('=')[0]) === normalizeFlag(flag),
+    );
+  return alreadySet ? [] : args;
+}
+
+function getScriptName(options: CliRunTargetOptions) {
+  return options.packageCommand[options.packageCommand.length - 1];
 }
 
 async function runPackages(
@@ -242,23 +249,17 @@ async function runPackages(
   const hashPackage = cacheSettings
     ? createPackageHasher({
         graph: cacheSettings.graph,
-        lockfile: cacheSettings.lockfile,
+        // Loaded for each run, so that a watch run sees lockfile changes
+        lockfile: await Lockfile.load(targetPaths.resolveRoot('yarn.lock')),
+        sharedFiles: cacheSettings.sharedFiles,
         target: {
           name: cacheSettings.targetName,
           packageCommand: options.packageCommand,
-          scriptName:
-            options.scriptName ??
-            options.packageCommand[options.packageCommand.length - 1],
+          scriptName: getScriptName(options),
         },
       })
     : undefined;
-  reporter.begin([
-    ...(settings.preSkipped ?? []),
-    ...selected.map(item => item.pkg.packageJson.name),
-  ]);
-  for (const name of settings.preSkipped ?? []) {
-    reporter.onSkipped(name, 'not enabled');
-  }
+  reporter.begin(selected.map(item => item.pkg.packageJson.name));
   const stopListening = interrupt.onInterrupt(() => reporter.interrupt());
 
   const runOne = async (item: SelectedPackage) => {
@@ -285,11 +286,11 @@ async function runPackages(
           ...options.packageCommand,
           ...item.scriptArgs,
           ...(options.packageArgs ?? []),
-          ...(settings.forwardArgs ?? []),
           ...workerArgs(options, item, settings),
         ],
         {
           cwd: item.pkg.dir,
+          env: item.scriptEnv,
           onStdout: push,
           onStderr: push,
           // Gives each package its own process group, so that it and any
@@ -399,17 +400,15 @@ async function runRepoCommandInternal(
   context: CliCommandContext,
   interrupt: RunInterrupt,
 ): Promise<void> {
-  const flags = parseRepoArgs(context.args, context.info.usage, options.flags);
+  const flags = parseRepoArgs(context.args, context.info.usage);
   if (!Number.isInteger(flags.concurrency) || flags.concurrency < 1) {
     throw new InputError(
       `Invalid --concurrency value, expected a positive integer but got ${flags.concurrency}`,
     );
   }
-  const includeDependents =
-    flags.includeDependents ?? options.includeDependents ?? true;
-  const scriptName =
-    options.scriptName ??
-    options.packageCommand[options.packageCommand.length - 1];
+  // A change in a package can break the packages that depend on it
+  const includeDependents = flags.includeDependents ?? true;
+  const scriptName = getScriptName(options);
 
   const packages = await PackageGraph.listTargetPackages();
   const graph = PackageGraph.fromPackages(packages);
@@ -457,30 +456,7 @@ async function runRepoCommandInternal(
     }
   }
 
-  // The gate applies after all selection refinements, so that a package
-  // that is filtered out is reported as skipped, not as unmatched
-  let preSkipped: string[] | undefined;
-  if (options.includePackage) {
-    const included: SelectedPackage[] = [];
-    const skipped: string[] = [];
-    for (const item of selected) {
-      if (options.includePackage(item.pkg)) {
-        included.push(item);
-      } else {
-        skipped.push(item.pkg.packageJson.name);
-      }
-    }
-    selected = included;
-    preSkipped = skipped;
-  }
-
   if (selected.length === 0) {
-    if (preSkipped?.length) {
-      process.stdout.write(
-        `No packages are enabled for "${scriptName}" (${preSkipped.length} skipped by the target's includePackage gate)\n`,
-      );
-      return;
-    }
     process.stdout.write(
       `No packages have a "${scriptName}" script that runs "backstage-cli ${options.packageCommand.join(
         ' ',
@@ -491,20 +467,22 @@ async function runRepoCommandInternal(
 
   // Packages run side by side, so each one only gets its share of the CPUs
   const effectiveConcurrency = Math.min(flags.concurrency, selected.length);
+  // Shared configuration, such as the Jest options in the root package.json,
+  // affects every package. It is part of the cache keys, and a change to it
+  // or to the lockfile re-runs every package in watch mode.
+  const rootPackageJson = targetPaths.resolveRoot('package.json');
   const settings: RunSettings = {
     concurrency: flags.concurrency,
     workers: Math.max(1, Math.floor(os.cpus().length / effectiveConcurrency)),
     verbose: flags.verbose,
-    forwardArgs: flags.forwardArgs,
-    preSkipped,
     successCache: flags.successCache
       ? {
           cache: SuccessCache.create({
             name: `run-${options.name}`,
             basePath: flags.successCacheDir,
           }),
-          lockfile: await Lockfile.load(targetPaths.resolveRoot('yarn.lock')),
           graph,
+          sharedFiles: [rootPackageJson],
           targetName: options.name,
         }
       : undefined,
@@ -514,6 +492,7 @@ async function runRepoCommandInternal(
   const watch = flags.watch
     ? createWatchSession({
         packages: packages.map(pkg => ({ pkg })),
+        sharedFiles: [rootPackageJson, targetPaths.resolveRoot('yarn.lock')],
         selected,
         graph,
         target: options,
@@ -526,7 +505,7 @@ async function runRepoCommandInternal(
   await watch?.ready;
   const failed = await runPackages(selected, options, settings, interrupt);
   if (failed.length > 0) {
-    interrupt.trackFailure();
+    interrupt.markFailed();
     reportFailures(failed);
   }
 

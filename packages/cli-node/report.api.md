@@ -144,33 +144,11 @@ export interface CliPackageContext {
 }
 
 // @public
-export interface CliRunTargetFlag {
-  description?: string;
-  type:
-    | StringConstructor
-    | NumberConstructor
-    | BooleanConstructor
-    | Array<StringConstructor | NumberConstructor>;
-}
-
-// @public
 export interface CliRunTargetOptions {
   description: string;
-  flags?: Record<string, CliRunTargetFlag>;
-  includeDependents?: boolean;
-  includePackage?: (pkg: {
-    dir: string;
-    packageJson: {
-      name: string;
-    };
-  }) => boolean;
   packageArgs?: string[];
   packageCommand: string[];
-  scriptName?: string;
-  workerArgs?: {
-    flag: string;
-    args: (workers: number) => string[];
-  };
+  workerArgs?: (workers: number) => string[];
 }
 
 // @public

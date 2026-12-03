@@ -30,11 +30,7 @@ export default createCliModule({
       description: 'Run the tests of each package',
       packageCommand: ['package', 'test'],
       packageArgs: ['--no-watch'],
-      workerArgs: {
-        flag: '--maxWorkers',
-        args: workers => [`--maxWorkers=${workers}`],
-      },
-      includeDependents: true,
+      workerArgs: workers => [`--maxWorkers=${workers}`],
     });
 
     reg.addCommand({

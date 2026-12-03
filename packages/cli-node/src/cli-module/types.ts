@@ -137,43 +137,18 @@ export interface CliPackageCommand extends Omit<CliCommand, 'path'> {
   if?: (context: CliPackageContext) => boolean | Promise<boolean>;
 }
 
-/**
- * A flag that a run target declares and forwards to the package command.
- *
- * The flag is accepted by `repo run <name>` and the value is passed on to
- * the package command, after the command's own arguments. This makes it
- * possible to expose ad-hoc options, such as a build mode or a test filter,
- * without putting them in each package's script.
- *
- * The flag is named after its key on the command line, in kebab-case, so the
- * key `maxWarnings` is accepted as `--max-warnings`. Array flags can be
- * repeated.
- *
- * @public
- */
-export interface CliRunTargetFlag {
-  /**
-   * The value type of the flag, either `String`, `Number`, `Boolean`, or an
-   * array of `String` or `Number` for a flag that can be repeated.
-   */
-  type:
-    | StringConstructor
-    | NumberConstructor
-    | BooleanConstructor
-    | Array<StringConstructor | NumberConstructor>;
-  /**
-   * A short description of the flag, shown in the help output of the target.
-   */
-  description?: string;
-}
-
-/**
  * Options for registering a run target with `addRunTarget`.
  *
  * A run target is invoked as `backstage-cli repo run <name>`. It runs the
  * given `package` command once per package in the workspace, in a separate
  * process, and supports the `--since`, `--include-dependents` and `--watch`
  * flags.
+ *
+ * A package opts in to a target through the `package.json` script named
+ * after the last segment of `packageCommand`, for example `test` for
+ * `['package', 'test']`. The script must start with
+ * `backstage-cli <packageCommand>`, and any further arguments and environment
+ * variable assignments in the script are passed on to the package command.
  *
  * @public
  */
@@ -189,67 +164,25 @@ export interface CliRunTargetOptions {
    */
   packageCommand: string[];
   /**
-   * The `package.json` script that opts a package in to the run target. A
-   * package is included if this script starts with
-   * `backstage-cli <packageCommand>`, and any further arguments in the script
-   * are passed on to the package command.
-   *
-   * Defaults to the last segment of `packageCommand`.
-   */
-  scriptName?: string;
-  /**
    * Arguments that are always passed to the package command, for example
    * `['--no-watch']`.
    */
   packageArgs?: string[];
-  /**
-   * Flags that the target declares and forwards to the package command, for
-   * example `{ mode: { type: String } }` to accept `repo run <name> --mode`.
-   * The value passed to the flag is forwarded to every package command. The
-   * forwarded values are appended after `packageArgs`.
-   */
-  flags?: Record<string, CliRunTargetFlag>;
   /**
    * Splits the CPU budget between packages and the workers that each package
    * command may start, such as the Jest workers of a test run.
    *
    * `repo run` runs several packages at once, and a command that sizes its own
    * worker pool by the CPU count would oversubscribe the machine. For each
-   * package, `args` is called with the number of workers that the package may
+   * package, this is called with the number of workers that the package may
    * use, which is the CPU count divided by the number of packages running at
    * the same time, and never less than 1. The returned arguments are appended
-   * to the package command.
+   * to the package command, for example `--maxWorkers=4` for 4 workers.
    *
-   * Nothing is appended for a package where `flag` is already passed, either
-   * in `packageArgs`, in the package script, or as a declared flag, so that an
-   * explicit choice always wins.
+   * Nothing is appended for a package whose script already passes the same
+   * flag, so that an explicit choice always wins.
    */
-  workerArgs?: {
-    /** The flag that sets the worker count, for example `--maxWorkers` */
-    flag: string;
-    /** Returns the arguments to pass for the given worker budget */
-    args: (workers: number) => string[];
-  };
-  /**
-   * An optional gate that decides whether the target applies to a package.
-   * Packages for which this returns `false` are skipped. This makes it
-   * possible to run a command only in packages that are configured for it,
-   * for example packages that have a build tool's configuration file.
-   */
-  includePackage?: (pkg: {
-    dir: string;
-    packageJson: { name: string };
-  }) => boolean;
-  /**
-   * Whether `--since` also includes the local dependents of changed packages.
-   * Users can override this with `--include-dependents` or
-   * `--no-include-dependents`, and it also applies to `--watch` re-runs.
-   *
-   * Defaults to `true`, because a change in a package can break the packages
-   * that depend on it, so selecting only the changed packages would silently
-   * miss regressions. Set to `false` for commands where that is not the case.
-   */
-  includeDependents?: boolean;
+  workerArgs?: (workers: number) => string[];
 }
 
 /**

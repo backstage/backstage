@@ -32,13 +32,13 @@ export function selectPackages(options: {
 }): SelectedPackage[] {
   const result = new Array<SelectedPackage>();
   for (const pkg of options.packages) {
-    const scriptArgs = parseScriptArgs(
+    const script = parseScriptArgs(
       pkg.packageJson.scripts?.[options.scriptName],
       options.packageCommand,
       pkg.packageJson.name,
     );
-    if (scriptArgs) {
-      result.push({ pkg, scriptArgs });
+    if (script) {
+      result.push({ pkg, scriptArgs: script.args, scriptEnv: script.env });
     }
   }
   return result;

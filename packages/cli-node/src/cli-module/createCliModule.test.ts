@@ -71,20 +71,12 @@ describe('createCliModule', () => {
   });
 
   it('validates and collects run targets', async () => {
-    const register = (
-      name: string,
-      packageCommand: string[],
-      twice: boolean = false,
-    ) =>
+    const register = (name: string, packageCommand: string[]) =>
       OpaqueCliModule.toInternal(
         createCliModule({
           packageJson: { name: '@example/repo' },
-          init: async reg => {
-            reg.addRunTarget(name, { description: 'Test', packageCommand });
-            if (twice) {
-              reg.addRunTarget(name, { description: 'Test', packageCommand });
-            }
-          },
+          init: async reg =>
+            reg.addRunTarget(name, { description: 'Test', packageCommand }),
         }),
       ).runTargets;
 
@@ -103,59 +95,5 @@ describe('createCliModule', () => {
     await expect(register('a b', ['package', 'test'])).rejects.toThrow(
       'without whitespace',
     );
-    await expect(register('test', ['package', 'test'], true)).rejects.toThrow(
-      'Run target "test" is registered more than once by "@example/repo"',
-    );
-  });
-
-  it('validates the flags of a run target', async () => {
-    const register = (flags: unknown) =>
-      OpaqueCliModule.toInternal(
-        createCliModule({
-          packageJson: { name: '@example/repo' },
-          init: async reg =>
-            reg.addRunTarget('test', {
-              description: 'Test',
-              packageCommand: ['package', 'test'],
-              flags: flags as never,
-            }),
-        }),
-      ).runTargets;
-
-    await expect(register({ since: { type: String } })).rejects.toThrow(
-      'reserved flag "--since"',
-    );
-    await expect(register({ mode: { type: 'string' } })).rejects.toThrow(
-      'unsupported type',
-    );
-    await expect(
-      register({ 'max-warnings': { type: Number } }),
-    ).rejects.toThrow('camelCase identifiers');
-  });
-
-  it('validates the worker budget of a run target', async () => {
-    const register = (workerArgs: unknown) =>
-      OpaqueCliModule.toInternal(
-        createCliModule({
-          packageJson: { name: '@example/repo' },
-          init: async reg =>
-            reg.addRunTarget('test', {
-              description: 'Test',
-              packageCommand: ['package', 'test'],
-              workerArgs: workerArgs as never,
-            }),
-        }),
-      ).runTargets;
-
-    const args = (n: number) => [`--maxWorkers=${n}`];
-    await expect(
-      register({ flag: '--maxWorkers', args }),
-    ).resolves.toHaveLength(1);
-    await expect(register({ flag: 'maxWorkers', args })).rejects.toThrow(
-      'declares invalid workerArgs',
-    );
-    await expect(
-      register({ flag: '--maxWorkers', args: '--maxWorkers=1' }),
-    ).rejects.toThrow('declares invalid workerArgs');
   });
 });

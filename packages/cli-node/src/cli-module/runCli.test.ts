@@ -728,35 +728,25 @@ describe('runCli', () => {
 
     process.argv = ['node', 'cli', 'repo', 'run', '--help'];
     await runCli({
-      modules: [module('@example/one'), module('@example/two')],
+      modules: [
+        module('@example/one'),
+        createCliModule({
+          packageJson: { name: '@example/two' },
+          init: async reg => reg.addRunTarget('lint', target),
+        }),
+      ],
       name: 'example-cli',
     });
     expect(writes.join('')).toContain('test  Run tests');
 
     await expect(
       runCli({
-        modules: [
-          module('@example/one'),
-          module('@example/two', { ...target, packageArgs: ['--x'] }),
-        ],
+        modules: [module('@example/one'), module('@example/two')],
         name: 'example-cli',
       }),
     ).rejects.toThrow(
-      'Conflicting run target "test" registered by "@example/one" and "@example/two"',
+      'Run target "test" is registered by both "@example/one" and "@example/two"',
     );
-
-    await expect(
-      runCli({
-        modules: [
-          module('@example/one', {
-            ...target,
-            workerArgs: { flag: '--maxWorkers', args: () => [] },
-          }),
-          module('@example/two'),
-        ],
-        name: 'example-cli',
-      }),
-    ).rejects.toThrow('Conflicting run target "test"');
 
     writes.length = 0;
     process.argv = ['node', 'cli', 'repo'];

@@ -14,30 +14,13 @@
  * limitations under the License.
  */
 
-import { isDeepStrictEqual } from 'node:util';
 import { InputError } from '@backstage/errors';
-import type { CliCommand, CliRunTargetOptions } from '../types';
+import type { CliCommand } from '../types';
 import type { RegisteredRunTarget } from './types';
 
 /**
- * Reduces target options to what identifies the behavior, so that modules
- * can register the same target with only cosmetic differences, such as a
- * different description, without raising a conflict.
- */
-function canonicalOptions(options: CliRunTargetOptions) {
-  const canonical: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(options)) {
-    if (key === 'description' || value === undefined) {
-      continue;
-    }
-    canonical[key] = value;
-  }
-  return canonical;
-}
-
-/**
- * Merges the run targets of all modules. A target name may be registered by
- * several modules only if the options are identical.
+ * Merges the run targets of all modules. A target name may only be
+ * registered once.
  *
  * @internal
  */
@@ -47,18 +30,12 @@ export function mergeRunTargets(
   const merged = new Map<string, RegisteredRunTarget>();
   for (const target of targets) {
     const existing = merged.get(target.name);
-    if (!existing) {
-      merged.set(target.name, target);
-    } else if (
-      !isDeepStrictEqual(
-        canonicalOptions(existing.options),
-        canonicalOptions(target.options),
-      )
-    ) {
+    if (existing) {
       throw new InputError(
-        `Conflicting run target "${target.name}" registered by "${existing.moduleName}" and "${target.moduleName}" with different options`,
+        `Run target "${target.name}" is registered by both "${existing.moduleName}" and "${target.moduleName}"`,
       );
     }
+    merged.set(target.name, target);
   }
   return merged;
 }
@@ -70,15 +47,6 @@ function formatTargets(targets: Map<string, RegisteredRunTarget>): string[] {
     .map(
       ({ name, options }) => `  ${name.padEnd(width)}  ${options.description}`,
     );
-}
-
-async function loadRunner() {
-  const mod = await import('./runRepoCommand');
-  // Native dynamic imports of CommonJS only expose the exports object
-  // as the default export, same as for command loaders in runCli.
-  return typeof mod.runRepoCommand === 'function'
-    ? mod.runRepoCommand
-    : (mod as unknown as { default: typeof mod }).default.runRepoCommand;
 }
 
 /**
@@ -121,8 +89,8 @@ export function createRunCommand(
             .join(', ')}`,
         );
       }
-      const run = await loadRunner();
-      await run(
+      const { runRepoCommand } = await import('./runRepoCommand');
+      await runRepoCommand(
         { ...target.options, name },
         {
           args,

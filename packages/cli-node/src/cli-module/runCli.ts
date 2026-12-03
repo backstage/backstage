@@ -427,7 +427,7 @@ export async function runCli(options: {
     for (const {
       name: targetName,
       options: targetOptions,
-    } of await internal.runTargets) {
+    } of (await internal.runTargets) ?? []) {
       runTargetModule ??= module;
       runTargets.push({
         name: targetName,

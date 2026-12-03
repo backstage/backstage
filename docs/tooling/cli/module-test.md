@@ -64,8 +64,8 @@ Options:
 Run the tests of each package in the repository. The
 command runs `package test` in a separate process for each package, and is a
 target of `repo run`. Only packages that have `backstage-cli package test` in
-their `test` script are included, and any further arguments in that script are
-passed on.
+their `test` script are included, and any further arguments and environment
+variable assignments in that script are passed on.
 
 By default, half as many packages as there are CPU cores run at the same time. You can
 change this with `--concurrency` or the `BACKSTAGE_CLI_CONCURRENCY` environment
@@ -102,17 +102,17 @@ With `--success-cache`, a package that passed before and has not changed since
 is skipped and reported as `SKIPPED`, with a count in the summary. A package
 counts as changed if its files, including files that have been deleted, the
 files of any of its local dependencies, its dependencies in `yarn.lock`, the
-arguments, or the Node.js version changed. The files include uncommitted
+arguments, the root `package.json`, or the Node.js version changed. The files include uncommitted
 changes and files that are not ignored by Git. Only packages that passed are
 recorded, and each pass is recorded as soon as the package finishes, so an
 interrupted run keeps its progress. By default the cache is stored in
 `node_modules/.cache/backstage-cli`, and `--success-cache-dir <path>` changes
-that location. The cache also applies to the re-runs in `--watch` mode.
+that location. The cache also applies to the re-runs in `--watch` mode, which
+also re-runs every package when the root `package.json` or `yarn.lock` changes.
 
-Arguments are not passed on to the package command, unless the target declares
-them. Each package runs with the extra arguments from its own `test` script,
-the arguments that the target defines, and the values of any flags the target
-declared. An unknown option, or a `--` argument, is an error. Tests run once by
+Arguments are not passed on to the package command. Each package runs with the
+extra arguments from its own `test` script and the arguments that the target
+defines. An unknown option, or a `--` argument, is an error. Tests run once by
 default, use `--watch` to keep running.
 
 ```text

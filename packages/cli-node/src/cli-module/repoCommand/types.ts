@@ -28,8 +28,6 @@ export interface RepoCommandFlags {
   verbose: boolean;
   successCache: boolean;
   successCacheDir?: string;
-  /** Values of the flags the target declared, formatted to forward to the package command */
-  forwardArgs: string[];
 }
 
 /** @internal */
@@ -37,6 +35,8 @@ export interface SelectedPackage {
   pkg: BackstagePackage;
   /** Extra arguments taken from the package script */
   scriptArgs: string[];
+  /** Environment variable assignments taken from the package script */
+  scriptEnv: Record<string, string>;
 }
 
 /** @internal */

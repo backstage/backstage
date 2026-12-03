@@ -29,10 +29,9 @@ const options = {
 };
 
 describe('mergeRunTargets', () => {
-  it('allows identical duplicates and rejects conflicting ones', () => {
+  it('rejects a target name that is registered more than once', () => {
     const merged = mergeRunTargets([
       { name: 'test', options, moduleName: '@a/one' },
-      { name: 'test', options: { ...options }, moduleName: '@a/two' },
       { name: 'lint', options, moduleName: '@a/two' },
     ]);
     expect(Array.from(merged.keys())).toEqual(['test', 'lint']);
@@ -40,31 +39,9 @@ describe('mergeRunTargets', () => {
     expect(() =>
       mergeRunTargets([
         { name: 'test', options, moduleName: '@a/one' },
-        {
-          name: 'test',
-          options: { ...options, includeDependents: false },
-          moduleName: '@a/two',
-        },
+        { name: 'test', options, moduleName: '@a/two' },
       ]),
-    ).toThrow(
-      'Conflicting run target "test" registered by "@a/one" and "@a/two" with different options',
-    );
-  });
-
-  it('ignores cosmetic differences when detecting conflicts', () => {
-    const merged = mergeRunTargets([
-      { name: 'test', options, moduleName: '@a/one' },
-      {
-        name: 'test',
-        options: {
-          ...options,
-          description: 'A differently worded description',
-          scriptName: undefined,
-        },
-        moduleName: '@a/two',
-      },
-    ]);
-    expect(Array.from(merged.keys())).toEqual(['test']);
+    ).toThrow('Run target "test" is registered by both "@a/one" and "@a/two"');
   });
 });
 
