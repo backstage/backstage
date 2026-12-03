@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import reportKnip from '@backstage/cli-module-report-knip';
 import type { CliModule } from '@backstage/cli-node';
 
 /**
@@ -21,4 +22,4 @@ import type { CliModule } from '@backstage/cli-node';
  *
  * @public
  */
-export default [] as CliModule[];
+export default [reportKnip] as CliModule[];

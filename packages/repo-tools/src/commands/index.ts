@@ -268,14 +268,6 @@ export function registerCommands(program: Command) {
     .action(lazy(() => import('./generate-patch/generate-patch'), 'default'));
 
   program
-    .command('knip-reports [paths...]')
-    .option('--ci', 'CI run checks that there is no changes on knip reports')
-    .description('Generate a knip report for selected packages')
-    .action(
-      lazy(() => import('./knip-reports/knip-reports'), 'buildKnipReports'),
-    );
-
-  program
     .command('package-docs [paths...]', { hidden: true })
     .description('EXPERIMENTAL: Generate package documentation')
     .action(lazy(() => import('./package-docs/command'), 'default'));

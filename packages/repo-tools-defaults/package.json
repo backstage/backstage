@@ -30,6 +30,7 @@
     "postpack": "backstage-cli package postpack"
   },
   "dependencies": {
+    "@backstage/cli-module-report-knip": "workspace:^",
     "@backstage/cli-node": "workspace:^"
   },
   "devDependencies": {
