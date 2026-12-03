@@ -25,6 +25,7 @@ import {
   JWTVerifyOptions,
 } from 'jose';
 import { JwksClient } from '../JwksClient';
+import { getTokenVerificationErrorLogMetadata } from '../helpers';
 
 /**
  * An identity client to interact with auth-backend and authenticate Backstage
@@ -63,8 +64,11 @@ export class UserTokenHandler {
       token,
       this.jwksClient.getKey,
       verifyOpts,
-    ).catch(e => {
-      this.logger.warn('Failed to verify incoming user token', e);
+    ).catch(error => {
+      this.logger.warn(
+        'Failed to verify incoming user token',
+        getTokenVerificationErrorLogMetadata(error),
+      );
       throw new AuthenticationError('Failed user token verification');
     });
 

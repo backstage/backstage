@@ -76,6 +76,10 @@ describe('UserTokenHandler', () => {
 
   registerMswTestHooks(server);
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   beforeEach(() => {
     jest.useRealTimers();
     jest.resetAllMocks();
@@ -139,7 +143,123 @@ describe('UserTokenHandler', () => {
           }),
         ),
       ).rejects.toThrow('Failed user token verification');
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Failed to verify incoming user token',
+        { code: 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED' },
+      );
     });
+
+    it.each([
+      { metadata: { code: 'ERR_JWT_EXPIRED' }, exp: 1712075314 },
+      {
+        metadata: {
+          code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+          claim: 'exp',
+          reason: 'invalid',
+        },
+        exp: 'dummy-invalid-expiration',
+      },
+    ])(
+      'should log $metadata.code without exposing token contents',
+      async ({ metadata, exp }) => {
+        jest.useFakeTimers({
+          doNotFake: ['nextTick'],
+          now: 1712075314 * 1000 + 600_000,
+        });
+
+        const token = await createToken({
+          header: {
+            typ: 'vnd.backstage.user',
+            alg: 'ES256',
+            kid: mockPublicKey.kid,
+          },
+          payload: {
+            sub: 'user:default/dummy-sensitive-user',
+            STUID: 'dummy-sensitive-analytics-id',
+            customClaim: 'dummy-sensitive-custom-claim',
+            iat: 1712071714,
+            exp,
+          },
+        });
+
+        await expect(userTokenHandler.verifyToken(token)).rejects.toMatchObject(
+          {
+            name: 'AuthenticationError',
+            message: 'Failed user token verification',
+          },
+        );
+        expect(logger.warn.mock.calls).toStrictEqual([
+          ['Failed to verify incoming user token', metadata],
+        ]);
+      },
+    );
+
+    it('should log when no verification key matches the token', async () => {
+      const iat = Math.floor(Date.now() / 1000);
+      const token = await createToken({
+        header: { typ: 'vnd.backstage.user', kid: 'dummy-unpublished-key' },
+        payload: { sub: 'user:default/dummy-user', iat, exp: iat + 3600 },
+      });
+
+      await expect(userTokenHandler.verifyToken(token)).rejects.toThrow(
+        'Failed user token verification',
+      );
+      expect(logger.warn.mock.calls).toStrictEqual([
+        [
+          'Failed to verify incoming user token',
+          { code: 'ERR_JWKS_NO_MATCHING_KEY' },
+        ],
+      ]);
+    });
+
+    it.each([
+      {
+        failure: 'times out',
+        fetchError: new DOMException('Dummy timeout', 'TimeoutError'),
+        metadata: { code: 'ERR_JWKS_TIMEOUT' },
+      },
+      {
+        failure: 'is aborted',
+        fetchError: new DOMException('Dummy abort', 'AbortError'),
+        metadata: { name: 'AbortError' },
+      },
+      {
+        failure: 'fails to fetch',
+        fetchError: new TypeError('Dummy fetch failure'),
+        metadata: { name: 'TypeError' },
+      },
+      {
+        failure: 'fails with a custom error',
+        fetchError: Object.assign(new Error('Dummy custom failure'), {
+          name: 'CustomKeyLookupError',
+          code: 'dummy-custom-error-code',
+        }),
+        metadata: { name: 'CustomKeyLookupError' },
+      },
+      {
+        failure: 'fails without an error name',
+        fetchError: { message: 'Dummy unnamed failure' },
+        metadata: { name: 'Error' },
+      },
+    ])(
+      'should log safe diagnostics when the verification key lookup $failure',
+      async ({ fetchError, metadata }) => {
+        const iat = Math.floor(Date.now() / 1000);
+        const token = await createToken({
+          header: { typ: 'vnd.backstage.user', kid: mockPublicKey.kid },
+          payload: { sub: 'user:default/dummy-user', iat, exp: iat + 3600 },
+        });
+        jest.spyOn(globalThis, 'fetch').mockRejectedValueOnce(fetchError);
+
+        await expect(userTokenHandler.verifyToken(token)).rejects.toThrow(
+          'Failed user token verification',
+        );
+        expect(logger.warn.mock.calls).toStrictEqual([
+          ['Failed to verify incoming user token', metadata],
+        ]);
+      },
+    );
 
     it('should fail to verify tokens that have a bad alg', async () => {
       const expectedIssuedAt = 1712071714;
@@ -171,7 +291,7 @@ describe('UserTokenHandler', () => {
       );
       expect(logger.warn).toHaveBeenCalledWith(
         'Failed to verify incoming user token',
-        expect.any(Error),
+        { code: 'ERR_JOSE_NOT_SUPPORTED' },
       );
     });
 
