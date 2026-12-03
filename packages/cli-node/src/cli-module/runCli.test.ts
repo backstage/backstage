@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
+import { createMockDirectory } from '@backstage/backend-test-utils';
 import { stripVTControlCharacters } from 'node:util';
 import { createCliModule } from './createCliModule';
-import { runCli } from './runCli';
 import type { CliRunTargetOptions } from './types';
+import { runCli } from './runCli';
 
 const originalArgv = process.argv;
 const originalUnhandledRejectionListeners = new Set(

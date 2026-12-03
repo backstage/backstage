@@ -14,6 +14,26 @@
  * limitations under the License.
  */
 
+import type { BackstagePackageJson } from '../monorepo';
+
+/**
+ * Information about the package that a package command is being run in,
+ * used to decide whether a toggleable command is enabled.
+ *
+ * @public
+ */
+export interface CliPackageContext {
+  /**
+   * The absolute path to the package directory, which is the directory of
+   * the nearest `package.json` at or above the current working directory.
+   */
+  dir: string;
+  /**
+   * The contents of the package's `package.json`.
+   */
+  packageJson: BackstagePackageJson;
+}
+
 /**
  * The context provided to a CLI command at the time of execution.
  *
