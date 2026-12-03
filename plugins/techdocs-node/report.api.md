@@ -316,7 +316,7 @@ export class TechdocsGenerator implements GeneratorBase {
     config: Config;
     scmIntegrations: ScmIntegrationRegistry;
   });
-  static readonly defaultDockerImage = 'spotify/techdocs:v1.2.8';
+  static readonly defaultDockerImage = 'spotify/techdocs:v1.3.0';
   static fromConfig(
     config: Config,
     options: GeneratorOptions,
