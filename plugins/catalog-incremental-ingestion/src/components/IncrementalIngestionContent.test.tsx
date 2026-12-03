@@ -122,7 +122,7 @@ describe('IncrementalIngestionContent', () => {
 
     const expected = DateTime.fromSQL(createdAt, { zone: 'utc' })
       .setZone(DateTime.local().zoneName)
-      .toFormat('yyyy-MM-dd hh:mm:ss ZZZZ');
+      .toFormat('yyyy-MM-dd HH:mm:ss ZZZZ');
     expect(await screen.findByText(expected)).toBeInTheDocument();
     expect(screen.queryByText('Invalid DateTime')).not.toBeInTheDocument();
   });

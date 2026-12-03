@@ -48,7 +48,7 @@ export const convertTimeToLocalTimezone = (
 
   return parsed
     .setZone(DateTime.local().zoneName)
-    .toFormat('yyyy-MM-dd hh:mm:ss ZZZZ');
+    .toFormat('yyyy-MM-dd HH:mm:ss ZZZZ');
 };
 
 export const IncrementalIngestionContent = () => {
