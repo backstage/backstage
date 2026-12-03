@@ -13,6 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+import { cli } from 'cleye';
+import type { CliCommandContext } from '@backstage/cli-node';
 import fs from 'fs-extra';
 import { run, targetPaths } from '@backstage/cli-common';
 import chalk from 'chalk';
@@ -20,11 +23,18 @@ import { getPathToCurrentOpenApiSpec } from '../../../../lib/openapi/helpers';
 import { ConfigSources } from '@backstage/config-loader';
 import { loadYaml } from '../../../../lib/yaml';
 import { join } from 'node:path';
-import { OptionValues } from 'commander';
 import { sync as existsSync } from 'command-exists';
 import { waitForExitOrSignal } from '../../../../lib/waitForExitOrSignal';
 
-async function fuzz(opts: OptionValues) {
+type Options = {
+  limit?: string;
+  workers?: string;
+  debug?: boolean;
+  excludeChecks?: string;
+  useGuest?: boolean;
+};
+
+async function fuzz(opts: Options) {
   const resolvedOpenapiPath = await getPathToCurrentOpenApiSpec();
 
   if (!existsSync('st')) {
@@ -44,7 +54,7 @@ async function fuzz(opts: OptionValues) {
   });
   const config = await ConfigSources.toConfig(configSource);
   const pluginId = openapiSpec.info.title;
-  const args = [];
+  const args: string[] = [];
   if (opts.debug) {
     args.push(
       '--cassette-path',
@@ -55,7 +65,7 @@ async function fuzz(opts: OptionValues) {
   if (opts.limit) {
     args.push('--hypothesis-max-examples', opts.limit);
   }
-  args.push('--workers', opts.workers);
+  args.push('--workers', opts.workers ?? '2');
 
   if (opts.useGuest) {
     // TODO: @sennyeya This should leverage the `guest-provider` if available.
@@ -86,7 +96,7 @@ async function fuzz(opts: OptionValues) {
   );
 }
 
-export async function command(opts: OptionValues) {
+export async function command(opts: Options) {
   try {
     await fuzz(opts);
     console.log(chalk.green(`Successfully fuzzed.`));
@@ -96,3 +106,36 @@ export async function command(opts: OptionValues) {
     process.exit(1);
   }
 }
+
+export default async ({ args, info }: CliCommandContext) => {
+  const {
+    flags: { limit, workers, debug, excludeChecks },
+  } = cli(
+    {
+      name: info.usage,
+      flags: {
+        limit: {
+          type: String,
+          description: 'Maximum number of requests to send.',
+        },
+        workers: {
+          type: String,
+          description: 'Number of workers to use',
+          default: '2',
+        },
+        debug: {
+          type: Boolean,
+          description: `Enable debug mode, which will save cassettes to '.cassettes/{pluginId}.yml'`,
+        },
+        excludeChecks: {
+          type: String,
+          description: 'Exclude checks from schemathesis run',
+        },
+      },
+    },
+    undefined,
+    args,
+  );
+
+  await command({ limit, workers, debug, excludeChecks });
+};

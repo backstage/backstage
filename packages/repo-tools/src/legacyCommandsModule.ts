@@ -57,48 +57,6 @@ export const LEGACY_COMMANDS: Array<Omit<CliCommand, 'execute'>> = [
     experimental: true,
   },
   {
-    path: ['package', 'schema', 'openapi', 'generate'],
-    description:
-      'Command to generate a client and/or a server stub from an OpenAPI spec.',
-  },
-  {
-    path: ['package', 'schema', 'openapi', 'validate'],
-    description:
-      'Validate that the OpenAPI spec is a valid OpenAPI 3.x document.',
-  },
-  {
-    path: ['package', 'schema', 'openapi', 'fuzz'],
-    description:
-      'Fuzz an OpenAPI schema by generating random data and sending it to the server.',
-  },
-  {
-    path: ['package', 'schema', 'openapi', 'diff'],
-    description: 'Diff the OpenAPI spec of a package against a specific ref.',
-  },
-  {
-    path: ['repo', 'schema', 'openapi', 'validate'],
-    description:
-      'Validate that all OpenAPI schemas are valid and set up correctly.',
-  },
-  {
-    path: ['repo', 'schema', 'openapi', 'verify'],
-    description: 'Deprecated: use validate instead.',
-    deprecated: true,
-  },
-  {
-    path: ['repo', 'schema', 'openapi', 'lint'],
-    description: 'Lint OpenAPI schemas.',
-  },
-  {
-    path: ['repo', 'schema', 'openapi', 'fuzz'],
-    description: 'Fuzz all packages',
-  },
-  {
-    path: ['repo', 'schema', 'openapi', 'diff'],
-    description:
-      'Diff all OpenAPI specs in the repository against a specific ref.',
-  },
-  {
     path: ['lint', 'legacy-backend-exports'],
     description:
       'Lint backend plugin packages for legacy exports and make sure it conforms to the new export pattern',

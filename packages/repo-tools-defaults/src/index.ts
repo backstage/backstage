@@ -15,10 +15,11 @@
  */
 
 import type { CliModule } from '@backstage/cli-node';
+import schemaOpenapi from '@backstage/cli-module-schema-openapi';
 
 /**
  * The default set of CLI modules for the Backstage repo tools CLI.
  *
  * @public
  */
-export default [] as CliModule[];
+export default [schemaOpenapi] as CliModule[];

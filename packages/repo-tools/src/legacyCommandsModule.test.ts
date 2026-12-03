@@ -84,17 +84,17 @@ describe('legacyCommandsModule', () => {
       });
 
     try {
-      await expect(
-        runLegacy(['package', 'schema', 'openapi', 'generate', '--help']),
-      ).rejects.toThrow('exit 0');
+      await expect(runLegacy(['generate-patch', '--help'])).rejects.toThrow(
+        'exit 0',
+      );
     } finally {
       writeSpy.mockRestore();
       exitSpy.mockRestore();
     }
 
     expect(output).toContain(
-      'Usage: backstage-repo-tools package schema openapi generate [options]',
+      'Usage: backstage-repo-tools generate-patch [options] <package>',
     );
-    expect(output).toContain('--client-package [package]');
+    expect(output).toContain('--target <target-repo>');
   });
 });
