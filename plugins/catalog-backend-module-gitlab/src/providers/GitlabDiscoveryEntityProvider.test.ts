@@ -681,8 +681,15 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
         commits: [
           {
             ...commit,
-            added: ['.backstage/catalog-info.yaml', 'catalog-info.yaml'],
-            modified: ['.backstage/catalog-info.yaml'],
+            added: [
+              '.backstage/catalog-info.yaml',
+              'catalog-info.yaml',
+              'services/a/.backstage/catalog-info.yaml',
+            ],
+            modified: [
+              '.backstage/catalog-info.yaml',
+              'services/a/.backstage/catalog-info.yaml',
+            ],
             removed: [],
           },
         ],

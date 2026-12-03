@@ -31,6 +31,7 @@ import {
 import { EventsService } from '@backstage/plugin-events-node';
 import type { WebhookPushEventSchema } from '@gitbeaker/rest';
 import { randomUUID } from 'node:crypto';
+import * as path from 'node:path';
 import {
   GitLabClient,
   GitLabGroup,
@@ -42,10 +43,14 @@ import {
 
 const TOPIC_REPO_PUSH = 'gitlab.push';
 
-// `entityFilename` may contain directories (e.g. `.backstage/catalog-info.yaml`),
-// while commits in push events list full paths from the repository root.
+// Commits in push events list full paths from the repository root. An
+// `entityFilename` containing a directory (e.g. `.backstage/catalog-info.yaml`)
+// is a path from the repository root and must match exactly, like it does in
+// the full scan. A plain filename keeps matching in any directory.
 function isCatalogFile(file: string, catalogFile: string): boolean {
-  return file === catalogFile || file.endsWith(`/${catalogFile}`);
+  return catalogFile.includes('/')
+    ? file === catalogFile
+    : path.posix.basename(file) === catalogFile;
 }
 
 type Result = {
