@@ -50,15 +50,8 @@
     "@backstage/config-loader": "workspace:^",
     "@backstage/errors": "workspace:^",
     "@backstage/repo-tools-defaults": "workspace:^",
-    "@electric-sql/pglite": "^0.5.8",
     "@manypkg/get-packages": "^1.1.3",
-    "@microsoft/api-documenter": "^7.28.1",
-    "@microsoft/api-extractor": "^7.57.3",
-    "@microsoft/api-extractor-model": "7.32.2",
-    "@microsoft/tsdoc": "~0.16.0",
-    "@microsoft/tsdoc-config": "~0.18.0",
     "@openapitools/openapi-generator-cli": "^2.41.0",
-    "@prettier/sync": "^0.6.1",
     "@stoplight/spectral-core": "^1.18.0",
     "@stoplight/spectral-formatters": "^1.1.0",
     "@stoplight/spectral-functions": "^1.7.2",
@@ -77,9 +70,6 @@
     "globby": "^11.0.0",
     "is-glob": "^4.0.3",
     "js-yaml": "^5.0.0",
-    "just-diff": "^6.0.2",
-    "knex": "^3.0.0",
-    "knex-pglite": "^0.14.0",
     "knip": "^5.42.0",
     "lodash": "^4.17.21",
     "minimatch": "^11.0.1",
@@ -102,14 +92,10 @@
     "typedoc": "^0.28.0"
   },
   "peerDependencies": {
-    "prettier": "^2.8.1 || ^3.8.1",
     "typedoc": "^0.28.0",
     "typescript": "> 3.0.0"
   },
   "peerDependenciesMeta": {
-    "prettier": {
-      "optional": true
-    },
     "typedoc": {
       "optional": true
     }

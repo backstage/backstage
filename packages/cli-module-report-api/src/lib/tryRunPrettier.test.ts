@@ -16,7 +16,7 @@
 
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
-import { tryRunPrettier, tryRunPrettierAsync } from './tryRunPrettier';
+import { tryRunPrettierAsync } from './tryRunPrettier';
 
 describe('tryRunPrettier', () => {
   const mockDir = createMockDirectory();
@@ -26,7 +26,6 @@ describe('tryRunPrettier', () => {
     overrideTargetPaths(mockDir.path);
 
     const content = '#   Title\n\n\n\ntext';
-    expect(tryRunPrettier(content)).toBe(content);
     await expect(tryRunPrettierAsync(content)).resolves.toBe(content);
   });
 });
