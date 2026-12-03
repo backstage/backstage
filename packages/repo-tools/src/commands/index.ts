@@ -154,23 +154,6 @@ function registerRepoCommand(program: Command) {
     .action(lazy(() => import('./repo/schema/openapi/diff'), 'command'));
 }
 
-function registerLintCommand(program: Command) {
-  const lintCommand = program
-    .command('lint [command]')
-    .description('Tools for linting repository.');
-  lintCommand
-    .command('legacy-backend-exports [paths...]')
-    .description(
-      'Lint backend plugin packages for legacy exports and make sure it conforms to the new export pattern',
-    )
-    .action(
-      lazy(
-        () =>
-          import('./lint-legacy-backend-exports/lint-legacy-backend-exports'),
-        'lint',
-      ),
-    );
-}
 export function registerCommands(program: Command) {
   program
     .command('api-reports [paths...]')
@@ -207,38 +190,6 @@ export function registerCommands(program: Command) {
     )
     .description('Generate an API report for selected packages')
     .action(lazy(() => import('./api-reports'), 'buildApiReports'));
-
-  program
-    .command('type-deps')
-    .description('Find inconsistencies in types of all packages and plugins')
-    .action(lazy(() => import('./type-deps/type-deps'), 'default'));
-
-  program
-    .command('peer-deps')
-    .description(
-      'Ensure your packages are using the correct peer dependency format.',
-    )
-    .option('--fix', 'Fix the issues found')
-    .action(lazy(() => import('./peer-deps/peer-deps'), 'default'));
-
-  program
-    .command('generate-catalog-info')
-    .option(
-      '--dry-run',
-      'Shows what would happen without actually writing any yaml.',
-    )
-    .option(
-      '--ci',
-      'CI run checks that there are no changes to catalog-info.yaml files',
-    )
-    .description('Create or fix info yaml files for all backstage packages')
-    .allowExcessArguments(true)
-    .action(
-      lazy(
-        () => import('./generate-catalog-info/generate-catalog-info'),
-        'default',
-      ),
-    );
 
   program
     .command('generate-patch <package>')
@@ -282,7 +233,6 @@ export function registerCommands(program: Command) {
 
   registerPackageCommand(program);
   registerRepoCommand(program);
-  registerLintCommand(program);
 }
 
 type ActionFunc = (...args: any[]) => Promise<void>;
