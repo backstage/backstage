@@ -19,6 +19,11 @@ import os from 'node:os';
 import { join as joinPath } from 'node:path';
 import typeDeps from './type-deps';
 
+const context = {
+  args: [],
+  info: { usage: 'backstage-repo-tools type-deps', name: 'type-deps' },
+} as unknown as Parameters<typeof typeDeps>[0];
+
 describe('type-deps', () => {
   const originalCwd = process.cwd();
   let tmpDir: string;
@@ -44,7 +49,7 @@ describe('type-deps', () => {
       .mockImplementation((() => {}) as () => never);
     const error = jest.spyOn(console, 'error').mockImplementation(() => {});
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(exit).toHaveBeenCalledWith(1);
     expect(error).toHaveBeenCalledWith(
@@ -72,7 +77,7 @@ describe('type-deps', () => {
     );
     fs.writeFileSync(joinPath(tmpDir, 'pkg/dist/index.d.ts'), 'export {};\n');
 
-    await typeDeps();
+    await typeDeps(context);
 
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();

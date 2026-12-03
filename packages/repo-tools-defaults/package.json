@@ -30,6 +30,7 @@
     "postpack": "backstage-cli package postpack"
   },
   "dependencies": {
+    "@backstage/cli-module-repo-checks": "workspace:^",
     "@backstage/cli-node": "workspace:^"
   },
   "devDependencies": {
