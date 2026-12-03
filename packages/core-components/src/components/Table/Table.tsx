@@ -24,6 +24,7 @@ import MTable, {
   MaterialTableProps,
   MTableBody,
   MTableHeader,
+  MTablePagination,
   MTableToolbar,
   Options,
 } from '@material-table/core';
@@ -467,6 +468,20 @@ export function Table<T extends object = {}>(props: TableProps<T>) {
     [toggleFilters, hasFilters, selectedFiltersLength, setSearch],
   );
 
+  const Pagination = useCallback(
+    (paginationProps: React.ComponentProps<typeof MTablePagination>) => {
+      const PaginationComponent = components?.Pagination ?? MTablePagination;
+      return (
+        <PaginationComponent
+          {...paginationProps}
+          page={restProps.page ?? paginationProps.page}
+          count={restProps.totalCount ?? paginationProps.count}
+        />
+      );
+    },
+    [components?.Pagination, restProps.page, restProps.totalCount],
+  );
+
   const hasNoRows = typeof data !== 'function' && data.length === 0;
   const columnCount = columns.length;
   const Body = useMemo(
@@ -489,6 +504,7 @@ export function Table<T extends object = {}>(props: TableProps<T>) {
           Body,
           Toolbar,
           ...components,
+          Pagination,
         }}
         options={options}
         columns={convertColumns(columns, theme, sortingDisabled)}

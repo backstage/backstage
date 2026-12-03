@@ -70,6 +70,29 @@ describe('<Table />', () => {
     );
   });
 
+  it('uses the supplied page and total count for pagination controls', async () => {
+    const paginationProps = {
+      ...minProps,
+      options: { pageSize: 1, pageSizeOptions: [] },
+      totalCount: 2,
+    };
+    const rendered = await renderInTestApp(
+      <Table {...paginationProps} page={0} />,
+    );
+
+    expect(
+      rendered.getByRole('button', { name: 'Previous Page' }),
+    ).toBeDisabled();
+    expect(rendered.getByRole('button', { name: 'Next Page' })).toBeEnabled();
+
+    rendered.rerender(<Table {...paginationProps} page={1} />);
+
+    expect(
+      rendered.getByRole('button', { name: 'Previous Page' }),
+    ).toBeEnabled();
+    expect(rendered.getByRole('button', { name: 'Next Page' })).toBeDisabled();
+  });
+
   it('disables column sorting when options.sorting is false', async () => {
     const columns = minProps.columns.map(column => ({
       ...column,
