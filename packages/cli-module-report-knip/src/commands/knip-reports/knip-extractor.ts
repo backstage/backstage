@@ -19,8 +19,8 @@ import os from 'node:os';
 import { relative as relativePath, resolve as resolvePath } from 'node:path';
 import fs from 'fs-extra';
 import type { KnipConfig } from 'knip';
-import { createBinRunner } from '../util';
-import { logReportDiff } from '../api-reports/common';
+import { createBinRunner } from '../../lib/util';
+import { logReportDiff } from '../../lib/logReportDiff';
 
 interface KnipExtractionOptions {
   packageDirs: string[];

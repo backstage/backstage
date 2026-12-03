@@ -2425,6 +2425,26 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@backstage/cli-module-report-knip@workspace:^, @backstage/cli-module-report-knip@workspace:packages/cli-module-report-knip":
+  version: 0.0.0-use.local
+  resolution: "@backstage/cli-module-report-knip@workspace:packages/cli-module-report-knip"
+  dependencies:
+    "@backstage/backend-test-utils": "workspace:^"
+    "@backstage/cli": "workspace:^"
+    "@backstage/cli-common": "workspace:^"
+    "@backstage/cli-node": "workspace:^"
+    "@types/node": "npm:^24.0.0"
+    cleye: "npm:^2.6.0"
+    diff: "npm:^9.0.0"
+    fs-extra: "npm:^11.2.0"
+    knip: "npm:^5.42.0"
+    minimatch: "npm:^11.0.1"
+    p-limit: "npm:^3.0.2"
+  bin:
+    cli-module-report-knip: bin/backstage-cli-module-report-knip
+  languageName: unknown
+  linkType: soft
+
 "@backstage/cli-module-scaffolder@workspace:^, @backstage/cli-module-scaffolder@workspace:packages/cli-module-scaffolder":
   version: 0.0.0-use.local
   resolution: "@backstage/cli-module-scaffolder@workspace:packages/cli-module-scaffolder"
@@ -7410,6 +7430,7 @@ __metadata:
   resolution: "@backstage/repo-tools-defaults@workspace:packages/repo-tools-defaults"
   dependencies:
     "@backstage/cli": "workspace:^"
+    "@backstage/cli-module-report-knip": "workspace:^"
     "@backstage/cli-node": "workspace:^"
   languageName: unknown
   linkType: soft
@@ -7464,7 +7485,6 @@ __metadata:
     just-diff: "npm:^6.0.2"
     knex: "npm:^3.0.0"
     knex-pglite: "npm:^0.14.0"
-    knip: "npm:^5.42.0"
     lodash: "npm:^4.17.21"
     minimatch: "npm:^11.0.1"
     openapi-types: "npm:^12.0.0"

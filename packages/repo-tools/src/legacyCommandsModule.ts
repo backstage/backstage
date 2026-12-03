@@ -48,10 +48,6 @@ export const LEGACY_COMMANDS: Array<Omit<CliCommand, 'execute'>> = [
       'Generate a patch for the selected package in the target repository',
   },
   {
-    path: ['knip-reports'],
-    description: 'Generate a knip report for selected packages',
-  },
-  {
     path: ['package-docs'],
     description: 'EXPERIMENTAL: Generate package documentation',
     experimental: true,
