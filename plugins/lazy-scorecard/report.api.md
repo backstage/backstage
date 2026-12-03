@@ -18,13 +18,13 @@ import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 const _default: OverridableFrontendPlugin<
   {
     root: RouteRef<undefined> & {
-      readonly I: 'lazy-scorecard.root';
+      readonly I: 'page:lazy-scorecard';
     };
     overview: RouteRef<undefined> & {
-      readonly I: 'lazy-scorecard.overview';
+      readonly I: 'sub-page:lazy-scorecard/overview';
     };
     checks: RouteRef<undefined> & {
-      readonly I: 'lazy-scorecard.checks';
+      readonly I: 'sub-page:lazy-scorecard/checks';
     };
   },
   {},
@@ -123,7 +123,7 @@ const _default: OverridableFrontendPlugin<
         params: {
           path: '/lazy-scorecard';
           routeRef: {
-            id: 'lazy-scorecard.root';
+            id: 'page:lazy-scorecard';
           };
         };
         paramKeys: 'path' | 'routeRef';
@@ -183,10 +183,10 @@ const _default: OverridableFrontendPlugin<
           path: 'checks';
           title: 'Checks';
           routeRef: {
-            id: 'lazy-scorecard.checks';
+            id: 'sub-page:lazy-scorecard/checks';
           };
         };
-        paramKeys: 'title' | 'path' | 'routeRef' | 'loader';
+        paramKeys: 'title' | 'path' | 'loader' | 'routeRef';
         paramsCallback: undefined;
         attachTo: undefined;
         disabled: undefined;
@@ -243,10 +243,10 @@ const _default: OverridableFrontendPlugin<
           path: 'overview';
           title: 'Overview';
           routeRef: {
-            id: 'lazy-scorecard.overview';
+            id: 'sub-page:lazy-scorecard/overview';
           };
         };
-        paramKeys: 'title' | 'path' | 'routeRef' | 'loader';
+        paramKeys: 'title' | 'path' | 'loader' | 'routeRef';
         paramsCallback: undefined;
         attachTo: undefined;
         disabled: undefined;

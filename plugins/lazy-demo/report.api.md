@@ -18,7 +18,7 @@ import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 const _default: OverridableFrontendPlugin<
   {
     root: RouteRef<undefined> & {
-      readonly I: 'lazy-demo.root';
+      readonly I: 'page:lazy-demo';
     };
   },
   {},
@@ -117,10 +117,10 @@ const _default: OverridableFrontendPlugin<
         params: {
           path: '/lazy-demo';
           routeRef: {
-            id: 'lazy-demo.root';
+            id: 'page:lazy-demo';
           };
         };
-        paramKeys: 'path' | 'routeRef' | 'loader';
+        paramKeys: 'path' | 'loader' | 'routeRef';
         paramsCallback: undefined;
         attachTo: undefined;
         disabled: undefined;
