@@ -24,6 +24,9 @@ import { Readable } from 'node:stream';
  * @public
  */
 export interface UrlReaderService {
+  /** Whether the reader selected for this URL honors the beforeRequest option. */
+  supportsRequestHook?(url: string): boolean;
+
   /**
    * Reads a single file and return its content.
    */
@@ -55,6 +58,9 @@ export interface UrlReaderService {
  * @public
  */
 export type UrlReaderServiceReadUrlOptions = {
+  /** Called before each resource fetch started by a supporting reader, including deferred content reads. */
+  beforeRequest?: (url: URL) => Promise<void>;
+
   /**
    * An ETag which can be provided to check whether a
    * {@link UrlReaderService.readUrl} response has changed from a previous execution.
@@ -158,6 +164,9 @@ export type UrlReaderServiceReadUrlResponse = {
  * @public
  */
 export type UrlReaderServiceReadTreeOptions = {
+  /** Called before each resource fetch started by a supporting reader, including deferred content reads. */
+  beforeRequest?: (url: URL) => Promise<void>;
+
   /**
    * A filter that can be used to select which files should be included.
    *
@@ -295,6 +304,9 @@ export type UrlReaderServiceReadTreeResponseFile = {
  * @public
  */
 export type UrlReaderServiceSearchOptions = {
+  /** Called before each resource fetch started by a supporting reader, including deferred content reads. */
+  beforeRequest?: (url: URL) => Promise<void>;
+
   /**
    * An etag can be provided to check whether the search response has changed from a previous execution.
    *
