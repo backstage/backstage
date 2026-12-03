@@ -280,7 +280,7 @@ export type TableState = {
 };
 
 export interface TableProps<T extends object = {}>
-  extends MaterialTableProps<T> {
+  extends Omit<MaterialTableProps<T>, 'options'> {
   columns: TableColumn<T>[];
   subtitle?: string;
   filters?: TableFilter[];
@@ -288,6 +288,7 @@ export interface TableProps<T extends object = {}>
   emptyContent?: ReactNode;
   isLoading?: boolean;
   onStateChange?: (state: TableState) => any;
+  options?: object;
 }
 
 export interface TableOptions<T extends object = {}> extends Options<T> {}
