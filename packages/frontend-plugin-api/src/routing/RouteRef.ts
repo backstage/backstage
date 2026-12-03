@@ -53,8 +53,9 @@ export function createRouteRef<
    * which is recorded in the type of the route reference. It lets tools match
    * a route reference that is passed to a page with the routes of the plugin
    * without running the plugin, for example the Backstage CLI when it creates
-   * the manifest of a plugin that can be deferred. Use an ID that is unique
-   * within the plugin.
+   * the manifest of a plugin that can be deferred. Use the ID of the extension
+   * that the route reference is passed to, for example `page:my-plugin` or
+   * `sub-page:my-plugin/settings`.
    */
   id?: TId;
 
