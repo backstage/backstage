@@ -45,6 +45,12 @@ export class UrlReaderPredicateMux implements UrlReaderService {
     this.readers.push(tuple);
   }
 
+  supportsRequestHook(url: string): boolean {
+    const parsed = new URL(url);
+    const selected = this.readers.find(({ predicate }) => predicate(parsed));
+    return selected?.reader.supportsRequestHook?.(url) ?? false;
+  }
+
   async readUrl(
     url: string,
     options?: UrlReaderServiceReadUrlOptions,

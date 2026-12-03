@@ -933,7 +933,6 @@ describe('GithubUrlReader', () => {
       );
     }
 
-    // eslint-disable-next-line jest/expect-expect
     it('succeeds on github when going via repo listing', async () => {
       worker.use(
         http.get(
@@ -949,6 +948,22 @@ describe('GithubUrlReader', () => {
         ),
       );
       await runTests(githubProcessor, 'https://github.com');
+
+      const requests: string[] = [];
+      const matches = await githubProcessor.search(
+        'https://github.com/backstage/mock/tree/main/**/*',
+        {
+          beforeRequest: async target => {
+            requests.push(target.pathname);
+          },
+        },
+      );
+      expect(requests).toEqual([
+        '/repos/backstage/mock/commits/main/status',
+        '/repos/backstage/mock/git/trees/etag123abc',
+      ]);
+      await matches.files[0].content();
+      expect(requests.at(-1)).toBe('/repos/backstage/mock/git/blobs/1');
     });
 
     // eslint-disable-next-line jest/expect-expect

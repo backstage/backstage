@@ -835,10 +835,12 @@ export interface UrlReaderService {
     url: string,
     options?: UrlReaderServiceSearchOptions,
   ): Promise<UrlReaderServiceSearchResponse>;
+  supportsRequestHook?(url: string): boolean;
 }
 
 // @public
 export type UrlReaderServiceReadTreeOptions = {
+  beforeRequest?: (url: URL) => Promise<void>;
   filter?(
     path: string,
     info?: {
@@ -872,6 +874,7 @@ export type UrlReaderServiceReadTreeResponseFile = {
 
 // @public
 export type UrlReaderServiceReadUrlOptions = {
+  beforeRequest?: (url: URL) => Promise<void>;
   etag?: string;
   lastModifiedAfter?: Date;
   signal?: AbortSignal;
@@ -888,6 +891,7 @@ export type UrlReaderServiceReadUrlResponse = {
 
 // @public
 export type UrlReaderServiceSearchOptions = {
+  beforeRequest?: (url: URL) => Promise<void>;
   etag?: string;
   signal?: AbortSignal;
   token?: string;

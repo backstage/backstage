@@ -47,6 +47,10 @@ import { ReadUrlResponseFactory } from './ReadUrlResponseFactory';
 import { parseLastModified } from './util';
 import isGlob from 'is-glob';
 
+type GithubRequestInit = RequestInit & {
+  beforeRequest?: UrlReaderServiceReadUrlOptions['beforeRequest'];
+};
+
 export type GhRepoResponse =
   RestEndpointMethodTypes['repos']['get']['response']['data'];
 export type GhCombinedCommitStatusResponse =
@@ -99,6 +103,10 @@ export class GithubUrlReader implements UrlReaderService {
     }
   }
 
+  supportsRequestHook(): boolean {
+    return true;
+  }
+
   async read(url: string): Promise<Buffer> {
     const response = await this.readUrl(url);
     return response.buffer();
@@ -136,6 +144,7 @@ export class GithubUrlReader implements UrlReaderService {
     );
 
     const response = await this.fetchResponse(ghUrl, {
+      beforeRequest: options?.beforeRequest,
       headers: {
         ...credentials?.headers,
         ...(options?.etag && { 'If-None-Match': options.etag }),
@@ -183,7 +192,11 @@ export class GithubUrlReader implements UrlReaderService {
       // removed after we support ESM for CLI dependencies and migrate to
       // version 3 of node-fetch.
       // https://github.com/backstage/backstage/issues/8242
-      { headers, signal: options?.signal as any },
+      {
+        headers,
+        signal: options?.signal as any,
+        beforeRequest: options?.beforeRequest,
+      },
       options,
     );
   }
@@ -236,7 +249,11 @@ export class GithubUrlReader implements UrlReaderService {
       repoDetails.repo.archive_url,
       commitSha,
       filepath,
-      { headers, signal: options?.signal as any },
+      {
+        headers,
+        signal: options?.signal as any,
+        beforeRequest: options?.beforeRequest,
+      },
     );
 
     return { files, etag: commitSha };
@@ -251,7 +268,7 @@ export class GithubUrlReader implements UrlReaderService {
     archiveUrl: string,
     sha: string,
     subpath: string,
-    init: RequestInit,
+    init: GithubRequestInit,
     options?: UrlReaderServiceReadTreeOptions,
   ): Promise<UrlReaderServiceReadTreeResponse> {
     // archive_url looks like "https://api.github.com/repos/owner/repo/{archive_format}{/ref}"
@@ -278,7 +295,7 @@ export class GithubUrlReader implements UrlReaderService {
     archiveUrl: string,
     sha: string,
     query: string,
-    init: RequestInit,
+    init: GithubRequestInit,
   ): Promise<UrlReaderServiceSearchResponseFile[]> {
     function pathToUrl(path: string): string {
       // TODO(freben): Use the integration package facility for this instead
@@ -331,7 +348,7 @@ export class GithubUrlReader implements UrlReaderService {
 
   private async getRepoDetails(
     url: string,
-    options?: { token?: string },
+    options?: Pick<UrlReaderServiceReadUrlOptions, 'token' | 'beforeRequest'>,
   ): Promise<{
     commitSha: string;
     repo: {
@@ -345,11 +362,12 @@ export class GithubUrlReader implements UrlReaderService {
     const credentials = await this.getCredentials(url, options);
     const { headers } = credentials;
 
+    const init = { headers, beforeRequest: options?.beforeRequest };
     const commitStatus: GhCombinedCommitStatusResponse = await this.fetchJson(
       `${this.integration.config.apiBaseUrl}/repos/${full_name}/commits/${
-        ref || (await this.getDefaultBranch(full_name, credentials))
+        ref || (await this.getDefaultBranch(full_name, init))
       }/status?per_page=0`,
-      { headers },
+      init,
     );
 
     return {
@@ -360,11 +378,11 @@ export class GithubUrlReader implements UrlReaderService {
 
   private async getDefaultBranch(
     repoFullName: string,
-    credentials: GithubCredentials,
+    init: GithubRequestInit,
   ): Promise<string> {
     const repo: GhRepoResponse = await this.fetchJson(
       `${this.integration.config.apiBaseUrl}/repos/${repoFullName}`,
-      { headers: credentials.headers },
+      init,
     );
 
     return repo.default_branch;
@@ -372,10 +390,14 @@ export class GithubUrlReader implements UrlReaderService {
 
   private async fetchResponse(
     url: string | URL,
-    init: RequestInit,
+    init: GithubRequestInit,
   ): Promise<Response> {
     const urlAsString = url.toString();
-    const response = await fetch(urlAsString, init);
+    const { beforeRequest, ...requestInit } = init;
+    if (beforeRequest) {
+      await beforeRequest(new URL(urlAsString));
+    }
+    const response = await fetch(urlAsString, requestInit);
 
     if (!response.ok) {
       // Drain the body that we are about to discard, since the underlying
@@ -407,7 +429,10 @@ export class GithubUrlReader implements UrlReaderService {
     return response;
   }
 
-  private async fetchJson(url: string | URL, init: RequestInit): Promise<any> {
+  private async fetchJson(
+    url: string | URL,
+    init: GithubRequestInit,
+  ): Promise<any> {
     const response = await this.fetchResponse(url, init);
     return await response.json();
   }

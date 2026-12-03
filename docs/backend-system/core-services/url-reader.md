@@ -46,6 +46,16 @@ createBackendPlugin({
 });
 ```
 
+### Pacing resource requests
+
+One reader operation can issue several requests. For example, a GitHub glob
+fetches repository metadata and a tree, and reading the contents of a matching
+file can fetch a blob later. To pace these requests, check
+`reader.supportsRequestHook?.(url)` and pass an asynchronous `beforeRequest`
+callback in the operation options. The GitHub reader waits for the callback
+before each resource fetch, including deferred reads. Other callers continue to
+use the same reader independently.
+
 ## Providing custom URL readers
 
 You can also create an internal or bespoke reader and provide it to the backend using a service factory. The following example shows how to create a custom URL reader and provide it to the backend.

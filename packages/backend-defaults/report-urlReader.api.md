@@ -314,6 +314,8 @@ export class GithubUrlReader implements UrlReaderService {
     options?: UrlReaderServiceSearchOptions,
   ): Promise<UrlReaderServiceSearchResponse>;
   // (undocumented)
+  supportsRequestHook(): boolean;
+  // (undocumented)
   toString(): string;
 }
 
