@@ -81,23 +81,45 @@ function leafId(leaf: Leaf): string {
   return `${leaf.key}\u0000=${tail}`;
 }
 
+/**
+ * The leaf of a `relations` `$contains` target, or `undefined` for anything
+ * but a well-formed one: a string `type` and an optional `targetRef`, each
+ * given once, and no other keys, where `targetRef` is a string or a non-empty
+ * `$in` list of strings. Callers then fall back to the search table
+ * semantics, which reject malformed targets with an `InputError`.
+ */
 export function relationLeafOf(
   target: Record<string, unknown>,
 ): Leaf | undefined {
-  const type = String(
-    Object.entries(target).find(([k]) => k.toLowerCase() === 'type')?.[1],
-  ).toLowerCase();
-  const ref = Object.entries(target).find(
-    ([k]) => k.toLowerCase() === 'targetref',
-  )?.[1];
-  const key = `relations.${type}`;
+  let type: unknown;
+  let ref: unknown;
+  for (const [rawKey, value] of Object.entries(target)) {
+    const k = rawKey.toLowerCase();
+    if (k === 'type' && type === undefined) {
+      type = value;
+    } else if (k === 'targetref' && ref === undefined) {
+      ref = value;
+    } else {
+      return undefined;
+    }
+  }
+  if (typeof type !== 'string' || !type) {
+    return undefined;
+  }
+  const key = `relations.${type.toLowerCase()}`;
   if (ref === undefined) {
     return { key };
   }
   if (typeof ref === 'string') {
     return { key, values: matchableValues([ref]) };
   }
-  if (isObject(ref) && Array.isArray(ref.$in)) {
+  if (
+    isObject(ref) &&
+    Object.keys(ref).length === 1 &&
+    Array.isArray(ref.$in) &&
+    ref.$in.length > 0 &&
+    ref.$in.every(v => typeof v === 'string')
+  ) {
     return { key, values: matchableValues(ref.$in) };
   }
   return undefined;

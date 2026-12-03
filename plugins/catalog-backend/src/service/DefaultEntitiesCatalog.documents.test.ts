@@ -520,15 +520,26 @@ describe.each(postgresIds)('search documents, %p', databaseId => {
         );
       }
 
-      // An invalid filter fails the same way
-      const invalid = {
-        relations: { $contains: { type: 'ownedBy', badKey: 'x' } },
-      } as unknown as FilterPredicate;
-      const error = await walk(reference, { filter: invalid }).catch(e => e);
-      expect(error.name).toBe('InputError');
-      await expect(walk(documents, { filter: invalid })).rejects.toThrow(
-        error.message,
-      );
+      // Invalid filters fail the same way
+      for (const target of [
+        { type: 'ownedBy', badKey: 'x' },
+        { targetRef: 'group:default/a' },
+        {},
+        { type: 7 },
+        { type: 'ownedBy', TYPE: 'ownedBy' },
+        { type: 'ownedBy', targetRef: { $in: [] } },
+        { type: 'ownedBy', targetRef: { $in: [1] } },
+        { type: 'ownedBy', targetRef: { $in: ['a'], x: 1 } },
+      ]) {
+        const invalid = {
+          relations: { $contains: target },
+        } as unknown as FilterPredicate;
+        const error = await walk(reference, { filter: invalid }).catch(e => e);
+        expect(error.name).toBe('InputError');
+        await expect(walk(documents, { filter: invalid })).rejects.toThrow(
+          error.message,
+        );
+      }
 
       const fullText = {
         orderFields: name,
