@@ -38,6 +38,11 @@ type Options = {
   discovery: DiscoveryService;
   logger: LoggerService;
   /**
+   * When enabled, the issuer of every plugin token must match the external
+   * base URL of the plugin that is the subject of the token.
+   */
+  strictIssuerValidation?: boolean;
+  /**
    * JWS "alg" (Algorithm) Header Parameter value. Defaults to ES256.
    * Must match one of the algorithms defined for IdentityClient.
    * When setting a different algorithm, check if the `key` field
@@ -78,6 +83,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       options.algorithm ?? 'ES256',
       Math.round(durationToMilliseconds(options.keyDuration) / 1000),
       options.discovery,
+      options.strictIssuerValidation ?? false,
     );
   }
 
@@ -87,6 +93,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
   private readonly algorithm: string;
   private readonly keyDurationSeconds: number;
   private readonly discovery: DiscoveryService;
+  private readonly strictIssuerValidation: boolean;
 
   private constructor(
     logger: LoggerService,
@@ -95,6 +102,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     algorithm: string,
     keyDurationSeconds: number,
     discovery: DiscoveryService,
+    strictIssuerValidation: boolean,
   ) {
     this.logger = logger;
     this.ownPluginId = ownPluginId;
@@ -102,6 +110,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     this.algorithm = algorithm;
     this.keyDurationSeconds = keyDurationSeconds;
     this.discovery = discovery;
+    this.strictIssuerValidation = strictIssuerValidation;
   }
 
   async verifyToken(
@@ -116,7 +125,8 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       return undefined;
     }
 
-    const pluginId = String(decodeJwt(token).sub);
+    const { sub, iss } = decodeJwt(token);
+    const pluginId = String(sub);
     if (!pluginId) {
       throw new AuthenticationError('Invalid plugin token: missing subject');
     }
@@ -124,6 +134,15 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       throw new AuthenticationError(
         'Invalid plugin token: forbidden subject format',
       );
+    }
+
+    let issuer: string | undefined;
+    if (this.strictIssuerValidation) {
+      issuer = await this.discovery.getExternalBaseUrl(pluginId);
+      // Reject unexpected issuers before any keys are fetched
+      if (iss !== issuer) {
+        throw new AuthenticationError('Invalid plugin token: invalid issuer');
+      }
     }
 
     const jwksClient = await this.getJwksClient(pluginId);
@@ -134,6 +153,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       {
         typ: tokenTypes.plugin.typParam,
         audience: this.ownPluginId,
+        issuer,
         requiredClaims: ['iat', 'exp', 'sub', 'aud'],
       },
     ).catch(error => {
