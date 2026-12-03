@@ -160,3 +160,19 @@ contract only requires a writable stream in object mode.
 
 `WinstonLoggerLevelOverride` and `WinstonLoggerLevelOverrideMatchers` remain
 deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
+
+### Migrating custom Winston logging
+
+The default logger no longer depends on Winston, so these behaviors differ from earlier releases:
+
+- Printf-style interpolation through the logger's second argument is not supported, including when your custom `format` includes `format.splat()`. Interpolate values into the message before logging, and pass structured metadata as the second argument:
+
+  ```ts
+  // Before
+  logger.info('Processed %d entities', count);
+
+  // After
+  logger.info(`Processed ${count} entities`, { count });
+  ```
+
+- The `handleExceptions` and `handleRejections` flags on custom Winston transports no longer install process handlers. The backend logs uncaught exceptions and unhandled rejections through the root logger, so attach your transports to the root logger to receive those logs. Configure any separate crash reporting, flushing, and process exit behavior explicitly.
