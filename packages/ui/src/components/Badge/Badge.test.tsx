@@ -29,9 +29,7 @@ describe('Badge', () => {
     const badge = screen.getByText('Banana');
     expect(badge).toHaveClass('bui-Badge');
     expect(badge).not.toHaveAttribute('data-status');
-    expect(badge).not.toHaveAttribute('data-ispending');
     expect(badge.querySelector('[data-icon="custom"]')).toBeInTheDocument();
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 
     rerender(
       <BUIProvider>
@@ -79,23 +77,5 @@ describe('Badge', () => {
       </BUIProvider>,
     );
     expect(badge.querySelector('.bui-BadgeIcon')).not.toBeInTheDocument();
-  });
-
-  it('shows a loading indicator after the text while pending', () => {
-    render(
-      <BUIProvider>
-        <Badge status="info" isPending icon={<svg data-icon="custom" />}>
-          Deploying
-        </Badge>
-      </BUIProvider>,
-    );
-
-    const badge = screen.getByText('Deploying');
-    expect(badge).toHaveAttribute('data-ispending', 'true');
-    expect(badge).toHaveAttribute('data-status', 'info');
-    expect(badge.querySelector('[data-icon="custom"]')).toBeInTheDocument();
-    const spinner = screen.getByRole('progressbar', { name: 'Loading' });
-    expect(spinner).toBeInTheDocument();
-    expect(badge.lastElementChild).toContainElement(spinner);
   });
 });

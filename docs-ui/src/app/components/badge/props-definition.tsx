@@ -34,12 +34,6 @@ export const badgePropDefs: Record<string, PropDef> = {
     description:
       'Visual status of the badge, which changes its colors and selects the default icon. Without a status the badge uses neutral colors and has no icon.',
   },
-  isPending: {
-    type: 'boolean',
-    default: 'false',
-    description:
-      'Shows a spinning loading indicator after the badge text to indicate a pending operation.',
-  },
   ...childrenPropDefs,
   ...classNamePropDefs,
 };

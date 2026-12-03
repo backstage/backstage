@@ -86,28 +86,4 @@
       height: 1rem;
     }
   }
-
-  .bui-BadgeSpinner {
-    display: flex;
-
-    & svg {
-      animation: bui-badge-spin 1s linear infinite;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .bui-BadgeSpinner svg {
-      animation: none;
-    }
-  }
-
-  @keyframes bui-badge-spin {
-    from {
-      transform: rotate(0deg);
-    }
-
-    to {
-      transform: rotate(360deg);
-    }
-  }
 }

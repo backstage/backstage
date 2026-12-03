@@ -34,11 +34,6 @@ export type BadgeOwnProps = {
    * icon. Without a status the badge uses neutral colors and has no icon.
    */
   status?: 'info' | 'success' | 'warning' | 'danger';
-  /**
-   * Shows a spinning loading indicator after the badge text to indicate a
-   * pending operation.
-   */
-  isPending?: boolean;
   children?: React.ReactNode;
   className?: string;
 };

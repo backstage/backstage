@@ -32,9 +32,6 @@ const meta = preview.meta({
       control: 'select',
       options: ['info', 'success', 'warning', 'danger'],
     },
-    isPending: {
-      control: 'boolean',
-    },
   },
   decorators: [
     Story => (
@@ -120,20 +117,6 @@ export const StatusVariantsWithCustomIcon = meta.story({
       </Badge>
       <Badge status="danger" icon={<RiBugLine />}>
         Danger
-      </Badge>
-    </Flex>
-  ),
-});
-
-export const Pending = meta.story({
-  render: () => (
-    <Flex direction="row" gap="2">
-      <Badge isPending>Pending</Badge>
-      <Badge status="info" isPending>
-        Deploying
-      </Badge>
-      <Badge status="warning" isPending size="medium">
-        Waiting for approval
       </Badge>
     </Flex>
   ),

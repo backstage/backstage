@@ -32,9 +32,3 @@ export const statusVariantsWithCustomIcon = `<Flex direction="row" gap="2">
   <Badge status="warning" icon={<RiBugLine />}>Warning</Badge>
   <Badge status="danger" icon={<RiBugLine />}>Danger</Badge>
 </Flex>`;
-
-export const pending = `<Flex direction="row" gap="2">
-  <Badge isPending>Pending</Badge>
-  <Badge status="info" isPending>Deploying</Badge>
-  <Badge status="warning" isPending>Waiting for approval</Badge>
-</Flex>`;

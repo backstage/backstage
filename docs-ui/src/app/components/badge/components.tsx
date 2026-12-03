@@ -58,15 +58,3 @@ export const StatusVariantsWithCustomIcon = () => (
     </Badge>
   </Flex>
 );
-
-export const Pending = () => (
-  <Flex direction="row" gap="2">
-    <Badge isPending>Pending</Badge>
-    <Badge status="info" isPending>
-      Deploying
-    </Badge>
-    <Badge status="warning" isPending>
-      Waiting for approval
-    </Badge>
-  </Flex>
-);

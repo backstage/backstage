@@ -16,9 +16,7 @@
 
 import type { BadgeProps } from './types';
 import { forwardRef } from 'react';
-import { ProgressBar } from 'react-aria-components';
 import {
-  RiLoader4Line,
   RiInformationLine,
   RiCheckLine,
   RiErrorWarningLine,
@@ -33,8 +31,7 @@ import { BadgeDefinition } from './definition';
  * @remarks
  * The Badge component supports an optional status (info, success, warning,
  * danger) that changes its colors and shows the matching status icon when no
- * `icon` is provided, and a pending state that shows a spinning loading
- * indicator after the text.
+ * `icon` is provided.
  *
  * @example
  * Basic usage:
@@ -56,14 +53,6 @@ import { BadgeDefinition } from './definition';
  * </Badge>
  * ```
  *
- * @example
- * With a pending state:
- * ```tsx
- * <Badge status="info" isPending={isDeploying}>
- *   Deploying
- * </Badge>
- * ```
- *
  * @public
  */
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>((props, ref) => {
@@ -71,7 +60,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>((props, ref) => {
     BadgeDefinition,
     props,
   );
-  const { classes, children, icon, isPending, status } = ownProps;
+  const { classes, children, icon, status } = ownProps;
 
   const getStatusIcon = () => {
     switch (status) {
@@ -97,17 +86,6 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>((props, ref) => {
     <span ref={ref} className={classes.root} {...dataAttributes} {...restProps}>
       {resolvedIcon && <span className={classes.icon}>{resolvedIcon}</span>}
       {children}
-      {isPending && (
-        <span className={classes.icon}>
-          <ProgressBar
-            aria-label="Loading"
-            isIndeterminate
-            className={classes.spinner}
-          >
-            <RiLoader4Line aria-hidden="true" />
-          </ProgressBar>
-        </span>
-      )}
     </span>
   );
 });

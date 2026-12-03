@@ -8,7 +8,6 @@ import {
   StatusVariants,
   StatusVariantsWithoutIcon,
   StatusVariantsWithCustomIcon,
-  Pending,
 } from './components';
 import { badgePropDefs } from './props-definition';
 import {
@@ -19,7 +18,6 @@ import {
   statusVariants,
   statusVariantsWithoutIcon,
   statusVariantsWithCustomIcon,
-  pending,
 } from './snippets';
 import { PageTitle } from '@/components/PageTitle';
 import { Theming } from '@/components/Theming';
@@ -90,13 +88,6 @@ A custom `icon` replaces the default status icon.
   preview={<StatusVariantsWithCustomIcon />}
   code={statusVariantsWithCustomIcon}
 />
-
-### Pending state
-
-Set `isPending` to show a spinning loading indicator after the badge text. The
-`icon` and status colors stay as they are.
-
-<Snippet align="center" py={4} open preview={<Pending />} code={pending} />
 
 <Theming definition={BadgeDefinition} />
 
