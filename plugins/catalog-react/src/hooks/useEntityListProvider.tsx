@@ -14,11 +14,9 @@
  * limitations under the License.
  */
 
-import {
-  appHistoryApiRef,
-  useApiHolder,
-  useAppLocation,
-} from '@backstage/frontend-plugin-api';
+import { coreApis } from '@backstage/frontend-plugin-api';
+
+import { useApiHolder, useAppLocation } from '@backstage/frontend-plugin-api';
 
 import { QueryEntitiesResponse } from '@backstage/catalog-client';
 import { Entity } from '@backstage/catalog-model';
@@ -183,7 +181,7 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
   // Ignore query changes we write ourselves when deriving the initial filters.
   // External navigation still replaces the filter input, including browser Back.
   const location = useAppLocation();
-  const appHistory = useApiHolder().get(appHistoryApiRef);
+  const appHistory = useApiHolder().get(coreApis.appHistory);
   const lastWrittenSearch = useRef<string>();
   const externalSearch = useRef(location.search);
   if (location.search !== lastWrittenSearch.current) {

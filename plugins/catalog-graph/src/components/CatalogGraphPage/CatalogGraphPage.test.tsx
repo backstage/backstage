@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import {
   Entity,
   RELATION_HAS_PART,
@@ -32,8 +34,7 @@ import userEvent from '@testing-library/user-event';
 import { CatalogGraphPage } from './CatalogGraphPage';
 import { GetEntitiesByRefsRequest } from '@backstage/catalog-client';
 
-import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
-import { createMockAppHistory } from '@backstage/frontend-test-utils';
+import { mockApis as ftuMockApis } from '@backstage/frontend-test-utils';
 
 const navigate = jest.fn();
 
@@ -125,7 +126,7 @@ describe.skip('<CatalogGraphPage/>', () => {
       <TestApiProvider
         apis={[
           [catalogApiRef, catalog],
-          [appHistoryApiRef, createMockAppHistory({ navigate })],
+          [coreApis.appHistory, ftuMockApis.appHistory({ navigate })],
         ]}
       >
         <CatalogGraphPage

@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import { act, fireEvent, screen } from '@testing-library/react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
-import { createMockAppHistory } from '@backstage/frontend-test-utils';
-import {
-  appHistoryApiRef,
-  useAppLocation,
-} from '@backstage/frontend-plugin-api';
+import { mockApis } from '@backstage/frontend-test-utils';
+import { useAppLocation } from '@backstage/frontend-plugin-api';
 import {
   SearchContextProvider,
   searchApiRef,
@@ -45,14 +44,14 @@ function SearchControls() {
 }
 
 it('keeps search state and app history synchronized across edits and traversal', async () => {
-  const history = createMockAppHistory({
+  const history = mockApis.appHistory({
     initialLocation:
       '/search?query=first&types[]=software-catalog&filters[kind]=Component',
   });
   await renderInTestApp(
     <TestApiProvider
       apis={[
-        [appHistoryApiRef, history],
+        [coreApis.appHistory, history],
         [searchApiRef, { query: async () => ({ results: [] }) }],
       ]}
     >

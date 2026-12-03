@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import { OngoingTask } from './OngoingTask';
 import {
   mockApis,
   renderInTestApp,
   TestApiProvider,
 } from '@backstage/test-utils';
-import { createMockAppHistory } from '@backstage/frontend-test-utils';
+import { mockApis as ftuMockApis } from '@backstage/frontend-test-utils';
 import { Route, Routes } from 'react-router-dom';
 import { scaffolderApiMock } from '@backstage/plugin-scaffolder-react/testUtils';
 import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
@@ -33,7 +35,6 @@ import { rootRouteRef } from '../../routes';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { SWRConfig } from 'swr';
 import { entityPresentationApiRef } from '@backstage/plugin-catalog-react';
-import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
 
 describe('OngoingTask', () => {
   const mockScaffolderApi = scaffolderApiMock.mock({
@@ -91,8 +92,8 @@ describe('OngoingTask', () => {
             [permissionApiRef, permissionApi || mockApis.permission()],
             [entityPresentationApiRef, mockEntityPresentationApi],
             [
-              appHistoryApiRef,
-              createMockAppHistory({ initialLocation: '/tasks/my-task' }),
+              coreApis.appHistory,
+              ftuMockApis.appHistory({ initialLocation: '/tasks/my-task' }),
             ],
           ]}
         >

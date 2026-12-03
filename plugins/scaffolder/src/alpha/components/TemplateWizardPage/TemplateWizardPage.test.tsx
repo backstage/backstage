@@ -30,6 +30,16 @@ import { ANNOTATION_EDIT_URL } from '@backstage/catalog-model';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
 import { ScaffolderFormDecoratorsApi } from '../../api/types';
+
+jest.mock('react-router-dom', () => {
+  return {
+    ...(jest.requireActual('react-router-dom') as any),
+    useParams: () => ({
+      namespace: 'default',
+      templateName: 'test',
+    }),
+  };
+});
 import { formDecoratorsApiRef } from '../../api/ref';
 
 const scaffolderApiMock = createScaffolderApiMock.mock();

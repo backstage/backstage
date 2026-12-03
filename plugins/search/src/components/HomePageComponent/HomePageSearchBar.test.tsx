@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -28,7 +29,7 @@ describe('<HomePageSearchBar/>', () => {
   const searchApiMock = { query: jest.fn().mockResolvedValue({ results: [] }) };
 
   it("Don't wait query debounce time when enter is pressed", async () => {
-    const { appHistory } = renderInTestApp(<HomePageSearchBar />, {
+    const { apis } = renderInTestApp(<HomePageSearchBar />, {
       apis: [[searchApiRef, searchApiMock]],
       mountedRoutes: {
         '/search': rootRouteRef,
@@ -39,9 +40,11 @@ describe('<HomePageSearchBar/>', () => {
 
     await userEvent.type(await screen.findByLabelText('Search'), 'term{enter}');
 
-    expect(appHistory.getSnapshot().location).toMatchObject({
-      pathname: '/search',
-      search: '?query=term',
-    });
+    expect(apis.get(coreApis.appHistory)!.getSnapshot().location).toMatchObject(
+      {
+        pathname: '/search',
+        search: '?query=term',
+      },
+    );
   });
 });

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import type {
   CatalogApi,
   GetEntitiesResponse,
@@ -29,13 +31,13 @@ import {
 import { translationApiRef } from '@backstage/core-plugin-api/alpha';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
 import { TestApiProvider } from '@backstage/test-utils';
-import { createMockAppHistory, mockApis } from '@backstage/frontend-test-utils';
+import { mockApis } from '@backstage/frontend-test-utils';
 import { useMountEffect } from '@react-hookz/web';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import qs from 'qs';
 import { PropsWithChildren } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
+
 import { catalogApiRef } from '../api';
 import { MockStarredEntitiesApi, starredEntitiesApiRef } from '../apis';
 import {
@@ -140,7 +142,7 @@ describe('<EntityListProvider />', () => {
   });
 
   it('publishes filter edits through app history and reads externally restored queries', async () => {
-    const history = createMockAppHistory({
+    const history = mockApis.appHistory({
       initialLocation: '/catalog?unrelated=keep',
     });
     const catalogApi = catalogApiMock({ entities });
@@ -149,7 +151,7 @@ describe('<EntityListProvider />', () => {
         <TestApiProvider
           apis={[
             [catalogApiRef, catalogApi],
-            [appHistoryApiRef, history],
+            [coreApis.appHistory, history],
             [configApiRef, mockApis.config()],
             [identityApiRef, mockIdentityApi],
             [storageApiRef, mockApis.storage()],

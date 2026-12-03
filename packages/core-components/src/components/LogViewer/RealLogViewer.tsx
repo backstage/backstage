@@ -14,14 +14,12 @@
  * limitations under the License.
  */
 
-import { useAppNavigate, useAppLocation } from '@backstage/frontend-plugin-api';
-
 import Box from '@material-ui/core/Box';
 import IconButton from '@material-ui/core/IconButton';
 import CopyIcon from '@material-ui/icons/FileCopy';
 import classnames from 'classnames';
 import { useEffect, useMemo, useRef, useState } from 'react';
-
+import { useLocation } from 'react-router-dom';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import { FixedSizeList, VariableSizeList } from 'react-window';
 
@@ -57,8 +55,7 @@ export function RealLogViewer(props: RealLogViewerProps) {
 
   const search = useLogViewerSearch(lines);
   const selection = useLogViewerSelection(lines);
-  const location = useAppLocation();
-  const navigate = useAppNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     if (listInstance) {
@@ -79,13 +76,10 @@ export function RealLogViewer(props: RealLogViewerProps) {
 
   useEffect(() => {
     const hash = selection.getHash();
-    if (hash.length > 0 && hash !== location.hash) {
-      navigate(location.pathname + location.search + hash, {
-        replace: true,
-        state: location.state,
-      });
+    if (hash.length > 0) {
+      history.replaceState(null, '', hash);
     }
-  }, [selection, navigate, location]);
+  }, [selection]);
 
   useEffect(() => {
     if (location.hash) {

@@ -53,12 +53,16 @@ describe('convertLegacyEntityCardExtension', () => {
 
     expect(tester.query(converted).node.spec.id).toBe('entity-card:example');
 
-    await renderInTestApp(tester.reactElement(), {
-      router: ReactRouterV6PageRouter,
-      mountedRoutes: {
-        '/': convertLegacyRouteRef(routeRef),
+    await renderInTestApp(
+      <ReactRouterV6PageRouter>
+        {tester.reactElement()}
+      </ReactRouterV6PageRouter>,
+      {
+        mountedRoutes: {
+          '/': convertLegacyRouteRef(routeRef),
+        },
       },
-    });
+    );
 
     await expect(screen.findByText('Hello')).resolves.toBeInTheDocument();
 
@@ -90,12 +94,16 @@ describe('convertLegacyEntityCardExtension', () => {
 
     expect(tester.query(converted).node.spec.id).toBe('entity-card:other');
 
-    await renderInTestApp(tester.reactElement(), {
-      router: ReactRouterV6PageRouter,
-      mountedRoutes: {
-        '/': convertLegacyRouteRef(routeRef),
+    await renderInTestApp(
+      <ReactRouterV6PageRouter>
+        {tester.reactElement()}
+      </ReactRouterV6PageRouter>,
+      {
+        mountedRoutes: {
+          '/': convertLegacyRouteRef(routeRef),
+        },
       },
-    });
+    );
 
     await expect(screen.findByText('Hello')).resolves.toBeInTheDocument();
 
@@ -146,12 +154,16 @@ describe('convertLegacyEntityCardExtension', () => {
 
     expect(tester.query(converted).node.spec.id).toBe('entity-card:example');
 
-    await renderInTestApp(tester.reactElement(), {
-      router: ReactRouterV6PageRouter,
-      mountedRoutes: {
-        '/': convertLegacyRouteRef(routeRef),
+    await renderInTestApp(
+      <ReactRouterV6PageRouter>
+        {tester.reactElement()}
+      </ReactRouterV6PageRouter>,
+      {
+        mountedRoutes: {
+          '/': convertLegacyRouteRef(routeRef),
+        },
       },
-    });
+    );
 
     await expect(screen.findByText('Hello')).resolves.toBeInTheDocument();
 

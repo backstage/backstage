@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
 import { createElement } from 'react';
 import { act, screen } from '@testing-library/react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
@@ -28,7 +29,7 @@ import { pagesPlugin } from './examples/pagesPlugin';
 // not prove that a page renders its content inside it.
 describe('production page router declarations', () => {
   it("scopes the example page's own routes and links through its declared adapter", async () => {
-    const { appHistory } = renderTestApp({
+    const { apis } = renderTestApp({
       extensions: [
         pagesPlugin.getExtension('page:pages/index'),
         pagesPlugin.getExtension('page:pages/page1'),
@@ -46,13 +47,17 @@ describe('production page router declarations', () => {
     expect(
       await screen.findByRole('heading', { name: 'This is page 2' }),
     ).toBeInTheDocument();
-    expect(appHistory.getSnapshot().location.pathname).toBe('/page1/page2');
+    expect(apis.get(coreApis.appHistory)!.getSnapshot().location.pathname).toBe(
+      '/page1/page2',
+    );
 
-    await act(async () => appHistory.navigate(-1));
+    await act(async () => apis.get(coreApis.appHistory)!.navigate(-1));
     expect(
       await screen.findByRole('heading', { name: 'This is also page 1' }),
     ).toBeInTheDocument();
-    expect(appHistory.getSnapshot().location.pathname).toBe('/page1');
+    expect(apis.get(coreApis.appHistory)!.getSnapshot().location.pathname).toBe(
+      '/page1',
+    );
   });
 
   it('keeps the published settings page navigable in the old frontend', async () => {

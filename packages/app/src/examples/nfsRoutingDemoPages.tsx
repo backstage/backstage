@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { useRouteMatches } from '@internal/frontend';
+
 /**
  * Adopter-facing demo of page router adapters (RFC #33603).
  *
@@ -57,12 +59,11 @@ import {
 } from 'react';
 import {
   RouterLink as FrameworkRouterLink,
-  appHistoryApiRef,
+  coreApis,
   useApi,
-  useNavigation,
   useRouteRef,
-  useRouteResolution,
 } from '@backstage/frontend-plugin-api';
+import { useRoutingIntegration } from '@backstage/frontend-plugin-api/routing';
 import { Link } from '@backstage/core-components';
 import {
   Link as RouterLink,
@@ -103,7 +104,7 @@ import {
  * print the truth even inside a panel whose library disagrees with it.
  */
 function useAppPathname(): string {
-  const appHistory = useApi(appHistoryApiRef);
+  const appHistory = useApi(coreApis.appHistory);
   const subscribe = useCallback(
     (onStoreChange: () => void) => appHistory.subscribe(onStoreChange),
     [appHistory],
@@ -208,7 +209,7 @@ function HrefReadout(props: {
  * same authored target resolves per consuming scope.
  */
 function RelativeFrameworkLink(props: { to: string; children: ReactNode }) {
-  const { createHref } = useNavigation();
+  const { createHref } = useRoutingIntegration();
   return <a href={createHref(props.to)}>{props.children}</a>;
 }
 
@@ -332,7 +333,7 @@ function TanStackGuestPanel() {
   // The adapter mounts this sub-page's route at the app root rather than
   // setting a basepath, so TanStack reports app-absolute paths; what lies
   // beyond the sub-page's own mount is this router's scoped remainder.
-  const mount = useRouteResolution().matches.at(-1)?.basePath ?? '/';
+  const mount = useRouteMatches().at(-1)?.basePath ?? '/';
   let scopedPathname = pathname;
   if (pathname === mount) {
     scopedPathname = '/';
