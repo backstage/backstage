@@ -2200,6 +2200,14 @@ export interface RouteRef<
 }
 
 // @public
+export type RouteRefIdMismatch<TExpected, TActual> = {
+  'The ID of the route ref must match the ID of the extension': {
+    expected: TExpected;
+    actual: TActual;
+  };
+};
+
+// @public
 export interface RouteResolutionApi {
   resolve<TParams extends AnyRouteRefParams>(
     anyRouteRef:
@@ -2656,6 +2664,32 @@ export const useTranslationRef: <TMessages extends { [key in string]: string }>(
   translationRef: TranslationRef<string, TMessages>,
 ) => {
   t: TranslationFunction<TMessages>;
+};
+
+// @public
+export type ValidateRouteRefIds<
+  TExtensions extends readonly ExtensionDefinition[],
+  TId extends string,
+> = {
+  -readonly [K in keyof TExtensions]: TExtensions[K] extends ExtensionDefinition<
+    infer IParams
+  >
+    ? IParams['literals'] extends {
+        params: {
+          routeRef: {
+            id: infer IRouteRefId extends string;
+          };
+        };
+      }
+      ? ResolveExtensionId<TExtensions[K], TId> extends infer IExpected
+        ? [IExpected] extends [never]
+          ? unknown
+          : [IRouteRefId] extends [IExpected]
+          ? unknown
+          : RouteRefIdMismatch<IExpected, IRouteRefId>
+        : unknown
+      : unknown
+    : unknown;
 };
 
 // @public

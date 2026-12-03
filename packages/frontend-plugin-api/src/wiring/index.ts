@@ -42,6 +42,8 @@ export {
   type FrontendPluginInfo,
   type FrontendPluginInfoOptions,
   type FrontendPluginLiterals,
+  type RouteRefIdMismatch,
+  type ValidateRouteRefIds,
 } from './createFrontendPlugin';
 export {
   createFrontendModule,

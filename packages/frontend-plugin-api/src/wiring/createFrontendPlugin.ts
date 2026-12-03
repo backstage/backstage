@@ -120,9 +120,10 @@ export type FrontendPluginLiterals = {
  * The error that is reported for an extension that was given a route ref with
  * an ID that does not match the ID of the extension.
  *
+ * @public
  * @ignore
  */
-type RouteRefIdMismatch<TExpected, TActual> = {
+export type RouteRefIdMismatch<TExpected, TActual> = {
   'The ID of the route ref must match the ID of the extension': {
     expected: TExpected;
     actual: TActual;
@@ -133,9 +134,10 @@ type RouteRefIdMismatch<TExpected, TActual> = {
  * Checks each extension that was given a route ref created with an ID, and
  * requires that ID to match the ID that the extension gets in the plugin.
  *
+ * @public
  * @ignore
  */
-type ValidateRouteRefIds<
+export type ValidateRouteRefIds<
   TExtensions extends readonly ExtensionDefinition[],
   TId extends string,
 > = {
