@@ -299,7 +299,7 @@ function describeModel(model: CatalogModel, query?: FilterPredicate): string {
     if (describedKinds.has(kind.names.kind)) {
       continue;
     }
-    const versions = resolveVersionSchemas(kind, model)
+    const versions = resolveVersionFields(kind, model)
       .map(version => ({
         ...version,
         fields: version.fields.filter(field =>
@@ -404,7 +404,7 @@ function toKindDocument(kind: CatalogModelKindSummary): KindQueryDocument {
 
 function toFieldDocument(
   kind: string,
-  version: VersionSchema,
+  version: VersionFields,
   field: RelationField,
 ): FieldQueryDocument {
   return {
@@ -475,10 +475,8 @@ ${kind.description}
 ${describeVersionSchemas(resolveVersionSchemas(kind, model))}`;
 }
 
-type VersionSchema = {
-  schema: string;
+type VersionFields = {
   fields: RelationField[];
-  relationFields: string[];
   apiVersion: string;
   specType?: string;
 };
@@ -513,6 +511,36 @@ function omitBaseFields(schema: JsonObject): JsonObject {
   return result;
 }
 
+type VersionSchema = VersionFields & {
+  schema: string;
+  relationFields: string[];
+};
+
+// Resolves the relation fields of every version (and spec type) of a kind,
+// without serializing any schemas
+function resolveVersionFields(
+  kind: CatalogModelKindSummary,
+  model: CatalogModel,
+): VersionFields[] {
+  return kind.versions.flatMap(version => {
+    const resolved = model.getKind({
+      kind: kind.names.kind,
+      apiVersion: version.apiVersion,
+      spec: version.specType ? { type: version.specType } : undefined,
+    });
+    if (!resolved) {
+      return [];
+    }
+    return [
+      {
+        fields: resolved.relationFields,
+        apiVersion: version.apiVersion,
+        specType: version.specType,
+      },
+    ];
+  });
+}
+
 // Resolves the JSON schema of every version (and spec type) of a kind
 function resolveVersionSchemas(
   kind: CatalogModelKindSummary,
@@ -540,9 +568,7 @@ function resolveVersionSchemas(
 }
 
 // Describes just the given relation fields of a version, without its schema
-function describeRelationFields(
-  version: VersionSchema & { fields: RelationField[] },
-): string {
+function describeRelationFields(version: VersionFields): string {
   const label = `${version.apiVersion}${
     version.specType ? `; spec.type: "${version.specType}"` : ''
   }`;
