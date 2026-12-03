@@ -52,11 +52,6 @@ export const LEGACY_COMMANDS: Array<Omit<CliCommand, 'execute'>> = [
     description: 'Generate a knip report for selected packages',
   },
   {
-    path: ['package-docs'],
-    description: 'EXPERIMENTAL: Generate package documentation',
-    experimental: true,
-  },
-  {
     path: ['package', 'schema', 'openapi', 'generate'],
     description:
       'Command to generate a client and/or a server stub from an OpenAPI spec.',
