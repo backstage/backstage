@@ -70,6 +70,18 @@ describe('<Table />', () => {
     );
   });
 
+  it('disables column sorting when options.sorting is false', async () => {
+    const columns = minProps.columns.map(column => ({
+      ...column,
+      sorting: true,
+    }));
+    const rendered = await renderInTestApp(
+      <Table {...minProps} columns={columns} options={{ sorting: false }} />,
+    );
+
+    expect(rendered.queryByTestId('mtableheader-sortlabel')).toBeNull();
+  });
+
   describe('with style rows', () => {
     describe('with CSS Properties object', () => {
       const styledColumn2 = {

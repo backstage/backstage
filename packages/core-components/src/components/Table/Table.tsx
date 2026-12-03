@@ -216,6 +216,7 @@ const useTableStyles = makeStyles(
 function convertColumns<T extends object>(
   columns: TableColumn<T>[],
   theme: Theme,
+  sortingDisabled: boolean,
 ): TableColumn<T>[] {
   return columns.map(column => {
     const headerStyle: CSSProperties = column.headerStyle ?? {};
@@ -243,6 +244,7 @@ function convertColumns<T extends object>(
 
     return {
       ...column,
+      ...(sortingDisabled ? { sorting: false } : {}),
       headerStyle,
       cellStyle,
     };
@@ -374,6 +376,8 @@ export function Table<T extends object = {}>(props: TableProps<T>) {
   const tableClasses = useTableStyles();
 
   const theme = useTheme();
+  const sortingDisabled =
+    options !== undefined && 'sorting' in options && options.sorting === false;
 
   const calculatedInitialState = { ...defaultInitialState, ...initialState };
 
@@ -487,7 +491,7 @@ export function Table<T extends object = {}>(props: TableProps<T>) {
           ...components,
         }}
         options={options}
-        columns={convertColumns(columns, theme)}
+        columns={convertColumns(columns, theme, sortingDisabled)}
         icons={tableIcons}
         title={
           <>
