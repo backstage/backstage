@@ -20,6 +20,7 @@ import { AuthenticationError, toError } from '@backstage/errors';
 import { jwtVerify } from 'jose';
 import { tokenTypes } from '@backstage/plugin-auth-node';
 import { JwksClient } from '../JwksClient';
+import { getTokenVerificationErrorLogMetadata } from '../helpers';
 import { HumanDuration, durationToMilliseconds } from '@backstage/types';
 import { PluginKeySource } from './keys/types';
 
@@ -132,8 +133,11 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
         audience: this.ownPluginId,
         requiredClaims: ['iat', 'exp', 'sub', 'aud'],
       },
-    ).catch(e => {
-      this.logger.warn('Failed to verify incoming plugin token', e);
+    ).catch(error => {
+      this.logger.warn(
+        'Failed to verify incoming plugin token',
+        getTokenVerificationErrorLogMetadata(error),
+      );
       throw new AuthenticationError('Failed plugin token verification');
     });
 
