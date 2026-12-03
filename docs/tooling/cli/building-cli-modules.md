@@ -236,12 +236,36 @@ variable assignments in the script, such as
 `NODE_OPTIONS=--experimental-vm-modules`, are passed on to the package command.
 Arguments in `packageArgs` are always appended.
 
+A target can declare its own flags, which are accepted by `repo run <name>`
+and forwarded to the package command, after `packageArgs`:
+
+```ts
+reg.addRunTarget('vite', {
+  description: 'Build each package with Vite',
+  packageCommand: ['package', 'build'],
+  flags: {
+    mode: { type: String, description: 'The build mode to use' },
+    maxWarnings: { type: Number },
+    fix: { type: Boolean },
+    tag: { type: [String] },
+  },
+});
+```
+
+Running `repo run vite --mode production --max-warnings 0 --fix --tag a --tag b`
+then builds each package with those arguments. On the command line the flags are
+kebab-case, so `maxWarnings` is passed as `--max-warnings`. Boolean flags can be
+negated with `--no-`, such as `--no-fix`, and array flags can be repeated. The
+flag names `since`, `package`, `include-dependents`, `concurrency`, `verbose`,
+`success-cache`, `success-cache-dir` and `watch` are reserved, and registration
+fails if a target declares one of them.
+
 The `workerArgs` option splits the CPU budget between packages and the workers
 that each package command starts, which avoids oversubscribing the machine when
 several packages run at once. It is a function that returns the arguments for a
 given number of workers, which is the CPU count divided by the number of
 packages running at the same time, and at least 1. The arguments are not added
-to a package whose script already passes the same flag:
+to a package whose script or a declared flag already passes the same flag:
 
 ```ts
 reg.addRunTarget('test', {
@@ -264,8 +288,8 @@ package name, a glob on the name with or without its scope, or a package
 directory relative to the current directory. Selected packages include their
 local dependents unless `--no-include-dependents` is passed, and with `--since`
 the result is the intersection. A selector that matches no package for the
-target is an error. Unknown options and `--` are errors, because arguments are not passed on to
-the package command.
+target is an error. Unknown options and `--` are errors, unless the target declared them with
+`flags`, in which case they are forwarded to the package command.
 
 A target name can only be registered once. If several modules register the same
 name, the CLI fails with an error that names both modules.

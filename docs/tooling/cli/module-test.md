@@ -102,7 +102,7 @@ With `--success-cache`, a package that passed before and has not changed since
 is skipped and reported as `SKIPPED`, with a count in the summary. A package
 counts as changed if its files, including files that have been deleted, the
 files of any of its local dependencies, its dependencies in `yarn.lock`, the
-arguments, the root `package.json`, or the Node.js version changed. The files include uncommitted
+arguments, including forwarded flag values, the root `package.json`, or the Node.js version changed. The files include uncommitted
 changes and files that are not ignored by Git. Only packages that passed are
 recorded, and each pass is recorded as soon as the package finishes, so an
 interrupted run keeps its progress. By default the cache is stored in

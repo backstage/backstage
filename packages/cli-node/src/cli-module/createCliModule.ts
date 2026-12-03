@@ -27,6 +27,7 @@ import {
   CliRunTargetOptions,
 } from './types';
 import { InputError } from '@backstage/errors';
+import { validateTargetFlags } from './repoCommand/parseRepoArgs';
 
 /**
  * Creates a new CLI plugin that provides commands to the Backstage CLI.
@@ -118,6 +119,7 @@ export function createCliModule(options: {
         )}"`,
       );
     }
+    validateTargetFlags(runTarget.flags, name, options.packageJson.name);
     runTargets.push({ name, options: runTarget });
   };
   const initPromise = Promise.resolve().then(() =>

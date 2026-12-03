@@ -144,8 +144,19 @@ export interface CliPackageContext {
 }
 
 // @public
+export interface CliRunTargetFlag {
+  description?: string;
+  type:
+    | StringConstructor
+    | NumberConstructor
+    | BooleanConstructor
+    | Array<StringConstructor | NumberConstructor>;
+}
+
+// @public
 export interface CliRunTargetOptions {
   description: string;
+  flags?: Record<string, CliRunTargetFlag>;
   packageArgs?: string[];
   packageCommand: string[];
   workerArgs?: (workers: number) => string[];

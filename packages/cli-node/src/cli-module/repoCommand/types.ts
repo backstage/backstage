@@ -28,6 +28,8 @@ export interface RepoCommandFlags {
   verbose: boolean;
   successCache: boolean;
   successCacheDir?: string;
+  /** Values of the flags the target declared, formatted to forward to the package command */
+  forwardArgs: string[];
 }
 
 /** @internal */

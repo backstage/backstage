@@ -221,6 +221,55 @@ describe('runRepoCommand', () => {
     });
   });
 
+  it('forwards declared flags to the package command', async () => {
+    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+
+    await runRepoCommand(
+      {
+        ...options,
+        flags: {
+          mode: { type: String },
+          maxWarnings: { type: Number },
+          fix: { type: Boolean },
+          tag: { type: [String] },
+        },
+      },
+      {
+        ...context,
+        args: [
+          'a',
+          '--no-include-dependents',
+          '--mode',
+          'production',
+          '--max-warnings',
+          '3',
+          '--fix',
+          '--tag',
+          'x',
+          '--tag',
+          'y',
+        ],
+      },
+      new RunInterrupt(jest.fn()),
+    );
+
+    expect(runMock).toHaveBeenCalledTimes(1);
+    expect(runMock.mock.calls[0][0].slice(2)).toEqual([
+      'package',
+      'test',
+      '--no-watch',
+      '--mode',
+      'production',
+      '--max-warnings',
+      '3',
+      '--fix',
+      '--tag',
+      'x',
+      '--tag',
+      'y',
+    ]);
+  });
+
   it('splits the CPU budget between packages and lets explicit flags win', async () => {
     jest
       .spyOn(PackageGraph, 'listTargetPackages')
@@ -229,6 +278,7 @@ describe('runRepoCommand', () => {
     runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
     const withWorkers = {
       ...options,
+      flags: { maxWorkers: { type: Number } },
       workerArgs: (workers: number) => [`--maxWorkers=${workers}`],
     };
     const runArgs = () => runMock.mock.calls.map(c => c[0].slice(2));
@@ -268,7 +318,23 @@ describe('runRepoCommand', () => {
     );
     expect(runArgs()[0]).toContain('--maxWorkers=1');
 
-    // A flag that the package script sets is kept
+    // A flag that the user declared, or the package script sets, is kept
+    jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
+    runMock.mockClear();
+    await runRepoCommand(
+      withWorkers,
+      { ...context, args: ['a', '--max-workers', '1'] },
+      new RunInterrupt(jest.fn()),
+    );
+    expect(runArgs()).toHaveLength(1);
+    expect(runArgs()[0]).toEqual([
+      'package',
+      'test',
+      '--no-watch',
+      '--max-workers',
+      '1',
+    ]);
+
     jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
     runMock.mockClear();
     jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue([
@@ -383,6 +449,47 @@ describe('runRepoCommand', () => {
     await expect(ran(['-p', 'a', '-p', 'zzz', '-p', 'yyy'])).rejects.toThrow(
       'matches "zzz", "yyy"',
     );
+  });
+
+  it('includes the forwarded flag values in the cache key', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-cache-'));
+    try {
+      jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+      const hashArgs = new Array<string[]>();
+      jest
+        .mocked(createPackageHasher)
+        .mockImplementation(() => async (item: any, args: string[]) => {
+          hashArgs.push(args);
+          return `${item.pkg.packageJson.name}-${args.join(' ')}`;
+        });
+      runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+      const ran = async (mode: string) => {
+        runMock.mockClear();
+        await runRepoCommand(
+          { ...options, flags: { mode: { type: String } } },
+          {
+            ...context,
+            args: [
+              'a',
+              '--mode',
+              mode,
+              '--success-cache',
+              '--success-cache-dir',
+              dir,
+            ],
+          },
+          new RunInterrupt(jest.fn()),
+        );
+        return runMock.mock.calls.length;
+      };
+
+      expect(await ran('development')).toBe(1);
+      expect(await ran('development')).toBe(0);
+      expect(await ran('production')).toBe(1);
+      expect(hashArgs[0]).toEqual(['--no-watch', '--mode', 'development']);
+    } finally {
+      await fs.remove(dir);
+    }
   });
 
   it('skips packages that passed before, and only caches passes', async () => {

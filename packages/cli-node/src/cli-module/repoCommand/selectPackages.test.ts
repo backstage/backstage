@@ -169,6 +169,7 @@ describe('repo command helpers', () => {
       verbose: true,
       successCache: false,
       successCacheDir: undefined,
+      forwardArgs: [],
       packages: ['cli-node'],
     });
     expect(parseRepoArgs(['--since=x', 'src/'], 'repo test')).toMatchObject({
@@ -199,6 +200,41 @@ describe('repo command helpers', () => {
     expect(parseRepoArgs(['--include-dependents'], 'x').includeDependents).toBe(
       true,
     );
+    expect(
+      parseRepoArgs(
+        [
+          'a',
+          '--mode',
+          'production',
+          '--max-warnings=3',
+          '--no-fix',
+          '--tag',
+          'x',
+          '--tag',
+          'y',
+        ],
+        'x',
+        {
+          mode: { type: String },
+          maxWarnings: { type: Number },
+          fix: { type: Boolean },
+          tag: { type: [String] },
+        },
+      ),
+    ).toMatchObject({
+      packages: ['a'],
+      forwardArgs: [
+        '--mode',
+        'production',
+        '--max-warnings',
+        '3',
+        '--no-fix',
+        '--tag',
+        'x',
+        '--tag',
+        'y',
+      ],
+    });
   });
 
   it('maps files to the owning package by longest dir', () => {

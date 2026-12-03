@@ -191,6 +191,8 @@ function createWatchSession(options: {
 interface RunSettings {
   concurrency: number;
   verbose: boolean;
+  /** Values of the flags the target declared, to forward to the package command */
+  forwardArgs: string[];
   /** The number of workers that each package command may use */
   workers: number;
   successCache?: {
@@ -209,7 +211,7 @@ function normalizeFlag(flag: string) {
 
 /**
  * The arguments that give a package its share of the CPU budget, unless the
- * package script already sets the same flag.
+ * package script or a declared flag already sets the same flag.
  */
 function workerArgs(
   options: CliRunTargetOptions,
@@ -220,7 +222,7 @@ function workerArgs(
   const flag = args[0]?.split('=')[0];
   const alreadySet =
     flag !== undefined &&
-    item.scriptArgs.some(
+    [...item.scriptArgs, ...settings.forwardArgs].some(
       arg => normalizeFlag(arg.split('=')[0]) === normalizeFlag(flag),
     );
   return alreadySet ? [] : args;
@@ -272,7 +274,10 @@ async function runPackages(
     try {
       // A failure to hash only fails this package, so that the run can wind
       // down normally and other packages are not left running unattended
-      hash = await hashPackage?.(item, options.packageArgs ?? []);
+      hash = await hashPackage?.(item, [
+        ...(options.packageArgs ?? []),
+        ...settings.forwardArgs,
+      ]);
       if (hash && cacheEntries?.has(hash)) {
         reporter.onSkipped(name);
         return;
@@ -286,6 +291,7 @@ async function runPackages(
           ...options.packageCommand,
           ...item.scriptArgs,
           ...(options.packageArgs ?? []),
+          ...settings.forwardArgs,
           ...workerArgs(options, item, settings),
         ],
         {
@@ -400,7 +406,7 @@ async function runRepoCommandInternal(
   context: CliCommandContext,
   interrupt: RunInterrupt,
 ): Promise<void> {
-  const flags = parseRepoArgs(context.args, context.info.usage);
+  const flags = parseRepoArgs(context.args, context.info.usage, options.flags);
   if (!Number.isInteger(flags.concurrency) || flags.concurrency < 1) {
     throw new InputError(
       `Invalid --concurrency value, expected a positive integer but got ${flags.concurrency}`,
@@ -475,6 +481,7 @@ async function runRepoCommandInternal(
     concurrency: flags.concurrency,
     workers: Math.max(1, Math.floor(os.cpus().length / effectiveConcurrency)),
     verbose: flags.verbose,
+    forwardArgs: flags.forwardArgs,
     successCache: flags.successCache
       ? {
           cache: SuccessCache.create({
