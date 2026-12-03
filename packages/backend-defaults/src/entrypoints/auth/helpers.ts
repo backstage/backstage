@@ -28,18 +28,34 @@ import { InternalBackstageCredentials } from './types';
 import { AccessRestrictionsMap } from './external/types';
 import { createHash } from 'node:crypto';
 
+const JOSE_ERROR_CODES = new Set<string>(
+  Object.values(errors).map(errorClass => errorClass.code),
+);
+
 export function getTokenVerificationErrorLogMetadata(
   error: unknown,
 ): JsonObject {
-  // JOSE errors can carry the decoded token payload, including in their cause.
-  if (error instanceof errors.JWTClaimValidationFailed) {
-    return { code: error.code, claim: error.claim, reason: error.reason };
-  }
-  if (error instanceof errors.JOSEError) {
-    return { code: error.code };
+  if (!isError(error)) {
+    return { name: 'Error' };
   }
 
-  return { name: isError(error) ? error.name : 'Error' };
+  const { code, name } = error;
+  if (typeof code !== 'string' || !JOSE_ERROR_CODES.has(code)) {
+    return { name };
+  }
+
+  // JOSE errors can carry the decoded token payload, including in their cause.
+  const metadata: JsonObject = { code };
+  if (code === errors.JWTClaimValidationFailed.code) {
+    const { claim, reason } = error;
+    if (typeof claim === 'string') {
+      metadata.claim = claim;
+    }
+    if (typeof reason === 'string') {
+      metadata.reason = reason;
+    }
+  }
+  return metadata;
 }
 
 export function createCredentialsWithServicePrincipal(
