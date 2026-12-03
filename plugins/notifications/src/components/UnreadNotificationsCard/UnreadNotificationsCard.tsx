@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import throttle from 'lodash/throttle';
 import {
   RiArrowDownSLine,
@@ -30,7 +30,7 @@ import {
   LinkButton,
   Progress,
 } from '@backstage/core-components';
-import { Text } from '@backstage/ui';
+import { Button, Text } from '@backstage/ui';
 import { useApi } from '@backstage/core-plugin-api';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 
@@ -181,8 +181,13 @@ export const UnreadNotificationsCard = ({
   const resolvedCharLimit = resolveCharLimit({ charLimit, maxChars });
   const [refresh, setRefresh] = useState(false);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const sortDescriptionId = useId();
   const { lastSignal, pollTick } = useNotificationsRefresh();
   const notificationsApi = useApi(notificationsApiRef);
+  const sortDescription =
+    sortOrder === 'desc'
+      ? t('unreadCard.sortNewest')
+      : t('unreadCard.sortOldest');
 
   const { error, value, retry, loading } = useNotificationsApi(
     api =>
@@ -312,33 +317,28 @@ export const UnreadNotificationsCard = ({
             ) : (
               <>
                 <div className={styles.columnHeader}>
-                  <button
-                    type="button"
+                  <span
+                    id={sortDescriptionId}
+                    className={styles.visuallyHidden}
+                  >
+                    {sortDescription}
+                  </span>
+                  <Button
+                    variant="tertiary"
+                    size="small"
                     className={styles.columnSortButton}
-                    onClick={onToggleSortOrder}
-                    aria-label={
-                      sortOrder === 'desc'
-                        ? t('unreadCard.sortNewest')
-                        : t('unreadCard.sortOldest')
+                    onPress={onToggleSortOrder}
+                    aria-describedby={sortDescriptionId}
+                    iconEnd={
+                      sortOrder === 'desc' ? (
+                        <RiArrowDownSLine size={16} aria-hidden />
+                      ) : (
+                        <RiArrowUpSLine size={16} aria-hidden />
+                      )
                     }
                   >
-                    <Text variant="body-medium" color="secondary">
-                      {t('unreadCard.columnNotification')}
-                    </Text>
-                    {sortOrder === 'desc' ? (
-                      <RiArrowDownSLine
-                        size={16}
-                        className={styles.columnSortIcon}
-                        aria-hidden
-                      />
-                    ) : (
-                      <RiArrowUpSLine
-                        size={16}
-                        className={styles.columnSortIcon}
-                        aria-hidden
-                      />
-                    )}
-                  </button>
+                    {t('unreadCard.columnNotification')}
+                  </Button>
                   <Text
                     variant="body-medium"
                     color="secondary"

@@ -179,13 +179,21 @@ describe('UnreadNotificationsCard', () => {
 
     await screen.findByText('Important notification');
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Sorted by newest first' }),
-    );
+    expect(
+      screen.getByRole('button', {
+        name: 'Notification',
+        description: 'Sorted by newest first',
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Notification' }));
 
     // Header unmounts while the resorted request is in flight; wait for it to return.
     expect(
-      await screen.findByRole('button', { name: 'Sorted by oldest first' }),
+      await screen.findByRole('button', {
+        name: 'Notification',
+        description: 'Sorted by oldest first',
+      }),
     ).toBeInTheDocument();
 
     expect(notificationsApi.getNotifications).toHaveBeenCalledWith({
