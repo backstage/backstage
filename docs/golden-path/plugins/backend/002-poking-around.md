@@ -22,7 +22,7 @@ Before we jump in to making this plugin ready to ship, let's walk through how to
 1. `yarn start` - Starts a local development server using the content in `dev/index.ts` as the backend.
 2. `yarn test` - Runs all of the tests for your backend plugin.
 
-If you run `yarn start`, you should see a custom backend for just your plugin start up. This will simplify plugin development and iteration for you or your team by easily testing out new features in just your plugin - just make sure you add what you need to the global `packages/backend`. The important log for us to look for is
+If you run `yarn start` on (`plugins/todo-backend`) level, you should see a custom backend for just your plugin start up. This will simplify plugin development and iteration for you or your team by easily testing out new features in just your plugin - just make sure you add what you need to the global `packages/backend`. The important log for us to look for is
 
 ```log
 2025-06-08T16:14:53.229Z rootHttpRouter info Listening on :7007
@@ -36,24 +36,11 @@ To start, let's make sure we're starting from a clean slate. You can list all ex
 curl http://localhost:7007/api/todo/todos
 ```
 
-To create a new TODO, you can send a POST request to the same endpoint. Depending on the plugin, you will get a 401 error right now.
+To create a new TODO, you can send a POST request to the same endpoint.
 
 ```sh
 curl -X POST http://localhost:7007/api/todo/todos \
 -H 'Content-Type: application/json; charset=utf-8' \
---data-binary @- << EOF
-{
-    "title": "My Todo"
-}
-EOF
-```
-
-If you send a request to a plugin that need a Identity but don't provide an `Authorization` header, you will see this failure. For plugins that have a frontend as well, this credential management should happen automatically. Let's try this:
-
-```sh
-curl -v -X POST http://localhost:7007/api/todo/todos \
--H 'Content-Type: application/json; charset=utf-8' \
--H "Authorization: Bearer $(curl -s http://localhost:7007/api/auth/guest/refresh | jq -r '.backstageIdentity.token')" \
 --data-binary @- << EOF
 {
     "title": "My Todo"
@@ -66,5 +53,3 @@ We can then list all TODOs to see our new TODO!
 ```sh
 curl http://localhost:7007/api/todo/todos
 ```
-
-You'll notice that `createdBy` is `user:default/mock` which is the token we used to create the TODO. That's the `-H "Authorization: Bearer $(curl -s http://localhost:7007/api/auth/guest/refresh | jq -r '.backstageIdentity.token')"` part of the request.
