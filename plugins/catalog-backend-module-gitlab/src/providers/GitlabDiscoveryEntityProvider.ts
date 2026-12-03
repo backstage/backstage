@@ -40,9 +40,13 @@ import {
   readGitlabConfigs,
 } from '../lib';
 
-import * as path from 'node:path';
-
 const TOPIC_REPO_PUSH = 'gitlab.push';
+
+// `entityFilename` may contain directories (e.g. `.backstage/catalog-info.yaml`),
+// while commits in push events list full paths from the repository root.
+function isCatalogFile(file: string, catalogFile: string): boolean {
+  return file === catalogFile || file.endsWith(`/${catalogFile}`);
+}
 
 type Result = {
   scanned: number;
@@ -553,7 +557,7 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     const matchingFiles = event.commits.flatMap((element: any) =>
       element[action].filter(
         (file: string) =>
-          path.basename(file) === catalogFile && this.isSafeCommittedPath(file),
+          isCatalogFile(file, catalogFile) && this.isSafeCommittedPath(file),
       ),
     );
 
@@ -610,8 +614,8 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       this.config.fallbackBranch;
 
     // Filter added files that match the catalog file pattern
-    const matchingFiles = addedFiles.filter(
-      file => path.basename(file) === this.config.catalogFile,
+    const matchingFiles = addedFiles.filter(file =>
+      isCatalogFile(file, this.config.catalogFile),
     );
 
     // Create a location spec for each matching file
