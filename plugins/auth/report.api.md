@@ -17,7 +17,9 @@ import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 // @public (undocumented)
 const _default: OverridableFrontendPlugin<
   {
-    root: RouteRef<undefined>;
+    root: RouteRef<undefined> & {
+      readonly I: 'page:auth';
+    };
   },
   {},
   {
@@ -114,6 +116,9 @@ const _default: OverridableFrontendPlugin<
         blueprint: '@backstage/frontend-plugin-api#PageBlueprint';
         params: {
           path: '/oauth2';
+          routeRef: {
+            id: 'page:auth';
+          };
         };
         paramKeys: 'path' | 'routeRef' | 'loader';
         paramsCallback: undefined;

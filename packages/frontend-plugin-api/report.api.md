@@ -964,7 +964,7 @@ export function createRouteRef<
   TParamKeys extends string = never,
   const TId extends string | undefined = undefined,
 >(config?: {
-  id?: TId;
+  extensionId?: TId;
   readonly params?: TParamKeys[];
   aliasFor?: string;
 }): RouteRef<

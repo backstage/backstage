@@ -49,15 +49,15 @@ export function createRouteRef<
   const TId extends string | undefined = undefined,
 >(config?: {
   /**
-   * An ID that identifies the route reference among the routes of a plugin,
-   * which is recorded in the type of the route reference. It lets tools match
-   * a route reference that is passed to a page with the routes of the plugin
-   * without running the plugin, for example the Backstage CLI when it creates
-   * the manifest of a plugin that can be deferred. Use the ID of the extension
-   * that the route reference is passed to, for example `page:my-plugin` or
-   * `sub-page:my-plugin/settings`.
+   * The ID of the extension that the route reference is passed to, for
+   * example `page:my-plugin` or `sub-page:my-plugin/settings`.
+   *
+   * This is only recorded in the type of the route reference, and it is not
+   * resolved or checked at runtime. It lets tools match a route reference with
+   * an extension without running the plugin, for example the Backstage CLI when
+   * it creates the manifest of a plugin that can be deferred.
    */
-  id?: TId;
+  extensionId?: TId;
 
   /** A list of parameter names that the path that this route ref is bound to must contain */
   readonly params?: TParamKeys[];
@@ -83,8 +83,8 @@ export function createRouteRef<
       if (id) {
         return id;
       }
-      return config?.id
-        ? `${config.id}, created at '${creationSite}'`
+      return config?.extensionId
+        ? `${config.extensionId}, created at '${creationSite}'`
         : `created at '${creationSite}'`;
     },
     alias: config?.aliasFor,
