@@ -31,6 +31,8 @@ export default createCliModule({
       packageCommand: ['package', 'test'],
       packageArgs: ['--no-watch'],
       workerArgs: workers => [`--maxWorkers=${workers}`],
+      // These conflict with --maxWorkers, so Jest would reject both
+      workerFlags: ['-i', '--runInBand', '-w'],
     });
 
     reg.addCommand({

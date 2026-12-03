@@ -362,6 +362,27 @@ describe('runRepoCommand', () => {
       '--no-watch',
     ]);
     expect(byDir['/repo/b']).toContain('--maxWorkers=8');
+
+    // Flags that the target declares as conflicting are kept too
+    runMock.mockClear();
+    jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue(
+      ['-i', '--runInBand', '-w'].map((flag, i) => ({
+        ...pkg(`p${i}`),
+        packageJson: {
+          ...pkg(`p${i}`).packageJson,
+          scripts: { test: `backstage-cli package test ${flag}` },
+        },
+      })),
+    );
+    await runRepoCommand(
+      { ...withWorkers, workerFlags: ['-i', '--runInBand', '-w'] },
+      { ...context, args: ['--concurrency', '1'] },
+      new RunInterrupt(jest.fn()),
+    );
+    expect(runMock).toHaveBeenCalledTimes(3);
+    for (const call of runMock.mock.calls) {
+      expect(call[0].join(' ')).not.toContain('--maxWorkers');
+    }
   });
 
   it('limits concurrency, hides logs by default and shows them with --verbose', async () => {

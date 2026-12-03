@@ -275,6 +275,9 @@ reg.addRunTarget('test', {
 });
 ```
 
+If other flags also set the worker count, list them in `workerFlags` so that they
+are treated the same way. For Jest this is `['-i', '--runInBand', '-w']`.
+
 Selection also runs the local dependents of the selected packages, which
 `--no-include-dependents` turns off. The command also supports `--since <ref>`, `--watch`, `--concurrency <n>`
 (default half the CPU count, or `BACKSTAGE_CLI_CONCURRENCY`), `--verbose`, `-p, --package <selector>`, and `--success-cache`

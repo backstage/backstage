@@ -211,7 +211,8 @@ function normalizeFlag(flag: string) {
 
 /**
  * The arguments that give a package its share of the CPU budget, unless the
- * package script or a declared flag already sets the same flag.
+ * package script or a declared flag already sets the same flag, or one of
+ * the target's `workerFlags`.
  */
 function workerArgs(
   options: CliRunTargetOptions,
@@ -219,12 +220,15 @@ function workerArgs(
   settings: RunSettings,
 ): string[] {
   const args = options.workerArgs?.(settings.workers) ?? [];
-  const flag = args[0]?.split('=')[0];
-  const alreadySet =
-    flag !== undefined &&
-    [...item.scriptArgs, ...settings.forwardArgs].some(
-      arg => normalizeFlag(arg.split('=')[0]) === normalizeFlag(flag),
-    );
+  if (args.length === 0) {
+    return [];
+  }
+  const flags = [args[0].split('=')[0], ...(options.workerFlags ?? [])].map(
+    normalizeFlag,
+  );
+  const alreadySet = [...item.scriptArgs, ...settings.forwardArgs].some(arg =>
+    flags.includes(normalizeFlag(arg.split('=')[0])),
+  );
   return alreadySet ? [] : args;
 }
 

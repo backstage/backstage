@@ -242,6 +242,13 @@ export interface CliRunTargetOptions {
    * choice always wins.
    */
   workerArgs?: (workers: number) => string[];
+  /**
+   * Other flags that also set the number of workers, and that therefore
+   * conflict with the arguments from `workerArgs`, for example `-i` and
+   * `--runInBand` for Jest. Nothing is appended for a package where one of
+   * these is passed, in the same way as for the flag in `workerArgs`.
+   */
+  workerFlags?: string[];
 }
 
 /**
