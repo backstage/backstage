@@ -281,7 +281,7 @@ export interface ExtensionBlueprint<
   dataRefs: T['dataRefs'];
 
   make<
-    TName extends string | undefined,
+    const TName extends string | undefined,
     const TParamsInput extends AnyParamsInput<NonNullable<T['params']>>,
     UParentInputs extends ExtensionDataRef,
     const TAttachTo extends
@@ -331,7 +331,7 @@ export interface ExtensionBlueprint<
    * optionally call the original factory with the same params.
    */
   makeWithOverrides<
-    TName extends string | undefined,
+    const TName extends string | undefined,
     UFactoryOutput extends ExtensionDataValue<any, any>,
     UNewOutput extends ExtensionDataRef,
     UParentInputs extends ExtensionDataRef,

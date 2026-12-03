@@ -176,6 +176,37 @@ createFrontendPlugin({
   // @ts-expect-error the route ref ID does not match the sub-page ID
   extensions: [scorecardPage, otherSubPage],
 });
+// Extensions that are created inline in the plugin are checked too
+createFrontendPlugin({
+  pluginId: 'lazy-scorecard',
+  extensions: [
+    scorecardPage,
+    // @ts-expect-error the route ref ID does not match the inline sub-page ID
+    SubPageBlueprint.make({
+      name: 'other',
+      params: {
+        path: 'other',
+        title: 'Other',
+        routeRef: checksRouteRef,
+        loader: async () => null as any,
+      },
+    }),
+  ],
+});
+const inlineNamedPlugin = createFrontendPlugin({
+  pluginId: 'lazy-scorecard',
+  extensions: [
+    PageBlueprint.make({ name: 'a', params: { path: '/a' } }),
+    SubPageBlueprint.make({
+      name: 'b',
+      params: {
+        path: 'b',
+        title: 'B',
+        loader: async () => null as any,
+      },
+    }),
+  ],
+});
 // Not checked when the extensions are not literal
 createFrontendPlugin({
   pluginId: 'lazy-scorecard',
@@ -248,12 +279,17 @@ describe('ExtensionDefinitionLiterals', () => {
         }
       >,
       Equal<
+        NonNullable<PluginLiteralsOf<typeof inlineNamedPlugin>>['extensionIds'],
+        ['page:lazy-scorecard/a', 'sub-page:lazy-scorecard/b']
+      >,
+      Equal<
         NonNullable<
           PluginLiteralsOf<typeof pluginFromVariable>
         >['extensionIds'],
         never[]
       >,
     ] = [
+      true,
       true,
       true,
       true,
