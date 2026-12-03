@@ -57,14 +57,14 @@ Options:
 ### `backstage-repo-tools generate-patch`
 
 ```
-Usage: backstage-repo-tools generate-patch [options] <package>
+Usage: backstage-repo-tools generate-patch [flags...] <package>
 
 Options:
-  --base-version <version>
-  --query <query>
-  --registry-url <registry-url>
+  --base-version <string>
+  --query <string>
+  --registry-url <string>
   --skip-install
-  --target <target-repo>
+  --target <string>
   -h, --help
 ```
 

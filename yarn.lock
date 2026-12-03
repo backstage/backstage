@@ -2405,6 +2405,24 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@backstage/cli-module-package-manager-patch@workspace:^, @backstage/cli-module-package-manager-patch@workspace:packages/cli-module-package-manager-patch":
+  version: 0.0.0-use.local
+  resolution: "@backstage/cli-module-package-manager-patch@workspace:packages/cli-module-package-manager-patch"
+  dependencies:
+    "@backstage/cli": "workspace:^"
+    "@backstage/cli-common": "workspace:^"
+    "@backstage/cli-node": "workspace:^"
+    "@backstage/errors": "workspace:^"
+    "@manypkg/get-packages": "npm:^1.1.3"
+    "@types/node": "npm:^24.0.0"
+    cleye: "npm:^2.6.0"
+    fs-extra: "npm:^11.2.0"
+    tar: "npm:^7.5.21"
+  bin:
+    cli-module-package-manager-patch: bin/backstage-cli-module-package-manager-patch
+  languageName: unknown
+  linkType: soft
+
 "@backstage/cli-module-package-manager-yarn@workspace:^, @backstage/cli-module-package-manager-yarn@workspace:packages/cli-module-package-manager-yarn":
   version: 0.0.0-use.local
   resolution: "@backstage/cli-module-package-manager-yarn@workspace:packages/cli-module-package-manager-yarn"
@@ -7410,6 +7428,7 @@ __metadata:
   resolution: "@backstage/repo-tools-defaults@workspace:packages/repo-tools-defaults"
   dependencies:
     "@backstage/cli": "workspace:^"
+    "@backstage/cli-module-package-manager-patch": "workspace:^"
     "@backstage/cli-node": "workspace:^"
   languageName: unknown
   linkType: soft
@@ -7470,7 +7489,6 @@ __metadata:
     openapi-types: "npm:^12.0.0"
     p-limit: "npm:^3.0.2"
     semver: "npm:^7.5.3"
-    tar: "npm:^7.5.21"
     ts-morph: "npm:^24.0.0"
     typedoc: "npm:^0.28.0"
     yaml-diff-patch: "npm:^2.0.0"
