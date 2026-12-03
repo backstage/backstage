@@ -49,6 +49,7 @@
     "@backstage/cli-node": "workspace:^",
     "@backstage/config-loader": "workspace:^",
     "@backstage/errors": "workspace:^",
+    "@backstage/repo-tools-defaults": "workspace:^",
     "@electric-sql/pglite": "^0.5.8",
     "@manypkg/get-packages": "^1.1.3",
     "@microsoft/api-documenter": "^7.28.1",

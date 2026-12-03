@@ -5,22 +5,22 @@
 ### `backstage-repo-tools`
 
 ```
-Usage: backstage-repo-tools [options] [command]
+Usage: backstage-repo-tools [flags...]
 
 Options:
   -V, --version
   -h, --help
 
 Commands:
-  api-reports [options] [paths...]
-  generate-catalog-info [options]
-  generate-patch [options] <package>
-  help [command]
-  knip-reports [options] [paths...]
-  lint [command]
-  package [command]
-  peer-deps [options]
-  repo [command]
+  api-reports
+  generate-catalog-info
+  generate-patch
+  help
+  knip-reports
+  lint
+  package
+  peer-deps
+  repo
   type-deps
 ```
 
@@ -81,14 +81,15 @@ Options:
 ### `backstage-repo-tools lint`
 
 ```
-Usage: backstage-repo-tools lint [options] [command] [command]
+Usage: backstage-repo-tools lint [flags...]
 
 Options:
+  -V, --version
   -h, --help
 
 Commands:
-  help [command]
-  legacy-backend-exports [paths...]
+  help
+  legacy-backend-exports
 ```
 
 ### `backstage-repo-tools lint legacy-backend-exports`
@@ -103,42 +104,58 @@ Options:
 ### `backstage-repo-tools package`
 
 ```
-Usage: backstage-repo-tools package [options] [command] [command]
+Usage: backstage-repo-tools package [flags...]
 
 Options:
+  -V, --version
   -h, --help
 
 Commands:
-  help [command]
-  schema [command]
+  help
+  schema
 ```
 
 ### `backstage-repo-tools package schema`
 
 ```
-Usage: backstage-repo-tools package schema [options] [command] [command]
+Usage: backstage-repo-tools package schema [flags...]
 
 Options:
+  -V, --version
   -h, --help
 
 Commands:
-  help [command]
-  openapi [command]
+  help
+  openapi
 ```
 
 ### `backstage-repo-tools package schema openapi`
 
 ```
-Usage: backstage-repo-tools package schema openapi [options] [command] [command]
+Usage: backstage-repo-tools package schema openapi [flags...]
 
 Options:
+  -V, --version
   -h, --help
 
 Commands:
-  fuzz [options]
-  generate [options]
-  help [command]
+  diff
+  fuzz
+  generate
+  help
   validate
+```
+
+### `backstage-repo-tools package schema openapi diff`
+
+```
+Usage: backstage-repo-tools package schema openapi diff [options]
+
+Options:
+  --ignore
+  --json
+  --since <ref>
+  -h, --help
 ```
 
 ### `backstage-repo-tools package schema openapi fuzz`
@@ -190,43 +207,46 @@ Options:
 ### `backstage-repo-tools repo`
 
 ```
-Usage: backstage-repo-tools repo [options] [command] [command]
+Usage: backstage-repo-tools repo [flags...]
 
 Options:
+  -V, --version
   -h, --help
 
 Commands:
-  help [command]
-  schema [command]
+  help
+  schema
 ```
 
 ### `backstage-repo-tools repo schema`
 
 ```
-Usage: backstage-repo-tools repo schema [options] [command] [command]
+Usage: backstage-repo-tools repo schema [flags...]
 
 Options:
+  -V, --version
   -h, --help
 
 Commands:
-  help [command]
-  openapi [command]
+  help
+  openapi
 ```
 
 ### `backstage-repo-tools repo schema openapi`
 
 ```
-Usage: backstage-repo-tools repo schema openapi [options] [command] [command]
+Usage: backstage-repo-tools repo schema openapi [flags...]
 
 Options:
+  -V, --version
   -h, --help
 
 Commands:
-  diff [options]
-  fuzz [options]
-  help [command]
-  lint [options] [paths...]
-  validate [paths...]
+  diff
+  fuzz
+  help
+  lint
+  validate
 ```
 
 ### `backstage-repo-tools repo schema openapi diff`

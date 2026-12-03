@@ -7405,6 +7405,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@backstage/repo-tools-defaults@workspace:^, @backstage/repo-tools-defaults@workspace:packages/repo-tools-defaults":
+  version: 0.0.0-use.local
+  resolution: "@backstage/repo-tools-defaults@workspace:packages/repo-tools-defaults"
+  dependencies:
+    "@backstage/cli": "workspace:^"
+    "@backstage/cli-node": "workspace:^"
+  languageName: unknown
+  linkType: soft
+
 "@backstage/repo-tools@workspace:*, @backstage/repo-tools@workspace:^, @backstage/repo-tools@workspace:packages/repo-tools":
   version: 0.0.0-use.local
   resolution: "@backstage/repo-tools@workspace:packages/repo-tools"
@@ -7419,6 +7428,7 @@ __metadata:
     "@backstage/cli-node": "workspace:^"
     "@backstage/config-loader": "workspace:^"
     "@backstage/errors": "workspace:^"
+    "@backstage/repo-tools-defaults": "workspace:^"
     "@backstage/types": "workspace:^"
     "@electric-sql/pglite": "npm:^0.5.8"
     "@manypkg/get-packages": "npm:^1.1.3"
