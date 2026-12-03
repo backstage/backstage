@@ -38,6 +38,7 @@
 /packages/e2e-test                                @backstage/operations-maintainers
 /packages/eslint-plugin                           @backstage/tooling-maintainers
 /packages/release-manifests                       @backstage/operations-maintainers
+/packages/cli-module-schema-openapi               @backstage/tooling-maintainers
 /packages/repo-tools                              @backstage/tooling-maintainers
 /packages/repo-tools-defaults                     @backstage/tooling-maintainers
 /packages/secrets-node-internal                   @backstage/framework-maintainers @backstage/scaffolder-maintainers
