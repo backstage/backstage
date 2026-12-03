@@ -134,6 +134,54 @@ PageBlueprint.make({
   params: constParams,
 });
 
+// A route ref ID must match the ID of the extension that it is passed to
+const scorecardRouteRef = createRouteRef({ id: 'page:lazy-scorecard' });
+const checksRouteRef = createRouteRef({ id: 'sub-page:lazy-scorecard/checks' });
+const scorecardPage = PageBlueprint.make({
+  params: { path: '/scorecard', routeRef: scorecardRouteRef },
+});
+const checksSubPage = SubPageBlueprint.make({
+  name: 'checks',
+  params: {
+    path: 'checks',
+    title: 'Checks',
+    routeRef: checksRouteRef,
+    loader: async () => null as any,
+  },
+});
+createFrontendPlugin({
+  pluginId: 'lazy-scorecard',
+  extensions: [scorecardPage, checksSubPage, page, dynamicPage],
+});
+createFrontendPlugin({
+  pluginId: 'lazy-scorecard',
+  extensions: [
+    // @ts-expect-error the route ref ID does not match the page ID
+    PageBlueprint.make({
+      params: { path: '/x', routeRef: rootRouteRef },
+    }),
+  ],
+});
+const otherSubPage = SubPageBlueprint.make({
+  name: 'other',
+  params: {
+    path: 'other',
+    title: 'Other',
+    routeRef: checksRouteRef,
+    loader: async () => null as any,
+  },
+});
+createFrontendPlugin({
+  pluginId: 'lazy-scorecard',
+  // @ts-expect-error the route ref ID does not match the sub-page ID
+  extensions: [scorecardPage, otherSubPage],
+});
+// Not checked when the extensions are not literal
+createFrontendPlugin({
+  pluginId: 'lazy-scorecard',
+  extensions: [pageWithRouteId] as ExtensionDefinition[],
+});
+
 type PluginLiteralsOf<T> = T extends { literals?: infer L } ? L : never;
 
 describe('ExtensionDefinitionLiterals', () => {
