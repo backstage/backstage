@@ -15,10 +15,11 @@
  */
 
 import type { CliModule } from '@backstage/cli-node';
+import packageDocs from '@backstage/cli-module-package-docs';
 
 /**
  * The default set of CLI modules for the Backstage repo tools CLI.
  *
  * @public
  */
-export default [] as CliModule[];
+export default [packageDocs] as CliModule[];
