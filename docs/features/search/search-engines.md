@@ -469,8 +469,8 @@ search:
 
 The `aws` provider signs requests using AWS Signature Version 4 (SigV4). It
 uses the default Amazon Web Services credential chain, so no credentials are
-stored in `app-config.yaml`. It requires an HTTPS node URL so that signed
-requests and search data are not sent unencrypted.
+stored in `app-config.yaml`. It requires an HTTPS node URL to protect signed
+requests and search data in transit.
 
 ```yaml
 search:
