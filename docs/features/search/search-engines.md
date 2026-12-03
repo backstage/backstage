@@ -445,8 +445,8 @@ search:
           -----END CERTIFICATE-----
 ```
 
-A list of PEM-encoded CAs can be supplied instead of a single string. Mutual
-TLS can be configured with `cert` and `key` in the same section.
+A list of PEM-encoded CA certificates can be supplied instead of a single
+string. Mutual TLS can be configured with `cert` and `key` in the same section.
 
 :::danger[Never disable certificate verification in production]
 
@@ -470,7 +470,7 @@ search:
 The `aws` provider signs requests using AWS Signature Version 4 (SigV4). It
 uses the default Amazon Web Services credential chain, so no credentials are
 stored in `app-config.yaml`. It requires an HTTPS node URL so that signed
-requests and search data are not sent in cleartext.
+requests and search data are not sent unencrypted.
 
 ```yaml
 search:
