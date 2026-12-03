@@ -45,10 +45,10 @@ jobs:
           git show "$BASE_SHA":yarn.lock > /tmp/base-yarn.lock 2>/dev/null || touch /tmp/base-yarn.lock
           ls -l /tmp/base-yarn.lock yarn.lock || true
 
-      - name: Use Node.js 24.x
+      - name: Use Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: 26.x
 
       - name: Verify licenses
         run: node scripts/check-licenses.js --base-lock /tmp/base-yarn.lock --head-lock yarn.lock --config .allowed-licenses.json
