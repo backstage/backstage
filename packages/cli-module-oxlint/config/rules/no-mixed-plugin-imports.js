@@ -132,7 +132,7 @@ module.exports = {
         const suggestPackage = (messageId, replacement) => ({
           messageId,
           data: { targetPackage: targetName, replacement },
-          /** @param {import('oxlint/plugins-dev').Fixer} fixer */
+          /** @param {{ replaceTextRange: (range: [number, number], text: string) => { range: [number, number]; text: string } }} fixer */
           fix(fixer) {
             const [start] = imp.node.range;
             // Keep the quotes and replace only the package name
