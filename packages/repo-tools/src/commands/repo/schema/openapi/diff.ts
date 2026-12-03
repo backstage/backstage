@@ -18,6 +18,7 @@ import { resolvePackagePath } from '@backstage/backend-plugin-api';
 import { OptionValues } from 'commander';
 import { targetPaths } from '@backstage/cli-common';
 import { runOutputWithStderr } from '../../../../lib/runOutputWithStderr';
+import { SignalTerminatedError } from '../../../../lib/waitForExitOrSignal';
 import {
   DEFAULT_BASE_REF,
   YAML_SCHEMA_PATH,
@@ -111,6 +112,10 @@ export async function command(opts: OptionValues) {
         console.log();
       }
     } catch (err) {
+      // An interrupted run must stop the command, not move on to the next package.
+      if (err instanceof SignalTerminatedError) {
+        throw err;
+      }
       hasFailures = true;
       console.log(`## ${pkgName}\n`);
       console.error(
