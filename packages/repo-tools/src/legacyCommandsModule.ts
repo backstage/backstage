@@ -26,10 +26,6 @@ import packageJson from '../package.json';
  */
 export const LEGACY_COMMANDS: Array<Omit<CliCommand, 'execute'>> = [
   {
-    path: ['api-reports'],
-    description: 'Generate an API report for selected packages',
-  },
-  {
     path: ['type-deps'],
     description: 'Find inconsistencies in types of all packages and plugins',
   },

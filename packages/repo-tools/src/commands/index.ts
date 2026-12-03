@@ -173,42 +173,6 @@ function registerLintCommand(program: Command) {
 }
 export function registerCommands(program: Command) {
   program
-    .command('api-reports [paths...]')
-    .option('--ci', 'CI run checks that there is no changes on API reports')
-    .option('--tsc', 'executes the tsc compilation before extracting the APIs')
-    .option('--docs', 'generates the api documentation')
-    .option('--sql-reports', 'Also generate SQL reports from migration files')
-    .option(
-      '--include <pattern>',
-      'Only include packages matching the provided patterns',
-      (opt: string, opts: string[] = []) => [...opts, ...opt.split(',')],
-    )
-    .option(
-      '--exclude <pattern>',
-      'Exclude package matching the provided patterns',
-      (opt: string, opts: string[] = []) => [...opts, ...opt.split(',')],
-    )
-    .option(
-      '-a, --allow-warnings <allowWarningsPaths>',
-      'continue processing packages after getting errors on selected packages Allows glob patterns and comma separated values (i.e. packages/core,plugins/core-*)',
-    )
-    .option(
-      '--allow-all-warnings',
-      'continue processing packages after getting errors on all packages',
-      false,
-    )
-    .option(
-      '-o, --omit-messages <messageCodes>',
-      'select some message code to be omitted on the API Extractor (comma separated values i.e ae-cyclic-inherit-doc,ae-missing-getter )',
-    )
-    .option(
-      '--validate-release-tags',
-      'Turn on release tag validation for the public, beta, and alpha APIs',
-    )
-    .description('Generate an API report for selected packages')
-    .action(lazy(() => import('./api-reports'), 'buildApiReports'));
-
-  program
     .command('type-deps')
     .description('Find inconsistencies in types of all packages and plugins')
     .action(lazy(() => import('./type-deps/type-deps'), 'default'));
