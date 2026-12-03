@@ -17,7 +17,9 @@ By default, Azure discovery is driven by the Code Search feature in Azure DevOps
 
 If the Code Search extension is not listed then you can install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=ms.vss-code-search&targetId=f9352dac-ba6e-434e-9241-a848a510ce3f&utm_source=vstsproduct&utm_medium=SearchExtStatus).
 
-Code Search [doesn't index forked repositories](https://learn.microsoft.com/en-us/azure/devops/project/search/functional-code-search?view=azure-devops), so their catalog files are never discovered through it. To discover them, or to discover catalog files without Code Search, set `discoveryMethod` to `listing`. The provider then lists the repositories through the Azure DevOps REST API and looks for the catalog file in each of them, which takes one request per repository on every refresh.
+To discover catalog files without Code Search, set `discoveryMethod` to `listing`. The provider then lists the repositories through the Azure DevOps REST API and looks for the catalog file in each of them, which takes one request per repository on every refresh. With `listing`, `branch` doesn't need to be a searchable branch, and the number of discovered files isn't limited by how many results Code Search can return.
+
+Code Search also [doesn't index forked repositories](https://learn.microsoft.com/en-us/azure/devops/project/search/functional-code-search?view=azure-devops), so it never discovers their catalog files. To discover them, use `listing` and set `includeForkedRepos` to `true`.
 
 ### Azure Integration
 
@@ -60,7 +62,7 @@ catalog:
         organization: myorg
         project: myproject
         path: /catalog-info.yaml
-        discoveryMethod: listing # this will also discover files in forked repos
+        discoveryMethod: listing
 ```
 
 The parameters available are:
@@ -72,7 +74,7 @@ The parameters available are:
 - **`path:`** _(optional)_ Where to find catalog-info.yaml files. Defaults to /catalog-info.yaml. Wildcards are not supported with the `listing` discovery method.
 - **`branch:`** _(optional)_ The branch name to use.
 - **`discoveryMethod:`** _(optional)_ How catalog files are discovered. The default, `codeSearch`, uses Azure DevOps Code Search. `listing` lists the repositories of the project, or of the whole organization when `project` contains wildcards, and checks each of them for the file at `path`. Disabled and empty repositories are skipped.
-- **`skipForkedRepos:`** _(optional)_ Set to `true` to skip forked repositories. Defaults to `false`. Only applies to the `listing` discovery method.
+- **`includeForkedRepos:`** _(optional)_ Set to `true` to also discover catalog files in forked repositories. Defaults to `false`. Only applies to the `listing` discovery method, as Code Search doesn't index forked repositories.
 - **`schedule`**:
   - **`frequency`**:
     How often you want the task to run. The system does its best to avoid overlapping invocations.

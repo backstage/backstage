@@ -497,7 +497,7 @@ describe('AzureDevOpsEntityProvider', () => {
       ...extra,
     });
 
-    it('discovers catalog files in forks and skips repositories that cannot have them', async () => {
+    it('discovers catalog files in forks when they are included and skips repositories that cannot have them', async () => {
       mockListRepositories.mockResolvedValueOnce([
         repository('1', 'myrepo', 'myproject'),
         repository('2', 'myfork', 'myproject', { isFork: true }),
@@ -509,7 +509,10 @@ describe('AzureDevOpsEntityProvider', () => {
         ['1', '2'].includes(args[4]),
       );
 
-      const connection = await runRefresh({ project: 'myproject' });
+      const connection = await runRefresh({
+        project: 'myproject',
+        includeForkedRepos: true,
+      });
 
       expect(mockListRepositories).toHaveBeenCalledWith(
         expect.anything(),
@@ -541,7 +544,7 @@ describe('AzureDevOpsEntityProvider', () => {
       );
     });
 
-    it('matches names like code search, checks the branch, and skips forks when configured', async () => {
+    it('matches names like code search, checks the branch, and skips forks by default', async () => {
       mockListRepositories.mockResolvedValueOnce([
         repository('1', 'service-a', 'Platform Services'),
         repository('2', 'Service-B', 'platform tools'),
@@ -563,7 +566,6 @@ describe('AzureDevOpsEntityProvider', () => {
         repository: 'service-*',
         path: 'catalog-info.yaml',
         branch: 'mybranch',
-        skipForkedRepos: true,
       });
 
       expect(mockListRepositories).toHaveBeenCalledWith(

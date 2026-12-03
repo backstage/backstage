@@ -53,7 +53,7 @@ describe('readAzureDevOpsConfigs', () => {
       organization: 'mycompany',
       project: '*',
       discoveryMethod: 'listing',
-      skipForkedRepos: true,
+      includeForkedRepos: true,
     };
 
     const config = {
@@ -80,7 +80,7 @@ describe('readAzureDevOpsConfigs', () => {
       repository: '*',
       id: 'provider1',
       discoveryMethod: 'codeSearch',
-      skipForkedRepos: false,
+      includeForkedRepos: false,
     });
     expect(actual[1]).toEqual({
       ...provider2,
@@ -89,7 +89,7 @@ describe('readAzureDevOpsConfigs', () => {
       repository: '*',
       id: 'provider2',
       discoveryMethod: 'codeSearch',
-      skipForkedRepos: false,
+      includeForkedRepos: false,
     });
     expect(actual[2]).toEqual({
       ...provider3,
@@ -97,7 +97,7 @@ describe('readAzureDevOpsConfigs', () => {
       path: '/catalog-info.yaml',
       id: 'provider3',
       discoveryMethod: 'codeSearch',
-      skipForkedRepos: false,
+      includeForkedRepos: false,
     });
     expect(actual[3]).toEqual({
       ...provider4,
@@ -106,7 +106,7 @@ describe('readAzureDevOpsConfigs', () => {
       repository: '*',
       id: 'provider4',
       discoveryMethod: 'codeSearch',
-      skipForkedRepos: false,
+      includeForkedRepos: false,
       schedule: {
         ...provider4.schedule,
         frequency: { minutes: 30 },
@@ -119,7 +119,7 @@ describe('readAzureDevOpsConfigs', () => {
       repository: '*',
       id: 'provider5',
       discoveryMethod: 'codeSearch',
-      skipForkedRepos: false,
+      includeForkedRepos: false,
     });
     expect(actual[5]).toEqual({
       ...provider6,

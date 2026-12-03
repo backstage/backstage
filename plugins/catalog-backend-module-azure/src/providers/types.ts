@@ -27,7 +27,7 @@ export type AzureDevOpsConfig = {
   branch?: string;
   path: string;
   discoveryMethod: AzureDevOpsDiscoveryMethod;
-  skipForkedRepos: boolean;
+  includeForkedRepos: boolean;
   schedule?: SchedulerServiceTaskScheduleDefinition;
 };
 

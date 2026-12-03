@@ -59,7 +59,8 @@ function readAzureDevOpsConfig(id: string, config: Config): AzureDevOpsConfig {
   const path = config.getOptionalString('path') || '/catalog-info.yaml';
   const discoveryMethod =
     config.getOptionalString('discoveryMethod') ?? 'codeSearch';
-  const skipForkedRepos = config.getOptionalBoolean('skipForkedRepos') ?? false;
+  const includeForkedRepos =
+    config.getOptionalBoolean('includeForkedRepos') ?? false;
 
   if (!isDiscoveryMethod(discoveryMethod)) {
     throw new Error(
@@ -90,7 +91,7 @@ function readAzureDevOpsConfig(id: string, config: Config): AzureDevOpsConfig {
     branch,
     path,
     discoveryMethod,
-    skipForkedRepos,
+    includeForkedRepos,
     schedule,
   };
 }

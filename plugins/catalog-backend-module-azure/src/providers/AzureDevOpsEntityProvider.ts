@@ -229,7 +229,7 @@ export class AzureDevOpsEntityProvider implements EntityProvider {
   }
 
   // Lists the repositories through the Git REST API and checks each of them for
-  // the catalog file. Unlike Code Search, this also finds files in forks.
+  // the catalog file. Unlike Code Search, this can also find files in forks.
   private async listCatalogFiles(
     logger: LoggerService,
   ): Promise<CatalogFile[]> {
@@ -261,7 +261,7 @@ export class AzureDevOpsEntityProvider implements EntityProvider {
         logger.debug(`Skipping disabled repository ${name}`);
         return false;
       }
-      if (repository.isFork && this.config.skipForkedRepos) {
+      if (repository.isFork && !this.config.includeForkedRepos) {
         logger.debug(`Skipping forked repository ${name}`);
         return false;
       }
