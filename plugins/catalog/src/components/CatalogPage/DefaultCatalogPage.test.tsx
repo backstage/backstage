@@ -98,9 +98,7 @@ describe('DefaultCatalogPage', () => {
     const catalogApi = catalogApiMock();
     await renderWrapped(<DefaultCatalogPage />, catalogApi);
 
-    const columnHeader = screen
-      .getAllByRole('button')
-      .filter(c => c.tagName === 'SPAN');
+    const columnHeader = await screen.findAllByRole('columnheader');
     const columnHeaderLabels = columnHeader.map(c => c.textContent);
 
     expect(columnHeaderLabels).toEqual([
@@ -124,9 +122,7 @@ describe('DefaultCatalogPage', () => {
     const catalogApi = catalogApiMock();
     await renderWrapped(<DefaultCatalogPage columns={columns} />, catalogApi);
 
-    const columnHeader = screen
-      .getAllByRole('button')
-      .filter(c => c.tagName === 'SPAN');
+    const columnHeader = await screen.findAllByRole('columnheader');
     const columnHeaderLabels = columnHeader.map(c => c.textContent);
     expect(columnHeaderLabels).toEqual(['Foo', 'Bar', 'Baz', 'Actions']);
   }, 20_000);
@@ -152,9 +148,7 @@ describe('DefaultCatalogPage', () => {
     });
 
     await waitFor(() => {
-      const columnHeader = screen
-        .getAllByRole('button')
-        .filter(c => c.tagName === 'SPAN');
+      const columnHeader = screen.getAllByRole('columnheader');
       const columnHeaderLabels = columnHeader.map(c => c.textContent);
       expect(columnHeaderLabels).toEqual(['Foo', 'Bar', 'Baz', 'Actions']);
     });

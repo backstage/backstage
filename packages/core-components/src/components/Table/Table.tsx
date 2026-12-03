@@ -24,12 +24,14 @@ import MTable, {
   MaterialTableProps,
   MTableBody,
   MTableHeader,
-  MTablePagination,
   MTableToolbar,
   Options,
 } from '@material-table/core';
 import Box from '@material-ui/core/Box';
 import IconButton from '@material-ui/core/IconButton';
+import TablePagination, {
+  TablePaginationProps,
+} from '@material-ui/core/TablePagination';
 import {
   makeStyles,
   Theme,
@@ -469,8 +471,8 @@ export function Table<T extends object = {}>(props: TableProps<T>) {
   );
 
   const Pagination = useCallback(
-    (paginationProps: React.ComponentProps<typeof MTablePagination>) => {
-      const PaginationComponent = components?.Pagination ?? MTablePagination;
+    (paginationProps: TablePaginationProps) => {
+      const PaginationComponent = components?.Pagination ?? TablePagination;
       return (
         <PaginationComponent
           {...paginationProps}

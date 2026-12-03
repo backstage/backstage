@@ -15,7 +15,7 @@
  */
 
 import { renderInTestApp } from '@backstage/test-utils';
-import { fireEvent } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { Table } from './Table';
 
 const column1 = {
@@ -91,6 +91,35 @@ describe('<Table />', () => {
       rendered.getByRole('button', { name: 'Previous Page' }),
     ).toBeEnabled();
     expect(rendered.getByRole('button', { name: 'Next Page' })).toBeDisabled();
+  });
+
+  it('preserves the page size selector and first/last page controls', async () => {
+    const onRowsPerPageChange = jest.fn();
+    await renderInTestApp(
+      <Table
+        columns={minProps.columns}
+        data={Array.from({ length: 6 }, (_, index) => ({
+          col1: `Row ${index}`,
+          col2: '',
+        }))}
+        options={{ pageSize: 2, pageSizeOptions: [2, 4] }}
+        onRowsPerPageChange={onRowsPerPageChange}
+      />,
+    );
+
+    expect(screen.getByText('Row 0')).toBeInTheDocument();
+    expect(screen.queryByText('Row 4')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Last Page' }));
+    expect(screen.getByText('Row 4')).toBeInTheDocument();
+    expect(screen.queryByText('Row 0')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'First Page' }));
+    expect(screen.getByText('Row 0')).toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByText('2 rows'));
+    fireEvent.click(await screen.findByRole('option', { name: '4' }));
+    expect(onRowsPerPageChange).toHaveBeenCalledWith(4);
+    expect(screen.getByText('Row 3')).toBeInTheDocument();
+    expect(screen.queryByText('Row 4')).not.toBeInTheDocument();
   });
 
   it('disables column sorting when options.sorting is false', async () => {

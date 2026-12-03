@@ -89,23 +89,19 @@ describe('DefaultApiExplorerPage', () => {
     const catalogApi = catalogApiMock();
     await renderWrapped(<DefaultApiExplorerPage />, catalogApi);
 
-    const columnHeader = screen
-      .getAllByRole('button')
-      .filter(c => c.tagName === 'SPAN');
+    const columnHeader = await screen.findAllByRole('columnheader');
     const columnHeaderLabels = columnHeader.map(c => c.textContent);
 
-    await waitFor(() =>
-      expect(columnHeaderLabels).toEqual([
-        'Name',
-        'System',
-        'Owner',
-        'Type',
-        'Lifecycle',
-        'Description',
-        'Tags',
-        'Actions',
-      ]),
-    );
+    expect(columnHeaderLabels).toEqual([
+      'Name',
+      'System',
+      'Owner',
+      'Type',
+      'Lifecycle',
+      'Description',
+      'Tags',
+      'Actions',
+    ]);
   });
 
   it('should render the custom column passed as prop', async () => {
@@ -120,14 +116,10 @@ describe('DefaultApiExplorerPage', () => {
       catalogApi,
     );
 
-    const columnHeader = screen
-      .getAllByRole('button')
-      .filter(c => c.tagName === 'SPAN');
+    const columnHeader = await screen.findAllByRole('columnheader');
     const columnHeaderLabels = columnHeader.map(c => c.textContent);
 
-    await waitFor(() =>
-      expect(columnHeaderLabels).toEqual(['Foo', 'Bar', 'Baz', 'Actions']),
-    );
+    expect(columnHeaderLabels).toEqual(['Foo', 'Bar', 'Baz', 'Actions']);
   });
 
   it('should render the default actions of an item in the grid', async () => {
