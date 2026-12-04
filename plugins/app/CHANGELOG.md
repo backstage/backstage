@@ -1,5 +1,35 @@
 # @backstage/plugin-app
 
+## 0.6.2-next.1
+
+### Patch Changes
+
+- c046db6: The legacy React Aria router bridge now leaves absolute and protocol-relative link URLs to the browser instead of passing them to React Router's `navigate`. React Aria client-navigates same-origin absolute URLs, and since React Router 6.30.5 those resolved to broken in-app paths such as `/https:/example.com/page`.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/ui@0.20.1-next.0
+  - @backstage/integration-react@1.3.1-next.1
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/plugin-app-react@0.3.1-next.0
+  - @backstage/plugin-permission-react@0.5.8-next.0
+
+## 0.6.2-next.0
+
+### Patch Changes
+
+- Bumped version to account for a patch release.
+
+## 0.6.1-next.0
+
+### Patch Changes
+
+- 3ab90f0: The built-in default icons no longer trigger the warning about icons registered as `IconComponent`. The warning now only lists icons from icon bundles.
+- e2378df: Updated dependency `i18next` to `^26.0.0`.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.0
+  - @backstage/integration-react@1.3.1-next.0
+
 ## 0.6.0
 
 ### Minor Changes

@@ -1,5 +1,41 @@
 # @backstage/backend-dynamic-feature-service
 
+## 0.9.0-next.1
+
+### Minor Changes
+
+- f2ceaeb: Dynamic plugin logging now uses the default backend logger without a direct Winston dependency. Custom Winston 3 formats and transports remain supported. The dynamic-plugin logger's default production JSON output now includes timestamps, matching the regular backend logger, which already included them. Development logs already included timestamps.
+
+  **BREAKING**: Printf-style interpolation using the logger's second argument is no longer supported, including when a custom `format.splat()` is supplied. Interpolate values into the message before logging, and pass structured metadata separately.
+
+  **BREAKING**: The `handleExceptions` and `handleRejections` flags on custom Winston transports no longer install process handlers. Backstage still logs these errors through its root logger. Attach transports there to receive those logs; configure any separate crash reporting, flushing, and process exit behavior explicitly.
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-defaults@0.20.0-next.1
+  - @backstage/plugin-catalog-backend@4.0.7-next.1
+  - @backstage/plugin-scaffolder-node@1.0.2-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.1
+
+## 0.8.10-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.3.7-next.0
+  - @backstage/backend-defaults@0.19.1-next.0
+  - @backstage/plugin-events-backend@0.6.9-next.0
+  - @backstage/backend-openapi-utils@0.7.5-next.0
+  - @backstage/backend-plugin-api@1.12.1-next.0
+  - @backstage/plugin-app-node@0.1.52-next.0
+  - @backstage/plugin-auth-node@0.7.9-next.0
+  - @backstage/plugin-catalog-backend@4.0.6-next.0
+  - @backstage/plugin-events-node@0.5.1-next.0
+  - @backstage/plugin-permission-node@0.11.7-next.0
+  - @backstage/plugin-scaffolder-node@1.0.1-next.0
+  - @backstage/plugin-search-backend-node@1.4.11-next.0
+
 ## 0.8.9
 
 ### Patch Changes

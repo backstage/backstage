@@ -18,6 +18,7 @@ import fs from 'fs-extra';
 import path from 'node:path';
 import { FromReadableArrayOptions } from '../types';
 import { ReadableArrayResponse } from './ReadableArrayResponse';
+import { TarArchiveResponse } from './TarArchiveResponse';
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import { relative } from 'node:path/posix';
 
@@ -106,6 +107,34 @@ describe('ReadableArrayResponse', () => {
       [dir1]: {
         [name3]: file3.toString('utf8'),
       },
+    });
+  });
+
+  it('should read as archive', async () => {
+    const arr: FromReadableArrayOptions = [
+      { data: createReadStream(path1), path: name1 },
+      { data: createReadStream(path3), path: `${dir1}/${name3}` },
+    ];
+
+    const res = new ReadableArrayResponse(arr, targetDir.path, 'etag');
+    const archive = await res.archive();
+
+    const files = await new TarArchiveResponse(
+      archive as any,
+      '',
+      targetDir.path,
+      'etag',
+      undefined,
+      false,
+    ).files();
+    const contents = Object.fromEntries(
+      await Promise.all(
+        files.map(async f => [f.path, await f.content()] as const),
+      ),
+    );
+    expect(contents).toEqual({
+      [name1]: file1,
+      [`${dir1}/${name3}`]: file3,
     });
   });
 

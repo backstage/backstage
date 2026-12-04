@@ -1,5 +1,28 @@
 # @backstage/plugin-devtools
 
+## 0.1.46-next.1
+
+### Patch Changes
+
+- 0ef6b91: Fixed README example to add new devtools tab by using SubPageBlueprints where it incorrectly used DevToolsContentBlueprint
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/ui@0.20.1-next.0
+  - @backstage/core-compat-api@0.6.1-next.1
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/plugin-permission-react@0.5.8-next.0
+
+## 0.1.46-next.0
+
+### Patch Changes
+
+- 4f96aa9: Migrated the scheduled tasks page in DevTools from Material UI to Backstage UI. You can still type a plugin ID that isn't in the configured list. Permission-denied indicators are keyboard accessible, and empty plugin results are exposed as status updates.
+- 578799a: Migrate ExternalDependenciesContent to use the Backstage UI (BUI) Table component
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.0
+  - @backstage/core-compat-api@0.6.1-next.0
+
 ## 0.1.45
 
 ### Patch Changes

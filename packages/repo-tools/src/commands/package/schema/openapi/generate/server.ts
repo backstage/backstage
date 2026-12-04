@@ -27,7 +27,7 @@ import {
   OUTPUT_PATH,
   TS_SCHEMA_PATH,
 } from '../../../../../lib/openapi/constants';
-import { deduplicateImports } from '../../../../../lib/openapi/dedupe-imports';
+import { organizeImportsInDirectory } from '../../../../../lib/openapi/organize-imports';
 import { targetPaths } from '@backstage/cli-common';
 import {
   getOpenApiGeneratorKey,
@@ -35,6 +35,7 @@ import {
   getRelativePathToFile,
   toGeneratorAdditionalProperties,
 } from '../../../../../lib/openapi/helpers';
+import { writeManifest } from '../../../../../lib/openapi/manifest';
 
 async function generateSpecFile() {
   const openapiPath = await getPathToCurrentOpenApiSpec();
@@ -72,20 +73,9 @@ export const createOpenApiRouter = async (
   );
 
   const indexFile = join(schemaDir, '..', 'index.ts');
-  await fs.writeFile(
-    indexFile,
-    `//
-    export * from './generated';`,
-  );
+  await fs.writeFile(indexFile, `//\nexport * from './generated';\n`);
 
   await exec(`yarn backstage-cli package lint`, ['--fix', tsPath, indexFile]);
-  if (
-    await fs.pathExists(targetPaths.resolveRoot('node_modules/.bin/prettier'))
-  ) {
-    await exec(`yarn prettier`, ['--write', tsPath, indexFile], {
-      cwd: targetPaths.rootDir,
-    });
-  }
 }
 
 async function generate(
@@ -139,13 +129,8 @@ async function generate(
     },
   );
 
-  // Deduplicate imports in generated files
-  const generatedFiles = await fs.readdir(resolvedOutputDirectory);
-  for (const file of generatedFiles) {
-    if (file.endsWith('.ts')) {
-      deduplicateImports(resolve(resolvedOutputDirectory, file));
-    }
-  }
+  // Merge duplicate imports and remove unused ones in generated files
+  organizeImportsInDirectory(resolvedOutputDirectory);
 
   await exec(
     `yarn backstage-cli package lint --fix ${resolvedOutputDirectory}`,
@@ -154,13 +139,6 @@ async function generate(
       signal: abortSignal?.signal,
     },
   );
-
-  const prettier = targetPaths.resolveRoot('node_modules/.bin/prettier');
-  if (prettier) {
-    await exec(`${prettier} --write ${resolvedOutputDirectory}`, [], {
-      signal: abortSignal?.signal,
-    });
-  }
 
   fs.removeSync(resolve(resolvedOutputDirectory, '.openapi-generator-ignore'));
   fs.removeSync(resolve(resolvedOutputDirectory, '.gitattributes'));
@@ -175,6 +153,13 @@ async function generate(
   });
 
   await generateSpecFile();
+
+  await writeManifest({
+    kind: 'server',
+    generatedDir: resolvedOutputDirectory,
+    specPath: resolvedOpenapiPath,
+    additionalProperties,
+  });
 }
 
 export async function command(

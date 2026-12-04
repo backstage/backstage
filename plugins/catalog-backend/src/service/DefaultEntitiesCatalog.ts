@@ -64,6 +64,16 @@ import { processRawEntitiesResult } from './response';
  * see `request/longInLists.ts`.
  */
 const SMALL_PAGE_LIMIT = 100;
+
+// Search keys that every entity has exactly one search row for, because the
+// stitcher always writes them (see `buildEntitySearch`) in the same
+// transaction as the final entity. The value of that row is null only when
+// it is too long to index, so an entity lacks a value for such a sort field
+// exactly when it has a null row for it. The count checks for that rare null
+// row instead of probing every match for a value. `metadata.namespace` is not
+// one of them, since an entity without a namespace gets both a null row and a
+// row for the default namespace.
+const SINGLE_ROW_SORT_KEYS = new Set(['kind', 'metadata.name', 'metadata.uid']);
 const DEFAULT_LIMIT = 200;
 
 function parsePagination(input?: EntityPagination): EntityPagination {
@@ -534,7 +544,15 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         .whereNotNull('final_entities.final_entity')
         .count('*', { as: 'count' });
 
-      if (sortField) {
+      if (sortField && SINGLE_ROW_SORT_KEYS.has(sortKey!)) {
+        countQuery.whereNotExists(
+          this.database('search')
+            .select(this.database.raw(1))
+            .whereRaw('search.entity_id = final_entities.entity_id')
+            .where('search.key', sortKey!)
+            .whereNull('search.value'),
+        );
+      } else if (sortField) {
         countQuery.whereExists(
           this.database('search')
             .select(this.database.raw(1))
@@ -554,6 +572,12 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       if (cursor.orderFieldValues.length === 2) {
         // The first will be the sortField value, the second the entity_id
         const [first, second] = cursor.orderFieldValues;
+        const after = isFetchingBackwards !== isOrderingDescending ? '<' : '>';
+        // Redundant with the condition below, but usable as an index range,
+        // so the ordered scan starts at the cursor instead of the beginning.
+        if (first !== null) {
+          dbQuery.andWhere('filtered.value', `${after}=`, first);
+        }
         dbQuery.andWhere(function nested() {
           this.where(
             'filtered.value',

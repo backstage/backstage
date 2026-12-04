@@ -89,6 +89,17 @@ const mockGitlabClient = {
       };
     }),
     merge: jest.fn(async () => ({})),
+    all: jest.fn(async (options: { source_branch?: string }) => {
+      if (options.source_branch !== 'existing-branch') {
+        return [];
+      }
+      return [
+        {
+          iid: 4,
+          web_url: 'https://foo.bar.baz/owner/repo/-/merge_requests/4',
+        },
+      ];
+    }),
   },
   MergeRequestApprovals: {
     allApprovalRules: jest.fn(
@@ -454,6 +465,107 @@ describe('createGitLabMergeRequest', () => {
           removeSourceBranch: false,
         },
       );
+    });
+  });
+
+  describe('createGitLabMergeRequestWithSquash', () => {
+    it('squash is passed through when true is passed in options', async () => {
+      const input = {
+        repoUrl: 'gitlab.com?repo=repo&owner=owner',
+        title: 'Create my new MR',
+        branchName: 'new-mr',
+        description: 'This MR is really good',
+        targetBranchName: 'test',
+        squash: true,
+        targetPath: 'Subdirectory',
+      };
+      mockDir.setContent({
+        [workspacePath]: {
+          source: { 'foo.txt': 'Hello there!' },
+          irrelevant: { 'bar.txt': 'Nothing to see here' },
+        },
+      });
+      const ctx = createMockActionContext({ input, workspacePath });
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.MergeRequests.create).toHaveBeenCalledWith(
+        'owner/repo',
+        'new-mr',
+        'test',
+        'Create my new MR',
+        {
+          description: 'This MR is really good',
+          removeSourceBranch: false,
+          squash: true,
+        },
+      );
+    });
+
+    it('squash is passed through when false is passed in options', async () => {
+      const input = {
+        repoUrl: 'gitlab.com?repo=repo&owner=owner',
+        title: 'Create my new MR',
+        branchName: 'new-mr',
+        description: 'This MR is really good',
+        targetBranchName: 'test',
+        squash: false,
+        targetPath: 'Subdirectory',
+      };
+      mockDir.setContent({
+        [workspacePath]: {
+          source: { 'foo.txt': 'Hello there!' },
+          irrelevant: { 'bar.txt': 'Nothing to see here' },
+        },
+      });
+      const ctx = createMockActionContext({ input, workspacePath });
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.MergeRequests.create).toHaveBeenCalledWith(
+        'owner/repo',
+        'new-mr',
+        'test',
+        'Create my new MR',
+        {
+          description: 'This MR is really good',
+          removeSourceBranch: false,
+          squash: false,
+        },
+      );
+    });
+
+    it('squash is not passed to the API when not passed in options', async () => {
+      const input = {
+        repoUrl: 'gitlab.com?repo=repo&owner=owner',
+        title: 'Create my new MR',
+        branchName: 'new-mr',
+        description: 'This MR is really good',
+        targetBranchName: 'test',
+        targetPath: 'Subdirectory',
+      };
+      mockDir.setContent({
+        [workspacePath]: {
+          source: { 'foo.txt': 'Hello there!' },
+          irrelevant: { 'bar.txt': 'Nothing to see here' },
+        },
+      });
+      const ctx = createMockActionContext({ input, workspacePath });
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.MergeRequests.create.mock.calls).toStrictEqual([
+        [
+          'owner/repo',
+          'new-mr',
+          'test',
+          'Create my new MR',
+          {
+            description: 'This MR is really good',
+            removeSourceBranch: false,
+            assigneeId: undefined,
+            reviewerIds: undefined,
+            labels: undefined,
+          },
+        ],
+      ]);
     });
   });
 
@@ -1744,6 +1856,78 @@ describe('createGitLabMergeRequest', () => {
       await instance.handler(ctx);
 
       expect(mockGitlabClient.MergeRequests.merge).not.toHaveBeenCalled();
+    });
+
+    it('passes squash to MergeRequests.create and enables autoMerge when both squash and autoMerge are true', async () => {
+      const ctx = createMockActionContext({
+        input: { ...baseInput, squash: true, autoMerge: true },
+        workspacePath,
+      });
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.MergeRequests.create).toHaveBeenCalledWith(
+        'owner/repo',
+        'new-mr',
+        'main',
+        'Auto-merge MR',
+        {
+          description: 'Will auto-merge',
+          removeSourceBranch: false,
+          squash: true,
+        },
+      );
+      expect(mockGitlabClient.MergeRequests.merge).toHaveBeenCalledWith(
+        'owner/repo',
+        4,
+        { autoMerge: true },
+      );
+    });
+  });
+
+  describe('when the branch already exists', () => {
+    const input = {
+      repoUrl: 'gitlab.com?repo=repo&owner=owner',
+      title: 'Create my new MR',
+      branchName: 'existing-branch',
+      description: 'This MR is really good',
+    };
+
+    beforeEach(() => {
+      mockDir.setContent({
+        [workspacePath]: { 'foo.txt': 'Hello there!' },
+      });
+    });
+
+    it('fails when the branch and a merge request for it already exist', async () => {
+      const ctx = createMockActionContext({ input, workspacePath });
+
+      await expect(instance.handler(ctx)).rejects.toThrow(
+        'The branch creation failed because the branch already exists at: https://foo.bar.baz/owner/repo/-/tree/existing-branch. Additionally, there is a Merge Request for this branch: https://foo.bar.baz/owner/repo/-/merge_requests/4',
+      );
+    });
+
+    it('skips the branch handling that a previous attempt already checkpointed', async () => {
+      const ctx = createMockActionContext({ input, workspacePath });
+      // A task that already created the branch on its first attempt: the checkpoint
+      // returns the stored value instead of running the callback again.
+      ctx.checkpoint = (async (opts: { key: string; fn: () => unknown }) =>
+        opts.key === 'ensure.branch.owner/repo.existing-branch'
+          ? opts.key
+          : opts.fn()) as typeof ctx.checkpoint;
+
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.Branches.show).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Branches.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.MergeRequests.all).not.toHaveBeenCalled();
+      expect(mockGitlabClient.MergeRequests.create).toHaveBeenCalledWith(
+        'owner/repo',
+        'existing-branch',
+        'main',
+        'Create my new MR',
+        { description: 'This MR is really good', removeSourceBranch: false },
+      );
+      expect(ctx.output).toHaveBeenCalledWith('projectid', 'owner/repo');
     });
   });
 });

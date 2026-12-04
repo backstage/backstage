@@ -1,5 +1,12 @@
 # @backstage/plugin-permission-react
 
+## 0.5.8-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-plugin-api@1.13.1-next.0
+
 ## 0.5.7
 
 ### Patch Changes

@@ -1,5 +1,30 @@
 # @backstage/frontend-app-api
 
+## 1.0.2-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-app-api@1.20.9-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/frontend-defaults@0.5.9-next.1
+
+## 1.0.2-next.0
+
+### Patch Changes
+
+- Bumped version to account for a patch release.
+
+## 1.0.1-next.0
+
+### Patch Changes
+
+- fcca1d0: Fixed sub-pages with an empty path not rendering for paths below them, such as a detail route inside an index tab. The catch-all route that every page gets is now ranked after the page's own sub-pages.
+- Updated dependencies
+  - @backstage/core-app-api@1.20.8-next.0
+  - @backstage/frontend-defaults@0.5.9-next.0
+
 ## 1.0.0
 
 ### Major Changes
