@@ -262,9 +262,9 @@ TestDatabases.setDefaults({
 });
 ```
 
-An explicit `ids` list in `create` overrides `setDefaults`. If no IDs are configured and the
-tests run as root or `embedded-postgres` is absent, `create()` selects all
-supported databases. This includes SQLite and, when `CI` is set or Docker is
+An explicit `ids` list in `create` overrides `setDefaults`. Without configured
+IDs, `create()` selects all supported databases if the tests run as root, VM
+modules are disabled, or `embedded-postgres` is absent. This includes SQLite and, when `CI` is set or Docker is
 explicitly enabled, the Docker-based databases.
 
 If you do not want or are unable to use docker based database engines, e.g. if

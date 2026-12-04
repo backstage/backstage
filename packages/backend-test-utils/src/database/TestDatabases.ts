@@ -15,6 +15,7 @@
  */
 
 import { createRequire } from 'node:module';
+import { SourceTextModule } from 'node:vm';
 import { Knex } from 'knex';
 import { isDockerDisabledForTests } from '../util/isDockerDisabledForTests';
 import { MysqlEngine } from './mysql';
@@ -61,7 +62,8 @@ export class TestDatabases {
    * is very fast.
    *
    * With no explicit or configured default IDs, the installed
-   * `embedded-postgres` package is used if available to a non-root process.
+   * `embedded-postgres` package is used if installed and the tests run as a
+   * non-root user with VM modules enabled.
    * Otherwise, tests run against all supported databases.
    */
   static create(options?: {
@@ -73,8 +75,9 @@ export class TestDatabases {
 
     const testRequire = createRequire(expect.getState().testPath!);
     const isRoot = process.getuid?.() === 0;
+    const supportsVmModules = typeof SourceTextModule === 'function';
     let testDatabaseIds = ids ?? TestDatabases.defaultIds;
-    if (!testDatabaseIds && !isRoot) {
+    if (!testDatabaseIds && !isRoot && supportsVmModules) {
       try {
         testRequire.resolve('embedded-postgres');
         testDatabaseIds = ['POSTGRES_EMBEDDED'];
@@ -93,6 +96,12 @@ export class TestDatabases {
       if (match) {
         if (isRoot) {
           throw new Error(`Run tests as a non-root user to use ${id}.`);
+        }
+
+        if (!supportsVmModules) {
+          throw new Error(
+            `Enable VM modules to use ${id} by setting NODE_OPTIONS=--experimental-vm-modules in your test script.`,
+          );
         }
 
         const name = match[1]

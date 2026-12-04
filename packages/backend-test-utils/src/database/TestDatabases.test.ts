@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { SourceTextModule } from 'node:vm';
 import { TestDatabases } from './TestDatabases';
 import { allDatabases, Engine } from './types';
 
@@ -35,6 +36,25 @@ describe.each(dbs.eachSupportedId())('TestDatabases, %p', databaseId => {
 
 describe('embedded Postgres selection', () => {
   if (process.getuid?.() === 0) {
+    return;
+  }
+
+  if (typeof SourceTextModule !== 'function') {
+    it('requires VM modules for explicitly selected embedded databases', () => {
+      expect(dbs.supports('SQLITE_3')).toBe(true);
+      expect(dbs.supports('POSTGRES_EMBEDDED')).toBe(false);
+      expect(() =>
+        TestDatabases.create({ ids: ['POSTGRES_EMBEDDED'] }),
+      ).toThrow('NODE_OPTIONS=--experimental-vm-modules');
+      TestDatabases.setDefaults({ ids: ['POSTGRES_EMBEDDED_16'] });
+      try {
+        expect(() => TestDatabases.create()).toThrow(
+          'Enable VM modules to use POSTGRES_EMBEDDED_16',
+        );
+      } finally {
+        TestDatabases.setDefaults({});
+      }
+    });
     return;
   }
 
