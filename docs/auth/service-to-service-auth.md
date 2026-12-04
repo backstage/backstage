@@ -96,8 +96,7 @@ include an issuer claim.
 tokens unless their issuer exactly matches the external base URL that the
 discovery service returns for the issuing plugin. User tokens, including limited
 user tokens, must be issued by the `auth` plugin, and plugin tokens must be
-issued by the plugin named in their subject. Tokens with an unexpected issuer
-are rejected before any keys are fetched for them.
+issued by the plugin named in their subject.
 
 ```yaml
 backend:

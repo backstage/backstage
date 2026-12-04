@@ -74,26 +74,9 @@ export class UserTokenHandler {
   }
 
   async verifyToken(token: string) {
-    const verifyOpts = this.#getTokenVerificationOptions(token);
+    const verifyOpts = await this.#getTokenVerificationOptions(token);
     if (!verifyOpts) {
       return undefined;
-    }
-
-    if (this.strictIssuerValidation) {
-      const issuer = await this.discovery.getExternalBaseUrl('auth');
-      // Reject unexpected issuers before any keys are fetched
-      let tokenIssuer: string | undefined;
-      try {
-        tokenIssuer = decodeJwt(token).iss;
-      } catch {
-        /* rejected below */
-      }
-      if (tokenIssuer !== issuer) {
-        throw new AuthenticationError(
-          'Failed user token verification, invalid issuer',
-        );
-      }
-      verifyOpts.issuer = issuer;
     }
 
     // Verify a limited token, ensuring the necessarily claims are present and token type is correct
@@ -118,7 +101,19 @@ export class UserTokenHandler {
     return { userEntityRef };
   }
 
-  #getTokenVerificationOptions(token: string): JWTVerifyOptions | undefined {
+  async #getTokenVerificationOptions(
+    token: string,
+  ): Promise<JWTVerifyOptions | undefined> {
+    const options = this.#getTokenTypeVerificationOptions(token);
+    if (options && this.strictIssuerValidation) {
+      options.issuer = await this.discovery.getExternalBaseUrl('auth');
+    }
+    return options;
+  }
+
+  #getTokenTypeVerificationOptions(
+    token: string,
+  ): JWTVerifyOptions | undefined {
     try {
       const { typ } = decodeProtectedHeader(token);
 

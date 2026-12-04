@@ -514,7 +514,7 @@ describe('UserTokenHandler', () => {
           strictHandler.verifyToken(
             await createToken({ header, payload: { ...payload, iss } }),
           ),
-        ).rejects.toThrow('Failed user token verification, invalid issuer');
+        ).rejects.toThrow('Failed user token verification');
       }
 
       // The default handler does not validate the issuer
