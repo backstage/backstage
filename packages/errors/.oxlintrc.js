@@ -14,19 +14,7 @@
  * limitations under the License.
  */
 
-// Demo configuration for `backstage-cli repo run lint`. Packages inherit it
-// by walking up to the repository root.
 module.exports =
   require('@backstage/cli-module-oxlint/oxlint-factory').createConfig(
     __dirname,
-    {
-      ignorePatterns: [
-        '**/dist/**',
-        '**/dist-types/**',
-        '**/node_modules/**',
-        '**/coverage/**',
-        '**/__fixtures__/**',
-        '**/templates/**',
-      ],
-    },
   );

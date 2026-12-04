@@ -28,7 +28,7 @@ export default createCliModule({
     });
 
     reg.addRunTarget('lint', {
-      description: 'Lint each package using oxlint',
+      description: 'Lint each package, with oxlint where configured',
       packageCommand: ['package', 'lint'],
       flags: {
         fix: {
@@ -41,12 +41,6 @@ export default createCliModule({
             'Fail if a package has more than this number of warnings',
         },
       },
-    });
-
-    reg.addCommand({
-      path: ['repo', 'lint'],
-      description: 'Lint the repository using oxlint',
-      execute: { loader: () => import('./commands/repo/lint') },
     });
   },
 });

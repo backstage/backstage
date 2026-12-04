@@ -55,24 +55,7 @@ Options:
 
 Commands:
   help
-  lint
   run
-```
-
-### `backstage-cli-module-oxlint repo lint`
-
-```
-Usage: @backstage/cli-module-oxlint repo lint
-
-Options:
-  --fix
-  --format <string>
-  --max-warnings <number>
-  --output-file <string>
-  --since <string>
-  --success-cache
-  --success-cache-dir <string>
-  -h, --help
 ```
 
 ### `backstage-cli-module-oxlint repo run`
