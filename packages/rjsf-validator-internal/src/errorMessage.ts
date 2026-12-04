@@ -116,7 +116,19 @@ function getSchemaIds(root: SchemaNode): Map<string, SchemaNode> {
   return ids;
 }
 
-function resolveRef(root: SchemaNode, ref: unknown): SchemaNode | undefined {
+/**
+ * Resolves a reference within the root schema.
+ *
+ * @param root - The root schema
+ * @param resource - The innermost schema with its own `$id` that holds the
+ * reference, which fragment-only references resolve against
+ * @param ref - The reference
+ */
+function resolveRef(
+  root: SchemaNode,
+  resource: SchemaNode,
+  ref: unknown,
+): SchemaNode | undefined {
   if (typeof ref !== 'string') {
     return undefined;
   }
@@ -124,7 +136,7 @@ function resolveRef(root: SchemaNode, ref: unknown): SchemaNode | undefined {
   // absolute ID, optionally followed by a JSON pointer
   const hashIndex = ref.indexOf('#');
   const id = hashIndex === -1 ? ref : ref.slice(0, hashIndex);
-  let node: any = id ? getSchemaIds(root).get(id) : root;
+  let node: any = id ? getSchemaIds(root).get(id) : resource;
   const fragment = hashIndex === -1 ? '' : ref.slice(hashIndex);
   for (const segment of splitPointer(fragment)) {
     node = node?.[segment];
@@ -136,13 +148,14 @@ function resolveRef(root: SchemaNode, ref: unknown): SchemaNode | undefined {
 function collectFrames(root: SchemaNode, keywordLocation: string[]): Frame[] {
   const frames: Frame[] = [{ node: root, locationLength: 0, instanceDepth: 0 }];
   let node = root;
+  let resource = root;
   let instanceDepth = 0;
   let i = 0;
   while (i < keywordLocation.length) {
     const keyword = keywordLocation[i];
     let next: SchemaNode | undefined;
     if (keyword === '$ref') {
-      next = resolveRef(root, node.$ref);
+      next = resolveRef(root, resource, node.$ref);
       i += 1;
     } else if (keyword === 'items' && !Array.isArray(node.items)) {
       next = node.items;
@@ -166,6 +179,9 @@ function collectFrames(root: SchemaNode, keywordLocation: string[]): Frame[] {
       instanceDepth += 1;
     }
     node = next;
+    if (typeof node.$id === 'string') {
+      resource = node;
+    }
     frames.push({ node, locationLength: i, instanceDepth, keyword });
   }
   return frames;
