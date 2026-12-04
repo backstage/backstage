@@ -136,7 +136,11 @@ const PARENT_REPORTED_KEYWORDS = new Set([
 
 /** Encodes a JSON pointer segment the same way that cfworker does. */
 function encodePointerSegment(segment: string): string {
-  return encodeURI(segment.replace(/~/g, '~0').replace(/\//g, '~1'));
+  // Matches how the engine encodes pointer segments
+  return encodeURI(segment.replace(/~/g, '~0').replace(/\//g, '~1')).replace(
+    /#/g,
+    '%23',
+  );
 }
 
 /** Finds the instance location that a summary error is about.

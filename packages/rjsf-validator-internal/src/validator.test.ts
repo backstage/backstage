@@ -459,4 +459,32 @@ describe('validator', () => {
       true,
     );
   });
+
+  it('applies keywords next to $ref, and handles property names with a hash', () => {
+    const formSchema = {
+      type: 'object',
+      properties: {
+        name: { $ref: '#/definitions/base', pattern: '^[a-z]+$' },
+        'a#b': { type: 'string', minLength: 3 },
+      },
+      definitions: { base: { type: 'string' } },
+    } as RJSFSchema;
+
+    expect(
+      validator
+        .validateFormData({ name: 'ABC' }, formSchema)
+        .errors.map(e => e.property),
+    ).toEqual(['.name']);
+    expect(
+      validator.validateFormData({ name: 'abc' }, formSchema).errors,
+    ).toEqual([]);
+
+    for (const v of [validator, customizeValidator({ errorMessage: true })]) {
+      expect(
+        v
+          .validateFormData({ 'a#b': 'x' }, formSchema)
+          .errors.map(e => `${e.property}: ${e.message}`),
+      ).toEqual(['.a#b: String is too short (1 < 3).']);
+    }
+  });
 });
