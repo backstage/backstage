@@ -265,7 +265,8 @@ export function schemaNodeAt(
   return last.locationLength === segments.length ? last.node : undefined;
 }
 
-const TEMPLATE = /\$\{([^}]+)\}/g;
+// Pointers can't contain `$` or braces, which also keeps matching linear
+const TEMPLATE = /\$\{([^${}]+)\}/g;
 
 /** Reads the value that a template pointer refers to, the same way that
  * `ajv-errors` does. Returns `undefined` for invalid pointers. */
