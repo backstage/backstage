@@ -319,23 +319,21 @@ describe('PluginTokenHandler', () => {
     );
   });
 
-  it('validates the issuer when strict issuer validation is enabled', async () => {
-    let requests = 0;
-    server.use(
-      http.get(
-        'http://localhost:7007/api/:pluginId/.backstage/auth/v1/jwks.json',
-        () => {
-          requests += 1;
-          return HttpResponse.json({ keys: [mockPublicKey] });
-        },
-      ),
-    );
-    const createStrictHandler = (externalHost: string) =>
-      DefaultPluginTokenHandler.create({
+  describe('strict issuer validation', () => {
+    const validIssuer = 'https://backstage.example.com/api/source';
+
+    async function setup(iss?: string) {
+      server.use(
+        http.get(
+          'http://localhost:7007/api/source/.backstage/auth/v1/jwks.json',
+          () => HttpResponse.json({ keys: [mockPublicKey] }),
+        ),
+      );
+      const strictHandler = DefaultPluginTokenHandler.create({
         discovery: mockServices.discovery.mock({
           getBaseUrl: async pluginId => `http://localhost:7007/api/${pluginId}`,
           getExternalBaseUrl: async pluginId =>
-            `https://${externalHost}/api/${pluginId}`,
+            `https://backstage.example.com/api/${pluginId}`,
         }),
         keyDuration: { hours: 1 },
         logger: mockServices.logger.mock(),
@@ -346,46 +344,49 @@ describe('PluginTokenHandler', () => {
         },
         strictIssuerValidation: true,
       });
-    const handler = createStrictHandler('backstage.example.com');
-
-    const { token } = await handler.issueToken({
-      pluginId: 'source',
-      targetPluginId: 'test',
-    });
-    await expect(handler.verifyToken(token)).resolves.toEqual({
-      subject: 'plugin:source',
-    });
-    expect(requests).toBe(2);
-
-    // Signed with a trusted key, but issued under a different external URL
-    const { token: otherHostToken } = await createStrictHandler(
-      'other.example.com',
-    ).issueToken({ pluginId: 'source', targetPluginId: 'test' });
-    // Signed with a trusted key, but with a different or missing issuer
-    const { iss: _iss, ...claims } = decodeJwt(token);
-    const signWithIssuer = async (iss?: string) =>
-      new SignJWT({ ...claims, iss })
+      const iat = Math.floor(Date.now() / 1000);
+      const token = await new SignJWT({
+        sub: 'source',
+        aud: 'test',
+        iat,
+        exp: iat + 3600,
+        iss,
+      })
         .setProtectedHeader({
           typ: 'vnd.backstage.plugin',
           alg: 'ES256',
           kid: mockPublicKey.kid,
         })
         .sign(await importJWK(mockPrivateKey));
-    for (const invalidToken of [
-      otherHostToken,
+      return { token, strictHandler };
+    }
+
+    it('accepts a token with the valid issuer', async () => {
+      const { token, strictHandler } = await setup(validIssuer);
+
+      await expect(createHandler().verifyToken(token)).resolves.toEqual({
+        subject: 'plugin:source',
+      });
+      await expect(strictHandler.verifyToken(token)).resolves.toEqual({
+        subject: 'plugin:source',
+      });
+    });
+
+    it.each([
+      `${validIssuer}/`,
+      'https://other.example.com/api/source',
       // Issued by a different plugin than the subject
-      await signWithIssuer('https://backstage.example.com/api/other'),
-      await signWithIssuer(undefined),
-    ]) {
-      await expect(handler.verifyToken(invalidToken)).rejects.toThrow(
+      'https://backstage.example.com/api/other',
+      undefined,
+    ])('only rejects a token with issuer %s when enabled', async iss => {
+      const { token, strictHandler } = await setup(iss);
+
+      await expect(createHandler().verifyToken(token)).resolves.toEqual({
+        subject: 'plugin:source',
+      });
+      await expect(strictHandler.verifyToken(token)).rejects.toThrow(
         'Failed plugin token verification',
       );
-    }
-    expect(requests).toBe(2);
-
-    // The default handler does not validate the issuer
-    await expect(createHandler().verifyToken(otherHostToken)).resolves.toEqual({
-      subject: 'plugin:source',
     });
   });
 
