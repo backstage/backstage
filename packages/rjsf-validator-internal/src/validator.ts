@@ -44,6 +44,7 @@ import processRawValidationErrors, {
   removeSummaryErrors,
 } from './processRawValidationErrors';
 import { applyErrorMessages } from './errorMessage';
+import { annotatePassingSchemas } from './params';
 import type {
   CFWorkerValidationError,
   CustomValidatorOptionsType,
@@ -207,6 +208,9 @@ export default class CFWorkerValidator<
         normalizeFormDataForValidation(formData),
       );
       errors = result.valid ? undefined : result.errors;
+      if (errors) {
+        annotatePassingSchemas(errors, schema);
+      }
       if (errors && this.options.errorMessage) {
         errors = applyErrorMessages(
           removeSummaryErrors(errors),
