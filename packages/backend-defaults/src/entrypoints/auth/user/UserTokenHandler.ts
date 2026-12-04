@@ -104,36 +104,22 @@ export class UserTokenHandler {
   async #getTokenVerificationOptions(
     token: string,
   ): Promise<JWTVerifyOptions | undefined> {
-    const options = this.#getTokenTypeVerificationOptions(token);
-    if (options && this.strictIssuerValidation) {
-      options.issuer = await this.discovery.getExternalBaseUrl('auth');
-    }
-    return options;
-  }
-
-  #getTokenTypeVerificationOptions(
-    token: string,
-  ): JWTVerifyOptions | undefined {
+    let options: JWTVerifyOptions | undefined;
     try {
       const { typ } = decodeProtectedHeader(token);
 
       if (typ === tokenTypes.user.typParam) {
-        return {
+        options = {
           requiredClaims: ['iat', 'exp', 'sub'],
           typ: tokenTypes.user.typParam,
         };
-      }
-
-      if (typ === tokenTypes.limitedUser.typParam) {
-        return {
+      } else if (typ === tokenTypes.limitedUser.typParam) {
+        options = {
           requiredClaims: ['iat', 'exp', 'sub'],
           typ: tokenTypes.limitedUser.typParam,
         };
-      }
-
-      const { aud } = decodeJwt(token);
-      if (aud === tokenTypes.user.audClaim) {
-        return {
+      } else if (decodeJwt(token).aud === tokenTypes.user.audClaim) {
+        options = {
           audience: tokenTypes.user.audClaim,
         };
       }
@@ -141,7 +127,10 @@ export class UserTokenHandler {
       /* ignore */
     }
 
-    return undefined;
+    if (options && this.strictIssuerValidation) {
+      options.issuer = await this.discovery.getExternalBaseUrl('auth');
+    }
+    return options;
   }
 
   createLimitedUserToken(backstageToken: string) {
