@@ -24,7 +24,7 @@ import {
   OPENAPI_IGNORE_FILES,
   OUTPUT_PATH,
 } from '../../../../../lib/openapi/constants';
-import { deduplicateImports } from '../../../../../lib/openapi/dedupe-imports';
+import { organizeImportsInDirectory } from '../../../../../lib/openapi/organize-imports';
 import { targetPaths } from '@backstage/cli-common';
 import {
   getOpenApiGeneratorKey,
@@ -94,17 +94,12 @@ async function generate(
     `//\nexport * from './generated';\n`,
   );
 
+  // Merge duplicate imports and remove unused ones in generated files
+  organizeImportsInDirectory(resolvedOutputDirectory);
+
   await exec(`yarn backstage-cli package lint --fix ${parentDirectory}`, [], {
     signal: abortSignal?.signal,
   });
-
-  // Deduplicate imports in generated files
-  const generatedFiles = await fs.readdir(resolvedOutputDirectory);
-  for (const file of generatedFiles) {
-    if (file.endsWith('.ts')) {
-      deduplicateImports(resolve(resolvedOutputDirectory, file));
-    }
-  }
 
   fs.removeSync(resolve(resolvedOutputDirectory, '.openapi-generator-ignore'));
   fs.removeSync(resolve(resolvedOutputDirectory, '.gitattributes'));

@@ -19,6 +19,7 @@ import KeyvRedis, { createCluster } from '@keyv/redis';
 import KeyvValkey from '@keyv/valkey';
 import KeyvMemcache from '@keyv/memcache';
 import { Cluster as ValkeyCluster } from 'iovalkey';
+import { createServer, Socket } from 'node:net';
 import { CacheManager } from './CacheManager';
 
 // This test is in a separate file because the main test file uses other mocking
@@ -845,5 +846,71 @@ describe('CacheManager store options', () => {
       );
       expect(result).toBe('testPlugin');
     });
+  });
+});
+
+describe('CacheManager redis reconnection', () => {
+  it('reconnects after the redis connection drops', async () => {
+    // A minimal redis protocol server: GET returns nil, everything else OK
+    const sockets = new Set<Socket>();
+    const server = createServer(socket => {
+      sockets.add(socket);
+      socket.on('close', () => sockets.delete(socket));
+      socket.on('error', () => {});
+      socket.on('data', data => {
+        for (const command of data.toString().split('*').filter(Boolean)) {
+          const name = (command.split('\r\n')[2] ?? '').toUpperCase();
+          socket.write(name === 'GET' ? '$-1\r\n' : '+OK\r\n');
+        }
+      });
+    });
+    await new Promise<void>(resolve => server.listen(0, resolve));
+    const { port } = server.address() as { port: number };
+
+    const errors: Error[] = [];
+    const manager = CacheManager.fromConfig(
+      mockServices.rootConfig({
+        data: {
+          backend: {
+            cache: {
+              store: 'redis',
+              connection: `redis://127.0.0.1:${port}`,
+            },
+          },
+        },
+      }),
+      { onError: err => errors.push(err) },
+    );
+    const cache = manager.forPlugin('p1');
+    const store = jest.mocked(KeyvRedis).mock.results.at(-1)?.value;
+
+    try {
+      await expect(cache.get('key')).resolves.toBeUndefined();
+
+      // Without an error listener on the client, it never becomes ready again
+      let timeout: NodeJS.Timeout | undefined;
+      const reconnected = new Promise((resolve, reject) => {
+        store.client.once('ready', resolve);
+        timeout = setTimeout(
+          () => reject(new Error('Client did not reconnect')),
+          10_000,
+        );
+      }).finally(() => clearTimeout(timeout));
+      for (const socket of sockets) {
+        socket.destroy();
+      }
+      await reconnected;
+
+      await expect(cache.get('key')).resolves.toBeUndefined();
+      expect(store.client.isReady).toBe(true);
+      expect(errors.length).toBeGreaterThan(0);
+    } finally {
+      // Force, since a graceful quit waits forever on a client that is not ready
+      await store.disconnect(true);
+      for (const socket of sockets) {
+        socket.destroy();
+      }
+      server.close();
+    }
   });
 });

@@ -171,7 +171,11 @@ describe('authServiceFactory', () => {
     );
     expect(logger.warn).toHaveBeenCalledWith(
       'Failed to verify incoming plugin token',
-      expect.any(Error),
+      {
+        code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+        claim: 'aud',
+        reason: 'check_failed',
+      },
     );
     await expect(catalogAuth.authenticate(searchToken)).resolves.toEqual(
       expect.objectContaining({
