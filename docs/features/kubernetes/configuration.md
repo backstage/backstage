@@ -837,6 +837,13 @@ annotations:
   'backstage.io/kubernetes-namespace': dice-space
 ```
 
+To look up resources in several namespaces, list them separated by commas. Backstage queries each namespace separately and shows the combined results. This is useful when an entity is deployed to more than one namespace and the Backstage service account can only access those namespaces rather than the whole cluster.
+
+```yaml
+annotations:
+  'backstage.io/kubernetes-namespace': dice-space-production, dice-space-staging
+```
+
 #### Labeling Kubernetes components
 
 In order for Kubernetes components to show up in the software catalog as a part
