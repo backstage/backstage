@@ -163,7 +163,16 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
         )
       : ourExp;
 
-    const claims = { sub, aud, iat, exp, obo: onBehalfOf?.limitedUserToken };
+    const iss = await this.discovery.getExternalBaseUrl(pluginId);
+
+    const claims = {
+      iss,
+      sub,
+      aud,
+      iat,
+      exp,
+      obo: onBehalfOf?.limitedUserToken,
+    };
     const token = await new SignJWT(claims)
       .setProtectedHeader({
         typ: tokenTypes.plugin.typParam,
