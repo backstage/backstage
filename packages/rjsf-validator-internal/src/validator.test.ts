@@ -487,4 +487,25 @@ describe('validator', () => {
       ).toEqual(['.a#b: String is too short (1 < 3).']);
     }
   });
+
+  it('finds custom messages in schemas with a relative ID', () => {
+    const custom = customizeValidator({ errorMessage: true });
+    const formSchema = {
+      $id: 'https://example.test/form',
+      type: 'object',
+      properties: {
+        absolute: { $ref: 'https://example.test/owner' },
+        relative: { $ref: 'owner' },
+      },
+      definitions: {
+        owner: { $id: 'owner', type: 'string', errorMessage: 'Pick an owner' },
+      },
+    } as RJSFSchema;
+
+    expect(
+      custom
+        .validateFormData({ absolute: 1, relative: 2 }, formSchema)
+        .errors.map(e => `${e.property}: ${e.message}`),
+    ).toEqual(['.absolute: Pick an owner', '.relative: Pick an owner']);
+  });
 });
