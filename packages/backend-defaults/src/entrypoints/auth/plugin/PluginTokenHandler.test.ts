@@ -228,6 +228,72 @@ describe('PluginTokenHandler', () => {
     });
   });
 
+  it('checks endpoint support separately for each JWKS URL', async () => {
+    let location = 'first';
+    const handler = DefaultPluginTokenHandler.create({
+      discovery: mockServices.discovery.mock({
+        getBaseUrl: async pluginId =>
+          `http://localhost:7007/${location}/api/${pluginId}`,
+      }),
+      keyDuration: { hours: 1 },
+      logger: mockServices.logger.mock(),
+      ownPluginId: 'test',
+      keySource: {
+        getPrivateSigningKey: async () => mockPrivateKey,
+        listKeys: jest.fn(),
+      },
+    });
+    const requests = new Map<string, number>();
+    server.use(
+      http.get(
+        'http://localhost:7007/:location/api/source/.backstage/auth/v1/jwks.json',
+        ({ params }) => {
+          const name = String(params.location);
+          requests.set(name, (requests.get(name) ?? 0) + 1);
+          if (name === 'second') {
+            return new HttpResponse(null, { status: 404 });
+          }
+          return HttpResponse.json({ keys: [mockPublicKey] });
+        },
+      ),
+    );
+    const { token } = await handler.issueToken({
+      pluginId: 'source',
+      targetPluginId: 'test',
+    });
+
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+    expect(requests).toEqual(new Map([['first', 2]]));
+
+    // A supported endpoint for one URL doesn't make other URLs supported
+    location = 'second';
+    await expect(handler.verifyToken(token)).rejects.toThrow(
+      "source 'source' plugin unexpectedly does not have a JWKS endpoint",
+    );
+    expect(requests).toEqual(
+      new Map([
+        ['first', 2],
+        ['second', 1],
+      ]),
+    );
+
+    location = 'first';
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+    expect(requests).toEqual(
+      new Map([
+        ['first', 2],
+        ['second', 1],
+      ]),
+    );
+  });
+
   it('keeps clients separate for different source plugins and handlers', async () => {
     const handler = createHandler();
     const requests = new Map<string, number>();
