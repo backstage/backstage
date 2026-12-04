@@ -28,29 +28,76 @@ const __dirname = path.dirname(__filename);
 
 // Single source of truth: .allowed-licenses.json at repo root. This fallback is only for unit-test
 // helpers (parseYarnLock etc.) called without loadConfig; production always uses loadConfig().
+type ApprovedLicenseEntry = {
+  id: string;
+  reason?: string;
+  approvedBy?: string;
+  url?: string;
+};
+type ConfigFile = {
+  cncfAllowedLicenses?: string[];
+  approvedLicenses?: (string | ApprovedLicenseEntry)[];
+  allowedLicenses?: string[];
+  overrides?: Override[];
+  cncfPolicyRev?: string;
+};
+
+type YarnLockEntry = {
+  descriptors: string[];
+  dependencies: Record<string, string>;
+  version: string | null;
+  resolution: string | null;
+};
+
+type YarnLock = {
+  entries: Map<string, YarnLockEntry>;
+  descriptorMap: Map<string, string>;
+};
+
+type Override = {
+  name: string;
+  versionRange?: string;
+  license?: string;
+  reason?: string;
+  approvedBy?: string;
+  expiresOn?: string;
+  _example?: boolean;
+};
+
+type Violation = {
+  name: string;
+  version: string;
+  license: string;
+  resolution: string;
+};
+type Warning = { name: string; version: string; message: string };
+type SpdxNode = {
+  license?: string;
+  conjunction?: 'or' | 'and';
+  left?: SpdxNode;
+  right?: SpdxNode;
+};
+
 const DEFAULT_ALLOWED: string[] = (() => {
   try {
     const cfgPath = path.join(__dirname, '..', '.allowed-licenses.json');
     const raw = fs.readFileSync(cfgPath, 'utf8');
-    const cfg = JSON.parse(raw);
+    const cfg = JSON.parse(raw) as ConfigFile;
     if (
-      Array.isArray((cfg as any).cncfAllowedLicenses) ||
-      Array.isArray((cfg as any).approvedLicenses)
+      Array.isArray(cfg.cncfAllowedLicenses) ||
+      Array.isArray(cfg.approvedLicenses)
     ) {
-      const cncf = Array.isArray((cfg as any).cncfAllowedLicenses)
-        ? (cfg as any).cncfAllowedLicenses
+      const cncf = Array.isArray(cfg.cncfAllowedLicenses)
+        ? cfg.cncfAllowedLicenses
         : [];
-      const approved = Array.isArray((cfg as any).approvedLicenses)
-        ? (cfg as any).approvedLicenses.map((l: any) => l.id || l)
+      const approved = Array.isArray(cfg.approvedLicenses)
+        ? cfg.approvedLicenses.map(l => (typeof l === 'string' ? l : l.id))
         : [];
-      const merged = [...cncf, ...approved];
+      const merged = [...cncf, ...(approved.filter(Boolean) as string[])];
       if (merged.length) return merged;
     }
-    if (
-      Array.isArray((cfg as any).allowedLicenses) &&
-      (cfg as any).allowedLicenses.length
-    )
-      return (cfg as any).allowedLicenses;
+    if (Array.isArray(cfg.allowedLicenses) && cfg.allowedLicenses.length)
+      return cfg.allowedLicenses;
   } catch {}
   return [];
 })();
@@ -176,16 +223,13 @@ function normalizeResolution(resolution: string | null | undefined): {
 // configuration (Plug'n'Play, plugins, rc) and pull in heavy peer deps, not a lightweight lockfile reader
 // for CI data-only use. This parser is ~60 lines, handles resolution/descriptorMap/BFS without executing
 // PR code or needing yarn install, and is tested via checkLicenses().
-function parseYarnLock(content: string): {
-  entries: Map<string, any>;
-  descriptorMap: Map<string, string>;
-} {
-  const entries = new Map<string, any>();
+function parseYarnLock(content: string): YarnLock {
+  const entries = new Map<string, YarnLockEntry>();
   const descriptorMap = new Map<string, string>();
   if (!content || !content.trim()) return { entries, descriptorMap };
   const lines = content.split('\n');
   let currentDescriptors: string[] | null = null;
-  let current: any = null;
+  let current: YarnLockEntry | null = null;
   let inDependencies = false;
 
   function flush() {
@@ -282,12 +326,14 @@ function parseYarnLock(content: string): {
 }
 
 function diffEntries(
-  baseLock: { entries: Map<string, any> } | null,
-  headLock: { entries: Map<string, any> } | null,
-): any[] {
-  const baseMap = (baseLock && baseLock.entries) || new Map();
-  const headMap = (headLock && headLock.entries) || new Map();
-  const changed: any[] = [];
+  baseLock: YarnLock | null,
+  headLock: YarnLock | null,
+): YarnLockEntry[] {
+  const baseMap =
+    (baseLock && baseLock.entries) || new Map<string, YarnLockEntry>();
+  const headMap =
+    (headLock && headLock.entries) || new Map<string, YarnLockEntry>();
+  const changed: YarnLockEntry[] = [];
   for (const [res, entry] of headMap) {
     const norm = normalizeResolution(res);
     if (norm.isWorkspace) continue;
@@ -297,7 +343,7 @@ function diffEntries(
   return changed;
 }
 
-function isOverrideActive(override: any, now: Date = new Date()): boolean {
+function isOverrideActive(override: Override, now: Date = new Date()): boolean {
   if (!override || override._example) return false;
   if (!override.expiresOn) return true;
   const exp = new Date(override.expiresOn);
@@ -337,7 +383,7 @@ function isAllowedLicense(
   try {
     const parse = require('spdx-expression-parse');
     const ast = parse(cleaned);
-    function evalNode(node: any): boolean {
+    function evalNode(node: SpdxNode): boolean {
       if (!node) return false;
       if (node.license) return allowedSet.has(node.license.toLowerCase());
       if (node.conjunction === 'or')
@@ -372,14 +418,14 @@ function isAllowedLicense(
 }
 
 function collectTransitive(
-  changed: any[],
-  headLock: { entries: Map<string, any>; descriptorMap: Map<string, string> },
-): any[] {
+  changed: YarnLockEntry[],
+  headLock: YarnLock,
+): YarnLockEntry[] {
   const visited = new Set<string>();
-  const queue = changed.map(e => e.resolution);
+  const queue = changed.map(e => e.resolution).filter(Boolean) as string[];
   const headEntries = headLock.entries;
   const descMap = headLock.descriptorMap;
-  const result: any[] = [];
+  const result: YarnLockEntry[] = [];
   while (queue.length) {
     const res = queue.shift()!;
     if (visited.has(res)) continue;
@@ -406,7 +452,7 @@ function matchesOverride(
   pkgName: string,
   pkgVersion: string,
   pkgLicense: string | null | undefined,
-  override: any,
+  override: Override,
 ): boolean {
   if (override.name !== pkgName) return false;
   if (
@@ -447,19 +493,52 @@ function createDefaultFetchLicense(): (
           cache.set(key, null);
           return null;
         }
-        const data: any = await res.json();
-        const lic = data.license || data.licenses || null;
+        const data = (await res.json()) as {
+          license?: string | null;
+          licenses?:
+            | string
+            | { type?: string; license?: string }[]
+            | { type?: string; license?: string };
+          repository?: string | { url?: string };
+          homepage?: string;
+        };
+        const lic =
+          (
+            data as {
+              license?: string | null;
+              licenses?:
+                | string
+                | Array<{ type?: string; license?: string }>
+                | { type?: string; license?: string };
+            }
+          ).license ??
+          (
+            data as {
+              licenses?:
+                | string
+                | Array<{ type?: string; license?: string }>
+                | { type?: string; license?: string };
+            }
+          ).licenses ??
+          null;
         let licStr: string | null = null;
         if (typeof lic === 'string') licStr = lic;
         else if (Array.isArray(lic))
           licStr = lic
-            .map((l: any) =>
-              typeof l === 'string' ? l : l.type || l.license || '',
+            .map((l: string | { type?: string; license?: string }) =>
+              typeof l === 'string'
+                ? l
+                : (l as { type?: string; license?: string }).type ||
+                  (l as { type?: string; license?: string }).license ||
+                  '',
             )
             .filter(Boolean)
             .join(' OR ');
         else if (lic && typeof lic === 'object')
-          licStr = lic.type || lic.license || null;
+          licStr =
+            (lic as { type?: string; license?: string }).type ||
+            (lic as { type?: string; license?: string }).license ||
+            null;
         if (
           licStr &&
           !/^SEE LICENSE/i.test(licStr) &&
@@ -486,7 +565,9 @@ function createDefaultFetchLicense(): (
               { headers: { Accept: 'application/vnd.github.v3+json' } },
             );
             if (ghRes.ok) {
-              const ghData: any = await ghRes.json();
+              const ghData = (await ghRes.json()) as {
+                license?: { spdx_id?: string; name?: string };
+              };
               const ghLicense =
                 ghData.license?.spdx_id || ghData.license?.name || null;
               if (ghLicense && ghLicense !== 'NOASSERTION') {
@@ -527,7 +608,7 @@ async function checkLicenses({
   baseContent?: string;
   headContent?: string;
   allowedLicenses?: string[];
-  overrides?: any[];
+  overrides?: Override[];
   fetchLicense?: (name: string, version: string) => Promise<string | null>;
 } = {}): Promise<{
   violations: Array<{
@@ -538,8 +619,8 @@ async function checkLicenses({
   }>;
   checked: number;
   changed: number;
-  closure: any[];
-  warnings: any[];
+  closure: YarnLockEntry[];
+  warnings: Warning[];
 }> {
   const allowed = allowedLicenses ?? DEFAULT_ALLOWED;
   const rawOverrides = overrides ?? [];
@@ -554,14 +635,14 @@ async function checkLicenses({
   const checked = closureEntries.length;
   const changed = changedEntries.length;
   const closure = closureEntries;
-  const warnings: any[] = [];
+  const warnings: Warning[] = [];
 
   if (closureEntries.length === 0) {
     return { violations: [], checked, changed, closure, warnings };
   }
 
   const fetchFn = fetchLicense ?? createDefaultFetchLicense();
-  const violations: any[] = [];
+  const violations: Violation[] = [];
   const batchSize = 20;
 
   for (let i = 0; i < closureEntries.length; i += batchSize) {
@@ -574,11 +655,12 @@ async function checkLicenses({
         let license: string | null = null;
         try {
           license = await fetchFn(norm.name, norm.version);
-        } catch (e: any) {
+        } catch (e: unknown) {
+          const msg = e instanceof Error ? e.message : String(e);
           warnings.push({
-            name: norm.name,
-            version: norm.version,
-            message: `fetch failed: ${e && e.message ? e.message : String(e)}`,
+            name: norm.name as string,
+            version: norm.version as string,
+            message: `fetch failed: ${msg}`,
           });
           license = null;
         }
@@ -615,37 +697,34 @@ async function checkLicenses({
 
 function loadConfig(configPath: string): {
   allowedLicenses: string[];
-  overrides: any[];
+  overrides: Override[];
   cncfPolicyRev: string | null;
 } {
   let allowedLicenses = DEFAULT_ALLOWED;
-  let overrides: any[] = [];
+  let overrides: Override[] = [];
   let cncfPolicyRev: string | null = null;
   try {
     const raw = fs.readFileSync(configPath, 'utf8');
     const cfg = JSON.parse(raw);
     if (
-      Array.isArray((cfg as any).cncfAllowedLicenses) ||
-      Array.isArray((cfg as any).approvedLicenses)
+      Array.isArray(cfg.cncfAllowedLicenses) ||
+      Array.isArray(cfg.approvedLicenses)
     ) {
-      const cncf = Array.isArray((cfg as any).cncfAllowedLicenses)
-        ? (cfg as any).cncfAllowedLicenses
+      const cncf = Array.isArray(cfg.cncfAllowedLicenses)
+        ? cfg.cncfAllowedLicenses
         : [];
-      const approvedIds = Array.isArray((cfg as any).approvedLicenses)
-        ? (cfg as any).approvedLicenses
-            .map((l: any) => l.id || l)
-            .filter(Boolean)
+      const approvedIds = Array.isArray(cfg.approvedLicenses)
+        ? (cfg.approvedLicenses
+            .map(l => (typeof l === 'string' ? l : l.id))
+            .filter(Boolean) as string[])
         : [];
       const merged = [...cncf, ...approvedIds];
       if (merged.length) allowedLicenses = merged;
-    } else if (
-      Array.isArray((cfg as any).allowedLicenses) &&
-      (cfg as any).allowedLicenses.length
-    )
-      allowedLicenses = (cfg as any).allowedLicenses;
-    if (Array.isArray((cfg as any).overrides))
-      overrides = (cfg as any).overrides.filter((o: any) => !o._example);
-    cncfPolicyRev = (cfg as any).cncfPolicyRev || null;
+    } else if (Array.isArray(cfg.allowedLicenses) && cfg.allowedLicenses.length)
+      allowedLicenses = cfg.allowedLicenses;
+    if (Array.isArray(cfg.overrides))
+      overrides = cfg.overrides.filter(o => !o._example);
+    cncfPolicyRev = cfg.cncfPolicyRev || null;
   } catch {}
   return { allowedLicenses, overrides, cncfPolicyRev };
 }
@@ -698,9 +777,10 @@ Options:
   } catch {}
   try {
     headContent = fs.readFileSync(headLockPath, 'utf8');
-  } catch (e: any) {
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
     console.error(
-      `::error file=${headLockPath}::Failed to read head lockfile: ${e.message}`,
+      `::error file=${headLockPath}::Failed to read head lockfile: ${msg}`,
     );
     process.exit(1);
   }
