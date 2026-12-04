@@ -65,21 +65,20 @@ describe('embedded Postgres selection', () => {
 
   it('only replaces the implicit SQLite-only selection', () => {
     jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
-    const env = jest.replaceProperty(process, 'env', {});
+    jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
     try {
       expect(TestDatabases.create().eachSupportedId()).toEqual([
         ['POSTGRES_EMBEDDED'],
       ]);
 
-      env.replaceValue({ CI: '1' });
+      process.env.CI = '1';
       expect(TestDatabases.create().eachSupportedId()).toEqual(
         Object.keys(allDatabases).map(id => [id]),
       );
 
-      env.replaceValue({
-        BACKSTAGE_TEST_DATABASE_POSTGRES14_CONNECTION_STRING:
-          'postgres://localhost/test',
-      });
+      delete process.env.CI;
+      process.env.BACKSTAGE_TEST_DATABASE_POSTGRES14_CONNECTION_STRING =
+        'postgres://localhost/test';
       expect(TestDatabases.create().eachSupportedId()).toEqual([
         ['POSTGRES_14'],
         ['SQLITE_3'],
