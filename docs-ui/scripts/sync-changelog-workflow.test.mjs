@@ -125,10 +125,7 @@ test('publishes only generated changelog files', t => {
     'docs-ui/src/utils/changelogs/v1.1.0.ts',
   );
 
-  assert.equal(
-    git('rev-parse', 'HEAD'),
-    git('rev-parse', 'origin/test'),
-  );
+  assert.equal(git('rev-parse', 'HEAD'), git('rev-parse', 'origin/test'));
 
   assert.match(git('status', '--short'), /README.md/);
 });
