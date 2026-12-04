@@ -122,8 +122,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       return undefined;
     }
 
-    const { sub, iss } = decodeJwt(token);
-    const pluginId = String(sub);
+    const pluginId = String(decodeJwt(token).sub);
     if (!pluginId) {
       throw new AuthenticationError('Invalid plugin token: missing subject');
     }
@@ -133,14 +132,9 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       );
     }
 
-    let issuer: string | undefined;
-    if (this.strictIssuerValidation) {
-      issuer = await this.discovery.getExternalBaseUrl(pluginId);
-      // Reject unexpected issuers before any keys are fetched
-      if (iss !== issuer) {
-        throw new AuthenticationError('Invalid plugin token: invalid issuer');
-      }
-    }
+    const issuer = this.strictIssuerValidation
+      ? await this.discovery.getExternalBaseUrl(pluginId)
+      : undefined;
 
     const jwksClient = await this.getJwksClient(pluginId);
 
