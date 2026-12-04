@@ -29,19 +29,52 @@ const options = {
 };
 
 describe('mergeRunTargets', () => {
-  it('rejects a target name that is registered more than once', () => {
+  it('merges registrations of a target and rejects conflicts', () => {
+    const workerArgs = (n: number) => [`--maxWorkers=${n}`];
     const merged = mergeRunTargets([
       { name: 'test', options, moduleName: '@a/one' },
       { name: 'lint', options, moduleName: '@a/two' },
+      {
+        name: 'test',
+        options: {
+          ...options,
+          description: 'Another description',
+          packageArgs: undefined,
+          workerArgs,
+          workerFlags: ['-i'],
+        },
+        moduleName: '@a/two',
+      },
     ]);
     expect(Array.from(merged.keys())).toEqual(['test', 'lint']);
+    expect(merged.get('test')).toEqual({
+      name: 'test',
+      moduleName: '@a/one',
+      options: { ...options, workerArgs, workerFlags: ['-i'] },
+    });
 
     expect(() =>
       mergeRunTargets([
         { name: 'test', options, moduleName: '@a/one' },
-        { name: 'test', options, moduleName: '@a/two' },
+        {
+          name: 'test',
+          options: { ...options, packageArgs: ['--other'] },
+          moduleName: '@a/two',
+        },
       ]),
-    ).toThrow('Run target "test" is registered by both "@a/one" and "@a/two"');
+    ).toThrow(
+      'Conflicting "packageArgs" for run target "test" registered by "@a/one" and "@a/two"',
+    );
+    expect(() =>
+      mergeRunTargets([
+        { name: 'test', options, moduleName: '@a/one' },
+        {
+          name: 'test',
+          options: { ...options, packageCommand: ['package', 'x', 'test'] },
+          moduleName: '@a/two',
+        },
+      ]),
+    ).toThrow('Conflicting "packageCommand"');
   });
 });
 

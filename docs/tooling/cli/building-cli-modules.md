@@ -96,8 +96,8 @@ The `createCliModule` function accepts an options object with two fields:
   imported `package.json`. The name is used in error messages when command
   conflicts occur.
 - **`init`** — An async callback that receives a registry object. Use the
-  registry's `addCommand` method to register commands, and `addRunTarget` to
-  register a target for `repo run`.
+  registry's `addCommand` method to register commands, and `addPackageCommand`
+  to register commands under `package`.
 
 The `init` callback runs when the module is loaded, not when a command is
 executed. Keep it lightweight and use the deferred loader pattern for commands
@@ -212,47 +212,60 @@ example by passing it to `addCommand`, is an error.
 
 ### Run targets
 
-Use `reg.addRunTarget` to register a target for `backstage-cli repo run`. A
-target runs a `package` command for each package in the workspace, in a
-separate process per package:
+Set `repoRun` on a command registered with `reg.addPackageCommand` to make it
+a target of `backstage-cli repo run`. A target runs the `package` command for
+each package in the workspace, in a separate process per package:
 
 ```ts
-reg.addRunTarget('test', {
-  description: 'Run the tests of each package',
-  packageCommand: ['package', 'test'],
-  packageArgs: ['--no-watch'],
+reg.addPackageCommand({
+  path: ['test'],
+  description: 'Run the tests of the package',
+  execute: { loader: () => import('./commands/test') },
+  repoRun: {
+    description: 'Run the tests of each package',
+    packageArgs: ['--no-watch'],
+  },
 });
 ```
 
-The CLI registers `repo run` itself when at least one module provides a target.
-`backstage-cli repo run test` then runs the `test` target, and
-`backstage-cli repo run --help` lists all targets.
+The CLI registers `repo run` itself when at least one command has `repoRun`.
+The target is named after the last segment of the command path, so
+`backstage-cli repo run test` runs the target above, and
+`backstage-cli repo run --help` lists all targets. The `description` defaults
+to the description of the command.
 
-The `packageCommand` must start with `package`. A package is included if the
-script in its `package.json` named after the last segment of `packageCommand`,
-such as `test` for `['package', 'test']`, starts with
-`backstage-cli <packageCommand>`. Any further arguments and environment
-variable assignments in the script, such as
-`NODE_OPTIONS=--experimental-vm-modules`, are passed on to the package command.
-Arguments in `packageArgs` are always appended.
+A package is included if the script in its `package.json` named after the last
+segment of the path, such as `test` for `package test`, starts with
+`backstage-cli package <path>`. Any further arguments and environment variable
+assignments in the script, such as `NODE_OPTIONS=--experimental-vm-modules`,
+are passed on to the package command. Arguments in `packageArgs` are always
+appended.
+
+Several registrations of the same command path, such as toggled variants from
+different modules, share one target and their `repoRun` settings are merged.
+The CLI fails with an error that names both modules if two of them set the
+same option, other than the description, to different values.
 
 A target can declare its own flags, which are accepted by `repo run <name>`
 and forwarded to the package command, after `packageArgs`:
 
 ```ts
-reg.addRunTarget('vite', {
-  description: 'Build each package with Vite',
-  packageCommand: ['package', 'build'],
-  flags: {
-    mode: { type: String, description: 'The build mode to use' },
-    maxWarnings: { type: Number },
-    fix: { type: Boolean },
-    tag: { type: [String] },
+reg.addPackageCommand({
+  path: ['build'],
+  description: 'Build the package with Vite',
+  execute: { loader: () => import('./commands/build') },
+  repoRun: {
+    flags: {
+      mode: { type: String, description: 'The build mode to use' },
+      maxWarnings: { type: Number },
+      fix: { type: Boolean },
+      tag: { type: [String] },
+    },
   },
 });
 ```
 
-Running `repo run vite --mode production --max-warnings 0 --fix --tag a --tag b`
+Running `repo run build --mode production --max-warnings 0 --fix --tag a --tag b`
 then builds each package with those arguments. On the command line the flags are
 kebab-case, so `maxWarnings` is passed as `--max-warnings`. Boolean flags can be
 negated with `--no-`, such as `--no-fix`, and array flags can be repeated. The
@@ -268,10 +281,13 @@ packages running at the same time, and at least 1. The arguments are not added
 to a package whose script or a declared flag already passes the same flag:
 
 ```ts
-reg.addRunTarget('test', {
-  description: 'Run the tests of each package',
-  packageCommand: ['package', 'test'],
-  workerArgs: workers => [`--maxWorkers=${workers}`],
+reg.addPackageCommand({
+  path: ['test'],
+  description: 'Run the tests of the package',
+  execute: { loader: () => import('./commands/test') },
+  repoRun: {
+    workerArgs: workers => [`--maxWorkers=${workers}`],
+  },
 });
 ```
 
@@ -293,9 +309,6 @@ local dependents unless `--no-include-dependents` is passed, and with `--since`
 the result is the intersection. A selector that matches no package for the
 target is an error. Unknown options and `--` are errors, unless the target declared them with
 `flags`, in which case they are forwarded to the package command.
-
-A target name can only be registered once. If several modules register the same
-name, the CLI fails with an error that names both modules.
 
 ## Command context
 

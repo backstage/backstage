@@ -20,12 +20,8 @@ import {
   OpaqueCliPackageCommand,
 } from '@internal/cli';
 import type { CliCommandRegistration } from '@internal/cli';
-import {
-  CliCommand,
-  CliModule,
-  CliPackageCommand,
-  CliRunTargetOptions,
-} from './types';
+import { CliCommand, CliModule, CliPackageCommand } from './types';
+import type { RunTargetOptions } from './repoCommand/types';
 import { InputError } from '@backstage/errors';
 import { validateTargetFlags } from './repoCommand/parseRepoArgs';
 
@@ -67,15 +63,10 @@ export function createCliModule(options: {
     addCommand: (command: CliCommand) => void;
     /**
      * Registers a command under `package`, with an optional `if` condition
-     * that enables it only for matching packages.
+     * that enables it only for matching packages, and an optional `repoRun`
+     * setting that also makes it available as a `repo run` target.
      */
     addPackageCommand: (command: CliPackageCommand) => void;
-    /**
-     * Registers a target for `repo run <name>`, which runs the given
-     * `package` command in every package of the workspace, with support for
-     * `--since`, `--include-dependents` and `--watch`.
-     */
-    addRunTarget: (name: string, options: CliRunTargetOptions) => void;
   }) => Promise<void>;
 }): CliModule {
   if (!options.packageJson.name) {
@@ -88,9 +79,11 @@ export function createCliModule(options: {
   const addCommand = (command: CliCommand) => {
     commands.push(OpaqueCliCommand.createInstance('v1', { command }));
   };
+  const runTargets: Array<{ name: string; options: RunTargetOptions }> = [];
   const addPackageCommand = ({
     path,
     if: condition,
+    repoRun,
     ...rest
   }: CliPackageCommand) => {
     commands.push(
@@ -99,31 +92,21 @@ export function createCliModule(options: {
         if: condition,
       }),
     );
-  };
-  const runTargets: Array<{ name: string; options: CliRunTargetOptions }> = [];
-  const addRunTarget = (name: string, runTarget: CliRunTargetOptions) => {
-    if (!name || /\s/.test(name)) {
-      throw new InputError(
-        `Run target "${name}" from "${options.packageJson.name}" must have a non-empty name without whitespace`,
-      );
+    if (repoRun) {
+      const name = path[path.length - 1];
+      validateTargetFlags(repoRun.flags, name, options.packageJson.name);
+      runTargets.push({
+        name,
+        options: {
+          ...repoRun,
+          description: repoRun.description ?? rest.description,
+          packageCommand: ['package', ...path],
+        },
+      });
     }
-    if (
-      runTarget.packageCommand[0] !== 'package' ||
-      runTarget.packageCommand.length < 2
-    ) {
-      throw new InputError(
-        `Run target "${name}" from "${
-          options.packageJson.name
-        }" must target a package command, got "${runTarget.packageCommand.join(
-          ' ',
-        )}"`,
-      );
-    }
-    validateTargetFlags(runTarget.flags, name, options.packageJson.name);
-    runTargets.push({ name, options: runTarget });
   };
   const initPromise = Promise.resolve().then(() =>
-    options.init({ addCommand, addPackageCommand, addRunTarget }),
+    options.init({ addCommand, addPackageCommand }),
   );
   const commandsPromise = initPromise.then(() => commands);
   const runTargetsPromise = initPromise.then(() => runTargets);

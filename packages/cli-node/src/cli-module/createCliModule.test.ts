@@ -70,55 +70,52 @@ describe('createCliModule', () => {
     expect(unwrapCliCommand(command)).toEqual({ command });
   });
 
-  it('validates and collects run targets', async () => {
-    const register = (name: string, packageCommand: string[]) =>
+  it('collects repoRun targets and validates their flags', async () => {
+    const register = (repoRun: unknown, path = ['lint', 'test']) =>
       OpaqueCliModule.toInternal(
         createCliModule({
           packageJson: { name: '@example/repo' },
           init: async reg =>
-            reg.addRunTarget(name, { description: 'Test', packageCommand }),
-        }),
-      ).runTargets;
-
-    await expect(register('test', ['package', 'test'])).resolves.toEqual([
-      {
-        name: 'test',
-        options: { description: 'Test', packageCommand: ['package', 'test'] },
-      },
-    ]);
-    await expect(register('test', ['repo', 'test'])).rejects.toThrow(
-      'Run target "test" from "@example/repo" must target a package command, got "repo test"',
-    );
-    await expect(register('test', ['package'])).rejects.toThrow(
-      'must target a package command',
-    );
-    await expect(register('a b', ['package', 'test'])).rejects.toThrow(
-      'without whitespace',
-    );
-  });
-
-  it('validates the flags of a run target', async () => {
-    const register = (flags: unknown) =>
-      OpaqueCliModule.toInternal(
-        createCliModule({
-          packageJson: { name: '@example/repo' },
-          init: async reg =>
-            reg.addRunTarget('test', {
-              description: 'Test',
-              packageCommand: ['package', 'test'],
-              flags: flags as never,
+            reg.addPackageCommand({
+              path,
+              description: 'Test the package',
+              execute: async () => {},
+              repoRun: repoRun as never,
             }),
         }),
       ).runTargets;
 
-    await expect(register({ since: { type: String } })).rejects.toThrow(
-      'reserved flag "--since"',
-    );
-    await expect(register({ mode: { type: 'string' } })).rejects.toThrow(
-      'unsupported type',
-    );
+    await expect(register({})).resolves.toEqual([
+      {
+        name: 'test',
+        options: {
+          description: 'Test the package',
+          packageCommand: ['package', 'lint', 'test'],
+        },
+      },
+    ]);
     await expect(
-      register({ 'max-warnings': { type: Number } }),
+      register({ description: 'Run it', packageArgs: ['--x'] }),
+    ).resolves.toEqual([
+      {
+        name: 'test',
+        options: {
+          description: 'Run it',
+          packageArgs: ['--x'],
+          packageCommand: ['package', 'lint', 'test'],
+        },
+      },
+    ]);
+    await expect(register(undefined)).resolves.toEqual([]);
+
+    await expect(
+      register({ flags: { since: { type: String } } }),
+    ).rejects.toThrow('reserved flag "--since"');
+    await expect(
+      register({ flags: { mode: { type: 'string' } } }),
+    ).rejects.toThrow('unsupported type');
+    await expect(
+      register({ flags: { 'max-warnings': { type: Number } } }),
     ).rejects.toThrow('camelCase identifiers');
   });
 });

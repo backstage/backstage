@@ -18,7 +18,7 @@ import {
   CliCommand,
   CliModule,
   CliPackageContext,
-  CliRunTargetOptions,
+  CliRepoRunOptions,
 } from '@backstage/cli-node';
 import { OpaqueType } from '@internal/opaque';
 
@@ -99,7 +99,13 @@ export const OpaqueCliModule = OpaqueType.create<{
     readonly commands: Promise<ReadonlyArray<CliCommandRegistration>>;
     /** Missing in modules created before run targets were introduced */
     readonly runTargets?: Promise<
-      ReadonlyArray<{ name: string; options: CliRunTargetOptions }>
+      ReadonlyArray<{
+        name: string;
+        options: CliRepoRunOptions & {
+          description: string;
+          packageCommand: string[];
+        };
+      }>
     >;
   };
 }>({

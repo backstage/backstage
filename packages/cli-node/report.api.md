@@ -135,12 +135,22 @@ export interface CliModule {
 export interface CliPackageCommand extends Omit<CliCommand, 'path'> {
   if?: (context: CliPackageContext) => boolean | Promise<boolean>;
   path: string[];
+  repoRun?: CliRepoRunOptions;
 }
 
 // @public
 export interface CliPackageContext {
   dir: string;
   packageJson: BackstagePackageJson;
+}
+
+// @public
+export interface CliRepoRunOptions {
+  description?: string;
+  flags?: Record<string, CliRunTargetFlag>;
+  packageArgs?: string[];
+  workerArgs?: (workers: number) => string[];
+  workerFlags?: string[];
 }
 
 // @public
@@ -151,16 +161,6 @@ export interface CliRunTargetFlag {
     | NumberConstructor
     | BooleanConstructor
     | Array<StringConstructor | NumberConstructor>;
-}
-
-// @public
-export interface CliRunTargetOptions {
-  description: string;
-  flags?: Record<string, CliRunTargetFlag>;
-  packageArgs?: string[];
-  packageCommand: string[];
-  workerArgs?: (workers: number) => string[];
-  workerFlags?: string[];
 }
 
 // @public
@@ -178,7 +178,6 @@ export function createCliModule(options: {
   init: (registry: {
     addCommand: (command: CliCommand) => void;
     addPackageCommand: (command: CliPackageCommand) => void;
-    addRunTarget: (name: string, options: CliRunTargetOptions) => void;
   }) => Promise<void>;
 }): CliModule;
 

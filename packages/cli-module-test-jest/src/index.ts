@@ -26,20 +26,18 @@ export default createCliModule({
       execute: { loader: () => import('./commands/repo/test') },
     });
 
-    reg.addRunTarget('test', {
-      description: 'Run the tests of each package',
-      packageCommand: ['package', 'test'],
-      packageArgs: ['--no-watch'],
-      workerArgs: workers => [`--maxWorkers=${workers}`],
-      // These conflict with --maxWorkers, so Jest would reject both
-      workerFlags: ['-i', '--runInBand', '-w'],
-    });
-
-    reg.addCommand({
-      path: ['package', 'test'],
+    reg.addPackageCommand({
+      path: ['test'],
       description:
         'Run tests, forwarding args to Jest, defaulting to watch mode',
       execute: { loader: () => import('./commands/package/test') },
+      repoRun: {
+        description: 'Run the tests of each package',
+        packageArgs: ['--no-watch'],
+        workerArgs: workers => [`--maxWorkers=${workers}`],
+        // These conflict with --maxWorkers, so Jest would reject both
+        workerFlags: ['-i', '--runInBand', '-w'],
+      },
     });
   },
 });

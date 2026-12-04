@@ -25,11 +25,11 @@ import type { BackstagePackage } from '../../monorepo';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
 import { InputError } from '@backstage/errors';
-import type { CliCommandContext, CliRunTargetOptions } from '../types';
+import type { CliCommandContext } from '../types';
 import { RunInterrupt } from './interrupt';
 import { createReporter } from './reporter';
 import type { PackageStatus } from './reporter';
-import type { SelectedPackage } from './types';
+import type { RunTargetOptions, SelectedPackage } from './types';
 import { parseRepoArgs } from './parseRepoArgs';
 import {
   filterByChanged,
@@ -215,7 +215,7 @@ function normalizeFlag(flag: string) {
  * the target's `workerFlags`.
  */
 function workerArgs(
-  options: CliRunTargetOptions,
+  options: RunTargetOptions,
   item: SelectedPackage,
   settings: RunSettings,
 ): string[] {
@@ -232,13 +232,13 @@ function workerArgs(
   return alreadySet ? [] : args;
 }
 
-function getScriptName(options: CliRunTargetOptions) {
+function getScriptName(options: RunTargetOptions) {
   return options.packageCommand[options.packageCommand.length - 1];
 }
 
 async function runPackages(
   selected: SelectedPackage[],
-  options: CliRunTargetOptions,
+  options: RunTargetOptions,
   settings: RunSettings,
   interrupt: RunInterrupt,
 ): Promise<string[]> {
@@ -386,7 +386,7 @@ function reportFailures(failed: string[]) {
 }
 
 /** @internal */
-export interface RunRepoOptions extends CliRunTargetOptions {
+export interface RunRepoOptions extends RunTargetOptions {
   /** The name of the run target, used in cache keys */
   name: string;
 }

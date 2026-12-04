@@ -14,13 +14,24 @@
  * limitations under the License.
  */
 
+import { isDeepStrictEqual } from 'node:util';
 import { InputError } from '@backstage/errors';
 import type { CliCommand } from '../types';
 import type { RegisteredRunTarget } from './types';
 
+const MERGED_SETTINGS = [
+  'packageCommand',
+  'packageArgs',
+  'flags',
+  'workerArgs',
+  'workerFlags',
+] as const;
+
 /**
- * Merges the run targets of all modules. A target name may only be
- * registered once.
+ * Merges the run targets of all modules. Registrations of the same target,
+ * such as toggled variants of a package command, are merged into one, and
+ * it is an error if two of them set the same option to different values.
+ * The description of the first registration is used.
  *
  * @internal
  */
@@ -30,12 +41,23 @@ export function mergeRunTargets(
   const merged = new Map<string, RegisteredRunTarget>();
   for (const target of targets) {
     const existing = merged.get(target.name);
-    if (existing) {
-      throw new InputError(
-        `Run target "${target.name}" is registered by both "${existing.moduleName}" and "${target.moduleName}"`,
-      );
+    if (!existing) {
+      merged.set(target.name, target);
+      continue;
     }
-    merged.set(target.name, target);
+    for (const setting of MERGED_SETTINGS) {
+      const a = existing.options[setting];
+      const b = target.options[setting];
+      if (a !== undefined && b !== undefined && !isDeepStrictEqual(a, b)) {
+        throw new InputError(
+          `Conflicting "${setting}" for run target "${target.name}" registered by "${existing.moduleName}" and "${target.moduleName}"`,
+        );
+      }
+    }
+    merged.set(target.name, {
+      ...existing,
+      options: { ...target.options, ...existing.options },
+    });
   }
   return merged;
 }

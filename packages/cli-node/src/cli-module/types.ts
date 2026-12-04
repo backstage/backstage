@@ -155,10 +155,16 @@ export interface CliPackageCommand extends Omit<CliCommand, 'path'> {
    * ```
    */
   if?: (context: CliPackageContext) => boolean | Promise<boolean>;
+  /**
+   * Makes the command available as a target of `backstage-cli repo run`,
+   * which runs it in every package of the workspace. The target is named
+   * after the last segment of `path`.
+   */
+  repoRun?: CliRepoRunOptions;
 }
 
 /**
- * A flag that a run target declares and forwards to the package command.
+ * A flag that a `repo run` target declares and forwards to the package command.
  *
  * The flag is accepted by `repo run <name>` and the value is passed on to
  * the package command, after the command's own arguments. This makes it
@@ -188,32 +194,34 @@ export interface CliRunTargetFlag {
 }
 
 /**
- * Options for registering a run target with `addRunTarget`.
+ * Opts a package command into `backstage-cli repo run <name>`, and carries
+ * the settings of the resulting run target. Set it through the `repoRun`
+ * option of {@link CliPackageCommand}.
  *
- * A run target is invoked as `backstage-cli repo run <name>`. It runs the
- * given `package` command once per package in the workspace, in a separate
- * process, and supports the `--since`, `--include-dependents` and `--watch`
- * flags.
+ * The target is named after the last segment of the command path, so
+ * `['test']` becomes `repo run test`. It runs the package command once per
+ * package in the workspace, in a separate process, and supports the
+ * `--since`, `--include-dependents` and `--watch` flags.
  *
- * A package opts in to a target through the `package.json` script named
- * after the last segment of `packageCommand`, for example `test` for
- * `['package', 'test']`. The script must start with
- * `backstage-cli <packageCommand>`, and any further arguments and environment
+ * A package opts in to the target through the `package.json` script named
+ * after the last segment of the command path, for example `test` for
+ * `package test`. The script must start with
+ * `backstage-cli package <path>`, and any further arguments and environment
  * variable assignments in the script are passed on to the package command.
+ *
+ * Several registrations of the same package command, such as toggled
+ * variants from different modules, share one target. Their settings are
+ * merged, and it is an error if two of them set the same option to
+ * different values.
  *
  * @public
  */
-export interface CliRunTargetOptions {
+export interface CliRepoRunOptions {
   /**
    * A short description of the target, displayed in the `repo run` help
-   * output.
+   * output. Defaults to the description of the command.
    */
-  description: string;
-  /**
-   * The package command to run for each package, for example
-   * `['package', 'test']`. Must start with `package`.
-   */
-  packageCommand: string[];
+  description?: string;
   /**
    * Arguments that are always passed to the package command, for example
    * `['--no-watch']`.

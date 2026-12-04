@@ -17,7 +17,7 @@
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import { stripVTControlCharacters } from 'node:util';
 import { createCliModule } from './createCliModule';
-import type { CliRunTargetOptions } from './types';
+import type { CliRepoRunOptions } from './types';
 import { runCli } from './runCli';
 
 const originalArgv = process.argv;
@@ -707,14 +707,22 @@ describe('runCli', () => {
   });
 
   it('registers repo run only when a module provides run targets', async () => {
-    const target = {
-      description: 'Run tests',
-      packageCommand: ['package', 'test'],
-    };
-    const module = (name: string, options: CliRunTargetOptions = target) =>
+    const module = (
+      name: string,
+      repoRun: CliRepoRunOptions = {},
+      path = 'test',
+    ) =>
       createCliModule({
         packageJson: { name },
-        init: async reg => reg.addRunTarget('test', options),
+        init: async reg =>
+          reg.addPackageCommand({
+            path: [path],
+            description: 'Run tests',
+            execute: async () => {},
+            // Only one registration of a command may omit `if`
+            if: name === '@example/two' ? () => true : undefined,
+            repoRun,
+          }),
       });
     const writes = new Array<string>();
     jest.spyOn(process.stdout, 'write').mockImplementation(((
@@ -729,24 +737,32 @@ describe('runCli', () => {
 
     process.argv = ['node', 'cli', 'repo', 'run', '--help'];
     await runCli({
-      modules: [
-        module('@example/one'),
-        createCliModule({
-          packageJson: { name: '@example/two' },
-          init: async reg => reg.addRunTarget('lint', target),
-        }),
-      ],
+      modules: [module('@example/one'), module('@example/two', {}, 'lint')],
       name: 'example-cli',
     });
     expect(writes.join('')).toContain('test  Run tests');
 
+    // Registrations of the same command merge into one target
+    writes.length = 0;
+    await runCli({
+      modules: [
+        module('@example/one', { packageArgs: ['--x'] }),
+        module('@example/two', { workerFlags: ['-i'] }),
+      ],
+      name: 'example-cli',
+    });
+    expect(writes.join('').match(/test {2}Run tests/g)).toHaveLength(1);
+
     await expect(
       runCli({
-        modules: [module('@example/one'), module('@example/two')],
+        modules: [
+          module('@example/one', { packageArgs: ['--x'] }),
+          module('@example/two', { packageArgs: ['--y'] }),
+        ],
         name: 'example-cli',
       }),
     ).rejects.toThrow(
-      'Run target "test" is registered by both "@example/one" and "@example/two"',
+      'Conflicting "packageArgs" for run target "test" registered by "@example/one" and "@example/two"',
     );
 
     writes.length = 0;

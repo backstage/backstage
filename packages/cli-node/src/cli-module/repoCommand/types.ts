@@ -15,6 +15,14 @@
  */
 
 import type { BackstagePackage } from '../../monorepo';
+import type { CliRepoRunOptions } from '../types';
+
+/** @internal */
+export type RunTargetOptions = CliRepoRunOptions & {
+  description: string;
+  /** The package command to run, for example `['package', 'test']` */
+  packageCommand: string[];
+};
 
 /** @internal */
 export interface RepoCommandFlags {
@@ -44,7 +52,7 @@ export interface SelectedPackage {
 /** @internal */
 export interface RegisteredRunTarget {
   name: string;
-  options: import('../types').CliRunTargetOptions;
+  options: RunTargetOptions;
   /** The name of the package that registered the target */
   moduleName: string;
 }
