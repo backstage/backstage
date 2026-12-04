@@ -344,7 +344,7 @@ export const NotificationsTable = ({
           rowStyle: (rowData: Notification) =>
             rowData.id === highlightedNotificationId
               ? {
-                  backgroundColor: 'var(--bui-bg-info, #dbeafe)',
+                  backgroundColor: 'var(--bui-announcement-bg-subdued)',
                 }
               : {},
         }}
