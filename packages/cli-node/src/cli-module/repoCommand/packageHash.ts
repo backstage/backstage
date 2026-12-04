@@ -22,7 +22,7 @@ import type { Lockfile, PackageGraph } from '../../monorepo';
 import type { SelectedPackage } from './types';
 
 /** Bump when the way hashes are calculated changes */
-const IMPLEMENTATION_VERSION = 'v1';
+const IMPLEMENTATION_VERSION = 'v2';
 
 /** @internal */
 export interface PackageHasherDeps {
@@ -68,6 +68,44 @@ export function createPackageHasher(options: {
   const deps = options.deps ?? defaultDeps;
   const sharedFiles = options.sharedFiles ?? [];
   const dirHashes = new Map<string, Promise<string>>();
+
+  // Workspace packages are not listed in Yarn Classic lockfiles, so fall
+  // back to hashing the external dependency roots of the package instead
+  // The child inherits the parent environment as well, so result-affecting
+  // variables that are not part of the script assignments, such as NODE_ENV,
+  // TZ and BACKSTAGE_OLD_TESTS, are part of the effective environment and
+  // included in the hash
+  const hashEnv = (item: SelectedPackage) =>
+    JSON.stringify(
+      Object.entries({
+        ...process.env,
+        FORCE_COLOR: 'true',
+        ...item.scriptEnv,
+      }).sort(([a], [b]) => (a < b ? -1 : 1)),
+    );
+
+  const dependencyTreeHash = (item: SelectedPackage): string => {
+    try {
+      return lockfile.getDependencyTreeHash(item.pkg.packageJson.name);
+    } catch (error) {
+      if (!(error as Error).message.includes('not found in lockfile')) {
+        throw error;
+      }
+      const localNames = new Set(
+        graph.collectPackageNames([item.pkg.packageJson.name], dep =>
+          dep.allLocalDependencies.keys(),
+        ),
+      );
+      const declared = {
+        ...item.pkg.packageJson.dependencies,
+        ...item.pkg.packageJson.devDependencies,
+        ...item.pkg.packageJson.peerDependencies,
+        ...item.pkg.packageJson.optionalDependencies,
+      };
+      const roots = Object.keys(declared).filter(dep => !localNames.has(dep));
+      return lockfile.getExternalDependencyTreeHash(roots);
+    }
+  };
 
   const hashDir = (dir: string) => {
     let result = dirHashes.get(dir);
@@ -126,9 +164,9 @@ export function createPackageHasher(options: {
         target.packageCommand.join(' '),
         target.scriptName,
         JSON.stringify([...item.scriptArgs, ...packageArgs]),
-        JSON.stringify(item.scriptEnv),
+        hashEnv(item),
         await (sharedHash ??= hashSharedFiles()),
-        lockfile.getDependencyTreeHash(name),
+        dependencyTreeHash(item),
         await hashDir(item.pkg.dir),
       ].join('\0'),
     );

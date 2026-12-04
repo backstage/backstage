@@ -71,8 +71,8 @@ function createWatchSession(options: {
   packages: Array<{ pkg: BackstagePackage }>;
   /** Files that affect every package, a change re-runs the whole selection */
   sharedFiles: string[];
-  selected: SelectedPackage[];
-  graph: PackageGraph;
+  /** Reads the current scope and graph again, so that re-runs see edited manifests, scripts and dependency ranges */
+  getScope: () => Promise<{ scope: SelectedPackage[]; graph: PackageGraph }>;
   target: RunRepoOptions;
   settings: RunSettings;
   includeDependents: boolean;
@@ -81,14 +81,15 @@ function createWatchSession(options: {
   const {
     packages,
     sharedFiles,
-    selected,
-    graph,
+    getScope,
     target,
     settings,
     includeDependents,
     interrupt,
   } = options;
   const pending = new Set<string>();
+  // True when a shared file changed, meaning every package is re-run
+  let runAll = false;
   const gitIgnoreCache = new Map<string, Promise<boolean>>();
   let timer: NodeJS.Timeout | undefined;
   // True while a run is in flight, including the initial run
@@ -114,13 +115,18 @@ function createWatchSession(options: {
     try {
       while (pending.size > 0) {
         const changedNames = Array.from(pending);
+        const all = runAll;
+        runAll = false;
         pending.clear();
-        const toRun = filterByChanged({
-          selected,
-          graph,
-          changedNames,
-          includeDependents,
-        });
+        const { scope, graph } = await getScope();
+        const toRun = all
+          ? scope
+          : filterByChanged({
+              selected: scope,
+              graph,
+              changedNames,
+              includeDependents,
+            });
         const failed = await runPackages(toRun, target, settings, interrupt);
         if (failed.length > 0) {
           interrupt.markFailed();
@@ -149,7 +155,7 @@ function createWatchSession(options: {
   });
   watcher.on('all', (_event, file) => {
     if (sharedFiles.includes(file)) {
-      selected.forEach(({ pkg }) => pending.add(pkg.packageJson.name));
+      runAll = true;
       scheduleFlush();
       return;
     }
@@ -221,6 +227,25 @@ async function resolveVariant(
   pkg: SelectedPackage['pkg'],
 ): Promise<CliRepoRunOptions> {
   const context = { dir: pkg.dir, packageJson: pkg.packageJson };
+  if (target.commandVariants) {
+    // Select the same variant that the package command itself would select
+    // for the package; the child re-resolves it independently, so running
+    // settings that belong to a different variant would be applied to an
+    // implementation they were not written for
+    const selected = await selectVariant({
+      variants: target.commandVariants,
+      getContext: async () => context,
+      subject: `Run target "${target.name}"`,
+      enabledUnit: 'it',
+      describe: variant => `"${variant.moduleName}"`,
+    });
+    if (!selected.options) {
+      throw new InputError(
+        `Run target "${target.name}" is not enabled for package "${pkg.packageJson.name}": the selected package command implementation ("${selected.moduleName}") does not declare a repo run target. Add \`repoRun\` to its registration, or adjust the \`if\` conditions so an implementation that does is selected.`,
+      );
+    }
+    return selected.options;
+  }
   const selected = await selectVariant({
     variants: target.variants,
     getContext: async () => context,
@@ -448,15 +473,27 @@ async function runRepoCommandInternal(
 
   const packages = await PackageGraph.listTargetPackages();
   const graph = PackageGraph.fromPackages(packages);
-  let selected = selectPackages({
+  const eligible = selectPackages({
     packages,
     packageCommand: options.packageCommand,
     scriptName,
   });
 
+  if (eligible.length === 0) {
+    process.stdout.write(
+      `No packages have a "${scriptName}" script that runs "backstage-cli ${options.packageCommand.join(
+        ' ',
+      )}"\n`,
+    );
+    return;
+  }
+
+  // The scope is narrowed by the selectors, and is what the watcher
+  // re-runs. A change to a package can break the packages that depend on it.
+  let scoped = eligible;
   if (flags.packages.length > 0) {
     const { matched, unmatched } = matchPackages({
-      selected,
+      selected: eligible,
       values: flags.packages,
       cwd: process.cwd(),
     });
@@ -467,46 +504,86 @@ async function runRepoCommandInternal(
         )}" matches ${unmatched.map(value => `"${value}"`).join(', ')}`,
       );
     }
-    selected = filterByChanged({
-      selected,
+    scoped = filterByChanged({
+      selected: eligible,
       graph,
       changedNames: matched.map(({ pkg }) => pkg.packageJson.name),
       includeDependents,
     });
   }
 
+  // --since only limits the initial run, never the watch scope
+  let selected = scoped;
   if (flags.since) {
     const changed = await graph.listChangedPackages({
       ref: flags.since,
       analyzeLockfile: true,
     });
     selected = filterByChanged({
-      selected,
+      selected: scoped,
       graph,
       changedNames: changed.map(pkg => pkg.name),
       includeDependents,
     });
     if (selected.length === 0) {
       process.stdout.write(`No packages changed since ${flags.since}\n`);
-      return;
+      if (!flags.watch) {
+        return;
+      }
     }
   }
 
-  if (selected.length === 0) {
-    process.stdout.write(
-      `No packages have a "${scriptName}" script that runs "backstage-cli ${options.packageCommand.join(
-        ' ',
-      )}"\n`,
-    );
-    return;
-  }
+  // Reads the packages and the graph again, so that watch re-runs see
+  // edited manifests, scripts and dependency ranges, instead of the state
+  // from when the command was started
+  const computeScope = async (): Promise<{
+    scope: SelectedPackage[];
+    graph: PackageGraph;
+  }> => {
+    const freshPackages = await PackageGraph.listTargetPackages();
+    const freshGraph = PackageGraph.fromPackages(freshPackages);
+    let scope = selectPackages({
+      packages: freshPackages,
+      packageCommand: options.packageCommand,
+      scriptName,
+    });
+    if (flags.packages.length > 0) {
+      const { matched } = matchPackages({
+        selected: scope,
+        values: flags.packages,
+        cwd: process.cwd(),
+      });
+      scope = filterByChanged({
+        selected: scope,
+        graph: freshGraph,
+        changedNames: matched.map(({ pkg }) => pkg.packageJson.name),
+        includeDependents,
+      });
+    }
+    return { scope, graph: freshGraph };
+  };
 
   // Packages run side by side, so each one only gets its share of the CPUs
-  const effectiveConcurrency = Math.min(flags.concurrency, selected.length);
+  const effectiveConcurrency = Math.max(
+    1,
+    Math.min(flags.concurrency, scoped.length),
+  );
   // Shared configuration, such as the Jest options in the root package.json,
-  // affects every package. It is part of the cache keys, and a change to it
-  // or to the lockfile re-runs every package in watch mode.
-  const rootPackageJson = targetPaths.resolveRoot('package.json');
+  // affects every package, as do the files declared by the target. They are
+  // part of the cache keys, and a change to them or to the lockfile re-runs
+  // every package in watch mode.
+  const rootDir = targetPaths.resolveRoot();
+  const rootPackageJson = path.join(rootDir, 'package.json');
+  const declaredShared = new Set<string>();
+  for (const variant of options.variants) {
+    for (const file of variant.options.sharedFiles ?? []) {
+      declaredShared.add(file);
+    }
+  }
+  const sharedFiles = [
+    rootPackageJson,
+    ...Array.from(declaredShared, file => path.resolve(rootDir, file)),
+  ];
   const settings: RunSettings = {
     concurrency: flags.concurrency,
     workers: Math.max(1, Math.floor(os.cpus().length / effectiveConcurrency)),
@@ -519,7 +596,7 @@ async function runRepoCommandInternal(
             basePath: flags.successCacheDir,
           }),
           graph,
-          sharedFiles: [rootPackageJson],
+          sharedFiles,
           targetName: options.name,
         }
       : undefined,
@@ -529,9 +606,8 @@ async function runRepoCommandInternal(
   const watch = flags.watch
     ? createWatchSession({
         packages: packages.map(pkg => ({ pkg })),
-        sharedFiles: [rootPackageJson, targetPaths.resolveRoot('yarn.lock')],
-        selected,
-        graph,
+        sharedFiles: [...sharedFiles, targetPaths.resolveRoot('yarn.lock')],
+        getScope: computeScope,
         target: options,
         settings,
         includeDependents,
@@ -540,7 +616,10 @@ async function runRepoCommandInternal(
     : undefined;
   // Edits made before the watcher has scanned the packages would be missed
   await watch?.ready;
-  const failed = await runPackages(selected, options, settings, interrupt);
+  const failed =
+    selected.length > 0
+      ? await runPackages(selected, options, settings, interrupt)
+      : [];
   if (failed.length > 0) {
     interrupt.markFailed();
     reportFailures(failed);

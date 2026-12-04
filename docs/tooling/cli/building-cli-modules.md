@@ -299,6 +299,11 @@ reg.addPackageCommand({
 If other flags also set the worker count, list them in `workerFlags` so that they
 are treated the same way. For Jest this is `['-i', '--runInBand', '-w']`.
 
+If the command reads shared files outside of the packages, such as a setup file
+referenced from the root configuration, list them in `sharedFiles`, resolved
+against the repository root. They are part of the `--success-cache` keys of
+every package, and editing them re-runs every package in `--watch` mode.
+
 Selection also runs the local dependents of the selected packages, which
 `--no-include-dependents` turns off. The command also supports `--since <ref>`, `--watch`, `--concurrency <n>`
 (default half the CPU count, or `BACKSTAGE_CLI_CONCURRENCY`), `--verbose`, `-p, --package <selector>`, and `--success-cache`

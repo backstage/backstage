@@ -149,6 +149,7 @@ export interface CliRepoRunOptions {
   description?: string;
   flags?: Record<string, CliRunTargetFlag>;
   packageArgs?: string[];
+  sharedFiles?: string[];
   workerArgs?: (workers: number) => string[];
   workerFlags?: string[];
 }
@@ -199,6 +200,7 @@ export class Lockfile {
   diff(otherLockfile: Lockfile): LockfileDiff;
   get(name: string): LockfileQueryEntry[] | undefined;
   getDependencyTreeHash(startName: string): string;
+  getExternalDependencyTreeHash(roots: ReadonlyArray<string>): string;
   keys(): IterableIterator<string>;
   static load(path: string): Promise<Lockfile>;
   static parse(content: string): Lockfile;

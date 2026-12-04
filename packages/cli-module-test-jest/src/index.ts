@@ -37,6 +37,9 @@ export default createCliModule({
         workerArgs: workers => [`--maxWorkers=${workers}`],
         // These conflict with --maxWorkers, so Jest would reject both
         workerFlags: ['-i', '--runInBand', '-w'],
+        // The Jest setup file referenced from the root Jest options affects
+        // every package, so it is part of the cache keys and the watcher
+        sharedFiles: ['scripts/jest-setup.js'],
       },
     });
   },

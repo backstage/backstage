@@ -71,6 +71,21 @@ export interface RunTargetVariant {
 }
 
 /**
+ * A package command variant and the repo run settings registered for it, if
+ * any. Used to select the same variant that the package command itself
+ * would select for a package, and to tell whether that implementation has
+ * opted in to `repo run`.
+ *
+ * @internal
+ */
+export interface PackageCommandVariant {
+  moduleName: string;
+  if?: (context: CliPackageContext) => boolean | Promise<boolean>;
+  /** The repo run settings registered for the variant, undefined when it has not opted in */
+  options?: CliRepoRunOptions;
+}
+
+/**
  * A run target with all the registrations of the same package command, each
  * with its own settings. The variant that applies to a package is selected
  * with the `if` conditions, like the package command itself.
@@ -85,4 +100,10 @@ export interface MergedRunTarget {
   /** The flags of all variants, which are all accepted on the command line */
   flags: Record<string, CliRunTargetFlag>;
   variants: RunTargetVariant[];
+  /**
+   * All variants of the package command, whether or not they declared a
+   * repo run target. Used to select the same variant that the child would
+   * select for a package; set by the CLI when it registers the command.
+   */
+  commandVariants?: PackageCommandVariant[];
 }

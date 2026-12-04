@@ -95,6 +95,92 @@ describe('createPackageHasher', () => {
       deps,
     })({ pkg: nodes.get(name), scriptArgs: [], scriptEnv: env } as any, args);
 
+  it('falls back to the external dependency roots when the workspace package is not in the lockfile', async () => {
+    const withDeps = node('x');
+    withDeps.packageJson = {
+      name: 'x',
+      dependencies: { react: '^19.0.0', lodash: '^4.0.0' },
+      devDependencies: { typescript: '^5.0.0' },
+    };
+    const localOnly: any = {
+      ...graph,
+      collectPackageNames: (start: string[]) => new Set(start),
+    };
+    let seenRoots: string[] | undefined;
+    const missingWorkspaceLock: any = {
+      getDependencyTreeHash: () => {
+        throw new Error("Package 'x' not found in lockfile");
+      },
+      getExternalDependencyTreeHash: (roots: string[]) => {
+        seenRoots = roots;
+        return 'external-hash';
+      },
+    };
+    const hashPackage = createPackageHasher({
+      graph: localOnly,
+      lockfile: missingWorkspaceLock,
+      target: {
+        name: 'test',
+        packageCommand: ['package', 'test'],
+        scriptName: 'test',
+      },
+      deps: {
+        listFiles: async () => [],
+        readFile: async () => Buffer.from(''),
+      },
+    });
+    await hashPackage(
+      { pkg: withDeps, scriptArgs: [], scriptEnv: {} } as any,
+      [],
+    );
+    expect(seenRoots?.sort()).toEqual(['lodash', 'react', 'typescript']);
+  });
+
+  it('rethrows lockfile errors that are not about a missing workspace entry', async () => {
+    const localOnly: any = {
+      ...graph,
+      collectPackageNames: (start: string[]) => new Set(start),
+    };
+    const corruptLock: any = {
+      getDependencyTreeHash: () => {
+        throw new Error('lockfile is corrupt');
+      },
+    };
+    const hashPackage = createPackageHasher({
+      graph: localOnly,
+      lockfile: corruptLock,
+      target: {
+        name: 'test',
+        packageCommand: ['package', 'test'],
+        scriptName: 'test',
+      },
+      deps: {
+        listFiles: async () => [],
+        readFile: async () => Buffer.from(''),
+      },
+    });
+    await expect(
+      hashPackage({ pkg: node('x'), scriptArgs: [], scriptEnv: {} } as any, []),
+    ).rejects.toThrow('lockfile is corrupt');
+  });
+
+  it('includes the inherited environment in the hash', async () => {
+    const original = process.env.BACKSTAGE_HASH_PROBE;
+    try {
+      process.env.BACKSTAGE_HASH_PROBE = 'one';
+      const first = await hash('a');
+      process.env.BACKSTAGE_HASH_PROBE = 'two';
+      const second = await hash('a');
+      expect(first).not.toBe(second);
+    } finally {
+      if (original === undefined) {
+        delete process.env.BACKSTAGE_HASH_PROBE;
+      } else {
+        process.env.BACKSTAGE_HASH_PROBE = original;
+      }
+    }
+  });
+
   it('changes with its own contents, transitive dependencies, args and target', async () => {
     const base = await hash('a');
     expect(await hash('a')).toBe(base);

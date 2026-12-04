@@ -229,6 +229,53 @@ describe('runRepoCommand', () => {
     });
   });
 
+  it('uses the settings of the selected package command variant, not only the repo run variants', async () => {
+    jest
+      .spyOn(PackageGraph, 'listTargetPackages')
+      .mockResolvedValue([pkg('a'), pkg('b')]);
+    jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
+    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+    const mixed: RunRepoOptions = {
+      name: 'test',
+      description: 'd',
+      packageCommand: ['package', 'test'],
+      flags: {},
+      variants: [
+        { moduleName: '@a/jest', options: { packageArgs: ['--no-watch'] } },
+      ],
+      commandVariants: [
+        {
+          moduleName: '@a/vitest',
+          if: ({ packageJson }) => packageJson.name === 'a',
+          // No repoRun on the conditional implementation
+        },
+        {
+          moduleName: '@a/jest',
+          options: { packageArgs: ['--no-watch'] },
+        },
+      ],
+    };
+
+    await expect(
+      runRepoCommand(mixed, context, new RunInterrupt(jest.fn())),
+    ).rejects.toThrow(ExitCodeError);
+    // Package a selected the vitest implementation, which did not opt in,
+    // so it fails without being run; package b runs the jest implementation
+    expect(runMock).toHaveBeenCalledTimes(1);
+    expect(runMock.mock.calls[0][1].cwd).toBe('/repo/b');
+    expect(runMock.mock.calls[0][0].slice(2)).toEqual([
+      'package',
+      'test',
+      '--no-watch',
+    ]);
+    expect(
+      jest
+        .mocked(process.stdout.write)
+        .mock.calls.map(c => String(c[0]))
+        .join(''),
+    ).toContain('does not declare a repo run target');
+  });
+
   it('forwards declared flags to the package command', async () => {
     runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
 

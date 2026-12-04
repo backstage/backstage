@@ -261,6 +261,16 @@ export interface CliRepoRunOptions {
    * these is passed, in the same way as for the flag in `workerArgs`.
    */
   workerFlags?: string[];
+  /**
+   * Files outside of the packages that affect the result of the command, for
+   * example a shared test setup file referenced from the root Jest options.
+   * Paths are resolved against the repository root.
+   *
+   * The files are part of the `--success-cache` keys of every package, and
+   * changing them triggers a re-run of every package in `--watch` mode.
+   * Missing files are ignored.
+   */
+  sharedFiles?: string[];
 }
 
 /**
