@@ -24,9 +24,9 @@ import platformPath, { dirname } from 'node:path';
 import getRawBody from 'raw-body';
 import fs from 'fs-extra';
 import { promisify } from 'node:util';
-import * as tar from 'tar';
 import { pipeline as pipelineCb, Readable } from 'node:stream';
 import { FromReadableArrayOptions } from '../types';
+import { packDirectory } from './util';
 
 const pipeline = promisify(pipelineCb);
 
@@ -75,10 +75,7 @@ export class ReadableArrayResponse implements UrlReaderServiceReadTreeResponse {
     const tmpDir = await this.dir();
 
     try {
-      const data = await new Response(
-        tar.create({ cwd: tmpDir }, ['']),
-      ).arrayBuffer();
-      return Readable.from(Buffer.from(data));
+      return Readable.from(await packDirectory(tmpDir));
     } finally {
       await fs.remove(tmpDir);
     }

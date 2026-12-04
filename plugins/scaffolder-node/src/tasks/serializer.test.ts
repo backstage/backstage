@@ -17,6 +17,14 @@
 import { serializeWorkspace, restoreWorkspace } from './serializer';
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import fs from 'fs-extra';
+import net from 'node:net';
+
+// A socket file can't be archived, and should be left out without failing
+async function createSocket(path: string) {
+  const server = net.createServer();
+  await new Promise<void>(resolve => server.listen(path, resolve));
+  return () => new Promise<void>(resolve => server.close(() => resolve()));
+}
 
 describe('serializer', () => {
   const workspaceDir = createMockDirectory({
@@ -150,5 +158,51 @@ describe('serializer', () => {
     const targetDir = createMockDirectory();
     await restoreWorkspace({ path: targetDir.path });
     await expect(fs.readdir(targetDir.path)).resolves.toEqual([]);
+  });
+
+  it('should fail for a workspace that does not exist', async () => {
+    const parentDir = createMockDirectory();
+    await expect(
+      serializeWorkspace({ path: parentDir.resolve('missing') }),
+    ).rejects.toThrow(/ENOENT/);
+  });
+
+  it('should leave out files that cannot be archived', async () => {
+    const sourceDir = createMockDirectory({ content: { 'a.txt': 'a' } });
+    const targetDir = createMockDirectory();
+    const closeSocket = await createSocket(sourceDir.resolve('server.sock'));
+
+    try {
+      const { contents } = await serializeWorkspace({ path: sourceDir.path });
+      await restoreWorkspace({ path: targetDir.path, buffer: contents });
+    } finally {
+      await closeSocket();
+    }
+
+    await expect(fs.readdir(targetDir.path)).resolves.toEqual(['a.txt']);
+  });
+
+  it('should fail for a file that cannot be read', async () => {
+    if (process.getuid?.() === 0) {
+      return; // root can read any file
+    }
+    const sourceDir = createMockDirectory({ content: { 'secret.txt': 's' } });
+    await fs.chmod(sourceDir.resolve('secret.txt'), 0o000);
+
+    await expect(serializeWorkspace({ path: sourceDir.path })).rejects.toThrow(
+      /EACCES/,
+    );
+  });
+
+  it('should fail to restore into a directory that does not exist', async () => {
+    const parentDir = createMockDirectory();
+    const { contents } = await serializeWorkspace({ path: workspaceDir.path });
+
+    await expect(
+      restoreWorkspace({
+        path: parentDir.resolve('missing'),
+        buffer: contents,
+      }),
+    ).rejects.toThrow();
   });
 });

@@ -440,6 +440,17 @@ describe('TarArchiveResponse', () => {
     ).rejects.toThrow();
   });
 
+  it('should reject extracting into a directory that does not exist', async () => {
+    await expect(
+      new TarArchiveResponse(
+        Readable.from(archiveData),
+        '',
+        targetDir.path,
+        'etag',
+      ).dir({ targetDir: targetDir.resolve('missing') }),
+    ).rejects.toThrow();
+  });
+
   it('should reject when the source stream fails', async () => {
     const failingStream = () =>
       new Readable({

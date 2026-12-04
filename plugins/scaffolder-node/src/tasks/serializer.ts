@@ -24,9 +24,25 @@ import * as tar from 'tar';
 export const serializeWorkspace = async (opts: {
   path: string;
 }): Promise<{ contents: Buffer }> => {
+  // Files that can't be read are only warnings by default, which would let a
+  // missing workspace become an empty archive that replaces the saved one
+  let error: unknown;
   const data = await new Response(
-    tar.create({ cwd: opts.path }, ['']),
+    tar.create(
+      {
+        cwd: opts.path,
+        onwarn: (code, message, warnData) => {
+          if (code === 'TAR_ENTRY_ERROR') {
+            error ??= warnData instanceof Error ? warnData : new Error(message);
+          }
+        },
+      },
+      [''],
+    ),
   ).arrayBuffer();
+  if (error) {
+    throw error;
+  }
   return { contents: Buffer.from(data) };
 };
 

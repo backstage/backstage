@@ -24,7 +24,7 @@ import fs from 'fs-extra';
 import platformPath from 'node:path';
 import { Readable } from 'node:stream';
 import * as tar from 'tar';
-import { stripFirstDirectoryFromPath } from './util';
+import { packDirectory, stripFirstDirectoryFromPath } from './util';
 
 /**
  * Wraps a tar archive stream into a tree response reader.
@@ -128,10 +128,7 @@ export class TarArchiveResponse implements UrlReaderServiceReadTreeResponse {
     const tmpDir = await this.dir();
 
     try {
-      const data = await new Response(
-        tar.create({ cwd: tmpDir }, ['']),
-      ).arrayBuffer();
-      return Readable.from(Buffer.from(data));
+      return Readable.from(await packDirectory(tmpDir));
     } finally {
       await fs.remove(tmpDir);
     }
