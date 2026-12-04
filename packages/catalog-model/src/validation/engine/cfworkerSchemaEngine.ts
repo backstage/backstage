@@ -22,6 +22,7 @@ import { SchemaEngine, SchemaValidationError } from './types';
 // subschemas fails
 const SUMMARY_KEYWORDS = new Set([
   '$ref',
+  'if',
   'additionalItems',
   'additionalProperties',
   'allOf',
@@ -50,7 +51,11 @@ const PARENT_REPORTED_KEYWORDS = new Set([
 ]);
 
 function encodePointerSegment(segment: string) {
-  return encodeURI(segment.replace(/~/g, '~0').replace(/\//g, '~1'));
+  // Matches how the engine encodes pointer segments
+  return encodeURI(segment.replace(/~/g, '~0').replace(/\//g, '~1')).replace(
+    /#/g,
+    '%23',
+  );
 }
 
 // The instance location that a summary error is about, ending with a slash
@@ -81,6 +86,11 @@ function isWithin(instanceLocation: string, location: string) {
 // removes the redundant ones, keeping the same errors that ajv would report.
 function removeRedundantErrors(errors: OutputUnit[]): OutputUnit[] {
   const summaryLocation = (error: OutputUnit) => {
+    if (error.keyword === 'if') {
+      // Summarizes the errors of the `then` or `else` schema next to it
+      const branch = error.error.includes('"then"') ? 'then' : 'else';
+      return error.keywordLocation.replace(/\/if$/, `/${branch}`);
+    }
     if (
       error.keyword !== 'dependencies' &&
       error.keyword !== 'dependentSchemas'
@@ -172,7 +182,9 @@ function convertErrors(errors: OutputUnit[]): SchemaValidationError[] {
         Number(ALTERNATIVE_KEYWORDS.has(b.keyword)),
     )
     .map(error => ({
-      instancePath: decodeURI(error.instanceLocation.replace(/^#/, '')),
+      instancePath: decodeURIComponent(
+        error.instanceLocation.replace(/^#/, ''),
+      ),
       keyword: error.keyword,
       message: error.error,
     }));
@@ -275,7 +287,6 @@ function normalizeObject(
 function withoutNullable(schema: object): Schema {
   const clone = cloneJson(schema);
   translateNullable(clone);
-  translateRefSiblings(clone);
   return clone as Schema;
 }
 
@@ -481,66 +492,23 @@ function translateNullable(schema: unknown) {
 }
 
 // Keywords that don't affect validation, so they can stay next to `$ref`
-const REF_NEUTRAL_KEYWORDS = new Set([
-  '$comment',
-  '$defs',
-  '$ref',
-  '$schema',
-  'default',
-  'definitions',
-  'deprecated',
-  'description',
-  'examples',
-  'readOnly',
-  'title',
-  'writeOnly',
-]);
-
 /**
- * In draft-07 mode the engine ignores all keywords next to a `$ref`, while
- * ajv applies them. To match ajv, this moves the `$ref` into an `allOf`, so
- * the other keywords apply too. The other keywords stay where they are, so
- * JSON pointers into the schema keep working. Schemas with an `$id` next to
- * the `$ref` are left alone, since moving the `$ref` would change how it is
- * resolved. Modifies the schema in place.
+ * Throws if any `$ref` in the schemas known to the validator can not be
+ * resolved.
  */
-function translateRefSiblings(schema: unknown) {
-  if (Array.isArray(schema)) {
-    schema.forEach(translateRefSiblings);
-    return;
-  }
-  if (!schema || typeof schema !== 'object') {
-    return;
-  }
-  const node = schema as Record<string, unknown>;
-  for (const [keyword, value] of Object.entries(node)) {
-    if (
-      SUBSCHEMA_KEYWORDS.has(keyword) ||
-      SUBSCHEMA_LIST_KEYWORDS.has(keyword)
-    ) {
-      translateRefSiblings(value);
-    } else if (
-      SUBSCHEMA_MAP_KEYWORDS.has(keyword) &&
-      value &&
-      typeof value === 'object'
-    ) {
-      for (const subschema of Object.values(value)) {
-        if (!Array.isArray(subschema)) {
-          translateRefSiblings(subschema);
-        }
-      }
+function checkReferences(validator: Validator) {
+  const lookup = (validator as unknown as { lookup: Record<string, unknown> })
+    .lookup;
+  for (const subschema of Object.values(lookup)) {
+    const ref = (subschema as { __absolute_ref__?: unknown } | null)
+      ?.__absolute_ref__;
+    if (typeof ref === 'string' && !(ref in lookup)) {
+      throw new TypeError(
+        `Invalid JSON schema, can't resolve reference ${JSON.stringify(
+          (subschema as { $ref?: unknown }).$ref,
+        )}`,
+      );
     }
-  }
-  if (
-    typeof node.$ref === 'string' &&
-    !('$id' in node) &&
-    Object.keys(node).some(keyword => !REF_NEUTRAL_KEYWORDS.has(keyword))
-  ) {
-    const refSchema = { $ref: node.$ref };
-    delete node.$ref;
-    node.allOf = Array.isArray(node.allOf)
-      ? [...node.allOf, refSchema]
-      : [refSchema];
   }
 }
 
@@ -552,9 +520,12 @@ export const cfworkerSchemaEngine: SchemaEngine = {
   compile({ schema, extraSchemas, allErrors }) {
     // The engine does not check schemas by itself, so reject malformed ones
     // up front, like ajv does
-    checkSchemaDialect(schema);
-    checkKnownKeywords(schema);
-    const schemaError = validateAgainstMetaSchema(schema);
+    // Schemas written in code may hold undefined values, which are not part
+    // of the schema
+    const plainSchema = cloneJson(schema);
+    checkSchemaDialect(plainSchema);
+    checkKnownKeywords(plainSchema);
+    const schemaError = validateAgainstMetaSchema(plainSchema);
     if (schemaError) {
       throw new TypeError(
         `Invalid JSON schema, error at path ${
@@ -565,11 +536,22 @@ export const cfworkerSchemaEngine: SchemaEngine = {
 
     // The engine annotates schemas while resolving references, so we make
     // sure to not touch the originals
-    const validator = new Validator(withoutNullable(schema), '7', !allErrors);
+    // sure to not touch the originals. The schemas are draft-07, but the engine
+    // ignores all keywords next to a `$ref` in draft-07 mode, while ajv
+    // applies them. Its 2019-09 mode applies them, and otherwise validates
+    // draft-07 keywords the same way.
+    const validator = new Validator(
+      withoutNullable(plainSchema),
+      '2019-09',
+      !allErrors,
+    );
     for (const extraSchema of extraSchemas) {
       const clone = withoutNullable(extraSchema);
       validator.addSchema(clone, clone.$id);
     }
+    // The engine only resolves references when it reaches them, so check them
+    // all up front, like ajv does
+    checkReferences(validator);
 
     return data => {
       const invalidPaths = new Array<string>();

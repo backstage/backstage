@@ -86,6 +86,72 @@ describe('compileSchema', () => {
     });
   });
 
+  it('accepts schemas with undefined values, and checks references up front', () => {
+    const validate = compileSchema(
+      { type: 'string', description: undefined } as object,
+      { disableCache: true },
+    );
+    expect(validate('a')).toBeUndefined();
+    expect(validate(1)).toEqual([expect.anything()]);
+
+    expect(() =>
+      compileSchema(
+        { type: 'object', properties: { a: { $ref: 'Missing' } } },
+        { disableCache: true },
+      ),
+    ).toThrow(/can't resolve reference "Missing"/);
+  });
+
+  it('applies keywords next to a $ref in a schema with an $id', () => {
+    const validate = compileSchema(
+      {
+        $id: 'MyKindV1',
+        $ref: 'EntityMeta',
+        required: ['labels'],
+      },
+      { disableCache: true },
+    );
+    expect(validate({ name: 'a', labels: {} })).toBeUndefined();
+    expect(validate({ name: 'a' })).toEqual([
+      expect.objectContaining({ keyword: 'required' }),
+    ]);
+  });
+
+  it('reports the failure within then and else schemas first', () => {
+    const validate = compileSchema(
+      {
+        type: 'object',
+        if: { properties: { type: { const: 'service' } } },
+        then: { required: ['owner'] },
+        else: { properties: { owner: { type: 'string' } } },
+      },
+      { disableCache: true },
+    );
+    expect(validate({ type: 'service' })).toEqual([
+      expect.objectContaining({ keyword: 'required' }),
+    ]);
+    expect(validate({ type: 'website', owner: 1 })).toEqual([
+      expect.objectContaining({ instancePath: '/owner', keyword: 'type' }),
+    ]);
+  });
+
+  it('reports property names with a hash at their own path', () => {
+    const validate = compileSchema(
+      {
+        type: 'object',
+        properties: {
+          'a#b': { type: 'string' },
+          'c d': { type: 'object', properties: { 'e#f': { type: 'string' } } },
+        },
+      },
+      { disableCache: true },
+    );
+    expect(validate({ 'a#b': 1, 'c d': { 'e#f': 2 } })).toEqual([
+      expect.objectContaining({ instancePath: '/a#b', keyword: 'type' }),
+      expect.objectContaining({ instancePath: '/c d/e#f', keyword: 'type' }),
+    ]);
+  });
+
   it('handles edge case values', () => {
     const validate = compileSchema(
       {
