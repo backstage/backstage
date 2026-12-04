@@ -224,8 +224,14 @@ const { server } = await startTestBackend({
 ```
 
 To run PostgreSQL tests without Docker, add `embedded-postgres` as a development
-dependency in the plugin package or at the workspace root. With that dependency
-installed, `TestDatabases.create()` runs against `POSTGRES_EMBEDDED` alone. It
+dependency in the plugin package or at the workspace root. Run Jest as a non-root
+user with [native ESM support](../../tooling/cli/02-build-system.md#ecmascript-modules) enabled.
+
+```sh
+NODE_OPTIONS=--experimental-vm-modules yarn test
+```
+
+With that setup, `TestDatabases.create()` runs against `POSTGRES_EMBEDDED` alone. It
 resolves the package from the test file, so a plugin can override the workspace
 version. To upgrade all plugins using the workspace version, update that one dependency.
 
@@ -250,10 +256,10 @@ TestDatabases.setDefaults({
 });
 ```
 
-An explicit `ids` list in `create` overrides `setDefaults`. Without configured IDs
-or an installed `embedded-postgres`, the default is to run against all supported
-databases. SQLite and embedded PostgreSQL can run locally. Docker-based IDs run
-when `CI` is set or Docker is explicitly enabled.
+An explicit `ids` list in `create` overrides `setDefaults`. If no IDs are configured and the
+tests run as root or `embedded-postgres` is absent, `create()` selects all
+supported databases. This includes SQLite and, when `CI` is set or Docker is
+explicitly enabled, the Docker-based databases.
 
 If you do not want or are unable to use docker based database engines, e.g. if
 your CI environment is able to supply databases natively, the `TestDatabases`

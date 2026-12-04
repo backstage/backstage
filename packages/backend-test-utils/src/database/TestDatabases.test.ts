@@ -15,7 +15,7 @@
  */
 
 import { TestDatabases } from './TestDatabases';
-import { Engine } from './types';
+import { allDatabases, Engine } from './types';
 
 jest.setTimeout(120_000);
 
@@ -34,6 +34,10 @@ describe.each(dbs.eachSupportedId())('TestDatabases, %p', databaseId => {
 });
 
 describe('embedded Postgres selection', () => {
+  if (process.getuid?.() === 0) {
+    return;
+  }
+
   TestDatabases.setDefaults({ ids: ['POSTGRES_EMBEDDED_16'] });
   const versioned = TestDatabases.create({ disableDocker: true });
   const explicit = TestDatabases.create({ ids: ['SQLITE_3'] });
@@ -49,6 +53,32 @@ describe('embedded Postgres selection', () => {
     expect(() =>
       TestDatabases.create({ ids: ['POSTGRES_EMBEDDED_99'] }),
     ).toThrow('embedded-postgres-99');
+  });
+});
+
+describe('database selection as root', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('keeps the existing defaults and rejects explicit embedded IDs', () => {
+    jest.replaceProperty(globalThis, 'process', {
+      ...process,
+      getuid: () => 0,
+    });
+    // Only check selection, without registering a suite cleanup hook.
+    jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
+
+    const databases = TestDatabases.create({ disableDocker: false });
+    expect(databases.eachSupportedId()).toEqual(
+      Object.keys(allDatabases).map(id => [id]),
+    );
+    expect(() => TestDatabases.create({ ids: ['POSTGRES_EMBEDDED'] })).toThrow(
+      'Run tests as a non-root user',
+    );
+    expect(() =>
+      TestDatabases.create({ ids: ['POSTGRES_EMBEDDED_99'] }),
+    ).toThrow('Run tests as a non-root user');
   });
 });
 

@@ -61,8 +61,8 @@ export class TestDatabases {
    * is very fast.
    *
    * With no explicit or configured default IDs, the installed
-   * `embedded-postgres` package is used if available. Otherwise, tests run
-   * against all supported databases.
+   * `embedded-postgres` package is used if available to a non-root process.
+   * Otherwise, tests run against all supported databases.
    */
   static create(options?: {
     ids?: TestDatabaseId[];
@@ -72,8 +72,9 @@ export class TestDatabases {
     const disableDocker = options?.disableDocker ?? isDockerDisabledForTests();
 
     const testRequire = createRequire(expect.getState().testPath!);
+    const isRoot = process.getuid?.() === 0;
     let testDatabaseIds = ids ?? TestDatabases.defaultIds;
-    if (!testDatabaseIds) {
+    if (!testDatabaseIds && !isRoot) {
       try {
         testRequire.resolve('embedded-postgres');
         testDatabaseIds = ['POSTGRES_EMBEDDED'];
@@ -81,14 +82,19 @@ export class TestDatabases {
         if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') {
           throw error;
         }
-        testDatabaseIds = Object.keys(allDatabases) as TestDatabaseId[];
       }
     }
+
+    testDatabaseIds ??= Object.keys(allDatabases) as TestDatabaseId[];
 
     const supported = new Map<TestDatabaseId, TestDatabaseProperties>();
     for (const id of testDatabaseIds) {
       const match = /^POSTGRES_EMBEDDED(?:_(\d+))?$/.exec(id);
       if (match) {
+        if (isRoot) {
+          throw new Error(`Run tests as a non-root user to use ${id}.`);
+        }
+
         const name = match[1]
           ? `embedded-postgres-${match[1]}`
           : 'embedded-postgres';
