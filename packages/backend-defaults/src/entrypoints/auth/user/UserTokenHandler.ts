@@ -87,7 +87,9 @@ export class UserTokenHandler {
     ).catch(error => {
       this.logger.warn(
         'Failed to verify incoming user token',
-        getTokenVerificationErrorLogMetadata(error),
+        getTokenVerificationErrorLogMetadata(error, {
+          expectedIssuer: verifyOpts.issuer,
+        }),
       );
       throw new AuthenticationError('Failed user token verification');
     });

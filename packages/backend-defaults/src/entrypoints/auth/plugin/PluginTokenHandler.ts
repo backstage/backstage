@@ -150,7 +150,9 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     ).catch(error => {
       this.logger.warn(
         'Failed to verify incoming plugin token',
-        getTokenVerificationErrorLogMetadata(error),
+        getTokenVerificationErrorLogMetadata(error, {
+          expectedIssuer: issuer,
+        }),
       );
       throw new AuthenticationError('Failed plugin token verification');
     });
