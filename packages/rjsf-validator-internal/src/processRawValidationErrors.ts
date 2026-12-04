@@ -202,7 +202,17 @@ function withFalseSchemaLocation(
   errors: CFWorkerValidationError[],
 ): CFWorkerValidationError {
   for (const summary of errors) {
-    if (summaryChildLocation(summary) !== error.instanceLocation) {
+    const child = summaryChildLocation(summary);
+    if (summary.keyword === 'items' && child.endsWith('/')) {
+      // A single `items` schema holds every item, so its summary covers all
+      // of the item locations beneath it
+      const index = error.instanceLocation.slice(child.length);
+      if (error.instanceLocation.startsWith(child) && /^\d+$/.test(index)) {
+        return { ...error, keywordLocation: summary.keywordLocation };
+      }
+      continue;
+    }
+    if (child !== error.instanceLocation) {
       continue;
     }
     if (summary.keyword === 'properties') {
