@@ -210,7 +210,15 @@ export default function createCfworkerInstance(
 
   // The engine annotates schemas during dereferencing. Clone every user-owned
   // schema so frozen RJSF fixtures and application schemas remain untouched.
-  let validator = new Validator(structuredClone(schema), draft, shortCircuit);
+  // Under draft 7 the engine ignores every keyword next to a `$ref`, while ajv
+  // applies them. Its only other draft 7 specific behavior is shared with
+  // 2019-09, so use that to get the same results as ajv.
+  const engineDraft = draft === '7' ? '2019-09' : draft;
+  let validator = new Validator(
+    structuredClone(schema),
+    engineDraft,
+    shortCircuit,
+  );
 
   for (const additionalSchema of additionalMetaSchemas ?? []) {
     validator.addSchema(

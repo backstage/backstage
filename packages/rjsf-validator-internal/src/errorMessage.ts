@@ -205,7 +205,7 @@ function dependencyOf(error: CFWorkerValidationError) {
 function childLocation(instanceLocation: string, child: string) {
   return `${instanceLocation}/${encodeURI(
     child.replace(/~/g, '~0').replace(/\//g, '~1'),
-  )}`;
+  ).replace(/#/g, '%23')}`;
 }
 
 /** Finds the custom message that replaces an error, from the innermost schema that has one. */
