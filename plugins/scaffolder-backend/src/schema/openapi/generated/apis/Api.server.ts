@@ -36,128 +36,150 @@ import { SerializedTask } from '../models/SerializedTask.model';
 import { SerializedTaskEvent } from '../models/SerializedTaskEvent.model';
 import { TemplateParameterSchema } from '../models/TemplateParameterSchema.model';
 
+
 /**
- * @public
- */
-export type Autocomplete = {
-  path: {
-    provider: string;
-    resource: string;
-  };
-  body: AutocompleteRequest;
-  response: Autocomplete200Response | Autocomplete400Response;
-};
-/**
- * @public
- */
-export type CancelTask = {
-  path: {
-    taskId: string;
-  };
-  response: CancelTask200Response;
-};
-/**
- * @public
- */
-export type DryRun = {
-  body: DryRunRequest;
-  response: DryRun200Response | Scaffold400Response;
-};
-/**
- * @public
- */
-export type GetTask = {
-  path: {
-    taskId: string;
-  };
-  response: SerializedTask | Error;
-};
-/**
- * @public
- */
-export type GetTemplateParameterSchema = {
-  path: {
-    namespace: string;
-    kind: string;
-    name: string;
-  };
-  response: TemplateParameterSchema | Error | Error;
-};
-/**
- * @public
- */
+  * @public
+  */
 export type ListActions = {
-  response: Array<Action>;
-};
+    response:  Array<Action>  
+}
+
+
 /**
- * @public
- */
+  * @public
+  */
+export type Autocomplete = {
+    path: {
+            provider: string,
+            resource: string,
+    },
+        body: AutocompleteRequest,
+    response:  Autocomplete200Response  |   Autocomplete400Response  
+}
+
+
+/**
+  * @public
+  */
+export type CancelTask = {
+    path: {
+            taskId: string,
+    },
+    response:  CancelTask200Response  
+}
+/**
+  * @public
+  */
+export type GetTask = {
+    path: {
+            taskId: string,
+    },
+    response:  SerializedTask  |   Error  
+}
+/**
+  * @public
+  */
 export type ListTasks = {
-  query: {
-    createdBy?: Array<string>;
-    limit?: number;
-    offset?: number;
-    order?: Array<string>;
-    status?: Array<string>;
-  };
-  response: ListTasksResponse | Error;
-};
+    query: {
+        createdBy?: Array<string>,
+        limit?: number,
+        offset?: number,
+        order?: Array<string>,
+        status?: Array<string>,
+    },
+    response:  ListTasksResponse  |   Error  
+}
 /**
- * @public
- */
-export type ListTemplatingExtensions = {
-  response: ListTemplatingExtensionsResponse;
-};
-/**
- * @public
- */
+  * @public
+  */
 export type Retry = {
-  path: {
-    taskId: string;
-  };
-  body: RetryRequest;
-  response: Scaffold201Response | Scaffold400Response | Error;
-};
+    path: {
+            taskId: string,
+    },
+        body: RetryRequest,
+    response:  Scaffold201Response  |   Scaffold400Response  |   Error  
+}
 /**
- * @public
- */
+  * @public
+  */
 export type Scaffold = {
-  body: ScaffolderScaffoldOptions;
-  response: Scaffold201Response | Scaffold400Response;
-};
+        body: ScaffolderScaffoldOptions,
+    response:  Scaffold201Response  |   Scaffold400Response  
+}
 /**
- * @public
- */
+  * @public
+  */
 export type StreamLogsPolling = {
-  path: {
-    taskId: string;
-  };
-  query: {
-    after?: number;
-  };
-  response: Array<SerializedTaskEvent> | Error;
-};
+    path: {
+            taskId: string,
+    },
+    query: {
+        after?: number,
+    },
+    response:  Array<SerializedTaskEvent>  |   Error  
+}
+
+
+/**
+  * @public
+  */
+export type DryRun = {
+        body: DryRunRequest,
+    response:  DryRun200Response  |   Scaffold400Response  
+}
+/**
+  * @public
+  */
+export type GetTemplateParameterSchema = {
+    path: {
+            namespace: string,
+            kind: string,
+            name: string,
+    },
+    response:  TemplateParameterSchema  |   Error  |   Error  
+}
+
+
+/**
+  * @public
+  */
+export type ListTemplatingExtensions = {
+    response:  ListTemplatingExtensionsResponse  
+}
 
 export type EndpointMap = {
-  '#post|/v2/autocomplete/{provider}/{resource}': Autocomplete;
+    
+    '#get|/v2/actions': ListActions,
+    
+    
+    '#post|/v2/autocomplete/{provider}/{resource}': Autocomplete,
+    
+    
+    '#post|/v2/tasks/{taskId}/cancel': CancelTask,
+    
+    
+    '#get|/v2/tasks/{taskId}': GetTask,
+    
+    
+    '#get|/v2/tasks': ListTasks,
+    
+    
+    '#post|/v2/tasks/{taskId}/retry': Retry,
+    
+    
+    '#post|/v2/tasks': Scaffold,
+    
+    
+    '#get|/v2/tasks/{taskId}/events': StreamLogsPolling,
+    
+    
+    '#post|/v2/dry-run': DryRun,
+    
+    
+    '#get|/v2/templates/{namespace}/{kind}/{name}/parameter-schema': GetTemplateParameterSchema,
+    
+    
+    '#get|/v2/templating-extensions': ListTemplatingExtensions,
+    
+}
 
-  '#post|/v2/tasks/{taskId}/cancel': CancelTask;
-
-  '#post|/v2/dry-run': DryRun;
-
-  '#get|/v2/tasks/{taskId}': GetTask;
-
-  '#get|/v2/templates/{namespace}/{kind}/{name}/parameter-schema': GetTemplateParameterSchema;
-
-  '#get|/v2/actions': ListActions;
-
-  '#get|/v2/tasks': ListTasks;
-
-  '#get|/v2/templating-extensions': ListTemplatingExtensions;
-
-  '#post|/v2/tasks/{taskId}/retry': Retry;
-
-  '#post|/v2/tasks': Scaffold;
-
-  '#get|/v2/tasks/{taskId}/events': StreamLogsPolling;
-};

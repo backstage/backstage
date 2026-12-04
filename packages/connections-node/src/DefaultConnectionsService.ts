@@ -78,13 +78,12 @@ class PluginConnectionsService implements ConnectionsService {
   }): Promise<
     Connection<TType, TAuthMethod> | Omit<Connection<TType>, 'auth'> | undefined
   > {
-    const connectionType = getConnectionType(type);
+    // The registry is selected at runtime; find's public signature retains the
+    // individual definition's query and returned-data types.
+    const connectionType: ConnectionTypeDefinition = getConnectionType(type);
     this.logger.debug(`Finding connection of type "${type}"`);
-
-    // The concrete type is only known at runtime; the type filter ensures the
-    // matcher only receives connections belonging to its own definition.
-    const connection = (connectionType as ConnectionTypeDefinition).match(
-      this.connections.filter(c => c.type === type),
+    const connection = connectionType.match(
+      this.connections.filter(candidate => candidate.type === type),
       query,
     );
 

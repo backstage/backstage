@@ -32,6 +32,10 @@ import {
   ScmIntegrations,
   GithubCredentials,
 } from '@backstage/integration';
+// Share the SCM URL guard with the integration package without making it
+// part of that package's public API.
+// eslint-disable-next-line @backstage/no-relative-monorepo-imports
+import { parseGitUrlSafe } from '../../../../../integration/src/parseGitUrlSafe';
 import { RestEndpointMethodTypes } from '@octokit/rest';
 import fetch, { RequestInit, Response } from 'node-fetch';
 import parseGitUrl from 'git-url-parse';
@@ -335,7 +339,7 @@ export class GithubUrlReader implements UrlReaderService {
       trees_url: string;
     };
   }> {
-    const parsed = parseGitUrl(url);
+    const parsed = parseGitUrlSafe(url);
     const { ref, full_name } = parsed;
 
     const credentials = await this.getCredentials(url, options);
@@ -374,6 +378,12 @@ export class GithubUrlReader implements UrlReaderService {
     const response = await fetch(urlAsString, init);
 
     if (!response.ok) {
+      // Drain the body that we are about to discard, since the underlying
+      // connection is otherwise never released if the body is large. The
+      // error listener keeps a connection that drops mid-drain from surfacing
+      // as an uncaught exception.
+      response.body.on('error', () => {}).resume();
+
       let message = `Request failed for ${urlAsString}, ${response.status} ${response.statusText}`;
 
       if (response.status === 304) {

@@ -49,10 +49,31 @@ import {
   isQueryEntitiesInitialRequest,
 } from './util';
 import { LoggerService } from '@backstage/backend-plugin-api';
+import { FilterPredicate } from '@backstage/filter-predicates';
 import { applyEntityFilterToQuery } from './request/applyEntityFilterToQuery';
+import { sortsAfterMatching } from './request/longInLists';
+import {
+  applySetEntityFilterToQuery,
+  needsSetFilter,
+} from './request/applySetEntityFilterToQuery';
 import { entityFilterToFilterPredicate } from './request/entityFilterToFilterPredicate';
 import { processRawEntitiesResult } from './response';
 
+/**
+ * The largest limit at which a page is matched as one that can stop early,
+ * see `request/longInLists.ts`.
+ */
+const SMALL_PAGE_LIMIT = 100;
+
+// Search keys that every entity has exactly one search row for, because the
+// stitcher always writes them (see `buildEntitySearch`) in the same
+// transaction as the final entity. The value of that row is null only when
+// it is too long to index, so an entity lacks a value for such a sort field
+// exactly when it has a null row for it. The count checks for that rare null
+// row instead of probing every match for a value. `metadata.namespace` is not
+// one of them, since an entity without a namespace gets both a null row and a
+// row for the default namespace.
+const SINGLE_ROW_SORT_KEYS = new Set(['kind', 'metadata.name', 'metadata.uid']);
 const DEFAULT_LIMIT = 200;
 
 function parsePagination(input?: EntityPagination): EntityPagination {
@@ -210,7 +231,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     }
 
     return {
-      entities: processRawEntitiesResult(
+      entities: await processRawEntitiesResult(
         rows.map(r => r.final_entity!),
         request?.fields,
       ),
@@ -323,15 +344,18 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     request: EntitiesBatchRequest,
   ): Promise<EntitiesBatchResponse> {
     if (request.entityRefs.length === 0) {
-      return { items: processRawEntitiesResult([], request.fields) };
+      return { items: await processRawEntitiesResult([], request.fields) };
     }
+
+    // Stored refs are lowercased by stringifyEntityRef, so lowercase the
+    // requested refs the same way to match them case insensitively, like
+    // entities/by-name does. Order and length are preserved for the response.
+    const normalizedRefs = request.entityRefs.map(ref => ref.toLowerCase());
 
     const lookup = new Map<string, string>();
     const isPg = this.database.client.config.client === 'pg';
 
-    const chunks = isPg
-      ? [request.entityRefs]
-      : lodashChunk(request.entityRefs, 200);
+    const chunks = isPg ? [normalizedRefs] : lodashChunk(normalizedRefs, 200);
 
     for (const chunk of chunks) {
       let query = this.database<DbFinalEntitiesRow>('final_entities').select({
@@ -353,6 +377,9 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
           targetQuery: query,
           onEntityIdField: 'final_entities.entity_id',
           knex: this.database,
+          // The refs already pick the rows, so matching long lists as whole
+          // sets would only add work
+          matchLongInListsPerRow: true,
         });
       }
 
@@ -361,9 +388,9 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       }
     }
 
-    const items = request.entityRefs.map(ref => lookup.get(ref) ?? null);
+    const items = normalizedRefs.map(ref => lookup.get(ref) ?? null);
 
-    return { items: processRawEntitiesResult(items, request.fields) };
+    return { items: await processRawEntitiesResult(items, request.fields) };
   }
 
   async queryEntities(
@@ -396,6 +423,17 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       sortKey || 'metadata.uid',
     ];
 
+    // Cursors of permissioned requests carry the permission filter and the
+    // request filter separately. They are applied as one filter, the same way
+    // the first page combines them, since how a long `$in` list is matched
+    // depends on its siblings (see `request/longInLists.ts`).
+    const cursorFilters = [
+      ...(cursor.filter ? [entityFilterToFilterPredicate(cursor.filter)] : []),
+      ...(cursor.query ? [cursor.query] : []),
+    ];
+    const combinedFilter: FilterPredicate | undefined =
+      cursorFilters.length > 1 ? { $all: cursorFilters } : cursorFilters[0];
+
     // Shared predicate logic applied to both the list CTE and the
     // standalone count query so they stay in sync. The `searchInScope`
     // flag indicates whether a `search` table is already joined in the
@@ -403,23 +441,27 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     // enabling a fast-path LIKE on the already-joined row.
     const applyPredicates = (
       q: Knex.QueryBuilder,
-      options?: { searchInScope?: boolean },
+      options?: { searchInScope?: boolean; asSet?: boolean },
     ) => {
-      if (cursor.filter) {
-        applyEntityFilterToQuery({
-          filter: entityFilterToFilterPredicate(cursor.filter),
+      const applyFilter = (filter: FilterPredicate) => {
+        const filterOptions = {
+          filter,
           targetQuery: q,
           onEntityIdField: 'final_entities.entity_id',
           knex: this.database,
-        });
-      }
-      if (cursor.query) {
-        applyEntityFilterToQuery({
-          filter: cursor.query,
-          targetQuery: q,
-          onEntityIdField: 'final_entities.entity_id',
-          knex: this.database,
-        });
+          // A small page can stop early, so long lists that are not direct
+          // conditions are cheaper to probe per row there. The count has no
+          // limit and reads every match, so it is never a small page.
+          smallPage: !options?.asSet && limit <= SMALL_PAGE_LIMIT,
+        };
+        if (options?.asSet && this.useSetFilter(filter)) {
+          applySetEntityFilterToQuery(filterOptions);
+        } else {
+          applyEntityFilterToQuery(filterOptions);
+        }
+      };
+      if (combinedFilter) {
+        applyFilter(combinedFilter);
       }
 
       if (normalizedFullTextFilterTerm) {
@@ -502,7 +544,15 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         .whereNotNull('final_entities.final_entity')
         .count('*', { as: 'count' });
 
-      if (sortField) {
+      if (sortField && SINGLE_ROW_SORT_KEYS.has(sortKey!)) {
+        countQuery.whereNotExists(
+          this.database('search')
+            .select(this.database.raw(1))
+            .whereRaw('search.entity_id = final_entities.entity_id')
+            .where('search.key', sortKey!)
+            .whereNull('search.value'),
+        );
+      } else if (sortField) {
         countQuery.whereExists(
           this.database('search')
             .select(this.database.raw(1))
@@ -512,7 +562,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         );
       }
 
-      applyPredicates(countQuery);
+      applyPredicates(countQuery, { asSet: true });
     }
 
     const isOrderingDescending = sortField?.order === 'desc';
@@ -522,6 +572,12 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       if (cursor.orderFieldValues.length === 2) {
         // The first will be the sortField value, the second the entity_id
         const [first, second] = cursor.orderFieldValues;
+        const after = isFetchingBackwards !== isOrderingDescending ? '<' : '>';
+        // Redundant with the condition below, but usable as an index range,
+        // so the ordered scan starts at the cursor instead of the beginning.
+        if (first !== null) {
+          dbQuery.andWhere('filtered.value', `${after}=`, first);
+        }
         dbQuery.andWhere(function nested() {
           this.where(
             'filtered.value',
@@ -546,8 +602,19 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     if (isFetchingBackwards) {
       order = invertOrder(order);
     }
+    // With a sort field, a list that is matched as a set of entity IDs is
+    // sorted after matching, see `sortsAfterMatching`
+    const sortExpression =
+      sortField &&
+      this.database.client.config.client === 'pg' &&
+      combinedFilter &&
+      sortsAfterMatching(combinedFilter, {
+        smallPage: limit <= SMALL_PAGE_LIMIT,
+      })
+        ? this.database.raw(`("filtered"."value" || '')`)
+        : 'filtered.value';
     dbQuery.orderBy([
-      ...(sortField ? [{ column: 'filtered.value', order }] : []),
+      ...(sortField ? [{ column: sortExpression, order }] : []),
       { column: 'filtered.entity_id', order },
     ]);
 
@@ -624,7 +691,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         : undefined;
 
     return {
-      items: processRawEntitiesResult(
+      items: await processRawEntitiesResult(
         rows.map(r => r.final_entity!),
         request.fields,
       ),
@@ -803,7 +870,20 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
       .groupBy(['search.key', 'search.original_value'])
       .orderBy(['search.key', 'search.original_value']);
 
-    if (request.filter) {
+    if (request.filter && this.useSetFilter(request.filter)) {
+      query.whereExists(
+        this.database('final_entities')
+          .select(this.database.raw('1'))
+          .whereRaw('?? = ??', ['final_entities.entity_id', 'search.entity_id'])
+          .whereNotNull('final_entities.final_entity'),
+      );
+      applySetEntityFilterToQuery({
+        filter: request.filter,
+        targetQuery: query,
+        onEntityIdField: 'search.entity_id',
+        knex: this.database,
+      });
+    } else if (request.filter) {
       // Build a subquery that finds matching entity IDs via
       // final_entities, so that the EXISTS-based filters correlate
       // against one-row-per-entity rather than the much larger search
@@ -847,6 +927,13 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     }
 
     return { facets };
+  }
+
+  // For queries over the whole filtered set; see query battery scenarios 15-19
+  private useSetFilter(filter: FilterPredicate): boolean {
+    return (
+      this.database.client.config.client === 'pg' && needsSetFilter(filter)
+    );
   }
 }
 

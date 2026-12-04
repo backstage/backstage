@@ -248,15 +248,6 @@ export function createGithubRepoCreateAction(options: {
     allowSquashMerge?: boolean | undefined;
     allowUpdateBranch?: boolean | undefined;
     autoInit?: boolean | undefined;
-    blockCreations?: boolean | undefined;
-    branch?: string | undefined;
-    bypassPullRequestAllowances?:
-      | {
-          users?: string[] | undefined;
-          apps?: string[] | undefined;
-          teams?: string[] | undefined;
-        }
-      | undefined;
     collaborators?:
       | (
           | {
@@ -270,13 +261,8 @@ export function createGithubRepoCreateAction(options: {
         )[]
       | undefined;
     customProperties?: Record<string, string | string[]> | undefined;
-    defaultBranch?: string | undefined;
     deleteBranchOnMerge?: boolean | undefined;
     description?: string | undefined;
-    dismissStaleReviews?: boolean | undefined;
-    gitAuthorEmail?: string | undefined;
-    gitAuthorName?: string | undefined;
-    gitCommitMessage?: string | undefined;
     hasIssues?: boolean | undefined;
     hasProjects?: boolean | undefined;
     hasWiki?: boolean | undefined;
@@ -287,27 +273,9 @@ export function createGithubRepoCreateAction(options: {
           includeClaimKeys?: string[] | undefined;
         }
       | undefined;
-    protectDefaultBranch?: boolean | undefined;
-    protectEnforceAdmins?: boolean | undefined;
     repoVariables?: Record<string, string> | undefined;
     repoVisibility?: 'internal' | 'private' | 'public' | undefined;
-    requireBranchesToBeUpToDate?: boolean | undefined;
-    requireCodeOwnerReviews?: boolean | undefined;
-    requiredApprovingReviewCount?: number | undefined;
-    requiredCommitSigning?: boolean | undefined;
-    requiredConversationResolution?: boolean | undefined;
-    requiredLinearHistory?: boolean | undefined;
-    requiredStatusCheckContexts?: string[] | undefined;
-    requireLastPushApproval?: boolean | undefined;
-    restrictions?:
-      | {
-          users: string[];
-          teams: string[];
-          apps?: string[] | undefined;
-        }
-      | undefined;
     secrets?: Record<string, string> | undefined;
-    sourcePath?: string | undefined;
     squashMergeCommitMessage?:
       | 'PR_BODY'
       | 'COMMIT_MESSAGES'
@@ -371,6 +339,48 @@ export function createGithubRepoPushAction(options: {
     remoteUrl: string;
     repoContentsUrl: string;
     commitHash: string;
+  },
+  'v2'
+>;
+
+// @public
+export function createGithubRepoRulesetsCreateAction(options: {
+  integrations: ScmIntegrationRegistry;
+  githubCredentialsProvider?: GithubCredentialsProvider;
+  requireScmUserCredentials?: boolean;
+}): TemplateAction<
+  {
+    repoUrl: string;
+    name: string;
+    target: 'tag' | 'branch';
+    enforcement: 'active' | 'disabled' | 'evaluate';
+    conditions?:
+      | {
+          ref_name?:
+            | {
+                include?: string[] | undefined;
+                exclude?: string[] | undefined;
+              }
+            | undefined;
+        }
+      | undefined;
+    rules?:
+      | {
+          type: string;
+          parameters?: Record<string, any> | undefined;
+        }[]
+      | undefined;
+    bypassActors?:
+      | {
+          actor_type: string;
+          bypass_mode?: 'always' | 'pull_request' | 'exempt' | undefined;
+          actor_id?: number | null | undefined;
+        }[]
+      | undefined;
+    token?: string | undefined;
+  },
+  {
+    id: number;
   },
   'v2'
 >;

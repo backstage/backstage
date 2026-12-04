@@ -19,13 +19,13 @@ jobs:
       github.event.workflow_run.event == 'pull_request'
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@b09bb98e06d4d774595224525879c09bc6e98c40 # v2.20.1
+        uses: step-security/harden-runner@v2
         with:
           egress-policy: audit
 
       - name: Download PR context
         id: download
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: pr-context
@@ -36,7 +36,7 @@ jobs:
       - name: Read context
         if: steps.download.outcome == 'success'
         id: context
-        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require('fs');
@@ -90,7 +90,7 @@ jobs:
 
       - name: Backstage PR automation
         if: steps.context.outputs.pr-number
-        uses: backstage/actions/pr-automation@7137f70a0e1e756bd3693c8570ae496d87637af5 # v0.7.11
+        uses: backstage/actions/pr-automation@v0.7.13
         with:
           app-id: ${{ secrets.BACKSTAGE_GOALIE_APPLICATION_ID }}
           private-key: ${{ secrets.BACKSTAGE_GOALIE_PRIVATE_KEY }}
@@ -104,9 +104,9 @@ jobs:
           action: ${{ steps.context.outputs.action }}
           required-checks: |
             DCO
-            E2E Linux 22.x
             E2E Linux 24.x
-            Test 22.x
+            E2E Linux 26.x
             Test 24.x
-            Verify 22.x
+            Test 26.x
             Verify 24.x
+            Verify 26.x

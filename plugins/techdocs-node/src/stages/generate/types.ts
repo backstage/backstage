@@ -64,6 +64,8 @@ export type GeneratorConfig = {
   legacyCopyReadmeMdToIndexMd?: boolean;
   defaultPlugins?: string[];
   dangerouslyAllowAdditionalKeys?: string[];
+  dangerouslyAllowAdditionalPlugins?: string[];
+  dangerouslyAllowAdditionalExtensions?: string[];
   disableExternalFonts?: boolean;
 };
 

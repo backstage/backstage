@@ -32,7 +32,11 @@ import path from 'node:path';
 import { ScmIntegrationRegistry } from '@backstage/integration';
 import { InputError } from '@backstage/errors';
 import { resolveSafeChildPath } from '@backstage/backend-plugin-api';
-import { createGitlabApi, getErrorMessage } from './helpers';
+import {
+  assertValidTargetPath,
+  createGitlabApi,
+  getErrorMessage,
+} from './helpers';
 import { examples } from './gitlabMergeRequest.examples';
 
 import { getFileAction } from '../util';
@@ -162,6 +166,13 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
             .describe(
               'Option to delete source branch once the MR has been merged. Default: `false`',
             ),
+        squash: z =>
+          z
+            .boolean()
+            .optional()
+            .describe(
+              'Squash commits when the merge request is merged. If omitted, the squash setting of the GitLab project is respected. Leave unset if the project requires or disallows squashing.',
+            ),
         assignee: z =>
           z
             .string()
@@ -218,7 +229,12 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
         token,
         labels,
         autoMerge,
+        squash,
       } = ctx.input;
+
+      if (targetPath) {
+        assertValidTargetPath(targetPath);
+      }
 
       const { owner, repo, project } = parseRepoUrl(repoUrl, integrations);
       const repoID = project ? project : `${owner}/${repo}`;
@@ -294,7 +310,7 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
         targetBranch = defaultBranch;
       }
 
-      let remoteFiles: RepositoryTreeSchema[] = [];
+      let remoteFiles: RepositoryTreeSchema[] | undefined = [];
       if ((ctx.input.commitAction ?? 'auto') === 'auto') {
         try {
           remoteFiles = await api.Repositories.allRepositoryTrees(repoID, {
@@ -310,6 +326,9 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
               e,
             )}`,
           );
+          if (e.cause?.response?.status !== 404) {
+            remoteFiles = undefined;
+          }
         }
       }
       const actions: CommitAction[] =
@@ -344,50 +363,64 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
               execute_filemode: file.executable,
             }));
 
-      let createBranch = actions.length > 0;
+      // Checkpointed like the commit and the merge request below: on a task that is
+      // started over, the branch created by the previous attempt would make the checks
+      // throw.
+      await ctx.checkpoint({
+        key: `ensure.branch.${repoID}.${branchName}`,
+        fn: async () => {
+          let createBranch = actions.length > 0;
 
-      try {
-        const branch = await api.Branches.show(repoID, branchName);
-        if (createBranch) {
-          const mergeRequests = await api.MergeRequests.all({
-            projectId: repoID,
-            source_branch: branchName,
-          });
+          try {
+            const branch = await api.Branches.show(repoID, branchName);
+            if (createBranch) {
+              const mergeRequests = await api.MergeRequests.all({
+                projectId: repoID,
+                source_branch: branchName,
+              });
 
-          if (mergeRequests.length > 0) {
-            // If an open MR exists, include the MR link in the error message
-            throw new InputError(
-              `The branch creation failed because the branch already exists at: ${branch.web_url}. Additionally, there is a Merge Request for this branch: ${mergeRequests[0].web_url}`,
+              if (mergeRequests.length > 0) {
+                // If an open MR exists, include the MR link in the error message
+                throw new InputError(
+                  `The branch creation failed because the branch already exists at: ${branch.web_url}. Additionally, there is a Merge Request for this branch: ${mergeRequests[0].web_url}`,
+                );
+              } else {
+                // If no open MR, just notify about the existing branch
+                throw new InputError(
+                  `The branch creation failed because the branch already exists at: ${branch.web_url}.`,
+                );
+              }
+            }
+
+            ctx.logger.info(
+              `Using existing branch ${branchName} without modification.`,
             );
-          } else {
-            // If no open MR, just notify about the existing branch
-            throw new InputError(
-              `The branch creation failed because the branch already exists at: ${branch.web_url}.`,
-            );
+          } catch (e) {
+            if (e instanceof InputError) {
+              throw e;
+            }
+            createBranch = true;
           }
-        }
 
-        ctx.logger.info(
-          `Using existing branch ${branchName} without modification.`,
-        );
-      } catch (e) {
-        if (e instanceof InputError) {
-          throw e;
-        }
-        createBranch = true;
-      }
+          if (createBranch) {
+            try {
+              await api.Branches.create(
+                repoID,
+                branchName,
+                String(targetBranch),
+              );
+            } catch (e) {
+              throw new InputError(
+                `The branch creation failed. Please check that your repo does not already contain a branch named '${branchName}'. ${getErrorMessage(
+                  e,
+                )}`,
+              );
+            }
+          }
 
-      if (createBranch) {
-        try {
-          await api.Branches.create(repoID, branchName, String(targetBranch));
-        } catch (e) {
-          throw new InputError(
-            `The branch creation failed. Please check that your repo does not already contain a branch named '${branchName}'. ${getErrorMessage(
-              e,
-            )}`,
-          );
-        }
-      }
+          return branchName;
+        },
+      });
 
       await ctx.checkpoint({
         key: `commit.to.${repoID}.${branchName}`,
@@ -430,6 +463,7 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
                 assigneeId,
                 reviewerIds,
                 labels,
+                ...(squash !== undefined && { squash }),
               },
             );
             return {

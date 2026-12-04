@@ -50,7 +50,8 @@ import { BackendStartupResult } from './types';
 import { BackendStartupError } from './BackendStartupError';
 import { createAllowBootFailurePredicate } from './createAllowBootFailurePredicate';
 import type { ConnectionsService } from '@backstage/connections';
-import { connectionsServiceRef } from '@backstage/connections-node';
+import { connectionsServiceRef } from '@backstage/backend-plugin-api/alpha';
+import { randomUUID } from 'node:crypto';
 import { withDeclaredConnections } from './withDeclaredConnections';
 import {
   assertObject,
@@ -82,6 +83,7 @@ type InstalledFeatureLoader = {
  */
 const instanceRegistry = new (class InstanceRegistry {
   #registered = false;
+  #isExiting = false;
   #instances = new Set<BackendInitializer>();
 
   register(instance: BackendInitializer) {
@@ -101,6 +103,11 @@ const instanceRegistry = new (class InstanceRegistry {
   }
 
   #exitHandler = async () => {
+    if (this.#isExiting) {
+      return;
+    }
+    this.#isExiting = true;
+
     try {
       const results = await Promise.allSettled(
         Array.from(this.#instances).map(b => b.stop()),
@@ -165,6 +172,7 @@ function collectCallerConnectionRegistrations(
 
 function createRootInstanceMetadataServiceFactory(
   registrations: ReturnType<InternalBackendRegistrations['getRegistrations']>,
+  instanceId: string,
 ) {
   const installedPlugins: Map<string, RootInstanceMetadataServicePluginInfo> =
     new Map();
@@ -203,6 +211,7 @@ function createRootInstanceMetadataServiceFactory(
         ...installedPlugins.values(),
       ]);
       const instanceMetadata = {
+        getId: () => instanceId,
         getInstalledPlugins: () => Promise.resolve(readonlyInstalledPlugins),
       };
 
@@ -260,14 +269,17 @@ export class BackendInitializer {
 
   #unhandledRejectionHandler?: (reason: Error) => void;
   #uncaughtExceptionHandler?: (error: Error) => void;
+  readonly #instanceId: string;
 
   constructor(
     defaultApiFactories: ServiceFactory[],
     extensionPointFactoryMiddleware?: ExtensionPointFactoryMiddleware[],
+    instanceId?: string,
   ) {
     this.#serviceRegistry = ServiceRegistry.create([...defaultApiFactories]);
     this.#extensionPointFactoryMiddleware =
       extensionPointFactoryMiddleware ?? [];
+    this.#instanceId = instanceId || randomUUID();
   }
 
   async #getInitDeps(
@@ -401,7 +413,10 @@ export class BackendInitializer {
     );
 
     this.#serviceRegistry.add(
-      createRootInstanceMetadataServiceFactory(this.#allRegistrations),
+      createRootInstanceMetadataServiceFactory(
+        this.#allRegistrations,
+        this.#instanceId,
+      ),
     );
 
     // This makes sure that any uncaught errors or unhandled rejections are
@@ -506,6 +521,7 @@ export class BackendInitializer {
                     pluginId,
                     moduleId,
                   );
+                  resultCollector.onPluginModuleInitBegin(pluginId, moduleId);
                   await moduleInit.init.func(moduleDeps);
                   resultCollector.onPluginModuleResult(pluginId, moduleId);
                 } catch (error: unknown) {
@@ -525,6 +541,7 @@ export class BackendInitializer {
               resultCollector,
               pluginId,
             );
+            resultCollector.onPluginInitBegin(pluginId);
             await pluginInit.init.func(pluginDeps);
           }
 
@@ -667,10 +684,10 @@ export class BackendInitializer {
 
   // It's fine to call .stop() multiple times, which for example can happen with manual stop + process exit
   async stop(): Promise<void> {
-    instanceRegistry.unregister(this);
-
     if (!this.#stopPromise) {
-      this.#stopPromise = this.#doStop();
+      this.#stopPromise = this.#doStop().finally(() => {
+        instanceRegistry.unregister(this);
+      });
     }
     await this.#stopPromise;
   }

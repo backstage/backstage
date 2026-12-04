@@ -38,6 +38,80 @@ import { TokenCredential } from '@azure/identity';
 // Limits the number of concurrent DDL operations to 1
 const ddlLimiter = limiterFactory(1);
 
+const cloudSqlConnectorMaxAttempts = 3;
+const cloudSqlConnectorInitialRetryDelayMs = 200;
+const cloudSqlConnectorRetryableErrorCodes = new Set([
+  'EAI_AGAIN',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'EPIPE',
+  'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+
+async function retryWithExponentialBackoff<T>(
+  operation: () => Promise<T>,
+  options: {
+    maxAttempts: number;
+    initialDelayMs: number;
+    shouldRetry: (error: unknown) => boolean;
+  },
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt >= options.maxAttempts || !options.shouldRetry(error)) {
+        throw error;
+      }
+      const maxDelay = options.initialDelayMs * 2 ** (attempt - 1);
+      const delay = Math.random() * maxDelay;
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+}
+
+function isCloudSqlConnectorRetryableError(error: unknown): boolean {
+  let current = error;
+  const seen = new Set<unknown>();
+
+  while (current && typeof current === 'object' && !seen.has(current)) {
+    seen.add(current);
+    const errorRecord = current as Record<string, unknown>;
+    const code = errorRecord.code;
+    if (
+      typeof code === 'string' &&
+      cloudSqlConnectorRetryableErrorCodes.has(code)
+    ) {
+      return true;
+    }
+
+    let status = errorRecord.status;
+    if (typeof status !== 'number') {
+      status = errorRecord.statusCode;
+    }
+    if (typeof status !== 'number') {
+      const response = errorRecord.response;
+      status =
+        response && typeof response === 'object'
+          ? (response as Record<string, unknown>).status
+          : undefined;
+    }
+    if (
+      typeof status === 'number' &&
+      (status === 408 || status === 429 || (status >= 500 && status <= 599))
+    ) {
+      return true;
+    }
+
+    current = errorRecord.cause;
+  }
+
+  return false;
+}
+
 export class PgAdminPool {
   private client?: Promise<Knex>;
   private destruction?: Promise<void>;
@@ -201,6 +275,7 @@ export async function buildPgDatabaseConfig(
   overrides?: Knex.Config,
 ) {
   const config = mergeDatabaseConfig(
+    { pool: { min: 0 } },
     dbConfig.get(),
     {
       connection: getPgConnectionConfig(dbConfig, !!overrides),
@@ -335,6 +410,13 @@ export async function buildAzurePgConfig(config: Config): Promise<Knex.Config> {
   };
 }
 
+/**
+ * Builds a PostgreSQL configuration for Cloud SQL.
+ *
+ * Transient failures during connector initialization are retried up to three
+ * times with jittered exponential backoff. Configuration and authorization
+ * failures are returned immediately.
+ */
 export async function buildCloudSqlConfig(
   config: Config,
 ): Promise<Knex.Config> {
@@ -354,7 +436,6 @@ export async function buildCloudSqlConfig(
     IpAddressTypes,
     AuthTypes,
   } = require('@google-cloud/cloud-sql-connector') as typeof import('@google-cloud/cloud-sql-connector');
-  const connector = new CloudSqlConnector();
 
   type IpType = (typeof IpAddressTypes)[keyof typeof IpAddressTypes];
   const ipTypeRaw = config.getOptionalString('connection.ipAddressType');
@@ -375,11 +456,25 @@ export async function buildCloudSqlConfig(
     ipType = ipTypeRaw as unknown as IpType;
   }
 
-  const clientOpts = await connector.getOptions({
-    instanceConnectionName: instance,
-    ipType: ipType ?? IpAddressTypes.PUBLIC,
-    authType: AuthTypes.IAM,
-  });
+  /**
+   * Retry only transient connector initialization failures. A fresh connector
+   * is required because a failed initialization may be cached by the client.
+   */
+  const clientOpts = await retryWithExponentialBackoff(
+    async () => {
+      const connector = new CloudSqlConnector();
+      return connector.getOptions({
+        instanceConnectionName: instance,
+        ipType: ipType ?? IpAddressTypes.PUBLIC,
+        authType: AuthTypes.IAM,
+      });
+    },
+    {
+      maxAttempts: cloudSqlConnectorMaxAttempts,
+      initialDelayMs: cloudSqlConnectorInitialRetryDelayMs,
+      shouldRetry: isCloudSqlConnectorRetryableError,
+    },
+  );
 
   const rawConfig = config.get() as Record<string, unknown>;
   const normalized = normalizeConnection(rawConfig.connection as any);
@@ -401,6 +496,8 @@ export async function buildCloudSqlConfig(
 export async function buildRdsPgConfig(config: Config): Promise<Knex.Config> {
   const { Signer } =
     require('@aws-sdk/rds-signer') as typeof import('@aws-sdk/rds-signer');
+  const { fromNodeProviderChain } =
+    require('@aws-sdk/credential-providers') as typeof import('@aws-sdk/credential-providers');
 
   let hostname: string;
   let port: number;
@@ -431,17 +528,38 @@ export async function buildRdsPgConfig(config: Config): Promise<Knex.Config> {
     ['type', 'region'],
   ) as Partial<Knex.StaticConnectionConfig>;
 
-  const signer = new Signer({ hostname, port, username, region });
+  const credentialsProvider = fromNodeProviderChain();
 
-  // RDS IAM auth tokens are valid for 15 minutes. Renew 1 minute early so
-  // that pooled connections are refreshed before the token actually expires.
+  // A token cannot outlive the credentials used to sign it. Renew the cached
+  // connection settings one minute before either expiration.
   const tokenTtlMs = 15 * 60 * 1000;
   const renewalOffsetMs = 60 * 1000;
 
   async function getConnectionConfig() {
     try {
+      let credentials = await credentialsProvider();
+      // The SDK may return its cached credentials while refreshing them in the
+      // background. Wait for a refresh if they are already inside our margin.
+      if (
+        credentials.expiration &&
+        credentials.expiration.getTime() <= Date.now() + renewalOffsetMs
+      ) {
+        credentials = await credentialsProvider({ forceRefresh: true });
+      }
+      const signer = new Signer({
+        hostname,
+        port,
+        username,
+        region,
+        credentials,
+      });
+      const tokenIssuedAt = Date.now();
       const password = await signer.getAuthToken();
-      const tokenExpiration = Date.now() + tokenTtlMs - renewalOffsetMs;
+      const tokenExpiration =
+        Math.min(
+          tokenIssuedAt + tokenTtlMs,
+          credentials.expiration?.getTime() ?? Infinity,
+        ) - renewalOffsetMs;
       return {
         ...sanitizedConnection,
         password,
@@ -673,6 +791,8 @@ export interface PgPluginDatabaseConfig {
   connection: Knex.PgConnectionConfig;
   /** The database name, if any */
   databaseName: string | undefined;
+  /** The schema name, if using schema division mode */
+  schemaName: string | undefined;
   /** Database client overrides including schema overrides if applicable */
   databaseClientOverrides: Knex.Config;
   /** The full knex config for the plugin */
@@ -691,6 +811,7 @@ export function computePgPluginConfig(
   config: Config,
   pluginId: string,
   prefix: string,
+  schemaPrefix: string = '',
 ): PgPluginDatabaseConfig {
   // Client type
   const pluginClient = config.getOptionalString(
@@ -772,12 +893,24 @@ export function computePgPluginConfig(
 
   // Database client overrides
   let databaseClientOverrides: Knex.Config = {};
+  let schemaName: string | undefined;
+
   if (databaseName) {
     databaseClientOverrides = { connection: { database: databaseName } };
   }
   if (pluginDivisionMode === 'schema') {
+    schemaName = `${schemaPrefix}${pluginId}`;
+
+    if (Buffer.byteLength(schemaName, 'utf8') > 63) {
+      throw new Error(
+        `PostgreSQL schema name "${schemaName}" exceeds the 63-byte limit. ` +
+          `Consider using a shorter schemaPrefix (current: "${schemaPrefix}") or ` +
+          `plugin ID (current: "${pluginId}").`,
+      );
+    }
+
     databaseClientOverrides = mergeDatabaseConfig({}, databaseClientOverrides, {
-      searchPath: [pluginId],
+      searchPath: [schemaName],
     });
   }
 
@@ -799,6 +932,7 @@ export function computePgPluginConfig(
     pluginDivisionMode,
     connection,
     databaseName,
+    schemaName,
     databaseClientOverrides,
     knexConfig,
   };
@@ -807,6 +941,7 @@ export function computePgPluginConfig(
 export class PgConnector implements Connector {
   private readonly config: Config;
   private readonly prefix: string;
+  private readonly schemaPrefix: string;
   private readonly databaseEnsureCache = new Map<string, Promise<void>>();
   private readonly customEnsureDatabaseExists?: typeof ensurePgDatabaseExists;
   private readonly databaseAdminPool: PgAdminPool;
@@ -815,6 +950,7 @@ export class PgConnector implements Connector {
   constructor(
     config: Config,
     prefix: string,
+    schemaPrefix: string,
     options: {
       ensureDatabaseExists?: typeof ensurePgDatabaseExists;
       createAdminClient?: (overrides: Knex.Config) => Promise<Knex>;
@@ -823,6 +959,7 @@ export class PgConnector implements Connector {
   ) {
     this.config = config;
     this.prefix = prefix;
+    this.schemaPrefix = schemaPrefix;
     this.customEnsureDatabaseExists = options.ensureDatabaseExists;
 
     const createAdminClient =
@@ -910,6 +1047,7 @@ export class PgConnector implements Connector {
       this.config,
       pluginId,
       this.prefix,
+      this.schemaPrefix,
     );
 
     if (pluginDbConfig.databaseName && pluginDbConfig.ensureExists) {
@@ -930,7 +1068,7 @@ export class PgConnector implements Connector {
               ensurePgSchema(
                 admin,
                 this.config.getOptionalString('role'),
-                pluginId,
+                pluginDbConfig.schemaName!,
               ),
             ),
           );

@@ -1,6 +1,6 @@
 import { releases } from './releases';
 
-function tryToLoadCustomSidebar(ref) {
+function tryToLoadCustomSidebar(ref: string) {
   try {
     return require(ref);
   } catch (e) {
@@ -201,6 +201,7 @@ export default {
             'auth/oidc',
             'auth/add-auth-provider',
             'auth/service-to-service-auth',
+            'auth/offline-access',
             'auth/autologout',
             'auth/troubleshooting',
           ],
@@ -308,7 +309,15 @@ export default {
             'features/software-catalog/well-known-annotations',
             'features/software-catalog/well-known-relations',
             'features/software-catalog/well-known-statuses',
-            'features/software-catalog/extending-the-model',
+            {
+              type: 'category',
+              label: 'Extending the model',
+              link: {
+                type: 'doc',
+                id: 'features/software-catalog/extending-the-model',
+              },
+              items: ['features/software-catalog/catalog-model-layers'],
+            },
             {
               type: 'category',
               label: 'External integrations',
@@ -325,6 +334,7 @@ export default {
             'features/software-catalog/catalog-customization',
             'features/software-catalog/entity-presentation',
             'features/software-catalog/audit-events',
+            'features/software-catalog/unprocessed-entities',
             {
               type: 'category',
               label: 'API',
@@ -396,6 +406,12 @@ export default {
             'features/techdocs/concepts',
             'features/techdocs/addons',
             'features/techdocs/architecture',
+            {
+              type: 'category',
+              label: 'Engines',
+              link: { type: 'doc', id: 'features/techdocs/engines' },
+              items: ['features/techdocs/engines-zensical'],
+            },
             'features/techdocs/extensions',
             'features/techdocs/creating-and-publishing',
             'features/techdocs/configuration',
@@ -416,6 +432,9 @@ export default {
       },
       [
         'integrations/index',
+        sidebarElementWithIndex({ label: 'AWS CodeCommit' }, [
+          'integrations/aws-codecommit/locations',
+        ]),
         sidebarElementWithIndex({ label: 'AWS S3' }, [
           'integrations/aws-s3/locations',
           'integrations/aws-s3/discovery',
@@ -502,6 +521,7 @@ export default {
               },
               [
                 'backend-system/architecture/index',
+                'backend-system/architecture/backends',
                 'backend-system/architecture/services',
                 'backend-system/architecture/plugins',
                 'backend-system/architecture/extension-points',
@@ -560,6 +580,7 @@ export default {
                 'backend-system/core-services/root-logger',
                 'backend-system/core-services/scheduler',
                 'backend-system/core-services/token-manager',
+                'backend-system/core-services/tracing',
                 'backend-system/core-services/url-reader',
                 'backend-system/core-services/user-info',
                 'backend-system/core-services/actions-registry',
@@ -606,6 +627,8 @@ export default {
                 'frontend-system/building-plugins/testing',
                 'frontend-system/building-plugins/common-extension-blueprints',
                 'frontend-system/building-plugins/built-in-data-refs',
+                'frontend-system/building-plugins/page-routers',
+                'frontend-system/building-plugins/swappable-components',
                 'frontend-system/building-plugins/migrating',
                 'frontend-system/building-plugins/internationalization',
                 'frontend-system/building-plugins/analytics',
@@ -645,6 +668,14 @@ export default {
         ),
         sidebarElementWithIndex(
           {
+            label: 'Common Libraries',
+            description:
+              'Shared libraries for frontend and backend development.',
+          },
+          ['common-libraries/index', 'common-libraries/errors'],
+        ),
+        sidebarElementWithIndex(
+          {
             label: 'Backstage CLI',
             description: 'Command-line interface for Backstage.',
           },
@@ -664,6 +695,7 @@ export default {
                 'tooling/cli/module-auth',
                 'tooling/cli/module-actions',
                 'tooling/cli/module-build',
+                'tooling/cli/module-catalog',
                 'tooling/cli/module-config',
                 'tooling/cli/module-github',
                 'tooling/cli/module-info',
@@ -671,6 +703,8 @@ export default {
                 'tooling/cli/module-maintenance',
                 'tooling/cli/module-migrate',
                 'tooling/cli/module-new',
+                'tooling/cli/module-scaffolder',
+                'tooling/cli/module-search',
                 'tooling/cli/module-test',
                 'tooling/cli/module-translations',
                 'tooling/cli/module-package-manager-yarn',
@@ -692,6 +726,7 @@ export default {
             'tooling/package-metadata',
           ],
         ),
+        'tooling/codemods',
         sidebarElementWithIndex(
           {
             label: 'User Interface',
@@ -761,7 +796,6 @@ export default {
             'tutorials/react18-migration',
             'tutorials/package-role-migration',
             'tutorials/yarn-migration',
-            'tutorials/migrate-to-mui5',
             'tutorials/auth-service-migration',
             'tutorials/jsx-transform-migration',
           ],

@@ -29,7 +29,7 @@ import {
   locationSpecToLocationEntity,
 } from '@backstage/plugin-catalog-node';
 import { EventsService } from '@backstage/plugin-events-node';
-import { WebhookProjectSchema, WebhookPushEventSchema } from '@gitbeaker/rest';
+import type { WebhookPushEventSchema } from '@gitbeaker/rest';
 import { randomUUID } from 'node:crypto';
 import {
   GitLabClient,
@@ -384,11 +384,12 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
         ...(!this.config.includeArchivedRepos && { archived: false }),
         ...(this.config.membership && { membership: true }),
         ...(this.config.topics && { topic: this.config.topics }),
-        // Only use simple=true when we don't need to skip forked repos.
-        // The simple=true parameter reduces response size by returning fewer fields,
-        // but it excludes the 'forked_from_project' field which is required for fork detection.
-        // Therefore, we can only optimize with simple=true when skipForkedRepos is false.
-        ...(!this.config.skipForkedRepos && { simple: true }),
+        // The simple=true parameter reduces response size by returning fewer
+        // fields, but it omits both `forked_from_project` and
+        // `marked_for_deletion_on`. Drop the optimization whenever a filter
+        // depends on one of those fields.
+        ...(!this.config.skipForkedRepos &&
+          !this.config.skipReposMarkedForDeletion && { simple: true }),
       },
     );
 
@@ -458,9 +459,13 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       return;
     }
 
+    // The event payload is untrusted input. The project record fetched above is
+    // the authoritative source for branch and location targets, so that a
+    // forged event can only ever affect the project it claims, never retarget
+    // the catalog at another location.
     const targetBranch =
       this.config.branch ??
-      event.project.default_branch ??
+      project.default_branch ??
       this.config.fallbackBranch;
 
     if (targetBranch && event.ref !== `refs/heads/${targetBranch}`) {
@@ -488,13 +493,10 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     );
 
     // Modified files will be scheduled to a refresh
-    const addedEntities = this.createLocationSpecCommittedFiles(
-      event.project,
-      added,
-    );
+    const addedEntities = this.createLocationSpecCommittedFiles(project, added);
 
     const removedEntities = this.createLocationSpecCommittedFiles(
-      event.project,
+      project,
       removed,
     );
 
@@ -511,28 +513,23 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     }
 
     if (modified.length > 0) {
-      const projectBranch =
-        this.config.branch ??
-        event.project.default_branch ??
-        this.config.fallbackBranch;
-
       // scheduling a refresh to both tree and blob (https://git-scm.com/book/en/v2/Git-Internals-Git-Objects)
       await this.connection.refresh({
         keys: [
           ...modified.map(
             filePath =>
-              `url:${event.project.web_url}/-/tree/${projectBranch}/${filePath}`,
+              `url:${project.web_url}/-/tree/${targetBranch}/${filePath}`,
           ),
           ...modified.map(
             filePath =>
-              `url:${event.project.web_url}/-/blob/${projectBranch}/${filePath}`,
+              `url:${project.web_url}/-/blob/${targetBranch}/${filePath}`,
           ),
         ],
       });
     }
 
     this.logger.info(
-      `Processed GitLab push event from ${event.project.web_url}: added ${added.length} - removed ${removed.length} - modified ${modified.length}`,
+      `Processed GitLab push event from ${project.web_url}: added ${added.length} - removed ${removed.length} - modified ${modified.length}`,
     );
   }
 
@@ -555,7 +552,8 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
 
     const matchingFiles = event.commits.flatMap((element: any) =>
       element[action].filter(
-        (file: string) => path.basename(file) === catalogFile,
+        (file: string) =>
+          path.basename(file) === catalogFile && this.isSafeCommittedPath(file),
       ),
     );
 
@@ -569,6 +567,33 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
   }
 
   /**
+   * Checks whether a committed file path from an event payload can safely be
+   * interpolated into a location target or refresh key. Only plain relative
+   * paths that resolve within the fetched project are accepted; traversal,
+   * URL-shaped, or control-character paths are dropped. Control characters
+   * are rejected because URL parsing removes some of them before resolving
+   * dot segments, which can turn an otherwise plain path into a traversal.
+   */
+  private isSafeCommittedPath(file: string): boolean {
+    if (
+      !file ||
+      file.startsWith('/') ||
+      file.includes('\\') ||
+      /[%?#]/.test(file) ||
+      // eslint-disable-next-line no-control-regex
+      /[\x00-\x1f\u007f]/.test(file)
+    ) {
+      return false;
+    }
+
+    return file
+      .split('/')
+      .every(
+        segment => segment.length > 0 && segment !== '.' && segment !== '..',
+      );
+  }
+
+  /**
    * Creates Backstage location specs for committed files.
    *
    * @param project - The GitLab project information.
@@ -576,7 +601,7 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
    * @returns An array of location specs.
    */
   private createLocationSpecCommittedFiles(
-    project: WebhookProjectSchema,
+    project: GitLabProject,
     addedFiles: string[],
   ): LocationSpec[] {
     const projectBranch =
@@ -652,6 +677,16 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     ) {
       this.logger.debug(
         `Skipping project ${project.path_with_namespace} as it is a forked project.`,
+      );
+      return false;
+    }
+
+    if (
+      this.config.skipReposMarkedForDeletion &&
+      project.marked_for_deletion_on
+    ) {
+      this.logger.debug(
+        `Skipping project ${project.path_with_namespace} as it is marked for deletion.`,
       );
       return false;
     }

@@ -45,12 +45,15 @@ import {
   ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   MouseEvent,
   ChangeEvent,
   ReactElement,
   createElement,
+  TouchEvent,
 } from 'react';
 
 import {
@@ -227,11 +230,25 @@ const makeSidebarStyles = (sidebarConfig: SidebarConfig) =>
 // This is a workaround for this issue https://github.com/mui/material-ui/issues/15511
 // The styling of the `selected` elements doesn't work as expected when using a prop callback.
 // Don't use this pattern unless needed
+//
+// The style hooks are shared between all components that use an equal sidebar
+// config. Creating a separate hook for each component instance would attach a
+// separate style sheet for each of them.
+const sidebarStylesCache = new Map<
+  string,
+  ReturnType<typeof makeSidebarStyles>
+>();
+
 function useMemoStyles(sidebarConfig: SidebarConfig) {
-  const useStyles = useMemo(
-    () => makeSidebarStyles(sidebarConfig),
-    [sidebarConfig],
-  );
+  const useStyles = useMemo(() => {
+    const key = JSON.stringify(sidebarConfig);
+    let cached = sidebarStylesCache.get(key);
+    if (!cached) {
+      cached = makeSidebarStyles(sidebarConfig);
+      sidebarStylesCache.set(key, cached);
+    }
+    return cached;
+  }, [sidebarConfig]);
   return useStyles();
 }
 
@@ -411,12 +428,13 @@ const SidebarItemBase = forwardRef<
       : { lineHeight: '0' };
 
   const displayItemIcon = (
-    <Box style={divStyle}>
-      <Box component="span" className={classes.itemIcon}>
+    <div style={divStyle}>
+      {/* eslint-disable-next-line react/forbid-elements */}
+      <span className={classes.itemIcon}>
         <Icon fontSize="inherit" />
-      </Box>
+      </span>
       {!isOpen && hasSubmenu ? <ArrowRightIcon fontSize="small" /> : <></>}
-    </Box>
+    </div>
   );
 
   const itemIcon = (
@@ -433,9 +451,9 @@ const SidebarItemBase = forwardRef<
 
   const openContent = (
     <>
-      <Box data-testid="login-button" className={classes.iconContainer}>
+      <div data-testid="login-button" className={classes.iconContainer}>
         {itemIcon}
-      </Box>
+      </div>
       {text && (
         <Typography
           variant="subtitle2"
@@ -515,7 +533,7 @@ const SidebarItemWithSubmenu = ({
 }: SidebarItemBaseProps & {
   children: ReactElement<SidebarSubmenuProps>;
 }) => {
-  const { sidebarConfig } = useContext(SidebarConfigContext);
+  const { sidebarConfig, submenuConfig } = useContext(SidebarConfigContext);
   const classes = useMemoStyles(sidebarConfig);
   const [isHoveredOn, setIsHoveredOn] = useState(false);
   const location = useLocation();
@@ -523,12 +541,32 @@ const SidebarItemWithSubmenu = ({
   const isSmallScreen = useMediaQuery((theme: Theme) =>
     theme.breakpoints.down('sm'),
   );
+  const closeTimerRef = useRef<number>();
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleMouseEnter = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = undefined;
+    }
     setIsHoveredOn(true);
   };
-  const handleMouseLeave = () => {
-    setIsHoveredOn(false);
+  const handleMouseLeave = (event: MouseEvent | TouchEvent) => {
+    if (event.type === 'mouseleave' && submenuConfig.defaultCloseDelayMs > 0) {
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = undefined;
+        setIsHoveredOn(false);
+      }, submenuConfig.defaultCloseDelayMs);
+    } else {
+      setIsHoveredOn(false);
+    }
   };
 
   const arrowIcon = () => {

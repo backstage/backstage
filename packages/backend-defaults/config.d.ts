@@ -681,6 +681,16 @@ export interface Config {
       /** Database name prefix override */
       prefix?: string;
       /**
+       * Whether to run a query every minute for each plugin database client to
+       * keep its connections active. Defaults to false.
+       */
+      keepalive?: boolean;
+      /**
+       * Prefix for schema names when using pluginDivisionMode: schema.
+       * @default ''
+       */
+      schemaPrefix?: string;
+      /**
        * Whether to ensure the given database exists by creating it if it does not.
        * Defaults to true if unspecified.
        */
@@ -1306,6 +1316,15 @@ export interface Config {
          */
         level: 'debug' | 'info' | 'warn' | 'error';
       }>;
+
+      /**
+       * List of values to allow through redaction.
+       *
+       * This makes it possible to avoid redacting certain values that are known to be safe to log.
+       *
+       * @visibility backend
+       */
+      redactAllowlist?: string[];
     };
 
     /**

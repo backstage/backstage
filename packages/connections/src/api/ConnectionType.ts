@@ -16,13 +16,12 @@
 import type { z } from 'zod/v4';
 import type { Expand, JsonObject } from '@backstage/types';
 
-/** @public */
-export type ConnectionLookupStrategy = 'host' | 'aws';
-
-export type LookupStrategyQuery = {
-  host: { url: string };
-  aws: { accountId?: string; arn?: string };
-};
+/**
+ * A connection identity and the matching behavior to apply to lookup queries.
+ *
+ * @public
+ */
+export type ConnectionLookupIdentity = { key: 'host'; value: string };
 
 // Field names the framework owns at the connection level. Connection-type
 // authors must not declare these in their `configSchema`.
@@ -38,10 +37,10 @@ type ReservedFieldError<K extends string> = {
   readonly __error: `configSchema must not declare reserved field '${K}'`;
 };
 
-// Constrain a ZodObject so its inferred shape can't collide with framework
+// Constrain a schema so its input and output can't collide with framework
 // keys. Resolves to a self-describing error type if a reserved key is present.
-export type WithoutReservedFields<TSchema extends z.ZodObject> = Extract<
-  keyof z.infer<TSchema>,
+export type WithoutReservedFields<TSchema extends z.ZodType> = Extract<
+  keyof z.input<TSchema> | keyof z.output<TSchema>,
   ReservedConnectionFields
 > extends infer K
   ? [K] extends [never]
@@ -114,7 +113,6 @@ export type ConnectionTypeDefinition<
   T extends {
     type: string;
     cardinality: 'singleton' | 'multiton';
-    lookupStrategy: ConnectionLookupStrategy;
     query: unknown;
     configSchema: unknown;
     auth: readonly {
@@ -123,7 +121,6 @@ export type ConnectionTypeDefinition<
   } = {
     type: string;
     cardinality: 'singleton' | 'multiton';
-    lookupStrategy: ConnectionLookupStrategy;
     query: unknown;
     configSchema: unknown;
     auth: readonly {
@@ -134,34 +131,23 @@ export type ConnectionTypeDefinition<
   type: T['type'];
   title: string;
   cardinality: T['cardinality'];
-  /** Determines the query accepted by `ConnectionsService.find`. */
-  lookupStrategy: T['lookupStrategy'];
   /**
-   * Selects a connection from the configured connections of this type that
-   * are available to the requesting plugin. Returns undefined if none match.
-   * The default implementation matches the query URL against the connection's
-   * base URL, falling back to its host for existing host-based configurations.
+   * Calculates identity for duplicate validation and default titles.
+   * Runtime connection selection is handled by match instead.
+   * Identity is not added to returned connection data.
    */
-  match(
-    connections: (T['configSchema'] & {
-      type: T['type'];
-      title?: string;
-      match?: { plugins: string[] };
-      auth: Expand<
-        T['auth'][number] & { title?: string; match?: { plugins: string[] } }
-      >[];
-    })[],
+  getLookupIdentity(
+    config: T['configSchema'],
+  ): ConnectionLookupIdentity | undefined;
+  /**
+   * Selects a configured connection available to the requesting plugin, or
+   * returns undefined when none match. The selected connection retains its
+   * auth and metadata. The default matches the host of the base URL.
+   */
+  match<TConnection extends T['configSchema']>(
+    connections: readonly TConnection[],
     query: T['query'],
-  ):
-    | (T['configSchema'] & {
-        type: T['type'];
-        title?: string;
-        match?: { plugins: string[] };
-        auth: Expand<
-          T['auth'][number] & { title?: string; match?: { plugins: string[] } }
-        >[];
-      })
-    | undefined;
+  ): TConnection | undefined;
   /** Schema for a complete connection configuration. */
   configSchema: PortableSchema<T['configSchema'], unknown>;
   /**

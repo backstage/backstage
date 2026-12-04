@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import type { ConnectionLookupStrategy } from '../api/ConnectionType';
 import { connectionTypes } from '../definitions/types';
 import type {
   ConnectionType,
@@ -35,15 +34,3 @@ export function isConnectionType(
 
   return connectionTypesMap.has(value);
 }
-
-/**
- * The connection field used to detect duplicate multiton configurations.
- * Runtime connection selection is handled by each connection type's matcher.
- */
-export const identityFields: Record<
-  ConnectionLookupStrategy,
-  string | undefined
-> = {
-  host: 'host',
-  aws: undefined,
-};

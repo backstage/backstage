@@ -61,7 +61,7 @@ export class TechdocsGenerator implements GeneratorBase {
    *
    * See {@link https://hub.docker.com/r/spotify/techdocs/tags} for list of available versions.
    */
-  public static readonly defaultDockerImage = 'spotify/techdocs:v1.2.8';
+  public static readonly defaultDockerImage = 'spotify/techdocs:v1.3.0';
   private readonly logger: LoggerService;
   private readonly containerRunner?: TechDocsContainerRunner;
   private readonly options: GeneratorConfig;
@@ -131,11 +131,18 @@ export class TechdocsGenerator implements GeneratorBase {
     // validate the docs_dir first
     const docsDir = await validateMkdocsYaml(inputDir, content);
 
-    // Remove unsupported configuration keys
+    const defaultPlugins = [...(this.options.defaultPlugins ?? [])];
+
+    // Remove unsupported configuration keys and plugins
     await sanitizeMkdocsYml(
       mkdocsYmlPath,
       childLogger,
       this.options.dangerouslyAllowAdditionalKeys,
+      [
+        ...(this.options.dangerouslyAllowAdditionalPlugins ?? []),
+        ...defaultPlugins,
+      ],
+      this.options.dangerouslyAllowAdditionalExtensions,
     );
 
     if (parsedLocationAnnotation) {
@@ -156,8 +163,6 @@ export class TechdocsGenerator implements GeneratorBase {
     await validateInputDirectory(inputDir);
 
     // patch the list of mkdocs plugins
-    const defaultPlugins = this.options.defaultPlugins ?? [];
-
     if (
       !this.options.omitTechdocsCoreMkdocsPlugin &&
       !defaultPlugins.includes('techdocs-core')
@@ -250,6 +255,7 @@ export class TechdocsGenerator implements GeneratorBase {
     await createOrUpdateMetadata(
       path.join(outputDir, 'techdocs_metadata.json'),
       childLogger,
+      'mkdocs',
     );
 
     // Add etag of the prepared tree to techdocs_metadata.json
@@ -299,6 +305,12 @@ export function readGeneratorConfig(
     ),
     dangerouslyAllowAdditionalKeys: config.getOptionalStringArray(
       'techdocs.generator.mkdocs.dangerouslyAllowAdditionalKeys',
+    ),
+    dangerouslyAllowAdditionalPlugins: config.getOptionalStringArray(
+      'techdocs.generator.mkdocs.dangerouslyAllowAdditionalPlugins',
+    ),
+    dangerouslyAllowAdditionalExtensions: config.getOptionalStringArray(
+      'techdocs.generator.mkdocs.dangerouslyAllowAdditionalExtensions',
     ),
     disableExternalFonts: config.getOptionalBoolean(
       'techdocs.generator.mkdocs.disableExternalFonts',

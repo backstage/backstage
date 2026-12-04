@@ -822,6 +822,60 @@ describe('NunjucksWorkflowRunner', () => {
       );
     });
 
+    it('should convert single statement block results to native values', async () => {
+      const number = 42;
+      const text = 'hello';
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'skipped',
+            name: 'skipped',
+            action: 'output-action',
+            if: "{% if parameters.selection == 'new' %}true{% else %}false{% endif %}",
+          },
+          {
+            id: 'test',
+            name: 'name',
+            action: 'jest-mock-action',
+            input: {
+              number: `{% if parameters.selection %}${number}{% endif %}`,
+              text: `{% if parameters.selection %}${text}{% endif %}`,
+              mixed: '{% if parameters.selection %}mixed{% endif %} suffix',
+              interpolated:
+                '{% if parameters.selection %}${{ "1" }}{% endif %}',
+              empty: '{% if not parameters.selection %}x{% endif %}',
+              siblings:
+                '{% if parameters.selection %}1{% endif %}{% if parameters.selection %}2{% endif %}',
+              nested:
+                '{% if parameters.selection %}{% if parameters.selection %}7{% endif %}{% endif %}',
+            },
+          },
+        ],
+        output: {
+          result: '${{ steps.skipped.output.mock }}',
+        },
+        parameters: { selection: 'existing' },
+      });
+
+      const {
+        output: { result },
+      } = await runner.execute(task);
+
+      expect(result).toBeUndefined();
+      expect(fakeActionHandler).toHaveBeenCalledWith(
+        expect.objectContaining({
+          input: {
+            number,
+            text,
+            mixed: 'mixed suffix',
+            interpolated: '1',
+            siblings: '12',
+            nested: 7,
+          },
+        }),
+      );
+    });
+
     it('should template complex values into the action', async () => {
       const task = createMockTaskWithSpec({
         steps: [
@@ -1251,6 +1305,43 @@ describe('NunjucksWorkflowRunner', () => {
   });
 
   describe('redactions', () => {
+    it('preserves public fields when an omitted secret changes object positions', async () => {
+      actionRegistry.register({
+        id: 'log-rendered-input',
+        handler: async ctx => {
+          ctx.logger.info(JSON.stringify(ctx.input));
+        },
+      });
+      const publicUrl = 'https://example.com/merge_requests/1';
+      const nestedPublicUrl = 'https://example.com/merge_requests/2';
+      const task = createMockTaskWithSpec(
+        {
+          steps: [
+            {
+              id: 'test',
+              name: 'test',
+              action: 'log-rendered-input',
+              input: {
+                token: '${{ secrets.token }}',
+                publicUrl,
+                nested: {
+                  token: '${{ secrets.token | upper }}',
+                  publicUrl: nestedPublicUrl,
+                },
+              },
+            },
+          ],
+        },
+        { token: 'private-test-token' },
+      );
+      await runner.execute(task);
+      const logs = JSON.stringify(fakeTaskLog.mock.calls);
+      expect(logs).toContain(publicUrl);
+      expect(logs).toContain(nestedPublicUrl);
+      expect(logs).not.toContain('private-test-token');
+      expect(logs).not.toContain('PRIVATE-TEST-TOKEN');
+    });
+
     it('should redact secrets from action errors', async () => {
       actionRegistry.register({
         id: 'fail-with-secret',
@@ -3291,6 +3382,314 @@ describe('NunjucksWorkflowRunner', () => {
       },
     );
 
+    it.each([
+      ['projectId', 42, false],
+      ['projectId', '42', false],
+      ['projectId', 'example/project', false],
+      ['projectId', 'example/other', true],
+    ])(
+      'matches %s input values for project actions',
+      async (key, projectId, allowed) => {
+        actionRegistry.register(
+          createTemplateAction({
+            id: 'gitlab:projectAccessToken:create',
+            schema: {
+              input: {
+                projectId: z => z.union([z.string(), z.number()]),
+              },
+            },
+            handler: fakeActionHandler,
+          }),
+        );
+
+        mockedPermissionApi.authorizeConditional.mockResolvedValueOnce([
+          {
+            result: AuthorizeResult.CONDITIONAL,
+            pluginId: 'scaffolder',
+            resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+            conditions: {
+              not: {
+                allOf: [
+                  {
+                    resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                    rule: 'HAS_ACTION_ID',
+                    params: { actionId: 'gitlab:projectAccessToken:create' },
+                  },
+                  {
+                    resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                    rule: 'HAS_STRING_PROPERTY',
+                    params: {
+                      key,
+                      value: 'example/project',
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        ]);
+
+        const task = createMockTaskWithSpec({
+          steps: [
+            {
+              id: 'test',
+              name: 'Create GitLab project access token',
+              action: 'gitlab:projectAccessToken:create',
+              input: { projectId },
+            },
+          ],
+        });
+
+        const result = runner.execute(task).then(
+          () => true,
+          error => {
+            if (error?.name !== 'NotAllowedError') {
+              throw error;
+            }
+
+            return false;
+          },
+        );
+
+        await expect(result).resolves.toBe(allowed);
+        expect(fakeActionHandler).toHaveBeenCalledTimes(Number(allowed));
+      },
+    );
+
+    it.each([
+      [42, false],
+      ['42', false],
+      ['example/project', false],
+      ['example/other', false],
+    ])(
+      'matches string input values for number-typed project policies, projectId=%o',
+      async (projectId, allowed) => {
+        actionRegistry.register(
+          createTemplateAction({
+            id: 'gitlab:projectAccessToken:create',
+            schema: {
+              input: {
+                projectId: z => z.union([z.string(), z.number()]),
+              },
+            },
+            handler: fakeActionHandler,
+          }),
+        );
+
+        mockedPermissionApi.authorizeConditional.mockResolvedValueOnce([
+          {
+            result: AuthorizeResult.CONDITIONAL,
+            pluginId: 'scaffolder',
+            resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+            conditions: {
+              not: {
+                allOf: [
+                  {
+                    resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                    rule: 'HAS_ACTION_ID',
+                    params: { actionId: 'gitlab:projectAccessToken:create' },
+                  },
+                  {
+                    resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                    rule: 'HAS_NUMBER_PROPERTY',
+                    params: {
+                      key: 'projectId',
+                      value: 42,
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        ]);
+
+        const task = createMockTaskWithSpec({
+          steps: [
+            {
+              id: 'test',
+              name: 'Create GitLab project access token',
+              action: 'gitlab:projectAccessToken:create',
+              input: { projectId },
+            },
+          ],
+        });
+
+        const result = runner.execute(task).then(
+          () => true,
+          error => {
+            if (error?.name !== 'NotAllowedError') {
+              throw error;
+            }
+
+            return false;
+          },
+        );
+
+        await expect(result).resolves.toBe(allowed);
+        expect(fakeActionHandler).toHaveBeenCalledTimes(Number(allowed));
+      },
+    );
+
+    it.each([
+      [42, false],
+      ['42', false],
+      ['example/team', false],
+      ['example/other', false],
+    ])(
+      'matches string input values for number-typed group policies, path=%o',
+      async (path, allowed) => {
+        actionRegistry.register(
+          createTemplateAction({
+            id: 'gitlab:group:access',
+            schema: {
+              input: {
+                path: z => z.union([z.string(), z.number()]),
+              },
+            },
+            handler: fakeActionHandler,
+          }),
+        );
+
+        mockedPermissionApi.authorizeConditional.mockResolvedValueOnce([
+          {
+            result: AuthorizeResult.CONDITIONAL,
+            pluginId: 'scaffolder',
+            resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+            conditions: {
+              not: {
+                allOf: [
+                  {
+                    resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                    rule: 'HAS_ACTION_ID',
+                    params: { actionId: 'gitlab:group:access' },
+                  },
+                  {
+                    resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                    rule: 'HAS_NUMBER_PROPERTY',
+                    params: {
+                      key: 'path',
+                      value: 42,
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        ]);
+
+        const task = createMockTaskWithSpec({
+          steps: [
+            {
+              id: 'test',
+              name: 'Grant GitLab group access',
+              action: 'gitlab:group:access',
+              input: { path },
+            },
+          ],
+        });
+
+        const result = runner.execute(task).then(
+          () => true,
+          error => {
+            if (error?.name !== 'NotAllowedError') {
+              throw error;
+            }
+
+            return false;
+          },
+        );
+
+        await expect(result).resolves.toBe(allowed);
+        expect(fakeActionHandler).toHaveBeenCalledTimes(Number(allowed));
+      },
+    );
+
+    it('accepts numeric project identifiers under compatible policies', async () => {
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'gitlab:projectAccessToken:create',
+          schema: {
+            input: {
+              projectId: z => z.union([z.string(), z.number()]),
+            },
+          },
+          handler: fakeActionHandler,
+        }),
+      );
+
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'test',
+            name: 'Create GitLab project access token',
+            action: 'gitlab:projectAccessToken:create',
+            input: { projectId: 42 },
+          },
+        ],
+      });
+
+      await runner.execute(task);
+
+      for (const conditions of [
+        {
+          anyOf: [
+            {
+              resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+              rule: 'HAS_NUMBER_PROPERTY',
+              params: { key: 'projectId', value: 42 },
+            },
+            {
+              resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+              rule: 'HAS_STRING_PROPERTY',
+              params: { key: 'projectId', value: 'example/other' },
+            },
+          ],
+        },
+        {
+          anyOf: [
+            {
+              allOf: [
+                {
+                  resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                  rule: 'HAS_ACTION_ID',
+                  params: { actionId: 'other-action' },
+                },
+                {
+                  resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                  rule: 'HAS_STRING_PROPERTY',
+                  params: {
+                    key: 'projectId',
+                    value: 'example/team',
+                  },
+                },
+              ],
+            },
+            {
+              resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+              rule: 'HAS_ACTION_ID',
+              params: { actionId: 'gitlab:projectAccessToken:create' },
+            },
+          ],
+        },
+      ] satisfies Array<PermissionCriteria<PermissionCondition>>) {
+        mockedPermissionApi.authorizeConditional.mockResolvedValueOnce([
+          {
+            result: AuthorizeResult.CONDITIONAL,
+            pluginId: 'scaffolder',
+            resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+            conditions,
+          },
+        ]);
+
+        await runner.execute(task);
+      }
+
+      expect(fakeActionHandler).toHaveBeenCalledTimes(3);
+      expect(fakeActionHandler).toHaveBeenCalledWith(
+        expect.objectContaining({ input: { projectId: 42 } }),
+      );
+    });
+
     it('accepts numeric group identifiers under compatible policies', async () => {
       actionRegistry.register(
         createTemplateAction({
@@ -3375,6 +3774,445 @@ describe('NunjucksWorkflowRunner', () => {
       expect(fakeActionHandler).toHaveBeenCalledWith(
         expect.objectContaining({ input: { path: 42 } }),
       );
+    });
+
+    it('denies path identifiers when the policy denies the project as a numeric string', async () => {
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'gitlab:projectAccessToken:create',
+          schema: {
+            input: {
+              projectId: z => z.union([z.string(), z.number()]),
+            },
+          },
+          handler: fakeActionHandler,
+        }),
+      );
+
+      mockedPermissionApi.authorizeConditional.mockResolvedValueOnce([
+        {
+          result: AuthorizeResult.CONDITIONAL,
+          pluginId: 'scaffolder',
+          resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+          conditions: {
+            not: {
+              allOf: [
+                {
+                  resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                  rule: 'HAS_ACTION_ID',
+                  params: { actionId: 'gitlab:projectAccessToken:create' },
+                },
+                {
+                  resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                  rule: 'HAS_STRING_PROPERTY',
+                  params: { key: 'projectId', value: '42' },
+                },
+              ],
+            },
+          },
+        },
+      ]);
+
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'test',
+            name: 'Create GitLab project access token',
+            action: 'gitlab:projectAccessToken:create',
+            input: { projectId: 'example/project' },
+          },
+        ],
+      });
+
+      const result = runner.execute(task).then(
+        () => true,
+        error => {
+          if (error?.name !== 'NotAllowedError') {
+            throw error;
+          }
+
+          return false;
+        },
+      );
+
+      await expect(result).resolves.toBe(false);
+      expect(fakeActionHandler).toHaveBeenCalledTimes(0);
+    });
+
+    it('allows digit-string identifiers other than the numeric identifiers the policy denies', async () => {
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'gitlab:projectAccessToken:create',
+          schema: {
+            input: {
+              projectId: z => z.union([z.string(), z.number()]),
+            },
+          },
+          handler: fakeActionHandler,
+        }),
+      );
+
+      mockedPermissionApi.authorizeConditional.mockResolvedValueOnce([
+        {
+          result: AuthorizeResult.CONDITIONAL,
+          pluginId: 'scaffolder',
+          resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+          conditions: {
+            not: {
+              allOf: [
+                {
+                  resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                  rule: 'HAS_ACTION_ID',
+                  params: { actionId: 'gitlab:projectAccessToken:create' },
+                },
+                {
+                  resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                  rule: 'HAS_NUMBER_PROPERTY',
+                  params: { key: 'projectId', value: 42 },
+                },
+              ],
+            },
+          },
+        },
+      ]);
+
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'test',
+            name: 'Create GitLab project access token',
+            action: 'gitlab:projectAccessToken:create',
+            input: { projectId: '7' },
+          },
+        ],
+      });
+
+      const result = runner.execute(task).then(
+        () => true,
+        error => {
+          if (error?.name !== 'NotAllowedError') {
+            throw error;
+          }
+
+          return false;
+        },
+      );
+
+      await expect(result).resolves.toBe(true);
+      expect(fakeActionHandler).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['path', ['example/team'], 'example/team', false],
+      ['path', ['ExAmPlE/TeAm'], 'example/team', false],
+      [
+        'path',
+        [{ name: 'Example Team', slug: 'example/team' }],
+        'example/team',
+        false,
+      ],
+      ['path', ['example/other'], 'example/team', true],
+      [
+        'path',
+        [{ name: 'Other', slug: 'example/other' }],
+        'example/team',
+        true,
+      ],
+      [
+        'path',
+        ['example/other', { name: 'Other', slug: 'example/other' }],
+        'example/team',
+        true,
+      ],
+      // The elements of the array are joined into one nested path, so an
+      // input that spells the path across multiple elements denotes the same
+      // identifiers as the single-element spelling of the full path.
+      ['path', ['protected', 'production'], 'protected/production', false],
+      [
+        'path',
+        ['protected', { name: 'Production', slug: 'production' }],
+        'protected/production',
+        false,
+      ],
+      ['path', ['protected/production'], 'protected/production', false],
+      [
+        'path',
+        [{ name: 'Protected Group', slug: 'protected/production' }],
+        'protected/production',
+        false,
+      ],
+      // Each parent group of the nested path is ensured by the action, so a
+      // policy on a parent group applies as well.
+      ['path', ['protected', 'production'], 'protected', false],
+      ['path', ['protected/production'], 'protected', false],
+      [
+        'path',
+        [{ name: 'Protected Group', slug: 'protected/production' }],
+        'protected',
+        false,
+      ],
+      ['path', ['other', 'production'], 'protected/production', true],
+      ['path', ['protected'], 'protected/production', true],
+      // Leading and trailing empty segments do not denote identifiers of
+      // their own; the action drops them when it joins the path.
+      ['path', ['', 'protected'], 'protected', false],
+      ['path', ['/protected'], 'protected', false],
+      ['path', ['protected', ''], 'protected', false],
+      ['path', ['', 'other'], 'protected', true],
+      // An input that spells a different nested path is not affected by the
+      // policy on the forbidden path.
+      ['path', ['example/other', 'example/team'], 'example/team', true],
+      [
+        'path',
+        ['example/other', { name: 'Example Team', slug: 'example/team' }],
+        'example/team',
+        true,
+      ],
+      // Identifiers in numeric form are re-checked against the other form of
+      // the identifiers that the policy refers to.
+      ['path', ['42'], 'example/team', false],
+      ['path', [{ name: 'Example Team', slug: '42' }], 'example/team', false],
+    ])(
+      'matches %s array input values, path=%o value=%s',
+      async (key, path, value, allowed) => {
+        actionRegistry.register(
+          createTemplateAction({
+            id: 'gitlab:group:ensureExists',
+            schema: {
+              input: {
+                path: z =>
+                  z
+                    .array(
+                      z
+                        .string()
+                        .or(z.object({ name: z.string(), slug: z.string() })),
+                    )
+                    .min(1),
+              },
+            },
+            handler: fakeActionHandler,
+          }),
+        );
+
+        mockedPermissionApi.authorizeConditional.mockResolvedValueOnce([
+          {
+            result: AuthorizeResult.CONDITIONAL,
+            pluginId: 'scaffolder',
+            resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+            conditions: {
+              not: {
+                allOf: [
+                  {
+                    resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                    rule: 'HAS_ACTION_ID',
+                    params: { actionId: 'gitlab:group:ensureExists' },
+                  },
+                  {
+                    resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                    rule: 'HAS_STRING_PROPERTY',
+                    params: {
+                      key,
+                      value,
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        ]);
+
+        const task = createMockTaskWithSpec({
+          steps: [
+            {
+              id: 'test',
+              name: 'Ensure GitLab group exists',
+              action: 'gitlab:group:ensureExists',
+              input: { path },
+            },
+          ],
+        });
+
+        const result = runner.execute(task).then(
+          () => true,
+          error => {
+            if (error?.name !== 'NotAllowedError') {
+              throw error;
+            }
+
+            return false;
+          },
+        );
+
+        await expect(result).resolves.toBe(allowed);
+        expect(fakeActionHandler).toHaveBeenCalledTimes(Number(allowed));
+      },
+    );
+
+    it('rejects an array identifier input that denotes no identifiers', async () => {
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'gitlab:group:ensureExists',
+          schema: {
+            input: {
+              path: z =>
+                z.array(
+                  z
+                    .string()
+                    .or(z.object({ name: z.string(), slug: z.string() })),
+                ),
+            },
+          },
+          handler: fakeActionHandler,
+        }),
+      );
+
+      mockedPermissionApi.authorizeConditional.mockResolvedValueOnce([
+        {
+          result: AuthorizeResult.CONDITIONAL,
+          pluginId: 'scaffolder',
+          resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+          conditions: {
+            not: {
+              allOf: [
+                {
+                  resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                  rule: 'HAS_ACTION_ID',
+                  params: { actionId: 'gitlab:group:ensureExists' },
+                },
+                {
+                  resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+                  rule: 'HAS_STRING_PROPERTY',
+                  params: {
+                    key: 'path',
+                    value: 'example/team',
+                  },
+                },
+              ],
+            },
+          },
+        },
+      ]);
+
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'test',
+            name: 'Ensure GitLab group exists',
+            action: 'gitlab:group:ensureExists',
+            input: { path: [] },
+          },
+        ],
+      });
+
+      const result = runner.execute(task).then(
+        () => true,
+        error => {
+          if (error?.name !== 'NotAllowedError') {
+            throw error;
+          }
+          return false;
+        },
+      );
+
+      await expect(result).resolves.toBe(false);
+      expect(fakeActionHandler).not.toHaveBeenCalled();
+    });
+
+    it('accepts array identifiers under compatible policies', async () => {
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'gitlab:group:ensureExists',
+          schema: {
+            input: {
+              path: z =>
+                z
+                  .array(
+                    z
+                      .string()
+                      .or(z.object({ name: z.string(), slug: z.string() })),
+                  )
+                  .min(1),
+            },
+          },
+          handler: fakeActionHandler,
+        }),
+      );
+
+      const conditions: PermissionCriteria<PermissionCondition> = {
+        anyOf: [
+          {
+            resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+            rule: 'HAS_STRING_PROPERTY',
+            params: { key: 'path', value: 'example' },
+          },
+          {
+            resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+            rule: 'HAS_STRING_PROPERTY',
+            params: { key: 'path', value: 'example/team' },
+          },
+          {
+            resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+            rule: 'HAS_STRING_PROPERTY',
+            params: { key: 'path', value: 'example/other' },
+          },
+        ],
+      };
+
+      for (const path of [
+        ['example/team'],
+        [{ name: 'Example Team', slug: 'example/team' }],
+      ]) {
+        mockedPermissionApi.authorizeConditional.mockResolvedValueOnce([
+          {
+            result: AuthorizeResult.CONDITIONAL,
+            pluginId: 'scaffolder',
+            resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+            conditions,
+          },
+        ]);
+
+        const task = createMockTaskWithSpec({
+          steps: [
+            {
+              id: 'test',
+              name: 'Ensure GitLab group exists',
+              action: 'gitlab:group:ensureExists',
+              input: { path },
+            },
+          ],
+        });
+
+        await runner.execute(task);
+      }
+
+      expect(fakeActionHandler).toHaveBeenCalledTimes(2);
+
+      // A policy that only allows some identifiers must not be satisfied by
+      // an input that also contains an identifier that it does not allow.
+      mockedPermissionApi.authorizeConditional.mockResolvedValueOnce([
+        {
+          result: AuthorizeResult.CONDITIONAL,
+          pluginId: 'scaffolder',
+          resourceType: RESOURCE_TYPE_SCAFFOLDER_ACTION,
+          conditions,
+        },
+      ]);
+
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'test',
+            name: 'Ensure GitLab group exists',
+            action: 'gitlab:group:ensureExists',
+            input: { path: ['example/team', 'example/private'] },
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        /Unauthorized action: gitlab:group:ensureExists. The action is not allowed/,
+      );
+      expect(fakeActionHandler).toHaveBeenCalledTimes(2);
     });
   });
 

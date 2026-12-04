@@ -18,8 +18,7 @@ import { InputError } from '@backstage/errors';
 import type { Expand, JsonObject } from '@backstage/types';
 import type {
   ConnectionTypeDefinition,
-  ConnectionLookupStrategy,
-  LookupStrategyQuery,
+  ConnectionLookupIdentity,
   PortableSchema,
   WithoutReservedAuthMethods,
   WithoutReservedFields,
@@ -34,7 +33,11 @@ type ConnectionAuthMethodSchema<
   configSchema: TConfigSchema;
 };
 
-type ConfigFromSchema<TConfigSchema extends z.ZodObject> =
+type ConnectionConfigSchema =
+  | z.ZodObject
+  | z.ZodPipe<z.ZodObject, z.ZodType<Record<string, unknown>>>;
+
+type ConfigFromSchema<TConfigSchema extends z.ZodType> =
   z.infer<TConfigSchema> extends Record<string, never>
     ? Record<never, never>
     : z.infer<TConfigSchema>;
@@ -81,16 +84,16 @@ function createPortableSchema<TSchema extends z.ZodType>(
 
 export function createConnectionType<
   TType extends string,
-  TConfigSchema extends z.ZodObject,
+  TConfigSchema extends ConnectionConfigSchema,
   const TAuthMethods extends readonly ConnectionAuthMethodSchema[],
-  TLookupStrategy extends ConnectionLookupStrategy = 'host',
+  TQuery extends object = { url: string },
   TCardinality extends 'singleton' | 'multiton' = 'multiton',
 >({
   configSchema,
   type,
   title,
   cardinality,
-  lookupStrategy,
+  getLookupIdentity,
   authMethods,
   match,
   matchAuth,
@@ -99,25 +102,23 @@ export function createConnectionType<
   type: TType;
   title: string;
   cardinality?: TCardinality;
-  lookupStrategy?: TLookupStrategy;
+  getLookupIdentity: (
+    config: ConfigFromSchema<TConfigSchema>,
+  ) => ConnectionLookupIdentity | undefined;
   configSchema: WithoutReservedFields<TConfigSchema>;
   authMethods: WithoutReservedAuthMethods<TAuthMethods>;
   /** Overrides the default base URL matching for this connection type. */
-  match?: ConnectionTypeDefinition<{
-    type: TType;
-    cardinality: TCardinality;
-    lookupStrategy: TLookupStrategy;
-    query: LookupStrategyQuery[TLookupStrategy];
-    configSchema: ConfigFromSchema<TConfigSchema>;
-    auth: readonly ConfiguredConnectionAuthFromSchema<TAuthMethods[number]>[];
-  }>['match'];
+  match?: <TConnection extends ConfigFromSchema<TConfigSchema>>(
+    connections: readonly TConnection[],
+    query: TQuery,
+  ) => TConnection | undefined;
   matchAuth?: (
     authMethods: Expand<
       ConfiguredConnectionAuthFromSchema<TAuthMethods[number]> & {
         title: string;
       }
     >[],
-    query: LookupStrategyQuery[TLookupStrategy],
+    query: TQuery,
   ) =>
     | Expand<
         ConfiguredConnectionAuthFromSchema<TAuthMethods[number]> & {
@@ -140,8 +141,7 @@ export function createConnectionType<
 }): ConnectionTypeDefinition<{
   type: TType;
   cardinality: TCardinality;
-  lookupStrategy: TLookupStrategy;
-  query: LookupStrategyQuery[TLookupStrategy];
+  query: TQuery;
   configSchema: ConfigFromSchema<TConfigSchema>;
   auth: readonly ConfiguredConnectionAuthFromSchema<TAuthMethods[number]>[];
 }> {
@@ -151,8 +151,15 @@ export function createConnectionType<
       `Connection type "${type}" must declare at least one auth method`,
     );
   }
+  const schema = configSchema as unknown as TConfigSchema;
+  // Make the input object strict while retaining the pipe's output transform
+  // and any refinements attached to the pipe itself.
+  const strictSchema =
+    schema instanceof z.ZodPipe
+      ? schema.clone({ ...schema.def, in: schema.in.strict() })
+      : schema.strict();
   const portableConfigSchema = createPortableSchema(
-    (configSchema as unknown as TConfigSchema).strict(),
+    strictSchema,
     `Invalid configuration for connection type "${type}"`,
   );
 
@@ -160,7 +167,7 @@ export function createConnectionType<
     type,
     title,
     cardinality: cardinality ?? 'multiton',
-    lookupStrategy: lookupStrategy ?? 'host',
+    getLookupIdentity,
     authMethods: validatedAuthMethods.map(
       ({ method, title: authTitle, configSchema: authConfigSchema }) => ({
         method,
@@ -175,15 +182,15 @@ export function createConnectionType<
     match:
       match ??
       ((
-        connections: { baseUrl?: string; host?: string }[],
-        query: LookupStrategyQuery[ConnectionLookupStrategy],
+        connections: readonly { baseUrl?: string; host?: string }[],
+        query: object,
       ) => {
         if (!('url' in query)) {
           return connections[0];
         }
         let url: URL;
         try {
-          url = new URL(query.url);
+          url = new URL(query.url as string);
         } catch {
           throw new InputError(
             `Invalid url "${query.url}" passed to ConnectionsService.find`,
@@ -200,8 +207,7 @@ export function createConnectionType<
   } as unknown as ConnectionTypeDefinition<{
     type: TType;
     cardinality: TCardinality;
-    lookupStrategy: TLookupStrategy;
-    query: LookupStrategyQuery[TLookupStrategy];
+    query: TQuery;
     configSchema: ConfigFromSchema<TConfigSchema>;
     auth: readonly ConfiguredConnectionAuthFromSchema<TAuthMethods[number]>[];
   }>;
