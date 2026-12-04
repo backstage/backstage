@@ -20,9 +20,12 @@ documentation.
 yarn --cwd packages/app add @backstage/plugin-catalog-incremental-ingestion
 ```
 
-The tab appears under DevTools when
+In an app using the new frontend system with feature discovery enabled (for
+example, `app.packages: all`), the tab appears under DevTools when
 [`@backstage/plugin-devtools`](https://github.com/backstage/backstage/tree/master/plugins/devtools)
-is installed. The subpage does not need an `app.extensions` entry.
+is also installed. Without discovery, register this plugin's default export in
+`createApp({ features: [...] })`. The subpage does not need an `app.extensions`
+entry. This plugin does not support the legacy frontend system.
 
 For more details, see
 [installing plugins](https://backstage.io/docs/frontend-system/building-apps/installing-plugins).

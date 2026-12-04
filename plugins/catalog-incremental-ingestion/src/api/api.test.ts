@@ -27,6 +27,7 @@ describe('CatalogIncrementalIngestionClient', () => {
   beforeEach(() => {
     catalogIncrementalIngestionClient = new CatalogIncrementalIngestionClient(
       mockApis.discovery(),
+      { fetch },
     );
   });
 

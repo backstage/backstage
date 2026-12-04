@@ -53,10 +53,10 @@ export class CatalogIncrementalIngestionClient
 
   constructor(
     discoveryApi: { getBaseUrl(pluginId: string): Promise<string> },
-    fetchApi?: { fetch: typeof fetch },
+    fetchApi: { fetch: typeof fetch },
   ) {
     this.discoveryApi = discoveryApi;
-    this.fetchApi = fetchApi ?? { fetch };
+    this.fetchApi = fetchApi;
   }
 
   private async fetch<T>(method: string, path: string): Promise<T> {
