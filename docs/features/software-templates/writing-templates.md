@@ -259,6 +259,8 @@ You can define this property as any normal parameter, however the consumption of
 
 Parameters will be automatically masked in the review step.
 
+When calling the task creation or dry-run API, supply required top-level `ui:field: Secret` parameters in `secrets`. Use [`spec.secrets.schema`](#defining-a-secrets-schema) to validate secret values.
+
 ```yaml
 apiVersion: scaffolder.backstage.io/v1beta3
 kind: Template
