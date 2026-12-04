@@ -15,37 +15,47 @@
  * limitations under the License.
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
-const { execSync } = require('node:child_process');
+import fs from 'node:fs';
+import path from 'node:path';
+import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // Single source of truth: .allowed-licenses.json at repo root. This fallback is only for unit-test
 // helpers (parseYarnLock etc.) called without loadConfig; production always uses loadConfig().
-const DEFAULT_ALLOWED = (() => {
+const DEFAULT_ALLOWED: string[] = (() => {
   try {
     const cfgPath = path.join(__dirname, '..', '.allowed-licenses.json');
     const raw = fs.readFileSync(cfgPath, 'utf8');
     const cfg = JSON.parse(raw);
     if (
-      Array.isArray(cfg.cncfAllowedLicenses) ||
-      Array.isArray(cfg.approvedLicenses)
+      Array.isArray((cfg as any).cncfAllowedLicenses) ||
+      Array.isArray((cfg as any).approvedLicenses)
     ) {
-      const cncf = Array.isArray(cfg.cncfAllowedLicenses)
-        ? cfg.cncfAllowedLicenses
+      const cncf = Array.isArray((cfg as any).cncfAllowedLicenses)
+        ? (cfg as any).cncfAllowedLicenses
         : [];
-      const approved = Array.isArray(cfg.approvedLicenses)
-        ? cfg.approvedLicenses.map(l => l.id || l)
+      const approved = Array.isArray((cfg as any).approvedLicenses)
+        ? (cfg as any).approvedLicenses.map((l: any) => l.id || l)
         : [];
       const merged = [...cncf, ...approved];
       if (merged.length) return merged;
     }
-    if (Array.isArray(cfg.allowedLicenses) && cfg.allowedLicenses.length)
-      return cfg.allowedLicenses;
+    if (
+      Array.isArray((cfg as any).allowedLicenses) &&
+      (cfg as any).allowedLicenses.length
+    )
+      return (cfg as any).allowedLicenses;
   } catch {}
   return [];
 })();
 // keep original list only for fallback if config temporarily missing (e.g. tests):
-const FALLBACK_ALLOWED = [
+const FALLBACK_ALLOWED: string[] = [
   '0BSD',
   'BSD-2-Clause',
   'BSD-2-Clause-FreeBSD',
@@ -71,7 +81,13 @@ if (DEFAULT_ALLOWED.length === 0) DEFAULT_ALLOWED.push(...FALLBACK_ALLOWED);
 // Private helpers (pure, no side effects)
 // ---------------------------------------------------------------------------
 
-function normalizeResolution(resolution) {
+function normalizeResolution(resolution: string | null | undefined): {
+  name: string | null;
+  version: string | null;
+  raw: string | null | undefined;
+  isWorkspace: boolean;
+  isPatch: boolean;
+} {
   if (!resolution)
     return {
       name: null,
@@ -160,13 +176,16 @@ function normalizeResolution(resolution) {
 // configuration (Plug'n'Play, plugins, rc) and pull in heavy peer deps, not a lightweight lockfile reader
 // for CI data-only use. This parser is ~60 lines, handles resolution/descriptorMap/BFS without executing
 // PR code or needing yarn install, and is tested via checkLicenses().
-function parseYarnLock(content) {
-  const entries = new Map();
-  const descriptorMap = new Map();
+function parseYarnLock(content: string): {
+  entries: Map<string, any>;
+  descriptorMap: Map<string, string>;
+} {
+  const entries = new Map<string, any>();
+  const descriptorMap = new Map<string, string>();
   if (!content || !content.trim()) return { entries, descriptorMap };
   const lines = content.split('\n');
-  let currentDescriptors = null;
-  let current = null;
+  let currentDescriptors: string[] | null = null;
+  let current: any = null;
   let inDependencies = false;
 
   function flush() {
@@ -204,7 +223,7 @@ function parseYarnLock(content) {
       currentDescriptors = parts;
       current = {
         descriptors: parts,
-        dependencies: {},
+        dependencies: {} as Record<string, string>,
         version: null,
         resolution: null,
       };
@@ -262,10 +281,13 @@ function parseYarnLock(content) {
   return { entries, descriptorMap };
 }
 
-function diffEntries(baseLock, headLock) {
+function diffEntries(
+  baseLock: { entries: Map<string, any> } | null,
+  headLock: { entries: Map<string, any> } | null,
+): any[] {
   const baseMap = (baseLock && baseLock.entries) || new Map();
   const headMap = (headLock && headLock.entries) || new Map();
-  const changed = [];
+  const changed: any[] = [];
   for (const [res, entry] of headMap) {
     const norm = normalizeResolution(res);
     if (norm.isWorkspace) continue;
@@ -275,7 +297,7 @@ function diffEntries(baseLock, headLock) {
   return changed;
 }
 
-function isOverrideActive(override, now = new Date()) {
+function isOverrideActive(override: any, now: Date = new Date()): boolean {
   if (!override || override._example) return false;
   if (!override.expiresOn) return true;
   const exp = new Date(override.expiresOn);
@@ -284,7 +306,10 @@ function isOverrideActive(override, now = new Date()) {
   return exp >= new Date(now.toISOString().slice(0, 10));
 }
 
-function isAllowedLicense(licenseExpr, allowedLicenses) {
+function isAllowedLicense(
+  licenseExpr: string | null | undefined,
+  allowedLicenses?: string[],
+): boolean {
   if (!licenseExpr || typeof licenseExpr !== 'string' || !licenseExpr.trim())
     return false;
   const trimmed = licenseExpr.trim();
@@ -294,7 +319,7 @@ function isAllowedLicense(licenseExpr, allowedLicenses) {
   const rawAllowed = allowedLicenses || DEFAULT_ALLOWED;
   const allowedSet = new Set(rawAllowed.map(s => String(s).toLowerCase()));
   // Normalize legacy npm license strings to SPDX ids (e.g. "Apache 2.0" -> "Apache-2.0", "Apache License, Version 2.0" -> "Apache-2.0")
-  const aliasMap = {
+  const aliasMap: Record<string, string> = {
     'apache 2.0': 'apache-2.0',
     'apache license 2.0': 'apache-2.0',
     'apache license, version 2.0': 'apache-2.0',
@@ -308,11 +333,11 @@ function isAllowedLicense(licenseExpr, allowedLicenses) {
   else if (/^apache\s+2\.0/i.test(trimmed)) normalized = 'Apache-2.0';
   // strip WITH exceptions: " GPL-2.0-only WITH Classpath-exception-2.0"
   const cleaned = normalized.replace(/\s+WITH\s+[^\s()]+/gi, '');
-  // try spdx-expression-parse if available
+  // try spdx-expression-parse if available (optional, installed in repo)
   try {
     const parse = require('spdx-expression-parse');
     const ast = parse(cleaned);
-    function evalNode(node) {
+    function evalNode(node: any): boolean {
       if (!node) return false;
       if (node.license) return allowedSet.has(node.license.toLowerCase());
       if (node.conjunction === 'or')
@@ -324,7 +349,7 @@ function isAllowedLicense(licenseExpr, allowedLicenses) {
     return evalNode(ast);
   } catch {}
   // fallback
-  function fallback(expr) {
+  function fallback(expr: string): boolean {
     expr = expr.trim();
     if (!expr) return false;
     // handle OR (case-insensitive operator already uppercase in SPDX, but be tolerant)
@@ -346,21 +371,26 @@ function isAllowedLicense(licenseExpr, allowedLicenses) {
   return fallback(cleaned);
 }
 
-function collectTransitive(changed, headLock) {
-  const visited = new Set();
+function collectTransitive(
+  changed: any[],
+  headLock: { entries: Map<string, any>; descriptorMap: Map<string, string> },
+): any[] {
+  const visited = new Set<string>();
   const queue = changed.map(e => e.resolution);
   const headEntries = headLock.entries;
   const descMap = headLock.descriptorMap;
-  const result = [];
+  const result: any[] = [];
   while (queue.length) {
-    const res = queue.shift();
+    const res = queue.shift()!;
     if (visited.has(res)) continue;
     visited.add(res);
     const entry = headEntries.get(res);
     if (!entry) continue;
     result.push(entry);
     if (!entry.dependencies) continue;
-    for (const [depName, depRange] of Object.entries(entry.dependencies)) {
+    for (const [depName, depRange] of Object.entries(
+      entry.dependencies as Record<string, string>,
+    )) {
       const descriptor = `${depName}@${depRange}`;
       let target = descMap.get(descriptor);
       if (!target) continue;
@@ -372,7 +402,12 @@ function collectTransitive(changed, headLock) {
   return result;
 }
 
-function matchesOverride(pkgName, pkgVersion, pkgLicense, override) {
+function matchesOverride(
+  pkgName: string,
+  pkgVersion: string,
+  pkgLicense: string | null | undefined,
+  override: any,
+): boolean {
   if (override.name !== pkgName) return false;
   if (
     override.versionRange &&
@@ -385,11 +420,17 @@ function matchesOverride(pkgName, pkgVersion, pkgLicense, override) {
   return true;
 }
 
-function createDefaultFetchLicense() {
-  const cache = new Map();
-  return async function fetchLicense(name, version) {
+function createDefaultFetchLicense(): (
+  name: string,
+  version: string,
+) => Promise<string | null> {
+  const cache = new Map<string, string | null>();
+  return async function fetchLicense(
+    name: string,
+    version: string,
+  ): Promise<string | null> {
     const key = `${name}@${version}`;
-    if (cache.has(key)) return cache.get(key);
+    if (cache.has(key)) return cache.get(key) ?? null;
     const url = `https://registry.npmjs.org/${encodeURIComponent(
       name,
     )}/${encodeURIComponent(version)}`;
@@ -406,13 +447,15 @@ function createDefaultFetchLicense() {
           cache.set(key, null);
           return null;
         }
-        const data = await res.json();
+        const data: any = await res.json();
         const lic = data.license || data.licenses || null;
-        let licStr = null;
+        let licStr: string | null = null;
         if (typeof lic === 'string') licStr = lic;
         else if (Array.isArray(lic))
           licStr = lic
-            .map(l => (typeof l === 'string' ? l : l.type || l.license || ''))
+            .map((l: any) =>
+              typeof l === 'string' ? l : l.type || l.license || '',
+            )
             .filter(Boolean)
             .join(' OR ');
         else if (lic && typeof lic === 'object')
@@ -443,7 +486,7 @@ function createDefaultFetchLicense() {
               { headers: { Accept: 'application/vnd.github.v3+json' } },
             );
             if (ghRes.ok) {
-              const ghData = await ghRes.json();
+              const ghData: any = await ghRes.json();
               const ghLicense =
                 ghData.license?.spdx_id || ghData.license?.name || null;
               if (ghLicense && ghLicense !== 'NOASSERTION') {
@@ -473,14 +516,6 @@ function createDefaultFetchLicense() {
  *
  * Pure: no fs, no process.exit, no ::error, no summary. Dependencies are
  * injected via `fetchLicense`. Returns a result object for adapters to render.
- *
- * @param {object} opts
- * @param {string} opts.baseContent - yarn.lock content for base
- * @param {string} opts.headContent - yarn.lock content for head
- * @param {string[]} opts.allowedLicenses - SPDX ids (case-insensitive check inside)
- * @param {object[]} opts.overrides - entries from .allowed-licenses.json (filtered internally for _example and expiry)
- * @param {function} opts.fetchLicense - async (name, version) => licenseString | null, injected; defaults to npm registry with cache
- * @returns {Promise<{violations: Array<{name:string,version:string,license:string,resolution:string}>, checked:number, changed:number, closure:Array, warnings:Array}>}
  */
 async function checkLicenses({
   baseContent = '',
@@ -488,7 +523,24 @@ async function checkLicenses({
   allowedLicenses,
   overrides,
   fetchLicense,
-} = {}) {
+}: {
+  baseContent?: string;
+  headContent?: string;
+  allowedLicenses?: string[];
+  overrides?: any[];
+  fetchLicense?: (name: string, version: string) => Promise<string | null>;
+} = {}): Promise<{
+  violations: Array<{
+    name: string;
+    version: string;
+    license: string;
+    resolution: string;
+  }>;
+  checked: number;
+  changed: number;
+  closure: any[];
+  warnings: any[];
+}> {
   const allowed = allowedLicenses ?? DEFAULT_ALLOWED;
   const rawOverrides = overrides ?? [];
   // Filter _example and expired overrides internally; loadConfig already filters _example but we enforce here
@@ -502,14 +554,14 @@ async function checkLicenses({
   const checked = closureEntries.length;
   const changed = changedEntries.length;
   const closure = closureEntries;
-  const warnings = [];
+  const warnings: any[] = [];
 
   if (closureEntries.length === 0) {
     return { violations: [], checked, changed, closure, warnings };
   }
 
   const fetchFn = fetchLicense ?? createDefaultFetchLicense();
-  const violations = [];
+  const violations: any[] = [];
   const batchSize = 20;
 
   for (let i = 0; i < closureEntries.length; i += batchSize) {
@@ -519,10 +571,10 @@ async function checkLicenses({
         const norm = normalizeResolution(entry.resolution);
         if (norm.isWorkspace) return null;
         if (!norm.name || !norm.version) return null;
-        let license = null;
+        let license: string | null = null;
         try {
           license = await fetchFn(norm.name, norm.version);
-        } catch (e) {
+        } catch (e: any) {
           warnings.push({
             name: norm.name,
             version: norm.version,
@@ -561,38 +613,47 @@ async function checkLicenses({
 // Adapters (I/O at edges)
 // ---------------------------------------------------------------------------
 
-function loadConfig(configPath) {
+function loadConfig(configPath: string): {
+  allowedLicenses: string[];
+  overrides: any[];
+  cncfPolicyRev: string | null;
+} {
   let allowedLicenses = DEFAULT_ALLOWED;
-  let overrides = [];
-  let cncfPolicyRev = null;
+  let overrides: any[] = [];
+  let cncfPolicyRev: string | null = null;
   try {
     const raw = fs.readFileSync(configPath, 'utf8');
     const cfg = JSON.parse(raw);
     if (
-      Array.isArray(cfg.cncfAllowedLicenses) ||
-      Array.isArray(cfg.approvedLicenses)
+      Array.isArray((cfg as any).cncfAllowedLicenses) ||
+      Array.isArray((cfg as any).approvedLicenses)
     ) {
-      const cncf = Array.isArray(cfg.cncfAllowedLicenses)
-        ? cfg.cncfAllowedLicenses
+      const cncf = Array.isArray((cfg as any).cncfAllowedLicenses)
+        ? (cfg as any).cncfAllowedLicenses
         : [];
-      const approvedIds = Array.isArray(cfg.approvedLicenses)
-        ? cfg.approvedLicenses.map(l => l.id || l).filter(Boolean)
+      const approvedIds = Array.isArray((cfg as any).approvedLicenses)
+        ? (cfg as any).approvedLicenses
+            .map((l: any) => l.id || l)
+            .filter(Boolean)
         : [];
       const merged = [...cncf, ...approvedIds];
       if (merged.length) allowedLicenses = merged;
-    } else if (Array.isArray(cfg.allowedLicenses) && cfg.allowedLicenses.length)
-      allowedLicenses = cfg.allowedLicenses;
-    if (Array.isArray(cfg.overrides))
-      overrides = cfg.overrides.filter(o => !o._example);
-    cncfPolicyRev = cfg.cncfPolicyRev || null;
+    } else if (
+      Array.isArray((cfg as any).allowedLicenses) &&
+      (cfg as any).allowedLicenses.length
+    )
+      allowedLicenses = (cfg as any).allowedLicenses;
+    if (Array.isArray((cfg as any).overrides))
+      overrides = (cfg as any).overrides.filter((o: any) => !o._example);
+    cncfPolicyRev = (cfg as any).cncfPolicyRev || null;
   } catch {}
   return { allowedLicenses, overrides, cncfPolicyRev };
 }
 
-async function main() {
+async function main(): Promise<void> {
   const args = process.argv.slice(2);
   if (args.includes('--help') || args.includes('-h')) {
-    console.log(`Usage: node scripts/check-licenses.js [options]
+    console.log(`Usage: node scripts/check-licenses.ts [options]
 Options:
   --base-lock <path>   Path to base yarn.lock (default: /tmp/base-yarn.lock or empty)
   --head-lock <path>   Path to head yarn.lock (default: yarn.lock)
@@ -601,7 +662,7 @@ Options:
   --help               Show this help`);
     process.exit(0);
   }
-  let baseLockPath = null;
+  let baseLockPath: string | null = null;
   let headLockPath = 'yarn.lock';
   let configPath = '.allowed-licenses.json';
   for (let i = 0; i < args.length; i++) {
@@ -615,7 +676,7 @@ Options:
           encoding: 'utf8',
           maxBuffer: 50 * 1024 * 1024,
         });
-        fs.writeFileSync('/tmp/base-yarn.lock', content, 'utf8');
+        fs.writeFileSync('/tmp/base-yarn.lock', content as string, 'utf8');
         baseLockPath = '/tmp/base-yarn.lock';
       } catch {
         baseLockPath = null;
@@ -637,7 +698,7 @@ Options:
   } catch {}
   try {
     headContent = fs.readFileSync(headLockPath, 'utf8');
-  } catch (e) {
+  } catch (e: any) {
     console.error(
       `::error file=${headLockPath}::Failed to read head lockfile: ${e.message}`,
     );
@@ -694,13 +755,14 @@ Options:
   process.exit(1);
 }
 
-if (require.main === module) main();
+const isMain =
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+if (isMain) {
+  main();
+}
 
-// Primary export is checkLicenses (single external interface).
-// Additional exports are for backward compatibility with existing tests;
-// consider them an internal seam — prefer testing via checkLicenses.
-module.exports = {
-  checkLicenses,
+export {
   parseYarnLock,
   diffEntries,
   isAllowedLicense,
@@ -708,7 +770,6 @@ module.exports = {
   normalizeResolution,
   collectTransitive,
   DEFAULT_ALLOWED,
-  // internal adapters exposed for testing/compat but not part of stable API
+  checkLicenses,
   loadConfig,
-  matchesOverride,
 };

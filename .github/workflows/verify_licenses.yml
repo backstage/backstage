@@ -1,6 +1,6 @@
 # Complements .github/workflows/verify_fossa.yml (FOSSA push + PR analysis).
 # This workflow provides fast, deterministic PR gating on yarn.lock dependency
-# license changes using scripts/check-licenses.js and .allowed-licenses.json.
+# license changes using scripts/check-licenses.ts and .allowed-licenses.json.
 # Runs on pull_request (no secrets needed) to avoid the default
 # pull_request_target block (evaluate now, enforcement Dec 2, 2026).
 # See PR description for why not Snyk/Mend/FOSSA/ORT/dependency-review-action.
@@ -12,7 +12,7 @@ on:
     paths:
       - 'yarn.lock'
       - '.allowed-licenses.json'
-      - 'scripts/check-licenses.js'
+      - 'scripts/check-licenses.ts'
       - '.github/workflows/verify_licenses.yml'
 
 permissions:
@@ -51,4 +51,4 @@ jobs:
           node-version: 26.x
 
       - name: Verify licenses
-        run: node scripts/check-licenses.js --base-lock /tmp/base-yarn.lock --head-lock yarn.lock --config .allowed-licenses.json
+        run: node scripts/check-licenses.ts --base-lock /tmp/base-yarn.lock --head-lock yarn.lock --config .allowed-licenses.json
