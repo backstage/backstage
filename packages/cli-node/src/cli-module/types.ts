@@ -210,9 +210,13 @@ export interface CliRunTargetFlag {
  * variable assignments in the script are passed on to the package command.
  *
  * Several registrations of the same package command, such as toggled
- * variants from different modules, share one target. Their settings are
- * merged, and it is an error if two of them set the same option to
- * different values.
+ * variants from different modules, share one target, and each keeps its own
+ * settings. The target accepts the flags of all variants, and for each
+ * package only the settings and flags of the variant that is enabled for it
+ * are used, selected with `if` like the package command itself. Flags that
+ * the variant of a package does not declare are not passed to it. The
+ * description comes from the variant without `if`, or else the first one.
+ * It is an error if two variants declare the same flag with different types.
  *
  * @public
  */

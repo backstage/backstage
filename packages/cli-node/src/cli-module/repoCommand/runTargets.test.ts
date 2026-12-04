@@ -29,41 +29,73 @@ const options = {
 };
 
 describe('mergeRunTargets', () => {
-  it('merges registrations of a target and rejects conflicts', () => {
-    const workerArgs = (n: number) => [`--maxWorkers=${n}`];
+  it('keeps the settings of each variant and merges their flags', () => {
+    const toggled = () => true;
     const merged = mergeRunTargets([
-      { name: 'test', options, moduleName: '@a/one' },
+      {
+        name: 'test',
+        moduleName: '@a/oxlint',
+        if: toggled,
+        options: {
+          ...options,
+          description: 'Toggled description',
+          flags: { fix: { type: Boolean }, max: { type: Number } },
+        },
+      },
       { name: 'lint', options, moduleName: '@a/two' },
       {
         name: 'test',
+        moduleName: '@a/eslint',
         options: {
           ...options,
-          description: 'Another description',
-          packageArgs: undefined,
-          workerArgs,
+          flags: { fix: { type: Boolean }, tag: { type: [String] } },
           workerFlags: ['-i'],
         },
-        moduleName: '@a/two',
       },
     ]);
     expect(Array.from(merged.keys())).toEqual(['test', 'lint']);
-    expect(merged.get('test')).toEqual({
-      name: 'test',
-      moduleName: '@a/one',
-      options: { ...options, workerArgs, workerFlags: ['-i'] },
-    });
+    const target = merged.get('test')!;
+    // The variant without a condition describes the target
+    expect(target.description).toBe('Run tests');
+    expect(Object.keys(target.flags)).toEqual(['fix', 'max', 'tag']);
+    expect(target.variants.map(v => [v.moduleName, v.if])).toEqual([
+      ['@a/oxlint', toggled],
+      ['@a/eslint', undefined],
+    ]);
+    expect(target.variants[1].options.workerFlags).toEqual(['-i']);
+    expect(target.variants[0].options.workerFlags).toBeUndefined();
 
-    expect(() =>
+    // Without a default variant the first one describes the target
+    expect(
       mergeRunTargets([
-        { name: 'test', options, moduleName: '@a/one' },
+        { name: 'test', options, moduleName: '@a/one', if: toggled },
         {
           name: 'test',
-          options: { ...options, packageArgs: ['--other'] },
+          options: { ...options, description: 'Second' },
           moduleName: '@a/two',
+          if: toggled,
+        },
+      ]).get('test')!.description,
+    ).toBe('Run tests');
+  });
+
+  it('rejects flags with different types and different package commands', () => {
+    expect(() =>
+      mergeRunTargets([
+        {
+          name: 'test',
+          options: { ...options, flags: { mode: { type: String } } },
+          moduleName: '@a/one',
+        },
+        {
+          name: 'test',
+          options: { ...options, flags: { mode: { type: Number } } },
+          moduleName: '@a/two',
+          if: () => true,
         },
       ]),
     ).toThrow(
-      'Conflicting "packageArgs" for run target "test" registered by "@a/one" and "@a/two"',
+      'Run target "test" declares the flag "mode" with different types in "@a/one" and "@a/two"',
     );
     expect(() =>
       mergeRunTargets([
@@ -74,7 +106,7 @@ describe('mergeRunTargets', () => {
           moduleName: '@a/two',
         },
       ]),
-    ).toThrow('Conflicting "packageCommand"');
+    ).toThrow('registered for different package commands');
   });
 });
 
@@ -103,13 +135,10 @@ describe('createRunCommand', () => {
     expect(runRepoCommandMock).not.toHaveBeenCalled();
 
     await execute({ args: ['test', '--since', 'main'], info });
-    expect(runRepoCommandMock).toHaveBeenCalledWith(
-      { ...options, name: 'test' },
-      {
-        args: ['--since', 'main'],
-        info: { usage: 'cli repo run test', name: 'repo run test' },
-      },
-    );
+    expect(runRepoCommandMock).toHaveBeenCalledWith(targets.get('test'), {
+      args: ['--since', 'main'],
+      info: { usage: 'cli repo run test', name: 'repo run test' },
+    });
 
     await expect(execute({ args: ['nope'], info })).rejects.toThrow(
       'Unknown run target "nope", available targets are: test',

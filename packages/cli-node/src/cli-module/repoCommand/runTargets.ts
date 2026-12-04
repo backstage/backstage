@@ -17,58 +17,72 @@
 import { isDeepStrictEqual } from 'node:util';
 import { InputError } from '@backstage/errors';
 import type { CliCommand } from '../types';
-import type { RegisteredRunTarget } from './types';
-
-const MERGED_SETTINGS = [
-  'packageCommand',
-  'packageArgs',
-  'flags',
-  'workerArgs',
-  'workerFlags',
-] as const;
+import type { MergedRunTarget, RegisteredRunTarget } from './types';
 
 /**
- * Merges the run targets of all modules. Registrations of the same target,
- * such as toggled variants of a package command, are merged into one, and
- * it is an error if two of them set the same option to different values.
- * The description of the first registration is used.
+ * Merges the registrations of the run targets of all modules. Registrations
+ * of the same target, such as toggled variants of a package command, keep
+ * their own settings, and the target accepts the flags of all of them. It is
+ * an error if the registrations run different package commands, or if a flag
+ * has a different type in two of them. The description comes from the
+ * variant without an `if` condition, or else the first one.
  *
  * @internal
  */
 export function mergeRunTargets(
   targets: ReadonlyArray<RegisteredRunTarget>,
-): Map<string, RegisteredRunTarget> {
-  const merged = new Map<string, RegisteredRunTarget>();
+): Map<string, MergedRunTarget> {
+  const merged = new Map<string, MergedRunTarget>();
+  const flagOwners = new Map<string, string>();
   for (const target of targets) {
-    const existing = merged.get(target.name);
-    if (!existing) {
-      merged.set(target.name, target);
-      continue;
+    const { name, options, moduleName } = target;
+    let entry = merged.get(name);
+    if (!entry) {
+      entry = {
+        name,
+        description: options.description,
+        packageCommand: options.packageCommand,
+        flags: {},
+        variants: [],
+      };
+      merged.set(name, entry);
+    } else if (
+      !isDeepStrictEqual(entry.packageCommand, options.packageCommand)
+    ) {
+      throw new InputError(
+        `Run target "${name}" is registered for different package commands: "${entry.packageCommand.join(
+          ' ',
+        )}" and "${options.packageCommand.join(' ')}" by "${moduleName}"`,
+      );
     }
-    for (const setting of MERGED_SETTINGS) {
-      const a = existing.options[setting];
-      const b = target.options[setting];
-      if (a !== undefined && b !== undefined && !isDeepStrictEqual(a, b)) {
+    for (const [flag, definition] of Object.entries(options.flags ?? {})) {
+      const existing = entry.flags[flag];
+      if (existing && !isDeepStrictEqual(existing.type, definition.type)) {
         throw new InputError(
-          `Conflicting "${setting}" for run target "${target.name}" registered by "${existing.moduleName}" and "${target.moduleName}"`,
+          `Run target "${name}" declares the flag "${flag}" with different types in "${flagOwners.get(
+            `${name}:${flag}`,
+          )}" and "${moduleName}"`,
         );
       }
+      if (!existing) {
+        entry.flags[flag] = definition;
+        flagOwners.set(`${name}:${flag}`, moduleName);
+      }
     }
-    merged.set(target.name, {
-      ...existing,
-      options: { ...target.options, ...existing.options },
-    });
+    // The variant without a condition is the default and describes the target
+    if (!target.if && entry.variants.every(variant => variant.if)) {
+      entry.description = options.description;
+    }
+    entry.variants.push({ moduleName, if: target.if, options });
   }
   return merged;
 }
 
-function formatTargets(targets: Map<string, RegisteredRunTarget>): string[] {
+function formatTargets(targets: Map<string, MergedRunTarget>): string[] {
   const width = Math.max(...Array.from(targets.keys(), name => name.length));
   return Array.from(targets.values())
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map(
-      ({ name, options }) => `  ${name.padEnd(width)}  ${options.description}`,
-    );
+    .map(({ name, description }) => `  ${name.padEnd(width)}  ${description}`);
 }
 
 /**
@@ -77,7 +91,7 @@ function formatTargets(targets: Map<string, RegisteredRunTarget>): string[] {
  * @internal
  */
 export function createRunCommand(
-  targets: Map<string, RegisteredRunTarget>,
+  targets: Map<string, MergedRunTarget>,
 ): CliCommand {
   return {
     path: ['repo', 'run'],
@@ -118,16 +132,13 @@ export function createRunCommand(
         typeof mod.runRepoCommand === 'function'
           ? mod
           : (mod as unknown as { default: typeof mod }).default;
-      await runRepoCommand(
-        { ...target.options, name },
-        {
-          args,
-          info: {
-            usage: `${context.info.usage} ${name}`,
-            name: `${context.info.name} ${name}`,
-          },
+      await runRepoCommand(target, {
+        args,
+        info: {
+          usage: `${context.info.usage} ${name}`,
+          name: `${context.info.name} ${name}`,
         },
-      );
+      });
     },
   };
 }

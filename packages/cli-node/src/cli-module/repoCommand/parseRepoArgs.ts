@@ -139,7 +139,13 @@ export function validateTargetFlags(
   }
 }
 
-function formatForwardArgs(
+/**
+ * Formats the values of the given flags to forward to a package command.
+ * Flags without a value are left out.
+ *
+ * @internal
+ */
+export function formatForwardArgs(
   flags: Record<string, { type: unknown }>,
   values: Record<string, unknown>,
 ): string[] {
@@ -242,10 +248,7 @@ export function parseRepoArgs(
   return {
     since: flags.since || undefined,
     packages: [...flags.package, ...selectors],
-    forwardArgs: formatForwardArgs(
-      targetFlags ?? {},
-      flags as unknown as Record<string, unknown>,
-    ),
+    flagValues: flags as unknown as Record<string, unknown>,
     includeDependents: flags.includeDependents,
     watch: flags.watch,
     concurrency: flags.concurrency,

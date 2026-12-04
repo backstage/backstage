@@ -22,6 +22,8 @@ import { Lockfile, PackageGraph } from '../../monorepo';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
 import { runRepoCommand } from './runRepoCommand';
+import type { RunRepoOptions } from './runRepoCommand';
+import type { CliRepoRunOptions } from '../types';
 import { RunInterrupt } from './interrupt';
 
 jest.mock('@backstage/cli-common', () => ({
@@ -32,6 +34,16 @@ jest.mock('./packageHash', () => ({ createPackageHasher: jest.fn() }));
 jest.mock('chokidar', () => ({ watch: jest.fn() }));
 
 const runMock = run as jest.Mock;
+
+function target(settings: CliRepoRunOptions = {}): RunRepoOptions {
+  return {
+    name: 'test',
+    description: 'd',
+    packageCommand: ['package', 'test'],
+    flags: settings.flags ?? {},
+    variants: [{ moduleName: '@a/one', options: settings }],
+  };
+}
 
 function pkg(name: string) {
   return {
@@ -45,12 +57,8 @@ function pkg(name: string) {
 }
 
 describe('runRepoCommand', () => {
-  const options = {
-    name: 'test',
-    description: 'd',
-    packageCommand: ['package', 'test'],
-    packageArgs: ['--no-watch'],
-  };
+  const noWatch = { packageArgs: ['--no-watch'] };
+  const options = target(noWatch);
   const context = {
     args: [],
     info: { usage: 'backstage-cli repo run test', name: 'repo run' },
@@ -225,15 +233,15 @@ describe('runRepoCommand', () => {
     runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
 
     await runRepoCommand(
-      {
-        ...options,
+      target({
+        ...noWatch,
         flags: {
           mode: { type: String },
           maxWarnings: { type: Number },
           fix: { type: Boolean },
           tag: { type: [String] },
         },
-      },
+      }),
       {
         ...context,
         args: [
@@ -270,17 +278,112 @@ describe('runRepoCommand', () => {
     ]);
   });
 
+  it('uses the settings of the enabled variant of each package', async () => {
+    jest
+      .spyOn(PackageGraph, 'listTargetPackages')
+      .mockResolvedValue([pkg('a'), pkg('b')]);
+    jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
+    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+    const mixed: RunRepoOptions = {
+      name: 'test',
+      description: 'd',
+      packageCommand: ['package', 'test'],
+      flags: {
+        fix: { type: Boolean },
+        maxWarnings: { type: Number },
+        tag: { type: [String] },
+      },
+      variants: [
+        {
+          moduleName: '@a/oxlint',
+          if: ({ packageJson }) => packageJson.name === 'a',
+          options: {
+            packageArgs: ['--oxlint'],
+            flags: { fix: { type: Boolean }, maxWarnings: { type: Number } },
+            workerArgs: workers => [`--threads=${workers}`],
+          },
+        },
+        {
+          moduleName: '@a/eslint',
+          options: {
+            packageArgs: ['--eslint'],
+            flags: { fix: { type: Boolean }, tag: { type: [String] } },
+          },
+        },
+      ],
+    };
+
+    await runRepoCommand(
+      mixed,
+      {
+        ...context,
+        args: [
+          '--fix',
+          '--max-warnings',
+          '3',
+          '--tag',
+          'x',
+          '--concurrency',
+          '2',
+        ],
+      },
+      new RunInterrupt(jest.fn()),
+    );
+
+    const byDir = Object.fromEntries(
+      runMock.mock.calls.map(c => [c[1].cwd, c[0].slice(2)]),
+    );
+    // Flags that a variant does not declare are dropped for its packages
+    expect(byDir['/repo/a']).toEqual([
+      'package',
+      'test',
+      '--oxlint',
+      '--fix',
+      '--max-warnings',
+      '3',
+      '--threads=4',
+    ]);
+    expect(byDir['/repo/b']).toEqual([
+      'package',
+      'test',
+      '--eslint',
+      '--fix',
+      '--tag',
+      'x',
+    ]);
+
+    // A package where several variants are enabled is an error
+    runMock.mockClear();
+    const both: RunRepoOptions = {
+      ...mixed,
+      variants: mixed.variants.map(variant => ({
+        ...variant,
+        if: () => true,
+      })),
+    };
+    await expect(
+      runRepoCommand(both, context, new RunInterrupt(jest.fn())),
+    ).rejects.toThrow(ExitCodeError);
+    expect(runMock).not.toHaveBeenCalled();
+    expect(
+      jest
+        .mocked(process.stdout.write)
+        .mock.calls.map(c => String(c[0]))
+        .join(''),
+    ).toContain('enabled by multiple modules');
+  });
+
   it('splits the CPU budget between packages and lets explicit flags win', async () => {
     jest
       .spyOn(PackageGraph, 'listTargetPackages')
       .mockResolvedValue(['a', 'b', 'c', 'd'].map(pkg));
     jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
     runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
-    const withWorkers = {
-      ...options,
+    const withWorkers = target({
+      ...noWatch,
       flags: { maxWorkers: { type: Number } },
       workerArgs: (workers: number) => [`--maxWorkers=${workers}`],
-    };
+    });
     const runArgs = () => runMock.mock.calls.map(c => c[0].slice(2));
 
     await runRepoCommand(
@@ -375,7 +478,12 @@ describe('runRepoCommand', () => {
       })),
     );
     await runRepoCommand(
-      { ...withWorkers, workerFlags: ['-i', '--runInBand', '-w'] },
+      target({
+        ...noWatch,
+        flags: { maxWorkers: { type: Number } },
+        workerArgs: (workers: number) => [`--maxWorkers=${workers}`],
+        workerFlags: ['-i', '--runInBand', '-w'],
+      }),
       { ...context, args: ['--concurrency', '1'] },
       new RunInterrupt(jest.fn()),
     );
@@ -487,7 +595,7 @@ describe('runRepoCommand', () => {
       const ran = async (mode: string) => {
         runMock.mockClear();
         await runRepoCommand(
-          { ...options, flags: { mode: { type: String } } },
+          target({ ...noWatch, flags: { mode: { type: String } } }),
           {
             ...context,
             args: [

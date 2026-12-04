@@ -105,6 +105,7 @@ export const OpaqueCliModule = OpaqueType.create<{
           description: string;
           packageCommand: string[];
         };
+        if?: (context: CliPackageContext) => boolean | Promise<boolean>;
       }>
     >;
   };

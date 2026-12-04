@@ -79,7 +79,11 @@ export function createCliModule(options: {
   const addCommand = (command: CliCommand) => {
     commands.push(OpaqueCliCommand.createInstance('v1', { command }));
   };
-  const runTargets: Array<{ name: string; options: RunTargetOptions }> = [];
+  const runTargets: Array<{
+    name: string;
+    options: RunTargetOptions;
+    if?: CliPackageCommand['if'];
+  }> = [];
   const addPackageCommand = ({
     path,
     if: condition,
@@ -102,6 +106,7 @@ export function createCliModule(options: {
           description: repoRun.description ?? rest.description,
           packageCommand: ['package', ...path],
         },
+        if: condition,
       });
     }
   };

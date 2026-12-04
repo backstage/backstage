@@ -15,7 +15,11 @@
  */
 
 import type { BackstagePackage } from '../../monorepo';
-import type { CliRepoRunOptions } from '../types';
+import type {
+  CliPackageContext,
+  CliRepoRunOptions,
+  CliRunTargetFlag,
+} from '../types';
 
 /** @internal */
 export type RunTargetOptions = CliRepoRunOptions & {
@@ -36,8 +40,8 @@ export interface RepoCommandFlags {
   verbose: boolean;
   successCache: boolean;
   successCacheDir?: string;
-  /** Values of the flags the target declared, formatted to forward to the package command */
-  forwardArgs: string[];
+  /** Parsed values of all flags that the target declares, before they are matched to variants */
+  flagValues: Record<string, unknown>;
 }
 
 /** @internal */
@@ -53,6 +57,32 @@ export interface SelectedPackage {
 export interface RegisteredRunTarget {
   name: string;
   options: RunTargetOptions;
+  /** The `if` condition of the package command that registered the target */
+  if?: (context: CliPackageContext) => boolean | Promise<boolean>;
   /** The name of the package that registered the target */
   moduleName: string;
+}
+
+/** @internal */
+export interface RunTargetVariant {
+  moduleName: string;
+  if?: (context: CliPackageContext) => boolean | Promise<boolean>;
+  options: CliRepoRunOptions;
+}
+
+/**
+ * A run target with all the registrations of the same package command, each
+ * with its own settings. The variant that applies to a package is selected
+ * with the `if` conditions, like the package command itself.
+ *
+ * @internal
+ */
+export interface MergedRunTarget {
+  name: string;
+  description: string;
+  /** The package command to run, for example `['package', 'test']` */
+  packageCommand: string[];
+  /** The flags of all variants, which are all accepted on the command line */
+  flags: Record<string, CliRunTargetFlag>;
+  variants: RunTargetVariant[];
 }

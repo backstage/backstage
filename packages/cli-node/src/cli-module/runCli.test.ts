@@ -747,7 +747,7 @@ describe('runCli', () => {
     await runCli({
       modules: [
         module('@example/one', { packageArgs: ['--x'] }),
-        module('@example/two', { workerFlags: ['-i'] }),
+        module('@example/two', { packageArgs: ['--y'], workerFlags: ['-i'] }),
       ],
       name: 'example-cli',
     });
@@ -756,13 +756,13 @@ describe('runCli', () => {
     await expect(
       runCli({
         modules: [
-          module('@example/one', { packageArgs: ['--x'] }),
-          module('@example/two', { packageArgs: ['--y'] }),
+          module('@example/one', { flags: { mode: { type: String } } }),
+          module('@example/two', { flags: { mode: { type: Number } } }),
         ],
         name: 'example-cli',
       }),
     ).rejects.toThrow(
-      'Conflicting "packageArgs" for run target "test" registered by "@example/one" and "@example/two"',
+      'Run target "test" declares the flag "mode" with different types in "@example/one" and "@example/two"',
     );
 
     writes.length = 0;

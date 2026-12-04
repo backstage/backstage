@@ -242,9 +242,14 @@ are passed on to the package command. Arguments in `packageArgs` are always
 appended.
 
 Several registrations of the same command path, such as toggled variants from
-different modules, share one target and their `repoRun` settings are merged.
-The CLI fails with an error that names both modules if two of them set the
-same option, other than the description, to different values.
+different modules, share one target, and each variant keeps its own `repoRun`
+settings. The target accepts the flags of all variants. For each package, the
+variant that is enabled for it is selected with `if`, in the same way as for
+the package command, and only that variant's flags, `packageArgs`,
+`workerArgs` and `workerFlags` are used. A flag that the variant does not
+declare is not passed to the package command, and is not an error. The
+description comes from the variant without `if`, or else the first variant.
+The CLI fails if two variants declare the same flag with different types.
 
 A target can declare its own flags, which are accepted by `repo run <name>`
 and forwarded to the package command, after `packageArgs`:

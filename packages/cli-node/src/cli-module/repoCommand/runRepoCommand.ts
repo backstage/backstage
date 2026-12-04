@@ -29,8 +29,13 @@ import type { CliCommandContext } from '../types';
 import { RunInterrupt } from './interrupt';
 import { createReporter } from './reporter';
 import type { PackageStatus } from './reporter';
-import type { RunTargetOptions, SelectedPackage } from './types';
-import { parseRepoArgs } from './parseRepoArgs';
+import type {
+  MergedRunTarget,
+  RunTargetVariant,
+  SelectedPackage,
+} from './types';
+import type { CliRepoRunOptions } from '../types';
+import { formatForwardArgs, parseRepoArgs } from './parseRepoArgs';
 import {
   filterByChanged,
   matchPackages,
@@ -191,8 +196,8 @@ function createWatchSession(options: {
 interface RunSettings {
   concurrency: number;
   verbose: boolean;
-  /** Values of the flags the target declared, to forward to the package command */
-  forwardArgs: string[];
+  /** Parsed values of the flags that the target declares */
+  flagValues: Record<string, unknown>;
   /** The number of workers that each package command may use */
   workers: number;
   successCache?: {
@@ -210,35 +215,71 @@ function normalizeFlag(flag: string) {
 }
 
 /**
+ * Selects the variant of a target for a package, in the same way as for the
+ * package command itself. One enabled variant is used, more than one is an
+ * error, and none falls back to the variant without an `if` condition.
+ */
+async function resolveVariant(
+  target: MergedRunTarget,
+  pkg: SelectedPackage['pkg'],
+): Promise<CliRepoRunOptions> {
+  const toggled = target.variants.filter(variant => variant.if);
+  if (toggled.length === 0) {
+    return target.variants[0].options;
+  }
+  const context = { dir: pkg.dir, packageJson: pkg.packageJson };
+  const enabled = new Array<RunTargetVariant>();
+  for (const variant of toggled) {
+    if (await variant.if!(context)) {
+      enabled.push(variant);
+    }
+  }
+  if (enabled.length > 1) {
+    throw new InputError(
+      `Run target "${
+        target.name
+      }" is enabled by multiple modules for package "${
+        pkg.packageJson.name
+      }": ${enabled
+        .map(variant => `"${variant.moduleName}"`)
+        .join(', ')}. Only one module may enable it per package.`,
+    );
+  }
+  const selected = enabled[0] ?? target.variants.find(variant => !variant.if);
+  return selected?.options ?? {};
+}
+
+/**
  * The arguments that give a package its share of the CPU budget, unless the
- * package script or a declared flag already sets the same flag, or one of
- * the target's `workerFlags`.
+ * package script or a forwarded flag already sets the same flag, or one of
+ * the variant's `workerFlags`.
  */
 function workerArgs(
-  options: RunTargetOptions,
+  variant: CliRepoRunOptions,
   item: SelectedPackage,
+  forwardArgs: string[],
   settings: RunSettings,
 ): string[] {
-  const args = options.workerArgs?.(settings.workers) ?? [];
+  const args = variant.workerArgs?.(settings.workers) ?? [];
   if (args.length === 0) {
     return [];
   }
-  const flags = [args[0].split('=')[0], ...(options.workerFlags ?? [])].map(
+  const flags = [args[0].split('=')[0], ...(variant.workerFlags ?? [])].map(
     normalizeFlag,
   );
-  const alreadySet = [...item.scriptArgs, ...settings.forwardArgs].some(arg =>
+  const alreadySet = [...item.scriptArgs, ...forwardArgs].some(arg =>
     flags.includes(normalizeFlag(arg.split('=')[0])),
   );
   return alreadySet ? [] : args;
 }
 
-function getScriptName(options: RunTargetOptions) {
-  return options.packageCommand[options.packageCommand.length - 1];
+function getScriptName(target: MergedRunTarget) {
+  return target.packageCommand[target.packageCommand.length - 1];
 }
 
 async function runPackages(
   selected: SelectedPackage[],
-  options: RunTargetOptions,
+  options: MergedRunTarget,
   settings: RunSettings,
   interrupt: RunInterrupt,
 ): Promise<string[]> {
@@ -278,9 +319,15 @@ async function runPackages(
     try {
       // A failure to hash only fails this package, so that the run can wind
       // down normally and other packages are not left running unattended
+      // Only the flags declared by the variant of this package are forwarded
+      const variant = await resolveVariant(options, item.pkg);
+      const forwardArgs = formatForwardArgs(
+        variant.flags ?? {},
+        settings.flagValues,
+      );
       hash = await hashPackage?.(item, [
-        ...(options.packageArgs ?? []),
-        ...settings.forwardArgs,
+        ...(variant.packageArgs ?? []),
+        ...forwardArgs,
       ]);
       if (hash && cacheEntries?.has(hash)) {
         reporter.onSkipped(name);
@@ -294,9 +341,9 @@ async function runPackages(
           process.argv[1],
           ...options.packageCommand,
           ...item.scriptArgs,
-          ...(options.packageArgs ?? []),
-          ...settings.forwardArgs,
-          ...workerArgs(options, item, settings),
+          ...(variant.packageArgs ?? []),
+          ...forwardArgs,
+          ...workerArgs(variant, item, forwardArgs, settings),
         ],
         {
           cwd: item.pkg.dir,
@@ -386,10 +433,7 @@ function reportFailures(failed: string[]) {
 }
 
 /** @internal */
-export interface RunRepoOptions extends RunTargetOptions {
-  /** The name of the run target, used in cache keys */
-  name: string;
-}
+export type RunRepoOptions = MergedRunTarget;
 
 /** @internal */
 export async function runRepoCommand(
@@ -485,7 +529,7 @@ async function runRepoCommandInternal(
     concurrency: flags.concurrency,
     workers: Math.max(1, Math.floor(os.cpus().length / effectiveConcurrency)),
     verbose: flags.verbose,
-    forwardArgs: flags.forwardArgs,
+    flagValues: flags.flagValues,
     successCache: flags.successCache
       ? {
           cache: SuccessCache.create({

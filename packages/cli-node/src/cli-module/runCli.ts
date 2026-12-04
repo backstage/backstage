@@ -424,16 +424,9 @@ export async function runCli(options: {
       graph.add(commandToAdd, module);
     }
     const internal = OpaqueCliModule.toInternal(module);
-    for (const {
-      name: targetName,
-      options: targetOptions,
-    } of (await internal.runTargets) ?? []) {
+    for (const target of (await internal.runTargets) ?? []) {
       runTargetModule ??= module;
-      runTargets.push({
-        name: targetName,
-        options: targetOptions,
-        moduleName: internal.packageName,
-      });
+      runTargets.push({ ...target, moduleName: internal.packageName });
     }
   }
 
