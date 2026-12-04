@@ -107,7 +107,11 @@ backend:
 Only enable this option if your discovery service returns a single, stable
 external base URL for each plugin. You also need to enable
 `auth.experimentalUserIdentityProofIssuer` in the auth backend first, since
-limited user tokens without an issuer are rejected.
+limited user tokens without an issuer are rejected. User tokens issued before
+that option was enabled can only produce limited user tokens without an issuer,
+so wait for them to expire, which takes an hour by default, before enabling
+strict issuer validation. Otherwise, requests that backends make on behalf of
+those users fail until the users sign in again or their tokens are refreshed.
 
 ### Static Keys for Plugin-to-Plugin Auth
 
