@@ -19,7 +19,8 @@
 
 import * as CFWorkerJsonSchema from '@cfworker/json-schema';
 import type { Schema } from '@cfworker/json-schema';
-import { Validator } from '@cfworker/json-schema';
+import { initialBaseURI, Validator } from '@cfworker/json-schema';
+import { ROOT_SCHEMA_PREFIX } from '@rjsf/utils';
 
 import type {
   CFWorkerFormatChecker,
@@ -159,17 +160,45 @@ function removeSchemaIds(target: Schema, source: Schema | boolean): boolean {
   return true;
 }
 
+/** Makes the root schema, which is registered under `ROOT_SCHEMA_PREFIX`,
+ * also resolvable by its own `$id`, along with every subschema beneath it.
+ *
+ * @param validator - The validator whose schema lookup to extend
+ * @param rootSchemaId - The root schema's own `$id`
+ */
+function aliasRootSchema(validator: Validator, rootSchemaId: string) {
+  const lookup = (validator as unknown as { lookup: Record<string, Schema> })
+    .lookup;
+  const alias = new URL(ROOT_SCHEMA_PREFIX, initialBaseURI).href;
+  let target: string;
+  try {
+    const url = new URL(rootSchemaId, initialBaseURI);
+    url.hash = '';
+    target = url.href;
+  } catch {
+    return;
+  }
+  for (const [uri, subschema] of Object.entries(lookup)) {
+    if (uri === alias || uri.startsWith(`${alias}#`)) {
+      const aliased = target + uri.slice(alias.length);
+      lookup[aliased] ??= subschema;
+    }
+  }
+}
+
 /** Builds a schema-bound `@cfworker/json-schema` validator.
  *
  * @param schema - The schema the validator will use
  * @param [options={}] - The options used to configure formats, schemas, draft behavior, and engine extension
  * @param [rootSchema] - The root schema to register for cross-schema `$ref` resolution
+ * @param [rootSchemaId] - The root schema's own `$id`, which it is also registered under
  * @returns - The configured schema-bound validator
  */
 export default function createCfworkerInstance(
   schema: Schema | boolean,
   options: CustomValidatorOptionsType = {},
   rootSchema?: Schema,
+  rootSchemaId?: string,
 ): Validator {
   const {
     additionalMetaSchemas,
@@ -196,6 +225,9 @@ export default function createCfworkerInstance(
     if (removeSchemaIds(root, schema)) {
       validator.addSchema(root, root.$id);
     }
+  }
+  if (rootSchemaId) {
+    aliasRootSchema(validator, rootSchemaId);
   }
   if (typeof extenderFn === 'function') {
     validator = extenderFn(validator);

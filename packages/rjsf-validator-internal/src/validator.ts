@@ -127,6 +127,9 @@ export default class CFWorkerValidator<
    */
   private hasRegisteredRootSchema = false;
 
+  /** The root schema's own `$id`, when it declares one. */
+  private rootSchemaId?: string;
+
   /** Constructs a `CFWorkerValidator` instance using the provided options.
    *
    * @param [options={}] - The options used to configure the cfworker validator
@@ -151,6 +154,7 @@ export default class CFWorkerValidator<
     this.cachedRootSchema = undefined;
     this.lastSeenRootSchema = undefined;
     this.hasRegisteredRootSchema = false;
+    this.rootSchemaId = undefined;
   }
 
   /** Returns a cached schema-bound validator or builds and caches a new one.
@@ -178,6 +182,7 @@ export default class CFWorkerValidator<
       schema as Schema,
       this.options,
       rootSchema as Schema | undefined,
+      this.rootSchemaId,
     );
     this.validators.set(id, { validator, schema, rootSchema });
     return validator;
@@ -262,13 +267,18 @@ export default class CFWorkerValidator<
         ? (rootSchema as object)
         : { ...(rootSchema as object), [ID_KEY]: rootSchemaId };
 
+    const ownId = rootSchema[ID_KEY];
+    const ownRootSchemaId =
+      typeof ownId === 'string' && ownId !== rootSchemaId ? ownId : undefined;
     if (
       this.cachedRootSchema &&
-      !deepEquals(this.cachedRootSchema, rootWithId)
+      (!deepEquals(this.cachedRootSchema, rootWithId) ||
+        this.rootSchemaId !== ownRootSchemaId)
     ) {
       this.validators.clear();
     }
     this.cachedRootSchema = rootWithId;
+    this.rootSchemaId = ownRootSchemaId;
     this.getOrBuild(rootSchemaId, rootWithId);
     this.lastSeenRootSchema = rootSchema;
     this.hasRegisteredRootSchema = true;

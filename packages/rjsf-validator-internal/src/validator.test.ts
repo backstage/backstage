@@ -409,4 +409,54 @@ describe('validator', () => {
     expect(nested.property).toBe('.person.name');
     expect(nested.message).toContain("'Full name'");
   });
+
+  it('finds custom messages for item schemas and embedded resources, and resolves the root by its ID', () => {
+    const custom = customizeValidator({ errorMessage: true });
+    const messages = (formData: unknown, formSchema: RJSFSchema) =>
+      custom
+        .validateFormData(formData, formSchema)
+        .errors.map(e => `${e.property}: ${e.message}`);
+
+    expect(
+      messages({ list: ['x'] }, {
+        type: 'object',
+        properties: {
+          list: {
+            type: 'array',
+            items: false,
+            errorMessage: 'No entries allowed',
+          },
+        },
+      } as RJSFSchema),
+    ).toEqual(['.list: No entries allowed']);
+
+    expect(
+      messages({ a: { n: 5 } }, {
+        type: 'object',
+        properties: { a: { $ref: 'https://example.test/inner' } },
+        definitions: {
+          name: { type: 'string', errorMessage: 'outer' },
+          inner: {
+            $id: 'https://example.test/inner',
+            type: 'object',
+            properties: { n: { $ref: '#/definitions/name' } },
+            definitions: {
+              name: { type: 'string', errorMessage: 'inner' },
+            },
+          },
+        },
+      } as RJSFSchema),
+    ).toEqual(['.a.n: inner']);
+
+    const root = {
+      $id: 'https://example.test/form',
+      definitions: { id: { type: 'string' } },
+    } as RJSFSchema;
+    const ref = { $ref: 'https://example.test/form#/definitions/id' };
+    expect(validator.isValid(ref, 'abc', root)).toBe(true);
+    expect(validator.isValid(ref, 5, root)).toBe(false);
+    expect(validator.isValid({ $ref: '#/definitions/id' }, 'abc', root)).toBe(
+      true,
+    );
+  });
 });
