@@ -116,11 +116,13 @@ created TODOs. TODOs found by the source sync in
 [Git-tracked TODOs](../backend/004-reading-from-source.md) already store the
 Component they were found in as `entity_ref`, so the migration copies that value
 into the new column. Any other existing TODO was created by hand and has no
-Component yet, so it gets your test Component as a default. Replace
-`component:default/petstore` with the entity reference you are using:
+Component yet, so it gets a placeholder reference that matches no real entity.
+Those rows never show up on a Component page, and no ownership-based policy can
+grant access to them through a Component. Assign them to a real Component later
+if you want them to appear:
 
 ```js title="plugins/todo-backend/migrations/<timestamp>_add_for_entity_ref.js"
-const existingTodoEntityRef = 'component:default/petstore';
+const existingTodoEntityRef = 'component:default/legacy-todo-without-entity';
 
 exports.up = async knex => {
   await knex.schema.alterTable('todo', table => {
@@ -155,10 +157,8 @@ so make it set `forEntityRef` to the Component it scanned:
          discovered.push({
            todo: {
              id: crypto.randomUUID(),
-             title: title.trim() || lines[i].trim(),
-             createdBy: author?.trim()
-               ? `user:default/${author.trim()}`
-               : entityRef,
+             title: author?.trim() ? `${text} (comment by ${author.trim()})` : text,
+             createdBy: options.credentials.principal.userEntityRef,
 +            forEntityRef: entityRef,
              createdAt: new Date().toISOString(),
            },

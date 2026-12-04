@@ -208,14 +208,15 @@ async syncTodosFromSource(options: {
           );
         }
 
+        // The name in `TODO(name)` is free text that anyone with commit access
+        // can write, so keep it in the title and never use it as an identity.
         const [, author, title] = match;
+        const text = title.trim() || lines[i].trim();
         discovered.push({
           todo: {
             id: crypto.randomUUID(),
-            title: title.trim() || lines[i].trim(),
-            createdBy: author?.trim()
-              ? `user:default/${author.trim()}`
-              : entityRef,
+            title: author?.trim() ? `${text} (comment by ${author.trim()})` : text,
+            createdBy: options.credentials.principal.userEntityRef,
             createdAt: new Date().toISOString(),
           },
           // Remember where the TODO was found so a repeated sync can

@@ -426,6 +426,7 @@ class CatalogOwnerTodoPolicy implements PermissionPolicy {
           filter: {
             'relations.ownedBy': ownershipEntityRefs,
           },
+          fields: ['kind', 'metadata.namespace', 'metadata.name'],
         },
         { credentials },
       );
