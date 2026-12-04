@@ -40,6 +40,7 @@ import {
 } from '@rjsf/utils';
 import get from 'lodash/get';
 import toPath from 'lodash/toPath';
+import { buildErrorParams } from './params';
 
 import type {
   CFWorkerValidationError,
@@ -424,7 +425,7 @@ export function transformRJSFValidationErrors<
       name: keyword,
       property,
       message,
-      params: missingProperty ? { missingProperty } : {},
+      params: buildErrorParams(error, schema),
       stack,
       schemaPath: keywordLocation,
       title: uiTitle,

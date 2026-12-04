@@ -768,7 +768,7 @@ catalogFilter:
 ### Custom validation messages
 
 You can set custom validation messages with the `errorMessage` keyword, using the same format as the
-[ajv-errors](https://github.com/ajv-validator/ajv-errors) library. All of its message forms are supported, except message templates such as `${/path}`.
+[ajv-errors](https://github.com/ajv-validator/ajv-errors) library. All of its message forms are supported, including message templates such as `${/name}`, which insert the value of a field.
 
 ```yaml
 parameters:
