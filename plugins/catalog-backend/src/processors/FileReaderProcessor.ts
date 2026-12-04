@@ -44,7 +44,10 @@ export class FileReaderProcessor implements CatalogProcessor {
     }
 
     try {
-      const fileMatches = await Array.fromAsync(glob(location.target));
+      const fileMatches: string[] = [];
+      for await (const fileMatch of glob(location.target)) {
+        fileMatches.push(fileMatch);
+      }
 
       if (fileMatches.length > 0) {
         for (const fileMatch of fileMatches) {
