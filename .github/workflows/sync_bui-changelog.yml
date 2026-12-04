@@ -12,6 +12,7 @@ concurrency:
 jobs:
   sync-bui-changelog:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@v2
@@ -30,6 +31,9 @@ jobs:
           node-version: 24.22.1
           registry-url: https://registry.npmjs.org/
 
+      - name: Test changelog publication
+        run: node --test docs-ui/scripts/sync-changelog-workflow.test.mjs
+
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.7.13
         with:
@@ -46,14 +50,43 @@ jobs:
         run: yarn lint
 
       - name: Commit and push generated changelog files
+        id: publish-changelog
         run: |
-          if [ -z "$(git status --porcelain)" ]; then
+          git add -- docs-ui/src/utils/changelogs/ docs-ui/src/utils/changelog.ts
+
+          if git diff --cached --quiet -- docs-ui/src/utils/changelogs/ docs-ui/src/utils/changelog.ts; then
             echo 'No changelog changes to commit.'
+            echo 'changed_files=0' >> "$GITHUB_OUTPUT"
+            echo 'published=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
+          changed_files=$(git diff --cached --name-only -- docs-ui/src/utils/changelogs/ docs-ui/src/utils/changelog.ts | wc -l)
+          echo "changed_files=$changed_files" >> "$GITHUB_OUTPUT"
+
           git config user.email 'noreply@backstage.io'
           git config user.name 'Github BUI Docs workflow'
-          git add docs-ui/src/utils/changelogs/ docs-ui/src/utils/changelog.ts
-          git commit --signoff -m 'ci(docs-ui): sync Backstage UI changelog automatically'
+
+          git commit --signoff -m 'ci(docs-ui): sync Backstage UI changelog automatically' -- docs-ui/src/utils/changelogs/ docs-ui/src/utils/changelog.ts
           git push
+
+          echo 'published=true' >> "$GITHUB_OUTPUT"
+
+      - name: Generate changelog synchronization summary
+        if: always()
+        env:
+          SYNC_STATUS: ${{ job.status }}
+          CHANGED_FILES: ${{ steps.publish-changelog.outputs.changed_files }}
+          PUBLISHED: ${{ steps.publish-changelog.outputs.published }}
+        run: |
+          {
+            echo '## Backstage UI Changelog Sync'
+            echo ''
+            echo '| Metric | Result |'
+            echo '| --- | --- |'
+            echo "| Job status | $SYNC_STATUS |"
+            echo "| Changelog files detected | ${CHANGED_FILES:-Not available} |"
+            echo "| Changes published | ${PUBLISHED:-Not available} |"
+            echo "| Branch | $GITHUB_REF_NAME |"
+            echo "| Workflow run | $GITHUB_RUN_NUMBER |"
+          } >> "$GITHUB_STEP_SUMMARY"
