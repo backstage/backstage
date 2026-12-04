@@ -91,25 +91,54 @@ function splitPointer(pointer: string): string[] {
   return trimmed ? trimmed.split('/').map(decodeSegment) : [];
 }
 
-const schemaIds = new WeakMap<SchemaNode, Map<string, SchemaNode>>();
+// The base URI that schemas without an absolute `$id` are resolved against
+const DEFAULT_BASE_URI = 'https://rjsf-validator.invalid/';
 
-/** Finds the schemas within the root schema that declare an ID. */
-function getSchemaIds(root: SchemaNode): Map<string, SchemaNode> {
+interface SchemaIds {
+  /** The schemas that declare an ID, by their absolute and their own ID */
+  byId: Map<string, SchemaNode>;
+  /** The absolute ID of each schema that declares one */
+  baseUris: Map<SchemaNode, string>;
+}
+
+const schemaIds = new WeakMap<SchemaNode, SchemaIds>();
+
+/** Resolves a URI against a base URI, without its fragment. */
+function resolveUri(uri: string, base: string): string | undefined {
+  try {
+    const url = new URL(uri, base);
+    url.hash = '';
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Finds the schemas within the root schema that declare an ID. Relative
+ * IDs are resolved against the ID of the schema that encloses them. */
+function getSchemaIds(root: SchemaNode): SchemaIds {
   let ids = schemaIds.get(root);
   if (!ids) {
-    const found = new Map<string, SchemaNode>();
-    const visit = (node: unknown) => {
+    const found: SchemaIds = { byId: new Map(), baseUris: new Map() };
+    const visit = (node: unknown, base: string) => {
       if (Array.isArray(node)) {
-        node.forEach(visit);
+        node.forEach(child => visit(child, base));
       } else if (node && typeof node === 'object') {
         const record = node as SchemaNode;
-        if (typeof record.$id === 'string') {
-          found.set(record.$id.replace(/#$/, ''), record);
+        let nodeBase = base;
+        if (typeof record.$id === 'string' && !record.$id.startsWith('#')) {
+          const absolute = resolveUri(record.$id, base);
+          found.byId.set(record.$id.replace(/#$/, ''), record);
+          if (absolute) {
+            found.byId.set(absolute, record);
+            found.baseUris.set(record, absolute);
+            nodeBase = absolute;
+          }
         }
-        Object.values(record).forEach(visit);
+        Object.values(record).forEach(child => visit(child, nodeBase));
       }
     };
-    visit(root);
+    visit(root, DEFAULT_BASE_URI);
     ids = found;
     schemaIds.set(root, ids);
   }
@@ -121,7 +150,7 @@ function getSchemaIds(root: SchemaNode): Map<string, SchemaNode> {
  *
  * @param root - The root schema
  * @param resource - The innermost schema with its own `$id` that holds the
- * reference, which fragment-only references resolve against
+ * reference, which references resolve against
  * @param ref - The reference
  */
 function resolveRef(
@@ -132,11 +161,18 @@ function resolveRef(
   if (typeof ref !== 'string') {
     return undefined;
   }
-  // Supports references within the root schema, and to schemas by their
-  // absolute ID, optionally followed by a JSON pointer
+  // Supports references within the current resource, and to schemas by
+  // their ID, relative to the current resource, optionally followed by a
+  // JSON pointer
   const hashIndex = ref.indexOf('#');
   const id = hashIndex === -1 ? ref : ref.slice(0, hashIndex);
-  let node: any = id ? getSchemaIds(root).get(id) : resource;
+  const ids = getSchemaIds(root);
+  let node: any = resource;
+  if (id) {
+    const base = ids.baseUris.get(resource) ?? DEFAULT_BASE_URI;
+    const absolute = resolveUri(id, base);
+    node = (absolute && ids.byId.get(absolute)) ?? ids.byId.get(id);
+  }
   const fragment = hashIndex === -1 ? '' : ref.slice(hashIndex);
   for (const segment of splitPointer(fragment)) {
     node = node?.[segment];
