@@ -15,6 +15,7 @@
  */
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ResponseError } from '@backstage/errors';
 import { mockApis, renderInTestApp } from '@backstage/frontend-test-utils';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { catalogIngestionReadPermission } from '@backstage/plugin-catalog-common/alpha';
@@ -79,6 +80,19 @@ function createApi(
     })),
     ...overrides,
   };
+}
+
+async function responseError(status: number, statusText: string) {
+  return ResponseError.fromResponse({
+    status,
+    statusText,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    text: async () =>
+      JSON.stringify({
+        error: { name: 'Error', message: statusText },
+        response: { statusCode: status },
+      }),
+  } as Response);
 }
 
 function renderContent(api: CatalogIncrementalIngestionApi) {
@@ -170,6 +184,119 @@ describe('IncrementalIngestionContent', () => {
     expect(await screen.findByText('3')).toBeInTheDocument();
     expect(screen.queryByText('7')).not.toBeInTheDocument();
     expect(screen.getAllByText('local-resting').length).toBeGreaterThan(1);
+  });
+
+  it('reloads marks when the selected row is clicked again', async () => {
+    let calls = 0;
+    const api = createApi({
+      getMarks: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['getMarks']>,
+        [string]
+      >(async () => {
+        calls += 1;
+        return {
+          kind: 'records',
+          records: [mark(calls, '2026-11-29T15:00:00.000Z')],
+        };
+      }),
+    });
+
+    renderContent(api);
+
+    await userEvent.click(await screen.findByText('local-pages'));
+    expect(await screen.findByText('1')).toBeInTheDocument();
+
+    await userEvent.click(screen.getAllByText('local-pages')[0]);
+
+    expect(await screen.findByText('2')).toBeInTheDocument();
+    expect(api.getMarks).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the next action empty while a provider is bursting', async () => {
+    const nextActionAt = '2026-11-29T15:30:00.000Z';
+    const formatted = DateTime.fromISO(nextActionAt, { setZone: true })
+      .setZone(DateTime.local().zoneName)
+      .toFormat('yyyy-MM-dd HH:mm:ss ZZZZ');
+    const api = createApi({
+      getProvider: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['getProvider']>,
+        [string]
+      >(async () => ({
+        success: true,
+        status: {
+          current_action: 'bursting',
+          next_action_at: nextActionAt,
+        },
+        last_error: null,
+      })),
+    });
+
+    renderContent(api);
+
+    expect(await screen.findByText('bursting')).toBeInTheDocument();
+    expect(screen.queryByText(formatted)).not.toBeInTheDocument();
+  });
+
+  it('keeps the other providers when one status request is not found', async () => {
+    const missing = await responseError(404, 'Not Found');
+    const api = createApi({
+      getHealth: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['getHealth']>,
+        []
+      >(async () => ({
+        healthy: false,
+        duplicateIngestions: ['local-duplicate'],
+      })),
+      listProviders: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['listProviders']>,
+        []
+      >(async () => ['local-pages', 'local-gone']),
+      getProvider: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['getProvider']>,
+        [string]
+      >(async name => {
+        if (name === 'local-gone') {
+          throw missing;
+        }
+        return {
+          success: true,
+          status: {
+            current_action: 'resting',
+            next_action_at: '2026-11-29T15:00:00.000Z',
+          },
+          last_error: null,
+        };
+      }),
+    });
+
+    renderContent(api);
+
+    expect(await screen.findByText('local-pages')).toBeInTheDocument();
+    expect(screen.getByText('resting')).toBeInTheDocument();
+    expect(screen.getByText('local-gone')).toBeInTheDocument();
+    expect(screen.getByText('Provider not found')).toBeInTheDocument();
+    expect(
+      screen.getByText('Duplicate ingestions: local-duplicate'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Not Found')).not.toBeInTheDocument();
+  });
+
+  it('shows an error panel when a provider status request fails', async () => {
+    const api = createApi({
+      getProvider: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['getProvider']>,
+        [string]
+      >(async () => {
+        throw await responseError(500, 'Internal Server Error');
+      }),
+    });
+
+    renderContent(api);
+
+    expect(
+      await screen.findByText('Request failed with 500 Internal Server Error'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('local-pages')).not.toBeInTheDocument();
   });
 
   it('shows an empty alert when there are no providers', async () => {

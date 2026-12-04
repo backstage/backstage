@@ -43,7 +43,7 @@ export class CatalogIncrementalIngestionClient
     discoveryApi: {
       getBaseUrl(pluginId: string): Promise<string>;
     },
-    fetchApi?: {
+    fetchApi: {
       fetch: typeof fetch;
     },
   );

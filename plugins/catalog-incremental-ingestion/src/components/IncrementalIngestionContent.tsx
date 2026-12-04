@@ -23,6 +23,7 @@ import {
   Table,
 } from '@backstage/core-components';
 import { Alert, Text } from '@backstage/ui';
+import { ResponseError } from '@backstage/errors';
 import { IncrementalIngestionMark } from '../types';
 import { MouseEvent, useState, useCallback } from 'react';
 import { DateTime } from 'luxon';
@@ -59,6 +60,7 @@ export const IncrementalIngestionContent = () => {
     current_action: string;
     next_action_at?: string;
     last_error?: string | null;
+    unavailable?: boolean;
   };
   const {
     loading,
@@ -71,19 +73,33 @@ export const IncrementalIngestionContent = () => {
     ]);
     const providers = await Promise.all(
       names.map(async name => {
-        const provider = await incrementalIngestionApi.getProvider(name);
-        return {
-          name,
-          current_action: provider.status.current_action,
-          next_action_at: provider.status.next_action_at,
-          last_error: provider.last_error,
-        };
+        try {
+          const provider = await incrementalIngestionApi.getProvider(name);
+          return {
+            name,
+            current_action: provider.status.current_action,
+            next_action_at:
+              provider.status.current_action === 'bursting'
+                ? undefined
+                : provider.status.next_action_at,
+            last_error: provider.last_error,
+          };
+        } catch (providerError) {
+          if (
+            ResponseError.is(providerError) &&
+            providerError.statusCode === 404
+          ) {
+            return { name, current_action: '', unavailable: true };
+          }
+          throw providerError;
+        }
       }),
     );
     return { health, providers };
   }, []);
 
   const [selectedProvider, setSelectedProvider] = useState<string>();
+  const [marksRefresh, setMarksRefresh] = useState(0);
 
   const {
     value: marks,
@@ -94,10 +110,11 @@ export const IncrementalIngestionContent = () => {
       return undefined;
     }
     return incrementalIngestionApi.getMarks(selectedProvider);
-  }, [selectedProvider]);
+  }, [selectedProvider, marksRefresh]);
   const handleRowClick = useCallback(
     (_event?: MouseEvent, rowData?: { name: string }) => {
       setSelectedProvider(rowData?.name);
+      setMarksRefresh(refresh => refresh + 1);
     },
     [],
   );
@@ -120,6 +137,8 @@ export const IncrementalIngestionContent = () => {
       title: <Text>Current Action</Text>,
       sorting: true,
       field: 'current_action',
+      render: (row: ProviderRow) =>
+        row.unavailable ? 'Provider not found' : row.current_action,
     },
     {
       title: <Text>Next Action</Text>,
