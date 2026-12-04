@@ -567,6 +567,18 @@ describe('validator', () => {
         ['additionalProperties', { additionalProperty: 'extra' }],
       ]),
     );
+    expect(
+      params(
+        { oneOf: [{ type: 'number' }, { minimum: 0 }, { type: 'string' }] },
+        1,
+      ),
+    ).toEqual([
+      ['oneOf', { passingSchemas: [0, 1] }],
+      ['type', { type: 'string' }],
+    ]);
+    expect(
+      params({ oneOf: [{ type: 'string' }, { type: 'boolean' }] }, 1),
+    ).toEqual(expect.arrayContaining([['oneOf', { passingSchemas: null }]]));
   });
 
   it('fills in message templates like ajv-errors', () => {
@@ -601,6 +613,23 @@ describe('validator', () => {
       ['.name', 'Name "a" is too short, undefined'],
       ['.list.1.v', 'Field "v" of "list" item 1 is "x"'],
     ]);
+    expect(
+      custom
+        .validateFormData(
+          { 'a%20b': 1, 'a b': 'wrong', 'd%': 2, price$: 3, name: 4 },
+          {
+            type: 'object',
+            properties: {
+              'a%20b': { type: 'string', errorMessage: 'A ${/a%20b}' },
+              'd%': { type: 'string', errorMessage: 'D ${/d%}' },
+              price$: { type: 'string', errorMessage: 'Price ${/price$}' },
+              name: { type: 'string' },
+            },
+            errorMessage: { properties: { name: 'Name ${0/name}' } },
+          } as RJSFSchema,
+        )
+        .errors.map(e => e.message),
+    ).toEqual(['A 1', 'D 2', 'Price 3', 'Name 4']);
     expect(result.errors[0].params).toEqual({
       errors: [
         expect.objectContaining({
