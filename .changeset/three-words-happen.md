@@ -8,4 +8,4 @@
 '@backstage/ui': patch
 ---
 
-Some packages falsely stated `glob` as a dependency. These are removed. Where it was used, it has been replaced with NodeJS File System glob matching
+The catalog backend now uses Node.js's built-in glob implementation for `file:` location patterns, and the CLI login command uses it to discover app configuration files. Uses of `glob` elsewhere have also been replaced with Node.js glob matching, and dependencies have been removed from packages that did not use it.
