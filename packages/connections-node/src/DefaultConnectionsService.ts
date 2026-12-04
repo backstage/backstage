@@ -81,7 +81,15 @@ class PluginConnectionsService implements ConnectionsService {
     // The registry is selected at runtime; find's public signature retains the
     // individual definition's query and returned-data types.
     const connectionType: ConnectionTypeDefinition = getConnectionType(type);
-    this.logger.debug(`Finding connection of type "${type}"`);
+    const queryUrl =
+      query && typeof query === 'object' && 'url' in query
+        ? query.url
+        : undefined;
+    this.logger.debug(
+      `Finding connection of type "${type}"${
+        typeof queryUrl === 'string' ? ` matching URL "${queryUrl}"` : ''
+      }`,
+    );
     const connection = connectionType.match(
       this.connections.filter(candidate => candidate.type === type),
       query,
@@ -91,6 +99,9 @@ class PluginConnectionsService implements ConnectionsService {
       return undefined;
     }
 
+    const connectionTitle = connection.title ? ` "${connection.title}"` : '';
+    this.logger.debug(`Matched connection${connectionTitle} of type "${type}"`);
+
     if (!authMethods) {
       const { auth: _, ...info } = connection;
       return info as Omit<Connection<TType>, 'auth'>;
@@ -98,7 +109,7 @@ class PluginConnectionsService implements ConnectionsService {
 
     if (connection.auth.length === 0) {
       throw new NotAllowedError(
-        `Connection of type "${type}" has no auth method available to this plugin`,
+        `Connection${connectionTitle} of type "${type}" has no auth method available to this plugin`,
       );
     }
 
@@ -121,7 +132,7 @@ class PluginConnectionsService implements ConnectionsService {
     }
 
     this.logger.debug(
-      `Selected connection of type "${type}" using auth method "${selected.method}"`,
+      `Selected connection${connectionTitle} of type "${type}" using auth method "${selected.method}"`,
     );
 
     return {

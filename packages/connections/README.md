@@ -17,18 +17,3 @@ credential exchange or refresh. Existing plugins must explicitly adopt the
 connections service; adding connection configuration does not migrate them.
 
 For the design proposal, see [BEP-14](https://github.com/backstage/backstage/pull/33921).
-
-Connection types always provide a `match(connections, query)` function that selects
-one of the configured connections available to the requesting plugin, or returns
-`undefined` when none match. The service filters connections by type and plugin
-scope before calling the matcher.
-
-The internal `createConnectionType` helper accepts an optional `match` override.
-Without an override, URL queries match the host of the connection's `baseUrl`,
-falling back to `host` for existing configurations. Queries without a URL select
-the first connection, preserving singleton AWS lookup behavior. A custom matcher
-can support services whose web and API URLs use different hosts. Auth selection
-continues separately through `matchAuth` after a connection has been selected.
-
-Lookup identity remains responsible for duplicate validation and default titles;
-it no longer controls runtime connection selection.
