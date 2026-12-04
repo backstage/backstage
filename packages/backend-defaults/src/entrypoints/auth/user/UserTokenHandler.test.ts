@@ -28,6 +28,7 @@ import {
   GeneralSign,
   importJWK,
   base64url,
+  decodeJwt,
   exportJWK,
   generateKeyPair,
 } from 'jose';
@@ -469,14 +470,14 @@ describe('UserTokenHandler', () => {
     it('should return the original token if it is already a limited user token', async () => {
       const backstageToken = await createToken({
         header: { typ: 'vnd.backstage.user', alg: 'ES256' },
-        payload: { sub: 'mock', uip: 'proof' },
+        payload: { sub: 'mock', iat: 1, exp: 2, uip: 'proof' },
         signature: 'some-signature',
       });
       const result = userTokenHandler.createLimitedUserToken(backstageToken);
       expect(result).toEqual({
         token: await createToken({
           header: { typ: 'vnd.backstage.limited-user', alg: 'ES256' },
-          payload: { sub: 'mock' },
+          payload: { sub: 'mock', iat: 1, exp: 2 },
           signature: 'proof',
         }),
         expiresAt: expect.any(Date),
@@ -598,6 +599,105 @@ describe('UserTokenHandler', () => {
         {
           userEntityRef: 'user:development/guest',
         },
+      );
+    });
+
+    it('should create limited tokens from the listed user identity proof claims', async () => {
+      jest.useFakeTimers({
+        doNotFake: ['nextTick'],
+        now: 1712071714 * 1000 + 600_000,
+      });
+      const header = {
+        typ: 'vnd.backstage.user',
+        alg: 'ES256',
+        kid: mockPublicKey.kid,
+      };
+      const claims = {
+        sub: 'user:development/guest',
+        iat: 1712071714,
+        exp: 1712075314,
+        iss: 'http://localhost:7007/api/auth',
+        extra: 'claim',
+      };
+
+      async function createUserToken(uipc: string[]) {
+        const {
+          signatures: [{ signature: uip }],
+        } = await new GeneralSign(
+          new TextEncoder().encode(
+            JSON.stringify(
+              Object.fromEntries(
+                uipc.map(claim => [
+                  claim,
+                  claims[claim as keyof typeof claims],
+                ]),
+              ),
+            ),
+          ),
+        )
+          .addSignature(await importJWK(mockPrivateKey))
+          .setProtectedHeader({ ...header, typ: 'vnd.backstage.limited-user' })
+          .done()
+          .sign();
+        return createToken({
+          header,
+          payload: { ...claims, aud: 'backstage', ent: [], uip, uipc },
+          signature: 'sig',
+        });
+      }
+
+      for (const uipc of [
+        ['sub', 'iat', 'exp'],
+        ['sub', 'iat', 'exp', 'iss'],
+        ['iss', 'extra', 'sub', 'iat', 'exp'],
+      ]) {
+        const { token } = userTokenHandler.createLimitedUserToken(
+          await createUserToken(uipc),
+        );
+        expect(Object.keys(decodeJwt(token))).toEqual(uipc);
+        await expect(userTokenHandler.verifyToken(token)).resolves.toEqual({
+          userEntityRef: 'user:development/guest',
+        });
+      }
+    });
+
+    it('should reject invalid user identity proof claims', async () => {
+      const createUserToken = (payload: JsonObject) =>
+        createToken({
+          header: { typ: 'vnd.backstage.user', alg: 'ES256' },
+          payload: {
+            sub: 'mock',
+            iat: 1,
+            exp: 2,
+            uip: 'proof',
+            ...payload,
+          },
+          signature: 'sig',
+        });
+
+      const invalid = await createUserToken({ uipc: 'sub' });
+      expect(() => userTokenHandler.createLimitedUserToken(invalid)).toThrow(
+        new AuthenticationError(
+          'Failed to create limited user token, invalid user identity proof claims',
+        ),
+      );
+      const missingRequired = await createUserToken({ uipc: ['sub', 'iat'] });
+      expect(() =>
+        userTokenHandler.createLimitedUserToken(missingRequired),
+      ).toThrow(
+        new AuthenticationError(
+          "Failed to create limited user token, user identity proof is missing required claim 'exp'",
+        ),
+      );
+      const missingFromToken = await createUserToken({
+        uipc: ['sub', 'iat', 'exp', 'iss'],
+      });
+      expect(() =>
+        userTokenHandler.createLimitedUserToken(missingFromToken),
+      ).toThrow(
+        new AuthenticationError(
+          "Failed to create limited user token, user identity proof claim 'iss' is missing from the token",
+        ),
       );
     });
   });
