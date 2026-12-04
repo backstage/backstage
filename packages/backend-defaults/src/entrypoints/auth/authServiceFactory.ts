@@ -85,6 +85,10 @@ export const authServiceFactory = createServiceFactory({
 
     const keyDuration = { hours: 1 };
 
+    const jwksCacheLimit = config.getOptionalNumber(
+      'backend.auth.jwksCacheLimit',
+    );
+
     const keySource = await createPluginKeySource({
       config,
       database,
@@ -95,6 +99,7 @@ export const authServiceFactory = createServiceFactory({
     const userTokens = UserTokenHandler.create({
       discovery,
       logger,
+      jwksCacheLimit,
     });
 
     const pluginTokens = pluginTokenHandlerDecorator(
@@ -104,6 +109,7 @@ export const authServiceFactory = createServiceFactory({
         keySource,
         keyDuration,
         discovery,
+        jwksCacheLimit,
       }),
     );
 
