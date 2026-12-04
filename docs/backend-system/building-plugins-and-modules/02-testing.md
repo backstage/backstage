@@ -237,8 +237,12 @@ whenever you run `yarn test`, set `NODE_OPTIONS` in the workspace root's
 }
 ```
 
-With that setup, `TestDatabases.create()` runs against `POSTGRES_EMBEDDED` alone. It
-resolves the package from the test file, so a plugin can override the workspace
+With that setup, `TestDatabases.create()` uses `POSTGRES_EMBEDDED` when its
+default selection would otherwise run only SQLite. When Docker is enabled
+(as it is by default in CI), or a database connection string is configured,
+the default selection keeps SQLite and all available database IDs.
+
+The embedded package is resolved from the test file, so a plugin can override the workspace
 version. To upgrade all plugins using the workspace version, update that one dependency.
 
 To test multiple PostgreSQL versions side by side, install the additional

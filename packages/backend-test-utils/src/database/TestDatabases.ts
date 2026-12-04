@@ -61,34 +61,22 @@ export class TestDatabases {
    * But initializing a new logical database inside that instance using `init`
    * is very fast.
    *
-   * With no explicit or configured default IDs, the installed
-   * `embedded-postgres` package is used if installed and the tests run as a
-   * non-root user with VM modules enabled.
-   * Otherwise, tests run against all supported databases.
+   * If the default selection would only run SQLite, tests use the installed
+   * `embedded-postgres` package when running as a non-root user with VM
+   * modules enabled. Explicit IDs and configured defaults take precedence.
    */
   static create(options?: {
     ids?: TestDatabaseId[];
     disableDocker?: boolean;
   }): TestDatabases {
-    const ids = options?.ids;
+    const ids = options?.ids ?? TestDatabases.defaultIds;
     const disableDocker = options?.disableDocker ?? isDockerDisabledForTests();
 
     const testRequire = createRequire(expect.getState().testPath!);
     const isRoot = process.getuid?.() === 0;
     const supportsVmModules = typeof SourceTextModule === 'function';
-    let testDatabaseIds = ids ?? TestDatabases.defaultIds;
-    if (!testDatabaseIds && !isRoot && supportsVmModules) {
-      try {
-        testRequire.resolve('embedded-postgres');
-        testDatabaseIds = ['POSTGRES_EMBEDDED'];
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') {
-          throw error;
-        }
-      }
-    }
-
-    testDatabaseIds ??= Object.keys(allDatabases) as TestDatabaseId[];
+    const testDatabaseIds =
+      ids ?? (Object.keys(allDatabases) as TestDatabaseId[]);
 
     const supported = new Map<TestDatabaseId, TestDatabaseProperties>();
     for (const id of testDatabaseIds) {
@@ -124,6 +112,29 @@ export class TestDatabases {
             process.env[properties.connectionStringEnvironmentVariableName]))
       ) {
         supported.set(id, properties);
+      }
+    }
+
+    if (
+      !ids &&
+      supported.size === 1 &&
+      supported.has('SQLITE_3') &&
+      !isRoot &&
+      supportsVmModules
+    ) {
+      const name = 'embedded-postgres';
+      try {
+        const embeddedPackagePath = testRequire.resolve(name);
+        supported.delete('SQLITE_3');
+        supported.set('POSTGRES_EMBEDDED', {
+          name,
+          driver: 'pg',
+          embeddedPackagePath,
+        });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') {
+          throw error;
+        }
       }
     }
 

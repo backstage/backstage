@@ -63,8 +63,33 @@ describe('embedded Postgres selection', () => {
   const explicit = TestDatabases.create({ ids: ['SQLITE_3'] });
   TestDatabases.setDefaults({});
 
-  it('uses the unversioned package by default and honors configured IDs', async () => {
-    expect(dbs.eachSupportedId()).toEqual([['POSTGRES_EMBEDDED']]);
+  it('only replaces the implicit SQLite-only selection', () => {
+    jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
+    const env = jest.replaceProperty(process, 'env', {});
+    try {
+      expect(TestDatabases.create().eachSupportedId()).toEqual([
+        ['POSTGRES_EMBEDDED'],
+      ]);
+
+      env.replaceValue({ CI: '1' });
+      expect(TestDatabases.create().eachSupportedId()).toEqual(
+        Object.keys(allDatabases).map(id => [id]),
+      );
+
+      env.replaceValue({
+        BACKSTAGE_TEST_DATABASE_POSTGRES14_CONNECTION_STRING:
+          'postgres://localhost/test',
+      });
+      expect(TestDatabases.create().eachSupportedId()).toEqual([
+        ['POSTGRES_14'],
+        ['SQLITE_3'],
+      ]);
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it('honors configured IDs and version aliases', async () => {
     expect(versioned.eachSupportedId()).toEqual([['POSTGRES_EMBEDDED_16']]);
     expect(explicit.eachSupportedId()).toEqual([['SQLITE_3']]);
     const db = await versioned.init('POSTGRES_EMBEDDED_16');
