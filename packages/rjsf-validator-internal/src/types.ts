@@ -60,4 +60,6 @@ export interface CustomValidatorOptionsType {
 export type CFWorkerValidationError = OutputUnit & {
   /** For errors with a custom message, the errors that the message replaced. */
   replaced?: OutputUnit[];
+  /** For `oneOf` errors, the indexes of the subschemas that matched, when more than one did. */
+  passingSchemas?: number[];
 };

@@ -84,8 +84,13 @@ const CHILD_INSTANCE_KEYWORDS = new Set([
   'properties',
 ]);
 
+function unescapeSegment(segment: string) {
+  return segment.replace(/~1/g, '/').replace(/~0/g, '~');
+}
+
+// Schema and instance locations from the engine are URI encoded
 function decodeSegment(segment: string) {
-  return decodeURIComponent(segment).replace(/~1/g, '/').replace(/~0/g, '~');
+  return unescapeSegment(decodeURIComponent(segment));
 }
 
 function splitPointer(pointer: string): string[] {
@@ -265,8 +270,8 @@ export function schemaNodeAt(
   return last.locationLength === segments.length ? last.node : undefined;
 }
 
-// Pointers can't contain `$` or braces, which also keeps matching linear
-const TEMPLATE = /\$\{([^${}]+)\}/g;
+// Pointers can't contain braces, which also keeps matching linear
+const TEMPLATE = /\$\{([^{}]+)\}/g;
 
 /** Reads the value that a template pointer refers to, the same way that
  * `ajv-errors` does. Returns `undefined` for invalid pointers. */
@@ -310,7 +315,8 @@ function readTemplateValue(
     if (!value) {
       break;
     }
-    value = (value as any)[decodeSegment(segment)];
+    // Template pointers are plain JSON pointers, without URI encoding
+    value = (value as any)[unescapeSegment(segment)];
   }
   return { value };
 }
@@ -336,7 +342,12 @@ function findReplacement(
   root: SchemaNode,
   error: CFWorkerValidationError,
 ):
-  | { message: string; instanceLocation: string; keywordLocation: string }
+  | {
+      message: string;
+      instanceLocation: string;
+      keywordLocation: string;
+      dataLocation: string;
+    }
   | undefined {
   const keywordLocation = splitPointer(error.keywordLocation);
   const instanceSegments = error.instanceLocation.split('/');
@@ -371,6 +382,7 @@ function findReplacement(
         message: errorMessage,
         instanceLocation,
         keywordLocation: location,
+        dataLocation: instanceLocation,
       };
     }
     if (!errorMessage || typeof errorMessage !== 'object') {
@@ -423,6 +435,9 @@ function findReplacement(
         message,
         instanceLocation: messageLocation,
         keywordLocation: location,
+        // Like ajv-errors, templates are relative to the data of the schema
+        // that declares the message, even for messages about its children
+        dataLocation: instanceLocation,
       };
     }
   }
@@ -454,7 +469,7 @@ export function applyErrorMessages(
     const message = interpolate(
       replacement.message,
       data,
-      replacement.instanceLocation,
+      replacement.dataLocation,
     );
     const key = `${replacement.instanceLocation}\n${message}`;
     const existing = byKey.get(key);

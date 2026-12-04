@@ -59,6 +59,42 @@ export function instanceLocationToPointer(instanceLocation: string): string {
     .join('/');
 }
 
+/** Records which subschemas matched for `oneOf` errors where more than one
+ * did, like ajv's `passingSchemas`. The engine only reports how many matched,
+ * so this is read from the full list of errors, before any are removed: a
+ * subschema matched if no error was reported within it.
+ *
+ * @param errors - All errors from the engine, which are updated in place
+ * @param rootSchema - The schema that the errors were produced by
+ */
+export function annotatePassingSchemas(
+  errors: CFWorkerValidationError[],
+  rootSchema: unknown,
+) {
+  for (const error of errors) {
+    if (error.keyword !== 'oneOf') {
+      continue;
+    }
+    const matches = Number(error.error.match(/\((\d+) matches\)/)?.[1]);
+    const branches = schemaNodeAt(rootSchema, error.keywordLocation)?.oneOf;
+    if (!(matches > 1) || !Array.isArray(branches)) {
+      continue;
+    }
+    const failed = new Set<number>();
+    const prefix = `${error.keywordLocation}/`;
+    for (const other of errors) {
+      if (other.keywordLocation.startsWith(prefix)) {
+        failed.add(
+          Number(other.keywordLocation.slice(prefix.length).split('/')[0]),
+        );
+      }
+    }
+    error.passingSchemas = branches
+      .map((_, index) => index)
+      .filter(index => !failed.has(index));
+  }
+}
+
 /** Builds the ajv style `params` for an error.
  *
  * @param error - The error from the engine
@@ -123,7 +159,7 @@ export function buildErrorParams(
     return { failingKeyword: message.includes('"then"') ? 'then' : 'else' };
   }
   if (keyword === 'oneOf') {
-    return { passingSchemas: null };
+    return { passingSchemas: error.passingSchemas ?? null };
   }
 
   const parent = schemaNodeAt(rootSchema, error.keywordLocation);
