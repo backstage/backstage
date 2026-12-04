@@ -57,4 +57,7 @@ export interface CustomValidatorOptionsType {
 }
 
 /** Error object returned by `@cfworker/json-schema`. */
-export type CFWorkerValidationError = OutputUnit;
+export type CFWorkerValidationError = OutputUnit & {
+  /** For errors with a custom message, the errors that the message replaced. */
+  replaced?: OutputUnit[];
+};

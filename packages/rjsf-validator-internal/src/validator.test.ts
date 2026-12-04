@@ -508,4 +508,107 @@ describe('validator', () => {
         .errors.map(e => `${e.property}: ${e.message}`),
     ).toEqual(['.absolute: Pick an owner', '.relative: Pick an owner']);
   });
+
+  it('reports params in the same shape as ajv', () => {
+    const params = (formSchema: RJSFSchema, formData: unknown) =>
+      validator
+        .validateFormData(formData, formSchema)
+        .errors.map(e => [e.name, e.params]);
+
+    expect(
+      params(
+        {
+          type: 'object',
+          required: ['req'],
+          properties: {
+            t: { type: ['string', 'number'] },
+            s: { type: 'string', minLength: 3, pattern: '^[a-z]+$' },
+            n: { minimum: 5 },
+            x: { exclusiveMaximum: 1 },
+            m: { multipleOf: 3 },
+            e: { enum: ['a', 'b'] },
+            c: { const: 'x' },
+            f: { type: 'string', format: 'email' },
+            u: { type: 'array', uniqueItems: true },
+          },
+          dependencies: { s: ['dep'] },
+          additionalProperties: false,
+        },
+        {
+          t: true,
+          s: 'AB',
+          n: 1,
+          x: 1,
+          m: 4,
+          e: 'z',
+          c: 'y',
+          f: 'nope',
+          u: [1, 2, 1],
+          extra: 1,
+        },
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        ['required', { missingProperty: 'req' }],
+        ['type', { type: ['string', 'number'] }],
+        ['minLength', { limit: 3 }],
+        ['pattern', { pattern: '^[a-z]+$' }],
+        ['minimum', { comparison: '>=', limit: 5 }],
+        ['exclusiveMaximum', { comparison: '<', limit: 1 }],
+        ['multipleOf', { multipleOf: 3 }],
+        ['enum', { allowedValues: ['a', 'b'] }],
+        ['const', { allowedValue: 'x' }],
+        ['format', { format: 'email' }],
+        ['uniqueItems', { i: 2, j: 0 }],
+        [
+          'dependencies',
+          { property: 's', missingProperty: 'dep', depsCount: 1, deps: 'dep' },
+        ],
+        ['additionalProperties', { additionalProperty: 'extra' }],
+      ]),
+    );
+  });
+
+  it('fills in message templates like ajv-errors', () => {
+    const custom = customizeValidator({ errorMessage: true });
+    const result = custom.validateFormData(
+      { name: 'a', list: [{ v: 1 }, { v: 'x' }] },
+      {
+        type: 'object',
+        properties: {
+          name: {
+            type: 'string',
+            minLength: 3,
+            errorMessage: 'Name ${/name} is too short, ${/missing/deeper}',
+          },
+          list: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                v: {
+                  type: 'number',
+                  errorMessage: 'Field ${0#} of ${2#} item ${1#} is ${0}',
+                },
+              },
+            },
+          },
+        },
+      } as RJSFSchema,
+    );
+
+    expect(result.errors.map(e => [e.property, e.message])).toEqual([
+      ['.name', 'Name "a" is too short, undefined'],
+      ['.list.1.v', 'Field "v" of "list" item 1 is "x"'],
+    ]);
+    expect(result.errors[0].params).toEqual({
+      errors: [
+        expect.objectContaining({
+          keyword: 'minLength',
+          instancePath: '/name',
+          params: { limit: 3 },
+        }),
+      ],
+    });
+  });
 });

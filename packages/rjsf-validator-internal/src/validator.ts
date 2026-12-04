@@ -208,7 +208,11 @@ export default class CFWorkerValidator<
       );
       errors = result.valid ? undefined : result.errors;
       if (errors && this.options.errorMessage) {
-        errors = applyErrorMessages(removeSummaryErrors(errors), schema);
+        errors = applyErrorMessages(
+          removeSummaryErrors(errors),
+          schema,
+          formData,
+        );
       }
     } catch (error) {
       validationError = error as Error;

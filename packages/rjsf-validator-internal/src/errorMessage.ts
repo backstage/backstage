@@ -25,7 +25,9 @@
 //   errorMessage: { required: { a: 'm' } }   - replaces one required error
 //   errorMessage: { dependencies: { a: 'm' } } - replaces one dependency error
 //   errorMessage: { _: 'message' }           - replaces all other errors
-// Message templates such as `${/path}` are not supported.
+// Messages can use templates with JSON pointers, such as `${/path}`, or with
+// relative JSON pointers to the data that the schema with the message
+// validates, such as `${0}`, `${1/name}` or `${0#}` for a property name.
 
 import type { CFWorkerValidationError } from './types';
 
@@ -244,6 +246,90 @@ function childLocation(instanceLocation: string, child: string) {
   ).replace(/#/g, '%23')}`;
 }
 
+/** Finds the schema that holds the keyword at the end of a keyword location.
+ *
+ * @param rootSchema - The schema that the keyword location starts in
+ * @param keywordLocation - The keyword location of an error
+ * @returns - The schema that holds the keyword, if it could be found
+ */
+export function schemaNodeAt(
+  rootSchema: unknown,
+  keywordLocation: string,
+): SchemaNode | undefined {
+  if (!rootSchema || typeof rootSchema !== 'object') {
+    return undefined;
+  }
+  const segments = splitPointer(keywordLocation).slice(0, -1);
+  const frames = collectFrames(rootSchema as SchemaNode, segments);
+  const last = frames[frames.length - 1];
+  return last.locationLength === segments.length ? last.node : undefined;
+}
+
+const TEMPLATE = /\$\{([^}]+)\}/g;
+
+/** Reads the value that a template pointer refers to, the same way that
+ * `ajv-errors` does. Returns `undefined` for invalid pointers. */
+function readTemplateValue(
+  pointer: string,
+  data: unknown,
+  instanceSegments: string[],
+): { value: unknown } | undefined {
+  let start: unknown;
+  let path: string;
+  if (pointer.startsWith('/')) {
+    start = data;
+    path = pointer;
+  } else {
+    const match = pointer.match(/^(\d+)(#|\/.*)?$/);
+    if (!match) {
+      return undefined;
+    }
+    const up = Number(match[1]);
+    if (up > instanceSegments.length) {
+      return undefined;
+    }
+    const level = instanceSegments.length - up;
+    if (match[2] === '#') {
+      if (up >= instanceSegments.length) {
+        return undefined;
+      }
+      // The name of the property or index, counting up from the current one
+      const name = instanceSegments[instanceSegments.length - 1 - up];
+      return { value: /^\d+$/.test(name) ? Number(name) : name };
+    }
+    start = data;
+    for (const segment of instanceSegments.slice(0, level)) {
+      start = (start as any)?.[segment];
+    }
+    path = match[2] ?? '';
+  }
+  let value = start;
+  for (const segment of path.split('/').filter(Boolean)) {
+    // Matches ajv, where a missing parent yields that missing value
+    if (!value) {
+      break;
+    }
+    value = (value as any)[decodeSegment(segment)];
+  }
+  return { value };
+}
+
+/** Fills in the templates in a custom message. */
+function interpolate(
+  message: string,
+  data: unknown,
+  instanceLocation: string,
+): string {
+  if (!message.includes('${')) {
+    return message;
+  }
+  const instanceSegments = splitPointer(instanceLocation);
+  return message.replace(TEMPLATE, (template, pointer: string) => {
+    const result = readTemplateValue(pointer, data, instanceSegments);
+    return result ? String(JSON.stringify(result.value)) : template;
+  });
+}
+
 /** Finds the custom message that replaces an error, from the innermost schema that has one. */
 function findReplacement(
   root: SchemaNode,
@@ -351,28 +437,39 @@ function findReplacement(
 export function applyErrorMessages(
   errors: CFWorkerValidationError[],
   rootSchema: unknown,
+  data?: unknown,
 ): CFWorkerValidationError[] {
   if (!rootSchema || typeof rootSchema !== 'object') {
     return errors;
   }
   const result: CFWorkerValidationError[] = [];
-  const seen = new Set<string>();
+  const byKey = new Map<string, CFWorkerValidationError>();
   for (const error of errors) {
     const replacement = findReplacement(rootSchema as SchemaNode, error);
     if (!replacement) {
       result.push(error);
       continue;
     }
-    const key = `${replacement.instanceLocation}\n${replacement.message}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      result.push({
-        keyword: 'errorMessage',
-        keywordLocation: replacement.keywordLocation,
-        instanceLocation: replacement.instanceLocation,
-        error: replacement.message,
-      });
+    const message = interpolate(
+      replacement.message,
+      data,
+      replacement.instanceLocation,
+    );
+    const key = `${replacement.instanceLocation}\n${message}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.replaced!.push(error);
+      continue;
     }
+    const replaced: CFWorkerValidationError = {
+      keyword: 'errorMessage',
+      keywordLocation: replacement.keywordLocation,
+      instanceLocation: replacement.instanceLocation,
+      error: message,
+      replaced: [error],
+    };
+    byKey.set(key, replaced);
+    result.push(replaced);
   }
   return result;
 }
