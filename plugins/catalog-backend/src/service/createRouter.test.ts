@@ -1320,7 +1320,7 @@ describe('createRouter readonly disabled', () => {
         expect(response.status).toEqual(400);
         expect(response.body.errors.length).toEqual(1);
         expect(response.body.errors[0].message).toContain(
-          '<root> must be object - type: object',
+          '<root> Instance type "null" is invalid. Expected "object".',
         );
       });
     });

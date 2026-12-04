@@ -15,11 +15,7 @@
  */
 
 import { compileSchema } from './compileSchema';
-import { ajvSchemaEngine } from './engine/ajvSchemaEngine';
-import {
-  cfworkerSchemaEngine,
-  validateAgainstMetaSchema,
-} from './engine/cfworkerSchemaEngine';
+import { validateAgainstMetaSchema } from './engine/cfworkerSchemaEngine';
 
 describe('compileSchema', () => {
   const schema = {
@@ -32,11 +28,8 @@ describe('compileSchema', () => {
     },
   };
 
-  it.each([
-    ['cfworker', cfworkerSchemaEngine],
-    ['ajv', ajvSchemaEngine],
-  ])('validates with the %s engine', (_name, engine) => {
-    const validate = compileSchema(engine, schema, { disableCache: true });
+  it('validates', () => {
+    const validate = compileSchema(schema, { disableCache: true });
 
     expect(validate({ kind: 'Component', metadata: { name: 'a' } })).toBe(
       undefined,
@@ -60,17 +53,14 @@ describe('compileSchema', () => {
     ]);
   });
 
-  it.each([
-    ['cfworker', cfworkerSchemaEngine],
-    ['ajv', ajvSchemaEngine],
-  ])('applies keywords next to $ref with the %s engine', (_name, engine) => {
+  it('applies keywords next to $ref', () => {
     const refSchema = {
       type: 'object',
       properties: {
         metadata: { $ref: 'EntityMeta', required: ['namespace'] },
       },
     };
-    const validate = compileSchema(engine, refSchema, { disableCache: true });
+    const validate = compileSchema(refSchema, { disableCache: true });
 
     expect(validate({ metadata: { name: 'a', namespace: 'b' } })).toBe(
       undefined,
@@ -96,12 +86,8 @@ describe('compileSchema', () => {
     });
   });
 
-  it.each([
-    ['cfworker', cfworkerSchemaEngine],
-    ['ajv', ajvSchemaEngine],
-  ])('handles edge case values with the %s engine', (_name, engine) => {
+  it('handles edge case values', () => {
     const validate = compileSchema(
-      engine,
       {
         type: 'object',
         additionalProperties: false,
@@ -143,18 +129,8 @@ describe('compileSchema', () => {
     );
   });
 
-  it('rejects invalid schemas with ajv at compile time', () => {
-    expect(() =>
-      compileSchema(ajvSchemaEngine, { type: 'object', unknownKeyword: 1 }),
-    ).toThrow(/unknown keyword/);
-    expect(() =>
-      compileSchema(ajvSchemaEngine, { type: 'string', format: 'email' }),
-    ).toThrow(/unknown format/);
-  });
-
-  it('rejects malformed schemas with cfworker at compile time', () => {
-    const compile = (s: object) =>
-      compileSchema(cfworkerSchemaEngine, s, { disableCache: true });
+  it('rejects malformed schemas at compile time', () => {
+    const compile = (s: object) => compileSchema(s, { disableCache: true });
     expect(() => compile({ type: 'not-a-type' })).toThrow(
       /Invalid JSON schema/,
     );
@@ -178,12 +154,8 @@ describe('compileSchema', () => {
     ).not.toThrow();
   });
 
-  it.each([
-    ['cfworker', cfworkerSchemaEngine],
-    ['ajv', ajvSchemaEngine],
-  ])('supports nullable with the %s engine', (_name, engine) => {
+  it('supports nullable', () => {
     const validate = compileSchema(
-      engine,
       {
         type: 'object',
         properties: {
@@ -216,21 +188,15 @@ describe('compileSchema', () => {
       { nullable: true },
       { type: ['string', 'null'], nullable: false },
     ]) {
-      expect(() =>
-        compileSchema(engine, invalid, { disableCache: true }),
-      ).toThrow();
+      expect(() => compileSchema(invalid, { disableCache: true })).toThrow();
     }
   });
 
-  it.each([
-    ['cfworker', cfworkerSchemaEngine],
-    ['ajv', ajvSchemaEngine],
-  ])('handles false schemas with the %s engine', (_name, engine) => {
-    const reject = compileSchema(engine, false as any, { disableCache: true });
+  it('handles false schemas', () => {
+    const reject = compileSchema(false as any, { disableCache: true });
     expect(reject({})).toEqual([expect.anything()]);
 
     const validate = compileSchema(
-      engine,
       { properties: { forbidden: false, name: { type: 'string' } } },
       { disableCache: true },
     );
