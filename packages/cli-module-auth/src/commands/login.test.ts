@@ -231,7 +231,11 @@ describe('login command - metadata preservation', () => {
 
     mockCliFlags.backendUrl = undefined;
     mockCliFlags.instance = undefined;
-    jest.mocked(fs.readFile).mockResolvedValue('config');
+    jest
+      .mocked(
+        fs.readFile as (file: string, encoding: 'utf8') => Promise<string>,
+      )
+      .mockResolvedValue('config');
     jest.mocked(YAML.parse).mockReturnValue({
       backend: { baseUrl: 'https://backstage.example.com' },
     });
