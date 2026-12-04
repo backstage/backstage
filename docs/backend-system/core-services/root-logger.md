@@ -152,6 +152,29 @@ const logger = DefaultRootLoggerService.create({
 When overriding the root logger, register configuration secrets for redaction as
 shown in the previous example. An empty `transports` array disables output.
 
+#### Message interpolation
+
+The logger writes the message you pass as-is. It doesn't perform printf-style
+interpolation such as `%s` or `%d`, even if you supply a format that includes
+`format.splat()`. The second argument is treated as structured metadata that is
+added to the log entry. Interpolate values into the message before you log it:
+
+```ts
+// Don't: the placeholder stays in the message
+logger.info('Processed %s entities', { count });
+
+// Do: build the message yourself and pass metadata separately
+logger.info(`Processed ${count} entities`, { count });
+```
+
+#### Uncaught exceptions and unhandled rejections
+
+The backend logs uncaught exceptions and unhandled rejections through the root
+logger, so attach transports to the root logger to receive them. The
+`handleExceptions` and `handleRejections` flags on a transport don't install
+process handlers. If you need separate crash reporting, flushing, or process
+exit behavior, configure it explicitly in your backend.
+
 `WinstonLogger` remains available as a deprecated alias for
 `DefaultRootLoggerService`. The deprecated `WinstonLoggerOptions` type retains
 Winston transport members for existing code that inspects or wraps transports.
