@@ -29,12 +29,9 @@ import type { CliCommandContext } from '../types';
 import { RunInterrupt } from './interrupt';
 import { createReporter } from './reporter';
 import type { PackageStatus } from './reporter';
-import type {
-  MergedRunTarget,
-  RunTargetVariant,
-  SelectedPackage,
-} from './types';
+import type { MergedRunTarget, SelectedPackage } from './types';
 import type { CliRepoRunOptions } from '../types';
+import { selectVariant } from '../resolveCommandVariant';
 import { formatForwardArgs, parseRepoArgs } from './parseRepoArgs';
 import {
   filterByChanged,
@@ -223,30 +220,15 @@ async function resolveVariant(
   target: MergedRunTarget,
   pkg: SelectedPackage['pkg'],
 ): Promise<CliRepoRunOptions> {
-  const toggled = target.variants.filter(variant => variant.if);
-  if (toggled.length === 0) {
-    return target.variants[0].options;
-  }
   const context = { dir: pkg.dir, packageJson: pkg.packageJson };
-  const enabled = new Array<RunTargetVariant>();
-  for (const variant of toggled) {
-    if (await variant.if!(context)) {
-      enabled.push(variant);
-    }
-  }
-  if (enabled.length > 1) {
-    throw new InputError(
-      `Run target "${
-        target.name
-      }" is enabled by multiple modules for package "${
-        pkg.packageJson.name
-      }": ${enabled
-        .map(variant => `"${variant.moduleName}"`)
-        .join(', ')}. Only one module may enable it per package.`,
-    );
-  }
-  const selected = enabled[0] ?? target.variants.find(variant => !variant.if);
-  return selected?.options ?? {};
+  const selected = await selectVariant({
+    variants: target.variants,
+    getContext: async () => context,
+    subject: `Run target "${target.name}"`,
+    enabledUnit: 'it',
+    describe: variant => `"${variant.moduleName}"`,
+  });
+  return selected.options;
 }
 
 /**

@@ -53,7 +53,7 @@ export interface RunChildProcess extends ChildProcess {
    * If the process exits with a non-zero exit code, the promise is rejected with an {@link ExitCodeError}.
    * If the process is terminated by a signal, the promise is rejected with a {@link SignalError}.
    *
-   * @returns A promise that resolves when the process exits successfully or is terminated by a signal, or rejects on error.
+   * @returns A promise that resolves when the process exits successfully, or rejects on error or when the process is terminated by a signal.
    */
   waitForExit(): Promise<void>;
 }

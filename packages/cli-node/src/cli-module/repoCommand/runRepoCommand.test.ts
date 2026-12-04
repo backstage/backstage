@@ -373,6 +373,38 @@ describe('runRepoCommand', () => {
     ).toContain('enabled by multiple modules');
   });
 
+  it('fails packages that match no variant instead of running them bare', async () => {
+    jest
+      .spyOn(PackageGraph, 'listTargetPackages')
+      .mockResolvedValue([pkg('a')]);
+    jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
+    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+    const none: RunRepoOptions = {
+      name: 'test',
+      description: 'd',
+      packageCommand: ['package', 'test'],
+      flags: {},
+      variants: [
+        {
+          moduleName: '@a/oxlint',
+          if: () => false,
+          options: { packageArgs: ['--oxlint'] },
+        },
+      ],
+    };
+
+    await expect(
+      runRepoCommand(none, context, new RunInterrupt(jest.fn())),
+    ).rejects.toThrow(ExitCodeError);
+    expect(runMock).not.toHaveBeenCalled();
+    expect(
+      jest
+        .mocked(process.stdout.write)
+        .mock.calls.map(c => String(c[0]))
+        .join(''),
+    ).toContain('not enabled for');
+  });
+
   it('splits the CPU budget between packages and lets explicit flags win', async () => {
     jest
       .spyOn(PackageGraph, 'listTargetPackages')
