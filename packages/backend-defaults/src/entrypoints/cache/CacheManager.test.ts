@@ -882,18 +882,24 @@ describe('CacheManager redis reconnection', () => {
       { onError: err => errors.push(err) },
     );
     const cache = manager.forPlugin('p1');
+    const store = jest.mocked(KeyvRedis).mock.results.at(-1)?.value;
 
     try {
       await expect(cache.get('key')).resolves.toBeUndefined();
 
+      // Without an error listener on the client, it never becomes ready again
+      const reconnected = new Promise(resolve =>
+        store.client.once('ready', resolve),
+      );
       for (const socket of sockets) {
         socket.destroy();
       }
+      await reconnected;
 
       await expect(cache.get('key')).resolves.toBeUndefined();
+      expect(store.client.isReady).toBe(true);
       expect(errors.length).toBeGreaterThan(0);
     } finally {
-      const store = jest.mocked(KeyvRedis).mock.results.at(-1)?.value;
       await store.disconnect();
       for (const socket of sockets) {
         socket.destroy();
