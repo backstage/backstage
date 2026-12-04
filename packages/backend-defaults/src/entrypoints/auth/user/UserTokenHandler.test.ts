@@ -507,12 +507,17 @@ describe('UserTokenHandler', () => {
       for (const [header, iss] of [
         [userHeader, 'http://localhost:0/api/other'],
         [userHeader, `${issuer}/`],
+        [userHeader, undefined],
         [limitedHeader, undefined],
+        [{ alg: 'ES256', kid: mockPublicKey.kid }, undefined],
         [limitedHeader, 'https://evil.example.com/api/auth'],
       ] as const) {
         await expect(
           strictHandler.verifyToken(
-            await createToken({ header, payload: { ...payload, iss } }),
+            await createToken({
+              header,
+              payload: { ...payload, iss, aud: 'backstage' },
+            }),
           ),
         ).rejects.toThrow('Failed user token verification');
       }
