@@ -51,26 +51,26 @@ export class UserTokenHandler {
     return new UserTokenHandler(
       jwksClient,
       options.logger,
-      options.strictIssuerValidation ? options.discovery : undefined,
+      options.discovery,
+      options.strictIssuerValidation ?? false,
     );
   }
 
   private readonly jwksClient: JwksClient;
   private readonly logger: LoggerService;
-  private readonly issuerDiscovery?: DiscoveryService;
+  private readonly discovery: DiscoveryService;
+  private readonly strictIssuerValidation: boolean;
 
-  /**
-   * @param issuerDiscovery - When provided, the issuer of every user token
-   * must match the external base URL of the auth plugin.
-   */
   constructor(
     jwksClient: JwksClient,
     logger: LoggerService,
-    issuerDiscovery?: DiscoveryService,
+    discovery: DiscoveryService,
+    strictIssuerValidation: boolean,
   ) {
     this.jwksClient = jwksClient;
     this.logger = logger;
-    this.issuerDiscovery = issuerDiscovery;
+    this.discovery = discovery;
+    this.strictIssuerValidation = strictIssuerValidation;
   }
 
   async verifyToken(token: string) {
@@ -79,8 +79,8 @@ export class UserTokenHandler {
       return undefined;
     }
 
-    if (this.issuerDiscovery) {
-      const issuer = await this.issuerDiscovery.getExternalBaseUrl('auth');
+    if (this.strictIssuerValidation) {
+      const issuer = await this.discovery.getExternalBaseUrl('auth');
       // Reject unexpected issuers before any keys are fetched
       let tokenIssuer: string | undefined;
       try {
