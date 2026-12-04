@@ -25,7 +25,6 @@ import { Flex, FullPage, Text, ToggleButton } from '@backstage/ui';
 import { RiFilterLine, RiFullscreenLine } from '@remixicon/react';
 import classNames from 'classnames';
 import { MouseEvent, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   EntityRelationsGraph,
   EntityRelationsGraphProps,
@@ -37,7 +36,11 @@ import { SelectedKindsFilter } from './SelectedKindsFilter';
 import { SelectedRelationsFilter } from './SelectedRelationsFilter';
 import { SwitchFilter } from './SwitchFilter';
 import { useCatalogGraphPage } from './useCatalogGraphPage';
-import { useTranslationRef } from '@backstage/frontend-plugin-api';
+import {
+  useAppNavigate,
+  useTranslationRef,
+} from '@backstage/frontend-plugin-api';
+
 import { catalogGraphTranslationRef } from '../../translation';
 import { Direction, EntityNode } from '../../lib/types';
 import styles from './CatalogGraphPage.module.css';
@@ -77,7 +80,7 @@ function CatalogGraphPageContent(
   const { relationPairs, initialState, entityFilter, showArrowHeads } =
     pageProps;
   const { t } = useTranslationRef(catalogGraphTranslationRef);
-  const navigate = useNavigate();
+  const navigate = useAppNavigate();
   const catalogEntityRoute = useRouteRef(entityRouteRef);
   const {
     maxDepth,
