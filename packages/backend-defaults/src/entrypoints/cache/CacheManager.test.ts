@@ -888,9 +888,14 @@ describe('CacheManager redis reconnection', () => {
       await expect(cache.get('key')).resolves.toBeUndefined();
 
       // Without an error listener on the client, it never becomes ready again
-      const reconnected = new Promise(resolve =>
-        store.client.once('ready', resolve),
-      );
+      let timeout: NodeJS.Timeout | undefined;
+      const reconnected = new Promise((resolve, reject) => {
+        store.client.once('ready', resolve);
+        timeout = setTimeout(
+          () => reject(new Error('Client did not reconnect')),
+          10_000,
+        );
+      }).finally(() => clearTimeout(timeout));
       for (const socket of sockets) {
         socket.destroy();
       }
@@ -900,7 +905,8 @@ describe('CacheManager redis reconnection', () => {
       expect(store.client.isReady).toBe(true);
       expect(errors.length).toBeGreaterThan(0);
     } finally {
-      await store.disconnect();
+      // Force, since a graceful quit waits forever on a client that is not ready
+      await store.disconnect(true);
       for (const socket of sockets) {
         socket.destroy();
       }
