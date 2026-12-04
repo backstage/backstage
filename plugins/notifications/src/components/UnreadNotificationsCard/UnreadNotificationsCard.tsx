@@ -302,7 +302,8 @@ export const UnreadNotificationsCard = ({
       <div className={styles.content}>
         {loading && <Progress />}
         {error && <ErrorPanel error={error} />}
-        {!loading && !error && (
+        {/* Keep prior results mounted while refetching so sort focus is preserved. */}
+        {!error && value && (
           <>
             {notifications.length === 0 ? (
               <div className={styles.emptyState}>

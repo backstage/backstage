@@ -186,9 +186,13 @@ describe('UnreadNotificationsCard', () => {
       }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Notification' }));
+    const sortButton = screen.getByRole('button', { name: 'Notification' });
+    fireEvent.click(sortButton);
 
-    // Header unmounts while the resorted request is in flight; wait for it to return.
+    // Prior results stay mounted during refetch (Progress can sit above them).
+    expect(screen.getByTestId('progress')).toBeInTheDocument();
+    expect(sortButton).toBeInTheDocument();
+
     expect(
       await screen.findByRole('button', {
         name: 'Notification',
