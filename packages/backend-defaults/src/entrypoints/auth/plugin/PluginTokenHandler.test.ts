@@ -19,7 +19,7 @@ import {
   registerMswTestHooks,
 } from '@backstage/backend-test-utils';
 import { DefaultPluginTokenHandler } from './PluginTokenHandler';
-import { base64url, decodeJwt } from 'jose';
+import { decodeJwt, importJWK, SignJWT } from 'jose';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
@@ -282,17 +282,21 @@ describe('PluginTokenHandler', () => {
     const { token: otherHostToken } = await createStrictHandler(
       'other.example.com',
     ).issueToken({ pluginId: 'source', targetPluginId: 'test' });
-    // Issued by a different plugin than the subject
-    const [header] = token.split('.');
-    const mismatchedPayload = base64url.encode(
-      JSON.stringify({
-        ...decodeJwt(token),
-        iss: 'https://backstage.example.com/api/other',
-      }),
-    );
+    // Signed with a trusted key, but with a different or missing issuer
+    const { iss: _iss, ...claims } = decodeJwt(token);
+    const signWithIssuer = async (iss?: string) =>
+      new SignJWT({ ...claims, iss })
+        .setProtectedHeader({
+          typ: 'vnd.backstage.plugin',
+          alg: 'ES256',
+          kid: mockPublicKey.kid,
+        })
+        .sign(await importJWK(mockPrivateKey));
     for (const invalidToken of [
       otherHostToken,
-      `${header}.${mismatchedPayload}.sig`,
+      // Issued by a different plugin than the subject
+      await signWithIssuer('https://backstage.example.com/api/other'),
+      await signWithIssuer(undefined),
     ]) {
       await expect(handler.verifyToken(invalidToken)).rejects.toThrow(
         'Failed plugin token verification',
