@@ -38,8 +38,13 @@ The action calls the todo backend instead of writing to the TODO database
 directly. This means the ownership check from the Permissions chapter still
 decides whether the user may create the TODOs. The action sends every TODO in a
 single batch request, and the backend saves them together or not at all. A
-failed template run therefore never leaves some TODOs created, and retrying it
-does not duplicate them.
+failed template run therefore never leaves only some of the TODOs created.
+
+The batch is not idempotent, though. Every request creates new TODOs with new
+ids. If the backend saves a batch but the action never receives the response,
+for example because the request timed out or the task was cancelled, running
+the template again creates the TODOs a second time. Check the Component's
+**Todos** tab before you retry a failed run.
 
 ### Prerequisites
 
@@ -70,7 +75,7 @@ yarn workspace @internal/backstage-plugin-scaffolder-backend-module-todo add @ba
 
 Creating TODOs one request at a time is not atomic. If a later request failed,
 the earlier TODOs would already be saved, and running the template again would
-create them twice. Instead, add a `POST /todos/batch` route that checks
+create those TODOs twice. Instead, add a `POST /todos/batch` route that checks
 ownership once, limits the batch size, and saves every TODO in a single
 database insert.
 

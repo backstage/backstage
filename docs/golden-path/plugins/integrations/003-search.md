@@ -114,11 +114,15 @@ router.get('/todos/index', async (req, res) => {
 });
 ```
 
-External access tokens use an `external:` subject, so they cannot pass this
-check. If you also configure
-[external access](../../../auth/service-to-service-auth.md) for other
-integrations, add `accessRestrictions` so those tokens cannot target the todo
-plugin at all.
+This check alone does not rule out every
+[external access](../../../auth/service-to-service-auth.md) token. JWKS tokens
+get an `external:` subject prefix, but `static` and `legacy` tokens use the
+`subject` value from their configuration exactly as written. A static token
+configured with `subject: plugin:search` would pass this check. If your app
+configures external access, you must give every entry `accessRestrictions`
+that leave out the `todo` plugin, so those tokens are rejected before they
+reach this route. Never configure an external access subject that starts with
+`plugin:`.
 
 Register this route before the scaffolded `router.get('/todos/:id', ...)` route.
 Express matches routes in registration order, so if the parameterized route

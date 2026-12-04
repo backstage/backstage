@@ -248,9 +248,34 @@ router.get('/todos/by-entity/:kind/:namespace/:name', async (req, res) => {
 });
 ```
 
-Apply the same filter to the general `GET /todos` route. For
-`GET /todos/:id`, pass both the permission and TODO id to `authorize`; the
-framework loads the TODO through `getResources` and applies the same condition.
+Protect the scaffolded `GET /todos` and `GET /todos/:id` routes too. Until you
+do, any signed-in user can read every TODO through them, including on the
+plugin's `/todo` page. Replace both routes:
+
+```ts title="plugins/todo-backend/src/router.ts"
+router.get('/todos', async (req, res) => {
+  const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+  const result = await todoList.listTodos({
+    filter: await getTodoReadFilter(credentials),
+  });
+  res.json(result);
+});
+
+router.get('/todos/:id', async (req, res) => {
+  const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+  const [decision] = await permissions.authorize(
+    [{ permission: todoReadPermission, resourceRef: req.params.id }],
+    { credentials },
+  );
+  if (decision.result !== AuthorizeResult.ALLOW) {
+    throw new NotAllowedError();
+  }
+  res.json(await todoList.getTodo({ id: req.params.id }));
+});
+```
+
+For `GET /todos/:id`, the framework loads the TODO through `getResources` and
+applies the same condition to that one record.
 
 The database query must apply both filters: the Component selected by the page
 and the Components allowed by the permission decision. A `TodoQuery` becomes a
@@ -272,7 +297,24 @@ async listTodosForEntity(request: {
   const rows = await query.select();
   return { items: rows.map(row => this.fromDatabaseRow(row)) };
 }
+
+async listTodos(
+  request: { filter?: PermissionCriteria<TodoQuery> } = {},
+): Promise<{ items: TodoItem[] }> {
+  const query = this.#database<TodoDatabaseRow>('todo');
+
+  if (request.filter) {
+    this.applyPermissionFilter(query, request.filter);
+  }
+
+  const rows = await query.select();
+  return { items: rows.map(row => this.fromDatabaseRow(row)) };
+}
 ```
+
+The `filter` is optional so that a trusted backend caller, such as the Search
+indexing route in the next chapter, can still list every TODO. Routes that
+serve users must always pass the filter.
 
 Permission conditions can be combined with "and," "or," and "not." Add this
 helper to `TodoListService` so every shape produced by the permission framework
@@ -520,9 +562,20 @@ an owner and non-owner instead of changing the guest configuration.
 3. Open the same page as a user outside the Group and confirm the TODO does not
    appear.
 4. Request the TODO directly as the non-owner and confirm access is denied.
-5. Try to create a TODO for the component as the non-owner and confirm the
+5. As the non-owner, open the plugin's `/todo` page and confirm that none of
+   the owner's TODOs appear. Then list TODOs from the terminal:
+
+   ```shell
+   curl -i http://localhost:7007/api/todo/todos \
+     -H "Authorization: Bearer $(curl -s http://localhost:7007/api/auth/guest/refresh | jq -r '.backstageIdentity.token')"
+   ```
+
+   The response is either `403` or `{"items":[]}`. It must not contain the
+   owner's TODO.
+
+6. Try to create a TODO for the component as the non-owner and confirm the
    request is denied.
-6. Change the component to another owning Group and refresh the Catalog entity.
+7. Change the component to another owning Group and refresh the Catalog entity.
    Confirm the previous owner can no longer read the TODO and a member of the
    new owning Group can.
 

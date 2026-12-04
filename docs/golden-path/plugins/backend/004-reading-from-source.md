@@ -28,9 +28,18 @@ integrations:
       token: ghp_yourPersonalAccessTokenHere
 ```
 
-A PAT with `repo` scope is enough for private repositories; public-only setups can omit the token entirely.
+Use a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token) limited to the repositories you want to scan, with only the **Contents: Read-only** repository permission. Avoid a classic token with the `repo` scope: it grants write access to every repository your account can reach. Public-only setups can omit the token entirely.
 
-We deliberately leave the committed `app-config.yaml` alone here. Production deployments often want a [GitHub App](https://backstage.io/docs/integrations/github/github-apps) instead of a PAT — you'll still ship credentials with the app, but they rotate automatically and aren't tied to a single user — and putting the dev shape in the committed file would push a PAT-shaped config onto every environment.
+We deliberately leave the committed `app-config.yaml` alone here. Production deployments should use a [GitHub App](https://backstage.io/docs/integrations/github/github-apps) instead of a personal token. Install it only on the repositories Backstage needs, and grant it read-only **Contents** access. You still ship credentials with the app, but they rotate automatically and aren't tied to a single user. Putting the development token in the committed file would push a personal-token config onto every environment.
+
+### Who can read what
+
+The sync reads repositories with the backend's credentials, not the user's. Backstage does not check whether the user could open the repository themselves. Anyone who can register a Component can point its `backstage.io/source-location` annotation at any repository the backend's credentials can read, make their Group the owner, and run the sync. The TODO comments from that repository then become readable by that Group.
+
+Before you enable the sync, make sure this matches your trust model:
+
+- Restrict who can register Catalog entities, for example with a permission policy for `catalog.location.create`. Anyone who can edit an entity's descriptor file can also change its source location, so import entities only from repositories whose write access you control.
+- Scope the integration credential to the repositories you are willing to expose to every Component owner, as described above.
 
 The same pattern works for `gitlab`, `bitbucketCloud`, `bitbucketServer`, and `azure`. See the [integrations reference](https://backstage.io/docs/integrations/) for the full list.
 
@@ -151,11 +160,20 @@ We'll use `search` so we only pull source files, not lockfiles or binaries:
 private static readonly TODO_PATTERN =
   /\b(?:TODO|FIXME)(?:\(([^)]*)\))?:?\s*(.*)/;
 
+// Limits for a single sync. Without them, one request could read every file
+// in every repository the user owns and exhaust the integration's rate limit
+// for the whole Backstage instance.
+private static readonly MAX_FILES = 500;
+private static readonly MAX_BYTES = 10 * 1024 * 1024;
+private static readonly MAX_TODOS = 500;
+
 async syncTodosFromSource(options: {
   credentials: BackstageCredentials<BackstageUserPrincipal>;
 }): Promise<{ items: TodoItem[] }> {
   const sources = await this.listOwnedSources(options);
   const discovered: DiscoveredTodo[] = [];
+  let filesRead = 0;
+  let bytesRead = 0;
 
   for (const { entityRef, url } of sources) {
     // `urlReader.search` translates this glob into the right per-provider
@@ -166,11 +184,29 @@ async syncTodosFromSource(options: {
     );
 
     for (const file of files) {
-      const content = (await file.content()).toString('utf8');
-      const lines = content.split('\n');
+      if (filesRead >= TodoListService.MAX_FILES) {
+        throw new InputError(
+          `Sync stopped after ${TodoListService.MAX_FILES} files; narrow the source locations you own`,
+        );
+      }
+      const buffer = await file.content();
+      filesRead += 1;
+      bytesRead += buffer.length;
+      if (bytesRead > TodoListService.MAX_BYTES) {
+        throw new InputError(
+          `Sync stopped after reading ${TodoListService.MAX_BYTES} bytes`,
+        );
+      }
+
+      const lines = buffer.toString('utf8').split('\n');
       for (let i = 0; i < lines.length; i++) {
         const match = lines[i].match(TodoListService.TODO_PATTERN);
         if (!match) continue;
+        if (discovered.length >= TodoListService.MAX_TODOS) {
+          throw new InputError(
+            `Sync found more than ${TodoListService.MAX_TODOS} TODOs`,
+          );
+        }
 
         const [, author, title] = match;
         discovered.push({
@@ -201,6 +237,8 @@ async syncTodosFromSource(options: {
 ```
 
 If a user owns a repo your backend doesn't have credentials for, the `search` call fails with a clear error rather than silently returning nothing — make sure your `integrations` config covers every host you expect to read from.
+
+The limits stop the sync with an error instead of saving a partial result, so a user is never left wondering which TODOs were skipped. Import `InputError` from `@backstage/errors`, and tune the limits to the size of your repositories. The limits cap the cost of one request, but any user can still send many requests. In production, run the sync from a [scheduled task](../../../backend-system/core-services/scheduler.md) instead of an HTTP route, or rate-limit the route per user.
 
 ## Persisting in bulk
 
