@@ -357,6 +357,7 @@ FROM refresh_state_references
 INNER JOIN final_entities
   ON refresh_state_references.source_entity_ref = final_entities.entity_ref
 WHERE refresh_state_references.target_entity_ref = 'component:default/my-service'
+  AND final_entities.final_entity IS NOT NULL
 LIMIT 10;
 ```
 
