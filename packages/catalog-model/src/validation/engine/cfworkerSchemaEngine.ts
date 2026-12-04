@@ -97,37 +97,68 @@ function removeRedundantErrors(errors: OutputUnit[]): OutputUnit[] {
       : `${error.keywordLocation}/${encodePointerSegment(key)}`;
   };
 
-  const summaries = errors.filter(error => {
-    if (!SUMMARY_KEYWORDS.has(error.keyword)) {
-      return false;
+  // Index the errors by every instance location that they are at or beneath,
+  // so that finding the errors within a location doesn't scan all of them
+  const errorsWithin = new Map<string, OutputUnit[]>();
+  for (const error of errors) {
+    const segments = error.instanceLocation.split('/');
+    for (let i = 1; i <= segments.length; i++) {
+      const location = segments.slice(0, i).join('/');
+      let list = errorsWithin.get(location);
+      if (!list) {
+        list = [];
+        errorsWithin.set(location, list);
+      }
+      list.push(error);
     }
-    const location = summaryLocation(error);
-    if (location === undefined) {
-      return false;
-    }
-    const child = summaryChildLocation(error);
-    return errors.some(
-      other =>
-        other !== error &&
-        isWithin(other.instanceLocation, child) &&
-        // The location of `false` errors is an instance location
-        (other.keyword === 'false'
-          ? !PARENT_REPORTED_KEYWORDS.has(error.keyword)
-          : other.keywordLocation.startsWith(`${location}/`)),
+  }
+  const findWithin = (
+    location: string,
+    predicate: (error: OutputUnit) => boolean,
+  ) => {
+    // A trailing slash stands for any location strictly beneath the parent
+    const parent = location.endsWith('/') ? location.slice(0, -1) : location;
+    return (errorsWithin.get(parent) ?? []).some(
+      error =>
+        (parent === location || error.instanceLocation !== parent) &&
+        predicate(error),
     );
-  });
+  };
 
-  const parentReported = errors.filter(
-    error =>
-      PARENT_REPORTED_KEYWORDS.has(error.keyword) && !summaries.includes(error),
+  const summaries = new Set(
+    errors.filter(error => {
+      if (!SUMMARY_KEYWORDS.has(error.keyword)) {
+        return false;
+      }
+      const location = summaryLocation(error);
+      if (location === undefined) {
+        return false;
+      }
+      return findWithin(
+        summaryChildLocation(error),
+        other =>
+          other !== error &&
+          // The location of `false` errors is an instance location
+          (other.keyword === 'false'
+            ? !PARENT_REPORTED_KEYWORDS.has(error.keyword)
+            : other.keywordLocation.startsWith(`${location}/`)),
+      );
+    }),
   );
+
+  const parentReportedLocations = errors
+    .filter(
+      error =>
+        PARENT_REPORTED_KEYWORDS.has(error.keyword) && !summaries.has(error),
+    )
+    .map(summaryChildLocation);
   return errors.filter(
     error =>
-      !summaries.includes(error) &&
+      !summaries.has(error) &&
       !(
         error.keyword === 'false' &&
-        parentReported.some(parent =>
-          isWithin(error.instanceLocation, summaryChildLocation(parent)),
+        parentReportedLocations.some(location =>
+          isWithin(error.instanceLocation, location),
         )
       ),
   );

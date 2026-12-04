@@ -14,23 +14,18 @@
  * limitations under the License.
  */
 
-import { createEntityKindSchemaValidator } from '../validation/entityKindSchemaValidator';
-import { cfworkerSchemaEngine } from '../validation/engine/cfworkerSchemaEngine';
-import { SchemaEngine } from '../validation/engine/types';
+import { entityKindSchemaValidator } from '../validation/entityKindSchemaValidator';
 import { KindValidator } from './types';
 
 // Creates a validator with the `KindValidator` signature for the given kind
 // schema. The schema is compiled on first use, so that importing a kind module
 // does not cause any upfront work.
-export function lazyKindSchemaValidator(
-  schema: unknown,
-  engine: SchemaEngine = cfworkerSchemaEngine,
-): KindValidator {
+export function lazyKindSchemaValidator(schema: unknown): KindValidator {
   let validator: undefined | ((data: unknown) => any);
   return {
     async check(data) {
       if (!validator) {
-        validator = createEntityKindSchemaValidator(engine, schema);
+        validator = entityKindSchemaValidator(schema);
       }
       return validator(data) === data;
     },

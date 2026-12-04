@@ -18,20 +18,14 @@ import entitySchema from '../schema/Entity.schema.json';
 import entityEnvelopeSchema from '../schema/EntityEnvelope.schema.json';
 import entityMetaSchema from '../schema/EntityMeta.schema.json';
 import commonSchema from '../schema/shared/common.schema.json';
-import {
-  CompiledSchema,
-  SchemaEngine,
-  SchemaValidationError,
-} from './engine/types';
+import { cfworkerSchemaEngine } from './engine/cfworkerSchemaEngine';
+import { CompiledSchema, SchemaValidationError } from './engine/types';
 
 type Schema = object;
 
-// A local cache of compiled schemas per engine, to avoid duplicate work.
-// The keys are JSON stringified versions of the schema
-const compiledSchemaCache = new WeakMap<
-  SchemaEngine,
-  Map<string, CompiledSchema>
->();
+// A local cache of compiled schemas, to avoid duplicate work. The keys are
+// JSON stringified versions of the schema
+const compiledSchemaCache = new Map<string, CompiledSchema>();
 
 // The core schemas that others can depend on
 const refDependencyCandidates: Schema[] = [
@@ -60,10 +54,9 @@ export function throwSchemaError(
   );
 }
 
-// Compiles the given schema with the given engine, and makes sure to also
-// grab any core dependencies that it depends on
+// Compiles the given schema, and makes sure to also grab any core
+// dependencies that it depends on
 export function compileSchema(
-  engine: SchemaEngine,
   schema: Schema,
   options: { disableCache?: boolean; allErrors?: boolean } = {},
 ): CompiledSchema {
@@ -71,27 +64,21 @@ export function compileSchema(
   const allErrors = options.allErrors ?? true;
   const cacheKey = disableCache ? '' : `${allErrors}:${JSON.stringify(schema)}`;
 
-  let cache = compiledSchemaCache.get(engine);
-  if (!cache) {
-    cache = new Map();
-    compiledSchemaCache.set(engine, cache);
-  }
-
   if (!disableCache) {
-    const cached = cache.get(cacheKey);
+    const cached = compiledSchemaCache.get(cacheKey);
     if (cached) {
       return cached;
     }
   }
 
-  const compiled = engine.compile({
+  const compiled = cfworkerSchemaEngine.compile({
     schema,
     extraSchemas: getExtraSchemas(schema),
     allErrors,
   });
 
   if (!disableCache) {
-    cache.set(cacheKey, compiled);
+    compiledSchemaCache.set(cacheKey, compiled);
   }
 
   return compiled;

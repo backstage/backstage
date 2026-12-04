@@ -27,9 +27,10 @@ import {
   processingResult,
 } from '@backstage/plugin-catalog-node';
 import { LocationSpec } from '@backstage/plugin-catalog-common';
-import { createAjvEntityValidators } from '@backstage/catalog-model/ajv';
-import { TemplateEntityV1beta3 } from '@backstage/plugin-scaffolder-common';
-import { templateEntityV1beta3Schema } from '@backstage/plugin-scaffolder-common/alpha';
+import {
+  TemplateEntityV1beta3,
+  templateEntityV1beta3Validator,
+} from '@backstage/plugin-scaffolder-common';
 
 /**
  * Adds support for scaffolder specific entity kinds to the catalog.
@@ -41,17 +42,11 @@ export class ScaffolderEntitiesProcessor implements CatalogProcessor {
     return 'ScaffolderEntitiesProcessor';
   }
 
-  // Validation is performance sensitive in the catalog, so use a validator
-  // that compiles the schema into code
-  private readonly validators = [
-    createAjvEntityValidators().entityKindSchemaValidator(
-      templateEntityV1beta3Schema,
-    ),
-  ];
+  private readonly validators = [templateEntityV1beta3Validator];
 
   async validateEntityKind(entity: Entity): Promise<boolean> {
     for (const validator of this.validators) {
-      if (validator(entity) === entity) {
+      if (await validator.check(entity)) {
         return true;
       }
     }

@@ -28,7 +28,7 @@ describe('catalogModuleScaffolderEntityModel', () => {
     });
 
     expect(extensionPoint.addProcessor).toHaveBeenCalledWith(
-      expect.any(ScaffolderEntitiesProcessor),
+      new ScaffolderEntitiesProcessor(),
     );
   });
 });

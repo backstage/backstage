@@ -14,12 +14,18 @@
  * limitations under the License.
  */
 
-import Ajv from 'ajv';
+import { compileSchema } from '../validation/compileSchema';
 import { JsonObject } from '@backstage/types';
 import { Entity } from '../entity';
 import { compileCatalogModel } from './compileCatalogModel';
 import { createCatalogModelLayer } from './createCatalogModelLayer';
 import { defaultCatalogEntityModel } from './defaultCatalogEntityModel';
+
+// Compiles a schema into a function that returns whether data is valid
+function compileValidator(schema: object) {
+  const validate = compileSchema(schema, { disableCache: true });
+  return (data: unknown) => validate(data) === undefined;
+}
 
 function updateComponent(jsonSchema: JsonObject) {
   return createCatalogModelLayer({
@@ -47,9 +53,7 @@ describe('compiled catalog model schemas', () => {
         properties: { spec: { properties: { type: { enum: ['service'] } } } },
       }),
     ]);
-    const validate = new Ajv({ allowUnionTypes: true }).compile(
-      model.getKind(component)!.jsonSchema,
-    );
+    const validate = compileValidator(model.getKind(component)!.jsonSchema);
 
     expect(validate(component)).toBe(true);
     expect(
@@ -73,9 +77,7 @@ describe('compiled catalog model schemas', () => {
         },
       }),
     ]);
-    const validate = new Ajv({ allowUnionTypes: true }).compile(
-      model.getKind(component)!.jsonSchema,
-    );
+    const validate = compileValidator(model.getKind(component)!.jsonSchema);
 
     expect(validate(component)).toBe(true);
     expect(
@@ -99,7 +101,7 @@ describe('compiled catalog model schemas', () => {
       }),
     ]);
     const schema = model.getKind(component)!.jsonSchema;
-    const validate = new Ajv({ allowUnionTypes: true }).compile(schema);
+    const validate = compileValidator(schema);
     expect(
       validate({ ...component, spec: { type: '', lifecycle: 'production' } }),
     ).toBe(true);
@@ -157,7 +159,7 @@ describe('compiled catalog model schemas', () => {
       spec: { size: 3 },
     };
     const schema = compileCatalogModel([layer]).getKind(entity)!.jsonSchema;
-    const validate = new Ajv().compile(schema);
+    const validate = compileValidator(schema);
     expect(validate(entity)).toBe(true);
     expect(validate({ ...entity, spec: { size: 'large' } })).toBe(false);
     expect(validate({ ...entity, spec: undefined })).toBe(false);

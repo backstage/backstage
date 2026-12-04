@@ -17,7 +17,6 @@
 describe('module loading', () => {
   it('does not compile any schemas when the package is imported', () => {
     const cfworker = jest.fn();
-    const ajv = jest.fn();
 
     jest.isolateModules(() => {
       jest.doMock('@cfworker/json-schema', () => {
@@ -32,26 +31,11 @@ describe('module loading', () => {
           },
         };
       });
-      jest.doMock('ajv', () => {
-        const actual = jest.requireActual('ajv');
-        return {
-          ...actual,
-          __esModule: true,
-          default: class extends actual.default {
-            constructor(...args: any[]) {
-              ajv();
-              super(...args);
-            }
-          },
-        };
-      });
 
       require('./index');
       require('./alpha');
-      require('./ajv');
 
       expect(cfworker).not.toHaveBeenCalled();
-      expect(ajv).not.toHaveBeenCalled();
 
       // Make sure that the mocks are effective
       const {
@@ -60,8 +44,6 @@ describe('module loading', () => {
       } = require('./alpha');
       compileCatalogModel([defaultCatalogEntityModel]);
       expect(cfworker).toHaveBeenCalled();
-      require('./ajv').createAjvEntityValidators().entitySchemaValidator();
-      expect(ajv).toHaveBeenCalled();
     });
   });
 });

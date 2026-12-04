@@ -22,7 +22,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./alpha": "./src/alpha.ts",
-    "./ajv": "./src/ajv.ts",
     "./package.json": "./package.json"
   },
   "main": "src/index.ts",
@@ -31,9 +30,6 @@
     "*": {
       "alpha": [
         "src/alpha.ts"
-      ],
-      "ajv": [
-        "src/ajv.ts"
       ],
       "package.json": [
         "package.json"
@@ -55,7 +51,6 @@
     "@backstage/errors": "workspace:^",
     "@backstage/types": "workspace:^",
     "@cfworker/json-schema": "^4.1.1",
-    "ajv": "^8.10.0",
     "lodash": "^4.17.21",
     "zod": "^4.0.0"
   },
