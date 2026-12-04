@@ -75,6 +75,7 @@ Usage: @backstage/cli-module-oxlint repo run lint [flags...]
 Options:
   --concurrency <number>
   --fix
+  --format <string>
   --include-dependents
   --max-warnings <number>
   --since <string>

@@ -25,20 +25,22 @@ export default createCliModule({
       description: 'Lint a package using oxlint',
       if: ({ dir }) => Boolean(resolveOxlintConfig(dir)),
       execute: { loader: () => import('./commands/package/lint') },
-    });
-
-    reg.addRunTarget('lint', {
-      description: 'Lint each package, with oxlint where configured',
-      packageCommand: ['package', 'lint'],
-      flags: {
-        fix: {
-          type: Boolean,
-          description: 'Attempt to automatically fix violations',
-        },
-        maxWarnings: {
-          type: Number,
-          description:
-            'Fail if a package has more than this number of warnings',
+      repoRun: {
+        description: 'Lint each package, with oxlint where configured',
+        flags: {
+          fix: {
+            type: Boolean,
+            description: 'Attempt to automatically fix violations',
+          },
+          format: {
+            type: String,
+            description: 'Report format, only used by Oxlint',
+          },
+          maxWarnings: {
+            type: Number,
+            description:
+              'Fail if a package has more than this number of warnings',
+          },
         },
       },
     });
