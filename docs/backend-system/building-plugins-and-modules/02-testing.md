@@ -224,11 +224,17 @@ const { server } = await startTestBackend({
 ```
 
 To run PostgreSQL tests without Docker, add `embedded-postgres` as a development
-dependency in the plugin package or at the workspace root. Run Jest as a non-root
-user with [native ESM support](../../tooling/cli/02-build-system.md#ecmascript-modules) enabled.
+dependency in the plugin package or at the workspace root. Run tests as a non-root
+user. To enable [native ESM support](../../tooling/cli/02-build-system.md#ecmascript-modules)
+whenever you run `yarn test`, set `NODE_OPTIONS` in the workspace root's
+`package.json` test script:
 
-```sh
-NODE_OPTIONS=--experimental-vm-modules yarn test
+```json
+{
+  "scripts": {
+    "test": "NODE_OPTIONS=--experimental-vm-modules backstage-cli repo test"
+  }
+}
 ```
 
 With that setup, `TestDatabases.create()` runs against `POSTGRES_EMBEDDED` alone. It
