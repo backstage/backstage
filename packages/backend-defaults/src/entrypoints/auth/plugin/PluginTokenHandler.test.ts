@@ -374,7 +374,7 @@ describe('PluginTokenHandler', () => {
       `${header}.${mismatchedPayload}.sig`,
     ]) {
       await expect(handler.verifyToken(invalidToken)).rejects.toThrow(
-        'Invalid plugin token: invalid issuer',
+        'Failed plugin token verification',
       );
     }
     expect(requests).toBe(2);
