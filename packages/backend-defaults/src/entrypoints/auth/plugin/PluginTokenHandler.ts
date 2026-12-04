@@ -26,6 +26,9 @@ import { PluginKeySource } from './keys/types';
 
 const SECONDS_IN_MS = 1000;
 
+// Matches the timeout used by the JWKS client when fetching keys
+const JWKS_CHECK_TIMEOUT_MS = 5000;
+
 const ALLOWED_PLUGIN_ID_PATTERN = /^[a-z0-9_-]+$/i;
 
 type Options = {
@@ -205,12 +208,18 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
           `${await this.discovery.getBaseUrl(
             targetPluginId,
           )}/.backstage/auth/v1/jwks.json`,
+          // Apply the same restrictions as the JWKS client so that an
+          // endpoint that passes this check can also be used to fetch keys
+          {
+            redirect: 'manual',
+            signal: AbortSignal.timeout(JWKS_CHECK_TIMEOUT_MS),
+          },
         );
         if (res.status === 404) {
           return false;
         }
 
-        if (!res.ok) {
+        if (res.status !== 200) {
           throw new Error(`Failed to fetch jwks.json, ${res.status}`);
         }
 
