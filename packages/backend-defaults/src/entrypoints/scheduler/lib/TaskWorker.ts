@@ -20,6 +20,7 @@ import { CronTime } from 'cron';
 import { Knex } from 'knex';
 import { DateTime, Duration } from 'luxon';
 import { randomUUID as uuid } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
 import { DB_TASKS_TABLE, DbTasksRow } from '../database/tables';
 import {
   TaskSettingsV2,
@@ -40,6 +41,12 @@ import { SchedulerServiceTaskFunction } from '@backstage/backend-plugin-api';
 import { TaskStatePoller } from './TaskStatePoller';
 
 const DEFAULT_WORK_CHECK_FREQUENCY = Duration.fromObject({ seconds: 5 });
+const CONTINUOUS_LEASE_DURATION = Duration.fromObject({ seconds: 15 });
+const CONTINUOUS_HEARTBEAT_INTERVAL = Duration.fromObject({ seconds: 5 });
+const CONTINUOUS_COOLDOWN = Duration.fromObject({ seconds: 1 });
+// SQLite and MySQL timestamps have second precision. Start the local deadline
+// before issuing SQL, and leave one second for timestamp truncation.
+const CONTINUOUS_LEASE_SAFETY_MS = 14_000;
 
 /**
  * Implements tasks that run across worker hosts, with collaborative locking.
@@ -275,9 +282,15 @@ export class TaskWorker {
   > {
     const ticket = uuid();
 
+    const claimStartedAt = performance.now();
     const claimed = await this.tryClaimTask(ticket, taskSettings);
     if (!claimed) {
       return { result: 'claim-lost' };
+    }
+
+    if (taskSettings.cadence === 'continuous') {
+      await this.runContinuous(ticket, taskSettings, signal, claimStartedAt);
+      return { result: 'completed' };
     }
 
     // Abort the task execution either if the worker is stopped, or if the
@@ -370,6 +383,201 @@ export class TaskWorker {
   }
 
   /**
+   * Retains a ticket across sequential invocations. Renewal is independent of
+   * callback completion, including while a timed-out callback is settling.
+   */
+  private async runContinuous(
+    ticket: string,
+    settings: TaskSettingsV2,
+    signal: AbortSignal,
+    claimStartedAt: number,
+  ): Promise<void> {
+    const ownership = new AbortController();
+    let invocation: AbortController | undefined;
+    let deadline = claimStartedAt + CONTINUOUS_LEASE_SAFETY_MS;
+    let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+    const onStopped = () => abortTask(ownership, 'shutdown');
+    const onOwnershipLost = () => {
+      if (invocation) {
+        abortTask(
+          invocation,
+          getTaskAbortCause(ownership.signal) ?? 'ticket-lost',
+        );
+      }
+    };
+    ownership.signal.addEventListener('abort', onOwnershipLost);
+    signal.addEventListener('abort', onStopped, { once: true });
+    if (signal.aborted) {
+      onStopped();
+    }
+
+    const checkDeadline = () => {
+      if (performance.now() >= deadline) {
+        this.logger.warn(
+          `Lease renewal deadline reached for task "${this.taskId}"`,
+        );
+        abortTask(ownership, 'ticket-lost');
+      }
+    };
+    const armDeadline = () => {
+      clearTimeout(deadlineTimer);
+      checkDeadline();
+      if (!ownership.signal.aborted) {
+        deadlineTimer = setTimeout(() => {
+          checkDeadline();
+          if (!ownership.signal.aborted) {
+            armDeadline();
+          }
+        }, Math.max(1, deadline - performance.now()));
+      }
+    };
+    armDeadline();
+
+    const heartbeat = async () => {
+      let interval = CONTINUOUS_HEARTBEAT_INTERVAL;
+      while (!ownership.signal.aborted) {
+        await sleep(interval, ownership.signal);
+        checkDeadline();
+        if (ownership.signal.aborted) {
+          return;
+        }
+        const startedAt = performance.now();
+        try {
+          const renewed = await this.tryRenewTask(ticket, settings);
+          // A delayed response must not resurrect locally expired ownership.
+          checkDeadline();
+          if (ownership.signal.aborted) {
+            return;
+          }
+          if (!renewed) {
+            this.logger.info(
+              `Task ticket for "${this.taskId}" is no longer valid; aborting execution`,
+            );
+            abortTask(ownership, 'ticket-lost');
+            return;
+          }
+          deadline = startedAt + CONTINUOUS_LEASE_SAFETY_MS;
+          armDeadline();
+          interval = CONTINUOUS_HEARTBEAT_INTERVAL;
+        } catch (error) {
+          this.logger.warn(
+            `Failed to renew lease for task "${this.taskId}", ${error}`,
+          );
+          // Transient failures may recover while the last confirmed lease is
+          // valid. The independent deadline also covers a stalled DB request.
+          interval = CONTINUOUS_COOLDOWN;
+        }
+      }
+    };
+    // Do not await a potentially stalled database request during shutdown. Every
+    // update is ticket-guarded, including responses arriving after release.
+    heartbeat().catch(error => {
+      this.logger.warn(`Task heartbeat failed, ${error}`);
+      abortTask(ownership, 'ticket-lost');
+    });
+
+    try {
+      while (!ownership.signal.aborted) {
+        checkDeadline();
+        if (ownership.signal.aborted) {
+          break;
+        }
+        invocation = new AbortController();
+        const stopTimeout = settings.timeoutAfterDuration
+          ? startTaskTimeout(
+              invocation,
+              Duration.fromISO(settings.timeoutAfterDuration),
+            )
+          : () => {};
+        let thrown: Error | undefined;
+        this.#workerState = { status: 'running' };
+        try {
+          await this.fn(invocation.signal);
+        } catch (error) {
+          thrown = error as Error;
+        } finally {
+          stopTimeout();
+          this.#workerState = { status: 'idle' };
+        }
+
+        const abortCause = getTaskAbortCause(invocation.signal);
+        invocation.abort();
+        invocation = undefined;
+        if (ownership.signal.aborted) {
+          if (thrown) {
+            this.logger.debug(
+              `Task "${this.taskId}" stopped after losing ownership or shutting down, ${thrown}`,
+            );
+          }
+          break;
+        }
+        if (abortCause === 'timeout') {
+          thrown = createTaskTimeoutError(
+            this.taskId,
+            settings.timeoutAfterDuration,
+            thrown,
+          );
+          this.logger.warn(thrown.message);
+        } else if (thrown) {
+          this.logger.error(`Task "${this.taskId}" failed`, thrown);
+        }
+        const updated = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
+          .where('id', this.taskId)
+          .where('current_run_ticket', ticket)
+          .where('current_run_expires_at', '>', this.knex.fn.now())
+          .update({
+            last_run_ended_at: this.knex.fn.now(),
+            last_run_error_json: thrown
+              ? serializeError(thrown)
+              : this.knex.raw('null'),
+          });
+        if (updated !== 1) {
+          abortTask(ownership, 'ticket-lost');
+        }
+        await sleep(CONTINUOUS_COOLDOWN, ownership.signal);
+      }
+    } finally {
+      ownership.abort();
+      clearTimeout(deadlineTimer);
+      signal.removeEventListener('abort', onStopped);
+      ownership.signal.removeEventListener('abort', onOwnershipLost);
+      await this.tryReleaseTask(ticket, settings);
+    }
+  }
+
+  async tryRenewTask(
+    ticket: string,
+    settings: TaskSettingsV2,
+  ): Promise<boolean> {
+    const row = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
+      .where('id', this.taskId)
+      .where('current_run_ticket', ticket)
+      .first('settings_json');
+    if (!row) {
+      return false;
+    }
+    const storedSettings = taskSettingsV2Schema.parse(
+      JSON.parse(row.settings_json),
+    );
+    if (
+      storedSettings.cadence !== settings.cadence ||
+      storedSettings.timeoutAfterDuration !== settings.timeoutAfterDuration ||
+      storedSettings.initialDelayDuration !== settings.initialDelayDuration
+    ) {
+      return false;
+    }
+    const rows = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
+      .where('id', this.taskId)
+      .where('current_run_ticket', ticket)
+      .where('current_run_expires_at', '>', this.knex.fn.now())
+      .where('settings_json', row.settings_json)
+      .update({
+        current_run_expires_at: nowPlus(CONTINUOUS_LEASE_DURATION, this.knex),
+      });
+    return rows === 1;
+  }
+
+  /**
    * Perform the initial store of the task info
    */
   async persistTask(settings: TaskSettingsV2) {
@@ -378,8 +586,9 @@ export class TaskWorker {
     taskSettingsV2Schema.parse(settings);
 
     const isManual = settings?.cadence === 'manual';
+    const isContinuous = settings.cadence === 'continuous';
     const isDuration = settings?.cadence.startsWith('P');
-    const isCron = !isManual && !isDuration;
+    const isCron = !isManual && !isContinuous && !isDuration;
 
     let startAt: Knex.Raw | undefined;
     let nextStartAt: Knex.Raw | undefined;
@@ -403,6 +612,9 @@ export class TaskWorker {
     } else if (isManual) {
       nextStartAt = this.knex.raw('null');
       startAt ||= nextStartAt;
+    } else if (isContinuous) {
+      startAt ||= this.knex.fn.now();
+      nextStartAt = this.knex.fn.now();
     } else {
       startAt ||= this.knex.fn.now();
       nextStartAt = nowPlus(Duration.fromISO(settings.cadence), this.knex);
@@ -492,13 +704,28 @@ export class TaskWorker {
     settings: TaskSettingsV2,
   ): Promise<boolean> {
     const startedAt = this.knex.fn.now();
-    const expiresAt = settings.timeoutAfterDuration
-      ? nowPlus(Duration.fromISO(settings.timeoutAfterDuration), this.knex)
-      : this.knex.raw('null');
+    const continuous = settings.cadence === 'continuous';
+    const timeout = continuous
+      ? CONTINUOUS_LEASE_DURATION
+      : Duration.fromISO(settings.timeoutAfterDuration);
+    const expiresAt =
+      continuous || settings.timeoutAfterDuration
+        ? nowPlus(timeout, this.knex)
+        : this.knex.raw('null');
 
     const rows = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
       .where('id', '=', this.taskId)
-      .whereNull('current_run_ticket')
+      .where(builder => {
+        builder.whereNull('current_run_ticket');
+        if (continuous) {
+          builder.orWhere('current_run_expires_at', '<=', this.knex.fn.now());
+        }
+      })
+      .modify(builder => {
+        if (continuous) {
+          builder.where('next_run_start_at', '<=', this.knex.fn.now());
+        }
+      })
       .update({
         current_run_ticket: ticket,
         current_run_started_at: startedAt,
@@ -513,8 +740,9 @@ export class TaskWorker {
     settings: TaskSettingsV2,
   ): Knex.Raw {
     const isManual = settings?.cadence === 'manual';
+    const isContinuous = settings.cadence === 'continuous';
     const isDuration = settings?.cadence.startsWith('P');
-    const isCron = !isManual && !isDuration;
+    const isCron = !isManual && !isContinuous && !isDuration;
 
     if (isCron) {
       const time = new CronTime(settings.cadence).sendAt().toUTC();
@@ -524,6 +752,9 @@ export class TaskWorker {
 
     if (isManual) {
       return knex.raw('null');
+    }
+    if (isContinuous) {
+      return knex.fn.now();
     }
 
     const dt = Duration.fromISO(settings.cadence).as('seconds');
@@ -550,11 +781,34 @@ export class TaskWorker {
     settings: TaskSettingsV2,
     error?: Error,
   ): Promise<boolean> {
-    const nextRun = TaskWorker.computeNextRunStartAt(this.knex, settings);
+    // A continuous lease may outlive a deployment that changes its schedule.
+    // Release according to the current settings, guarded against another change.
+    let settingsJson: string | undefined;
+    let releaseSettings = settings;
+    if (settings.cadence === 'continuous') {
+      const row = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
+        .where('id', this.taskId)
+        .where('current_run_ticket', ticket)
+        .first('settings_json');
+      if (!row) {
+        return false;
+      }
+      settingsJson = row.settings_json;
+      releaseSettings = taskSettingsV2Schema.parse(JSON.parse(settingsJson));
+    }
+    const nextRun = TaskWorker.computeNextRunStartAt(
+      this.knex,
+      releaseSettings,
+    );
 
     const rows = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
       .where('id', '=', this.taskId)
       .where('current_run_ticket', '=', ticket)
+      .modify(builder => {
+        if (settingsJson !== undefined) {
+          builder.where('settings_json', settingsJson);
+        }
+      })
       .update({
         next_run_start_at: nextRun,
         current_run_ticket: this.knex.raw('null'),

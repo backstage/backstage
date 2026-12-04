@@ -55,6 +55,27 @@ describe('readSchedulerServiceTaskScheduleDefinitionFromConfig', () => {
     expect(result.scope).toBeUndefined();
   });
 
+  it('reads continuous schedules with an optional timeout and requires global scope', () => {
+    for (const timeout of [undefined, 'PT30S']) {
+      const result = readSchedulerServiceTaskScheduleDefinitionFromConfig(
+        new ConfigReader({
+          frequency: { trigger: 'continuous' },
+          ...(timeout && { timeout }),
+        }),
+      );
+      expect(result.frequency).toEqual({ trigger: 'continuous' });
+      expect(result.timeout).toEqual(timeout ? { seconds: 30 } : undefined);
+    }
+    expect(() =>
+      readSchedulerServiceTaskScheduleDefinitionFromConfig(
+        new ConfigReader({
+          frequency: { trigger: 'continuous' },
+          scope: 'local',
+        }),
+      ),
+    ).toThrow('Continuous tasks require global scope');
+  });
+
   it('fail without required frequency', () => {
     const config = new ConfigReader({
       timeout: 'PT3M',
