@@ -92,6 +92,7 @@ export function createConnectionType<
   cardinality,
   lookupStrategy,
   authMethods,
+  match,
   matchAuth,
   validate,
 }: {
@@ -101,6 +102,15 @@ export function createConnectionType<
   lookupStrategy?: TLookupStrategy;
   configSchema: WithoutReservedFields<TConfigSchema>;
   authMethods: WithoutReservedAuthMethods<TAuthMethods>;
+  /** Overrides the default base URL matching for this connection type. */
+  match?: ConnectionTypeDefinition<{
+    type: TType;
+    cardinality: TCardinality;
+    lookupStrategy: TLookupStrategy;
+    query: LookupStrategyQuery[TLookupStrategy];
+    configSchema: ConfigFromSchema<TConfigSchema>;
+    auth: readonly ConfiguredConnectionAuthFromSchema<TAuthMethods[number]>[];
+  }>['match'];
   matchAuth?: (
     authMethods: Expand<
       ConfiguredConnectionAuthFromSchema<TAuthMethods[number]> & {
@@ -162,6 +172,29 @@ export function createConnectionType<
       }),
     ),
     configSchema: portableConfigSchema,
+    match:
+      match ??
+      ((
+        connections: { baseUrl?: string; host?: string }[],
+        query: LookupStrategyQuery[ConnectionLookupStrategy],
+      ) => {
+        if (!('url' in query)) {
+          return connections[0];
+        }
+        let url: URL;
+        try {
+          url = new URL(query.url);
+        } catch {
+          throw new InputError(
+            `Invalid url "${query.url}" passed to ConnectionsService.find`,
+          );
+        }
+        return connections.find(connection =>
+          connection.baseUrl
+            ? new URL(connection.baseUrl).host === url.host
+            : connection.host === url.host,
+        );
+      }),
     matchAuth,
     validate,
   } as unknown as ConnectionTypeDefinition<{

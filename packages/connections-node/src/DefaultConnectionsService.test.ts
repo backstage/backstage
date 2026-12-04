@@ -23,6 +23,61 @@ const mockConnectionsConfig = (connections: JsonArray) =>
 
 describe('DefaultConnectionsService', () => {
   describe('forPlugin', () => {
+    it('delegates selection to the type matcher after filtering by type and plugin', async () => {
+      const service = DefaultConnectionsService.create({
+        logger: mockServices.logger.mock(),
+        config: mockConnectionsConfig([
+          {
+            type: 'github',
+            host: 'hidden.example.com',
+            match: { plugins: ['scaffolder'] },
+            auth: [{ method: 'none' }],
+          },
+          {
+            type: 'gitlab',
+            host: 'other.example.com',
+            auth: [{ method: 'none' }],
+          },
+          {
+            type: 'github',
+            host: 'web.example.com',
+            auth: [{ method: 'none' }],
+          },
+        ]),
+      });
+      const match = jest
+        .spyOn(connectionTypes.github, 'match')
+        .mockImplementation((connections, query) => {
+          expect(connections).toEqual([
+            expect.objectContaining({
+              type: 'github',
+              host: 'web.example.com',
+            }),
+          ]);
+          return query.url === 'https://api.example.net/project'
+            ? connections[0]
+            : undefined;
+        });
+      try {
+        const connections = service.forPlugin('catalog');
+        const connection = await connections.find({
+          type: 'github',
+          query: { url: 'https://api.example.net/project' },
+        });
+        expect(connection.host).toBe('web.example.com');
+        expect(connection).not.toHaveProperty('auth');
+        await expect(
+          connections.find({
+            type: 'github',
+            query: { url: 'https://unknown.example.com' },
+          }),
+        ).rejects.toThrow('Connection not found for type "github"');
+        expect(match).toHaveBeenCalledTimes(2);
+      } finally {
+        match.mockRestore();
+      }
+    });
+
     it('exposes unrestricted connections to every plugin', async () => {
       const service = DefaultConnectionsService.create({
         logger: mockServices.logger.mock(),

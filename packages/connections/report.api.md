@@ -111,6 +111,40 @@ export type ConnectionTypeDefinition<
   title: string;
   cardinality: T['cardinality'];
   lookupStrategy: T['lookupStrategy'];
+  match(
+    connections: (T['configSchema'] & {
+      type: T['type'];
+      title?: string;
+      match?: {
+        plugins: string[];
+      };
+      auth: Expand<
+        T['auth'][number] & {
+          title?: string;
+          match?: {
+            plugins: string[];
+          };
+        }
+      >[];
+    })[],
+    query: T['query'],
+  ):
+    | (T['configSchema'] & {
+        type: T['type'];
+        title?: string;
+        match?: {
+          plugins: string[];
+        };
+        auth: Expand<
+          T['auth'][number] & {
+            title?: string;
+            match?: {
+              plugins: string[];
+            };
+          }
+        >[];
+      })
+    | undefined;
   configSchema: PortableSchema<T['configSchema'], unknown>;
   authMethods: readonly (T['auth'][number] extends infer TAuth
     ? TAuth extends {

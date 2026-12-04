@@ -37,11 +37,8 @@ export function isConnectionType(
 }
 
 /**
- * The connection field that holds the identity of each connection, per lookup
- * strategy, used to key connections of multiton connection types. Mirrors the
- * `identityField` of each strategy definition in the connections-node
- * package's lookupStrategies; the Record over ConnectionLookupStrategy keeps both sides
- * exhaustive.
+ * The connection field used to detect duplicate multiton configurations.
+ * Runtime connection selection is handled by each connection type's matcher.
  */
 export const identityFields: Record<
   ConnectionLookupStrategy,

@@ -19,7 +19,6 @@ import {
 } from '@backstage/backend-plugin-api';
 import type {
   Connection,
-  ConnectionLookupStrategy,
   ConnectionsService,
   ConnectionTypeDefinition,
   ConnectionType,
@@ -28,7 +27,6 @@ import type {
 import type { ConfiguredConnection } from '@backstage/connections/config';
 import { buildConnectionsFromConfig } from '@backstage/connections/config';
 import { getConnectionType } from './lookup';
-import { lookupStrategies } from './lookupStrategies';
 import { NotAllowedError, NotFoundError } from '@backstage/errors';
 
 type ConnectionQuery<TType extends ConnectionType> =
@@ -37,25 +35,6 @@ type ConnectionQuery<TType extends ConnectionType> =
   >
     ? TDefinition['query']
     : never;
-
-function getLookupStrategy<K extends ConnectionLookupStrategy>(
-  name: K,
-): (typeof lookupStrategies)[K] {
-  return lookupStrategies[name];
-}
-
-// The identity field name is only known at runtime, so the typed connection
-// object cannot be indexed directly; this helper contains the erased read.
-function connectionIdentityOf(
-  strategy: { identityField?: string },
-  connection: object,
-): string | undefined {
-  if (!strategy.identityField) {
-    return undefined;
-  }
-  const value = (connection as Record<string, unknown>)[strategy.identityField];
-  return typeof value === 'string' ? value : undefined;
-}
 
 class PluginConnectionsService implements ConnectionsService {
   private readonly logger: LoggerService;
@@ -100,23 +79,14 @@ class PluginConnectionsService implements ConnectionsService {
     Connection<TType, TAuthMethod> | Omit<Connection<TType>, 'auth'> | undefined
   > {
     const connectionType = getConnectionType(type);
-    const strategy = getLookupStrategy(connectionType.lookupStrategy);
-    const identity = strategy.identityFromQuery(query);
+    this.logger.debug(`Finding connection of type "${type}"`);
 
-    this.logger.debug(
-      `Finding connection of type "${type}"${
-        identity ? ` matching ${strategy.identityField} "${identity}"` : ''
-      }`,
+    // The concrete type is only known at runtime; the type filter ensures the
+    // matcher only receives connections belonging to its own definition.
+    const connection = (connectionType as ConnectionTypeDefinition).match(
+      this.connections.filter(c => c.type === type),
+      query,
     );
-
-    let connection: ConfiguredConnection | undefined;
-    if (identity !== undefined) {
-      connection = this.connections.find(
-        c => c.type === type && connectionIdentityOf(strategy, c) === identity,
-      );
-    } else {
-      connection = this.connections.find(c => c.type === type);
-    }
 
     if (!connection) {
       return undefined;
@@ -129,9 +99,7 @@ class PluginConnectionsService implements ConnectionsService {
 
     if (connection.auth.length === 0) {
       throw new NotAllowedError(
-        `Connection of type "${type}"${
-          identity ? ` for ${strategy.identityField} "${identity}"` : ''
-        } has no auth method available to this plugin`,
+        `Connection of type "${type}" has no auth method available to this plugin`,
       );
     }
 
@@ -154,9 +122,7 @@ class PluginConnectionsService implements ConnectionsService {
     }
 
     this.logger.debug(
-      `Selected connection of type "${type}"${
-        identity ? ` for ${strategy.identityField} "${identity}"` : ''
-      } using auth method "${selected.method}"`,
+      `Selected connection of type "${type}" using auth method "${selected.method}"`,
     );
 
     return {

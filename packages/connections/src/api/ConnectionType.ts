@@ -136,6 +136,32 @@ export type ConnectionTypeDefinition<
   cardinality: T['cardinality'];
   /** Determines the query accepted by `ConnectionsService.find`. */
   lookupStrategy: T['lookupStrategy'];
+  /**
+   * Selects a connection from the configured connections of this type that
+   * are available to the requesting plugin. Returns undefined if none match.
+   * The default implementation matches the query URL against the connection's
+   * base URL, falling back to its host for existing host-based configurations.
+   */
+  match(
+    connections: (T['configSchema'] & {
+      type: T['type'];
+      title?: string;
+      match?: { plugins: string[] };
+      auth: Expand<
+        T['auth'][number] & { title?: string; match?: { plugins: string[] } }
+      >[];
+    })[],
+    query: T['query'],
+  ):
+    | (T['configSchema'] & {
+        type: T['type'];
+        title?: string;
+        match?: { plugins: string[] };
+        auth: Expand<
+          T['auth'][number] & { title?: string; match?: { plugins: string[] } }
+        >[];
+      })
+    | undefined;
   /** Schema for a complete connection configuration. */
   configSchema: PortableSchema<T['configSchema'], unknown>;
   /**
