@@ -71,7 +71,11 @@ First, plumb the `urlReader` service into `TodoListService` alongside the catalo
 
 Wire `urlReader` and `userInfo` through the constructor the same way you did for `database` in the previous step.
 
-Next, add a method that asks the catalog for the components owned by the calling user, or by any Group the user belongs to, and returns their source locations:
+Next, add `@backstage/catalog-model` to the backend, then add a method that asks the catalog for the components owned by the calling user, or by any Group the user belongs to, and returns their source locations:
+
+```shell
+yarn workspace @internal/backstage-plugin-todo-backend add @backstage/catalog-model
+```
 
 ```ts title="src/services/TodoListService.ts"
 import {

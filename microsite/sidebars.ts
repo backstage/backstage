@@ -88,7 +88,9 @@ export default {
     ]),
     ...(process.env.GOLDEN_PATH
       ? [
-          sidebarElementWithIndex({ label: 'Golden Paths' }, [
+          sidebarElementWithIndex(
+            { label: 'Golden Paths', differentiator: 'golden-path/' },
+            [
             sidebarElementWithIndex({ label: 'Build Backstage' }, [
               sidebarElementWithIndex({ label: '001 - Create an App' }, [
                 'golden-path/create-app/index',
@@ -145,7 +147,8 @@ export default {
               'golden-path/adoption/plugin-ownership',
               'golden-path/adoption/full-catalog',
             ]),
-          ]),
+            ],
+          ),
         ]
       : []),
     sidebarElementWithIndex(

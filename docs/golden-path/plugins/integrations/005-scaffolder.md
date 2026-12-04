@@ -30,7 +30,8 @@ the action to add onboarding TODOs to an existing Component:
 User runs a Software Template
   -> template calls todo:create
   -> todo:create asks the todo backend to create all the TODOs in one request
-  -> TODOs appear in the Component tab, Search, and Notifications
+  -> TODOs appear in the Component tab and Search
+  -> TODOs with a `dueAt` value also appear in Notifications
 ```
 
 The action calls the todo backend instead of writing to the TODO database
@@ -344,6 +345,8 @@ spec:
       - title: Created TODOs
         content: ${{ steps.createTodos.output.ids | join(', ') }}
 ```
+
+These items have no `dueAt` value, so they do not produce reminder notifications. To test notifications, add a `dueAt` date-time to an item.
 
 Register the template by adding its file to the Catalog locations in
 `app-config.yaml`. Paths for local files are resolved from the backend package,

@@ -204,6 +204,14 @@ Before a route returns TODOs, ask the permission framework what the signed-in
 user may read. The answer may include the Component condition created above:
 
 ```ts title="plugins/todo-backend/src/router.ts"
+import type { BackstageCredentials } from '@backstage/backend-plugin-api';
+import { stringifyEntityRef } from '@backstage/catalog-model';
+import { NotAllowedError, NotFoundError } from '@backstage/errors';
+import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import { createConditionTransformer } from '@backstage/plugin-permission-node';
+import { todoReadPermission } from '@internal/backstage-plugin-todo-common';
+import { todoResourceRef } from './rules';
+
 const transformConditions = createConditionTransformer(
   permissionsRegistry.getPermissionRuleset(todoResourceRef),
 );

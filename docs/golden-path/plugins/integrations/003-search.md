@@ -175,7 +175,7 @@ export class TodoCollatorFactory implements DocumentCollatorFactory {
         id: todo.id,
         title: todo.title,
         text: `TODO for ${todo.forEntityRef}`,
-        location: `/catalog/${namespace}/${kind}/${name}/todos`,
+        location: `/catalog/${namespace}/${kind}/${name}/todos?todo=${todo.id}`,
         forEntityRef: todo.forEntityRef,
         createdAt: todo.createdAt,
       };
@@ -203,7 +203,9 @@ export class TodoCollatorFactory implements DocumentCollatorFactory {
 ```
 
 The result location opens the referenced entity's **Todos** tab, which was
-added in the Catalog chapter.
+added in the Catalog chapter. The `todo` query parameter gives every TODO a
+unique location. Search uses the location as the document key, so TODOs that
+share a location would overwrite one another.
 
 ### Step 4: Register the collator and its permission
 
@@ -223,7 +225,7 @@ This tells Search which permission it must check before showing a TODO result:
          id: todo.id,
          title: todo.title,
          text: `TODO for ${todo.forEntityRef}`,
-         location: `/catalog/${namespace}/${kind}/${name}/todos`,
+         location: `/catalog/${namespace}/${kind}/${name}/todos?todo=${todo.id}`,
          forEntityRef: todo.forEntityRef,
          createdAt: todo.createdAt,
 +        authorization: { resourceRef: todo.id },

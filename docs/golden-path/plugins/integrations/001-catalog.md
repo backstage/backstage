@@ -196,7 +196,7 @@ Update the row type and the mappers in `TodoListService` to carry the new field:
  }
 ```
 
-When the backend creates a TODO, make `entityRef` required. Look up the entity
+When the backend creates a TODO, make `entityRef` required and non-empty. Look up the entity
 in the Catalog and use `stringifyEntityRef` before saving it. This ensures that
 every TODO stores the reference in the same format:
 
@@ -204,7 +204,7 @@ every TODO stores the reference in the same format:
  const todoSchema = z.object({
    title: z.string(),
 -  entityRef: z.string().optional(),
-+  entityRef: z.string(),
++  entityRef: z.string().min(1),
  });
 ```
 
