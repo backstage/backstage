@@ -156,21 +156,25 @@ function removeRedundantErrors(errors: OutputUnit[]): OutputUnit[] {
     }),
   );
 
-  const parentReportedLocations = errors
-    .filter(
-      error =>
-        PARENT_REPORTED_KEYWORDS.has(error.keyword) && !summaries.has(error),
-    )
-    .map(summaryChildLocation);
+  // Errors for `false` subschemas beneath keywords whose own failure is
+  // reported for the parent instance
+  const suppressed = new Set<OutputUnit>();
+  for (const error of errors) {
+    if (PARENT_REPORTED_KEYWORDS.has(error.keyword) && !summaries.has(error)) {
+      const location = summaryChildLocation(error);
+      const parent = location.endsWith('/') ? location.slice(0, -1) : location;
+      for (const other of errorsWithin.get(parent) ?? []) {
+        if (
+          other.keyword === 'false' &&
+          isWithin(other.instanceLocation, location)
+        ) {
+          suppressed.add(other);
+        }
+      }
+    }
+  }
   return errors.filter(
-    error =>
-      !summaries.has(error) &&
-      !(
-        error.keyword === 'false' &&
-        parentReportedLocations.some(location =>
-          isWithin(error.instanceLocation, location),
-        )
-      ),
+    error => !summaries.has(error) && !suppressed.has(error),
   );
 }
 
@@ -576,8 +580,10 @@ export const cfworkerSchemaEngine: SchemaEngine = {
       // Undefined array items are validated as null, which the schema may
       // allow, so they are always reported on top of any schema errors
       const errors = result.valid ? [] : convertErrors(result.errors);
+      const reportedPaths = new Set(errors.map(e => e.instancePath));
       for (const instancePath of invalidPaths) {
-        if (!errors.some(e => e.instancePath === instancePath)) {
+        if (!reportedPaths.has(instancePath)) {
+          reportedPaths.add(instancePath);
           errors.push({
             instancePath,
             keyword: 'type',
