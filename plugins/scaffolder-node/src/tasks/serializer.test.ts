@@ -111,4 +111,44 @@ describe('serializer', () => {
               $file: secrets/\${SUBSTITUTE_ME}.txt
           `);
   });
+
+  it('should keep file modes, links, empty directories and binary content', async () => {
+    const sourceDir = createMockDirectory();
+    const targetDir = createMockDirectory();
+    const binary = Buffer.alloc(200_000);
+    for (let i = 0; i < binary.length; i++) {
+      binary[i] = (i * 7919) % 256;
+    }
+    sourceDir.setContent({
+      'run.sh': '#!/bin/sh\necho hi\n',
+      'data.bin': binary,
+      'nested/deeper/file.txt': 'nested',
+      empty: {},
+    });
+    await fs.chmod(sourceDir.resolve('run.sh'), 0o755);
+    await fs.symlink('nested/deeper/file.txt', sourceDir.resolve('link'));
+
+    const { contents } = await serializeWorkspace({ path: sourceDir.path });
+    await restoreWorkspace({ path: targetDir.path, buffer: contents });
+
+    expect((await fs.stat(targetDir.resolve('run.sh'))).mode & 0o777).toBe(
+      0o755,
+    );
+    await expect(fs.readFile(targetDir.resolve('data.bin'))).resolves.toEqual(
+      binary,
+    );
+    await expect(
+      fs.readFile(targetDir.resolve('nested/deeper/file.txt'), 'utf8'),
+    ).resolves.toBe('nested');
+    await expect(fs.readdir(targetDir.resolve('empty'))).resolves.toEqual([]);
+    await expect(fs.readlink(targetDir.resolve('link'))).resolves.toBe(
+      'nested/deeper/file.txt',
+    );
+  });
+
+  it('should do nothing without a buffer', async () => {
+    const targetDir = createMockDirectory();
+    await restoreWorkspace({ path: targetDir.path });
+    await expect(fs.readdir(targetDir.path)).resolves.toEqual([]);
+  });
 });

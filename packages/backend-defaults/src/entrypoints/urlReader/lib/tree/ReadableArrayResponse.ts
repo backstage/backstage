@@ -20,7 +20,6 @@ import {
   UrlReaderServiceReadTreeResponseDirOptions,
   UrlReaderServiceReadTreeResponseFile,
 } from '@backstage/backend-plugin-api';
-import concatStream from 'concat-stream';
 import platformPath, { dirname } from 'node:path';
 import getRawBody from 'raw-body';
 import fs from 'fs-extra';
@@ -76,13 +75,10 @@ export class ReadableArrayResponse implements UrlReaderServiceReadTreeResponse {
     const tmpDir = await this.dir();
 
     try {
-      const data = await new Promise<Buffer>(async resolve => {
-        await pipeline(
-          tar.create({ cwd: tmpDir }, ['']),
-          concatStream(resolve),
-        );
-      });
-      return Readable.from(data);
+      const data = await new Response(
+        tar.create({ cwd: tmpDir }, ['']),
+      ).arrayBuffer();
+      return Readable.from(Buffer.from(data));
     } finally {
       await fs.remove(tmpDir);
     }
