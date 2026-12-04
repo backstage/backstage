@@ -182,7 +182,7 @@ async function pickBaseUrl() {
   const files = patterns.flatMap(p =>
     globSync(p, { cwd, withFileTypes: true })
       .filter(entry => !entry.isDirectory())
-      .map(entry => path.join(cwd, entry.name)),
+      .map(entry => path.join(entry.parentPath, entry.name)),
   );
   for (const file of files) {
     try {
