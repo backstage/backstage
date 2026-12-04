@@ -828,15 +828,19 @@ Which permission gates documentation depends on whether you have opted in:
 
 The route that returns the catalog entity behind a documentation site requires **both** `techdocs.entity.read` and `catalog.entity.read`, so enabling the flag never exposes catalog data to users who cannot already read it. Because the TechDocs reader always requests that route, readers still need access to the catalog entity — this feature restricts documentation for users who can see the entity, not the other way around.
 
-!!! warning
+:::danger
 
-    Because `catalog.entity.read` no longer applies to documentation content once the flag is enabled, `techdocs.entity.read` becomes the **only** thing standing between a user and the documentation. If your permission policy does not handle `techdocs.entity.read` and falls through to a default `ALLOW`, documentation becomes readable by everyone. Write and test your policy before enabling the flag.
+Because `catalog.entity.read` no longer applies to documentation content once the flag is enabled, `techdocs.entity.read` becomes the **only** thing standing between a user and the documentation. If your permission policy does not handle `techdocs.entity.read` and falls through to a default `ALLOW`, documentation becomes readable by everyone. Write and test your policy before enabling the flag.
 
-!!! warning "Documentation must be served through the TechDocs backend"
+:::
 
-    These checks run in the TechDocs backend, so they only apply to documentation that is fetched through it. Setting `techdocs.storageUrl` to the TechDocs backend endpoint is fine, since those requests are still checked. Pointing it at a location that clients can reach directly, such as a storage bucket or a CDN in front of one, means the frontend fetches documentation from there and no permission check happens at all.
+:::danger[Documentation must be served through the TechDocs backend]
 
-    In that case, make sure the storage location enforces equivalent access control of its own. The same applies to any pre-signed or public object storage URLs you hand out.
+These checks run in the TechDocs backend, so they only apply to documentation that is fetched through it. Setting `techdocs.storageUrl` to the TechDocs backend endpoint is fine, since those requests are still checked. Pointing it at a location that clients can reach directly, such as a storage bucket or a CDN in front of one, means the frontend fetches documentation from there and no permission check happens at all.
+
+In that case, make sure the storage location enforces equivalent access control of its own. The same applies to any pre-signed or public object storage URLs you hand out.
+
+:::
 
 ### Enable permissions
 
