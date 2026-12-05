@@ -241,7 +241,10 @@ For each PostgreSQL ID, such as `POSTGRES_18`, `TestDatabases` first uses its
 configured connection string. Otherwise it looks for an installed embedded
 package with the same PostgreSQL major version. If no match is available, the
 tests use Docker when enabled or skip that ID when Docker is disabled.
-Tests running as root or without VM modules skip the embedded option.
+If a matching package is selected but fails to load or start, the test fails.
+For a missing native binary, check that the package supports your platform and
+its optional dependencies are installed. Tests running as root or without VM
+modules skip the embedded option.
 
 Packages are resolved from the test file. Install `embedded-postgres` at the
 workspace root to manage the version centrally, or in a plugin to override it.

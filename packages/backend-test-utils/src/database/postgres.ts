@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { ForwardedError } from '@backstage/errors';
 import { randomBytes, randomUUID as uuid } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -105,35 +106,34 @@ export class PostgresEngine implements Engine {
     }
 
     if (properties.embeddedPackagePath) {
-      const { default: EmbeddedPostgres } = (await import(
-        pathToFileURL(properties.embeddedPackagePath).href
-      )) as typeof import('embedded-postgres');
       const host = '127.0.0.1';
       const port = await getPort({ host });
       const connection = { host, port, user: 'postgres', password: uuid() };
       const databaseDir = await mkdtemp(join(tmpdir(), 'backstage-test-pg-'));
       let lastMessage: string | undefined;
-      const pg = new EmbeddedPostgres({
-        ...connection,
-        databaseDir,
-        persistent: false,
-        postgresFlags: ['-h', host, '-F', ...postgresConnectionFlags],
-        onLog(message) {
-          lastMessage = message;
-        },
-      });
       try {
+        const { default: EmbeddedPostgres } = (await import(
+          pathToFileURL(properties.embeddedPackagePath).href
+        )) as typeof import('embedded-postgres');
+        const pg = new EmbeddedPostgres({
+          ...connection,
+          databaseDir,
+          persistent: false,
+          postgresFlags: ['-h', host, '-F', ...postgresConnectionFlags],
+          onLog(message) {
+            lastMessage = message;
+          },
+        });
         await pg.initialise();
         await pg.start();
+        return new PostgresEngine(properties, connection, () => pg.stop());
       } catch (error) {
-        // A failed start means the server process has already exited.
         await rm(databaseDir, { recursive: true, force: true });
-        throw (
-          error ??
-          new Error(`Failed to start ${properties.name}: ${lastMessage}`)
+        throw new ForwardedError(
+          `Failed to start embedded ${properties.name} on ${process.platform}/${process.arch}`,
+          error ?? lastMessage,
         );
       }
-      return new PostgresEngine(properties, connection, () => pg.stop());
     }
 
     if (dockerImageName) {

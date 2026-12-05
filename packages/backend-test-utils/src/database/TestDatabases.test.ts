@@ -15,6 +15,7 @@
  */
 
 import { SourceTextModule } from 'node:vm';
+import { createMockDirectory } from '../filesystem';
 import { TestDatabases } from './TestDatabases';
 import { PostgresEngine } from './postgres';
 import { allDatabases, Engine } from './types';
@@ -39,6 +40,38 @@ describe('PostgreSQL selection', () => {
   const canUseEmbedded =
     process.getuid?.() !== 0 && typeof SourceTextModule === 'function';
   if (canUseEmbedded) {
+    const fixture = createMockDirectory();
+    it('reports an incomplete embedded installation even when Docker is available', async () => {
+      fixture.setContent({
+        'node_modules/embedded-postgres/package.json': JSON.stringify({
+          name: 'embedded-postgres',
+          version: '18.0.0',
+          main: 'index.mjs',
+        }),
+        'node_modules/embedded-postgres/index.mjs':
+          "import '@embedded-postgres/missing-native-package';",
+      });
+      const { testPath } = expect.getState();
+      jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
+      jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
+      expect.setState({ testPath: fixture.resolve('example.test.js') });
+      try {
+        const databases = TestDatabases.create({ disableDocker: false });
+        await expect(databases.init('POSTGRES_18')).rejects.toMatchObject({
+          message: expect.stringContaining(
+            `Failed to start embedded Postgres 18.x on ${process.platform}/${process.arch}`,
+          ),
+          cause: expect.objectContaining({
+            message: expect.stringContaining(
+              '@embedded-postgres/missing-native-package',
+            ),
+          }),
+        });
+      } finally {
+        expect.setState({ testPath });
+      }
+    });
+
     const ids = ['POSTGRES_18', 'POSTGRES_16'] as const;
     const embedded = TestDatabases.create({
       ids: [...ids],
