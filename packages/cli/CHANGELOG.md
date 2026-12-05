@@ -1,5 +1,18 @@
 # @backstage/cli
 
+## 0.37.0-next.1
+
+### Minor Changes
+
+- 925e21f: **BREAKING**: Removed `@backstage/cli/config/nodeTransformHooks.mjs`. Load `@backstage/cli/config/nodeTransform.cjs` with `--require` instead of registering that file with `module.register()`.
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+  - @backstage/cli-module-build@0.2.0-next.1
+  - @backstage/cli-module-test-jest@0.1.9-next.1
+
 ## 0.36.9-next.0
 
 ### Patch Changes

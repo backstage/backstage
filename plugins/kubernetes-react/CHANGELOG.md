@@ -1,5 +1,16 @@
 # @backstage/plugin-kubernetes-react
 
+## 0.7.0-next.2
+
+### Minor Changes
+
+- 98a1dda: Add Microsoft Entra ID auth provider supporting custom Enterprise App scope
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-kubernetes-common@0.10.0-next.0
+
 ## 0.6.3-next.1
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @backstage/plugin-catalog-graph
 
+## 0.7.0-next.2
+
+### Minor Changes
+
+- b9c77f7: The catalog graph page is migrated to Backstage UI. The filter panel now uses Backstage UI form controls, the kinds and relations filters are searchable multi-select dropdowns, and the maximum depth filter applies its value when the field loses focus or Enter is pressed. On the new frontend system the graph now fills the available height below the plugin header.
+
+  Theme style overrides for the catalog graph page and its filters, through `PluginCatalogGraphCatalogGraphPage`, `PluginCatalogGraphMaxDepthFilter`, `PluginCatalogGraphSelectedKindsFilter`, `PluginCatalogGraphSelectedRelationsFilter` and `PluginCatalogGraphSwitchFilter`, no longer have an effect.
+
+### Patch Changes
+
+- 65ad345: On the new frontend system, the catalog graph page now shows its root entities as a breadcrumb in the plugin header, and the entity crumb links to the first root entity. The page shows a warning when a root entity cannot be found, and shows only a short explanation, without the filters and graph, when no root entity is selected.
+
 ## 0.6.11-next.1
 
 ### Patch Changes

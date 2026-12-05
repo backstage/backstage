@@ -1,5 +1,12 @@
 # @backstage/plugin-scaffolder-node
 
+## 1.0.2-next.2
+
+### Patch Changes
+
+- 041f8bd: Saving a task workspace now fails with an error when the workspace directory is missing or contains files that can't be read. Previously this could hang indefinitely.
+- cf9583d: Updated the `tar` dependency to version 8, which fixes a number of security issues in reading and extracting archives. The produced archives are unchanged.
+
 ## 1.0.2-next.1
 
 ### Patch Changes

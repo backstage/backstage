@@ -1,5 +1,16 @@
 # example-app
 
+## 0.0.42-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-catalog-graph@0.7.0-next.2
+  - @backstage/cli@0.37.0-next.1
+  - @backstage/plugin-signals@0.0.38-next.2
+  - @backstage/plugin-kubernetes@0.12.26-next.2
+  - @backstage/plugin-kubernetes-cluster@0.0.44-next.2
+
 ## 0.0.42-next.1
 
 ### Patch Changes

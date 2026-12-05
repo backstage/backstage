@@ -1,5 +1,14 @@
 # @backstage/repo-tools
 
+## 0.19.4-next.2
+
+### Patch Changes
+
+- 8c817ed: OpenAPI generation no longer fails on duplicate or unused imports in generated server and client code. Imports in generated files are now organized with TypeScript before ESLint fixes are applied.
+- cf9583d: Updated the `tar` dependency to version 8, which fixes a number of security issues in reading and extracting archives. The produced archives are unchanged.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+
 ## 0.19.4-next.1
 
 ### Patch Changes

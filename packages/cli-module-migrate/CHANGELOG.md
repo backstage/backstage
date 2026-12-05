@@ -1,5 +1,12 @@
 # @backstage/cli-module-migrate
 
+## 0.2.4-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+
 ## 0.2.4-next.0
 
 ### Patch Changes
