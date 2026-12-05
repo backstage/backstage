@@ -22,6 +22,9 @@ import {
   Generators,
   ParsedLocationAnnotation,
   getMkdocsYml,
+  preserveTechDocsSources,
+  TECHDOCS_SOURCES_DIR,
+  TECHDOCS_SOURCES_MANIFEST,
   TECHDOCS_ENGINE_CATALOG_ANNOTATION_KEY,
 } from '@backstage/plugin-techdocs-node';
 import { ConfigReader } from '@backstage/config';
@@ -44,6 +47,9 @@ const GENERATED_SITE_ETAG_EXCLUDED_FILES = [
   // mkdocs writes build-date lastmod entries into sitemap.xml, so the hash
   // changes daily even when the documentation content is identical.
   'sitemap.xml',
+  // The sources manifest records when it was written, so it differs between
+  // otherwise identical runs; the stored source files are still hashed.
+  `${TECHDOCS_SOURCES_DIR}/${TECHDOCS_SOURCES_MANIFEST}`,
 ];
 
 export default async function generate(opts: OptionValues) {
@@ -165,6 +171,38 @@ export default async function generate(opts: OptionValues) {
     siteOptions: { name: opts.siteName },
     runAsDefaultUser: opts.runAsDefaultUser,
   });
+
+  if (opts.includeSources) {
+    const layout = await generator.getSourceLayout?.({ inputDir: sourceDir });
+    await preserveTechDocsSources({
+      inputDir: sourceDir,
+      outputDir,
+      logger,
+      docsDir: layout?.docsDir,
+      isDocsExcluded: opts.sourceEngineExcludes
+        ? layout?.isExcluded
+        : undefined,
+      excludes: opts.sourceExcludes?.length ? opts.sourceExcludes : undefined,
+      additionalFiles: opts.sourceAdditionalFiles?.length
+        ? opts.sourceAdditionalFiles
+        : undefined,
+      etag,
+    });
+  } else {
+    // Don't publish sources left in a reused output directory by an earlier
+    // run that included them, and drop them from the site's file list.
+    await fs.remove(join(outputDir, TECHDOCS_SOURCES_DIR));
+    const metadataPath = join(outputDir, TECHDOCS_METADATA_FILE);
+    if (await fs.pathExists(metadataPath)) {
+      const metadata = JSON5.parse(await fs.readFile(metadataPath, 'utf8'));
+      if (Array.isArray(metadata.files)) {
+        metadata.files = metadata.files.filter(
+          (f: string) => f.split(/[\\/]/)[0] !== TECHDOCS_SOURCES_DIR,
+        );
+        await fs.writeJson(metadataPath, metadata, { spaces: 2 });
+      }
+    }
+  }
 
   if (!hasExplicitEtag) {
     const generatedSiteEtag = await computeDirectoryEtag(outputDir, {

@@ -66,6 +66,40 @@ async function validateNoExternalSymlinks(
   }
 }
 
+async function isSameFile(a: string, b: string): Promise<boolean> {
+  const [statA, statB] = await Promise.all([
+    fs.stat(a).catch(() => undefined),
+    fs.stat(b).catch(() => undefined),
+  ]);
+  return Boolean(
+    statA && statB && statA.ino === statB.ino && statA.dev === statB.dev,
+  );
+}
+
+/**
+ * Removes the directories that contained the given removed files, from the
+ * deepest up to, but not including, the root, as long as they are empty.
+ */
+async function removeEmptyParentDirs(
+  removedFiles: string[],
+  root: string,
+): Promise<void> {
+  const dirs = new Set<string>();
+  for (const file of removedFiles) {
+    for (let dir = path.dirname(file); dir !== root; dir = path.dirname(dir)) {
+      if (!dir.startsWith(`${root}${path.sep}`)) {
+        break;
+      }
+      dirs.add(dir);
+    }
+  }
+  const deepestFirst = [...dirs].sort((a, b) => b.length - a.length);
+  for (const dir of deepestFirst) {
+    // Fails if the directory is not empty, which is expected
+    await fs.rmdir(dir).catch(() => {});
+  }
+}
+
 /**
  * Local publisher which uses the local filesystem to store the generated static files. It uses by default a
  * directory called "static" at the root of techdocs-backend plugin unless a directory has been configured by
@@ -76,6 +110,10 @@ export class LocalPublish implements PublisherBase {
   private readonly logger: LoggerService;
   private readonly discovery: DiscoveryService;
   private readonly staticDocsDir: string;
+  // Publishes in progress, by publish directory. Publishes to the same
+  // directory run one at a time so that removing stale files from one
+  // publish can't delete files that an overlapping publish just copied.
+  private readonly publishesInProgress = new Map<string, Promise<void>>();
 
   constructor(options: {
     logger: LoggerService;
@@ -130,6 +168,22 @@ export class LocalPublish implements PublisherBase {
     };
   }
 
+  private async runExclusive(
+    key: string,
+    fn: () => Promise<void>,
+  ): Promise<void> {
+    const previous = this.publishesInProgress.get(key) ?? Promise.resolve();
+    const current = previous.catch(() => {}).then(fn);
+    this.publishesInProgress.set(key, current);
+    try {
+      await current;
+    } finally {
+      if (this.publishesInProgress.get(key) === current) {
+        this.publishesInProgress.delete(key);
+      }
+    }
+  }
+
   async publish({
     entity,
     directory,
@@ -157,9 +211,45 @@ export class LocalPublish implements PublisherBase {
       fs.mkdirSync(publishDir, { recursive: true });
     }
 
+    const staleFiles: string[] = [];
     try {
       await validateNoExternalSymlinks(directory, directory);
-      await fs.copy(directory, publishDir);
+      await this.runExclusive(publishDir, async () => {
+        const existingFiles = await getFileTreeRecursively(publishDir);
+        await fs.copy(directory, publishDir);
+        // Remove files left over from a previous build, the same way the
+        // remote storage publishers do, so that removed pages and
+        // directories such as _sources/ stop being served.
+        const newFiles = new Set(
+          (await getFileTreeRecursively(directory)).map(f =>
+            path.relative(directory, f),
+          ),
+        );
+        const newFilesByLowerCase = new Map(
+          [...newFiles].map(f => [f.toLocaleLowerCase('en-US'), f]),
+        );
+        for (const file of existingFiles) {
+          const relPath = path.relative(publishDir, file);
+          if (newFiles.has(relPath)) {
+            continue;
+          }
+          // On case-insensitive file systems, a file renamed only by case
+          // is written over the existing file, which keeps its old name.
+          // Keep it if it is the same file as the new one.
+          const newMatch = newFilesByLowerCase.get(
+            relPath.toLocaleLowerCase('en-US'),
+          );
+          if (
+            newMatch &&
+            (await isSameFile(file, path.join(publishDir, newMatch)))
+          ) {
+            continue;
+          }
+          staleFiles.push(file);
+        }
+        await Promise.all(staleFiles.map(f => fs.remove(f)));
+        await removeEmptyParentDirs(staleFiles, publishDir);
+      });
       this.logger.info(`Published site stored at ${publishDir}`);
     } catch (error) {
       this.logger.debug(
@@ -170,11 +260,14 @@ export class LocalPublish implements PublisherBase {
 
     // Generate publish response.
     const techdocsApiUrl = await this.discovery.getBaseUrl('techdocs');
-    const publishedFilePaths = (await getFileTreeRecursively(publishDir)).map(
-      abs => {
-        return abs.split(`${this.staticDocsDir}/`)[1];
-      },
-    );
+    // Removed files are included so that their cached copies are
+    // invalidated too.
+    const publishedFilePaths = [
+      ...(await getFileTreeRecursively(publishDir)),
+      ...staleFiles,
+    ].map(abs => {
+      return abs.split(`${this.staticDocsDir}/`)[1];
+    });
 
     return {
       remoteUrl: `${techdocsApiUrl}/static/docs/${encodeURIComponent(

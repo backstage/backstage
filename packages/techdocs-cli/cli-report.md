@@ -34,6 +34,7 @@ Options:
   --docker-image <DOCKER_IMAGE>
   --engine <ENGINE>
   --etag <ETAG>
+  --include-sources
   --legacyCopyReadmeMdToIndexMd
   --no-docker
   --no-pull
@@ -41,7 +42,10 @@ Options:
   --output-dir <PATH>
   --runAsDefaultUser
   --site-name
+  --source-additional-files <FILES...>
   --source-dir <PATH>
+  --source-engine-excludes
+  --source-excludes <PATTERNS...>
   --techdocs-ref <HOST_TYPE:URL>
   -h, --help
   -v, --verbose
