@@ -19,13 +19,14 @@ import { ForwardedError } from '@backstage/errors';
 import chalk from 'chalk';
 import fs from 'fs-extra';
 import { resolve } from 'node:path';
-import { exec } from '../../../../../lib/exec';
 import {
   OPENAPI_IGNORE_FILES,
   OUTPUT_PATH,
 } from '../../../../../lib/openapi/constants';
 import { organizeImportsInDirectory } from '../../../../../lib/openapi/organize-imports';
 import { targetPaths } from '@backstage/cli-common';
+import { runOutputWithStderr } from '../../../../../lib/runOutputWithStderr';
+import { SignalTerminatedError } from '../../../../../lib/waitForExitOrSignal';
 import {
   getOpenApiGeneratorKey,
   getPathToCurrentOpenApiSpec,
@@ -55,9 +56,9 @@ async function generate(
     OPENAPI_IGNORE_FILES.join('\n'),
   );
 
-  await exec(
-    'node',
+  await runOutputWithStderr(
     [
+      'node',
       resolvePackagePath('@openapitools/openapi-generator-cli', 'main.js'),
       'generate',
       '-i',
@@ -73,17 +74,13 @@ async function generate(
       ),
       '--generator-key',
       generatorKey,
-      additionalProperties
-        ? `--additional-properties=${additionalProperties}`
-        : '',
+      ...(additionalProperties
+        ? [`--additional-properties=${additionalProperties}`]
+        : []),
     ],
     {
       signal: abortSignal?.signal,
-      maxBuffer: Number.MAX_VALUE,
       cwd: resolvePackagePath('@backstage/repo-tools'),
-      env: {
-        ...process.env,
-      },
     },
   );
 
@@ -97,9 +94,10 @@ async function generate(
   // Merge duplicate imports and remove unused ones in generated files
   organizeImportsInDirectory(resolvedOutputDirectory);
 
-  await exec(`yarn backstage-cli package lint --fix ${parentDirectory}`, [], {
-    signal: abortSignal?.signal,
-  });
+  await runOutputWithStderr(
+    ['yarn', 'backstage-cli', 'package', 'lint', '--fix', parentDirectory],
+    { signal: abortSignal?.signal },
+  );
 
   fs.removeSync(resolve(resolvedOutputDirectory, '.openapi-generator-ignore'));
   fs.removeSync(resolve(resolvedOutputDirectory, '.gitattributes'));
@@ -138,6 +136,10 @@ export async function command(
     if (err.name === 'AbortError') {
       console.debug('Client generation aborted.');
       return;
+    }
+    // An interrupted run must stop the command, even in watch mode.
+    if (err instanceof SignalTerminatedError) {
+      throw err;
     }
     if (isWatch) {
       console.log(chalk.red(`Client generation failed:`));
