@@ -109,6 +109,9 @@ a TODO's `forEntityRef` appears in that list. It can check one TODO in memory or
 turn the same check into a database query.
 
 ```ts title="plugins/todo-backend/src/rules.ts"
+import type { AuthService } from '@backstage/backend-plugin-api';
+import { stringifyEntityRef } from '@backstage/catalog-model';
+import type { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import {
   createPermissionResourceRef,
   createPermissionRule,
@@ -135,6 +138,31 @@ export const todoResourceRef = createPermissionResourceRef<
 // this name, so the rule must never treat it as an owned Component.
 export const UNASSIGNED_ENTITY_REF =
   'component:default/legacy-todo-without-entity';
+
+// The one place that decides which Components a user owns. The app policy
+// uses it for reads and the create route uses it for writes, so the two can
+// never disagree about what a user is allowed to see.
+export async function listOwnedEntityRefs(options: {
+  catalog: typeof catalogServiceRef.T;
+  auth: AuthService;
+  ownershipEntityRefs: string[];
+}): Promise<string[]> {
+  // An empty filter value would match every entity, so own nothing instead.
+  if (options.ownershipEntityRefs.length === 0) {
+    return [];
+  }
+  const credentials = await options.auth.getOwnServiceCredentials();
+  const { items } = await options.catalog.getEntities(
+    {
+      filter: { 'relations.ownedBy': options.ownershipEntityRefs },
+      fields: ['kind', 'metadata.namespace', 'metadata.name'],
+    },
+    { credentials },
+  );
+  return items
+    .map(stringifyEntityRef)
+    .filter(ref => ref !== UNASSIGNED_ENTITY_REF);
+}
 
 export const hasEntityRef = createPermissionRule({
   name: 'HAS_ENTITY_REF',
@@ -208,7 +236,8 @@ export const todoConditions = conditions;
 export const createTodoConditionalDecision = createConditionalDecision;
 ```
 
-Re-export these helpers from `plugins/todo-backend/src/index.ts`.
+Re-export these helpers, and `listOwnedEntityRefs` from the next step, from
+`plugins/todo-backend/src/index.ts`.
 
 ### Step 4: Apply the permission when returning TODOs
 
@@ -398,7 +427,6 @@ import {
   createBackendModule,
   type AuthService,
 } from '@backstage/backend-plugin-api';
-import { stringifyEntityRef } from '@backstage/catalog-model';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import {
   AuthorizeResult,
@@ -414,6 +442,7 @@ import { policyExtensionPoint } from '@backstage/plugin-permission-node/alpha';
 import { todoReadPermission } from '@internal/backstage-plugin-todo-common';
 import {
   createTodoConditionalDecision,
+  listOwnedEntityRefs,
   todoConditions,
 } from '@internal/backstage-plugin-todo-backend';
 
@@ -432,22 +461,15 @@ class CatalogOwnerTodoPolicy implements PermissionPolicy {
       if (ownershipEntityRefs.length === 0) {
         return { result: AuthorizeResult.DENY };
       }
-      const credentials = await this.auth.getOwnServiceCredentials();
-      const { items } = await this.catalog.getEntities(
-        {
-          filter: {
-            'relations.ownedBy': ownershipEntityRefs,
-          },
-          fields: ['kind', 'metadata.namespace', 'metadata.name'],
-        },
-        { credentials },
-      );
+      const entityRefs = await listOwnedEntityRefs({
+        catalog: this.catalog,
+        auth: this.auth,
+        ownershipEntityRefs,
+      });
 
       return createTodoConditionalDecision(
         request.permission,
-        todoConditions.hasEntityRef({
-          entityRefs: items.map(stringifyEntityRef),
-        }),
+        todoConditions.hasEntityRef({ entityRefs }),
       );
     }
 
@@ -509,17 +531,19 @@ router.post('/todos', async (req, res) => {
   const entity = await catalog.getEntityByRef(parsed.data.entityRef, {
     credentials,
   });
-  if (!entity || stringifyEntityRef(entity) === UNASSIGNED_ENTITY_REF) {
+  if (!entity) {
     throw new NotFoundError('Entity not found');
   }
 
+  // Use the same lookup as the read policy. Anything the user may create is
+  // then something the user may read back, and the placeholder is excluded.
   const { ownershipEntityRefs } = await userInfo.getUserInfo(credentials);
-  const ownsEntity = (entity.relations ?? []).some(
-    relation =>
-      relation.type === RELATION_OWNED_BY &&
-      ownershipEntityRefs.includes(relation.targetRef),
-  );
-  if (!ownsEntity) {
+  const ownedEntityRefs = await listOwnedEntityRefs({
+    catalog,
+    auth,
+    ownershipEntityRefs,
+  });
+  if (!ownedEntityRefs.includes(stringifyEntityRef(entity))) {
     throw new NotAllowedError(
       'Only the owning Group may create TODOs for this entity',
     );
@@ -530,15 +554,18 @@ router.post('/todos', async (req, res) => {
 });
 ```
 
-Export `UNASSIGNED_ENTITY_REF` from `rules.ts` and import it here, together with
-`stringifyEntityRef` from `@backstage/catalog-model`. Compare the loaded
-entity's canonical reference, not the request string, because shorthand such as
-`component:legacy-todo-without-entity` resolves to the same Component. The rule and
-the create route both exclude the placeholder from the Catalog chapter, so a
-user who registers a Component with that name cannot use it to reach TODOs that
-were never assigned to a real Component. Import `RELATION_OWNED_BY` from `@backstage/catalog-model`, add
-`userInfo: coreServices.userInfo` to the plugin dependencies, and pass the
-service into `createRouter`.
+Export `listOwnedEntityRefs` from `rules.ts` and import it here, together with
+`stringifyEntityRef` from `@backstage/catalog-model`. Add
+`userInfo: coreServices.userInfo` and `auth: coreServices.auth` to the plugin
+dependencies, and pass both into `createRouter`.
+
+The policy and this route call the same function, so a TODO that creation
+accepts is always one the creator can read back. The function drops the
+placeholder from the Catalog chapter, so a user who registers a Component with
+that name cannot reach TODOs that were never assigned to a real Component. The
+route compares the loaded entity's canonical reference, not the request string,
+because shorthand such as `component:legacy-todo-without-entity` resolves to the
+same Component.
 
 This check reads ownership from the Component in the Catalog. The TODO continues
 to store only `forEntityRef`; it does not store a second copy of the owner.
