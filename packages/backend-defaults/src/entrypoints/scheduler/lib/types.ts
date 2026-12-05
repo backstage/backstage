@@ -42,7 +42,7 @@ function isValidCronFormat(c: string | undefined): boolean {
 }
 
 function isValidTrigger(t: string): boolean {
-  return t === 'manual';
+  return t === 'manual' || t === 'continuous';
 }
 
 export const taskSettingsV2Schema = z.object({
@@ -52,7 +52,7 @@ export const taskSettingsV2Schema = z.object({
     .refine(isValidCronFormat, { message: 'Invalid cron' })
     .or(
       z.string().refine(isValidTrigger, {
-        message: "Invalid trigger, expecting 'manual'",
+        message: "Invalid trigger, expecting 'manual' or 'continuous'",
       }),
     )
     .or(

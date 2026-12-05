@@ -39,6 +39,50 @@ createBackendPlugin({
 });
 ```
 
+## Continuous execution
+
+Use continuous execution for a consumer or worker that should keep processing on
+one backend instance. Ownership stays on that instance across callback invocations,
+with a one-second pause after each callback settles, including after errors.
+Continuous tasks use the default `global` scope; `local` scope is not supported.
+
+```ts
+await scheduler.scheduleTask({
+  id: 'consume-events',
+  frequency: { trigger: 'continuous' },
+  fn: async signal => {
+    await consumeNextBatch({ signal });
+  },
+});
+```
+
+`timeout` is optional for continuous tasks. When supplied, it aborts each invocation
+individually. The scheduler waits for that callback to settle before invoking it
+again, and continues renewing ownership while it waits. Without a timeout, a
+callback may keep running until cancellation, shutdown, or loss of ownership.
+Callbacks must observe their abort signal and stop promptly.
+
+Ownership is renewed in the background, independently of callback duration, with
+heartbeats normally five seconds apart and a 15-second database lease. A transient
+database error is retried after one second while the last confirmed lease remains
+valid. A rejected renewal due to lost or expired ownership aborts the callback
+immediately. A local safety deadline also aborts it if no renewal succeeds within
+14 seconds of the start of the last successful claim or renewal request. Backend
+shutdown or the task's `signal` stops renewal, aborts the callback and pending
+waits, and releases ownership after the callback settles.
+
+A healthy standby normally discovers expired ownership within five seconds, so
+crash failover typically takes roughly 10–20 seconds after the owner disappears.
+Database latency, event loop delays, and availability can extend this; it is not a
+strict latency guarantee. Database time determines expiration. Paused instances
+and callbacks that ignore cancellation may keep doing work after another instance
+takes over. Continuous execution does not guarantee exactly-once processing or
+strict global non-overlap; use idempotent operations or resource-level fencing
+where needed.
+
+The cancellation REST endpoint invalidates current ownership. Continuous execution
+can then resume on any instance; cancellation does not permanently disable a task.
+
 ## REST API
 
 The scheduler exposes a REST API on top of each plugin's base URL, that lets you inspect and affect the current state of all of that plugin's tasks.
@@ -93,24 +137,24 @@ Each task has the following properties:
 | ------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `taskId`                        | string               | A unique (per plugin) ID for the task                                                                                                                                          |
 | `pluginId`                      | string               | The plugin where the task is scheduled                                                                                                                                         |
-| `scope`                         | string               | Either `local` (runs on each worker node with potential overlaps, similar to `setInterval`), or `global` (runs on one worker node at a time, without overlaps)                 |
+| `scope`                         | string               | Either `local` (runs on each worker node with potential overlaps, similar to `setInterval`), or `global` (coordinates execution across worker nodes using a lease)             |
 | `settings`                      | object               | Serialized form of the initial settings passed in when scheduling the task. The only completely fixed well known field is `version`; the others depend on what version is used |
 | `settings.version`              | string               | Internal identifier of the format of the settings object. The format of this object can change completely for each version. This document describes version 2 specifically     |
-| `settings.cadence`              | string; ISO duration | How often the task runs. Either the string `manual` (only runs when manually triggered), or an ISO duration string starting with the letter P, or a `cron` format string       |
+| `settings.cadence`              | string; ISO duration | How often the task runs. Either `continuous`, `manual` (only runs when manually triggered), or an ISO duration string starting with the letter P, or a `cron` format string    |
 | `settings.initialDelayDuration` | string; ISO duration | How long workers wait at service startup before starting to look for work, to give the service some time to stabilize, as an ISO duration string (if configured)               |
-| `settings.timeoutAfterDuration` | string; ISO duration | How long after a task starts that it's considered timed out and available for retries                                                                                          |
+| `settings.timeoutAfterDuration` | string; ISO duration | Invocation timeout; an empty value means no invocation timeout for continuous tasks                                                                                            |
 | `taskState`                     | object               | The current state of the task (see below for details)                                                                                                                          |
 | `workerState`                   | object               | The status of the worker responsible for task                                                                                                                                  |
 
 The `taskState` shape depends on whether the task is currently running or not. When running:
 
-| Field                      | Format                        | Optional | Description                                                               |
-| -------------------------- | ----------------------------- | -------- | ------------------------------------------------------------------------- |
-| `taskState.status`         | string                        |          | `running`                                                                 |
-| `taskState.startedAt`      | string; ISO timestamp         |          | When the current task run started                                         |
-| `taskState.timesOutAt`     | string; ISO timestamp         |          | When the current task run will time out if it does not finish before that |
-| `taskState.lastRunError`   | string; JSON serialized error | optional | When the task last ran, if it threw an error, this field contains it      |
-| `taskState.lastRunEndedAt` | string; ISO timestamp         | optional | When the task last ran, it ended at this time                             |
+| Field                      | Format                        | Optional | Description                                                              |
+| -------------------------- | ----------------------------- | -------- | ------------------------------------------------------------------------ |
+| `taskState.status`         | string                        |          | `running`                                                                |
+| `taskState.startedAt`      | string; ISO timestamp         |          | When the current task run started (ownership began for continuous tasks) |
+| `taskState.timesOutAt`     | string; ISO timestamp         |          | When the task run times out, or ownership expires for continuous tasks   |
+| `taskState.lastRunError`   | string; JSON serialized error | optional | When the task last ran, if it threw an error, this field contains it     |
+| `taskState.lastRunEndedAt` | string; ISO timestamp         | optional | When the task last ran, it ended at this time                            |
 
 When the task is idle:
 
