@@ -44,16 +44,23 @@ describe('PostgreSQL selection', () => {
       ids: [...ids],
       disableDocker: true,
     });
-    it.each(ids)(
-      'starts the requested major for %s without Docker',
-      async id => {
+    for (const id of ids) {
+      // A caller-supplied server controls its own connection limit.
+      if (
+        process.env[allDatabases[id].connectionStringEnvironmentVariableName!]
+      ) {
+        continue;
+      }
+      it(`starts embedded ${id} with the test connection limit`, async () => {
         const db = await embedded.init(id);
         const result = await db.raw('SHOW server_version_num');
         expect(
           Math.floor(Number(result.rows[0].server_version_num) / 10000),
         ).toBe(Number(id.slice('POSTGRES_'.length)));
-      },
-    );
+        const connections = await db.raw('SHOW max_connections');
+        expect(connections.rows[0].max_connections).toBe('1000');
+      });
+    }
   }
 
   afterEach(() => {

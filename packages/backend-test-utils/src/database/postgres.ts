@@ -26,6 +26,8 @@ import { waitForReady } from '../util/waitForReady';
 import { Engine, TEST_POOL_CONFIG, TestDatabaseProperties } from './types';
 import { dropDatabases } from './dropDatabases';
 
+const postgresConnectionFlags = ['-c', 'max_connections=1000'];
+
 async function waitForPostgresReady(
   connection: Knex.PgConnectionConfig,
 ): Promise<void> {
@@ -68,7 +70,7 @@ export async function startPostgresContainer(image: string): Promise<{
       POSTGRES_PASSWORD: password,
     })
     .withTmpFs({ '/var/lib/postgresql/data': 'rw' })
-    .withCommand(['-c', 'max_connections=1000'])
+    .withCommand(postgresConnectionFlags)
     .start();
 
   const host = container.getHost();
@@ -115,7 +117,7 @@ export class PostgresEngine implements Engine {
         ...connection,
         databaseDir,
         persistent: false,
-        postgresFlags: ['-h', host, '-F'],
+        postgresFlags: ['-h', host, '-F', ...postgresConnectionFlags],
         onLog(message) {
           lastMessage = message;
         },
