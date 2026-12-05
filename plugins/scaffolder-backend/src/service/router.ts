@@ -237,26 +237,77 @@ async function validateSecrets(options: {
   return false;
 }
 
+function getRequiredSecretFields(schema: JsonObject): string[] {
+  const { properties, required } = schema;
+  if (
+    !Array.isArray(required) ||
+    !properties ||
+    typeof properties !== 'object' ||
+    Array.isArray(properties)
+  ) {
+    return [];
+  }
+
+  return Object.entries(properties)
+    .filter(
+      ([name, field]) =>
+        required.includes(name) &&
+        field &&
+        typeof field === 'object' &&
+        'ui:field' in field &&
+        field['ui:field'] === 'Secret',
+    )
+    .map(([name]) => name);
+}
+
 /**
- * Validates the values against the parameter steps that are visible, and
+ * Validates the values and required secrets for the visible parameter steps, and
  * returns the values with those owned only by hidden steps removed.
  */
 function validateParameterSteps(
   template: TemplateEntityV1beta3,
   values: Record<string, JsonValue>,
-): { result?: ValidatorResult; values: Record<string, JsonValue> } {
+  secrets: Record<string, unknown>,
+): { errors?: ValidatorResult['errors']; values: Record<string, JsonValue> } {
   const parameters = [template.spec.parameters ?? []].flat();
   const resolved = resolveParameterSteps(
     values,
     parameters.map(schema => ({ schema, when: schema.when })),
   );
+  const requiredSecrets = new Set<string>();
   for (const [index, schema] of parameters.entries()) {
     if (!resolved.visible[index]) continue;
-    const result = validate(values, schema);
+    const secretFields = getRequiredSecretFields(schema);
+    for (const name of secretFields) requiredSecrets.add(name);
+
+    const valuesSchema =
+      secretFields.length > 0 && Array.isArray(schema.required)
+        ? {
+            ...schema,
+            required: schema.required.filter(
+              name => typeof name !== 'string' || !secretFields.includes(name),
+            ),
+          }
+        : schema;
+    const result = validate(values, valuesSchema);
     if (!result.valid) {
-      return { result, values: resolved.values };
+      return { errors: result.errors, values: resolved.values };
     }
   }
+
+  if (requiredSecrets.size > 0) {
+    const result = validate(secrets, {
+      type: 'object',
+      required: [...requiredSecrets],
+    });
+    if (!result.valid) {
+      return {
+        errors: formatSecretsValidationErrors(result),
+        values: resolved.values,
+      };
+    }
+  }
+
   return { values: resolved.values };
 }
 
@@ -613,19 +664,23 @@ export async function createRouter(
           credentials,
         );
 
-        const { result: validationResult, values: filteredValues } =
-          validateParameterSteps(template, values as Record<string, JsonValue>);
+        const { errors: validationErrors, values: filteredValues } =
+          validateParameterSteps(
+            template,
+            values as Record<string, JsonValue>,
+            req.body.secrets ?? {},
+          );
 
-        if (validationResult) {
+        if (validationErrors) {
           await auditorEvent?.fail({
             // TODO(Rugvip): Seems like there aren't proper types for AggregateError yet
             error: (AggregateError as any)(
-              validationResult.errors,
+              validationErrors,
               'Could not create entity',
             ),
           });
 
-          res.status(400).json({ errors: validationResult.errors });
+          res.status(400).json({ errors: validationErrors });
           return;
         }
 
@@ -1117,17 +1172,18 @@ export async function createRouter(
           template.metadata.namespace || 'default'
         }/${template.metadata.name}`;
 
-        const { result: validationResult, values: dryRunFilteredValues } =
+        const { errors: validationErrors, values: dryRunFilteredValues } =
           validateParameterSteps(
             template,
             body.values as Record<string, JsonValue>,
+            body.secrets ?? {},
           );
 
-        if (validationResult) {
+        if (validationErrors) {
           await auditorEvent?.fail({
             // TODO(Rugvip): Seems like there aren't proper types for AggregateError yet
             error: (AggregateError as any)(
-              validationResult.errors,
+              validationErrors,
               'Could not execute dry run',
             ),
             meta: {
@@ -1136,7 +1192,7 @@ export async function createRouter(
             },
           });
 
-          res.status(400).json({ errors: validationResult.errors });
+          res.status(400).json({ errors: validationErrors });
           return;
         }
 
