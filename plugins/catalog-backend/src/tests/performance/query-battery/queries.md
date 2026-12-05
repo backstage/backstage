@@ -44,7 +44,7 @@ permission predicate, is a set only from 100 values and not on a page of up
 to 100 entities. A list that stays per row is matched against a hash of the
 list, as `(value || '') = ANY(:claims)` in a probe with `OFFSET 0`, from 100
 values, and on pages of up to 100 entities from 10 values. See
-`src/service/request/longInLists.ts` for the details.
+`src/service/query/rules/longInLists.ts` for the details.
 For any variant with 10 or more claims, capture the SQL that the method call
 actually generates (for example with knex query logging) and measure that
 instead.
@@ -1209,6 +1209,73 @@ entities.
 
 ---
 
+## 22. Document query engine (`catalog.experimental.documentQueries`)
+
+**User action**: Any of scenarios 1-21, on PostgreSQL, with the experimental
+document engine enabled and every published entity holding a current row in
+`search_documents`.
+
+**Method calls**: The same as scenarios 1-21. Run each one with the flag off
+and on, and check that the results are the same.
+
+**How the SQL differs**: Filters on `kind`, `spec.type` and
+`metadata.namespace` become conditions on the columns of the same names in
+`search_documents` (alias `sdoc`). The `name` column only drives sorting by
+`metadata.name`, and a full-text filter on that field alone in that sort.
+Filters on `metadata.name` become `sdoc.doc @>` checks like those on other fields. Other equality, `$in` and
+`$exists` conditions become `sdoc.doc @> :containment` checks, answered by the
+GIN index on `doc` when selective, and checked per row otherwise. `$hasPrefix`
+and the full-text filter keep their `search` table probes. A `$in` list of
+more than 50 values on a field without a column becomes
+`entity_id in (select entity_id from search where key = :key and value = any(:values))`.
+Sorting by `metadata.name` is driven by `search_documents_name_idx`. The engine
+first counts each leaf of the filter, capped, with one statement per request:
+
+```sql
+select :i as i, (select count(*) from (
+  select 1 from search where key = :key and value = any(:values) limit :cap
+) x) as n
+```
+
+When a leaf matches few entities, the query is run in two phases: the IDs of
+the matching entities from the GIN index, then a page of `id = any(:ids)`
+with the whole filter checked again per row. The first phase reads
+`search_documents` alone, in a materialized CTE with the limit outside of it:
+
+```sql
+with matching as materialized (
+  select sdoc.entity_id from search_documents sdoc where <filter>
+) select entity_id from matching limit 5001
+```
+
+If it finds more than 5,000 entities, the query is planned again in one phase.
+
+**Healthy plan**:
+
+- A selective containment condition as a `Bitmap Index Scan` on
+  `search_documents_doc_idx`.
+- The first phase as a `Bitmap Heap Scan` on `search_documents`, never a
+  `Seq Scan` or a `Hash Join`. With the limit inside the query, or a join to
+  `final_entities`, the fixed estimate for `@>` conditions (several of them
+  joined by OR seem to match tens of thousands of rows) can make a
+  sequential scan that stops early, or a join of the whole table, look
+  cheaper, while it reads all of it for a result of a hundred rows.
+- A sorted page with a long list matched as a set, or with a filter known to
+  match at most 5,000 entities, sorted after matching (`sdoc.name || ''`)
+  rather than walking `search_documents_name_idx`.
+- The background task: windows of 5,000 `final_entities` rows in key order,
+  each left joined to `search_documents`, and nothing else once caught up.
+
+**Anti-patterns**:
+
+- A Nested Loop over a Materialize of an ID set while walking
+  `search_documents_name_idx`, as in global anti-pattern 7.
+- A per-row `doc @>` check over a large share of the catalog when one of the
+  leaves is selective.
+- A full join of `final_entities` and `search_documents` per backfill batch.
+
+---
+
 ## Global anti-patterns
 
 These should NEVER appear in any of the above queries:
@@ -1244,7 +1311,7 @@ These should NEVER appear in any of the above queries:
    under a LIMIT when it expects the matches to be spread evenly in sort
    order. Sorted queries with a long list that is a direct condition should
    instead build the set first, hash join it, and sort the matches, see
-   `sortsAfterMatching` in `src/service/request/longInLists.ts`.
+   `sortsAfterMatching` in `src/service/query/rules/longInLists.ts`.
 
 Facets and count queries (scenarios 15-18) have no LIMIT and must visit the
 whole filtered set. For those queries, a bounded spill of an intermediate set

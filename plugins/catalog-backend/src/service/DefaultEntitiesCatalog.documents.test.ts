@@ -1,0 +1,553 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import {
+  mockCredentials,
+  mockServices,
+  TestDatabases,
+} from '@backstage/backend-test-utils';
+import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
+import { FilterPredicate } from '@backstage/filter-predicates';
+import { Knex } from 'knex';
+import { applyDatabaseMigrations } from '../database/migrations';
+import { buildEntitySearch } from '../database/operations/stitcher/buildEntitySearch';
+import {
+  NO_VALUE,
+  buildEntityDocument,
+  SEARCH_DOCUMENT_VERSION,
+} from '../database/operations/stitcher/buildEntityDocument';
+import { SearchDocuments } from '../stitching/SearchDocuments';
+import { DefaultEntitiesCatalog } from './DefaultEntitiesCatalog';
+import {
+  SearchDocumentCounts,
+  SearchDocumentThresholds,
+} from './query/rules/documentSelectivity';
+
+jest.setTimeout(120_000);
+
+const databases = TestDatabases.create();
+const postgresIds = databases
+  .eachSupportedId()
+  .filter(([id]) => id.startsWith('POSTGRES'));
+
+const logger = mockServices.logger.mock();
+
+function uid(n: number) {
+  return `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+}
+
+/** A small catalog with the shapes that need care. */
+function testEntities(): Entity[] {
+  const entities: Entity[] = [];
+  let n = 0;
+  const owners = ['team-a', 'team-b', 'team-c', 'team-d'];
+  const types = ['service', 'website', 'library'];
+  for (let i = 0; i < 24; i++) {
+    const owner = owners[i % owners.length];
+    entities.push({
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Component',
+      metadata: {
+        uid: uid(++n),
+        name: `component-${String(i).padStart(2, '0')}`,
+        namespace: 'default',
+        ...(i % 3 === 0 ? { title: `Title ${24 - i}` } : {}),
+        ...(i % 4 === 0
+          ? { annotations: { 'example.com/readers': owner } }
+          : {}),
+        ...(i % 5 === 0 ? { tags: ['java', 'grpc'] } : { tags: ['go'] }),
+        description: i % 6 === 0 ? (null as any) : `Component ${i}`,
+      },
+      spec: { type: types[i % types.length], owner, lifecycle: 'production' },
+      relations: [
+        { type: 'ownedBy', targetRef: `group:default/${owner}` },
+        ...(i % 2 === 0
+          ? [{ type: 'dependsOn', targetRef: 'resource:default/db' }]
+          : []),
+      ],
+    });
+  }
+  for (let i = 0; i < 6; i++) {
+    entities.push({
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'API',
+      metadata: { uid: uid(++n), name: `api-${i}`, namespace: 'default' },
+      spec: { type: 'openapi', owner: owners[i % 2] },
+      relations: [
+        { type: 'ownedBy', targetRef: `group:default/${owners[i % 2]}` },
+      ],
+    });
+  }
+  for (const owner of owners) {
+    entities.push({
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Group',
+      metadata: { uid: uid(++n), name: owner, namespace: 'default' },
+      spec: { children: [] },
+    });
+  }
+  // A custom kind with several values for `spec.type`
+  entities.push({
+    apiVersion: 'example.com/v1',
+    kind: 'Custom',
+    metadata: { uid: uid(++n), name: 'custom-multi', namespace: 'default' },
+    spec: { type: ['a', 'b'] },
+  });
+  // A `spec.type` too long to index
+  entities.push({
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'Component',
+    metadata: { uid: uid(++n), name: 'component-long-type' },
+    spec: { type: 'x'.repeat(201), owner: 'team-a' },
+  });
+  // Another namespace
+  entities.push({
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'Component',
+    metadata: { uid: uid(++n), name: 'component-other', namespace: 'other' },
+    spec: { type: 'service', owner: 'team-b' },
+    relations: [{ type: 'ownedBy', targetRef: 'group:other/team-b' }],
+  });
+  return entities;
+}
+
+async function insertEntities(knex: Knex, entities: Entity[]) {
+  for (const entity of entities) {
+    const id = entity.metadata.uid!;
+    const ref = stringifyEntityRef(entity);
+    const json = JSON.stringify(entity);
+    await knex('refresh_state').insert({
+      entity_id: id,
+      entity_ref: ref,
+      unprocessed_entity: json,
+      errors: '[]',
+      next_update_at: '2031-01-01 23:00:00',
+      last_discovery_at: '2021-04-01 13:37:00',
+    });
+    await knex('final_entities').insert({
+      entity_id: id,
+      entity_ref: ref,
+      final_entity: json,
+      hash: 'h',
+    });
+    const rows = buildEntitySearch(id, entity);
+    if (rows.length) {
+      await knex('search').insert(rows);
+    }
+  }
+}
+
+const name = [{ field: 'metadata.name', order: 'asc' as const }];
+const owners = (...teams: string[]) => teams.map(t => `group:default/${t}`);
+
+const filters: Array<FilterPredicate | undefined> = [
+  undefined,
+  { kind: 'component' },
+  { kind: 'Component', 'spec.type': 'SERVICE' },
+  { 'spec.type': { $in: ['a', 'b', 'service'] } },
+  { $not: { 'spec.type': 'service' } },
+  { $not: { 'spec.type': { $in: ['a', 'website'] } } },
+  { $all: [{ kind: 'component' }, { $not: { 'spec.type': 'service' } }] },
+  { 'spec.type': 'x'.repeat(201) },
+  { 'metadata.namespace': 'other' },
+  { 'metadata.namespace': { $in: ['default', 'other'] } },
+  { 'metadata.annotations.example.com/readers': { $exists: true } },
+  { 'metadata.annotations.example.com/readers': { $exists: false } },
+  { 'metadata.description': { $exists: true } },
+  {
+    relations: {
+      $contains: { type: 'ownedBy', targetRef: owners('team-a')[0] },
+    },
+  },
+  {
+    relations: {
+      $contains: {
+        type: 'ownedBy',
+        targetRef: { $in: owners('team-a', 'team-c') },
+      },
+    },
+  },
+  { relations: { $contains: { type: 'dependsOn' } } },
+  { 'relations.ownedBy': { $in: owners('team-a', 'team-b', 'team-c') } },
+  { $any: [{ kind: 'api' }, { 'relations.ownedBy': owners('team-b')[0] }] },
+  {
+    $not: {
+      $any: [
+        { 'relations.ownedBy': { $in: owners('team-a', 'team-d') } },
+        { 'metadata.annotations.example.com/readers': { $exists: true } },
+      ],
+    },
+  },
+  {
+    $any: [
+      { 'relations.ownedBy': { $in: owners('team-a') } },
+      {
+        $not: { 'metadata.annotations.example.com/readers': { $exists: true } },
+      },
+    ],
+  },
+  { 'metadata.name': { $hasPrefix: 'comp' } },
+  { 'metadata.tags': { $contains: 'java' } },
+  { kind: { $in: [] } },
+  { $any: [] },
+  { kind: 'no-such-kind' },
+  // edge cases: the marker of the fixed columns as a value, the document's
+  // list of keys as a field, an inherited property name, and the absence of
+  // a key that no entity has
+  { 'spec.type': NO_VALUE },
+  { 'spec.type': { $in: [NO_VALUE, 'service'] } },
+  { $not: { kind: NO_VALUE } },
+  { '?keys': 'kind' },
+  { '?keys': { $exists: false } },
+  { '?keys': { $exists: true } },
+  JSON.parse('{"constructor":"x"}'),
+  { 'metadata.annotations.no-such-key': { $exists: false } },
+];
+
+const orders = [
+  undefined,
+  name,
+  [{ field: 'metadata.name', order: 'desc' as const }],
+  [{ field: 'spec.type', order: 'asc' as const }],
+  [{ field: 'metadata.title', order: 'asc' as const }],
+];
+
+const thresholdVariants: Array<Partial<SearchDocumentThresholds>> = [
+  {},
+  { selectiveMax: 0 },
+  { longList: 1 },
+  { smallResultMax: 0 },
+  { selectiveMax: 0, longList: 1, smallResultMax: 0 },
+];
+
+async function walk(catalog: DefaultEntitiesCatalog, request: any) {
+  const ids: string[] = [];
+  let response = await catalog.queryEntities({
+    credentials: mockCredentials.none(),
+    limit: 7,
+    ...request,
+  });
+  const totalItems = response.totalItems;
+  for (;;) {
+    ids.push(
+      ...response.items.entities.map(
+        e => (typeof e === 'string' ? JSON.parse(e) : e)!.metadata.uid,
+      ),
+    );
+    if (!response.pageInfo.nextCursor) {
+      break;
+    }
+    response = await catalog.queryEntities({
+      credentials: mockCredentials.none(),
+      limit: 7,
+      cursor: response.pageInfo.nextCursor,
+    });
+  }
+  return { ids, totalItems };
+}
+
+describe.each(postgresIds)('search documents, %p', databaseId => {
+  let knex: Knex;
+
+  beforeAll(async () => {
+    knex = await databases.init(databaseId);
+    await applyDatabaseMigrations(knex);
+    await insertEntities(knex, testEntities());
+  });
+
+  it('backfills documents for entities without a current one', async () => {
+    const documents = new SearchDocuments({ knex, logger, enabled: true });
+    await expect(documents.isActive()).resolves.toBe(false);
+
+    // A current row must be left alone; an outdated one, or one built from
+    // another hash, rewritten
+    const [current, outdated, stale] = [uid(1), uid(2), uid(3)];
+    const marker = { marker: ['kept'] };
+    await knex('search_documents').insert([
+      {
+        entity_id: current,
+        doc: JSON.stringify(marker),
+        doc_version: SEARCH_DOCUMENT_VERSION,
+        hash: 'h',
+      },
+      {
+        entity_id: outdated,
+        doc: JSON.stringify(marker),
+        doc_version: SEARCH_DOCUMENT_VERSION - 1,
+        hash: 'h',
+      },
+      {
+        entity_id: stale,
+        doc: JSON.stringify(marker),
+        doc_version: SEARCH_DOCUMENT_VERSION,
+        hash: 'older',
+      },
+    ]);
+
+    const written = await documents.backfill();
+    expect(written).toBe(testEntities().length - 1);
+
+    const rows = await knex('search_documents').select();
+    expect(rows).toHaveLength(testEntities().length);
+    for (const row of rows) {
+      const searchRows = await knex('search').where('entity_id', row.entity_id);
+      const expected =
+        row.entity_id === current
+          ? { ...row, doc: marker }
+          : buildEntityDocument(row.entity_id, 'h', searchRows);
+      expect(row).toEqual(expected);
+    }
+
+    // Make the kept row current for the rest of the tests
+    await knex('search_documents').where('entity_id', current).delete();
+    await documents.backfill();
+    await expect(
+      new SearchDocuments({ knex, logger, enabled: true }).isActive(),
+    ).resolves.toBe(true);
+    await expect(
+      new SearchDocuments({ knex, logger, enabled: false }).isActive(),
+    ).resolves.toBe(false);
+
+    // A stale row does not hold back readiness, and is rewritten
+    await knex('search_documents')
+      .where('entity_id', stale)
+      .update({ hash: 'older', doc: JSON.stringify(marker) });
+    await expect(
+      new SearchDocuments({ knex, logger, enabled: true }).isActive(),
+    ).resolves.toBe(true);
+    await expect(documents.backfill()).resolves.toBe(1);
+    const [rewritten] = await knex('search_documents').where(
+      'entity_id',
+      stale,
+    );
+    expect(rewritten.hash).toBe('h');
+    expect(rewritten.doc).not.toEqual(marker);
+  });
+
+  it.each(thresholdVariants.map(t => [JSON.stringify(t), t]))(
+    'never matches the values of an earlier publication, thresholds %s',
+    async (_label, thresholds) => {
+      const searchDocuments = new SearchDocuments({
+        knex,
+        logger,
+        enabled: true,
+      });
+      await searchDocuments.backfill();
+      const documents = new DefaultEntitiesCatalog({
+        database: knex,
+        logger,
+        searchDocuments,
+        searchDocumentCounts: new SearchDocumentCounts(thresholds),
+      });
+      const target = uid(1);
+      const [{ value: formerKind, original_value: formerOriginal }] =
+        await knex('search')
+          .where({ entity_id: target, key: 'kind' })
+          .select('value', 'original_value');
+      const [{ hash: formerHash }] = await knex('final_entities')
+        .where('entity_id', target)
+        .select('hash');
+      const ids = async (filter: FilterPredicate) =>
+        (await walk(documents, { filter })).ids;
+      expect(await ids({ kind: formerKind })).toContain(target);
+
+      // Published by a writer that does not write documents, such as an
+      // older version of the catalog: new values, no new document
+      await knex.transaction(async tx => {
+        await tx('final_entities')
+          .where('entity_id', target)
+          .update({ hash: 'newer' });
+        await tx('search')
+          .where({ entity_id: target, key: 'kind' })
+          .update({ value: 'moved', original_value: 'Moved' });
+      });
+      try {
+        for (const orderFields of orders) {
+          const former = await walk(documents, {
+            filter: { kind: formerKind },
+            orderFields,
+          });
+          expect(former.ids).not.toContain(target);
+          // Left out until it has a document again
+          await expect(
+            walk(documents, { filter: { kind: 'moved' }, orderFields }),
+          ).resolves.toEqual({ ids: [], totalItems: 0 });
+        }
+        // Totals agree with the lists while it has no document, except for
+        // the set-based counts of `$any` and `$not` filters
+        for (const filter of [undefined, { kind: formerKind }]) {
+          for (const orderFields of orders) {
+            const page = await walk(documents, {
+              ...(filter ? { filter } : {}),
+              orderFields,
+            });
+            // Unique IDs: an entity with several values of the sort field is
+            // listed once per value, by either engine
+            expect([filter, orderFields, page.totalItems]).toEqual([
+              filter,
+              orderFields,
+              new Set(page.ids).size,
+            ]);
+          }
+        }
+        await expect(
+          documents.facets({
+            filter: { kind: formerKind },
+            facets: ['metadata.uid'],
+            credentials: mockCredentials.none(),
+          }),
+        ).resolves.not.toMatchObject({
+          facets: {
+            'metadata.uid': expect.arrayContaining([
+              expect.objectContaining({ value: target }),
+            ]),
+          },
+        });
+
+        await searchDocuments.backfill();
+        expect(await ids({ kind: 'moved' })).toEqual([target]);
+        expect(await ids({ kind: formerKind })).not.toContain(target);
+      } finally {
+        await knex.transaction(async tx => {
+          await tx('final_entities')
+            .where('entity_id', target)
+            .update({ hash: formerHash });
+          await tx('search')
+            .where({ entity_id: target, key: 'kind' })
+            .update({ value: formerKind, original_value: formerOriginal });
+        });
+        await searchDocuments.backfill();
+      }
+    },
+  );
+
+  it('plans again when the first phase finds more than expected', async () => {
+    await new SearchDocuments({ knex, logger, enabled: true }).backfill();
+    const reference = new DefaultEntitiesCatalog({ database: knex, logger });
+    // Stale counts that call every condition small
+    const counts = new SearchDocumentCounts({
+      selectiveMax: 50_000,
+      smallResultMax: 2,
+      longList: 50,
+    });
+    jest.spyOn(counts, 'count').mockReturnValue(1);
+    const documents = new DefaultEntitiesCatalog({
+      database: knex,
+      logger,
+      searchDocuments: new SearchDocuments({ knex, logger, enabled: true }),
+      searchDocumentCounts: counts,
+    });
+    const sqls: string[] = [];
+    const onQuery = (q: { sql: string }) => sqls.push(q.sql);
+    knex.on('query', onQuery);
+    try {
+      for (const orderFields of orders) {
+        const request = {
+          filter: { 'spec.lifecycle': 'production' },
+          orderFields,
+        };
+        const expected = await walk(reference, request);
+        expect(expected.ids.length).toBeGreaterThan(2);
+        await expect(walk(documents, request)).resolves.toEqual(expected);
+      }
+    } finally {
+      knex.removeListener('query', onQuery);
+    }
+    // The ID arrays never carried the overflowing result
+    expect(sqls.some(sql => sql.includes('any(?::text[])'))).toBe(false);
+  });
+
+  it.each(thresholdVariants.map(t => [JSON.stringify(t), t]))(
+    'answers every query like the search table, thresholds %s',
+    async (_label, thresholds) => {
+      await new SearchDocuments({ knex, logger, enabled: true }).backfill();
+      const reference = new DefaultEntitiesCatalog({ database: knex, logger });
+      const documents = new DefaultEntitiesCatalog({
+        database: knex,
+        logger,
+        searchDocuments: new SearchDocuments({ knex, logger, enabled: true }),
+        searchDocumentCounts: new SearchDocumentCounts(thresholds),
+      });
+
+      // The document engine is really used
+      const sqls: string[] = [];
+      const onQuery = (q: { sql: string }) => sqls.push(q.sql);
+      knex.on('query', onQuery);
+      await walk(documents, {
+        filter: { kind: 'component' },
+        orderFields: name,
+      });
+      knex.removeListener('query', onQuery);
+      expect(sqls.some(sql => sql.includes('search_documents'))).toBe(true);
+
+      for (const filter of filters) {
+        for (const orderFields of orders) {
+          const request = { ...(filter ? { filter } : {}), orderFields };
+          const label = JSON.stringify(request);
+          await expect(walk(documents, request)).resolves.toEqual(
+            await walk(reference, request),
+          );
+          void label;
+        }
+        const facetRequest = {
+          ...(filter ? { filter } : {}),
+          facets: ['kind', 'spec.type'],
+          credentials: mockCredentials.none(),
+        };
+        await expect(documents.facets(facetRequest)).resolves.toEqual(
+          await reference.facets(facetRequest),
+        );
+        const entitiesRequest = {
+          ...(filter ? { filter } : {}),
+          order: [{ field: 'metadata.name', order: 'asc' as const }],
+          credentials: mockCredentials.none(),
+        };
+        await expect(documents.entities(entitiesRequest)).resolves.toEqual(
+          await reference.entities(entitiesRequest),
+        );
+      }
+
+      // Invalid filters fail the same way
+      for (const target of [
+        { type: 'ownedBy', badKey: 'x' },
+        { targetRef: 'group:default/a' },
+        {},
+        { type: 7 },
+        { type: 'ownedBy', TYPE: 'ownedBy' },
+        { type: 'ownedBy', targetRef: { $in: [] } },
+        { type: 'ownedBy', targetRef: { $in: [1] } },
+        { type: 'ownedBy', targetRef: { $in: ['a'], x: 1 } },
+      ]) {
+        const invalid = {
+          relations: { $contains: target },
+        } as unknown as FilterPredicate;
+        const error = await walk(reference, { filter: invalid }).catch(e => e);
+        expect(error.name).toBe('InputError');
+        await expect(walk(documents, { filter: invalid })).rejects.toThrow(
+          error.message,
+        );
+      }
+
+      const fullText = {
+        orderFields: name,
+        fullTextFilter: { term: 'component-1' },
+      };
+      await expect(walk(documents, fullText)).resolves.toEqual(
+        await walk(reference, fullText),
+      );
+    },
+  );
+});

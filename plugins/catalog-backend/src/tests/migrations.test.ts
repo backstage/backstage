@@ -1861,4 +1861,70 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       { ...newRequest, failure_count: 0 },
     ]);
   });
+
+  it('20261201000000_search_documents.js', async () => {
+    const knex = await databases.init(databaseId);
+    const client = knex.client.config.client;
+    const isPg = typeof client === 'string' && client.includes('pg');
+
+    async function state() {
+      const table = await knex.schema.hasTable('search_documents');
+      if (!isPg) {
+        return { table };
+      }
+      const options = async (sql: string) =>
+        (await knex.raw(sql)).rows[0]?.reloptions ?? null;
+      const triggers = await knex.raw(
+        `SELECT 1 FROM pg_trigger WHERE tgname = 'search_documents_invalidate'`,
+      );
+      return {
+        table,
+        tableOptions: table
+          ? await options(
+              `SELECT reloptions FROM pg_class WHERE oid = 'search_documents'::regclass`,
+            )
+          : null,
+        toastOptions: table
+          ? await options(
+              `SELECT t.reloptions FROM pg_class c JOIN pg_class t ON t.oid = c.reltoastrelid
+               WHERE c.oid = 'search_documents'::regclass`,
+            )
+          : null,
+        ginOptions: await options(
+          `SELECT reloptions FROM pg_class WHERE relname = 'search_documents_doc_idx'`,
+        ),
+        trigger: triggers.rows.length === 1,
+      };
+    }
+
+    await migrateUntilBefore(knex, '20261201000000_search_documents.js');
+    await migrateUpOnce(knex);
+    await expect(state()).resolves.toEqual(
+      isPg
+        ? {
+            table: true,
+            tableOptions: [
+              'autovacuum_vacuum_scale_factor=0.01',
+              'autovacuum_analyze_scale_factor=0.01',
+            ],
+            toastOptions: ['autovacuum_vacuum_scale_factor=0.01'],
+            ginOptions: ['fastupdate=off'],
+            trigger: true,
+          }
+        : { table: false },
+    );
+
+    await migrateDownOnce(knex);
+    await expect(state()).resolves.toEqual(
+      isPg
+        ? {
+            table: false,
+            tableOptions: null,
+            toastOptions: null,
+            ginOptions: null,
+            trigger: false,
+          }
+        : { table: false },
+    );
+  });
 });
