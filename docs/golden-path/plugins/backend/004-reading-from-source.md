@@ -28,9 +28,9 @@ integrations:
       token: ghp_yourPersonalAccessTokenHere
 ```
 
-Use a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token) limited to the repositories you want to scan, with only the **Contents: Read-only** repository permission. Avoid a classic token with the `repo` scope: it grants write access to every repository your account can reach. Public-only setups can omit the token entirely.
+Use a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token) limited to the repositories you want to scan, with only the **Contents: Read-only** and **Commit statuses: Read-only** repository permissions. Avoid a classic token with the `repo` scope: it grants write access to every repository your account can reach. Public-only setups can omit the token entirely.
 
-We deliberately leave the committed `app-config.yaml` alone here. Production deployments should use a [GitHub App](https://backstage.io/docs/integrations/github/github-apps) instead of a personal token. Install it only on the repositories Backstage needs, and grant it read-only **Contents** access. You still ship credentials with the app, but they rotate automatically and aren't tied to a single user. Putting the development token in the committed file would push a personal-token config onto every environment.
+We deliberately leave the committed `app-config.yaml` alone here. Production deployments should use a [GitHub App](https://backstage.io/docs/integrations/github/github-apps) instead of a personal token. Install it only on the repositories Backstage needs, and grant it read-only **Contents** and **Commit statuses** access. The URL reader also requests the combined commit status for private repositories, so Contents alone is not enough. You still ship credentials with the app, but they rotate automatically and aren't tied to a single user. Putting the development token in the committed file would push a personal-token config onto every environment.
 
 ### Who can read what
 
@@ -160,9 +160,11 @@ We'll use `search` so we only pull source files, not lockfiles or binaries:
 private static readonly TODO_PATTERN =
   /\b(?:TODO|FIXME)(?:\(([^)]*)\))?:?\s*(.*)/;
 
-// Limits for a single sync. Without them, one request could read every file
-// in every repository the user owns and exhaust the integration's rate limit
-// for the whole Backstage instance.
+// Processing limits for a single sync. Without them, one request could scan
+// every file in every repository the user owns and exhaust the integration's
+// rate limit for the whole Backstage instance. These counters run after a
+// file has been downloaded and buffered, so they do not bound download size
+// or peak memory.
 private static readonly MAX_FILES = 500;
 private static readonly MAX_BYTES = 10 * 1024 * 1024;
 private static readonly MAX_TODOS = 500;
@@ -239,7 +241,7 @@ async syncTodosFromSource(options: {
 
 If a user owns a repo your backend doesn't have credentials for, the `search` call fails with a clear error rather than silently returning nothing — make sure your `integrations` config covers every host you expect to read from.
 
-The limits stop the sync with an error instead of saving a partial result, so a user is never left wondering which TODOs were skipped. Import `InputError` from `@backstage/errors`, and tune the limits to the size of your repositories. The limits cap the cost of one request, but any user can still send many requests. In production, run the sync from a [scheduled task](../../../backend-system/core-services/scheduler.md) instead of an HTTP route, or rate-limit the route per user.
+These are processing limits, not hard resource bounds. `search` can fetch a whole archive before it returns any files, and `file.content()` loads a complete file into memory before the byte check runs. A very large repository or file can therefore use significant memory or bandwidth before a guard fires. In production, also enforce limits while downloading and buffering, for example with request timeouts, size caps at your proxy, and a memory limit on the backend process. The limits stop the sync with an error instead of saving a partial result, so a user is never left wondering which TODOs were skipped. Import `InputError` from `@backstage/errors`, and tune the limits to the size of your repositories. The limits cap the cost of one request, but any user can still send many requests. In production, run the sync from a [scheduled task](../../../backend-system/core-services/scheduler.md) instead of an HTTP route, or rate-limit the route per user.
 
 ## Persisting in bulk
 

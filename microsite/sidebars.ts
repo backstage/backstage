@@ -115,14 +115,16 @@ export default {
                   'golden-path/plugins/frontend/http-client',
                   'golden-path/plugins/frontend/testing',
                 ]),
-                sidebarElementWithIndex({ label: 'Integrations' }, [
-                  'golden-path/plugins/integrations/catalog',
+                sidebarElementWithIndex(
+                  { label: 'Integrations', differentiator: 'golden-path/' },
+                  ['golden-path/plugins/integrations/catalog',
                   'golden-path/plugins/integrations/permissions',
                   'golden-path/plugins/integrations/search',
                   'golden-path/plugins/integrations/notifications',
                   'golden-path/plugins/integrations/scaffolder',
                   'golden-path/plugins/integrations/actions-mcp',
-                ]),
+                  ],
+                ),
                 'golden-path/plugins/conclusion',
               ]),
               sidebarElementWithIndex({ label: '003 - Deployment' }, [

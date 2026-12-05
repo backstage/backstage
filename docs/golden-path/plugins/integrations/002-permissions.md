@@ -130,6 +130,12 @@ export const todoResourceRef = createPermissionResourceRef<
   resourceType: TODO_RESOURCE_TYPE,
 });
 
+// Must match the placeholder the Catalog chapter's migration assigned to
+// TODOs that have no real Component. Anyone could register a Component with
+// this name, so the rule must never treat it as an owned Component.
+export const UNASSIGNED_ENTITY_REF =
+  'component:default/legacy-todo-without-entity';
+
 export const hasEntityRef = createPermissionRule({
   name: 'HAS_ENTITY_REF',
   description: 'Allow TODOs that reference one of the supplied entities',
@@ -138,10 +144,16 @@ export const hasEntityRef = createPermissionRule({
     entityRefs: z.array(z.string()).describe('Allowed Catalog entity refs'),
   }),
   apply(todo, { entityRefs }) {
-    return entityRefs.includes(todo.forEntityRef);
+    return (
+      todo.forEntityRef !== UNASSIGNED_ENTITY_REF &&
+      entityRefs.includes(todo.forEntityRef)
+    );
   },
   toQuery({ entityRefs }) {
-    return { key: 'for_entity_ref', values: entityRefs };
+    return {
+      key: 'for_entity_ref',
+      values: entityRefs.filter(ref => ref !== UNASSIGNED_ENTITY_REF),
+    };
   },
 });
 
@@ -497,7 +509,7 @@ router.post('/todos', async (req, res) => {
   const entity = await catalog.getEntityByRef(parsed.data.entityRef, {
     credentials,
   });
-  if (!entity) {
+  if (!entity || parsed.data.entityRef === UNASSIGNED_ENTITY_REF) {
     throw new NotFoundError('Entity not found');
   }
 
@@ -518,7 +530,10 @@ router.post('/todos', async (req, res) => {
 });
 ```
 
-Import `RELATION_OWNED_BY` from `@backstage/catalog-model`, add
+Export `UNASSIGNED_ENTITY_REF` from `rules.ts` and import it here. The rule and
+the create route both exclude the placeholder from the Catalog chapter, so a
+user who registers a Component with that name cannot use it to reach TODOs that
+were never assigned to a real Component. Import `RELATION_OWNED_BY` from `@backstage/catalog-model`, add
 `userInfo: coreServices.userInfo` to the plugin dependencies, and pass the
 service into `createRouter`.
 

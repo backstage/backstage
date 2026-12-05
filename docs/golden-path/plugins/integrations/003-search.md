@@ -179,7 +179,9 @@ export class TodoCollatorFactory implements DocumentCollatorFactory {
         id: todo.id,
         title: todo.title,
         text: `TODO for ${todo.forEntityRef}`,
-        location: `/catalog/${namespace}/${kind}/${name}/todos?todo=${todo.id}`,
+        location: `/catalog/${namespace}/${kind}/${name}/todos?${new URLSearchParams(
+          { todo: todo.id },
+        )}`,
         forEntityRef: todo.forEntityRef,
         createdAt: todo.createdAt,
       };
@@ -229,7 +231,7 @@ This tells Search which permission it must check before showing a TODO result:
          id: todo.id,
          title: todo.title,
          text: `TODO for ${todo.forEntityRef}`,
-         location: `/catalog/${namespace}/${kind}/${name}/todos?todo=${todo.id}`,
+         location: `/catalog/${namespace}/${kind}/${name}/todos?${new URLSearchParams({ todo: todo.id })}`,
          forEntityRef: todo.forEntityRef,
          createdAt: todo.createdAt,
 +        authorization: { resourceRef: todo.id },
