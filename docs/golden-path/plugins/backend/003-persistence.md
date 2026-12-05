@@ -67,7 +67,7 @@ export class TodoListService {
     catalog: typeof catalogServiceRef.T;
 +    database: DatabaseService;
   }) {
-     const knex = await options.database.getClient();
++    const knex = await options.database.getClient();
 -    return new TodoListService(options.logger, options.catalog);
 +    return new TodoListService(options.logger, options.catalog, knex);
   }
@@ -114,7 +114,7 @@ Let's open that file,
  * @param { import("knex").Knex } knex
  * @returns { Promise<void> }
  */
-exports.up = async function up(knex) {
+exports.up = function up(knex) {
   // await knex.schema...
 };
 
@@ -122,7 +122,7 @@ exports.up = async function up(knex) {
  * @param { import("knex").Knex } knex
  * @returns { Promise<void> }
  */
-exports.down = async function down(knex) {
+exports.down = function down(knex) {
   // await knex.schema...
 };
 ```
@@ -132,7 +132,8 @@ You can see two functions, `up` and `down`. `up` is called to apply a migration 
 Let's create our table,
 
 ```diff
-exports.up = async function up(knex) {
+- exports.up = function up(knex) {
++ exports.up = async function up(knex) {
 +  await knex.schema.createTable('todo', table => {
 +    table.uuid('id').primary();
 +    table.string('created_by', 255).notNullable();
@@ -152,30 +153,35 @@ Let's make sure that we don't forget to add a `down` migration as well!
 /**
  * @param {import('knex').Knex} knex
  */
-exports.down = async function down(knex) {
+- exports.down = function up(knex) {
++ exports.down = async function down(knex) {
 +  await knex.schema.dropTable('todo');
 };
 ```
 
-Now, we need to actually tell our `knex` client to automatically apply these migrations. We'll add the `database` service to our plugin's `init` function,
+Now, we need to actually tell our `knex` client to automatically apply these migrations. We'll add the `database` service to our plugin's `init` function.
 
 ```diff title="src/plugin.ts"
 import {
-  coreServices,
-  createBackendPlugin,
-+  resolvePackagePath,
-} from '@backstage/backend-plugin-api';
+coreServices,
+createBackendPlugin,
+
++ resolvePackagePath,
+  } from '@backstage/backend-plugin-api';
 
 // ...
 
       deps: {
         httpAuth: coreServices.httpAuth,
         httpRouter: coreServices.httpRouter,
+
 +        logger: coreServices.logger,
 +        database: coreServices.database,
         todoList: todoListServiceRef,
       },
+
 -      async init({ httpAuth, httpRouter, todoList }) {
+
 +      async init({ httpAuth, logger, httpRouter, database, todoList }) {
 +        const knex = await database.getClient();
 +
@@ -198,6 +204,7 @@ import {
             todoList,
           }),
         );
+
 ```
 
 Walking through what we've written -
@@ -206,7 +213,7 @@ Walking through what we've written -
 1. `const migrationsDir = resolvePackagePath` - ensure the correct migrations directory is passed regardless of environment.
 1. `await knex.migrate.latest(` - actually run the migration, calls our `up` method we wrote above.
 
-We also need to do 1 more thing,
+We also need to do 1 more thing
 
 ```diff title="package.json"
 "files": [
@@ -246,11 +253,11 @@ Notice the change to snake case as it has to match the database schema we have a
   private constructor(
     logger: LoggerService,
     catalog: typeof catalogServiceRef.T,
-+    database: Knex,
+    database: Knex,
   ) {
     this.#logger = logger;
     this.#catalog = catalog;
-+    this.#database = database;
+    this.#database = database;
   }
 
 +  private toDatabaseRow(todo: TodoItem): TodoDatabaseRow {
