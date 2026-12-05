@@ -1267,6 +1267,81 @@ describe('specialized app', () => {
       expect([...mounts].sort()).toEqual(['mount element', 'mount wrapper']);
     });
 
+    it('should not remount the app when the sign-in page is removed during finalization', async () => {
+      const identityApi = {
+        getProfileInfo: async () => ({ displayName: 'Test User' }),
+        getBackstageIdentity: async () => ({
+          type: 'user' as const,
+          userEntityRef: 'user:default/test-user',
+          ownershipEntityRefs: ['user:default/test-user'],
+        }),
+        getCredentials: async () => ({ token: 'token' }),
+        signOut: async () => {},
+      };
+      const mounts: string[] = [];
+      function TrackedWrapper(props: { children?: ReactNode }) {
+        useEffect(() => {
+          mounts.push('mount wrapper');
+          return () => {
+            mounts.push('unmount wrapper');
+          };
+        }, []);
+        return <>{props.children}</>;
+      }
+      let onSignInSuccess: ((identity: IdentityApi) => void) | undefined;
+
+      const preparedApp = prepareSpecializedApp({
+        features: [
+          appPlugin,
+          createFrontendModule({
+            pluginId: 'app',
+            extensions: [
+              appPlugin.getExtension('sign-in-page:app').override({
+                factory: () => {
+                  function SignInPage(props: {
+                    onSignInSuccess(identity: IdentityApi): void;
+                  }) {
+                    onSignInSuccess = props.onSignInSuccess;
+                    return <div>Custom Sign In</div>;
+                  }
+
+                  return [signInPageComponentDataRef(SignInPage)];
+                },
+              }),
+              createExtension({
+                name: 'tracked-wrapper',
+                attachTo: { id: 'app/root', input: 'wrappers' },
+                output: [appRootWrapperComponentDataRef],
+                factory: () => [appRootWrapperComponentDataRef(TrackedWrapper)],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      const { rerender } = render(preparedApp.getBootstrapApp().element);
+      await expect(
+        screen.findByText('Custom Sign In'),
+      ).resolves.toBeInTheDocument();
+
+      const finalizedAppPromise = waitForFinalizedApp(preparedApp);
+      if (!onSignInSuccess) {
+        throw new Error('Expected sign-in success callback to be captured');
+      }
+      const triggerSignInSuccess = onSignInSuccess;
+      act(() => {
+        triggerSignInSuccess(identityApi);
+      });
+      expect(mounts).toEqual(['mount wrapper']);
+
+      rerender((await finalizedAppPromise).element);
+
+      await expect(
+        screen.findByText('App Layout'),
+      ).resolves.toBeInTheDocument();
+      expect(mounts).toEqual(['mount wrapper']);
+    });
+
     it('should defer conditional api roots without resetting visible api instances', () => {
       const featureFlagsApi = {
         isActive: jest.fn((name: string) => name === 'test-flag'),
