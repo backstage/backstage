@@ -29,7 +29,6 @@ describe('writeBackstageManifest', () => {
         kind: "page";
         name: undefined;
         literals: {
-          blueprint: "@backstage/frontend-plugin-api#PageBlueprint";
           params: { path: "/demo" };
           paramKeys: "path" | "loader";
           paramsCallback: undefined;

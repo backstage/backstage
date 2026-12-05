@@ -26,7 +26,6 @@ import { ts } from 'ts-morph';
 import {
   APP_ROUTES,
   CORE_BLUEPRINTS,
-  CORE_BLUEPRINTS_PACKAGE,
   ReadBlueprintParams,
 } from './coreBlueprints';
 import {
@@ -443,23 +442,21 @@ function readOptionalLiteral(node: ts.TypeNode | undefined, what: string) {
   }
 }
 
-/** Finds the core blueprint that an extension declares it was made with. */
-function findBlueprint(identity: unknown, kind: unknown) {
-  const prefix = `${CORE_BLUEPRINTS_PACKAGE}#`;
-  const name =
-    typeof identity === 'string' && identity.startsWith(prefix)
-      ? identity.slice(prefix.length)
-      : undefined;
+/**
+ * Finds the core blueprint that creates extensions of the given kind. Extensions
+ * of any other kind are not made with a blueprint that can be deferred.
+ */
+function findBlueprint(kind: unknown) {
   const blueprint =
-    name !== undefined && Object.hasOwn(CORE_BLUEPRINTS, name)
-      ? CORE_BLUEPRINTS[name]
+    typeof kind === 'string' && Object.hasOwn(CORE_BLUEPRINTS, kind)
+      ? CORE_BLUEPRINTS[kind]
       : undefined;
-  if (!blueprint || blueprint.kind !== kind) {
+  if (!blueprint) {
     throw new TypeReadError(
       `the extension is not made with a blueprint that is supported for deferred loading`,
     );
   }
-  return { name: name!, blueprint };
+  return blueprint;
 }
 
 function readExtension(
@@ -488,10 +485,7 @@ function readExtension(
     asTypeLiteral(members.literals, `the literals of '${id}'`),
     t => t,
   );
-  const { name: blueprintName, blueprint } = findBlueprint(
-    readOptionalLiteral(literals.blueprint, 'the blueprint identity'),
-    kind,
-  );
+  const blueprint = findBlueprint(kind);
   if (extensionId(blueprint.kind, pluginId, name) !== id) {
     throw new TypeReadError(`the ID of the extension '${id}' doesn't match`);
   }
@@ -576,7 +570,7 @@ function readExtension(
       : undefined;
     if (!spec) {
       throw new TypeReadError(
-        `the '${key}' param of the '${blueprintName}' blueprint is not supported for deferred loading`,
+        `the '${key}' param of the '${blueprint.name}' blueprint is not supported for deferred loading`,
       );
     }
     if (spec.type === 'string') {

@@ -20,9 +20,6 @@ import { readFrontendManifestFromTypes } from './readFrontendManifestFromTypes';
 const mockDir = createMockDirectory();
 
 const API = `import("@backstage/frontend-plugin-api")`;
-const PAGE = '"@backstage/frontend-plugin-api#PageBlueprint"';
-const SUB_PAGE = '"@backstage/frontend-plugin-api#SubPageBlueprint"';
-const API_BLUEPRINT = '"@backstage/frontend-plugin-api#ApiBlueprint"';
 
 const extension = (
   kind: string,
@@ -33,7 +30,6 @@ const extension = (
   name: ${name};
   literals: {
     ${Object.entries({
-      blueprint: 'undefined',
       params: '{}',
       paramKeys: 'never',
       paramsCallback: 'undefined',
@@ -83,7 +79,6 @@ const plugin = (
 
 const page = (literals: { [key: string]: string } = {}) =>
   extension('page', 'undefined', {
-    blueprint: PAGE,
     params: '{ path: "/demo" }',
     paramKeys: '"path" | "loader"',
     ...literals,
@@ -109,7 +104,6 @@ describe('readFrontendManifestFromTypes', () => {
       'plugin.d.ts': plugin(
         {
           'sub-page:demo/tab': extension('sub-page', '"tab"', {
-            blueprint: SUB_PAGE,
             params:
               '{ path: "tab"; title: "Tab"; routeRef: { id: "demo.root" } }',
             paramKeys: '"path" | "title" | "loader" | "routeRef"',
@@ -120,7 +114,6 @@ describe('readFrontendManifestFromTypes', () => {
             paramKeys: '"path" | "title" | "noHeader"',
           }),
           'api:demo': extension('api', 'undefined', {
-            blueprint: API_BLUEPRINT,
             params: 'undefined',
             paramKeys: 'undefined',
             paramsCallback:
@@ -206,7 +199,6 @@ describe('readFrontendManifestFromTypes', () => {
       });
     const subPage = (ref: string | undefined) =>
       extension('sub-page', '"tab"', {
-        blueprint: SUB_PAGE,
         params: ref
           ? `{ path: "tab"; title: "Tab"; routeRef: { id: "${ref}" } }`
           : '{ path: "tab"; title: "Tab" }',
@@ -284,12 +276,9 @@ describe('readFrontendManifestFromTypes', () => {
       "the type 'string' is not a literal",
     );
 
-    // Blueprint identity
-    expect(reason(one(page({ blueprint: 'undefined' })))).toBe(
-      'the extension is not made with a blueprint that is supported for deferred loading',
-    );
+    // Blueprints are matched by the kind of the extension
     expect(
-      reason(one(page({ blueprint: '"@acme/plugin#PageBlueprint"' }))),
+      reason(plugin({ 'custom:demo': extension('custom', 'undefined', {}) })),
     ).toBe(
       'the extension is not made with a blueprint that is supported for deferred loading',
     );
@@ -323,7 +312,6 @@ describe('readFrontendManifestFromTypes', () => {
       reason(
         plugin({
           'api:demo': extension('api', 'undefined', {
-            blueprint: API_BLUEPRINT,
             paramsCallback: 'unknown',
           }),
         }),
@@ -333,7 +321,6 @@ describe('readFrontendManifestFromTypes', () => {
       reason(
         plugin({
           'api:demo': extension('api', 'undefined', {
-            blueprint: API_BLUEPRINT,
             paramsCallback:
               '{ apiRefId: "plugin.demo"; apiIsPromise: false; deps: {} }',
           }),
