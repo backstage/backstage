@@ -56,6 +56,7 @@ Options:
 Commands:
   help
   lint
+  run
 ```
 
 ### `backstage-cli-module-lint repo lint`
@@ -72,4 +73,32 @@ Options:
   --success-cache
   --success-cache-dir <string>
   -h, --help
+```
+
+### `backstage-cli-module-lint repo run`
+
+```
+Usage: @backstage/cli-module-lint repo run <target> [options]
+
+Commands:
+  lint
+```
+
+### `backstage-cli-module-lint repo run lint`
+
+```
+Usage: @backstage/cli-module-lint repo run lint [flags...]
+
+Options:
+  --concurrency <number>
+  --fix
+  --include-dependents
+  --max-warnings <number>
+  --since <string>
+  --success-cache
+  --success-cache-dir <string>
+  --verbose
+  --watch
+  -h, --help
+  -p, --package <string>
 ```
