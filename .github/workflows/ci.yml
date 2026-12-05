@@ -133,7 +133,7 @@ jobs:
         run: yarn backstage-repo-tools repo schema openapi lint
 
       - name: validate openapi yaml file matches generated ts file
-        run: yarn backstage-repo-tools repo schema openapi validate
+        run: yarn backstage-repo-tools repo schema openapi validate --strict
 
       - name: verify plugin directory
         run: node scripts/verify-plugin-directory.js
