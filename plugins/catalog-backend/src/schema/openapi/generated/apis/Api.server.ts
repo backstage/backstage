@@ -44,9 +44,36 @@ import { ValidateEntityRequest } from '../models/ValidateEntityRequest.model';
 /**
   * @public
   */
+export type AnalyzeLocation = {
+        body: AnalyzeLocationRequest,
+    response:  AnalyzeLocationResponse  |   Error  |   Error  
+}
+/**
+  * @public
+  */
+export type CreateLocation = {
+        body: CreateLocationRequest,
+    query: {
+        dryRun?: string,
+        onConflict?: 'refresh' | 'reject',
+    },
+    response:  CreateLocation201Response  |   Error  |   Error  
+}
+/**
+  * @public
+  */
 export type DeleteEntityByUid = {
     path: {
             uid: string,
+    },
+    response:  void  |   Error  |   Error  
+}
+/**
+  * @public
+  */
+export type DeleteLocation = {
+    path: {
+            id: string,
     },
     response:  void  |   Error  |   Error  
 }
@@ -135,63 +162,6 @@ export type GetEntityFacets = {
 /**
   * @public
   */
-export type QueryEntitiesByPredicate = {
-        body: QueryEntitiesByPredicateRequest,
-    response:  EntitiesQueryResponse  |   Error  |   Error  
-}
-/**
-  * @public
-  */
-export type QueryEntityFacetsByPredicate = {
-        body: QueryEntityFacetsByPredicateRequest,
-    response:  EntityFacetsResponse  |   Error  |   Error  
-}
-/**
-  * @public
-  */
-export type RefreshEntity = {
-        body: RefreshEntityRequest,
-    response:  void  |   Error  |   Error  
-}
-/**
-  * @public
-  */
-export type ValidateEntity = {
-        body: ValidateEntityRequest,
-    response:  void  |   ValidateEntity400Response  
-}
-
-
-/**
-  * @public
-  */
-export type AnalyzeLocation = {
-        body: AnalyzeLocationRequest,
-    response:  AnalyzeLocationResponse  |   Error  |   Error  
-}
-/**
-  * @public
-  */
-export type CreateLocation = {
-        body: CreateLocationRequest,
-    query: {
-        dryRun?: string,
-        onConflict?: 'refresh' | 'reject',
-    },
-    response:  CreateLocation201Response  |   Error  |   Error  
-}
-/**
-  * @public
-  */
-export type DeleteLocation = {
-    path: {
-            id: string,
-    },
-    response:  void  |   Error  |   Error  
-}
-/**
-  * @public
-  */
 export type GetLocation = {
     path: {
             id: string,
@@ -225,6 +195,27 @@ export type GetLocationsByQuery = {
 /**
   * @public
   */
+export type QueryEntitiesByPredicate = {
+        body: QueryEntitiesByPredicateRequest,
+    response:  EntitiesQueryResponse  |   Error  |   Error  
+}
+/**
+  * @public
+  */
+export type QueryEntityFacetsByPredicate = {
+        body: QueryEntityFacetsByPredicateRequest,
+    response:  EntityFacetsResponse  |   Error  |   Error  
+}
+/**
+  * @public
+  */
+export type RefreshEntity = {
+        body: RefreshEntityRequest,
+    response:  void  |   Error  |   Error  
+}
+/**
+  * @public
+  */
 export type UpdateLocation = {
     path: {
             id: string,
@@ -232,10 +223,26 @@ export type UpdateLocation = {
         body: LocationInput,
     response:  Location  |   Error  
 }
+/**
+  * @public
+  */
+export type ValidateEntity = {
+        body: ValidateEntityRequest,
+    response:  void  |   ValidateEntity400Response  
+}
 
 export type EndpointMap = {
     
+    '#post|/analyze-location': AnalyzeLocation,
+    
+    
+    '#post|/locations': CreateLocation,
+    
+    
     '#_delete|/entities/by-uid/{uid}': DeleteEntityByUid,
+    
+    
+    '#_delete|/locations/{id}': DeleteLocation,
     
     
     '#get|/entities': GetEntities,
@@ -259,27 +266,6 @@ export type EndpointMap = {
     '#get|/entity-facets': GetEntityFacets,
     
     
-    '#post|/entities/by-query': QueryEntitiesByPredicate,
-    
-    
-    '#post|/entity-facets': QueryEntityFacetsByPredicate,
-    
-    
-    '#post|/refresh': RefreshEntity,
-    
-    
-    '#post|/validate-entity': ValidateEntity,
-    
-    
-    '#post|/analyze-location': AnalyzeLocation,
-    
-    
-    '#post|/locations': CreateLocation,
-    
-    
-    '#_delete|/locations/{id}': DeleteLocation,
-    
-    
     '#get|/locations/{id}': GetLocation,
     
     
@@ -292,7 +278,18 @@ export type EndpointMap = {
     '#post|/locations/by-query': GetLocationsByQuery,
     
     
+    '#post|/entities/by-query': QueryEntitiesByPredicate,
+    
+    
+    '#post|/entity-facets': QueryEntityFacetsByPredicate,
+    
+    
+    '#post|/refresh': RefreshEntity,
+    
+    
     '#put|/locations/{id}': UpdateLocation,
     
+    
+    '#post|/validate-entity': ValidateEntity,
+    
 }
-
