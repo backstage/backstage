@@ -1,0 +1,11 @@
+---
+title: Temporal
+author: kwkevinchan
+authorUrl: https://github.com/kwkevinchan
+category: Services
+description: Browse Temporal workflows by catalog entity, inspect runs as step graphs and timelines, and signal, update, query, pause or terminate them with permission checks.
+documentation: https://github.com/kwkevinchan/backstage-plugin-temporal#readme
+iconUrl: /img/logo-gradient-on-dark.svg
+npmPackageName: '@kwkevinchan/backstage-plugin-temporal'
+addedDate: '2026-12-02'
+status: active
