@@ -3,12 +3,12 @@
   "kind": "server",
   "spec": {
     "path": "../../openapi.yaml",
-    "sha256": "9677e5aa82d080ba4433480db913d1b0f3eb12dd1fc2e03146e67cdeba720d02"
+    "sha256": "497e060fef75e86e2c178bcfb109f7cfca741f6e706284e005e08dd93cce3a31"
   },
   "generator": {
     "openapiGenerator": "7.18.0",
     "templateSha256": "814d20f564aa3eec55604f4d153bc112cd72d18662d0749e727145b29e0be8bc"
   },
   "additionalProperties": null,
-  "filesSha256": "5497290d0bce35335fda28d58865787cb07e70c13b56bfbe06cb6068d7af4b6c"
+  "filesSha256": "7da593ff66e36272d19005a203171e7188e76de5269c2fa085c1c09e77e3bb64"
 }
