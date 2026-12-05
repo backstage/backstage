@@ -240,10 +240,11 @@ describe('createGetCatalogModelDescriptionAction', () => {
     ]);
     expect(schema.properties.spec.required).toEqual(['owner', 'lifecycle']);
 
-    // The base entity fields are part of every kind schema
-    expect(schema.properties).toHaveProperty('apiVersion');
-    expect(schema.properties).toHaveProperty('kind');
-    expect(schema.properties).toHaveProperty('metadata');
+    // The base entity fields are described once, not in every kind schema
+    expect(Object.keys(schema.properties)).toEqual(['spec']);
+    expect(description).toContain(
+      'leave out\nthe "apiVersion", "kind" and "metadata"',
+    );
 
     // Relations are not part of the schema, so they are listed next to it
     expect(description).toContain(
@@ -264,7 +265,10 @@ describe('createGetCatalogModelDescriptionAction', () => {
     expect(component.properties.spec.required).toEqual(
       expect.arrayContaining(['owner', 'lifecycle']),
     );
-    expect(component.properties).toHaveProperty('metadata');
+    expect(component.required).toEqual(['spec']);
+    expect(component.properties).not.toHaveProperty('metadata');
+    expect(component.properties).not.toHaveProperty('apiVersion');
+    expect(component.properties).not.toHaveProperty('kind');
     expect(description).toContain(
       `* "spec.owner": relation "ownedBy" [default kind: Group; default namespace: the entity's own; allowed kinds: Group, User]`,
     );

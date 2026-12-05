@@ -26,6 +26,7 @@ import {
   compileCatalogModel,
   defaultCatalogEntityModel,
 } from '@backstage/catalog-model/alpha';
+import { JsonObject } from '@backstage/types';
 import { ModelHolder } from '../model/ModelHolder';
 
 const PREAMBLE = `# Catalog Model
@@ -113,6 +114,11 @@ export const createGetCatalogModelDescriptionAction = ({
   });
 };
 
+// Fields shared by all entities, which are described once instead of in every
+// kind schema. The apiVersion of each schema is given in its heading, and the
+// kind in the section of the kind.
+const BASE_FIELDS = ['apiVersion', 'kind', 'metadata'];
+
 // Compile the default model once (if needed) and cache it
 let defaultModel: CatalogModel | undefined;
 
@@ -144,7 +150,10 @@ ${model.getMetadata().tags.map(describeTag).join('\n')}
 
 ## Entity Kinds
 
-The model contains the following entity kinds:
+The model contains the following entity kinds. The JSON schemas of the kinds leave out
+the "apiVersion", "kind" and "metadata" fields that are shared by all entities. The
+"apiVersion" is given in the heading of each schema, and the "kind" by the entity kind
+that it is listed under.
 
 ${model
   .listKinds()
@@ -188,6 +197,36 @@ type VersionSchema = {
   specType?: string;
 };
 
+// Removes the fields shared by all entities from a kind schema, since they are
+// described separately and would otherwise be repeated for every kind
+function omitBaseFields(schema: JsonObject): JsonObject {
+  const { properties, required, ...rest } = schema;
+  const result: JsonObject = { ...rest };
+  if (
+    properties &&
+    typeof properties === 'object' &&
+    !Array.isArray(properties)
+  ) {
+    const remaining = Object.fromEntries(
+      Object.entries(properties).filter(
+        ([name]) => !BASE_FIELDS.includes(name),
+      ),
+    );
+    if (Object.keys(remaining).length) {
+      result.properties = remaining;
+    }
+  }
+  if (Array.isArray(required)) {
+    const remaining = required.filter(
+      name => typeof name !== 'string' || !BASE_FIELDS.includes(name),
+    );
+    if (remaining.length) {
+      result.required = remaining;
+    }
+  }
+  return result;
+}
+
 // Resolves the JSON schema of every version (and spec type) of a kind
 function resolveVersionSchemas(
   kind: CatalogModelKindSummary,
@@ -204,7 +243,7 @@ function resolveVersionSchemas(
     }
     return [
       {
-        schema: JSON.stringify(resolved.jsonSchema, null, 2),
+        schema: JSON.stringify(omitBaseFields(resolved.jsonSchema), null, 2),
         relationFields: resolved.relationFields.map(describeRelationField),
         apiVersion: version.apiVersion,
         specType: version.specType,
