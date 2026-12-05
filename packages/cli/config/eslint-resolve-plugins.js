@@ -20,19 +20,25 @@
 // from the same place as before, so a package can still declare a plugin that
 // the factory also uses. @rushstack/eslint-patch/modern-module-resolution does
 // it the other way around, which makes ESLint fail with a conflict whenever
-// the two locations have different copies of a plugin. This reuses its code to
-// find the ESLint instance that is loading the config.
-const {
-  configArrayFactory,
-  ModuleResolver,
-  isModuleResolutionError,
-} = require('@rushstack/eslint-patch/lib/_patch-base');
+// the two locations have different copies of a plugin.
+//
+// It patches the config loader of the ESLint instance that loads the given
+// config module. ESLint loads config files with import-fresh, which loads them
+// again every time with the loader as their parent module, so each ESLint
+// instance in a process is patched, even though Node caches this module.
+module.exports = function resolvePluginsFromDeclaringConfig(configModule) {
+  const loader = findConfigLoader(configModule);
+  if (!loader) {
+    return;
+  }
+  const { ConfigArrayFactory, ModuleResolver } = loader;
+  if (ConfigArrayFactory.__backstageResolvePlugins) {
+    return;
+  }
+  ConfigArrayFactory.__backstageResolvePlugins = true;
 
-if (!configArrayFactory.__backstageResolvePlugins) {
-  configArrayFactory.__backstageResolvePlugins = true;
-
-  const loadPlugin = configArrayFactory.prototype._loadPlugin;
-  configArrayFactory.prototype._loadPlugin = function loadPluginWithFallback(
+  const loadPlugin = ConfigArrayFactory.prototype._loadPlugin;
+  ConfigArrayFactory.prototype._loadPlugin = function loadPluginWithFallback(
     name,
     ctx,
     ...rest
@@ -45,7 +51,7 @@ if (!configArrayFactory.__backstageResolvePlugins) {
       try {
         return resolve.call(this, moduleName, relativeToPath);
       } catch (error) {
-        if (ctx.filePath && isModuleResolutionError(error)) {
+        if (ctx.filePath && error?.code === 'MODULE_NOT_FOUND') {
           try {
             return resolve.call(this, moduleName, ctx.filePath);
           } catch {
@@ -61,4 +67,17 @@ if (!configArrayFactory.__backstageResolvePlugins) {
       ModuleResolver.resolve = resolve;
     }
   };
+};
+
+// Finds the legacy API of the @eslint/eslintrc bundle that loads the config,
+// in ESLint 8, and ESLint 9 with eslintrc configs. Returns nothing when the
+// config isn't loaded by ESLint's eslintrc loader, which then loads no plugins.
+function findConfigLoader(configModule) {
+  for (let parent = configModule.parent; parent; parent = parent.parent) {
+    const legacy = parent.exports?.Legacy;
+    if (legacy?.ConfigArrayFactory && legacy?.ModuleResolver) {
+      return legacy;
+    }
+  }
+  return undefined;
 }

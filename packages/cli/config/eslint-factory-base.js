@@ -25,10 +25,10 @@
 // config declares it. When a plugin isn't found there, this patch makes ESLint
 // resolve it from the config that declares it, so the plugins below and those
 // of the extended configs are loaded from their dependencies as well. It is
-// applied when ESLint loads this file, before any of these plugins are loaded.
-// Plugins can only be referenced by name, so the knip config of
-// @backstage/repo-tools ignores the ones below.
-require('./eslint-resolve-plugins');
+// applied to the ESLint instance that loads this file, before any of these
+// plugins are loaded. Plugins can only be referenced by name, so the knip
+// config of @backstage/repo-tools ignores the ones below.
+require('./eslint-resolve-plugins')(module);
 
 module.exports = {
   extends: [
