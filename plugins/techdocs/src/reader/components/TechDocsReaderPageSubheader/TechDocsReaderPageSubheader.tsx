@@ -97,6 +97,7 @@ export const TechDocsReaderPageSubheader = (props: {
               <IconButton
                 aria-controls="tech-docs-reader-page-settings"
                 aria-haspopup="true"
+                size="small"
                 onClick={handleClick}
               >
                 <SettingsIcon />

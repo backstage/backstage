@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Container } from '@backstage/ui';
+import { Container, Flex } from '@backstage/ui';
 import { TechDocsReaderHeader } from './TechDocsReaderHeader';
 import { TechDocsReaderEntityCard } from './TechDocsReaderEntityCard';
 import { TechDocsReaderPageSubheader } from '../../reader/components/TechDocsReaderPageSubheader';
@@ -32,9 +32,15 @@ export const TechDocsReaderLayout = (props: TechDocsReaderLayoutProps) => {
     <>
       {withHeader && <TechDocsReaderHeader withSearch={withSearch} />}
       <Container mt="6">
-        <TechDocsReaderEntityCard withSearch={!withHeader && withSearch} />
-        <TechDocsReaderPageSubheader />
-        <TechDocsReaderContent withFeedbackLink={withFeedbackLink} />
+        <Flex direction="column" gap="3">
+          <TechDocsReaderEntityCard withSearch={!withHeader && withSearch} />
+          <TechDocsReaderPageSubheader
+            toolbarProps={{ style: { paddingTop: 0 } }}
+          />
+          <div>
+            <TechDocsReaderContent withFeedbackLink={withFeedbackLink} />
+          </div>
+        </Flex>
       </Container>
     </>
   );
