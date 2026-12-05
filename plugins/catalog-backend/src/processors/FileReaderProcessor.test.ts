@@ -68,38 +68,38 @@ describe('FileReaderProcessor', () => {
     );
   });
 
-  it('should support globs', async () => {
+  it.each([
+    ['recursive glob', path.join(fixturesRoot, '**', '*.yaml')],
+    ['brace expansion', path.join(fixturesRoot, '**', '*.{yaml,yml}')],
+    [
+      'relative target',
+      path.join(path.relative(process.cwd(), fixturesRoot), '**', '*.yaml'),
+    ],
+  ])('should support %s', async (_name, target) => {
     const processor = new FileReaderProcessor();
 
-    const emit = jest.fn();
+    const results: CatalogProcessorResult[] = [];
 
     await processor.readLocation(
-      { type: 'file', target: `${path.join(fixturesRoot, '**', '*.yaml')}` },
+      { type: 'file', target },
       false,
-      emit,
+      result => results.push(result),
       defaultEntityDataParser,
     );
 
-    expect(emit).toHaveBeenCalledTimes(4);
-    expect(emit.mock.calls[0][0].entity).toEqual({
-      kind: 'Component',
-      metadata: { name: 'component-test' },
-    });
-    expect(emit.mock.calls[0][0].location).toEqual({
-      type: 'file',
-      target: expect.stringMatching(/^[^*]*$/),
-    });
-    expect(emit.mock.calls[1][0].key).toContain('file:');
-    expect(emit.mock.calls[1][0].key).toContain(
-      path.join('fileReaderProcessor', 'component.yaml'),
+    const matchedFiles = results
+      .filter(
+        (result): result is CatalogProcessorEntityResult =>
+          result.type === 'entity',
+      )
+      .map(result => path.resolve(result.location.target))
+      .toSorted();
+
+    expect(matchedFiles).toEqual(
+      [
+        path.join(fixturesRoot, 'component.yaml'),
+        path.join(fixturesRoot, 'dir', 'api.yaml'),
+      ].toSorted(),
     );
-    expect(emit.mock.calls[2][0].entity).toEqual({
-      kind: 'API',
-      metadata: { name: 'api-test' },
-    });
-    expect(emit.mock.calls[2][0].location).toEqual({
-      type: 'file',
-      target: expect.stringMatching(/^[^*]*$/),
-    });
   });
 });

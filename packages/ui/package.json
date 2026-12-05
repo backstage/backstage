@@ -70,7 +70,6 @@
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
     "eslint-plugin-storybook": "^10.4.0",
-    "glob": "^14.0.0",
     "globals": "^17.0.0",
     "react": "^18.0.2",
     "react-dom": "^18.0.2",

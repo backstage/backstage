@@ -17,7 +17,7 @@
 const fs = require('fs-extra');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { glob } = require('glob');
+const { globSync } = require('node:fs');
 const { version } = require('../package.json');
 const paths = require('@backstage/cli-common').findPaths(process.cwd());
 const {
@@ -369,9 +369,7 @@ async function getRootConfig() {
   // workspace and load those in as separate jest projects instead.
   const projectPaths = await Promise.all(
     workspacePatterns.map(pattern =>
-      glob(path.join(paths.targetRoot, pattern), {
-        windowsPathsNoEscape: true,
-      }),
+      globSync(path.join(paths.targetRoot, pattern)),
     ),
   ).then(_ => _.flat());
 

@@ -15,7 +15,7 @@
  */
 
 import fs from 'fs-extra';
-import { glob } from 'glob';
+import { glob } from 'node:fs/promises';
 import path from 'node:path';
 import { LocationSpec } from '@backstage/plugin-catalog-common';
 import {
@@ -44,9 +44,10 @@ export class FileReaderProcessor implements CatalogProcessor {
     }
 
     try {
-      const fileMatches = await glob(location.target, {
-        windowsPathsNoEscape: true,
-      });
+      const fileMatches: string[] = [];
+      for await (const fileMatch of glob(location.target)) {
+        fileMatches.push(fileMatch);
+      }
 
       if (fileMatches.length > 0) {
         for (const fileMatch of fileMatches) {

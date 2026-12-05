@@ -54,10 +54,9 @@ Update imports:
 - import { Table } from '@backstage/ui';
 + import { Table, type ColumnConfig } from '@backstage/ui';
 ```
-````
+
+```
 
 **Affected components:** Table
-
 ```
-
-```
+````
