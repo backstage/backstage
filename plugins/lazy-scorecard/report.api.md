@@ -119,7 +119,6 @@ const _default: OverridableFrontendPlugin<
         noHeader?: boolean;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#PageBlueprint';
         params: {
           path: '/lazy-scorecard';
           routeRef: {
@@ -178,7 +177,6 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'checks';
           title: 'Checks';
@@ -186,7 +184,7 @@ const _default: OverridableFrontendPlugin<
             id: 'sub-page:lazy-scorecard/checks';
           };
         };
-        paramKeys: 'title' | 'path' | 'loader' | 'routeRef';
+        paramKeys: 'title' | 'path' | 'routeRef' | 'loader';
         paramsCallback: undefined;
         attachTo: undefined;
         disabled: undefined;
@@ -238,7 +236,6 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'overview';
           title: 'Overview';
@@ -246,7 +243,7 @@ const _default: OverridableFrontendPlugin<
             id: 'sub-page:lazy-scorecard/overview';
           };
         };
-        paramKeys: 'title' | 'path' | 'loader' | 'routeRef';
+        paramKeys: 'title' | 'path' | 'routeRef' | 'loader';
         paramsCallback: undefined;
         attachTo: undefined;
         disabled: undefined;

@@ -113,14 +113,13 @@ const _default: OverridableFrontendPlugin<
         noHeader?: boolean;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#PageBlueprint';
         params: {
           path: '/lazy-demo';
           routeRef: {
             id: 'page:lazy-demo';
           };
         };
-        paramKeys: 'path' | 'loader' | 'routeRef';
+        paramKeys: 'path' | 'routeRef' | 'loader';
         paramsCallback: undefined;
         attachTo: undefined;
         disabled: undefined;
@@ -217,7 +216,6 @@ const _default: OverridableFrontendPlugin<
         noHeader?: boolean;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#PageBlueprint';
         params: {
           path: '/lazy-demo/details';
         };
