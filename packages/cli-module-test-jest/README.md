@@ -8,7 +8,7 @@ CLI module that provides Jest-based testing commands for the Backstage CLI.
 | :-------------- | :---------------------------------------------------------------- |
 | `package test`  | Run tests, forwarding arguments to Jest, defaulting to watch mode |
 | `repo test`     | Run tests, forwarding arguments to Jest, defaulting to watch mode |
-| `repo run test` | Run the tests of each package separately                          |
+| `repo run test` | Run the tests of each package separately (experimental)           |
 
 ## Documentation
 

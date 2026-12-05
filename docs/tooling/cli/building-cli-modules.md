@@ -229,6 +229,7 @@ reg.addPackageCommand({
 ```
 
 The CLI registers `repo run` itself when at least one command has `repoRun`.
+The command is experimental, so it is hidden from the help output.
 The target is named after the last segment of the command path, so
 `backstage-cli repo run test` runs the target above, and
 `backstage-cli repo run --help` lists all targets. The `description` defaults

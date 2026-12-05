@@ -96,6 +96,8 @@ export function createRunCommand(
   return {
     path: ['repo', 'run'],
     description: 'Run a package command in every package of the repository',
+    // Hidden from help output while the command is still being stabilized
+    experimental: true,
     execute: async context => {
       const [name, ...args] = context.args;
       if (!name || name === '--help' || name === '-h') {

@@ -61,6 +61,8 @@ Options:
 
 ## repo run test
 
+This command is experimental. It is hidden from the help output, but can still be used.
+
 Run the tests of each package in the repository. The
 command runs `package test` in a separate process for each package, and is a
 target of `repo run`. Only packages that have `backstage-cli package test` in

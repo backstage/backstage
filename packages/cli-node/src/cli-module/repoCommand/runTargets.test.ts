@@ -127,6 +127,7 @@ describe('createRunCommand', () => {
     const command = createRunCommand(targets);
     const execute = command.execute as (c: any) => Promise<void>;
     expect(command.path).toEqual(['repo', 'run']);
+    expect(command.experimental).toBe(true);
 
     await execute({ args: ['--help'], info });
     expect(process.stdout.write).toHaveBeenCalledWith(
