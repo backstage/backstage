@@ -27,6 +27,7 @@ export type {
   GeneratorOptions,
   GeneratorBuilder,
   GeneratorRunOptions,
+  GeneratorSourceLayout,
   SupportedGeneratorKey,
   ContainerRunnerPullOptions,
   TechDocsContainerRunner,

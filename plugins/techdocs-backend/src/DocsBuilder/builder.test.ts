@@ -41,9 +41,15 @@ jest.mock('fs-extra', () => ({
   mkdtemp: jest.fn().mockResolvedValue('/tmp/techdocs-tmp-123'),
   realpathSync: jest.fn().mockImplementation((p: string) => p),
   remove: jest.fn().mockResolvedValue(undefined),
+  pathExists: jest.fn().mockResolvedValue(true),
   readJson: jest.fn().mockResolvedValue({ etag: 'test-etag' }),
   writeJson: jest.fn().mockResolvedValue(undefined),
 }));
+
+const mockIsExcluded = jest.fn();
+const mockGetSourceLayout = jest
+  .fn()
+  .mockResolvedValue({ docsDir: 'content', isExcluded: mockIsExcluded });
 
 function createEntity(annotation?: string): Entity {
   return {
@@ -78,7 +84,10 @@ function createDocsBuilder(entity: Entity, preserveSources?: JsonObject) {
       }),
     } as any,
     generators: {
-      get: jest.fn().mockReturnValue({ run: mockGeneratorRun }),
+      get: jest.fn().mockReturnValue({
+        run: mockGeneratorRun,
+        getSourceLayout: mockGetSourceLayout,
+      }),
     } as any,
     publisher: {
       publish: mockPublisherPublish,
@@ -147,6 +156,7 @@ describe('DocsBuilder source storage', () => {
       mode: 'enabled',
       excludes: ['*.png'],
       additionalFiles: ['CONTRIBUTING.md'],
+      engineExcludes: true,
     });
     await builder.build();
 
@@ -161,7 +171,12 @@ describe('DocsBuilder source storage', () => {
       logger,
       excludes: ['*.png'],
       additionalFiles: ['CONTRIBUTING.md'],
+      docsDir: 'content',
+      isDocsExcluded: mockIsExcluded,
       etag: 'test-etag',
+    });
+    expect(mockGetSourceLayout).toHaveBeenCalledWith({
+      inputDir: '/tmp/prepared',
     });
     expect(fs.writeJson).toHaveBeenCalledWith(
       '/tmp/techdocs-tmp-123/techdocs_metadata.json',
@@ -169,6 +184,19 @@ describe('DocsBuilder source storage', () => {
     );
     expect(mockGeneratorRun).toHaveBeenCalledWith(
       expect.not.objectContaining({ preserveSources: expect.anything() }),
+    );
+
+    // Without engineExcludes, the engine's docs directory is still used,
+    // but not its exclusions
+    jest.mocked(preserveTechDocsSources).mockClear();
+    await createDocsBuilder(createEntity(), {
+      mode: 'enabled',
+    }).builder.build();
+    expect(preserveTechDocsSources).toHaveBeenCalledWith(
+      expect.objectContaining({
+        docsDir: 'content',
+        isDocsExcluded: undefined,
+      }),
     );
   });
 
@@ -185,6 +213,9 @@ describe('DocsBuilder source storage', () => {
     expect(fingerprint).toEqual(expect.any(String));
     expect(
       await buildAndGetFingerprint({ ...enabled, excludes: ['*.png'] }),
+    ).not.toBe(fingerprint);
+    expect(
+      await buildAndGetFingerprint({ ...enabled, engineExcludes: true }),
     ).not.toBe(fingerprint);
 
     mockPublisherHasDocsBeenGenerated.mockResolvedValue(true);

@@ -21,6 +21,8 @@ import {
 } from '@backstage/plugin-techdocs-node';
 
 const mockRun = jest.fn();
+const mockIsExcluded = jest.fn();
+const mockGetSourceLayout = jest.fn();
 
 jest.mock('@backstage/plugin-techdocs-node');
 jest.mock('fs-extra');
@@ -39,7 +41,10 @@ describe('generate', () => {
     });
 
     (Generators.fromConfig as jest.Mock).mockResolvedValue({
-      get: jest.fn().mockReturnValue({ run: mockRun }),
+      get: jest.fn().mockReturnValue({
+        run: mockRun,
+        getSourceLayout: mockGetSourceLayout,
+      }),
       register: jest.fn(),
     });
 
@@ -53,6 +58,16 @@ describe('generate', () => {
 
     const fsExtra = require('fs-extra');
     fsExtra.ensureDir.mockResolvedValue(undefined);
+    fsExtra.pathExists.mockResolvedValue(true);
+    fsExtra.readFile.mockResolvedValue(
+      JSON.stringify({
+        files: ['index.html', '_sources/manifest.json', '_sources/docs/a.md'],
+      }),
+    );
+    mockGetSourceLayout.mockResolvedValue({
+      docsDir: 'content',
+      isExcluded: mockIsExcluded,
+    });
   });
 
   it('stores sources only when --include-sources is set', async () => {
@@ -70,6 +85,15 @@ describe('generate', () => {
       sourceExcludes: ['*.png'],
     });
     expect(preserveTechDocsSources).not.toHaveBeenCalled();
+    // Sources from an earlier run in the same output directory are removed
+    expect(require('fs-extra').remove).toHaveBeenCalledWith(
+      resolve('./site/_sources'),
+    );
+    expect(require('fs-extra').writeJson).toHaveBeenCalledWith(
+      resolve('./site/techdocs_metadata.json'),
+      { files: ['index.html'] },
+      { spaces: 2 },
+    );
     expect(mockRun).toHaveBeenCalledWith(
       expect.not.objectContaining({ preserveSources: expect.anything() }),
     );
@@ -86,6 +110,8 @@ describe('generate', () => {
         outputDir: resolve('./site'),
         excludes: undefined,
         additionalFiles: undefined,
+        docsDir: 'content',
+        isDocsExcluded: undefined,
         etag: 'test-etag',
       }),
     );
@@ -95,11 +121,14 @@ describe('generate', () => {
       includeSources: true,
       sourceExcludes: ['*.png', '*.jpg'],
       sourceAdditionalFiles: ['README.md', 'CONTRIBUTING.md'],
+      sourceEngineExcludes: true,
     });
     expect(preserveTechDocsSources).toHaveBeenLastCalledWith(
       expect.objectContaining({
         excludes: ['*.png', '*.jpg'],
         additionalFiles: ['README.md', 'CONTRIBUTING.md'],
+        docsDir: 'content',
+        isDocsExcluded: mockIsExcluded,
       }),
     );
   });

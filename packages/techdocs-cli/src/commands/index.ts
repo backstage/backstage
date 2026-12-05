@@ -114,6 +114,11 @@ export function registerCommands(program: Command) {
       'Files, relative to the source directory, to include in _sources/ instead of the default README.md (e.g. "README.md" "CONTRIBUTING.md"). Only applies when --include-sources is set.',
       [],
     )
+    .option(
+      '--source-engine-excludes',
+      'Also leave out of _sources/ the files that the documentation engine leaves out of the generated site, such as pages matched by exclude_docs in mkdocs.yml. Only applies when --include-sources is set.',
+      false,
+    )
     .alias('build')
     .action(lazy(() => import('./generate/generate'), 'default'));
 

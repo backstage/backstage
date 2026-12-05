@@ -50,6 +50,7 @@ export type ETag = string;
 // @public
 export type GeneratorBase = {
   run(opts: GeneratorRunOptions): Promise<void>;
+  getSourceLayout?(opts: { inputDir: string }): Promise<GeneratorSourceLayout>;
 };
 
 // @public
@@ -91,6 +92,12 @@ export class Generators implements GeneratorBuilder {
   get(entity: Entity): GeneratorBase;
   register(generatorKey: SupportedGeneratorKey, generator: GeneratorBase): void;
 }
+
+// @public
+export type GeneratorSourceLayout = {
+  docsDir: string;
+  isExcluded?(relPath: string): boolean;
+};
 
 // @public
 export const getDocFilesFromRepository: (
@@ -206,6 +213,8 @@ export type PreserveTechDocsSourcesOptions = {
   additionalFiles?: string[];
   engine?: string;
   etag?: string;
+  docsDir?: string;
+  isDocsExcluded?: (relPath: string) => boolean;
 };
 
 // @public
@@ -343,6 +352,7 @@ export class TechdocsGenerator implements GeneratorBase {
     config: Config,
     options: GeneratorOptions,
   ): TechdocsGenerator;
+  getSourceLayout(opts: { inputDir: string }): Promise<GeneratorSourceLayout>;
   run(options: GeneratorRunOptions): Promise<void>;
 }
 

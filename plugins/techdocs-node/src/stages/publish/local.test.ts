@@ -101,13 +101,25 @@ describe('local publisher', () => {
       await publisher.publish({ entity: mockEntity, directory: mockDir.path });
 
       mockDir.setContent({ 'index.html': 'v2' });
-      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      const { objects } = await publisher.publish({
+        entity: mockEntity,
+        directory: mockDir.path,
+      });
 
+      // Removed files leave no empty directories behind, and are reported
+      // so that their cached copies are invalidated
       expect(
         mockPublishDir.content({
           path: 'default/testkind/test-component-name',
         }),
-      ).toEqual({ 'index.html': 'v2', _sources: { docs: {} } });
+      ).toEqual({ 'index.html': 'v2' });
+      expect(objects).toEqual(
+        expect.arrayContaining([
+          'default/testkind/test-component-name/index.html',
+          'default/testkind/test-component-name/old.html',
+          'default/testkind/test-component-name/_sources/docs/index.md',
+        ]),
+      );
 
       // Overlapping publishes run one after the other, so whichever finishes
       // last is stored in full and neither deletes files the other copied.
@@ -119,8 +131,8 @@ describe('local publisher', () => {
         publisher.publish({ entity: mockEntity, directory: otherDir.path }),
       ]);
       expect([
-        { 'index.html': 'v3', 'a.html': 'a', _sources: { docs: {} } },
-        { 'index.html': 'v4', 'b.html': 'b', _sources: { docs: {} } },
+        { 'index.html': 'v3', 'a.html': 'a' },
+        { 'index.html': 'v4', 'b.html': 'b' },
       ]).toContainEqual(
         mockPublishDir.content({
           path: 'default/testkind/test-component-name',

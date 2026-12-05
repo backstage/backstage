@@ -34,7 +34,7 @@ describe('preserveTechDocsSources', () => {
       _sources: { 'stale.md': 'from an earlier run' },
       'techdocs_metadata.json': JSON.stringify({
         engine: 'zensical',
-        files: ['index.html'],
+        files: ['index.html', path.join('_sources', 'stale.md')],
       }),
     });
   });
@@ -45,15 +45,7 @@ describe('preserveTechDocsSources', () => {
 
   it('stores the docs the site publishes, and leaves out what it excludes', async () => {
     inputDir.setContent({
-      'mkdocs.yml': [
-        'site_name: Test',
-        'exclude_docs: |',
-        '  secret/',
-        '  *.draft.md',
-        '  !keep.draft.md',
-        'draft_docs: |',
-        '  drafts/',
-      ].join('\n'),
+      'mkdocs.yml': 'site_name: Test',
       'README.md': '# Readme',
       'CONTRIBUTING.md': '# Contributing',
       'manifest.json': '{}',
@@ -66,7 +58,7 @@ describe('preserveTechDocsSources', () => {
         '.env': 'TOKEN=1',
         '.hidden': { 'page.md': 'hidden' },
         templates: { 'base.html': 'template' },
-        secret: { 'page.md': 'secret' },
+        secret: { 'page.md': 'secret', 'public.md': 'public' },
         drafts: { 'wip.md': 'draft' },
         node_modules: { 'pkg.js': 'js' },
         build: { 'out.md': 'build' },
@@ -83,6 +75,13 @@ describe('preserveTechDocsSources', () => {
       outputDir: outputDir.path,
       logger,
       excludes: ['*.png', 'build'],
+      // Stands in for an engine that leaves out secret/ (except
+      // secret/public.md), drafts/, and *.draft.md files (except
+      // keep.draft.md)
+      isDocsExcluded: relPath =>
+        (/^(secret|drafts)\//.test(relPath) &&
+          relPath !== 'secret/public.md') ||
+        (relPath.endsWith('.draft.md') && relPath !== 'keep.draft.md'),
       additionalFiles: [
         'README.md',
         'CONTRIBUTING.md',
@@ -104,6 +103,8 @@ describe('preserveTechDocsSources', () => {
       'docs/index.md',
       'docs/keep.draft.md',
       'docs/nested/page.md',
+      'docs/secret/public.md',
+      'docs/templates/base.html',
     ];
     expect(readManifest()).toEqual({
       generatedAt: expect.any(Number),
@@ -120,6 +121,8 @@ describe('preserveTechDocsSources', () => {
         'index.md': '# Index',
         'keep.draft.md': 'tmp',
         nested: { 'page.md': '# Nested' },
+        secret: { 'public.md': 'public' },
+        templates: { 'base.html': 'template' },
       },
     });
     expect(
@@ -141,9 +144,8 @@ describe('preserveTechDocsSources', () => {
     );
   });
 
-  it('uses a custom docs_dir, keeps nested additional file paths, and defaults to README.md', async () => {
+  it('uses a custom docs directory, keeps nested additional file paths, and defaults to README.md', async () => {
     inputDir.setContent({
-      'mkdocs.yml': 'site_name: Test\ndocs_dir: content\n',
       'README.md': '# Readme',
       content: { 'index.md': '# Index', 'README.md': '# Content readme' },
     });
@@ -153,6 +155,7 @@ describe('preserveTechDocsSources', () => {
       outputDir: outputDir.path,
       logger,
       engine: 'mkdocs',
+      docsDir: 'content',
     });
     expect(readManifest()).toEqual(
       expect.objectContaining({
@@ -162,12 +165,44 @@ describe('preserveTechDocsSources', () => {
       }),
     );
 
+    // A hidden docs directory is stored, and an additional file reached
+    // through a symbolic link is not
+    inputDir.setContent({
+      '.docs': { 'index.md': '# Index' },
+      shared: { 'NOTES.md': '# Notes' },
+    });
+    fs.symlinkSync(inputDir.resolve('shared'), inputDir.resolve('linked'));
+    await preserveTechDocsSources({
+      inputDir: inputDir.path,
+      outputDir: outputDir.path,
+      logger,
+      docsDir: '.docs',
+      additionalFiles: ['shared/NOTES.md', 'linked/NOTES.md'],
+    });
+    expect(readManifest().files).toEqual(['.docs/index.md', 'shared/NOTES.md']);
+
+    // Configured excludes still apply to the docs directory itself
+    await preserveTechDocsSources({
+      inputDir: inputDir.path,
+      outputDir: outputDir.path,
+      logger,
+      docsDir: '.docs',
+      excludes: ['.docs'],
+      additionalFiles: [],
+    });
+    expect(readManifest().files).toEqual([]);
+    inputDir.setContent({
+      'README.md': '# Readme',
+      content: { 'index.md': '# Index', 'README.md': '# Content readme' },
+    });
+
     // README.md can be suppressed through the excludes
     await fs.remove(outputDir.resolve('_sources'));
     await preserveTechDocsSources({
       inputDir: inputDir.path,
       outputDir: outputDir.path,
       logger,
+      docsDir: 'content',
       excludes: ['/README.md'],
     });
     expect(readManifest().files).toEqual([
@@ -176,22 +211,46 @@ describe('preserveTechDocsSources', () => {
     ]);
   });
 
-  it('skips storage when docs_dir is the input directory', async () => {
-    inputDir.setContent({
-      'mkdocs.yml': 'site_name: Test\ndocs_dir: .\n',
-      'index.md': '# Index',
-    });
+  it('skips storage when the docs directory is the input directory or passes through a symbolic link', async () => {
+    inputDir.setContent({ 'index.md': '# Index' });
 
     await preserveTechDocsSources({
       inputDir: inputDir.path,
       outputDir: outputDir.path,
       logger,
+      docsDir: '.',
     });
 
     expect(fs.existsSync(outputDir.resolve('_sources'))).toBe(false);
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('docs_dir resolves to the input directory'),
     );
+
+    // Both a symlinked docs directory and a symlinked parent are skipped
+    for (const docsDir of ['docs', 'linked/docs']) {
+      inputDir.setContent({
+        private: { 'notes.md': 'private', docs: { 'index.md': '# Index' } },
+      });
+      fs.symlinkSync(inputDir.resolve('private'), inputDir.resolve('linked'));
+      fs.symlinkSync(
+        inputDir.resolve('private/docs'),
+        inputDir.resolve('docs'),
+      );
+      logger.warn.mockClear();
+
+      await preserveTechDocsSources({
+        inputDir: inputDir.path,
+        outputDir: outputDir.path,
+        logger,
+        docsDir,
+        additionalFiles: [],
+      });
+
+      expect(fs.existsSync(outputDir.resolve('_sources'))).toBe(false);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('docs_dir passes through a symbolic link'),
+      );
+    }
   });
 });
 

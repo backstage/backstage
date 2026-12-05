@@ -95,6 +95,7 @@ export class DocsBuilder {
     enabled: boolean;
     excludes?: string[];
     additionalFiles?: string[];
+    engineExcludes?: boolean;
     fingerprint?: string;
   } {
     const mode =
@@ -134,11 +135,15 @@ export class DocsBuilder {
     const additionalFiles = this.config.getOptionalStringArray(
       'techdocs.generator.preserveSources.additionalFiles',
     );
+    const engineExcludes =
+      this.config.getOptionalBoolean(
+        'techdocs.generator.preserveSources.engineExcludes',
+      ) ?? false;
     const fingerprint = createHash('sha256')
-      .update(JSON.stringify({ excludes, additionalFiles }))
+      .update(JSON.stringify({ excludes, additionalFiles, engineExcludes }))
       .digest('hex')
       .slice(0, 16);
-    return { enabled, excludes, additionalFiles, fingerprint };
+    return { enabled, excludes, additionalFiles, engineExcludes, fingerprint };
   }
 
   /**
@@ -264,18 +269,27 @@ export class DocsBuilder {
       });
 
       if (sourceStorage.enabled) {
+        const layout = await this.generator.getSourceLayout?.({
+          inputDir: preparedDir,
+        });
         await preserveTechDocsSources({
           inputDir: preparedDir,
           outputDir,
           logger: this.logger,
           excludes: sourceStorage.excludes,
           additionalFiles: sourceStorage.additionalFiles,
+          docsDir: layout?.docsDir,
+          isDocsExcluded: sourceStorage.engineExcludes
+            ? layout?.isExcluded
+            : undefined,
           etag: newEtag,
         });
         const metadataPath = path.join(outputDir, 'techdocs_metadata.json');
-        const metadata = await fs.readJson(metadataPath);
-        metadata.source_storage = sourceStorage.fingerprint;
-        await fs.writeJson(metadataPath, metadata);
+        if (await fs.pathExists(metadataPath)) {
+          const metadata = await fs.readJson(metadataPath);
+          metadata.source_storage = sourceStorage.fingerprint;
+          await fs.writeJson(metadataPath, metadata);
+        }
       }
 
       /**

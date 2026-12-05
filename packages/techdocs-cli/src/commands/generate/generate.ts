@@ -173,16 +173,35 @@ export default async function generate(opts: OptionValues) {
   });
 
   if (opts.includeSources) {
+    const layout = await generator.getSourceLayout?.({ inputDir: sourceDir });
     await preserveTechDocsSources({
       inputDir: sourceDir,
       outputDir,
       logger,
+      docsDir: layout?.docsDir,
+      isDocsExcluded: opts.sourceEngineExcludes
+        ? layout?.isExcluded
+        : undefined,
       excludes: opts.sourceExcludes?.length ? opts.sourceExcludes : undefined,
       additionalFiles: opts.sourceAdditionalFiles?.length
         ? opts.sourceAdditionalFiles
         : undefined,
       etag,
     });
+  } else {
+    // Don't publish sources left in a reused output directory by an earlier
+    // run that included them, and drop them from the site's file list.
+    await fs.remove(join(outputDir, TECHDOCS_SOURCES_DIR));
+    const metadataPath = join(outputDir, TECHDOCS_METADATA_FILE);
+    if (await fs.pathExists(metadataPath)) {
+      const metadata = JSON5.parse(await fs.readFile(metadataPath, 'utf8'));
+      if (Array.isArray(metadata.files)) {
+        metadata.files = metadata.files.filter(
+          (f: string) => f.split(/[\\/]/)[0] !== TECHDOCS_SOURCES_DIR,
+        );
+        await fs.writeJson(metadataPath, metadata, { spaces: 2 });
+      }
+    }
   }
 
   if (!hasExplicitEtag) {

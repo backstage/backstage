@@ -218,15 +218,17 @@ Options:
   --include-sources                                                 Include source Markdown files in the generated output under _sources/. (default: false)
   --source-excludes <PATTERNS...>                                   Glob patterns to exclude from _sources/, relative to the source directory (e.g. "*.png" "build" "/README.md"). Only applies when --include-sources is set. (default: [])
   --source-additional-files <FILES...>                              Files, relative to the source directory, to include in _sources/ instead of the default README.md (e.g. "README.md" "CONTRIBUTING.md"). Only applies when --include-sources is set. (default: [])
+  --source-engine-excludes                                          Also leave out of _sources/ the files that the documentation engine leaves out of the generated site, such as pages matched by exclude_docs in mkdocs.yml. Only applies when --include-sources is set. (default: false)
   -h, --help                                                        display help for command
 ```
 
 When `--include-sources` is set, the documentation source directory is copied
 into a `_sources/` folder in the output, alongside the generated HTML. This is
 useful for MCP tools and other AI integrations that consume documentation
-content. Files that the generated site leaves out, such as hidden files and pages
-matched by `exclude_docs`, are not stored. Use `--source-excludes` to leave out
-more files, for example large images. By default, `README.md` is included if it
+content. Hidden files are never stored. Add `--source-engine-excludes` to also
+leave out the files that the engine leaves out of the generated site, such as
+pages matched by `exclude_docs`. Use `--source-excludes` to leave out more
+files, for example large images. By default, `README.md` is included if it
 exists in the source directory. Use `--source-additional-files` to include a
 different set of files, or pass `/README.md` to `--source-excludes` to turn off
 the default. See [Source storage](./configuration.md#source-storage) for

@@ -241,8 +241,7 @@ When running `techdocs-cli generate` directly, the same behavior is available vi
 (Optional) Preserves source Markdown files alongside the generated HTML
 output. When enabled, the documentation source directory is copied into a
 `_sources/` directory in TechDocs storage and served through the existing
-static docs API. This works with every documentation engine that reads
-`mkdocs.yml`, including MkDocs and Zensical.
+static docs API. This works with every documentation engine.
 
 This is useful for Model Context Protocol (MCP) tools and other AI
 integrations that consume documentation. Markdown uses fewer tokens and
@@ -262,6 +261,7 @@ techdocs:
       additionalFiles: # optional, files from the repository to include
         - README.md
         - CONTRIBUTING.md
+      engineExcludes: true # optional, also leave out what the engine excludes
 ```
 
 #### Choosing who can enable source storage
@@ -282,20 +282,38 @@ for details on the annotation.
 
 When you change any `preserveSources` setting, TechDocs rebuilds the affected
 sites the next time they are requested, even if their documentation hasn't
-changed. Turning source storage off removes the stored `_sources/` directory.
+changed. Turning source storage off removes the stored `_sources/` directory,
+except with the OpenStack Swift publisher, which doesn't remove previously
+published files.
 
 #### What gets stored
 
-Source storage never contains files that the generated site leaves out. The
-following files are always excluded:
+Source storage copies the docs directory that your documentation engine
+reads pages from. For MkDocs and Zensical, this is `docs_dir` in `mkdocs.yml`.
+The following files are always excluded, whichever engine you use:
 
 - Hidden files and directories whose names start with a dot, such as `.env` or
   `.git/`.
-- The `templates/` directory at the root of the docs directory.
-- Files matched by the `exclude_docs` and `draft_docs` options in
-  `mkdocs.yml`.
 - `node_modules/`, `__pycache__/`, and `*.pyc` files.
-- Symbolic links.
+- Symbolic links. If the docs directory is a symbolic link, or is inside one,
+  no sources are stored. Additional files reached through a symbolic link are
+  skipped.
+
+By default, source storage doesn't apply your engine's own rules for leaving
+pages out of the site. Set `engineExcludes: true` to also leave out the files
+that the engine leaves out of the generated site, so you don't have to list
+them in `excludes` as well. For MkDocs and Zensical, these are the
+`templates/` directory at the root of the docs directory and the files matched
+by the `exclude_docs` and `draft_docs` options in `mkdocs.yml`.
+
+:::caution
+
+Without `engineExcludes`, pages that you've hidden from the generated site,
+for example with `exclude_docs`, are still stored in `_sources/` and served
+through the static docs API. Turn on `engineExcludes`, or add matching
+`excludes`, if those pages must not be published.
+
+:::
 
 Use `excludes` to leave out more files. Patterns are
 [glob patterns](https://github.com/isaacs/minimatch#readme) matched against
@@ -332,7 +350,7 @@ techdocs:
         - /README.md
 ```
 
-:::caution Why `mkdocs.yml` is not included by default
+:::caution[Why `mkdocs.yml` is not included by default]
 
 Source storage is designed to capture documentation content, not build
 configuration. The `mkdocs.yml` file can contain plugin configurations,

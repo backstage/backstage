@@ -16,10 +16,8 @@
 
 import fs from 'fs-extra';
 import path from 'node:path';
-import yaml from 'js-yaml';
 import { Minimatch } from 'minimatch';
 import { isChildPath, LoggerService } from '@backstage/backend-plugin-api';
-import { MKDOCS_SCHEMA } from './helpers';
 
 /**
  * Name of the directory, relative to the generated site root, that holds
@@ -42,7 +40,7 @@ export const TECHDOCS_SOURCES_MANIFEST = 'manifest.json';
  * @public
  */
 export type PreserveTechDocsSourcesOptions = {
-  /** The prepared directory containing `mkdocs.yml` and the docs directory. */
+  /** The prepared directory that the site was generated from. */
   inputDir: string;
   /** The generated site directory. Sources are written to `_sources/` inside it. */
   outputDir: string;
@@ -67,107 +65,77 @@ export type PreserveTechDocsSourcesOptions = {
   engine?: string;
   /** The etag of the prepared source tree, recorded in the manifest. */
   etag?: string;
+  /**
+   * The docs directory, relative to the input directory. Defaults to `docs`.
+   * Use the value from the engine's {@link GeneratorBase.getSourceLayout}.
+   */
+  docsDir?: string;
+  /**
+   * Returns true for files in the docs directory to leave out, in addition
+   * to the built-in and configured excludes. Called for each file, with its
+   * path relative to the docs directory. Pass the engine's
+   * {@link GeneratorSourceLayout.isExcluded} to leave out the same files that
+   * the generated site leaves out.
+   */
+  isDocsExcluded?: (relPath: string) => boolean;
 };
 
 /**
- * Files and directories that are never stored. Dotfiles and `templates/`
- * mirror the MkDocs default for `exclude_docs`, so sources never contain
- * files that the generated site leaves out by default.
+ * Files and directories that are never stored, whichever engine built the
+ * site: hidden files and directories, and common build and dependency
+ * folders.
  */
 const BUILT_IN_EXCLUDES = ['.*', 'node_modules', '__pycache__', '*.pyc'];
-const BUILT_IN_DOCS_EXCLUDES = '/templates/';
-
-type ExcludeRule = { negate: boolean; matchers: Minimatch[]; dirOnly: boolean };
-
-/**
- * Converts gitignore-style lines, as used by the MkDocs `exclude_docs` and
- * `draft_docs` options, into match rules relative to the docs directory.
- */
-function parseGitignoreRules(spec: string): ExcludeRule[] {
-  const rules: ExcludeRule[] = [];
-  for (const rawLine of spec.split('\n')) {
-    let line = rawLine.trim();
-    if (!line || line.startsWith('#')) {
-      continue;
-    }
-    const negate = line.startsWith('!');
-    if (negate) {
-      line = line.slice(1);
-    }
-    const dirOnly = line.endsWith('/');
-    line = line.replace(/\/+$/, '');
-    const anchored = line.includes('/');
-    line = line.replace(/^\/+/, '');
-    if (!line) {
-      continue;
-    }
-    const pattern = anchored ? line : `**/${line}`;
-    const opts = { dot: true };
-    rules.push({
-      negate,
-      dirOnly,
-      matchers: [
-        new Minimatch(pattern, opts),
-        new Minimatch(`${pattern}/**`, opts),
-      ],
-    });
-  }
-  return rules;
-}
-
-function matchesGitignoreRules(
-  rules: ExcludeRule[],
-  relPath: string,
-  isDir: boolean,
-): boolean {
-  let excluded = false;
-  for (const rule of rules) {
-    const [self, contents] = rule.matchers;
-    const matched =
-      contents.match(relPath) ||
-      ((!rule.dirOnly || isDir) && self.match(relPath));
-    if (matched) {
-      excluded = !rule.negate;
-    }
-  }
-  return excluded;
-}
 
 /** @internal */
 export function createSourceExcludeMatcher(
   excludes: string[] = [],
-): (relPath: string) => boolean {
+): (relPath: string, exemptPrefix?: string) => boolean {
   // Patterns starting with a slash are anchored to the input directory root.
-  const matchers = [...BUILT_IN_EXCLUDES, ...excludes].map(pattern =>
+  const toMatcher = (pattern: string) =>
     pattern.startsWith('/')
       ? new Minimatch(pattern.slice(1), { dot: true })
-      : new Minimatch(pattern, { dot: true, matchBase: true }),
-  );
-  return relPath => {
+      : new Minimatch(pattern, { dot: true, matchBase: true });
+  const builtInMatchers = BUILT_IN_EXCLUDES.map(toMatcher);
+  const configuredMatchers = excludes.map(toMatcher);
+  return (relPath, exemptPrefix) => {
     const segments = relPath.split('/');
+    // The built-in excludes don't apply to the exempt prefix, such as the
+    // docs directory itself, so that a docs directory like `.docs` is not
+    // excluded as a hidden directory.
+    const exemptDepth = exemptPrefix ? exemptPrefix.split('/').length : 0;
     // Check every ancestor so that excluding a directory also excludes its
     // contents, for example when an additional file lives inside it.
     return segments.some((_, i) => {
       const prefix = segments.slice(0, i + 1).join('/');
-      return matchers.some(m => m.match(prefix));
+      return (
+        configuredMatchers.some(m => m.match(prefix)) ||
+        (i >= exemptDepth && builtInMatchers.some(m => m.match(prefix)))
+      );
     });
   };
 }
 
-async function readMkdocsConfig(
-  inputDir: string,
-): Promise<Record<string, unknown> | undefined> {
-  for (const name of ['mkdocs.yaml', 'mkdocs.yml']) {
-    const file = path.join(inputDir, name);
-    if (await fs.pathExists(file)) {
-      const content = await fs.readFile(file, 'utf8');
-      const parsed = yaml.load(content, { schema: MKDOCS_SCHEMA });
-      return parsed && typeof parsed === 'object'
-        ? (parsed as Record<string, unknown>)
-        : undefined;
+/**
+ * Returns true if any segment of the relative path, from the root down, is a
+ * symbolic link. Missing segments end the check.
+ */
+async function passesThroughSymlink(
+  root: string,
+  relPath: string,
+): Promise<boolean> {
+  let current = root;
+  for (const segment of relPath.split('/')) {
+    current = path.join(current, segment);
+    const stat = await fs.lstat(current).catch(() => undefined);
+    if (!stat) {
+      return false;
+    }
+    if (stat.isSymbolicLink()) {
+      return true;
     }
   }
-  return undefined;
+  return false;
 }
 
 async function walk(
@@ -201,10 +169,10 @@ async function walk(
  * Copies documentation sources into the `_sources/` directory of a generated
  * TechDocs site and writes a `manifest.json` index of the stored files.
  *
- * This works for any documentation engine that reads `mkdocs.yml`. Files that
- * the generated site leaves out are also left out of the sources: dotfiles,
- * `templates/`, and anything matched by the `exclude_docs` or `draft_docs`
- * options in `mkdocs.yml`.
+ * Hidden files and directories, symbolic links, and common build and
+ * dependency folders are never stored. To also leave out the files that the
+ * engine leaves out of the generated site, pass the engine's exclusion check
+ * as `isDocsExcluded`.
  *
  * @public
  */
@@ -219,11 +187,7 @@ export async function preserveTechDocsSources(
   const sourcesDir = path.join(outputDir, TECHDOCS_SOURCES_DIR);
   await fs.remove(sourcesDir);
 
-  const mkdocsConfig = await readMkdocsConfig(resolvedInputDir);
-  const docsDir =
-    typeof mkdocsConfig?.docs_dir === 'string' && mkdocsConfig.docs_dir
-      ? mkdocsConfig.docs_dir
-      : 'docs';
+  const docsDir = options.docsDir || 'docs';
   const docsSource = path.resolve(resolvedInputDir, docsDir);
   if (!isChildPath(resolvedInputDir, docsSource)) {
     logger.warn(
@@ -243,28 +207,30 @@ export async function preserveTechDocsSources(
     .join('/');
 
   const isExcluded = createSourceExcludeMatcher(options.excludes);
-  const docsRules = parseGitignoreRules(
-    [
-      BUILT_IN_DOCS_EXCLUDES,
-      typeof mkdocsConfig?.exclude_docs === 'string'
-        ? mkdocsConfig.exclude_docs
-        : '',
-      typeof mkdocsConfig?.draft_docs === 'string'
-        ? mkdocsConfig.draft_docs
-        : '',
-    ].join('\n'),
-  );
+  const isDocsExcluded = options.isDocsExcluded ?? (() => false);
+
+  // The docs walk never follows symbolic links, so docs_dir must not pass
+  // through one either, whether it is the directory itself or a parent.
+  if (await passesThroughSymlink(resolvedInputDir, docsDirRel)) {
+    logger.warn(
+      'Skipping source storage: docs_dir passes through a symbolic link, which is not supported',
+    );
+    return;
+  }
 
   await fs.ensureDir(sourcesDir);
   const stored = new Set<string>();
 
-  if (await fs.pathExists(docsSource)) {
+  const docsStat = await fs.lstat(docsSource).catch(() => undefined);
+  if (docsStat?.isDirectory()) {
     const docFiles = await walk(
       docsSource,
       '',
+      // The engine's check is applied to files only, because engines may
+      // publish a file inside a directory that they otherwise leave out.
       (relPath, isDir) =>
-        isExcluded(`${docsDirRel}/${relPath}`) ||
-        matchesGitignoreRules(docsRules, relPath, isDir),
+        isExcluded(`${docsDirRel}/${relPath}`, docsDirRel) ||
+        (!isDir && isDocsExcluded(relPath)),
     );
     for (const relPath of docFiles) {
       const target = `${docsDirRel}/${relPath}`;
@@ -301,9 +267,8 @@ export async function preserveTechDocsSources(
       : undefined;
     if (
       stored.has(relPath) ||
-      isExcluded(relPath) ||
-      (docsRelPath !== undefined &&
-        matchesGitignoreRules(docsRules, docsRelPath, false))
+      isExcluded(relPath, docsRelPath !== undefined ? docsDirRel : undefined) ||
+      (docsRelPath !== undefined && isDocsExcluded(docsRelPath))
     ) {
       continue;
     }
@@ -313,7 +278,10 @@ export async function preserveTechDocsSources(
     } catch {
       continue; // Missing additional files are silently skipped
     }
-    if (!stat.isFile()) {
+    if (
+      !stat.isFile() ||
+      (await passesThroughSymlink(resolvedInputDir, relPath))
+    ) {
       logger.warn(
         `Skipping additional source file '${entry}': only regular files are supported`,
       );
@@ -344,7 +312,12 @@ export async function preserveTechDocsSources(
     const sourceFiles = [...storedFiles, TECHDOCS_SOURCES_MANIFEST].map(f =>
       path.join(TECHDOCS_SOURCES_DIR, ...f.split('/')),
     );
-    metadata.files = [...new Set([...(metadata.files ?? []), ...sourceFiles])];
+    // Leave out sources from an earlier run in the same output directory,
+    // which were removed above but may already be in the file list.
+    const siteFiles = ((metadata.files ?? []) as string[]).filter(
+      f => f.split(/[\\/]/)[0] !== TECHDOCS_SOURCES_DIR,
+    );
+    metadata.files = [...new Set([...siteFiles, ...sourceFiles])];
     await fs.writeJson(metadataPath, metadata);
   }
 
