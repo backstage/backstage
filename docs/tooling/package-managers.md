@@ -21,31 +21,17 @@ The CLI tells two directories apart:
 
 - The **workspace root** is the closest parent directory that holds a `pnpm-workspace.yaml` file with a `packages` field, or whose `package.json` has a `workspaces` field. The lockfile, the package manager settings, and pnpm catalogs live here. These rules decide which directory that is:
   - A `pnpm-workspace.yaml` file with only settings belongs to a single package and doesn't start a workspace. One that can't be parsed counts as a workspace that includes every directory inside it, and pnpm reports the error when it runs.
-  - pnpm ignores the `workspaces` field, so a directory with that field belongs to a pnpm workspace above it when the `packages` patterns of its `pnpm-workspace.yaml` match the directory or a directory inside it, and no negated pattern leaves it out. For example, both `apps/*` and `apps/backstage/packages/*` include `apps/backstage`. A negated pattern leaves the directory out when it ends in `**` after the directory or a directory above it, such as `!apps/backstage/**`. Otherwise the directory is a workspace of its own.
-  - A Yarn project is never part of a pnpm workspace, and a `pnpm-workspace.yaml` file in it isn't read. One with a `workspaces` field is always a workspace of its own, even when the patterns match it, and in and above one without that field only the `workspaces` field counts.
+  - pnpm reads its workspace packages from `pnpm-workspace.yaml`, so below a `pnpm-workspace.yaml` file with a `packages` field, a `workspaces` field doesn't start a workspace of its own.
+  - A Yarn project is never part of a pnpm workspace, and a `pnpm-workspace.yaml` file in it isn't read. One with a `workspaces` field is always a workspace of its own, even when the patterns of a pnpm workspace above it match it, and in and above one without that field only the `workspaces` field counts.
   - A Yarn project is one whose `packageManager` field names Yarn, or, without that field, whose `devEngines.packageManager` names Yarn before pnpm. When neither names Yarn or pnpm, it is one with a `yarn.lock` and no `pnpm-lock.yaml`.
-- The **installation root** is the closest parent directory, up to the workspace root, whose `package.json` has a `workspaces` field, and otherwise the workspace root. This is the Backstage installation that commands such as `repo start`, `versions:bump`, `info`, and `new` work on. The `repo` commands, such as `repo test`, `repo lint`, and `repo build`, work on the packages that its `workspaces` field lists, and the default configuration files, such as `app-config.yaml`, are loaded from it. In a Yarn workspace it is always the workspace root.
+- The **installation root** is the Backstage installation that commands such as `repo start`, `versions:bump`, `info`, and `new` work on. Its `backstage.json` file records the Backstage version, and the default configuration files, such as `app-config.yaml`, are loaded from it. In a pnpm workspace it is the closest parent directory, up to the workspace root, that holds a `backstage.json` file, and otherwise the workspace root. The `repo` commands, such as `repo test`, `repo lint`, and `repo build`, work on the workspace packages inside it. In a Yarn workspace it is always the workspace root.
 
 When neither root is found, both are the working directory, so the configuration files are loaded from there.
 
-The `backstage.json` file, which records the Backstage version, is the closest one from the installation root up to the workspace root. Several installations in one workspace can share a `backstage.json` file at the workspace root, or each have their own.
+In most projects both roots are the same directory. In a large pnpm monorepo, a Backstage installation can live in a subdirectory of a workspace that holds other projects too. The design assumes one Backstage version per workspace. To set up an installation in a subdirectory:
 
-In most projects all of these are in the same directory. In a large pnpm monorepo, a Backstage installation can live in a subdirectory of a workspace that holds other projects too. The design assumes one Backstage version per workspace. To set up an installation in a subdirectory:
-
-1. Give the `package.json` of the installation a `workspaces` field with the package globs of the installation, as the root `package.json` of a Yarn app has. pnpm ignores the field, and the CLI uses it to find the installation.
+1. Keep the `backstage.json` file of the installation in its directory. Every Backstage app has one, and the CLI uses it to find the installation.
 1. List the installation directory and its packages in the `pnpm-workspace.yaml` file of the workspace root. pnpm only installs the dependencies of the projects that the file lists, and the CLI loads its modules, such as `@backstage/cli-defaults`, from the dependencies of the installation `package.json`.
-
-```json title="apps/backstage/package.json"
-{
-  "name": "backstage",
-  "private": true,
-  "workspaces": ["packages/*", "plugins/*"],
-  "devDependencies": {
-    "@backstage/cli": "^0.36.0",
-    "@backstage/cli-defaults": "^0.1.0"
-  }
-}
-```
 
 ```yaml title="pnpm-workspace.yaml"
 packages:
@@ -55,7 +41,7 @@ packages:
   - libs/*
 ```
 
-Keep the two package lists in sync. A package that the `workspaces` field lists but `pnpm-workspace.yaml` does not is still part of the installation for the CLI, but pnpm does not install its dependencies.
+The installation `package.json` doesn't need a `workspaces` field. If it has one and `pnpm-workspace.yaml` doesn't list the installation directory, `pnpm install` in that directory creates a `pnpm-workspace.yaml` file from the field with pnpm 12.7 and later, which makes the installation a workspace of its own.
 
 ## Detection
 
@@ -183,7 +169,7 @@ The CLI commands work the same in Yarn and pnpm projects. These are the differen
 - `versions:migrate` and `new` run `pnpm install` after they change `package.json` files. `new` runs the `lint --fix` script of the created package with pnpm.
 - `new` writes `catalog:` for the dependencies of the created package that have an entry in the default catalog, so that it works in repositories that require catalogs, for example through the `pnpm/json-enforce-catalog` lint rule. Other dependencies get version ranges. A version that pnpm only installed for other packages gets a caret range of that version, while an exact version that a `package.json` declares stays exact.
 - `repo build`, `repo lint`, and `repo test` with `--since` diff `pnpm-lock.yaml` at the given git ref to find changed packages. The names of the workspace packages are read from the same ref. A package also counts as changed when one of its dependencies resolves to another version or patch, even if another package still uses the old one. When the changed lockfile belongs to another package manager, or cannot be compared, all packages count as changed.
-- `repo test` finds the packages that `pnpm-workspace.yaml` declares, or the packages that the `workspaces` field lists for an installation in a subdirectory.
+- `repo test` finds the packages that `pnpm-workspace.yaml` declares, and for an installation in a subdirectory the ones inside it.
 - `package build` for backend packages and `build-workspace` copy `pnpm-lock.yaml`, `pnpm-workspace.yaml`, the patch files that its `patchedDependencies` setting names, and the pnpmfile into the dist workspace, so that `pnpm install --frozen-lockfile` works there. The lockfile entries of bundled packages, such as the app, are emptied, since their dependencies are left out of the dist workspace, and the entries of workspace packages that the dist workspace doesn't contain are removed. The command logs which ones it removed. Packages that need a pack step, for example with `--alwaysPack`, are packed with `pnpm pack` and keep their `workspace:` and `catalog:` dependency ranges. The backend `skeleton.tar.gz` contains these files too. Only the pnpmfile itself is copied, so a pnpmfile that loads other local files fails the build. Move that code into the pnpmfile.
 - `package bundle` makes the bundle a pnpm project of its own, and prunes and installs its lockfile offline. It copies the patch files, the pnpmfile, and the registry settings of the root `.npmrc` file into the bundle, but not auth settings. The user, password, and query string of registry URLs are left out, also in the registry settings of `pnpm-workspace.yaml`, but the path is kept, so don't put a token in the path of a registry URL. Registry URLs with `${VAR}` placeholders are left out, since pnpm ignores them in project settings, and so are registry URLs that aren't valid. An entry in `overrides` that refers to a root dependency with `$name` gets the range of that dependency. A missing patch file fails the command. A pnpmfile that seems to load a package that is not installed where the bundle is written gets a warning. When the pnpm cache lacks a package, the command fails and names the package and the settings that decide where pnpm looks for it. See [package bundle](./cli/module-build.md#lockfile-and-installation).
 - `info` prints a `pnpm:` line with the pnpm version. The JSON output has a `packageManager` object with `name` and `version`. The `yarn` field is only present in Yarn projects.
