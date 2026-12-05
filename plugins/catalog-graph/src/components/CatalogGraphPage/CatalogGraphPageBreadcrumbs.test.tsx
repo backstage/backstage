@@ -140,4 +140,71 @@ describe('catalog graph page breadcrumbs', () => {
         .map(c => c.textContent),
     ).toEqual(['Catalog Graph', 'Title of other', 'Relations']);
   });
+
+  it('drops the missing root warning right away when the roots change', async () => {
+    const catalog = catalogApiMock({ entities });
+    const original = catalog.getEntitiesByRefs.bind(catalog);
+    let release: () => void = () => {};
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    jest
+      .spyOn(catalog, 'getEntitiesByRefs')
+      .mockImplementationOnce(original)
+      .mockImplementation(async request => {
+        await gate;
+        return original(request);
+      });
+
+    renderTestApp({
+      features: [catalogGraphPlugin],
+      initialRouteEntries: ['/catalog-graph'],
+      mountedRoutes: {
+        '/catalog/:namespace/:kind/:name': entityRouteRef,
+      },
+      apis: [
+        catalog,
+        [catalogGraphApiRef, new DefaultCatalogGraphApi()],
+        [entityPresentationApiRef, { forEntity }],
+      ],
+      config: {
+        app: {
+          baseUrl: 'http://localhost:3000',
+          extensions: [
+            {
+              'page:catalog-graph': {
+                config: {
+                  showFilters: false,
+                  rootEntityRefs: [
+                    'component:default/missing',
+                    'component:default/other',
+                  ],
+                },
+              },
+            },
+          ],
+        },
+        backend: { baseUrl: 'http://localhost:7007' },
+      },
+    });
+
+    expect(
+      await screen.findByText(
+        'No entity was found for component:default/missing.',
+      ),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'select other' }));
+
+    // The lookup for the new roots is still pending, but the warning for the
+    // previous roots must already be gone.
+    expect(
+      await screen.findByRole('link', { name: 'Title of other' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Entity not found')).not.toBeInTheDocument();
+
+    release();
+    await screen.findByRole('link', { name: 'Title of other' });
+    expect(screen.queryByText('Entity not found')).not.toBeInTheDocument();
+  });
 });

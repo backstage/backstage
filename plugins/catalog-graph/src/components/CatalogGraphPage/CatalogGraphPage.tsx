@@ -153,9 +153,20 @@ function CatalogGraphRoots(
       entityRefs: rootEntityRefs,
       fields: ['kind', 'metadata.name', 'metadata.namespace'],
     });
-    return rootEntityRefs.map((ref, index) => ({ ref, found: !!items[index] }));
-  }, [catalogApi, rootEntityRefs]);
-  const missingRefs = rootEntities?.filter(e => !e.found).map(e => e.ref) ?? [];
+    return {
+      key: rootEntityRefsKey,
+      roots: rootEntityRefs.map((ref, index) => ({
+        ref,
+        found: !!items[index],
+      })),
+    };
+  }, [catalogApi, rootEntityRefs, rootEntityRefsKey]);
+  // useAsync keeps the previous value while a new request is loading, so
+  // ignore results that were computed for an earlier root selection.
+  const missingRefs =
+    rootEntities?.key === rootEntityRefsKey
+      ? rootEntities.roots.filter(e => !e.found).map(e => e.ref)
+      : [];
 
   const pageContent = (
     <div className={styles.root}>
