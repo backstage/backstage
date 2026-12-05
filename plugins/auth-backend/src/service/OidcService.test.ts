@@ -180,6 +180,47 @@ describe('OidcService', () => {
         code_challenge_methods_supported: ['S256'],
       });
     });
+
+    it.each([
+      'http://localhost:7007/api/auth',
+      'https://example.com/api/auth?query=value',
+      'https://example.com/api/auth#fragment',
+    ])('omits issuer response support for issuer %s', async baseUrl => {
+      const { service } = await createOidcService({ baseUrl });
+
+      expect(service.getConfiguration()).not.toHaveProperty(
+        'authorization_response_iss_parameter_supported',
+      );
+    });
+
+    it('only advertises issuer response support when authorization is enabled', async () => {
+      const baseUrl = 'https://example.com/api/auth';
+      const { service: disabled } = await createOidcService({
+        baseUrl,
+        config: {},
+      });
+      const { service: staticClients } = await createOidcService({
+        baseUrl,
+        config: {
+          auth: {
+            staticClients: [
+              {
+                clientId: 'test-client',
+                redirectUris: ['https://client.example.com/callback'],
+              },
+            ],
+          },
+        },
+      });
+
+      expect(disabled.getConfiguration()).not.toHaveProperty(
+        'authorization_response_iss_parameter_supported',
+      );
+      expect(staticClients.getConfiguration()).toMatchObject({
+        issuer: baseUrl,
+        authorization_response_iss_parameter_supported: true,
+      });
+    });
   });
 
   describe('listPublicKeys', () => {

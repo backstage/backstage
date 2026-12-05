@@ -90,3 +90,13 @@ export class OidcError extends CustomErrorBase {
     };
   }
 }
+
+export class OidcAuthorizationError extends OidcError {
+  constructor(
+    errorCode: string,
+    description: string,
+    readonly redirectUrl: string,
+  ) {
+    super(errorCode, description, 400);
+  }
+}
