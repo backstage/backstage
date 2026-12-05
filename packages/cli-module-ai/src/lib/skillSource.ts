@@ -231,6 +231,21 @@ export function parseSkillSource(
       `the host "${url.host}" has a port, which skills does not support for GitHub Enterprise`,
     );
   }
+  if (isEnterprise) {
+    // skills percent-encodes the ref and path again for Enterprise hosts, so
+    // a character that needs encoding, such as a space, would be sent as `%20`
+    // doubled and point at a path that does not exist.
+    for (const [label, value] of [
+      ['ref', ref],
+      ['path', skillPath],
+    ]) {
+      if (encodeURI(value) !== value) {
+        return fail(
+          `the ${label} "${value}" contains characters that need URL encoding, which skills cannot handle for GitHub Enterprise`,
+        );
+      }
+    }
+  }
 
   // skills does not URL-decode the ref or the path it receives.
   const repoUrl = `${url.origin}/${repoSegments.join('/')}`;

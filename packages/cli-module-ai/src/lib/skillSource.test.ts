@@ -99,6 +99,14 @@ describe('parseSkillSource', () => {
     expect(
       reason('url:https://github.com/a/b/tree/feature%2Fx/skills/s'),
     ).toMatch(/contains "\/"/);
+    // skills encodes the ref and path again on Enterprise hosts, so a space
+    // would end up doubly encoded. github.com is not affected.
+    expect(
+      reason('url:https://github.acme.com/o/r/tree/v1/my%20skills/s'),
+    ).toMatch(/needs?.*URL encoding|need URL encoding/);
+    expect(
+      parseSkillSource('url:https://github.com/o/r/tree/v1/my%20skills/s').ok,
+    ).toBe(true);
     // skills only honors GH_HOST as a bare hostname.
     expect(reason('url:https://github.acme.com:8443/o/r/tree/main/s')).toMatch(
       /port/,
