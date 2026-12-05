@@ -18,7 +18,7 @@ import appPlugin from '@backstage/plugin-app';
 import { useAsync, useMountEffect } from '@react-hookz/web';
 import {
   coreExtensionData,
-  createExtensionInput,
+  createExtension,
   createFrontendModule,
   identityApiRef,
   useApi,
@@ -65,6 +65,15 @@ export function InternalCookieAuthRedirect() {
 
   return null;
 }
+
+// The layout contract requires content even though the public sign-in layout
+// intentionally does not render it.
+const PublicSignInContent = createExtension({
+  name: 'public-sign-in-content',
+  attachTo: { id: 'app/layout', input: 'content' },
+  output: [coreExtensionData.reactElement],
+  factory: () => [coreExtensionData.reactElement(<></>)],
+});
 
 /**
  * This module is intended for use in public sign-in page apps, in the
@@ -120,20 +129,11 @@ export const appModulePublicSignIn = createFrontendModule({
   pluginId: 'app',
   extensions: [
     appPlugin.getExtension('app/layout').override({
-      inputs: {
-        nav: createExtensionInput([coreExtensionData.reactElement], {
-          singleton: true,
-          optional: true,
-        }),
-        content: createExtensionInput([coreExtensionData.reactElement], {
-          singleton: true,
-          optional: true,
-        }),
-      },
       factory: () => [
         coreExtensionData.reactElement(<InternalCookieAuthRedirect />),
       ],
     }),
     appPlugin.getExtension('app/routes').override({ disabled: true }),
+    PublicSignInContent,
   ],
 });
