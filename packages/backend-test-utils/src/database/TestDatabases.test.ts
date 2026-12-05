@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
+import { SourceTextModule } from 'node:vm';
+import { createMockDirectory } from '../filesystem';
 import { TestDatabases } from './TestDatabases';
-import { Engine } from './types';
+import { PostgresEngine } from './postgres';
+import { allDatabases, Engine } from './types';
 
 jest.setTimeout(120_000);
 
@@ -23,11 +26,122 @@ const dbs = TestDatabases.create();
 
 describe.each(dbs.eachSupportedId())('TestDatabases, %p', databaseId => {
   it('creates distinct databases', async () => {
-    const db1 = await dbs.init(databaseId);
-    const db2 = await dbs.init(databaseId);
+    const [db1, db2] = await Promise.all([
+      dbs.init(databaseId),
+      dbs.init(databaseId),
+    ]);
     await db1.schema.createTable('a', table => table.string('x').primary());
     await db2.schema.createTable('a', table => table.string('y').primary());
     await expect(db1.select({ a: db1.raw('1') })).resolves.toEqual([{ a: 1 }]);
+  });
+});
+
+describe('PostgreSQL selection', () => {
+  const canUseEmbedded =
+    process.getuid?.() !== 0 && typeof SourceTextModule === 'function';
+  if (canUseEmbedded) {
+    const fixture = createMockDirectory();
+    it('reports an incomplete embedded installation even when Docker is available', async () => {
+      fixture.setContent({
+        'node_modules/embedded-postgres/package.json': JSON.stringify({
+          name: 'embedded-postgres',
+          version: '18.0.0',
+          main: 'index.mjs',
+        }),
+        'node_modules/embedded-postgres/index.mjs':
+          "import '@embedded-postgres/missing-native-package';",
+      });
+      const { testPath } = expect.getState();
+      jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
+      jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
+      expect.setState({ testPath: fixture.resolve('example.test.js') });
+      try {
+        const databases = TestDatabases.create({ disableDocker: false });
+        await expect(databases.init('POSTGRES_18')).rejects.toMatchObject({
+          message: expect.stringContaining(
+            `Failed to start embedded Postgres 18.x on ${process.platform}/${process.arch}`,
+          ),
+          cause: expect.objectContaining({
+            message: expect.stringContaining(
+              '@embedded-postgres/missing-native-package',
+            ),
+          }),
+        });
+      } finally {
+        expect.setState({ testPath });
+      }
+    });
+
+    const ids = ['POSTGRES_18', 'POSTGRES_16'] as const;
+    const embedded = TestDatabases.create({
+      ids: [...ids],
+      disableDocker: true,
+    });
+    for (const id of ids) {
+      // A caller-supplied server controls its own connection limit.
+      if (
+        process.env[allDatabases[id].connectionStringEnvironmentVariableName!]
+      ) {
+        continue;
+      }
+      it(`starts embedded ${id} with the test connection limit`, async () => {
+        const db = await embedded.init(id);
+        const result = await db.raw('SHOW server_version_num');
+        expect(
+          Math.floor(Number(result.rows[0].server_version_num) / 10000),
+        ).toBe(Number(id.slice('POSTGRES_'.length)));
+        const connections = await db.raw('SHOW max_connections');
+        expect(connections.rows[0].max_connections).toBe('1000');
+      });
+    }
+  }
+
+  afterEach(() => {
+    TestDatabases.setDefaults({});
+    jest.restoreAllMocks();
+  });
+
+  it('selects the connection string, matching embedded major, or Docker for each ID', async () => {
+    jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
+    jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
+    const create = jest
+      .spyOn(PostgresEngine, 'create')
+      .mockRejectedValue(new Error('selected'));
+    const local = TestDatabases.create({ disableDocker: true });
+    expect(local.eachSupportedId()).toEqual(
+      canUseEmbedded
+        ? [['POSTGRES_18'], ['POSTGRES_16'], ['SQLITE_3']]
+        : [['SQLITE_3']],
+    );
+    process.env.BACKSTAGE_TEST_DATABASE_POSTGRES18_CONNECTION_STRING =
+      'postgres://localhost/test';
+    process.env.CI = '1';
+    const ci = TestDatabases.create();
+    expect(ci.eachSupportedId()).toEqual(
+      Object.keys(allDatabases).map(id => [id]),
+    );
+    await expect(ci.init('POSTGRES_18')).rejects.toThrow('selected');
+    expect(create.mock.lastCall?.[0]).toBe(allDatabases.POSTGRES_18);
+    await expect(ci.init('POSTGRES_16')).rejects.toThrow('selected');
+    expect(create.mock.lastCall?.[0].embeddedPackagePath).toBe(
+      canUseEmbedded ? require.resolve('embedded-postgres-16') : undefined,
+    );
+    await expect(ci.init('POSTGRES_14')).rejects.toThrow('selected');
+    expect(create.mock.lastCall?.[0]).toBe(allDatabases.POSTGRES_14);
+
+    delete process.env.BACKSTAGE_TEST_DATABASE_POSTGRES18_CONNECTION_STRING;
+    jest.replaceProperty(globalThis, 'process', {
+      ...process,
+      getuid: () => 0,
+    });
+    TestDatabases.setDefaults({ ids: ['POSTGRES_18'] });
+    expect(
+      TestDatabases.create({ disableDocker: true }).eachSupportedId(),
+    ).toEqual([]);
+    const root = TestDatabases.create();
+    expect(root.eachSupportedId()).toEqual([['POSTGRES_18']]);
+    await expect(root.init('POSTGRES_18')).rejects.toThrow('selected');
+    expect(create.mock.lastCall?.[0]).toBe(allDatabases.POSTGRES_18);
   });
 });
 
@@ -35,7 +149,7 @@ describe('shutdown', () => {
   it('shuts down independent database engines concurrently', async () => {
     const databases = TestDatabases.create({ ids: [] });
     const internal = databases as unknown as {
-      engineByTestDatabaseId: Map<string, Engine>;
+      engineByTestDatabaseId: Map<string, Promise<Engine>>;
       shutdown(): Promise<void>;
     };
     const started: string[] = [];
@@ -53,7 +167,10 @@ describe('shutdown', () => {
     });
 
     for (const name of ['first', 'second']) {
-      internal.engineByTestDatabaseId.set(name, createEngine(name));
+      internal.engineByTestDatabaseId.set(
+        name,
+        Promise.resolve(createEngine(name)),
+      );
     }
 
     const shutdown = internal.shutdown();

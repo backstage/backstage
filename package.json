@@ -149,6 +149,7 @@
     "command-exists": "^1.2.9",
     "cross-env": "^10.0.0",
     "e2e-test": "workspace:*",
+    "embedded-postgres": "18.3.0-beta.17",
     "eslint": "^8.6.0",
     "eslint-plugin-node-import": "^1.0.5",
     "eslint-plugin-notice": "^1.0.0",
