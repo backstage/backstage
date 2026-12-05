@@ -35,6 +35,11 @@ type Options = {
   discovery: DiscoveryService;
   logger: LoggerService;
   /**
+   * When enabled, the issuer of every plugin token must match the external
+   * base URL of the plugin that is the subject of the token.
+   */
+  strictIssuerValidation?: boolean;
+  /**
    * JWS "alg" (Algorithm) Header Parameter value. Defaults to ES256.
    * Must match one of the algorithms defined for IdentityClient.
    * When setting a different algorithm, check if the `key` field
@@ -75,6 +80,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       options.algorithm ?? 'ES256',
       Math.round(durationToMilliseconds(options.keyDuration) / 1000),
       options.discovery,
+      options.strictIssuerValidation ?? false,
     );
   }
 
@@ -84,6 +90,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
   private readonly algorithm: string;
   private readonly keyDurationSeconds: number;
   private readonly discovery: DiscoveryService;
+  private readonly strictIssuerValidation: boolean;
 
   private constructor(
     logger: LoggerService,
@@ -92,6 +99,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     algorithm: string,
     keyDurationSeconds: number,
     discovery: DiscoveryService,
+    strictIssuerValidation: boolean,
   ) {
     this.logger = logger;
     this.ownPluginId = ownPluginId;
@@ -99,6 +107,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     this.algorithm = algorithm;
     this.keyDurationSeconds = keyDurationSeconds;
     this.discovery = discovery;
+    this.strictIssuerValidation = strictIssuerValidation;
   }
 
   async verifyToken(
@@ -123,6 +132,10 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       );
     }
 
+    const issuer = this.strictIssuerValidation
+      ? await this.discovery.getExternalBaseUrl(pluginId)
+      : undefined;
+
     const jwksClient = await this.getJwksClient(pluginId);
 
     const { payload } = await jwtVerify<{ sub: string; obo?: string }>(
@@ -131,12 +144,15 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       {
         typ: tokenTypes.plugin.typParam,
         audience: this.ownPluginId,
+        issuer,
         requiredClaims: ['iat', 'exp', 'sub', 'aud'],
       },
     ).catch(error => {
       this.logger.warn(
         'Failed to verify incoming plugin token',
-        getTokenVerificationErrorLogMetadata(error),
+        getTokenVerificationErrorLogMetadata(error, {
+          expectedIssuer: issuer,
+        }),
       );
       throw new AuthenticationError('Failed plugin token verification');
     });

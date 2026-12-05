@@ -42,24 +42,39 @@ export class UserTokenHandler {
   static create(options: {
     discovery: DiscoveryService;
     logger: LoggerService;
+    strictIssuerValidation?: boolean;
   }): UserTokenHandler {
     const jwksClient = new JwksClient(async () => {
       const url = await options.discovery.getBaseUrl('auth');
       return new URL(`${url}/.well-known/jwks.json`);
     });
-    return new UserTokenHandler(jwksClient, options.logger);
+    return new UserTokenHandler(
+      jwksClient,
+      options.logger,
+      options.discovery,
+      options.strictIssuerValidation ?? false,
+    );
   }
 
   private readonly jwksClient: JwksClient;
   private readonly logger: LoggerService;
+  private readonly discovery: DiscoveryService;
+  private readonly strictIssuerValidation: boolean;
 
-  constructor(jwksClient: JwksClient, logger: LoggerService) {
+  constructor(
+    jwksClient: JwksClient,
+    logger: LoggerService,
+    discovery: DiscoveryService,
+    strictIssuerValidation: boolean,
+  ) {
     this.jwksClient = jwksClient;
     this.logger = logger;
+    this.discovery = discovery;
+    this.strictIssuerValidation = strictIssuerValidation;
   }
 
   async verifyToken(token: string) {
-    const verifyOpts = this.#getTokenVerificationOptions(token);
+    const verifyOpts = await this.#getTokenVerificationOptions(token);
     if (!verifyOpts) {
       return undefined;
     }
@@ -72,7 +87,9 @@ export class UserTokenHandler {
     ).catch(error => {
       this.logger.warn(
         'Failed to verify incoming user token',
-        getTokenVerificationErrorLogMetadata(error),
+        getTokenVerificationErrorLogMetadata(error, {
+          expectedIssuer: verifyOpts.issuer,
+        }),
       );
       throw new AuthenticationError('Failed user token verification');
     });
@@ -86,27 +103,25 @@ export class UserTokenHandler {
     return { userEntityRef };
   }
 
-  #getTokenVerificationOptions(token: string): JWTVerifyOptions | undefined {
+  async #getTokenVerificationOptions(
+    token: string,
+  ): Promise<JWTVerifyOptions | undefined> {
+    let options: JWTVerifyOptions | undefined;
     try {
       const { typ } = decodeProtectedHeader(token);
 
       if (typ === tokenTypes.user.typParam) {
-        return {
+        options = {
           requiredClaims: ['iat', 'exp', 'sub'],
           typ: tokenTypes.user.typParam,
         };
-      }
-
-      if (typ === tokenTypes.limitedUser.typParam) {
-        return {
+      } else if (typ === tokenTypes.limitedUser.typParam) {
+        options = {
           requiredClaims: ['iat', 'exp', 'sub'],
           typ: tokenTypes.limitedUser.typParam,
         };
-      }
-
-      const { aud } = decodeJwt(token);
-      if (aud === tokenTypes.user.audClaim) {
-        return {
+      } else if (decodeJwt(token).aud === tokenTypes.user.audClaim) {
+        options = {
           audience: tokenTypes.user.audClaim,
         };
       }
@@ -114,7 +129,10 @@ export class UserTokenHandler {
       /* ignore */
     }
 
-    return undefined;
+    if (options && this.strictIssuerValidation) {
+      options.issuer = await this.discovery.getExternalBaseUrl('auth');
+    }
+    return options;
   }
 
   createLimitedUserToken(backstageToken: string) {
