@@ -306,10 +306,10 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
 
   private async sendMail(options: Mail.Options) {
     try {
-      this.logger.debug(`Sending notification email to ${options.to}`);
+      this.logger.debug('Sending notification email');
       await this.transporter.sendMail(options);
     } catch (e) {
-      this.logger.error(`Failed to send email to ${options.to}: ${e}`);
+      this.logger.error(`Failed to send notification email: ${e}`);
     }
   }
 
