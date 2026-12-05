@@ -186,8 +186,8 @@ async syncTodosFromSource(options: {
       `Sync covers ${sources.length} source locations; the limit is ${TodoListService.MAX_SOURCES}`,
     );
   }
-  // Aborts the in-flight request as well as the loop, so a slow search that
-  // never returns files still ends.
+  // Best-effort cancellation: the signal is passed to the search request, but
+  // some provider requests inside it ignore it, so this is not a hard deadline.
   const signal = AbortSignal.timeout(TodoListService.SYNC_TIMEOUT_MS);
 
   for (const { entityRef, url } of sources) {
@@ -256,7 +256,7 @@ async syncTodosFromSource(options: {
 
 If a user owns a repo your backend doesn't have credentials for, the `search` call fails with a clear error rather than silently returning nothing — make sure your `integrations` config covers every host you expect to read from.
 
-These are processing limits, not hard resource bounds. The source and time limits apply even when a search matches no files. `search` can fetch a whole archive before it returns any files, and `file.content()` loads a complete file into memory before the byte check runs. A very large repository or file can therefore use significant memory or bandwidth before a guard fires. In production, also enforce limits while downloading and buffering, for example with request timeouts, size caps at your proxy, and a memory limit on the backend process. The limits stop the sync with an error instead of saving a partial result, so a user is never left wondering which TODOs were skipped. Import `InputError` from `@backstage/errors`, and tune the limits to the size of your repositories. The limits cap the cost of one request, but any user can still send many requests. In production, run the sync from a [scheduled task](../../../backend-system/core-services/scheduler.md) instead of an HTTP route, or rate-limit the route per user.
+These are processing limits, not hard resource bounds. The source limit applies even when a search matches no files. The 60 second signal is best-effort cancellation: some provider requests, such as the GitHub commit status and default branch lookups, do not receive it and can stay pending after it fires. For a hard deadline, set transport-level timeouts on outgoing requests. `search` can fetch a whole archive before it returns any files, and `file.content()` loads a complete file into memory before the byte check runs. A very large repository or file can therefore use significant memory or bandwidth before a guard fires. In production, also enforce limits while downloading and buffering, for example with request timeouts, size caps at your proxy, and a memory limit on the backend process. The limits stop the sync with an error instead of saving a partial result, so a user is never left wondering which TODOs were skipped. Import `InputError` from `@backstage/errors`, and tune the limits to the size of your repositories. The limits cap the cost of one request, but any user can still send many requests. In production, run the sync from a [scheduled task](../../../backend-system/core-services/scheduler.md) instead of an HTTP route, or rate-limit the route per user.
 
 ## Persisting in bulk
 

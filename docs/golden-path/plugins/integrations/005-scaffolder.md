@@ -149,13 +149,16 @@ async function assertOwnsEntity(
     throw new NotFoundError('Entity not found');
   }
 
+  // Same lookup as the read policy, so creation never accepts a TODO that
+  // the creator could not read back. It also excludes the placeholder
+  // Component and compares the canonical reference, not the request string.
   const { ownershipEntityRefs } = await userInfo.getUserInfo(credentials);
-  const ownsEntity = (entity.relations ?? []).some(
-    relation =>
-      relation.type === RELATION_OWNED_BY &&
-      ownershipEntityRefs.includes(relation.targetRef),
-  );
-  if (!ownsEntity) {
+  const ownedEntityRefs = await listOwnedEntityRefs({
+    catalog,
+    auth,
+    ownershipEntityRefs,
+  });
+  if (!ownedEntityRefs.includes(stringifyEntityRef(entity))) {
     throw new NotAllowedError(
       'Only the owning Group may create TODOs for this entity',
     );
@@ -176,7 +179,8 @@ router.post('/todos/batch', async (req, res) => {
 });
 ```
 
-Call `assertOwnsEntity` from `POST /todos` as well, in place of the inline check
+Import `listOwnedEntityRefs` from the Permissions chapter and `stringifyEntityRef`
+from `@backstage/catalog-model`. Call `assertOwnsEntity` from `POST /todos` as well, in place of the inline check
 from the Permissions chapter. Register `/todos/batch` before the parameterized
 `/todos/:id` route, as you did for `/todos/index` in the Search chapter.
 
