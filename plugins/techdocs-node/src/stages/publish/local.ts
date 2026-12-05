@@ -101,6 +101,42 @@ async function removeEmptyParentDirs(
 }
 
 /**
+ * Removes existing paths in the publish directory that would block copying
+ * the new files because their type changed: a file where the new site has a
+ * directory, or a directory where it has a file. Returns the removed
+ * paths.
+ */
+async function removeTypeConflicts(
+  newFiles: Iterable<string>,
+  publishDir: string,
+): Promise<string[]> {
+  const removed: string[] = [];
+  const checked = new Set<string>();
+  for (const relPath of newFiles) {
+    const segments = relPath.split(path.sep);
+    for (let i = 1; i <= segments.length; i++) {
+      const prefix = segments.slice(0, i).join(path.sep);
+      if (checked.has(prefix)) {
+        continue;
+      }
+      checked.add(prefix);
+      const target = path.join(publishDir, prefix);
+      const stat = await fs.lstat(target).catch(() => undefined);
+      if (!stat) {
+        break;
+      }
+      const isLast = i === segments.length;
+      if (isLast ? stat.isDirectory() : !stat.isDirectory()) {
+        await fs.remove(target);
+        removed.push(target);
+        break;
+      }
+    }
+  }
+  return removed;
+}
+
+/**
  * Local publisher which uses the local filesystem to store the generated static files. It uses by default a
  * directory called "static" at the root of techdocs-backend plugin unless a directory has been configured by
  * "techdocs.publisher.local.publishDirectory".
@@ -217,15 +253,16 @@ export class LocalPublish implements PublisherBase {
       await validateNoExternalSymlinks(directory, directory);
       await this.runExclusive(publishDir, async () => {
         const existingFiles = await getFileTreeRecursively(publishDir);
-        await fs.copy(directory, publishDir);
-        // Remove files left over from a previous build, the same way the
-        // remote storage publishers do, so that removed pages and
-        // directories such as _sources/ stop being served.
         const newFiles = new Set(
           (await getFileTreeRecursively(directory)).map(f =>
             path.relative(directory, f),
           ),
         );
+        const conflicts = await removeTypeConflicts(newFiles, publishDir);
+        await fs.copy(directory, publishDir);
+        // Remove files left over from a previous build, the same way the
+        // remote storage publishers do, so that removed pages and
+        // directories such as _sources/ stop being served.
         const newFilesByLowerCase = new Map(
           [...newFiles].map(f => [f.toLocaleLowerCase('en-US'), f]),
         );
@@ -248,7 +285,13 @@ export class LocalPublish implements PublisherBase {
           }
           staleFiles.push(file);
         }
-        await Promise.all(staleFiles.map(f => fs.remove(f)));
+        // Files removed before copying are reported, but not removed again,
+        // since a new file or directory may now exist at the same path.
+        const isConflict = (file: string) =>
+          conflicts.some(c => file === c || file.startsWith(`${c}${path.sep}`));
+        await Promise.all(
+          staleFiles.filter(f => !isConflict(f)).map(f => fs.remove(f)),
+        );
         await removeEmptyParentDirs(staleFiles, publishDir);
         // List the published files before releasing the lock, so that a
         // queued publish to the same directory can't change the result.

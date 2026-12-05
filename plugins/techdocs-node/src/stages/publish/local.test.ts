@@ -121,6 +121,39 @@ describe('local publisher', () => {
         ]),
       );
 
+      // A path can change between a file and a directory
+      mockDir.setContent({
+        'index.html': 'v2',
+        'foo.html': 'file',
+        'bar.html': { 'x.html': 'x' },
+      });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      mockDir.setContent({
+        'index.html': 'v2',
+        'foo.html': { 'index.html': 'dir' },
+        'bar.html': 'file',
+      });
+      const changed = await publisher.publish({
+        entity: mockEntity,
+        directory: mockDir.path,
+      });
+      expect(
+        mockPublishDir.content({
+          path: 'default/testkind/test-component-name',
+        }),
+      ).toEqual({
+        'index.html': 'v2',
+        'foo.html': { 'index.html': 'dir' },
+        'bar.html': 'file',
+      });
+      expect(changed?.objects).toEqual(
+        expect.arrayContaining([
+          'default/testkind/test-component-name/foo.html/index.html',
+          'default/testkind/test-component-name/bar.html',
+          'default/testkind/test-component-name/bar.html/x.html',
+        ]),
+      );
+
       // Overlapping publishes run one after the other, so whichever finishes
       // last is stored in full and neither deletes files the other copied.
       const otherDir = createMockDirectory();
