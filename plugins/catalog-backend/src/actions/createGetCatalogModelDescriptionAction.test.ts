@@ -229,6 +229,9 @@ describe('createGetCatalogModelDescriptionAction', () => {
       '#### JSON Schema (backstage.io/v1alpha1; spec.type: "service")',
     );
 
+    // The schemas are compact, without indentation
+    expect(description).toMatch(/```json\n\{[^\n]*\}\n```/);
+
     const [schema] = jsonBlocks(description);
     expect(schema.properties.spec.properties.owner).toEqual({
       type: 'string',

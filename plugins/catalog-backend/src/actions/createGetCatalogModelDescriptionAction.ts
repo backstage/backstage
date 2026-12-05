@@ -243,7 +243,7 @@ function resolveVersionSchemas(
     }
     return [
       {
-        schema: JSON.stringify(omitBaseFields(resolved.jsonSchema), null, 2),
+        schema: JSON.stringify(omitBaseFields(resolved.jsonSchema)),
         relationFields: resolved.relationFields.map(describeRelationField),
         apiVersion: version.apiVersion,
         specType: version.specType,
