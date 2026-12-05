@@ -20,6 +20,7 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",
+    "./alpha": "./src/alpha.ts",
     "./testUtils": "./src/testUtils.ts",
     "./package.json": "./package.json"
   },
@@ -27,6 +28,9 @@
   "types": "src/index.ts",
   "typesVersions": {
     "*": {
+      "alpha": [
+        "src/alpha.ts"
+      ],
       "testUtils": [
         "src/testUtils.ts"
       ],
@@ -50,7 +54,6 @@
   "dependencies": {
     "@backstage/errors": "workspace:^",
     "cross-spawn": "^7.0.3",
-    "minimatch": "^11.0.1",
     "yaml": "^2.0.0"
   },
   "devDependencies": {

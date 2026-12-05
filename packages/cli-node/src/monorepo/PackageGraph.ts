@@ -16,7 +16,7 @@
 
 import path from 'node:path';
 import { getPackages, Package } from '@manypkg/get-packages';
-import { targetPaths } from '@backstage/cli-common';
+import { isChildPath, targetPaths } from '@backstage/cli-common';
 import { PackageRole } from '../roles';
 import { GitUtils } from '../git';
 import { Lockfile } from './Lockfile';
@@ -194,15 +194,24 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
    *
    * @remarks
    *
-   * The packages are those of the Backstage installation, which are listed in
-   * the `workspaces` field of its `package.json`. When the installation is the
-   * root of a pnpm workspace without that field, they are the packages listed
-   * in `pnpm-workspace.yaml`.
+   * The packages are those of the Backstage installation. When the
+   * installation is the root of the workspace, these are all the workspace
+   * packages. For an installation in a subdirectory of a pnpm workspace, they
+   * are the workspace packages inside that directory, apart from the package
+   * of the installation itself.
    */
   static async listTargetPackages(): Promise<BackstagePackage[]> {
-    const { packages } = await getPackages(targetPaths.installationRootDir);
+    const { workspaceRootDir, installationRootDir } = targetPaths;
+    const { packages } = await getPackages(workspaceRootDir);
+    if (installationRootDir === workspaceRootDir) {
+      return packages as BackstagePackage[];
+    }
 
-    return packages as BackstagePackage[];
+    return packages.filter(
+      pkg =>
+        pkg.dir !== installationRootDir &&
+        isChildPath(installationRootDir, pkg.dir),
+    ) as BackstagePackage[];
   }
 
   /**

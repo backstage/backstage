@@ -15,14 +15,9 @@
  */
 
 import fs from 'node:fs';
-import {
-  dirname,
-  relative as relativePath,
-  resolve as resolvePath,
-  sep,
-} from 'node:path';
-import { Minimatch } from 'minimatch';
+import { dirname, resolve as resolvePath } from 'node:path';
 import yaml from 'yaml';
+import { detectProjectPackageManager } from './projectPackageManager';
 
 /**
  * The name of the backstage's config file
@@ -64,19 +59,18 @@ export type TargetPaths = {
    * target directory. This is the nearest directory with a
    * `pnpm-workspace.yaml` file that has a `packages` field, or with a
    * `package.json` that has a `workspaces` field. A `pnpm-workspace.yaml`
-   * file with only settings belongs to a single package. pnpm ignores the
-   * `workspaces` field, so a directory with one is part of a pnpm workspace
-   * above it when the `packages` patterns of that workspace include the
-   * directory or a directory inside it, and a workspace of its own otherwise.
-   * For example, `apps/*` and `apps/backstage/packages/*` both include
-   * `apps/backstage`.
+   * file with only settings belongs to a single package. pnpm reads its
+   * workspace packages from `pnpm-workspace.yaml`, so a `workspaces` field
+   * below a `pnpm-workspace.yaml` file with a `packages` field doesn't start
+   * a workspace of its own.
    *
    * A Yarn project is never part of a pnpm workspace. One with a `workspaces`
-   * field is always a workspace of its own, and above one without that field
-   * only the `workspaces` field counts. A Yarn project is a directory whose
-   * `packageManager` field names Yarn, or that has no `packageManager` field
-   * and a `devEngines.packageManager` that names Yarn, or where neither names
-   * Yarn or pnpm and there is a `yarn.lock` file but no `pnpm-lock.yaml`.
+   * field is always a workspace of its own, and in and above one without that
+   * field only the `workspaces` field counts. A Yarn project is a directory
+   * whose `packageManager` field names Yarn, or that has no `packageManager`
+   * field and a `devEngines.packageManager` that names Yarn, or where neither
+   * names Yarn or pnpm and there is a `yarn.lock` file but no
+   * `pnpm-lock.yaml`.
    *
    * The lockfile and the package manager configuration live in the workspace
    * root, and installs act on everything inside it.
@@ -87,23 +81,18 @@ export type TargetPaths = {
 
   /**
    * The root directory of the Backstage installation that contains the target
-   * directory. This is the nearest directory with a `package.json` that has a
-   * `workspaces` field, up to and including the workspace root. In a Yarn
-   * workspace this is the workspace root. In a pnpm workspace, a `workspaces`
-   * field marks a Backstage installation in a subdirectory of a larger
-   * workspace.
+   * directory. In a pnpm workspace, this is the nearest directory with a
+   * `backstage.json` file, up to and including the workspace root, so a
+   * Backstage installation can live in a subdirectory of a larger workspace.
+   * In a Yarn workspace, it is the workspace root.
    *
-   * Falls back to the workspace root when there is no such `package.json`.
+   * Falls back to the workspace root when there is no such file.
    */
   installationRootDir: string;
 
   /**
-   * The `backstage.json` file of the Backstage installation. This is the
-   * nearest `backstage.json` file from the installation root up to and
-   * including the workspace root, so that several installations in a
-   * workspace can share one.
-   *
-   * Points into the installation root when there is no such file.
+   * The `backstage.json` file in the root of the Backstage installation,
+   * which may not exist.
    */
   backstageJsonPath: string;
 
@@ -324,125 +313,66 @@ function hasWorkspacesField(dir: string): boolean {
 
 /**
  * Returns true if `dir` is the root of a Yarn project, which needs a
- * `package.json` file. The `packageManager` field decides when it names Yarn
- * or pnpm. Without that
- * field, `devEngines.packageManager` decides, where the first of Yarn and
- * pnpm counts. That way a lockfile left behind after a migration does not
- * count. Otherwise the lockfiles decide, and `pnpm-lock.yaml` wins over
- * `yarn.lock`.
+ * `package.json` file. The alpha entry point exports the rule, so that other
+ * tools can agree with this lookup.
  */
 function isYarnProject(dir: string): boolean {
   const data = readPackageJson(dir);
   if (!data) {
     return false;
   }
-  const devEngines = data.devEngines as { packageManager?: unknown };
-  const devEngineNames = [devEngines?.packageManager].flat().flatMap(entry => {
-    const name = (entry as { name?: unknown } | undefined)?.name;
-    return typeof name === 'string' ? [name] : [];
-  });
-  const declared =
-    typeof data.packageManager === 'string'
-      ? data.packageManager.split('@')[0]
-      : devEngineNames.find(name => name === 'yarn' || name === 'pnpm');
-  if (declared === 'yarn' || declared === 'pnpm') {
-    return declared === 'yarn';
-  }
-  return (
-    !fs.existsSync(resolvePath(dir, 'pnpm-lock.yaml')) &&
-    fs.existsSync(resolvePath(dir, 'yarn.lock'))
-  );
+  return detectProjectPackageManager(dir, data).name === 'yarn';
 }
 
 function hasPnpmWorkspaceFile(dir: string): boolean {
   return fs.existsSync(resolvePath(dir, 'pnpm-workspace.yaml'));
 }
 
-function isPnpmWorkspaceRoot(dir: string): boolean {
-  return (
-    hasPnpmWorkspaceFile(dir) && readPnpmWorkspacePatterns(dir) !== undefined
-  );
-}
-
 /**
- * Reads the `packages` field of the `pnpm-workspace.yaml` file in `dir`.
- * Returns undefined when the file only holds settings, which makes it the
- * configuration of a single package rather than of a workspace. A file that
- * can't be parsed counts as a workspace that includes every directory inside
- * it, like `isMonoRepo` of `@backstage/cli-node` treats it, and pnpm reports
- * the error when it runs.
+ * Returns true if `dir` has a `pnpm-workspace.yaml` file with a `packages`
+ * field. A file with only settings is the configuration of a single package
+ * rather than of a workspace. A file that can't be parsed counts as a
+ * workspace, like `isMonoRepo` of `@backstage/cli-node` treats it, and pnpm
+ * reports the error when it runs.
  */
-function readPnpmWorkspacePatterns(dir: string): string[] | undefined {
-  const path = resolvePath(dir, 'pnpm-workspace.yaml');
-  let data;
-  try {
-    data = yaml.parse(fs.readFileSync(path, 'utf8'));
-  } catch {
-    return ['**'];
+function isPnpmWorkspaceRoot(dir: string): boolean {
+  if (!hasPnpmWorkspaceFile(dir)) {
+    return false;
   }
-  return Array.isArray(data?.packages) ? data.packages.map(String) : undefined;
+  try {
+    const data = yaml.parse(
+      fs.readFileSync(resolvePath(dir, 'pnpm-workspace.yaml'), 'utf8'),
+    );
+    return Array.isArray(data?.packages);
+  } catch {
+    return true;
+  }
 }
 
 /**
- * Returns true if the nearest `pnpm-workspace.yaml` above `dir` includes
- * `dir` or a directory inside it in its `packages` field. Without a
- * `packages` field, a pnpm workspace only includes its root. A negated
- * pattern leaves out `dir` when it matches `dir` and no positive pattern
- * reaches inside it, or when it ends in `**` after `dir` or a directory above
- * it. Other negated patterns that match directories inside `dir` are not
- * checked against the positive ones, since that would need the file system,
- * so `dir` then still counts as included.
+ * Returns true if the nearest `pnpm-workspace.yaml` file above `dir` has a
+ * `packages` field. pnpm reads its workspace packages from that file and
+ * treats the directories below it as part of the workspace. The search stops
+ * at a Yarn project, whose `pnpm-workspace.yaml` file is not read.
  */
 function isInPnpmWorkspace(dir: string): boolean {
   const parentDir = dirname(dir);
   if (parentDir === dir) {
     return false;
   }
-  const pnpmRootDir = findAncestorDir(parentDir, hasPnpmWorkspaceFile);
-  if (!pnpmRootDir) {
-    return false;
-  }
-  const relDir = relativePath(pnpmRootDir, dir).split(sep).join('/');
-  const matchers = (readPnpmWorkspacePatterns(pnpmRootDir) ?? []).map(
-    pattern => new Minimatch(pattern.replace(/^(!?)\.\//, '$1')),
+  let reachedYarnProject = false;
+  const pnpmRootDir = findAncestorDir(parentDir, path => {
+    if (isYarnProject(path)) {
+      reachedYarnProject = true;
+      return true;
+    }
+    return hasPnpmWorkspaceFile(path);
+  });
+  return (
+    pnpmRootDir !== undefined &&
+    !reachedYarnProject &&
+    isPnpmWorkspaceRoot(pnpmRootDir)
   );
-  const positives = matchers.filter(m => !m.negate);
-  // A negated matcher returns false for the paths that its pattern matches
-  const negations = matchers.filter(m => m.negate);
-  const includesDir =
-    positives.some(m => m.match(relDir)) &&
-    !negations.some(m => !m.match(`${relDir}/`));
-  // pnpm applies a negated pattern to each package directory on its own, so
-  // `!apps/backstage` leaves out the directory but keeps the packages inside
-  // it that a longer pattern such as `apps/**` includes. Only a negation that
-  // ends in `**` after `dir` or a directory above it, such as
-  // `!apps/backstage/**` or `!apps/**/*`, leaves out everything inside it.
-  const segments = relDir.split('/');
-  const depth = segments.length;
-  const reachesInside = positives.some(m =>
-    m.globParts.some(
-      parts =>
-        (parts.length > depth || parts.includes('**')) &&
-        new Minimatch(parts.join('/')).match(relDir, true),
-    ),
-  );
-  const dirAndAncestors = segments.map((_, index) =>
-    segments.slice(0, index + 1).join('/'),
-  );
-  const leavesOutInside = negations.some(m =>
-    m.globParts.some(parts => {
-      const rest = parts.at(-1) === '*' ? parts.slice(0, -1) : parts;
-      if (rest.at(-1) !== '**') {
-        return false;
-      }
-      if (rest.length === 1) {
-        return true;
-      }
-      const prefix = new Minimatch(rest.slice(0, -1).join('/'));
-      return dirAndAncestors.some(path => prefix.match(path));
-    }),
-  );
-  return includesDir || (reachesInside && !leavesOutInside);
 }
 
 /**
@@ -469,12 +399,11 @@ function findAncestorDir(
 }
 
 /**
- * Finds the root of the Yarn, npm, or pnpm workspace that contains `dir`.
- * pnpm reads its workspace packages from the `packages` field of
- * `pnpm-workspace.yaml` and ignores the `workspaces` field, so that field
- * only starts a workspace of its own when no pnpm workspace above includes
- * the directory. A `pnpm-workspace.yaml` file with only settings belongs to
- * a single package and starts no workspace.
+ * Finds the root of the Yarn, npm, or pnpm workspace that contains `dir`, and
+ * whether it is a pnpm workspace. pnpm reads its workspace packages from the
+ * `packages` field of `pnpm-workspace.yaml`, so below such a file the
+ * `workspaces` field doesn't start a workspace. A `pnpm-workspace.yaml` file
+ * with only settings belongs to a single package and starts no workspace.
  *
  * A Yarn project is never part of a pnpm workspace, and a
  * `pnpm-workspace.yaml` file in a Yarn project is not read. One with a
@@ -482,9 +411,12 @@ function findAncestorDir(
  * without that field, only the `workspaces` field counts, as it did before
  * pnpm was supported.
  */
-function findWorkspaceRootDir(dir: string): string | undefined {
+function findWorkspaceRoot(
+  dir: string,
+): { dir: string; isPnpm: boolean } | undefined {
   let inYarnProject = false;
-  return findAncestorDir(dir, path => {
+  let isPnpm = false;
+  const rootDir = findAncestorDir(dir, path => {
     if (!inYarnProject && isYarnProject(path)) {
       inYarnProject = true;
     }
@@ -492,18 +424,20 @@ function findWorkspaceRootDir(dir: string): string | undefined {
       return hasWorkspacesField(path);
     }
     if (isPnpmWorkspaceRoot(path)) {
+      isPnpm = true;
       return true;
     }
     return hasWorkspacesField(path) && !isInPnpmWorkspace(path);
   });
+  return rootDir === undefined ? undefined : { dir: rootDir, isPnpm };
 }
 
 class TargetPathsImpl implements TargetPaths {
   #cwd: string | undefined;
   #dir: string | undefined;
   #workspaceRootDir: string | undefined;
+  #isPnpmWorkspace = false;
   #installationRootDir: string | undefined;
-  #backstageJsonPath: string | undefined;
 
   get dir(): string {
     if (targetPathsOverride) {
@@ -515,8 +449,8 @@ class TargetPathsImpl implements TargetPaths {
     }
     this.#cwd = cwd;
     this.#workspaceRootDir = undefined;
+    this.#isPnpmWorkspace = false;
     this.#installationRootDir = undefined;
-    this.#backstageJsonPath = undefined;
     // Drive letter can end up being lowercased here on Windows, bring back to uppercase for consistency
     this.#dir = fs
       .realpathSync(cwd)
@@ -538,7 +472,9 @@ class TargetPathsImpl implements TargetPaths {
       return this.#workspaceRootDir;
     }
     // Lazy init to only crash commands that require a monorepo when we're not in one
-    this.#workspaceRootDir = findWorkspaceRootDir(dir) ?? dir;
+    const workspaceRoot = findWorkspaceRoot(dir);
+    this.#workspaceRootDir = workspaceRoot?.dir ?? dir;
+    this.#isPnpmWorkspace = workspaceRoot?.isPnpm ?? false;
     return this.#workspaceRootDir;
   }
 
@@ -551,9 +487,16 @@ class TargetPathsImpl implements TargetPaths {
       return this.#installationRootDir;
     }
     const workspaceRootDir = this.workspaceRootDir;
-    this.#installationRootDir =
-      findAncestorDir(dir, hasWorkspacesField, workspaceRootDir) ??
-      workspaceRootDir;
+    // A Yarn workspace is a single Backstage installation. In a pnpm
+    // workspace, the backstage.json file marks an installation in a
+    // subdirectory, since pnpm reads no package list from its package.json.
+    this.#installationRootDir = this.#isPnpmWorkspace
+      ? findAncestorDir(
+          dir,
+          path => fs.existsSync(resolvePath(path, BACKSTAGE_JSON)),
+          workspaceRootDir,
+        ) ?? workspaceRootDir
+      : workspaceRootDir;
     return this.#installationRootDir;
   }
 
@@ -561,20 +504,7 @@ class TargetPathsImpl implements TargetPaths {
     if (targetPathsOverride) {
       return targetPathsOverride.backstageJsonPath;
     }
-    // Resolving the installation root first also makes sure that the working
-    // directory is fresh, which invalidates this path on change
-    const installationRootDir = this.installationRootDir;
-    if (this.#backstageJsonPath !== undefined) {
-      return this.#backstageJsonPath;
-    }
-    const backstageJsonDir =
-      findAncestorDir(
-        installationRootDir,
-        path => fs.existsSync(resolvePath(path, BACKSTAGE_JSON)),
-        this.workspaceRootDir,
-      ) ?? installationRootDir;
-    this.#backstageJsonPath = resolvePath(backstageJsonDir, BACKSTAGE_JSON);
-    return this.#backstageJsonPath;
+    return resolvePath(this.installationRootDir, BACKSTAGE_JSON);
   }
 
   resolve = (...paths: string[]): string => {
