@@ -180,7 +180,8 @@ router.post('/todos/batch', async (req, res) => {
 ```
 
 Import `listOwnedEntityRefs` from the Permissions chapter and `stringifyEntityRef`
-from `@backstage/catalog-model`. Call `assertOwnsEntity` from `POST /todos` as well, in place of the inline check
+from `@backstage/catalog-model`, and make sure `auth` is available to the router as
+in the Permissions chapter. Call `assertOwnsEntity` from `POST /todos` as well, in place of the inline check
 from the Permissions chapter. Register `/todos/batch` before the parameterized
 `/todos/:id` route, as you did for `/todos/index` in the Search chapter.
 

@@ -119,9 +119,11 @@ This check alone does not rule out every
 get an `external:` subject prefix, but `static` and `legacy` tokens use the
 `subject` value from their configuration exactly as written. A static token
 configured with `subject: plugin:search` would pass this check. If your app
-configures external access, you must give every entry `accessRestrictions`
-that leave out the `todo` plugin, so those tokens are rejected before they
-reach this route. Never configure an external access subject that starts with
+configures external access, you must give every entry a non-empty
+`accessRestrictions` allowlist that leaves out the `todo` plugin, so those
+tokens are rejected before they reach this route. An empty
+`accessRestrictions: []` does not deny access: it is treated as if the setting
+were missing, so the token stays unrestricted. Never configure an external access subject that starts with
 `plugin:`.
 
 Register this route before the scaffolded `router.get('/todos/:id', ...)` route.
