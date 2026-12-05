@@ -858,6 +858,32 @@ for more info.
 'backstage.io/kubernetes-label-selector': 'app=my-app,component=front-end'
 ```
 
+### Group by annotation
+
+By default, the Kubernetes tab lists the resources in each cluster one after
+another. If an entity has many resources, you can group them into collapsible
+sections with the `backstage.io/kubernetes-group-by` annotation. This
+annotation only changes how resources are displayed, not which resources are
+fetched.
+
+```yaml
+'backstage.io/kubernetes-group-by': namespace
+```
+
+The annotation supports the following values:
+
+- `namespace`: Shows one section per namespace, with its pod count and the
+  number of pods with errors. Resources without a namespace, such as
+  PersistentVolumes, appear in a final **Cluster-scoped** section.
+- `type`: Shows a **Workloads** section (Deployments, StatefulSets, DaemonSets,
+  CronJobs and custom resources), a **Networking** section (Services and
+  Ingresses), a **Configuration** section (ConfigMaps and Secrets) and a
+  **Storage** section (PersistentVolumes and PersistentVolumeClaims). Sections
+  without resources are hidden.
+
+If you omit the annotation or set it to any other value, resources are listed
+without grouping.
+
 ### Cluster Selection annotation
 
 This is applicable only for `singleTenant` serviceLocatorMethod.
