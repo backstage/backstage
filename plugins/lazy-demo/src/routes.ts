@@ -15,4 +15,4 @@
  */
 import { createRouteRef } from '@backstage/frontend-plugin-api';
 
-export const rootRouteRef = createRouteRef({ id: 'page:lazy-demo' });
+export const rootRouteRef = createRouteRef({ extensionId: 'page:lazy-demo' });
