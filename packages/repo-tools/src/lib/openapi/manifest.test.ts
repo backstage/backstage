@@ -18,7 +18,12 @@ import fs from 'fs-extra';
 import { join } from 'node:path';
 import os from 'node:os';
 import { OPENAPI_MANIFEST_FILE } from './constants';
-import { computeFilesHash, verifyManifest, writeManifest } from './manifest';
+import {
+  computeFilesHash,
+  computeSpecHash,
+  verifyManifest,
+  writeManifest,
+} from './manifest';
 
 describe('openapi manifest', () => {
   let root: string;
@@ -117,6 +122,58 @@ describe('openapi manifest', () => {
     await fs.appendFile(join(generated, 'index.ts'), '// edit\n');
     const result = await verifyManifest(pkg);
     expect(result!.errors[0]).toContain('generate --client-package ');
+  });
+
+  it('includes recorded additional properties in the fix command', async () => {
+    await writeManifest({
+      kind: 'server',
+      generatedDir: generated,
+      specPath,
+      additionalProperties: "a=b,c=it's",
+    });
+    await fs.appendFile(join(generated, 'index.ts'), '// edit\n');
+    let result = await verifyManifest(pkg);
+    expect(result!.errors[0]).toContain(
+      "generate --server --server-additional-properties 'a=b,c=it'\\''s'",
+    );
+
+    await writeManifest({
+      kind: 'client',
+      generatedDir: generated,
+      specPath,
+      additionalProperties: 'a=b',
+    });
+    await fs.appendFile(join(generated, 'index.ts'), '// edit\n');
+    result = await verifyManifest(pkg);
+    expect(result!.errors[0]).toMatch(
+      /generate --client-package \S+ --client-additional-properties 'a=b'/,
+    );
+  });
+
+  it('refuses to write a manifest if the spec changed during generation', async () => {
+    const expectedSpecSha256 = await computeSpecHash(specPath);
+    await fs.writeFile(specPath, 'openapi: 3.0.3\ninfo:\n  title: b\n');
+    await expect(
+      writeManifest({
+        kind: 'server',
+        generatedDir: generated,
+        specPath,
+        expectedSpecSha256,
+      }),
+    ).rejects.toThrow('changed while the files were being generated');
+    expect(await fs.pathExists(join(generated, OPENAPI_MANIFEST_FILE))).toBe(
+      false,
+    );
+
+    await writeManifest({
+      kind: 'server',
+      generatedDir: generated,
+      specPath,
+      expectedSpecSha256: await computeSpecHash(specPath),
+    });
+    expect(await fs.pathExists(join(generated, OPENAPI_MANIFEST_FILE))).toBe(
+      true,
+    );
   });
 
   it('only warns about generator changes and missing manifests', async () => {
