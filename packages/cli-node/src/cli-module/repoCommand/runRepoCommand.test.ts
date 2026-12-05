@@ -26,6 +26,7 @@ import {
   targetPaths,
 } from '@backstage/cli-common';
 import { Lockfile, PackageGraph } from '../../monorepo';
+import { GitUtils } from '../../git';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
 import { runRepoCommand } from './runRepoCommand';
@@ -75,6 +76,7 @@ describe('runRepoCommand', () => {
     jest
       .spyOn(PackageGraph, 'listTargetPackages')
       .mockResolvedValue([pkg('a'), pkg('b')]);
+    jest.spyOn(GitUtils, 'listChangedFiles').mockResolvedValue([]);
     jest.spyOn(process.stdout, 'write').mockReturnValue(true);
     runMock.mockReset();
   });
@@ -124,6 +126,25 @@ describe('runRepoCommand', () => {
     );
     expect(runMock).not.toHaveBeenCalled();
   });
+
+  it.each(['package.json', 'scripts/jest-setup.js'])(
+    'runs the scoped selection when shared input %s changed',
+    async changedFile => {
+      jest
+        .spyOn(PackageGraph.prototype, 'listChangedPackages')
+        .mockResolvedValue([]);
+      jest.mocked(GitUtils.listChangedFiles).mockResolvedValue([changedFile]);
+      runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+
+      await runRepoCommand(
+        target({ ...noWatch, sharedFiles: ['scripts/jest-setup.js'] }),
+        { ...context, args: ['--since', 'main', '-p', 'a'] },
+      );
+
+      expect(runMock).toHaveBeenCalledTimes(1);
+      expect(runMock.mock.calls[0][1].cwd).toBe('/repo/a');
+    },
+  );
 
   it('includes dependents by default unless overridden', async () => {
     jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue([

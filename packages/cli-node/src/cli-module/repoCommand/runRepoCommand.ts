@@ -33,6 +33,7 @@ import type { MergedRunTarget, SelectedPackage } from './types';
 import type { CliRepoRunOptions } from '../types';
 import { selectVariant } from '../resolveCommandVariant';
 import { formatForwardArgs, parseRepoArgs } from './parseRepoArgs';
+import { GitUtils } from '../../git';
 import {
   filterByChanged,
   matchPackages,
@@ -520,19 +521,44 @@ async function runRepoCommandInternal(
     });
   }
 
+  const rootDir = targetPaths.resolveRoot();
+  const rootPackageJson = path.join(rootDir, 'package.json');
+  const declaredShared = new Set<string>();
+  for (const variant of options.variants) {
+    for (const file of variant.options.sharedFiles ?? []) {
+      declaredShared.add(file);
+    }
+  }
+  const sharedFiles = [
+    rootPackageJson,
+    ...Array.from(declaredShared, file => path.resolve(rootDir, file)),
+  ];
+
   // --since only limits the initial run, never the watch scope
   let selected = scoped;
   if (flags.since) {
-    const changed = await graph.listChangedPackages({
-      ref: flags.since,
-      analyzeLockfile: true,
-    });
-    selected = filterByChanged({
-      selected: scoped,
-      graph,
-      changedNames: changed.map(pkg => pkg.name),
-      includeDependents,
-    });
+    const [changed, changedFiles] = await Promise.all([
+      graph.listChangedPackages({
+        ref: flags.since,
+        analyzeLockfile: true,
+      }),
+      GitUtils.listChangedFiles(flags.since),
+    ]);
+    const sharedPaths = new Set(
+      sharedFiles.map(file =>
+        path.relative(rootDir, file).split(path.sep).join(path.posix.sep),
+      ),
+    );
+    if (changedFiles.some(file => sharedPaths.has(file))) {
+      selected = scoped;
+    } else {
+      selected = filterByChanged({
+        selected: scoped,
+        graph,
+        changedNames: changed.map(pkg => pkg.name),
+        includeDependents,
+      });
+    }
     if (selected.length === 0) {
       process.stdout.write(`No packages changed since ${flags.since}\n`);
       if (!flags.watch) {
@@ -580,18 +606,6 @@ async function runRepoCommandInternal(
   // affects every package, as do the files declared by the target. They are
   // part of the cache keys, and a change to them or to the lockfile re-runs
   // every package in watch mode.
-  const rootDir = targetPaths.resolveRoot();
-  const rootPackageJson = path.join(rootDir, 'package.json');
-  const declaredShared = new Set<string>();
-  for (const variant of options.variants) {
-    for (const file of variant.options.sharedFiles ?? []) {
-      declaredShared.add(file);
-    }
-  }
-  const sharedFiles = [
-    rootPackageJson,
-    ...Array.from(declaredShared, file => path.resolve(rootDir, file)),
-  ];
   const settings: RunSettings = {
     concurrency: flags.concurrency,
     workers: Math.max(1, Math.floor(os.cpus().length / effectiveConcurrency)),
