@@ -194,6 +194,38 @@ describe('JwksClient', () => {
     expect(requestCounts.get('0')).toBe(1);
   });
 
+  it('evicts resolvers according to a configured cache limit', async () => {
+    let endpoint = 0;
+    const requestCounts = new Map<string, number>();
+    const client = new JwksClient(
+      async () => new URL(`http://localhost:7007/${endpoint}/jwks.json`),
+      { keyStoreCacheLimit: 2 },
+    );
+    server.use(
+      http.get('http://localhost:7007/:endpoint/jwks.json', ({ params }) => {
+        const endpointName = String(params.endpoint);
+        requestCounts.set(
+          endpointName,
+          (requestCounts.get(endpointName) ?? 0) + 1,
+        );
+        return HttpResponse.json({ keys: [firstKey.publicKey] });
+      }),
+    );
+    const token = await createToken(firstKey);
+
+    for (endpoint = 0; endpoint < 3; endpoint += 1) {
+      await jwtVerify(token, client.getKey);
+    }
+
+    endpoint = 2;
+    await jwtVerify(token, client.getKey);
+    expect(requestCounts.get('2')).toBe(1);
+
+    endpoint = 0;
+    await jwtVerify(token, client.getKey);
+    expect(requestCounts.get('0')).toBe(2);
+  });
+
   it('bounds failed forced reloads in a sliding window', async () => {
     let now = Date.now();
     jest.spyOn(Date, 'now').mockImplementation(() => now);

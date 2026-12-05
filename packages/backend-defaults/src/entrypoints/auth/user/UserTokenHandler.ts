@@ -42,11 +42,15 @@ export class UserTokenHandler {
   static create(options: {
     discovery: DiscoveryService;
     logger: LoggerService;
+    jwksCacheLimit?: number;
   }): UserTokenHandler {
-    const jwksClient = new JwksClient(async () => {
-      const url = await options.discovery.getBaseUrl('auth');
-      return new URL(`${url}/.well-known/jwks.json`);
-    });
+    const jwksClient = new JwksClient(
+      async () => {
+        const url = await options.discovery.getBaseUrl('auth');
+        return new URL(`${url}/.well-known/jwks.json`);
+      },
+      { keyStoreCacheLimit: options.jwksCacheLimit },
+    );
     return new UserTokenHandler(jwksClient, options.logger);
   }
 

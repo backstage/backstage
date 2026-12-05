@@ -35,6 +35,10 @@ type Options = {
   discovery: DiscoveryService;
   logger: LoggerService;
   /**
+   * Maximum number of JWKS endpoints to cache keys for per source plugin.
+   */
+  jwksCacheLimit?: number;
+  /**
    * JWS "alg" (Algorithm) Header Parameter value. Defaults to ES256.
    * Must match one of the algorithms defined for IdentityClient.
    * When setting a different algorithm, check if the `key` field
@@ -75,6 +79,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       options.algorithm ?? 'ES256',
       Math.round(durationToMilliseconds(options.keyDuration) / 1000),
       options.discovery,
+      options.jwksCacheLimit,
     );
   }
 
@@ -84,6 +89,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
   private readonly algorithm: string;
   private readonly keyDurationSeconds: number;
   private readonly discovery: DiscoveryService;
+  private readonly jwksCacheLimit?: number;
 
   private constructor(
     logger: LoggerService,
@@ -92,6 +98,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     algorithm: string,
     keyDurationSeconds: number,
     discovery: DiscoveryService,
+    jwksCacheLimit?: number,
   ) {
     this.logger = logger;
     this.ownPluginId = ownPluginId;
@@ -99,6 +106,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     this.algorithm = algorithm;
     this.keyDurationSeconds = keyDurationSeconds;
     this.discovery = discovery;
+    this.jwksCacheLimit = jwksCacheLimit;
   }
 
   async verifyToken(
@@ -256,13 +264,16 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       return existingClient;
     }
 
-    const newClient = new JwksClient(async () => {
-      return new URL(
-        `${await this.discovery.getBaseUrl(
-          pluginId,
-        )}/.backstage/auth/v1/jwks.json`,
-      );
-    });
+    const newClient = new JwksClient(
+      async () => {
+        return new URL(
+          `${await this.discovery.getBaseUrl(
+            pluginId,
+          )}/.backstage/auth/v1/jwks.json`,
+        );
+      },
+      { keyStoreCacheLimit: this.jwksCacheLimit },
+    );
 
     this.jwksMap.set(pluginId, newClient);
     return newClient;
