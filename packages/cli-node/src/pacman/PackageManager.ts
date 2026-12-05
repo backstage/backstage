@@ -18,6 +18,7 @@ import { Yarn } from './yarn';
 import { Pnpm } from './pnpm';
 import { PackageManagerLockfile } from './PackageManagerLockfile';
 import { targetPaths } from '@backstage/cli-common';
+import { detectProjectPackageManager } from '@backstage/cli-common/alpha';
 import { RunOnOutput, RunOptions } from '@backstage/cli-common';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
@@ -208,6 +209,9 @@ const detectedPackageManagers = new Map<string, Promise<PackageManager>>();
  * 5. A `workspaces` field in the root `package.json`: Yarn.
  * 6. Otherwise Yarn, with a warning.
  *
+ * Steps 1 to 3 are the rule that the lookup of the workspace root in
+ * `@backstage/cli-common` also uses to recognize a Yarn project.
+ *
  * A `packageManager` field that names another package manager is ignored with
  * a warning, and detection fails when the project files don't decide it
  * either. Only the workspace root is read, never a directory above or below
@@ -254,41 +258,35 @@ async function detectPackageManagerInDir(
   const createPnpm = () => Pnpm.create({ workspaceRootDir });
 
   const packageJson = await readPackageJson(workspaceRootDir);
-  const declared = getDeclaredPackageManager(packageJson);
-  const declaredName = declared?.name;
+  // The same rule that the lookup of the workspace root uses, so that both
+  // pick the same package manager for a directory
+  const project = detectProjectPackageManager(workspaceRootDir, packageJson);
+  const { declared } = project;
 
-  const hasPnpmLockfile = await fileExists(
-    resolvePath(workspaceRootDir, 'pnpm-lock.yaml'),
-  );
-  const hasYarnLockfile = await fileExists(
-    resolvePath(workspaceRootDir, 'yarn.lock'),
-  );
-  if (hasPnpmLockfile && hasYarnLockfile) {
+  if (project.overriddenDevEngine !== undefined) {
+    console.warn(
+      `The packageManager field in the root package.json names ${declared?.name}, but devEngines.packageManager names ${project.overriddenDevEngine}. Using ${declared?.name}.`,
+    );
+  }
+  if (project.hasPnpmLockfile && project.hasYarnLockfile) {
     console.warn(
       'Both pnpm-lock.yaml and yarn.lock exist in the workspace root. Remove the lockfile ' +
         'of the package manager that the project no longer uses.',
     );
   }
-
-  // A project that names its package manager is taken at its word, so that a
-  // lockfile that another package manager left behind does not decide it
-  if (declaredName === 'yarn') {
-    return createYarn();
-  }
-  if (declaredName === 'pnpm') {
-    return createPnpm();
-  }
-  if (declaredName !== undefined) {
+  if (declared !== undefined && declared.name !== project.name) {
     console.warn(
-      `Ignoring the ${declared?.field} field in the root package.json, since ${declaredName} is not supported.`,
+      `Ignoring the ${declared.field} field in the root package.json, since ${declared.name} is not supported.`,
     );
   }
 
-  if (hasPnpmLockfile) {
-    return createPnpm();
-  }
-  if (hasYarnLockfile) {
+  // A project that names its package manager is taken at its word, so that a
+  // lockfile that another package manager left behind does not decide it
+  if (project.name === 'yarn') {
     return createYarn();
+  }
+  if (project.name === 'pnpm') {
+    return createPnpm();
   }
   if (await fileExists(resolvePath(workspaceRootDir, 'pnpm-workspace.yaml'))) {
     return createPnpm();
@@ -298,11 +296,11 @@ async function detectPackageManagerInDir(
     return createYarn();
   }
 
-  if (declaredName !== undefined) {
+  if (declared !== undefined) {
     // Falling back to Yarn here would write a Yarn lockfile into a project
     // that picked another package manager
     throw new Error(
-      `The ${declared?.field} field in the root package.json names ${declaredName}, which is not supported. ` +
+      `The ${declared.field} field in the root package.json names ${declared.name}, which is not supported. ` +
         'Use yarn or pnpm, or remove the field so that the package manager is detected from the project files.',
     );
   }
@@ -311,55 +309,6 @@ async function detectPackageManagerInDir(
     'Could not detect the package manager from the project files, using Yarn.',
   );
   return createYarn();
-}
-
-const SUPPORTED_PACKAGE_MANAGERS = ['yarn', 'pnpm'];
-
-/**
- * Reads the package manager that the root package.json names, from the
- * packageManager field, or without that field from devEngines.packageManager.
- * When devEngines lists several, the first supported one is used.
- */
-function getDeclaredPackageManager(
-  packageJson: Record<string, unknown> | undefined,
-): { name: string; field: string } | undefined {
-  const packageManager = packageJson?.packageManager;
-  const fromPackageManager =
-    typeof packageManager === 'string'
-      ? packageManager.split('@')[0]
-      : undefined;
-
-  const devEngines = packageJson?.devEngines as
-    | { packageManager?: unknown }
-    | undefined;
-  const devEngineNames = [devEngines?.packageManager].flat().flatMap(entry => {
-    const name = (entry as { name?: unknown } | undefined)?.name;
-    return typeof name === 'string' ? [name] : [];
-  });
-  const fromDevEngines =
-    devEngineNames.find(name => SUPPORTED_PACKAGE_MANAGERS.includes(name)) ??
-    devEngineNames[0];
-
-  if (fromPackageManager !== undefined) {
-    // An unsupported packageManager field is ignored with a warning of its
-    // own later, so a conflict with devEngines is only reported for a
-    // supported one
-    if (
-      SUPPORTED_PACKAGE_MANAGERS.includes(fromPackageManager) &&
-      fromDevEngines !== undefined &&
-      fromDevEngines !== fromPackageManager &&
-      SUPPORTED_PACKAGE_MANAGERS.includes(fromDevEngines)
-    ) {
-      console.warn(
-        `The packageManager field in the root package.json names ${fromPackageManager}, but devEngines.packageManager names ${fromDevEngines}. Using ${fromPackageManager}.`,
-      );
-    }
-    return { name: fromPackageManager, field: 'packageManager' };
-  }
-  if (fromDevEngines !== undefined) {
-    return { name: fromDevEngines, field: 'devEngines.packageManager' };
-  }
-  return undefined;
 }
 
 async function readPackageJson(
