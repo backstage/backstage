@@ -69,7 +69,11 @@ function createEntity(annotation?: string): Entity {
   };
 }
 
-function createDocsBuilder(entity: Entity, preserveSources?: JsonObject) {
+function createDocsBuilder(
+  entity: Entity,
+  preserveSources?: JsonObject,
+  cache?: { invalidateMultiple: jest.Mock },
+) {
   const logger = {
     info: jest.fn(),
     debug: jest.fn(),
@@ -101,6 +105,7 @@ function createDocsBuilder(entity: Entity, preserveSources?: JsonObject) {
       preserveSources ? { techdocs: { generator: { preserveSources } } } : {},
     ),
     scmIntegrations: {} as any,
+    cache: cache as any,
   });
   return { builder, logger };
 }
@@ -249,5 +254,25 @@ describe('DocsBuilder source storage', () => {
         { ...enabled, excludes: ['*.png'] },
       ),
     ).toBeUndefined();
+  });
+
+  it('invalidates cached copies of published files and of the previous build', async () => {
+    mockPublisherHasDocsBeenGenerated.mockResolvedValue(true);
+    mockFetchTechDocsMetadata.mockResolvedValue({
+      etag: 'stored-etag',
+      files: ['index.html', '_sources\\docs\\old.md'],
+    });
+    mockPublisherPublish.mockResolvedValue({
+      objects: ['default/component/test-component/index.html'],
+    });
+    const cache = { invalidateMultiple: jest.fn() };
+    const { builder } = createDocsBuilder(createEntity(), undefined, cache);
+
+    await builder.build();
+
+    expect(cache.invalidateMultiple).toHaveBeenCalledWith([
+      'default/component/test-component/index.html',
+      'default/component/test-component/_sources/docs/old.md',
+    ]);
   });
 });

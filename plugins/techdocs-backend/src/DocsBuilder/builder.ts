@@ -171,6 +171,9 @@ export class DocsBuilder {
     // check if docs are outdated and need to be regenerated.
     const sourceStorage = this.resolveSourceStorage();
     let storedEtag: string | undefined;
+    // Files of the previously published site, so that cached copies of files
+    // that the new build no longer contains can be invalidated.
+    let previousFiles: string[] = [];
     if (await this.publisher.hasDocsBeenGenerated(this.entity)) {
       try {
         const metadata = await this.publisher.fetchTechDocsMetadata({
@@ -179,6 +182,7 @@ export class DocsBuilder {
           name: this.entity.metadata.name,
         });
         storedEtag = metadata.etag;
+        previousFiles = metadata.files ?? [];
         // The stored site is only up to date if it was built with the same
         // source storage settings. Otherwise, skip the etag check so that
         // sources get added or removed even when the docs are unchanged.
@@ -307,12 +311,32 @@ export class DocsBuilder {
         directory: outputDir,
       });
 
-      // Invalidate the cache for any published objects.
-      if (this.cache && published && published?.objects?.length) {
-        this.logger.debug(
-          `Invalidating ${published.objects.length} cache objects`,
-        );
-        await this.cache.invalidateMultiple(published.objects);
+      // Invalidate the cache for any published objects, and for the files of
+      // the previous build, which publishers may have removed without
+      // reporting them.
+      if (this.cache) {
+        const legacyPathCasing =
+          this.config.getOptionalBoolean(
+            'techdocs.legacyUseCaseSensitiveTripletPaths',
+          ) || false;
+        const tripletPath = `${
+          this.entity.metadata.namespace ?? DEFAULT_NAMESPACE
+        }/${this.entity.kind}/${this.entity.metadata.name}`;
+        const entityTripletPath = legacyPathCasing
+          ? tripletPath
+          : tripletPath.toLowerCase();
+        const objects = [
+          ...new Set([
+            ...((published && published.objects) || []),
+            ...previousFiles.map(
+              f => `${entityTripletPath}/${f.split(/[\\/]/).join('/')}`,
+            ),
+          ]),
+        ];
+        if (objects.length) {
+          this.logger.debug(`Invalidating ${objects.length} cache objects`);
+          await this.cache.invalidateMultiple(objects);
+        }
       }
     } finally {
       // Remove Prepared directory since it is no longer needed.
