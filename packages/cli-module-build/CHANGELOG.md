@@ -1,5 +1,13 @@
 # @backstage/cli-module-build
 
+## 0.2.0-next.1
+
+### Patch Changes
+
+- cf9583d: Updated the `tar` dependency to version 8, which fixes a number of security issues in reading and extracting archives. The produced archives are unchanged.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+
 ## 0.2.0-next.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # techdocs-cli-embedded-app
 
+## 0.2.127-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli@0.37.0-next.1
+
 ## 0.2.127-next.1
 
 ### Patch Changes

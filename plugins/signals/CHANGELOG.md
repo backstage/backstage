@@ -1,5 +1,13 @@
 # @backstage/plugin-signals
 
+## 0.0.38-next.2
+
+### Patch Changes
+
+- 75d2ebd: Removed the unused dependency on `@material-ui/core`.
+- Updated dependencies
+  - @backstage/plugin-signals-react@0.0.29-next.1
+
 ## 0.0.38-next.1
 
 ### Patch Changes

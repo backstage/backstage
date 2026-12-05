@@ -1,5 +1,13 @@
 # @backstage/plugin-kubernetes-cluster
 
+## 0.0.44-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-kubernetes-common@0.10.0-next.0
+  - @backstage/plugin-kubernetes-react@0.7.0-next.2
+
 ## 0.0.44-next.1
 
 ### Patch Changes

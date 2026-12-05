@@ -1,5 +1,11 @@
 # @backstage/cli-node
 
+## 0.4.0-next.1
+
+### Minor Changes
+
+- 925e21f: **BREAKING**: `@backstage/cli-node/config/nodeTransformHooks.mjs` no longer exports `resolve` and `load`. The Node.js module transform registers its hooks exclusively with `module.registerHooks()`, and loading it requires that Node.js can `require()` ES modules, which is the default. `--no-require-module` makes the transform fail to load.
+
 ## 0.3.7-next.0
 
 ### Patch Changes
