@@ -212,6 +212,7 @@ export class LocalPublish implements PublisherBase {
     }
 
     const staleFiles: string[] = [];
+    let publishedFiles: string[] = [];
     try {
       await validateNoExternalSymlinks(directory, directory);
       await this.runExclusive(publishDir, async () => {
@@ -249,6 +250,9 @@ export class LocalPublish implements PublisherBase {
         }
         await Promise.all(staleFiles.map(f => fs.remove(f)));
         await removeEmptyParentDirs(staleFiles, publishDir);
+        // List the published files before releasing the lock, so that a
+        // queued publish to the same directory can't change the result.
+        publishedFiles = await getFileTreeRecursively(publishDir);
       });
       this.logger.info(`Published site stored at ${publishDir}`);
     } catch (error) {
@@ -262,10 +266,7 @@ export class LocalPublish implements PublisherBase {
     const techdocsApiUrl = await this.discovery.getBaseUrl('techdocs');
     // Removed files are included so that their cached copies are
     // invalidated too.
-    const publishedFilePaths = [
-      ...(await getFileTreeRecursively(publishDir)),
-      ...staleFiles,
-    ].map(abs => {
+    const publishedFilePaths = [...publishedFiles, ...staleFiles].map(abs => {
       return abs.split(`${this.staticDocsDir}/`)[1];
     });
 
