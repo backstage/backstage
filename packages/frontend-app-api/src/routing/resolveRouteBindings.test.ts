@@ -215,6 +215,7 @@ describe('resolveRouteBindings', () => {
     expect(collector.collectErrors()).toBeUndefined();
 
     const mySource = createExternalRouteRef();
+    const otherSource = createExternalRouteRef();
     const myTarget = createRouteRef();
     result = resolveRouteBindings(
       () => {},
@@ -223,6 +224,7 @@ describe('resolveRouteBindings', () => {
           routes: {
             bindings: {
               mySource: 'myTarget',
+              otherSource: 'missingTarget',
               missingSource: 'missingTarget',
               invalidSource: true,
             },
@@ -231,13 +233,17 @@ describe('resolveRouteBindings', () => {
       }),
       {
         routes: new Map([['myTarget', myTarget]]),
-        externalRoutes: new Map([['mySource', mySource]]),
+        externalRoutes: new Map([
+          ['mySource', mySource],
+          ['otherSource', otherSource],
+        ]),
       },
       collector,
       { ignoreMissingRouteBindings: true },
     );
 
     expect(result.get(mySource)).toBe(myTarget);
+    expect(result.has(otherSource)).toBe(false);
     expect(collector.collectErrors()).toEqual([
       {
         code: 'ROUTE_BINDING_INVALID_VALUE',
