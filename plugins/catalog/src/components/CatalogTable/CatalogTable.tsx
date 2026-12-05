@@ -303,13 +303,20 @@ export const CatalogTable = (props: CatalogTableProps) => {
 CatalogTable.columns = columnFactories;
 CatalogTable.defaultColumnsFunc = defaultCatalogTableColumnsFunc;
 
-function toEntityRow(entity: Entity, api?: EntityPresentationApi) {
+function toEntityRow(
+  entity: Entity,
+  api?: EntityPresentationApi,
+): CatalogTableRow {
   const partOfSystemRelations = getEntityRelations(entity, RELATION_PART_OF, {
     kind: 'system',
   });
   const ownedByRelations = getEntityRelations(entity, RELATION_OWNED_BY);
+  const entityRef = stringifyEntityRef(entity);
 
   return {
+    // A stable id lets the underlying table keep the same row elements across
+    // re-renders instead of remounting every row
+    id: entityRef,
     entity,
     resolved: {
       // This name is here for backwards compatibility mostly; the
@@ -320,7 +327,7 @@ function toEntityRow(entity: Entity, api?: EntityPresentationApi) {
         { defaultKind: 'Component' },
         api,
       ).primaryTitle,
-      entityRef: stringifyEntityRef(entity),
+      entityRef,
       ownedByRelationsTitle: ownedByRelations
         .map(
           r =>
