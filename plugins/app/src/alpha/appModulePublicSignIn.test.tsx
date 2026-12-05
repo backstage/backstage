@@ -54,6 +54,60 @@ describe('appModulePublicSignIn', () => {
     ).resolves.toBeInTheDocument();
   });
 
+  it('should ignore route bindings for plugins that are not installed', async () => {
+    const submitSpy = jest
+      .spyOn(HTMLFormElement.prototype, 'submit')
+      .mockReturnValue();
+
+    const app = createApp({
+      advanced: {
+        configLoader: async () => ({
+          config: mockApis.config({
+            data: {
+              app: {
+                routes: {
+                  bindings: {
+                    'catalog.viewTechDoc': 'techdocs.docRoot',
+                    'org.catalogIndex': 'catalog.catalogIndex',
+                  },
+                },
+              },
+            },
+          }),
+        }),
+      },
+      features: [
+        appModulePublicSignIn,
+        createFrontendModule({
+          pluginId: 'app',
+          extensions: [
+            SignInPageBlueprint.make({
+              params: {
+                loader:
+                  async () =>
+                  ({ onSignInSuccess }) => {
+                    useEffect(() => {
+                      onSignInSuccess(
+                        mockApis.identity({ token: 'mock-token' }),
+                      );
+                    }, [onSignInSuccess]);
+                    return <div />;
+                  },
+              },
+            }),
+          ],
+        }),
+      ],
+    });
+
+    render(app.createRoot());
+
+    await waitFor(() => {
+      expect(submitSpy).toHaveBeenCalled();
+    });
+    expect(screen.queryByText('App startup failed')).not.toBeInTheDocument();
+  });
+
   it('should render the form redirect on sign-in', async () => {
     const submitSpy = jest
       .spyOn(HTMLFormElement.prototype, 'submit')
