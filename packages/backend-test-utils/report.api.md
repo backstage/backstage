@@ -532,8 +532,6 @@ export class TestCaches {
 
 // @public
 export type TestDatabaseId =
-  | 'POSTGRES_EMBEDDED'
-  | `POSTGRES_EMBEDDED_${number}`
   | 'POSTGRES_18'
   | 'POSTGRES_17'
   | 'POSTGRES_16'

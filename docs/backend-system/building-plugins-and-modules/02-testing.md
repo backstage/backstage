@@ -237,13 +237,14 @@ whenever you run `yarn test`, set `NODE_OPTIONS` in the workspace root's
 }
 ```
 
-With that setup, `TestDatabases.create()` uses `POSTGRES_EMBEDDED` when its
-default selection would otherwise run only SQLite. When Docker is enabled
-(as it is by default in CI), or a database connection string is configured,
-the default selection keeps SQLite and all available database IDs.
+For each PostgreSQL ID, such as `POSTGRES_18`, `TestDatabases` first uses its
+configured connection string. Otherwise it looks for an installed embedded
+package with the same PostgreSQL major version. If no match is available, the
+tests use Docker when enabled or skip that ID when Docker is disabled.
+Tests running as root or without VM modules skip the embedded option.
 
-The embedded package is resolved from the test file, so a plugin can override the workspace
-version. To upgrade all plugins using the workspace version, update that one dependency.
+Packages are resolved from the test file. Install `embedded-postgres` at the
+workspace root to manage the version centrally, or in a plugin to override it.
 
 To test multiple PostgreSQL versions side by side, install the additional
 versions under npm aliases named `embedded-postgres-<major>`. For example:
@@ -262,14 +263,14 @@ setup file:
 
 ```ts
 TestDatabases.setDefaults({
-  ids: ['POSTGRES_EMBEDDED', 'POSTGRES_EMBEDDED_16'],
+  ids: ['POSTGRES_18', 'POSTGRES_16'],
 });
 ```
 
 An explicit `ids` list in `create` overrides `setDefaults`. Without configured
-IDs, `create()` selects all supported databases if the tests run as root, VM
-modules are disabled, or `embedded-postgres` is absent. This includes SQLite and, when `CI` is set or Docker is
-explicitly enabled, the Docker-based databases.
+IDs, tests run against all available databases, including SQLite. Docker is
+enabled by default in CI. For a given PostgreSQL major, a matching
+`embedded-postgres-<major>` alias takes precedence over `embedded-postgres`.
 
 If you do not want or are unable to use docker based database engines, e.g. if
 your CI environment is able to supply databases natively, the `TestDatabases`

@@ -28,8 +28,6 @@ export interface Engine {
  * @public
  */
 export type TestDatabaseId =
-  | 'POSTGRES_EMBEDDED'
-  | `POSTGRES_EMBEDDED_${number}`
   | 'POSTGRES_18'
   | 'POSTGRES_17'
   | 'POSTGRES_16'
@@ -50,9 +48,7 @@ export type TestDatabaseProperties = {
   connectionStringEnvironmentVariableName?: string;
 };
 
-type StaticDatabaseId = Exclude<TestDatabaseId, `POSTGRES_EMBEDDED${string}`>;
-
-export const allDatabases: Record<StaticDatabaseId, TestDatabaseProperties> =
+export const allDatabases: Record<TestDatabaseId, TestDatabaseProperties> =
   Object.freeze({
     POSTGRES_18: {
       name: 'Postgres 18.x',

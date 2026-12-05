@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { createRequire } from 'node:module';
+import { createRequire, findPackageJSON } from 'node:module';
 import { SourceTextModule } from 'node:vm';
 import { Knex } from 'knex';
 import { isDockerDisabledForTests } from '../util/isDockerDisabledForTests';
@@ -27,6 +27,34 @@ import {
   TestDatabaseProperties,
   allDatabases,
 } from './types';
+
+function resolveEmbeddedPostgres(
+  major: string,
+  testPath: string,
+): string | undefined {
+  const testRequire = createRequire(testPath);
+  for (const name of [`embedded-postgres-${major}`, 'embedded-postgres']) {
+    let manifest: string | undefined;
+    try {
+      manifest = findPackageJSON(name, testPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ERR_MODULE_NOT_FOUND') {
+        continue;
+      }
+      throw error;
+    }
+    if (manifest) {
+      const pkg = testRequire(manifest);
+      if (
+        pkg.name === 'embedded-postgres' &&
+        pkg.version.startsWith(`${major}.`)
+      ) {
+        return testRequire.resolve(name);
+      }
+    }
+  }
+  return undefined;
+}
 
 /**
  * Encapsulates the creation of ephemeral test database instances for use
@@ -61,9 +89,8 @@ export class TestDatabases {
    * But initializing a new logical database inside that instance using `init`
    * is very fast.
    *
-   * If the default selection would only run SQLite, tests use the installed
-   * `embedded-postgres` package when running as a non-root user with VM
-   * modules enabled. Explicit IDs and configured defaults take precedence.
+   * PostgreSQL IDs use a configured connection string, a matching installed
+   * embedded PostgreSQL version, or a Docker container, in that order.
    */
   static create(options?: {
     ids?: TestDatabaseId[];
@@ -72,69 +99,35 @@ export class TestDatabases {
     const ids = options?.ids ?? TestDatabases.defaultIds;
     const disableDocker = options?.disableDocker ?? isDockerDisabledForTests();
 
-    const testRequire = createRequire(expect.getState().testPath!);
-    const isRoot = process.getuid?.() === 0;
-    const supportsVmModules = typeof SourceTextModule === 'function';
-    const testDatabaseIds =
-      ids ?? (Object.keys(allDatabases) as TestDatabaseId[]);
-
+    const canUseEmbedded =
+      process.getuid?.() !== 0 && typeof SourceTextModule === 'function';
     const supported = new Map<TestDatabaseId, TestDatabaseProperties>();
-    for (const id of testDatabaseIds) {
-      const match = /^POSTGRES_EMBEDDED(?:_(\d+))?$/.exec(id);
-      if (match) {
-        if (isRoot) {
-          throw new Error(`Run tests as a non-root user to use ${id}.`);
-        }
-
-        if (!supportsVmModules) {
-          throw new Error(
-            `Enable VM modules to use ${id} by setting NODE_OPTIONS=--experimental-vm-modules in your test script.`,
-          );
-        }
-
-        const name = match[1]
-          ? `embedded-postgres-${match[1]}`
-          : 'embedded-postgres';
-        supported.set(id, {
-          name,
-          driver: 'pg',
-          embeddedPackagePath: testRequire.resolve(name),
-        });
+    for (const id of ids ?? (Object.keys(allDatabases) as TestDatabaseId[])) {
+      const properties = allDatabases[id];
+      if (!properties) {
+        continue;
+      }
+      const connectionVariable =
+        properties.connectionStringEnvironmentVariableName;
+      if (connectionVariable && process.env[connectionVariable]) {
+        supported.set(id, properties);
         continue;
       }
 
-      const properties = allDatabases[id as keyof typeof allDatabases];
-      if (
-        properties &&
-        (!properties.dockerImageName ||
-          !disableDocker ||
-          (properties.connectionStringEnvironmentVariableName &&
-            process.env[properties.connectionStringEnvironmentVariableName]))
-      ) {
-        supported.set(id, properties);
-      }
-    }
-
-    if (
-      !ids &&
-      supported.size === 1 &&
-      supported.has('SQLITE_3') &&
-      !isRoot &&
-      supportsVmModules
-    ) {
-      const name = 'embedded-postgres';
-      try {
-        const embeddedPackagePath = testRequire.resolve(name);
-        supported.delete('SQLITE_3');
-        supported.set('POSTGRES_EMBEDDED', {
-          name,
-          driver: 'pg',
-          embeddedPackagePath,
-        });
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') {
-          throw error;
+      if (properties.driver === 'pg' && canUseEmbedded) {
+        const major = id.slice('POSTGRES_'.length);
+        const embeddedPackagePath = resolveEmbeddedPostgres(
+          major,
+          expect.getState().testPath!,
+        );
+        if (embeddedPackagePath) {
+          supported.set(id, { ...properties, embeddedPackagePath });
+          continue;
         }
+      }
+
+      if (!properties.dockerImageName || !disableDocker) {
+        supported.set(id, properties);
       }
     }
 
