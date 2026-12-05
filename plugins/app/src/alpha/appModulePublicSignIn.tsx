@@ -18,6 +18,7 @@ import appPlugin from '@backstage/plugin-app';
 import { useAsync, useMountEffect } from '@react-hookz/web';
 import {
   coreExtensionData,
+  createExtensionInput,
   createFrontendModule,
   identityApiRef,
   useApi,
@@ -79,7 +80,8 @@ export function InternalCookieAuthRedirect() {
  * extension typically installed in an app will be ignored. However, you can
  * still for example install API and root element extensions.
  *
- * A typical setup of this app will only install a custom sign-in page.
+ * A typical setup of this app will only install a custom sign-in page. Route
+ * bindings for plugins that are only installed in the protected app are ignored.
  *
  * @example
  *
@@ -118,9 +120,20 @@ export const appModulePublicSignIn = createFrontendModule({
   pluginId: 'app',
   extensions: [
     appPlugin.getExtension('app/layout').override({
+      inputs: {
+        nav: createExtensionInput([coreExtensionData.reactElement], {
+          singleton: true,
+          optional: true,
+        }),
+        content: createExtensionInput([coreExtensionData.reactElement], {
+          singleton: true,
+          optional: true,
+        }),
+      },
       factory: () => [
         coreExtensionData.reactElement(<InternalCookieAuthRedirect />),
       ],
     }),
+    appPlugin.getExtension('app/routes').override({ disabled: true }),
   ],
 });

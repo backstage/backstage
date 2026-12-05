@@ -193,6 +193,61 @@ describe('resolveRouteBindings', () => {
     ]);
   });
 
+  it('can ignore missing config routes while preserving valid bindings and value validation', () => {
+    let result = resolveRouteBindings(
+      () => {},
+      new ConfigReader({
+        app: {
+          routes: {
+            bindings: {
+              'catalog.viewTechDoc': 'techdocs.docRoot',
+              'org.catalogIndex': 'catalog.catalogIndex',
+            },
+          },
+        },
+      }),
+      emptyIds,
+      collector,
+      { ignoreMissingRouteBindings: true },
+    );
+
+    expect(result.size).toBe(0);
+    expect(collector.collectErrors()).toBeUndefined();
+
+    const mySource = createExternalRouteRef();
+    const myTarget = createRouteRef();
+    result = resolveRouteBindings(
+      () => {},
+      new ConfigReader({
+        app: {
+          routes: {
+            bindings: {
+              mySource: 'myTarget',
+              missingSource: 'missingTarget',
+              invalidSource: true,
+            },
+          },
+        },
+      }),
+      {
+        routes: new Map([['myTarget', myTarget]]),
+        externalRoutes: new Map([['mySource', mySource]]),
+      },
+      collector,
+      { ignoreMissingRouteBindings: true },
+    );
+
+    expect(result.get(mySource)).toBe(myTarget);
+    expect(collector.collectErrors()).toEqual([
+      {
+        code: 'ROUTE_BINDING_INVALID_VALUE',
+        message:
+          "Invalid config at app.routes.bindings['invalidSource'], value must be a non-empty string or false",
+        context: { routeId: 'invalidSource' },
+      },
+    ]);
+  });
+
   it('can have default targets, but at the lowest priority', () => {
     const source = createExternalRouteRef({ defaultTarget: 'target1' });
     const target1 = createRouteRef();
