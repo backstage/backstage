@@ -83,10 +83,12 @@ export interface Config {
 
         /**
          * Glob patterns for files to exclude from source storage, matched
-         * against paths relative to the documentation root. Patterns without
-         * a slash match a file or directory name at any depth (e.g. "*.png"
-         * or "build"), and a leading slash anchors a pattern to the root
-         * (e.g. "/README.md"). These are added to the built-in excludes.
+         * against paths relative to the documentation root, the directory
+         * that the `backstage.io/techdocs-ref` annotation points to.
+         * Patterns without a slash match a file or directory name at any
+         * depth (e.g. "*.png" or "build"), and a leading slash anchors a
+         * pattern to the documentation root (e.g. "/README.md"). These are
+         * added to the built-in excludes.
          */
         excludes?: string[];
 

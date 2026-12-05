@@ -317,14 +317,16 @@ through the static docs API. Turn on `engineExcludes`, or add matching
 
 Use `excludes` to leave out more files. Patterns are
 [glob patterns](https://github.com/isaacs/minimatch#readme) matched against
-paths relative to the root of the documentation repository. A pattern without
-a slash, such as `*.png` or `build`, matches a file or directory name at any
-depth. A leading slash anchors a pattern to the root, so `/README.md` matches
-only the root `README.md`.
+paths relative to the documentation root: the directory that the
+`backstage.io/techdocs-ref` annotation points to, which contains `mkdocs.yml`.
+A pattern without a slash, such as `*.png` or `build`, matches a file or
+directory name at any depth. A leading slash anchors a pattern to the
+documentation root, so `/README.md` matches only the `README.md` in that
+directory.
 
 :::note
 
-If `docs_dir` in `mkdocs.yml` is the repository root (for example
+If `docs_dir` in `mkdocs.yml` is the documentation root (for example
 `docs_dir: .`), sources are not stored and a warning is logged. The root can
 contain files that are not documentation, so move your Markdown into a
 subdirectory to use source storage.
@@ -334,7 +336,7 @@ subdirectory to use source storage.
 #### Additional files
 
 Use `additionalFiles` to store files from outside the docs directory. Paths
-are relative to the repository root, and files keep their relative path in
+are relative to the documentation root, and files keep their relative path in
 `_sources/`. Only regular files are supported, and excluded files are skipped.
 By default, `README.md` is included if it exists.
 
@@ -417,7 +419,7 @@ files:
 - `generatedAt`: Unix timestamp, in milliseconds, of when the sources were
   stored.
 - `engine`: the documentation engine that generated the site, when known.
-- `docsDir`: the docs directory, relative to the repository root.
+- `docsDir`: the docs directory, relative to the documentation root.
 - `etag`: the etag of the documentation source, such as a commit SHA, when
   known.
 - `files`: sorted list of all source file paths relative to `_sources/`,
