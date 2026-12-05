@@ -16,9 +16,6 @@
 
 import { FrontendExtensionManifest } from './types';
 
-/** The package that the supported blueprints are imported from. */
-export const CORE_BLUEPRINTS_PACKAGE = '@backstage/frontend-plugin-api';
-
 /** The ID of the extension that pages are attached to. */
 export const APP_ROUTES = { id: 'app/routes', input: 'routes' };
 
@@ -55,6 +52,8 @@ export interface ReadBlueprintParams {
  * running the blueprint factory.
  */
 export type CoreBlueprint = {
+  /** The name of the export of `@backstage/frontend-plugin-api` */
+  name: string;
   kind: string;
   attachTo: BlueprintAttachTo;
 } & (
@@ -75,17 +74,19 @@ export type CoreBlueprint = {
 );
 
 /**
- * The blueprints that extensions can be deferred with, keyed by the name of
- * their export. Extensions made with any other blueprint are not deferrable,
+ * The blueprints that extensions can be deferred with, keyed by the kind of
+ * the extensions that they create. Extensions made with any other blueprint are not deferrable,
  * since their outputs can't be known without running the blueprint.
  */
-export const CORE_BLUEPRINTS: { [exportName: string]: CoreBlueprint } = {
-  ApiBlueprint: {
+export const CORE_BLUEPRINTS: { [kind: string]: CoreBlueprint } = {
+  api: {
+    name: 'ApiBlueprint',
     type: 'api',
     kind: 'api',
     attachTo: { id: 'root', input: 'apis' },
   },
-  PageBlueprint: {
+  page: {
+    name: 'PageBlueprint',
     type: 'page',
     kind: 'page',
     attachTo: APP_ROUTES,
@@ -106,7 +107,8 @@ export const CORE_BLUEPRINTS: { [exportName: string]: CoreBlueprint } = {
       },
     }),
   },
-  SubPageBlueprint: {
+  'sub-page': {
+    name: 'SubPageBlueprint',
     type: 'element',
     kind: 'sub-page',
     attachTo: { relative: { kind: 'page' }, input: 'pages' },

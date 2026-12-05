@@ -278,7 +278,6 @@ describe('createDetectedModulesEntryPoint', () => {
             kind: "page";
             name: undefined;
             literals: {
-              blueprint: "@backstage/frontend-plugin-api#PageBlueprint";
               params: { path: "/workspace" };
               paramKeys: "path" | "loader";
               paramsCallback: undefined;
