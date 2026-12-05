@@ -20,6 +20,7 @@ import {
   useEffect,
   useLayoutEffect,
   useCallback,
+  useMemo,
 } from 'react';
 
 import { create } from 'jss';
@@ -215,25 +216,57 @@ export type TechDocsShadowDomProps = PropsWithChildren<{
 export const TechDocsShadowDom = (props: TechDocsShadowDomProps) => {
   const { element, onAppend, children } = props;
 
-  const [jss, setJss] = useState(
+  // Never use insertionPoint: undefined (document.head). Start with a detached
+  // host so the first paint cannot leak global MUI sheets, then retarget into
+  // the shadow <head> once it exists. Always rendering StylesProvider also
+  // avoids a blank/flashing first frame from delaying children.
+  const fallbackInsertionPoint = useMemo(
+    () => document.createElement('div'),
+    [],
+  );
+  const [jss, setJss] = useState(() =>
     create({
       ...jssPreset(),
-      insertionPoint: undefined,
+      insertionPoint: fallbackInsertionPoint,
     }),
   );
+  // Recreate when jss changes so sheets re-inject into the new insertion point.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- jss identity is the intentional cache key
+  const sheetsManager = useMemo(() => new Map(), [jss]);
+
+  // Federated apps may still inject sheets into document.head when the nested
+  // StylesProvider context is not shared. Track exact nodes added during this
+  // mount and remove only those on unmount — never prune by meta counts, which
+  // can delete sheets the next page just injected after remount.
+  useEffect(() => {
+    const leaked: Element[] = [];
+    const observer = new MutationObserver(mutations => {
+      for (const mutation of mutations) {
+        mutation.addedNodes.forEach(node => {
+          if (
+            node instanceof HTMLStyleElement &&
+            node.hasAttribute('data-meta') &&
+            node.parentElement === document.head
+          ) {
+            leaked.push(node);
+          }
+        });
+      }
+    });
+    observer.observe(document.head, { childList: true });
+    return () => {
+      observer.disconnect();
+      for (const node of leaked) {
+        node.remove();
+      }
+    };
+  }, []);
 
   useShadowDomStylesEvents(element);
 
   const ref = useCallback(
     (shadowHost: HTMLDivElement) => {
       if (!element || !shadowHost) return;
-
-      setJss(
-        create({
-          ...jssPreset(),
-          insertionPoint: element.querySelector('head') || undefined,
-        }),
-      );
 
       let shadowRoot = shadowHost.shadowRoot;
 
@@ -242,6 +275,19 @@ export const TechDocsShadowDom = (props: TechDocsShadowDomProps) => {
       }
 
       shadowRoot.replaceChildren(element);
+
+      let head = element.querySelector('head');
+      if (!head) {
+        head = document.createElement('head');
+        element.insertBefore(head, element.firstChild);
+      }
+
+      setJss(
+        create({
+          ...jssPreset(),
+          insertionPoint: head,
+        }),
+      );
 
       if (typeof onAppend === 'function') {
         onAppend(shadowRoot);
@@ -252,9 +298,8 @@ export const TechDocsShadowDom = (props: TechDocsShadowDomProps) => {
 
   return (
     <>
-      {/* The sheetsManager={new Map()} is needed in order to deduplicate the injection of CSS in the page. */}
-      <StylesProvider jss={jss} sheetsManager={new Map()}>
-        <div ref={ref} data-testid="techdocs-native-shadowroot" />
+      <div ref={ref} data-testid="techdocs-native-shadowroot" />
+      <StylesProvider jss={jss} sheetsManager={sheetsManager}>
         {children}
       </StylesProvider>
     </>
