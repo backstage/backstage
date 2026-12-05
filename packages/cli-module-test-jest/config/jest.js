@@ -17,7 +17,6 @@
 const fs = require('fs-extra');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { getPackages } = require('@manypkg/get-packages');
 const { version } = require('../package.json');
 const { targetPaths } = require('@backstage/cli-common');
 const {
@@ -344,16 +343,25 @@ async function getRootConfig() {
     rejectFrontendNetworkRequests,
   };
 
-  // pnpm declares its workspace packages in pnpm-workspace.yaml rather than in
-  // the workspaces field of the root package.json
-  const isWorkspaceRoot =
-    Boolean(rootPkgJson.workspaces) ||
-    (await fs.pathExists(
-      targetPaths.resolveInstallationRoot('pnpm-workspace.yaml'),
-    ));
+  // If the target package is the root of the installation, we find all its
+  // packages and load those in as separate jest projects instead.
+  let workspacePackages;
+  if (targetPaths.installationRootDir === targetPaths.dir) {
+    // Loaded here, since only runs from the installation root need it
+    const { isMonoRepo, PackageGraph } = require('@backstage/cli-node');
+    if (await isMonoRepo()) {
+      workspacePackages = await PackageGraph.listTargetPackages();
+    }
+  }
 
   // Check if we're running within a specific monorepo package. In that case just get the single project config.
-  if (!isWorkspaceRoot || targetPaths.installationRootDir !== targetPaths.dir) {
+  // An installation in a subdirectory of a pnpm workspace with no workspace
+  // packages inside it is a single package too.
+  if (
+    !workspacePackages ||
+    (workspacePackages.length === 0 &&
+      targetPaths.installationRootDir !== targetPaths.workspaceRootDir)
+  ) {
     return getProjectConfig(
       targetPaths.dir,
       {
@@ -374,12 +382,6 @@ async function getRootConfig() {
       globalRootConfig[key] = value;
     }
   }
-
-  // If the target package is a workspace root, we find all packages in the
-  // workspace and load those in as separate jest projects instead.
-  const { packages: workspacePackages } = await getPackages(
-    targetPaths.installationRootDir,
-  );
 
   let projects = await Promise.all(
     workspacePackages.map(async ({ dir: projectPath, packageJson }) => {
