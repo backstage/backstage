@@ -124,6 +124,23 @@ describe('selectSkills', () => {
     expect(result[ref('cc')].status).toBe('selected');
     expect(result[ref('cursor-only')].status).toBe('skipped');
     expect(result[ref('cursor-only')].reason).toMatch(/cursor.*claude-code/);
+
+    // Selected skills carry only the target agents that they support.
+    const multi = byRef(
+      selectSkills({
+        candidates: [
+          skill('any', { owner }),
+          skill('cc', { owner, agents: ['claude-code', 'codex'] }),
+          skill('cursor-only', { owner, agents: ['cursor'] }),
+        ],
+        dependencies: [],
+        scope,
+        agents: ['claude-code', 'cursor'],
+      }),
+    );
+    expect(multi[ref('any')].agents).toEqual(['claude-code', 'cursor']);
+    expect(multi[ref('cc')].agents).toEqual(['claude-code']);
+    expect(multi[ref('cursor-only')].agents).toEqual(['cursor']);
   });
 
   it('expands dependencies transitively, tolerates cycles, and reports bad dependencies', () => {

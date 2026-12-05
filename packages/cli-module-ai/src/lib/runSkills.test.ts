@@ -98,6 +98,26 @@ describe('planSkillsInvocations', () => {
     ).toEqual([]);
   });
 
+  it('installs a skill only into the target agents it supports, merging agents for a shared source', () => {
+    const only = (decision: SkillDecision, agents: string[]) => ({
+      ...decision,
+      agents,
+    });
+    const plan = planSkillsInvocations(
+      [
+        only(selected('one', one), ['claude-code']),
+        // Shares its source with `one`, so the agents are merged.
+        only(selected('one-again', one), ['cursor']),
+        only(selected('two', two), ['claude-code']),
+      ],
+      { agents: ['claude-code', 'cursor', 'codex'], global: false },
+    );
+    expect(plan.map(buildSkillsArgs)).toEqual([
+      ['add', one, '-a', 'claude-code', '-a', 'cursor', '-y'],
+      ['add', two, '-a', 'claude-code', '-y'],
+    ]);
+  });
+
   it('formats a copy-pasteable command including the environment', () => {
     const [plain] = planSkillsInvocations(
       [selected('one', 'https://github.com/a/b/tree/main/my skill')],

@@ -74,9 +74,14 @@ async function syncInHook(flags: SyncFlags) {
 
     const cwd = (await getRepoRoot()) ?? process.cwd();
     const lock = readSkillsLock(cwd);
-    const isPresent = skillPresence(cwd, agents);
     const pending = invocations.filter(
-      invocation => !isSkillInstalled(lock, invocation.source, isPresent, cwd),
+      invocation =>
+        !isSkillInstalled(
+          lock,
+          invocation.source,
+          skillPresence(cwd, invocation.agents),
+          cwd,
+        ),
     );
     if (flags['dry-run']) {
       for (const invocation of pending) {
