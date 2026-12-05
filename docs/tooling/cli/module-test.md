@@ -132,9 +132,11 @@ Options:
   -h, --help               display help for command
 ```
 
-With `--since`, only changed packages and their local dependents are run. If
-nothing has changed, the command prints `No packages changed since <ref>` and
-exits successfully. Use `--no-include-dependents` to skip the dependents.
+With `--since`, only changed packages and their local dependents are run. Changes
+to the root `package.json` or files declared as shared inputs by the target also
+run the selected packages. If nothing has changed, the command prints
+`No packages changed since <ref>` and exits successfully. Use
+`--no-include-dependents` to skip the dependents.
 
 With `--watch`, the command runs all selected packages once, then watches the
 files of all packages and re-runs the affected packages and their dependents.
