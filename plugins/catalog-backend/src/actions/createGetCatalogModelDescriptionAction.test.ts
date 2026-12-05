@@ -409,108 +409,10 @@ describe('createGetCatalogModelDescriptionAction', () => {
     expect(annotation).not.toContain('## Entity Kinds');
     expect(annotation).not.toContain('### Tag');
 
-    // Field lookups only render the matching fields, without the metadata list
-    const field = await describeWith({
-      type: 'field',
-      kind: 'Component',
-      path: 'spec.owner',
-    });
-    expect(field).toContain('### Entity Kind "Component"');
-    expect(field).toContain('#### Relation fields (backstage.io/v1alpha1)');
-    expect(field).toContain('#### Relation fields (backstage.io/v1beta1)');
-    expect(field).toContain(
-      '#### Relation fields (backstage.io/v1alpha1; spec.type: "service")',
-    );
-    expect(field).toContain('* "spec.owner": relation "ownedBy"');
-    expect(field).not.toContain('JSON Schema');
-    expect(field).not.toContain('"lifecycle"');
-    expect(field).not.toContain('Singular in text');
-    expect(field).not.toContain('## Entity Metadata field');
-
-    const relationFields = await describeWith({
-      type: 'field',
-      relation: 'ownedBy',
-    });
-    expect(relationFields).toContain('relation "ownedBy"');
-    expect(relationFields).not.toContain('JSON Schema');
-
-    const noField = await describeWith({
-      type: 'field',
-      path: 'spec.nope',
-    });
-    expect(noField).toContain('No items in the catalog model matched');
-
-    // The metadata list is kept when metadata items match too
-    const fieldAndTag = await describeWith({
-      $any: [
-        { type: 'field', path: 'spec.owner' },
-        { type: 'tag', name: 'java' },
-      ],
-    });
-    expect(fieldAndTag).toContain('## Entity Metadata field');
-    expect(fieldAndTag).toContain('### Tag "java"');
-
     const none = await describeWith({ type: 'kind', name: 'Nope' });
     expect(none).toContain('No items in the catalog model matched');
     expect(none).toContain('## Entity Metadata field');
     expect(none).not.toContain('## Entity Kinds');
-  });
-
-  it('should include the metadata list unless only fields match', async () => {
-    const mockActionsRegistry = actionsRegistryServiceMock();
-    const resource = {
-      description: 'A resource',
-      names: { kind: 'Resource', singular: 'resource', plural: 'resources' },
-      versions: [{ apiVersion: 'backstage.io/v1alpha1' }],
-    };
-    createGetCatalogModelDescriptionAction({
-      modelHolder: ModelHolder.modelPassthroughForTest({
-        ...model,
-        listKinds: () => [...model.listKinds(), resource],
-        getKind: input =>
-          input.kind === 'Resource'
-            ? {
-                ...model.getKind({ ...input, kind: 'Component' })!,
-                names: resource.names,
-                description: resource.description,
-              }
-            : model.getKind(input),
-      }),
-      actionsRegistry: mockActionsRegistry,
-    });
-    const describeWith = async (query: JsonObject) => {
-      const result = await mockActionsRegistry.invoke({
-        id: 'test:get-catalog-model-description',
-        input: { query },
-      });
-      return (result as any).output.description as string;
-    };
-
-    // A kind match keeps the metadata list, even when fields of other kinds
-    // match too
-    const kindAndField = await describeWith({
-      $any: [
-        { type: 'kind', name: 'Component' },
-        { type: 'field', kind: 'Resource', path: 'spec.owner' },
-      ],
-    });
-    expect(kindAndField).toContain('## Entity Metadata field');
-    expect(kindAndField).toContain('Singular in text: "component"');
-    expect(kindAndField).toContain('### Entity Kind "Resource"');
-    expect(kindAndField).toContain(
-      '#### Relation fields (backstage.io/v1alpha1)',
-    );
-    expect(kindAndField).not.toContain('Singular in text: "resource"');
-
-    const fieldOnly = await describeWith({
-      type: 'field',
-      kind: 'Resource',
-      path: 'spec.owner',
-    });
-    expect(fieldOnly).not.toContain('## Entity Metadata field');
-    expect(fieldOnly).toContain('### Entity Kind "Resource"');
-    expect(fieldOnly).not.toContain('### Entity Kind "Component"');
-    expect(fieldOnly).toContain('* "spec.owner": relation "ownedBy"');
   });
 
   it('should be able to query every documented key', async () => {
@@ -538,7 +440,6 @@ describe('createGetCatalogModelDescriptionAction', () => {
       });
     expect(documented.flatMap(d => d.types).sort()).toEqual([
       'annotation',
-      'field',
       'kind',
       'label',
       'relation',
