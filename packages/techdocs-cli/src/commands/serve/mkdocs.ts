@@ -18,7 +18,7 @@ import { OptionValues } from 'commander';
 import openBrowser from 'react-dev-utils/openBrowser';
 import { createLogger } from '../../lib/utility';
 import { runEngineServer } from '../../lib/server';
-import { RunOnOutput } from '@backstage/cli-common';
+import { RunOnOutput, SignalError } from '@backstage/cli-common';
 import { getMkdocsYml } from '@backstage/plugin-techdocs-node';
 import fs from 'fs-extra';
 import { checkIfDockerIsOperational } from './utils';
@@ -107,7 +107,16 @@ export default async function serveMkdocs(opts: OptionValues) {
   });
 
   // Keep waiting for user to cancel the process
-  await childProcess.waitForExit();
+  try {
+    await childProcess.waitForExit();
+  } catch (error) {
+    // The dev server was stopped with a signal, such as Ctrl+C or a CI
+    // teardown killing the process group, which is not a failure. The
+    // temporary config is still cleaned up below.
+    if (!(error instanceof SignalError)) {
+      throw error;
+    }
+  }
 
   if (configIsTemporary) {
     process.on('exit', async () => {
