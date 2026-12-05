@@ -34,7 +34,7 @@ export const catalogGraphTranslationRef: TranslationRef<
     readonly 'catalogGraphPage.supportButtonDescription': 'Start tracking your component in by adding it to the software catalog.';
     readonly 'catalogGraphPage.additionalRootEntities': '(+{{count}})';
     readonly 'catalogGraphPage.entityNotFoundTitle': 'Entity not found';
-    readonly 'catalogGraphPage.entityNotFoundDescription': 'No entity was found for {{refs}}.';
+    readonly 'catalogGraphPage.entityNotFoundDescription': "{{refs}} can't be found in the catalog or you don't have access to it.";
     readonly 'catalogGraphPage.noRootEntityTitle': 'No entity selected';
     readonly 'catalogGraphPage.noRootEntityDescription': 'Open the graph from an entity page to see its relations.';
     readonly 'catalogGraphPage.simplifiedSwitchLabel': 'Simplified';
