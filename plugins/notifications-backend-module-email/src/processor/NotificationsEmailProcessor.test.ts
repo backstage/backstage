@@ -564,10 +564,10 @@ describe('NotificationsEmailProcessor', () => {
       expect(sendmailMock).not.toHaveBeenCalledWith(
         expect.objectContaining({ to: email }),
       );
-      expect(logger.warn).toHaveBeenCalledWith(
-        `Skipping invalid notification email address for delivery: ${email}`,
-      );
     }
+    expect(logger.warn).toHaveBeenCalledWith(
+      `Skipped ${invalidEmails.length} invalid notification email address(es)`,
+    );
   });
 
   it('should skip invalid catalog user emails when broadcasting to users', async () => {
@@ -635,10 +635,7 @@ describe('NotificationsEmailProcessor', () => {
       expect.objectContaining({ to: validEmail }),
     );
     expect(logger.warn).toHaveBeenCalledWith(
-      `Skipping invalid notification email address for delivery: ${quotedLocalPart}`,
-    );
-    expect(logger.warn).toHaveBeenCalledWith(
-      `Skipping invalid notification email address for delivery: ${multiAddress}`,
+      'Skipped 2 invalid notification email address(es)',
     );
   });
 
@@ -709,17 +706,11 @@ describe('NotificationsEmailProcessor', () => {
         'blocked-contractor@gmail.com',
       ]),
     );
-    expect(logger.debug).toHaveBeenCalledWith(
-      'Skipping notification email address outside allowedEmailDomains: bob@evil.com',
-    );
     expect(logger.info).toHaveBeenCalledWith(
       'Skipped 3 notification email address(es) outside allowedEmailDomains',
     );
-    expect(logger.warn).not.toHaveBeenCalledWith(
-      'Skipping notification email address outside allowedEmailDomains: bob@evil.com',
-    );
     expect(logger.warn).toHaveBeenCalledWith(
-      'Skipping denylisted notification email address: blocked-contractor@gmail.com',
+      'Skipped 1 denylisted notification email address(es)',
     );
   });
 
