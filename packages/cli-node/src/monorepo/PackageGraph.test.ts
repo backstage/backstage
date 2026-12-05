@@ -72,10 +72,8 @@ describe('PackageGraph', () => {
       'package.json': JSON.stringify({ name: 'monorepo' }),
       'pnpm-workspace.yaml':
         'packages:\n  - apps/backstage\n  - apps/backstage/packages/*\n  - libs/*\n',
-      'apps/backstage/package.json': JSON.stringify({
-        name: 'backstage',
-        workspaces: ['packages/*'],
-      }),
+      'apps/backstage/package.json': JSON.stringify({ name: 'backstage' }),
+      'apps/backstage/backstage.json': '{}',
       'apps/backstage/packages/app/package.json': JSON.stringify({
         name: 'app',
       }),
@@ -87,7 +85,7 @@ describe('PackageGraph', () => {
         .sort();
 
     try {
-      // A nested installation only has the packages that it lists itself
+      // A nested installation has the workspace packages inside it
       overrideTargetPaths({
         dir: mockDir.resolve('apps/backstage/packages/app'),
         workspaceRootDir: mockDir.path,
