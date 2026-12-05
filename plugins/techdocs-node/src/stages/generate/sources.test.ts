@@ -213,6 +213,13 @@ describe('preserveTechDocsSources', () => {
 
   it('skips storage when the docs directory is the input directory or passes through a symbolic link', async () => {
     inputDir.setContent({ 'index.md': '# Index' });
+    // Sources from an earlier run are removed from the metadata too
+    outputDir.setContent({
+      _sources: { 'index.md': 'from an earlier run' },
+      'techdocs_metadata.json': JSON.stringify({
+        files: ['index.html', path.join('_sources', 'index.md')],
+      }),
+    });
 
     await preserveTechDocsSources({
       inputDir: inputDir.path,
@@ -222,6 +229,9 @@ describe('preserveTechDocsSources', () => {
     });
 
     expect(fs.existsSync(outputDir.resolve('_sources'))).toBe(false);
+    expect(
+      fs.readJsonSync(outputDir.resolve('techdocs_metadata.json')).files,
+    ).toEqual(['index.html']);
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('docs_dir resolves to the input directory'),
     );

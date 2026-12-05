@@ -101,7 +101,7 @@ describe('local publisher', () => {
       await publisher.publish({ entity: mockEntity, directory: mockDir.path });
 
       mockDir.setContent({ 'index.html': 'v2' });
-      const { objects } = await publisher.publish({
+      const response = await publisher.publish({
         entity: mockEntity,
         directory: mockDir.path,
       });
@@ -113,7 +113,7 @@ describe('local publisher', () => {
           path: 'default/testkind/test-component-name',
         }),
       ).toEqual({ 'index.html': 'v2' });
-      expect(objects).toEqual(
+      expect(response?.objects).toEqual(
         expect.arrayContaining([
           'default/testkind/test-component-name/index.html',
           'default/testkind/test-component-name/old.html',

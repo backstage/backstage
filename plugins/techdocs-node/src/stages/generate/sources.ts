@@ -187,18 +187,39 @@ export async function preserveTechDocsSources(
   const sourcesDir = path.join(outputDir, TECHDOCS_SOURCES_DIR);
   await fs.remove(sourcesDir);
 
+  const metadataPath = path.join(outputDir, 'techdocs_metadata.json');
+  const metadata = (await fs.pathExists(metadataPath))
+    ? await fs.readJson(metadataPath)
+    : undefined;
+
+  // Replaces the sources in the site's file list, which is used to
+  // invalidate cached objects after publishing. Sources from an earlier run
+  // in the same output directory were removed above but may still be listed.
+  const updateMetadataFiles = async (sourceFiles: string[]) => {
+    if (!metadata) {
+      return;
+    }
+    const siteFiles = ((metadata.files ?? []) as string[]).filter(
+      f => f.split(/[\\/]/)[0] !== TECHDOCS_SOURCES_DIR,
+    );
+    metadata.files = [...new Set([...siteFiles, ...sourceFiles])];
+    await fs.writeJson(metadataPath, metadata);
+  };
+
   const docsDir = options.docsDir || 'docs';
   const docsSource = path.resolve(resolvedInputDir, docsDir);
   if (!isChildPath(resolvedInputDir, docsSource)) {
     logger.warn(
       'Skipping source storage: docs_dir resolves outside the input directory',
     );
+    await updateMetadataFiles([]);
     return;
   }
   if (docsSource === resolvedInputDir) {
     logger.warn(
       'Skipping source storage: docs_dir resolves to the input directory, which may contain non-documentation files',
     );
+    await updateMetadataFiles([]);
     return;
   }
   const docsDirRel = path
@@ -215,6 +236,7 @@ export async function preserveTechDocsSources(
     logger.warn(
       'Skipping source storage: docs_dir passes through a symbolic link, which is not supported',
     );
+    await updateMetadataFiles([]);
     return;
   }
 
@@ -292,10 +314,6 @@ export async function preserveTechDocsSources(
   }
 
   const storedFiles = [...stored].sort();
-  const metadataPath = path.join(outputDir, 'techdocs_metadata.json');
-  const metadata = (await fs.pathExists(metadataPath))
-    ? await fs.readJson(metadataPath)
-    : undefined;
   const recordedEngine = engine ?? metadata?.engine;
 
   await fs.writeJson(path.join(sourcesDir, TECHDOCS_SOURCES_MANIFEST), {
@@ -306,20 +324,11 @@ export async function preserveTechDocsSources(
     files: storedFiles,
   });
 
-  // Add the stored sources to the site's file list, which is used to
-  // invalidate cached objects after publishing.
-  if (metadata) {
-    const sourceFiles = [...storedFiles, TECHDOCS_SOURCES_MANIFEST].map(f =>
+  await updateMetadataFiles(
+    [...storedFiles, TECHDOCS_SOURCES_MANIFEST].map(f =>
       path.join(TECHDOCS_SOURCES_DIR, ...f.split('/')),
-    );
-    // Leave out sources from an earlier run in the same output directory,
-    // which were removed above but may already be in the file list.
-    const siteFiles = ((metadata.files ?? []) as string[]).filter(
-      f => f.split(/[\\/]/)[0] !== TECHDOCS_SOURCES_DIR,
-    );
-    metadata.files = [...new Set([...siteFiles, ...sourceFiles])];
-    await fs.writeJson(metadataPath, metadata);
-  }
+    ),
+  );
 
   logger.info(`Preserved ${stored.size} source files in ${sourcesDir}`);
 }
