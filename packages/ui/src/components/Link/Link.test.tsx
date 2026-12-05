@@ -258,6 +258,206 @@ describe('Link', () => {
   });
 
   it.each([
+    [true, 'https://backstage.io/docs', 'https://backstage.io/docs'],
+    ['always', '/catalog/overview', '/app/catalog/overview'],
+    ['always', 'mailto:owner@example.test', 'mailto:owner@example.test'],
+    ['auto', 'https://backstage.io/docs', 'https://backstage.io/docs'],
+    ['auto', 'http://backstage.io/docs', 'http://backstage.io/docs'],
+    [undefined, 'HTTPS://backstage.io', 'HTTPS://backstage.io'],
+  ] as const)(
+    'marks external=%s link %s as external without opening a new tab',
+    (external, href, expectedHref) => {
+      render(
+        <Link href={href} external={external}>
+          Docs
+        </Link>,
+        { wrapper: createRouterWrapper() },
+      );
+
+      const link = screen.getByRole('link', { name: 'Docs' });
+      expect(link).toHaveAttribute('href', expectedHref);
+      expect(link).not.toHaveAttribute('target');
+      expect(link).toHaveAttribute('rel', 'noreferrer noopener');
+      expect(link).toHaveAttribute('data-external', 'true');
+      expect(link).not.toHaveAttribute('external');
+      expect(link.querySelector('svg')).toBeNull();
+
+      // The icon is a link of its own that opens the same destination in a
+      // new tab, so the main link can stay in the current tab.
+      const newTabLink = screen.getByRole('link', {
+        name: 'Open Docs in a new tab',
+      });
+      expect(screen.getAllByRole('link')).toEqual([link, newTabLink]);
+      expect(newTabLink).toHaveAttribute('href', expectedHref);
+      expect(newTabLink).toHaveAttribute('target', '_blank');
+      expect(newTabLink).toHaveAttribute('rel', 'noreferrer noopener');
+      expect(newTabLink.querySelector('svg')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+
+      fireEvent.click(newTabLink);
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '/catalog/entity/docs',
+      );
+    },
+  );
+
+  it('passes target to the anchor and only opens a new tab when asked to', () => {
+    render(
+      <>
+        <Link href="https://backstage.io/docs">Same tab</Link>
+        <Link href="https://backstage.io/docs" target="_blank">
+          New tab
+        </Link>
+        <Link href="https://backstage.io/docs" target="preview">
+          Named tab
+        </Link>
+        <Link href="/catalog/overview" target="_blank">
+          Internal new tab
+        </Link>
+      </>,
+      { wrapper: createRouterWrapper() },
+    );
+
+    expect(screen.getByRole('link', { name: 'Same tab' })).not.toHaveAttribute(
+      'target',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Open Same tab in a new tab' }),
+    ).toHaveAttribute('target', '_blank');
+
+    // A link that already opens in a new tab keeps the icon as a plain
+    // indicator instead of adding a second link with the same behavior.
+    const newTab = screen.getByRole('link', { name: 'New tab' });
+    expect(newTab).toHaveAttribute('target', '_blank');
+    expect(newTab).toHaveAttribute('rel', 'noreferrer noopener');
+    expect(newTab.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(
+      screen.queryByRole('link', { name: 'Open New tab in a new tab' }),
+    ).toBeNull();
+
+    expect(screen.getByRole('link', { name: 'Named tab' })).toHaveAttribute(
+      'target',
+      'preview',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Open Named tab in a new tab' }),
+    ).toHaveAttribute('target', '_blank');
+
+    const internal = screen.getByRole('link', { name: 'Internal new tab' });
+    expect(internal).toHaveAttribute('target', '_blank');
+    expect(internal).not.toHaveAttribute('rel');
+    expect(internal.querySelector('svg')).toBeNull();
+    expect(screen.getAllByRole('link')).toHaveLength(6);
+  });
+
+  it('lets callers override the default rel of external links', () => {
+    render(
+      <>
+        <Link href="https://backstage.io/docs" rel="me">
+          Custom
+        </Link>
+        <Link href="https://backstage.io/docs" rel="">
+          Empty
+        </Link>
+        <Link href="/catalog/overview" rel="help">
+          Internal
+        </Link>
+      </>,
+      { wrapper: createRouterWrapper() },
+    );
+
+    expect(screen.getByRole('link', { name: 'Custom' })).toHaveAttribute(
+      'rel',
+      'me',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Open Custom in a new tab' }),
+    ).toHaveAttribute('rel', 'me');
+    expect(screen.getByRole('link', { name: 'Empty' })).toHaveAttribute(
+      'rel',
+      '',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Open Empty in a new tab' }),
+    ).toHaveAttribute('rel', '');
+    expect(screen.getByRole('link', { name: 'Internal' })).toHaveAttribute(
+      'rel',
+      'help',
+    );
+  });
+
+  it('labels and tracks the new tab link like the link it belongs to', () => {
+    const captureEvent = jest.fn();
+    render(
+      <BUIProvider useAnalytics={() => ({ captureEvent })}>
+        <Link href="https://backstage.io/docs" aria-label="Backstage docs">
+          Docs
+        </Link>
+        <Link href="https://backstage.io/blog" noTrack>
+          Blog
+        </Link>
+      </BUIProvider>,
+    );
+
+    fireEvent.click(
+      screen.getByRole('link', { name: 'Open Backstage docs in a new tab' }),
+    );
+    fireEvent.click(
+      screen.getByRole('link', { name: 'Open Blog in a new tab' }),
+    );
+    expect(captureEvent).toHaveBeenCalledTimes(1);
+    expect(captureEvent).toHaveBeenCalledWith('click', 'Backstage docs', {
+      attributes: { to: 'https://backstage.io/docs' },
+    });
+  });
+
+  it.each([
+    [false, 'https://backstage.io/docs'],
+    ['no', 'https://backstage.io/docs'],
+    ['auto', '/catalog/overview'],
+    ['auto', 'mailto:owner@example.test'],
+    ['auto', 'tel:+123456789'],
+    ['auto', '//cdn.example.test/file'],
+    [undefined, 'ftp://example.test/file'],
+  ] as const)(
+    'renders external=%s link %s as a single plain link',
+    (external, href) => {
+      const { container } = render(
+        <Link href={href} external={external}>
+          Destination
+        </Link>,
+        { wrapper: createRouterWrapper() },
+      );
+
+      const link = screen.getByRole('link', { name: 'Destination' });
+      expect(screen.getAllByRole('link')).toEqual([link]);
+      expect(link.parentElement).toBe(container);
+      expect(link).not.toHaveAttribute('target');
+      expect(link).not.toHaveAttribute('rel');
+      expect(link).not.toHaveAttribute('data-external');
+      expect(link).not.toHaveAttribute('external');
+      expect(container.querySelector('svg')).toBeNull();
+    },
+  );
+
+  it.each(['no', 'always'] as const)(
+    'keeps client-side navigation for an internal link with external="%s"',
+    external => {
+      render(
+        <Link href="/catalog/overview" external={external}>
+          Overview
+        </Link>,
+        { wrapper: createRouterWrapper() },
+      );
+
+      fireEvent.click(screen.getByRole('link', { name: 'Overview' }));
+      expect(screen.getByRole('status')).toHaveTextContent('/catalog/overview');
+    },
+  );
+
+  it.each([
     ['https://example.test/docs', undefined],
     ['mailto:owner@example.test', undefined],
     ['tel:+123456789', undefined],
