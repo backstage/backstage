@@ -1334,12 +1334,18 @@ describe('specialized app', () => {
       });
       expect(mounts).toEqual(['mount wrapper']);
 
-      rerender((await finalizedAppPromise).element);
+      const finalizedApp = await finalizedAppPromise;
+      rerender(finalizedApp.element);
 
       await expect(
         screen.findByText('App Layout'),
       ).resolves.toBeInTheDocument();
       expect(mounts).toEqual(['mount wrapper']);
+      // The guest fallback in AppRouter runs again after finalization and must
+      // not replace the signed-in identity.
+      await expect(
+        finalizedApp.apis.get(identityApiRef)!.getBackstageIdentity(),
+      ).resolves.toMatchObject({ userEntityRef: 'user:default/test-user' });
     });
 
     it('should defer conditional api roots without resetting visible api instances', () => {
