@@ -66,13 +66,14 @@ export function InternalCookieAuthRedirect() {
   return null;
 }
 
-// The layout contract requires content even though the public sign-in layout
-// intentionally does not render it.
+// Provides the sign-in redirect in place of the regular routed content.
 const PublicSignInContent = createExtension({
   name: 'public-sign-in-content',
   attachTo: { id: 'app/layout', input: 'content' },
   output: [coreExtensionData.reactElement],
-  factory: () => [coreExtensionData.reactElement(<></>)],
+  factory: () => [
+    coreExtensionData.reactElement(<InternalCookieAuthRedirect />),
+  ],
 });
 
 /**
@@ -129,8 +130,10 @@ export const appModulePublicSignIn = createFrontendModule({
   pluginId: 'app',
   extensions: [
     appPlugin.getExtension('app/layout').override({
-      factory: () => [
-        coreExtensionData.reactElement(<InternalCookieAuthRedirect />),
+      factory: (_originalFactory, { inputs }) => [
+        coreExtensionData.reactElement(
+          inputs.content.get(coreExtensionData.reactElement),
+        ),
       ],
     }),
     appPlugin.getExtension('app/routes').override({ disabled: true }),
