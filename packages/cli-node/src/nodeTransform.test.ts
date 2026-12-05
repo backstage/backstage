@@ -69,3 +69,60 @@ it('exits immediately on development interrupts but preserves graceful restart a
     }
   }
 });
+
+it('uses the platform restart signal and can still interrupt an asynchronous drain', () => {
+  for (const platform of ['win32', 'linux']) {
+    const restartSignal = platform === 'win32' ? 'SIGINT' : 'SIGTERM';
+    for (const handlers of [
+      [],
+      ['SIGINT'],
+      ['SIGTERM'],
+      ['SIGINT', 'SIGTERM'],
+    ]) {
+      const hasHandler = handlers.includes(restartSignal);
+      for (const interrupt of hasHandler ? [false, true] : [false]) {
+        const result = spawnSync(
+          process.execPath,
+          [
+            '--eval',
+            `
+            require(${JSON.stringify(
+              require.resolve('../config/nodeTransform.cjs'),
+            )});
+            // Select the restart branch after loading native dependencies.
+            Object.defineProperty(process, 'platform', { value: ${JSON.stringify(
+              platform,
+            )} });
+            for (const signal of ${JSON.stringify(handlers)}) {
+              process.on(signal, () => {
+                console.log('hook:' + signal);
+                setTimeout(() => {
+                  console.log('drained');
+                  process.exit(0);
+                }, 20);
+              });
+            }
+            process.emit('message', { type: '@backstage/cli/channel/shutdown' });
+            if (${interrupt}) {
+              process.emit('SIGINT', 'SIGINT');
+            }
+            `,
+          ],
+          {
+            encoding: 'utf8',
+            env: { ...process.env, BACKSTAGE_CLI_BACKEND_LIFECYCLE: '1' },
+            timeout: 10_000,
+          },
+        );
+        expect(result.error).toBeUndefined();
+        expect(result.stderr).toBe('');
+        expect(result.status).toBe(interrupt ? 130 : 0);
+        expect(result.stdout).toBe(
+          hasHandler
+            ? `hook:${restartSignal}\n${interrupt ? '' : 'drained\n'}`
+            : '',
+        );
+      }
+    }
+  }
+});

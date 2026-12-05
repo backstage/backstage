@@ -16,11 +16,23 @@
 
 // Development interrupts exit immediately; restart requests run shutdown hooks.
 if (process.env.BACKSTAGE_CLI_BACKEND_LIFECYCLE === '1') {
-  process.on('SIGINT', () => process.exit(130));
+  const interrupt = () => process.exit(130);
+  process.on('SIGINT', interrupt);
   process.on('message', message => {
     if (message?.type === '@backstage/cli/channel/shutdown') {
-      if (!process.emit('SIGTERM', 'SIGTERM')) {
-        process.exit(0);
+      const signal = process.platform === 'win32' ? 'SIGINT' : 'SIGTERM';
+      // Windows restarts use SIGINT without invoking the CLI's immediate exit.
+      if (signal === 'SIGINT') {
+        process.removeListener('SIGINT', interrupt);
+      }
+      try {
+        if (!process.emit(signal, signal)) {
+          process.exit(0);
+        }
+      } finally {
+        if (signal === 'SIGINT') {
+          process.prependListener('SIGINT', interrupt);
+        }
       }
     }
   });
