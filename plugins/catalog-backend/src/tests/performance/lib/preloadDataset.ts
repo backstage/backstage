@@ -70,6 +70,10 @@ async function databaseExists(admin: Knex, name: string): Promise<boolean> {
   return Boolean(row);
 }
 
+// ANALYZE and VACUUM of the full dataset run much faster with more memory
+// than the default 64MB. Set per connection, so the server keeps its defaults.
+const MAINTENANCE_WORK_MEM = '1GB';
+
 /** Runs `fn` with a connection to `database`, closing it afterwards. */
 async function withDatabase<T>(
   databaseId: TestDatabaseId,
@@ -78,7 +82,10 @@ async function withDatabase<T>(
 ): Promise<T> {
   const knex = knexFactory({
     client: 'pg',
-    connection: serverConnection(databaseId, database),
+    connection: {
+      ...serverConnection(databaseId, database),
+      options: `-c maintenance_work_mem=${MAINTENANCE_WORK_MEM}`,
+    },
   });
   try {
     return await fn(knex);

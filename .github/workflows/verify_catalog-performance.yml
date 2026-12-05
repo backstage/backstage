@@ -138,6 +138,8 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=8192 --experimental-vm-modules
       PERFORMANCE_TEST: 1
       PERFORMANCE_DATABASE_IDS: POSTGRES_${{ matrix.pg }}
+      # Part of the dataset snapshot cache key, so a different size never restores a stale dump
+      PERFORMANCE_DATASET_SIZE: 500000
       # Plan invariant violations are reported in the job summary, not failed
       PERFORMANCE_PLAN_CHECKS: report
       BACKSTAGE_TEST_DISABLE_DOCKER: 1
@@ -177,7 +179,19 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ runner.temp }}/perf/dataset.dump
-          key: catalog-perf-dataset-v3-pg${{ matrix.pg }}-${{ hashFiles('plugins/catalog-backend/migrations/**', 'plugins/catalog-backend/src/tests/performance/lib/dataset.ts', 'plugins/catalog-backend/src/tests/performance/lib/preloadDataset.ts') }}
+          key: catalog-perf-dataset-v3-pg${{ matrix.pg }}-n${{ env.PERFORMANCE_DATASET_SIZE }}-${{ hashFiles('plugins/catalog-backend/migrations/**', 'plugins/catalog-backend/src/tests/performance/lib/dataset.ts', 'plugins/catalog-backend/src/tests/performance/lib/preloadDataset.ts') }}
+
+      # Loading the dataset needs no durability, so trade it for speed until the
+      # tests start. All of these apply on reload, without restarting the service.
+      - name: tune database for loading
+        run: |
+          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "ALTER SYSTEM SET max_wal_size = '8GB'" \
+            -c "ALTER SYSTEM SET checkpoint_timeout = '30min'" \
+            -c "ALTER SYSTEM SET maintenance_work_mem = '1GB'" \
+            -c "SELECT pg_reload_conf()"
 
       # Restore with the tools inside the service container, so they match the server version
       - name: restore dataset into the template database
@@ -191,6 +205,17 @@ jobs:
 
       - name: preload dataset
         run: node --require @backstage/cli/config/nodeTransform.cjs plugins/catalog-backend/src/tests/performance/lib/preloadDataset.ts
+
+      # Back to the defaults, so the tests measure a normally configured server.
+      # The checkpoint flushes the WAL of the load now, rather than during a test.
+      - name: reset database tuning
+        run: |
+          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM RESET ALL" \
+            -c "SELECT pg_reload_conf()" \
+            -c "CHECKPOINT"
+          docker exec "$PG_CONTAINER" psql -U postgres -At \
+            -c "SELECT name, setting FROM pg_settings WHERE name IN ('fsync', 'full_page_writes', 'max_wal_size', 'checkpoint_timeout', 'maintenance_work_mem')"
 
       # The template refuses connections after preloading, so open it briefly to dump it
       - name: dump dataset snapshot

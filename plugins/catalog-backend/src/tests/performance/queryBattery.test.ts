@@ -64,8 +64,9 @@ import { applyPlanCheckResult } from './lib/planFindings';
 
 jest.setTimeout(600_000);
 
-// Seeding the full dataset takes a while on a cold database
-const DATASET_TIMEOUT_MS = 3 * 60 * 60 * 1000;
+// The dataset is preloaded before the tests, so this only opens and checks it.
+// Generous, since it runs on a busy shared server, but fails a stuck run early.
+const DATASET_TIMEOUT_MS = 30 * 60 * 1000;
 
 const credentials = mockCredentials.none();
 const hub = DATASET_FIXTURES.hubComponentRef;
