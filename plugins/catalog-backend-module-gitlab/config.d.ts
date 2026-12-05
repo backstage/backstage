@@ -53,7 +53,8 @@ export interface Config {
            */
           catalogFile?: string;
           /**
-           * (Optional) The name used for the catalog file.
+           * (Optional) The name used for the catalog file, or a path to it
+           * relative to the repository root, e.g. '.backstage/catalog-info.yaml'.
            * If not set, 'catalog-info.yaml' will be used.
            */
           entityFilename?: string;

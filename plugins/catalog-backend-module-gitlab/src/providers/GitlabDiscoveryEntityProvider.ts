@@ -31,6 +31,7 @@ import {
 import { EventsService } from '@backstage/plugin-events-node';
 import type { WebhookPushEventSchema } from '@gitbeaker/rest';
 import { randomUUID } from 'node:crypto';
+import * as path from 'node:path';
 import {
   GitLabClient,
   GitLabGroup,
@@ -40,9 +41,17 @@ import {
   readGitlabConfigs,
 } from '../lib';
 
-import * as path from 'node:path';
-
 const TOPIC_REPO_PUSH = 'gitlab.push';
+
+// Commits in push events list full paths from the repository root. An
+// `entityFilename` containing a directory (e.g. `.backstage/catalog-info.yaml`)
+// is a path from the repository root and must match exactly, like it does in
+// the full scan. A plain filename keeps matching in any directory.
+function isCatalogFile(file: string, catalogFile: string): boolean {
+  return catalogFile.includes('/')
+    ? file === catalogFile
+    : path.posix.basename(file) === catalogFile;
+}
 
 type Result = {
   scanned: number;
@@ -553,7 +562,7 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     const matchingFiles = event.commits.flatMap((element: any) =>
       element[action].filter(
         (file: string) =>
-          path.basename(file) === catalogFile && this.isSafeCommittedPath(file),
+          isCatalogFile(file, catalogFile) && this.isSafeCommittedPath(file),
       ),
     );
 
@@ -610,8 +619,8 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       this.config.fallbackBranch;
 
     // Filter added files that match the catalog file pattern
-    const matchingFiles = addedFiles.filter(
-      file => path.basename(file) === this.config.catalogFile,
+    const matchingFiles = addedFiles.filter(file =>
+      isCatalogFile(file, this.config.catalogFile),
     );
 
     // Create a location spec for each matching file
