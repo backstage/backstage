@@ -24,6 +24,7 @@ import {
 } from '../../../../../lib/openapi/helpers';
 import { debounce } from 'lodash';
 import { block } from '../../../../../lib/runner';
+import { SignalTerminatedError } from '../../../../../lib/waitForExitOrSignal';
 
 export async function command(opts: OptionValues) {
   if (!opts.clientPackage && !opts.server) {
@@ -58,6 +59,12 @@ export async function command(opts: OptionValues) {
     const failures = results.filter(
       (result): result is PromiseRejectedResult => result.status === 'rejected',
     );
+    const signalFailure = failures.find(
+      failure => failure.reason instanceof SignalTerminatedError,
+    );
+    if (signalFailure) {
+      throw signalFailure.reason;
+    }
     if (failures.length === 1) {
       throw failures[0].reason;
     } else if (failures.length > 1) {
@@ -80,8 +87,13 @@ export async function command(opts: OptionValues) {
         console.log('Detected changes! Regenerating...');
         abortController.abort();
         abortController = new AbortController();
-        sharedCommand(abortController).catch(err => {
+        sharedCommand(abortController).catch(async err => {
           console.error(chalk.red('Error: ', err));
+          // An interrupted run must stop the watcher, not keep it alive.
+          if (err instanceof SignalTerminatedError) {
+            await watcher.close();
+            process.exit(1);
+          }
         });
       }, 500);
 

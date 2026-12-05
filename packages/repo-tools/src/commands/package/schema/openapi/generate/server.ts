@@ -20,7 +20,6 @@ import chalk from 'chalk';
 import fs from 'fs-extra';
 import { loadYaml } from '../../../../../lib/yaml';
 import { dirname, join, resolve } from 'node:path';
-import { exec } from '../../../../../lib/exec';
 import {
   OLD_SCHEMA_PATH,
   OPENAPI_IGNORE_FILES,
@@ -29,6 +28,8 @@ import {
 } from '../../../../../lib/openapi/constants';
 import { organizeImportsInDirectory } from '../../../../../lib/openapi/organize-imports';
 import { targetPaths } from '@backstage/cli-common';
+import { runOutputWithStderr } from '../../../../../lib/runOutputWithStderr';
+import { SignalTerminatedError } from '../../../../../lib/waitForExitOrSignal';
 import {
   getOpenApiGeneratorKey,
   getPathToCurrentOpenApiSpec,
@@ -75,7 +76,15 @@ export const createOpenApiRouter = async (
   const indexFile = join(schemaDir, '..', 'index.ts');
   await fs.writeFile(indexFile, `//\nexport * from './generated';\n`);
 
-  await exec(`yarn backstage-cli package lint`, ['--fix', tsPath, indexFile]);
+  await runOutputWithStderr([
+    'yarn',
+    'backstage-cli',
+    'package',
+    'lint',
+    '--fix',
+    tsPath,
+    indexFile,
+  ]);
 }
 
 async function generate(
@@ -97,9 +106,9 @@ async function generate(
   });
   const generatorKey = await getOpenApiGeneratorKey(resolvedOpenapiPath);
 
-  await exec(
-    'node',
+  await runOutputWithStderr(
     [
+      'node',
       resolvePackagePath('@openapitools/openapi-generator-cli', 'main.js'),
       'generate',
       '-i',
@@ -115,16 +124,12 @@ async function generate(
       ),
       '--generator-key',
       generatorKey,
-      additionalProperties
-        ? `--additional-properties=${additionalProperties}`
-        : '',
+      ...(additionalProperties
+        ? [`--additional-properties=${additionalProperties}`]
+        : []),
     ],
     {
-      maxBuffer: Number.MAX_VALUE,
       cwd: resolvePackagePath('@backstage/repo-tools'),
-      env: {
-        ...process.env,
-      },
       signal: abortSignal?.signal,
     },
   );
@@ -132,12 +137,16 @@ async function generate(
   // Merge duplicate imports and remove unused ones in generated files
   organizeImportsInDirectory(resolvedOutputDirectory);
 
-  await exec(
-    `yarn backstage-cli package lint --fix ${resolvedOutputDirectory}`,
-    [],
-    {
-      signal: abortSignal?.signal,
-    },
+  await runOutputWithStderr(
+    [
+      'yarn',
+      'backstage-cli',
+      'package',
+      'lint',
+      '--fix',
+      resolvedOutputDirectory,
+    ],
+    { signal: abortSignal?.signal },
   );
 
   fs.removeSync(resolve(resolvedOutputDirectory, '.openapi-generator-ignore'));
@@ -179,6 +188,10 @@ export async function command(
     if (err.name === 'AbortError') {
       console.debug('Server generation aborted.');
       return;
+    }
+    // An interrupted run must stop the command, even in watch mode.
+    if (err instanceof SignalTerminatedError) {
+      throw err;
     }
     if (isWatch) {
       console.log(chalk.red(`Server generation failed:`));

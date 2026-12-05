@@ -15,6 +15,7 @@
  */
 
 import { getPathToCurrentOpenApiSpec } from '../../../../../lib/openapi/helpers';
+import { SignalTerminatedError } from '../../../../../lib/waitForExitOrSignal';
 import { command } from './client';
 
 jest.mock('../../../../../lib/openapi/helpers', () => ({
@@ -69,5 +70,15 @@ describe('generate client command', () => {
     mockGetPathToCurrentOpenApiSpec.mockRejectedValue(abortError);
 
     await expect(command('test-package')).resolves.toBeUndefined();
+  });
+
+  it('rejects when terminated by a signal, even in watch mode', async () => {
+    mockGetPathToCurrentOpenApiSpec.mockRejectedValue(
+      new SignalTerminatedError('SIGTERM'),
+    );
+
+    await expect(
+      command('test-package', undefined, { isWatch: true }),
+    ).rejects.toThrow(SignalTerminatedError);
   });
 });
