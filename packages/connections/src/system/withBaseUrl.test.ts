@@ -18,11 +18,12 @@ import { connectionTypes } from '../definitions/types';
 import type { ConnectionTypeDefinition } from '../api/ConnectionType';
 import { InputError } from '@backstage/errors';
 import { createConnectionType } from './createConnectionType';
+import { getBaseUrlLookupIdentity } from './getBaseUrlLookupIdentity';
 import { getHostLookupIdentity } from './getHostLookupIdentity';
 import { withBaseUrl } from './withBaseUrl';
 
 describe('withBaseUrl', () => {
-  it('combines provider configuration with a required base URL and host identity', () => {
+  it('combines provider configuration with a required base URL and path identity', () => {
     const schema = z.object({ project: z.string().min(1) });
     const options = withBaseUrl(schema);
     const definition = createConnectionType({
@@ -43,10 +44,12 @@ describe('withBaseUrl', () => {
       baseUrl: 'https://example.com:8443/context/',
       project: 'test',
     });
-    expect(options.getLookupIdentity).toBe(getHostLookupIdentity);
+    expect(options.getLookupIdentity(parsed)).toEqual(
+      getBaseUrlLookupIdentity(parsed),
+    );
     expect(definition.getLookupIdentity(parsed)).toEqual({
-      key: 'host',
-      value: 'example.com:8443',
+      key: 'baseUrl',
+      value: 'https://example.com:8443/context/',
     });
     expect(schema.shape).not.toHaveProperty('baseUrl');
     expect(parsed).not.toHaveProperty('host');
@@ -72,6 +75,59 @@ describe('withBaseUrl', () => {
     ]) {
       expect(() => definition.configSchema.parse(input)).toThrow(InputError);
     }
+  });
+
+  it('selects host identity explicitly and normalizes base URL identities independently of returned spelling', () => {
+    const host = withBaseUrl(z.object({}), {
+      identity: ctx => ctx.getHostLookupIdentity(),
+    });
+    expect(
+      host.getLookupIdentity({ baseUrl: 'https://EXAMPLE.COM:443/site' }),
+    ).toEqual(
+      getHostLookupIdentity({ baseUrl: 'https://EXAMPLE.COM:443/site' }),
+    );
+    expect(
+      host.getLookupIdentity({ baseUrl: 'https://EXAMPLE.COM:443/site' }),
+    ).toEqual({
+      key: 'host',
+      value: 'example.com',
+    });
+    for (const baseUrl of [
+      'HTTPS://EXAMPLE.COM:443/site',
+      'https://example.com/site/',
+    ]) {
+      expect(getBaseUrlLookupIdentity({ baseUrl })).toEqual({
+        key: 'baseUrl',
+        value: 'https://example.com/site/',
+      });
+    }
+    const explicit = withBaseUrl(z.object({}), {
+      identity: ctx => ctx.getBaseUrlLookupIdentity(),
+    });
+    expect(
+      explicit.getLookupIdentity({ baseUrl: 'HTTPS://EXAMPLE.COM:443/site' }),
+    ).toEqual({
+      key: 'baseUrl',
+      value: 'https://example.com/site/',
+    });
+    const custom = withBaseUrl(z.object({}), {
+      identity: ctx => ({
+        ...ctx.getBaseUrlLookupIdentity(),
+        value: 'https://identity.example.com/root/',
+      }),
+    });
+    expect(
+      custom.getLookupIdentity({ baseUrl: 'https://example.com/' }),
+    ).toEqual({
+      key: 'baseUrl',
+      value: 'https://identity.example.com/root/',
+    });
+    expect(
+      getBaseUrlLookupIdentity({ baseUrl: 'http://[::1]:8080/a%2Fb' }),
+    ).toEqual({
+      key: 'baseUrl',
+      value: 'http://[::1]:8080/a%2Fb/',
+    });
   });
 
   it('requires a base URL for every URL-based type while keeping AWS account-based', () => {
@@ -102,8 +158,8 @@ describe('withBaseUrl', () => {
         baseUrl: 'https://EXAMPLE.COM:8443/context/',
       });
       expect(definition.getLookupIdentity(parsed)).toEqual({
-        key: 'host',
-        value: 'example.com:8443',
+        key: 'baseUrl',
+        value: 'https://example.com:8443/context/',
       });
       expect(() => definition.configSchema.parse(fields)).toThrow(InputError);
       expect(() =>

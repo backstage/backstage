@@ -27,7 +27,7 @@ import type {
 } from '@backstage/connections';
 import type { ConfiguredConnection } from '@backstage/connections/config';
 import { buildConnectionsFromConfig } from '@backstage/connections/config';
-import { getConnectionType, lookupIdentityFromQuery } from './lookup';
+import { getConnectionType, matchesLookupIdentity } from './lookup';
 import { NotAllowedError, NotFoundError } from '@backstage/errors';
 
 type ConnectionQuery<TType extends ConnectionType> =
@@ -92,10 +92,7 @@ class PluginConnectionsService implements ConnectionsService {
       if (candidateIdentity === undefined) {
         return true;
       }
-      if (
-        candidateIdentity.value !==
-        lookupIdentityFromQuery(candidateIdentity.key, query)
-      ) {
+      if (!matchesLookupIdentity(candidateIdentity, query)) {
         return false;
       }
       identity = candidateIdentity;

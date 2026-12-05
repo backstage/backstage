@@ -23,7 +23,7 @@ It defines:
 - One or more authentication method definitions.
 - Optional authentication selection and whole-connection validation logic.
 
-For example, the `github` type is a multi-instance, host-based type. Its
+For example, the `github` type is a multi-instance, base-URL-based type. Its
 connection fields include `baseUrl`, `apiBaseUrl`, and `rawBaseUrl`. Its
 authentication methods are `none`, `token`, and `app`.
 
@@ -70,8 +70,9 @@ configured instance with a unique identity. A `singleton` type allows one
 entry of that type.
 
 The connection type's [lookup strategy](#lookup-strategies) determines the
-identity field. For URL-based types the identity is the host parsed from
-`baseUrl`, so two GitHub connections are valid as long as their hosts differ. The AWS type is a
+identity. A URL-based type can identify connections by host or by base URL,
+including the installation path. GitHub uses base URL identity, so separate
+installations can share a host when their paths are disjoint. The AWS type is a
 singleton, so identity is not derived from a connection field — individual
 accounts are instead represented as authentication entries within one
 connection.
@@ -112,15 +113,32 @@ a lookup query. It also determines the query shape accepted by
 
 The built-in strategies are:
 
-| Strategy | Query                                  | Selection behavior                                                                              |
-| -------- | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `host`   | `{ url: string }`                      | Parses the URL and selects the connection whose `baseUrl` host matches the URL host.            |
-| `aws`    | `{ accountId?: string; arn?: string }` | Uses the singleton AWS connection and lets the AWS type select an account authentication entry. |
+| Strategy  | Query                                  | Selection behavior                                                                              |
+| --------- | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `baseUrl` | `{ url: string }`                      | Matches the configured origin and complete installation path, including descendants.            |
+| `host`    | `{ url: string }`                      | Parses the URL and selects the connection whose `baseUrl` host matches the URL host.            |
+| `aws`     | `{ accountId?: string; arn?: string }` | Uses the singleton AWS connection and lets the AWS type select an account authentication entry. |
+
+Base URL identity distinguishes installations such as
+`https://service.example.com/e/env-a/` and
+`https://service.example.com/e/env-b/`. A query for `/e/env-a/api/problems`
+selects the first connection; `/e/env-ab/` does not match it. With only `env-a`
+configured, a query for `env-b` returns no connection. Matching includes the
+scheme and port, normalizes host spelling and default ports, and ignores query
+parameters and fragments. Paths are case-sensitive and retain percent encoding.
+
+Connections of the same type must have distinct identities. Base URL roots must
+also be disjoint: configuring both `/` and `/e/env-a/`, or both `/e/env-a/` and
+`/e/env-a/api/`, is rejected rather than selecting credentials by configuration
+order. API overrides are request destinations, not lookup aliases.
+
+The connection type chooses its identity; it is not an adopter configuration
+option. Built-in URL-based types use base URL matching.
 
 ## Lookup queries
 
 A _lookup query_ describes the resource that a plugin wants to access. Its
-shape comes from the connection type's lookup strategy. Host-based types use a
+shape comes from the connection type's lookup strategy. URL-based types use a
 resource URL, while the AWS type accepts an account number or Amazon Resource
 Name (ARN).
 
@@ -174,8 +192,8 @@ a [lookup query](#lookup-queries), and lists the
 service uses those inputs to select one configured connection and one
 authentication entry.
 
-For example, a host lookup uses the URL in the query to find the connection
-with the same host.
+For example, a base URL lookup selects the installation containing the resource
+URL in the query.
 
 **Given this config**
 
@@ -231,10 +249,9 @@ The service produces that result in this order:
    type.
 1. The plugin-scoped service removes connections and authentication entries
    that target other plugins.
-1. The lookup strategy derives a connection identity from the query. A host
-   lookup derives the host from `query.url`.
-1. The service selects the configured connection with the requested type and
-   identity.
+1. The connection type derives each connection's identity from its parsed configuration.
+1. The service selects a connection of the requested type whose identity matches
+   the query. The identity key determines the shared matching rule.
 1. The connection type selects one eligible authentication entry. Most types
    use the first eligible entry. Types such as GitHub and AWS provide more
    specific selection logic.

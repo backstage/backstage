@@ -5,7 +5,7 @@ description: Configure and consume GitHub connections
 ---
 
 The `github` connection type represents a GitHub or GitHub Enterprise host. It
-has [multiton cardinality](../01-concepts.md#cardinality) and uses the `host`
+has [multiton cardinality](../01-concepts.md#cardinality) and uses the `baseUrl`
 [lookup strategy](../01-concepts.md#lookup-strategies).
 
 GitHub provides type-specific
@@ -42,7 +42,7 @@ lookup URL is normalized to lowercase before matching.
 
 | Field        | Type     | Required | Description                                                                 |
 | ------------ | -------- | -------- | --------------------------------------------------------------------------- |
-| `baseUrl`    | `string` | Yes      | HTTP(S) base URL of the instance. Its host is used for lookup.              |
+| `baseUrl`    | `string` | Yes      | HTTP(S) base URL of the instance. Used for base URL lookup.                 |
 | `apiBaseUrl` | `string` | No       | Base URL for the GitHub API. Configure it explicitly for GitHub Enterprise. |
 | `rawBaseUrl` | `string` | No       | Base URL used to retrieve raw repository content.                           |
 
@@ -70,8 +70,7 @@ authentication.
 ## Lookup and selection
 
 The consumer supplies a [lookup query](../01-concepts.md#lookup-queries) containing
-a GitHub URL. The service selects the connection whose `baseUrl` host matches the
-parsed URL host exactly.
+a GitHub URL. The service uses [base URL matching](../01-concepts.md#lookup-strategies) to select the connection.
 
 After [plugin scoping](../01-concepts.md#plugin-scoping), GitHub selects an
 authentication entry in this order:
@@ -105,7 +104,7 @@ if (connection.auth.method === 'app') {
 
 ## Selection examples
 
-The service selects the host connection, applies
+The service selects the connection, applies
 [plugin scoping](../01-concepts.md#plugin-scoping), and then applies GitHub's
 authentication precedence to the remaining entries. The following examples
 are independent configurations. Authentication entry titles are included to

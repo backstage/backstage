@@ -115,7 +115,7 @@ For URL fields, cover omitted optional API roots, explicit different-host or
 internal addresses, encoded context paths and both trailing-slash forms. Resolve
 relative paths directly against parsed or service-returned roots; do not repair
 URLs inside the test. Assert lookup identity, host absence in returned runtime
-and public types, duplicate-host handling and plugin-scoped credentials. Exercise
+and public types, duplicate-identity handling and plugin-scoped credentials. Exercise
 legacy conversion when changed.
 
 Follow repository setup and required checks, including focused tests, formatting

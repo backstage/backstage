@@ -14,20 +14,39 @@
  * limitations under the License.
  */
 import { z } from 'zod/v4';
+import type { ConnectionLookupIdentity } from '../api/ConnectionType';
 import { connectionBaseUrlSchema } from './connectionBaseUrlSchema';
+import { getBaseUrlLookupIdentity } from './getBaseUrlLookupIdentity';
 import { getHostLookupIdentity } from './getHostLookupIdentity';
+
+type LookupIdentityContext = {
+  getBaseUrlLookupIdentity(): ConnectionLookupIdentity;
+  getHostLookupIdentity(): ConnectionLookupIdentity | undefined;
+};
 
 /**
  * Adds a required HTTP(S) base URL to a connection's config schema and derives
- * its host lookup identity from that URL. Spread the result into
+ * its base URL lookup identity from that URL. Spread the result into
  * createConnectionType. Base URLs retain context paths and receive a trailing
- * slash for resolving relative paths.
+ * slash for resolving relative paths. Override identity with a callback using
+ * the context's helpers, which are bound to the parsed connection configuration.
  */
 export function withBaseUrl<TShape extends z.ZodRawShape>(
   schema: z.ZodObject<TShape>,
+  options: {
+    identity?: (
+      ctx: LookupIdentityContext,
+    ) => ConnectionLookupIdentity | undefined;
+  } = {},
 ) {
   return {
     configSchema: schema.extend({ baseUrl: connectionBaseUrlSchema }),
-    getLookupIdentity: getHostLookupIdentity,
+    getLookupIdentity: (config: { baseUrl: string }) =>
+      options.identity
+        ? options.identity({
+            getBaseUrlLookupIdentity: () => getBaseUrlLookupIdentity(config),
+            getHostLookupIdentity: () => getHostLookupIdentity(config),
+          })
+        : getBaseUrlLookupIdentity(config),
   };
 }

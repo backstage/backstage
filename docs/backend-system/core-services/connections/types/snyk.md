@@ -44,11 +44,10 @@ HTTPS over untrusted networks to protect the token. The connection
 preserves paths and encoded characters and adds a trailing slash for appending
 relative routes.
 
-The host and non-default port from `baseUrl` identify the connection. Neither an
-API override nor an organization in the request path adds a lookup identity.
-Connections sharing that host would be duplicates. Use
+Use the regional API root for [lookup](../01-concepts.md#lookup-strategies).
+An organization ID in a request does not change the configured API root. Use
 [plugin scoping](../01-concepts.md#plugin-scoping) when plugins need different
-tokens for organizations on the same regional API.
+tokens for organizations sharing that root.
 
 ## Consuming
 

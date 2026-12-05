@@ -25,7 +25,7 @@ jest.mock('@backstage/connections/config', () => ({
 
 // Configuration parsing is covered in connections; these fixtures exercise
 // URL-based data returned by the service.
-const query = { url: 'https://PUBLIC.EXAMPLE.COM:443/other-path/items' };
+const query = { url: 'https://PUBLIC.EXAMPLE.COM:443/context/items' };
 const fixture = {
   type: 'github' as const,
   title: 'Instance',
@@ -54,7 +54,7 @@ describe('URL identity service lookup', () => {
     jest.mocked(buildConnectionsFromConfig).mockReturnValue([fixture]);
   });
 
-  it('finds the instance by host and returns no identity metadata with or without credentials', async () => {
+  it('finds the instance by base URL and returns no identity metadata with or without credentials', async () => {
     const catalog = service().forPlugin('catalog');
     const connection = await catalog.find({
       type: 'github',
@@ -85,12 +85,15 @@ describe('URL identity service lookup', () => {
     ).rejects.toThrow('Connection not found');
   });
 
-  it('uses parsed instance host canonicalisation and scheme-sensitive ports', async () => {
+  it('uses parsed base URL canonicalisation and scheme-sensitive ports', async () => {
     for (const [baseUrl, queryUrl] of [
-      ['https://[0:0:0:0:0:0:0:1]:08443/site/', 'https://[::1]:8443/items'],
-      ['http://EXAMPLE.COM:80/site/', 'http://example.com/items'],
-      ['http://EXAMPLE.COM:443/site/', 'http://example.com:443/items'],
-      ['https://EXAMPLE.COM:80/site/', 'https://example.com:80/items'],
+      [
+        'https://[0:0:0:0:0:0:0:1]:08443/site/',
+        'https://[::1]:8443/site/items',
+      ],
+      ['http://EXAMPLE.COM:80/site/', 'http://example.com/site/items'],
+      ['http://EXAMPLE.COM:443/site/', 'http://example.com:443/site/items'],
+      ['https://EXAMPLE.COM:80/site/', 'https://example.com:80/site/items'],
     ]) {
       const instance = { ...fixture, baseUrl };
       jest.mocked(buildConnectionsFromConfig).mockReturnValue([instance]);
@@ -129,6 +132,61 @@ describe('URL identity service lookup', () => {
     } finally {
       identity.mockRestore();
     }
+  });
+
+  it('selects same-host paths before auth selection and rejects an unconfigured environment', async () => {
+    const a = { ...fixture, baseUrl: 'https://public.example.com/e/env-a/' };
+    const b = {
+      ...fixture,
+      baseUrl: 'https://public.example.com/e/env-b/',
+      auth: [{ method: 'token', title: 'B', token: 'b-secret' }],
+    };
+    jest.mocked(buildConnectionsFromConfig).mockReturnValue([a, b]);
+    const catalog = service().forPlugin('catalog');
+    for (const [baseUrl, token] of [
+      [a.baseUrl, 'catalog-secret'],
+      [b.baseUrl, 'b-secret'],
+    ]) {
+      expect(
+        await catalog.find({
+          type: 'github',
+          query: { url: `${baseUrl}org/repo` },
+          authMethods: ['token'],
+        }),
+      ).toMatchObject({ baseUrl, auth: { token } });
+      const info = await catalog.find({
+        type: 'github',
+        query: { url: baseUrl },
+      });
+      expect(info).toMatchObject({ baseUrl });
+      expect(info).not.toHaveProperty('auth');
+    }
+    jest.mocked(buildConnectionsFromConfig).mockReturnValue([a]);
+    const single = service().forPlugin('catalog');
+    for (const url of [
+      b.baseUrl,
+      'https://public.example.com/e/env-ab/',
+      fixture.apiBaseUrl,
+    ]) {
+      await expect(
+        single.find({
+          type: 'github',
+          query: { url },
+          authMethods: ['token'],
+        }),
+      ).rejects.toThrow('Connection not found');
+      await expect(
+        single.find({ type: 'github', query: { url } }),
+      ).rejects.toThrow('Connection not found');
+    }
+    jest
+      .mocked(buildConnectionsFromConfig)
+      .mockReturnValue([{ ...b, match: { plugins: ['scaffolder'] } }, a]);
+    await expect(
+      service()
+        .forPlugin('catalog')
+        .find({ type: 'github', query: { url: b.baseUrl } }),
+    ).rejects.toThrow('Connection not found');
   });
 
   it('preserves plugin-scoped auth ordering and connection visibility', async () => {
