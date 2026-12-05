@@ -342,6 +342,7 @@ export default {
             'features/software-catalog/entity-presentation',
             'features/software-catalog/audit-events',
             'features/software-catalog/unprocessed-entities',
+            'features/software-catalog/openapi-asyncapi-refs',
             {
               type: 'category',
               label: 'API',
