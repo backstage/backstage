@@ -23,6 +23,26 @@ import docco from 'react-syntax-highlighter/dist/esm/styles/hljs/docco';
 
 import { CopyTextButton } from '../CopyTextButton';
 
+// Include the highlight.js aliases for the six live-confirmed grammars.
+const REDOS_LANGUAGES = new Set([
+  'bash',
+  'sh',
+  'zsh',
+  'livescript',
+  'ls',
+  'scilab',
+  'sci',
+  'stan',
+  'stanfuncs',
+  'csharp',
+  'cs',
+  'c#',
+  'perl',
+  'pl',
+  'pm',
+]);
+const MAX_HIGHLIGHT_LENGTH = 4096;
+
 /**
  * Properties for {@link CodeSnippet}
  *
@@ -94,29 +114,45 @@ export function CodeSnippet(props: CodeSnippetProps) {
   const theme = useTheme();
   const mode = theme.palette.type === 'dark' ? dark : docco;
   const highlightColor = theme.palette.type === 'dark' ? '#256bf3' : '#e6ffed';
+  const skipHighlighting =
+    text.length > MAX_HIGHLIGHT_LENGTH &&
+    REDOS_LANGUAGES.has(language.toLowerCase());
 
   return (
     <Box position="relative">
-      <LightAsync
-        customStyle={customStyle}
-        language={language}
-        style={mode}
-        showLineNumbers={showLineNumbers}
-        wrapLines
-        wrapLongLines={wrapLongLines}
-        lineNumberStyle={{ color: theme.palette.textVerySubtle }}
-        lineProps={(lineNumber: number) =>
-          highlightedNumbers?.includes(lineNumber)
-            ? {
-                style: {
-                  backgroundColor: highlightColor,
-                },
-              }
-            : {}
-        }
-      >
-        {text}
-      </LightAsync>
+      {skipHighlighting ? (
+        <pre
+          style={{
+            ...mode.hljs,
+            overflowX: 'auto',
+            whiteSpace: wrapLongLines ? 'pre-wrap' : 'pre',
+            ...customStyle,
+          }}
+        >
+          <code>{text}</code>
+        </pre>
+      ) : (
+        <LightAsync
+          customStyle={customStyle}
+          language={language}
+          style={mode}
+          showLineNumbers={showLineNumbers}
+          wrapLines
+          wrapLongLines={wrapLongLines}
+          lineNumberStyle={{ color: theme.palette.textVerySubtle }}
+          lineProps={(lineNumber: number) =>
+            highlightedNumbers?.includes(lineNumber)
+              ? {
+                  style: {
+                    backgroundColor: highlightColor,
+                  },
+                }
+              : {}
+          }
+        >
+          {text}
+        </LightAsync>
+      )}
       {showCopyCodeButton && (
         <Box position="absolute" top={0} right={0}>
           <CopyTextButton text={text} />
