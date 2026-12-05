@@ -126,7 +126,6 @@ const _default: OverridableFrontendPlugin<
         noHeader?: boolean;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#PageBlueprint';
         params: {
           path: '/mui-to-bui';
         };

@@ -113,7 +113,6 @@ const _default: OverridableFrontendPlugin<
         noHeader?: boolean;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#PageBlueprint';
         params: {
           path: '/settings';
           title: 'Settings';
@@ -224,7 +223,6 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'feature-flags';
           title: 'Feature Flags';
@@ -281,7 +279,6 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'general';
           title: 'General';

@@ -69,7 +69,6 @@ const _default: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -175,7 +174,6 @@ const _default: OverridableFrontendPlugin<
         noHeader?: boolean;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#PageBlueprint';
         params: {
           path: '/catalog-unprocessed-entities';
           title: 'Unprocessed Entities';
@@ -232,7 +230,6 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'unprocessed-entities';
           title: 'Unprocessed Entities';

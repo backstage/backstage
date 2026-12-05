@@ -306,9 +306,6 @@ export interface ExtensionBlueprint<
     inputs: T['inputs'];
     params: T['params'];
     literals: {
-      blueprint: T extends { blueprint: infer IBlueprint extends string }
-        ? IBlueprint
-        : undefined;
       params: [TParamsInput] extends [ExtensionBlueprintDefineParams]
         ? undefined
         : PickLiteralParams<TParamsInput>;

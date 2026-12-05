@@ -115,7 +115,6 @@ const _default: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -169,7 +168,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -219,7 +217,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -269,7 +266,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -319,7 +315,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -369,7 +364,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -419,7 +413,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -505,7 +498,6 @@ const _default: OverridableFrontendPlugin<
         filter?: string | FilterPredicate | ((entity: Entity) => boolean);
       };
       literals: {
-        blueprint: undefined;
         params: {
           path: '/apis';
           title: 'APIs';
@@ -595,7 +587,6 @@ const _default: OverridableFrontendPlugin<
         filter?: string | FilterPredicate | ((entity: Entity) => boolean);
       };
       literals: {
-        blueprint: undefined;
         params: {
           path: '/definition';
           title: 'Definition';

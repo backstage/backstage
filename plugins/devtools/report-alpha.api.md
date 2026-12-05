@@ -69,7 +69,6 @@ const _default: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -220,7 +219,6 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'config';
           title: 'Config';
@@ -277,7 +275,6 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'info';
           title: 'Info';
@@ -334,7 +331,6 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'scheduled-tasks';
           title: 'Scheduled Tasks';

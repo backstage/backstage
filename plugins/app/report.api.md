@@ -248,7 +248,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -469,7 +468,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -531,7 +529,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -593,7 +590,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -655,7 +651,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -713,7 +708,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -771,7 +765,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -831,7 +824,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -891,7 +883,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -949,7 +940,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1011,7 +1001,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1073,7 +1062,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1135,7 +1123,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1257,7 +1244,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1317,7 +1303,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1377,7 +1362,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1439,7 +1423,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1497,7 +1480,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1559,7 +1541,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1621,7 +1602,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1683,7 +1663,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1857,7 +1836,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1920,7 +1898,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -1980,7 +1957,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -2103,7 +2079,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -2163,7 +2138,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -2286,7 +2260,6 @@ const appPlugin: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -2340,7 +2313,6 @@ const appPlugin: OverridableFrontendPlugin<
         element: JSX.Element;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'element';
         paramsCallback: undefined;
@@ -2408,7 +2380,6 @@ const appPlugin: OverridableFrontendPlugin<
         unknown
       >;
       literals: {
-        blueprint: undefined;
         params: undefined;
         paramKeys: undefined;
         paramsCallback: unknown;
@@ -2476,7 +2447,6 @@ const appPlugin: OverridableFrontendPlugin<
         unknown
       >;
       literals: {
-        blueprint: undefined;
         params: undefined;
         paramKeys: undefined;
         paramsCallback: unknown;
@@ -2544,7 +2514,6 @@ const appPlugin: OverridableFrontendPlugin<
         unknown
       >;
       literals: {
-        blueprint: undefined;
         params: undefined;
         paramKeys: undefined;
         paramsCallback: unknown;
@@ -2612,7 +2581,6 @@ const appPlugin: OverridableFrontendPlugin<
         unknown
       >;
       literals: {
-        blueprint: undefined;
         params: undefined;
         paramKeys: undefined;
         paramsCallback: unknown;
@@ -2636,7 +2604,6 @@ const appPlugin: OverridableFrontendPlugin<
         loader: () => Promise<ComponentType<SignInPageProps>>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'loader';
         paramsCallback: undefined;
@@ -2656,7 +2623,6 @@ const appPlugin: OverridableFrontendPlugin<
         theme: AppTheme;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'theme';
         paramsCallback: undefined;
@@ -2676,7 +2642,6 @@ const appPlugin: OverridableFrontendPlugin<
         theme: AppTheme;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'theme';
         paramsCallback: undefined;

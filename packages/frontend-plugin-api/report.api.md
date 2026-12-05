@@ -161,7 +161,6 @@ export const ApiBlueprint: ExtensionBlueprint_2<{
   dataRefs: {
     factory: ConfigurableExtensionDataRef_2<ApiFactory, 'core.api.factory', {}>;
   };
-  blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
 }>;
 
 // @public
@@ -1183,11 +1182,6 @@ export interface ExtensionBlueprint<
     inputs: T['inputs'];
     params: T['params'];
     literals: {
-      blueprint: T extends {
-        blueprint: infer IBlueprint extends string;
-      }
-        ? IBlueprint
-        : undefined;
       params: [TParamsInput] extends [ExtensionBlueprintDefineParams]
         ? undefined
         : PickLiteralParams<TParamsInput>;
@@ -1427,7 +1421,6 @@ export type ExtensionDefinitionAttachTo<
 
 // @public
 export type ExtensionDefinitionLiterals = {
-  blueprint?: string;
   params?: object;
   paramKeys?: string;
   paramsCallback?: unknown;
@@ -2031,7 +2024,6 @@ export const PageBlueprint: ExtensionBlueprint_2<{
     title?: string | undefined;
   };
   dataRefs: never;
-  blueprint: '@backstage/frontend-plugin-api#PageBlueprint';
 }>;
 
 // @public
@@ -2361,7 +2353,6 @@ export const SubPageBlueprint: ExtensionBlueprint_2<{
     title?: string | undefined;
   };
   dataRefs: never;
-  blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
 }>;
 
 // @public

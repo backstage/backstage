@@ -337,7 +337,6 @@ const _default: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -398,7 +397,6 @@ const _default: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -458,7 +456,6 @@ const _default: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -499,7 +496,6 @@ const _default: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'loader';
         paramsCallback: undefined;
@@ -549,7 +545,6 @@ const _default: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'loader';
         paramsCallback: undefined;
@@ -569,7 +564,6 @@ const _default: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'loader';
         paramsCallback: undefined;
@@ -589,7 +583,6 @@ const _default: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'loader';
         paramsCallback: undefined;
@@ -609,7 +602,6 @@ const _default: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'loader';
         paramsCallback: undefined;
@@ -727,7 +719,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -777,7 +768,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -827,7 +817,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -877,7 +866,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -927,7 +915,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -977,7 +964,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -1027,7 +1013,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'loader';
         paramsCallback: undefined;
@@ -1077,7 +1062,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {
           type: 'info';
         };
@@ -1129,7 +1113,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {
           type: 'info';
         };
@@ -1298,7 +1281,6 @@ const _default: OverridableFrontendPlugin<
       inputs: {};
       params: EntityContextMenuItemParams;
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'icon' | 'useProps';
         paramsCallback: undefined;
@@ -1332,7 +1314,6 @@ const _default: OverridableFrontendPlugin<
       inputs: {};
       params: EntityContextMenuItemParams;
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'icon' | 'useProps';
         paramsCallback: undefined;
@@ -1366,7 +1347,6 @@ const _default: OverridableFrontendPlugin<
       inputs: {};
       params: EntityContextMenuItemParams;
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'icon' | 'useProps';
         paramsCallback: undefined;
@@ -1414,7 +1394,6 @@ const _default: OverridableFrontendPlugin<
         filter?: FilterPredicate | ((entity: Entity) => boolean);
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'useProps';
         paramsCallback: undefined;
@@ -1819,7 +1798,6 @@ const _default: OverridableFrontendPlugin<
       inputs: {};
       params: SearchResultListItemBlueprintParams;
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'icon' | 'component' | 'predicate';
         paramsCallback: undefined;

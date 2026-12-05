@@ -19,9 +19,7 @@ import { PageBlueprint } from '../blueprints/PageBlueprint';
 import { SubPageBlueprint } from '../blueprints/SubPageBlueprint';
 import { createApiRef } from '../apis';
 import { createRouteRef, RouteRef } from '../routing';
-import { coreExtensionData } from './coreExtensionData';
 import { ExtensionDefinition } from './createExtension';
-import { createExtensionBlueprint } from './createExtensionBlueprint';
 import { createFrontendPlugin } from './createFrontendPlugin';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B
@@ -100,19 +98,6 @@ const lazyApi = ApiBlueprint.make({
       deps: {},
       factory: async () => ({ x: 'lazy' }),
     }),
-});
-
-const CustomPageBlueprint = createExtensionBlueprint({
-  kind: 'page',
-  attachTo: { id: 'app/routes', input: 'routes' },
-  output: [coreExtensionData.routePath],
-  *factory(params: { path: string }) {
-    yield coreExtensionData.routePath(params.path);
-  },
-});
-const customPage = CustomPageBlueprint.make({
-  name: 'custom',
-  params: { path: '/custom' },
 });
 
 const plugin = createFrontendPlugin({
@@ -241,7 +226,6 @@ describe('ExtensionDefinitionLiterals', () => {
       Equal<
         LiteralsOf<typeof page>,
         {
-          blueprint: '@backstage/frontend-plugin-api#PageBlueprint';
           params: { path: '/lazy-demo'; title: 'Lazy Demo' };
           paramKeys: 'path' | 'title' | 'routeRef' | 'loader';
           paramsCallback: undefined;
@@ -271,10 +255,6 @@ describe('ExtensionDefinitionLiterals', () => {
         LiteralsOf<typeof subPage>['attachTo'],
         { id: 'page:lazy-demo'; input: 'pages' }
       >,
-      Equal<
-        LiteralsOf<typeof subPage>['blueprint'],
-        '@backstage/frontend-plugin-api#SubPageBlueprint'
-      >,
       Equal<LiteralsOf<typeof inputSubPage>['attachTo'], unknown>,
       Equal<
         LiteralsOf<typeof api>['paramsCallback'],
@@ -284,11 +264,6 @@ describe('ExtensionDefinitionLiterals', () => {
         LiteralsOf<typeof lazyApi>['paramsCallback'],
         { apiRefId: 'test.lazy'; apiIsPromise: true; deps: {} }
       >,
-      Equal<
-        LiteralsOf<typeof api>['blueprint'],
-        '@backstage/frontend-plugin-api#ApiBlueprint'
-      >,
-      Equal<LiteralsOf<typeof customPage>['blueprint'], undefined>,
       Equal<
         PluginLiteralsOf<typeof plugin>,
         {
@@ -313,9 +288,6 @@ describe('ExtensionDefinitionLiterals', () => {
         never[]
       >,
     ] = [
-      true,
-      true,
-      true,
       true,
       true,
       true,
