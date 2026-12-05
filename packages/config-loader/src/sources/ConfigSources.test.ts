@@ -323,9 +323,8 @@ describe('ConfigSources', () => {
         'package.json': '{}',
         'pnpm-workspace.yaml': 'packages:\n  - apps/**\n',
         'app-config.yaml': '',
-        'apps/backstage/package.json': JSON.stringify({
-          workspaces: ['packages/*'],
-        }),
+        'apps/backstage/package.json': '{}',
+        'apps/backstage/backstage.json': '{}',
         'apps/backstage/app-config.yaml': '',
         'apps/backstage/app-config.local.yaml': '',
         'apps/backstage/packages/backend/package.json': '{}',

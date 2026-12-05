@@ -15,39 +15,9 @@
  */
 
 import { targetPaths } from '@backstage/cli-common';
+import { detectProjectPackageManager } from '@backstage/cli-common/alpha';
 import fs from 'fs-extra';
-import { resolve as resolvePath } from 'node:path';
 import yaml from 'yaml';
-
-/**
- * Returns true if `dir` is a Yarn project, by the same rule as the lookup of
- * the workspace root in `@backstage/cli-common`. The `packageManager` field
- * decides when it names Yarn or pnpm. Without that field,
- * `devEngines.packageManager` decides, where the first of Yarn and pnpm
- * counts. Otherwise a `yarn.lock` without a `pnpm-lock.yaml` does.
- */
-async function isYarnProject(
-  dir: string,
-  pkg: Record<string, any> | undefined,
-): Promise<boolean> {
-  if (!pkg) {
-    return false;
-  }
-  const devEngineNames = [pkg.devEngines?.packageManager]
-    .flat()
-    .map(entry => entry?.name);
-  const declared =
-    typeof pkg.packageManager === 'string'
-      ? pkg.packageManager.split('@')[0]
-      : devEngineNames.find(name => name === 'yarn' || name === 'pnpm');
-  if (declared === 'yarn' || declared === 'pnpm') {
-    return declared === 'yarn';
-  }
-  return (
-    !(await fs.pathExists(resolvePath(dir, 'pnpm-lock.yaml'))) &&
-    (await fs.pathExists(resolvePath(dir, 'yarn.lock')))
-  );
-}
 
 /**
  * Returns true if the current project is a monorepo.
@@ -70,10 +40,12 @@ export async function isMonoRepo(): Promise<boolean> {
   const pnpmWorkspacePath = targetPaths.resolveWorkspaceRoot(
     'pnpm-workspace.yaml',
   );
-  if (
-    (await fs.pathExists(pnpmWorkspacePath)) &&
-    !(await isYarnProject(targetPaths.workspaceRootDir, pkg))
-  ) {
+  // Like the lookup of the workspace root, a Yarn project needs a package.json
+  const isYarnProject =
+    pkg !== undefined &&
+    detectProjectPackageManager(targetPaths.workspaceRootDir, pkg).name ===
+      'yarn';
+  if ((await fs.pathExists(pnpmWorkspacePath)) && !isYarnProject) {
     try {
       const data = yaml.parse(await fs.readFile(pnpmWorkspacePath, 'utf8'));
       if (Array.isArray(data?.packages)) {
