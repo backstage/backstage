@@ -88,7 +88,9 @@ export default {
     ]),
     ...(process.env.GOLDEN_PATH
       ? [
-          sidebarElementWithIndex({ label: 'Golden Paths' }, [
+          sidebarElementWithIndex(
+            { label: 'Golden Paths', differentiator: 'golden-path/' },
+            [
             sidebarElementWithIndex({ label: 'Build Backstage' }, [
               sidebarElementWithIndex({ label: '001 - Create an App' }, [
                 'golden-path/create-app/index',
@@ -113,14 +115,16 @@ export default {
                   'golden-path/plugins/frontend/http-client',
                   'golden-path/plugins/frontend/testing',
                 ]),
-                sidebarElementWithIndex({ label: 'Integrations' }, [
-                  'golden-path/plugins/integrations/catalog',
+                sidebarElementWithIndex(
+                  { label: 'Integrations', differentiator: 'golden-path/' },
+                  ['golden-path/plugins/integrations/catalog',
                   'golden-path/plugins/integrations/permissions',
                   'golden-path/plugins/integrations/search',
                   'golden-path/plugins/integrations/notifications',
                   'golden-path/plugins/integrations/scaffolder',
                   'golden-path/plugins/integrations/actions-mcp',
-                ]),
+                  ],
+                ),
                 'golden-path/plugins/conclusion',
               ]),
               sidebarElementWithIndex({ label: '003 - Deployment' }, [
@@ -145,7 +149,8 @@ export default {
               'golden-path/adoption/plugin-ownership',
               'golden-path/adoption/full-catalog',
             ]),
-          ]),
+            ],
+          ),
         ]
       : []),
     sidebarElementWithIndex(

@@ -116,11 +116,13 @@ created TODOs. TODOs found by the source sync in
 [Git-tracked TODOs](../backend/004-reading-from-source.md) already store the
 Component they were found in as `entity_ref`, so the migration copies that value
 into the new column. Any other existing TODO was created by hand and has no
-Component yet, so it gets your test Component as a default. Replace
-`component:default/petstore` with the entity reference you are using:
+Component yet, so it gets a placeholder reference that matches no real entity.
+Those rows never show up on a Component page, and no ownership-based policy can
+grant access to them through a Component. Assign them to a real Component later
+if you want them to appear:
 
 ```js title="plugins/todo-backend/migrations/<timestamp>_add_for_entity_ref.js"
-const existingTodoEntityRef = 'component:default/petstore';
+const existingTodoEntityRef = 'component:default/legacy-todo-without-entity';
 
 exports.up = async knex => {
   await knex.schema.alterTable('todo', table => {
@@ -155,10 +157,8 @@ so make it set `forEntityRef` to the Component it scanned:
          discovered.push({
            todo: {
              id: crypto.randomUUID(),
-             title: title.trim() || lines[i].trim(),
-             createdBy: author?.trim()
-               ? `user:default/${author.trim()}`
-               : entityRef,
+             title: author?.trim() ? `${text} (comment by ${author.trim()})` : text,
+             createdBy: options.credentials.principal.userEntityRef,
 +            forEntityRef: entityRef,
              createdAt: new Date().toISOString(),
            },
@@ -196,7 +196,7 @@ Update the row type and the mappers in `TodoListService` to carry the new field:
  }
 ```
 
-When the backend creates a TODO, make `entityRef` required. Look up the entity
+When the backend creates a TODO, make `entityRef` required and non-empty. Look up the entity
 in the Catalog and use `stringifyEntityRef` before saving it. This ensures that
 every TODO stores the reference in the same format:
 
@@ -204,7 +204,7 @@ every TODO stores the reference in the same format:
  const todoSchema = z.object({
    title: z.string(),
 -  entityRef: z.string().optional(),
-+  entityRef: z.string(),
++  entityRef: z.string().min(1),
  });
 ```
 
