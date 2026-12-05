@@ -136,6 +136,64 @@ describe('createPackageHasher', () => {
     expect(seenRoots?.sort()).toEqual(['lodash', 'react', 'typescript']);
   });
 
+  it('includes the external dependency roots of local dependencies in the fallback', async () => {
+    const a = node('a', ['b']);
+    a.packageJson = { name: 'a', dependencies: { b: '*', react: '^19.0.0' } };
+    const b = node('b', ['c']);
+    b.packageJson = { name: 'b', dependencies: { c: '*', lodash: '^4.0.0' } };
+    const c = node('c');
+    c.packageJson = { name: 'c', devDependencies: { typescript: '^5.0.0' } };
+    a.allLocalDependencies.set('b', b);
+    b.allLocalDependencies.set('c', c);
+    const chain = new Map([
+      ['a', a],
+      ['b', b],
+      ['c', c],
+    ]);
+    const chainGraph: any = {
+      get: (name: string) => chain.get(name),
+      collectPackageNames: (
+        start: string[],
+        edges: (n: any) => Iterable<string>,
+      ) => {
+        const result = new Set<string>();
+        const queue = [...start];
+        while (queue.length) {
+          const name = queue.shift()!;
+          if (!result.has(name)) {
+            result.add(name);
+            queue.push(...edges(chain.get(name)));
+          }
+        }
+        return result;
+      },
+    };
+    let seenRoots: string[] | undefined;
+    const hashPackage = createPackageHasher({
+      graph: chainGraph,
+      lockfile: {
+        getDependencyTreeHash: () => {
+          throw new Error("Package 'a' not found in lockfile");
+        },
+        getExternalDependencyTreeHash: (roots: string[]) => {
+          seenRoots = roots;
+          return 'external-hash';
+        },
+      } as any,
+      target: {
+        name: 'test',
+        packageCommand: ['package', 'test'],
+        scriptName: 'test',
+      },
+      deps: {
+        listFiles: async () => [],
+        readFile: async () => Buffer.from(''),
+      },
+    });
+    await hashPackage({ pkg: a, scriptArgs: [], scriptEnv: {} } as any, []);
+    expect(seenRoots?.sort()).toEqual(['lodash', 'react', 'typescript']);
+  });
+
   it('rethrows lockfile errors that are not about a missing workspace entry', async () => {
     const localOnly: any = {
       ...graph,

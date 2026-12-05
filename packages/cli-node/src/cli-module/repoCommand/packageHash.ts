@@ -91,19 +91,33 @@ export function createPackageHasher(options: {
       if (!(error as Error).message.includes('not found in lockfile')) {
         throw error;
       }
+      // The local packages that the package depends on, including itself
       const localNames = new Set(
         graph.collectPackageNames([item.pkg.packageJson.name], dep =>
           dep.allLocalDependencies.keys(),
         ),
       );
-      const declared = {
-        ...item.pkg.packageJson.dependencies,
-        ...item.pkg.packageJson.devDependencies,
-        ...item.pkg.packageJson.peerDependencies,
-        ...item.pkg.packageJson.optionalDependencies,
-      };
-      const roots = Object.keys(declared).filter(dep => !localNames.has(dep));
-      return lockfile.getExternalDependencyTreeHash(roots);
+      // The external dependencies of every one of them count, since a
+      // change to what a local dependency resolves to affects this package too
+      const roots = new Set<string>();
+      for (const localName of localNames) {
+        const packageJson =
+          localName === item.pkg.packageJson.name
+            ? item.pkg.packageJson
+            : graph.get(localName)?.packageJson;
+        const declared = {
+          ...packageJson?.dependencies,
+          ...packageJson?.devDependencies,
+          ...packageJson?.peerDependencies,
+          ...packageJson?.optionalDependencies,
+        };
+        for (const dep of Object.keys(declared)) {
+          if (!localNames.has(dep)) {
+            roots.add(dep);
+          }
+        }
+      }
+      return lockfile.getExternalDependencyTreeHash(Array.from(roots));
     }
   };
 

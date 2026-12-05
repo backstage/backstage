@@ -17,7 +17,14 @@
 import fs from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
-import { ExitCodeError, run, SignalError } from '@backstage/cli-common';
+import chokidar from 'chokidar';
+import { EventEmitter } from 'node:events';
+import {
+  ExitCodeError,
+  run,
+  SignalError,
+  targetPaths,
+} from '@backstage/cli-common';
 import { Lockfile, PackageGraph } from '../../monorepo';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
@@ -811,5 +818,105 @@ describe('runRepoCommand', () => {
     expect(output).toContain('a: Failed to write to the success cache');
     expect(output).toContain('b: Failed to write to the success cache');
     expect(output).not.toContain('package(s) failed');
+  });
+
+  describe('--watch', () => {
+    async function waitFor(check: () => void) {
+      const deadline = Date.now() + 3000;
+      for (;;) {
+        try {
+          return check();
+        } catch (error) {
+          if (Date.now() > deadline) {
+            throw error;
+          }
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+      }
+    }
+
+    // The command sets up its listener after some async work
+    function emitReadyWhenListened(watcher: EventEmitter) {
+      watcher.once('newListener', function onListener(event) {
+        if (event === 'ready') {
+          queueMicrotask(() => watcher.emit('ready'));
+        } else {
+          watcher.once('newListener', onListener);
+        }
+      });
+    }
+
+    function startWatch(args: string[] = []) {
+      const watcher: any = new EventEmitter();
+      jest.mocked(chokidar.watch).mockReturnValue(watcher);
+      emitReadyWhenListened(watcher);
+      runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+      // Never resolves in watch mode
+      void runRepoCommand(
+        options,
+        { ...context, args: ['--watch', ...args] },
+        new RunInterrupt(jest.fn()),
+      ).catch(() => {});
+      return watcher;
+    }
+
+    afterEach(() => {
+      jest.mocked(chokidar.watch).mockReset();
+    });
+
+    it('re-runs every package when only a shared file changes', async () => {
+      const watcher = startWatch();
+      await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
+
+      watcher.emit('all', 'change', targetPaths.resolveRoot('package.json'));
+      await waitFor(() => expect(runMock).toHaveBeenCalledTimes(4));
+    });
+
+    it('re-runs after a shared file changes during the initial run', async () => {
+      let finishInitial!: () => void;
+      const gate = new Promise<void>(resolve => {
+        finishInitial = resolve;
+      });
+      const watcher: any = new EventEmitter();
+      jest.mocked(chokidar.watch).mockReturnValue(watcher);
+      emitReadyWhenListened(watcher);
+      runMock.mockImplementation(() => ({ waitForExit: () => gate }));
+      void runRepoCommand(
+        options,
+        { ...context, args: ['--watch'] },
+        new RunInterrupt(jest.fn()),
+      ).catch(() => {});
+      await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
+
+      watcher.emit('all', 'change', targetPaths.resolveRoot('yarn.lock'));
+      runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+      finishInitial();
+      await waitFor(() => expect(runMock).toHaveBeenCalledTimes(4));
+    });
+
+    it('hashes with the refreshed graph on each watch run', async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-watch-'));
+      try {
+        jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+        const graphs: unknown[] = [];
+        jest.mocked(createPackageHasher).mockImplementation((opts: any) => {
+          graphs.push(opts.graph);
+          return async (item: any) =>
+            `${item.pkg.packageJson.name}-${graphs.length}`;
+        });
+        const watcher = startWatch([
+          '--success-cache',
+          '--success-cache-dir',
+          dir,
+        ]);
+        await waitFor(() => expect(graphs).toHaveLength(1));
+
+        watcher.emit('all', 'change', targetPaths.resolveRoot('package.json'));
+        await waitFor(() => expect(graphs).toHaveLength(2));
+        expect(graphs[1]).not.toBe(graphs[0]);
+      } finally {
+        await fs.remove(dir);
+      }
+    });
   });
 });

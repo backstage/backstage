@@ -95,6 +95,9 @@ function createWatchSession(options: {
   // True while a run is in flight, including the initial run
   let running = true;
 
+  // Shared file changes do not add to `pending`, but are work all the same
+  const hasWork = () => pending.size > 0 || runAll;
+
   function scheduleFlush() {
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -113,7 +116,7 @@ function createWatchSession(options: {
     }
     running = true;
     try {
-      while (pending.size > 0) {
+      while (hasWork()) {
         const changedNames = Array.from(pending);
         const all = runAll;
         runAll = false;
@@ -127,7 +130,12 @@ function createWatchSession(options: {
               changedNames,
               includeDependents,
             });
-        const failed = await runPackages(toRun, target, settings, interrupt);
+        // The success cache hashes through the graph, so it needs the
+        // refreshed one to see dependency edges added since the start
+        const runSettings: RunSettings = settings.successCache
+          ? { ...settings, successCache: { ...settings.successCache, graph } }
+          : settings;
+        const failed = await runPackages(toRun, target, runSettings, interrupt);
         if (failed.length > 0) {
           interrupt.markFailed();
           reportFailures(failed);
@@ -135,7 +143,7 @@ function createWatchSession(options: {
       }
     } finally {
       running = false;
-      if (pending.size > 0) {
+      if (hasWork()) {
         scheduleFlush();
       }
     }
@@ -185,7 +193,7 @@ function createWatchSession(options: {
     /** Marks the initial run as finished, flushing anything that was queued */
     initialRunFinished() {
       running = false;
-      if (pending.size > 0) {
+      if (hasWork()) {
         scheduleFlush();
       }
     },
