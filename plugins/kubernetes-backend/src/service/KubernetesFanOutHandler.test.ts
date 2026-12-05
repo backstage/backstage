@@ -426,6 +426,89 @@ describe('KubernetesFanOutHandler', () => {
       });
     });
 
+    it('retrieve objects from each namespace listed in the namespace annotation', async () => {
+      getClustersByEntity.mockResolvedValue({
+        clusters: [{ name: 'test-cluster', url: '', authMetadata: {} }],
+      });
+      fetchObjectsForService.mockImplementation((params: ObjectFetchParams) =>
+        Promise.resolve({
+          errors: [],
+          responses: [
+            {
+              type: 'pods',
+              resources: [
+                {
+                  metadata: {
+                    name: `pod-${params.namespace}`,
+                    namespace: params.namespace,
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      );
+
+      sut = getKubernetesFanOutHandler([]);
+
+      const withAnnotation = (value?: string) => ({
+        ...entity,
+        metadata: {
+          ...entity.metadata,
+          annotations: {
+            ...entity.metadata.annotations,
+            ...(value !== undefined && {
+              'backstage.io/kubernetes-namespace': value,
+            }),
+          },
+        },
+      });
+
+      const result = await sut.getKubernetesObjectsByEntity(
+        { entity: withAnnotation(' ns-a, ns-b ,,ns-a'), auth: {} },
+        { credentials: mockCredentials },
+      );
+
+      expect(fetchObjectsForService).toHaveBeenCalledTimes(2);
+      expect(
+        fetchObjectsForService.mock.calls.map(([p]) => p.namespace),
+      ).toEqual(['ns-a', 'ns-b']);
+      expect(fetchPodMetricsByNamespaces).toHaveBeenCalledWith(
+        expect.anything(),
+        { type: 'anonymous' },
+        new Set(['ns-a', 'ns-b']),
+        expect.anything(),
+      );
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].errors).toEqual([]);
+      expect(result.items[0].resources).toEqual([
+        {
+          type: 'pods',
+          resources: [{ metadata: { name: 'pod-ns-a', namespace: 'ns-a' } }],
+        },
+        {
+          type: 'pods',
+          resources: [{ metadata: { name: 'pod-ns-b', namespace: 'ns-b' } }],
+        },
+      ]);
+
+      fetchObjectsForService.mockClear();
+      await sut.getKubernetesObjectsByEntity(
+        { entity: withAnnotation('ns-a'), auth: {} },
+        { credentials: mockCredentials },
+      );
+      expect(fetchObjectsForService).toHaveBeenCalledTimes(1);
+      expect(fetchObjectsForService.mock.calls[0][0].namespace).toBe('ns-a');
+
+      fetchObjectsForService.mockClear();
+      await sut.getKubernetesObjectsByEntity(
+        { entity: withAnnotation(), auth: {} },
+        { credentials: mockCredentials },
+      );
+      expect(fetchObjectsForService).toHaveBeenCalledTimes(1);
+      expect(fetchObjectsForService.mock.calls[0][0].namespace).toBeUndefined();
+    });
+
     it('retrieve objects for one cluster using customResources per cluster', async () => {
       getClustersByEntity.mockImplementation(() =>
         Promise.resolve({
