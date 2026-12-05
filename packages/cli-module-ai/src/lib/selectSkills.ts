@@ -40,6 +40,12 @@ export interface SkillDecision {
   reason: string;
   /** Only set when the skill is selected. */
   source?: SkillSource;
+  /**
+   * The target agents that the skill is installed into, only set when the
+   * skill is selected. A skill that lists supported agents is installed into
+   * the matching target agents only.
+   */
+  agents?: string[];
 }
 
 export interface SelectSkillsInput {
@@ -113,14 +119,14 @@ export function selectSkills(input: SelectSkillsInput): SkillDecision[] {
       reason,
     });
 
-    const agents = isSkillAiResourceEntity(entity) ? entity.spec.agents : [];
-    if (
-      agents &&
-      agents.length > 0 &&
-      !agents.some(agent => input.agents.includes(agent))
-    ) {
+    const supported = isSkillAiResourceEntity(entity) ? entity.spec.agents : [];
+    const targetAgents =
+      supported && supported.length > 0
+        ? input.agents.filter(agent => supported.includes(agent))
+        : input.agents;
+    if (targetAgents.length === 0) {
       return skipped(
-        `supports agents [${agents.join(', ')}], not [${input.agents.join(
+        `supports agents [${supported?.join(', ')}], not [${input.agents.join(
           ', ',
         )}]`,
       );
@@ -141,6 +147,7 @@ export function selectSkills(input: SelectSkillsInput): SkillDecision[] {
       via,
       reason: selectedReason,
       source: parsed.source,
+      agents: targetAgents,
     };
   };
 

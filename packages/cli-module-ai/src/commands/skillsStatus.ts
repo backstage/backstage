@@ -75,7 +75,6 @@ export default async ({ args, info }: CliCommandContext) => {
 
   const cwd = (await getRepoRoot()) ?? process.cwd();
   const lock = readSkillsLock(cwd);
-  const isPresent = skillPresence(cwd, agents);
   const lines = [
     `${style.heading('Skill status')}${style.muted(
       `${
@@ -86,7 +85,12 @@ export default async ({ args, info }: CliCommandContext) => {
   let missing = 0;
   const width = Math.max(0, ...invocations.map(i => shortName(i.ref).length));
   for (const invocation of invocations) {
-    const installed = isSkillInstalled(lock, invocation.source, isPresent, cwd);
+    const installed = isSkillInstalled(
+      lock,
+      invocation.source,
+      skillPresence(cwd, invocation.agents),
+      cwd,
+    );
     if (!installed) missing++;
     lines.push(
       `  ${installed ? symbols.ok : symbols.fail} ${style.ref(

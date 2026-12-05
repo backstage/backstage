@@ -49,11 +49,20 @@ export function planSkillsInvocations(
   for (const decision of ordered) {
     if (decision.status !== 'selected' || !decision.source) continue;
     const { installUrl, ghHost } = decision.source;
-    if (bySource.has(installUrl)) continue;
+    const agents = decision.agents ?? options.agents;
+    const existing = bySource.get(installUrl);
+    if (existing) {
+      // A shared source is installed once, into every agent that any of its
+      // skills targets.
+      existing.agents = options.agents.filter(
+        agent => existing.agents.includes(agent) || agents.includes(agent),
+      );
+      continue;
+    }
     bySource.set(installUrl, {
       ref: decision.ref,
       source: installUrl,
-      agents: options.agents,
+      agents,
       global: options.global,
       env: ghHost ? { GH_HOST: ghHost } : {},
     });
