@@ -87,7 +87,6 @@ const _default: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -207,7 +206,6 @@ const _default: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -393,7 +391,6 @@ const _default: OverridableFrontendPlugin<
         filter?: FilterPredicate | ((entity: Entity) => boolean);
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'useProps';
         paramsCallback: undefined;
@@ -613,7 +610,6 @@ const _default: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
       };
       literals: {
-        blueprint: undefined;
         params: undefined;
         paramKeys: undefined;
         paramsCallback: unknown;
@@ -639,7 +635,6 @@ const _default: OverridableFrontendPlugin<
       inputs: {};
       params: SearchFilterResultTypeBlueprintParams;
       literals: {
-        blueprint: undefined;
         params: {
           value: 'techdocs';
           name: 'Documentation';

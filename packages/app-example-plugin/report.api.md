@@ -110,7 +110,6 @@ const examplePlugin: OverridableFrontendPlugin<
         noHeader?: boolean;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#PageBlueprint';
         params: {
           path: '/example';
         };

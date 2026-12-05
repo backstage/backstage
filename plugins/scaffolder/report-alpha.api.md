@@ -111,7 +111,6 @@ const _default: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -284,7 +283,6 @@ const _default: OverridableFrontendPlugin<
         filter?: FilterPredicate | ((entity: Entity) => boolean);
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'filter' | 'useProps';
         paramsCallback: undefined;
@@ -425,7 +423,6 @@ const _default: OverridableFrontendPlugin<
         field: () => Promise<FormField>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'field';
         paramsCallback: undefined;
@@ -449,7 +446,6 @@ const _default: OverridableFrontendPlugin<
         field: () => Promise<FormField>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'field';
         paramsCallback: undefined;
@@ -473,7 +469,6 @@ const _default: OverridableFrontendPlugin<
         field: () => Promise<FormField>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'field';
         paramsCallback: undefined;
@@ -497,7 +492,6 @@ const _default: OverridableFrontendPlugin<
         field: () => Promise<FormField>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'field';
         paramsCallback: undefined;
@@ -521,7 +515,6 @@ const _default: OverridableFrontendPlugin<
         field: () => Promise<FormField>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'field';
         paramsCallback: undefined;
@@ -545,7 +538,6 @@ const _default: OverridableFrontendPlugin<
         field: () => Promise<FormField>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'field';
         paramsCallback: undefined;
@@ -569,7 +561,6 @@ const _default: OverridableFrontendPlugin<
         field: () => Promise<FormField>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'field';
         paramsCallback: undefined;
@@ -593,7 +584,6 @@ const _default: OverridableFrontendPlugin<
         field: () => Promise<FormField>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'field';
         paramsCallback: undefined;
@@ -617,7 +607,6 @@ const _default: OverridableFrontendPlugin<
         field: () => Promise<FormField>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'field';
         paramsCallback: undefined;
@@ -641,7 +630,6 @@ const _default: OverridableFrontendPlugin<
         field: () => Promise<FormField>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'field';
         paramsCallback: undefined;
@@ -695,7 +683,6 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'actions';
           title: 'Actions';
@@ -752,7 +739,6 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'edit';
           title: 'Template Editor';
@@ -946,7 +932,6 @@ const _default: OverridableFrontendPlugin<
         routeRef?: RouteRef_2;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'templating-extensions';
           title: 'Templating Extensions';

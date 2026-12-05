@@ -72,7 +72,6 @@ const _default: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -100,7 +99,6 @@ const _default: OverridableFrontendPlugin<
         element: JSX.Element;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'element';
         paramsCallback: undefined;
@@ -118,7 +116,6 @@ const _default: OverridableFrontendPlugin<
       inputs: {};
       params: HomePageWidgetBlueprintParams;
       literals: {
-        blueprint: undefined;
         params: {
           name: 'HomePageMostVisited';
           title: 'Most Visited';
@@ -140,7 +137,6 @@ const _default: OverridableFrontendPlugin<
       inputs: {};
       params: HomePageWidgetBlueprintParams;
       literals: {
-        blueprint: undefined;
         params: {
           name: 'HomePageRandomJoke';
           title: 'Random Joke';
@@ -168,7 +164,6 @@ const _default: OverridableFrontendPlugin<
       inputs: {};
       params: HomePageWidgetBlueprintParams;
       literals: {
-        blueprint: undefined;
         params: {
           name: 'HomePageRecentlyVisited';
           title: 'Recently Visited';
@@ -190,7 +185,6 @@ const _default: OverridableFrontendPlugin<
       inputs: {};
       params: HomePageWidgetBlueprintParams;
       literals: {
-        blueprint: undefined;
         params: {
           name: 'HomePageStarredEntities';
           title: 'Your Starred Entities';

@@ -109,7 +109,6 @@ const visualizerPlugin: OverridableFrontendPlugin<
         noHeader?: boolean;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#PageBlueprint';
         params: {
           path: '/visualizer';
           title: 'Visualizer';
@@ -132,7 +131,6 @@ const visualizerPlugin: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
       };
       literals: {
-        blueprint: undefined;
         params: {};
         paramKeys: 'loader';
         paramsCallback: undefined;
@@ -186,7 +184,6 @@ const visualizerPlugin: OverridableFrontendPlugin<
         routeRef?: RouteRef;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'details';
           title: 'Detailed';
@@ -243,7 +240,6 @@ const visualizerPlugin: OverridableFrontendPlugin<
         routeRef?: RouteRef;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'text';
           title: 'Text';
@@ -300,7 +296,6 @@ const visualizerPlugin: OverridableFrontendPlugin<
         routeRef?: RouteRef;
       };
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#SubPageBlueprint';
         params: {
           path: 'tree';
           title: 'Tree';

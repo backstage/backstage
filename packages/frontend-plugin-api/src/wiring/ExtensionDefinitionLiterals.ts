@@ -35,11 +35,6 @@ import { ExtensionBlueprintParams } from './createExtensionBlueprint';
  */
 export type ExtensionDefinitionLiterals = {
   /**
-   * The identity of the blueprint that the extension was made with, if the
-   * blueprint declares one.
-   */
-  blueprint?: string;
-  /**
    * The params that were passed as string, number or boolean literals. A
    * param that is a route ref created with an ID is recorded as an object
    * with the ID.

@@ -61,7 +61,6 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
       literals: {
-        blueprint: undefined;
         params: {
           type: 'info';
         };

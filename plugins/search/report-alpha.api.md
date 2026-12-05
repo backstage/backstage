@@ -75,7 +75,6 @@ const _default: OverridableFrontendPlugin<
         }
       >;
       literals: {
-        blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
         params: undefined;
         paramKeys: undefined;
         paramsCallback: {
@@ -100,7 +99,6 @@ const _default: OverridableFrontendPlugin<
       inputs: {};
       params: HomePageWidgetBlueprintParams;
       literals: {
-        blueprint: undefined;
         params: {
           name: 'HomePageSearchBar';
           title: 'Search';
@@ -316,7 +314,6 @@ export const searchApi: OverridableExtensionDefinition<{
     }
   >;
   literals: {
-    blueprint: '@backstage/frontend-plugin-api#ApiBlueprint';
     params: undefined;
     paramKeys: undefined;
     paramsCallback: {
