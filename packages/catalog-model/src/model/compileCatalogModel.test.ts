@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import Ajv from 'ajv';
+import { compileSchema } from '../validation/compileSchema';
 import { createCatalogModelLayer } from './createCatalogModelLayer';
 import { compileCatalogModel } from './compileCatalogModel';
 import { defaultCatalogEntityModel } from './defaultCatalogEntityModel';
@@ -60,9 +60,8 @@ function compileAndValidate(entity: unknown): boolean {
   if (!kind) {
     throw new Error('Kind not found');
   }
-  const ajv = new Ajv({ allowUnionTypes: true, allErrors: true });
-  const validate = ajv.compile(kind.jsonSchema);
-  return validate(entity) as boolean;
+  const validate = compileSchema(kind.jsonSchema, { disableCache: true });
+  return validate(entity) === undefined;
 }
 
 describe('compileCatalogModel', () => {
