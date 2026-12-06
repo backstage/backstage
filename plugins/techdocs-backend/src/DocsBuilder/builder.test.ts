@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { createMockDirectory } from '@backstage/backend-test-utils';
 import { Entity } from '@backstage/catalog-model';
 import { ConfigReader } from '@backstage/config';
 import { ScmIntegrations } from '@backstage/integration';
@@ -25,8 +26,6 @@ import {
 import fs from 'fs-extra';
 import * as winston from 'winston';
 import { DocsBuilder } from './builder';
-
-const preparedDir = '/prepared/dir';
 
 const entity: Entity = {
   apiVersion: 'backstage.io/v1alpha1',
@@ -66,6 +65,7 @@ function createBuilder(preparer: PreparerBase) {
 }
 
 describe('DocsBuilder', () => {
+  const preparedDir = createMockDirectory().path;
   const remove = jest.spyOn(fs, 'remove');
 
   afterEach(() => remove.mockClear());
