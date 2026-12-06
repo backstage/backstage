@@ -237,6 +237,7 @@ export default {
           [
             'notifications/index',
             'notifications/processors',
+            'notifications/signals',
             'notifications/usage',
           ],
         ),
