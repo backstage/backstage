@@ -15,6 +15,7 @@
  */
 
 import { once } from 'node:events';
+import { rmSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -63,6 +64,12 @@ async function run() {
     try {
       await Promise.race([pg.start(), disconnected]);
       if (!process.connected) {
+        if (!pg.process) {
+          // start() can still spawn. Finish cleanup and exit this dedicated
+          // helper without yielding to any pending startup callbacks.
+          rmSync(databaseDir, { recursive: true, force: true });
+          process.exit(0);
+        }
         return;
       }
     } catch (cause) {

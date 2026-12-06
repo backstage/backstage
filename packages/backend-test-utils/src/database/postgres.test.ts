@@ -42,10 +42,30 @@ describeNonRoot('embedded Postgres helper', () => {
     'lib/embeddedPostgres.mjs',
   );
 
-  it.each(['initializing', 'starting', 'ready', 'exited'])(
+  it.each(['initializing', 'before spawn', 'starting', 'ready', 'exited'])(
     'cleans up on IPC disconnect while %s',
     async phase => {
       temp.setContent({
+        'before spawn.mjs': `
+          import { once } from 'node:events';
+          import { spawn } from 'node:child_process';
+          import { writeFileSync } from 'node:fs';
+          export default class {
+            async initialise() {}
+            async start() {
+              const disconnected = once(process, 'disconnect');
+              process.send({ 'before spawn': true });
+              await disconnected;
+              // Resume after the helper observes disconnect, before async rm completes.
+              await Promise.resolve();
+              this.process = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { stdio: 'ignore' });
+              writeFileSync(${JSON.stringify(
+                temp.resolve('spawned'),
+              )}, String(this.process.pid));
+              await new Promise(() => {});
+            }
+          }
+        `,
         'starting.mjs': `
           import { writeFile } from 'node:fs/promises';
           import EmbeddedPostgres from ${JSON.stringify(
@@ -93,9 +113,9 @@ describeNonRoot('embedded Postgres helper', () => {
         const message = once(child, 'message');
         child.send({
           packagePath:
-            phase === 'initializing' || phase === 'starting'
-              ? temp.resolve(`${phase}.mjs`)
-              : require.resolve('embedded-postgres'),
+            phase === 'ready' || phase === 'exited'
+              ? require.resolve('embedded-postgres')
+              : temp.resolve(`${phase}.mjs`),
           connection: {
             host: '127.0.0.1',
             port,
@@ -134,6 +154,7 @@ describeNonRoot('embedded Postgres helper', () => {
       }
       expect(child.exitCode).toBe(0);
       expect((await readdir(temp.path)).sort()).toEqual([
+        'before spawn.mjs',
         'initializing.mjs',
         'starting.mjs',
         ...(phase === 'starting' ? ['stopped'] : []),
