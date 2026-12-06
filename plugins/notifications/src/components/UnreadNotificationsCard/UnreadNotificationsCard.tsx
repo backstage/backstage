@@ -14,9 +14,14 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import throttle from 'lodash/throttle';
-import { RiCheckDoubleLine, RiRssFill } from '@remixicon/react';
+import {
+  RiArrowDownSLine,
+  RiArrowUpSLine,
+  RiCheckDoubleLine,
+  RiRssFill,
+} from '@remixicon/react';
 import { Notification } from '@backstage/plugin-notifications-common';
 import {
   ErrorPanel,
@@ -25,7 +30,7 @@ import {
   LinkButton,
   Progress,
 } from '@backstage/core-components';
-import { Text } from '@backstage/ui';
+import { Button, Text } from '@backstage/ui';
 import { useApi } from '@backstage/core-plugin-api';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 
@@ -175,8 +180,14 @@ export const UnreadNotificationsCard = ({
   const resolvedMaxMessages = resolveMaxMessages({ maxMessages, initialCount });
   const resolvedCharLimit = resolveCharLimit({ charLimit, maxChars });
   const [refresh, setRefresh] = useState(false);
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const sortDescriptionId = useId();
   const { lastSignal, pollTick } = useNotificationsRefresh();
   const notificationsApi = useApi(notificationsApiRef);
+  const sortDescription =
+    sortOrder === 'desc'
+      ? t('unreadCard.sortNewest')
+      : t('unreadCard.sortOldest');
 
   const { error, value, retry, loading } = useNotificationsApi(
     api =>
@@ -184,10 +195,14 @@ export const UnreadNotificationsCard = ({
         limit: resolvedMaxMessages,
         read: false,
         sort: 'created',
-        sortOrder: 'desc',
+        sortOrder,
       }),
-    [resolvedMaxMessages],
+    [resolvedMaxMessages, sortOrder],
   );
+
+  const onToggleSortOrder = useCallback(() => {
+    setSortOrder(current => (current === 'desc' ? 'asc' : 'desc'));
+  }, []);
 
   const throttledSetRefresh = useMemo(
     () => throttle(() => setRefresh(true), ThrottleDelayMs),
@@ -281,11 +296,14 @@ export const UnreadNotificationsCard = ({
         </LinkButton>
       }
       variant="gridItem"
+      divider={false}
+      cardClassName={styles.cardContent}
     >
       <div className={styles.content}>
         {loading && <Progress />}
         {error && <ErrorPanel error={error} />}
-        {!loading && !error && (
+        {/* Keep prior results mounted while refetching so sort focus is preserved. */}
+        {!error && value && (
           <>
             {notifications.length === 0 ? (
               <div className={styles.emptyState}>
@@ -300,11 +318,30 @@ export const UnreadNotificationsCard = ({
             ) : (
               <>
                 <div className={styles.columnHeader}>
-                  <Text variant="body-x-small" color="secondary">
+                  <span
+                    id={sortDescriptionId}
+                    className={styles.visuallyHidden}
+                  >
+                    {sortDescription}
+                  </span>
+                  <Button
+                    variant="tertiary"
+                    size="small"
+                    className={styles.columnSortButton}
+                    onPress={onToggleSortOrder}
+                    aria-describedby={sortDescriptionId}
+                    iconEnd={
+                      sortOrder === 'desc' ? (
+                        <RiArrowDownSLine size={16} aria-hidden />
+                      ) : (
+                        <RiArrowUpSLine size={16} aria-hidden />
+                      )
+                    }
+                  >
                     {t('unreadCard.columnNotification')}
-                  </Text>
+                  </Button>
                   <Text
-                    variant="body-x-small"
+                    variant="body-medium"
                     color="secondary"
                     className={styles.columnHeaderActions}
                   >

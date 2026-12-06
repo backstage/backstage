@@ -15,7 +15,7 @@
  */
 
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { Notification } from '@backstage/plugin-notifications-common';
 import { NotificationsApi, notificationsApiRef } from '../../api';
 import { UnreadNotificationsCard } from './UnreadNotificationsCard';
@@ -167,6 +167,44 @@ describe('UnreadNotificationsCard', () => {
       read: false,
       sort: 'created',
       sortOrder: 'desc',
+    });
+  });
+
+  it('toggles created sort order from the Notification column header', async () => {
+    await renderInTestApp(
+      <TestApiProvider apis={[[notificationsApiRef, notificationsApi]]}>
+        <UnreadNotificationsCard />
+      </TestApiProvider>,
+    );
+
+    await screen.findByText('Important notification');
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Notification',
+        description: 'Sorted by newest first',
+      }),
+    ).toBeInTheDocument();
+
+    const sortButton = screen.getByRole('button', { name: 'Notification' });
+    fireEvent.click(sortButton);
+
+    // Prior results stay mounted during refetch (Progress can sit above them).
+    expect(screen.getByTestId('progress')).toBeInTheDocument();
+    expect(sortButton).toBeInTheDocument();
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Notification',
+        description: 'Sorted by oldest first',
+      }),
+    ).toBeInTheDocument();
+
+    expect(notificationsApi.getNotifications).toHaveBeenCalledWith({
+      limit: 5,
+      read: false,
+      sort: 'created',
+      sortOrder: 'asc',
     });
   });
 });
