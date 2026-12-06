@@ -98,7 +98,6 @@ export class TestDatabases {
     const ids = options?.ids ?? TestDatabases.defaultIds;
     const disableDocker = options?.disableDocker ?? isDockerDisabledForTests();
 
-    const canUseEmbedded = process.getuid?.() !== 0;
     const supported = new Map<TestDatabaseId, TestDatabaseProperties>();
     for (const id of ids ?? (Object.keys(allDatabases) as TestDatabaseId[])) {
       const properties = allDatabases[id];
@@ -112,7 +111,7 @@ export class TestDatabases {
         continue;
       }
 
-      if (properties.driver === 'pg' && canUseEmbedded) {
+      if (properties.driver === 'pg') {
         const major = id.slice('POSTGRES_'.length);
         const embeddedPackagePath = resolveEmbeddedPostgres(
           major,
