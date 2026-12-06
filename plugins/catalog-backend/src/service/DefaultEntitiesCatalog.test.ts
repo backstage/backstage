@@ -40,7 +40,7 @@ import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { EntitiesRequest } from '../catalog/types';
 import { buildEntitySearch } from '../database/operations/stitcher/buildEntitySearch';
 import { entitiesResponseToObjects } from './response';
-import { INDIRECT_IN_MIN_VALUES } from './request/longInLists';
+import { INDIRECT_IN_MIN_VALUES } from './query/rules/longInLists';
 
 jest.setTimeout(60_000);
 

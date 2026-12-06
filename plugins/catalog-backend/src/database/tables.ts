@@ -202,3 +202,18 @@ export type DbSearchRow = {
   original_value: string | null;
   value: string | null;
 };
+
+/**
+ * A row of the `search_documents` table, PostgreSQL only. See the migration
+ * that creates it for the meaning of each column.
+ */
+export type DbSearchDocumentRow = {
+  entity_id: string;
+  doc: string | Record<string, string[]>;
+  doc_version: number;
+  hash: string;
+  kind: string;
+  spec_type: string;
+  namespace: string;
+  name: string;
+};

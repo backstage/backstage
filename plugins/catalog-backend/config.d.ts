@@ -178,6 +178,22 @@ export interface Config {
     };
 
     /**
+     * Experimental settings, which may change or be removed without notice.
+     */
+    experimental?: {
+      /**
+       * Answer entity queries from the `search_documents` table, which holds the
+       * search index of each entity as one document with a GIN index, instead
+       * of from the search table. PostgreSQL only; other databases ignore it.
+       *
+       * When enabled, a background task first writes a document for every
+       * entity that does not have a current one, and queries keep using the
+       * search table until it is done. The default is false.
+       */
+      documentQueries?: boolean;
+    };
+
+    /**
      * The strategy to use when there is a conflict with a location being registered.
      *
      * The default value is "reject".
