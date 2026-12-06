@@ -190,6 +190,13 @@ describe('compileSchema', () => {
         expect.objectContaining({ instancePath: '/b', keyword: 'type' }),
       ]),
     );
+    // undefined required properties are missing, as they are once stored
+    expect(
+      compileSchema(
+        { type: 'object', required: ['x'] },
+        { disableCache: true },
+      )({ x: undefined }),
+    ).toEqual([expect.objectContaining({ keyword: 'required' })]);
     // an own __proto__ key is still seen as an additional property, also when
     // the data is copied
     expect(validate(JSON.parse('{"__proto__":{"x":1}}'))).toEqual([

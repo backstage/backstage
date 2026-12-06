@@ -96,6 +96,28 @@ function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value));
 }
 
+// Whether the data holds `undefined` values. The engine treats a property
+// that is `undefined` as present, while ajv treats it as absent, like it is
+// once stored as JSON.
+function hasUndefined(value: unknown, depth: number = 0): boolean {
+  if (value === undefined) {
+    return true;
+  }
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  if (depth > 100) {
+    // Such as for circular references, which copying reports as an error
+    return true;
+  }
+  for (const item of Object.values(value)) {
+    if (hasUndefined(item, depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Throws if the schema declares a `$schema` other than draft-07, which is the
  * only dialect supported by the schema engines.
@@ -257,15 +279,11 @@ export function compileJsonSchema(options: {
   return data => {
     let result;
     try {
-      try {
-        result = validator.validate(data);
-      } catch {
-        // The engine refuses values that aren't JSON, such as undefined.
-        // Validate the data as it would be stored instead.
-        result = validator.validate(cloneJson(data));
-      }
+      // Validate the data as it would be stored, when that differs
+      result = validator.validate(hasUndefined(data) ? cloneJson(data) : data);
     } catch (error) {
-      // Such as for circular references, which can't be stored at all
+      // Such as for circular references, or values that the engine doesn't
+      // support, such as functions
       return [
         {
           instancePath: '',
@@ -296,6 +314,8 @@ export function validateAgainstMetaSchema(
     }
     metaSchemaValidator = new Validator(metaSchema as Schema, '7', false);
   }
-  const result = metaSchemaValidator.validate(schema);
+  // Schemas written in code may hold undefined values, which are not part of
+  // the schema
+  const result = metaSchemaValidator.validate(cloneJson(schema));
   return result.valid ? undefined : convertErrors(result.errors)[0];
 }
