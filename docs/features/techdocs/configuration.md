@@ -112,24 +112,24 @@ techdocs:
 
 Backstage connects to the cluster using its in-cluster service account, or the kubeconfig referenced by the `KUBECONFIG` environment variable or `~/.kube/config`.
 
-| Option                    | Description                                                                                                                                                      |
-| :------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `volumeClaimName`         | (Required) Name of the PersistentVolumeClaim shared by Backstage and the build Jobs.                                                                             |
-| `workRoot`                | (Required) Path where the PersistentVolumeClaim is mounted in the Backstage container. It must contain `backend.workingDirectory`, and is usually the same path. |
-| `namespace`               | Namespace the build Jobs run in. It must be the namespace of the PersistentVolumeClaim. Defaults to the namespace of the current kubeconfig context.             |
-| `nodeName`                | Name of the node Backstage runs on. Usually set from the pod's `spec.nodeName` through the Kubernetes downward API.                                              |
-| `nodeAffinity`            | How strongly build Jobs are scheduled onto `nodeName`: `'preferred'`, `'required'` or `'none'`. Defaults to `'preferred'`, and has no effect without `nodeName`. |
-| `imagePullSecrets`        | Names of Secrets used to pull `techdocs.generator.dockerImage` from a private registry.                                                                          |
-| `activeDeadlineSeconds`   | Maximum duration of a build before it is stopped. Defaults to `600`.                                                                                             |
-| `ttlSecondsAfterFinished` | How long finished build Jobs are kept before Kubernetes deletes them. Defaults to `300`.                                                                         |
-| `cleanupIntervalSeconds`  | Minimum time between checks for build directories left on the shared volume by interrupted builds. Defaults to `600`.                                            |
-| `resources`               | Resource `requests` and `limits` for the build container.                                                                                                        |
+| Option                    | Description                                                                                                                                                                               |
+| :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `volumeClaimName`         | (Required) Name of the PersistentVolumeClaim shared by Backstage and the build Jobs.                                                                                                      |
+| `workRoot`                | (Required) Path where the PersistentVolumeClaim is mounted in the Backstage container. `backend.workingDirectory` must be a directory directly under it, one for each Backstage instance. |
+| `namespace`               | Namespace the build Jobs run in. It must be the namespace of the PersistentVolumeClaim. Defaults to the namespace of the current kubeconfig context.                                      |
+| `nodeName`                | Name of the node Backstage runs on. Usually set from the pod's `spec.nodeName` through the Kubernetes downward API.                                                                       |
+| `nodeAffinity`            | How strongly build Jobs are scheduled onto `nodeName`: `'preferred'`, `'required'` or `'none'`. Defaults to `'preferred'`, and has no effect without `nodeName`.                          |
+| `imagePullSecrets`        | Names of Secrets used to pull `techdocs.generator.dockerImage` from a private registry.                                                                                                   |
+| `activeDeadlineSeconds`   | Maximum duration of a build before it is stopped. Defaults to `600`.                                                                                                                      |
+| `ttlSecondsAfterFinished` | How long finished build Jobs are kept before Kubernetes deletes them. Defaults to `300`.                                                                                                  |
+| `cleanupIntervalSeconds`  | Minimum time between checks for directories left on the shared volume by Backstage instances that have stopped. Defaults to `600`.                                                        |
+| `resources`               | Resource `requests` and `limits` for the build container.                                                                                                                                 |
 
 **Example:**
 
 ```yaml
 backend:
-  workingDirectory: /var/backstage/work
+  workingDirectory: /var/backstage/work/${POD_NAME}
 techdocs:
   generator:
     runIn: 'kubernetes'

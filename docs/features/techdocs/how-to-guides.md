@@ -721,12 +721,31 @@ To run TechDocs builds as Kubernetes Jobs:
 
    The Backstage process must be able to create directories on the volume. Block storage volumes start out owned by `root`, so set the Backstage pod's `securityContext.fsGroup` to the group of the Backstage user. NFS servers ignore `fsGroup`, so the export itself must be writable by that user, which `root_squash` exports often aren't.
 
-2. Mount the PersistentVolumeClaim in the Backstage container, and set `backend.workingDirectory` to the mount path. Expose the node name to Backstage so build Jobs can be scheduled next to it:
+2. Mount the PersistentVolumeClaim in the Backstage container. Each Backstage instance needs its own directory on the volume, so expose the pod name to Backstage, and create the directory with an init container that runs as the Backstage user. Other plugins check that `backend.workingDirectory` exists when Backstage starts, so Backstage can't create it itself. Also expose the node name, so build Jobs can be scheduled next to Backstage:
 
    ```yaml
+   initContainers:
+     - name: create-working-directory
+       image: busybox
+       command: ['sh', '-c', 'mkdir -p /var/backstage/work/$POD_NAME']
+       env:
+         - name: POD_NAME
+           valueFrom:
+             fieldRef:
+               fieldPath: metadata.name
+       securityContext:
+         runAsUser: 1000
+         runAsGroup: 1000
+       volumeMounts:
+         - name: techdocs-work
+           mountPath: /var/backstage/work
    containers:
      - name: backstage
        env:
+         - name: POD_NAME
+           valueFrom:
+             fieldRef:
+               fieldPath: metadata.name
          - name: NODE_NAME
            valueFrom:
              fieldRef:
@@ -767,7 +786,7 @@ To run TechDocs builds as Kubernetes Jobs:
 
    ```yaml
    backend:
-     workingDirectory: /var/backstage/work
+     workingDirectory: /var/backstage/work/${POD_NAME}
    techdocs:
      builder: 'local'
      generator:
@@ -783,17 +802,19 @@ To run TechDocs builds as Kubernetes Jobs:
 
 Build pods don't receive a service account token, use the `RuntimeDefault` seccomp profile, can't escalate privileges, and drop all Linux capabilities. They run as the same user and group as the Backstage process, so Backstage can read and clean up the generated files. These settings meet the `restricted` [Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/), unless Backstage runs as `root` or the build runs as the image's default user. In those cases, a namespace that enforces the `restricted` standard rejects the build pod.
 
-Kubernetes deletes finished build Jobs after `ttlSecondsAfterFinished`. Failed Jobs are kept until then too, so you can inspect them with `kubectl describe`. Jobs that Backstage stops itself, for example after an image pull error, are deleted right away. If Backstage stops during a build, for example because its node failed, the build directory stays on the shared volume. Backstage removes such directories once they are older than twice `activeDeadlineSeconds`, or one hour, whichever is longer.
+Kubernetes deletes finished build Jobs after `ttlSecondsAfterFinished`. Failed Jobs are kept until then too, so you can inspect them with `kubectl describe`. Jobs that Backstage stops itself, for example after an image pull error, are deleted right away. Each Backstage instance marks its `backend.workingDirectory` as in use while it runs. If an instance stops during a build, for example because its node failed, its files stay on the shared volume. When the instance restarts, it removes anything in its directory that's older than the new Backstage process, so treat that directory as scratch space. If the instance doesn't come back, another instance removes its directory about 10 minutes after it stopped. Backstage never removes directories on the volume that no Backstage instance has marked.
 
 If a build fails, the error shown in TechDocs usually points to the cause:
 
 | Error                                                                 | Cause                                                                                                                                                                                                                                                                                                              |
 | :-------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Missing Kubernetes permissions in namespace ...`                     | The Role from step 3 is missing, or isn't bound to the Backstage service account in that namespace.                                                                                                                                                                                                                |
+| `backend.workingDirectory ... must be a directory directly under ...` | `backend.workingDirectory` must be its own directory directly under `workRoot` for each Backstage instance, such as `/var/backstage/work/${POD_NAME}`.                                                                                                                                                             |
+| `backend.workingDirectory ... must exist before Backstage starts`     | The init container from step 2 is missing, or created a different directory.                                                                                                                                                                                                                                       |
 | `... is not on the shared volume mounted at ...`                      | `backend.workingDirectory` isn't under `workRoot`.                                                                                                                                                                                                                                                                 |
 | `Kubernetes job ... could not start: ImagePullBackOff`                | The build image can't be pulled. Check `techdocs.generator.dockerImage` and `imagePullSecrets`.                                                                                                                                                                                                                    |
 | `Kubernetes job ... failed: DeadlineExceeded`                         | The build took longer than `activeDeadlineSeconds`. If the error says the pod never started, it includes the scheduling reason. For other causes, such as a `Multi-Attach` volume error, check the pod's events. If no pod was created, check the Job's events for Pod Security Admission or ResourceQuota errors. |
-| `Missing required config value at 'techdocs.generator.kubernetes...'` | A required option is missing. Backstage checks the `techdocs.generator.kubernetes` options at startup.                                                                                                                                                                                                             |
+| `Missing required config value at ...`                                | A required option is missing, such as `backend.workingDirectory` or one of the `techdocs.generator.kubernetes` options. Backstage checks these at startup.                                                                                                                                                         |
 
 ## How to use other mkdocs plugins?
 

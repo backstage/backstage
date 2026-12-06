@@ -344,16 +344,21 @@ describe('TechdocsGenerator.run', () => {
       nodeAffinity: 'required',
     };
     const config = new ConfigReader({
+      backend: { workingDirectory: '/var/backstage/work/backstage-0' },
       techdocs: { generator: { runIn: 'kubernetes', kubernetes } },
     });
+    const expected = {
+      ...kubernetes,
+      workingDirectory: '/var/backstage/work/backstage-0',
+    };
     expect(readGeneratorConfig(config, mockLogger as any).kubernetes).toEqual(
-      kubernetes,
+      expected,
     );
 
     const generator = TechdocsGenerator.fromConfig(config, {
       logger: mockLogger as any,
     });
-    expect(KubernetesJobRunner).toHaveBeenCalledWith(kubernetes, mockLogger);
+    expect(KubernetesJobRunner).toHaveBeenCalledWith(expected, mockLogger);
 
     await generator.run({
       inputDir,
@@ -380,12 +385,22 @@ describe('TechdocsGenerator.run', () => {
   });
 
   it('validates the kubernetes config when the generator is created', () => {
+    const backend = { workingDirectory: '/work/backstage-0' };
     const generatorWith = (generator: object) =>
       TechdocsGenerator.fromConfig(
-        new ConfigReader({ techdocs: { generator } }),
+        new ConfigReader({ backend, techdocs: { generator } }),
         { logger: mockLogger as any },
       );
     const valid = { volumeClaimName: 'techdocs-work', workRoot: '/work' };
+
+    expect(() =>
+      TechdocsGenerator.fromConfig(
+        new ConfigReader({
+          techdocs: { generator: { runIn: 'kubernetes', kubernetes: valid } },
+        }),
+        { logger: mockLogger as any },
+      ),
+    ).toThrow("Missing required config value at 'backend.workingDirectory'");
 
     expect(() =>
       generatorWith({
@@ -413,6 +428,7 @@ describe('TechdocsGenerator.run', () => {
     expect(
       readGeneratorConfig(
         new ConfigReader({
+          backend,
           techdocs: {
             generator: {
               runIn: 'kubernetes',
@@ -428,6 +444,7 @@ describe('TechdocsGenerator.run', () => {
       ).kubernetes,
     ).toEqual({
       ...valid,
+      ...backend,
       activeDeadlineSeconds: 1200,
       resources: { requests: { cpu: '250m' } },
     });

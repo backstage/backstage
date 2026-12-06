@@ -75,7 +75,8 @@ export interface Config {
          */
         volumeClaimName: string;
         /**
-         * must match where the PVC is mounted in the Backstage pod, which is normally backend.workingDirectory.
+         * must match where the PVC is mounted in the Backstage pod. backend.workingDirectory must be
+         * a directory directly under it, one for each Backstage instance.
          */
         workRoot: string;
         /**
@@ -103,8 +104,8 @@ export interface Config {
          */
         ttlSecondsAfterFinished?: number;
         /**
-         * Minimum time between checks for build directories left on the shared volume
-         * by interrupted builds. Defaults to 600.
+         * Minimum time between checks for directories left on the shared volume by
+         * Backstage instances that have stopped. Defaults to 600.
          */
         cleanupIntervalSeconds?: number;
         /**
