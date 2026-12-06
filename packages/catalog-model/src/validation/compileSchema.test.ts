@@ -190,6 +190,19 @@ describe('compileSchema', () => {
         expect.objectContaining({ instancePath: '/b', keyword: 'type' }),
       ]),
     );
+    // non-finite numbers are null, as they are once stored
+    const number = compileSchema(
+      { type: 'object', properties: { n: { type: 'number' } } },
+      { disableCache: true },
+    );
+    for (const n of [NaN, Infinity]) {
+      expect(number({ n })).toEqual([
+        expect.objectContaining({ instancePath: '/n', keyword: 'type' }),
+      ]);
+      expect(number({ n, x: undefined })).toEqual([
+        expect.objectContaining({ instancePath: '/n', keyword: 'type' }),
+      ]);
+    }
     // undefined required properties are missing, as they are once stored
     expect(
       compileSchema(
@@ -296,6 +309,23 @@ describe('compileSchema', () => {
         expect.objectContaining({ instancePath: '/name', keyword: 'type' }),
       ]),
     );
+
+    // a forbidden property is still reported next to an additional one
+    const strict = compileSchema(
+      {
+        properties: { forbidden: false, name: { type: 'string' } },
+        additionalProperties: false,
+      },
+      { disableCache: true },
+    );
+    const errors = strict({ forbidden: 1, name: 'x', extra: 1 });
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ instancePath: '/forbidden' }),
+        expect.objectContaining({ keyword: 'additionalProperties' }),
+      ]),
+    );
+    expect(errors?.map(e => e.instancePath)).not.toContain('/extra');
   });
 
   it('validates schemas against the meta schema', () => {

@@ -43,7 +43,6 @@ const SUMMARY_KEYWORDS = new Set([
 // saying that none matched, so those go last.
 function convertErrors(errors: OutputUnit[]): SchemaValidationError[] {
   const parents = new Set<string>();
-  const additionalFailures = new Set<string>();
   for (const error of errors) {
     const location = error.keywordLocation;
     for (
@@ -53,9 +52,6 @@ function convertErrors(errors: OutputUnit[]): SchemaValidationError[] {
     ) {
       parents.add(location.slice(0, i));
     }
-    if (/^(additional|unevaluated)(Items|Properties)$/.test(error.keyword)) {
-      additionalFailures.add(error.instanceLocation);
-    }
   }
   const summaryLocation = (error: OutputUnit) =>
     error.keyword === 'if'
@@ -64,10 +60,16 @@ function convertErrors(errors: OutputUnit[]): SchemaValidationError[] {
           error.error.includes('"then"') ? '/then' : '/else',
         )
       : error.keywordLocation;
-  const kept = errors.filter(error => {
+  const kept = errors.filter((error, index) => {
     if (error.keyword === 'false') {
-      const parent = error.instanceLocation.replace(/\/[^/]*$/, '');
-      return !additionalFailures.has(parent);
+      // The engine reports these right after the error for the parent
+      const previous = errors[index - 1];
+      return !(
+        previous &&
+        /^(additional|unevaluated)(Items|Properties)$/.test(previous.keyword) &&
+        previous.instanceLocation ===
+          error.instanceLocation.replace(/\/[^/]*$/, '')
+      );
     }
     // These keywords also report direct failures, such as a missing dependent
     // property, which are not summaries
@@ -96,11 +98,14 @@ function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value));
 }
 
-// Whether the data holds `undefined` values. The engine treats a property
-// that is `undefined` as present, while ajv treats it as absent, like it is
-// once stored as JSON.
-function hasUndefined(value: unknown, depth: number = 0): boolean {
-  if (value === undefined) {
+// Whether the data holds values that change once stored as JSON. The engine
+// treats a property that is `undefined` as present, while ajv treats it as
+// absent, and it accepts non-finite numbers, which are stored as `null`.
+function differsFromJson(value: unknown, depth: number = 0): boolean {
+  if (
+    value === undefined ||
+    (typeof value === 'number' && !Number.isFinite(value))
+  ) {
     return true;
   }
   if (typeof value !== 'object' || value === null) {
@@ -111,7 +116,7 @@ function hasUndefined(value: unknown, depth: number = 0): boolean {
     return true;
   }
   for (const item of Object.values(value)) {
-    if (hasUndefined(item, depth + 1)) {
+    if (differsFromJson(item, depth + 1)) {
       return true;
     }
   }
@@ -280,7 +285,9 @@ export function compileJsonSchema(options: {
     let result;
     try {
       // Validate the data as it would be stored, when that differs
-      result = validator.validate(hasUndefined(data) ? cloneJson(data) : data);
+      result = validator.validate(
+        differsFromJson(data) ? cloneJson(data) : data,
+      );
     } catch (error) {
       // Such as for circular references, or values that the engine doesn't
       // support, such as functions

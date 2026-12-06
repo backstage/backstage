@@ -2058,7 +2058,7 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@backstage/types": "workspace:^"
-    "@cfworker/json-schema": "npm:^4.1.1"
+    "@cfworker/json-schema": "npm:^4.1.7"
     "@types/json-schema": "npm:^7.0.5"
     "@types/lodash": "npm:^4.14.151"
     lodash: "npm:^4.17.21"
@@ -7718,7 +7718,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@cfworker/json-schema@npm:^4.1.1":
+"@cfworker/json-schema@npm:^4.1.1, @cfworker/json-schema@npm:^4.1.7":
   version: 4.1.8
   resolution: "@cfworker/json-schema@npm:4.1.8"
   checksum: 10/e09e29a4edacd989cc5c6cad88814e025fc86b0c814a2100d0b91ccd979305ef43fac6d4b8e4fa3439773111db8313d80701161947c3987a2c38e533d4e4cef9
