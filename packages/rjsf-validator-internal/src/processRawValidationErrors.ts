@@ -40,7 +40,6 @@ import {
 } from '@rjsf/utils';
 import get from 'lodash/get';
 import toPath from 'lodash/toPath';
-import { buildErrorParams } from './params';
 
 import type {
   CFWorkerValidationError,
@@ -107,16 +106,14 @@ function extractMissingProperty(
 
 /** Keywords that `@cfworker/json-schema` reports a summary error for whenever
  * one of their subschemas fails, such as `Property "x" does not match schema.`
- * AJV does not report these, so they are dropped when a more specific error
- * from beneath them is also present.
  */
 const SUMMARY_KEYWORDS = new Set([
   '$ref',
   'additionalItems',
-  'additionalProperties',
   'allOf',
   'dependencies',
   'dependentSchemas',
+  'if',
   'items',
   'patternProperties',
   'prefixItems',
@@ -125,176 +122,54 @@ const SUMMARY_KEYWORDS = new Set([
   'unevaluatedProperties',
 ]);
 
-/** Keywords whose failures AJV reports for the parent instance, rather than
- * for the subschema that failed.
- */
-const PARENT_REPORTED_KEYWORDS = new Set([
-  'additionalItems',
-  'additionalProperties',
-  'unevaluatedItems',
-  'unevaluatedProperties',
-]);
-
-/** Encodes a JSON pointer segment the same way that cfworker does. */
-function encodePointerSegment(segment: string): string {
-  // Matches how the engine encodes pointer segments
-  return encodeURI(segment.replace(/~/g, '~0').replace(/\//g, '~1')).replace(
-    /#/g,
-    '%23',
-  );
-}
-
-/** Finds the instance location that a summary error is about.
- *
- * @param error - The summary error
- * @returns - The instance location, ending with a slash when it covers several children
- */
-function summaryChildLocation(error: CFWorkerValidationError): string {
-  const property = error.error.match(
-    /^Property "(.*)" (does not|matches)/,
-  )?.[1];
-  if (property !== undefined) {
-    return `${error.instanceLocation}/${encodePointerSegment(property)}`;
-  }
-  if (error.error.startsWith('Items did not match')) {
-    return `${error.instanceLocation}/`;
-  }
-  return error.instanceLocation;
-}
-
-/** Checks whether an instance location is at or beneath another. */
-function isWithin(instanceLocation: string, location: string): boolean {
-  return location.endsWith('/')
-    ? instanceLocation.startsWith(location)
-    : instanceLocation === location ||
-        instanceLocation.startsWith(`${location}/`);
-}
-
-/** Finds the keyword location beneath which a summary error's subschema errors are reported.
- *
- * @param error - The summary error
- * @returns - The keyword location, or undefined when the error is a direct failure
- */
-function summaryKeywordLocation(
-  error: CFWorkerValidationError,
-): string | undefined {
-  if (
-    error.keyword !== 'dependencies' &&
-    error.keyword !== 'dependentSchemas'
-  ) {
-    return error.keywordLocation;
-  }
-  // These keywords also report direct failures, such as a missing dependent
-  // property, and only summarize the errors of a dependent schema
-  const key = error.error.match(
-    /^Instance has "(.*)" but does not match dependant schema\.$/,
-  )?.[1];
-  return key === undefined
-    ? undefined
-    : `${error.keywordLocation}/${encodePointerSegment(key)}`;
-}
-
-/** Gives an error for a `false` subschema the keyword location of that
- * subschema. cfworker reports its instance location instead, which loses the
- * schema ancestry needed to find custom messages.
- *
- * @param error - The error for the `false` subschema
- * @param errors - All errors, including the summary error of the keyword that holds the subschema
- * @returns - The error with its keyword location, when it could be found
- */
-function withFalseSchemaLocation(
-  error: CFWorkerValidationError,
-  errors: CFWorkerValidationError[],
-): CFWorkerValidationError {
-  for (const summary of errors) {
-    const child = summaryChildLocation(summary);
-    if (summary.keyword === 'items' && child.endsWith('/')) {
-      // A single `items` schema holds every item, so its summary covers all
-      // of the item locations beneath it
-      const index = error.instanceLocation.slice(child.length);
-      if (error.instanceLocation.startsWith(child) && /^\d+$/.test(index)) {
-        return { ...error, keywordLocation: summary.keywordLocation };
-      }
-      continue;
-    }
-    if (child !== error.instanceLocation) {
-      continue;
-    }
-    if (summary.keyword === 'properties') {
-      const key = summary.error.match(/^Property "(.*)" does not/)?.[1];
-      return {
-        ...error,
-        keywordLocation: `${summary.keywordLocation}/${encodePointerSegment(
-          key!,
-        )}`,
-      };
-    }
-    if (summary.keyword === 'patternProperties') {
-      const pattern = summary.error.match(/matches pattern "(.*)" but/)?.[1];
-      if (pattern !== undefined) {
-        return {
-          ...error,
-          keywordLocation: `${summary.keywordLocation}/${encodePointerSegment(
-            pattern,
-          )}`,
-        };
-      }
-    }
-    if (summary.keyword === 'additionalProperties') {
-      return { ...error, keywordLocation: summary.keywordLocation };
-    }
-  }
-  return error;
-}
-
-/** Removes summary errors that only repeat more specific errors beneath them,
- * and errors for `false` subschemas that AJV reports for the parent keyword.
- * This is a Backstage addition that is not part of `@rjsf/validator-cfworker`.
+/** Removes summary errors that only repeat more specific errors beneath them.
+ * A `false` subschema under keywords such as `additionalProperties` also
+ * reports a bare error for the child, which is removed in favor of the more
+ * descriptive one for the parent. This is a Backstage addition that is not
+ * part of `@rjsf/validator-cfworker`.
  *
  * @param errors - The cfworker errors to filter
  * @returns - The errors without redundant ones
  */
 export function removeSummaryErrors(
-  rawErrors: CFWorkerValidationError[],
+  errors: CFWorkerValidationError[],
 ): CFWorkerValidationError[] {
-  const errors = rawErrors.map(error =>
-    error.keyword === 'false'
-      ? withFalseSchemaLocation(error, rawErrors)
-      : error,
-  );
-  const summaries = errors.filter(error => {
-    const location = SUMMARY_KEYWORDS.has(error.keyword)
-      ? summaryKeywordLocation(error)
-      : undefined;
-    if (location === undefined) {
-      return false;
+  const parents = new Set<string>();
+  const additionalFailures = new Set<string>();
+  for (const error of errors) {
+    const location = error.keywordLocation;
+    for (
+      let i = location.indexOf('/');
+      i !== -1;
+      i = location.indexOf('/', i + 1)
+    ) {
+      parents.add(location.slice(0, i));
     }
-    const child = summaryChildLocation(error);
-    return errors.some(
-      other =>
-        other !== error &&
-        isWithin(other.instanceLocation, child) &&
-        // The keyword location of a `false` error is its instance location
-        (other.keyword === 'false'
-          ? !PARENT_REPORTED_KEYWORDS.has(error.keyword)
-          : other.keywordLocation.startsWith(`${location}/`)),
-    );
-  });
-
-  const parentReported = errors.filter(
-    error =>
-      PARENT_REPORTED_KEYWORDS.has(error.keyword) && !summaries.includes(error),
-  );
-  return errors.filter(
-    error =>
-      !summaries.includes(error) &&
-      !(
-        error.keyword === 'false' &&
-        parentReported.some(parent =>
-          isWithin(error.instanceLocation, summaryChildLocation(parent)),
+    if (/^(additional|unevaluated)(Items|Properties)$/.test(error.keyword)) {
+      additionalFailures.add(error.instanceLocation);
+    }
+  }
+  // An `if` error summarizes the errors of the `then` or `else` next to it
+  const summaryLocation = (error: CFWorkerValidationError) =>
+    error.keyword === 'if'
+      ? error.keywordLocation.replace(
+          /\/if$/,
+          error.error.includes('"then"') ? '/then' : '/else',
         )
-      ),
-  );
+      : error.keywordLocation;
+  // These keywords also report direct failures, such as a missing dependent
+  // property, which are not summaries
+  const isSummary = (error: CFWorkerValidationError) =>
+    SUMMARY_KEYWORDS.has(error.keyword) &&
+    (!error.keyword.startsWith('depend') ||
+      error.error.endsWith('does not match dependant schema.'));
+  return errors.filter(error => {
+    if (error.keyword === 'false') {
+      const parent = error.instanceLocation.replace(/\/[^/]*$/, '');
+      return !additionalFailures.has(parent);
+    }
+    return !(isSummary(error) && parents.has(summaryLocation(error)));
+  });
 }
 
 /** Filters duplicate errors from `anyOf`/`oneOf` schema paths according to the `suppressDuplicateFiltering` flag.
@@ -425,7 +300,7 @@ export function transformRJSFValidationErrors<
       name: keyword,
       property,
       message,
-      params: buildErrorParams(error, schema),
+      params: missingProperty ? { missingProperty } : {},
       stack,
       schemaPath: keywordLocation,
       title: uiTitle,

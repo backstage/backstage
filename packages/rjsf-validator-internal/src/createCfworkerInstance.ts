@@ -58,19 +58,12 @@ function asFormatChecker(
 
 let hasWarnedMissingRegistry = false;
 
-/** Makes a validator use the built-in RJSF formats and any user-provided
- * formats, without leaking them to other validators.
+/** Installs the built-in RJSF formats and any user-provided formats into the engine registry.
  *
- * The engine only reads formats from its module-wide registry, so the formats
- * are installed for the duration of each validation and then restored. This
- * is safe because validation is synchronous.
- *
- * @param validator - The validator to scope the formats to
  * @param customFormats - The custom formats to add after the built-in `color` and `data-url` formats
  * @param [targetRegistry] - The format registry to update; defaults to the `@cfworker/json-schema` module registry
  */
-export function scopeFormats(
-  validator: Validator,
+export function installFormats(
   customFormats: CustomValidatorOptionsType['customFormats'],
   targetRegistry = (CFWorkerJsonSchema as unknown as FormatRegistryModule)
     .format,
@@ -79,7 +72,7 @@ export function scopeFormats(
   // generated declaration file omits it. The engine reads this registry while
   // validating, so adding entries here is its supported runtime extension seam.
   // If a future release stops exposing it, keep validating without the extra
-  // formats rather than failing every form. The custom format tests catch this.
+  // formats rather than failing every form.
   if (!targetRegistry) {
     if (!hasWarnedMissingRegistry) {
       hasWarnedMissingRegistry = true;
@@ -92,35 +85,11 @@ export function scopeFormats(
   }
 
   const registry = targetRegistry;
-  const formats: Record<string, CFWorkerFormatChecker> = {
-    color: asFormatChecker(COLOR_FORMAT_REGEX),
-    'data-url': asFormatChecker(DATA_URL_FORMAT_REGEX),
-  };
+  registry.color = asFormatChecker(COLOR_FORMAT_REGEX);
+  registry['data-url'] = asFormatChecker(DATA_URL_FORMAT_REGEX);
   for (const [name, spec] of Object.entries(customFormats ?? {})) {
-    formats[name] = asFormatChecker(spec);
+    registry[name] = asFormatChecker(spec);
   }
-  const names = Object.keys(formats);
-
-  const validate = validator.validate.bind(validator);
-  validator.validate = instance => {
-    const previous = names.map(name => ({
-      name,
-      present: Object.prototype.hasOwnProperty.call(registry, name),
-      checker: registry[name],
-    }));
-    Object.assign(registry, formats);
-    try {
-      return validate(instance);
-    } finally {
-      for (const { name, present, checker } of previous) {
-        if (present) {
-          registry[name] = checker;
-        } else {
-          delete registry[name];
-        }
-      }
-    }
-  };
 }
 
 /** Calls a function for every object within a schema, including itself. */
@@ -213,6 +182,8 @@ export default function createCfworkerInstance(
   // Under draft 7 the engine ignores every keyword next to a `$ref`, while ajv
   // applies them. Its only other draft 7 specific behavior is shared with
   // 2019-09, so use that to get the same results as ajv.
+  installFormats(customFormats);
+
   const engineDraft = draft === '7' ? '2019-09' : draft;
   let validator = new Validator(
     structuredClone(schema),
@@ -240,6 +211,5 @@ export default function createCfworkerInstance(
   if (typeof extenderFn === 'function') {
     validator = extenderFn(validator);
   }
-  scopeFormats(validator, customFormats);
   return validator;
 }
