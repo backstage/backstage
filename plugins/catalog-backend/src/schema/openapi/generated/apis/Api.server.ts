@@ -27,8 +27,10 @@ import { EntitiesBatchResponse } from '../models/EntitiesBatchResponse.model';
 import { EntitiesQueryResponse } from '../models/EntitiesQueryResponse.model';
 import { Entity } from '../models/Entity.model';
 import { EntityAncestryResponse } from '../models/EntityAncestryResponse.model';
+import { EntityChangesResponse } from '../models/EntityChangesResponse.model';
 import { EntityFacetsResponse } from '../models/EntityFacetsResponse.model';
 import { GetEntitiesByRefsRequest } from '../models/GetEntitiesByRefsRequest.model';
+import { GetEntityChanges202Response } from '../models/GetEntityChanges202Response.model';
 import { GetLocations200ResponseInner } from '../models/GetLocations200ResponseInner.model';
 import { GetLocationsByQueryRequest } from '../models/GetLocationsByQueryRequest.model';
 import { Location } from '../models/Location.model';
@@ -36,7 +38,10 @@ import { LocationInput } from '../models/LocationInput.model';
 import { LocationsQueryResponse } from '../models/LocationsQueryResponse.model';
 import { QueryEntitiesByPredicateRequest } from '../models/QueryEntitiesByPredicateRequest.model';
 import { QueryEntityFacetsByPredicateRequest } from '../models/QueryEntityFacetsByPredicateRequest.model';
+import { ReadEntityChangeSubscription200Response } from '../models/ReadEntityChangeSubscription200Response.model';
 import { RefreshEntityRequest } from '../models/RefreshEntityRequest.model';
+import { UpsertEntityChangeSubscription200Response } from '../models/UpsertEntityChangeSubscription200Response.model';
+import { UpsertEntityChangeSubscriptionRequest } from '../models/UpsertEntityChangeSubscriptionRequest.model';
 import { ValidateEntity400Response } from '../models/ValidateEntity400Response.model';
 import { ValidateEntityRequest } from '../models/ValidateEntityRequest.model';
 
@@ -44,9 +49,28 @@ import { ValidateEntityRequest } from '../models/ValidateEntityRequest.model';
 /**
   * @public
   */
+export type AckEntityChangeSubscription = {
+    path: {
+            subscriptionId: string,
+            ackId: string,
+    },
+    response:  void  |   Error  |   Error  
+}
+/**
+  * @public
+  */
 export type DeleteEntityByUid = {
     path: {
             uid: string,
+    },
+    response:  void  |   Error  |   Error  
+}
+/**
+  * @public
+  */
+export type DeleteEntityChangeSubscription = {
+    path: {
+            subscriptionId: string,
     },
     response:  void  |   Error  |   Error  
 }
@@ -125,12 +149,35 @@ export type GetEntityByUid = {
 /**
   * @public
   */
+export type GetEntityChanges = {
+    query: {
+        cursor?: string,
+        afterGeneration?: string,
+        entityRef?: Array<string>,
+        limit?: number,
+        block?: boolean,
+    },
+    response:  EntityChangesResponse  |   GetEntityChanges202Response  |   Error  |   Error  
+}
+/**
+  * @public
+  */
 export type GetEntityFacets = {
     query: {
         facet: Array<string>,
         filter?: Array<string>,
     },
     response:  EntityFacetsResponse  |   Error  |   Error  
+}
+/**
+  * @public
+  */
+export type NackEntityChangeSubscription = {
+    path: {
+            subscriptionId: string,
+            ackId: string,
+    },
+    response:  void  |   Error  |   Error  
 }
 /**
   * @public
@@ -149,9 +196,29 @@ export type QueryEntityFacetsByPredicate = {
 /**
   * @public
   */
+export type ReadEntityChangeSubscription = {
+    path: {
+            subscriptionId: string,
+    },
+    query: {
+        limit?: number,
+        block?: boolean,
+    },
+    response:  ReadEntityChangeSubscription200Response  |   void  |   Error  |   Error  
+}
+/**
+  * @public
+  */
 export type RefreshEntity = {
         body: RefreshEntityRequest,
     response:  void  |   Error  |   Error  
+}
+/**
+  * @public
+  */
+export type UpsertEntityChangeSubscription = {
+        body: UpsertEntityChangeSubscriptionRequest,
+    response:  UpsertEntityChangeSubscription200Response  |   Error  |   Error  |   Error  
 }
 /**
   * @public
@@ -235,7 +302,13 @@ export type UpdateLocation = {
 
 export type EndpointMap = {
     
+    '#post|/entities/changes/subscriptions/{subscriptionId}/ack/{ackId}': AckEntityChangeSubscription,
+    
+    
     '#_delete|/entities/by-uid/{uid}': DeleteEntityByUid,
+    
+    
+    '#_delete|/entities/changes/subscriptions/{subscriptionId}': DeleteEntityChangeSubscription,
     
     
     '#get|/entities': GetEntities,
@@ -256,7 +329,13 @@ export type EndpointMap = {
     '#get|/entities/by-uid/{uid}': GetEntityByUid,
     
     
+    '#get|/entities/changes': GetEntityChanges,
+    
+    
     '#get|/entity-facets': GetEntityFacets,
+    
+    
+    '#post|/entities/changes/subscriptions/{subscriptionId}/nack/{ackId}': NackEntityChangeSubscription,
     
     
     '#post|/entities/by-query': QueryEntitiesByPredicate,
@@ -265,7 +344,13 @@ export type EndpointMap = {
     '#post|/entity-facets': QueryEntityFacetsByPredicate,
     
     
+    '#get|/entities/changes/subscriptions/{subscriptionId}/read': ReadEntityChangeSubscription,
+    
+    
     '#post|/refresh': RefreshEntity,
+    
+    
+    '#post|/entities/changes/subscriptions': UpsertEntityChangeSubscription,
     
     
     '#post|/validate-entity': ValidateEntity,
