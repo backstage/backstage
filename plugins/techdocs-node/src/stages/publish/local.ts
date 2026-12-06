@@ -106,6 +106,26 @@ async function isSameEntry(a: string, b: string): Promise<boolean> {
 }
 
 /**
+ * Returns the files listed in the metadata of the site stored in the given
+ * directory, or none if it can't be read.
+ */
+async function readSiteFiles(dir: string): Promise<string[]> {
+  try {
+    const metadata = await fs.readJson(
+      path.join(dir, 'techdocs_metadata.json'),
+    );
+    return Array.isArray(metadata?.files)
+      ? metadata.files
+          .filter((f: unknown): f is string => typeof f === 'string')
+          .map((f: string) => path.join(...f.split(/[\\/]/)))
+          .filter((f: string) => isChildPath(dir, path.join(dir, f)))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Returns the path under which an existing entry is stored. On
  * case-insensitive file systems this can differ by case from the path used
  * to look it up.
@@ -139,12 +159,13 @@ async function resolveStoredPath(root: string, relPath: string) {
 /**
  * Removes the given stale directories and the directories that contained the
  * given removed files, from the deepest up to, but not including, the root,
- * as long as they are empty.
+ * as long as they are empty and not kept.
  */
 async function removeEmptyDirs(
   removedFiles: string[],
   staleDirs: string[],
   root: string,
+  isKept: (dir: string) => boolean,
 ): Promise<void> {
   const dirs = new Set<string>(staleDirs);
   for (const file of removedFiles) {
@@ -155,7 +176,9 @@ async function removeEmptyDirs(
       dirs.add(dir);
     }
   }
-  const deepestFirst = [...dirs].sort((a, b) => b.length - a.length);
+  const deepestFirst = [...dirs]
+    .filter(dir => !isKept(dir))
+    .sort((a, b) => b.length - a.length);
   for (const dir of deepestFirst) {
     // Fails if the directory is not empty, which is expected
     await fs.rmdir(dir).catch(() => {});
@@ -319,6 +342,7 @@ export class LocalPublish implements PublisherBase {
       const lockKey = fs.realpathSync.native(publishDir);
       await this.runExclusive(lockKey, async () => {
         const existingEntries = await listEntries(publishDir);
+        const previousSiteFiles = await readSiteFiles(publishDir);
         const existingFiles = filesOf(existingEntries);
         const newEntries = await listEntries(directory);
         const newFiles = new Set(filesOf(newEntries));
@@ -355,17 +379,49 @@ export class LocalPublish implements PublisherBase {
           conflicts.some(c => file === c || file.startsWith(`${c}${path.sep}`));
         // Wait for every removal to settle before failing, so that none
         // is still running once the lock is released.
+        const filesToRemove = staleFiles.filter(f => !isConflict(f));
         const removals = await Promise.allSettled(
-          staleFiles.filter(f => !isConflict(f)).map(f => fs.remove(f)),
+          filesToRemove.map(f => fs.remove(f)),
         );
         const failed = removals.find(r => r.status === 'rejected');
         if (failed) {
           throw (failed as PromiseRejectedResult).reason;
         }
+        // Paths below a removed conflict may now be reached through a new
+        // symlink, so they are left alone, as are directories that the new
+        // site contains, matched by case too.
+        const newDirs = new Set(
+          [...newEntries]
+            .filter(([, type]) => type === 'directory')
+            .map(([p]) => p.toLocaleLowerCase('en-US')),
+        );
         const staleDirs = [...existingEntries]
           .filter(([p, type]) => type === 'directory' && !newEntries.has(p))
           .map(([p]) => path.join(publishDir, p));
-        await removeEmptyDirs(staleFiles, staleDirs, publishDir);
+        await removeEmptyDirs(
+          filesToRemove,
+          staleDirs,
+          publishDir,
+          dir =>
+            isConflict(dir) ||
+            newDirs.has(
+              path.relative(publishDir, dir).toLocaleLowerCase('en-US'),
+            ),
+        );
+        // A removed symlink to a directory is listed as a single entry, so
+        // the files that the previous site served below it are taken from
+        // its metadata instead, so that their cached copies are
+        // invalidated too. The symlink's target is never read.
+        const removedPaths = [...conflicts, ...staleFiles];
+        for (const relPath of previousSiteFiles) {
+          const file = path.join(publishDir, relPath);
+          if (
+            removedPaths.some(r => file.startsWith(`${r}${path.sep}`)) &&
+            !staleFiles.includes(file)
+          ) {
+            staleFiles.push(file);
+          }
+        }
         // List the published files before releasing the lock, so that a
         // queued publish to the same directory can't change the result.
         publishedFiles = filesOf(await listEntries(publishDir)).map(f =>

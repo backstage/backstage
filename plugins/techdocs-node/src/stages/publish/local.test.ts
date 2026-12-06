@@ -167,6 +167,50 @@ describe('local publisher', () => {
         }),
       ).toEqual({ 'index.html': 'v2', real: { 'x.html': 'x' } });
 
+      // Files served through a removed directory symlink are reported from
+      // the previous site's metadata, so that their cached copies are
+      // invalidated
+      const siteDir = 'default/testkind/test-component-name';
+      mockDir.setContent({
+        'index.html': 'v2',
+        real: { 'x.html': 'x' },
+        'techdocs_metadata.json': JSON.stringify({
+          files: ['index.html', 'real/x.html', 'alias/x.html'],
+        }),
+      });
+      fs.symlinkSync('real', path.join(mockDir.path, 'alias'));
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      mockDir.setContent({ 'index.html': 'v2', real: { 'x.html': 'x' } });
+      const unlinked = await publisher.publish({
+        entity: mockEntity,
+        directory: mockDir.path,
+      });
+      expect(unlinked?.objects).toEqual(
+        expect.arrayContaining([`${siteDir}/alias`, `${siteDir}/alias/x.html`]),
+      );
+
+      // Replacing a directory with a symlink never removes directories
+      // reached through the new link, and directories that the new site
+      // contains are kept even when they are empty
+      mockDir.setContent({
+        'index.html': 'v2',
+        alias: { sub: { 'x.html': 'x' } },
+        foo: { 'old.html': 'old' },
+      });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      mockDir.setContent({ 'index.html': 'v2', real: { sub: {} }, foo: {} });
+      fs.symlinkSync('real', path.join(mockDir.path, 'alias'));
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      expect(fs.existsSync(mockPublishDir.resolve(`${siteDir}/real/sub`))).toBe(
+        true,
+      );
+      expect(fs.existsSync(mockPublishDir.resolve(`${siteDir}/foo`))).toBe(
+        true,
+      );
+      expect(
+        fs.existsSync(mockPublishDir.resolve(`${siteDir}/foo/old.html`)),
+      ).toBe(false);
+
       // A path can change type and case at once, or become an empty directory
       mockDir.setContent({ 'index.html': 'v2', Foo: 'file', baz: 'file' });
       await publisher.publish({ entity: mockEntity, directory: mockDir.path });
