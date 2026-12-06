@@ -135,12 +135,33 @@ export interface CliModule {
 export interface CliPackageCommand extends Omit<CliCommand, 'path'> {
   if?: (context: CliPackageContext) => boolean | Promise<boolean>;
   path: string[];
+  repoRun?: CliRepoRunOptions;
 }
 
 // @public
 export interface CliPackageContext {
   dir: string;
   packageJson: BackstagePackageJson;
+}
+
+// @public
+export interface CliRepoRunOptions {
+  description?: string;
+  flags?: Record<string, CliRunTargetFlag>;
+  packageArgs?: string[];
+  sharedFiles?: string[];
+  workerArgs?: (workers: number) => string[];
+  workerFlags?: string[];
+}
+
+// @public
+export interface CliRunTargetFlag {
+  description?: string;
+  type:
+    | StringConstructor
+    | NumberConstructor
+    | BooleanConstructor
+    | Array<StringConstructor | NumberConstructor>;
 }
 
 // @public
@@ -179,6 +200,7 @@ export class Lockfile {
   diff(otherLockfile: Lockfile): LockfileDiff;
   get(name: string): LockfileQueryEntry[] | undefined;
   getDependencyTreeHash(startName: string): string;
+  getExternalDependencyTreeHash(roots: ReadonlyArray<string>): string;
   keys(): IterableIterator<string>;
   static load(path: string): Promise<Lockfile>;
   static parse(content: string): Lockfile;

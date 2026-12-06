@@ -23,4 +23,6 @@ export type {
   CliModule,
   CliPackageCommand,
   CliPackageContext,
+  CliRepoRunOptions,
+  CliRunTargetFlag,
 } from './types';
