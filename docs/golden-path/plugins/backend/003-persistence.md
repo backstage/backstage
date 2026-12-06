@@ -25,7 +25,7 @@ To start, let's just plumb through the general `databaseService` usage we expect
 
 First, add a new service dependency on `databaseService`,
 
-```diff file="src/services/TodoListService.ts"
+```diff title="src/services/TodoListService.ts"
 
 export const todoListServiceRef = createServiceRef<Expand<TodoListService>>({
   id: 'todo.list',
@@ -46,7 +46,7 @@ export const todoListServiceRef = createServiceRef<Expand<TodoListService>>({
 
 We then need to add it to our service,
 
-```diff file="src/services/TodoListService.ts"
+```diff title="src/services/TodoListService.ts"
 +import type { Knex } from 'knex';
 import {
   coreServices,
@@ -161,7 +161,7 @@ Let's make sure that we don't forget to add a `down` migration as well!
 
 Now, we need to actually tell our `knex` client to automatically apply these migrations. We'll add the `database` service to our plugin's `init` function.
 
-```diff file="src/plugin.ts"
+```diff title="src/plugin.ts"
 import {
 coreServices,
 createBackendPlugin,
@@ -215,7 +215,7 @@ Walking through what we've written -
 
 We also need to do 1 more thing
 
-```diff file="package.json"
+```diff title="package.json"
 "files": [
 -    "dist"
 +    "dist",

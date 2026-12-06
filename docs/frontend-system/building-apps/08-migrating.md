@@ -419,6 +419,7 @@ export, so for those plugins you must import the `/alpha` version manually.
 Once you do, the auto-discovered legacy version is ignored.
 
 If a plugin already exports its new-system version from the package root,
+also called non-alpha import path,
 auto-discovery will install it without any manual import, and you can safely
 remove the import from your app code.
 
