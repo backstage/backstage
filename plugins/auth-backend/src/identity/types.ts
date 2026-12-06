@@ -27,16 +27,21 @@ export interface AnyJWK extends Record<string, string> {
   kty: string;
 }
 
-/**
- * A TokenIssuer is able to issue verifiable ID Tokens on demand.
- */
+export type IdTokenParams = {
+  clientId: string;
+  userEntityRef: string;
+  nonce?: string;
+};
+
 export type TokenIssuer = {
   /**
-   * Issues a new ID Token
+   * Issues a Backstage user token.
    */
   issueToken(
     params: TokenParams,
   ): Promise<{ token: string; identity?: BackstageUserIdentity }>;
+
+  issueIdToken(params: IdTokenParams): Promise<string>;
 
   /**
    * List all public keys that are currently being used to sign tokens, or have been used
