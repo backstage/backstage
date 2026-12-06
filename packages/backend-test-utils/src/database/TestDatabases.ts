@@ -24,6 +24,7 @@ import {
   Engine,
   TestDatabaseId,
   TestDatabaseProperties,
+  TestDatabaseSelector,
   allDatabases,
   supportedPostgresIds,
 } from './types';
@@ -32,7 +33,7 @@ import {
  * Expands the `POSTGRES` pseudo-ID to the concrete IDs it stands for, keeping
  * the order and dropping duplicates.
  */
-function expandIds(ids: Array<TestDatabaseId | 'POSTGRES'>): TestDatabaseId[] {
+function expandIds(ids: TestDatabaseSelector[]): TestDatabaseId[] {
   const expanded = ids.flatMap(id =>
     id === 'POSTGRES' ? supportedPostgresIds : [id],
   );
@@ -86,7 +87,7 @@ export class TestDatabases {
   };
   private readonly engineByTestDatabaseId: Map<string, Promise<Engine>>;
   private readonly databases: Map<TestDatabaseId, TestDatabaseProperties>;
-  private static defaultIds?: Array<TestDatabaseId | 'POSTGRES'>;
+  private static defaultIds?: TestDatabaseSelector[];
 
   /**
    * Creates an empty `TestDatabases` instance, and sets up Jest to clean up
@@ -109,7 +110,7 @@ export class TestDatabases {
    * Backstage.
    */
   static create(options?: {
-    ids?: Array<TestDatabaseId | 'POSTGRES'>;
+    ids?: TestDatabaseSelector[];
     disableDocker?: boolean;
   }): TestDatabases {
     const requestedIds = options?.ids ?? TestDatabases.defaultIds;
@@ -163,7 +164,7 @@ export class TestDatabases {
    * for example in a `setupTests.ts` file. Accepts the `POSTGRES` pseudo-ID,
    * see {@link TestDatabases.create}.
    */
-  static setDefaults(options: { ids?: Array<TestDatabaseId | 'POSTGRES'> }) {
+  static setDefaults(options: { ids?: TestDatabaseSelector[] }) {
     TestDatabases.defaultIds = options.ids;
   }
 

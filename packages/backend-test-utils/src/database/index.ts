@@ -15,4 +15,4 @@
  */
 
 export { TestDatabases } from './TestDatabases';
-export type { TestDatabaseId } from './types';
+export type { TestDatabaseId, TestDatabaseSelector } from './types';
