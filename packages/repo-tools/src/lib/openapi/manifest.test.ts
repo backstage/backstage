@@ -17,6 +17,7 @@
 import fs from 'fs-extra';
 import { join } from 'node:path';
 import os from 'node:os';
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { OPENAPI_MANIFEST_FILE } from './constants';
 import { computeFilesHash, verifyManifest, writeManifest } from './manifest';
 
@@ -117,6 +118,38 @@ describe('openapi manifest', () => {
     await fs.appendFile(join(generated, 'index.ts'), '// edit\n');
     const result = await verifyManifest(pkg);
     expect(result!.errors[0]).toContain('generate --client-package ');
+  });
+
+  it('gives the fix command relative to the installation root', async () => {
+    const installationDir = join(root, 'apps', 'backstage');
+    const clientPkg = join(installationDir, 'plugins', 'foo-client');
+    const clientGenerated = join(clientPkg, 'src/schema/openapi/generated');
+    const clientSpecPath = join(
+      installationDir,
+      'plugins/foo-backend/src/schema/openapi.yaml',
+    );
+    await fs.outputFile(clientSpecPath, 'openapi: 3.0.3\n');
+    await fs.outputFile(join(clientGenerated, 'index.ts'), 'export {};\n');
+    await writeManifest({
+      kind: 'client',
+      generatedDir: clientGenerated,
+      specPath: clientSpecPath,
+    });
+    await fs.appendFile(join(clientGenerated, 'index.ts'), '// edit\n');
+
+    const override = overrideTargetPaths({
+      dir: installationDir,
+      workspaceRootDir: root,
+      installationRootDir: installationDir,
+    });
+    try {
+      const result = await verifyManifest(clientPkg);
+      expect(result!.errors[0]).toContain(
+        "generate --client-package plugins/foo-client` from 'plugins/foo-backend'",
+      );
+    } finally {
+      override.restore();
+    }
   });
 
   it('only warns about generator changes and missing manifests', async () => {
