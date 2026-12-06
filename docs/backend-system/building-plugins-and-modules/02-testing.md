@@ -225,17 +225,7 @@ const { server } = await startTestBackend({
 
 To run PostgreSQL tests without Docker, add `embedded-postgres` as a development
 dependency in the plugin package or at the workspace root. Run tests as a non-root
-user. To enable [native ESM support](../../tooling/cli/02-build-system.md#ecmascript-modules)
-whenever you run `yarn test`, set `NODE_OPTIONS` in the workspace root's
-`package.json` test script:
-
-```json
-{
-  "scripts": {
-    "test": "NODE_OPTIONS=--experimental-vm-modules backstage-cli repo test"
-  }
-}
-```
+user.
 
 For each PostgreSQL ID, such as `POSTGRES_18`, `TestDatabases` first uses its
 configured connection string. Otherwise it looks for an installed embedded
@@ -243,8 +233,7 @@ package with the same PostgreSQL major version. If no match is available, the
 tests use Docker when enabled or skip that ID when Docker is disabled.
 If a matching package is selected but fails to load or start, the test fails.
 For a missing native binary, check that the package supports your platform and
-its optional dependencies are installed. Tests running as root or without VM
-modules skip the embedded option.
+its optional dependencies are installed. Tests running as root skip the embedded option.
 
 Packages are resolved from the test file. Install `embedded-postgres` at the
 workspace root to manage the version centrally, or in a plugin to override it.

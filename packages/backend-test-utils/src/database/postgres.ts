@@ -16,10 +16,9 @@
 
 import { ForwardedError } from '@backstage/errors';
 import { randomBytes, randomUUID as uuid } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { dirname, join } from 'node:path';
 import getPort from 'get-port';
 import knexFactory, { Knex } from 'knex';
 import { parse as parsePgConnectionString } from 'pg-connection-string';
@@ -86,6 +85,73 @@ export async function startPostgresContainer(image: string): Promise<{
   return { connection, stopContainer };
 }
 
+async function startEmbeddedPostgres(packagePath: string, name: string) {
+  const host = '127.0.0.1';
+  const helperPath = join(
+    dirname(require.resolve('@backstage/backend-test-utils/package.json')),
+    'lib/embeddedPostgres.mjs',
+  );
+  let firstCollision: string | undefined;
+  for (;;) {
+    const port = await getPort({ host });
+    const connection = { host, port, user: 'postgres', password: uuid() };
+    const child = spawn(process.execPath, [helperPath], {
+      detached: true,
+      windowsHide: true,
+      stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+    });
+    const exited = once(child, 'exit').then(([code, signal]) => {
+      if (code !== 0) {
+        throw new Error(
+          `Embedded Postgres helper exited with ${signal ?? code}`,
+        );
+      }
+    });
+    const stop = async () => {
+      if (child.connected) {
+        child.disconnect();
+      }
+      await exited;
+    };
+    try {
+      const ready = once(child, 'message');
+      child.send({
+        packagePath,
+        connection,
+        postgresConnectionFlags,
+      });
+      const [result] = await Promise.race([
+        ready,
+        exited.then(() => {
+          throw new Error(
+            'Embedded Postgres helper exited before reporting readiness',
+          );
+        }),
+      ]);
+      if (result.error) {
+        if (result.collision && !firstCollision) {
+          await stop();
+          firstCollision = result.error;
+          continue;
+        }
+        const cause = new Error(result.error);
+        cause.stack = result.stack ?? cause.stack;
+        throw cause;
+      }
+      return { connection, stop };
+    } catch (error) {
+      await stop().catch(() => {});
+      const retryDetails = firstCollision
+        ? ` after retrying a port collision (${firstCollision})`
+        : '';
+      throw new ForwardedError(
+        `Failed to start embedded ${name} on ${process.platform}/${process.arch}${retryDetails}`,
+        error,
+      );
+    }
+  }
+}
+
 export class PostgresEngine implements Engine {
   static async create(
     properties: TestDatabaseProperties,
@@ -106,34 +172,11 @@ export class PostgresEngine implements Engine {
     }
 
     if (properties.embeddedPackagePath) {
-      const host = '127.0.0.1';
-      const port = await getPort({ host });
-      const connection = { host, port, user: 'postgres', password: uuid() };
-      const databaseDir = await mkdtemp(join(tmpdir(), 'backstage-test-pg-'));
-      let lastMessage: string | undefined;
-      try {
-        const { default: EmbeddedPostgres } = (await import(
-          pathToFileURL(properties.embeddedPackagePath).href
-        )) as typeof import('embedded-postgres');
-        const pg = new EmbeddedPostgres({
-          ...connection,
-          databaseDir,
-          persistent: false,
-          postgresFlags: ['-h', host, '-F', ...postgresConnectionFlags],
-          onLog(message) {
-            lastMessage = message;
-          },
-        });
-        await pg.initialise();
-        await pg.start();
-        return new PostgresEngine(properties, connection, () => pg.stop());
-      } catch (error) {
-        await rm(databaseDir, { recursive: true, force: true });
-        throw new ForwardedError(
-          `Failed to start embedded ${properties.name} on ${process.platform}/${process.arch}`,
-          error ?? lastMessage,
-        );
-      }
+      const { connection, stop } = await startEmbeddedPostgres(
+        properties.embeddedPackagePath,
+        properties.name,
+      );
+      return new PostgresEngine(properties, connection, stop);
     }
 
     if (dockerImageName) {

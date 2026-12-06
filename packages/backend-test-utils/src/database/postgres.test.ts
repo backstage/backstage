@@ -14,6 +14,12 @@
  * limitations under the License.
  */
 
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
+import { readdir } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import getPort from 'get-port';
+import { createMockDirectory } from '../filesystem';
 import knexFactory, { Knex } from 'knex';
 import { isDockerDisabledForTests } from '../util/isDockerDisabledForTests';
 import { startPostgresContainer, PostgresEngine } from './postgres';
@@ -25,6 +31,71 @@ const ourDatabaseIds = Object.entries(allDatabases)
   .map(([id]) => id as TestDatabaseId);
 
 jest.setTimeout(120_000);
+
+const describeNonRoot = process.getuid?.() === 0 ? describe.skip : describe;
+describeNonRoot('embedded Postgres helper', () => {
+  const temp = createMockDirectory();
+  const helper = join(
+    dirname(require.resolve('@backstage/backend-test-utils/package.json')),
+    'lib/embeddedPostgres.mjs',
+  );
+
+  it.each(['initializing', 'ready'])(
+    'cleans up on IPC disconnect while %s',
+    async phase => {
+      temp.setContent({
+        'initializing.mjs': `
+        import { once } from 'node:events';
+        export default class {
+          async initialise() {
+            const disconnected = once(process, 'disconnect');
+            process.send({ initializing: true });
+            await disconnected;
+          }
+          async start() { throw new Error('Worker already disconnected'); }
+        }
+      `,
+      });
+      const port = await getPort({ host: '127.0.0.1' });
+      const child = fork(helper, [], {
+        execArgv: [],
+        env: {
+          ...process.env,
+          TMPDIR: temp.path,
+          TEMP: temp.path,
+          TMP: temp.path,
+        },
+      });
+      const exited = once(child, 'exit');
+      try {
+        const message = once(child, 'message');
+        child.send({
+          packagePath:
+            phase === 'ready'
+              ? require.resolve('embedded-postgres')
+              : temp.resolve('initializing.mjs'),
+          connection: {
+            host: '127.0.0.1',
+            port,
+            user: 'postgres',
+            password: 'test',
+          },
+          postgresConnectionFlags: [],
+        });
+        const [result] = await Promise.race([message, exited]);
+        expect(result).toEqual({ [phase]: true });
+        expect(await readdir(temp.path)).toContainEqual(
+          expect.stringMatching(/^backstage-test-pg-/),
+        );
+      } finally {
+        if (child.connected) child.disconnect();
+        await exited;
+      }
+      expect(child.exitCode).toBe(0);
+      expect(await readdir(temp.path)).toEqual(['initializing.mjs']);
+    },
+  );
+});
 
 describe('startPostgresContainer', () => {
   itIfDocker(

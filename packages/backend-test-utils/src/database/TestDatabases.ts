@@ -15,7 +15,6 @@
  */
 
 import { createRequire, findPackageJSON } from 'node:module';
-import { SourceTextModule } from 'node:vm';
 import { Knex } from 'knex';
 import { isDockerDisabledForTests } from '../util/isDockerDisabledForTests';
 import { MysqlEngine } from './mysql';
@@ -99,8 +98,7 @@ export class TestDatabases {
     const ids = options?.ids ?? TestDatabases.defaultIds;
     const disableDocker = options?.disableDocker ?? isDockerDisabledForTests();
 
-    const canUseEmbedded =
-      process.getuid?.() !== 0 && typeof SourceTextModule === 'function';
+    const canUseEmbedded = process.getuid?.() !== 0;
     const supported = new Map<TestDatabaseId, TestDatabaseProperties>();
     for (const id of ids ?? (Object.keys(allDatabases) as TestDatabaseId[])) {
       const properties = allDatabases[id];

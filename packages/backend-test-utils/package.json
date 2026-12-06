@@ -37,7 +37,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "lib/embeddedPostgres.mjs"
   ],
   "scripts": {
     "build": "backstage-cli package build",

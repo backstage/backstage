@@ -14,11 +14,17 @@
  * limitations under the License.
  */
 
-import { SourceTextModule } from 'node:vm';
+import { once } from 'node:events';
+import { createServer, AddressInfo } from 'node:net';
+import getPort from 'get-port';
 import { createMockDirectory } from '../filesystem';
 import { TestDatabases } from './TestDatabases';
 import { PostgresEngine } from './postgres';
 import { allDatabases, Engine } from './types';
+
+jest.mock('get-port', () =>
+  jest.fn(jest.requireActual<typeof getPort>('get-port')),
+);
 
 jest.setTimeout(120_000);
 
@@ -37,11 +43,11 @@ describe.each(dbs.eachSupportedId())('TestDatabases, %p', databaseId => {
 });
 
 describe('PostgreSQL selection', () => {
-  const canUseEmbedded =
-    process.getuid?.() !== 0 && typeof SourceTextModule === 'function';
+  const canUseEmbedded = process.getuid?.() !== 0;
   if (canUseEmbedded) {
     const fixture = createMockDirectory();
     it('reports an incomplete embedded installation even when Docker is available', async () => {
+      jest.mocked(getPort).mockClear();
       fixture.setContent({
         'node_modules/embedded-postgres/package.json': JSON.stringify({
           name: 'embedded-postgres',
@@ -67,11 +73,43 @@ describe('PostgreSQL selection', () => {
             ),
           }),
         });
+        expect(getPort).toHaveBeenCalledTimes(1);
       } finally {
         expect.setState({ testPath });
       }
     });
 
+    if (!process.env.BACKSTAGE_TEST_DATABASE_POSTGRES18_CONNECTION_STRING) {
+      const collision = TestDatabases.create({
+        ids: ['POSTGRES_18'],
+        disableDocker: true,
+      });
+      it('retries once on a busy port and connects to the new server', async () => {
+        const listener = createServer();
+        listener.listen(0, '127.0.0.1');
+        await once(listener, 'listening');
+        try {
+          const busyPort = (listener.address() as AddressInfo).port;
+          jest
+            .mocked(getPort)
+            .mockClear()
+            .mockResolvedValueOnce(busyPort)
+            .mockResolvedValueOnce(busyPort);
+          await expect(collision.init('POSTGRES_18')).rejects.toThrow(
+            'after retrying a port collision',
+          );
+          expect(getPort).toHaveBeenCalledTimes(2);
+
+          jest.mocked(getPort).mockClear().mockResolvedValueOnce(busyPort);
+          const db = await collision.init('POSTGRES_18');
+          const result = await db.raw('SELECT inet_server_port() AS port');
+          expect(result.rows[0].port).not.toBe(busyPort);
+          expect(getPort).toHaveBeenCalledTimes(2);
+        } finally {
+          listener.close();
+        }
+      });
+    }
     const ids = ['POSTGRES_18', 'POSTGRES_16'] as const;
     const embedded = TestDatabases.create({
       ids: [...ids],
