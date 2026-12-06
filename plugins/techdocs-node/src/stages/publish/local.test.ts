@@ -329,6 +329,49 @@ describe('local publisher', () => {
       expect(expected).toContainEqual([upper, lower]);
     });
 
+    it('should finish every write of a failed publish before the next one starts', async () => {
+      const publisher = LocalPublish.fromConfig(
+        new ConfigReader({}),
+        logger,
+        testDiscovery,
+      );
+      const mockEntity = createMockEntity();
+      const siteDir = 'default/testkind/test-component-name';
+
+      // A file that can't be read makes the first publish fail part way
+      const failingDir = createMockDirectory();
+      const files: Record<string, string> = { 'index.html': 'v1' };
+      for (let i = 0; i < 50; i++) {
+        files[`page-${i}.html`] = `page ${i}`;
+      }
+      failingDir.setContent({ ...files, 'unreadable.html': 'secret' });
+      fs.chmodSync(failingDir.resolve('unreadable.html'), 0o000);
+
+      mockDir.setContent({ 'index.html': 'v2' });
+      const [failed, succeeded] = await Promise.allSettled([
+        publisher.publish({ entity: mockEntity, directory: failingDir.path }),
+        publisher.publish({ entity: mockEntity, directory: mockDir.path }),
+      ]);
+      fs.chmodSync(failingDir.resolve('unreadable.html'), 0o644);
+
+      expect(failed.status).toBe('rejected');
+      expect(succeeded.status).toBe('fulfilled');
+      // No write from the failed publish lands after the queued one
+      expect(mockPublishDir.content({ path: siteDir })).toEqual({
+        'index.html': 'v2',
+      });
+
+      // A symlink can replace a file stored at the same path
+      mockDir.setContent({ 'index.html': 'v2', 'link.html': 'file' });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      mockDir.setContent({ 'index.html': 'v2' });
+      fs.symlinkSync('index.html', mockDir.resolve('link.html'));
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      expect(
+        fs.readlinkSync(mockPublishDir.resolve(`${siteDir}/link.html`)),
+      ).toBe('index.html');
+    });
+
     it('should throw with unsafe triplet', async () => {
       const mockConfig = new ConfigReader({});
       const publisher = LocalPublish.fromConfig(

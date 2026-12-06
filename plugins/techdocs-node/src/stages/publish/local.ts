@@ -191,6 +191,47 @@ async function removeEmptyDirs(
 }
 
 /**
+ * Copies the listed entries from one directory to another, preserving
+ * symlinks as they are. Every started operation settles before an error is
+ * thrown, so that no write is still running once the copy has failed.
+ */
+async function copyEntries(
+  entries: Map<string, 'file' | 'directory'>,
+  from: string,
+  to: string,
+): Promise<void> {
+  // Create the directories first, parents before children
+  const dirs = [...entries]
+    .filter(([, type]) => type === 'directory')
+    .map(([p]) => p)
+    .sort((a, b) => a.length - b.length);
+  for (const dir of dirs) {
+    await fs.mkdir(path.join(to, dir), { recursive: true });
+  }
+  const limit = createLimiter(10);
+  const results = await Promise.allSettled(
+    filesOf(entries).map(relPath =>
+      limit(async () => {
+        const source = path.join(from, relPath);
+        const target = path.join(to, relPath);
+        const stat = await fs.lstat(source);
+        if (stat.isSymbolicLink()) {
+          // A file previously stored at this path is replaced
+          await fs.remove(target);
+          await fs.symlink(await fs.readlink(source), target);
+        } else {
+          await fs.copyFile(source, target);
+        }
+      }),
+    ),
+  );
+  const failed = results.find(r => r.status === 'rejected');
+  if (failed) {
+    throw (failed as PromiseRejectedResult).reason;
+  }
+}
+
+/**
  * Removes existing paths in the publish directory that would block copying
  * the new site because their type changed: a file where the new site has a
  * directory, or a directory where it has a file. Existing symlinks are
@@ -352,7 +393,7 @@ export class LocalPublish implements PublisherBase {
         const newEntries = await listEntries(directory);
         const newFiles = new Set(filesOf(newEntries));
         const conflicts = await removeTypeConflicts(newEntries, publishDir);
-        await fs.copy(directory, publishDir);
+        await copyEntries(newEntries, directory, publishDir);
         // Remove files left over from a previous build, the same way the
         // remote storage publishers do, so that removed pages and
         // directories such as _sources/ stop being served.
