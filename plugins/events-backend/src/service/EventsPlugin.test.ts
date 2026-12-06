@@ -108,7 +108,7 @@ describe('eventsPlugin', () => {
 });
 
 const eventBusDatabases = TestDatabases.create({
-  ids: ['SQLITE_3', 'MYSQL_8', 'POSTGRES_14', 'POSTGRES_18'],
+  ids: ['SQLITE_3', 'MYSQL_8', 'POSTGRES'],
 });
 
 describe.each(eventBusDatabases.eachSupportedId())(
