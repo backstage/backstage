@@ -83,6 +83,9 @@ export const authServiceFactory = createServiceFactory({
         'backend.auth.dangerouslyDisableDefaultAuthPolicy',
       ) ?? false;
 
+    const strictIssuerValidation =
+      config.getOptionalBoolean('backend.auth.strictIssuerValidation') ?? false;
+
     const keyDuration = { hours: 1 };
 
     const keySource = await createPluginKeySource({
@@ -95,6 +98,7 @@ export const authServiceFactory = createServiceFactory({
     const userTokens = UserTokenHandler.create({
       discovery,
       logger,
+      strictIssuerValidation,
     });
 
     const pluginTokens = pluginTokenHandlerDecorator(
@@ -104,6 +108,7 @@ export const authServiceFactory = createServiceFactory({
         keySource,
         keyDuration,
         discovery,
+        strictIssuerValidation,
       }),
     );
 
