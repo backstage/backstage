@@ -26,6 +26,8 @@ export const LinkDefinition = defineComponent<LinkOwnProps>()({
   styles,
   classNames: {
     root: 'bui-Link',
+    wrapper: 'bui-LinkWrapper',
+    icon: 'bui-LinkIcon',
   },
   analytics: true,
   propDefs: {
@@ -35,6 +37,7 @@ export const LinkDefinition = defineComponent<LinkOwnProps>()({
     color: { dataAttribute: true, default: 'primary' },
     truncate: { dataAttribute: true },
     standalone: { dataAttribute: true },
+    external: { dataAttribute: true },
     title: {},
     children: {},
     className: {},

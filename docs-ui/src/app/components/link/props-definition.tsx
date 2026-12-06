@@ -13,12 +13,41 @@ export const linkPropDefs: Record<string, PropDef> = {
       'URL the link navigates to. Supports internal and external URLs.',
   },
   target: {
-    type: 'enum',
+    type: 'enum | string',
     values: ['_self', '_blank', '_parent', '_top'],
     description: (
       <>
-        Where to open the link. Use <Chip>_blank</Chip> for external links that
-        open in new tabs.
+        Where to open the link. Opening links in a new tab with{' '}
+        <Chip>_blank</Chip> is not recommended, including for external links,
+        see{' '}
+        <a href="https://www.w3.org/WAI/WCAG22/Techniques/general/G200">
+          WCAG technique G200
+        </a>
+        .
+      </>
+    ),
+  },
+  external: {
+    type: 'enum',
+    values: ['auto', 'always', 'no', 'true', 'false'],
+    default: 'auto',
+    description: (
+      <>
+        Whether the link leads outside of the application. External links get{' '}
+        <Chip>rel="noreferrer noopener"</Chip> and show an external link icon
+        that opens the destination in a new tab. <Chip>auto</Chip> treats{' '}
+        <Chip>http://</Chip> and <Chip>https://</Chip> destinations as external.{' '}
+        <Chip>always</Chip> (or <Chip>true</Chip>) forces it and <Chip>no</Chip>{' '}
+        (or <Chip>false</Chip>) disables it.
+      </>
+    ),
+  },
+  rel: {
+    type: 'string',
+    description: (
+      <>
+        Relationship to the linked page. Replaces the{' '}
+        <Chip>noreferrer noopener</Chip> default of external links.
       </>
     ),
   },
