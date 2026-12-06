@@ -85,6 +85,94 @@ describe('local publisher', () => {
       expect(await publisher.hasDocsBeenGenerated(lowerMockEntity)).toBe(true);
     });
 
+    it('should remove files left over from a previous build, one publish at a time', async () => {
+      const publisher = LocalPublish.fromConfig(
+        new ConfigReader({}),
+        logger,
+        testDiscovery,
+      );
+      const mockEntity = createMockEntity();
+
+      mockDir.setContent({
+        'index.html': 'v1',
+        'old.html': 'old',
+        _sources: { 'manifest.json': '{}', docs: { 'index.md': '# v1' } },
+      });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+
+      mockDir.setContent({ 'index.html': 'v2' });
+      const response = await publisher.publish({
+        entity: mockEntity,
+        directory: mockDir.path,
+      });
+
+      // Removed files leave no empty directories behind, and are reported
+      // so that their cached copies are invalidated
+      expect(
+        mockPublishDir.content({
+          path: 'default/testkind/test-component-name',
+        }),
+      ).toEqual({ 'index.html': 'v2' });
+      expect(response?.objects).toEqual(
+        expect.arrayContaining([
+          'default/testkind/test-component-name/index.html',
+          'default/testkind/test-component-name/old.html',
+          'default/testkind/test-component-name/_sources/docs/index.md',
+        ]),
+      );
+
+      // A path can change between a file and a directory
+      mockDir.setContent({
+        'index.html': 'v2',
+        'foo.html': 'file',
+        'bar.html': { 'x.html': 'x' },
+      });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      mockDir.setContent({
+        'index.html': 'v2',
+        'foo.html': { 'index.html': 'dir' },
+        'bar.html': 'file',
+      });
+      const changed = await publisher.publish({
+        entity: mockEntity,
+        directory: mockDir.path,
+      });
+      expect(
+        mockPublishDir.content({
+          path: 'default/testkind/test-component-name',
+        }),
+      ).toEqual({
+        'index.html': 'v2',
+        'foo.html': { 'index.html': 'dir' },
+        'bar.html': 'file',
+      });
+      expect(changed?.objects).toEqual(
+        expect.arrayContaining([
+          'default/testkind/test-component-name/foo.html/index.html',
+          'default/testkind/test-component-name/bar.html',
+          'default/testkind/test-component-name/bar.html/x.html',
+        ]),
+      );
+
+      // Overlapping publishes run one after the other, so whichever finishes
+      // last is stored in full and neither deletes files the other copied.
+      const otherDir = createMockDirectory();
+      mockDir.setContent({ 'index.html': 'v3', 'a.html': 'a' });
+      otherDir.setContent({ 'index.html': 'v4', 'b.html': 'b' });
+      await Promise.all([
+        publisher.publish({ entity: mockEntity, directory: mockDir.path }),
+        publisher.publish({ entity: mockEntity, directory: otherDir.path }),
+      ]);
+      expect([
+        { 'index.html': 'v3', 'a.html': 'a' },
+        { 'index.html': 'v4', 'b.html': 'b' },
+      ]).toContainEqual(
+        mockPublishDir.content({
+          path: 'default/testkind/test-component-name',
+        }),
+      );
+    });
+
     it('should respect legacy casing', async () => {
       const mockConfig = new ConfigReader({
         techdocs: {
@@ -108,6 +196,39 @@ describe('local publisher', () => {
       expect(await publisher.hasDocsBeenGenerated(lowerMockEntity)).toBe(
         os.platform() === 'darwin', // MacOS is case-insensitive
       );
+
+      // Overlapping publishes to paths that differ only by case share a lock
+      // when they resolve to the same directory, so neither deletes the
+      // files the other copied.
+      const upperDir = createMockDirectory();
+      const lowerDir = createMockDirectory();
+      upperDir.setContent({ 'index.html': 'upper', 'a.html': 'a' });
+      lowerDir.setContent({ 'index.html': 'lower', 'b.html': 'b' });
+      await Promise.all([
+        publisher.publish({ entity: mockEntity, directory: upperDir.path }),
+        publisher.publish({
+          entity: lowerMockEntity,
+          directory: lowerDir.path,
+        }),
+      ]);
+      const upper = mockPublishDir.content({
+        path: 'default/TestKind/test-component-name',
+      });
+      const lower = mockPublishDir.content({
+        path: 'default/testkind/test-component-name',
+      });
+      const upperFiles = { 'index.html': 'upper', 'a.html': 'a' };
+      const lowerFiles = { 'index.html': 'lower', 'b.html': 'b' };
+      // On case-insensitive file systems both paths are the same directory,
+      // which holds whichever publish finished last, in full
+      const expected =
+        os.platform() === 'darwin'
+          ? [
+              [upperFiles, upperFiles],
+              [lowerFiles, lowerFiles],
+            ]
+          : [[upperFiles, lowerFiles]];
+      expect(expected).toContainEqual([upper, lower]);
     });
 
     it('should throw with unsafe triplet', async () => {
