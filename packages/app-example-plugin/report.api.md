@@ -109,7 +109,23 @@ const examplePlugin: OverridableFrontendPlugin<
         routeRef?: RouteRef;
         noHeader?: boolean;
       };
+      literals: {
+        params: {
+          path: '/example';
+        };
+        paramKeys: 'path' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+      };
     }>;
+  },
+  {
+    pluginId: 'example';
+    title: undefined;
+    if: undefined;
+    extensionIds: ['page:example'];
   }
 >;
 export default examplePlugin;

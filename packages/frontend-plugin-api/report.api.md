@@ -121,9 +121,39 @@ export const ApiBlueprint: ExtensionBlueprint_2<{
     TApi,
     TImpl extends TApi,
     TDeps extends { [name in string]: unknown },
+    TApiRef extends {
+      readonly id: string;
+    } = {
+      readonly id: string;
+    },
+    TDepRefs extends {
+      [name in string]: {
+        readonly id: string;
+      };
+    } = {
+      [x: string]: {
+        readonly id: string;
+      };
+    },
   >(
-    params: ApiFactory<TApi, TImpl, TDeps>,
-  ) => ExtensionBlueprintParams_2<ApiFactory>;
+    params: ApiFactory<TApi, TImpl, TDeps> & {
+      api: TApiRef;
+      deps: TDepRefs;
+    },
+  ) => ExtensionBlueprintParams<
+    ApiFactory,
+    {
+      apiRefId: TApiRef['id'];
+      apiIsPromise: TApiRef extends {
+        readonly T: infer TValue;
+      }
+        ? [TValue] extends [PromiseLike<unknown>]
+          ? true
+          : false
+        : boolean;
+      deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
+    }
+  >;
   output: ExtensionDataRef_2<ApiFactory, 'core.api.factory', {}>;
   inputs: {};
   config: {};
@@ -860,24 +890,41 @@ export interface CreateFrontendModuleOptions<
 // @public
 export function createFrontendPlugin<
   TId extends string,
-  TExtensions extends readonly ExtensionDefinition[],
+  const TExtensions extends readonly ExtensionDefinition[],
   TRoutes extends {
     [name in string]: RouteRef | SubRouteRef;
   } = {},
   TExternalRoutes extends {
     [name in string]: ExternalRouteRef;
   } = {},
+  TTitle extends string | undefined = undefined,
+  const TIf extends FilterPredicate | undefined = undefined,
 >(
   options: CreateFrontendPluginOptions<
     TId,
     TRoutes,
     TExternalRoutes,
-    TExtensions
-  >,
+    TExtensions,
+    TTitle,
+    TIf
+  > & {
+    extensions?: ValidateRouteRefIds<TExtensions, TId>;
+  },
 ): OverridableFrontendPlugin<
   TRoutes,
   TExternalRoutes,
-  MakeSortedExtensionsMap<TExtensions[number], TId>
+  MakeSortedExtensionsMap<TExtensions[number], TId>,
+  {
+    pluginId: TId;
+    title: TTitle;
+    if: TIf;
+    extensionIds: {
+      -readonly [K in keyof TExtensions]: ResolveExtensionId<
+        TExtensions[K],
+        TId
+      >;
+    };
+  }
 >;
 
 // @public
@@ -890,6 +937,8 @@ export interface CreateFrontendPluginOptions<
     [name in string]: ExternalRouteRef;
   },
   TExtensions extends readonly ExtensionDefinition[],
+  TTitle extends string | undefined = string | undefined,
+  TIf extends FilterPredicate | undefined = FilterPredicate | undefined,
 > {
   // (undocumented)
   extensions?: TExtensions;
@@ -899,18 +948,22 @@ export interface CreateFrontendPluginOptions<
   featureFlags?: FeatureFlagConfig[];
   icon?: IconElement;
   // (undocumented)
-  if?: FilterPredicate;
+  if?: TIf;
   // (undocumented)
   info?: FrontendPluginInfoOptions;
   // (undocumented)
   pluginId: TId;
   // (undocumented)
   routes?: TRoutes;
-  title?: string;
+  title?: TTitle;
 }
 
 // @public
-export function createRouteRef<TParamKeys extends string = never>(config?: {
+export function createRouteRef<
+  TParamKeys extends string = never,
+  const TId extends string | undefined = undefined,
+>(config?: {
+  extensionId?: TId;
   readonly params?: TParamKeys[];
   aliasFor?: string;
 }): RouteRef<
@@ -919,7 +972,12 @@ export function createRouteRef<TParamKeys extends string = never>(config?: {
     : {
         [param in TParamKeys]: string;
       }
->;
+> &
+  ([TId] extends [string]
+    ? {
+        readonly I: TId;
+      }
+    : unknown);
 
 // @public
 export function createSubRouteRef<
@@ -1099,20 +1157,22 @@ export interface ExtensionBlueprint<
   dataRefs: T['dataRefs'];
   // (undocumented)
   make<
-    TName extends string | undefined,
-    TParamsInput extends AnyParamsInput_2<NonNullable<T['params']>>,
+    const TName extends string | undefined,
+    const TParamsInput extends AnyParamsInput_2<NonNullable<T['params']>>,
     UParentInputs extends ExtensionDataRef,
+    const TAttachTo extends
+      | ExtensionDefinitionAttachTo<UParentInputs>
+      | undefined = undefined,
+    TDisabled extends boolean | undefined = undefined,
+    const TIf extends FilterPredicate | undefined = undefined,
   >(args: {
     name?: TName;
-    attachTo?: ExtensionDefinitionAttachTo<UParentInputs> &
+    attachTo?: TAttachTo &
+      ExtensionDefinitionAttachTo<UParentInputs> &
       VerifyExtensionAttachTo<NonNullable<T['output']>, UParentInputs>;
-    disabled?: boolean;
-    if?: FilterPredicate;
-    params: TParamsInput extends ExtensionBlueprintDefineParams
-      ? TParamsInput
-      : T['params'] extends ExtensionBlueprintDefineParams
-      ? 'Error: This blueprint uses advanced parameter types and requires you to pass parameters as using the following callback syntax: `<blueprint>.make({ params: defineParams => defineParams(<params>) })`'
-      : T['params'];
+    disabled?: TDisabled;
+    if?: TIf;
+    params: TParamsInput & MakeParamsCheck<T['params'], TParamsInput>;
   }): OverridableExtensionDefinition<{
     kind: T['kind'];
     name: string | undefined extends TName ? undefined : TName;
@@ -1121,9 +1181,23 @@ export interface ExtensionBlueprint<
     output: T['output'];
     inputs: T['inputs'];
     params: T['params'];
+    literals: {
+      params: [TParamsInput] extends [ExtensionBlueprintDefineParams]
+        ? undefined
+        : PickLiteralParams<TParamsInput>;
+      paramKeys: [TParamsInput] extends [ExtensionBlueprintDefineParams]
+        ? undefined
+        : keyof TParamsInput & string;
+      paramsCallback: [TParamsInput] extends [ExtensionBlueprintDefineParams]
+        ? PickCallbackLiterals<TParamsInput>
+        : undefined;
+      attachTo: PickLiteralAttachTo<TAttachTo>;
+      disabled: TDisabled;
+      if: TIf;
+    };
   }>;
   makeWithOverrides<
-    TName extends string | undefined,
+    const TName extends string | undefined,
     UFactoryOutput extends ExtensionDataValue<any, any>,
     UNewOutput extends ExtensionDataRef,
     UParentInputs extends ExtensionDataRef,
@@ -1217,6 +1291,7 @@ export type ExtensionBlueprintDefineParams<
 // @public (undocumented)
 export type ExtensionBlueprintParameters = {
   kind: string;
+  blueprint?: string;
   params?: object | ExtensionBlueprintDefineParams;
   configInput?: {
     [K in string]: any;
@@ -1234,9 +1309,13 @@ export type ExtensionBlueprintParameters = {
 };
 
 // @public
-export type ExtensionBlueprintParams<T extends object = object> = {
+export type ExtensionBlueprintParams<
+  T extends object = object,
+  TLiterals = unknown,
+> = {
   $$type: '@backstage/BlueprintParams';
   T: T;
+  literals?: TLiterals;
 };
 
 // @public (undocumented)
@@ -1340,6 +1419,16 @@ export type ExtensionDefinitionAttachTo<
     }
   | ExtensionInput<UParentInputs>;
 
+// @public
+export type ExtensionDefinitionLiterals = {
+  params?: object;
+  paramKeys?: string;
+  paramsCallback?: unknown;
+  attachTo?: unknown;
+  disabled?: boolean;
+  if?: unknown;
+};
+
 // @public (undocumented)
 export type ExtensionDefinitionParameters = {
   kind?: string;
@@ -1355,6 +1444,7 @@ export type ExtensionDefinitionParameters = {
     [KName in string]: ExtensionInput;
   };
   params?: object | ExtensionBlueprintDefineParams;
+  literals?: ExtensionDefinitionLiterals;
 };
 
 // @public (undocumented)
@@ -1522,6 +1612,14 @@ export type FrontendPluginInfoOptions = {
     } & JsonObject
   >;
   manifest?: () => Promise<JsonObject>;
+};
+
+// @public
+export type FrontendPluginLiterals = {
+  pluginId?: unknown;
+  title?: unknown;
+  if?: unknown;
+  extensionIds?: unknown;
 };
 
 // @public
@@ -1819,11 +1917,13 @@ export interface OverridableFrontendPlugin<
   } = {
     [id in string]: ExtensionDefinition;
   },
+  TLiterals extends FrontendPluginLiterals = FrontendPluginLiterals,
 > extends FrontendPlugin<TRoutes, TExternalRoutes> {
   // (undocumented)
   getExtension<TId extends keyof TExtensionMap>(
     id: TId,
   ): OverridableExtensionDefinition<TExtensionMap[TId]['T']>;
+  readonly literals?: TLiterals;
   // (undocumented)
   withOverrides(options: {
     extensions?: Array<ExtensionDefinition>;
@@ -2020,9 +2120,12 @@ export const PluginWrapperBlueprint: ExtensionBlueprint_2<{
   kind: 'plugin-wrapper';
   params: <TValue = never>(params: {
     loader: () => Promise<PluginWrapperDefinition<TValue>>;
-  }) => ExtensionBlueprintParams_2<{
-    loader: () => Promise<PluginWrapperDefinition>;
-  }>;
+  }) => ExtensionBlueprintParams_2<
+    {
+      loader: () => Promise<PluginWrapperDefinition>;
+    },
+    unknown
+  >;
   output: ExtensionDataRef_2<
     () => Promise<PluginWrapperDefinition>,
     'core.plugin-wrapper.loader',
@@ -2087,6 +2190,14 @@ export interface RouteRef<
   readonly $$type: '@backstage/RouteRef';
   readonly T: TParams;
 }
+
+// @public
+export type RouteRefIdMismatch<TExpected, TActual> = {
+  'The ID of the route ref must match the ID of the extension': {
+    expected: TExpected;
+    actual: TActual;
+  };
+};
 
 // @public
 export interface RouteResolutionApi {
@@ -2544,6 +2655,32 @@ export const useTranslationRef: <TMessages extends { [key in string]: string }>(
   translationRef: TranslationRef<string, TMessages>,
 ) => {
   t: TranslationFunction<TMessages>;
+};
+
+// @public
+export type ValidateRouteRefIds<
+  TExtensions extends readonly ExtensionDefinition[],
+  TId extends string,
+> = {
+  -readonly [K in keyof TExtensions]: TExtensions[K] extends ExtensionDefinition<
+    infer IParams
+  >
+    ? IParams['literals'] extends {
+        params: {
+          routeRef: {
+            id: infer IRouteRefId extends string;
+          };
+        };
+      }
+      ? ResolveExtensionId<TExtensions[K], TId> extends infer IExpected
+        ? [IExpected] extends [never]
+          ? unknown
+          : [IRouteRefId] extends [IExpected]
+          ? unknown
+          : RouteRefIdMismatch<IExpected, IRouteRefId>
+        : unknown
+      : unknown
+    : unknown;
 };
 
 // @public
