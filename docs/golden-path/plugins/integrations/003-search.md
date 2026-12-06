@@ -114,11 +114,17 @@ router.get('/todos/index', async (req, res) => {
 });
 ```
 
-External access tokens use an `external:` subject, so they cannot pass this
-check. If you also configure
-[external access](../../../auth/service-to-service-auth.md) for other
-integrations, add `accessRestrictions` so those tokens cannot target the todo
-plugin at all.
+This check alone does not rule out every
+[external access](../../../auth/service-to-service-auth.md) token. JWKS tokens
+get an `external:` subject prefix, but `static` and `legacy` tokens use the
+`subject` value from their configuration exactly as written. A static token
+configured with `subject: plugin:search` would pass this check. If your app
+configures external access, you must give every entry a non-empty
+`accessRestrictions` allowlist that leaves out the `todo` plugin, so those
+tokens are rejected before they reach this route. An empty
+`accessRestrictions: []` does not deny access: it is treated as if the setting
+were missing, so the token stays unrestricted. Never configure an external access subject that starts with
+`plugin:`.
 
 Register this route before the scaffolded `router.get('/todos/:id', ...)` route.
 Express matches routes in registration order, so if the parameterized route
@@ -175,7 +181,9 @@ export class TodoCollatorFactory implements DocumentCollatorFactory {
         id: todo.id,
         title: todo.title,
         text: `TODO for ${todo.forEntityRef}`,
-        location: `/catalog/${namespace}/${kind}/${name}/todos`,
+        location: `/catalog/${namespace}/${kind}/${name}/todos?${new URLSearchParams(
+          { todo: todo.id },
+        )}`,
         forEntityRef: todo.forEntityRef,
         createdAt: todo.createdAt,
       };
@@ -203,7 +211,9 @@ export class TodoCollatorFactory implements DocumentCollatorFactory {
 ```
 
 The result location opens the referenced entity's **Todos** tab, which was
-added in the Catalog chapter.
+added in the Catalog chapter. The `todo` query parameter gives every TODO a
+unique location. Search uses the location as the document key, so TODOs that
+share a location would overwrite one another.
 
 ### Step 4: Register the collator and its permission
 
@@ -223,7 +233,7 @@ This tells Search which permission it must check before showing a TODO result:
          id: todo.id,
          title: todo.title,
          text: `TODO for ${todo.forEntityRef}`,
-         location: `/catalog/${namespace}/${kind}/${name}/todos`,
+         location: `/catalog/${namespace}/${kind}/${name}/todos?${new URLSearchParams({ todo: todo.id })}`,
          forEntityRef: todo.forEntityRef,
          createdAt: todo.createdAt,
 +        authorization: { resourceRef: todo.id },
