@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { renderInTestApp } from '@backstage/test-utils';
 import { Cluster } from './Cluster';
 
@@ -75,5 +75,95 @@ describe('Cluster', () => {
     );
 
     expect(screen.getByText('Cluster Number One')).toBeInTheDocument();
+  });
+
+  const multiNamespaceObjects = {
+    cluster: {
+      name: 'cluster-1',
+    },
+    resources: [
+      {
+        type: 'deployments',
+        resources: [
+          { metadata: { name: 'api-1', namespace: 'team-b' } },
+          { metadata: { name: 'api-2', namespace: 'team-a' } },
+        ],
+      },
+      {
+        type: 'pods',
+        resources: [
+          { metadata: { name: 'api-1', namespace: 'team-b' } },
+          { metadata: { name: 'api-2', namespace: 'team-b' } },
+          { metadata: { name: 'web-1', namespace: 'team-a' } },
+        ],
+      },
+      {
+        type: 'configmaps',
+        resources: [{ metadata: { name: 'config-1', namespace: 'team-a' } }],
+      },
+      {
+        type: 'persistentvolumes',
+        resources: [{ metadata: { name: 'pv-1' } }],
+      },
+    ],
+    podMetrics: [],
+    errors: [],
+  };
+
+  it('groups resources by namespace', async () => {
+    await renderInTestApp(
+      <Cluster
+        {...({
+          clusterObjects: multiNamespaceObjects,
+          podsWithErrors: new Set<string>(['api-2']),
+          groupBy: 'namespace',
+        } as any)}
+      />,
+    );
+
+    // The cluster accordion only mounts its content once expanded
+    fireEvent.click(screen.getByText('cluster-1'));
+    expect(await screen.findByText('team-a')).toBeInTheDocument();
+
+    // Namespaces are sorted, with cluster-scoped resources last
+    const namespaces = screen
+      .getAllByText(/^(team-a|team-b|Cluster-scoped)$/)
+      .map(e => e.textContent);
+    expect(namespaces).toEqual(['team-a', 'team-b', 'Cluster-scoped']);
+    expect(screen.getAllByText('Namespace')).toHaveLength(2);
+
+    // Cluster summary
+    expect(screen.getByText('3 pods')).toBeInTheDocument();
+    // Namespace summaries
+    expect(screen.getByText('1 pod')).toBeInTheDocument();
+    expect(screen.getByText('2 pods')).toBeInTheDocument();
+    // Once for the cluster and once for team-b
+    expect(screen.getAllByText('1 pod with errors')).toHaveLength(2);
+
+    expect(screen.queryByText('Workloads')).not.toBeInTheDocument();
+  });
+
+  it('groups resources by type', async () => {
+    await renderInTestApp(
+      <Cluster
+        {...({
+          clusterObjects: multiNamespaceObjects,
+          podsWithErrors: new Set<string>(),
+          groupBy: 'type',
+        } as any)}
+      />,
+    );
+
+    fireEvent.click(screen.getByText('cluster-1'));
+    expect(await screen.findByText('Workloads')).toBeInTheDocument();
+
+    expect(screen.getByText('Configuration')).toBeInTheDocument();
+    expect(screen.getByText('Storage')).toBeInTheDocument();
+    // Groups without resources are hidden
+    expect(screen.queryByText('Networking')).not.toBeInTheDocument();
+
+    expect(screen.getByText('2 resources')).toBeInTheDocument();
+    expect(screen.getAllByText('1 resource')).toHaveLength(2);
+    expect(screen.queryByText('Namespace')).not.toBeInTheDocument();
   });
 });

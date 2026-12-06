@@ -22,17 +22,24 @@ import {
   ErrorPanel,
   ErrorReporting,
   Cluster,
+  ClusterProps,
   useKubernetesObjects,
   DetectedErrorsContext,
 } from '@backstage/plugin-kubernetes-react';
 import {
   DetectedError,
   detectErrors,
+  KUBERNETES_GROUP_BY_ANNOTATION,
 } from '@backstage/plugin-kubernetes-common';
 import { EmptyState, Progress } from '@backstage/core-components';
 import { RequireKubernetesPermissions } from './RequireKubernetesPermissions';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { kubernetesTranslationRef } from './alpha/translation';
+
+const getGroupBy = (entity: Entity): ClusterProps['groupBy'] => {
+  const value = entity.metadata.annotations?.[KUBERNETES_GROUP_BY_ANNOTATION];
+  return value === 'namespace' || value === 'type' ? value : undefined;
+};
 
 type KubernetesContentProps = {
   entity: Entity;
@@ -49,6 +56,7 @@ export const KubernetesContent = ({
     refreshIntervalMs,
   );
   const { t } = useTranslationRef(kubernetesTranslationRef);
+  const groupBy = getGroupBy(entity);
 
   const clusters = kubernetesObjects?.items.map(item => item.cluster) ?? [];
 
@@ -139,6 +147,7 @@ export const KubernetesContent = ({
                       <Cluster
                         clusterObjects={item}
                         podsWithErrors={podsWithErrors}
+                        groupBy={groupBy}
                       />
                     </Grid>
                   );
