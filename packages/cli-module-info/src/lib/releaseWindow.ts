@@ -1,0 +1,273 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import semver from 'semver';
+import {
+  getManifestByReleaseLine,
+  getManifestByVersion,
+  type GetManifestByReleaseLineOptions,
+  type ReleaseManifest,
+} from '@backstage/release-manifests';
+
+/** The fetch signature both manifest loaders accept, used to inject a fixture. */
+export type ReleaseManifestFetch = NonNullable<
+  GetManifestByReleaseLineOptions['fetch']
+>;
+
+/**
+ * How many release lines to scan, counting the anchor's own line. A long-lived
+ * app would otherwise walk every line since its release, which is one request
+ * per line.
+ */
+export const MAX_RELEASE_LINES = 25;
+
+/**
+ * How many patch releases to probe per line before giving up. A line usually has
+ * five to seven. The guard is here so that a mirror that answers every request
+ * cannot make the scan run forever.
+ */
+export const MAX_PATCHES_PER_LINE = 20;
+
+/**
+ * The releases an app is compared against: its own release first, then every
+ * release line up to the newest one.
+ *
+ * The walk starts at the release in `backstage.json` rather than a fixed window
+ * of recent releases, because the interesting case is an app that has fallen
+ * behind and is picking up packages from releases it did not mean to move to.
+ */
+export type ReleaseWindow = {
+  /** The manifests that could be fetched, oldest first. The anchor is first. */
+  manifests: ReleaseManifest[];
+  /** The newest release, when it could be determined. */
+  newest?: string;
+  /** Release versions that were expected in the window but could not be fetched. */
+  missing: string[];
+  /** True when the anchor and every line up to the newest release were scanned. */
+  complete: boolean;
+  /** True when the line cap cut the walk short. */
+  truncated: boolean;
+};
+
+export type FetchReleaseWindowOptions = {
+  /** The manifest for the release in `backstage.json`. */
+  anchor: ReleaseManifest;
+  versionsBaseUrl?: string;
+  maxLines?: number;
+  fetch?: ReleaseManifestFetch;
+  /** Called once before the first network request, for a progress line. */
+  onProgress?: (message: string) => void;
+};
+
+/**
+ * Collects the release manifests from the anchor's line up to the newest release.
+ *
+ * The newest release comes from the `main` release line, which is a single
+ * request and is the same tag `versions:bump` resolves. Walking `.0` releases
+ * until one 404s would find the same version for two requests and half a second
+ * more, and a 404 from the versions host still costs the GitHub fallback.
+ */
+export async function fetchReleaseWindow(
+  options: FetchReleaseWindowOptions,
+): Promise<ReleaseWindow> {
+  const { anchor, versionsBaseUrl, fetch: fetchFn } = options;
+  const maxLines = options.maxLines ?? MAX_RELEASE_LINES;
+
+  const anchorVersion = semver.parse(anchor.releaseVersion);
+  if (!anchorVersion) {
+    throw new Error(
+      `The release ${anchor.releaseVersion} is not a valid release version`,
+    );
+  }
+
+  options.onProgress?.('Fetching release manifests...');
+
+  let newest: ReleaseManifest;
+  try {
+    newest = await getManifestByReleaseLine({
+      releaseLine: 'main',
+      versionsBaseUrl,
+      fetch: fetchFn,
+    });
+  } catch {
+    // Without the newest release there is no window to walk, so the caller falls
+    // back to the anchor comparison rather than reporting a partial scan.
+    return {
+      manifests: [anchor],
+      missing: ['main'],
+      complete: false,
+      truncated: false,
+    };
+  }
+
+  const newestVersion = semver.parse(newest.releaseVersion);
+  const manifests: ReleaseManifest[] = [anchor];
+  const missing: string[] = [];
+  let truncated = false;
+
+  if (!newestVersion) {
+    return {
+      manifests,
+      newest: newest.releaseVersion,
+      missing: [],
+      complete: false,
+      truncated: false,
+    };
+  }
+
+  // A major version bump ends the walk: release lines restart at `.0`, so the
+  // lines in between do not exist under the anchor's major.
+  const lines: string[] = [];
+  if (newestVersion.major === anchorVersion.major) {
+    const lastMinor = newestVersion.minor;
+    const cap = anchorVersion.minor + maxLines - 1;
+    if (lastMinor > cap) {
+      truncated = true;
+    }
+    for (
+      let minor = anchorVersion.minor + 1;
+      minor <= Math.min(lastMinor, cap);
+      minor++
+    ) {
+      lines.push(`${anchorVersion.major}.${minor}.0`);
+    }
+  } else {
+    truncated = true;
+    manifests.push(newest);
+  }
+
+  // Every line boundary exists, so these can run together instead of one at a
+  // time. The patches in the next step depend on each other and stay sequential.
+  const results = await Promise.allSettled(
+    lines.map(version =>
+      getManifestByVersion({ version, versionsBaseUrl, fetch: fetchFn }),
+    ),
+  );
+  results.forEach((result, index) => {
+    if (result.status === 'fulfilled') {
+      manifests.push(result.value);
+    } else {
+      missing.push(lines[index]);
+    }
+  });
+
+  manifests.sort((a, b) => compareReleaseVersions(a, b));
+
+  return {
+    manifests,
+    newest: newest.releaseVersion,
+    missing,
+    complete: missing.length === 0 && !truncated,
+    truncated,
+  };
+}
+
+/**
+ * The release each installed version first appeared in, keyed by
+ * `name@version`.
+ *
+ * Line boundaries answer most versions. A package that was introduced or
+ * updated in a patch release matches no `.0` manifest until the next line, so
+ * the patches of every line are probed in turn, stopping at the first release
+ * that does not exist. Versions still unmatched are left out, and the caller
+ * keeps the comparison against the anchor for those.
+ */
+export async function findEarliestReleases(
+  window: ReleaseWindow,
+  installed: ReadonlyMap<string, readonly string[]>,
+  options: Omit<FetchReleaseWindowOptions, 'anchor' | 'maxLines'> = {},
+): Promise<Map<string, string>> {
+  const { versionsBaseUrl, fetch: fetchFn } = options;
+
+  const earliest = new Map<string, string>();
+  const pending = new Set<string>();
+  for (const [name, versions] of installed) {
+    for (const version of versions) {
+      pending.add(`${name}@${version}`);
+    }
+  }
+  if (pending.size === 0) {
+    return earliest;
+  }
+
+  const record = (manifest: ReleaseManifest) => {
+    for (const pkg of manifest.packages) {
+      const key = `${pkg.name}@${pkg.version}`;
+      if (pending.delete(key)) {
+        earliest.set(key, manifest.releaseVersion);
+      }
+    }
+  };
+
+  const loaded = new Map<string, ReleaseManifest>();
+  for (const manifest of window.manifests) {
+    loaded.set(manifest.releaseVersion, manifest);
+    record(manifest);
+  }
+  if (pending.size === 0) {
+    return earliest;
+  }
+
+  for (const line of window.manifests) {
+    if (pending.size === 0) {
+      break;
+    }
+    const lineVersion = semver.parse(line.releaseVersion);
+    if (!lineVersion) {
+      continue;
+    }
+    // The anchor can itself be a patch release, in which case its own patches
+    // start after it rather than at `.1`.
+    let patch = lineVersion.patch + 1;
+    for (; patch <= MAX_PATCHES_PER_LINE; patch++) {
+      if (pending.size === 0) {
+        break;
+      }
+      const version = `${lineVersion.major}.${lineVersion.minor}.${patch}`;
+      let manifest = loaded.get(version);
+      if (!manifest) {
+        try {
+          manifest = await getManifestByVersion({
+            version,
+            versionsBaseUrl,
+            fetch: fetchFn,
+          });
+        } catch {
+          // A missing patch release ends the probes for this line. A failed
+          // fetch does the same, and the versions it would have matched keep
+          // their comparison against the anchor.
+          break;
+        }
+        loaded.set(version, manifest);
+      }
+      record(manifest);
+    }
+  }
+
+  return earliest;
+}
+
+function compareReleaseVersions(
+  a: { releaseVersion: string },
+  b: { releaseVersion: string },
+): number {
+  const validA = semver.valid(a.releaseVersion);
+  const validB = semver.valid(b.releaseVersion);
+  if (validA && validB) {
+    return semver.compare(a.releaseVersion, b.releaseVersion);
+  }
+  return a.releaseVersion.localeCompare(b.releaseVersion);
+}
