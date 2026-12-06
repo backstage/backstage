@@ -180,7 +180,12 @@ export async function preserveTechDocsSources(
   options: PreserveTechDocsSourcesOptions,
 ): Promise<void> {
   const { inputDir, outputDir, logger, engine, etag } = options;
-  const resolvedInputDir = path.resolve(inputDir);
+  // Resolve the input directory itself, so that a symbolic link given as the
+  // input directory is followed once and every check below runs against the
+  // real directory. Symbolic links inside it are still never followed.
+  const resolvedInputDir = await fs
+    .realpath(path.resolve(inputDir))
+    .catch(() => path.resolve(inputDir));
 
   // Remove sources from an earlier run in the same output directory, even
   // if no sources end up being stored this time.

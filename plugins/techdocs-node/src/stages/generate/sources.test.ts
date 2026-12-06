@@ -261,6 +261,25 @@ describe('preserveTechDocsSources', () => {
         expect.stringContaining('docs_dir passes through a symbolic link'),
       );
     }
+
+    // A symlinked input directory is followed, but links inside it are not
+    inputDir.setContent({
+      real: { docs: { 'index.md': '# Index' }, 'secret.md': 'secret' },
+    });
+    fs.symlinkSync(inputDir.resolve('real'), inputDir.resolve('root'));
+    fs.symlinkSync(
+      inputDir.resolve('real/secret.md'),
+      inputDir.resolve('real/docs/secret.md'),
+    );
+
+    await preserveTechDocsSources({
+      inputDir: inputDir.resolve('root'),
+      outputDir: outputDir.path,
+      logger,
+      additionalFiles: [],
+    });
+
+    expect(readManifest().files).toEqual(['docs/index.md']);
   });
 });
 
