@@ -326,6 +326,17 @@ describe('validator', () => {
         .validateFormData({ forbidden: 1, name: 2 }, forbiddenSchema)
         .errors.map(e => e.property),
     ).toEqual(expect.arrayContaining(['.forbidden', '.name']));
+    const strictErrors = validator.validateFormData(
+      { forbidden: 1, name: 'x', extra: 1 },
+      { ...forbiddenSchema, additionalProperties: false } as RJSFSchema,
+    ).errors;
+    expect(strictErrors.map(e => [e.property, e.name])).toEqual(
+      expect.arrayContaining([
+        ['.forbidden', 'false'],
+        ['', 'additionalProperties'],
+      ]),
+    );
+    expect(strictErrors.map(e => e.property)).not.toContain('.extra');
     // custom messages aren't found for false schemas, or through references
     // by ID, but the errors remain
     expect(

@@ -135,7 +135,6 @@ export function removeSummaryErrors(
   errors: CFWorkerValidationError[],
 ): CFWorkerValidationError[] {
   const parents = new Set<string>();
-  const additionalFailures = new Set<string>();
   for (const error of errors) {
     const location = error.keywordLocation;
     for (
@@ -144,9 +143,6 @@ export function removeSummaryErrors(
       i = location.indexOf('/', i + 1)
     ) {
       parents.add(location.slice(0, i));
-    }
-    if (/^(additional|unevaluated)(Items|Properties)$/.test(error.keyword)) {
-      additionalFailures.add(error.instanceLocation);
     }
   }
   // An `if` error summarizes the errors of the `then` or `else` next to it
@@ -163,10 +159,16 @@ export function removeSummaryErrors(
     SUMMARY_KEYWORDS.has(error.keyword) &&
     (!error.keyword.startsWith('depend') ||
       error.error.endsWith('does not match dependant schema.'));
-  return errors.filter(error => {
+  return errors.filter((error, index) => {
     if (error.keyword === 'false') {
-      const parent = error.instanceLocation.replace(/\/[^/]*$/, '');
-      return !additionalFailures.has(parent);
+      // The engine reports these right after the error for the parent
+      const previous = errors[index - 1];
+      return !(
+        previous &&
+        /^(additional|unevaluated)(Items|Properties)$/.test(previous.keyword) &&
+        previous.instanceLocation ===
+          error.instanceLocation.replace(/\/[^/]*$/, '')
+      );
     }
     return !(isSummary(error) && parents.has(summaryLocation(error)));
   });
