@@ -365,6 +365,7 @@ function readKubernetesOptions(config: Config): KubernetesOptions | undefined {
     namespace: kubernetes.getOptionalString('namespace'),
     volumeClaimName: kubernetes.getString('volumeClaimName'),
     workRoot: kubernetes.getString('workRoot'),
+    workingDirectory: config.getString('backend.workingDirectory'),
     nodeName: kubernetes.getOptionalString('nodeName'),
     nodeAffinity: nodeAffinity as KubernetesOptions['nodeAffinity'],
     imagePullSecrets: kubernetes.getOptionalStringArray('imagePullSecrets'),

@@ -65,6 +65,7 @@ function createRunner(options: Partial<KubernetesOptions> = {}) {
   const runner = new KubernetesJobRunner({
     volumeClaimName: 'techdocs-work',
     workRoot: workDir.path,
+    workingDirectory: workDir.resolve('instance-a'),
     ...options,
   });
   (runner as any).injectedKubernetesClient = mockKubernetesClient;
@@ -76,8 +77,8 @@ function runOptions() {
     imageName: 'spotify/techdocs',
     args: ['build', '-d', '/output'],
     mountDirs: {
-      [workDir.resolve('tree/repo')]: '/input',
-      [workDir.resolve('techdocs-tmp-1')]: '/output',
+      [workDir.resolve('instance-a/tree/repo')]: '/input',
+      [workDir.resolve('instance-a/techdocs-tmp-1')]: '/output',
     },
     workingDir: '/input',
     envVars: { HOME: '/tmp' },
@@ -96,7 +97,9 @@ describe('KubernetesJobRunner', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    workDir.setContent({ 'tree/repo': {}, 'techdocs-tmp-1': {} });
+    workDir.setContent({
+      'instance-a': { 'tree/repo': {}, 'techdocs-tmp-1': {} },
+    });
     mockVersion.getCode.mockResolvedValue({});
     mockAuthorization.createSelfSubjectAccessReview.mockResolvedValue({
       status: { allowed: true },
@@ -151,8 +154,16 @@ describe('KubernetesJobRunner', () => {
         capabilities: { drop: ['ALL'] },
       },
       volumeMounts: [
-        { name: 'work', mountPath: '/input', subPath: 'tree/repo' },
-        { name: 'work', mountPath: '/output', subPath: 'techdocs-tmp-1' },
+        {
+          name: 'work',
+          mountPath: '/input',
+          subPath: 'instance-a/tree/repo',
+        },
+        {
+          name: 'work',
+          mountPath: '/output',
+          subPath: 'instance-a/techdocs-tmp-1',
+        },
       ],
     });
     expect(podSpec.containers[0].resources).toBeUndefined();
@@ -257,7 +268,21 @@ describe('KubernetesJobRunner', () => {
     expect(createdJob().body.spec.template.spec.affinity).toBeUndefined();
   });
 
-  it('refuses to mount directories outside the shared volume', async () => {
+  it('refuses directories outside its own directory on the shared volume', async () => {
+    expect(() => createRunner({ workingDirectory: workDir.path })).toThrow(
+      `backend.workingDirectory ${workDir.path} must be a directory directly under ${workDir.path}`,
+    );
+    expect(() =>
+      createRunner({ workingDirectory: workDir.resolve('instance-a/tree') }),
+    ).toThrow('must be a directory directly under');
+    expect(() =>
+      createRunner({ workingDirectory: workDir.resolve('instance-b') }),
+    ).toThrow(
+      `backend.workingDirectory ${workDir.resolve(
+        'instance-b',
+      )} must exist before Backstage starts`,
+    );
+
     const outside = createMockDirectory();
     outside.setContent({ docs: {} });
 
@@ -414,36 +439,50 @@ describe('KubernetesJobRunner', () => {
     expect(lateAbort).toHaveBeenCalled();
   });
 
-  it('removes stale build directories left on the shared volume', async () => {
+  it('removes directories left behind by stopped Backstage instances', async () => {
+    const longAgo = new Date(Date.now() - 2 * 3600 * 1000);
     workDir.addContent({
-      'techdocs-tmp-stale': { 'index.html': '' },
-      'backstage-stale': {},
+      'instance-a/techdocs-tmp-old': { 'index.html': '' },
+      'instance-stopped': { '.techdocs-lease': '', 'backstage-src': {} },
+      'instance-running': { '.techdocs-lease': '', 'techdocs-tmp-2': {} },
+      unrelated: {},
     });
-    const hourAgo = new Date(Date.now() - 2 * 3600 * 1000);
-    await fs.utimes(workDir.resolve('techdocs-tmp-stale'), hourAgo, hourAgo);
-    await fs.utimes(workDir.resolve('backstage-stale'), hourAgo, hourAgo);
+    for (const old of [
+      'instance-a/techdocs-tmp-old',
+      'instance-stopped/.techdocs-lease',
+      'unrelated',
+    ]) {
+      await fs.utimes(workDir.resolve(old), longAgo, longAgo);
+    }
 
     const runner = createRunner({ cleanupIntervalSeconds: 1200 });
     await runner.runContainer(runOptions());
 
-    expect(fs.existsSync(workDir.resolve('techdocs-tmp-stale'))).toBe(false);
-    expect(fs.existsSync(workDir.resolve('techdocs-tmp-1'))).toBe(true);
-    expect(fs.existsSync(workDir.resolve('backstage-stale'))).toBe(true);
+    expect(fs.existsSync(workDir.resolve('instance-a/.techdocs-lease'))).toBe(
+      true,
+    );
+    expect(fs.existsSync(workDir.resolve('instance-a/techdocs-tmp-old'))).toBe(
+      false,
+    );
+    expect(fs.existsSync(workDir.resolve('instance-a/techdocs-tmp-1'))).toBe(
+      true,
+    );
+    expect(fs.existsSync(workDir.resolve('instance-stopped'))).toBe(false);
+    expect(fs.existsSync(workDir.resolve('instance-running'))).toBe(true);
+    expect(fs.existsSync(workDir.resolve('unrelated'))).toBe(true);
 
-    workDir.addContent({ 'techdocs-tmp-orphan': {} });
-    await fs.utimes(workDir.resolve('techdocs-tmp-orphan'), hourAgo, hourAgo);
+    workDir.addContent({ 'instance-gone': { '.techdocs-lease': '' } });
+    await fs.utimes(
+      workDir.resolve('instance-gone/.techdocs-lease'),
+      longAgo,
+      longAgo,
+    );
     await runner.runContainer(runOptions());
-    expect(fs.existsSync(workDir.resolve('techdocs-tmp-orphan'))).toBe(true);
+    expect(fs.existsSync(workDir.resolve('instance-gone'))).toBe(true);
 
-    const now = Date.now();
-    const dateNow = jest.spyOn(Date, 'now');
-    dateNow.mockReturnValue(now + 11 * 60 * 1000);
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 21 * 60 * 1000);
     await runner.runContainer(runOptions());
-    expect(fs.existsSync(workDir.resolve('techdocs-tmp-orphan'))).toBe(true);
-
-    dateNow.mockReturnValue(now + 21 * 60 * 1000);
-    await runner.runContainer(runOptions());
-    expect(fs.existsSync(workDir.resolve('techdocs-tmp-orphan'))).toBe(false);
+    expect(fs.existsSync(workDir.resolve('instance-gone'))).toBe(false);
   });
 
   it('checks cluster access and permissions before creating a Job', async () => {

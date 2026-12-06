@@ -62,9 +62,13 @@ export type KubernetesOptions = {
    */
   volumeClaimName: string;
   /**
-   * must match where the PVC is mounted in the Backstage pod, which is normally backend.workingDirectory.
+   * must match where the PVC is mounted in the Backstage pod.
    */
   workRoot: string;
+  /**
+   * The directory this Backstage instance owns, from backend.workingDirectory. Must be directly under `workRoot`.
+   */
+  workingDirectory: string;
   /**
    * Name of the node Backstage runs on, used to schedule build Jobs next to it.
    */
@@ -86,7 +90,7 @@ export type KubernetesOptions = {
    */
   ttlSecondsAfterFinished?: number;
   /**
-   * Minimum time between checks for build directories left on the shared volume by interrupted builds. Defaults to 600.
+   * Minimum time between checks for directories left on the shared volume by stopped Backstage instances. Defaults to 600.
    */
   cleanupIntervalSeconds?: number;
   /**

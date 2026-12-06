@@ -54,9 +54,11 @@ const FATAL_WAITING_REASONS = [
   'CreateContainerConfigError',
 ];
 
-// The prefix DocsBuilder uses for its output directories under backend.workingDirectory
-const WORK_DIR_PREFIX = 'techdocs-tmp-';
-const MIN_STALE_WORK_DIR_AGE_SECONDS = 3600;
+// Each Backstage instance owns one directory under workRoot, and keeps this file in it fresh while running
+const LEASE_FILE = '.techdocs-lease';
+const LEASE_REFRESH_MS = 60_000;
+const LEASE_TTL_MS = 10 * 60_000;
+const PROCESS_START_MS = Date.now() - process.uptime() * 1000;
 
 class JobFailedError extends Error {}
 
@@ -71,27 +73,49 @@ const REQUIRED_PERMISSIONS = [
  */
 export class KubernetesJobRunner implements TechDocsContainerRunner {
   private clientPromise?: Promise<KubernetesClient>;
-  private lastStaleWorkDirSweep = 0;
+  private lastInstanceDirSweep = 0;
+  private leasePromise?: Promise<void>;
+  private readonly workRoot: string;
+  private readonly instanceDir: string;
   // Only used in tests, as jest.mock doesn't intercept the dynamic import
   private injectedKubernetesClient?: typeof import('@kubernetes/client-node');
 
   constructor(
     private readonly options: KubernetesOptions,
     private readonly logger?: LoggerService,
-  ) {}
+  ) {
+    this.workRoot = fs.realpathSync(options.workRoot);
+    try {
+      this.instanceDir = fs.realpathSync(options.workingDirectory);
+    } catch (error) {
+      throw new ForwardedError(
+        `backend.workingDirectory ${options.workingDirectory} must exist before Backstage starts`,
+        error,
+      );
+    }
+    if (path.dirname(this.instanceDir) !== this.workRoot) {
+      throw new Error(
+        `backend.workingDirectory ${options.workingDirectory} must be a directory directly under ${options.workRoot}, one for each Backstage instance`,
+      );
+    }
+  }
 
   async runContainer(opts: RunContainerOptions): Promise<void> {
     const client = await this.getClient();
     const { batch, namespace } = client;
+    await (this.leasePromise ??= this.acquireLease().catch(error => {
+      this.leasePromise = undefined;
+      throw error;
+    }));
     const { cleanupIntervalSeconds = 600 } = this.options;
     if (
-      Date.now() - this.lastStaleWorkDirSweep >
+      Date.now() - this.lastInstanceDirSweep >
       cleanupIntervalSeconds * 1000
     ) {
-      this.lastStaleWorkDirSweep = Date.now();
-      await this.removeStaleWorkDirs().catch(error =>
+      this.lastInstanceDirSweep = Date.now();
+      await this.removeAbandonedInstanceDirs().catch(error =>
         this.logger?.warn(
-          `Failed to remove stale TechDocs build directories from ${this.options.workRoot}`,
+          `Failed to remove abandoned TechDocs directories from ${this.options.workRoot}`,
           error,
         ),
       );
@@ -249,24 +273,58 @@ export class KubernetesJobRunner implements TechDocsContainerRunner {
     return job;
   }
 
-  // Build directories outlive a Backstage crash on the shared volume. Past 2x the deadline no Job can still be writing to them.
-  private async removeStaleWorkDirs(): Promise<void> {
-    const { workRoot, activeDeadlineSeconds = 600 } = this.options;
-    const cutoff =
-      Date.now() -
-      Math.max(2 * activeDeadlineSeconds, MIN_STALE_WORK_DIR_AGE_SECONDS) *
-        1000;
-    const entries = await fs.readdir(workRoot, { withFileTypes: true });
+  private async acquireLease(): Promise<void> {
+    const leasePath = path.join(this.instanceDir, LEASE_FILE);
+    const refresh = () => fs.writeFile(leasePath, '');
+    await refresh();
+    setInterval(
+      () =>
+        refresh().catch(error =>
+          this.logger?.warn(`Failed to refresh ${leasePath}`, error),
+        ),
+      LEASE_REFRESH_MS,
+    ).unref();
+    await this.removeLeftovers().catch(error =>
+      this.logger?.warn(
+        `Failed to remove leftover TechDocs directories from ${this.instanceDir}`,
+        error,
+      ),
+    );
+  }
+
+  // Only this instance writes here, so anything older than this process belongs to a previous run
+  private async removeLeftovers(): Promise<void> {
+    const entries = await fs.readdir(this.instanceDir);
     await Promise.all(
       entries
-        .filter(e => e.isDirectory() && e.name.startsWith(WORK_DIR_PREFIX))
-        .map(async e => {
-          const dir = path.join(workRoot, e.name);
-          // Another runner sharing the volume may have removed it already
-          const stat = await fs.stat(dir).catch(() => undefined);
-          if (stat && stat.mtimeMs < cutoff) {
+        .filter(name => name !== LEASE_FILE)
+        .map(async name => {
+          const entry = path.join(this.instanceDir, name);
+          const stat = await fs.lstat(entry).catch(() => undefined);
+          if (stat && stat.mtimeMs < PROCESS_START_MS) {
+            await fs.remove(entry);
+            this.logger?.info(`Removed leftover TechDocs directory ${entry}`);
+          }
+        }),
+    );
+  }
+
+  // A lease only expires once its instance has stopped, so nothing in that directory can still be in use
+  private async removeAbandonedInstanceDirs(): Promise<void> {
+    const cutoff = Date.now() - LEASE_TTL_MS;
+    const entries = await fs.readdir(this.workRoot, { withFileTypes: true });
+    await Promise.all(
+      entries
+        .filter(e => e.isDirectory())
+        .map(e => path.join(this.workRoot, e.name))
+        .filter(dir => dir !== this.instanceDir)
+        .map(async dir => {
+          const lease = await fs
+            .stat(path.join(dir, LEASE_FILE))
+            .catch(() => undefined);
+          if (lease && lease.mtimeMs < cutoff) {
             await fs.remove(dir);
-            this.logger?.info(`Removed stale TechDocs build directory ${dir}`);
+            this.logger?.info(`Removed abandoned TechDocs directory ${dir}`);
           }
         }),
     );
