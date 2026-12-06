@@ -16,12 +16,13 @@
 
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import getPort from 'get-port';
 import { createMockDirectory } from '../filesystem';
 import knexFactory, { Knex } from 'knex';
 import { isDockerDisabledForTests } from '../util/isDockerDisabledForTests';
+import { waitForReady } from '../util/waitForReady';
 import { startPostgresContainer, PostgresEngine } from './postgres';
 import { Engine, TestDatabaseId, allDatabases } from './types';
 
@@ -40,7 +41,7 @@ describeNonRoot('embedded Postgres helper', () => {
     'lib/embeddedPostgres.mjs',
   );
 
-  it.each(['initializing', 'ready'])(
+  it.each(['initializing', 'ready', 'exited'])(
     'cleans up on IPC disconnect while %s',
     async phase => {
       temp.setContent({
@@ -71,9 +72,9 @@ describeNonRoot('embedded Postgres helper', () => {
         const message = once(child, 'message');
         child.send({
           packagePath:
-            phase === 'ready'
-              ? require.resolve('embedded-postgres')
-              : temp.resolve('initializing.mjs'),
+            phase === 'initializing'
+              ? temp.resolve('initializing.mjs')
+              : require.resolve('embedded-postgres'),
           connection: {
             host: '127.0.0.1',
             port,
@@ -83,10 +84,29 @@ describeNonRoot('embedded Postgres helper', () => {
           postgresConnectionFlags: [],
         });
         const [result] = await Promise.race([message, exited]);
-        expect(result).toEqual({ [phase]: true });
-        expect(await readdir(temp.path)).toContainEqual(
-          expect.stringMatching(/^backstage-test-pg-/),
+        expect(result).toEqual(
+          phase === 'initializing' ? { initializing: true } : { ready: true },
         );
+        const dir = (await readdir(temp.path)).find(entry =>
+          entry.startsWith('backstage-test-pg-'),
+        );
+        expect(dir).toBeDefined();
+        if (phase === 'exited') {
+          const pidFile = await readFile(
+            join(temp.path, dir!, 'postmaster.pid'),
+            'utf8',
+          );
+          const pid = Number(pidFile.split('\n')[0]);
+          process.kill(pid, 'SIGKILL');
+          await waitForReady(async () => {
+            try {
+              process.kill(pid, 0);
+              return false;
+            } catch (error) {
+              return (error as NodeJS.ErrnoException).code === 'ESRCH';
+            }
+          }, 'Postgres process exit');
+        }
       } finally {
         if (child.connected) child.disconnect();
         await exited;

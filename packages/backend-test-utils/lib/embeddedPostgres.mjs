@@ -85,7 +85,12 @@ async function run() {
     await disconnected;
   } finally {
     try {
-      if (started) {
+      // stop() listens for the child process exit event, which may have already fired.
+      const child = pg?.process;
+      if (
+        started &&
+        (!child || (child.exitCode === null && child.signalCode === null))
+      ) {
         await pg.stop();
       }
     } finally {
