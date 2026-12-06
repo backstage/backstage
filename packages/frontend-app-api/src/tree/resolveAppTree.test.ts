@@ -112,12 +112,20 @@ describe('buildAppTree', () => {
         ['entity-card:catalog/links', '*', 'entity-card:catalog/about'],
         [
           'entity-card:catalog/links',
-          'entity-card:catalog/labels',
           'entity-card:catalog/about',
+          'entity-card:catalog/labels',
         ],
       ],
       [
-        ['missing', 'other', '*'],
+        ['missing', 'other'],
+        [
+          'entity-card:catalog/about',
+          'entity-card:catalog/labels',
+          'entity-card:catalog/links',
+        ],
+      ],
+      [
+        [],
         [
           'entity-card:catalog/about',
           'entity-card:catalog/labels',
@@ -139,20 +147,17 @@ describe('buildAppTree', () => {
     }
     const tree = build([
       'entity-card:catalog/links',
-      '*',
       'entity-card:catalog/links',
-      '*',
       'entity-card:catalog/about',
     ]);
     expect(
       tree.root.edges.attachments.get('cards')?.map(n => n.spec.id),
     ).toEqual([
       'entity-card:catalog/links',
-      'entity-card:catalog/labels',
       'entity-card:catalog/about',
+      'entity-card:catalog/labels',
     ]);
     expect(collector.collectErrors()?.map(e => e.code)).toEqual([
-      'EXTENSION_CONFIG_INVALID',
       'EXTENSION_CONFIG_INVALID',
     ]);
     const unknown = resolveAppTree(

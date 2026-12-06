@@ -246,12 +246,10 @@ export function resolveAppTree(
       const mentioned = new Set(settings.order);
       const rest = children.filter(child => !mentioned.has(child.spec.id));
       const ordered = settings.order.flatMap(id => {
-        if (id === '*') return rest;
         const child = byId.get(id);
         return child ? [child] : [];
       });
-      if (!mentioned.has('*')) ordered.push(...rest);
-      node.edges.attachments.set(inputName, ordered);
+      node.edges.attachments.set(inputName, [...ordered, ...rest]);
     }
   }
 

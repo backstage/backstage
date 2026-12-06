@@ -693,7 +693,7 @@ describe('Entity page', () => {
                 'page:catalog/entity': {
                   inputs: {
                     contents: {
-                      order: ['entity-content:catalog/techdocs', '*'],
+                      order: ['entity-content:catalog/techdocs'],
                     },
                   },
                   config: {

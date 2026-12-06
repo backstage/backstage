@@ -299,11 +299,7 @@ export function expandShorthandExtensionParameters(
         for (const entry of settings.order) {
           if (typeof entry !== 'string' || !entry || entry !== entry.trim()) {
             reportError(
-              errorMsg(
-                'must be a non-empty extension ID or wildcard',
-                id,
-                `${prop}.order`,
-              ),
+              errorMsg('must be a non-empty extension ID', id, `${prop}.order`),
             );
           } else if (seen.has(entry)) {
             reportError(

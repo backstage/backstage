@@ -58,8 +58,7 @@ app:
 
 Configure `inputs.<input-name>.order` on the receiving extension. The array lists
 child extension IDs in the desired order. Unlisted children follow in their
-existing order. Put `'*'` in the array to place those unlisted children between
-explicitly ordered entries instead.
+existing order.
 
 ```yaml title="app-config.yaml"
 app:
@@ -70,7 +69,6 @@ app:
           order:
             - page:catalog
             - page:scaffolder
-            - '*'
     page:catalog/entity:
       config:
         defaultContentOrder: natural
@@ -79,7 +77,6 @@ app:
           order:
             - entity-content:catalog/overview
             - entity-content:techdocs
-            - '*'
             - entity-content:kubernetes/kubernetes
     entity-content:catalog/overview:
       inputs:
@@ -121,9 +118,8 @@ app:
       inputs:
         cards:
           order:
-            - entity-card:catalog/about
-            - '*'
             - entity-card:catalog/links
+            - entity-card:catalog/about
 ```
 
 Objects merge recursively across files. Arrays, including an individual input's
@@ -145,8 +141,7 @@ Fallbacks remain available when the app is allowed to continue:
 - Invalid extension entries are ignored, retaining the extension defaults.
 - Invalid input settings or order values are ignored, retaining existing order.
 - Invalid entries within an order array are skipped.
-- Duplicate ordering IDs and duplicate wildcards are reported, and only their first
-  occurrence is used.
+- Duplicate ordering IDs are reported, and only their first occurrence is used.
 - Unknown input names are reported, and their settings are ignored.
 
 ## Legacy array form

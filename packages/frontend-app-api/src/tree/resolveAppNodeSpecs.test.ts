@@ -92,7 +92,7 @@ describe('resolveAppNodeSpecs', () => {
           c: {
             disabled: false,
             config: { title: 'Local', nested: { replace: [3] } },
-            inputs: { cards: { order: ['b', '*'] } },
+            inputs: { cards: { order: ['b'] } },
           },
         },
       },
@@ -116,7 +116,7 @@ describe('resolveAppNodeSpecs', () => {
       nested: { keep: 1, replace: [3] },
     });
     expect(inputSettings).toEqual(
-      new Map([['c', { cards: { order: ['b', '*'] } }]]),
+      new Map([['c', { cards: { order: ['b'] } }]]),
     );
     expect(result.every(spec => !('inputs' in spec))).toBe(true);
     const reversed = resolveAppNodeSpecs({

@@ -96,7 +96,7 @@ describe('readAppExtensionsConfig', () => {
               config: { retained: true },
               inputs: {
                 cards: {
-                  order: ['a', '*', 'a', '*', 42, '', 'b'],
+                  order: ['a', 'b', 'a', 'b', 42, '', 'c'],
                   extra: true,
                 },
                 invalid: [],
@@ -113,12 +113,12 @@ describe('readAppExtensionsConfig', () => {
       {
         id: 'parent',
         config: { retained: true },
-        inputs: { cards: { order: ['a', '*', 'b'] } },
+        inputs: { cards: { order: ['a', 'b', 'c'] } },
       },
       { id: 'badInputs' },
     ]);
     expect(result.parameters[0].inputs).toEqual({
-      cards: { order: ['a', '*', 'b'] },
+      cards: { order: ['a', 'b', 'c'] },
       badOrder: {},
     });
     const errors = collector.collectErrors()!;
