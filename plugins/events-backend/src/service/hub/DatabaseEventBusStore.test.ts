@@ -36,7 +36,7 @@ jest.setTimeout(60_000);
 const logger = mockServices.logger.mock();
 
 const databases = TestDatabases.create({
-  ids: ['POSTGRES_14', 'POSTGRES_18'],
+  ids: ['POSTGRES'],
 });
 
 // Minimal AsyncLocalStorage-backed context manager, so that the test can observe
