@@ -1,5 +1,18 @@
 # @backstage/backend-dynamic-feature-service
 
+## 0.9.0-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-defaults@0.20.0-next.2
+  - @backstage/plugin-catalog-backend@4.0.7-next.2
+  - @backstage/cli-node@0.4.0-next.1
+  - @backstage/backend-openapi-utils@0.7.5-next.1
+  - @backstage/plugin-scaffolder-node@1.0.2-next.2
+  - @backstage/plugin-auth-node@0.8.0-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 0.9.0-next.1
 
 ### Minor Changes
