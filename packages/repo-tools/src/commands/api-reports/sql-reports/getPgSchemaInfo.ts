@@ -23,6 +23,17 @@ import {
   SchemaTriggerInfo,
 } from './types';
 
+/**
+ * Reads the `public` schema of a PostgreSQL database, as it is shown in SQL
+ * reports and compared before and after each down migration.
+ *
+ * It covers tables with their columns, indices and triggers, as well as
+ * sequences and functions. Triggers that PostgreSQL creates internally for
+ * constraints such as foreign keys are left out, and so are functions that
+ * belong to an extension, since migrations don't create either of them
+ * directly. Trigger and function definitions are included in full, so that
+ * changes to the logic they hold show up in the reports.
+ */
 export async function getPgSchemaInfo(knex: Knex): Promise<SchemaInfo> {
   const { rows: tableNames } = await knex.raw<{ rows: { name: string }[] }>(`
     SELECT table_name as name
