@@ -145,6 +145,10 @@ export type DbFinalEntitiesRow = {
    * A stable internal slot ID for the entity ref. It starts out equal to the
    * first candidate's `refresh_state.entity_id`, but is kept when the entity
    * is deleted and created again, so it must not be used as the entity UID.
+   * It is not a foreign key to `refresh_state`, so never join the two on it;
+   * see `winner_candidate_id` for the published candidate. The `search` table
+   * and its indexes refer to this column, which is why it keeps its old name
+   * rather than being renamed to something like `slot_id`.
    */
   entity_id: string;
   hash: string;

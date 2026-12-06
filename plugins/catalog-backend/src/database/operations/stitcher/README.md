@@ -28,6 +28,15 @@ written by older code, which never reuses a slot, so its winner is the row's own
 live rows. There is no foreign key, so the value can briefly point at a deleted
 candidate until the deletion's stitch runs.
 
+The slot and the winner are separate columns because they mean different
+things. The slot is the ref's permanent identity. The winner is whichever
+candidate currently supplies the body. Today there is at most one candidate
+per ref. Precedence between candidates is decided when `refresh_state` is
+written, not by the stitcher: an entity with a location key takes over a ref
+whose candidate has none, and a conflicting location key is rejected. If
+several candidates per ref are allowed later, that rule has to move into the
+stitcher's choice of winner, and `winner_candidate_id` records the result.
+
 A permanent integrity sweep runs every 10 minutes as one anti-join over all
 final rows, and requests a stitch for each live row whose winner no longer
 exists and that has no pending stitch. The query has no limit on purpose: with
