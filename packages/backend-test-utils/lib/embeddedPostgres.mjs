@@ -61,7 +61,10 @@ async function run() {
 
     startupLog = '';
     try {
-      await pg.start();
+      await Promise.race([pg.start(), disconnected]);
+      if (!process.connected) {
+        return;
+      }
     } catch (cause) {
       // The wrapper may reject without an error when the server exits.
       const message =
@@ -78,18 +81,15 @@ async function run() {
       throw new Error(message, { cause });
     }
     started = true;
-    if (process.connected) {
-      // The worker can disconnect between this check and the write.
-      process.send({ ready: true }, () => {});
-    }
+    // The worker can disconnect between the connected check and the write.
+    process.send({ ready: true }, () => {});
     await disconnected;
   } finally {
     try {
       // stop() listens for the child process exit event, which may have already fired.
       const child = pg?.process;
       if (
-        started &&
-        (!child || (child.exitCode === null && child.signalCode === null))
+        child ? child.exitCode === null && child.signalCode === null : started
       ) {
         await pg.stop();
       }
