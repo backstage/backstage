@@ -1,5 +1,13 @@
 # @backstage/plugin-kubernetes-node
 
+## 0.4.11-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-kubernetes-common@0.10.0-next.0
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 0.4.11-next.0
 
 ### Patch Changes

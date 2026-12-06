@@ -1,5 +1,16 @@
 # @backstage/plugin-catalog-react
 
+## 4.0.1-next.2
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/integration-react@1.3.1-next.2
+  - @backstage/theme@0.7.5-next.0
+  - @backstage/plugin-permission-react@0.5.8-next.1
+
 ## 4.0.1-next.1
 
 ### Patch Changes

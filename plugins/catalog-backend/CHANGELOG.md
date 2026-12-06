@@ -1,5 +1,14 @@
 # @backstage/plugin-catalog-backend
 
+## 4.0.7-next.2
+
+### Patch Changes
+
+- bc0e08e: Deleting an entity now leaves an internal tombstone in place of its published row, as groundwork for future catalog change tracking. Deleted entities still disappear from all catalog APIs, but only once the deletion has been processed in the background, usually within seconds, rather than immediately. An entity that is deleted and later created again still gets a new `metadata.uid`.
+- Updated dependencies
+  - @backstage/backend-openapi-utils@0.7.5-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 4.0.7-next.1
 
 ### Patch Changes

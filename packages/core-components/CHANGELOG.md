@@ -1,5 +1,13 @@
 # @backstage/core-components
 
+## 0.18.17-next.2
+
+### Patch Changes
+
+- 1dd1e39: The published type declarations no longer import `@material-ui/styles`, which isn't a dependency, so they resolve with package managers that don't hoist dependencies, such as pnpm.
+- Updated dependencies
+  - @backstage/theme@0.7.5-next.0
+
 ## 0.18.17-next.1
 
 ### Patch Changes

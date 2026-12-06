@@ -1,5 +1,11 @@
 # @backstage/plugin-permission-react
 
+## 0.5.8-next.1
+
+### Patch Changes
+
+- 1dd1e39: Added `react-router-dom` (`^6.30.2`) as a peer dependency. Their dependencies already required it from the app, and declaring it lets package managers that don't hoist dependencies, such as pnpm, pass the app's copy on.
+
 ## 0.5.8-next.0
 
 ### Patch Changes

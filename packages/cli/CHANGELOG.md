@@ -1,5 +1,20 @@
 # @backstage/cli
 
+## 0.37.0-next.1
+
+### Minor Changes
+
+- 925e21f: **BREAKING**: Removed `@backstage/cli/config/nodeTransformHooks.mjs`. Load `@backstage/cli/config/nodeTransform.cjs` with `--require` instead of registering that file with `module.register()`.
+
+### Patch Changes
+
+- 593d627: The ESLint configuration created by `@backstage/cli/config/eslint-factory` now loads its shared configs and parser from the dependencies of `@backstage/cli`, and its plugins too when ESLint can't find them from the package being linted, so they no longer need to be hoisted to the root of the repository. ESLint can now load the configuration with strict `node_modules` layouts, such as pnpm without public hoisting, including when it runs outside of `backstage-cli`, for example in an editor.
+- Updated dependencies
+  - @backstage/cli-module-build@0.2.0-next.1
+  - @backstage/cli-module-test-jest@0.1.9-next.1
+  - @backstage/cli-defaults@0.1.9-next.1
+  - @backstage/cli-node@0.4.0-next.1
+
 ## 0.36.9-next.0
 
 ### Patch Changes
