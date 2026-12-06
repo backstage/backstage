@@ -40,6 +40,16 @@ export type TestDatabaseId =
   | 'MYSQL_8'
   | 'SQLITE_3';
 
+/**
+ * The PostgreSQL versions that the `POSTGRES` pseudo-ID expands to: the newest
+ * and the oldest of the versions that Backstage supports. Keep this in sync
+ * with the PostgreSQL section of the versioning policy in the docs.
+ */
+export const supportedPostgresIds: TestDatabaseId[] = [
+  'POSTGRES_18',
+  'POSTGRES_14',
+];
+
 export type TestDatabaseProperties = {
   name: string;
   driver: string;
