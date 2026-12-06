@@ -129,8 +129,9 @@ to clear a setting from a lower-priority file.
 
 ## Configuration errors and fallbacks
 
-Invalid extension settings are reported through app errors. The app's error
-policy determines whether an error prevents startup or is logged as a warning.
+Extension configuration errors detected by the frontend are reported through app
+errors. The app's error policy determines whether an error prevents startup or is
+logged as a warning.
 Malformed settings use `EXTENSION_CONFIG_INVALID`; unknown inputs use
 `EXTENSION_CONFIGURATION_INVALID`. Both are fatal by default in
 `maybeCreateErrorPage` from `@backstage/frontend-defaults`. Its `warningCodes`
