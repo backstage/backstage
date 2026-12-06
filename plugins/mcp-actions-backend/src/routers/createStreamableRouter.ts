@@ -23,6 +23,7 @@ import { toError } from '@backstage/errors';
 import { TracingService } from '@backstage/backend-plugin-api/alpha';
 import {
   AuditorService,
+  AuditorServiceEvent,
   HttpAuthService,
   LoggerService,
 } from '@backstage/backend-plugin-api';
@@ -69,13 +70,15 @@ export const createStreamableRouter = ({
       'network.protocol.name': 'http',
     };
 
-    const connectionEvent = await auditor.createEvent({
-      eventId: 'connection',
-      request: req,
-      meta: { transport: 'streamable', actionType: 'established' },
-    });
+    let connectionEvent: AuditorServiceEvent | undefined;
 
     try {
+      connectionEvent = await auditor.createEvent({
+        eventId: 'connection',
+        request: req,
+        meta: { transport: 'streamable', actionType: 'established' },
+      });
+
       const server = mcpService.getServer({
         credentials: await httpAuth.credentials(req),
         serverConfig,
@@ -144,7 +147,7 @@ export const createStreamableRouter = ({
         'error.type': errorType,
       });
 
-      await connectionEvent.fail({ error: toError(error) });
+      await connectionEvent?.fail({ error: err });
     }
   });
 

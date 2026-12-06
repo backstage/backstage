@@ -20,7 +20,11 @@ import {
   metricsServiceMock,
   tracingServiceMock,
 } from '@backstage/backend-test-utils/alpha';
-import { AuthenticationError, NotAllowedError } from '@backstage/errors';
+import {
+  AuthenticationError,
+  ForwardedError,
+  NotAllowedError,
+} from '@backstage/errors';
 import { McpService } from '../services/McpService';
 import { createStreamableRouter } from './createStreamableRouter';
 
@@ -52,7 +56,15 @@ describe('createStreamableRouter', () => {
       }),
     );
 
-    return { app, httpAuth, logger, mcpService, connectionEvent, record };
+    return {
+      app,
+      httpAuth,
+      logger,
+      auditor,
+      mcpService,
+      connectionEvent,
+      record,
+    };
   };
 
   it.each([
@@ -112,4 +124,33 @@ describe('createStreamableRouter', () => {
       });
     },
   );
+
+  it('responds with a JSON-RPC 401 when the auditor fails to resolve credentials', async () => {
+    const { app, httpAuth, logger, mcpService, auditor, connectionEvent } =
+      setup();
+    auditor.createEvent.mockRejectedValue(
+      new ForwardedError(
+        'Could not resolve credentials',
+        new AuthenticationError('invalid token'),
+      ),
+    );
+
+    const response = await request(app)
+      .post('/')
+      .send({ jsonrpc: '2.0', method: 'tools/list', id: 1 });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      jsonrpc: '2.0',
+      error: { code: -32001, message: 'Unauthorized' },
+      id: null,
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Could not resolve credentials'),
+    );
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(httpAuth.credentials).not.toHaveBeenCalled();
+    expect(mcpService.getServer).not.toHaveBeenCalled();
+    expect(connectionEvent.fail).not.toHaveBeenCalled();
+  });
 });
