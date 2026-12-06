@@ -35,7 +35,7 @@ per ref. Precedence between candidates is decided when `refresh_state` is
 written, not by the stitcher: an entity with a location key takes over a ref
 whose candidate has none, and a conflicting location key is rejected. If
 several candidates per ref are allowed later, that rule has to move into the
-stitcher's choice of winner, and `winner_candidate_id` records the result.
+choice of winner in the stitcher, and `winner_candidate_id` records the result.
 
 A permanent integrity sweep runs every 10 minutes as one anti-join over all
 final rows, and requests a stitch for each live row whose winner no longer
