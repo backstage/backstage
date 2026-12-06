@@ -26,8 +26,100 @@ import {
   compileCatalogModel,
   defaultCatalogEntityModel,
 } from '@backstage/catalog-model/alpha';
+import {
+  createZodV3FilterPredicateSchema,
+  evaluateFilterPredicate,
+  FilterPredicate,
+} from '@backstage/filter-predicates';
 import { JsonObject } from '@backstage/types';
 import { ModelHolder } from '../model/ModelHolder';
+
+// Every item of the model is matched against the query as one of these
+// documents. Keys that appear in several documents have the same meaning in
+// each of them, e.g. "kind" is always a kind name and "apiVersions" and
+// "specTypes" are always the deduplicated versions and spec types that apply.
+type KindQueryDocument = {
+  type: 'kind';
+  name: string;
+  kind: string;
+  singular: string;
+  plural: string;
+  apiVersions: string[];
+  specTypes: string[];
+  description: string;
+};
+
+type RelationQueryDocument = {
+  type: 'relation';
+  name: string;
+  title: string;
+  reverse: string;
+  fromKind: string[];
+  toKind: string[];
+  description: string;
+};
+
+type MetadataQueryDocument = {
+  type: 'annotation' | 'label' | 'tag';
+  name: string;
+  title?: string;
+  description: string;
+};
+
+type QueryDocument =
+  | KindQueryDocument
+  | RelationQueryDocument
+  | MetadataQueryDocument;
+
+// Documents every key of each query document, so that the input description
+// can not drift from the documents that the query is evaluated against
+const QUERY_DOCUMENT_KEYS: {
+  kind: Record<keyof KindQueryDocument, string>;
+  relation: Record<keyof RelationQueryDocument, string>;
+  'annotation | label | tag': Record<keyof MetadataQueryDocument, string>;
+} = {
+  kind: {
+    type: '"kind"',
+    name: 'kind name',
+    kind: 'kind name',
+    singular: 'string',
+    plural: 'string',
+    apiVersions: 'string[]',
+    specTypes: 'string[]',
+    description: 'string',
+  },
+  relation: {
+    type: '"relation"',
+    name: 'forward relation type',
+    title: 'string',
+    reverse: 'reverse relation type',
+    fromKind: 'string[] of kind names',
+    toKind: 'string[] of kind names',
+    description: 'string',
+  },
+  'annotation | label | tag': {
+    type: '"annotation" | "label" | "tag"',
+    name: 'string',
+    title: 'string (optional)',
+    description: 'string',
+  },
+};
+
+const QUERY_DESCRIPTION = `Optional predicate query that narrows the description to specific model items. Every kind, relation, annotation, label and tag is matched as a flat document, and only matching items are described. Keys shared between documents have the same meaning in each. The document shapes are:
+${Object.entries(QUERY_DOCUMENT_KEYS)
+  .map(
+    ([name, keys]) =>
+      `- ${name}: { ${Object.entries(keys)
+        .map(([key, hint]) => `${key}: ${hint}`)
+        .join(', ')} }`,
+  )
+  .join('\n')}
+Examples:
+- { "kind": "Component" } describes everything about the Component kind, including its JSON schemas
+- { "type": "kind", "name": { "$in": ["Component", "API"] } }
+- { "$any": [{ "type": "kind", "name": "Component" }, { "type": "relation", "fromKind": { "$contains": "Component" } }] }
+- { "type": "annotation", "name": { "$hasPrefix": "github.com/" } }
+If omitted, the full model is described.`;
 
 const PREAMBLE = `# Catalog Model
 
@@ -87,14 +179,19 @@ export const createGetCatalogModelDescriptionAction = ({
     name: 'get-catalog-model-description',
     title: 'Get a Catalog Model Description',
     description:
-      'Returns a markdown formatted description of the current catalog model, including all registered entity kinds with their JSON schemas, annotations, labels, tags, and relations.',
+      'Returns a markdown formatted description of the current catalog model, including all registered entity kinds with their JSON schemas, annotations, labels, tags, and relations. Accepts an optional predicate query to narrow the description to specific items.',
     attributes: {
       destructive: false,
       readOnly: true,
       idempotent: true,
     },
     schema: {
-      input: z => z.object({}),
+      input: z =>
+        z.object({
+          query: createZodV3FilterPredicateSchema(z)
+            .optional()
+            .describe(QUERY_DESCRIPTION),
+        }),
       output: z =>
         z.object({
           description: z
@@ -104,10 +201,10 @@ export const createGetCatalogModelDescriptionAction = ({
             ),
         }),
     },
-    action: async () => {
+    action: async ({ input }) => {
       return {
         output: {
-          description: describeCatalogModel(modelHolder?.model),
+          description: describeCatalogModel(modelHolder?.model, input.query),
         },
       };
     },
@@ -132,8 +229,14 @@ function getDefaultModel(): CatalogModel {
 // Descriptions of models, cached per model instance
 const modelDescriptions = new WeakMap<CatalogModel, string>();
 
-function describeCatalogModel(model: CatalogModel | undefined): string {
+function describeCatalogModel(
+  model: CatalogModel | undefined,
+  query?: FilterPredicate,
+): string {
   const resolvedModel = model ?? getDefaultModel();
+  if (query) {
+    return describeModel(resolvedModel, query);
+  }
   let description = modelDescriptions.get(resolvedModel);
   if (!description) {
     description = describeModel(resolvedModel);
@@ -142,7 +245,62 @@ function describeCatalogModel(model: CatalogModel | undefined): string {
   return description;
 }
 
-function describeModel(model: CatalogModel): string {
+function describeModel(model: CatalogModel, query?: FilterPredicate): string {
+  if (!query) {
+    return describeFullModel(model);
+  }
+  const matches = (doc: QueryDocument) => evaluateFilterPredicate(query, doc);
+
+  const metadata = model.getMetadata();
+  const annotations = metadata.annotations.filter(a =>
+    matches(toMetadataDocument('annotation', a)),
+  );
+  const labels = metadata.labels.filter(l =>
+    matches(toMetadataDocument('label', l)),
+  );
+  const tags = metadata.tags.filter(t => matches(toMetadataDocument('tag', t)));
+  const kinds = model.listKinds().filter(k => matches(toKindDocument(k)));
+  const relations = model
+    .listRelations()
+    .filter(r => matches(toRelationDocument(r)));
+
+  const sections: string[] = [];
+  if (annotations.length) {
+    sections.push(annotations.map(describeAnnotation).join('\n'));
+  }
+  if (labels.length) {
+    sections.push(labels.map(describeLabel).join('\n'));
+  }
+  if (tags.length) {
+    sections.push(tags.map(describeTag).join('\n'));
+  }
+  if (kinds.length) {
+    sections.push(`## Entity Kinds
+
+The model contains the following entity kinds:
+
+${kinds.map(k => describeKind(k, model)).join('\n')}`);
+  }
+  if (relations.length) {
+    sections.push(`## Entity Relations
+
+The model contains the following entity relations:
+
+${relations.map(describeRelation).join('\n')}`);
+  }
+  if (!sections.length) {
+    sections.push('No items in the catalog model matched the given query.');
+  }
+
+  const preamble = `${PREAMBLE}${METADATA_SECTION}`;
+
+  return `${preamble.trimEnd()}
+
+${sections.join('\n\n')}
+`;
+}
+
+function describeFullModel(model: CatalogModel): string {
   return `${PREAMBLE}${METADATA_SECTION}
 ${model.getMetadata().annotations.map(describeAnnotation).join('\n')}
 ${model.getMetadata().labels.map(describeLabel).join('\n')}
@@ -168,6 +326,53 @@ ${model.listRelations().map(describeRelation).join('\n')}
 `;
 }
 
+function toKindDocument(kind: CatalogModelKindSummary): KindQueryDocument {
+  return {
+    type: 'kind',
+    name: kind.names.kind,
+    kind: kind.names.kind,
+    singular: kind.names.singular,
+    plural: kind.names.plural,
+    apiVersions: unique(kind.versions.map(v => v.apiVersion)),
+    specTypes: unique(kind.versions.map(v => v.specType)),
+    description: kind.description,
+  };
+}
+
+function toRelationDocument(
+  relation: CatalogModelRelationSummary,
+): RelationQueryDocument {
+  return {
+    type: 'relation',
+    name: relation.forward.type,
+    title: relation.forward.title,
+    reverse: relation.reverse.type,
+    fromKind: relation.fromKind,
+    toKind: relation.toKind,
+    description: relation.description,
+  };
+}
+
+function toMetadataDocument(
+  type: MetadataQueryDocument['type'],
+  item:
+    | CatalogModelAnnotationSummary
+    | CatalogModelLabelSummary
+    | CatalogModelTagSummary,
+): MetadataQueryDocument {
+  return {
+    type,
+    name: item.name,
+    title: item.title,
+    description: item.description,
+  };
+}
+
+// Deduplicates values while keeping their order, dropping undefined ones
+function unique(values: Array<string | undefined>): string[] {
+  return [...new Set(values.filter((v): v is string => v !== undefined))];
+}
+
 function describeKind(
   kind: CatalogModelKindSummary,
   model: CatalogModel,
@@ -191,10 +396,10 @@ ${describeVersionSchemas(resolveVersionSchemas(kind, model))}`;
 }
 
 type VersionSchema = {
-  schema: string;
-  relationFields: string[];
   apiVersion: string;
   specType?: string;
+  schema: string;
+  relationFields: string[];
 };
 
 // Removes the fields shared by all entities from a kind schema, since they are
