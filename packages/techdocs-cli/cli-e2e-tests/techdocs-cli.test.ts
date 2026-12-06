@@ -15,6 +15,8 @@
  */
 
 import { execSync, spawn, SpawnOptionsWithoutStdio } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import findProcess from 'find-process';
@@ -32,7 +34,7 @@ const executeCommand = (
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
 
-    const shell = process.platform === 'win32';
+    const shell = process.platform === 'win32' && command !== process.execPath;
     const proc = spawn(command, args, { ...options, shell });
 
     proc.stdout?.on('data', data => {
@@ -88,6 +90,44 @@ describe('end-to-end', () => {
     });
     expect(proc.stdout).toContain('Successfully generated docs');
     expect(proc.exit).toEqual(0);
+  });
+
+  it('allows declared plugins without enabling undeclared plugins', async () => {
+    const sourceDir = await mkdtemp(path.join(tmpdir(), 'techdocs-plugins-'));
+    try {
+      await mkdir(path.join(sourceDir, 'docs'));
+      await writeFile(path.join(sourceDir, 'docs', 'index.md'), '# Home\n');
+      await writeFile(
+        path.join(sourceDir, 'mkdocs.yml'),
+        'site_name: Test\nplugins:\n  - monorepo\n  - unapproved-plugin\n',
+      );
+
+      const proc = await executeCommand(
+        process.execPath,
+        [
+          entryPoint,
+          'generate',
+          '--no-docker',
+          '--disableExternalFonts',
+          '--verbose',
+          '--dangerouslyAllowAdditionalPlugins',
+          'monorepo',
+          'not-installed-plugin',
+        ],
+        { cwd: sourceDir, timeout },
+      );
+
+      expect(proc.stdout + proc.stderr).toMatch(
+        /Removed unsupported MkDocs plugins from mkdocs.yml: unapproved-plugin\./,
+      );
+      expect(proc.stdout + proc.stderr).toMatch(
+        /Config value: 'plugins' = .*'monorepo'/,
+      );
+      expect(proc.stdout).toContain('Successfully generated docs');
+      expect(proc.exit).toEqual(0);
+    } finally {
+      await rm(sourceDir, { recursive: true, force: true });
+    }
   });
 
   it('can generate with DOCKER_* TLS variables and --no-docker option', async () => {

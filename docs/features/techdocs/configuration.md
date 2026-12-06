@@ -214,7 +214,13 @@ techdocs:
         - another-plugin
 ```
 
-Plugins listed in `defaultPlugins` are also automatically permitted and carry the same trust considerations. When using the TechDocs CLI, use `--defaultPlugin` to both add and permit a plugin.
+When running `techdocs-cli generate` directly, use `--dangerouslyAllowAdditionalPlugins` to allow plugins without adding them to `mkdocs.yml`:
+
+```shell
+techdocs-cli generate --dangerouslyAllowAdditionalPlugins my-custom-plugin another-plugin
+```
+
+Plugins listed in `defaultPlugins` or passed to `--defaultPlugin` are both permitted and enabled automatically. The same trust considerations apply.
 
 #### Permitted Markdown Extensions
 
