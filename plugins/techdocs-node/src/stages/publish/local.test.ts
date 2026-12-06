@@ -189,6 +189,32 @@ describe('local publisher', () => {
         expect.arrayContaining([`${siteDir}/alias`, `${siteDir}/alias/x.html`]),
       );
 
+      // The same applies to an absolute symlink, whose target isn't
+      // resolved when reading the metadata
+      mockDir.setContent({
+        'index.html': 'v2',
+        real: { 'x.html': 'x' },
+        'techdocs_metadata.json': JSON.stringify({
+          files: ['index.html', 'real/x.html', 'abs/x.html', '../escape.html'],
+        }),
+      });
+      fs.symlinkSync(
+        path.join(mockDir.path, 'real'),
+        path.join(mockDir.path, 'abs'),
+      );
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      mockDir.setContent({ 'index.html': 'v2', real: { 'x.html': 'x' } });
+      const absUnlinked = await publisher.publish({
+        entity: mockEntity,
+        directory: mockDir.path,
+      });
+      expect(absUnlinked?.objects).toEqual(
+        expect.arrayContaining([`${siteDir}/abs`, `${siteDir}/abs/x.html`]),
+      );
+      expect(absUnlinked?.objects).not.toContainEqual(
+        expect.stringContaining('escape.html'),
+      );
+
       // Replacing a directory with a symlink never removes directories
       // reached through the new link, and directories that the new site
       // contains are kept even when they are empty

@@ -118,7 +118,12 @@ async function readSiteFiles(dir: string): Promise<string[]> {
       ? metadata.files
           .filter((f: unknown): f is string => typeof f === 'string')
           .map((f: string) => path.join(...f.split(/[\\/]/)))
-          .filter((f: string) => isChildPath(dir, path.join(dir, f)))
+          // These paths are only used as cache keys and are never read, so
+          // they are checked by name rather than by resolving symlinks
+          .filter((f: string) => {
+            const rel = path.relative(dir, path.resolve(dir, f));
+            return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+          })
       : [];
   } catch {
     return [];
@@ -412,14 +417,23 @@ export class LocalPublish implements PublisherBase {
         // the files that the previous site served below it are taken from
         // its metadata instead, so that their cached copies are
         // invalidated too. The symlink's target is never read.
-        const removedPaths = [...conflicts, ...staleFiles];
+        const removedPaths = new Set([...conflicts, ...staleFiles]);
+        const reported = new Set(staleFiles);
         for (const relPath of previousSiteFiles) {
           const file = path.join(publishDir, relPath);
-          if (
-            removedPaths.some(r => file.startsWith(`${r}${path.sep}`)) &&
-            !staleFiles.includes(file)
+          if (reported.has(file)) {
+            continue;
+          }
+          for (
+            let dir = path.dirname(file);
+            dir.startsWith(`${publishDir}${path.sep}`);
+            dir = path.dirname(dir)
           ) {
-            staleFiles.push(file);
+            if (removedPaths.has(dir)) {
+              staleFiles.push(file);
+              reported.add(file);
+              break;
+            }
           }
         }
         // List the published files before releasing the lock, so that a
