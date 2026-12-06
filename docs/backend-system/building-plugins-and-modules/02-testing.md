@@ -185,7 +185,7 @@ describe('MyDatabaseClass', () => {
   // "physical" databases to test against is much costlier than creating the
   // "logical" databases within them that the individual tests use.
   const databases = TestDatabases.create({
-    ids: ['POSTGRES_18', 'POSTGRES_14', 'SQLITE_3', 'MYSQL_8'],
+    ids: ['POSTGRES', 'SQLITE_3', 'MYSQL_8'],
   });
 
   // Just an example of how to conveniently bundle up the setup code
@@ -258,6 +258,12 @@ TestDatabases.setDefaults({
   ids: ['POSTGRES_18', 'POSTGRES_16'],
 });
 ```
+
+The `POSTGRES` ID stands for the newest and the oldest PostgreSQL versions that
+Backstage supports, currently `POSTGRES_18` and `POSTGRES_14`, following the
+[versioning policy](../../overview/versioning-policy.md#postgresql-releases).
+When you upgrade Backstage and the supported range moves, your tests move with
+it. Use specific IDs such as `POSTGRES_16` to test other versions.
 
 An explicit `ids` list in `create` overrides `setDefaults`. Without configured
 IDs, tests run against all available databases, including SQLite. Docker is

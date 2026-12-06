@@ -547,14 +547,15 @@ export type TestDatabaseId =
 // @public
 export class TestDatabases {
   static create(options?: {
-    ids?: TestDatabaseId[];
+    ids?: Array<TestDatabaseId | 'POSTGRES'>;
     disableDocker?: boolean;
   }): TestDatabases;
   // (undocumented)
   eachSupportedId(): [TestDatabaseId][];
   init(id: TestDatabaseId): Promise<Knex>;
-  // (undocumented)
-  static setDefaults(options: { ids?: TestDatabaseId[] }): void;
+  static setDefaults(options: {
+    ids?: Array<TestDatabaseId | 'POSTGRES'>;
+  }): void;
   // (undocumented)
   supports(id: TestDatabaseId): boolean;
 }

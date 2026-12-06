@@ -225,3 +225,29 @@ describe('shutdown', () => {
     }
   });
 });
+
+describe('POSTGRES pseudo-ID', () => {
+  afterEach(() => {
+    TestDatabases.setDefaults({});
+    jest.restoreAllMocks();
+  });
+
+  it('expands to the newest and oldest supported PostgreSQL versions', () => {
+    jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
+    jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
+
+    // Expanded in place, keeping the order and dropping duplicates
+    expect(
+      TestDatabases.create({
+        ids: ['POSTGRES', 'MYSQL_8', 'POSTGRES_14'],
+        disableDocker: false,
+      }).eachSupportedId(),
+    ).toEqual([['POSTGRES_18'], ['POSTGRES_14'], ['MYSQL_8']]);
+
+    // Also accepted as a default
+    TestDatabases.setDefaults({ ids: ['POSTGRES'] });
+    expect(
+      TestDatabases.create({ disableDocker: false }).eachSupportedId(),
+    ).toEqual([['POSTGRES_18'], ['POSTGRES_14']]);
+  });
+});
