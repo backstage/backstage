@@ -15,8 +15,25 @@
  */
 
 import type { Knex } from 'knex';
-import { SchemaIndexInfo, SchemaInfo, SchemaSequenceInfo } from './types';
+import {
+  SchemaFunctionInfo,
+  SchemaIndexInfo,
+  SchemaInfo,
+  SchemaSequenceInfo,
+  SchemaTriggerInfo,
+} from './types';
 
+/**
+ * Reads the `public` schema of a PostgreSQL database, as it is shown in SQL
+ * reports and compared before and after each down migration.
+ *
+ * It covers tables with their columns, indices and triggers, as well as
+ * sequences and functions. Triggers that PostgreSQL creates internally for
+ * constraints such as foreign keys are left out, and so are functions that
+ * belong to an extension, since migrations don't create either of them
+ * directly. Trigger and function definitions are included in full, so that
+ * changes to the logic they hold show up in the reports.
+ */
 export async function getPgSchemaInfo(knex: Knex): Promise<SchemaInfo> {
   const { rows: tableNames } = await knex.raw<{ rows: { name: string }[] }>(`
     SELECT table_name as name
@@ -57,6 +74,27 @@ export async function getPgSchemaInfo(knex: Knex): Promise<SchemaInfo> {
         `,
           [name],
         );
+        // Triggers that foreign keys and other constraints create internally
+        // are left out, since the columns and indices already describe them
+        const { rows: triggers } = await knex.raw<{
+          rows: SchemaTriggerInfo[];
+        }>(
+          `
+          SELECT
+            trigger.tgname as name,
+            pg_get_triggerdef(trigger.oid) as definition
+          FROM pg_trigger trigger
+          INNER JOIN pg_class table_class
+            ON table_class.oid = trigger.tgrelid
+          INNER JOIN pg_namespace namespace
+            ON namespace.oid = table_class.relnamespace
+          WHERE
+            NOT trigger.tgisinternal
+            AND namespace.nspname = 'public'
+            AND table_class.relname = ?
+        `,
+          [name],
+        );
         return [
           name,
           {
@@ -64,6 +102,9 @@ export async function getPgSchemaInfo(knex: Knex): Promise<SchemaInfo> {
             columns,
             indices: Object.fromEntries(
               indices.map(index => [index.name, index]),
+            ),
+            triggers: Object.fromEntries(
+              triggers.map(trigger => [trigger.name, trigger]),
             ),
           },
         ];
@@ -81,8 +122,32 @@ export async function getPgSchemaInfo(knex: Knex): Promise<SchemaInfo> {
       AND sequence_name NOT LIKE 'knex_migrations%'
   `);
 
+  // Functions that belong to an extension are left out, since they are not
+  // created by the migrations
+  const { rows: functions } = await knex.raw<{
+    rows: SchemaFunctionInfo[];
+  }>(`
+    SELECT
+      proc.oid::regprocedure::text as name,
+      pg_get_functiondef(proc.oid) as definition
+    FROM pg_proc proc
+    INNER JOIN pg_namespace namespace
+      ON namespace.oid = proc.pronamespace
+    WHERE
+      namespace.nspname = 'public'
+      AND proc.prokind IN ('f', 'p')
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_depend depend
+        WHERE
+          depend.classid = 'pg_proc'::regclass
+          AND depend.objid = proc.oid
+          AND depend.deptype = 'e'
+      )
+  `);
+
   return {
     tables,
     sequences: Object.fromEntries(sequences.map(seq => [seq.name, seq])),
+    functions: Object.fromEntries(functions.map(fn => [fn.name, fn])),
   };
 }
