@@ -248,6 +248,13 @@ integrations that consume documentation. Markdown uses fewer tokens and
 produces better results than converted HTML when used as input to large
 language models.
 
+:::note
+
+Source storage is experimental. The layout of `_sources/` and the format of
+`manifest.json` may change in future releases.
+
+:::
+
 **Configuration:**
 
 ```yaml
@@ -302,9 +309,17 @@ The following files are always excluded, whichever engine you use:
 Files that your engine leaves out of the generated site are also left out of
 `_sources/`, so `_sources/` never holds more than the site does. For MkDocs
 and Zensical, these are the `templates/` directory at the root of the docs
-directory and the files matched by the `exclude_docs` and `draft_docs` options
-in `mkdocs.yml`. Engines that don't report which files they leave out only get
-the exclusions listed above.
+directory and the files matched by the `exclude_docs` option in `mkdocs.yml`.
+Engines that don't report which files they leave out only get the exclusions
+listed above.
+
+The `exclude_docs` patterns follow gitignore rules, so a negated pattern can't
+bring back a file inside an excluded directory. MkDocs and Zensical can still
+publish such a file, but it's not stored in `_sources/`.
+
+TechDocs currently removes the `draft_docs` option from `mkdocs.yml` before
+building, so draft pages are built into the site and stored in `_sources/`
+like any other page.
 
 :::caution
 

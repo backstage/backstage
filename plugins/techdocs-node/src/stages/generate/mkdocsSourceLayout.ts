@@ -17,7 +17,7 @@
 import fs from 'fs-extra';
 import path from 'node:path';
 import yaml from 'js-yaml';
-import { Minimatch } from 'minimatch';
+import ignore from 'ignore';
 import { MKDOCS_SCHEMA } from './helpers';
 import type { GeneratorSourceLayout } from '@backstage/plugin-techdocs-node';
 
@@ -26,66 +26,6 @@ import type { GeneratorSourceLayout } from '@backstage/plugin-techdocs-node';
  * which source storage always leaves out.
  */
 const DEFAULT_EXCLUDE_DOCS = '/templates/';
-
-type GitignoreRule = {
-  negate: boolean;
-  dirOnly: boolean;
-  matchers: Minimatch[];
-};
-
-/**
- * Converts gitignore-style lines, as used by the `exclude_docs` and
- * `draft_docs` options, into match rules relative to the docs directory.
- */
-function parseGitignoreRules(spec: string): GitignoreRule[] {
-  const rules: GitignoreRule[] = [];
-  for (const rawLine of spec.split('\n')) {
-    let line = rawLine.trim();
-    if (!line || line.startsWith('#')) {
-      continue;
-    }
-    const negate = line.startsWith('!');
-    if (negate) {
-      line = line.slice(1);
-    }
-    const dirOnly = line.endsWith('/');
-    line = line.replace(/\/+$/, '');
-    const anchored = line.includes('/');
-    line = line.replace(/^\/+/, '');
-    if (!line) {
-      continue;
-    }
-    const pattern = anchored ? line : `**/${line}`;
-    const opts = { dot: true };
-    rules.push({
-      negate,
-      dirOnly,
-      matchers: [
-        new Minimatch(pattern, opts),
-        new Minimatch(`${pattern}/**`, opts),
-      ],
-    });
-  }
-  return rules;
-}
-
-function matchesGitignoreRules(
-  rules: GitignoreRule[],
-  relPath: string,
-  isDir: boolean,
-): boolean {
-  let excluded = false;
-  for (const rule of rules) {
-    const [self, contents] = rule.matchers;
-    const matched =
-      contents.match(relPath) ||
-      ((!rule.dirOnly || isDir) && self.match(relPath));
-    if (matched) {
-      excluded = !rule.negate;
-    }
-  }
-  return excluded;
-}
 
 async function readMkdocsConfig(
   inputDir: string,
@@ -121,17 +61,17 @@ export async function getMkdocsSourceLayout(
   // The engines evaluate `exclude_docs` and `draft_docs` independently, so a
   // negation in one must not re-include a file that the other leaves out.
   // The defaults share a rule list with `exclude_docs`, which can re-include
-  // them with a negation.
+  // them with a negation. Unlike the engines, gitignore rules can't
+  // re-include a file inside an excluded directory, so such a file is left
+  // out of the stored sources even if the site publishes it. That errs on the
+  // side of storing less than the site, never more.
   const ruleSets = [
-    parseGitignoreRules(
-      [DEFAULT_EXCLUDE_DOCS, option('exclude_docs')].join('\n'),
-    ),
-    parseGitignoreRules(option('draft_docs')),
+    ignore().add(`${DEFAULT_EXCLUDE_DOCS}\n${option('exclude_docs')}`),
+    ignore().add(option('draft_docs')),
   ];
 
   return {
     docsDir: option('docs_dir') || 'docs',
-    isExcluded: relPath =>
-      ruleSets.some(rules => matchesGitignoreRules(rules, relPath, false)),
+    isExcluded: relPath => ruleSets.some(rules => rules.ignores(relPath)),
   };
 }

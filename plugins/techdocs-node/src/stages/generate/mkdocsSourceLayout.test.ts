@@ -48,10 +48,11 @@ describe('getMkdocsSourceLayout', () => {
     expect(isExcluded('nested/guide.draft.md')).toBe(true);
     expect(isExcluded('secret/page.md')).toBe(true);
     expect(isExcluded('drafts/wip.md')).toBe(true);
-    // templates/ is excluded by default, at the root of the docs only, and
-    // a negation can re-include a file inside it
+    // templates/ is excluded by default, at the root of the docs only. As in
+    // gitignore, a negation can't re-include a file inside an excluded
+    // directory, so fewer files are stored rather than more.
     expect(isExcluded('templates/base.html')).toBe(true);
-    expect(isExcluded('templates/keep.md')).toBe(false);
+    expect(isExcluded('templates/keep.md')).toBe(true);
     expect(isExcluded('nested/templates/page.md')).toBe(false);
   });
 
