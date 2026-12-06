@@ -5,5 +5,5 @@ metadata:
   title: '@backstage/plugin-catalog-graph'
 spec:
   lifecycle: experimental
-  type: backstage-frontend-plugin
+  type: backstage-frontend-plugin-module
   owner: sda-se-reviewers

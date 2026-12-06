@@ -19,6 +19,7 @@ import Grid from '@material-ui/core/Grid';
 import {
   ApiBlueprint,
   PageBlueprint,
+  createFrontendModule,
   createFrontendPlugin,
 } from '@backstage/frontend-plugin-api';
 import { z } from 'zod/v4';
@@ -57,6 +58,7 @@ const apiDocsConfigApi = ApiBlueprint.make({
 });
 
 const apiDocsExplorerPage = PageBlueprint.makeWithOverrides({
+  name: 'api-docs',
   configSchema: {
     // Omitting columns and actions for now as their types are too complex to map to zod
     initiallySelectedFilter: z.enum(['owned', 'starred', 'all']).optional(),
@@ -201,7 +203,35 @@ const apiDocsApisEntityContent = EntityContentBlueprint.make({
   },
 });
 
-export default createFrontendPlugin({
+const apiDocsExtensions = [
+  apiDocsConfigApi,
+  apiDocsExplorerPage,
+  apiDocsHasApisEntityCard,
+  apiDocsDefinitionEntityCard,
+  apiDocsProvidedApisEntityCard,
+  apiDocsConsumedApisEntityCard,
+  apiDocsConsumingComponentsEntityCard,
+  apiDocsProvidingComponentsEntityCard,
+  apiDocsDefinitionEntityContent,
+  apiDocsApisEntityContent,
+];
+
+/**
+ * A frontend module that adds API documentation features to the catalog plugin.
+ *
+ * @alpha
+ */
+export const catalogModuleApiDocs = createFrontendModule({
+  pluginId: 'catalog',
+  extensions: apiDocsExtensions,
+});
+
+/**
+ * @alpha
+ * @deprecated The standalone `api-docs` frontend plugin is deprecated in favor of `catalogModuleApiDocs` (or the default export).
+ * In the new frontend system, features that require the catalog should be registered as modules of the `catalog` plugin.
+ */
+export const apiDocsPlugin = createFrontendPlugin({
   pluginId: 'api-docs',
   title: 'APIs',
   icon: <AppIcon fontSize="inherit" id="kind:api" />,
@@ -212,18 +242,29 @@ export default createFrontendPlugin({
   externalRoutes: {
     registerApi: registerComponentRouteRef,
   },
-  extensions: [
-    apiDocsConfigApi,
-    apiDocsExplorerPage,
-    apiDocsHasApisEntityCard,
-    apiDocsDefinitionEntityCard,
-    apiDocsProvidedApisEntityCard,
-    apiDocsConsumedApisEntityCard,
-    apiDocsConsumingComponentsEntityCard,
-    apiDocsProvidingComponentsEntityCard,
-    apiDocsDefinitionEntityContent,
-    apiDocsApisEntityContent,
-  ],
+  extensions: apiDocsExtensions,
+});
+
+export default Object.assign(catalogModuleApiDocs, {
+  getExtension(id: string) {
+    const extensionsById: Record<string, any> = {
+      'entity-card:api-docs/definition': apiDocsDefinitionEntityCard,
+      'entity-content:api-docs/definition': apiDocsDefinitionEntityContent,
+      'api:api-docs/config': apiDocsConfigApi,
+      'api:catalog/config': apiDocsConfigApi,
+      'page:api-docs': apiDocsExplorerPage,
+      'page:catalog/api-docs': apiDocsExplorerPage,
+      'entity-card:api-docs/has-apis': apiDocsHasApisEntityCard,
+      'entity-card:api-docs/provided-apis': apiDocsProvidedApisEntityCard,
+      'entity-card:api-docs/consumed-apis': apiDocsConsumedApisEntityCard,
+      'entity-card:api-docs/consuming-components':
+        apiDocsConsumingComponentsEntityCard,
+      'entity-card:api-docs/providing-components':
+        apiDocsProvidingComponentsEntityCard,
+      'entity-content:api-docs/apis': apiDocsApisEntityContent,
+    };
+    return extensionsById[id];
+  },
 });
 
 import { apiDocsTranslationRef as _apiDocsTranslationRef } from './translation';
