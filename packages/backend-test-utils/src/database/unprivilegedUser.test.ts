@@ -14,58 +14,51 @@
  * limitations under the License.
  */
 
-import { execFileSync } from 'node:child_process';
+import { runOutput } from '@backstage/cli-common';
 import { findUnprivilegedUser } from './unprivilegedUser';
 
-jest.mock('node:child_process', () => ({
-  ...jest.requireActual('node:child_process'),
-  execFileSync: jest.fn(),
+jest.mock('@backstage/cli-common', () => ({
+  ...jest.requireActual('@backstage/cli-common'),
+  runOutput: jest.fn(),
 }));
 
 function mockUsers(users: Record<string, { uid: string; gid: string }>) {
-  jest.mocked(execFileSync).mockImplementation(((
-    _command: string,
-    [flag, name]: string[],
-  ) => {
+  jest.mocked(runOutput).mockImplementation(async ([, flag, name]) => {
     const user = users[name];
     if (!user) {
       throw new Error(`id: '${name}': no such user`);
     }
-    return `${flag === '-u' ? user.uid : user.gid}\n`;
-  }) as typeof execFileSync);
+    return flag === '-u' ? user.uid : user.gid;
+  });
 }
 
 describe('findUnprivilegedUser', () => {
-  it('prefers postgres, falls back to nobody, and never returns root', () => {
+  it('prefers postgres, falls back to nobody, and never returns root', async () => {
     mockUsers({
       postgres: { uid: '999', gid: '998' },
       nobody: { uid: '65534', gid: '65534' },
     });
-    expect(findUnprivilegedUser()).toEqual({
+    await expect(findUnprivilegedUser()).resolves.toEqual({
       name: 'postgres',
       uid: 999,
       gid: 998,
     });
-    expect(execFileSync).toHaveBeenCalledWith(
-      'id',
-      ['-u', 'postgres'],
-      expect.anything(),
-    );
+    expect(runOutput).toHaveBeenCalledWith(['id', '-u', 'postgres']);
 
     mockUsers({ nobody: { uid: '65534', gid: '65534' } });
-    expect(findUnprivilegedUser()).toEqual({
+    await expect(findUnprivilegedUser()).resolves.toEqual({
       name: 'nobody',
       uid: 65534,
       gid: 65534,
     });
 
     mockUsers({ postgres: { uid: '0', gid: '0' } });
-    expect(findUnprivilegedUser()).toBeUndefined();
+    await expect(findUnprivilegedUser()).resolves.toBeUndefined();
 
     mockUsers({ nobody: { uid: 'garbage', gid: '' } });
-    expect(findUnprivilegedUser()).toBeUndefined();
+    await expect(findUnprivilegedUser()).resolves.toBeUndefined();
 
     mockUsers({});
-    expect(findUnprivilegedUser()).toBeUndefined();
+    await expect(findUnprivilegedUser()).resolves.toBeUndefined();
   });
 });

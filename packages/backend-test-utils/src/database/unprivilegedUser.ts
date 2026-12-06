@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { execFileSync } from 'node:child_process';
+import { runOutput } from '@backstage/cli-common';
 
 /** An existing system user that embedded Postgres can run as. */
 export type UnprivilegedUser = {
@@ -25,12 +25,12 @@ export type UnprivilegedUser = {
 
 const candidateNames = ['postgres', 'nobody'];
 
-function lookupId(flag: '-u' | '-g', name: string): number | undefined {
+async function lookupId(
+  flag: '-u' | '-g',
+  name: string,
+): Promise<number | undefined> {
   try {
-    const output = execFileSync('id', [flag, name], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
+    const output = await runOutput(['id', flag, name]);
     const id = Number(output);
     return output && Number.isInteger(id) ? id : undefined;
   } catch {
@@ -47,10 +47,12 @@ function lookupId(flag: '-u' | '-g', name: string): number | undefined {
  * /etc/passwd, so that users from other sources such as LDAP are found too,
  * the same way that initdb itself looks them up.
  */
-export function findUnprivilegedUser(): UnprivilegedUser | undefined {
+export async function findUnprivilegedUser(): Promise<
+  UnprivilegedUser | undefined
+> {
   for (const name of candidateNames) {
-    const uid = lookupId('-u', name);
-    const gid = lookupId('-g', name);
+    const uid = await lookupId('-u', name);
+    const gid = await lookupId('-g', name);
     if (uid !== undefined && gid !== undefined && uid !== 0) {
       return { name, uid, gid };
     }

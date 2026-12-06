@@ -92,7 +92,8 @@ async function startEmbeddedPostgres(packagePath: string, name: string) {
   );
   // Postgres refuses to run as root, so in that case the helper, and with it
   // the server, runs as an existing unprivileged user instead
-  const runAs = process.getuid?.() === 0 ? findUnprivilegedUser() : undefined;
+  const runAs =
+    process.getuid?.() === 0 ? await findUnprivilegedUser() : undefined;
   if (process.getuid?.() === 0 && !runAs) {
     throw new Error(
       `Failed to start embedded ${name}: Postgres cannot run as root, and no ` +
