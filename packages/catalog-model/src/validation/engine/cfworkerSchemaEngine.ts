@@ -18,16 +18,15 @@ import { OutputUnit, Schema, Validator } from '@cfworker/json-schema';
 import draft07MetaSchema from '../../schema/meta/json-schema-draft-07.json';
 import { SchemaEngine, SchemaValidationError } from './types';
 
-// Keywords that cfworker reports a summary error for whenever one of their
-// subschemas fails
+// Keywords that the engine reports an error for whenever one of their
+// subschemas fails. These only repeat the more specific errors beneath them.
 const SUMMARY_KEYWORDS = new Set([
   '$ref',
-  'if',
   'additionalItems',
-  'additionalProperties',
   'allOf',
   'dependencies',
   'dependentSchemas',
+  'if',
   'items',
   'patternProperties',
   'prefixItems',
@@ -36,155 +35,48 @@ const SUMMARY_KEYWORDS = new Set([
   'unevaluatedProperties',
 ]);
 
-// Keywords whose errors only say that none of the alternatives matched. The
-// errors from within the alternatives are usually more useful, so they are
-// placed last, which also matches the order that ajv reports errors in.
-const ALTERNATIVE_KEYWORDS = new Set(['anyOf', 'oneOf']);
-
-// Keywords whose failures ajv reports for the parent instance, rather than
-// for the subschema that failed
-const PARENT_REPORTED_KEYWORDS = new Set([
-  'additionalItems',
-  'additionalProperties',
-  'unevaluatedItems',
-  'unevaluatedProperties',
-]);
-
-function encodePointerSegment(segment: string) {
-  // Matches how the engine encodes pointer segments
-  return encodeURI(segment.replace(/~/g, '~0').replace(/\//g, '~1')).replace(
-    /#/g,
-    '%23',
-  );
-}
-
-// The instance location that a summary error is about, ending with a slash
-// when it covers several children
-function summaryChildLocation(error: OutputUnit) {
-  const property = error.error.match(
-    /^Property "(.*)" (does not|matches)/,
-  )?.[1];
-  if (property !== undefined) {
-    return `${error.instanceLocation}/${encodePointerSegment(property)}`;
-  }
-  if (error.error.startsWith('Items did not match')) {
-    return `${error.instanceLocation}/`;
-  }
-  return error.instanceLocation;
-}
-
-function isWithin(instanceLocation: string, location: string) {
-  return location.endsWith('/')
-    ? instanceLocation.startsWith(location)
-    : instanceLocation === location ||
-        instanceLocation.startsWith(`${location}/`);
-}
-
-// The engine reports a summary error for keywords such as `properties`
-// whenever one of their subschemas fails, which only repeat the errors
-// beneath them. A `false` subschema also reports an error of its own. This
-// removes the redundant ones, keeping the same errors that ajv would report.
-function removeRedundantErrors(errors: OutputUnit[]): OutputUnit[] {
-  const summaryLocation = (error: OutputUnit) => {
-    if (error.keyword === 'if') {
-      // Summarizes the errors of the `then` or `else` schema next to it
-      const branch = error.error.includes('"then"') ? 'then' : 'else';
-      return error.keywordLocation.replace(/\/if$/, `/${branch}`);
-    }
-    if (
-      error.keyword !== 'dependencies' &&
-      error.keyword !== 'dependentSchemas'
-    ) {
-      return error.keywordLocation;
-    }
-    // These keywords also report direct failures, such as a missing
-    // dependent property, and only summarize the errors of a dependent schema
-    const key = error.error.match(
-      /^Instance has "(.*)" but does not match dependant schema\.$/,
-    )?.[1];
-    return key === undefined
-      ? undefined
-      : `${error.keywordLocation}/${encodePointerSegment(key)}`;
-  };
-
-  // Index the errors by every instance location that they are at or beneath,
-  // so that finding the errors within a location doesn't scan all of them
-  const errorsWithin = new Map<string, OutputUnit[]>();
-  for (const error of errors) {
-    const segments = error.instanceLocation.split('/');
-    for (let i = 1; i <= segments.length; i++) {
-      const location = segments.slice(0, i).join('/');
-      let list = errorsWithin.get(location);
-      if (!list) {
-        list = [];
-        errorsWithin.set(location, list);
-      }
-      list.push(error);
-    }
-  }
-  const findWithin = (
-    location: string,
-    predicate: (error: OutputUnit) => boolean,
-  ) => {
-    // A trailing slash stands for any location strictly beneath the parent
-    const parent = location.endsWith('/') ? location.slice(0, -1) : location;
-    return (errorsWithin.get(parent) ?? []).some(
-      error =>
-        (parent === location || error.instanceLocation !== parent) &&
-        predicate(error),
-    );
-  };
-
-  const summaries = new Set(
-    errors.filter(error => {
-      if (!SUMMARY_KEYWORDS.has(error.keyword)) {
-        return false;
-      }
-      const location = summaryLocation(error);
-      if (location === undefined) {
-        return false;
-      }
-      return findWithin(
-        summaryChildLocation(error),
-        other =>
-          other !== error &&
-          // The location of `false` errors is an instance location
-          (other.keyword === 'false'
-            ? !PARENT_REPORTED_KEYWORDS.has(error.keyword)
-            : other.keywordLocation.startsWith(`${location}/`)),
-      );
-    }),
-  );
-
-  // Errors for `false` subschemas beneath keywords whose own failure is
-  // reported for the parent instance
-  const suppressed = new Set<OutputUnit>();
-  for (const error of errors) {
-    if (PARENT_REPORTED_KEYWORDS.has(error.keyword) && !summaries.has(error)) {
-      const location = summaryChildLocation(error);
-      const parent = location.endsWith('/') ? location.slice(0, -1) : location;
-      for (const other of errorsWithin.get(parent) ?? []) {
-        if (
-          other.keyword === 'false' &&
-          isWithin(other.instanceLocation, location)
-        ) {
-          suppressed.add(other);
-        }
-      }
-    }
-  }
-  return errors.filter(
-    error => !summaries.has(error) && !suppressed.has(error),
-  );
-}
-
+// Keeps the most specific errors, by dropping summary errors that have other
+// errors beneath them. A `false` schema under keywords such as
+// `additionalProperties` reports a bare error for the child as well, which is
+// dropped in favor of the more descriptive one for the parent. Errors from
+// within `anyOf` and `oneOf` alternatives are more useful than the error
+// saying that none matched, so those go last.
 function convertErrors(errors: OutputUnit[]): SchemaValidationError[] {
-  return removeRedundantErrors(errors)
-    .sort(
-      (a, b) =>
-        Number(ALTERNATIVE_KEYWORDS.has(a.keyword)) -
-        Number(ALTERNATIVE_KEYWORDS.has(b.keyword)),
-    )
+  const parents = new Set<string>();
+  const additionalFailures = new Set<string>();
+  for (const error of errors) {
+    const location = error.keywordLocation;
+    for (
+      let i = location.indexOf('/');
+      i !== -1;
+      i = location.indexOf('/', i + 1)
+    ) {
+      parents.add(location.slice(0, i));
+    }
+    if (/^(additional|unevaluated)(Items|Properties)$/.test(error.keyword)) {
+      additionalFailures.add(error.instanceLocation);
+    }
+  }
+  const summaryLocation = (error: OutputUnit) =>
+    error.keyword === 'if'
+      ? error.keywordLocation.replace(
+          /if$/,
+          error.error.includes('"then"') ? 'then' : 'else',
+        )
+      : error.keywordLocation;
+  const kept = errors.filter(error => {
+    if (error.keyword === 'false') {
+      const parent = error.instanceLocation.replace(/\/[^/]*$/, '');
+      return !additionalFailures.has(parent);
+    }
+    return !(
+      SUMMARY_KEYWORDS.has(error.keyword) && parents.has(summaryLocation(error))
+    );
+  });
+  const isAlternative = (error: OutputUnit) =>
+    error.keyword === 'anyOf' || error.keyword === 'oneOf';
+  return kept
+    .sort((a, b) => Number(isAlternative(a)) - Number(isAlternative(b)))
     .map(error => ({
       instancePath: decodeURIComponent(
         error.instanceLocation.replace(/^#/, ''),
@@ -194,116 +86,8 @@ function convertErrors(errors: OutputUnit[]): SchemaValidationError[] {
     }));
 }
 
-// Throws for circular references, which can not be represented in JSON
-function checkCycle(value: object, ancestors: Set<object>) {
-  if (ancestors.has(value)) {
-    throw new TypeError('Instance contains a circular reference');
-  }
-}
-
-function isNonFiniteNumber(value: unknown) {
-  return typeof value === 'number' && !Number.isFinite(value);
-}
-
-function needsNormalizing(
-  value: unknown,
-  ancestors: Set<object> = new Set(),
-): boolean {
-  if (value === undefined || isNonFiniteNumber(value)) {
-    return true;
-  }
-  if (typeof value === 'object' && value !== null) {
-    checkCycle(value, ancestors);
-    ancestors.add(value);
-    try {
-      for (const item of Object.values(value)) {
-        if (needsNormalizing(item, ancestors)) {
-          return true;
-        }
-      }
-    } finally {
-      ancestors.delete(value);
-    }
-  }
-  return false;
-}
-
-// The engine refuses to process `undefined` values, which can not be
-// represented in JSON. Treat them the way ajv does: object properties that
-// are `undefined` are considered absent, while `undefined` array items are
-// invalid regardless of the schema. The paths of the latter are collected in
-// `invalidPaths`. Numbers that aren't finite are validated as `null`, which
-// is what they serialize to, so that `type: 'number'` rejects them like ajv
-// does, and accepted entities stay valid once stored.
-function normalizeUndefined(
-  value: unknown,
-  path: string,
-  invalidPaths: string[],
-  ancestors: Set<object> = new Set(),
-): unknown {
-  if (isNonFiniteNumber(value)) {
-    return null;
-  }
-  if (typeof value !== 'object' || value === null) {
-    return value;
-  }
-  checkCycle(value, ancestors);
-  ancestors.add(value);
-  try {
-    return normalizeObject(value, path, invalidPaths, ancestors);
-  } finally {
-    ancestors.delete(value);
-  }
-}
-
-function normalizeObject(
-  value: object,
-  path: string,
-  invalidPaths: string[],
-  ancestors: Set<object>,
-): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item, index) => {
-      if (item === undefined) {
-        invalidPaths.push(`${path}/${index}`);
-        return null;
-      }
-      return normalizeUndefined(
-        item,
-        `${path}/${index}`,
-        invalidPaths,
-        ancestors,
-      );
-    });
-  }
-  const result: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value)) {
-    if (item !== undefined) {
-      // Plain assignment would treat a `__proto__` key as a prototype change
-      Object.defineProperty(result, key, {
-        value: normalizeUndefined(
-          item,
-          `${path}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`,
-          invalidPaths,
-          ancestors,
-        ),
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
-    }
-  }
-  return result;
-}
-
-// Copies a schema, translating any `nullable` keywords and `$ref` siblings
-function withoutNullable(schema: object): Schema {
-  const clone = cloneJson(schema);
-  translateNullable(clone);
-  return clone as Schema;
-}
-
-// Schemas are plain JSON, so this works without relying on `structuredClone`
+// Schemas and data are plain JSON, so this works without `structuredClone`.
+// It also drops `undefined` values, which the engine refuses to process.
 function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value));
 }
@@ -326,59 +110,6 @@ export function checkSchemaDialect(schema: object) {
   }
 }
 
-// The keywords that ajv knows about for draft-07, plus annotations
-const KNOWN_KEYWORDS = new Set([
-  '$comment',
-  '$defs',
-  '$id',
-  '$ref',
-  '$schema',
-  'additionalItems',
-  'additionalProperties',
-  'allOf',
-  'anyOf',
-  'const',
-  'contains',
-  'contentEncoding',
-  'contentMediaType',
-  'default',
-  'definitions',
-  'dependencies',
-  'deprecated',
-  'description',
-  'else',
-  'enum',
-  'examples',
-  'exclusiveMaximum',
-  'exclusiveMinimum',
-  'format',
-  'if',
-  'items',
-  'maxItems',
-  'maxLength',
-  'maxProperties',
-  'maximum',
-  'minItems',
-  'minLength',
-  'minProperties',
-  'minimum',
-  'multipleOf',
-  'not',
-  'nullable',
-  'oneOf',
-  'pattern',
-  'patternProperties',
-  'properties',
-  'propertyNames',
-  'readOnly',
-  'required',
-  'then',
-  'title',
-  'type',
-  'uniqueItems',
-  'writeOnly',
-]);
-
 // Keywords whose values are subschemas, or maps or arrays of subschemas
 const SUBSCHEMA_KEYWORDS = new Set([
   'additionalItems',
@@ -399,56 +130,6 @@ const SUBSCHEMA_MAP_KEYWORDS = new Set([
   'patternProperties',
   'properties',
 ]);
-
-/**
- * Throws for unknown keywords, which the engine would silently ignore. This
- * matches the strict mode of ajv, which catches misspelled keywords.
- */
-function checkKnownKeywords(schema: unknown, path: string = '') {
-  if (Array.isArray(schema)) {
-    schema.forEach((item, index) =>
-      checkKnownKeywords(item, `${path}/${index}`),
-    );
-    return;
-  }
-  if (!schema || typeof schema !== 'object') {
-    return;
-  }
-  for (const [keyword, value] of Object.entries(schema)) {
-    // ajv rejects all formats, since no format definitions are added to it
-    if (keyword === 'format') {
-      throw new TypeError(
-        `Invalid JSON schema: unknown format ${JSON.stringify(value)} at path ${
-          path || '<root>'
-        }`,
-      );
-    }
-    if (!KNOWN_KEYWORDS.has(keyword)) {
-      throw new TypeError(
-        `Invalid JSON schema: unknown keyword "${keyword}" at path ${
-          path || '<root>'
-        }`,
-      );
-    }
-    if (
-      SUBSCHEMA_KEYWORDS.has(keyword) ||
-      SUBSCHEMA_LIST_KEYWORDS.has(keyword)
-    ) {
-      checkKnownKeywords(value, `${path}/${keyword}`);
-    } else if (
-      SUBSCHEMA_MAP_KEYWORDS.has(keyword) &&
-      value &&
-      typeof value === 'object'
-    ) {
-      for (const [name, subschema] of Object.entries(value)) {
-        // Property dependencies are lists of names rather than schemas
-        if (!Array.isArray(subschema)) {
-          checkKnownKeywords(subschema, `${path}/${keyword}/${name}`);
-        }
-      }
-    }
-  }
-}
 
 /**
  * Replaces the `nullable` keyword, which ajv supports as an OpenAPI extension,
@@ -504,7 +185,6 @@ function translateNullable(schema: unknown) {
   }
 }
 
-// Keywords that don't affect validation, so they can stay next to `$ref`
 /**
  * Throws if any `$ref` in the schemas known to the validator can not be
  * resolved.
@@ -532,12 +212,10 @@ function checkReferences(validator: Validator) {
 export const cfworkerSchemaEngine: SchemaEngine = {
   compile({ schema, extraSchemas, allErrors }) {
     // The engine does not check schemas by itself, so reject malformed ones
-    // up front, like ajv does
-    // Schemas written in code may hold undefined values, which are not part
-    // of the schema
+    // up front, like ajv does. The clone drops undefined values, which may be
+    // present in schemas written in code.
     const plainSchema = cloneJson(schema);
     checkSchemaDialect(plainSchema);
-    checkKnownKeywords(plainSchema);
     const schemaError = validateAgainstMetaSchema(plainSchema);
     if (schemaError) {
       throw new TypeError(
@@ -547,19 +225,19 @@ export const cfworkerSchemaEngine: SchemaEngine = {
       );
     }
 
-    // The engine annotates schemas while resolving references, so we make
-    // sure to not touch the originals
-    // sure to not touch the originals. The schemas are draft-07, but the engine
-    // ignores all keywords next to a `$ref` in draft-07 mode, while ajv
-    // applies them. Its 2019-09 mode applies them, and otherwise validates
-    // draft-07 keywords the same way.
+    // The schemas are draft-07, but the engine ignores all keywords next to a
+    // `$ref` in its draft-07 mode, while ajv applies them. Its 2019-09 mode
+    // applies them, and otherwise validates draft-07 keywords the same way.
+    // The engine also annotates the schemas, so it gets copies.
+    translateNullable(plainSchema);
     const validator = new Validator(
-      withoutNullable(plainSchema),
+      plainSchema as Schema,
       '2019-09',
       !allErrors,
     );
     for (const extraSchema of extraSchemas) {
-      const clone = withoutNullable(extraSchema);
+      const clone = cloneJson(extraSchema) as Schema;
+      translateNullable(clone);
       validator.addSchema(clone, clone.$id);
     }
     // The engine only resolves references when it reaches them, so check them
@@ -567,16 +245,17 @@ export const cfworkerSchemaEngine: SchemaEngine = {
     checkReferences(validator);
 
     return data => {
-      const invalidPaths = new Array<string>();
       let result;
       try {
-        const input = needsNormalizing(data)
-          ? normalizeUndefined(data, '', invalidPaths)
-          : data;
-        result = validator.validate(input);
+        try {
+          result = validator.validate(data);
+        } catch {
+          // The engine refuses values that aren't JSON, such as undefined.
+          // Validate the data as it would be stored instead.
+          result = validator.validate(cloneJson(data));
+        }
       } catch (error) {
-        // The engine throws for values that can not be represented in JSON,
-        // such as functions; report those as a regular validation error
+        // Such as for circular references, which can't be stored at all
         return [
           {
             instancePath: '',
@@ -585,30 +264,7 @@ export const cfworkerSchemaEngine: SchemaEngine = {
           },
         ];
       }
-
-      // Undefined array items are validated as null, which the schema may
-      // allow, so they are always reported on top of any schema errors
-      const errors = result.valid ? [] : convertErrors(result.errors);
-      const reportedPaths = new Set(errors.map(e => e.instancePath));
-      for (const instancePath of invalidPaths) {
-        if (!reportedPaths.has(instancePath)) {
-          reportedPaths.add(instancePath);
-          errors.push({
-            instancePath,
-            keyword: 'type',
-            message: 'Array items must not be undefined',
-          });
-        }
-      }
-      if (!result.valid && !errors.length) {
-        // Such as for a `false` root schema
-        errors.push({
-          instancePath: '',
-          keyword: 'false',
-          message: 'Instance does not match the schema',
-        });
-      }
-      return errors.length ? errors : undefined;
+      return result.valid ? undefined : convertErrors(result.errors);
     };
   },
 };

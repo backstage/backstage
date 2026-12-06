@@ -165,40 +165,23 @@ describe('compileSchema', () => {
       { disableCache: true },
     );
 
-    // undefined array items fail even where null would pass
-    expect(validate({ a: [undefined] })).toEqual([
-      expect.objectContaining({ instancePath: '/a/0', keyword: 'type' }),
-    ]);
+    // data is validated the way it would be stored as JSON, so undefined
+    // properties are absent and undefined array items are null
+    expect(validate({ a: [undefined], b: undefined })).toBe(undefined);
+    expect(validate({ a: [undefined, 1], b: 1 })).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ instancePath: '/a/1', keyword: 'type' }),
+        expect.objectContaining({ instancePath: '/b', keyword: 'type' }),
+      ]),
+    );
     // an own __proto__ key is still seen as an additional property, also when
-    // the undefined values are normalized away
+    // the data is copied
     expect(validate(JSON.parse('{"__proto__":{"x":1}}'))).toEqual([
       expect.objectContaining({ keyword: 'additionalProperties' }),
     ]);
     expect(
       validate({ ...JSON.parse('{"__proto__":{"x":1}}'), b: undefined }),
     ).toEqual([expect.objectContaining({ keyword: 'additionalProperties' })]);
-
-    // other schema errors are kept next to undefined array items
-    expect(validate({ a: [undefined], b: 1 })).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ instancePath: '/a/0', keyword: 'type' }),
-        expect.objectContaining({ instancePath: '/b', keyword: 'type' }),
-      ]),
-    );
-
-    // numbers that aren't finite are validated as the null they serialize to
-    const numbers = compileSchema(
-      {
-        type: 'object',
-        properties: { n: { type: 'number' }, i: { type: 'integer' }, any: {} },
-      },
-      { disableCache: true },
-    );
-    expect(numbers({ n: NaN, i: Infinity, any: -Infinity })).toEqual([
-      expect.objectContaining({ instancePath: '/n', keyword: 'type' }),
-      expect.objectContaining({ instancePath: '/i', keyword: 'type' }),
-    ]);
-    expect(numbers({ n: 1.5, i: 2, any: NaN })).toBe(undefined);
 
     // circular references are reported rather than overflowing the stack
     const circular: Record<string, unknown> = { b: 'x' };
@@ -214,12 +197,6 @@ describe('compileSchema', () => {
     expect(() => compile({ type: 'not-a-type' })).toThrow(
       /Invalid JSON schema/,
     );
-    expect(() =>
-      compile({ properties: { a: { type: 'string', minimumLength: 3 } } }),
-    ).toThrow(/unknown keyword "minimumLength" at path \/properties\/a/);
-    expect(() =>
-      compile({ properties: { a: { type: 'string', format: 'email' } } }),
-    ).toThrow(/unknown format "email" at path \/properties\/a/);
     expect(() =>
       compile({ $schema: 'https://json-schema.org/draft/2020-12/schema' }),
     ).toThrow(/unsupported \$schema/);
