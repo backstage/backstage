@@ -229,7 +229,11 @@ dependency in the plugin package or at the workspace root.
 For each PostgreSQL ID, such as `POSTGRES_18`, `TestDatabases` first uses its
 configured connection string. Otherwise it looks for an installed embedded
 package with the same PostgreSQL major version. If no match is available, the
-tests use Docker when enabled or skip that ID when Docker is disabled.
+tests use Docker when enabled or skip that ID when Docker is disabled. If you
+requested the ID through `ids` or `TestDatabases.setDefaults` and an installed
+embedded package has a different major version, the skip is logged as a
+warning. This can happen after you add a newer ID without installing a matching
+package.
 If a matching package is selected but fails to load or start, the test fails.
 For a missing native binary, check that the package supports your platform and
 its optional dependencies are installed.
