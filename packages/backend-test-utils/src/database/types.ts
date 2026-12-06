@@ -50,6 +50,15 @@ export const supportedPostgresIds: TestDatabaseId[] = [
   'POSTGRES_14',
 ];
 
+/**
+ * Selects one or more databases to test against: a specific database ID, or
+ * `POSTGRES` for the newest and the oldest PostgreSQL versions that Backstage
+ * supports.
+ *
+ * @public
+ */
+export type TestDatabaseSelector = TestDatabaseId | 'POSTGRES';
+
 export type TestDatabaseProperties = {
   name: string;
   driver: string;
