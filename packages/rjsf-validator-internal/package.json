@@ -23,7 +23,7 @@
     "test": "backstage-cli package test"
   },
   "dependencies": {
-    "@cfworker/json-schema": "^4.1.1",
+    "@cfworker/json-schema": "^4.1.7",
     "@rjsf/utils": "5.24.13",
     "lodash": "^4.17.21"
   },

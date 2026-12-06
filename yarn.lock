@@ -10168,7 +10168,7 @@ __metadata:
   resolution: "@internal/rjsf-validator@workspace:packages/rjsf-validator-internal"
   dependencies:
     "@backstage/cli": "workspace:^"
-    "@cfworker/json-schema": "npm:^4.1.1"
+    "@cfworker/json-schema": "npm:^4.1.7"
     "@rjsf/utils": "npm:5.24.13"
     "@types/lodash": "npm:^4.14.151"
     lodash: "npm:^4.17.21"
