@@ -25,6 +25,12 @@ import {
   JWTVerifyOptions,
 } from 'jose';
 import { JwksClient } from '../JwksClient';
+import { getTokenVerificationErrorLogMetadata } from '../helpers';
+
+/**
+ * The claims that a user identity proof must always be signed over
+ */
+const REQUIRED_PROOF_CLAIMS = ['sub', 'iat', 'exp'];
 
 /**
  * An identity client to interact with auth-backend and authenticate Backstage
@@ -58,15 +64,16 @@ export class UserTokenHandler {
       return undefined;
     }
 
-    await this.jwksClient.refreshKeyStore(token);
-
     // Verify a limited token, ensuring the necessarily claims are present and token type is correct
     const { payload } = await jwtVerify(
       token,
       this.jwksClient.getKey,
       verifyOpts,
-    ).catch(e => {
-      this.logger.warn('Failed to verify incoming user token', e);
+    ).catch(error => {
+      this.logger.warn(
+        'Failed to verify incoming user token',
+        getTokenVerificationErrorLogMetadata(error),
+      );
       throw new AuthenticationError('Failed user token verification');
     });
 
@@ -134,8 +141,40 @@ export class UserTokenHandler {
       );
     }
 
+    if (!payload.uip) {
+      throw new AuthenticationError(
+        'Failed to create limited user token, missing user identity proof',
+      );
+    }
+
+    // User tokens from older auth backends don't list the claims of the user
+    // identity proof, in which case it is always signed over the required ones
+    const proofClaims: unknown = payload.uipc ?? REQUIRED_PROOF_CLAIMS;
+    if (
+      !Array.isArray(proofClaims) ||
+      !proofClaims.every(claim => typeof claim === 'string')
+    ) {
+      throw new AuthenticationError(
+        'Failed to create limited user token, invalid user identity proof claims',
+      );
+    }
+    for (const claim of REQUIRED_PROOF_CLAIMS) {
+      if (!proofClaims.includes(claim)) {
+        throw new AuthenticationError(
+          `Failed to create limited user token, user identity proof is missing required claim '${claim}'`,
+        );
+      }
+    }
+    for (const claim of proofClaims) {
+      if (!Object.hasOwn(payload, claim)) {
+        throw new AuthenticationError(
+          `Failed to create limited user token, user identity proof claim '${claim}' is missing from the token`,
+        );
+      }
+    }
+
     // NOTE: The order and properties in both the header and payload must match
-    //       the usage in plugins/auth-backend/src/identity/TokenFactory.ts
+    //       the usage in plugins/auth-backend/src/identity/issueUserToken.ts
     const limitedUserToken = [
       base64url.encode(
         JSON.stringify({
@@ -145,11 +184,9 @@ export class UserTokenHandler {
         }),
       ),
       base64url.encode(
-        JSON.stringify({
-          sub: payload.sub,
-          iat: payload.iat,
-          exp: payload.exp,
-        }),
+        JSON.stringify(
+          Object.fromEntries(proofClaims.map(claim => [claim, payload[claim]])),
+        ),
       ),
       payload.uip,
     ].join('.');

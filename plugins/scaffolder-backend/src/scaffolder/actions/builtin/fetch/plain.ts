@@ -18,8 +18,12 @@ import {
   resolveSafeChildPath,
   UrlReaderService,
 } from '@backstage/backend-plugin-api';
+import { InputError } from '@backstage/errors';
 import { ScmIntegrations } from '@backstage/integration';
 import { examples } from './plain.examples';
+import { assertScmUserCredentials } from './assertScmUserCredentials';
+import { containsGitDirectory } from './templateActionHandler';
+import { relative } from 'node:path';
 
 import {
   createTemplateAction,
@@ -36,8 +40,9 @@ export const ACTION_ID = 'fetch:plain';
 export function createFetchPlainAction(options: {
   reader: UrlReaderService;
   integrations: ScmIntegrations;
+  requireScmUserCredentials?: boolean;
 }) {
-  const { reader, integrations } = options;
+  const { reader, integrations, requireScmUserCredentials } = options;
 
   return createTemplateAction({
     id: ACTION_ID,
@@ -74,6 +79,18 @@ export function createFetchPlainAction(options: {
       // Finally move the template result into the task workspace
       const targetPath = ctx.input.targetPath ?? './';
       const outputPath = resolveSafeChildPath(ctx.workspacePath, targetPath);
+
+      if (containsGitDirectory(relative(ctx.workspacePath, outputPath))) {
+        throw new InputError('targetPath must not be within a .git directory');
+      }
+
+      assertScmUserCredentials({
+        integrations,
+        requireScmUserCredentials,
+        url: ctx.input.url,
+        baseUrl: ctx.templateInfo?.baseUrl,
+        token: ctx.input.token,
+      });
 
       await fetchContents({
         reader,

@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-signals-react",
-  "version": "0.0.24",
+  "version": "0.0.29-next.0",
   "description": "Web library for the signals plugin",
   "backstage": {
     "role": "web-library",
@@ -40,12 +40,12 @@
   },
   "dependencies": {
     "@backstage/core-plugin-api": "workspace:^",
-    "@backstage/types": "workspace:^",
-    "@material-ui/core": "^4.12.4"
+    "@backstage/types": "workspace:^"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
     "@backstage/test-utils": "workspace:^",
+    "@testing-library/dom": "^10.0.0",
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^16.0.0",
     "@types/react": "^18.0.0",
@@ -54,9 +54,9 @@
     "react-router-dom": "^6.30.2"
   },
   "peerDependencies": {
-    "@types/react": "^17.0.0 || ^18.0.0",
-    "react": "^17.0.0 || ^18.0.0",
-    "react-dom": "^17.0.0 || ^18.0.0",
+    "@types/react": "^18.0.0",
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0",
     "react-router-dom": "^6.30.2"
   },
   "peerDependenciesMeta": {

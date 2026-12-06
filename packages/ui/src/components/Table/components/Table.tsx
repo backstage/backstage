@@ -40,6 +40,7 @@ import { useMemo } from 'react';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { Flex } from '../../Flex';
 import { TableBodySkeleton } from './TableBodySkeleton';
+import { Text } from '../../Text';
 
 function isRowRenderFn<T extends TableItem>(
   rowConfig: RowConfig<T> | RowRenderFn<T> | undefined,
@@ -144,7 +145,7 @@ export function Table<T extends TableItem>({
   if (error) {
     return (
       <div className={classes.root} style={style}>
-        Error: {error.message}
+        <Text variant="body-medium">Error: {error.message}</Text>
       </div>
     );
   }
@@ -158,6 +159,7 @@ export function Table<T extends TableItem>({
 
   const manualColumnSizing = columnConfig.some(
     col =>
+      col.isResizable ||
       col.width != null ||
       col.minWidth != null ||
       col.maxWidth != null ||
@@ -221,6 +223,7 @@ export function Table<T extends TableItem>({
                       id={column.id}
                       isRowHeader={column.isRowHeader}
                       allowsSorting={column.isSortable}
+                      isResizable={column.isResizable}
                       width={column.width}
                       defaultWidth={column.defaultWidth}
                       minWidth={column.minWidth}

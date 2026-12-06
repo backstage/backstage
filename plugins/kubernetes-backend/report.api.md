@@ -163,6 +163,33 @@ export type KubernetesProxyOptions = {
   discovery: DiscoveryService;
   httpAuth: HttpAuthService;
   auditor?: AuditorService;
+  middlewareCache?: {
+    ttlMs?: number;
+    maxSize?: number;
+  };
+};
+
+// @public
+export class MicrosoftEntraIdStrategy implements AuthenticationStrategy {
+  constructor(
+    logger: LoggerService,
+    options: MicrosoftEntraIdStrategyOptions,
+    explicitTokenCredential?: TokenCredential | undefined,
+  );
+  // (undocumented)
+  getCredential(
+    clusterDetails: ClusterDetails,
+    _authConfig?: KubernetesRequestAuth,
+  ): Promise<KubernetesCredential>;
+  // (undocumented)
+  presentAuthMetadata(_authMetadata: AuthMetadata): AuthMetadata;
+  // (undocumented)
+  validateCluster(): Error[];
+}
+
+// @public (undocumented)
+export type MicrosoftEntraIdStrategyOptions = {
+  config: Config;
 };
 
 // @public (undocumented)

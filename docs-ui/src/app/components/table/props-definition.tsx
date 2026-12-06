@@ -61,7 +61,8 @@ export const useTableOptionsPropDefs: Record<string, PropDef> = {
         },
         pageSizeOptions: {
           type: 'number[]',
-          description: 'Available page size options for the dropdown.',
+          description:
+            'Available page size options for the dropdown. Pass an empty array to hide the dropdown.',
         },
         initialOffset: {
           type: 'number',
@@ -324,6 +325,12 @@ export const columnConfigPropDefs: Record<string, PropDef> = {
     default: 'false',
     description: 'Whether the column is hidden.',
   },
+  isResizable: {
+    type: 'boolean',
+    default: 'false',
+    description:
+      'Whether users can resize the column with a pointer or keyboard.',
+  },
   isRowHeader: {
     type: 'boolean',
     default: 'false',
@@ -422,12 +429,14 @@ export const cellProfilePropDefs: Record<string, PropDef> = {
 export const tablePaginationPropDefs: Record<string, PropDef> = {
   pageSize: {
     type: 'number',
-    description: 'Number of items per page.',
+    description:
+      'Controlled number of items per page. Update this value in response to `onPageSizeChange`.',
   },
   pageSizeOptions: {
     type: 'enum',
     values: ['number[]'],
-    description: 'Available page size options for the dropdown.',
+    description:
+      'Available page size options for the dropdown. Pass an empty array to hide the dropdown.',
   },
   offset: {
     type: 'number',
@@ -512,6 +521,12 @@ export const tableRootPropDefs: Record<string, PropDef> = {
 };
 
 export const columnPropDefs: Record<string, PropDef> = {
+  isResizable: {
+    type: 'boolean',
+    default: 'false',
+    description:
+      'Whether users can resize the column with a pointer or keyboard. When you use TableRoot directly, wrap it in a ResizableTableContainer.',
+  },
   isRowHeader: {
     type: 'boolean',
     description: 'Whether this column is a row header for accessibility.',

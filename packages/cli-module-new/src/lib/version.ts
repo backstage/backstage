@@ -37,6 +37,8 @@ import { version as backendTestUtils } from '../../../backend-test-utils/package
 import { version as catalogClient } from '../../../catalog-client/package.json';
 import { version as catalogModel } from '../../../catalog-model/package.json';
 import { version as cli } from '../../../cli/package.json';
+import { version as cliCommon } from '../../../cli-common/package.json';
+import { version as cliNode } from '../../../cli-node/package.json';
 import { version as config } from '../../../config/package.json';
 import { version as coreAppApi } from '../../../core-app-api/package.json';
 import { version as coreComponents } from '../../../core-components/package.json';
@@ -60,11 +62,16 @@ import { version as eventsBackend } from '../../../../plugins/events-backend/pac
 import { version as kubernetesBackend } from '../../../../plugins/kubernetes-backend/package.json';
 import { version as notificationsBackend } from '../../../../plugins/notifications-backend/package.json';
 import { version as permissionBackend } from '../../../../plugins/permission-backend/package.json';
+import { version as permissionCommon } from '../../../../plugins/permission-common/package.json';
+import { version as permissionNode } from '../../../../plugins/permission-node/package.json';
 import { version as proxyBackend } from '../../../../plugins/proxy-backend/package.json';
 import { version as scaffolderBackend } from '../../../../plugins/scaffolder-backend/package.json';
 import { version as scaffolderNode } from '../../../../plugins/scaffolder-node/package.json';
 import { version as scaffolderNodeTestUtils } from '../../../../plugins/scaffolder-node-test-utils/package.json';
+import { version as scaffolderReact } from '../../../../plugins/scaffolder-react/package.json';
 import { version as searchBackend } from '../../../../plugins/search-backend/package.json';
+import { version as searchBackendNode } from '../../../../plugins/search-backend-node/package.json';
+import { version as searchCommon } from '../../../../plugins/search-common/package.json';
 import { version as techdocsBackend } from '../../../../plugins/techdocs-backend/package.json';
 
 export const packageVersions: Record<string, string> = {
@@ -74,6 +81,8 @@ export const packageVersions: Record<string, string> = {
   '@backstage/catalog-client': catalogClient,
   '@backstage/catalog-model': catalogModel,
   '@backstage/cli': cli,
+  '@backstage/cli-common': cliCommon,
+  '@backstage/cli-node': cliNode,
   '@backstage/config': config,
   '@backstage/core-app-api': coreAppApi,
   '@backstage/core-components': coreComponents,
@@ -90,6 +99,7 @@ export const packageVersions: Record<string, string> = {
   '@backstage/ui': ui,
   '@backstage/plugin-scaffolder-node': scaffolderNode,
   '@backstage/plugin-scaffolder-node-test-utils': scaffolderNodeTestUtils,
+  '@backstage/plugin-scaffolder-react': scaffolderReact,
   '@backstage/plugin-app-backend': appBackend,
   '@backstage/plugin-auth-backend': authBackend,
   '@backstage/plugin-auth-backend-module-guest-provider':
@@ -100,9 +110,13 @@ export const packageVersions: Record<string, string> = {
   '@backstage/plugin-kubernetes-backend': kubernetesBackend,
   '@backstage/plugin-notifications-backend': notificationsBackend,
   '@backstage/plugin-permission-backend': permissionBackend,
+  '@backstage/plugin-permission-common': permissionCommon,
+  '@backstage/plugin-permission-node': permissionNode,
   '@backstage/plugin-proxy-backend': proxyBackend,
   '@backstage/plugin-scaffolder-backend': scaffolderBackend,
   '@backstage/plugin-search-backend': searchBackend,
+  '@backstage/plugin-search-backend-node': searchBackendNode,
+  '@backstage/plugin-search-common': searchCommon,
   '@backstage/plugin-techdocs-backend': techdocsBackend,
 };
 
@@ -133,6 +147,43 @@ export function createPackageVersionProvider(
     const targetVersion = versionHint || packageVersion;
     if (!targetVersion) {
       return undefined;
+    }
+
+    // Treat a plain, non-prerelease version hint as a minimum version, and
+    // prefer the highest existing range whose resolved version is compatible
+    // with it in caret terms: the same major, or the same minor for 0.x. This
+    // avoids duplicating dependencies that are already on a newer compatible
+    // version in the repo.
+    if (
+      versionHint &&
+      lockfileEntries &&
+      semver.valid(versionHint) &&
+      !semver.prerelease(versionHint)
+    ) {
+      const newerEntries = lockfileEntries.filter(
+        entry =>
+          semver.validRange(entry.range) &&
+          semver.valid(entry.version) &&
+          semver.satisfies(entry.version, entry.range) &&
+          !semver.prerelease(entry.version) &&
+          semver.satisfies(entry.version, `^${versionHint}`),
+      );
+      if (newerEntries.length > 0) {
+        const highestVersion = semver.maxSatisfying(
+          newerEntries.map(entry => entry.version),
+          '*',
+        );
+        const highestEntries = newerEntries.filter(
+          entry => entry.version === highestVersion,
+        );
+        // Among equal versions, prefer the last range that also accepts the
+        // hint, matching the behavior below
+        const preferred = highestEntries.filter(entry =>
+          semver.satisfies(versionHint, entry.range),
+        );
+        return (preferred.length ? preferred : highestEntries).slice(-1)[0]
+          .range;
+      }
     }
 
     const validRanges = lockfileEntries?.filter(entry =>

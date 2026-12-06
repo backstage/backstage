@@ -4,7 +4,7 @@ title: Contributing New Provider Modules
 description: Documentation on adding new authentication providers
 ---
 
-:::note Note
+:::note
 
 The primary audience for this documentation are contributors that want to add support for new authentication providers.
 While you can follow it to implement your own custom providers it is much
@@ -21,7 +21,7 @@ interface consists of four methods. Each of these methods is hosted at an
 endpoint (by default) `/api/auth/[provider]/method`, where `method` performs a
 certain operation as follows:
 
-```
+```text
   /auth/[provider]/start -> Initiate a login from the web page
   /auth/[provider]/handler/frame -> Handle a finished authentication operation
   /auth/[provider]/refresh -> Refresh the validity of a login
@@ -173,54 +173,13 @@ export const authModuleFoobarProvider = createBackendModule({
 });
 ```
 
-You can expose provider-specific configurable sign-in resolvers with the
-`createSignInResolverFactory` function. Pass the options schema directly. The
-schema must support synchronous [Standard Schema](https://standardschema.dev/)
-validation and Standard JSON Schema conversion. If you use Zod, install the
-full Zod v4 package and import from `zod`:
-
-```ts
-import {
-  createSignInResolverFactory,
-  OAuthAuthenticatorResult,
-  PassportProfile,
-  SignInInfo,
-} from '@backstage/plugin-auth-node';
-import { z } from 'zod';
-
-export const usernameMatchingUserEntityName = createSignInResolverFactory({
-  optionsSchema: z
-    .object({
-      dangerouslyAllowSignInWithoutUserInCatalog: z.boolean().optional(),
-    })
-    .optional(),
-  create(options = {}) {
-    return async (
-      info: SignInInfo<OAuthAuthenticatorResult<PassportProfile>>,
-      ctx,
-    ) => {
-      const username = info.result.fullProfile.username;
-      if (!username) {
-        throw new Error('User profile does not contain a username');
-      }
-
-      return ctx.signInWithCatalogUser(
-        { entityRef: { name: username } },
-        {
-          dangerousEntityRefFallback:
-            options.dangerouslyAllowSignInWithoutUserInCatalog
-              ? { entityRef: { name: username } }
-              : undefined,
-        },
-      );
-    };
-  },
-});
-```
-
-Add the resolver factory to the `signInResolverFactories` option of your auth
-provider factory so that adopters can select and configure it through
-`app-config.yaml`.
+For a provider-specific resolver with configurable options, create a factory
+with `createSignInResolverFactory` and add it to `signInResolverFactories`.
+The `optionsSchema` must support synchronous
+[Standard Schema](https://standardschema.dev/) validation and draft-07 Standard
+JSON Schema conversion. With Zod, use `zod@^4.2.0` and import `z` from `zod`.
+Use an optional schema if adopters can select the resolver in `app-config.yaml`
+without supplying any options.
 
 Now let's implement the actual authenticator for our provider using `Strategy` from a passport package.
 The authenticator is responsible for creating the passport strategy and handling the authentication flow using secrets from the config file.
@@ -309,7 +268,7 @@ The implementation is similar to the OAuth provider, but the `authenticator` fun
 > done should be invoked with false instead of a user to indicate an
 > authentication failure.
 >
-> http://www.passportjs.org/docs/configure/
+> <http://www.passportjs.org/docs/configure/>
 
 ### Add the provider to the backend
 

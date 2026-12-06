@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-@layer tokens, base, components, utilities;
+@layer tokens, base, components, theme, utilities;
 
 @layer components {
   .bui-TableWrapper {
@@ -60,6 +60,7 @@
     text-align: left;
     padding: var(--bui-space-3);
     font-size: var(--bui-font-size-3);
+    line-height: 1.15;
     color: var(--bui-fg-primary);
   }
 
@@ -102,6 +103,32 @@
     }
     [data-sort-direction='descending'] & svg {
       transform: rotate(180deg);
+    }
+  }
+
+  .bui-TableColumnResizer {
+    width: 1px;
+    height: 24px;
+    margin-block: -4px;
+    margin-inline-start: auto;
+    padding-inline: var(--bui-space-2);
+    margin-inline-end: calc(var(--bui-space-2) * -1);
+    flex: 0 0 auto;
+    touch-action: none;
+    box-sizing: content-box;
+    background-color: var(--bui-border-2);
+    background-clip: content-box;
+    cursor: col-resize;
+
+    &[data-hovered],
+    &[data-focus-visible],
+    &[data-resizing] {
+      background-color: var(--bui-border-1);
+    }
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--bui-ring);
+      outline-offset: -2px;
     }
   }
 
@@ -197,6 +224,7 @@
     font-size: var(--bui-font-size-3);
     font-family: var(--bui-font-regular);
     font-weight: var(--bui-font-weight-regular);
+    line-height: 1.15;
     min-width: 0;
     overflow: hidden;
   }

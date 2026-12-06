@@ -19,6 +19,7 @@ import type {
   StandardJSONSchemaV1,
   StandardSchemaV1,
 } from '@standard-schema/spec';
+import { runInNewContext } from 'node:vm';
 import { z } from 'zod';
 import { createSignInResolverFactory } from './createSignInResolverFactory';
 
@@ -127,14 +128,14 @@ describe('createSignInResolverFactory', () => {
     );
   });
 
-  it('rejects asynchronous schemas immediately', () => {
+  it('rejects asynchronous schemas from another realm before creating the resolver', () => {
     const schema: StandardSchemaV1<string> & StandardJSONSchemaV1<string> = {
       '~standard': {
         version: 1,
         vendor: 'test',
-        async validate(value) {
-          return { value: String(value) };
-        },
+        validate: runInNewContext(
+          "async () => { throw new Error('Async validation failed'); }",
+        ),
         jsonSchema: {
           input() {
             return { type: 'string' };
@@ -154,7 +155,7 @@ describe('createSignInResolverFactory', () => {
 
     expect(createResolver).toThrow(InputError);
     expect(createResolver).toThrow(
-      'Sign-in resolver option schemas must validate synchronously; asynchronous schemas are not supported by sign-in resolver factories',
+      'Sign-in resolver option schemas must validate synchronously',
     );
     expect(create).not.toHaveBeenCalled();
   });

@@ -57,16 +57,14 @@ function createConfig(dir, extraConfig = {}) {
 
   return {
     ...otherConfig,
+    // The base config and parser are referenced by path, so that they're
+    // loaded from the dependencies of this package, see eslint-factory-base.js
     extends: [
-      '@spotify/eslint-config-base',
-      '@spotify/eslint-config-typescript',
-      'prettier',
-      'plugin:jest/recommended',
-      'plugin:@backstage/recommended',
+      require.resolve('./eslint-factory-base'),
       ...(extraExtends ?? []),
     ],
-    parser: '@typescript-eslint/parser',
-    plugins: ['import', 'unused-imports', 'deprecation', ...(plugins ?? [])],
+    parser: require.resolve('@typescript-eslint/parser'),
+    plugins: plugins ?? [],
     env: {
       jest: true,
       ...env,
@@ -84,7 +82,6 @@ function createConfig(dir, extraConfig = {}) {
       ...(ignorePatterns ?? []),
     ],
     rules: {
-      'deprecation/deprecation': 'off',
       'no-shadow': 'off',
       'no-redeclare': 'off',
       '@typescript-eslint/no-shadow': 'error',
@@ -209,7 +206,28 @@ function createConfig(dir, extraConfig = {}) {
 function createConfigForRole(dir, role, extraConfig = {}) {
   switch (role) {
     case 'common-library':
-      return createConfig(dir, extraConfig);
+      return createConfig(dir, {
+        ...extraConfig,
+        restrictedSrcSyntax: [
+          {
+            // Common libraries are published with an ESM build that Node.js
+            // loads natively, and Node.js can't resolve named imports from
+            // CommonJS modules such as lodash. Type-only imports are erased
+            // during compilation and are therefore fine.
+            message:
+              "Named imports from 'lodash' break ESM consumers of common libraries, use `import lodash from 'lodash'` instead.",
+            selector:
+              "ImportDeclaration[source.value='lodash'][importKind!='type'] > ImportSpecifier[importKind!='type']",
+          },
+          {
+            message:
+              "Named re-exports from 'lodash' break ESM consumers of common libraries, use `import lodash from 'lodash'` instead.",
+            selector:
+              "ExportNamedDeclaration[source.value='lodash'][exportKind!='type'] > ExportSpecifier[exportKind!='type']",
+          },
+          ...(extraConfig.restrictedSrcSyntax ?? []),
+        ],
+      });
 
     case 'web-library':
     case 'frontend':
@@ -219,7 +237,7 @@ function createConfigForRole(dir, role, extraConfig = {}) {
       return createConfig(dir, {
         ...extraConfig,
         extends: [
-          '@spotify/eslint-config-react',
+          require.resolve('@spotify/eslint-config-react'),
           ...(extraConfig.extends ?? []),
         ],
         parserOptions: {

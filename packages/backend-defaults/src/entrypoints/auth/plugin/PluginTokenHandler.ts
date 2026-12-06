@@ -20,6 +20,7 @@ import { AuthenticationError, toError } from '@backstage/errors';
 import { jwtVerify } from 'jose';
 import { tokenTypes } from '@backstage/plugin-auth-node';
 import { JwksClient } from '../JwksClient';
+import { getTokenVerificationErrorLogMetadata } from '../helpers';
 import { HumanDuration, durationToMilliseconds } from '@backstage/types';
 import { PluginKeySource } from './keys/types';
 
@@ -123,7 +124,6 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     }
 
     const jwksClient = await this.getJwksClient(pluginId);
-    await jwksClient.refreshKeyStore(token); // TODO(Rugvip): Refactor so that this isn't needed
 
     const { payload } = await jwtVerify<{ sub: string; obo?: string }>(
       token,
@@ -133,8 +133,11 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
         audience: this.ownPluginId,
         requiredClaims: ['iat', 'exp', 'sub', 'aud'],
       },
-    ).catch(e => {
-      this.logger.warn('Failed to verify incoming plugin token', e);
+    ).catch(error => {
+      this.logger.warn(
+        'Failed to verify incoming plugin token',
+        getTokenVerificationErrorLogMetadata(error),
+      );
       throw new AuthenticationError('Failed plugin token verification');
     });
 
@@ -160,7 +163,16 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
         )
       : ourExp;
 
-    const claims = { sub, aud, iat, exp, obo: onBehalfOf?.limitedUserToken };
+    const iss = await this.discovery.getExternalBaseUrl(pluginId);
+
+    const claims = {
+      iss,
+      sub,
+      aud,
+      iat,
+      exp,
+      obo: onBehalfOf?.limitedUserToken,
+    };
     const token = await new SignJWT(claims)
       .setProtectedHeader({
         typ: tokenTypes.plugin.typParam,
@@ -226,17 +238,22 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
   }
 
   private async getJwksClient(pluginId: string) {
-    const client = this.jwksMap.get(pluginId);
-    if (client) {
-      return client;
-    }
-
     // Double check that the target plugin has a valid JWKS endpoint, otherwise avoid creating a remote key set
-    if (!(await this.isTargetPluginSupported(pluginId))) {
+    if (
+      !this.jwksMap.has(pluginId) &&
+      !(await this.isTargetPluginSupported(pluginId))
+    ) {
       throw new AuthenticationError(
         `Received a plugin token where the source '${pluginId}' plugin unexpectedly does not have a JWKS endpoint. ` +
           'The target plugin needs to be migrated to be installed in an app using the new backend system.',
       );
+    }
+
+    // Concurrent callers may have populated the map while we checked support.
+    // Reuse their client so that key fetches and refreshes stay deduplicated.
+    const existingClient = this.jwksMap.get(pluginId);
+    if (existingClient) {
+      return existingClient;
     }
 
     const newClient = new JwksClient(async () => {

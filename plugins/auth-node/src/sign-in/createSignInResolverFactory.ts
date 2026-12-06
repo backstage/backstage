@@ -40,7 +40,7 @@ export interface SignInResolverFactoryOptions<
 > {
   /**
    * A schema that supports synchronous Standard Schema validation and Standard
-   * JSON Schema conversion.
+   * JSON Schema conversion to draft-07.
    */
   optionsSchema?: TSchema;
   create(
@@ -52,9 +52,7 @@ export interface SignInResolverFactoryOptions<
  * Creates a configurable sign-in resolver factory.
  *
  * The options schema must validate synchronously and provide a Standard JSON
- * Schema input converter. When using Zod, pass a schema from the full Zod v4
- * package, for example `optionsSchema: z.object({ ... })` after importing
- * `z` from `zod`.
+ * Schema input converter for draft-07. Zod schemas require Zod 4.2 or later.
  *
  * @public
  */
@@ -74,6 +72,14 @@ export function createSignInResolverFactory<
       return options.create(undefined);
     };
   }
+
+  const standard = optionsSchema['~standard'];
+  if (typeof standard?.jsonSchema?.input !== 'function') {
+    throw new InputError(
+      'Sign-in resolver option schemas must support Standard JSON Schema conversion',
+    );
+  }
+
   const factory = (
     ...[resolverOptions]: undefined extends StandardSchemaV1.InferInput<TSchema>
       ? [options?: StandardSchemaV1.InferInput<TSchema>]
@@ -81,18 +87,16 @@ export function createSignInResolverFactory<
   ) => {
     let result;
     try {
-      result = optionsSchema['~standard'].validate(resolverOptions);
+      result = standard.validate(resolverOptions);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new InputError(
-        `Invalid sign-in resolver options, validation failed: ${message}`,
-      );
+      throw new InputError('Invalid sign-in resolver options', error);
     }
 
-    if (result instanceof Promise) {
-      result.catch(() => {});
+    if ('then' in result) {
+      // Handle a possible rejection without letting validation become asynchronous.
+      Promise.resolve(result).catch(() => {});
       throw new InputError(
-        'Sign-in resolver option schemas must validate synchronously; asynchronous schemas are not supported by sign-in resolver factories',
+        'Sign-in resolver option schemas must validate synchronously',
       );
     }
 
@@ -100,9 +104,8 @@ export function createSignInResolverFactory<
       const issues = result.issues.map(issue => {
         const path = issue.path
           ?.map(segment =>
-            typeof segment === 'object' ? segment.key : segment,
+            String(typeof segment === 'object' ? segment.key : segment),
           )
-          .map(String)
           .join('.');
         return path ? `${issue.message} at '${path}'` : issue.message;
       });
@@ -114,7 +117,7 @@ export function createSignInResolverFactory<
     return options.create(result.value);
   };
 
-  factory.optionsJsonSchema = optionsSchema['~standard'].jsonSchema.input({
+  factory.optionsJsonSchema = standard.jsonSchema.input({
     target: 'draft-07',
   }) as JsonObject;
   return factory;

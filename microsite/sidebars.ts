@@ -1,6 +1,6 @@
 import { releases } from './releases';
 
-function tryToLoadCustomSidebar(ref) {
+function tryToLoadCustomSidebar(ref: string) {
   try {
     return require(ref);
   } catch (e) {
@@ -62,6 +62,7 @@ export default {
         'getting-started/configure-app-with-plugins',
         'getting-started/homepage',
       ]),
+      'getting-started/ci',
       sidebarElementWithIndex({ label: 'Deploying Backstage' }, [
         'deployment/index',
         'deployment/scaling',
@@ -88,52 +89,59 @@ export default {
     ...(process.env.GOLDEN_PATH
       ? [
           sidebarElementWithIndex({ label: 'Golden Paths' }, [
-            sidebarElementWithIndex({ label: '000 - Adoption' }, [
-              'golden-path/adoption/getting-started',
-              'golden-path/adoption/leadership-buy-in',
+            sidebarElementWithIndex({ label: 'Build Backstage' }, [
+              sidebarElementWithIndex({ label: '001 - Create an App' }, [
+                'golden-path/create-app/index',
+                'golden-path/create-app/npx-create-app',
+                'golden-path/create-app/local-development',
+                'golden-path/create-app/explore-app',
+                'golden-path/create-app/understand-project',
+              ]),
+              sidebarElementWithIndex({ label: '002 - Plugins' }, [
+                'golden-path/plugins/index',
+                sidebarElementWithIndex({ label: 'Backend Plugins' }, [
+                  'golden-path/plugins/backend/first-steps',
+                  'golden-path/plugins/backend/poking-around',
+                  'golden-path/plugins/backend/persistence',
+                  'golden-path/plugins/backend/reading-from-source',
+                  'golden-path/plugins/backend/testing',
+                ]),
+                sidebarElementWithIndex({ label: 'Frontend Plugins' }, [
+                  'golden-path/plugins/frontend/first-steps',
+                  'golden-path/plugins/frontend/poking-around',
+                  'golden-path/plugins/frontend/dynamic-config',
+                  'golden-path/plugins/frontend/http-client',
+                  'golden-path/plugins/frontend/testing',
+                ]),
+                sidebarElementWithIndex({ label: 'Integrations' }, [
+                  'golden-path/plugins/integrations/catalog',
+                  'golden-path/plugins/integrations/permissions',
+                  'golden-path/plugins/integrations/search',
+                  'golden-path/plugins/integrations/notifications',
+                  'golden-path/plugins/integrations/scaffolder',
+                  'golden-path/plugins/integrations/actions-mcp',
+                ]),
+                'golden-path/plugins/conclusion',
+              ]),
+              sidebarElementWithIndex({ label: '003 - Deployment' }, [
+                'golden-path/deployment/index',
+                'golden-path/deployment/docker',
+                'golden-path/deployment/database',
+                'golden-path/deployment/authentication',
+                'golden-path/deployment/deploying',
+                'golden-path/deployment/config-first',
+                'golden-path/deployment/monitoring',
+                'golden-path/deployment/scaling',
+              ]),
+            ]),
+            sidebarElementWithIndex({ label: 'Adopt Backstage' }, [
+              'golden-path/adoption/define-the-problem',
               'golden-path/adoption/setting-up-a-poc',
               'golden-path/adoption/first-stakeholder-feedback',
-              'golden-path/adoption/customizing-your-instance',
-              'golden-path/adoption/preparing-for-ga',
-            ]),
-            sidebarElementWithIndex({ label: '001 - Create an App' }, [
-              'golden-path/create-app/index',
-              'golden-path/create-app/npx-create-app',
-              'golden-path/create-app/local-development',
-              'golden-path/create-app/installing-plugins',
-              'golden-path/create-app/logging-in',
-              'golden-path/create-app/custom-theme',
-              'golden-path/create-app/keeping-backstage-updated',
-            ]),
-            sidebarElementWithIndex({ label: '002 - Plugins' }, [
-              'golden-path/plugins/index',
-              'golden-path/plugins/why-build-plugins',
-              'golden-path/plugins/sustainable-plugin-development',
-              sidebarElementWithIndex({ label: 'Backend Plugins' }, [
-                'golden-path/plugins/backend/first-steps',
-                'golden-path/plugins/backend/poking-around',
-                'golden-path/plugins/backend/persistence',
-                'golden-path/plugins/backend/reading-from-source',
-                'golden-path/plugins/backend/testing',
-              ]),
-              sidebarElementWithIndex({ label: 'Frontend Plugins' }, [
-                'golden-path/plugins/frontend/first-steps',
-                'golden-path/plugins/frontend/poking-around',
-                'golden-path/plugins/frontend/dynamic-config',
-                'golden-path/plugins/frontend/http-client',
-                'golden-path/plugins/frontend/testing',
-              ]),
-            ]),
-            sidebarElementWithIndex({ label: '003 - Deployment' }, [
-              'golden-path/deployment/index',
-            ]),
-            sidebarElementWithIndex({ label: '004 - Adoption' }, [
-              'golden-path/adoption/getting-started',
               'golden-path/adoption/leadership-buy-in',
-              'golden-path/adoption/setting-up-a-poc',
-              'golden-path/adoption/first-stakeholder-feedback',
               'golden-path/adoption/customize-your-instance',
               'golden-path/adoption/preparing-for-ga',
+              'golden-path/adoption/operate-after-launch',
               'golden-path/adoption/plugin-ownership',
               'golden-path/adoption/full-catalog',
             ]),
@@ -152,7 +160,14 @@ export default {
             description:
               'Features in Backstage you can leverage with your AI tools.',
           },
-          ['ai/skills', 'ai/mcp-actions', 'ai/well-known-actions'],
+          [
+            'ai/overview',
+            'ai/ai-in-the-catalog',
+            'ai/mcp-actions',
+            'ai/well-known-actions',
+            'ai/skills',
+            'ai/well-known-skills',
+          ],
         ),
         sidebarElementWithIndex(
           {
@@ -181,6 +196,7 @@ export default {
                 'auth/google/provider',
                 'auth/google/gcp-iap-auth',
                 'auth/guest/provider',
+                'auth/keycloak/provider',
                 'auth/okta/provider',
                 'auth/oauth2-proxy/provider',
                 'auth/onelogin/provider',
@@ -192,6 +208,7 @@ export default {
             'auth/oidc',
             'auth/add-auth-provider',
             'auth/service-to-service-auth',
+            'auth/offline-access',
             'auth/autologout',
             'auth/troubleshooting',
           ],
@@ -275,7 +292,12 @@ export default {
             },
             'features/search/architecture',
             'features/search/search-engines',
-            'features/search/collators',
+            {
+              type: 'category',
+              label: 'Collators',
+              link: { type: 'doc', id: 'features/search/collators' },
+              items: ['features/search/custom-collators'],
+            },
             'features/search/how-to-guides',
           ],
         ),
@@ -294,11 +316,32 @@ export default {
             'features/software-catalog/well-known-annotations',
             'features/software-catalog/well-known-relations',
             'features/software-catalog/well-known-statuses',
-            'features/software-catalog/extending-the-model',
-            'features/software-catalog/external-integrations',
+            {
+              type: 'category',
+              label: 'Extending the model',
+              link: {
+                type: 'doc',
+                id: 'features/software-catalog/extending-the-model',
+              },
+              items: ['features/software-catalog/catalog-model-layers'],
+            },
+            {
+              type: 'category',
+              label: 'External integrations',
+              link: {
+                type: 'doc',
+                id: 'features/software-catalog/external-integrations/index',
+              },
+              items: [
+                'features/software-catalog/external-integrations/entity-providers',
+                'features/software-catalog/external-integrations/processors',
+                'features/software-catalog/external-integrations/incremental-entity-providers',
+              ],
+            },
             'features/software-catalog/catalog-customization',
             'features/software-catalog/entity-presentation',
             'features/software-catalog/audit-events',
+            'features/software-catalog/unprocessed-entities',
             {
               type: 'category',
               label: 'API',
@@ -370,6 +413,12 @@ export default {
             'features/techdocs/concepts',
             'features/techdocs/addons',
             'features/techdocs/architecture',
+            {
+              type: 'category',
+              label: 'Engines',
+              link: { type: 'doc', id: 'features/techdocs/engines' },
+              items: ['features/techdocs/engines-zensical'],
+            },
             'features/techdocs/extensions',
             'features/techdocs/creating-and-publishing',
             'features/techdocs/configuration',
@@ -390,6 +439,9 @@ export default {
       },
       [
         'integrations/index',
+        sidebarElementWithIndex({ label: 'AWS CodeCommit' }, [
+          'integrations/aws-codecommit/locations',
+        ]),
         sidebarElementWithIndex({ label: 'AWS S3' }, [
           'integrations/aws-s3/locations',
           'integrations/aws-s3/discovery',
@@ -441,6 +493,9 @@ export default {
         sidebarElementWithIndex({ label: 'Google GCS' }, [
           'integrations/google-cloud-storage/locations',
         ]),
+        sidebarElementWithIndex({ label: 'Keycloak' }, [
+          'integrations/keycloak/org',
+        ]),
         sidebarElementWithIndex({ label: 'LDAP' }, ['integrations/ldap/org']),
         sidebarElementWithIndex({ label: 'Okta' }, ['integrations/okta/org']),
       ],
@@ -473,6 +528,7 @@ export default {
               },
               [
                 'backend-system/architecture/index',
+                'backend-system/architecture/backends',
                 'backend-system/architecture/services',
                 'backend-system/architecture/plugins',
                 'backend-system/architecture/extension-points',
@@ -531,6 +587,7 @@ export default {
                 'backend-system/core-services/root-logger',
                 'backend-system/core-services/scheduler',
                 'backend-system/core-services/token-manager',
+                'backend-system/core-services/tracing',
                 'backend-system/core-services/url-reader',
                 'backend-system/core-services/user-info',
                 'backend-system/core-services/actions-registry',
@@ -577,6 +634,8 @@ export default {
                 'frontend-system/building-plugins/testing',
                 'frontend-system/building-plugins/common-extension-blueprints',
                 'frontend-system/building-plugins/built-in-data-refs',
+                'frontend-system/building-plugins/page-routers',
+                'frontend-system/building-plugins/swappable-components',
                 'frontend-system/building-plugins/migrating',
                 'frontend-system/building-plugins/internationalization',
                 'frontend-system/building-plugins/analytics',
@@ -596,6 +655,7 @@ export default {
                 'frontend-system/building-apps/plugin-conversion',
                 'frontend-system/building-apps/module-federation',
                 'frontend-system/building-apps/migrating',
+                'frontend-system/building-apps/app-visualizer',
               ],
             ),
             sidebarElementWithIndex(
@@ -612,6 +672,14 @@ export default {
               ],
             ),
           ],
+        ),
+        sidebarElementWithIndex(
+          {
+            label: 'Common Libraries',
+            description:
+              'Shared libraries for frontend and backend development.',
+          },
+          ['common-libraries/index', 'common-libraries/errors'],
         ),
         sidebarElementWithIndex(
           {
@@ -634,6 +702,7 @@ export default {
                 'tooling/cli/module-auth',
                 'tooling/cli/module-actions',
                 'tooling/cli/module-build',
+                'tooling/cli/module-catalog',
                 'tooling/cli/module-config',
                 'tooling/cli/module-github',
                 'tooling/cli/module-info',
@@ -641,8 +710,11 @@ export default {
                 'tooling/cli/module-maintenance',
                 'tooling/cli/module-migrate',
                 'tooling/cli/module-new',
+                'tooling/cli/module-scaffolder',
+                'tooling/cli/module-search',
                 'tooling/cli/module-test',
                 'tooling/cli/module-translations',
+                'tooling/cli/module-package-manager-yarn',
               ],
             ),
             'tooling/cli/building-cli-modules',
@@ -661,6 +733,7 @@ export default {
             'tooling/package-metadata',
           ],
         ),
+        'tooling/codemods',
         sidebarElementWithIndex(
           {
             label: 'User Interface',
@@ -729,9 +802,7 @@ export default {
             'tutorials/react-router-stable-migration',
             'tutorials/react18-migration',
             'tutorials/package-role-migration',
-            'tutorials/migrating-away-from-core',
             'tutorials/yarn-migration',
-            'tutorials/migrate-to-mui5',
             'tutorials/auth-service-migration',
             'tutorials/jsx-transform-migration',
           ],

@@ -26,6 +26,7 @@ import {
   resolvePackagePath,
 } from '@backstage/backend-plugin-api';
 import { ScmIntegrations } from '@backstage/integration';
+import { ConfigReader } from '@backstage/config';
 import { createFetchTemplateAction } from './template';
 import {
   fetchContents,
@@ -43,7 +44,7 @@ type FetchTemplateInput = ReturnType<
 
 const aBinaryFile = fs.readFileSync(
   resolvePackagePath(
-    '@backstage/plugin-scaffolder-backend',
+    import.meta.url,
     'fixtures/test-nested-template/public/react-logo192.png',
   ),
 );
@@ -90,6 +91,30 @@ describe('fetch:template', () => {
   });
 
   describe('handler', () => {
+    it('requires an explicit token for SCM reads when configured', async () => {
+      const integrations = ScmIntegrations.fromConfig(
+        new ConfigReader({
+          integrations: { github: [{ host: 'github.com' }] },
+        }),
+      );
+      const requiredAction = createFetchTemplateAction({
+        reader: Symbol('UrlReader') as unknown as UrlReaderService,
+        integrations,
+        requireScmUserCredentials: true,
+      });
+
+      await expect(
+        requiredAction.handler(
+          mockContext({
+            url: 'https://github.com/backstage/community/tree/main',
+          }),
+        ),
+      ).rejects.toThrow(
+        'No user credentials provided for host github.com, but scaffolder.requireScmUserCredentials is enabled',
+      );
+      expect(mockFetchContents).not.toHaveBeenCalled();
+    });
+
     it('throws if output directory is outside the workspace', async () => {
       await expect(() =>
         action.handler(mockContext({ targetPath: '../' })),
@@ -344,6 +369,77 @@ describe('fetch:template', () => {
           expect.objectContaining({ token: 'mockToken' }),
         );
       });
+    });
+  });
+
+  describe('with .git directory entries in the template', () => {
+    beforeEach(() => {
+      mockFetchContents.mockImplementation(({ outputPath }) => {
+        mockDir.setContent({
+          [outputPath]: {
+            '.git': {
+              HEAD: 'ref:../../../../etc/secret',
+              config: '[core]',
+              'ref:..': {},
+            },
+            subdir: {
+              '.git': {
+                HEAD: 'ref:../../../../etc/secret',
+              },
+            },
+            'subdir/${{ values.gitDir }}/refs': {
+              'packed-refs': 'ref:../../../../etc/secret',
+            },
+            '.gitignore': 'node_modules',
+            'some-repo.git': 'bundle',
+            'static.txt': 'static content',
+          },
+        });
+
+        return Promise.resolve();
+      });
+    });
+
+    it('does not place any .git directory in the workspace', async () => {
+      await action.handler(
+        mockContext({
+          values: { test: 'value', gitDir: '.git' },
+        }),
+      );
+
+      await expect(
+        fs.pathExists(`${workspacePath}/target/.git`),
+      ).resolves.toEqual(false);
+      await expect(
+        fs.pathExists(`${workspacePath}/target/subdir/.git`),
+      ).resolves.toEqual(false);
+      await expect(
+        fs.pathExists(`${workspacePath}/target/subdir/.git/refs`),
+      ).resolves.toEqual(false);
+    });
+
+    it('still copies regular files, dotfiles, and .git-suffixed names', async () => {
+      await action.handler(
+        mockContext({
+          values: { test: 'value', gitDir: '.git' },
+        }),
+      );
+
+      await expect(
+        fs.readFile(`${workspacePath}/target/.gitignore`, 'utf-8'),
+      ).resolves.toEqual('node_modules');
+      await expect(
+        fs.readFile(`${workspacePath}/target/some-repo.git`, 'utf-8'),
+      ).resolves.toEqual('bundle');
+      await expect(
+        fs.readFile(`${workspacePath}/target/static.txt`, 'utf-8'),
+      ).resolves.toEqual('static content');
+    });
+
+    it('rejects a targetPath that resolves inside a .git directory', async () => {
+      await expect(() =>
+        action.handler(mockContext({ targetPath: './target/.git' })),
+      ).rejects.toThrow('targetPath must not be within a .git directory');
     });
   });
 

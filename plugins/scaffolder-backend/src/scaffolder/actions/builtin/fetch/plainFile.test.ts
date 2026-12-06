@@ -62,6 +62,32 @@ describe('fetch:plain:file', () => {
     );
   });
 
+  it('should disallow a target path within a .git directory', async () => {
+    await expect(
+      action.handler({
+        ...mockContext,
+        input: {
+          url: 'https://github.com/backstage/community/tree/main/backstage-community-sessions/assets/Backstage%20Community%20Sessions.png',
+          targetPath: '.git/HEAD',
+        },
+      }),
+    ).rejects.toThrow('targetPath must not be within a .git directory');
+
+    // matched case-insensitively, for file systems that treat any casing of
+    // the name as the same directory
+    await expect(
+      action.handler({
+        ...mockContext,
+        input: {
+          url: 'https://github.com/backstage/community/tree/main/backstage-community-sessions/assets/Backstage%20Community%20Sessions.png',
+          targetPath: '.GIT/HEAD',
+        },
+      }),
+    ).rejects.toThrow('targetPath must not be within a .git directory');
+
+    expect(fetchFile).not.toHaveBeenCalled();
+  });
+
   it('passed through the token to fetchFile', async () => {
     await action.handler({
       ...mockContext,
@@ -92,5 +118,60 @@ describe('fetch:plain:file', () => {
           'https://github.com/backstage/community/tree/main/backstage-community-sessions/assets/Backstage%20Community%20Sessions.png',
       }),
     );
+  });
+
+  it('requires an explicit token for SCM reads when configured', async () => {
+    const requiredAction = createFetchPlainFileAction({
+      integrations,
+      reader,
+      requireScmUserCredentials: true,
+    });
+
+    await expect(
+      requiredAction.handler({
+        ...mockContext,
+        input: {
+          url: 'https://github.com/backstage/community/blob/main/README.md',
+          targetPath: 'README.md',
+        },
+      }),
+    ).rejects.toThrow(
+      'No user credentials provided for host github.com, but scaffolder.requireScmUserCredentials is enabled',
+    );
+    expect(fetchFile).not.toHaveBeenCalled();
+  });
+
+  it('checks the host that relative fetch URLs resolve to when configured', async () => {
+    const giteaAndGithubIntegrations = ScmIntegrations.fromConfig(
+      new ConfigReader({
+        integrations: {
+          gitea: [{ host: 'gitea.example.com' }],
+          github: [{ host: 'github.example.com', token: 'token' }],
+        },
+      }),
+    );
+    const requiredAction = createFetchPlainFileAction({
+      integrations: giteaAndGithubIntegrations,
+      reader,
+      requireScmUserCredentials: true,
+    });
+
+    await expect(
+      requiredAction.handler({
+        ...mockContext,
+        input: {
+          url: ' //github.example.com/owner/repo/raw/main/secret.txt',
+          targetPath: 'secret.txt',
+        },
+        templateInfo: {
+          baseUrl:
+            'https://gitea.example.com/owner/repo/src/branch/main/template.yaml',
+          entityRef: 'template:default/test-template',
+        },
+      }),
+    ).rejects.toThrow(
+      'No user credentials provided for host github.example.com, but scaffolder.requireScmUserCredentials is enabled',
+    );
+    expect(fetchFile).not.toHaveBeenCalled();
   });
 });

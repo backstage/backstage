@@ -33,12 +33,18 @@ import {
   ServiceToken,
 } from './types';
 
+// Upper bound for how long an identity fetched for a given access token is
+// cached. Entries also never outlive the token itself; see the cache set in
+// authenticate().
+const IDENTITY_CACHE_TTL_SECONDS = 60;
+
 export class AuthHelper {
   static fromConfig(
     config: Config,
     options?: { cache?: CacheService },
   ): AuthHelper {
     const teamName = config.getString('teamName');
+    const audience = config.getString('audience');
     const jwtHeaderName =
       config.getOptionalString('jwtHeaderName') ?? CF_JWT_HEADER;
     const authorizationCookieName =
@@ -58,6 +64,7 @@ export class AuthHelper {
 
     return new AuthHelper(
       teamName,
+      audience,
       serviceTokens,
       jwtHeaderName,
       authorizationCookieName,
@@ -67,6 +74,7 @@ export class AuthHelper {
   }
 
   private readonly teamName: string;
+  private readonly audience: string;
   private readonly serviceTokens: ServiceToken[];
   private readonly jwtHeaderName: string;
   private readonly authorizationCookieName: string;
@@ -75,6 +83,7 @@ export class AuthHelper {
 
   private constructor(
     teamName: string,
+    audience: string,
     serviceTokens: ServiceToken[],
     jwtHeaderName: string,
     authorizationCookieName: string,
@@ -82,6 +91,7 @@ export class AuthHelper {
     cache?: CacheService,
   ) {
     this.teamName = teamName;
+    this.audience = audience;
     this.serviceTokens = serviceTokens;
     this.jwtHeaderName = jwtHeaderName;
     this.authorizationCookieName = authorizationCookieName;
@@ -109,6 +119,7 @@ export class AuthHelper {
     // a separate public key verifies the signature.
     const verifyResult = await jwtVerify(jwt, this.keySet, {
       issuer: `https://${this.teamName}.cloudflareaccess.com`,
+      audience: this.audience,
     });
 
     const isServiceToken = !verifyResult.payload.sub;
@@ -129,7 +140,12 @@ export class AuthHelper {
       );
     }
 
-    const cacheKey = `${CACHE_PREFIX}/${subject}`;
+    const claims = verifyResult.payload as CloudflareAccessClaims;
+
+    // The cache key includes the issued-at time of the token, so that a
+    // later sign-in with a new token never reuses an identity that was
+    // fetched for an earlier token
+    const cacheKey = `${CACHE_PREFIX}/${subject}/${claims.iat}`;
     const cfAccessResultStr = await this.cache?.get(cacheKey);
     if (typeof cfAccessResultStr === 'string') {
       const result = JSON.parse(cfAccessResultStr) as CloudflareAccessResult;
@@ -138,7 +154,6 @@ export class AuthHelper {
         token: jwt,
       };
     }
-    const claims = verifyResult.payload as CloudflareAccessClaims;
 
     // Builds a passport profile from JWT claims first
     try {
@@ -157,13 +172,25 @@ export class AuthHelper {
         cfIdentity = await this.getIdentityProfile(jwt);
       }
       // Stores a stringified JSON object in cfaccess provider cache only when
-      // we complete all steps
+      // we complete all steps. The entry is bounded both by the maximum cache
+      // TTL and by the expiry of the token, so that it can never outlive the
+      // token that the identity was fetched for.
+      const cacheTtlSeconds = Math.ceil(
+        Math.min(
+          IDENTITY_CACHE_TTL_SECONDS,
+          Math.max(0, claims.exp - Date.now() / 1000),
+        ),
+      );
       const cfAccessResult = {
         claims,
         cfIdentity,
         expiresInSeconds: claims.exp - claims.iat,
       };
-      this.cache?.set(cacheKey, JSON.stringify(cfAccessResult));
+      if (cacheTtlSeconds > 0) {
+        await this.cache?.set(cacheKey, JSON.stringify(cfAccessResult), {
+          ttl: { seconds: cacheTtlSeconds },
+        });
+      }
       return {
         ...cfAccessResult,
         token: jwt,

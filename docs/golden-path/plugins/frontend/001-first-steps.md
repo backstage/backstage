@@ -14,7 +14,7 @@ Backstage repository's root directory:
 yarn new --select frontend-plugin --option pluginId=todo --option owner=
 ```
 
-This creates a new NPM package named something like `@internal/plugin-todo`,
+This creates a new NPM package named something like `@internal/backstage-plugin-todo`,
 depending on the flags passed to the `new` command and your settings in the root
 `package.json`. For more options, see
 [the CLI docs](../../../tooling/cli/module-new.md#new).
@@ -23,7 +23,7 @@ Creating the plugin takes a moment. Once the command finishes, a new folder
 appears at `plugins/todo` (the path depends on the plugin ID you chose) with
 a structure like this:
 
-```
+```text
 plugins/todo/
 ├── dev/          # Standalone dev server setup
 ├── src/
@@ -83,7 +83,7 @@ displays your real todo items instead.
 Run the plugin in isolation using its standalone development server:
 
 ```sh
-yarn workspace @internal/plugin-todo start
+yarn workspace @internal/backstage-plugin-todo start
 ```
 
 ## Common issues

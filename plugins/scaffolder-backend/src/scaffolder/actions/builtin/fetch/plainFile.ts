@@ -18,8 +18,12 @@ import {
   resolveSafeChildPath,
   UrlReaderService,
 } from '@backstage/backend-plugin-api';
+import { InputError } from '@backstage/errors';
 import { ScmIntegrations } from '@backstage/integration';
 import { examples } from './plainFile.examples';
+import { assertScmUserCredentials } from './assertScmUserCredentials';
+import { containsGitDirectory } from './templateActionHandler';
+import { relative } from 'node:path';
 
 import {
   createTemplateAction,
@@ -33,8 +37,9 @@ import {
 export function createFetchPlainFileAction(options: {
   reader: UrlReaderService;
   integrations: ScmIntegrations;
+  requireScmUserCredentials?: boolean;
 }) {
-  const { reader, integrations } = options;
+  const { reader, integrations, requireScmUserCredentials } = options;
 
   return createTemplateAction({
     id: 'fetch:plain:file',
@@ -70,6 +75,18 @@ export function createFetchPlainFileAction(options: {
         ctx.workspacePath,
         ctx.input.targetPath,
       );
+
+      if (containsGitDirectory(relative(ctx.workspacePath, outputPath))) {
+        throw new InputError('targetPath must not be within a .git directory');
+      }
+
+      assertScmUserCredentials({
+        integrations,
+        requireScmUserCredentials,
+        url: ctx.input.url,
+        baseUrl: ctx.templateInfo?.baseUrl,
+        token: ctx.input.token,
+      });
 
       await fetchFile({
         reader,

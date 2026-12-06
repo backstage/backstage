@@ -152,38 +152,6 @@ describe('createRouter readonly disabled', () => {
       expect(response.body).toEqual(entities);
     });
 
-    it('happy path: lists entities with relations compat', async () => {
-      const router = await createRouter({
-        entitiesCatalog,
-        locationService,
-        orchestrator,
-        logger: mockServices.logger.mock(),
-        refreshService,
-        config: new ConfigReader(undefined),
-        auth: mockServices.auth(),
-        httpAuth: mockServices.httpAuth(),
-        locationAnalyzer,
-        permissionsService,
-        enableRelationsCompatibility: true, // added
-        auditor: mockServices.auditor.mock(),
-      });
-
-      app = await wrapServer(express().use(router));
-      const entities: Entity[] = [
-        { apiVersion: 'a', kind: 'b', metadata: { name: 'n' } },
-      ];
-
-      entitiesCatalog.entities.mockResolvedValueOnce({
-        entities: { type: 'object', entities: [entities[0]] },
-        pageInfo: { hasNextPage: false },
-      });
-
-      const response = await request(app).get('/entities');
-
-      expect(response.status).toEqual(200);
-      expect(response.body).toEqual(entities);
-    });
-
     it('parses single and multiple request parameters and passes them down', async () => {
       entitiesCatalog.queryEntities.mockResolvedValueOnce({
         items: { type: 'object', entities: [] },
@@ -208,45 +176,6 @@ describe('createRouter readonly disabled', () => {
         limit: 10000,
         credentials: mockCredentials.user(),
         totalItems: 'exclude',
-      });
-    });
-
-    it('parses single and multiple request parameters and passes them down with relations compat', async () => {
-      const router = await createRouter({
-        entitiesCatalog,
-        locationService,
-        orchestrator,
-        logger: mockServices.logger.mock(),
-        refreshService,
-        config: new ConfigReader(undefined),
-        auth: mockServices.auth(),
-        httpAuth: mockServices.httpAuth(),
-        locationAnalyzer,
-        permissionsService,
-        enableRelationsCompatibility: true,
-        auditor: mockServices.auditor.mock(),
-      });
-      app = await wrapServer(express().use(router));
-      entitiesCatalog.entities.mockResolvedValueOnce({
-        entities: { type: 'object', entities: [] },
-        pageInfo: { hasNextPage: false },
-      });
-      const response = await request(app).get(
-        '/entities?filter=a=1,a=2,b=3&filter=c=4',
-      );
-
-      expect(response.status).toEqual(200);
-      expect(entitiesCatalog.entities).toHaveBeenCalledTimes(1);
-      expect(entitiesCatalog.entities).toHaveBeenCalledWith({
-        filter: {
-          $any: [
-            {
-              $all: [{ a: { $in: ['1', '2'] } }, { b: '3' }],
-            },
-            { c: '4' },
-          ],
-        },
-        credentials: mockCredentials.user(),
       });
     });
   });
@@ -1270,6 +1199,53 @@ describe('createRouter readonly disabled', () => {
             metadata: {
               name: 'n',
               annotations: {
+                [ANNOTATION_LOCATION]: 'url:validate-entity',
+                [ANNOTATION_ORIGIN_LOCATION]: 'url:validate-entity',
+              },
+            },
+          },
+        });
+      });
+    });
+
+    describe('entity with location annotations', () => {
+      it('does not let the entity override the server-assigned location annotations', async () => {
+        const entity: Entity = {
+          apiVersion: 'a',
+          kind: 'b',
+          metadata: {
+            name: 'n',
+            annotations: {
+              [ANNOTATION_LOCATION]: 'file:/etc/some-file',
+              [ANNOTATION_ORIGIN_LOCATION]: 'file:/etc/some-file',
+              'example.com/annotation': 'value',
+            },
+          },
+        };
+
+        orchestrator.process.mockResolvedValueOnce({
+          ok: true,
+          state: {},
+          completedEntity: entity,
+          deferredEntities: [],
+          refreshKeys: [],
+          relations: [],
+          errors: [],
+        });
+
+        const response = await request(app)
+          .post('/validate-entity')
+          .send({ entity, location: 'url:validate-entity' });
+
+        expect(response.status).toEqual(200);
+        expect(orchestrator.process).toHaveBeenCalledWith({
+          entity: {
+            apiVersion: 'a',
+            kind: 'b',
+            metadata: {
+              name: 'n',
+              annotations: {
+                'example.com/annotation': 'value',
                 [ANNOTATION_LOCATION]: 'url:validate-entity',
                 [ANNOTATION_ORIGIN_LOCATION]: 'url:validate-entity',
               },

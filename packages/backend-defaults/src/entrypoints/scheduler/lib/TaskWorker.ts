@@ -27,13 +27,17 @@ import {
   TaskApiTasksResponse,
 } from './types';
 import {
-  delegateAbortController,
+  abortTask,
+  createTaskTimeoutError,
+  getTaskAbortCause,
   nowPlus,
   sleep,
+  startTaskTimeout,
   dbTime,
   serializeError,
 } from './util';
 import { SchedulerServiceTaskFunction } from '@backstage/backend-plugin-api';
+import { TaskStatePoller } from './TaskStatePoller';
 
 const DEFAULT_WORK_CHECK_FREQUENCY = Duration.fromObject({ seconds: 5 });
 
@@ -50,6 +54,7 @@ export class TaskWorker {
   private readonly fn: SchedulerServiceTaskFunction;
   private readonly knex: Knex;
   private readonly logger: LoggerService;
+  private readonly poller: TaskStatePoller;
   private readonly workCheckFrequency: Duration;
 
   constructor(
@@ -57,12 +62,14 @@ export class TaskWorker {
     fn: SchedulerServiceTaskFunction,
     knex: Knex,
     logger: LoggerService,
+    poller: TaskStatePoller,
     workCheckFrequency: Duration = DEFAULT_WORK_CHECK_FREQUENCY,
   ) {
     this.taskId = taskId;
     this.fn = fn;
     this.knex = knex;
     this.logger = logger;
+    this.poller = poller;
     this.workCheckFrequency = workCheckFrequency;
   }
 
@@ -78,10 +85,10 @@ export class TaskWorker {
     );
 
     let workCheckFrequency = this.workCheckFrequency;
-    const isDuration = settings?.cadence.startsWith('P');
+    const isDuration = settings.cadence.startsWith('P');
     if (isDuration) {
       const cadence = Duration.fromISO(settings.cadence);
-      if (cadence < workCheckFrequency) {
+      if (cadence.as('milliseconds') > 0 && cadence < workCheckFrequency) {
         workCheckFrequency = cadence;
       }
     }
@@ -93,11 +100,13 @@ export class TaskWorker {
           await this.performInitialWait(settings, options.signal);
 
           while (!options.signal.aborted) {
-            const runResult = await this.runOnce(options.signal);
+            const runResult = await this.runOnce(
+              options.signal,
+              workCheckFrequency,
+            );
             if (runResult.result === 'abort') {
               break;
             }
-            await sleep(workCheckFrequency, options.signal);
           }
 
           this.logger.info(`Task worker finished: ${this.taskId}`);
@@ -232,40 +241,65 @@ export class TaskWorker {
 
   /**
    * Makes a single attempt at running the task to completion, if ready.
-   *
-   * @returns The outcome of the attempt
+   * Waits for the shared poller to signal readiness instead of querying
+   * the database directly.
    */
   private async runOnce(
     signal: AbortSignal,
+    workCheckFrequency: Duration,
   ): Promise<
-    | { result: 'not-ready-yet' }
     | { result: 'abort' }
+    | { result: 'claim-lost' }
     | { result: 'failed' }
+    | { result: 'run-aborted' }
     | { result: 'completed' }
   > {
-    const findResult = await this.findReadyTask();
-    if (
-      findResult.result === 'not-ready-yet' ||
-      findResult.result === 'abort'
-    ) {
+    const findResult = await this.poller.waitForTask(this.taskId, {
+      signal,
+      pollInterval: workCheckFrequency,
+    });
+    if (findResult.result === 'abort') {
       return findResult;
     }
+    return this.claimAndRun(findResult.settings, signal);
+  }
 
-    const taskSettings = findResult.settings;
+  private async claimAndRun(
+    taskSettings: TaskSettingsV2,
+    signal: AbortSignal,
+  ): Promise<
+    | { result: 'claim-lost' }
+    | { result: 'failed' }
+    | { result: 'run-aborted' }
+    | { result: 'completed' }
+  > {
     const ticket = uuid();
 
     const claimed = await this.tryClaimTask(ticket, taskSettings);
     if (!claimed) {
-      return { result: 'not-ready-yet' };
+      return { result: 'claim-lost' };
     }
 
     // Abort the task execution either if the worker is stopped, or if the
     // task timeout is hit, or if the task ticket was lost (e.g. due to
     // cancellation from another host)
-    const taskAbortController = delegateAbortController(signal);
-    const timeoutHandle = setTimeout(() => {
-      taskAbortController.abort();
-    }, Duration.fromISO(taskSettings.timeoutAfterDuration).as('milliseconds'));
+    const taskAbortController = new AbortController();
+    const onWorkerStopped = () => abortTask(taskAbortController, 'shutdown');
+    if (signal.aborted) {
+      onWorkerStopped();
+    } else {
+      signal.addEventListener('abort', onWorkerStopped, { once: true });
+    }
+    const stopTimeout = startTaskTimeout(
+      taskAbortController,
+      Duration.fromISO(taskSettings.timeoutAfterDuration),
+    );
+    const timeoutError = (cause?: unknown) =>
+      createTaskTimeoutError(
+        this.taskId,
+        taskSettings.timeoutAfterDuration,
+        cause,
+      );
     let livenessHandle: ReturnType<typeof setTimeout> | undefined;
     const scheduleLivenessCheck = () => {
       livenessHandle = setTimeout(async () => {
@@ -282,8 +316,27 @@ export class TaskWorker {
         status: 'running',
       };
       await this.fn(taskAbortController.signal);
-      taskAbortController.abort(); // releases resources
     } catch (e) {
+      // Errors thrown after the scheduler itself aborted the run are expected
+      // consequences of that abort, and are reported based on its cause.
+      const abortCause = getTaskAbortCause(taskAbortController.signal);
+      // Stop the liveness check from acting on this run while it's released
+      taskAbortController.abort();
+      if (abortCause === 'shutdown') {
+        this.logger.debug(`Task "${this.taskId}" stopped on shutdown, ${e}`);
+        await this.tryReleaseTask(ticket, taskSettings);
+        return { result: 'run-aborted' };
+      } else if (abortCause === 'timeout') {
+        // Keep what the task threw, in case it wasn't caused by the timeout
+        const error = timeoutError(e);
+        this.logger.warn(error.message);
+        await this.tryReleaseTask(ticket, taskSettings, error);
+        return { result: 'failed' };
+      } else if (abortCause === 'ticket-lost') {
+        // Already logged by the liveness check, and the run belongs to
+        // another host now, so there is nothing to release.
+        return { result: 'run-aborted' };
+      }
       this.logger.error(e);
       await this.tryReleaseTask(ticket, taskSettings, e);
       return { result: 'failed' };
@@ -291,10 +344,27 @@ export class TaskWorker {
       this.#workerState = {
         status: 'idle',
       };
-      clearTimeout(timeoutHandle);
+      stopTimeout();
       clearTimeout(livenessHandle);
+      signal.removeEventListener('abort', onWorkerStopped);
     }
 
+    // The task may also return normally after timing out
+    if (getTaskAbortCause(taskAbortController.signal) === 'timeout') {
+      const error = timeoutError();
+      this.logger.warn(error.message);
+      await this.tryReleaseTask(ticket, taskSettings, error);
+      return { result: 'failed' };
+    }
+
+    const abortCause = getTaskAbortCause(taskAbortController.signal);
+    taskAbortController.abort(); // releases resources
+    if (abortCause === 'ticket-lost') {
+      // The run belongs to another host now, so there is nothing to release
+      return { result: 'run-aborted' };
+    }
+    // A task that finished its work is completed, even if a shutdown started
+    // just before it returned
     await this.tryReleaseTask(ticket, taskSettings);
     return { result: 'completed' };
   }
@@ -399,55 +469,12 @@ export class TaskWorker {
         this.logger.info(
           `Task ticket for "${this.taskId}" is no longer valid; aborting execution`,
         );
-        taskAbortController.abort();
+        abortTask(taskAbortController, 'ticket-lost');
       }
     } catch (e) {
       this.logger.warn(
         `Failed to check liveness for task "${this.taskId}", ${e}`,
       );
-    }
-  }
-
-  /**
-   * Check if the task is ready to run
-   */
-  async findReadyTask(): Promise<
-    | { result: 'not-ready-yet' }
-    | { result: 'abort' }
-    | { result: 'ready'; settings: TaskSettingsV2 }
-  > {
-    const [row] = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
-      .where('id', '=', this.taskId)
-      .select({
-        settingsJson: 'settings_json',
-        ready: this.knex.raw(
-          `CASE
-            WHEN next_run_start_at <= ? AND current_run_ticket IS NULL THEN TRUE
-            ELSE FALSE
-          END`,
-          [this.knex.fn.now()],
-        ),
-      });
-
-    if (!row) {
-      this.logger.info(
-        'No longer able to find task; aborting and assuming that it has been unregistered or expired',
-      );
-      return { result: 'abort' };
-    } else if (!row.ready) {
-      return { result: 'not-ready-yet' };
-    }
-
-    try {
-      const obj = JSON.parse(row.settingsJson);
-      const settings = taskSettingsV2Schema.parse(obj);
-      return { result: 'ready', settings };
-    } catch (e) {
-      this.logger.info(
-        `Task "${this.taskId}" is no longer able to parse task settings; aborting and assuming that a ` +
-          `newer version of the task has been issued and being handled by other workers, ${e}`,
-      );
-      return { result: 'abort' };
     }
   }
 

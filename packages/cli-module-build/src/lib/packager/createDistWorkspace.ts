@@ -23,6 +23,7 @@ import {
 } from 'node:path';
 import { tmpdir } from 'node:os';
 import * as tar from 'tar';
+import { createTarArchive } from './createTarArchive';
 import partition from 'lodash/partition';
 
 import { run, targetPaths } from '@backstage/cli-common';
@@ -263,7 +264,7 @@ export async function createDistWorkspace(
       })
       .sort();
 
-    await tar.create(
+    await createTarArchive(
       {
         file: resolvePath(targetDir, options.skeleton),
         cwd: targetDir,
@@ -331,7 +332,12 @@ async function moveToDistWorkspace(
   });
   const featureDetectionProject =
     fastPackPackages.length > 0 && enableFeatureDetection
-      ? await createTypeDistProject()
+      ? await createTypeDistProject(
+          fastPackPackages.map(pkg => ({
+            dir: pkg.dir,
+            role: pkg.packageJson.backstage?.role,
+          })),
+        )
       : undefined;
 
   // New an improved flow where we avoid calling `yarn pack`

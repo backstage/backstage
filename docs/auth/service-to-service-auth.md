@@ -58,15 +58,37 @@ accept a `credentials` argument directly instead of a token. For those, just
 pass in the credentials as acquired above, instead of making a token. The client
 code will know what to do with those credentials internally.
 
-This flow has only one configuration option to set in your app-config:
-`backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can be set to `true`
-if you for some reason need to completely disable both the issuing and
-verification of tokens between backend plugins. This makes your backends
+This flow has only one permanent configuration option to set in your
+app-config: `backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can be
+set to `true` if you for some reason need to completely disable both the
+issuing and verification of tokens between backend plugins. This makes your backends
 insecure and callable by anyone without auth, so only use this as a last resort
 and when your deployment is behind a secure ingress like a VPN.
 
 External callers cannot leverage this flow; it's only used internally by backend
 plugins calling other backend plugins.
+
+Plugin-to-plugin tokens include an `iss` (issuer) claim set to the external
+base URL of the plugin that issued them. There's also an experimental option for
+adding the issuer to limited user tokens, which is described in
+[Issuer Claims](#issuer-claims).
+
+### Issuer Claims
+
+`auth.experimentalUserIdentityProofIssuer` adds the issuer to the limited user
+tokens that backends send along with on-behalf-of requests. Only the auth
+backend reads this setting. Before you enable it, upgrade every backend in your
+deployment to a version of `@backstage/backend-defaults` that supports it.
+Otherwise, on-behalf-of requests from backends running older versions will
+fail.
+
+```yaml
+auth:
+  experimentalUserIdentityProofIssuer: true
+```
+
+This option is temporary. When it's removed, limited user tokens will always
+include an issuer claim.
 
 ### Static Keys for Plugin-to-Plugin Auth
 
@@ -244,7 +266,7 @@ make access with the CICD token, they will be rejected if they try to contact
 anything but the `events` backend plugin. You could add additional entries to
 the array that allow targeting more plugins if that's what you want.
 
-:::note Note
+:::note
 
 If no `accessRestrictions` are added, the access method has unlimited access to
 all functionality of all plugins. It is recommended that you try to specify
@@ -353,7 +375,7 @@ The `externalTokenHandlersServiceRef` can be used to add custom external token h
 
 Your service factory must return an object with a `type` property that matches the token type in your configuration (e.g., 'custom', 'api-key'). When Backstage encounters tokens of this type, it calls your `initialize` method with all the configuration entries that match this type. Your factory can return either a single token handler or an array of handlers to process and validate these tokens.
 
-:::note Note
+:::note
 
 During token verification, all the token handlers are tested. Consider this when adding many token handlers, as it may impact performance.
 

@@ -36,9 +36,15 @@ import { Duration } from 'luxon';
 import express from 'express';
 import Router from 'express-promise-router';
 import { LocalTaskWorker } from './LocalTaskWorker';
+import { TaskStatePoller } from './TaskStatePoller';
 import { TaskWorker } from './TaskWorker';
 import { TaskSettingsV2, TaskApiTasksResponse } from './types';
-import { delegateAbortController, TRACER_ID, validateId } from './util';
+import {
+  delegateAbortController,
+  getTaskAbortCause,
+  TRACER_ID,
+  validateId,
+} from './util';
 
 const tracer = trace.getTracer(TRACER_ID);
 
@@ -59,6 +65,7 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
   private readonly pluginId: string;
   private readonly databaseFactory: () => Promise<Knex>;
   private readonly logger: LoggerService;
+  private poller?: TaskStatePoller;
 
   constructor(
     pluginId: string,
@@ -140,11 +147,20 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
 
     if (scope === 'global') {
       const knex = await this.databaseFactory();
+
+      if (!this.poller) {
+        this.poller = new TaskStatePoller({
+          knex,
+          logger: this.logger.child({ type: 'taskStatePoller' }),
+        });
+      }
+
       const worker = new TaskWorker(
         task.id,
         this.instrumentedFunction(task, scope),
         knex,
         this.logger.child({ task: task.id }),
+        this.poller,
       );
       await worker.start(settings, { signal: abortController.signal });
       this.globalWorkersById.set(task.id, worker);
@@ -249,7 +265,14 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
             span.setAttributes(labels);
             await task.fn(abort);
           } catch (error) {
-            if (error instanceof Error) {
+            // Errors after a shutdown or cancellation aren't task failures
+            const abortCause = getTaskAbortCause(abort);
+            if (
+              error instanceof Error &&
+              abortCause !== 'shutdown' &&
+              abortCause !== 'cancelled' &&
+              abortCause !== 'ticket-lost'
+            ) {
               span.recordException(error);
             }
             throw error;
@@ -262,6 +285,19 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
         labels.result = 'failed';
         throw ex;
       } finally {
+        // Timeouts are always failures, and cancelled or handed-over runs
+        // are always aborted. A shutdown only aborts runs that stopped because
+        // of it; a task that returned normally still completed its work.
+        const abortCause = getTaskAbortCause(abort);
+        if (abortCause === 'timeout') {
+          labels.result = 'failed';
+        } else if (
+          abortCause === 'cancelled' ||
+          abortCause === 'ticket-lost' ||
+          (abortCause === 'shutdown' && labels.result === 'failed')
+        ) {
+          labels.result = 'aborted';
+        }
         const delta = process.hrtime(startTime);
         const endTime = delta[0] + delta[1] / 1e9;
         this.counter.add(1, labels);

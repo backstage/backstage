@@ -58,6 +58,16 @@ export interface Config {
             serviceAccountToken?: string;
             /** @visibility frontend */
             authProvider?: string;
+            /**
+             * IAM role ARN to assume when using AWS authentication.
+             */
+            assumeRole?: string;
+            /**
+             * External ID to supply when assuming the IAM role, if required by
+             * its trust policy.
+             * @visibility secret
+             */
+            externalId?: string;
             /** @visibility secret  */
             authMetadata?: object;
             /** @visibility frontend */
@@ -80,6 +90,19 @@ export interface Config {
       | {
           /** @visibility frontend */
           type: 'catalog';
+          /**
+           * Hostname patterns (for example `127.0.0.1` or `*.example.com`) for
+           * which catalog cluster API server URLs may use HTTP or non-public
+           * addresses. Omitted hostnames must use HTTPS and pass SSRF checks.
+           * @visibility frontend
+           */
+          dangerouslyAllowClusterUrls?: string[];
+          /**
+           * When true, catalog cluster entities may set skip TLS verify via
+           * annotation. Defaults to false.
+           * @visibility frontend
+           */
+          dangerouslyAllowSkipTLSVerify?: boolean;
         }
       | {
           /** @visibility frontend */
@@ -142,5 +165,93 @@ export interface Config {
       statefulsets?: string;
       daemonsets?: string;
     } & { [pluralKind: string]: string };
+
+    /**
+     * Options for the Kubernetes API proxy middleware cache.
+     */
+    proxy?: {
+      middlewareCache?: {
+        /** Maximum number of cached middleware instances. Defaults to 100. */
+        maxSize?: number;
+        ttl?: {
+          /** Time-to-live for cached middleware in milliseconds. Defaults to 60000. */
+          milliseconds?: number;
+        };
+      };
+    };
+
+    auth?: {
+      /**
+       * Environment that selects the `kubernetes.auth.providers.microsoft.<env>`
+       * block. Defaults to `development`.
+       */
+      environment?: string;
+      providers?: {
+        /**
+         * Backend-only Microsoft Entra Id application credentials used to
+         * request cluster tokens. Can reuse the sign-in application or a
+         * dedicated one.
+         */
+        microsoft?: {
+          [authEnv: string]: {
+            /**
+             * Microsoft Entra Id tenant ID.
+             */
+            tenantId: string;
+            /**
+             * Microsoft Entra Id client ID.
+             */
+            clientId: string;
+            /**
+             * Microsoft Entra Id client secret.
+             *
+             * @visibility secret
+             */
+            clientSecret: string;
+            /**
+             * Default Microsoft Entra Id scope for cluster tokens. The
+             * `kubernetes.io/microsoft-entra-id-scope` annotation overrides it.
+             *
+             * @visibility frontend
+             */
+            scope?: string;
+            /**
+             * Security allowlist of scope and cluster hostname pairs. It stops
+             * anyone who can register a cluster in the catalog from receiving
+             * a token for this application on a server they control. No token
+             * is issued when unset or when no entry matches.
+             */
+            allowedScopes?: Array<{
+              /**
+               * Scope, for example `api://<app-id>/.default`.
+               */
+              scope: string;
+              /**
+               * Hostname patterns such as `*.example.com`, matched like
+               * `dangerouslyAllowClusterUrls`. Port, path and scheme are ignored.
+               */
+              clusterUrls: string[];
+            }>;
+          };
+        };
+      };
+    };
+  };
+  auth?: {
+    providers?: {
+      /**
+       * Microsoft Entra Id configuration
+       */
+      microsoft?: {
+        [authEnv: string]: {
+          /**
+           * Microsoft Entra Id scope for Kubernetes tokens.
+           *
+           * @visibility frontend
+           */
+          scope: string;
+        };
+      };
+    };
   };
 }

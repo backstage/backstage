@@ -38,7 +38,6 @@ import {
 } from '@backstage/plugin-catalog-react';
 import CircularProgress from '@material-ui/core/CircularProgress';
 import Typography from '@material-ui/core/Typography';
-import { visuallyHidden } from '@mui/utils';
 import Edit from '@material-ui/icons/Edit';
 import OpenInNew from '@material-ui/icons/OpenInNew';
 import { capitalize, sortBy } from 'lodash';
@@ -51,7 +50,7 @@ import { CursorPaginatedCatalogTable } from './CursorPaginatedCatalogTable';
 import { defaultCatalogTableColumnsFunc } from './defaultCatalogTableColumnsFunc';
 import { useApiHolder } from '@backstage/core-plugin-api';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
-import { catalogTranslationRef } from '../../alpha';
+import { catalogTranslationRef } from '../../alpha/translation';
 import { FavoriteToggleIcon } from '@backstage/core-components';
 
 /**
@@ -151,7 +150,7 @@ export const CatalogTable = (props: CatalogTableProps) => {
       return {
         icon: () => (
           <>
-            <Typography style={visuallyHidden}>{title}</Typography>
+            <Typography variant="srOnly">{title}</Typography>
             <OpenInNew fontSize="small" />
           </>
         ),
@@ -170,7 +169,7 @@ export const CatalogTable = (props: CatalogTableProps) => {
       return {
         icon: () => (
           <>
-            <Typography style={visuallyHidden}>{title}</Typography>
+            <Typography variant="srOnly">{title}</Typography>
             <Edit fontSize="small" />
           </>
         ),
@@ -203,8 +202,7 @@ export const CatalogTable = (props: CatalogTableProps) => {
   // otherwise fall back to the entity's kind field directly.
   const displayedKind = entities[0]?.kind ?? filters.kind?.value;
   const displayedKindLabel =
-    displayedKind?.toLocaleLowerCase('en-US') ===
-    filters.kind?.value?.toLocaleLowerCase('en-US')
+    displayedKind?.toLowerCase() === filters.kind?.value?.toLowerCase()
       ? filters.kind?.label || ''
       : displayedKind || '';
   const currentType = filters.type?.value || '';

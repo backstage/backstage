@@ -15,12 +15,53 @@
  */
 
 import { mockCredentials } from '@backstage/backend-test-utils';
+import { runInNewContext } from 'node:vm';
 import {
   createCredentialsWithNonePrincipal,
   createCredentialsWithServicePrincipal,
   createCredentialsWithUserPrincipal,
+  getTokenVerificationErrorLogMetadata,
   toInternalBackstageCredentials,
 } from './helpers';
+
+describe('getTokenVerificationErrorLogMetadata', () => {
+  it('recognizes JOSE diagnostics on an error from another realm', () => {
+    const error = Object.assign(runInNewContext('new Error("dummy message")'), {
+      name: 'JWTClaimValidationFailed',
+      code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+      claim: 'iss',
+      reason: 'mismatch',
+      payload: { sub: 'dummy-identity' },
+      cause: { payload: { sub: 'dummy-identity' } },
+    });
+
+    expect(getTokenVerificationErrorLogMetadata(error)).toStrictEqual({
+      code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+      claim: 'iss',
+      reason: 'mismatch',
+    });
+  });
+
+  it('omits unknown codes and non-string claim diagnostics', () => {
+    const error = Object.assign(new Error('dummy message'), {
+      code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+      claim: { sub: 'dummy-identity' },
+      reason: ['dummy-reason'],
+    });
+
+    expect(getTokenVerificationErrorLogMetadata(error)).toStrictEqual({
+      code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+    });
+    expect(
+      getTokenVerificationErrorLogMetadata({
+        ...error,
+        name: 'Error',
+        message: 'dummy message',
+        code: 'ERR_JWT_DUMMY_CODE',
+      }),
+    ).toStrictEqual({ name: 'Error' });
+  });
+});
 
 describe('credentials', () => {
   it('should be created', () => {
@@ -127,6 +168,27 @@ describe('credentials', () => {
       version: 'v1',
       principal: { type: 'service', subject: 'plugin:other' },
     });
+  });
+
+  it('should retain allAccessRestrictions through internal conversion but omit from serialization', () => {
+    const restrictionsMap = new Map(
+      Object.entries({ catalog: { permissionNames: ['do.it'] } }),
+    );
+    const credentials = createCredentialsWithServicePrincipal(
+      'my-service',
+      undefined,
+      { permissionNames: ['do.it'] },
+      restrictionsMap,
+    );
+
+    const internal = toInternalBackstageCredentials(credentials);
+    expect(internal.allAccessRestrictions).toBe(restrictionsMap);
+    expect(internal.allAccessRestrictions?.get('catalog')).toEqual({
+      permissionNames: ['do.it'],
+    });
+
+    const serialized = JSON.stringify(credentials);
+    expect(serialized).not.toMatch(/allAccessRestrictions/);
   });
 
   it('should have a serializable form both as strings and as JSON', () => {

@@ -20,6 +20,7 @@ import {
   mockServices,
 } from '@backstage/backend-test-utils';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
+import { FilterPredicate } from '@backstage/filter-predicates';
 import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import {
@@ -34,9 +35,12 @@ import {
   DbSearchRow,
 } from '../database/tables';
 import { DefaultEntitiesCatalog } from './DefaultEntitiesCatalog';
+import { AuthorizedEntitiesCatalog } from './AuthorizedEntitiesCatalog';
+import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { EntitiesRequest } from '../catalog/types';
 import { buildEntitySearch } from '../database/operations/stitcher/buildEntitySearch';
 import { entitiesResponseToObjects } from './response';
+import { INDIRECT_IN_MIN_VALUES } from './request/longInLists';
 
 jest.setTimeout(60_000);
 
@@ -460,63 +464,6 @@ describe.each(databases.eachSupportedId())(
         expect(entities.length).toBe(0);
       });
 
-      it('should return both target and targetRef for entities in compat mode', async () => {
-        await createDatabase();
-        await addEntity(
-          {
-            apiVersion: 'a',
-            kind: 'k',
-            metadata: { name: 'one' },
-            spec: {},
-            relations: [{ type: 'r', targetRef: 'x:y/z' } as any],
-          },
-          [],
-        );
-        await addEntity(
-          {
-            apiVersion: 'a',
-            kind: 'k',
-            metadata: { name: 'two' },
-            spec: {},
-            relations: [
-              {
-                type: 'r',
-                target: { kind: 'x', namespace: 'y', name: 'z' },
-              } as any,
-            ],
-          },
-          [],
-        );
-        const catalog = new DefaultEntitiesCatalog({
-          database: knex,
-          logger: mockServices.logger.mock(),
-
-          enableRelationsCompatibility: true,
-        });
-
-        const res = await catalog.entities();
-        const entities = entitiesResponseToObjects(res.entities);
-
-        expect(
-          entities.find(e => e?.metadata.name === 'one')!.relations,
-        ).toEqual([
-          {
-            type: 'r',
-            targetRef: 'x:y/z',
-            target: { kind: 'x', namespace: 'y', name: 'z' },
-          },
-        ]);
-        expect(
-          entities.find(e => e?.metadata.name === 'two')!.relations,
-        ).toEqual([
-          {
-            type: 'r',
-            targetRef: 'x:y/z',
-            target: { kind: 'x', namespace: 'y', name: 'z' },
-          },
-        ]);
-      });
-
       it('handles inversion both for existing and missing keys', async () => {
         await createDatabase();
 
@@ -890,6 +837,65 @@ describe.each(databases.eachSupportedId())(
         ]);
       });
 
+      it('matches entity refs case insensitively, preserving order and returning null for missing or malformed refs', async () => {
+        await createDatabase();
+
+        await addEntity(
+          {
+            apiVersion: 'a',
+            kind: 'Component',
+            metadata: { name: 'My-Service' },
+            spec: {},
+            relations: [],
+          },
+          [],
+        );
+        await addEntity(
+          {
+            apiVersion: 'a',
+            kind: 'Component',
+            metadata: { name: 'other' },
+            spec: {},
+            relations: [],
+          },
+          [],
+        );
+
+        const catalog = new DefaultEntitiesCatalog({
+          database: knex,
+          logger: mockServices.logger.mock(),
+        });
+
+        const res = await catalog.entitiesBatch({
+          entityRefs: [
+            'component:default/My-Service',
+            'not a ref',
+            'component:default/my-service',
+            'component:default/does-not-exist',
+            'COMPONENT:DEFAULT/MY-SERVICE',
+            'Component:Default/Other',
+            'component:default/My-Service',
+            'component:My-Service',
+          ],
+          credentials: mockCredentials.none(),
+        });
+        const items = entitiesResponseToObjects(res.items);
+
+        expect(items).toHaveLength(8);
+        expect(items.map(e => e && stringifyEntityRef(e))).toEqual([
+          'component:default/my-service',
+          null,
+          'component:default/my-service',
+          null,
+          'component:default/my-service',
+          'component:default/other',
+          'component:default/my-service',
+          null,
+        ]);
+        expect(items[0]?.metadata.name).toBe('My-Service');
+        expect(items[4]).toEqual(items[0]);
+      });
+
       it('handles more than 200 refs without chunking on PostgreSQL', async () => {
         await createDatabase();
 
@@ -967,6 +973,195 @@ describe.each(databases.eachSupportedId())(
     });
 
     describe('queryEntities', () => {
+      it.each(['asc', 'desc'] as const)(
+        'should page through tied sort values with a range condition on the cursor, %s',
+        async order => {
+          await createDatabase();
+
+          // Titles tie in pairs, so pages split ties and the entity ID
+          // tie-breaker decides the order within them.
+          const entities = [
+            ['a', 'x', '00000000-0000-0000-0000-000000000004'],
+            ['b', 'x', '00000000-0000-0000-0000-000000000002'],
+            ['c', 'y', '00000000-0000-0000-0000-000000000003'],
+            ['d', 'y', '00000000-0000-0000-0000-000000000001'],
+            ['e', 'z', '00000000-0000-0000-0000-000000000005'],
+          ].map(([name, title, uid]) => entityFrom(name, { title, uid }));
+          await Promise.all(entities.map(e => addEntityToSearch(e)));
+
+          const catalog = new DefaultEntitiesCatalog({
+            database: knex,
+            logger: mockServices.logger.mock(),
+          });
+
+          const sorted = [...entities].sort((x, y) => {
+            const byTitle = x.metadata.title!.localeCompare(y.metadata.title!);
+            const cmp =
+              byTitle || x.metadata.uid!.localeCompare(y.metadata.uid!);
+            return order === 'asc' ? cmp : -cmp;
+          });
+          const expected = sorted.map(e => e.metadata.name);
+
+          const queries: string[] = [];
+          const onQuery = (q: { sql: string }) => queries.push(q.sql);
+          knex.on('query', onQuery);
+
+          const names = (r: { items: unknown }) =>
+            entitiesResponseToObjects(r.items as any).map(
+              e => e!.metadata.name,
+            );
+
+          // Forward
+          const forward: string[] = [];
+          let response = await catalog.queryEntities({
+            filter: { 'spec.should_include_this': { $exists: true } },
+            orderFields: [{ field: 'metadata.title', order }],
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          forward.push(...names(response));
+          const pages = [response];
+          while (response.pageInfo.nextCursor) {
+            response = await catalog.queryEntities({
+              cursor: response.pageInfo.nextCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+            forward.push(...names(response));
+            pages.push(response);
+          }
+          expect(forward).toEqual(expected);
+
+          // Backward, from the last page
+          const backward: string[] = [];
+          response = pages[pages.length - 1];
+          while (response.pageInfo.prevCursor) {
+            response = await catalog.queryEntities({
+              cursor: response.pageInfo.prevCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+            backward.unshift(...names(response));
+          }
+          expect([...backward, ...names(pages[pages.length - 1])]).toEqual(
+            expected,
+          );
+
+          knex.removeListener('query', onQuery);
+
+          // Every page after the first bounds the sort value on its own, so
+          // that the ordered scan can start at the cursor.
+          const pageQueries = queries.filter(
+            q =>
+              /with [`"]filtered[`"]/i.test(q) &&
+              /[`"]filtered[`"]\.[`"]entity_id[`"] [<>]/.test(q),
+          );
+          expect(pageQueries.length).toBeGreaterThan(0);
+          for (const q of pageQueries) {
+            expect(q).toMatch(/[`"]filtered[`"]\.[`"]value[`"] [<>]= /);
+          }
+        },
+      );
+
+      it('should count exactly the entities that sorted pages can reach', async () => {
+        await createDatabase();
+
+        // A name too long to index has a null search value, so that entity
+        // is not on pages sorted by name
+        const longName = 'x'.repeat(201);
+        const entities: Entity[] = ['a', 'b', 'c', 'd', longName].map(name => ({
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name },
+          spec: name === 'd' || name === longName ? {} : { owner: `o-${name}` },
+        }));
+        await Promise.all(entities.map(e => addEntityToSearch(e)));
+
+        const catalog = new DefaultEntitiesCatalog({
+          database: knex,
+          logger: mockServices.logger.mock(),
+        });
+
+        const sqls: string[] = [];
+        const onQuery = (q: { sql: string }) => sqls.push(q.sql);
+        const countSql = () => {
+          const result = sqls.filter(sql => sql.includes('count(*)'));
+          sqls.length = 0;
+          expect(result).toHaveLength(1);
+          return result[0];
+        };
+
+        knex.on('query', onQuery);
+        try {
+          // Every entity has one name row, so the count only checks for a
+          // null one, and leaves out the entity whose name is too long
+          const byName = await catalog.queryEntities({
+            filter: { kind: 'k' },
+            orderFields: [{ field: 'metadata.name', order: 'asc' }],
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          expect(byName.totalItems).toBe(4);
+          const byNameCount = countSql();
+          expect(byNameCount).not.toMatch(
+            /["`]search["`]\.["`]value["`] is not null/,
+          );
+          expect(byNameCount).toMatch(/not exists/i);
+          const names: string[] = [];
+          let page = byName;
+          for (;;) {
+            names.push(
+              ...entitiesResponseToObjects(page.items).map(
+                e => e!.metadata.name,
+              ),
+            );
+            if (!page.pageInfo.nextCursor) {
+              break;
+            }
+            page = await catalog.queryEntities({
+              cursor: page.pageInfo.nextCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+          }
+          expect(names).toEqual(['a', 'b', 'c', 'd']);
+          sqls.length = 0;
+
+          // Not every entity has an owner, so the count still checks for it
+          // and matches the entities that the pages can reach
+          const byOwner = await catalog.queryEntities({
+            filter: { kind: 'k' },
+            orderFields: [{ field: 'spec.owner', order: 'asc' }],
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          expect(byOwner.totalItems).toBe(3);
+          expect(countSql()).toMatch(
+            /["`]search["`]\.["`]value["`] is not null/,
+          );
+          const owners: string[] = [];
+          let response = byOwner;
+          for (;;) {
+            owners.push(
+              ...entitiesResponseToObjects(response.items).map(
+                e => e!.metadata.name,
+              ),
+            );
+            if (!response.pageInfo.nextCursor) {
+              break;
+            }
+            response = await catalog.queryEntities({
+              cursor: response.pageInfo.nextCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+          }
+          expect(owners).toEqual(['a', 'b', 'c']);
+        } finally {
+          knex.removeListener('query', onQuery);
+        }
+      });
+
       it('should return paginated entities and scroll the items accordingly', async () => {
         await createDatabase();
 
@@ -2822,6 +3017,379 @@ describe.each(databases.eachSupportedId())(
             ]),
           },
         });
+      });
+
+      it('filters facets and counts with a permission style filter', async () => {
+        const catalog = await setupFacetsCatalog([
+          {
+            apiVersion: 'a',
+            kind: 'Component',
+            metadata: { name: 'owned' },
+            spec: {},
+            relations: [{ type: 'ownedBy', targetRef: 'group:default/a' }],
+          },
+          {
+            apiVersion: 'a',
+            kind: 'Component',
+            metadata: { name: 'unrestricted' },
+            spec: {},
+            relations: [{ type: 'ownedBy', targetRef: 'group:default/b' }],
+          },
+          {
+            apiVersion: 'a',
+            kind: 'API',
+            metadata: {
+              name: 'readable',
+              annotations: { 'example.com/readers': 'group:default/a' },
+            },
+            spec: {},
+          },
+          {
+            apiVersion: 'a',
+            kind: 'API',
+            metadata: {
+              name: 'restricted',
+              annotations: { 'example.com/readers': 'group:default/b' },
+            },
+            spec: {},
+          },
+          {
+            apiVersion: 'a',
+            kind: 'Template',
+            metadata: { name: 'template' },
+            spec: {},
+          },
+        ]);
+
+        const claims = ['user:default/me', 'group:default/a'];
+        const filter: FilterPredicate = {
+          $all: [
+            {
+              $any: [
+                { 'relations.ownedBy': { $in: claims } },
+                { 'metadata.annotations.example.com/readers': { $in: claims } },
+                {
+                  $not: {
+                    'metadata.annotations.example.com/readers': {
+                      $exists: true,
+                    },
+                  },
+                },
+              ],
+            },
+            { $not: { kind: 'template' } },
+          ],
+        };
+
+        await expect(
+          catalog.facets({
+            facets: ['metadata.name'],
+            filter,
+            credentials: mockCredentials.none(),
+          }),
+        ).resolves.toEqual({
+          facets: {
+            'metadata.name': [
+              { value: 'owned', count: 1 },
+              { value: 'readable', count: 1 },
+              { value: 'unrestricted', count: 1 },
+            ],
+          },
+        });
+
+        const response = await catalog.queryEntities({
+          filter,
+          orderFields: [{ field: 'metadata.name', order: 'asc' }],
+          limit: 2,
+          credentials: mockCredentials.none(),
+        });
+        expect(response.totalItems).toBe(3);
+        expect(
+          entitiesResponseToObjects(response.items).map(e => e!.metadata.name),
+        ).toEqual(['owned', 'readable']);
+      });
+
+      it('gives the same results for long $in lists as for short ones', async () => {
+        const catalog = await setupFacetsCatalog([
+          {
+            apiVersion: 'a',
+            kind: 'Component',
+            metadata: { name: 'owned' },
+            spec: {},
+            relations: [
+              { type: 'ownedBy', targetRef: 'group:default/a' },
+              { type: 'ownedBy', targetRef: 'user:default/me' },
+            ],
+          },
+          {
+            apiVersion: 'a',
+            kind: 'Component',
+            metadata: { name: 'unrestricted' },
+            spec: {},
+            relations: [{ type: 'ownedBy', targetRef: 'group:default/b' }],
+          },
+          {
+            apiVersion: 'a',
+            kind: 'API',
+            metadata: {
+              name: 'readable',
+              annotations: { 'example.com/readers': 'group:default/a' },
+            },
+            spec: {},
+          },
+          {
+            apiVersion: 'a',
+            kind: 'API',
+            metadata: {
+              name: 'restricted',
+              annotations: { 'example.com/readers': 'group:default/b' },
+            },
+            spec: {},
+          },
+          {
+            apiVersion: 'a',
+            kind: 'Template',
+            metadata: { name: 'template' },
+            spec: {},
+          },
+        ]);
+
+        const permissionFilter = (claims: string[]): FilterPredicate => ({
+          $all: [
+            {
+              $any: [
+                { 'relations.ownedBy': { $in: claims } },
+                { 'metadata.annotations.example.com/readers': { $in: claims } },
+                {
+                  $not: {
+                    'metadata.annotations.example.com/readers': {
+                      $exists: true,
+                    },
+                  },
+                },
+              ],
+            },
+            { $not: { 'relations.ownedBy': { $in: claims } } },
+          ],
+        });
+        const shortClaims = ['user:default/me', 'group:default/a'];
+        // Long enough to be matched as sets inside the $any and the $not
+        const longClaims = [
+          ...shortClaims,
+          ...Array.from(
+            { length: INDIRECT_IN_MIN_VALUES },
+            (_, i) => `group:default/other-${i}`,
+          ),
+        ];
+
+        const collect = async (filter: FilterPredicate) => {
+          const names = (
+            items: Parameters<typeof entitiesResponseToObjects>[0],
+          ) => entitiesResponseToObjects(items).map(e => e!.metadata.name);
+          const pages: string[][] = [];
+          let response = await catalog.queryEntities({
+            filter,
+            orderFields: [{ field: 'metadata.name', order: 'asc' }],
+            limit: 1,
+            credentials: mockCredentials.none(),
+          });
+          const totalItems = response.totalItems;
+          pages.push(names(response.items));
+          while (response.pageInfo.nextCursor) {
+            response = await catalog.queryEntities({
+              cursor: response.pageInfo.nextCursor,
+              limit: 1,
+              credentials: mockCredentials.none(),
+            });
+            pages.push(names(response.items));
+          }
+          // More than a small first page, which would probe the lists per row
+          const unordered = await catalog.queryEntities({
+            filter,
+            limit: 1000,
+            credentials: mockCredentials.none(),
+          });
+          const { entities } = await catalog.entities({
+            filter,
+            credentials: mockCredentials.none(),
+          });
+          const batch = await catalog.entitiesBatch({
+            entityRefs: [
+              'component:default/owned',
+              'component:default/unrestricted',
+              'api:default/readable',
+              'api:default/restricted',
+            ],
+            filter,
+            credentials: mockCredentials.none(),
+          });
+          const facets = await catalog.facets({
+            facets: ['kind'],
+            filter,
+            credentials: mockCredentials.none(),
+          });
+          return {
+            pages,
+            totalItems,
+            unordered: names(unordered.items).toSorted(),
+            entities: names(entities).toSorted(),
+            batch: entitiesResponseToObjects(batch.items).map(
+              e => e?.metadata.name ?? null,
+            ),
+            facets,
+          };
+        };
+
+        const expected = await collect(permissionFilter(shortClaims));
+        expect(expected.pages).toEqual([
+          ['readable'],
+          ['template'],
+          ['unrestricted'],
+        ]);
+        await expect(collect(permissionFilter(longClaims))).resolves.toEqual(
+          expected,
+        );
+      });
+
+      it('matches long $in lists the same way on every page of a permissioned query', async () => {
+        const inner = await setupFacetsCatalog(
+          ['a', 'b', 'c', 'd', 'e'].map(name => ({
+            apiVersion: 'a',
+            kind: 'Component',
+            metadata: { name },
+            spec: {},
+            relations: [
+              {
+                type: 'ownedBy',
+                targetRef: name === 'b' ? 'group:default/x' : 'group:default/a',
+              },
+              {
+                type: 'partOf',
+                targetRef:
+                  name === 'e' ? 'system:default/t' : 'system:default/s',
+              },
+            ],
+          })),
+        );
+        const claims = [
+          'group:default/a',
+          ...Array.from({ length: 20 }, (_, i) => `group:default/other-${i}`),
+        ];
+        const catalog = new AuthorizedEntitiesCatalog(
+          inner,
+          mockServices.permissions.mock({
+            authorizeConditional: async () => [
+              {
+                result: AuthorizeResult.CONDITIONAL,
+                pluginId: 'catalog',
+                resourceType: 'catalog-entity',
+                conditions: {
+                  rule: 'IS_ENTITY_OWNER',
+                  resourceType: 'catalog-entity',
+                  params: { claims },
+                },
+              },
+            ],
+          }),
+          () => ({ key: 'relations.ownedBy', values: claims }),
+        );
+
+        // Collects the form of the long list in each page's main query
+        const sqls: string[] = [];
+        const onQuery = (q: { sql: string }) => sqls.push(q.sql);
+        // Whether each page's list query sorts its matches after matching,
+        // by ordering on an expression rather than the sort field itself
+        const sortsAfter: boolean[] = [];
+        const forms = () => {
+          for (const sql of sqls.filter(q => q.includes('order by'))) {
+            sortsAfter.push(
+              sql.includes(`order by ("filtered"."value" || '')`),
+            );
+          }
+          const result = sqls
+            .filter(sql => sql.includes('final_entities'))
+            .map(sql => {
+              if (sql.includes('in_set_')) {
+                return 'join';
+              }
+              return sql.includes('"entity_id" in (select') ? 'in' : 'row';
+            });
+          sqls.length = 0;
+          return result;
+        };
+
+        knex.on('query', onQuery);
+        try {
+          const names: string[][] = [];
+          const pageForms: string[][] = [];
+          let response = await catalog.queryEntities({
+            filter: { 'relations.partOf': 'system:default/s' },
+            orderFields: [{ field: 'metadata.name', order: 'asc' }],
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          for (;;) {
+            names.push(
+              entitiesResponseToObjects(response.items).map(
+                e => e!.metadata.name,
+              ),
+            );
+            pageForms.push(forms());
+            if (!response.pageInfo.nextCursor) {
+              break;
+            }
+            response = await catalog.queryEntities({
+              cursor: response.pageInfo.nextCursor,
+              limit: 2,
+              credentials: mockCredentials.none(),
+            });
+          }
+
+          expect(names).toEqual([['a', 'c'], ['d']]);
+          // The partOf condition is narrower than the list on every page
+          expect(pageForms.flat()).not.toContain('join');
+          expect(pageForms.flat().includes('in')).toBe(
+            databaseId.startsWith('POSTGRES'),
+          );
+          // The list is a direct condition, so on PostgreSQL every page sorts
+          // its matches instead of walking the index of the sort field
+          expect(sortsAfter).toHaveLength(2);
+          expect(sortsAfter).toEqual(
+            Array(2).fill(databaseId.startsWith('POSTGRES')),
+          );
+
+          // The same holds in descending order and when fetching backwards,
+          // where the order is inverted in the query and the rows reversed
+          sortsAfter.length = 0;
+          const first = await catalog.queryEntities({
+            filter: { 'relations.partOf': 'system:default/s' },
+            orderFields: [{ field: 'metadata.name', order: 'desc' }],
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          const second = await catalog.queryEntities({
+            cursor: first.pageInfo.nextCursor!,
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          const back = await catalog.queryEntities({
+            cursor: second.pageInfo.prevCursor!,
+            limit: 2,
+            credentials: mockCredentials.none(),
+          });
+          forms();
+          expect(
+            [first, second, back].map(r =>
+              entitiesResponseToObjects(r.items).map(e => e!.metadata.name),
+            ),
+          ).toEqual([['d', 'c'], ['a'], ['d', 'c']]);
+          expect(second.pageInfo.nextCursor).toBeUndefined();
+          expect(sortsAfter).toEqual(
+            Array(3).fill(databaseId.startsWith('POSTGRES')),
+          );
+        } finally {
+          knex.removeListener('query', onQuery);
+        }
       });
 
       it('filters with both filter and query combined', async () => {
