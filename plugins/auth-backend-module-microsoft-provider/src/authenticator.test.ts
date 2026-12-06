@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
-import { registerMswTestHooks } from '@backstage/backend-test-utils';
+import {
+  createMockDirectory,
+  registerMswTestHooks,
+} from '@backstage/backend-test-utils';
 import { ConfigReader } from '@backstage/config';
 import {
   encodeOAuthState,
@@ -29,9 +32,6 @@ import { decodeProtectedHeader, jwtVerify } from 'jose';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { createHash, X509Certificate } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { generate } from 'selfsigned';
 import { FakeMicrosoftAPI } from './__testUtils__/fake';
 import { microsoftAuthenticator } from './authenticator';
@@ -369,6 +369,7 @@ describe('microsoftAuthenticator', () => {
     });
   });
   describe('client credential configuration', () => {
+    const mockDir = createMockDirectory();
     let pem: string;
     beforeAll(async () => {
       const pems = await generate([{ name: 'commonName', value: 'test' }], {
@@ -440,10 +441,10 @@ describe('microsoftAuthenticator', () => {
     });
 
     it('reads the client certificate from a file', () => {
-      const dir = mkdtempSync(join(tmpdir(), 'microsoft-auth-'));
-      const path = join(dir, 'cert.pem');
-      writeFileSync(path, pem);
-      expect(() => initialize({ clientCertificatePath: path })).not.toThrow();
+      mockDir.setContent({ 'cert.pem': pem });
+      expect(() =>
+        initialize({ clientCertificatePath: mockDir.resolve('cert.pem') }),
+      ).not.toThrow();
     });
   });
 
