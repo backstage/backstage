@@ -169,6 +169,16 @@ function locationResolver(options: {
           return matches[0].entity;
         }
         if (matches.length > 1) {
+          const unclear = matches.filter(c => c.ambiguous);
+          if (unclear.length > 0) {
+            throw new Error(
+              `Multiple Components may have a ${annotation} in ${repoUrl}${
+                wanted ? `/${wanted}` : ''
+              }: ${listRefs(matches)}. The ${annotation} of ${listRefs(
+                unclear,
+              )} does not show where its ref ends and its folder starts. Fetch the branch or tag of the location, or use --entity to select the component.`,
+            );
+          }
           throw new Error(
             `Multiple Components have a ${annotation} in ${repoUrl}${
               wanted ? `/${wanted}` : ''

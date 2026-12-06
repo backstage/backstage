@@ -254,6 +254,17 @@ describe('findComponent', () => {
     // Without a known ref the location is ambiguous, so it is not guessed.
     knownRefs = [];
     await expect(find('api')).rejects.toThrow(/where its ref ends.*--entity/);
+
+    // An ambiguous location that may share the folder of a clear one is not
+    // reported as a plain duplicate, since the ref might be the cause.
+    knownRefs = ['release'];
+    catalog([
+      nested,
+      declared('clear', `${repo}/tree/release/services/api`, central),
+    ]);
+    await expect(find('services/api')).rejects.toThrow(
+      /Multiple Components may have a .*component:default\/nested, component:default\/clear.*of component:default\/nested does not show where its ref ends.*--entity/,
+    );
   });
 
   it('fails when several catalog files in the nearest folder define a component, pointing at --entity', async () => {
