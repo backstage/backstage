@@ -69,9 +69,13 @@ function convertErrors(errors: OutputUnit[]): SchemaValidationError[] {
       const parent = error.instanceLocation.replace(/\/[^/]*$/, '');
       return !additionalFailures.has(parent);
     }
-    return !(
-      SUMMARY_KEYWORDS.has(error.keyword) && parents.has(summaryLocation(error))
-    );
+    // These keywords also report direct failures, such as a missing dependent
+    // property, which are not summaries
+    const isSummary =
+      SUMMARY_KEYWORDS.has(error.keyword) &&
+      (!error.keyword.startsWith('depend') ||
+        error.error.endsWith('does not match dependant schema.'));
+    return !(isSummary && parents.has(summaryLocation(error)));
   });
   const isAlternative = (error: OutputUnit) =>
     error.keyword === 'anyOf' || error.keyword === 'oneOf';

@@ -135,6 +135,22 @@ describe('compileSchema', () => {
     ]);
   });
 
+  it('keeps direct dependency failures next to dependent schema failures', () => {
+    const validate = compileSchema(
+      {
+        type: 'object',
+        dependencies: { a: ['b'], c: { required: ['d'] } },
+      },
+      { disableCache: true },
+    );
+    expect(validate({ a: 1, c: 1 })).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ keyword: 'dependencies', instancePath: '' }),
+        expect.objectContaining({ keyword: 'required' }),
+      ]),
+    );
+  });
+
   it('reports property names with a hash at their own path', () => {
     const validate = compileSchema(
       {
