@@ -108,6 +108,7 @@ describe('StaticTokenIssuer', () => {
       iat: expect.any(Number),
       exp: expect.any(Number),
       uip: expect.any(String),
+      uipc: ['sub', 'iat', 'exp'],
     });
     expect(verifyResult.payload.exp).toBe(
       verifyResult.payload.iat! + keyDurationSeconds,
@@ -150,6 +151,7 @@ describe('StaticTokenIssuer', () => {
       iat: expect.any(Number),
       exp: expect.any(Number),
       uip: expect.any(String),
+      uipc: ['sub', 'iat', 'exp'],
     });
     expect(verifyResult.payload.exp).toBe(
       verifyResult.payload.iat! + keyDurationSeconds,
