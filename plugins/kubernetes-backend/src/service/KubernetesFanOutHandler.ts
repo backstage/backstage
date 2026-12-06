@@ -56,6 +56,38 @@ import {
   LoggerService,
 } from '@backstage/backend-plugin-api';
 
+function parseNamespaces(annotation: string | undefined): string[] {
+  if (!annotation) {
+    return [];
+  }
+  const namespaces = Array.from(
+    new Set(
+      annotation
+        .split(',')
+        .map(ns => ns.trim())
+        .filter(Boolean),
+    ),
+  );
+  if (namespaces.length === 0) {
+    throw new Error(
+      'The backstage.io/kubernetes-namespace annotation must contain at least one namespace',
+    );
+  }
+  return namespaces;
+}
+
+function mergeFetchResponseWrappers(
+  wrappers: FetchResponseWrapper[],
+): FetchResponseWrapper {
+  if (wrappers.length === 1) {
+    return wrappers[0];
+  }
+  return {
+    errors: wrappers.flatMap(w => w.errors),
+    responses: wrappers.flatMap(w => w.responses),
+  };
+}
+
 /**
  *
  * @public
@@ -302,8 +334,9 @@ export class KubernetesFanOutHandler implements KubernetesObjectsProvider {
         KUBERNETES_LABEL_SELECTOR_QUERY_ANNOTATION
       ] || `${KUBERNETES_ANNOTATION}=${entityName}`;
 
-    const namespace =
-      entity.metadata?.annotations?.['backstage.io/kubernetes-namespace'];
+    const namespaces = parseNamespaces(
+      entity.metadata?.annotations?.['backstage.io/kubernetes-namespace'],
+    );
 
     return Promise.all(
       clusters.map(async clusterDetails => {
@@ -311,23 +344,30 @@ export class KubernetesFanOutHandler implements KubernetesObjectsProvider {
           clusterDetails,
           auth,
         );
-        return this.fetcher
-          .fetchObjectsForService({
-            serviceId: entityName,
-            clusterDetails,
-            credential,
-            objectTypesToFetch,
-            labelSelector,
-            customResources: (
-              customResources ||
-              clusterDetails.customResources ||
-              this.customResources
-            ).map(c => ({
-              ...c,
-              objectType: 'customresources',
-            })),
-            namespace,
-          })
+        const customResourcesToFetch = (
+          customResources ||
+          clusterDetails.customResources ||
+          this.customResources
+        ).map(c => ({
+          ...c,
+          objectType: 'customresources' as const,
+        }));
+        // Without a namespace annotation, query across all namespaces;
+        // otherwise query each listed namespace separately.
+        return Promise.all(
+          (namespaces.length > 0 ? namespaces : [undefined]).map(namespace =>
+            this.fetcher.fetchObjectsForService({
+              serviceId: entityName,
+              clusterDetails,
+              credential,
+              objectTypesToFetch,
+              labelSelector,
+              customResources: customResourcesToFetch,
+              namespace,
+            }),
+          ),
+        )
+          .then(mergeFetchResponseWrappers)
           .then(result =>
             this.getMetricsForPods(
               clusterDetails,
