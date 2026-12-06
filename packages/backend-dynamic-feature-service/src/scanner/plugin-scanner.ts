@@ -239,6 +239,8 @@ export class PluginScanner {
           resolve();
           return;
         }
+        // Drop a pending notification from a previous watcher
+        this.callSubscribers?.cancel();
         const callSubscribers = debounce(() => {
           this.subscribers.forEach(s => s());
         }, 500);
@@ -321,14 +323,17 @@ export class PluginScanner {
   }
 
   async untrackChanges() {
+    // Stop reacting to config changes first, so that no new watcher gets set
+    // up while the current one is closing
+    if (this.configUnsubscribe) {
+      this.configUnsubscribe();
+      this.configUnsubscribe = undefined;
+    }
     // Drop a pending notification, so that subscribers aren't called after
     // tracking stopped, for example when the root directory is being removed
     this.callSubscribers?.cancel();
     if (this.rootDirectoryWatcher) {
       await this.rootDirectoryWatcher.close();
-    }
-    if (this.configUnsubscribe) {
-      this.configUnsubscribe();
     }
   }
 
