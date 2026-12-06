@@ -194,6 +194,16 @@ describe('compileSchema', () => {
 
   it('rejects malformed schemas at compile time', () => {
     const compile = (s: object) => compileSchema(s, { disableCache: true });
+    // ajv accepted references that aren't strictly valid URIs
+    const validate = compile({
+      $id: 'https://example.com/å',
+      definitions: { 'a b': { type: 'string' } },
+      properties: { x: { $ref: '#/definitions/a b' } },
+    });
+    expect(validate({ x: 'ok' })).toBe(undefined);
+    expect(validate({ x: 1 })).toEqual([
+      expect.objectContaining({ instancePath: '/x', keyword: 'type' }),
+    ]);
     expect(() => compile({ type: 'not-a-type' })).toThrow(
       /Invalid JSON schema/,
     );

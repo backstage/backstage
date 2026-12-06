@@ -24,8 +24,6 @@ export interface SchemaValidationError {
   keyword: string;
   /** A human readable description of the failure */
   message: string;
-  /** Extra details about the failure, when the engine provides them */
-  params?: Record<string, unknown>;
 }
 
 /**
@@ -36,18 +34,3 @@ export interface SchemaValidationError {
 export type CompiledSchema = (
   data: unknown,
 ) => SchemaValidationError[] | undefined;
-
-/**
- * An implementation of JSON Schema validation.
- */
-export interface SchemaEngine {
-  /**
-   * Compiles a schema. The extra schemas are made available for `$ref`
-   * resolution by their `$id`. Throws if the schema is invalid.
-   */
-  compile(options: {
-    schema: object;
-    extraSchemas: object[];
-    allErrors: boolean;
-  }): CompiledSchema;
-}

@@ -18,7 +18,7 @@ import entitySchema from '../schema/Entity.schema.json';
 import entityEnvelopeSchema from '../schema/EntityEnvelope.schema.json';
 import entityMetaSchema from '../schema/EntityMeta.schema.json';
 import commonSchema from '../schema/shared/common.schema.json';
-import { cfworkerSchemaEngine } from './engine/cfworkerSchemaEngine';
+import { compileJsonSchema } from './engine/cfworkerSchemaEngine';
 import { CompiledSchema, SchemaValidationError } from './engine/types';
 
 type Schema = object;
@@ -43,15 +43,7 @@ export function throwSchemaError(
   }
 
   const error = errors[0];
-  throw new TypeError(
-    `${error.instancePath || '<root>'} ${error.message}${
-      error.params
-        ? ` - ${Object.entries(error.params)
-            .map(([key, val]) => `${key}: ${val}`)
-            .join(', ')}`
-        : ''
-    }`,
-  );
+  throw new TypeError(`${error.instancePath || '<root>'} ${error.message}`);
 }
 
 // Compiles the given schema, and makes sure to also grab any core
@@ -71,7 +63,7 @@ export function compileSchema(
     }
   }
 
-  const compiled = cfworkerSchemaEngine.compile({
+  const compiled = compileJsonSchema({
     schema,
     extraSchemas: getExtraSchemas(schema),
     allErrors,

@@ -16,7 +16,7 @@
 
 import { OutputUnit, Schema, Validator } from '@cfworker/json-schema';
 import draft07MetaSchema from '../../schema/meta/json-schema-draft-07.json';
-import { SchemaEngine, SchemaValidationError } from './types';
+import { CompiledSchema, SchemaValidationError } from './types';
 
 // Keywords that the engine reports an error for whenever one of their
 // subschemas fails. These only repeat the more specific errors beneath them.
@@ -60,8 +60,8 @@ function convertErrors(errors: OutputUnit[]): SchemaValidationError[] {
   const summaryLocation = (error: OutputUnit) =>
     error.keyword === 'if'
       ? error.keywordLocation.replace(
-          /if$/,
-          error.error.includes('"then"') ? 'then' : 'else',
+          /\/if$/,
+          error.error.includes('"then"') ? '/then' : '/else',
         )
       : error.keywordLocation;
   const kept = errors.filter(error => {
@@ -190,8 +190,13 @@ function translateNullable(schema: unknown) {
  * resolved.
  */
 function checkReferences(validator: Validator) {
-  const lookup = (validator as unknown as { lookup: Record<string, unknown> })
+  // This relies on internals of the engine, so it's skipped if they change.
+  // Unresolved references are then reported when they are reached instead.
+  const lookup = (validator as unknown as { lookup?: Record<string, unknown> })
     .lookup;
+  if (!lookup || typeof lookup !== 'object') {
+    return;
+  }
   for (const subschema of Object.values(lookup)) {
     const ref = (subschema as { __absolute_ref__?: unknown } | null)
       ?.__absolute_ref__;
@@ -206,68 +211,68 @@ function checkReferences(validator: Validator) {
 }
 
 /**
- * A schema engine based on `@cfworker/json-schema`, which interprets schemas
- * instead of generating code.
+ * Compiles a schema with `@cfworker/json-schema`, which interprets schemas
+ * instead of generating code. The extra schemas are made available for `$ref`
+ * resolution by their `$id`. Throws if the schema is invalid.
  */
-export const cfworkerSchemaEngine: SchemaEngine = {
-  compile({ schema, extraSchemas, allErrors }) {
-    // The engine does not check schemas by itself, so reject malformed ones
-    // up front, like ajv does. The clone drops undefined values, which may be
-    // present in schemas written in code.
-    const plainSchema = cloneJson(schema);
-    checkSchemaDialect(plainSchema);
-    const schemaError = validateAgainstMetaSchema(plainSchema);
-    if (schemaError) {
-      throw new TypeError(
-        `Invalid JSON schema, error at path ${
-          schemaError.instancePath || '<root>'
-        }: ${schemaError.message}`,
-      );
-    }
-
-    // The schemas are draft-07, but the engine ignores all keywords next to a
-    // `$ref` in its draft-07 mode, while ajv applies them. Its 2019-09 mode
-    // applies them, and otherwise validates draft-07 keywords the same way.
-    // The engine also annotates the schemas, so it gets copies.
-    translateNullable(plainSchema);
-    const validator = new Validator(
-      plainSchema as Schema,
-      '2019-09',
-      !allErrors,
+export function compileJsonSchema(options: {
+  schema: object;
+  extraSchemas: object[];
+  allErrors: boolean;
+}): CompiledSchema {
+  const { schema, extraSchemas, allErrors } = options;
+  // The engine does not check schemas by itself, so reject malformed ones
+  // up front, like ajv does. The clone drops undefined values, which may be
+  // present in schemas written in code.
+  const plainSchema = cloneJson(schema);
+  checkSchemaDialect(plainSchema);
+  const schemaError = validateAgainstMetaSchema(plainSchema);
+  if (schemaError) {
+    throw new TypeError(
+      `Invalid JSON schema, error at path ${
+        schemaError.instancePath || '<root>'
+      }: ${schemaError.message}`,
     );
-    for (const extraSchema of extraSchemas) {
-      const clone = cloneJson(extraSchema) as Schema;
-      translateNullable(clone);
-      validator.addSchema(clone, clone.$id);
-    }
-    // The engine only resolves references when it reaches them, so check them
-    // all up front, like ajv does
-    checkReferences(validator);
+  }
 
-    return data => {
-      let result;
+  // The schemas are draft-07, but the engine ignores all keywords next to a
+  // `$ref` in its draft-07 mode, while ajv applies them. Its 2019-09 mode
+  // applies them, and otherwise validates draft-07 keywords the same way.
+  // The engine also annotates the schemas, so it gets copies.
+  translateNullable(plainSchema);
+  const validator = new Validator(plainSchema as Schema, '2019-09', !allErrors);
+  for (const extraSchema of extraSchemas) {
+    const clone = cloneJson(extraSchema) as Schema;
+    translateNullable(clone);
+    validator.addSchema(clone, clone.$id);
+  }
+  // The engine only resolves references when it reaches them, so check them
+  // all up front, like ajv does
+  checkReferences(validator);
+
+  return data => {
+    let result;
+    try {
       try {
-        try {
-          result = validator.validate(data);
-        } catch {
-          // The engine refuses values that aren't JSON, such as undefined.
-          // Validate the data as it would be stored instead.
-          result = validator.validate(cloneJson(data));
-        }
-      } catch (error) {
-        // Such as for circular references, which can't be stored at all
-        return [
-          {
-            instancePath: '',
-            keyword: 'type',
-            message: error instanceof Error ? error.message : String(error),
-          },
-        ];
+        result = validator.validate(data);
+      } catch {
+        // The engine refuses values that aren't JSON, such as undefined.
+        // Validate the data as it would be stored instead.
+        result = validator.validate(cloneJson(data));
       }
-      return result.valid ? undefined : convertErrors(result.errors);
-    };
-  },
-};
+    } catch (error) {
+      // Such as for circular references, which can't be stored at all
+      return [
+        {
+          instancePath: '',
+          keyword: 'type',
+          message: error instanceof Error ? error.message : String(error),
+        },
+      ];
+    }
+    return result.valid ? undefined : convertErrors(result.errors);
+  };
+}
 
 let metaSchemaValidator: Validator | undefined;
 
@@ -279,11 +284,13 @@ export function validateAgainstMetaSchema(
   schema: object,
 ): SchemaValidationError | undefined {
   if (!metaSchemaValidator) {
-    metaSchemaValidator = new Validator(
-      cloneJson(draft07MetaSchema) as Schema,
-      '7',
-      false,
-    );
+    // ajv didn't check the URI formats of `$id` and `$ref`, and the engine
+    // resolves references that aren't strictly valid URIs just fine
+    const metaSchema = cloneJson(draft07MetaSchema) as any;
+    for (const keyword of ['$id', '$schema', '$ref']) {
+      delete metaSchema.properties[keyword].format;
+    }
+    metaSchemaValidator = new Validator(metaSchema as Schema, '7', false);
   }
   const result = metaSchemaValidator.validate(schema);
   return result.valid ? undefined : convertErrors(result.errors)[0];
