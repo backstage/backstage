@@ -385,7 +385,25 @@ describe('KubernetesJobRunner', () => {
     await createRunner().runContainer({ ...runOptions(), logStream });
     expect(abort).toHaveBeenCalled();
     expect(logStream.writableEnded).toBe(false);
-  }, 15_000);
+
+    let connect: (controller: { abort: jest.Mock }) => void = () => {};
+    mockLog.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          connect = resolve;
+        }),
+    );
+    await expect(
+      createRunner().runContainer({
+        ...runOptions(),
+        logStream: new PassThrough(),
+      }),
+    ).resolves.toBeUndefined();
+    const lateAbort = jest.fn();
+    connect({ abort: lateAbort });
+    await new Promise(setImmediate);
+    expect(lateAbort).toHaveBeenCalled();
+  }, 20_000);
 
   it('removes stale build directories left on the shared volume', async () => {
     workDir.addContent({
