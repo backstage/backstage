@@ -261,7 +261,7 @@ techdocs:
       additionalFiles: # optional, files from the repository to include
         - README.md
         - CONTRIBUTING.md
-      engineExcludes: true # optional, also leave out what the engine excludes
+      engineExcludes: false # optional, defaults to true, see below
 ```
 
 #### Choosing who can enable source storage
@@ -299,19 +299,18 @@ The following files are always excluded, whichever engine you use:
   no sources are stored. Additional files reached through a symbolic link are
   skipped.
 
-By default, source storage doesn't apply your engine's own rules for leaving
-pages out of the site. Set `engineExcludes: true` to also leave out the files
-that the engine leaves out of the generated site, so you don't have to list
-them in `excludes` as well. For MkDocs and Zensical, these are the
-`templates/` directory at the root of the docs directory and the files matched
-by the `exclude_docs` and `draft_docs` options in `mkdocs.yml`.
+Files that your engine leaves out of the generated site are also left out of
+`_sources/`, so `_sources/` never holds more than the site does. For MkDocs
+and Zensical, these are the `templates/` directory at the root of the docs
+directory and the files matched by the `exclude_docs` and `draft_docs` options
+in `mkdocs.yml`. Engines that don't report which files they leave out only get
+the exclusions listed above.
 
 :::caution
 
-Without `engineExcludes`, pages that you've hidden from the generated site,
-for example with `exclude_docs`, are still stored in `_sources/` and served
-through the static docs API. Turn on `engineExcludes`, or add matching
-`excludes`, if those pages must not be published.
+Set `engineExcludes: false` to store these files anyway. Pages that you've
+hidden from the generated site, for example with `exclude_docs`, are then
+stored in `_sources/` and served through the static docs API.
 
 :::
 

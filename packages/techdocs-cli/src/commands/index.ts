@@ -115,9 +115,8 @@ export function registerCommands(program: Command) {
       [],
     )
     .option(
-      '--source-engine-excludes',
-      'Also leave out of _sources/ the files that the documentation engine leaves out of the generated site, such as pages matched by exclude_docs in mkdocs.yml. Only applies when --include-sources is set.',
-      false,
+      '--no-source-engine-excludes',
+      'Store files in _sources/ even if the documentation engine leaves them out of the generated site, such as pages matched by exclude_docs in mkdocs.yml. Only applies when --include-sources is set.',
     )
     .alias('build')
     .action(lazy(() => import('./generate/generate'), 'default'));

@@ -111,7 +111,7 @@ describe('generate', () => {
         excludes: undefined,
         additionalFiles: undefined,
         docsDir: 'content',
-        isDocsExcluded: undefined,
+        isDocsExcluded: mockIsExcluded,
         etag: 'test-etag',
       }),
     );
@@ -121,14 +121,14 @@ describe('generate', () => {
       includeSources: true,
       sourceExcludes: ['*.png', '*.jpg'],
       sourceAdditionalFiles: ['README.md', 'CONTRIBUTING.md'],
-      sourceEngineExcludes: true,
+      sourceEngineExcludes: false,
     });
     expect(preserveTechDocsSources).toHaveBeenLastCalledWith(
       expect.objectContaining({
         excludes: ['*.png', '*.jpg'],
         additionalFiles: ['README.md', 'CONTRIBUTING.md'],
         docsDir: 'content',
-        isDocsExcluded: mockIsExcluded,
+        isDocsExcluded: undefined,
       }),
     );
   });

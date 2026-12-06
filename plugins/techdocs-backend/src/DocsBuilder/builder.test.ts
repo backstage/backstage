@@ -161,7 +161,6 @@ describe('DocsBuilder source storage', () => {
       mode: 'enabled',
       excludes: ['*.png'],
       additionalFiles: ['CONTRIBUTING.md'],
-      engineExcludes: true,
     });
     await builder.build();
 
@@ -191,11 +190,12 @@ describe('DocsBuilder source storage', () => {
       expect.not.objectContaining({ preserveSources: expect.anything() }),
     );
 
-    // Without engineExcludes, the engine's docs directory is still used,
-    // but not its exclusions
+    // With engineExcludes turned off, the engine's docs directory is still
+    // used, but not its exclusions
     jest.mocked(preserveTechDocsSources).mockClear();
     await createDocsBuilder(createEntity(), {
       mode: 'enabled',
+      engineExcludes: false,
     }).builder.build();
     expect(preserveTechDocsSources).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -220,7 +220,7 @@ describe('DocsBuilder source storage', () => {
       await buildAndGetFingerprint({ ...enabled, excludes: ['*.png'] }),
     ).not.toBe(fingerprint);
     expect(
-      await buildAndGetFingerprint({ ...enabled, engineExcludes: true }),
+      await buildAndGetFingerprint({ ...enabled, engineExcludes: false }),
     ).not.toBe(fingerprint);
 
     mockPublisherHasDocsBeenGenerated.mockResolvedValue(true);

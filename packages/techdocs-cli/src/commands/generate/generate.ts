@@ -179,9 +179,8 @@ export default async function generate(opts: OptionValues) {
       outputDir,
       logger,
       docsDir: layout?.docsDir,
-      isDocsExcluded: opts.sourceEngineExcludes
-        ? layout?.isExcluded
-        : undefined,
+      isDocsExcluded:
+        opts.sourceEngineExcludes !== false ? layout?.isExcluded : undefined,
       excludes: opts.sourceExcludes?.length ? opts.sourceExcludes : undefined,
       additionalFiles: opts.sourceAdditionalFiles?.length
         ? opts.sourceAdditionalFiles

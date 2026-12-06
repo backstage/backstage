@@ -138,7 +138,7 @@ export class DocsBuilder {
     const engineExcludes =
       this.config.getOptionalBoolean(
         'techdocs.generator.preserveSources.engineExcludes',
-      ) ?? false;
+      ) ?? true;
     const fingerprint = createHash('sha256')
       .update(JSON.stringify({ excludes, additionalFiles, engineExcludes }))
       .digest('hex')

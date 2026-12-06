@@ -38,13 +38,13 @@ Options:
   --legacyCopyReadmeMdToIndexMd
   --no-docker
   --no-pull
+  --no-source-engine-excludes
   --omitTechdocsCoreMkdocsPlugin
   --output-dir <PATH>
   --runAsDefaultUser
   --site-name
   --source-additional-files <FILES...>
   --source-dir <PATH>
-  --source-engine-excludes
   --source-excludes <PATTERNS...>
   --techdocs-ref <HOST_TYPE:URL>
   -h, --help

@@ -100,10 +100,11 @@ export interface Config {
         additionalFiles?: string[];
 
         /**
-         * Also leave out the files that the documentation engine leaves out
-         * of the generated site, for example pages matched by `exclude_docs`
-         * in mkdocs.yml for the MkDocs and Zensical engines. Defaults to
-         * false. Engines that don't report their exclusions are not affected.
+         * Leave out the files that the documentation engine leaves out of
+         * the generated site, for example pages matched by `exclude_docs` in
+         * mkdocs.yml for the MkDocs and Zensical engines. Defaults to true.
+         * Set to false to store them anyway. Engines that don't report their
+         * exclusions are not affected.
          */
         engineExcludes?: boolean;
       };
