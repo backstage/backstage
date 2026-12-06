@@ -96,7 +96,30 @@ jobs:
           cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
 
       - name: Test development process lifecycle
-        run: yarn test packages/cli-module-build/src/lib/runner packages/cli-node/src/nodeTransform.test.ts --runInBand
+        # PostgreSQL refuses the hosted runner's administrator token.
+        run: |
+          $script = Join-Path $env:RUNNER_TEMP 'backstage-lifecycle.cmd'
+          $log = Join-Path $env:RUNNER_TEMP 'backstage-lifecycle.log'
+          $result = Join-Path $env:RUNNER_TEMP 'backstage-lifecycle.exit'
+          @"
+          @echo off
+          cd /d "$env:GITHUB_WORKSPACE"
+          call yarn test packages/cli-module-build/src/lib/runner packages/cli-node/src/nodeTransform.test.ts --runInBand > "$log" 2>&1
+          echo %ERRORLEVEL% > "$result"
+          "@ | Set-Content -Encoding ascii $script
+          $command = 'cmd.exe /d /s /c ""{0}""' -f $script
+          runas /trustlevel:0x20000 $command
+          if ($LASTEXITCODE -ne 0) { throw 'Could not start lifecycle tests with a restricted token' }
+          $deadline = (Get-Date).AddMinutes(10)
+          while (!(Test-Path $result)) {
+            if ((Get-Date) -gt $deadline) {
+              if (Test-Path $log) { Get-Content $log }
+              throw 'Timed out waiting for lifecycle tests'
+            }
+            Start-Sleep -Seconds 1
+          }
+          Get-Content $log
+          exit [int](Get-Content $result)
 
       - run: yarn tsc
       - run: yarn backstage-cli repo build
