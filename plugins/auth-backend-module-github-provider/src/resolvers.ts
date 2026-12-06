@@ -28,7 +28,7 @@ import {
   SignInInfo,
 } from '@backstage/plugin-auth-node';
 import type { CatalogService } from '@backstage/plugin-catalog-node';
-import { z } from 'zod/v3';
+import { z } from 'zod';
 
 import { GithubProfile } from './authenticator';
 
