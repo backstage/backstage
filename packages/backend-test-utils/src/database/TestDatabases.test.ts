@@ -77,6 +77,57 @@ describe('PostgreSQL selection', () => {
     }
   });
 
+  it('warns when an installed embedded-postgres has another major version', () => {
+    // Both packages point at the wrong major, under a directory that no other
+    // test loads, since package manifests are cached by require. The fixture
+    // must stay outside the checkout, where the real embedded-postgres would
+    // otherwise be found.
+    const wrongMajor = JSON.stringify({
+      name: 'embedded-postgres',
+      version: '17.0.0',
+      main: 'index.mjs',
+    });
+    fixture.setContent({
+      'mismatch/node_modules/embedded-postgres/package.json': wrongMajor,
+      'mismatch/node_modules/embedded-postgres-18/package.json': wrongMajor,
+    });
+    const { testPath } = expect.getState();
+    jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
+    jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    expect.setState({ testPath: fixture.resolve('mismatch/example.test.js') });
+    try {
+      const skipped = TestDatabases.create({
+        ids: ['POSTGRES_18'],
+        disableDocker: true,
+      });
+      expect(skipped.eachSupportedId()).toEqual([]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Skipping POSTGRES_18, because the installed embedded-postgres (17.0.0) does not match PostgreSQL 18',
+        ),
+      );
+
+      // Without explicitly requested IDs, every known ID is tried, so
+      // mismatches are expected and not reported
+      warn.mockClear();
+      TestDatabases.create({ disableDocker: true });
+      expect(warn).not.toHaveBeenCalled();
+
+      // With Docker available, the ID is kept and nothing is reported
+      const docker = TestDatabases.create({
+        ids: ['POSTGRES_18'],
+        disableDocker: false,
+      });
+      expect(docker.eachSupportedId()).toEqual([['POSTGRES_18']]);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      expect.setState({ testPath });
+      warn.mockRestore();
+    }
+  });
+
   if (!process.env.BACKSTAGE_TEST_DATABASE_POSTGRES18_CONNECTION_STRING) {
     const collision = TestDatabases.create({
       ids: ['POSTGRES_18'],
