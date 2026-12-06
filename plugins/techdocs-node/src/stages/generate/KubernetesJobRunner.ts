@@ -203,8 +203,8 @@ export class KubernetesJobRunner implements TechDocsContainerRunner {
         ]);
         clearTimeout(timer);
         if (timedOut) {
-          (await request.catch(() => undefined))?.abort();
-          output.end();
+          request.then(controller => controller.abort()).catch(() => {});
+          output.destroy();
         }
         output.unpipe(logStream);
       },
