@@ -174,7 +174,7 @@ export interface Config {
      */
     staticClients?: Array<{
       /**
-       * The client ID. Must be unique and must not be a URL.
+       * The client ID. Must be unique and must not be a URL or the reserved value 'backstage'.
        */
       clientId: string;
       /**

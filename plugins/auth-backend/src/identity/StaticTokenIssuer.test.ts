@@ -115,6 +115,31 @@ describe('StaticTokenIssuer', () => {
     );
   });
 
+  it('signs the client ID token with the active static key', async () => {
+    const issuer = new StaticTokenIssuer(
+      { logger, issuer: 'my-issuer', sessionExpirationSeconds: 3600 },
+      staticKeyStore as unknown as StaticKeyStore,
+    );
+    const token = await issuer.issueIdToken({
+      clientId: 'my-client',
+      userEntityRef: entityRef,
+    });
+    const keys = createLocalJWKSet(await issuer.listPublicKeys());
+    const { payload, protectedHeader } = await jwtVerify(token, keys, {
+      issuer: 'my-issuer',
+      audience: 'my-client',
+      algorithms: ['ES256'],
+    });
+    expect(protectedHeader.kid).toBe('1');
+    expect(payload).toEqual({
+      sub: entityRef,
+      aud: 'my-client',
+      iss: 'my-issuer',
+      exp: expect.any(Number),
+      iat: expect.any(Number),
+    });
+  });
+
   it('should issue valid tokens with omitted claims', async () => {
     const keyDurationSeconds = 86400;
     const issuer = new StaticTokenIssuer(

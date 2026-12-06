@@ -117,6 +117,7 @@ describe('OidcRouter', () => {
     });
 
     const mockTokenIssuer = {
+      issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
       issueToken: jest.fn(),
       listPublicKeys: jest.fn(),
     } as unknown as jest.Mocked<TokenIssuer>;
@@ -190,6 +191,7 @@ describe('OidcRouter', () => {
     });
 
     const mockTokenIssuer = {
+      issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
       issueToken: jest.fn(),
       listPublicKeys: jest.fn(),
     } as unknown as jest.Mocked<TokenIssuer>;
@@ -1010,7 +1012,7 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
@@ -1147,7 +1149,7 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token-pkce',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token-pkce',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
@@ -1284,7 +1286,7 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token-s256',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token-s256',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
@@ -1385,7 +1387,7 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token',
+          id_token: 'mock-id-token',
           scope: 'openid offline_access',
           refresh_token: expect.any(String),
         });
@@ -1860,6 +1862,7 @@ describe('OidcRouter', () => {
         });
 
         const mockTokenIssuer = {
+          issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
           issueToken: jest.fn(),
           listPublicKeys: jest.fn(),
         } as unknown as jest.Mocked<TokenIssuer>;
@@ -1957,6 +1960,7 @@ describe('OidcRouter', () => {
         });
 
         const mockTokenIssuer = {
+          issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
           issueToken: jest.fn(),
           listPublicKeys: jest.fn(),
         } as unknown as jest.Mocked<TokenIssuer>;

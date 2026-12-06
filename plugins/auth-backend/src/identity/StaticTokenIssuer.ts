@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { AnyJWK, TokenIssuer } from './types';
+import { AnyJWK, IdTokenParams, TokenIssuer } from './types';
 import { JWK } from 'jose';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { StaticKeyStore } from './StaticKeyStore';
@@ -22,6 +22,7 @@ import {
   BackstageSignInResult,
   TokenParams,
 } from '@backstage/plugin-auth-node';
+import { issueIdToken } from './issueIdToken';
 import { issueUserToken } from './issueUserToken';
 
 export type Config = {
@@ -82,6 +83,15 @@ export class StaticTokenIssuer implements TokenIssuer {
       params,
       includeIssuerInProof: this.includeIssuerInProof,
     });
+  }
+
+  async issueIdToken(params: IdTokenParams): Promise<string> {
+    return issueIdToken(
+      params,
+      await this.getSigningKey(),
+      this.issuer,
+      this.sessionExpirationSeconds,
+    );
   }
 
   private async getSigningKey(): Promise<JWK> {
