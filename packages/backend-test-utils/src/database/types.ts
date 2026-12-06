@@ -133,8 +133,12 @@ export const TEST_POOL_CONFIG = {
     acquireTimeoutMillis: 30_000,
     createTimeoutMillis: 30_000,
     destroyTimeoutMillis: 5_000,
-    idleTimeoutMillis: 5_000,
-    reapIntervalMillis: 1_000,
+    // Close idle connections quickly. Test databases are usually created per
+    // test and only destroyed at the end of the file, so idle connections
+    // would otherwise pile up and can exceed the server's connection limit.
+    // The pools stay usable and open new connections when needed.
+    idleTimeoutMillis: 250,
+    reapIntervalMillis: 100,
   },
 };
 

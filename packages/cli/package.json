@@ -59,7 +59,7 @@
     "@typescript-eslint/parser": "^8.16.0",
     "chalk": "^4.0.0",
     "cross-fetch": "^4.0.0",
-    "eslint": "^8.6.0",
+    "eslint": "^8.57.1",
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-import": "^2.31.0",
     "eslint-plugin-jest": "^28.9.0",
