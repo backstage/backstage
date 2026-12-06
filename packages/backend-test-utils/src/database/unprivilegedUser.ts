@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
 /** An existing system user that embedded Postgres can run as. */
 export type UnprivilegedUser = {
@@ -25,34 +25,35 @@ export type UnprivilegedUser = {
 
 const candidateNames = ['postgres', 'nobody'];
 
+function lookupId(flag: '-u' | '-g', name: string): number | undefined {
+  try {
+    const output = execFileSync('id', [flag, name], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    const id = Number(output);
+    return output && Number.isInteger(id) ? id : undefined;
+  } catch {
+    // The user doesn't exist, or the id command isn't available
+    return undefined;
+  }
+}
+
 /**
  * Finds an existing unprivileged system user to run embedded Postgres as when
  * the tests run as root. Postgres refuses to run as root, and initdb also
- * requires the user to have an entry in the passwd database, so an arbitrary
- * uid can't be used.
+ * requires the user to be known to the system, so an arbitrary uid can't be
+ * used. The lookup goes through the id command rather than reading
+ * /etc/passwd, so that users from other sources such as LDAP are found too,
+ * the same way that initdb itself looks them up.
  */
-export function findUnprivilegedUser(
-  passwdPath = '/etc/passwd',
-): UnprivilegedUser | undefined {
-  let passwd: string;
-  try {
-    passwd = readFileSync(passwdPath, 'utf8');
-  } catch {
-    return undefined;
-  }
-
-  const users = new Map<string, UnprivilegedUser>();
-  for (const line of passwd.split('\n')) {
-    const [name, , uid, gid] = line.split(':');
-    const user = { name, uid: Number(uid), gid: Number(gid) };
-    if (
-      candidateNames.includes(name) &&
-      Number.isInteger(user.uid) &&
-      Number.isInteger(user.gid) &&
-      user.uid !== 0
-    ) {
-      users.set(name, user);
+export function findUnprivilegedUser(): UnprivilegedUser | undefined {
+  for (const name of candidateNames) {
+    const uid = lookupId('-u', name);
+    const gid = lookupId('-g', name);
+    if (uid !== undefined && gid !== undefined && uid !== 0) {
+      return { name, uid, gid };
     }
   }
-  return candidateNames.map(name => users.get(name)).find(Boolean);
+  return undefined;
 }

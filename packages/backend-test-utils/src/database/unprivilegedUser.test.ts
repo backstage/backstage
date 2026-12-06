@@ -14,37 +14,58 @@
  * limitations under the License.
  */
 
-import { createMockDirectory } from '../filesystem';
+import { execFileSync } from 'node:child_process';
 import { findUnprivilegedUser } from './unprivilegedUser';
 
+jest.mock('node:child_process', () => ({
+  ...jest.requireActual('node:child_process'),
+  execFileSync: jest.fn(),
+}));
+
+function mockUsers(users: Record<string, { uid: string; gid: string }>) {
+  jest.mocked(execFileSync).mockImplementation(((
+    _command: string,
+    [flag, name]: string[],
+  ) => {
+    const user = users[name];
+    if (!user) {
+      throw new Error(`id: '${name}': no such user`);
+    }
+    return `${flag === '-u' ? user.uid : user.gid}\n`;
+  }) as typeof execFileSync);
+}
+
 describe('findUnprivilegedUser', () => {
-  const dir = createMockDirectory();
-
   it('prefers postgres, falls back to nobody, and never returns root', () => {
-    dir.setContent({
-      both:
-        'root:x:0:0:root:/root:/bin/sh\n' +
-        'nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\n' +
-        'postgres:x:999:999::/var/lib/postgresql:/bin/sh\n',
-      nobody:
-        'root:x:0:0:root:/root:/bin/sh\n' +
-        'nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\n',
-      rootAlias: 'postgres:x:0:0::/root:/bin/sh\n',
-      none: 'root:x:0:0:root:/root:/bin/sh\n',
+    mockUsers({
+      postgres: { uid: '999', gid: '998' },
+      nobody: { uid: '65534', gid: '65534' },
     });
-
-    expect(findUnprivilegedUser(dir.resolve('both'))).toEqual({
+    expect(findUnprivilegedUser()).toEqual({
       name: 'postgres',
       uid: 999,
-      gid: 999,
+      gid: 998,
     });
-    expect(findUnprivilegedUser(dir.resolve('nobody'))).toEqual({
+    expect(execFileSync).toHaveBeenCalledWith(
+      'id',
+      ['-u', 'postgres'],
+      expect.anything(),
+    );
+
+    mockUsers({ nobody: { uid: '65534', gid: '65534' } });
+    expect(findUnprivilegedUser()).toEqual({
       name: 'nobody',
       uid: 65534,
       gid: 65534,
     });
-    expect(findUnprivilegedUser(dir.resolve('rootAlias'))).toBeUndefined();
-    expect(findUnprivilegedUser(dir.resolve('none'))).toBeUndefined();
-    expect(findUnprivilegedUser(dir.resolve('missing'))).toBeUndefined();
+
+    mockUsers({ postgres: { uid: '0', gid: '0' } });
+    expect(findUnprivilegedUser()).toBeUndefined();
+
+    mockUsers({ nobody: { uid: 'garbage', gid: '' } });
+    expect(findUnprivilegedUser()).toBeUndefined();
+
+    mockUsers({});
+    expect(findUnprivilegedUser()).toBeUndefined();
   });
 });
