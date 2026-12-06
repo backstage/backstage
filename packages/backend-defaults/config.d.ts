@@ -289,6 +289,15 @@ export interface Config {
        */
       dangerouslyDisableDefaultAuthPolicy?: boolean;
 
+      /**
+       * The maximum number of JWKS endpoints that each plugin caches keys for
+       * when verifying tokens from a given source. Defaults to 100.
+       *
+       * Increase this if discovery resolves many different base URLs for the
+       * same plugin, to avoid repeatedly fetching keys for evicted endpoints.
+       */
+      jwksCacheLimit?: number;
+
       /** Controls how to store keys for plugin-to-plugin auth */
       pluginKeyStore?:
         | { type: 'database' }
