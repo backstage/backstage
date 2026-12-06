@@ -50,8 +50,7 @@
   "dependencies": {
     "@backstage/errors": "workspace:^",
     "@backstage/types": "workspace:^",
-    "ajv": "^8.10.0",
-    "ajv-errors": "^3.0.0",
+    "@cfworker/json-schema": "^4.1.1",
     "lodash": "^4.17.21",
     "zod": "^4.0.0"
   },
