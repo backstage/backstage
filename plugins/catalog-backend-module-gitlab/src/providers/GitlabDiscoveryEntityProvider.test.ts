@@ -26,6 +26,7 @@ import {
 import { ConfigReader } from '@backstage/config';
 import { EntityProviderConnection } from '@backstage/plugin-catalog-node';
 import { DefaultEventsService } from '@backstage/plugin-events-node';
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { handlers } from '../__testUtils__/handlers';
 import * as mock from '../__testUtils__/mocks';
@@ -628,6 +629,87 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
       ],
     });
     expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(0);
+  });
+
+  it('should match entityFilename containing a directory in push events', async () => {
+    const config = new ConfigReader({
+      ...mock.config_single_integration,
+      catalog: {
+        providers: {
+          gitlab: {
+            'test-id': {
+              ...(mock.config_single_integration as any).catalog.providers
+                .gitlab['test-id'],
+              entityFilename: '.backstage/catalog-info.yaml',
+            },
+          },
+        },
+      },
+    });
+    server.use(
+      http.head(
+        'https://example.com/api/v4/projects/1/repository/files/.backstage%2Fcatalog-info.yaml',
+        () => new HttpResponse(null, { status: 200 }),
+      ),
+    );
+    const schedule = new PersistingTaskRunner();
+    const events = DefaultEventsService.create({ logger });
+    const entityProviderConnection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(config, {
+      logger,
+      schedule,
+      events,
+    })[0];
+
+    await provider.connect(entityProviderConnection);
+
+    const basePayload = mock.push_add_event.eventPayload as Record<
+      string,
+      unknown
+    >;
+    const commit = (basePayload.commits as any[])[0];
+    const url = 'https://example.com/group1/test-repo1';
+
+    await events.publish({
+      topic: 'gitlab.push',
+      metadata: { 'x-gitlab-event': 'Push Hook' },
+      eventPayload: {
+        ...basePayload,
+        commits: [
+          {
+            ...commit,
+            added: [
+              '.backstage/catalog-info.yaml',
+              'catalog-info.yaml',
+              'services/a/.backstage/catalog-info.yaml',
+            ],
+            modified: [
+              '.backstage/catalog-info.yaml',
+              'services/a/.backstage/catalog-info.yaml',
+            ],
+            removed: [],
+          },
+        ],
+      },
+    });
+
+    expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(1);
+    const mutation = (entityProviderConnection.applyMutation as jest.Mock).mock
+      .calls[0][0];
+    expect(mutation.removed).toEqual([]);
+    expect(mutation.added).toHaveLength(1);
+    expect(mutation.added[0].entity.spec.target).toBe(
+      `${url}/-/blob/main/.backstage/catalog-info.yaml`,
+    );
+    expect(entityProviderConnection.refresh).toHaveBeenCalledWith({
+      keys: [
+        `url:${url}/-/tree/main/.backstage/catalog-info.yaml`,
+        `url:${url}/-/blob/main/.backstage/catalog-info.yaml`,
+      ],
+    });
   });
 
   it('should ignore push events from non-configured branches', async () => {
