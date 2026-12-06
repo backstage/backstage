@@ -154,6 +154,34 @@ describe('local publisher', () => {
         ]),
       );
 
+      // Symlinks are never followed, so removing a stale link leaves the
+      // files it pointed to in place
+      mockDir.setContent({ 'index.html': 'v2', real: { 'x.html': 'x' } });
+      fs.symlinkSync('real', path.join(mockDir.path, 'alias'));
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      mockDir.setContent({ 'index.html': 'v2', real: { 'x.html': 'x' } });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      expect(
+        mockPublishDir.content({
+          path: 'default/testkind/test-component-name',
+        }),
+      ).toEqual({ 'index.html': 'v2', real: { 'x.html': 'x' } });
+
+      // A path can change type and case at once, or become an empty directory
+      mockDir.setContent({ 'index.html': 'v2', Foo: 'file', baz: 'file' });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      mockDir.setContent({
+        'index.html': 'v2',
+        foo: { 'index.html': 'dir' },
+        baz: {},
+      });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      expect(
+        mockPublishDir.content({
+          path: 'default/testkind/test-component-name',
+        }),
+      ).toEqual({ 'index.html': 'v2', foo: { 'index.html': 'dir' }, baz: {} });
+
       // Overlapping publishes run one after the other, so whichever finishes
       // last is stored in full and neither deletes files the other copied.
       const otherDir = createMockDirectory();

@@ -66,10 +66,39 @@ async function validateNoExternalSymlinks(
   }
 }
 
-async function isSameFile(a: string, b: string): Promise<boolean> {
+/**
+ * Lists the entries below a directory by relative path, without following
+ * symlinks: a symlink is listed as a single entry and its target is never
+ * read. Directories are included, so that empty ones are listed too.
+ */
+async function listEntries(
+  root: string,
+): Promise<Map<string, 'file' | 'directory'>> {
+  const entries = new Map<string, 'file' | 'directory'>();
+  const visit = async (dir: string) => {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      const relPath = path.relative(root, fullPath);
+      if (entry.isDirectory()) {
+        entries.set(relPath, 'directory');
+        await visit(fullPath);
+      } else {
+        entries.set(relPath, 'file');
+      }
+    }
+  };
+  await visit(root);
+  return entries;
+}
+
+function filesOf(entries: Map<string, 'file' | 'directory'>): string[] {
+  return [...entries].filter(([, type]) => type === 'file').map(([p]) => p);
+}
+
+async function isSameEntry(a: string, b: string): Promise<boolean> {
   const [statA, statB] = await Promise.all([
-    fs.stat(a).catch(() => undefined),
-    fs.stat(b).catch(() => undefined),
+    fs.lstat(a).catch(() => undefined),
+    fs.lstat(b).catch(() => undefined),
   ]);
   return Boolean(
     statA && statB && statA.ino === statB.ino && statA.dev === statB.dev,
@@ -77,14 +106,47 @@ async function isSameFile(a: string, b: string): Promise<boolean> {
 }
 
 /**
- * Removes the directories that contained the given removed files, from the
- * deepest up to, but not including, the root, as long as they are empty.
+ * Returns the path under which an existing entry is stored. On
+ * case-insensitive file systems this can differ by case from the path used
+ * to look it up.
  */
-async function removeEmptyParentDirs(
+async function resolveStoredPath(root: string, relPath: string) {
+  let resolved = root;
+  for (const segment of relPath.split(path.sep)) {
+    const lookup = path.join(resolved, segment);
+    const names = await fs.readdir(resolved).catch(() => [] as string[]);
+    if (names.includes(segment)) {
+      resolved = lookup;
+      continue;
+    }
+    const lower = segment.toLocaleLowerCase('en-US');
+    let match = lookup;
+    for (const name of names) {
+      const candidate = path.join(resolved, name);
+      if (
+        name.toLocaleLowerCase('en-US') === lower &&
+        (await isSameEntry(candidate, lookup))
+      ) {
+        match = candidate;
+        break;
+      }
+    }
+    resolved = match;
+  }
+  return resolved;
+}
+
+/**
+ * Removes the given stale directories and the directories that contained the
+ * given removed files, from the deepest up to, but not including, the root,
+ * as long as they are empty.
+ */
+async function removeEmptyDirs(
   removedFiles: string[],
+  staleDirs: string[],
   root: string,
 ): Promise<void> {
-  const dirs = new Set<string>();
+  const dirs = new Set<string>(staleDirs);
   for (const file of removedFiles) {
     for (let dir = path.dirname(file); dir !== root; dir = path.dirname(dir)) {
       if (!dir.startsWith(`${root}${path.sep}`)) {
@@ -102,17 +164,18 @@ async function removeEmptyParentDirs(
 
 /**
  * Removes existing paths in the publish directory that would block copying
- * the new files because their type changed: a file where the new site has a
- * directory, or a directory where it has a file. Returns the removed
- * paths.
+ * the new site because their type changed: a file where the new site has a
+ * directory, or a directory where it has a file. Existing symlinks are
+ * removed too, so that copying never writes through them. Returns the
+ * removed paths, as they were stored.
  */
 async function removeTypeConflicts(
-  newFiles: Iterable<string>,
+  newEntries: Map<string, 'file' | 'directory'>,
   publishDir: string,
 ): Promise<string[]> {
   const removed: string[] = [];
   const checked = new Set<string>();
-  for (const relPath of newFiles) {
+  for (const [relPath, type] of newEntries) {
     const segments = relPath.split(path.sep);
     for (let i = 1; i <= segments.length; i++) {
       const prefix = segments.slice(0, i).join(path.sep);
@@ -125,10 +188,10 @@ async function removeTypeConflicts(
       if (!stat) {
         break;
       }
-      const isLast = i === segments.length;
-      if (isLast ? stat.isDirectory() : !stat.isDirectory()) {
+      const wantsDirectory = i < segments.length || type === 'directory';
+      if (stat.isSymbolicLink() || stat.isDirectory() !== wantsDirectory) {
+        removed.push(await resolveStoredPath(publishDir, prefix));
         await fs.remove(target);
-        removed.push(target);
         break;
       }
     }
@@ -255,13 +318,11 @@ export class LocalPublish implements PublisherBase {
       // only by case share it on case-insensitive file systems.
       const lockKey = fs.realpathSync.native(publishDir);
       await this.runExclusive(lockKey, async () => {
-        const existingFiles = await getFileTreeRecursively(publishDir);
-        const newFiles = new Set(
-          (await getFileTreeRecursively(directory)).map(f =>
-            path.relative(directory, f),
-          ),
-        );
-        const conflicts = await removeTypeConflicts(newFiles, publishDir);
+        const existingEntries = await listEntries(publishDir);
+        const existingFiles = filesOf(existingEntries);
+        const newEntries = await listEntries(directory);
+        const newFiles = new Set(filesOf(newEntries));
+        const conflicts = await removeTypeConflicts(newEntries, publishDir);
         await fs.copy(directory, publishDir);
         // Remove files left over from a previous build, the same way the
         // remote storage publishers do, so that removed pages and
@@ -269,8 +330,8 @@ export class LocalPublish implements PublisherBase {
         const newFilesByLowerCase = new Map(
           [...newFiles].map(f => [f.toLocaleLowerCase('en-US'), f]),
         );
-        for (const file of existingFiles) {
-          const relPath = path.relative(publishDir, file);
+        for (const relPath of existingFiles) {
+          const file = path.join(publishDir, relPath);
           if (newFiles.has(relPath)) {
             continue;
           }
@@ -282,7 +343,7 @@ export class LocalPublish implements PublisherBase {
           );
           if (
             newMatch &&
-            (await isSameFile(file, path.join(publishDir, newMatch)))
+            (await isSameEntry(file, path.join(publishDir, newMatch)))
           ) {
             continue;
           }
@@ -292,13 +353,24 @@ export class LocalPublish implements PublisherBase {
         // since a new file or directory may now exist at the same path.
         const isConflict = (file: string) =>
           conflicts.some(c => file === c || file.startsWith(`${c}${path.sep}`));
-        await Promise.all(
+        // Wait for every removal to settle before failing, so that none
+        // is still running once the lock is released.
+        const removals = await Promise.allSettled(
           staleFiles.filter(f => !isConflict(f)).map(f => fs.remove(f)),
         );
-        await removeEmptyParentDirs(staleFiles, publishDir);
+        const failed = removals.find(r => r.status === 'rejected');
+        if (failed) {
+          throw (failed as PromiseRejectedResult).reason;
+        }
+        const staleDirs = [...existingEntries]
+          .filter(([p, type]) => type === 'directory' && !newEntries.has(p))
+          .map(([p]) => path.join(publishDir, p));
+        await removeEmptyDirs(staleFiles, staleDirs, publishDir);
         // List the published files before releasing the lock, so that a
         // queued publish to the same directory can't change the result.
-        publishedFiles = await getFileTreeRecursively(publishDir);
+        publishedFiles = filesOf(await listEntries(publishDir)).map(f =>
+          path.join(publishDir, f),
+        );
       });
       this.logger.info(`Published site stored at ${publishDir}`);
     } catch (error) {
