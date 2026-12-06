@@ -201,11 +201,15 @@ function checkCycle(value: object, ancestors: Set<object>) {
   }
 }
 
-function containsUndefined(
+function isNonFiniteNumber(value: unknown) {
+  return typeof value === 'number' && !Number.isFinite(value);
+}
+
+function needsNormalizing(
   value: unknown,
   ancestors: Set<object> = new Set(),
 ): boolean {
-  if (value === undefined) {
+  if (value === undefined || isNonFiniteNumber(value)) {
     return true;
   }
   if (typeof value === 'object' && value !== null) {
@@ -213,7 +217,7 @@ function containsUndefined(
     ancestors.add(value);
     try {
       for (const item of Object.values(value)) {
-        if (containsUndefined(item, ancestors)) {
+        if (needsNormalizing(item, ancestors)) {
           return true;
         }
       }
@@ -228,13 +232,18 @@ function containsUndefined(
 // represented in JSON. Treat them the way ajv does: object properties that
 // are `undefined` are considered absent, while `undefined` array items are
 // invalid regardless of the schema. The paths of the latter are collected in
-// `invalidPaths`.
+// `invalidPaths`. Numbers that aren't finite are validated as `null`, which
+// is what they serialize to, so that `type: 'number'` rejects them like ajv
+// does, and accepted entities stay valid once stored.
 function normalizeUndefined(
   value: unknown,
   path: string,
   invalidPaths: string[],
   ancestors: Set<object> = new Set(),
 ): unknown {
+  if (isNonFiniteNumber(value)) {
+    return null;
+  }
   if (typeof value !== 'object' || value === null) {
     return value;
   }
@@ -561,7 +570,7 @@ export const cfworkerSchemaEngine: SchemaEngine = {
       const invalidPaths = new Array<string>();
       let result;
       try {
-        const input = containsUndefined(data)
+        const input = needsNormalizing(data)
           ? normalizeUndefined(data, '', invalidPaths)
           : data;
         result = validator.validate(input);
