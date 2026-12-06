@@ -186,6 +186,20 @@ describe('compileSchema', () => {
       ]),
     );
 
+    // numbers that aren't finite are validated as the null they serialize to
+    const numbers = compileSchema(
+      {
+        type: 'object',
+        properties: { n: { type: 'number' }, i: { type: 'integer' }, any: {} },
+      },
+      { disableCache: true },
+    );
+    expect(numbers({ n: NaN, i: Infinity, any: -Infinity })).toEqual([
+      expect.objectContaining({ instancePath: '/n', keyword: 'type' }),
+      expect.objectContaining({ instancePath: '/i', keyword: 'type' }),
+    ]);
+    expect(numbers({ n: 1.5, i: 2, any: NaN })).toBe(undefined);
+
     // circular references are reported rather than overflowing the stack
     const circular: Record<string, unknown> = { b: 'x' };
     circular.self = circular;
