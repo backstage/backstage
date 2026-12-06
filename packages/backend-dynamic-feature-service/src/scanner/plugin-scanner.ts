@@ -41,6 +41,7 @@ export class PluginScanner {
   private _rootDirectory?: string;
   private configUnsubscribe?: () => void;
   private rootDirectoryWatcher?: chokidar.FSWatcher;
+  private callSubscribers?: ReturnType<typeof debounce>;
   private subscribers: (() => void)[] = [];
   private readonly config: Config;
   private readonly logger: LoggerService;
@@ -241,6 +242,7 @@ export class PluginScanner {
         const callSubscribers = debounce(() => {
           this.subscribers.forEach(s => s());
         }, 500);
+        this.callSubscribers = callSubscribers;
         let ready = false;
         this.rootDirectoryWatcher = chokidar
           .watch(this._rootDirectory, {
@@ -319,8 +321,11 @@ export class PluginScanner {
   }
 
   async untrackChanges() {
+    // Drop a pending notification, so that subscribers aren't called after
+    // tracking stopped, for example when the root directory is being removed
+    this.callSubscribers?.cancel();
     if (this.rootDirectoryWatcher) {
-      this.rootDirectoryWatcher.close();
+      await this.rootDirectoryWatcher.close();
     }
     if (this.configUnsubscribe) {
       this.configUnsubscribe();
