@@ -133,7 +133,7 @@ describe('embeddedPostgresProcess', () => {
           child.disconnect();
         }
         const result = await exit;
-        expect(result).toEqual([0, null]);
+        expect({ result, stderr }).toEqual({ result: [0, null], stderr: '' });
         expect(mockDir.content({ shouldReadAsText: true })).toEqual(
           otherDatabases,
         );

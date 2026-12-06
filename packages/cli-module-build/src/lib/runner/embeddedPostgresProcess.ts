@@ -191,7 +191,7 @@ export function embeddedPostgresProcess(
         {
           detached: true,
           windowsHide: true,
-          stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+          stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
         },
       );
       exited = once(worker, 'close');
@@ -217,7 +217,9 @@ export function embeddedPostgresProcess(
       await Promise.race([
         stopped,
         exited.then(() => {
-          throw new Error('Embedded Postgres worker exited unexpectedly');
+          throw new Error(
+            `Embedded Postgres worker exited unexpectedly (code ${worker?.exitCode}, signal ${worker?.signalCode})`,
+          );
         }),
       ]);
     } finally {
@@ -249,15 +251,14 @@ export function embeddedPostgresProcess(
   }
 
   main()
-    .catch(error => {
+    .catch(async error => {
       process.exitCode = 1;
       if (process.connected) {
-        process.send?.(
-          { error: String(error) },
-          undefined,
-          undefined,
-          () => {},
-        );
+        await new Promise<void>(resolve => {
+          process.send?.({ error: String(error) }, undefined, undefined, () =>
+            resolve(),
+          );
+        });
       } else {
         console.error(error);
       }
