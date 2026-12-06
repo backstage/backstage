@@ -223,8 +223,46 @@ const { server } = await startTestBackend({
 });
 ```
 
-When running locally, the tests only run against SQLite for the sake of speed.
-When the `CI` environment variable is set, all given database engines are used.
+To run PostgreSQL tests without Docker, add `embedded-postgres` as a development
+dependency in the plugin package or at the workspace root. Run tests as a non-root
+user.
+
+For each PostgreSQL ID, such as `POSTGRES_18`, `TestDatabases` first uses its
+configured connection string. Otherwise it looks for an installed embedded
+package with the same PostgreSQL major version. If no match is available, the
+tests use Docker when enabled or skip that ID when Docker is disabled.
+If a matching package is selected but fails to load or start, the test fails.
+For a missing native binary, check that the package supports your platform and
+its optional dependencies are installed. Tests running as root skip the embedded option.
+
+Packages are resolved from the test file. Install `embedded-postgres` at the
+workspace root to manage the version centrally, or in a plugin to override it.
+
+To test multiple PostgreSQL versions side by side, install the additional
+versions under npm aliases named `embedded-postgres-<major>`. For example:
+
+```json
+{
+  "devDependencies": {
+    "embedded-postgres": "18.3.0-beta.17",
+    "embedded-postgres-16": "npm:embedded-postgres@16.13.0-beta.17"
+  }
+}
+```
+
+Select the versions in a test file or set a default for the package in its Jest
+setup file:
+
+```ts
+TestDatabases.setDefaults({
+  ids: ['POSTGRES_18', 'POSTGRES_16'],
+});
+```
+
+An explicit `ids` list in `create` overrides `setDefaults`. Without configured
+IDs, tests run against all available databases, including SQLite. Docker is
+enabled by default in CI. For a given PostgreSQL major, a matching
+`embedded-postgres-<major>` alias takes precedence over `embedded-postgres`.
 
 If you do not want or are unable to use docker based database engines, e.g. if
 your CI environment is able to supply databases natively, the `TestDatabases`

@@ -2008,8 +2008,11 @@ __metadata:
     "@types/supertest": "npm:^2.0.8"
     better-sqlite3: "npm:^12.0.0"
     cookie: "npm:^0.7.0"
+    embedded-postgres: "npm:18.3.0-beta.17"
+    embedded-postgres-16: "npm:embedded-postgres@16.13.0-beta.17"
     express: "npm:^4.22.0"
     fs-extra: "npm:^11.0.0"
+    get-port: "npm:^5.1.1"
     keyv: "npm:^5.2.1"
     knex: "npm:^3.0.0"
     lodash: "npm:^4.17.21"
@@ -8220,10 +8223,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@embedded-postgres/darwin-arm64@npm:^16.13.0-beta.17":
+  version: 16.13.0-beta.17
+  resolution: "@embedded-postgres/darwin-arm64@npm:16.13.0-beta.17"
+  conditions: os=darwin & cpu=arm64
+  languageName: node
+  linkType: hard
+
 "@embedded-postgres/darwin-arm64@npm:^18.3.0-beta.17":
   version: 18.3.0-beta.17
   resolution: "@embedded-postgres/darwin-arm64@npm:18.3.0-beta.17"
   conditions: os=darwin & cpu=arm64
+  languageName: node
+  linkType: hard
+
+"@embedded-postgres/darwin-x64@npm:^16.13.0-beta.17":
+  version: 16.13.0-beta.17
+  resolution: "@embedded-postgres/darwin-x64@npm:16.13.0-beta.17"
+  conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
@@ -8234,10 +8251,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@embedded-postgres/linux-arm64@npm:^16.13.0-beta.17":
+  version: 16.13.0-beta.17
+  resolution: "@embedded-postgres/linux-arm64@npm:16.13.0-beta.17"
+  conditions: os=linux & cpu=arm64
+  languageName: node
+  linkType: hard
+
 "@embedded-postgres/linux-arm64@npm:^18.3.0-beta.17":
   version: 18.3.0-beta.17
   resolution: "@embedded-postgres/linux-arm64@npm:18.3.0-beta.17"
   conditions: os=linux & cpu=arm64
+  languageName: node
+  linkType: hard
+
+"@embedded-postgres/linux-arm@npm:^16.13.0-beta.17":
+  version: 16.13.0-beta.17
+  resolution: "@embedded-postgres/linux-arm@npm:16.13.0-beta.17"
+  conditions: os=linux & cpu=arm
   languageName: node
   linkType: hard
 
@@ -8248,10 +8279,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@embedded-postgres/linux-ia32@npm:^16.13.0-beta.17":
+  version: 16.13.0-beta.17
+  resolution: "@embedded-postgres/linux-ia32@npm:16.13.0-beta.17"
+  conditions: os=linux & cpu=ia32
+  languageName: node
+  linkType: hard
+
 "@embedded-postgres/linux-ia32@npm:^18.3.0-beta.17":
   version: 18.3.0-beta.17
   resolution: "@embedded-postgres/linux-ia32@npm:18.3.0-beta.17"
   conditions: os=linux & cpu=ia32
+  languageName: node
+  linkType: hard
+
+"@embedded-postgres/linux-ppc64@npm:^16.13.0-beta.17":
+  version: 16.13.0-beta.17
+  resolution: "@embedded-postgres/linux-ppc64@npm:16.13.0-beta.17"
+  conditions: os=linux & cpu=ppc64
   languageName: node
   linkType: hard
 
@@ -8262,10 +8307,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@embedded-postgres/linux-x64@npm:^16.13.0-beta.17":
+  version: 16.13.0-beta.17
+  resolution: "@embedded-postgres/linux-x64@npm:16.13.0-beta.17"
+  conditions: os=linux & cpu=x64
+  languageName: node
+  linkType: hard
+
 "@embedded-postgres/linux-x64@npm:^18.3.0-beta.17":
   version: 18.3.0-beta.17
   resolution: "@embedded-postgres/linux-x64@npm:18.3.0-beta.17"
   conditions: os=linux & cpu=x64
+  languageName: node
+  linkType: hard
+
+"@embedded-postgres/windows-x64@npm:^16.13.0-beta.17":
+  version: 16.13.0-beta.17
+  resolution: "@embedded-postgres/windows-x64@npm:16.13.0-beta.17"
+  conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
 
@@ -26481,6 +26540,41 @@ __metadata:
   languageName: node
   linkType: hard
 
+"embedded-postgres-16@npm:embedded-postgres@16.13.0-beta.17":
+  version: 16.13.0-beta.17
+  resolution: "embedded-postgres@npm:16.13.0-beta.17"
+  dependencies:
+    "@embedded-postgres/darwin-arm64": "npm:^16.13.0-beta.17"
+    "@embedded-postgres/darwin-x64": "npm:^16.13.0-beta.17"
+    "@embedded-postgres/linux-arm": "npm:^16.13.0-beta.17"
+    "@embedded-postgres/linux-arm64": "npm:^16.13.0-beta.17"
+    "@embedded-postgres/linux-ia32": "npm:^16.13.0-beta.17"
+    "@embedded-postgres/linux-ppc64": "npm:^16.13.0-beta.17"
+    "@embedded-postgres/linux-x64": "npm:^16.13.0-beta.17"
+    "@embedded-postgres/windows-x64": "npm:^16.13.0-beta.17"
+    async-exit-hook: "npm:^2.0.1"
+    pg: "npm:^8.7.3"
+  dependenciesMeta:
+    "@embedded-postgres/darwin-arm64":
+      optional: true
+    "@embedded-postgres/darwin-x64":
+      optional: true
+    "@embedded-postgres/linux-arm":
+      optional: true
+    "@embedded-postgres/linux-arm64":
+      optional: true
+    "@embedded-postgres/linux-ia32":
+      optional: true
+    "@embedded-postgres/linux-ppc64":
+      optional: true
+    "@embedded-postgres/linux-x64":
+      optional: true
+    "@embedded-postgres/windows-x64":
+      optional: true
+  checksum: 10/8a27ef72c770451073b9d342a9d34cd48f20cac5f9dac5073185c0a0b50f6fd4abf930d7572a1ffcd47d706b0580cb165e9b53e1f25cd85b11de5c39539b6588
+  languageName: node
+  linkType: hard
+
 "embedded-postgres@npm:18.3.0-beta.17":
   version: 18.3.0-beta.17
   resolution: "embedded-postgres@npm:18.3.0-beta.17"
@@ -27343,7 +27437,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint@npm:^8.57.1":
+"eslint@npm:^8.57.1, eslint@npm:^8.6.0":
   version: 8.57.1
   resolution: "eslint@npm:8.57.1"
   dependencies:
@@ -41171,6 +41265,7 @@ __metadata:
     cross-env: "npm:^10.0.0"
     dependency-cruiser: "npm:^18.8.0"
     e2e-test: "workspace:*"
+    embedded-postgres: "npm:18.3.0-beta.17"
     eslint: "npm:^8.57.1"
     eslint-plugin-node-import: "npm:^1.0.5"
     eslint-plugin-notice: "npm:^1.0.0"

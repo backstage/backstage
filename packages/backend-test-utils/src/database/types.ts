@@ -43,6 +43,7 @@ export type TestDatabaseId =
 export type TestDatabaseProperties = {
   name: string;
   driver: string;
+  embeddedPackagePath?: string;
   dockerImageName?: string;
   connectionStringEnvironmentVariableName?: string;
 };
