@@ -23,6 +23,8 @@ import MuiAutocomplete from '@material-ui/lab/Autocomplete';
 import { useEffect, useState } from 'react';
 import { BaseRepoBranchPickerProps } from './types';
 import { useScaffolderTheme } from '@backstage/plugin-scaffolder-react/alpha';
+import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
+import { scaffolderTranslationRef } from '../../../translation';
 import { Autocomplete as BuiAutocomplete } from '../Autocomplete';
 import type { Key } from 'react-aria-components';
 
@@ -44,6 +46,7 @@ export const GitLabRepoBranchPicker = ({
   accessToken?: string;
 }>) => {
   const theme = useScaffolderTheme();
+  const { t } = useTranslationRef(scaffolderTranslationRef);
   const { host, owner, repository, branch } = state;
 
   const [availableBranches, setAvailableBranches] = useState<string[]>([]);
@@ -98,11 +101,11 @@ export const GitLabRepoBranchPicker = ({
 
     return (
       <BuiAutocomplete
-        label="Branch"
+        label={t('fields.repoBranchPicker.title')}
         description={
           loadError
-            ? 'Unable to load repository branches'
-            : 'The branch of the repository'
+            ? t('fields.repoBranchPicker.loadError')
+            : t('fields.repoBranchPicker.description')
         }
         inputValue={branch ?? ''}
         onInputChange={value => onChange({ branch: value })}
@@ -135,7 +138,7 @@ export const GitLabRepoBranchPicker = ({
         renderInput={params => (
           <MuiTextField
             {...params}
-            label="Branch"
+            label={t('fields.repoBranchPicker.title')}
             disabled={isDisabled}
             required={required}
           />
@@ -145,8 +148,8 @@ export const GitLabRepoBranchPicker = ({
       />
       <FormHelperText error={loadError}>
         {loadError
-          ? 'Unable to load repository branches'
-          : 'The branch of the repository'}
+          ? t('fields.repoBranchPicker.loadError')
+          : t('fields.repoBranchPicker.description')}
       </FormHelperText>
     </FormControl>
   );

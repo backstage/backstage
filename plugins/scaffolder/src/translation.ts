@@ -141,6 +141,11 @@ export const scaffolderTranslationRef = createTranslationRef({
         title: 'Owner',
         description: 'The owner of the repository',
       },
+      repoBranchPicker: {
+        title: 'Branch',
+        description: 'The branch of the repository',
+        loadError: 'Unable to load repository branches',
+      },
     },
     listTaskPage: {
       title: 'List template tasks',
