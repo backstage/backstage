@@ -545,17 +545,18 @@ export type TestDatabaseId =
   | 'SQLITE_3';
 
 // @public
+export type TestDatabaseSelector = TestDatabaseId | 'POSTGRES';
+
+// @public
 export class TestDatabases {
   static create(options?: {
-    ids?: Array<TestDatabaseId | 'POSTGRES'>;
+    ids?: TestDatabaseSelector[];
     disableDocker?: boolean;
   }): TestDatabases;
   // (undocumented)
   eachSupportedId(): [TestDatabaseId][];
   init(id: TestDatabaseId): Promise<Knex>;
-  static setDefaults(options: {
-    ids?: Array<TestDatabaseId | 'POSTGRES'>;
-  }): void;
+  static setDefaults(options: { ids?: TestDatabaseSelector[] }): void;
   // (undocumented)
   supports(id: TestDatabaseId): boolean;
 }
