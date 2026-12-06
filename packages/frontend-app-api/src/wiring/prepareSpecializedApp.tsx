@@ -311,11 +311,16 @@ export function prepareSpecializedApp(
 
   const appBasePath = getBasePath(config);
   const routeRefsById = collectRouteIds(features, collector);
+  // Apps without routing may intentionally contain only a subset of the
+  // plugins that the full app configuration applies to.
+  const ignoreMissingRouteBindings =
+    tree.nodes.get('app/routes')?.spec.disabled === true;
   const routeBindings = resolveRouteBindings(
     options?.bindRoutes,
     config,
     routeRefsById,
     collector,
+    { ignoreMissingRouteBindings },
   );
 
   const mergedExtensionFactoryMiddleware = mergeExtensionFactoryMiddleware(
