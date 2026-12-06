@@ -101,6 +101,8 @@ describe('embeddedPostgresProcess', () => {
           detached: true,
         },
       );
+      const messages: unknown[] = [];
+      child.on('message', message => messages.push(message));
       let stderr = '';
       child.stderr!.on('data', data => {
         stderr += data;
@@ -133,7 +135,11 @@ describe('embeddedPostgresProcess', () => {
           child.disconnect();
         }
         const result = await exit;
-        expect({ result, stderr }).toEqual({ result: [0, null], stderr: '' });
+        expect({ result, stderr, messages }).toEqual({
+          result: [0, null],
+          stderr: '',
+          messages: [{ ready: true }],
+        });
         expect(mockDir.content({ shouldReadAsText: true })).toEqual(
           otherDatabases,
         );

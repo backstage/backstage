@@ -95,6 +95,7 @@ export function embeddedPostgresProcess(
         EmbeddedDbConnectionConfig,
       ];
       let pg: import('embedded-postgres').default | undefined;
+      let startupLog = '';
       try {
         const { default: EmbeddedPostgres } = (await import(
           pathToFileURL(entryPath).href
@@ -115,7 +116,9 @@ export function embeddedPostgresProcess(
               () => {},
             );
           },
-          onLog() {},
+          onLog(message) {
+            startupLog = (startupLog + message).slice(-16_384);
+          },
         });
         await pg.initialise();
         if (!stopping) {
@@ -126,8 +129,11 @@ export function embeddedPostgresProcess(
       } catch (error) {
         if (process.connected) {
           await new Promise<void>(resolve => {
-            process.send?.({ error: String(error) }, undefined, undefined, () =>
-              resolve(),
+            process.send?.(
+              { error: `${String(error)}\n${startupLog}`.trim() },
+              undefined,
+              undefined,
+              () => resolve(),
             );
           });
         }
