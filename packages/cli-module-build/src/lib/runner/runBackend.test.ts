@@ -33,6 +33,7 @@ jest.mock('cross-spawn', () =>
     kill: jest.fn(),
     killed: false,
     exitCode: null,
+    signalCode: null,
     pid: 12345,
   })),
 );

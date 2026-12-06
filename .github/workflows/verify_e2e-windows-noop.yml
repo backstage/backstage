@@ -8,6 +8,8 @@ on:
       - 'yarn.lock'
       - '.github/workflows/verify_e2e-windows.yml'
       - 'packages/cli/**'
+      - 'packages/cli-node/**'
+      - 'packages/cli-module-build/**'
       - 'packages/e2e-test/**'
       - 'packages/create-app/**'
 

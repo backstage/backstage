@@ -410,6 +410,11 @@ starting the replacement. Ctrl-C exits the development backend immediately,
 including during startup or an existing shutdown, without waiting for hooks.
 Backends running outside the development CLI retain their normal signal handling.
 
+If a debugger or shutdown hook prevents a graceful restart, type `rs` and press
+Enter to force a restart without waiting for shutdown hooks. Restarts before the
+backend can handle lifecycle requests, such as while waiting at `--inspect-brk`,
+also terminate the backend immediately.
+
 #### Embedded PostgreSQL
 
 When using `backend.database.client: embedded-postgres` for local development,

@@ -9,6 +9,8 @@ on:
       - 'yarn.lock'
       - '.github/workflows/verify_e2e-windows.yml'
       - 'packages/cli/**'
+      - 'packages/cli-node/**'
+      - 'packages/cli-module-build/**'
       - 'packages/e2e-test/**'
       - 'packages/create-app/**'
   push:
@@ -92,6 +94,9 @@ jobs:
         uses: backstage/actions/yarn-install@v0.7.13
         with:
           cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+
+      - name: Test development process lifecycle
+        run: yarn test packages/cli-module-build/src/lib/runner packages/cli-node/src/nodeTransform.test.ts --runInBand
 
       - run: yarn tsc
       - run: yarn backstage-cli repo build

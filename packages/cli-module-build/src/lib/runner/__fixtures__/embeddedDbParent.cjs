@@ -18,6 +18,9 @@ const { runBackend } = require('../runBackend');
 const { startEmbeddedDb } = require('../startEmbeddedDb');
 
 process.on('message', message => {
+  if (message === 'interrupt') {
+    process.emit('SIGINT', 'SIGINT');
+  }
   if (message === 'terminate') {
     process.emit('SIGTERM', 'SIGTERM');
   }
@@ -28,6 +31,10 @@ async function main() {
     const waitForExit = await runBackend({
       entry: require.resolve('./embeddedDbBackend.cjs'),
       configPaths: [process.env.TEST_CONFIG],
+      inspectBrkEnabled: process.env.TEST_INSPECT_BRK
+        ? '127.0.0.1:0'
+        : undefined,
+      inspectEnabled: process.env.TEST_INSPECT ? '127.0.0.1:0' : undefined,
     });
     await waitForExit();
   } else {

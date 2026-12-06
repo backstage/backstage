@@ -18,7 +18,10 @@ import type { EmbeddedDbConnectionConfig } from './startEmbeddedDb';
 
 // This function is serialized into a separate Node process. Keep all runtime
 // dependencies and helpers inside its body.
-export function embeddedPostgresProcess(modulePath: string) {
+export function embeddedPostgresProcess(
+  modulePath: string,
+  jobModulePath: string,
+) {
   const os = require('node:os') as typeof import('node:os');
   const fs = require('node:fs/promises') as typeof import('node:fs/promises');
   const { resolve: resolvePath } =
@@ -28,23 +31,24 @@ export function embeddedPostgresProcess(modulePath: string) {
   const { once } = require('node:events') as typeof import('node:events');
 
   function terminate(pid: number) {
-    if (process.platform === 'win32') {
-      const { execFileSync } =
-        require('node:child_process') as typeof import('node:child_process');
-      execFileSync('taskkill', ['/pid', String(pid), '/f', '/t'], {
-        stdio: 'ignore',
-        windowsHide: true,
-        timeout: 2000,
-      });
-    } else {
-      try {
-        process.kill(-pid, 'SIGKILL');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
-          throw error;
-        }
+    try {
+      process.kill(-pid, 'SIGKILL');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
+        throw error;
       }
     }
+  }
+
+  async function closeJob(job: import('@seydx/win-job').Job) {
+    job.terminate();
+    for (let i = 0; i < 200 && job.pids().length > 0; i++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    if (job.pids().length > 0) {
+      throw new Error('Embedded Postgres job did not terminate');
+    }
+    job.close();
   }
 
   // The library runs in its own group so its exit hooks cannot terminate the
@@ -77,7 +81,13 @@ export function embeddedPostgresProcess(modulePath: string) {
       }
     });
     process.once('disconnect', () => {
-      setTimeout(() => terminateWorker(process.pid), 2000).unref();
+      setTimeout(
+        () =>
+          process.platform === 'win32'
+            ? process.exit(1)
+            : terminateWorker(process.pid),
+        2000,
+      ).unref();
       stop!();
     });
     async function startPostgres() {
@@ -158,11 +168,17 @@ export function embeddedPostgresProcess(modulePath: string) {
     const tmpDir = await fs.mkdtemp(
       resolvePath(os.tmpdir(), 'backstage-embedded-db-'),
     );
+    let job: import('@seydx/win-job').Job | undefined;
     let worker: ReturnType<typeof spawn> | undefined;
     let exited: Promise<unknown> | undefined;
     try {
       if (stopping) {
         return;
+      }
+      if (process.platform === 'win32') {
+        job = new (
+          require(jobModulePath) as typeof import('@seydx/win-job')
+        ).Job();
       }
       worker = spawn(
         process.execPath,
@@ -179,6 +195,15 @@ export function embeddedPostgresProcess(modulePath: string) {
         },
       );
       exited = once(worker, 'close');
+      if (worker.pid) {
+        // Assignment precedes configuration, so the worker cannot start Postgres outside the job.
+        try {
+          job?.assign(worker.pid);
+        } catch (error) {
+          worker.kill('SIGKILL');
+          throw error;
+        }
+      }
       worker.on('message', response => {
         if (response && typeof response === 'object' && 'error' in response) {
           process.exitCode = 1;
@@ -199,7 +224,9 @@ export function embeddedPostgresProcess(modulePath: string) {
       // Give PostgreSQL a short chance to release OS resources. A separate
       // supervisor can still terminate a blocked worker or a hanging stop().
       const timeout = setTimeout(() => {
-        if (worker?.pid) {
+        if (job) {
+          job.terminate();
+        } else if (worker?.pid) {
           terminate(worker.pid);
         }
       }, 2000);
@@ -210,12 +237,10 @@ export function embeddedPostgresProcess(modulePath: string) {
         await exited?.catch(() => {});
       } finally {
         clearTimeout(timeout);
-        // Also collect descendants if the worker exited unexpectedly.
-        if (
-          worker?.pid &&
-          (process.platform !== 'win32' ||
-            (worker.exitCode === null && worker.signalCode === null))
-        ) {
+        // A Job remains valid after its original worker has exited.
+        if (job) {
+          await closeJob(job);
+        } else if (worker?.pid) {
           terminate(worker.pid);
         }
       }

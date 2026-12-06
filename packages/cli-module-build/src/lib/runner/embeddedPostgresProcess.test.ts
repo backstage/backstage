@@ -20,7 +20,7 @@ import { createMockDirectory } from '@backstage/backend-test-utils';
 import { targetPaths } from '@backstage/cli-common';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import { getPortPromise } from 'portfinder';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -88,7 +88,7 @@ describe('embeddedPostgresProcess', () => {
           '--eval',
           `(${source})(${JSON.stringify(
             require.resolve('embedded-postgres'),
-          )})`,
+          )}, ${JSON.stringify(require.resolve('@seydx/win-job'))})`,
         ],
         {
           env: {
@@ -145,10 +145,11 @@ describe('embeddedPostgresProcess', () => {
   describe('forced cleanup', () => {
     it('terminates its blocked worker and descendants without stopping unrelated processes', async () => {
       const source = await compileSource(true);
-      for (const { initializing, killHelper } of [
-        { initializing: false, killHelper: false },
-        { initializing: true, killHelper: false },
-        { initializing: false, killHelper: true },
+      for (const { initializing, killHelper, killWorker } of [
+        { initializing: false, killHelper: false, killWorker: false },
+        { initializing: true, killHelper: false, killWorker: false },
+        { initializing: false, killHelper: true, killWorker: false },
+        { initializing: false, killHelper: false, killWorker: true },
       ]) {
         const unrelated = spawn(
           process.execPath,
@@ -161,7 +162,7 @@ describe('embeddedPostgresProcess', () => {
         const unrelatedExit = once(unrelated, 'exit');
         const fakeModule = resolvePath(mockDir.path, 'fake-postgres.mjs');
         const descendantPath = resolvePath(mockDir.path, 'descendant.pid');
-        const stoppedPath = resolvePath(mockDir.path, 'stop-called');
+        const workerPath = resolvePath(mockDir.path, 'worker.pid');
         writeFileSync(
           fakeModule,
           `
@@ -170,6 +171,9 @@ describe('embeddedPostgresProcess', () => {
           export default class {
             constructor(options) { this.dir = options.databaseDir; }
             async initialise() {
+              await writeFile(${JSON.stringify(
+                workerPath,
+              )}, String(process.pid));
               const child = spawn(process.execPath, ['--eval', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
               await writeFile(${JSON.stringify(
                 descendantPath,
@@ -184,15 +188,18 @@ describe('embeddedPostgresProcess', () => {
                 String(unrelated.pid),
               )});
             }
-            async stop() { await writeFile(${JSON.stringify(
-              stoppedPath,
-            )}, 'called'); await new Promise(() => {}); }
+            stop() { return new Promise(() => {}); }
           }
         `,
         );
         const helper = spawn(
           process.execPath,
-          ['--eval', `(${source})(${JSON.stringify(fakeModule)})`],
+          [
+            '--eval',
+            `(${source})(${JSON.stringify(fakeModule)}, ${JSON.stringify(
+              require.resolve('@seydx/win-job'),
+            )})`,
+          ],
           {
             env: {
               ...process.env,
@@ -200,10 +207,14 @@ describe('embeddedPostgresProcess', () => {
               TMP: mockDir.path,
               TEMP: mockDir.path,
             },
-            stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+            stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
             detached: true,
           },
         );
+        let stderr = '';
+        helper.stderr!.on('data', data => {
+          stderr += data;
+        });
         const helperExit = once(helper, 'exit');
         try {
           const ready = once(helper, 'message');
@@ -218,17 +229,21 @@ describe('embeddedPostgresProcess', () => {
           const databaseDirectories = readdirSync(mockDir.path).filter(name =>
             name.startsWith('backstage-embedded-db-'),
           );
-          if (killHelper) {
+          if (killWorker) {
+            process.kill(Number(readFileSync(workerPath, 'utf8')), 'SIGKILL');
+          } else if (killHelper) {
             helper.kill('SIGKILL');
           } else {
             helper.disconnect();
           }
-          expect(
-            await Promise.race([
-              helperExit,
-              delay(3000).then(() => 'timed out'),
-            ]),
-          ).toEqual(killHelper ? [null, 'SIGKILL'] : [0, null]);
+          const result = await Promise.race([
+            helperExit,
+            delay(3000, 'timed out', { ref: false }),
+          ]);
+          expect({ result, stderr }).toEqual({
+            result: killHelper ? [null, 'SIGKILL'] : [killWorker ? 1 : 0, null],
+            stderr: '',
+          });
           const descendantPid = Number(readFileSync(descendantPath, 'utf8'));
           for (let i = 0; i < 400; i++) {
             try {
@@ -239,7 +254,6 @@ describe('embeddedPostgresProcess', () => {
             await delay(10);
           }
           expect(() => process.kill(descendantPid, 0)).toThrow();
-          expect(existsSync(stoppedPath)).toBe(!initializing);
           expect(
             readdirSync(mockDir.path).filter(name =>
               name.startsWith('backstage-embedded-db-'),

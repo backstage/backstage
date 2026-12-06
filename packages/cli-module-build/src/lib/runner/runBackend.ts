@@ -49,18 +49,38 @@ export type RunBackendOptions = {
   linkedWorkspace?: string;
   /** Config file paths from --config flags */
   configPaths?: string[];
+  /** Cancels this backend when a containing repo start is interrupted. */
+  signal?: AbortSignal;
 };
 
-function requestShutdown(child: ChildProcess) {
-  if (child.connected) {
-    child.send({ type: '@backstage/cli/channel/shutdown' }, error => {
-      if (error && child.exitCode === null && child.signalCode === null) {
-        child.kill();
-      }
-    });
-  } else {
-    child.kill();
+function terminateBackend(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return;
   }
+  if (process.platform === 'win32') {
+    // The loader assigns itself to a kill-on-close Job before running user code.
+    child.kill('SIGKILL');
+  } else if (child.pid) {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
+        throw error;
+      }
+    }
+  }
+}
+
+function requestShutdown(child: ChildProcess, ready: boolean) {
+  if (!ready || !child.connected) {
+    terminateBackend(child);
+    return;
+  }
+  child.send({ type: '@backstage/cli/channel/shutdown' }, error => {
+    if (error) {
+      terminateBackend(child);
+    }
+  });
 }
 
 export async function runBackend(options: RunBackendOptions) {
@@ -78,10 +98,13 @@ export async function runBackend(options: RunBackendOptions) {
   let exiting = false;
   let firstStart = true;
   let child: ChildProcess | undefined;
+  let childReady = false;
   let watcher: FSWatcher | undefined = undefined;
   let shutdownPromise: Promise<void> | undefined;
   let embeddedDb: Awaited<ReturnType<typeof startEmbeddedDb>>;
   let restart: ReturnType<typeof debounce> | undefined = undefined;
+  const stdinListener = (data: Buffer) =>
+    restart?.(data.toString().trim() === 'rs');
   const startup = new AbortController();
   let resolveExitPromise: () => void;
   let rejectExitPromise: (error: unknown) => void;
@@ -103,12 +126,14 @@ export async function runBackend(options: RunBackendOptions) {
 
     if (signal === 'SIGINT') {
       // Do not wait for plugin hooks, including a drain already in progress.
-      child?.kill('SIGKILL');
+      if (child) {
+        terminateBackend(child);
+      }
     } else {
       if (child && child.exitCode === null && child.signalCode === null) {
         await new Promise<void>(resolve => {
           child!.once('close', resolve);
-          requestShutdown(child!);
+          requestShutdown(child!, childReady);
         });
       }
       await embeddedDb?.close();
@@ -119,8 +144,21 @@ export async function runBackend(options: RunBackendOptions) {
   const signalHandler = (signal: NodeJS.Signals) => {
     handleSignal(signal).catch(rejectExitPromise);
   };
-  process.once('SIGINT', signalHandler);
-  process.once('SIGTERM', signalHandler);
+  const interrupt = () => signalHandler('SIGINT');
+  const terminate = () => signalHandler('SIGTERM');
+  process.once('SIGINT', interrupt);
+  process.once('SIGTERM', terminate);
+  options.signal?.addEventListener('abort', interrupt, { once: true });
+  if (options.signal?.aborted) {
+    interrupt();
+  }
+  const removeListeners = () => {
+    process.removeListener('SIGINT', interrupt);
+    process.removeListener('SIGTERM', terminate);
+    options.signal?.removeEventListener('abort', interrupt);
+    process.stdin.removeListener('data', stdinListener);
+  };
+  exitPromise.then(removeListeners, removeListeners);
 
   try {
     embeddedDb = await Promise.race([
@@ -147,7 +185,7 @@ export async function runBackend(options: RunBackendOptions) {
 
   const watchedPaths = new Set<string>();
 
-  restart = debounce(async () => {
+  restart = debounce(async (force = false) => {
     if (exiting) {
       return;
     }
@@ -160,13 +198,20 @@ export async function runBackend(options: RunBackendOptions) {
     }
     // If a re-trigger happens during an existing shutdown, we just ignore it
     if (shutdownPromise) {
+      if (force && child) {
+        terminateBackend(child);
+      }
       return;
     }
 
-    if (child && !child.killed && child.exitCode === null) {
+    if (child && child.exitCode === null && child.signalCode === null) {
       // We always wait for the existing process to exit, to make sure we don't get IPC conflicts
       shutdownPromise = new Promise(resolve => child!.once('exit', resolve));
-      requestShutdown(child);
+      if (force) {
+        terminateBackend(child);
+      } else {
+        requestShutdown(child, childReady);
+      }
       await shutdownPromise;
       shutdownPromise = undefined;
     }
@@ -205,6 +250,7 @@ export async function runBackend(options: RunBackendOptions) {
       .slice(['node', 'backstage-cli', 'package', 'start'].length)
       .filter(arg => !optionArgs.includes(arg));
 
+    childReady = false;
     child = spawn(
       process.execPath,
       [...loaderArgs, ...optionArgs, options.entry, ...userArgs],
@@ -217,16 +263,25 @@ export async function runBackend(options: RunBackendOptions) {
           BACKSTAGE_CLI_LINKED_WORKSPACE: options.linkedWorkspace,
           BACKSTAGE_CLI_CHANNEL: '1',
           BACKSTAGE_CLI_BACKEND_LIFECYCLE: '1',
+          BACKSTAGE_CLI_BACKEND_PROCESS_GROUP: '1',
           ESBK_TSCONFIG_PATH: targetPaths.resolveRoot('tsconfig.json'),
         },
         serialization: 'advanced',
+        detached: true,
       },
     );
 
     server.addChild(child);
 
     // This captures messages sent by @esbuild-kit/cjs-loader
+    const startedChild = child;
     child.on('message', (data: { type?: string } | null) => {
+      if (
+        data?.type === '@backstage/cli/channel/ready' &&
+        child === startedChild
+      ) {
+        childReady = true;
+      }
       if (!watcher) {
         return;
       }
@@ -250,10 +305,11 @@ export async function runBackend(options: RunBackendOptions) {
     cwd: process.cwd(),
     ignoreInitial: true,
     ignorePermissionErrors: true,
-  }).on('all', restart);
+  }).on('all', () => restart!());
 
   // Trigger restart on hitting enter in the terminal
-  process.stdin.on('data', restart);
+  // An explicit force restart also works while a debugger or shutdown hook is paused.
+  process.stdin.on('data', stdinListener);
 
   return () => exitPromise;
 }

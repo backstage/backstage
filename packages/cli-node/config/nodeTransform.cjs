@@ -16,8 +16,29 @@
 
 // Development interrupts exit immediately; restart requests run shutdown hooks.
 if (process.env.BACKSTAGE_CLI_BACKEND_LIFECYCLE === '1') {
-  const interrupt = () => process.exit(130);
+  if (process.platform === 'win32') {
+    // The kernel retains the tree even if this process crashes or is killed.
+    const { Job } = require('@seydx/win-job');
+    const job = new Job();
+    job.assign(process.pid);
+  }
+  const interrupt = () => {
+    if (
+      process.env.BACKSTAGE_CLI_BACKEND_PROCESS_GROUP === '1' &&
+      process.platform !== 'win32'
+    ) {
+      try {
+        process.kill(-process.pid, 'SIGKILL');
+      } catch (error) {
+        if (error.code !== 'ESRCH') {
+          throw error;
+        }
+      }
+    }
+    process.exit(130);
+  };
   process.on('SIGINT', interrupt);
+  process.once('disconnect', interrupt);
   process.on('message', message => {
     if (message?.type === '@backstage/cli/channel/shutdown') {
       const signal = process.platform === 'win32' ? 'SIGINT' : 'SIGTERM';
@@ -36,6 +57,12 @@ if (process.env.BACKSTAGE_CLI_BACKEND_LIFECYCLE === '1') {
       }
     }
   });
+  process.send?.(
+    { type: '@backstage/cli/channel/ready' },
+    undefined,
+    undefined,
+    () => {},
+  );
 }
 
 const { transformSync } = require('@swc/core');

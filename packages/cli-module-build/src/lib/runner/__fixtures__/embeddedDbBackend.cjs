@@ -18,6 +18,15 @@
 const { Client } = require('pg');
 const fs = require('node:fs');
 
+if (process.env.TEST_CHILD) {
+  const child = require('node:child_process').spawn(
+    process.execPath,
+    ['--eval', 'setInterval(() => {}, 1000)'],
+    { stdio: 'ignore' },
+  );
+  fs.appendFileSync(process.env.TEST_EVENTS, `descendant:${child.pid}\n`);
+}
+
 if (process.env.TEST_RELOAD_FILE) {
   require(process.env.TEST_RELOAD_FILE);
 }

@@ -16,7 +16,7 @@
 
 /** @jest-environment node */
 
-import { fork, ChildProcess } from 'node:child_process';
+import { fork, spawn, ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
@@ -44,12 +44,15 @@ describe('embedded Postgres process lifecycle', () => {
   afterEach(async () => {
     for (const child of parents) {
       if (child.pid && child.exitCode === null && child.signalCode === null) {
-        if (process.platform === 'win32') {
-          child.kill('SIGKILL');
-        } else {
-          process.kill(-child.pid, 'SIGKILL');
+        const exit = once(child, 'exit');
+        if (child.connected) {
+          child.send('interrupt', () => {});
         }
-        await once(child, 'exit');
+        await Promise.race([exit, delay(3000, undefined, { ref: false })]);
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill('SIGKILL');
+          await exit;
+        }
       }
     }
     await fs.remove(dir);
@@ -66,6 +69,7 @@ describe('embedded Postgres process lifecycle', () => {
       `backend:\n  database:\n    client: embedded-postgres\n    connection:\n      port: ${port}\n${connection}`,
     );
     parent = fork(require.resolve('./__fixtures__/embeddedDbParent.cjs'), [], {
+      cwd: env.TEST_CWD,
       detached: true,
       stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
       execArgv: [
@@ -232,7 +236,10 @@ describe('embedded Postgres process lifecycle', () => {
       try {
         process.kill(parent.pid!, 'SIGINT');
         expect(
-          await Promise.race([closed, delay(3000).then(() => 'timed out')]),
+          await Promise.race([
+            closed,
+            delay(3000, 'timed out', { ref: false }),
+          ]),
         ).toEqual([0, null]);
         expect(await exit).toEqual([0, null]);
       } finally {
@@ -255,7 +262,7 @@ describe('embedded Postgres process lifecycle', () => {
       );
       process.kill(parent.pid!, 'SIGINT');
       expect(
-        await Promise.race([exit, delay(3000).then(() => 'timed out')]),
+        await Promise.race([exit, delay(3000, 'timed out', { ref: false })]),
       ).toEqual([0, null]);
       await waitFor(
         async () =>
@@ -303,7 +310,7 @@ describe('embedded Postgres process lifecycle', () => {
       await waitFor(async () => !(await isAvailable()));
       parent.send('close');
       expect(
-        await Promise.race([exit, delay(3000).then(() => 'timed out')]),
+        await Promise.race([exit, delay(3000, 'timed out', { ref: false })]),
       ).toEqual([0, null]);
       expect(await fs.pathExists(databaseDir)).toBe(false);
     }, 30_000);
@@ -378,5 +385,122 @@ describe('embedded Postgres process lifecycle', () => {
     expect((await exit)[0]).toBe(1);
     expect(output).toContain('Postgres init script failed');
     expect(await isAvailable()).toBe(false);
+  }, 30_000);
+  it('restarts on Enter and file edits and shuts down before inspect-brk readiness', async () => {
+    const packagePath = resolvePath(dir, 'package.json');
+    await fs.writeJson(packagePath, { name: 'debugger-test', private: true });
+    const { exit } = await start(true, '', {
+      TEST_INSPECT_BRK: '1',
+      TEST_CWD: dir,
+    });
+    await waitFor(
+      async () => (output.match(/Debugger listening/g) ?? []).length === 1,
+    );
+    expect(await fs.pathExists(resolvePath(dir, 'events'))).toBe(false);
+    await fs.writeJson(packagePath, {
+      name: 'debugger-test',
+      private: true,
+      version: '1.0.0',
+    });
+    await waitFor(
+      async () => (output.match(/Debugger listening/g) ?? []).length === 2,
+    );
+    parent.stdin!.write('\n');
+    await waitFor(
+      async () => (output.match(/Debugger listening/g) ?? []).length === 3,
+    );
+    parent.send('terminate');
+    expect(
+      await Promise.race([exit, delay(5000, 'timed out', { ref: false })]),
+    ).toEqual([0, null]);
+    expect(await isAvailable()).toBe(false);
+    expect(
+      (await fs.readdir(dir)).filter(name =>
+        name.startsWith('backstage-embedded-db-'),
+      ),
+    ).toEqual([]);
+  }, 30_000);
+
+  it('force restarts a debugger-paused backend without truncating normal reload drains', async () => {
+    const { exit } = await start(true, '', { TEST_INSPECT: '1' });
+    const eventsPath = resolvePath(dir, 'events');
+    const readEvents = () => fs.readFile(eventsPath, 'utf8').catch(() => '');
+    await waitFor(async () => (await readEvents()).includes('ready:'));
+    const inspectorUrl = output.match(
+      /Debugger listening on (ws:\/\/[^\s]+)/,
+    )![1];
+    const socket = new WebSocket(inspectorUrl);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        socket.addEventListener('open', () => resolve(), { once: true });
+        socket.addEventListener(
+          'error',
+          () => reject(new Error('Inspector connection failed')),
+          { once: true },
+        );
+      });
+      const paused = new Promise<void>(resolve => {
+        socket.addEventListener('message', event => {
+          if (JSON.parse(String(event.data)).method === 'Debugger.paused') {
+            resolve();
+          }
+        });
+      });
+      socket.send(JSON.stringify({ id: 1, method: 'Debugger.enable' }));
+      socket.send(JSON.stringify({ id: 2, method: 'Debugger.pause' }));
+      await paused;
+      parent.stdin!.write('\n');
+      await waitFor(async () => output.includes('Change detected'));
+      expect((await readEvents()).match(/ready:/g)).toHaveLength(1);
+      expect(await readEvents()).not.toContain('draining');
+      parent.stdin!.write('rs\n');
+      await waitFor(
+        async () => (await readEvents()).split('ready:').length === 3,
+      );
+      expect(await readEvents()).not.toContain('drained');
+    } finally {
+      socket.close();
+    }
+    parent.send('terminate');
+    expect(await exit).toEqual([0, null]);
+    expect((await readEvents()).match(/drained/g)).toHaveLength(1);
+  }, 30_000);
+
+  it('kills backend descendants on a parent-only interrupt without touching unrelated processes', async () => {
+    const unrelated = spawn(
+      process.execPath,
+      ['--eval', 'setInterval(() => {}, 1000)'],
+      {
+        detached: true,
+        windowsHide: true,
+        stdio: 'ignore',
+      },
+    );
+    const unrelatedExit = once(unrelated, 'exit');
+    try {
+      const { exit } = await start(true, '', { TEST_CHILD: '1' });
+      const eventsPath = resolvePath(dir, 'events');
+      const readEvents = () => fs.readFile(eventsPath, 'utf8').catch(() => '');
+      await waitFor(async () => (await readEvents()).includes('ready:'));
+      const pid = Number((await readEvents()).match(/descendant:(\d+)/)![1]);
+      parent.send('interrupt');
+      expect(
+        await Promise.race([exit, delay(3000, 'timed out', { ref: false })]),
+      ).toEqual([0, null]);
+      await waitFor(async () => {
+        try {
+          process.kill(pid, 0);
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      expect(() => process.kill(unrelated.pid!, 0)).not.toThrow();
+      expect(await readEvents()).not.toContain('draining');
+      await waitFor(async () => !(await isAvailable()));
+    } finally {
+      unrelated.kill('SIGKILL');
+      await unrelatedExit;
+    }
   }, 30_000);
 });

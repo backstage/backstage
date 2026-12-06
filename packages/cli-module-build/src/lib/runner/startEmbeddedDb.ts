@@ -114,7 +114,7 @@ async function startEmbeddedDbInternal(
       '--eval',
       `(${embeddedPostgresProcess.toString()})(${JSON.stringify(
         embeddedPostgresPath,
-      )})`,
+      )}, ${JSON.stringify(require.resolve('@seydx/win-job'))})`,
     ],
     {
       detached: true,
