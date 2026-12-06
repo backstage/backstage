@@ -73,6 +73,14 @@ describe('NotificationsEmailProcessor', () => {
     jest.resetAllMocks();
   });
 
+  const expectNoLoggedAddress = (address: string) => {
+    for (const level of ['debug', 'info', 'warn', 'error'] as const) {
+      for (const args of (logger[level] as jest.Mock).mock.calls) {
+        expect(JSON.stringify(args)).not.toContain(address);
+      }
+    }
+  };
+
   it('should create smtp transport', async () => {
     const processor = new NotificationsEmailProcessor(
       logger,
@@ -291,6 +299,47 @@ describe('NotificationsEmailProcessor', () => {
       text: 'https://example.org/notifications',
       to: 'mock@backstage.io',
     });
+    expect(logger.debug).toHaveBeenCalledWith(
+      'Sending notification email to 1 recipient(s)',
+    );
+    expectNoLoggedAddress('mock@backstage.io');
+  });
+
+  it('should leave the recipient out of the log when a send fails', async () => {
+    (createTransport as jest.Mock).mockReturnValue(mockTransport);
+    sendmailMock.mockRejectedValue(
+      Object.assign(
+        new Error(
+          "Can't send mail - all recipients were rejected: 550 5.1.1 <mock@backstage.io>: Recipient address rejected",
+        ),
+        { code: 'EENVELOPE', responseCode: 550 },
+      ),
+    );
+    const processor = new NotificationsEmailProcessor(
+      logger,
+      mockServices.rootConfig({ data: DEFAULT_SENDMAIL_CONFIG }),
+      catalogServiceMock({ entities: DEFAULT_ENTITIES_RESPONSE.items }),
+      auth,
+    );
+
+    await processor.postProcess(
+      {
+        origin: 'plugin',
+        id: '1234',
+        user: 'user:default/mock',
+        created: new Date(),
+        payload: { title: 'notification' },
+      },
+      {
+        recipients: { type: 'entity', entityRef: 'user:default/mock' },
+        payload: { title: 'notification' },
+      },
+    );
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to send notification email (code: EENVELOPE, response code: 550)',
+    );
+    expectNoLoggedAddress('mock@backstage.io');
   });
 
   it('should send email to configured addresses', async () => {

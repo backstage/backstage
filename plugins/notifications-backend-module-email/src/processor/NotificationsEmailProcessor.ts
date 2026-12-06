@@ -309,7 +309,16 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
       this.logger.debug('Sending notification email');
       await this.transporter.sendMail(options);
     } catch (e) {
-      this.logger.error(`Failed to send notification email: ${e}`);
+      // An SMTP error's message carries the server's reply, which often echoes the recipient.
+      const { code, responseCode } = e as {
+        code?: string;
+        responseCode?: number;
+      };
+      this.logger.error(
+        `Failed to send notification email (code: ${
+          code ?? 'unknown'
+        }, response code: ${responseCode ?? 'none'})`,
+      );
     }
   }
 
@@ -428,7 +437,9 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
       return;
     }
 
-    this.logger.debug(`Sending notification emails to: ${emails.join(',')}`);
+    this.logger.debug(
+      `Sending notification email to ${emails.length} recipient(s)`,
+    );
 
     if (!this.templateRenderer) {
       await this.sendPlainEmail(notification, emails);
