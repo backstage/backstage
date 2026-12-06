@@ -243,15 +243,15 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
       return [];
     }
 
-    emails = emails.filter(email => {
-      if (isValidNotificationEmail(email)) {
-        return true;
-      }
+    const validEmails = emails.filter(isValidNotificationEmail);
+    if (validEmails.length < emails.length) {
       this.logger.warn(
-        `Skipping invalid notification email address for delivery: ${email}`,
+        `Skipped ${
+          emails.length - validEmails.length
+        } invalid notification email address(es)`,
       );
-      return false;
-    });
+    }
+    emails = validEmails;
 
     let skippedOutsideDomains = 0;
     emails = emails.filter(email => {
@@ -269,9 +269,6 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
         if (this.allowedEmailDomains.includes(domain)) {
           return true;
         }
-        this.logger.debug(
-          `Skipping notification email address outside allowedEmailDomains: ${email}`,
-        );
         skippedOutsideDomains += 1;
         return false;
       }
@@ -291,25 +288,28 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
     }
 
     if (this.denylistEmailAddresses) {
-      emails = emails.filter(email => {
-        if (this.denylistEmailAddresses?.includes(email.trim().toLowerCase())) {
-          this.logger.warn(
-            `Skipping denylisted notification email address: ${email}`,
-          );
-          return false;
-        }
-        return true;
-      });
+      const allowed = emails.filter(
+        email =>
+          !this.denylistEmailAddresses?.includes(email.trim().toLowerCase()),
+      );
+      if (allowed.length < emails.length) {
+        this.logger.warn(
+          `Skipped ${
+            emails.length - allowed.length
+          } denylisted notification email address(es)`,
+        );
+      }
+      emails = allowed;
     }
     return emails;
   }
 
   private async sendMail(options: Mail.Options) {
     try {
-      this.logger.debug(`Sending notification email to ${options.to}`);
+      this.logger.debug('Sending notification email');
       await this.transporter.sendMail(options);
     } catch (e) {
-      this.logger.error(`Failed to send email to ${options.to}: ${e}`);
+      this.logger.error(`Failed to send notification email: ${e}`);
     }
   }
 
