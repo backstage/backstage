@@ -108,6 +108,108 @@ describe('createConnectionType', () => {
     definition.getLookupIdentity({ url: 'https://example.com' });
   });
 
+  it('defaults to base URL matching and supports existing hosts', () => {
+    const connectionType = createConnectionType({
+      getLookupIdentity: () => undefined,
+      type: 'example',
+      title: 'Example',
+      configSchema: z.object({
+        baseUrl: z.string().optional(),
+        host: z.string().optional(),
+      }),
+      authMethods: [
+        { method: 'none', title: 'None', configSchema: z.object({}) },
+      ],
+    });
+    const connections = [
+      {
+        type: 'example' as const,
+        baseUrl: 'https://first.example.com',
+        auth: [],
+      },
+      {
+        type: 'example' as const,
+        baseUrl: 'https://second.example.com',
+        host: 'old.example.com',
+        auth: [],
+      },
+      { type: 'example' as const, host: 'legacy.example.com', auth: [] },
+    ];
+
+    expect(
+      connectionType.match(connections, {
+        url: 'https://second.example.com/project',
+      }),
+    ).toBe(connections[1]);
+    expect(
+      connectionType.match(connections, {
+        url: 'https://legacy.example.com/project',
+      }),
+    ).toBe(connections[2]);
+    expect(
+      connectionType.match(connections, { url: 'https://old.example.com' }),
+    ).toBeUndefined();
+    expect(
+      connectionType.match(connections, { url: 'https://unknown.example.com' }),
+    ).toBeUndefined();
+    expect(
+      connectionType.match([], { url: 'https://first.example.com' }),
+    ).toBeUndefined();
+    expect(() => connectionType.match(connections, { url: 'invalid' })).toThrow(
+      InputError,
+    );
+    expect(() => connectionType.match(connections, { url: '' })).toThrow(
+      InputError,
+    );
+  });
+
+  it('lets a custom matcher select connections on different hosts', () => {
+    const connectionType = createConnectionType({
+      getLookupIdentity: () => undefined,
+      type: 'example',
+      title: 'Example',
+      configSchema: z.object({ baseUrl: z.string(), apiBaseUrl: z.string() }),
+      authMethods: [
+        { method: 'none', title: 'None', configSchema: z.object({}) },
+      ],
+      match: (connections, query) =>
+        connections.find(connection =>
+          [connection.baseUrl, connection.apiBaseUrl].some(
+            baseUrl => new URL(baseUrl).host === new URL(query.url).host,
+          ),
+        ),
+    });
+    const connection = {
+      type: 'example' as const,
+      baseUrl: 'https://code.example.com',
+      apiBaseUrl: 'https://api.example.net',
+      auth: [{ method: 'none' as const, title: 'Anonymous' }],
+      title: 'Example connection',
+    };
+    const readonlyConnections = [connection] as const;
+    const selected = connectionType.match(readonlyConnections, {
+      url: 'https://api.example.net/project',
+    });
+    expect(selected?.title).toBe('Example connection');
+    expect(selected?.auth[0].method).toBe('none');
+
+    expect(
+      connectionType.match([connection], {
+        url: 'https://code.example.com/project',
+      }),
+    ).toBe(connection);
+    expect(
+      connectionType.match([connection], {
+        url: 'https://api.example.net/project',
+      }),
+    ).toBe(connection);
+    expect(
+      connectionType.match([connection], {
+        url: 'https://unknown.example.com',
+      }),
+    ).toBeUndefined();
+  });
+
   it('rejects framework-owned auth method config fields at compile time', () => {
     const reservedAuth = {
       method: 'token',

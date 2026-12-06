@@ -132,13 +132,22 @@ export type ConnectionTypeDefinition<
   title: string;
   cardinality: T['cardinality'];
   /**
-   * Calculates lookup and duplicate-validation identity from parsed data.
-   * The key selects query matching behavior; undefined selects by type only.
+   * Calculates identity for duplicate validation and default titles.
+   * Runtime connection selection is handled by match instead.
    * Identity is not added to returned connection data.
    */
   getLookupIdentity(
     config: T['configSchema'],
   ): ConnectionLookupIdentity | undefined;
+  /**
+   * Selects a configured connection available to the requesting plugin, or
+   * returns undefined when none match. The selected connection retains its
+   * auth and metadata. The default matches the host of the base URL.
+   */
+  match<TConnection extends T['configSchema']>(
+    connections: readonly TConnection[],
+    query: T['query'],
+  ): TConnection | undefined;
   /** Schema for a complete connection configuration. */
   configSchema: PortableSchema<T['configSchema'], unknown>;
   /**
