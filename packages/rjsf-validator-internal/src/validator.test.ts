@@ -577,6 +577,22 @@ describe('validator', () => {
       ['type', { type: 'string' }],
     ]);
     expect(
+      params(
+        {
+          type: 'array',
+          items: {
+            oneOf: [{ type: 'number' }, { minimum: 0 }, { maximum: 0 }],
+          },
+        },
+        [1, -1],
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        ['oneOf', { passingSchemas: [0, 1] }],
+        ['oneOf', { passingSchemas: [0, 2] }],
+      ]),
+    );
+    expect(
       params({ oneOf: [{ type: 'string' }, { type: 'boolean' }] }, 1),
     ).toEqual(expect.arrayContaining([['oneOf', { passingSchemas: null }]]));
   });
