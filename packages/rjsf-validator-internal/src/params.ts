@@ -83,7 +83,13 @@ export function annotatePassingSchemas(
     const failed = new Set<number>();
     const prefix = `${error.keywordLocation}/`;
     for (const other of errors) {
-      if (other.keywordLocation.startsWith(prefix)) {
+      // The schema location is shared by all items of an array, so only
+      // count errors for this instance and its children
+      if (
+        other.keywordLocation.startsWith(prefix) &&
+        (other.instanceLocation === error.instanceLocation ||
+          other.instanceLocation.startsWith(`${error.instanceLocation}/`))
+      ) {
         failed.add(
           Number(other.keywordLocation.slice(prefix.length).split('/')[0]),
         );
