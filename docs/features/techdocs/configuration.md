@@ -283,8 +283,8 @@ for details on the annotation.
 When you change any `preserveSources` setting, TechDocs rebuilds the affected
 sites the next time they are requested, even if their documentation hasn't
 changed. Turning source storage off removes the stored `_sources/` directory,
-except with the OpenStack Swift publisher, which doesn't remove previously
-published files.
+except with the local and OpenStack Swift publishers, which don't remove
+previously published files.
 
 #### What gets stored
 
