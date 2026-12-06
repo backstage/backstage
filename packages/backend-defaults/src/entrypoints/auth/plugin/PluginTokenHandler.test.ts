@@ -20,7 +20,7 @@ import {
 } from '@backstage/backend-test-utils';
 import { DefaultPluginTokenHandler } from './PluginTokenHandler';
 import { decodeJwt } from 'jose';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
 describe('PluginTokenHandler', () => {
@@ -153,6 +153,8 @@ describe('PluginTokenHandler', () => {
     { stage: 'missing endpoint', failureRequest: 1, status: 404 },
     { stage: 'endpoint check', failureRequest: 1, status: 503 },
     { stage: 'key fetch', failureRequest: 2, status: 503 },
+    { stage: 'redirected endpoint check', failureRequest: 1, status: 302 },
+    { stage: 'non-200 endpoint check', failureRequest: 1, status: 204 },
   ])('retries after a failed $stage', async ({ failureRequest, status }) => {
     const handler = createHandler();
     let requests = 0;
@@ -192,6 +194,104 @@ describe('PluginTokenHandler', () => {
       expect(result).toEqual({ subject: 'plugin:source' });
     }
     expect(requests).toBe(3);
+  });
+
+  it('times out the endpoint check', async () => {
+    const timeout = AbortSignal.timeout;
+    jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(10));
+    const handler = createHandler();
+    let respond = false;
+    server.use(
+      http.get(
+        'http://localhost:7007/api/source/.backstage/auth/v1/jwks.json',
+        async () => {
+          if (!respond) {
+            await delay('infinite');
+          }
+          return HttpResponse.json({ keys: [mockPublicKey] });
+        },
+      ),
+    );
+    const { token } = await handler.issueToken({
+      pluginId: 'source',
+      targetPluginId: 'test',
+    });
+
+    await expect(handler.verifyToken(token)).rejects.toThrow(
+      "source 'source' plugin unexpectedly does not have a JWKS endpoint",
+    );
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(5000);
+
+    respond = true;
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+  });
+
+  it('checks endpoint support separately for each JWKS URL', async () => {
+    let location = 'first';
+    const handler = DefaultPluginTokenHandler.create({
+      discovery: mockServices.discovery.mock({
+        getBaseUrl: async pluginId =>
+          `http://localhost:7007/${location}/api/${pluginId}`,
+      }),
+      keyDuration: { hours: 1 },
+      logger: mockServices.logger.mock(),
+      ownPluginId: 'test',
+      keySource: {
+        getPrivateSigningKey: async () => mockPrivateKey,
+        listKeys: jest.fn(),
+      },
+    });
+    const requests = new Map<string, number>();
+    server.use(
+      http.get(
+        'http://localhost:7007/:location/api/source/.backstage/auth/v1/jwks.json',
+        ({ params }) => {
+          const name = String(params.location);
+          requests.set(name, (requests.get(name) ?? 0) + 1);
+          if (name === 'second') {
+            return new HttpResponse(null, { status: 404 });
+          }
+          return HttpResponse.json({ keys: [mockPublicKey] });
+        },
+      ),
+    );
+    const { token } = await handler.issueToken({
+      pluginId: 'source',
+      targetPluginId: 'test',
+    });
+
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+    expect(requests).toEqual(new Map([['first', 2]]));
+
+    // A supported endpoint for one URL doesn't make other URLs supported
+    location = 'second';
+    await expect(handler.verifyToken(token)).rejects.toThrow(
+      "source 'source' plugin unexpectedly does not have a JWKS endpoint",
+    );
+    expect(requests).toEqual(
+      new Map([
+        ['first', 2],
+        ['second', 1],
+      ]),
+    );
+
+    location = 'first';
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+    expect(requests).toEqual(
+      new Map([
+        ['first', 2],
+        ['second', 1],
+      ]),
+    );
   });
 
   it('keeps clients separate for different source plugins and handlers', async () => {
