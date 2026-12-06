@@ -20,6 +20,10 @@ import { PassThrough, Writable } from 'node:stream';
 import { KubernetesJobRunner } from './KubernetesJobRunner';
 import { KubernetesOptions } from './types';
 
+jest.mock('node:timers/promises', () => ({
+  setTimeout: jest.fn(async () => {}),
+}));
+
 const mockBatch = {
   createNamespacedJob: jest.fn(),
   readNamespacedJob: jest.fn(),
@@ -86,6 +90,7 @@ function createdJob() {
 
 describe('KubernetesJobRunner', () => {
   afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
@@ -370,19 +375,28 @@ describe('KubernetesJobRunner', () => {
   });
 
   it('treats build logs as best effort', async () => {
+    jest.useFakeTimers();
+    const run = async (logStream = new PassThrough()) => {
+      let settled = false;
+      const result = createRunner()
+        .runContainer({ ...runOptions(), logStream })
+        .finally(() => {
+          settled = true;
+        });
+      while (!settled) {
+        await jest.advanceTimersByTimeAsync(1_000);
+      }
+      return result;
+    };
+
     mockLog.mockRejectedValueOnce(new Error('logs unavailable'));
-    await expect(
-      createRunner().runContainer({
-        ...runOptions(),
-        logStream: new PassThrough(),
-      }),
-    ).resolves.toBeUndefined();
+    await expect(run()).resolves.toBeUndefined();
     expect(mockBatch.deleteNamespacedJob).not.toHaveBeenCalled();
 
     const abort = jest.fn();
     mockLog.mockImplementationOnce(async () => ({ abort }));
     const logStream = new PassThrough();
-    await createRunner().runContainer({ ...runOptions(), logStream });
+    await run(logStream);
     expect(abort).toHaveBeenCalled();
     expect(logStream.writableEnded).toBe(false);
 
@@ -393,17 +407,12 @@ describe('KubernetesJobRunner', () => {
           connect = resolve;
         }),
     );
-    await expect(
-      createRunner().runContainer({
-        ...runOptions(),
-        logStream: new PassThrough(),
-      }),
-    ).resolves.toBeUndefined();
+    await expect(run()).resolves.toBeUndefined();
     const lateAbort = jest.fn();
     connect({ abort: lateAbort });
-    await new Promise(setImmediate);
+    await jest.advanceTimersByTimeAsync(0);
     expect(lateAbort).toHaveBeenCalled();
-  }, 20_000);
+  });
 
   it('removes stale build directories left on the shared volume', async () => {
     workDir.addContent({
