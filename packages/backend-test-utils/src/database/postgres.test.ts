@@ -17,7 +17,7 @@
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { readdir, readFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import getPort from 'get-port';
 import { createMockDirectory } from '../filesystem';
@@ -37,9 +37,8 @@ jest.setTimeout(120_000);
 const describeNonRoot = process.getuid?.() === 0 ? describe.skip : describe;
 describeNonRoot('embedded Postgres helper', () => {
   const temp = createMockDirectory();
-  const helper = join(
-    dirname(require.resolve('@backstage/backend-test-utils/package.json')),
-    'lib/embeddedPostgres.mjs',
+  const helper = require.resolve(
+    '@backstage/backend-test-utils/embedded-postgres-helper',
   );
 
   it.each(['initializing', 'before spawn', 'starting', 'ready', 'exited'])(

@@ -18,7 +18,6 @@ import { ForwardedError } from '@backstage/errors';
 import { randomBytes, randomUUID as uuid } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { dirname, join } from 'node:path';
 import getPort from 'get-port';
 import knexFactory, { Knex } from 'knex';
 import { parse as parsePgConnectionString } from 'pg-connection-string';
@@ -87,9 +86,8 @@ export async function startPostgresContainer(image: string): Promise<{
 
 async function startEmbeddedPostgres(packagePath: string, name: string) {
   const host = '127.0.0.1';
-  const helperPath = join(
-    dirname(require.resolve('@backstage/backend-test-utils/package.json')),
-    'lib/embeddedPostgres.mjs',
+  const helperPath = require.resolve(
+    '@backstage/backend-test-utils/embedded-postgres-helper',
   );
   let firstCollision: string | undefined;
   for (;;) {
