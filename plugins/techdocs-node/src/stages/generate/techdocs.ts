@@ -44,7 +44,9 @@ import {
   GeneratorOptions,
   GeneratorRunInType,
   GeneratorRunOptions,
+  GeneratorSourceLayout,
 } from './types';
+import { getMkdocsSourceLayout } from './mkdocsSourceLayout';
 import { ForwardedError } from '@backstage/errors';
 import { DockerContainerRunner } from './DockerContainerRunner';
 import { LoggerService } from '@backstage/backend-plugin-api';
@@ -266,6 +268,13 @@ export class TechdocsGenerator implements GeneratorBase {
         etag,
       );
     }
+  }
+
+  /** {@inheritDoc GeneratorBase.getSourceLayout} */
+  public async getSourceLayout(opts: {
+    inputDir: string;
+  }): Promise<GeneratorSourceLayout> {
+    return getMkdocsSourceLayout(opts.inputDir);
   }
 }
 

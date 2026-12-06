@@ -34,14 +34,18 @@ Options:
   --docker-image <DOCKER_IMAGE>
   --engine <ENGINE>
   --etag <ETAG>
+  --include-sources
   --legacyCopyReadmeMdToIndexMd
   --no-docker
   --no-pull
+  --no-source-engine-excludes
   --omitTechdocsCoreMkdocsPlugin
   --output-dir <PATH>
   --runAsDefaultUser
   --site-name
+  --source-additional-files <FILES...>
   --source-dir <PATH>
+  --source-excludes <PATTERNS...>
   --techdocs-ref <HOST_TYPE:URL>
   -h, --help
   -v, --verbose
