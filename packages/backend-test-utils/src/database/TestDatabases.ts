@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { createRequire, findPackageJSON } from 'node:module';
 import { Knex } from 'knex';
 import { isDockerDisabledForTests } from '../util/isDockerDisabledForTests';
 import { MysqlEngine } from './mysql';
@@ -25,6 +26,34 @@ import {
   TestDatabaseProperties,
   allDatabases,
 } from './types';
+
+function resolveEmbeddedPostgres(
+  major: string,
+  testPath: string,
+): string | undefined {
+  const testRequire = createRequire(testPath);
+  for (const name of [`embedded-postgres-${major}`, 'embedded-postgres']) {
+    let manifest: string | undefined;
+    try {
+      manifest = findPackageJSON(name, testPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ERR_MODULE_NOT_FOUND') {
+        continue;
+      }
+      throw error;
+    }
+    if (manifest) {
+      const pkg = testRequire(manifest);
+      if (
+        pkg.name === 'embedded-postgres' &&
+        pkg.version.startsWith(`${major}.`)
+      ) {
+        return testRequire.resolve(name);
+      }
+    }
+  }
+  return undefined;
+}
 
 /**
  * Encapsulates the creation of ephemeral test database instances for use
@@ -43,8 +72,8 @@ export class TestDatabases {
     'better-sqlite3': SqliteEngine.create,
     sqlite3: SqliteEngine.create,
   };
-  private readonly engineByTestDatabaseId: Map<string, Engine>;
-  private readonly supportedIds: TestDatabaseId[];
+  private readonly engineByTestDatabaseId: Map<string, Promise<Engine>>;
+  private readonly databases: Map<TestDatabaseId, TestDatabaseProperties>;
   private static defaultIds?: TestDatabaseId[];
 
   /**
@@ -58,51 +87,51 @@ export class TestDatabases {
    * database instance takes a considerable amount of time, slowing down tests.
    * But initializing a new logical database inside that instance using `init`
    * is very fast.
+   *
+   * PostgreSQL IDs use a configured connection string, a matching installed
+   * embedded PostgreSQL version, or a Docker container, in that order.
    */
   static create(options?: {
     ids?: TestDatabaseId[];
     disableDocker?: boolean;
   }): TestDatabases {
-    const ids = options?.ids;
+    const ids = options?.ids ?? TestDatabases.defaultIds;
     const disableDocker = options?.disableDocker ?? isDockerDisabledForTests();
 
-    let testDatabaseIds: TestDatabaseId[];
-    if (ids) {
-      testDatabaseIds = ids;
-    } else if (TestDatabases.defaultIds) {
-      testDatabaseIds = TestDatabases.defaultIds;
-    } else {
-      testDatabaseIds = Object.keys(allDatabases) as TestDatabaseId[];
-    }
-
-    const supportedIds = testDatabaseIds.filter(id => {
+    const canUseEmbedded = process.getuid?.() !== 0;
+    const supported = new Map<TestDatabaseId, TestDatabaseProperties>();
+    for (const id of ids ?? (Object.keys(allDatabases) as TestDatabaseId[])) {
       const properties = allDatabases[id];
       if (!properties) {
-        return false;
+        continue;
       }
-      // If the caller has set up the env with an explicit connection string,
-      // we'll assume that this database will work
-      if (
-        properties.connectionStringEnvironmentVariableName &&
-        process.env[properties.connectionStringEnvironmentVariableName]
-      ) {
-        return true;
+      const connectionVariable =
+        properties.connectionStringEnvironmentVariableName;
+      if (connectionVariable && process.env[connectionVariable]) {
+        supported.set(id, properties);
+        continue;
       }
-      // If the database doesn't require docker at all, there's nothing to worry
-      // about
-      if (!properties.dockerImageName) {
-        return true;
-      }
-      // If the database requires docker, but docker is disabled, we will fail.
-      if (disableDocker) {
-        return false;
-      }
-      return true;
-    });
 
-    const databases = new TestDatabases(supportedIds);
+      if (properties.driver === 'pg' && canUseEmbedded) {
+        const major = id.slice('POSTGRES_'.length);
+        const embeddedPackagePath = resolveEmbeddedPostgres(
+          major,
+          expect.getState().testPath!,
+        );
+        if (embeddedPackagePath) {
+          supported.set(id, { ...properties, embeddedPackagePath });
+          continue;
+        }
+      }
 
-    if (supportedIds.length > 0) {
+      if (!properties.dockerImageName || !disableDocker) {
+        supported.set(id, properties);
+      }
+    }
+
+    const databases = new TestDatabases(supported);
+
+    if (supported.size > 0) {
       afterAll(async () => {
         await databases.shutdown();
       }, 60_000);
@@ -115,17 +144,17 @@ export class TestDatabases {
     TestDatabases.defaultIds = options.ids;
   }
 
-  private constructor(supportedIds: TestDatabaseId[]) {
+  private constructor(databases: Map<TestDatabaseId, TestDatabaseProperties>) {
     this.engineByTestDatabaseId = new Map();
-    this.supportedIds = supportedIds;
+    this.databases = databases;
   }
 
   supports(id: TestDatabaseId): boolean {
-    return this.supportedIds.includes(id);
+    return this.databases.has(id);
   }
 
   eachSupportedId(): [TestDatabaseId][] {
-    return this.supportedIds.map(id => [id]);
+    return Array.from(this.databases.keys(), id => [id]);
   }
 
   /**
@@ -136,15 +165,9 @@ export class TestDatabases {
    * @returns A `Knex` connection object
    */
   async init(id: TestDatabaseId): Promise<Knex> {
-    const properties = allDatabases[id];
+    const properties = this.databases.get(id);
     if (!properties) {
-      const candidates = Object.keys(allDatabases).join(', ');
-      throw new Error(
-        `Unknown test database ${id}, possible values are ${candidates}`,
-      );
-    }
-    if (!this.supportedIds.includes(id)) {
-      const candidates = this.supportedIds.join(', ');
+      const candidates = Array.from(this.databases.keys()).join(', ');
       throw new Error(
         `Unsupported test database ${id} for this environment, possible values are ${candidates}`,
       );
@@ -156,11 +179,14 @@ export class TestDatabases {
       if (!factory) {
         throw new Error(`Unknown database driver ${properties.driver}`);
       }
-      engine = await factory(properties);
+      engine = factory(properties).catch(error => {
+        this.engineByTestDatabaseId.delete(id);
+        throw error;
+      });
       this.engineByTestDatabaseId.set(id, engine);
     }
 
-    return await engine.createDatabaseInstance();
+    return (await engine).createDatabaseInstance();
   }
 
   private async shutdown() {
@@ -170,7 +196,7 @@ export class TestDatabases {
     await Promise.all(
       engines.map(async engine => {
         try {
-          await engine.shutdown();
+          await (await engine).shutdown();
         } catch (error) {
           console.warn(`TestDatabases: Failed to shutdown engine`, {
             engine,
