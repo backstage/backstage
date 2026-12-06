@@ -6,7 +6,7 @@ description: Configure and consume Azure Blob Storage connections
 
 The `azure-blob-storage` connection type represents an Azure Blob Storage or
 compatible endpoint. It has [multiton cardinality](../01-concepts.md#cardinality)
-and uses the `host` [lookup strategy](../01-concepts.md#lookup-strategies).
+and uses the `baseUrl` [lookup strategy](../01-concepts.md#lookup-strategies).
 
 ## Configure Azure Blob Storage
 
@@ -22,12 +22,12 @@ connections:
 
 ## Connection fields
 
-| Field            | Type     | Required | Description                                                    |
-| ---------------- | -------- | -------- | -------------------------------------------------------------- |
-| `baseUrl`        | `string` | Yes      | HTTP(S) base URL of the instance. Its host is used for lookup. |
-| `accountName`    | `string` | No       | Azure Storage account name.                                    |
-| `endpoint`       | `string` | No       | Custom Blob Storage endpoint.                                  |
-| `endpointSuffix` | `string` | No       | Custom endpoint suffix used by the storage environment.        |
+| Field            | Type     | Required | Description                                                 |
+| ---------------- | -------- | -------- | ----------------------------------------------------------- |
+| `baseUrl`        | `string` | Yes      | HTTP(S) base URL of the instance. Used for base URL lookup. |
+| `accountName`    | `string` | No       | Azure Storage account name.                                 |
+| `endpoint`       | `string` | No       | Custom Blob Storage endpoint.                               |
+| `endpointSuffix` | `string` | No       | Custom endpoint suffix used by the storage environment.     |
 
 ## Authentication methods
 
@@ -51,8 +51,7 @@ not require authentication.
 ## Lookup and selection
 
 The consumer supplies a [lookup query](../01-concepts.md#lookup-queries) containing
-a blob URL. The service selects the connection whose `baseUrl` host matches the parsed
-URL host exactly.
+a blob URL. The service uses [base URL matching](../01-concepts.md#lookup-strategies) to select the connection.
 
 When more than one authentication entry is visible to the calling plugin, the
 first visible entry is selected. Use

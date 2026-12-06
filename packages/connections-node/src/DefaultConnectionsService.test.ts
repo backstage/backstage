@@ -946,7 +946,7 @@ describe('DefaultConnectionsService', () => {
       expect(connection?.title).toBe('GitHub');
     });
 
-    it('includes the host when multiple connections share a type', async () => {
+    it('includes the base URL when multiple connections share a type', async () => {
       const service = DefaultConnectionsService.create({
         logger: mockServices.logger.mock(),
         config: mockConnectionsConfig([
@@ -974,8 +974,8 @@ describe('DefaultConnectionsService', () => {
         authMethods: ['token'],
       });
 
-      expect(pub?.title).toBe('GitHub (github.com)');
-      expect(ent?.title).toBe('GitHub (ghe.acme.com)');
+      expect(pub?.title).toBe('GitHub (https://github.com/)');
+      expect(ent?.title).toBe('GitHub (https://ghe.acme.com/)');
     });
 
     it('does not override a configured title even when multiple connections share a type', async () => {
@@ -1008,7 +1008,7 @@ describe('DefaultConnectionsService', () => {
       });
 
       expect(pub?.title).toBe('Public GitHub');
-      expect(ent?.title).toBe('GitHub (ghe.acme.com)');
+      expect(ent?.title).toBe('GitHub (https://ghe.acme.com/)');
     });
   });
 
@@ -1309,7 +1309,9 @@ describe('DefaultConnectionsService', () => {
             },
           ]),
         }),
-      ).toThrow(/Duplicate connection of type "github" for host "github.com"/);
+      ).toThrow(
+        'Duplicate connection of type "github" for baseUrl "https://github.com/"',
+      );
     });
 
     it('rejects duplicate singleton connections', () => {

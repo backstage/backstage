@@ -64,10 +64,9 @@ framework-owned `type`, `title`, `match`, and `auth` fields. Every
 [authentication entry](./01-concepts.md#authentication-entry) supports `method`,
 `title`, and `match` in addition to the fields defined by its method.
 
-Most built-in types have [multiton cardinality](./01-concepts.md#cardinality) and
-use the `host` [lookup strategy](./01-concepts.md#lookup-strategies). Their
-consumers pass `query: { url }`, and the service selects the connection whose
-`baseUrl` host matches the parsed query URL host.
+URL-based built-in types have [multiton cardinality](./01-concepts.md#cardinality)
+and use [base URL matching](./01-concepts.md#lookup-strategies). Their consumers
+pass `query: { url }` to select the installation containing that resource URL.
 
 AWS is the exception. It is a singleton that accepts `accountId` or `arn` in
 its [lookup query](./01-concepts.md#lookup-queries) and selects an account

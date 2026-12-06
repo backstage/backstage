@@ -46,11 +46,9 @@ Use HTTPS when sending credentials across untrusted networks. The connection
 keeps paths and encoded characters and adds a trailing slash, allowing the
 consumer to append a job route without losing `/jenkins/`.
 
-The host and non-default port of `baseUrl` identify the controller during lookup.
-The API override is only a request address. Controllers under different paths on
-one host cannot have separate connections; use
-[plugin scoping](../01-concepts.md#plugin-scoping) when plugins need different
-credentials for one controller.
+Use the controller's `baseUrl` for [lookup](../01-concepts.md#lookup-strategies).
+Controllers under distinct paths on one host can have separate connections.
+The API override changes the request address, not the lookup identity.
 
 ## Consuming
 

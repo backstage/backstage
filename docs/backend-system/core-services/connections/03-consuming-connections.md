@@ -107,10 +107,10 @@ The runtime rejects undeclared lookups. This keeps connection use visible in
 plugin metadata and prevents a plugin from asking for arbitrary configured
 credential types.
 
-## Look up a host-based connection
+## Look up a URL-based connection
 
-Host-based types accept a query containing a URL. The service parses the URL
-and selects the connection whose `baseUrl` has a matching host:
+URL-based types accept a query containing a resource URL. The service uses
+[base URL matching](./01-concepts.md#lookup-strategies) to select its installation:
 
 ```ts
 const connection = await connections.find({

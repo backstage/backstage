@@ -48,8 +48,8 @@ describe('SnykConnectionType', () => {
     expect(parse()[0]).not.toHaveProperty('host');
     const config = SnykConnectionType.configSchema.parse(fixtureConfig());
     expect(SnykConnectionType.getLookupIdentity(config)).toEqual({
-      key: 'host',
-      value: new URL(fixture.baseUrl).host,
+      key: 'baseUrl',
+      value: fixture.baseUrl,
     });
     const json = SnykConnectionType.configSchema.schema().schema;
     expect(json).toMatchObject({
@@ -105,7 +105,7 @@ describe('SnykConnectionType', () => {
     }
   });
 
-  it('rejects malformed roots, obsolete host fields and duplicate instance hosts', () => {
+  it('rejects malformed roots, obsolete host fields and overlapping instance roots', () => {
     for (const baseUrl of [
       undefined,
       '',
@@ -141,7 +141,7 @@ describe('SnykConnectionType', () => {
           ],
         }),
       }),
-    ).toThrow(/Duplicate connection/);
+    ).toThrow(/Overlapping base URL identities/);
   });
 
   it('requires supported, complete provider credentials', () => {
@@ -176,8 +176,8 @@ describe('SnykConnectionType', () => {
       );
       expect(parse(input)[0]).toMatchObject(parsed);
       expect(SnykConnectionType.getLookupIdentity(parsed)).toEqual({
-        key: 'host',
-        value: new URL(baseUrl).host,
+        key: 'baseUrl',
+        value: new URL(baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`).href,
       });
       expect(new URL('resource', parsed.baseUrl).href).toBe(
         `${baseUrl}/resource`,

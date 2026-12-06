@@ -48,8 +48,8 @@ describe('ArgoCdConnectionType', () => {
     expect(parse()[0]).not.toHaveProperty('host');
     const config = ArgoCdConnectionType.configSchema.parse(fixtureConfig());
     expect(ArgoCdConnectionType.getLookupIdentity(config)).toEqual({
-      key: 'host',
-      value: new URL(fixture.baseUrl).host,
+      key: 'baseUrl',
+      value: fixture.baseUrl,
     });
     const json = ArgoCdConnectionType.configSchema.schema().schema;
     expect(json).toMatchObject({
@@ -105,7 +105,7 @@ describe('ArgoCdConnectionType', () => {
     }
   });
 
-  it('rejects malformed roots, obsolete host fields and duplicate instance hosts', () => {
+  it('rejects malformed roots, obsolete host fields and overlapping instance roots', () => {
     for (const baseUrl of [
       undefined,
       '',
@@ -140,7 +140,7 @@ describe('ArgoCdConnectionType', () => {
           ],
         }),
       }),
-    ).toThrow(/Duplicate connection/);
+    ).toThrow(/Overlapping base URL identities/);
   });
 
   it('preserves HTTP internal destinations and installation paths', () => {

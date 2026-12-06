@@ -5,7 +5,7 @@ description: Configure and consume Gitea connections
 ---
 
 The `gitea` connection type represents a Gitea host. It has
-[multiton cardinality](../01-concepts.md#cardinality) and uses the `host`
+[multiton cardinality](../01-concepts.md#cardinality) and uses the `baseUrl`
 [lookup strategy](../01-concepts.md#lookup-strategies).
 
 ## Configure Gitea
@@ -39,8 +39,7 @@ Use `none` explicitly when the target permits unauthenticated access.
 ## Lookup and selection
 
 The consumer supplies a [lookup query](../01-concepts.md#lookup-queries) containing
-a Gitea URL. The service selects the connection whose `baseUrl` host matches the
-parsed URL host exactly.
+a Gitea URL. The service uses [base URL matching](../01-concepts.md#lookup-strategies) to select the connection.
 
 When more than one authentication entry is visible to the calling plugin, the
 first visible entry is selected. Use

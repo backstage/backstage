@@ -31,8 +31,19 @@ jest.mock('../definitions/types', () => {
   const { getHostLookupIdentity } = jest.requireActual<
     typeof import('../system/getHostLookupIdentity')
   >('../system/getHostLookupIdentity');
+  const { withBaseUrl } = jest.requireActual<
+    typeof import('../system/withBaseUrl')
+  >('../system/withBaseUrl');
   return {
     connectionTypes: {
+      scoped: createConnectionType({
+        type: 'scoped',
+        title: 'Scoped',
+        ...withBaseUrl(z.object({})),
+        authMethods: [
+          { method: 'none', title: 'None', configSchema: z.object({}) },
+        ],
+      }),
       legacy: createConnectionType({
         getLookupIdentity: getHostLookupIdentity,
         configSchema: z.object({
@@ -211,5 +222,61 @@ describe('URL-based connection identity', () => {
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('instance host example.com'),
     );
+  });
+});
+
+describe('base URL configuration identities', () => {
+  const connection = (baseUrl: string) => ({ type: 'scoped', baseUrl, auth });
+  const parse = (roots: string[]) =>
+    buildConnectionsFromConfig({
+      config: new ConfigReader({ connections: roots.map(connection) }),
+    });
+
+  it('permits sibling paths, separates origins and uses full identities for titles and legacy deduplication', () => {
+    jest
+      .mocked(getLegacyIntegrations)
+      .mockReturnValue([
+        connection('HTTPS://EXAMPLE.COM:443/e/env-a'),
+        connection('https://example.com/e/env-a/'),
+        connection('https://example.com/e/env-b/'),
+      ]);
+    const converted = buildConnectionsFromConfig({
+      config: new ConfigReader({}),
+    });
+    expect(converted).toHaveLength(2);
+    expect(converted.map(c => c.title)).toEqual([
+      'Scoped (https://example.com/e/env-a/)',
+      'Scoped (https://example.com/e/env-b/)',
+    ]);
+    jest.mocked(getLegacyIntegrations).mockReturnValue([]);
+    const parsed = parse([
+      'https://example.com/e/env-a',
+      'https://example.com/e/env-ab',
+      'http://example.com/e/env-a',
+      'https://example.com:8443/e/env-a',
+    ]);
+    expect(parsed).toHaveLength(4);
+    for (const entry of parsed) expect(entry).not.toHaveProperty('host');
+  });
+
+  it('rejects equivalent roots and overlapping paths in either configuration order', () => {
+    jest.mocked(getLegacyIntegrations).mockReturnValue([]);
+    expect(() =>
+      parse([
+        'HTTPS://EXAMPLE.COM:443/e/env-a',
+        'https://example.com/e/env-a/',
+      ]),
+    ).toThrow(
+      'Duplicate connection of type "scoped" for baseUrl "https://example.com/e/env-a/"',
+    );
+    for (const roots of [
+      ['https://example.com/', 'https://example.com/e/env-a'],
+      ['https://example.com/e/env-a', 'https://example.com/e/env-a/api'],
+    ]) {
+      expect(() => parse(roots)).toThrow('Overlapping base URL identities');
+      expect(() => parse([...roots].reverse())).toThrow(
+        'Overlapping base URL identities',
+      );
+    }
   });
 });

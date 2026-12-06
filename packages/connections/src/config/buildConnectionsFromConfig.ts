@@ -19,10 +19,17 @@ import { JsonObject } from '@backstage/types';
 import { z } from 'zod/v4';
 import type { ConnectionTypeDefinition } from '../api/ConnectionType';
 import type { ConnectionType } from '../definitions/types';
+import { getBaseUrlLookupIdentity } from '../system/getBaseUrlLookupIdentity';
 import { combineConnectionSources } from './combineConnectionSources';
 import { getLegacyIntegrations } from './getLegacyIntegrations';
 import { getConnectionType, isConnectionType } from './lookup';
 import type { ConfiguredConnection } from './types';
+
+function baseUrlIdentitiesOverlap(first: string, second: string): boolean {
+  const a = getBaseUrlLookupIdentity({ baseUrl: first }).value;
+  const b = getBaseUrlLookupIdentity({ baseUrl: second }).value;
+  return a.startsWith(b) || b.startsWith(a);
+}
 
 function describeError(error: unknown): string {
   const e = toError(error);
@@ -139,6 +146,7 @@ function dedupeLegacy(
   logger?: { warn(message: string): void },
 ): ConfiguredConnection[] {
   const seen = new Set<string>();
+  const baseUrlsSeen = new Map<string, string[]>();
   const result: ConfiguredConnection[] = [];
 
   for (const connection of legacy) {
@@ -147,6 +155,7 @@ function dedupeLegacy(
     );
 
     let key = connection.type as string;
+    let baseUrl: string | undefined;
     if (connectionType.cardinality !== 'singleton') {
       const identity = connectionType.getLookupIdentity(connection);
       if (identity === undefined) {
@@ -154,6 +163,7 @@ function dedupeLegacy(
         continue;
       }
       key = `${connection.type} ${identity.key} ${identity.value}`;
+      if (identity.key === 'baseUrl') baseUrl = identity.value;
     }
 
     if (seen.has(key)) {
@@ -161,6 +171,18 @@ function dedupeLegacy(
         `Multiple legacy integrations resolve to the "${key}" connection; ignoring all but the first entry, matching the legacy lookup behavior`,
       );
       continue;
+    }
+    if (baseUrl !== undefined) {
+      const roots = baseUrlsSeen.get(connection.type) ?? [];
+      const root = baseUrl;
+      if (roots.some(previous => baseUrlIdentitiesOverlap(previous, root))) {
+        logger?.warn(
+          `Multiple legacy integrations resolve to overlapping "${connection.type}" connection roots; ignoring "${baseUrl}", matching the legacy first-entry lookup behavior`,
+        );
+        continue;
+      }
+      roots.push(baseUrl);
+      baseUrlsSeen.set(connection.type, roots);
     }
     seen.add(key);
     result.push(connection);
@@ -283,6 +305,7 @@ export function buildConnectionsFromConfig(options: {
   // identity field so each must be unique.
   const singletonsSeen = new Set<string>();
   const identitiesSeen = new Set<string>();
+  const baseUrlsSeen = new Map<string, string[]>();
   for (const c of connections) {
     const connectionType: ConnectionTypeDefinition = getConnectionType(
       c.type as ConnectionType,
@@ -305,6 +328,20 @@ export function buildConnectionsFromConfig(options: {
           );
         }
         identitiesSeen.add(key);
+        if (identity.key === 'baseUrl') {
+          const roots = baseUrlsSeen.get(c.type) ?? [];
+          if (
+            roots.some(previous =>
+              baseUrlIdentitiesOverlap(previous, identity.value),
+            )
+          ) {
+            throw new InputError(
+              `Overlapping base URL identities for connection type "${c.type}": "${identity.value}"`,
+            );
+          }
+          roots.push(identity.value);
+          baseUrlsSeen.set(c.type, roots);
+        }
       }
     }
   }
