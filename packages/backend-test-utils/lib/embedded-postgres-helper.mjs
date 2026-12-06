@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-import type EmbeddedPostgres from 'embedded-postgres';
-import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { rmSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -24,12 +22,6 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 class PortCollisionError extends Error {}
-
-function getServerProcess(pg: EmbeddedPostgres): ChildProcess | undefined {
-  // The wrapper exposes no public way to check whether the server has exited.
-  // eslint-disable-next-line dot-notation
-  return pg['process'];
-}
 
 async function run() {
   // Register before initialization so a worker exit during startup is observed.
@@ -45,11 +37,11 @@ async function run() {
   const { packagePath, connection, postgresConnectionFlags } = options;
   const databaseDir = await mkdtemp(join(tmpdir(), 'backstage-test-pg-'));
   let started = false;
-  let pg: EmbeddedPostgres | undefined;
+  let pg;
   try {
-    const { default: EmbeddedPostgres } = (await import(
+    const { default: EmbeddedPostgres } = await import(
       pathToFileURL(packagePath).href
-    )) as typeof import('embedded-postgres');
+    );
     let startupLog = '';
     pg = new EmbeddedPostgres({
       ...connection,
@@ -72,7 +64,7 @@ async function run() {
     try {
       await Promise.race([pg.start(), disconnected]);
       if (!process.connected) {
-        if (!getServerProcess(pg)) {
+        if (!pg.process) {
           // start() can still spawn. Finish cleanup and exit this dedicated
           // helper without yielding to any pending startup callbacks.
           rmSync(databaseDir, { recursive: true, force: true });
@@ -97,15 +89,14 @@ async function run() {
     }
     started = true;
     // The worker can disconnect between the connected check and the write.
-    process.send!({ ready: true }, () => {});
+    process.send({ ready: true }, () => {});
     await disconnected;
   } finally {
     try {
       // stop() listens for the child process exit event, which may have already fired.
-      const child = pg && getServerProcess(pg);
+      const child = pg?.process;
       if (
-        pg &&
-        (child ? child.exitCode === null && child.signalCode === null : started)
+        child ? child.exitCode === null && child.signalCode === null : started
       ) {
         await pg.stop();
       }
@@ -122,8 +113,8 @@ async function main() {
     if (!process.connected) {
       throw error;
     }
-    await new Promise<void>(resolve =>
-      process.send!(
+    await new Promise(resolve =>
+      process.send(
         {
           error: error?.message || String(error),
           stack: error?.stack,
@@ -141,9 +132,6 @@ async function main() {
   process.exit(0);
 }
 
-if (
-  process.argv[1] &&
-  pathToFileURL(process.argv[1]).href === import.meta.url
-) {
+if (import.meta.main) {
   void main();
 }
