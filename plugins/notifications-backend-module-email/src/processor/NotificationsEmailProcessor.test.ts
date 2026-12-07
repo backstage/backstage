@@ -337,7 +337,42 @@ describe('NotificationsEmailProcessor', () => {
     );
 
     expect(logger.error).toHaveBeenCalledWith(
-      'Failed to send notification email (code: EENVELOPE, response code: 550)',
+      'Failed to send notification email (name: Error, code: EENVELOPE, response code: 550)',
+    );
+    expectNoLoggedAddress('mock@backstage.io');
+  });
+
+  it('should name the error when an SES send fails', async () => {
+    (createTransport as jest.Mock).mockReturnValue(mockTransport);
+    sendmailMock.mockRejectedValue(
+      Object.assign(
+        new Error('Email address is not verified: mock@backstage.io'),
+        { name: 'MessageRejected', code: 'ESES' },
+      ),
+    );
+    const processor = new NotificationsEmailProcessor(
+      logger,
+      mockServices.rootConfig({ data: DEFAULT_SENDMAIL_CONFIG }),
+      catalogServiceMock({ entities: DEFAULT_ENTITIES_RESPONSE.items }),
+      auth,
+    );
+
+    await processor.postProcess(
+      {
+        origin: 'plugin',
+        id: '1234',
+        user: 'user:default/mock',
+        created: new Date(),
+        payload: { title: 'notification' },
+      },
+      {
+        recipients: { type: 'entity', entityRef: 'user:default/mock' },
+        payload: { title: 'notification' },
+      },
+    );
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to send notification email (name: MessageRejected, code: ESES, response code: none)',
     );
     expectNoLoggedAddress('mock@backstage.io');
   });

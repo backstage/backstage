@@ -310,12 +310,14 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
       await this.transporter.sendMail(options);
     } catch (e) {
       // An SMTP error's message carries the server's reply, which often echoes the recipient.
-      const { code, responseCode } = e as {
+      // An SES error has only its name to tell one failure from another.
+      const { name, code, responseCode } = e as {
+        name?: string;
         code?: string;
         responseCode?: number;
       };
       this.logger.error(
-        `Failed to send notification email (code: ${
+        `Failed to send notification email (name: ${name ?? 'unknown'}, code: ${
           code ?? 'unknown'
         }, response code: ${responseCode ?? 'none'})`,
       );
