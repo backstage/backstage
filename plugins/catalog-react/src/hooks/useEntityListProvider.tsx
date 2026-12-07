@@ -419,31 +419,43 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
     return backendState.backendEntities.filter(entityFilter);
   }, [adjustedFilters, backendState.backendEntities]);
 
-  // Track which query parameters no longer match the filters
+  // Track which query parameters have been made stale by filter changes. Only
+  // changes since the latest navigation count, and only changes away from the
+  // value in the URL. Filters that are still waiting to apply their query
+  // parameter, or that were set before the navigation, don't make it stale.
+  const trackedLocationRef = useRef(location);
+  const previousQueryValuesRef = useRef<Record<string, unknown>>({});
   useEffect(() => {
+    const queryValues = Object.fromEntries(
+      Object.entries(requestedFilters).map(([key, filter]) => [
+        key,
+        (filter as EntityFilter | undefined)?.toQueryValue?.(),
+      ]),
+    );
+    const previousQueryValues = previousQueryValuesRef.current;
+    previousQueryValuesRef.current = queryValues;
+    if (trackedLocationRef.current !== location) {
+      trackedLocationRef.current = location;
+      setStaleParameters({ location, keys: [] });
+      return;
+    }
+
     const parsed = qs.parse(location.search, {
       ignoreQueryPrefix: true,
       arrayLimit: 10000,
     });
     const locationFilters = (parsed.filters ?? {}) as Record<string, unknown>;
-    const changedKeys = Object.keys(requestedFilters).filter(
+    const changedKeys = Object.keys(queryValues).filter(
       key =>
-        !isEqual(
-          locationFilters[key],
-          (
-            requestedFilters[key as keyof EntityFilters] as
-              | EntityFilter
-              | undefined
-          )?.toQueryValue?.(),
-        ),
+        !isEqual(previousQueryValues[key], queryValues[key]) &&
+        !isEqual(locationFilters[key], queryValues[key]),
     );
     setStaleParameters(prev => {
       // Once stale, a parameter stays left out until the next navigation
-      const keys = prev.location === location ? prev.keys : [];
-      const newKeys = changedKeys.filter(key => !keys.includes(key));
-      return prev.location === location && !newKeys.length
-        ? prev
-        : { location, keys: [...keys, ...newKeys] };
+      const newKeys = changedKeys.filter(key => !prev.keys.includes(key));
+      return newKeys.length
+        ? { location, keys: [...prev.keys, ...newKeys] }
+        : prev;
     });
   }, [location, requestedFilters]);
 

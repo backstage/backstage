@@ -34,12 +34,13 @@ import { useMountEffect } from '@react-hookz/web';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import qs from 'qs';
 import { PropsWithChildren } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { catalogApiRef } from '../api';
 import { MockStarredEntitiesApi, starredEntitiesApiRef } from '../apis';
 import {
   EntityKindFilter,
   EntityOwnerFilter,
+  EntityTagFilter,
   EntityTextFilter,
   EntityTypeFilter,
   EntityUserFilter,
@@ -273,6 +274,88 @@ describe('<EntityListProvider />', () => {
       expect(result.current.filters.kind?.value).toBe('component');
     });
     expect(result.current.queryParameters).toEqual({ type: 'service' });
+  });
+
+  it('keeps query param filter values that filters have not applied yet', async () => {
+    const catalogApi = catalogApiMock({ entities });
+    const query = qs.stringify({ filters: { kind: 'component', tags: ['a'] } });
+    const { result } = renderHook(() => useEntityList(), {
+      wrapper: createWrapper({
+        catalogApi,
+        location: `/catalog?${query}`,
+        pagination,
+      }),
+    });
+    await waitFor(() => {
+      expect(result.current.filters.kind?.value).toBe('component');
+    });
+
+    // A filter component that hasn't loaded its options yet registers an
+    // empty filter, which must not hide the value it is about to apply
+    act(() => result.current.updateFilters({ tags: undefined }));
+    await waitFor(() => {
+      expect(result.current.filters).toHaveProperty('tags');
+    });
+    expect(result.current.queryParameters).toEqual({
+      kind: 'component',
+      tags: ['a'],
+    });
+
+    act(() =>
+      result.current.updateFilters({ tags: new EntityTagFilter(['a']) }),
+    );
+    act(() => result.current.updateFilters({ tags: undefined }));
+    await waitFor(() => {
+      expect(result.current.queryParameters).toEqual({ kind: 'component' });
+    });
+  });
+
+  it('makes query param filter values available again after navigation', async () => {
+    const catalogApi = catalogApiMock({ entities });
+    const { result } = renderHook(
+      () => ({ list: useEntityList(), navigate: useNavigate() }),
+      {
+        wrapper: createWrapper({
+          catalogApi,
+          location: `/catalog?${qs.stringify({ filters: { text: 'old' } })}`,
+          pagination,
+        }),
+      },
+    );
+    await waitFor(() => {
+      expect(result.current.list.filters.kind?.value).toBe('component');
+    });
+    act(() =>
+      result.current.list.updateFilters({ text: new EntityTextFilter('old') }),
+    );
+    act(() =>
+      result.current.list.updateFilters({
+        text: new EntityTextFilter('edited'),
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.list.queryParameters).not.toHaveProperty('text');
+    });
+
+    // The text filter still holds the edited value when navigating, for
+    // example because the search bar is unmounted
+    act(() =>
+      result.current.navigate(
+        `/catalog?${qs.stringify({ filters: { text: 'new' } })}`,
+      ),
+    );
+    await waitFor(() => {
+      expect(result.current.list.queryParameters).toEqual({ text: 'new' });
+    });
+    act(() =>
+      result.current.list.updateFilters({
+        kind: new EntityKindFilter('domain', 'Domain'),
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.list.filters.kind?.value).toBe('domain');
+    });
+    expect(result.current.list.queryParameters).toEqual({ text: 'new' });
   });
 
   it('resolves query param filter values with large arrays', async () => {
