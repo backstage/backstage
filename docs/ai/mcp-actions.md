@@ -259,7 +259,7 @@ All static clients must use PKCE, including clients with a secret. Configure the
 
 Static clients use the same scopes as CIMD clients: `openid`, and `offline_access` when refresh tokens are enabled.
 
-When a code exchange includes the `openid` scope, the client receives an ID token with its client ID as the audience and the nonce from the authorization request, if supplied. Use the access token to call Backstage APIs. The client ID `backstage` is reserved for the access-token audience.
+When a code exchange includes the `openid` scope, the client receives an ID token with its client ID as the audience and the nonce from the authorization request, if supplied. Use the access token to call Backstage APIs. Backstage reserves the client ID `backstage`.
 
 Removing a client from `auth.staticClients` and restarting the backend prevents its outstanding authorization codes and refresh tokens from being exchanged. Clients using HTTP Basic authentication must form-encode the client ID and secret before constructing the Basic credentials.
 

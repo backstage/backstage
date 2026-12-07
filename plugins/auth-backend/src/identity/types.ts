@@ -27,12 +27,14 @@ export interface AnyJWK extends Record<string, string> {
   kty: string;
 }
 
+/** Identifies the client and user for an ID token and carries the requested nonce. */
 export type IdTokenParams = {
   clientId: string;
   userEntityRef: string;
   nonce?: string;
 };
 
+/** Issues Backstage user tokens and OpenID Connect ID tokens. */
 export type TokenIssuer = {
   /**
    * Issues a Backstage user token.
@@ -41,6 +43,7 @@ export type TokenIssuer = {
     params: TokenParams,
   ): Promise<{ token: string; identity?: BackstageUserIdentity }>;
 
+  /** Issues an ID token for the client that requested authentication. */
   issueIdToken(params: IdTokenParams): Promise<string>;
 
   /**
