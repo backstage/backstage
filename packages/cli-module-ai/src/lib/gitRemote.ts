@@ -127,7 +127,8 @@ export function parseSourceLocationFolder(
     .slice(prefix.length)
     .split(/[?#]/)[0]
     .split('/')
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(safeDecode);
   if (segments[0] === '-') {
     segments.shift();
   }
@@ -247,6 +248,15 @@ export function isManagedWithinSameRepo(
     );
   }
   return startsWithIgnoreCase(managedByLocation, `url:${repoUrl}/`);
+}
+
+/** Location URLs are percent-encoded, while checkout folders are not. */
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 function startsWithIgnoreCase(value: string, prefix: string): boolean {

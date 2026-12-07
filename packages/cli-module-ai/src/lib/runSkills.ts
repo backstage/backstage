@@ -78,6 +78,12 @@ export function buildSkillsArgs(invocation: SkillsInvocation): string[] {
     invocation.source,
     ...invocation.agents.flatMap(agent => ['-a', agent]),
     '-y',
+    // Copy into each agent's own skills directory. By default skills copies
+    // into the shared .agents/skills and symlinks from there, which would
+    // also expose the skill to agents that it does not target.
+    '--copy',
+    // Makes a failed installation exit with a failing status.
+    '--json',
     ...(invocation.global ? ['-g'] : []),
   ];
 }

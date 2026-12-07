@@ -97,7 +97,10 @@ All `AiResource` entities share these spec fields regardless of type:
 
 ### Accessing Skill and Rule Content
 
-The actual content of skills and rules is not stored in the entity spec. Instead, the source file is referenced through the standard `backstage.io/source-location` annotation. Entity providers that generate `AiResource` entities from skill or rule files should set this annotation to point to the source file.
+The actual content of skills and rules is not stored in the entity spec. Instead, it is referenced through the standard `backstage.io/source-location` annotation. What the annotation points at depends on the type:
+
+- For a `skill`, point it at the directory that contains the `SKILL.md` file, not at the file itself. This is what the CLI module can install. See [Making skills installable](#making-skills-installable).
+- For a `rule`, point it at the rule file.
 
 ### Making skills installable
 
@@ -108,7 +111,7 @@ The `@backstage/cli-module-ai` CLI module installs the skills that apply to a re
 - The directory must contain `SKILL.md` directly. If it does not, `skills` installs every skill it finds below it. The installed skill takes its name from the `SKILL.md` front matter, so the directory name does not need to match `metadata.name`.
 - The ref in the URL cannot contain `/`. Skills with such a ref are skipped.
 - The skill is `partOf` the component's system, or is owned by the component's owner, by one of the signed-in user's groups, or by an ancestor group of the component's owner or of those groups. See [How skills are selected](../tooling/cli/module-ai.md#how-skills-are-selected).
-- `spec.agents`, when set, lists [`skills`](https://github.com/vercel-labs/skills) agent IDs such as `claude-code`, `codex`, or `cursor`. A skill with no `spec.agents` is installed for the target agents of the command.
+- `spec.agents`, when set, lists [`skills`](https://github.com/vercel-labs/skills) agent IDs such as `claude-code`, `codex`, or `cursor`. A skill with no `spec.agents` is installed for the target agents of the command. Each skill is copied into the skills directory of every agent that it applies to. Agents that share a skills directory, such as `codex` and `cursor`, which both use `.agents/skills`, cannot be separated, so a skill that targets one of them is available to the others as well.
 
 ### Security considerations
 

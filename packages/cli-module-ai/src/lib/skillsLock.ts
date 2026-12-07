@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { AGENT_SKILLS_DIRS } from './agentSkillsDirs';
+import { splitTreeUrlPath } from './skillSource';
 
 /** The parts of an entry in `skills-lock.json` that we compare against. */
 interface SkillsLockEntry {
@@ -58,6 +59,20 @@ function realOrResolved(p: string): string {
   } catch {
     return p;
   }
+}
+
+/**
+ * The directory name that `skills` installs a skill under. The lock records
+ * the name from the front matter, which can differ from the directory name.
+ */
+function sanitizeSkillName(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9._]+/g, '-')
+      .replace(/^[.-]+|[.-]+$/g, '')
+      .substring(0, 255) || 'unnamed-skill'
+  );
 }
 
 /**
@@ -128,13 +143,28 @@ export function isSkillInstalled(
   }
   // The path is taken from the original string rather than from `URL`, which
   // would percent-encode it differently than `skills` records it in the lock.
-  const match = installUrl.match(
-    /^(https?:\/\/[^/?#]+)(\/.*?)(?:\/-)?\/tree\/([^/?#]+)\/([^?#]+)/,
-  );
-  if (!match) return false;
-  const [, origin, repoPath, ref, rawSkillDir] = match;
-  const skillDir = rawSkillDir.replace(/\/+$/, '');
-  const repo = normalizeRepo(`${origin}${repoPath}`);
+  let origin: string;
+  let hostname: string;
+  let segments: string[];
+  try {
+    const url = new URL(installUrl);
+    origin = url.origin;
+    hostname = url.hostname;
+    const prefix = installUrl.match(/^https?:\/\/[^/?#]+/)?.[0] ?? '';
+    segments = installUrl
+      .slice(prefix.length)
+      .split(/[?#]/)[0]
+      .split('/')
+      .filter(Boolean);
+  } catch {
+    return false;
+  }
+  const split = splitTreeUrlPath(hostname, segments);
+  if (!split) return false;
+  const [ref, ...skillSegments] = split.afterTree;
+  if (!ref || skillSegments.length === 0) return false;
+  const skillDir = skillSegments.join('/');
+  const repo = normalizeRepo(`${origin}/${split.repoSegments.join('/')}`);
 
   return Object.entries(lock.skills).some(([name, entry]) => {
     if (entry.ref !== ref) return false;
@@ -143,7 +173,7 @@ export function isSkillInstalled(
     return (
       [entry.source, entry.sourceUrl].some(
         candidate => candidate && normalizeRepo(candidate) === repo,
-      ) && isPresent(name)
+      ) && isPresent(sanitizeSkillName(name))
     );
   });
 }

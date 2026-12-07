@@ -126,12 +126,30 @@ describe('ai skills sync', () => {
     });
     expect(mockRunner.mock.calls).toEqual([
       [
-        ['add', url('one', 'a'), '-a', 'claude-code', '-y', '-g'],
+        [
+          'add',
+          url('one', 'a'),
+          '-a',
+          'claude-code',
+          '-y',
+          '--copy',
+          '--json',
+          '-g',
+        ],
         {},
         undefined,
       ],
       [
-        ['add', url('one', 'b'), '-a', 'claude-code', '-y', '-g'],
+        [
+          'add',
+          url('one', 'b'),
+          '-a',
+          'claude-code',
+          '-y',
+          '--copy',
+          '--json',
+          '-g',
+        ],
         {},
         undefined,
       ],
@@ -155,7 +173,9 @@ describe('ai skills sync', () => {
     );
     await skillsSync(ctx([]));
     expect(mockRunner).not.toHaveBeenCalled();
-    expect(out()).toContain(`skills add ${url('one', 'a')} -a codex -y`);
+    expect(out()).toContain(
+      `skills add ${url('one', 'a')} -a codex -y --copy --json`,
+    );
   });
 
   it('passes --allow-file-sources to the selection and prints local paths in a dry run', async () => {
@@ -179,7 +199,7 @@ describe('ai skills sync', () => {
     expect(mockResolveSelection).toHaveBeenCalledWith(
       expect.objectContaining({ allowFileSources: true }),
     );
-    expect(out()).toContain('skills add /skills/a -a codex -y');
+    expect(out()).toContain('skills add /skills/a -a codex -y --copy --json');
   });
 
   it('does nothing and succeeds when no skill is installable', async () => {
@@ -299,7 +319,19 @@ describe('ai skills sync', () => {
         quiet: true,
       });
       expect(mockRunner.mock.calls).toEqual([
-        [['add', url('one', 'b'), '-a', 'claude-code', '-y'], {}, repoRoot],
+        [
+          [
+            'add',
+            url('one', 'b'),
+            '-a',
+            'claude-code',
+            '-y',
+            '--copy',
+            '--json',
+          ],
+          {},
+          repoRoot,
+        ],
       ]);
       expect(out()).toBe(
         'Backstage: installed 1 skill(s) (b), 1 up to date.\n',

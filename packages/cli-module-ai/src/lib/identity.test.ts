@@ -44,6 +44,18 @@ describe('fetchIdentity', () => {
     });
   });
 
+  it('keeps the base path of the instance', async () => {
+    const fetchFn = jest
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ claims: { sub: 'user:default/jane' } })),
+      );
+    await fetchIdentity('https://example.com/backstage/', 'tok', fetchFn);
+    expect(fetchFn.mock.calls[0][0]).toBe(
+      'https://example.com/backstage/api/auth/v1/userinfo',
+    );
+  });
+
   it('treats a missing ent claim as empty and rejects bad tokens with login guidance', async () => {
     const ok = jest
       .fn()

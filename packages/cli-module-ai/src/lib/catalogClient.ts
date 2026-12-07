@@ -48,7 +48,7 @@ export function createCatalogClient(
     },
     discoveryApi: {
       async getBaseUrl(pluginId: string) {
-        return new URL(`/api/${pluginId}`, baseUrl).toString();
+        return `${baseUrl.replace(/\/+$/, '')}/api/${pluginId}`;
       },
     },
   });

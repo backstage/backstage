@@ -76,9 +76,39 @@ describe('planSkillsInvocations', () => {
       'airesource:default/two',
     ]);
     expect(plan.map(buildSkillsArgs)).toEqual([
-      ['add', ghe, '-a', 'claude-code', '-a', 'cursor', '-y'],
-      ['add', one, '-a', 'claude-code', '-a', 'cursor', '-y'],
-      ['add', two, '-a', 'claude-code', '-a', 'cursor', '-y'],
+      [
+        'add',
+        ghe,
+        '-a',
+        'claude-code',
+        '-a',
+        'cursor',
+        '-y',
+        '--copy',
+        '--json',
+      ],
+      [
+        'add',
+        one,
+        '-a',
+        'claude-code',
+        '-a',
+        'cursor',
+        '-y',
+        '--copy',
+        '--json',
+      ],
+      [
+        'add',
+        two,
+        '-a',
+        'claude-code',
+        '-a',
+        'cursor',
+        '-y',
+        '--copy',
+        '--json',
+      ],
     ]);
     expect(plan.map(i => i.env)).toEqual([
       { GH_HOST: 'github.acme.com' },
@@ -91,7 +121,7 @@ describe('planSkillsInvocations', () => {
       global: true,
     });
     expect(global.map(buildSkillsArgs)).toEqual([
-      ['add', one, '-a', 'codex', '-y', '-g'],
+      ['add', one, '-a', 'codex', '-y', '--copy', '--json', '-g'],
     ]);
     expect(
       planSkillsInvocations([skipped], { agents: ['codex'], global: false }),
@@ -113,8 +143,18 @@ describe('planSkillsInvocations', () => {
       { agents: ['claude-code', 'cursor', 'codex'], global: false },
     );
     expect(plan.map(buildSkillsArgs)).toEqual([
-      ['add', one, '-a', 'claude-code', '-a', 'cursor', '-y'],
-      ['add', two, '-a', 'claude-code', '-y'],
+      [
+        'add',
+        one,
+        '-a',
+        'claude-code',
+        '-a',
+        'cursor',
+        '-y',
+        '--copy',
+        '--json',
+      ],
+      ['add', two, '-a', 'claude-code', '-y', '--copy', '--json'],
     ]);
   });
 
@@ -124,14 +164,14 @@ describe('planSkillsInvocations', () => {
       { agents: ['codex'], global: false },
     );
     expect(formatSkillsCommand(plain)).toBe(
-      "skills add 'https://github.com/a/b/tree/main/my skill' -a codex -y",
+      "skills add 'https://github.com/a/b/tree/main/my skill' -a codex -y --copy --json",
     );
     const [enterprise] = planSkillsInvocations(
       [selected('three', ghe, 'github.acme.com')],
       { agents: ['codex'], global: true },
     );
     expect(formatSkillsCommand(enterprise)).toBe(
-      `GH_HOST=github.acme.com skills add ${ghe} -a codex -y -g`,
+      `GH_HOST=github.acme.com skills add ${ghe} -a codex -y --copy --json -g`,
     );
   });
 });
@@ -167,6 +207,8 @@ describe('runSkills', () => {
         '-a',
         'codex',
         '-y',
+        '--copy',
+        '--json',
       ],
       { GH_HOST: 'h.example.com' },
       '/work/repo',
@@ -302,10 +344,12 @@ describe('resolveSkillsBin', () => {
       '-a',
       'codex',
       '-y',
+      '--copy',
+      '--json',
     ]);
     expect(invocations[0].env).toEqual({});
     expect(formatSkillsCommand(invocations[0])).toBe(
-      'skills add /skills/a -a codex -y',
+      'skills add /skills/a -a codex -y --copy --json',
     );
   });
 });

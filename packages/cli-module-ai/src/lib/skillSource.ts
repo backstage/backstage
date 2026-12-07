@@ -89,6 +89,42 @@ export type SkillSourceResult =
 
 const fail = (reason: string): SkillSourceResult => ({ ok: false, reason });
 
+/**
+ * Splits the path segments of a tree URL into the repository path and the
+ * segments after `tree`. GitLab URLs have a `/-/tree/` marker, and the
+ * repository path of those can have any depth and contain a segment named
+ * `tree`. Everywhere else the repository is the first two segments, which
+ * can also be named `tree`. A `/-/tree/` further into the path of a GitHub
+ * skill is not a marker, so github.com URLs never use the GitLab form.
+ */
+export function splitTreeUrlPath(
+  hostname: string,
+  segments: string[],
+):
+  | { repoSegments: string[]; dashed: boolean; afterTree: string[] }
+  | undefined {
+  if (hostname !== 'github.com') {
+    const marker = segments.findIndex(
+      (s, i) => i >= 3 && s === 'tree' && segments[i - 1] === '-',
+    );
+    if (marker >= 0) {
+      return {
+        repoSegments: segments.slice(0, marker - 1),
+        dashed: true,
+        afterTree: segments.slice(marker + 1),
+      };
+    }
+  }
+  if (segments[2] === 'tree') {
+    return {
+      repoSegments: segments.slice(0, 2),
+      dashed: false,
+      afterTree: segments.slice(3),
+    };
+  }
+  return undefined;
+}
+
 function safeDecode(value: string): string {
   try {
     return decodeURIComponent(value);
@@ -176,26 +212,16 @@ export function parseSkillSource(
   }
 
   const segments = url.pathname.split('/').filter(Boolean);
-  const treeIndex = segments.findIndex((s, i) => i >= 2 && s === 'tree');
-  if (treeIndex < 0) {
+  const split = splitTreeUrlPath(url.hostname, segments);
+  if (!split) {
     return fail(
-      'source location is not a tree URL (expected .../tree/<ref>/<path to skill directory>)',
+      segments.some((s, i) => i >= 3 && s === 'tree')
+        ? 'tree URLs without "/-/" must have exactly an owner/repo path before "/tree/"; skills would install a different repository'
+        : 'source location is not a tree URL (expected .../tree/<ref>/<path to skill directory>)',
     );
   }
-  const dashed = segments[treeIndex - 1] === '-';
-  const repoSegments = segments.slice(0, dashed ? treeIndex - 1 : treeIndex);
-  const rawRef = segments[treeIndex + 1];
-  const pathSegments = segments.slice(treeIndex + 2);
-  if (repoSegments.length < 2) {
-    return fail(
-      'source location is not a tree URL (repository path not found)',
-    );
-  }
-  if (!dashed && repoSegments.length !== 2) {
-    return fail(
-      'tree URLs without "/-/" must have exactly an owner/repo path before "/tree/"; skills would install a different repository',
-    );
-  }
+  const { repoSegments, dashed } = split;
+  const [rawRef, ...pathSegments] = split.afterTree;
   if (!rawRef || pathSegments.length === 0) {
     return fail(
       'source location points at the repository root; it must point at a skill directory',

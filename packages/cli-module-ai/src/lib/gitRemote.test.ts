@@ -318,6 +318,20 @@ describe('parseSourceLocationFolder', () => {
     ).toEqual([['svc']]);
   });
 
+  it('decodes percent-encoded segments to match checkout folders', () => {
+    expect(
+      parseSourceLocationFolder(`url:${repo}/tree/main/my%20service`, repo),
+    ).toEqual([['my service']]);
+    expect(
+      parseSourceLocationFolder(`url:${repo}/tree/main/bad%zz`, repo),
+    ).toEqual([['bad%zz']]);
+    expect(
+      parseSourceLocationFolder(`url:${repo}/tree/rel%2F1/my%20service`, repo, [
+        'rel/1',
+      ]),
+    ).toBeDefined();
+  });
+
   it('rejects other repositories and unsupported shapes', () => {
     expect(
       parseSourceLocationFolder(

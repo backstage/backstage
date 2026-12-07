@@ -62,6 +62,33 @@ describe('parseSkillSource', () => {
     });
   });
 
+  it('finds the GitLab marker when a repository path has a segment named tree', () => {
+    expect(
+      parseSkillSource(
+        'url:https://gitlab.acme.com/group/sub/tree/repo/-/tree/main/skills/a',
+      ),
+    ).toEqual({
+      ok: true,
+      source: {
+        repoUrl: 'https://gitlab.acme.com/group/sub/tree/repo',
+        ref: 'main',
+        installUrl:
+          'https://gitlab.acme.com/group/sub/tree/repo/-/tree/main/skills/a',
+      },
+    });
+    // On github.com a "/-/tree/" in the skill path is not a marker.
+    expect(
+      parseSkillSource('url:https://github.com/acme/tree/tree/main/x/-/tree/y'),
+    ).toEqual({
+      ok: true,
+      source: {
+        repoUrl: 'https://github.com/acme/tree',
+        ref: 'main',
+        installUrl: 'https://github.com/acme/tree/tree/main/x/-/tree/y',
+      },
+    });
+  });
+
   it('decodes an encoded path because skills does not decode it', () => {
     expect(
       parseSkillSource('url:https://github.com/a/b/tree/main/my%20skills/s'),

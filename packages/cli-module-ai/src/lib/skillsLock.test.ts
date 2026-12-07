@@ -78,6 +78,67 @@ describe('skills lock', () => {
     ).toBe(false);
   });
 
+  it('tells the repository from a tree marker and tolerates repos named tree', () => {
+    const treeLock = {
+      version: 1,
+      skills: {
+        a: {
+          source: 'acme/tree',
+          ref: 'tree',
+          sourceType: 'github',
+          skillPath: 'main/skills/a/SKILL.md',
+        },
+        b: {
+          source: 'https://gitlab.com/group/sub/tree/repo',
+          ref: 'main',
+          sourceType: 'gitlab',
+          skillPath: 'skills/b/SKILL.md',
+        },
+        c: {
+          source: 'acme/skills',
+          ref: 'main',
+          sourceType: 'github',
+          skillPath: 'x/-/tree/y/SKILL.md',
+        },
+      },
+    };
+    const url = (u: string) => isSkillInstalled(treeLock, u, () => true, '/');
+    expect(url('https://github.com/acme/tree/tree/tree/main/skills/a')).toBe(
+      true,
+    );
+    expect(
+      url('https://gitlab.com/group/sub/tree/repo/-/tree/main/skills/b'),
+    ).toBe(true);
+    expect(url('https://github.com/acme/skills/tree/main/x/-/tree/y')).toBe(
+      true,
+    );
+    expect(url('https://github.com/acme/tree/tree/main/skills/b')).toBe(false);
+  });
+
+  it('looks for the directory name that skills installs a skill under', () => {
+    const named = {
+      version: 1,
+      skills: {
+        'Frontend Design': {
+          source: 'acme/skills',
+          ref: 'main',
+          sourceType: 'github',
+          skillPath: 'skills/fd/SKILL.md',
+        },
+      },
+    };
+    const present = jest.fn().mockReturnValue(true);
+    expect(
+      isSkillInstalled(
+        named,
+        'https://github.com/acme/skills/tree/main/skills/fd',
+        present,
+        '/',
+      ),
+    ).toBe(true);
+    expect(present).toHaveBeenCalledWith('frontend-design');
+  });
+
   it('matches skill paths as they are written in the install URL', () => {
     const encodedLock = {
       version: 1,

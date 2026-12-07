@@ -28,7 +28,7 @@ export async function fetchIdentity(
   accessToken: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<UserIdentity> {
-  const url = new URL('/api/auth/v1/userinfo', baseUrl).toString();
+  const url = `${baseUrl.replace(/\/+$/, '')}/api/auth/v1/userinfo`;
   const res = await fetchFn(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(30_000),
