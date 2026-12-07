@@ -45,6 +45,7 @@
  * - Process check on macOS: original uses "ps cax | grep <browser>"; we use "pgrep -x <browser>", which matches the command name exactly rather than by substring, and without spawning a shell. macOS pgrep matches the full executable name even beyond the kernel's 15-character comm limit.
  * - open() options: original used url: true; removed in open v8, deprecated in v7.2
  * - open() app option: original passed [browser, ...args], and a plain string without BROWSER_ARGS; open v8+ reads neither as an app, so BROWSER was ignored. We pass { name, arguments } so BROWSER and BROWSER_ARGS are honoured.
+ * - Launch errors from open's subprocess are ignored, so a BROWSER value that cannot be launched does not crash the process.
  * - Browser list follows current upstream main, which adds Google Chrome Dev and Google Chrome Beta over the released react-dev-utils 12.0.1.
  * - Make open an optional peer dependency; only the default-browser fallback path needs it, and openBrowser warns and resolves to false if that path is reached without it
  * - openBrowser is async and resolves once the browser process has been spawned. open v10 is ESM-only, so it is loaded on demand, and it awaits before spawning on Windows and for the default browser on Linux; upstream returned before the spawn, so callers that exit right away could lose the launch
@@ -283,7 +284,11 @@ async function startBrowserProcess(
   }
   try {
     const { default: open } = await loadOpen();
-    await open(url, { app: appOption, wait: false });
+    const subprocess = await open(url, { app: appOption, wait: false });
+    // A browser that cannot be launched, such as a BROWSER value that is not
+    // installed, emits 'error' after open has resolved; unhandled, it crashes
+    // the process.
+    subprocess.once('error', () => {});
     return true;
   } catch {
     return false;

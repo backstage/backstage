@@ -25,6 +25,7 @@ describe('openBrowser', () => {
   const originalEnv = process.env;
   const originalPlatform = process.platform;
   let openMock: jest.Mock;
+  let subprocess: { once: jest.Mock };
 
   const setPlatform = (platform: string) =>
     Object.defineProperty(process, 'platform', { value: platform });
@@ -36,7 +37,8 @@ describe('openBrowser', () => {
     // The AppleScript branch is opt-in per test.
     setPlatform('linux');
 
-    openMock = jest.fn().mockResolvedValue(undefined);
+    subprocess = { once: jest.fn() };
+    openMock = jest.fn().mockResolvedValue(subprocess);
     jest.mocked(isOpenInstalled).mockReturnValue(true);
     jest
       .mocked(loadOpen)
@@ -95,6 +97,8 @@ describe('openBrowser', () => {
       app: { name: 'firefox', arguments: ['--private-window', '--new-tab'] },
       wait: false,
     });
+    // A missing browser must not crash the process with an unhandled 'error'.
+    expect(subprocess.once).toHaveBeenCalledWith('error', expect.any(Function));
   });
 
   it('reuses a running Chromium tab on macOS without re-encoding the URL', async () => {
