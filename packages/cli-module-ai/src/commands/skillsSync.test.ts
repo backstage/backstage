@@ -392,10 +392,11 @@ describe('ai skills sync', () => {
       skillPath: `skills/${name}/SKILL.md`,
     });
 
-    const installDir = (name: string) =>
-      fs.mkdirSync(path.join(repoRoot, '.claude', 'skills', name), {
-        recursive: true,
-      });
+    const installDir = (name: string) => {
+      const dir = path.join(repoRoot, '.claude', 'skills', name);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'SKILL.md'), `---\nname: ${name}\n---\n`);
+    };
 
     beforeEach(() => {
       repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-sync-hook-'));

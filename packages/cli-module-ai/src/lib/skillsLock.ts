@@ -97,9 +97,18 @@ function normalizeRepo(value: string): string | undefined {
     .toLocaleLowerCase('en-US');
 }
 
+function isReadableFile(file: string): boolean {
+  try {
+    fs.accessSync(file, fs.constants.R_OK);
+    return fs.statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Returns a check for whether a skill folder exists in the project skills
- * directory of every one of the given agents. The lock file has no agent
+ * Returns a check for whether a skill folder with a readable SKILL.md exists
+ * in the project skills directory of every one of the given agents. The lock file has no agent
  * information, so it cannot tell which agents a skill was installed for.
  * Agents without a known skills directory are treated as not installed, so
  * that their skills are installed again, which is safe.
@@ -114,7 +123,8 @@ export function skillPresence(
         ? AGENT_SKILLS_DIRS[agent]
         : undefined;
       return (
-        dir !== undefined && fs.existsSync(path.join(rootDir, dir, skillName))
+        dir !== undefined &&
+        isReadableFile(path.join(rootDir, dir, skillName, 'SKILL.md'))
       );
     });
 }

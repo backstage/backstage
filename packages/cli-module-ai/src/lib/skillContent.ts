@@ -140,6 +140,7 @@ function resolveLink(link: string, root: string): string | undefined {
 function readSkillTree(
   root: string,
   rootExclusions: Exclusions,
+  agent?: string,
 ): Map<string, string> {
   const realRoot = fs.realpathSync(root);
   const files = new Map<string, string>();
@@ -172,10 +173,15 @@ function readSkillTree(
         }
         visit(target, name, NO_EXCLUSIONS, [...linkedDirs, target]);
       } else if (stat.isFile()) {
-        const digest = createHash('sha256')
-          .update(fs.readFileSync(target))
-          .digest('hex');
-        files.set(name, `${(stat.mode & 0o111).toString(8)}:${digest}`);
+        const content = fs.readFileSync(target);
+        const { digest, mode } =
+          agent === 'eve' && entry.name.toLowerCase() === 'skill.md'
+            ? eveSkillMarkdown(content)
+            : {
+                digest: createHash('sha256').update(content).digest('hex'),
+                mode: stat.mode & 0o111,
+              };
+        files.set(name, `${mode.toString(8)}:${digest}`);
       } else {
         throw new Error(`${full} is not a regular file or a directory`);
       }
@@ -186,20 +192,16 @@ function readSkillTree(
 }
 
 /**
- * `skills` rewrites the front matter of SKILL.md files that it installs for
- * the eve agent, so the installed file never matches the source and is left
- * out of the comparison.
+ * `skills` rewrites the front matter of the SKILL.md files that it installs
+ * for the eve agent and writes them without the executable bits of the
+ * source. They are compared by what follows the front matter.
  */
-function withoutRewrittenFiles(
-  agent: string,
-  tree: Map<string, string>,
-): Map<string, string> {
-  if (agent !== 'eve') return tree;
-  return new Map(
-    [...tree].filter(
-      ([name]) => path.posix.basename(name).toLowerCase() !== 'skill.md',
-    ),
-  );
+function eveSkillMarkdown(content: Buffer): { digest: string; mode: number } {
+  const body = content
+    .toString('utf8')
+    .replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, '')
+    .replace(/^\r?\n/, '');
+  return { digest: createHash('sha256').update(body).digest('hex'), mode: 0 };
 }
 
 function sameSkillTree(
@@ -400,7 +402,7 @@ export async function compareInstalledCopies(
     }
     // Reading the tree first checks every file, SKILL.md too, before
     // anything is read.
-    const expectedTree = readSkillTree(expected, COPY_EXCLUSIONS);
+    readSkillTree(expected, COPY_EXCLUSIONS);
     const folder = sanitizeSkillName(readSkillName(expected));
     const states: Record<string, CopyState> = {};
     for (const agent of invocation.agents) {
@@ -412,11 +414,8 @@ export async function compareInstalledCopies(
         states[agent] = 'missing';
       } else {
         states[agent] = sameSkillTree(
-          withoutRewrittenFiles(agent, expectedTree),
-          withoutRewrittenFiles(
-            agent,
-            readSkillTree(installed, INSTALLED_EXCLUSIONS),
-          ),
+          readSkillTree(expected, COPY_EXCLUSIONS, agent),
+          readSkillTree(installed, INSTALLED_EXCLUSIONS, agent),
         )
           ? 'ok'
           : 'differs';

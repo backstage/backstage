@@ -167,26 +167,42 @@ describe('skills lock', () => {
     expect(url(`${base}/my skills/s/?x=1#y`)).toBe(true);
   });
 
-  it('requires the skill folder to exist for every target agent', () => {
+  it('requires a readable SKILL.md in the skill folder for every target agent', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-lock-dirs-'));
     try {
       const u = 'https://github.com/anthropics/skills/tree/main/skills/a';
+      const install = (agentDir: string) => {
+        const skillDir = path.join(dir, agentDir, 'skills', 'a');
+        fs.mkdirSync(skillDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(skillDir, 'SKILL.md'),
+          '---\nname: a\n---\n',
+        );
+      };
       const installed = (agents: string[]) =>
         isSkillInstalled(lock, u, skillPresence(dir, agents), dir);
 
       // A lock file without skills on disk, such as after a fresh clone.
       expect(installed(['claude-code'])).toBe(false);
 
-      fs.mkdirSync(path.join(dir, '.agents', 'skills', 'a'), {
-        recursive: true,
-      });
+      install('.agents');
       // Installed for another agent only.
       expect(installed(['claude-code'])).toBe(false);
       expect(installed(['codex'])).toBe(true);
 
+      // A folder without a SKILL.md, or with a SKILL.md that is a directory,
+      // is not an install.
       fs.mkdirSync(path.join(dir, '.claude', 'skills', 'a'), {
         recursive: true,
       });
+      expect(installed(['claude-code'])).toBe(false);
+      fs.mkdirSync(path.join(dir, '.claude', 'skills', 'a', 'SKILL.md'));
+      expect(installed(['claude-code'])).toBe(false);
+      fs.rmSync(path.join(dir, '.claude', 'skills', 'a', 'SKILL.md'), {
+        recursive: true,
+      });
+
+      install('.claude');
       expect(installed(['claude-code'])).toBe(true);
       expect(installed(['claude-code', 'codex'])).toBe(true);
       expect(installed(['claude-code', 'codex', 'cursor'])).toBe(true);
@@ -197,9 +213,7 @@ describe('skills lock', () => {
       expect(installed(['windsurf'])).toBe(false);
       expect(installed(['codex', 'windsurf'])).toBe(false);
       expect(installed(['no-such-agent'])).toBe(false);
-      fs.mkdirSync(path.join(dir, '.continue', 'skills', 'a'), {
-        recursive: true,
-      });
+      install('.continue');
       expect(installed(['continue'])).toBe(true);
       expect(installed(['continue', 'windsurf'])).toBe(false);
     } finally {

@@ -98,6 +98,10 @@ describe('ai skills status', () => {
     fs.mkdirSync(path.join(root, '.claude', 'skills', 'a'), {
       recursive: true,
     });
+    fs.writeFileSync(
+      path.join(root, '.claude', 'skills', 'a', 'SKILL.md'),
+      '---\nname: a\n---\n',
+    );
     (cli as jest.Mock).mockReturnValue({
       flags: { agent: ['claude-code'] },
     });

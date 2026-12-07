@@ -356,14 +356,14 @@ describe('compareInstalledCopies', () => {
     );
   });
 
-  it('leaves the SKILL.md that skills rewrites out of the comparison for eve', async () => {
+  it('compares the SKILL.md of eve by what follows the front matter', async () => {
     const files = {
-      'SKILL.md': '---\nname: a\nextra: x\n---\n',
+      'SKILL.md': '---\nname: a\nextra: x\n---\n\nBody\n',
       'guide.md': 'one',
     };
     const { git } = fakeGit(files);
-    // skills rewrites the front matter of SKILL.md for eve only.
-    const rewritten = '---\nname: a\n---\n';
+    // skills keeps the supported front matter fields for eve only.
+    const rewritten = '---\nname: a\n---\nBody\n';
     for (const dir of ['agent/skills', '.claude/skills']) {
       write(path.join(root, dir, 'a/SKILL.md'), rewritten);
       write(path.join(root, dir, 'a/guide.md'), 'one');
@@ -380,8 +380,20 @@ describe('compareInstalledCopies', () => {
       states: { eve: 'ok', 'claude-code': 'differs' },
     });
 
-    // Other files are still compared.
-    write(path.join(root, 'agent/skills/a/guide.md'), 'two');
+    // A change to the instructions, to other files, or a missing SKILL.md
+    // is a difference.
+    const eveDir = path.join(root, 'agent/skills/a');
+    write(path.join(eveDir, 'SKILL.md'), '---\nname: a\n---\nOther\n');
+    await expect(compare()).resolves.toMatchObject({
+      states: { eve: 'differs' },
+    });
+    write(path.join(eveDir, 'SKILL.md'), rewritten);
+    write(path.join(eveDir, 'guide.md'), 'two');
+    await expect(compare()).resolves.toMatchObject({
+      states: { eve: 'differs' },
+    });
+    write(path.join(eveDir, 'guide.md'), 'one');
+    fs.rmSync(path.join(eveDir, 'SKILL.md'));
     await expect(compare()).resolves.toMatchObject({
       states: { eve: 'differs' },
     });
