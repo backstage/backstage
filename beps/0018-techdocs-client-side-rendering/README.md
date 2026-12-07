@@ -39,6 +39,8 @@ creation-date: 2026-12-02
   - [Pipeline](#pipeline)
   - [Sanitization](#sanitization)
   - [MDX module](#mdx-module)
+  - [Registered-expression registry](#registered-expression-registry)
+  - [Trusted full-MDX tier](#trusted-full-mdx-tier)
   - [Failure matrix](#failure-matrix)
   - [Reader behavior](#reader-behavior)
 - [Limitations and Open Questions](#limitations-and-open-questions)
@@ -75,6 +77,7 @@ Prior work exists for the publishing and rendering model ([#36056](https://githu
 - Register a renderer extension point in the frontend, with the HTML reader registered first and the renderer from this BEP second; no behavior change when the client renderer is off.
 - Publish documentation source (`.md`/`.mdx`, assets, navigation, manifest) instead of, or alongside, generated HTML, selected like any other engine.
 - Render published source in the browser with Sätteri.
+- Offer two explicit trust levels for in-document computation: pure registered expressions callable from MDX, and a trusted full-MDX tier for adopters who accept repository code execution.
 - Match the existing reader's feature set: tables, task lists, footnotes, admonitions, collapsible details, tabs, emoji aliases, syntax highlighting, Mermaid, KaTeX, sanitized raw HTML.
 - Keep a small text-only built-in core. Syntax highlighting, Mermaid, KaTeX, PlantUML rendering, and MDX ship as installable, lazy-loaded modules through the new frontend system.
 - Sanitize with an owned allowlist derived from the legacy [DOMPurify](https://github.com/cure53/DOMPurify) semantics, enforced as the final, non-optional pipeline stage, with a pinned conformance suite against the legacy implementation.
@@ -85,7 +88,7 @@ Prior work exists for the publishing and rendering model ([#36056](https://githu
 ### Non-Goals
 
 - Removing the HTML renderer or the shadow DOM wrapper. That is a separate, later BEP after adoption.
-- Executing arbitrary doc-authored JavaScript. Untrusted MDX expressions, imports, and exports stay inert; there is no supported path to evaluating doc code.
+- Executing doc-authored JavaScript by default. The default path keeps expressions, imports, and exports inert; in-document computation exists only behind the two explicit tiers ([registered-expression registry](#registered-expression-registry), [trusted full-MDX tier](#trusted-full-mdx-tier)), which change nothing for adopters who do not select them.
 - Changing search architecture. Search stays computed at publish time into the existing collator format.
 - Author CSS or arbitrary HTML styling in client-rendered pages.
 - Server-side rendering of source pages.
@@ -123,8 +126,7 @@ The client build is a registered generator next to MkDocs and Zensical. It is op
 - `registerGenerator('client', …)` in `plugins/techdocs-node`, wired to a backend module `plugins/techdocs-backend-module-client`, installed with the app.
 - Selection: `backstage.io/techdocs-engine: client` on the entity, falling back to `techdocs.generator.defaultEngine`. Unselected sites see no behavior change.
 - Publish time: the client build runs for the entity's docs. It collects pages and assets through the same `getSourceLayout` seam the other engines use, expands includes, validates navigation and the manifest, and publishes the client snapshot (see [Client snapshot format](#client-snapshot-format)).
-- Companion build: a site can also keep an HTML build; a documented option on the client engine's own config namespace (for example `techdocs.generator.client.alsoBuild: mkdocs`) builds a companion artifact next to the client snapshot. The reader uses the companion for the HTML view and as a fallback when the client renderer is unavailable.
-- A companion HTML build is configured in the client engine's own namespace, the same way `techdocs.generator.mkdocs` and `techdocs.generator.zensical` carry their options.
+- Companion build: a site can also keep an HTML build; a documented option on the client engine's own config namespace (for example `techdocs.generator.client.alsoBuild: mkdocs`), the same way `techdocs.generator.mkdocs` and `techdocs.generator.zensical` carry their options, builds a companion artifact next to the client snapshot. The reader uses the companion for the HTML view and as a fallback when the client renderer is unavailable.
 - Includes (`pymdownx.snippets`, monorepo `!include`) are expanded at publish time for statically resolvable references only. Macros and dynamic includes render inert and are reported as publish-time diagnostics. The supported-syntax matrix ships with implementation and lists which include forms are supported per engine.
 - Annotation precedence is inherited from the engine mechanism, and the metadata `engine` field recorded at publish time (BEP-0015) determines which renderer the reader selects.
 
@@ -260,7 +262,15 @@ export type TechDocsMarkdownModule = {
     }
   >;
   codeBlocks?: Array<{ language: string; component: string }>;
-  allowedSurface: string[];
+  expressions?: Record<
+    string,
+    {
+      fn: (...args: any[]) => string | number | boolean | null;
+      params: z.ZodTypeAny; // full argument list; validated at the renderer boundary
+      returns: 'string' | 'number' | 'boolean' | 'null';
+    }
+  >;
+  allowedSurface?: string[];
   inertFallback: 'codeblock' | 'text';
   mdastPlugins?: () => MdastPlugin[];
   hastPlugins?: () => HastPlugin[];
@@ -372,6 +382,10 @@ techdocs:
     client:
       # Frontend concern; remove the HTML fallback for client-engine sites.
       strict: false
+    # Frontend concern; opt the app into serving trusted full-MDX pages.
+    # Also requires the backstage.io/techdocs-mdx-trust: trusted annotation per entity.
+    trustedMdx:
+      enabled: false
   sanitizer:
     # Frontend concern (same placement as the legacy sanitizer config).
     # Ported to the HAST allowlist; the restricted-attribute semantics carry over.
@@ -384,15 +398,15 @@ Backend keys are typed in the backend's `config.d.ts`, validated at backend star
 
 `_techdocs/client/manifest.json`, `version: 1`:
 
-| Field             | Type                                       | Notes                                                                                                                                                                                             |
-| ----------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`         | `1` (literal)                              | Unknown versions are a hard error                                                                                                                                                                 |
-| `title`           | `string` (≤ 1024)                          | Site title                                                                                                                                                                                        |
-| `pages[]`         | `{ path, route, title, format, file }`     | `path` matches the source tree, `route` is the public site route; `format` is `markdown` \| `mdx`; `file` is the content-addressed `_techdocs/client/files/<sha256>.json` payload; ≤ 10,000 pages |
-| `assets[]`        | `{ path, file }`                           | Same content-addressed storage for non-page files; ≤ 10,000 assets                                                                                                                                |
-| `nav[]`           | recursive `{ title, path?, children[] }`   | Depth ≤ 30, nodes ≤ 20,000; entries must reference existing pages                                                                                                                                 |
-| `diagnostics[]`   | `string[]` (≤ 2048 chars, ≤ 1,000 entries) | Publish-time diagnostics surfaced to the reader                                                                                                                                                   |
-| `packageVersions` | `Record<string, string>`                   | Publisher `@backstage/plugin-techdocs-common` version, for the reader's drift warning                                                                                                             |
+| Field             | Type                                                   | Notes                                                                                                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`         | `1` (literal)                                          | Unknown versions are a hard error                                                                                                                                                                                                                                                                    |
+| `title`           | `string` (≤ 1024)                                      | Site title                                                                                                                                                                                                                                                                                           |
+| `pages[]`         | `{ path, route, title, format, file, trustedBundle? }` | `path` matches the source tree, `route` is the public site route; `format` is `markdown` \| `mdx`; `file` is the content-addressed `_techdocs/client/files/<sha256>.json` payload; `trustedBundle?: { path, sha256 }` is present only for pages opted into the trusted full-MDX tier; ≤ 10,000 pages |
+| `assets[]`        | `{ path, file }`                                       | Same content-addressed storage for non-page files; ≤ 10,000 assets                                                                                                                                                                                                                                   |
+| `nav[]`           | recursive `{ title, path?, children[] }`               | Depth ≤ 30, nodes ≤ 20,000; entries must reference existing pages                                                                                                                                                                                                                                    |
+| `diagnostics[]`   | `string[]` (≤ 2048 chars, ≤ 1,000 entries)             | Publish-time diagnostics surfaced to the reader                                                                                                                                                                                                                                                      |
+| `packageVersions` | `Record<string, string>`                               | Publisher `@backstage/plugin-techdocs-common` version, for the reader's drift warning                                                                                                                                                                                                                |
 
 The `engine: 'client'` field in the metadata (BEP-0015) signals that a client snapshot was published; if absent, the client snapshot does not exist. The search index is published as a separate artifact and is not referenced by the manifest.
 
@@ -409,6 +423,7 @@ techdocs-cli migrate-to-client-build [--also-build mkdocs]
 
 #### Versioning and stability
 
+- The registered-expression registry and the trusted full-MDX tier follow the same `@alpha` policy as blueprints.
 - All new blueprints and APIs ship `@alpha`; `@backstage/plugin-techdocs-react` keeps its existing alpha policy.
 - Promotion to stable requires: two real module adapters in-tree, the dynamic-bundle conformance job green (a module loaded as a dynamic bundle), and the cross-runtime (app + CLI) conformance corpus green for at least one release cycle.
 - Within the alpha series, changes must be additive; breaking changes bump the blueprint `dataRef` id (e.g. from `techdocs.markdown-module` to `techdocs.markdown-module.v2`).
@@ -440,6 +455,7 @@ Publish time and read time run the same pipeline stages, including the shorthand
 - Everything else dropped: scripts, styles, event handlers, `srcset` smuggling, unknown protocols (`javascript:`, bounded `data:` images only).
 - The allowlist is a closed, versioned table shipped as a checked-in artifact (tags, attributes, per-attribute protocol policy), with an explicit upgrade policy. Conformance diffs the two allowlists plus rendered output on a hostile corpus (dangerous markup, namespace confusion, mXSS-shaped payloads); divergences require sign-off from techdocs-maintainers.
 - `techdocs.sanitizer.allowedIframeHosts` is honored through the HAST allowlist. The rest of the legacy sanitizer config surface carries over: `allowedCustomElementTagNameRegExp`, `allowedCustomElementAttributeNameRegExp`, `additionalAllowedURIProtocols`. The custom-element regular expressions are deprecated in favor of modules (custom elements become doc-registered components under this design).
+- `techdocs.reader.trustedMdx.enabled: true` opts the app into serving trusted full-MDX pages (see [Trusted full-MDX tier](#trusted-full-mdx-tier)). Default: `false`. Entities also require the `backstage.io/techdocs-mdx-trust: trusted` annotation; either signal alone renders the page through the declarative path with a diagnostic.
 - Modules declare the element/attribute surface they emit; the merged allowlist is a union and applies to the whole document, including author-written raw HTML. The declared surface may not widen the core deny-list (script, style, iframe, event handlers, `srcset`, `foreignObject`, `use`, `image`); violations are startup errors. Module declarations that add URL- or event-carrying primitives require maintainer review and conformance attack cases.
 - Component output is outside the HAST sanitize boundary (components render after it). Modules that produce raw HTML or SVG (Mermaid, KaTeX, template output) must use hardened defaults (Mermaid `securityLevel: 'strict'`, KaTeX `trust: false`, no remote fetches) and ship their own attack cases in the conformance corpus; the corpus covers both the tree and registered-component output.
 - Sanitize always runs last on the HAST tree and cannot be disabled by a module or an addon. The sanitize pass does not inspect rendered components; it passes marker elements through to renderer dispatch.
@@ -447,22 +463,53 @@ Publish time and read time run the same pipeline stages, including the shorthand
 ### MDX module
 
 - `.mdx` pages parse in Sätteri's MDX mode. JSX elements with literal attributes render through components registered via the `MarkdownModuleBlueprint` extension point; anything else stays inert. Extensions are the app's code, added like any other module, and every registration is validated at startup.
-- `{expressions}`, `import`, and `export` are parsed but inert: never evaluated, never executed. Pages containing them render their inert form plus a diagnostic with the construct's source line (`docs/index.mdx:12`), rendered as a dimmed, always-visible badge that expands on click; the same text is available in the author-facing preview. At most 20 diagnostics per page; the badge never shows expression source, only the construct kind and line; diagnostic text is plain (no markup).
+- `{expressions}`, `import`, and `export` are parsed but inert: never evaluated, never executed. The single exception is a call to a function registered in a module's `expressions` map, which is interpreted under the rules in [Registered-expression registry](#registered-expression-registry). Pages containing them render their inert form plus a diagnostic with the construct's source line (`docs/index.mdx:12`), rendered as a dimmed, always-visible badge that expands on click; the same text is available in the author-facing preview. At most 20 diagnostics per page; the badge never shows expression source, only the construct kind and line; diagnostic text is plain (no markup).
 - No document-supplied component mapping, such as a `mdx.components.js` next to the docs. More components enter only through the registered-component extension point (static or dynamic modules), each with startup-validated `props` schemas. No repository code is loaded, at publish time or in the browser.
-- Arbitrary doc-authored JS is not supported. The only viable route to any in-document evaluation is a restricted registered-expression registry (see [Future Work](#future-work)); a sandboxed iframe is a real boundary against same-origin attacks but not a sufficient basis for arbitrary doc code (see [Alternatives](#f-arbitrary-doc-authored-mdx-execution-sandboxed-iframe)).
+- In-document evaluation beyond inert placeholders exists only behind the two explicit tiers: the [registered-expression registry](#registered-expression-registry) (pure app functions, literal arguments, step budget; no change in trust) and the [trusted full-MDX tier](#trusted-full-mdx-tier) (sandboxed iframe executing repository code; explicit double opt-in). Neither is selected by default and both are opt-in per app and per entity.
+
+### Registered-expression registry
+
+Modules may register named, pure functions alongside components, giving docs pages limited in-document computation without widening trust.
+
+- Modules declare an optional `expressions` map in their blueprint params: `{ [name]: { fn, params, returns } }`, where `params` is a Zod schema for the full argument list and `returns` is one of `string`, `number`, `boolean`, `null`. Names follow the same global uniqueness rule as components; collisions are startup errors.
+- Expressions in MDX are interpreted, never evaluated as JavaScript. The supported AST subset is literals (string, number, boolean, null, arrays, plain objects), identifiers that resolve to registered names only, call expressions, member access on literals, and `===`, `!==`, `&&`, `||`, `!`, comparisons, `+`, `-`, `*`, `/`, `%`, and template literals whose interpolations are themselves in the subset. Anything else renders inert with a diagnostic.
+- Arguments must be literals or literal constructions; expressions have no access to the document, the tree, other expressions' intermediate state, `Date`, randomness, storage, FetchApi, or any host binding. `fn` receives only the literal arguments and returns a JSON primitive. Purity is a module contract: the conformance corpus double-calls every registered expression with identical arguments and fails on non-determinism. The step budget (1,000 evaluated AST nodes per expression) and the literal-only input rule bound blast radius.
+- Unknown names, schema violations, budget exhaustion, and thrown errors produce the same diagnostic badge used for inert constructs (max 20 per page, kind and line only, no source); the expression renders inert.
+- Only primitives render. Arrays or objects returned by `fn` render inert with a diagnostic; the registry never returns React elements. Components remain the only mechanism for markup, and they remain literal-attribute only.
+- The trust model is unchanged from plain modules: the doc chooses argument values, the app chooses the function. Registered expressions do not widen what a doc can reach; they only shorten app code already installed.
+
+### Trusted full-MDX tier
+
+An opt-in tier for adopters who accept repository code executing in every reader's browser. It ships as a separate module and shares none of the core renderer's guarantees.
+
+- Two independent opt-ins are both required: the app config `techdocs.reader.trustedMdx.enabled: true` (default `false`), and the entity annotation `backstage.io/techdocs-mdx-trust: trusted`. One without the other renders the page through the declarative path with a diagnostic; it never partially trusts.
+- At publish time the client generator runs esbuild over the opted-in entity's docs: the MDX entry plus relative imports from the docs repo (local components and utilities) become one IIFE bundle per page under `_techdocs/client/trusted/`. Bare or package imports are rejected with publish diagnostics naming the import; bundling failure fails the publish for that entity, explicitly. The bundle hash ships in the manifest as `trustedBundle: { path, sha256 }` per page. A missing or mismatched hash at read time is an explicit error panel; the bundle never loads.
+- At read time the host renders a sandboxed iframe: `srcdoc`, `sandbox="allow-scripts"` only (never `allow-same-origin`), and an in-frame Content Security Policy of `default-src 'none'; script-src 'sha256-<bundle hash>'; style-src 'unsafe-inline'; img-src data: https:; font-src data: https:; connect-src 'none'`. The inline-script hash pins exactly the published bundle; `connect-src 'none'` blocks fetch, XHR, beacons, and WebSockets from inside the frame; `img-src https:` still permits outbound image requests carrying no credentials; forms are blocked by the sandbox attribute itself.
+- The bridge to the frame is `postMessage` only, and three message types flow host-bound: `resize` (frame height, driven by a `ResizeObserver`) and `error` (runtime failure, shown in a diagnostic panel) plus `navigate` (intercepted links; the host validates the target against the same origin allowlist as the HTML reader). Every message is validated per type and unknown types are dropped. Nothing flows host-to-frame after the `srcdoc` is built; props are baked in at build time.
+- The host draws a persistent badge on the frame, `Docs from <owner>/<repo>@<short-sha>`, which doc code cannot remove or obscure; the frame is focus-ring-styled by the host. `allowfullscreen` and `allow-modals` are never set.
+- Risk record, accepted by adopters of this tier:
+  - A merged or pushed docs PR is instant arbitrary JavaScript execution inside every reader's browser. Your repository review workflow is the only gate.
+  - No resource limits exist. An infinite loop or memory bomb freezes the frame; nothing in the browser can preempt it, and process isolation for the opaque origin is best-effort, not guaranteed. The blast radius is one framed doc page and the tab's responsiveness.
+  - Egress is contained only by the in-frame CSP. `connect-src 'none'` closes the high-bandwidth channels; `img-src https:` still allows blind outbound probes; DNS and timing side channels remain.
+  - The frame can paint convincing Backstage UI inside its bounds (fake sign-in, fake dialogs). The host badge reduces this risk but does not remove it. Keeping trusted pages non-full-bleed is the adopter's lever.
+  - The frame loses startup diagnostics, per-component props schemas, shared theming (variables are copied into the `srcdoc`), reliable screen-reader behavior, and focus continuity across the frame boundary. Errors surface at runtime through the bridge.
+  - The docs repository's full dependency tree enters the bundle at publish time. Publish-time audit of that tree is out of scope for this BEP.
+- This tier is not the default, does not affect declarative rendering for entities that do not opt in, and does not relax the sanitize contract (which does not apply inside the frame). Its conformance corpus asserts the sandbox attributes, CSP contents, and bridge validation rather than rendered output.
+- Status: `@alpha`. Adoption data decides whether it stabilizes or is removed.
 
 ### Failure matrix
 
 Failure modes for a site annotated `engine: client`:
 
-| Condition                                                   | HTML renderer available                                                       | HTML renderer unavailable                                                |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Engine `mkdocs`/`zensical`/unknown, `defaultRenderer` unset | HTML                                                                          | Error                                                                    |
-| Engine `client`, client snapshot exists                     | Client renderer or companion HTML view                                        | Client renderer or explicit error (`client.strict: true` in either case) |
-| Engine `client`, snapshot missing/malformed                 | HTML from companion build (if built)                                          | Explicit error                                                           |
-| Engine `client`, authorization failure                      | HTML shell unchanged behavior                                                 | HTML shell unchanged behavior                                            |
-| Engine `client`, Sätteri fails to load or isolation missing | Client renderer shows setup instructions; fallback to companion HTML if built | Client renderer shows setup instructions                                 |
-| Reader app too old for the snapshot format                  | Client renderer falls back to companion HTML if built                         | Explicit error                                                           |
+| Condition                                                        | HTML renderer available                                                       | HTML renderer unavailable                                                |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Engine `mkdocs`/`zensical`/unknown, `defaultRenderer` unset      | HTML                                                                          | Error                                                                    |
+| Engine `client`, client snapshot exists                          | Client renderer or companion HTML view                                        | Client renderer or explicit error (`client.strict: true` in either case) |
+| Engine `client`, snapshot missing/malformed                      | HTML from companion build (if built)                                          | Explicit error                                                           |
+| Engine `client`, authorization failure                           | HTML shell unchanged behavior                                                 | HTML shell unchanged behavior                                            |
+| Engine `client`, Sätteri fails to load or isolation missing      | Client renderer shows setup instructions; fallback to companion HTML if built | Client renderer shows setup instructions                                 |
+| Reader app too old for the snapshot format                       | Client renderer falls back to companion HTML if built                         | Explicit error                                                           |
+| Engine `client`, trusted-tier page, bundle missing/hash mismatch | Explicit error panel for the page; diagnostics; other pages unaffected        | Explicit error panel for the page                                        |
 
 The default (`html` renderer with an HTML engine) never requests client artifacts. A client-engine site with no companion HTML build and `client.strict: true` treats every failure as an explicit error panel; nothing silently degrades. Concurrent publishers interleave safely under the generation-consistency rules in [Serving and authorization](#serving-and-authorization). Companion HTML builds are configured with `techdocs.generator.client.alsoBuild: mkdocs` on the client engine.
 
@@ -473,6 +520,7 @@ The default (`html` renderer with an HTML engine) never requests client artifact
 - Accessibility: the "View as" toggle is keyboard reachable, the focused artifact is announced to screen readers, render errors are announced to screen readers, and focus returns to the toggle after switching artifacts.
 - Empty state: when `index.md` is missing, the reader generates a navigation landing page.
 - Strings: reader chrome ships in English in v1; extraction follows the existing Backstage message-format conventions when they land for the new frontend system.
+- Pages served through the [trusted full-MDX tier](#trusted-full-mdx-tier) render inside a host-badged sandboxed iframe (`Docs from <owner>/<repo>@<short-sha>`); the badge is drawn by the host and cannot be removed or obscured by doc code.
 
 ## Limitations and Open Questions
 
@@ -502,6 +550,7 @@ After the alpha proves out, the client engine becomes the recommended generator 
 ## Dependencies
 
 - **BEP-0015 (TechDocs Zensical Support):** The client generator depends on the machinery introduced there: `registerGenerator`, the `backstage.io/techdocs-engine` annotation, and the `engine` field in the published metadata. This BEP does not re-specify any of it.
+- **esbuild:** used at publish time by the [trusted full-MDX tier](#trusted-full-mdx-tier) to bundle opted-in pages into one IIFE per page. It is a build-time dependency of the client generator plugin, so adopters who do not opt in pull nothing new at read time.
 - **Sätteri:** (`satteri`, `@bruits/satteri-wasm32-wasi`, `satteri-expressive-code`; exact versions pinned when the alpha branches). MIT, pre-1.0. Node publish path uses the WASI build, not native binaries, to avoid a per-arch artifact matrix in adopter production images and CI. Native bindings may replace WASI in Node later behind the same interface. Because the browser package declares `cpu: ["wasm32"]`, adopters must install with `supportedArchitectures`:
 
   ```yaml
@@ -555,7 +604,7 @@ We rejected this because it hides misconfiguration from adopters and turns deplo
 
 Run doc MDX with full component and expression support inside a sandboxed iframe (`sandbox="allow-scripts"` without `allow-same-origin`, its own CSP).
 
-Rejected: with `allow-scripts` and no `allow-same-origin`, a sandboxed iframe is a genuine boundary against same-origin attacks (opaque origin: no storage, cookies, or host-DOM access), and it is the right tool for isolating untrusted third-party embeds. It is not a sufficient basis for arbitrary doc code: it imposes no CPU or memory limits, network egress stays unrestricted (in an opaque origin the frame carries no credentials, but it can still reach anything the reader's network can), and the frame can present convincing fake Backstage UI inside its own box. Every interaction crosses a `postMessage` boundary that has to be validated per message type, and the design loses startup registration diagnostics, per-component props schemas, shared theming and focus management. Those costs outweigh the benefit while literal-attribute MDX plus a registered-expression registry (see [Future Work](#future-work)) cover the real use cases.
+Rejected as the default, adopted as an opt-in tier. Making arbitrary-JS MDX the default would shift the trust decision from the build host to every reader's browser for every adopter, which is strictly worse than the status quo. Rejected as a silent relaxation for the same reason. Accepted as a separate, double opt-in tier with its risk record documented: see [Trusted full-MDX tier](#trusted-full-mdx-tier). The tradeoff is deliberately explicit: adopters above a documentation expressiveness threshold trade startup diagnostics, per-component props schemas, and costless theming for full MDX, behind two independent switches that both have to be flipped.
 
 ### G. Do nothing
 
@@ -565,7 +614,7 @@ Viable short term, with growing costs: the reader stays locked out of the docume
 
 ## Future Work
 
-- **A restricted registered-expression registry** for adopters that need in-document computation: modules register named, pure functions; MDX expressions walk a small expression AST (literals, calls to registered names, simple operators) with no ambient scope, no host access, and a step budget. A sandboxed iframe was considered and set aside: it does isolate storage, cookies and the host DOM, but it grants no resource limits, no network egress control and no protection against phishing UI inside the frame, and every cross-boundary interaction needs `postMessage` validation. A registered-expression registry is the preferred route to expression-like behavior; it is not designed and not planned in this BEP.
+- **Trusted-tier hardening**: runtime error reporting with per-page error budgets (fall back to the declarative path after N consecutive reader-side failures), and a stabilize-or-remove review of [trusted full-MDX](#trusted-full-mdx-tier) after one release cycle.
 - **Exposing raw source URLs** for agents and tooling: tracked in [#35038](https://github.com/backstage/backstage/issues/35038) (RFC) and [#35039](https://github.com/backstage/backstage/pull/35039) (PR); the artifact from this BEP is a superset of what they need.
 - **Default engine switch for TechDocs** (`techdocs.generator.defaultEngine: client`) once the release criteria hold; separate BEP.
 - **HTML renderer removal BEP**.
@@ -707,3 +756,42 @@ What the author can and cannot do:
 - The component is the app's code and can use any Backstage API it wants (catalog, permissions, analytics) under the reader's authorization, exactly like any other app UI.
 
 The registry is fed by frontend modules only (static or dynamic). Configuration cannot register components; it can only toggle a named component a module has already registered. Duplicate names from any source are a configuration error at startup.
+
+### A registered expression
+
+Doc authors sometimes need a computed value, such as a heading-to-URL slug or a formatted ratio. The registry lets the app expose that as a pure function the doc can call; the doc passes literal arguments:
+
+```tsx
+// Inside the adopter's frontend module
+MarkdownModuleBlueprint.make({
+  name: 'docs-metrics',
+  params: {
+    // Doc authors write {formatRatio(covered, total)} in an MDX page.
+    expressions: {
+      formatRatio: {
+        fn: (covered: number, total: number) =>
+          total === 0 ? 'n/a' : `${Math.round((covered / total) * 100)}%`,
+        params: z.tuple([
+          z.number().int().nonnegative(),
+          z.number().int().nonnegative(),
+        ]),
+        returns: 'string',
+      },
+    },
+    allowedSurface: [],
+    inertFallback: 'text',
+  },
+});
+```
+
+```mdx
+{/* In docs/index.mdx: literal arguments only, interpreted under the registry rules */}
+
+Coverage: {formatRatio(42, 50)}
+```
+
+What the author can and cannot do:
+
+- Can: call registered names with literal arguments (string, number, boolean, null, arrays, plain objects of literals) and compose them with the supported operator subset and template literals.
+- Cannot: reference anything else, pass functions, reach the document or the host, or return non-primitive values. Unknown names, bad arguments, budget exhaustion, and thrown errors render inert with a diagnostic badge.
+- The expression runs app code at read time with literal-only input. Purity is the module contract; the conformance corpus double-calls every registered expression with identical arguments and fails on non-determinism.
