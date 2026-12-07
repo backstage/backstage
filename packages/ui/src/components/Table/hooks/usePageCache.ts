@@ -231,11 +231,8 @@ export function usePageCache<T, TCursor extends CursorType = string>(
           return;
         }
 
-        // A jump does not connect adjacent pages, so restore its loaded source cursor.
-        if (
-          direction === 'jump' &&
-          cacheStore.get(sourceCursor)?.data !== undefined
-        ) {
+        // Keep the last loaded page available when navigation fails.
+        if (cacheStore.get(sourceCursor)?.data !== undefined) {
           setCurrentCursor(sourceCursor);
         }
         setError(err instanceof Error ? err : new Error(String(err)));

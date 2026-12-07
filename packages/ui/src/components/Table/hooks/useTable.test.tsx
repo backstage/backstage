@@ -310,11 +310,12 @@ describe('useTable', () => {
     expect(result.current.tableProps.data?.[0]?.id).toBe(100);
   });
 
-  it('recovers from a failed page after returning to cached data', async () => {
+  it('returns to the loaded page when the next page fails', async () => {
     let failSecondPage = true;
     const getData = jest.fn(
       async ({ offset, pageSize }: OffsetParams<unknown>) => {
         if (offset === 10 && failSecondPage) {
+          failSecondPage = false;
           throw new Error('page failed');
         }
         return {
@@ -338,18 +339,18 @@ describe('useTable', () => {
     await waitFor(() =>
       expect(result.current.tableProps.error?.message).toBe('page failed'),
     );
-    expect(result.current.tableProps.isStale).toBe(true);
-
-    act(() => getPagination(result.current).onPreviousPage());
-    expect(result.current.tableProps.error).toBeUndefined();
     expect(result.current.tableProps.isStale).toBe(false);
     expect(result.current.tableProps.data?.[0]?.id).toBe(0);
+    expect(getPagination(result.current)).toMatchObject({
+      offset: 0,
+      hasNextPage: true,
+    });
 
-    failSecondPage = false;
     act(() => getPagination(result.current).onNextPage());
     await waitFor(() =>
       expect(result.current.tableProps.data?.[0]?.id).toBe(10),
     );
+    expect(result.current.tableProps.error).toBeUndefined();
   });
 
   it('does not reload when controlled callback identities change', async () => {
