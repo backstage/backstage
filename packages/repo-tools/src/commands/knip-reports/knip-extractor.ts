@@ -83,6 +83,12 @@ async function generateKnipConfig({ knipConfigPath }: KnipConfigOptions) {
       '@internal/.*', // internal packages are not published and inlined
       '@backstage/cli', // everything depends on this for its package.json commands
       '@backstage/theme', // this uses `declare module` in .d.ts so is implicitly used whenever extensions are needed
+      // the ESLint config of @backstage/cli loads these plugins by name from a
+      // config file that it extends by path, which knip doesn't follow
+      '@backstage/eslint-plugin',
+      'eslint-plugin-import',
+      'eslint-plugin-jest',
+      'eslint-plugin-unused-imports',
     ],
   };
   await fs.writeFile(knipConfigPath, JSON.stringify(knipConfig, null, 2));

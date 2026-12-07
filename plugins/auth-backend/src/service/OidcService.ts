@@ -18,6 +18,7 @@ import {
   LoggerService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
+import { tokenTypes } from '@backstage/plugin-auth-node';
 import { TokenIssuer } from '../identity/types';
 import { UserInfoDatabase } from '../database/UserInfoDatabase';
 import {
@@ -149,6 +150,11 @@ function readStaticClients(
     config.getOptionalConfigArray('auth.staticClients') ?? [];
   for (const clientConfig of clientConfigs) {
     const clientId = clientConfig.getString('clientId');
+    if (clientId === tokenTypes.user.audClaim) {
+      throw new Error(
+        `The client ID '${clientId}' is reserved for Backstage access tokens`,
+      );
+    }
     if (URL.canParse(clientId)) {
       throw new Error(
         `Invalid client ID '${clientId}' in auth.staticClients, client IDs must not be URLs`,
@@ -702,9 +708,17 @@ export class OidcService {
       },
     });
 
-    // Check if offline_access scope is requested
+    const scope = session.scope || 'openid';
+    const scopes = scope.split(' ');
+    const idToken = scopes.includes('openid')
+      ? await this.tokenIssuer.issueIdToken({
+          clientId: session.clientId,
+          userEntityRef: session.userEntityRef,
+          nonce: session.nonce,
+        })
+      : undefined;
+
     let refreshToken: string | undefined;
-    const scopes = session.scope?.split(' ') ?? [];
     if (scopes.includes('offline_access') && this.offlineAccess) {
       try {
         refreshToken = await this.offlineAccess.issueRefreshToken({
@@ -724,8 +738,8 @@ export class OidcService {
       accessToken: token,
       tokenType: 'Bearer',
       expiresIn: this.tokenExpirationSeconds,
-      idToken: token,
-      scope: session.scope || 'openid',
+      idToken,
+      scope,
       refreshToken,
     };
   }

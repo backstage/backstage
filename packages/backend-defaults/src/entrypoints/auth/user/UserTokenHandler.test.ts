@@ -28,6 +28,7 @@ import {
   GeneralSign,
   importJWK,
   base64url,
+  decodeJwt,
   exportJWK,
   generateKeyPair,
 } from 'jose';
@@ -75,6 +76,10 @@ describe('UserTokenHandler', () => {
   const logger = mockServices.logger.mock();
 
   registerMswTestHooks(server);
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   beforeEach(() => {
     jest.useRealTimers();
@@ -139,7 +144,123 @@ describe('UserTokenHandler', () => {
           }),
         ),
       ).rejects.toThrow('Failed user token verification');
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Failed to verify incoming user token',
+        { code: 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED' },
+      );
     });
+
+    it.each([
+      { metadata: { code: 'ERR_JWT_EXPIRED' }, exp: 1712075314 },
+      {
+        metadata: {
+          code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+          claim: 'exp',
+          reason: 'invalid',
+        },
+        exp: 'dummy-invalid-expiration',
+      },
+    ])(
+      'should log $metadata.code without exposing token contents',
+      async ({ metadata, exp }) => {
+        jest.useFakeTimers({
+          doNotFake: ['nextTick'],
+          now: 1712075314 * 1000 + 600_000,
+        });
+
+        const token = await createToken({
+          header: {
+            typ: 'vnd.backstage.user',
+            alg: 'ES256',
+            kid: mockPublicKey.kid,
+          },
+          payload: {
+            sub: 'user:default/dummy-sensitive-user',
+            STUID: 'dummy-sensitive-analytics-id',
+            customClaim: 'dummy-sensitive-custom-claim',
+            iat: 1712071714,
+            exp,
+          },
+        });
+
+        await expect(userTokenHandler.verifyToken(token)).rejects.toMatchObject(
+          {
+            name: 'AuthenticationError',
+            message: 'Failed user token verification',
+          },
+        );
+        expect(logger.warn.mock.calls).toStrictEqual([
+          ['Failed to verify incoming user token', metadata],
+        ]);
+      },
+    );
+
+    it('should log when no verification key matches the token', async () => {
+      const iat = Math.floor(Date.now() / 1000);
+      const token = await createToken({
+        header: { typ: 'vnd.backstage.user', kid: 'dummy-unpublished-key' },
+        payload: { sub: 'user:default/dummy-user', iat, exp: iat + 3600 },
+      });
+
+      await expect(userTokenHandler.verifyToken(token)).rejects.toThrow(
+        'Failed user token verification',
+      );
+      expect(logger.warn.mock.calls).toStrictEqual([
+        [
+          'Failed to verify incoming user token',
+          { code: 'ERR_JWKS_NO_MATCHING_KEY' },
+        ],
+      ]);
+    });
+
+    it.each([
+      {
+        failure: 'times out',
+        fetchError: new DOMException('Dummy timeout', 'TimeoutError'),
+        metadata: { code: 'ERR_JWKS_TIMEOUT' },
+      },
+      {
+        failure: 'is aborted',
+        fetchError: new DOMException('Dummy abort', 'AbortError'),
+        metadata: { name: 'AbortError' },
+      },
+      {
+        failure: 'fails to fetch',
+        fetchError: new TypeError('Dummy fetch failure'),
+        metadata: { name: 'TypeError' },
+      },
+      {
+        failure: 'fails with a custom error',
+        fetchError: Object.assign(new Error('Dummy custom failure'), {
+          name: 'CustomKeyLookupError',
+          code: 'dummy-custom-error-code',
+        }),
+        metadata: { name: 'CustomKeyLookupError' },
+      },
+      {
+        failure: 'fails without an error name',
+        fetchError: { message: 'Dummy unnamed failure' },
+        metadata: { name: 'Error' },
+      },
+    ])(
+      'should log safe diagnostics when the verification key lookup $failure',
+      async ({ fetchError, metadata }) => {
+        const iat = Math.floor(Date.now() / 1000);
+        const token = await createToken({
+          header: { typ: 'vnd.backstage.user', kid: mockPublicKey.kid },
+          payload: { sub: 'user:default/dummy-user', iat, exp: iat + 3600 },
+        });
+        jest.spyOn(globalThis, 'fetch').mockRejectedValueOnce(fetchError);
+
+        await expect(userTokenHandler.verifyToken(token)).rejects.toThrow(
+          'Failed user token verification',
+        );
+        expect(logger.warn.mock.calls).toStrictEqual([
+          ['Failed to verify incoming user token', metadata],
+        ]);
+      },
+    );
 
     it('should fail to verify tokens that have a bad alg', async () => {
       const expectedIssuedAt = 1712071714;
@@ -171,7 +292,7 @@ describe('UserTokenHandler', () => {
       );
       expect(logger.warn).toHaveBeenCalledWith(
         'Failed to verify incoming user token',
-        expect.any(Error),
+        { code: 'ERR_JOSE_NOT_SUPPORTED' },
       );
     });
 
@@ -349,14 +470,14 @@ describe('UserTokenHandler', () => {
     it('should return the original token if it is already a limited user token', async () => {
       const backstageToken = await createToken({
         header: { typ: 'vnd.backstage.user', alg: 'ES256' },
-        payload: { sub: 'mock', uip: 'proof' },
+        payload: { sub: 'mock', iat: 1, exp: 2, uip: 'proof' },
         signature: 'some-signature',
       });
       const result = userTokenHandler.createLimitedUserToken(backstageToken);
       expect(result).toEqual({
         token: await createToken({
           header: { typ: 'vnd.backstage.limited-user', alg: 'ES256' },
-          payload: { sub: 'mock' },
+          payload: { sub: 'mock', iat: 1, exp: 2 },
           signature: 'proof',
         }),
         expiresAt: expect.any(Date),
@@ -478,6 +599,105 @@ describe('UserTokenHandler', () => {
         {
           userEntityRef: 'user:development/guest',
         },
+      );
+    });
+
+    it('should create limited tokens from the listed user identity proof claims', async () => {
+      jest.useFakeTimers({
+        doNotFake: ['nextTick'],
+        now: 1712071714 * 1000 + 600_000,
+      });
+      const header = {
+        typ: 'vnd.backstage.user',
+        alg: 'ES256',
+        kid: mockPublicKey.kid,
+      };
+      const claims = {
+        sub: 'user:development/guest',
+        iat: 1712071714,
+        exp: 1712075314,
+        iss: 'http://localhost:7007/api/auth',
+        extra: 'claim',
+      };
+
+      async function createUserToken(uipc: string[]) {
+        const {
+          signatures: [{ signature: uip }],
+        } = await new GeneralSign(
+          new TextEncoder().encode(
+            JSON.stringify(
+              Object.fromEntries(
+                uipc.map(claim => [
+                  claim,
+                  claims[claim as keyof typeof claims],
+                ]),
+              ),
+            ),
+          ),
+        )
+          .addSignature(await importJWK(mockPrivateKey))
+          .setProtectedHeader({ ...header, typ: 'vnd.backstage.limited-user' })
+          .done()
+          .sign();
+        return createToken({
+          header,
+          payload: { ...claims, aud: 'backstage', ent: [], uip, uipc },
+          signature: 'sig',
+        });
+      }
+
+      for (const uipc of [
+        ['sub', 'iat', 'exp'],
+        ['sub', 'iat', 'exp', 'iss'],
+        ['iss', 'extra', 'sub', 'iat', 'exp'],
+      ]) {
+        const { token } = userTokenHandler.createLimitedUserToken(
+          await createUserToken(uipc),
+        );
+        expect(Object.keys(decodeJwt(token))).toEqual(uipc);
+        await expect(userTokenHandler.verifyToken(token)).resolves.toEqual({
+          userEntityRef: 'user:development/guest',
+        });
+      }
+    });
+
+    it('should reject invalid user identity proof claims', async () => {
+      const createUserToken = (payload: JsonObject) =>
+        createToken({
+          header: { typ: 'vnd.backstage.user', alg: 'ES256' },
+          payload: {
+            sub: 'mock',
+            iat: 1,
+            exp: 2,
+            uip: 'proof',
+            ...payload,
+          },
+          signature: 'sig',
+        });
+
+      const invalid = await createUserToken({ uipc: 'sub' });
+      expect(() => userTokenHandler.createLimitedUserToken(invalid)).toThrow(
+        new AuthenticationError(
+          'Failed to create limited user token, invalid user identity proof claims',
+        ),
+      );
+      const missingRequired = await createUserToken({ uipc: ['sub', 'iat'] });
+      expect(() =>
+        userTokenHandler.createLimitedUserToken(missingRequired),
+      ).toThrow(
+        new AuthenticationError(
+          "Failed to create limited user token, user identity proof is missing required claim 'exp'",
+        ),
+      );
+      const missingFromToken = await createUserToken({
+        uipc: ['sub', 'iat', 'exp', 'iss'],
+      });
+      expect(() =>
+        userTokenHandler.createLimitedUserToken(missingFromToken),
+      ).toThrow(
+        new AuthenticationError(
+          "Failed to create limited user token, user identity proof claim 'iss' is missing from the token",
+        ),
       );
     });
   });

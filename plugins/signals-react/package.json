@@ -40,8 +40,8 @@
   },
   "dependencies": {
     "@backstage/core-plugin-api": "workspace:^",
-    "@backstage/types": "workspace:^",
-    "@material-ui/core": "^4.12.4"
+    "@backstage/frontend-plugin-api": "workspace:^",
+    "@backstage/types": "workspace:^"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",

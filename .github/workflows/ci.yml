@@ -110,6 +110,9 @@ jobs:
       - name: verify peer dependency ranges
         run: yarn lint:peer-deps
 
+      - name: verify no circular dependencies
+        run: yarn lint:circular-deps
+
       - name: check for missing repo fixes
         run: yarn fix --check
 
