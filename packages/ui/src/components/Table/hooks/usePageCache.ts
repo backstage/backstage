@@ -44,6 +44,8 @@ export interface UsePageCacheOptions<T, TCursor extends CursorType = string> {
     signal: AbortSignal;
   }) => Promise<GetDataResult<T, TCursor>>;
   initialCurrentCursor?: TCursor;
+  /** Cursor used for the first page when resetting the cache. */
+  resetCursor?: TCursor;
 }
 
 /** @internal */
@@ -92,13 +94,14 @@ class PageCacheStore<T, TCursor extends CursorType> {
     direction: Direction,
     currentCursor: InternalCursor<TCursor>,
     initialCurrentCursor: TCursor | undefined,
+    resetCursor: TCursor | undefined,
     jumpCursor?: TCursor,
   ): InternalCursor<TCursor> | undefined {
     if (direction === 'mount') {
       return toInternalCursor(initialCurrentCursor);
     }
     if (direction === 'reset') {
-      return FIRST_PAGE_CURSOR;
+      return toInternalCursor(resetCursor);
     }
     if (direction === 'refresh') {
       return currentCursor;
@@ -146,7 +149,7 @@ function toExternalCursor<TCursor extends CursorType>(
 export function usePageCache<T, TCursor extends CursorType = string>(
   options: UsePageCacheOptions<T, TCursor>,
 ): UsePageCacheResult<T, TCursor> {
-  const { getData, initialCurrentCursor } = options;
+  const { getData, initialCurrentCursor, resetCursor } = options;
 
   const [currentCursor, setCurrentCursor] = useState<InternalCursor<TCursor>>(
     () => toInternalCursor(initialCurrentCursor),
@@ -173,6 +176,7 @@ export function usePageCache<T, TCursor extends CursorType = string>(
         direction,
         sourceCursor,
         initialCurrentCursor,
+        resetCursor,
         jumpCursor,
       );
 
@@ -239,7 +243,7 @@ export function usePageCache<T, TCursor extends CursorType = string>(
         setIsPending(false);
       }
     },
-    [getData, initialCurrentCursor, currentCursor, cacheStore],
+    [getData, initialCurrentCursor, resetCursor, currentCursor, cacheStore],
   );
 
   useEffect(() => {

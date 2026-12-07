@@ -79,7 +79,8 @@ export function useOffsetPagination<T extends TableItem, TFilter>(
 
   const cache = usePageCache<T, number>({
     getData: wrappedGetData,
-    initialCurrentCursor: initialOffset > 0 ? initialOffset : undefined,
+    initialCurrentCursor: Math.max(initialOffset, 0),
+    resetCursor: 0,
   });
 
   useDebouncedReload(query, pageSize, cache.reload);
@@ -90,13 +91,13 @@ export function useOffsetPagination<T extends TableItem, TFilter>(
   );
 
   const onFirstPage = useCallback(() => {
-    cache.onJumpToPage(undefined);
+    cache.onJumpToPage(0);
   }, [cache.onJumpToPage]);
 
   const onLastPage = useCallback(() => {
     if (cache.totalCount === undefined || cache.totalCount === 0) return;
     const lastOffset = Math.floor((cache.totalCount - 1) / pageSize) * pageSize;
-    cache.onJumpToPage(lastOffset === 0 ? undefined : lastOffset);
+    cache.onJumpToPage(lastOffset);
   }, [cache.totalCount, cache.onJumpToPage, pageSize]);
 
   return {

@@ -264,6 +264,48 @@ describe('useTable', () => {
     expect(getData).toHaveBeenCalledTimes(2);
   });
 
+  it('reuses the first offset page after jumping backward from the last page', async () => {
+    const getData = createOffsetGetData(items);
+    const { result } = renderHook(() =>
+      useTable<Item>({
+        mode: 'offset',
+        getData,
+        paginationOptions: { pageSize: 10 },
+      }),
+    );
+
+    await waitFor(() =>
+      expect(result.current.tableProps.isPending).toBe(false),
+    );
+
+    const navigateFromLastToFirst = async () => {
+      act(() => getPagination(result.current).onLastPage?.());
+      await waitFor(() =>
+        expect(result.current.tableProps.data?.[0]?.id).toBe(20),
+      );
+      act(() => getPagination(result.current).onPreviousPage());
+      await waitFor(() =>
+        expect(result.current.tableProps.data?.[0]?.id).toBe(10),
+      );
+      act(() => getPagination(result.current).onPreviousPage());
+      await waitFor(() =>
+        expect(result.current.tableProps.data?.[0]?.id).toBe(0),
+      );
+    };
+
+    await navigateFromLastToFirst();
+    expect(getData).toHaveBeenCalledTimes(3);
+
+    await act(async () => {
+      result.current.reload();
+      await Promise.resolve();
+    });
+    expect(result.current.tableProps.data?.[0]?.id).toBe(0);
+
+    await navigateFromLastToFirst();
+    expect(getData).toHaveBeenCalledTimes(6);
+  });
+
   it('navigates with an empty string cursor', async () => {
     const getData = jest.fn(async ({ cursor }: CursorParams<unknown>) => ({
       data: cursor === undefined ? items.slice(0, 10) : items.slice(10, 20),
