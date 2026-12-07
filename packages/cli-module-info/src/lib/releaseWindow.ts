@@ -132,6 +132,17 @@ export async function fetchReleaseWindow(
   // lines in between do not exist under the anchor's major.
   const lines: string[] = [];
   if (newestVersion.major === anchorVersion.major) {
+    // An anchor on the next line has a stable release the walk would otherwise
+    // never ask for: the lines below start at the minor after it, and the patch
+    // probes start after the anchor's own patch, which is `.0` for a prerelease.
+    // Without this, a package that moved to `1.49.0` is attributed to `1.50.0`.
+    if (anchorVersion.prerelease.length > 0) {
+      const stable = `${anchorVersion.major}.${anchorVersion.minor}.0`;
+      if (semver.lt(stable, newest.releaseVersion)) {
+        lines.push(stable);
+      }
+    }
+
     const lastMinor = newestVersion.minor;
     const cap = anchorVersion.minor + maxLines - 1;
     if (lastMinor > cap) {

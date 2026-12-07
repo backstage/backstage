@@ -32,6 +32,7 @@ import {
 } from '@backstage/release-manifests';
 import type { CliCommandContext } from '@backstage/cli-node';
 import {
+  addUncomparedPackages,
   applyProvenance,
   buildReleaseMap,
   countEarliestReleases,
@@ -247,13 +248,19 @@ export default async ({ args, info }: CliCommandContext) => {
     // is one request and the window is several, so every failure has to leave
     // the rest of the output intact: people run `info` when something is already
     // wrong, sometimes without registry access.
-    const installedVersions = new Map<string, string[]>(
-      sortedInstalled
-        .filter(name => name.startsWith('@backstage/'))
-        .map(name => [
-          name,
-          (lockfile.get(name) ?? []).map(entry => entry.version),
-        ]),
+    const allInstalledVersions = new Map<string, string[]>(
+      sortedInstalled.map(name => [
+        name,
+        (lockfile.get(name) ?? []).map(entry => entry.version),
+      ]),
+    );
+    // A manifest only describes @backstage packages, so the comparison and the
+    // window scan take that subset; the table still has to list every installed
+    // package the plain output lists, including `--include` matches.
+    const installedVersions = new Map(
+      [...allInstalledVersions].filter(([name]) =>
+        name.startsWith('@backstage/'),
+      ),
     );
 
     let releaseMap: ReleaseMap | undefined;
@@ -266,11 +273,14 @@ export default async ({ args, info }: CliCommandContext) => {
         let anchor: ReleaseManifest | undefined;
         try {
           anchor = await loadReleaseManifest(backstageVersion);
-          releaseMap = buildReleaseMap({
-            releaseVersion: anchor.releaseVersion,
-            manifest: anchor,
-            installed: installedVersions,
-          });
+          releaseMap = addUncomparedPackages(
+            buildReleaseMap({
+              releaseVersion: anchor.releaseVersion,
+              manifest: anchor,
+              installed: installedVersions,
+            }),
+            allInstalledVersions,
+          );
         } catch (error) {
           releaseMapNote = `unavailable, ${
             error instanceof Error ? error.message : String(error)

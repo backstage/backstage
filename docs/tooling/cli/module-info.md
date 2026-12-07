@@ -78,6 +78,7 @@ yarn backstage-cli info --release-map
 ```
 
 ```text
+  @backstage/app-defaults                                    1.8.0    >  1.7.5
   @backstage/backend-app-api                                 1.9.0    >  1.5.0
   @backstage/backend-defaults                                0.15.2   =  0.15.2
   @backstage/backend-openapi-utils                           0.6.10   >  0.6.6
@@ -87,12 +88,12 @@ yarn backstage-cli info --release-map
   (98 packages / 127 versions: 14 match, 111 ahead, 0 behind, 2 not in release)
 
 111 package versions come from a later release than 1.48.0:
-  @backstage/backend-app-api                                 1.9.0    from 1.50.2
-  @backstage/backend-defaults                                0.15.2   from 1.49.0
+  @backstage/app-defaults                                    1.8.0   from 1.57.0
+  @backstage/backend-app-api                                 1.9.0   from 1.57.0
   ...
   (101 more, see --format json)
 
-Scanned 12 release manifests, 1.48.0 to 1.57.2.
+Scanned 10 release manifests, 1.48.0 to 1.57.4.
 ```
 
 The symbol compares the installed version with the version of the same package
@@ -105,6 +106,13 @@ in that release:
 - blank, for a package the manifest does not contain, in which case the release
   column reads `---`;
 - `?`, for a version that is not valid semver.
+
+A release manifest only describes `@backstage/*` packages. Anything else the
+plain table lists, which is whatever `--include` matches and any other package
+with a `backstage` field, is still listed with `--release-map`, with the symbol
+and the release column left blank and counted as `not compared` in the summary.
+That keeps the row count the same as without the flag, so a package does not
+disappear from the output because the flag cannot say anything about it.
 
 A package that resolved at more than one version keeps the release version on its
 own row and lists the remaining versions underneath, each with its own symbol.
@@ -124,7 +132,13 @@ The scan starts at the release in `backstage.json` and walks forward one release
 line at a time to the newest release. A version that no release line contains is
 looked for in the patch releases of each line in turn, which is what places a
 package that was introduced or bumped by a patch release. Up to 25 release lines
-are scanned.
+are scanned, counting the anchor's own line.
+
+An app that follows the next line names a prerelease in `backstage.json`, such as
+`1.49.0-next.2`. The walk starts after that minor, and a prerelease has no patches
+below it to probe, so the stable release of the same line, `1.49.0`, is fetched
+explicitly. Without it a package that moved to the version in `1.49.0` would be
+blamed on `1.50.0`. That stable line counts against the 25 line cap.
 
 Treat this as a best-effort troubleshooting aid rather than an authoritative
 record:
@@ -146,17 +160,18 @@ With `--format json`, each dependency entry gains `releaseStatus` and, when the
 release contains the package, `releasePackageVersion`. A version that came from a
 later release also gains `fromRelease`. A top-level `releaseMap` key carries the
 release version, the counts, the scanned window and a count of the versions found
-per release. The statuses stay named rather than symbolic in JSON.
+per release. The statuses stay named rather than symbolic in JSON, and a package
+no manifest describes reads `notCompared` rather than being left out.
 
 ```json
 {
   "dependencies": {
     "@backstage/plugin-catalog-backend": [
       {
-        "version": "4.0.2",
+        "version": "3.9.3",
         "releaseStatus": "ahead",
-        "releasePackageVersion": "4.0.1",
-        "fromRelease": "1.51.0"
+        "releasePackageVersion": "3.4.0",
+        "fromRelease": "1.54.11"
       }
     ]
   },
@@ -164,8 +179,8 @@ per release. The statuses stay named rather than symbolic in JSON.
     "releaseVersion": "1.48.0",
     "window": {
       "from": "1.48.0",
-      "to": "1.57.2",
-      "manifestCount": 12,
+      "to": "1.57.4",
+      "manifestCount": 10,
       "complete": true
     },
     "counts": {
@@ -173,9 +188,32 @@ per release. The statuses stay named rather than symbolic in JSON.
       "ahead": 111,
       "behind": 0,
       "absent": 2,
-      "unknown": 0
+      "unknown": 0,
+      "notCompared": 0
     },
-    "earliestReleases": { "1.49.0": 8, "1.50.2": 3, "1.51.0": 100 }
+    "earliestReleases": {
+      "1.48.1": 1,
+      "1.48.3": 1,
+      "1.48.4": 1,
+      "1.48.6": 1,
+      "1.49.0": 2,
+      "1.49.1": 1,
+      "1.49.2": 1,
+      "1.49.5": 1,
+      "1.49.7": 1,
+      "1.50.0": 3,
+      "1.50.2": 2,
+      "1.50.3": 1,
+      "1.50.5": 1,
+      "1.52.0": 1,
+      "1.54.0": 3,
+      "1.54.6": 1,
+      "1.54.11": 1,
+      "1.55.0": 1,
+      "1.56.0": 8,
+      "1.56.6": 2,
+      "1.57.0": 77
+    }
   }
 }
 ```

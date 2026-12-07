@@ -234,6 +234,25 @@ describe('info command', () => {
     });
   });
 
+  it('lists a package the comparison does not cover, with the columns left blank', async () => {
+    mockCliFlags.releaseMap = true;
+    mockCliFlags.include = ['@mycompany/*'];
+    lockfile['@mycompany/plugin-catalog'] = ['2.1.0'];
+    await run();
+    const text = textOutput();
+    const lines = text.split('\n');
+
+    // The row is printed because plain info prints it, and it carries no symbol
+    // and no release version because no manifest describes it.
+    expect(lines).toContainEqual(
+      expect.stringMatching(/^ {2}@mycompany\/plugin-catalog\s+2\.1\.0$/),
+    );
+    // The summary counts the row above it rather than only the compared subset.
+    expect(text).toContain(
+      '4 packages / 4 versions: 1 match, 1 ahead, 0 behind, 1 not in release, 1 not compared',
+    );
+  });
+
   it('names the release a drifting package came from and the window it scanned', async () => {
     mockCliFlags.releaseMap = true;
     await run();
@@ -320,9 +339,30 @@ describe('info command', () => {
         manifestCount: 3,
         complete: true,
       },
-      counts: { at: 1, ahead: 1, behind: 0, absent: 1, unknown: 0 },
+      counts: {
+        at: 1,
+        ahead: 1,
+        behind: 0,
+        absent: 1,
+        unknown: 0,
+        notCompared: 0,
+      },
       earliestReleases: { '1.50.0': 1 },
     });
+  });
+
+  it('gives a package it did not compare a status in the JSON output', async () => {
+    mockCliFlags.releaseMap = true;
+    mockCliFlags.format = 'json';
+    mockCliFlags.include = ['@mycompany/*'];
+    lockfile['@mycompany/plugin-catalog'] = ['2.1.0'];
+    await run();
+    const output = jsonOutput();
+
+    expect(output.dependencies['@mycompany/plugin-catalog']).toEqual([
+      { version: '2.1.0', releaseStatus: 'notCompared' },
+    ]);
+    expect(output.releaseMap.counts.notCompared).toBe(1);
   });
 
   it('keeps the existing JSON shape when the flag is not passed', async () => {

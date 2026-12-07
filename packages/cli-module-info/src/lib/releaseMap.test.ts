@@ -15,6 +15,7 @@
  */
 
 import {
+  addUncomparedPackages,
   applyProvenance,
   buildReleaseMap,
   classifyVersion,
@@ -123,17 +124,51 @@ describe('countStatuses', () => {
       behind: 2,
       absent: 1,
       unknown: 0,
+      notCompared: 0,
     });
   });
 });
 
+describe('addUncomparedPackages', () => {
+  it('adds the installed packages the comparison does not cover, in name order', () => {
+    const map = addUncomparedPackages(
+      build([['@backstage/plugin-catalog', ['1.24.1']]]),
+      new Map([
+        ['@backstage/plugin-catalog', ['1.24.1']],
+        ['@mycompany/plugin-catalog', ['2.1.0']],
+      ]),
+    );
+
+    expect(map.entries.map(entry => entry.name)).toEqual([
+      '@backstage/plugin-catalog',
+      '@mycompany/plugin-catalog',
+    ]);
+    expect(map.entries[1]).toEqual({
+      name: '@mycompany/plugin-catalog',
+      versions: [{ version: '2.1.0', status: 'notCompared' }],
+    });
+  });
+
+  it('keeps every version of an added package, oldest first', () => {
+    const map = addUncomparedPackages(build([]), [
+      ['@mycompany/ui', ['2.0.0', '1.0.0']],
+    ]);
+
+    expect(map.entries[0].versions.map(item => item.version)).toEqual([
+      '1.0.0',
+      '2.0.0',
+    ]);
+  });
+});
+
 describe('statusSymbol', () => {
-  it('gives every status a single character, leaving the absent one blank', () => {
+  it('gives every status a single character, leaving the two that have nothing to compare blank', () => {
     expect(statusSymbol('at')).toBe('=');
     expect(statusSymbol('ahead')).toBe('>');
     expect(statusSymbol('behind')).toBe('<');
     expect(statusSymbol('unknown')).toBe('?');
     expect(statusSymbol('absent')).toBe(' ');
+    expect(statusSymbol('notCompared')).toBe(' ');
   });
 });
 
@@ -179,6 +214,20 @@ describe('formatDependencyTable', () => {
     expect(lines[0]).not.toMatch(/[<>=?]/);
   });
 
+  it('leaves the release column blank for a package no release describes', () => {
+    const map = addUncomparedPackages(build([['@backstage/ui', ['0.9.0']]]), [
+      ['@backstage/ui', ['0.9.0']],
+      ['@mycompany/ui', ['2.1.0']],
+    ]);
+
+    const lines = formatDependencyTable(map);
+
+    // `---` means the release was checked and does not contain the package. A
+    // package the comparison never covered has neither a symbol nor `---`.
+    expect(lines[0]).toMatch(/^ {2}@backstage\/ui\s+0\.9\.0\s+---$/);
+    expect(lines[1]).toMatch(/^ {2}@mycompany\/ui\s+2\.1\.0$/);
+  });
+
   it('keeps every row within the width, hanging the versions of a name too long to leave room', () => {
     const longName =
       '@backstage/plugin-catalog-backend-module-scaffolder-entity-model';
@@ -208,6 +257,7 @@ describe('formatCounts', () => {
     behind: 0,
     absent: 0,
     unknown: 0,
+    notCompared: 0,
     ...overrides,
   });
 
@@ -224,6 +274,13 @@ describe('formatCounts', () => {
     expect(formatCounts(counts({ at: 1, unknown: 1 }), 2)).toBe(
       '2 packages / 2 versions: 1 match, 0 ahead, 0 behind, 0 not in release, 1 unknown',
     );
+  });
+
+  it('counts packages it did not compare, and mentions them only when there are some', () => {
+    expect(formatCounts(counts({ at: 1, notCompared: 2 }), 3)).toBe(
+      '3 packages / 3 versions: 1 match, 0 ahead, 0 behind, 0 not in release, 2 not compared',
+    );
+    expect(formatCounts(counts({ at: 1 }), 1)).not.toContain('not compared');
   });
 });
 

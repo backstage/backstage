@@ -46,6 +46,10 @@ const fixtures: Record<string, ReleaseManifest> = {
     packageJson('b', '2.0.0'),
     packageJson('c', '0.1.0'),
   ]),
+  '1.49.0-next.2': manifest('1.49.0-next.2', [
+    packageJson('a', '1.1.0'),
+    packageJson('b', '2.0.0'),
+  ]),
   '1.49.1': manifest('1.49.1', [
     packageJson('a', '1.1.1'),
     packageJson('c', '0.1.0'),
@@ -191,6 +195,57 @@ describe('fetchReleaseWindow', () => {
     expect(window.truncated).toBe(true);
     expect(window.complete).toBe(false);
   });
+
+  it('fetches the stable release of a prerelease anchor line', async () => {
+    const { fetchFn, requests } = createFetch();
+
+    const window = await fetchReleaseWindow({
+      anchor: fixtures['1.49.0-next.2'],
+      fetch: fetchFn,
+    });
+
+    // The lines below start at 1.50.0, so without an explicit request for the
+    // stable release of the anchor's own line nothing would ever ask for 1.49.0.
+    expect(requestedReleases(requests)).toEqual(['1.49.0', '1.50.0']);
+    // A prerelease sorts before the release it leads to, so the anchor stays
+    // first and the stable release follows it.
+    expect(window.manifests.map(m => m.releaseVersion)).toEqual([
+      '1.49.0-next.2',
+      '1.49.0',
+      '1.50.0',
+    ]);
+  });
+
+  it('counts the stable line of a prerelease anchor against the line cap', async () => {
+    const { fetchFn, requests } = createFetch();
+
+    const window = await fetchReleaseWindow({
+      anchor: fixtures['1.49.0-next.2'],
+      maxLines: 1,
+      fetch: fetchFn,
+    });
+
+    // The one line allowed is the anchor's own stable release, and the line
+    // after it is what the cap cuts.
+    expect(requestedReleases(requests)).toEqual(['1.49.0']);
+    expect(window.truncated).toBe(true);
+  });
+
+  it('skips the stable line when the anchor is already on it', async () => {
+    const { fetchFn, requests } = createFetch({ newest: '1.49.0' });
+
+    const window = await fetchReleaseWindow({
+      anchor: fixtures['1.49.0-next.2'],
+      fetch: fetchFn,
+    });
+
+    // Newer than the newest release, so it is not part of the window and asking
+    // for it again would be a request for a manifest already in hand.
+    expect(requestedReleases(requests)).toEqual([]);
+    expect(window.manifests.map(m => m.releaseVersion)).toEqual([
+      '1.49.0-next.2',
+    ]);
+  });
 });
 
 describe('findEarliestReleases', () => {
@@ -272,6 +327,24 @@ describe('findEarliestReleases', () => {
     // before the anchor either matched already or predates it.
     expect(requestedReleases(requests)).toContain('1.48.4');
     expect(requestedReleases(requests)).not.toContain('1.48.1');
+  });
+
+  it('places a version from the stable release of a prerelease anchor line', async () => {
+    const { fetchFn } = createFetch();
+    const window = await fetchReleaseWindow({
+      anchor: fixtures['1.49.0-next.2'],
+      fetch: fetchFn,
+    });
+
+    const earliest = await findEarliestReleases(
+      window,
+      new Map([['@backstage/c', ['0.1.0']]]),
+      { fetch: fetchFn },
+    );
+
+    // 1.50.0 ships the same version, so a window without 1.49.0 would blame the
+    // wrong release.
+    expect(earliest.get('@backstage/c@0.1.0')).toBe('1.49.0');
   });
 
   it('leaves a version it cannot find anywhere out of the map', async () => {

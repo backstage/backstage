@@ -29,8 +29,17 @@ import type { ReleaseWindow } from './releaseWindow';
  * - `absent`: the release does not contain the package at all.
  * - `unknown`: one of the two versions is not valid semver, which a lockfile can
  *   hold for a locally linked package.
+ * - `notCompared`: the package is installed but outside what a release manifest
+ *   describes, such as a community plugin matched by `--include`. It is listed so
+ *   the table shows every installed package, with the comparison columns blank.
  */
-export type ReleaseMapStatus = 'at' | 'ahead' | 'behind' | 'absent' | 'unknown';
+export type ReleaseMapStatus =
+  | 'at'
+  | 'ahead'
+  | 'behind'
+  | 'absent'
+  | 'unknown'
+  | 'notCompared';
 
 /** One version of a package that is installed, compared with the release. */
 export type ReleaseMapVersion = {
@@ -75,6 +84,7 @@ const STATUS_SYMBOL: Record<ReleaseMapStatus, string> = {
   behind: '<',
   absent: ' ',
   unknown: '?',
+  notCompared: ' ',
 };
 
 /** What the release column shows for a package the release does not contain. */
@@ -144,6 +154,39 @@ export function buildReleaseMap(options: {
   return { releaseVersion, entries };
 }
 
+/**
+ * Adds the installed packages the map does not cover yet.
+ *
+ * `buildReleaseMap` only receives the packages a release manifest can describe,
+ * which is `@backstage/*`. Plain `info` prints more than that: anything matching
+ * `--include` and any other package with a `backstage` field. Widening the map
+ * rather than the table keeps the text output listing the same packages as the
+ * JSON output and the count under the table describing every row above it.
+ */
+export function addUncomparedPackages(
+  map: ReleaseMap,
+  installed: Iterable<[string, string[]]>,
+): ReleaseMap {
+  const entries = [...map.entries];
+  const covered = new Set(entries.map(entry => entry.name));
+
+  for (const [name, versions] of installed) {
+    if (covered.has(name)) {
+      continue;
+    }
+    entries.push({
+      name,
+      versions: [...new Set(versions)].sort(semverCompare).map(version => ({
+        version,
+        status: 'notCompared' as const,
+      })),
+    });
+  }
+  entries.sort((a, b) => a.name.localeCompare(b.name));
+
+  return { releaseVersion: map.releaseVersion, entries };
+}
+
 function semverCompare(a: string, b: string): number {
   if (semver.valid(a) && semver.valid(b)) {
     return semver.compare(a, b);
@@ -159,6 +202,7 @@ export function countStatuses(map: ReleaseMap): ReleaseMapCounts {
     behind: 0,
     absent: 0,
     unknown: 0,
+    notCompared: 0,
   };
   for (const entry of map.entries) {
     for (const item of entry.versions) {
@@ -234,9 +278,14 @@ export function formatDependencyTable(
   );
 
   const rows = map.entries.flatMap(entry => {
-    const release = (entry.releasePackageVersion ?? ABSENT_RELEASE).padEnd(
-      releaseWidth,
-    );
+    // A package outside what a release manifest describes has nothing to show in
+    // the release column, while one that was compared and is not in the release
+    // reads `---`. The symbol column is blank for both, so the release column is
+    // what tells them apart.
+    const compared = entry.versions.some(item => item.status !== 'notCompared');
+    const release = (
+      compared ? entry.releasePackageVersion ?? ABSENT_RELEASE : ''
+    ).padEnd(releaseWidth);
     return entry.versions.map((item, index) => ({
       // The release version is the same for every version of a package, so it
       // is printed once, on the row that names the package.
@@ -259,7 +308,12 @@ export function formatCounts(
   packageCount: number,
 ): string {
   const versions =
-    counts.at + counts.ahead + counts.behind + counts.absent + counts.unknown;
+    counts.at +
+    counts.ahead +
+    counts.behind +
+    counts.absent +
+    counts.unknown +
+    counts.notCompared;
   const parts = [
     `${counts.at} match`,
     `${counts.ahead} ahead`,
@@ -268,6 +322,9 @@ export function formatCounts(
   ];
   if (counts.unknown > 0) {
     parts.push(`${counts.unknown} unknown`);
+  }
+  if (counts.notCompared > 0) {
+    parts.push(`${counts.notCompared} not compared`);
   }
   return `${packageCount} package${
     packageCount === 1 ? '' : 's'
