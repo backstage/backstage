@@ -4815,7 +4815,6 @@ __metadata:
   resolution: "@backstage/plugin-catalog-incremental-ingestion@workspace:plugins/catalog-incremental-ingestion"
   dependencies:
     "@backstage/cli": "workspace:^"
-    "@backstage/core-components": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@backstage/frontend-dev-utils": "workspace:^"
     "@backstage/frontend-plugin-api": "workspace:^"

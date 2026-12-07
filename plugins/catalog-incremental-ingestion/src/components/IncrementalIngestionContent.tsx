@@ -17,16 +17,39 @@ import { useApi } from '@backstage/frontend-plugin-api';
 import useAsync from 'react-use/esm/useAsync';
 import { catalogIncrementalIngestionApiRef } from '../api';
 import {
-  ErrorPanel,
-  Progress,
-  TableColumn,
+  Alert,
+  Card,
+  CardBody,
+  CardHeader,
+  CellText,
+  ColumnConfig,
+  Flex,
+  SearchField,
+  SortDescriptor,
   Table,
-} from '@backstage/core-components';
-import { Alert, Text } from '@backstage/ui';
+  Text,
+  useTable,
+} from '@backstage/ui';
 import { ResponseError } from '@backstage/errors';
 import { IncrementalIngestionMark } from '../types';
-import { MouseEvent, useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { DateTime } from 'luxon';
+
+const alertStyle = {
+  placeSelf: 'center',
+  margin: 'var(--bui-space-4)',
+} as const;
+
+const pageSize = { pageSize: 20, showPageSizeOptions: false } as const;
+
+type ProviderRow = {
+  id: string;
+  name: string;
+  current_action: string;
+  next_action_at?: string;
+  last_error?: string | null;
+  unavailable?: boolean;
+};
 
 /**
  * Formats an ingestion timestamp in the user's local time.
@@ -52,16 +75,103 @@ export const convertTimeToLocalTimezone = (
     .toFormat('yyyy-MM-dd HH:mm:ss ZZZZ');
 };
 
+function sortByColumn<T extends object>(items: T[], sort: SortDescriptor): T[] {
+  const key = String(sort.column) as keyof T;
+  const direction = sort.direction === 'descending' ? -1 : 1;
+  return [...items].sort((left, right) => {
+    const a = left[key];
+    const b = right[key];
+    if ((a === null || a === undefined) && (b === null || b === undefined)) {
+      return 0;
+    }
+    if (a === null || a === undefined) {
+      return 1;
+    }
+    if (b === null || b === undefined) {
+      return -1;
+    }
+    if (typeof a === 'number' && typeof b === 'number') {
+      return (a - b) * direction;
+    }
+    return String(a).localeCompare(String(b)) * direction;
+  });
+}
+
+function matchesQuery(
+  values: Array<string | number | null | undefined>,
+  query: string,
+) {
+  const needle = query.toLowerCase();
+  return values.some(value =>
+    String(value ?? '')
+      .toLowerCase()
+      .includes(needle),
+  );
+}
+
+const providerColumns: ColumnConfig<ProviderRow>[] = [
+  {
+    id: 'name',
+    label: 'Name',
+    isRowHeader: true,
+    isSortable: true,
+    cell: row => <CellText title={row.name} />,
+  },
+  {
+    id: 'current_action',
+    label: 'Current Action',
+    isSortable: true,
+    cell: row => (
+      <CellText
+        title={row.unavailable ? 'Provider not found' : row.current_action}
+      />
+    ),
+  },
+  {
+    id: 'next_action_at',
+    label: 'Next Action',
+    isSortable: true,
+    cell: row => (
+      <CellText
+        title={
+          row.next_action_at
+            ? convertTimeToLocalTimezone(row.next_action_at)
+            : ''
+        }
+      />
+    ),
+  },
+  {
+    id: 'last_error',
+    label: 'Last Error',
+    isSortable: true,
+    cell: row => <CellText title={row.last_error ?? ''} />,
+  },
+];
+
+const markColumns: ColumnConfig<IncrementalIngestionMark>[] = [
+  {
+    id: 'sequence',
+    label: 'Sequence',
+    isRowHeader: true,
+    isSortable: true,
+    cell: row => <CellText title={String(row.sequence)} />,
+  },
+  {
+    id: 'created_at',
+    label: 'Created At',
+    isSortable: true,
+    cell: row => (
+      <CellText
+        title={convertTimeToLocalTimezone(row.created_at) || 'unknown'}
+      />
+    ),
+  },
+];
+
 export const IncrementalIngestionContent = () => {
   const incrementalIngestionApi = useApi(catalogIncrementalIngestionApiRef);
 
-  type ProviderRow = {
-    name: string;
-    current_action: string;
-    next_action_at?: string;
-    last_error?: string | null;
-    unavailable?: boolean;
-  };
   const {
     loading,
     error,
@@ -72,10 +182,11 @@ export const IncrementalIngestionContent = () => {
       incrementalIngestionApi.listProviders(),
     ]);
     const providers = await Promise.all(
-      names.map(async name => {
+      names.map(async (name): Promise<ProviderRow> => {
         try {
           const provider = await incrementalIngestionApi.getProvider(name);
           return {
+            id: name,
             name,
             current_action: provider.status.current_action,
             next_action_at:
@@ -89,7 +200,12 @@ export const IncrementalIngestionContent = () => {
             ResponseError.is(providerError) &&
             providerError.statusCode === 404
           ) {
-            return { name, current_action: '', unavailable: true };
+            return {
+              id: name,
+              name,
+              current_action: '',
+              unavailable: true,
+            };
           }
           throw providerError;
         }
@@ -100,6 +216,10 @@ export const IncrementalIngestionContent = () => {
 
   const [selectedProvider, setSelectedProvider] = useState<string>();
   const [marksRefresh, setMarksRefresh] = useState(0);
+  const selectProvider = useCallback((name: string) => {
+    setSelectedProvider(name);
+    setMarksRefresh(refresh => refresh + 1);
+  }, []);
 
   const {
     value: marks,
@@ -111,73 +231,49 @@ export const IncrementalIngestionContent = () => {
     }
     return incrementalIngestionApi.getMarks(selectedProvider);
   }, [selectedProvider, marksRefresh]);
-  const handleRowClick = useCallback(
-    (_event?: MouseEvent, rowData?: { name: string }) => {
-      setSelectedProvider(rowData?.name);
-      setMarksRefresh(refresh => refresh + 1);
-    },
-    [],
-  );
+
+  const providers = data?.providers ?? [];
+  const { tableProps: providerTableProps, search: providerSearch } = useTable({
+    mode: 'complete',
+    data: loading ? undefined : providers,
+    paginationOptions: pageSize,
+    searchFn: (items, query) =>
+      items.filter(item =>
+        matchesQuery(
+          [
+            item.name,
+            item.current_action,
+            item.next_action_at,
+            item.last_error,
+          ],
+          query,
+        ),
+      ),
+    sortFn: sortByColumn,
+  });
+
+  const markRecords = marks?.kind === 'records' ? marks.records : [];
+  const { tableProps: marksTableProps, search: marksSearch } = useTable({
+    mode: 'complete',
+    data: !selectedProvider || marksLoading ? undefined : markRecords,
+    paginationOptions: pageSize,
+    searchFn: (items, query) =>
+      items.filter(item =>
+        matchesQuery([item.sequence, item.created_at], query),
+      ),
+    sortFn: sortByColumn,
+  });
 
   if (loading) {
-    return <Progress />;
+    return <Table columnConfig={providerColumns} {...providerTableProps} />;
   }
 
   if (error) {
-    return <ErrorPanel error={error} />;
+    return <Alert status="danger" icon title={error.message} />;
   }
 
-  const columns: TableColumn<ProviderRow>[] = [
-    {
-      title: <Text>Name</Text>,
-      sorting: true,
-      field: 'name',
-    },
-    {
-      title: <Text>Current Action</Text>,
-      sorting: true,
-      field: 'current_action',
-      render: (row: ProviderRow) =>
-        row.unavailable ? 'Provider not found' : row.current_action,
-    },
-    {
-      title: <Text>Next Action</Text>,
-      sorting: true,
-      field: 'next_action_at',
-      render: (row: ProviderRow) =>
-        row.next_action_at
-          ? convertTimeToLocalTimezone(row.next_action_at)
-          : undefined,
-    },
-    {
-      title: <Text>Last Error</Text>,
-      field: 'last_error',
-      sorting: true,
-      render: (row: ProviderRow) => row.last_error ?? undefined,
-    },
-  ];
-
-  const markColumns: TableColumn[] = [
-    {
-      title: <Text>Sequence</Text>,
-      sorting: true,
-      field: 'sequence',
-      render: (rowData: IncrementalIngestionMark | {}) =>
-        (rowData as IncrementalIngestionMark).sequence,
-    },
-    {
-      title: <Text>Created At</Text>,
-      sorting: true,
-      field: 'created_at',
-      render: (rowData: IncrementalIngestionMark | {}) =>
-        convertTimeToLocalTimezone(
-          (rowData as IncrementalIngestionMark).created_at,
-        ) || 'unknown',
-    },
-  ];
-
   return (
-    <>
+    <Flex direction="column" gap="4">
       {data?.health.healthy === false && (
         <Alert
           status="warning"
@@ -187,44 +283,76 @@ export const IncrementalIngestionContent = () => {
           )}`}
         />
       )}
+      <SearchField
+        aria-label="Search providers"
+        placeholder="Search"
+        {...providerSearch}
+      />
       <Table
-        options={{ pageSize: 20, search: true, emptyRowsWhenPaging: false }}
-        columns={columns}
-        data={data?.providers ?? []}
-        emptyContent={
+        {...providerTableProps}
+        columnConfig={providerColumns}
+        rowConfig={{ onClick: row => selectProvider(row.name) }}
+        emptyState={
           <Alert
             status="info"
-            title="No incremental providers"
-            style={{ placeSelf: 'center', margin: 'var(--bui-space-4)' }}
+            title={
+              providerSearch.value
+                ? 'No matching providers'
+                : 'No incremental providers'
+            }
+            style={alertStyle}
           />
         }
-        onRowClick={handleRowClick}
       />
-      {selectedProvider && marksLoading && <Progress />}
-      {selectedProvider && !marksLoading && (
-        <>
-          {(marksError || marks) && <Text>{selectedProvider}</Text>}
-          {marksError && <ErrorPanel error={marksError} />}
-          {marks?.kind === 'message' && (
-            <Alert
-              status="info"
-              title={marks.message}
-              style={{ placeSelf: 'center', margin: 'var(--bui-space-4)' }}
-            />
-          )}
-          {marks?.kind === 'records' && (
-            <Table
-              options={{
-                pageSize: 20,
-                search: true,
-                emptyRowsWhenPaging: false,
-              }}
-              columns={markColumns}
-              data={marks.records}
-            />
-          )}
-        </>
+      {selectedProvider && (
+        <Card>
+          <CardHeader>
+            <Text as="h2" variant="title-small">
+              {selectedProvider}
+            </Text>
+          </CardHeader>
+          <CardBody>
+            {marksLoading && (
+              <Table
+                columnConfig={markColumns}
+                data={undefined}
+                pagination={{ type: 'none' }}
+                isPending
+              />
+            )}
+            {!marksLoading && marksError && (
+              <Alert status="danger" icon title={marksError.message} />
+            )}
+            {!marksLoading && marks?.kind === 'message' && (
+              <Alert status="info" title={marks.message} style={alertStyle} />
+            )}
+            {!marksLoading && marks?.kind === 'records' && (
+              <Flex direction="column" gap="4">
+                <SearchField
+                  aria-label="Search marks"
+                  placeholder="Search"
+                  {...marksSearch}
+                />
+                <Table
+                  {...marksTableProps}
+                  columnConfig={markColumns}
+                  emptyState={
+                    <Alert
+                      status="info"
+                      title={
+                        marksSearch.value
+                          ? 'No matching marks'
+                          : 'No ingestion marks'
+                      }
+                      style={alertStyle}
+                    />
+                  }
+                />
+              </Flex>
+            )}
+          </CardBody>
+        </Card>
       )}
-    </>
+    </Flex>
   );
 };
