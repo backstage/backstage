@@ -7,6 +7,50 @@
 - `location_update_log_id_seq` (bigint)
 - `refresh_state_references_id_seq` (bigint)
 
+## Functions
+
+### `catalog_enqueue_stitch_for_deleted_refresh_state()`
+
+```sql
+CREATE OR REPLACE FUNCTION public.catalog_enqueue_stitch_for_deleted_refresh_state()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+    BEGIN
+      INSERT INTO stitch_queue (entity_ref, stitch_ticket, failure_count, next_stitch_at)
+      SELECT entity_ref, gen_random_uuid()::text, 0, CURRENT_TIMESTAMP
+      FROM deleted_rows
+      ORDER BY entity_ref
+      ON CONFLICT (entity_ref) DO UPDATE
+        SET stitch_ticket = EXCLUDED.stitch_ticket,
+            failure_count = 0;
+      RETURN NULL;
+    END $function$
+```
+
+### `final_entities_assign_generation_at_commit()`
+
+```sql
+CREATE OR REPLACE FUNCTION public.final_entities_assign_generation_at_commit()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+    DECLARE allocated bigint;
+    BEGIN
+      UPDATE catalog_generation_counter SET generation = generation + 1
+      WHERE id = 1 RETURNING generation INTO allocated;
+      IF allocated IS NULL THEN
+        RAISE EXCEPTION 'Catalog publication generation counter is missing';
+      END IF;
+      UPDATE final_entities SET generation = allocated
+      WHERE entity_id = NEW.entity_id;
+      RETURN NULL;
+    END
+    $function$
+```
+
 ## Table `catalog_generation_counter`
 
 | Column       | Type      | Nullable | Max Length | Default |
@@ -36,6 +80,14 @@
 - `final_entities_entity_ref_uniq` (`entity_ref`) unique
 - `final_entities_generation_idx` (`generation`, `entity_ref`)
 - `final_entities_pkey` (`entity_id`) unique primary
+
+### Triggers
+
+- `final_entities_assign_generation_at_commit`
+
+  ```sql
+  CREATE CONSTRAINT TRIGGER final_entities_assign_generation_at_commit AFTER INSERT OR UPDATE OF final_entity ON public.final_entities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION final_entities_assign_generation_at_commit()
+  ```
 
 ## Table `location_update_log`
 
@@ -99,6 +151,14 @@
 - `refresh_state_entity_ref_uniq` (`entity_ref`) unique
 - `refresh_state_next_update_at_idx` (`next_update_at`)
 - `refresh_state_pkey` (`entity_id`) unique primary
+
+### Triggers
+
+- `refresh_state_stitch_enqueue`
+
+  ```sql
+  CREATE TRIGGER refresh_state_stitch_enqueue AFTER DELETE ON public.refresh_state REFERENCING OLD TABLE AS deleted_rows FOR EACH STATEMENT EXECUTE FUNCTION catalog_enqueue_stitch_for_deleted_refresh_state()
+  ```
 
 ## Table `refresh_state_references`
 
