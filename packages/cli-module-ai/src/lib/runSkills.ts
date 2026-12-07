@@ -186,9 +186,35 @@ function childEnv(env: Record<string, string>): NodeJS.ProcessEnv {
 }
 
 /**
- * Creates a runner for `skills`. In quiet mode the output of `skills` on
- * standard output is discarded, so that nothing but the caller's own output
- * reaches it, and standard input is closed so that it can never prompt.
+ * Prints the JSON result that `skills add --json` writes to standard output
+ * as one line per skill, or as it is when it is not the expected array.
+ */
+export function formatSkillsJson(output: string): string {
+  let results: unknown;
+  try {
+    results = JSON.parse(output);
+  } catch {
+    return output;
+  }
+  if (!Array.isArray(results)) {
+    return output;
+  }
+  return results
+    .map((result: { name?: string; status?: string; error?: string }) =>
+      result.status === 'installed'
+        ? `Installed ${result.name}`
+        : `${result.name ?? 'skill'}: ${result.status ?? 'failed'}${
+            result.error ? ` (${result.error})` : ''
+          }`,
+    )
+    .join('\n');
+}
+
+/**
+ * Creates a runner for `skills`. `skills` is run with `--json`, so its result
+ * is read from standard output. In quiet mode that is discarded, so that
+ * nothing but the caller's own output reaches it, and otherwise it is printed
+ * as a short summary. Standard input is closed so that it can never prompt.
  */
 export function createSkillsRunner(
   bin: string = resolveSkillsBin(),
@@ -197,13 +223,23 @@ export function createSkillsRunner(
   return (args, env, cwd) =>
     new Promise((resolve, reject) => {
       const child = spawn(process.execPath, [bin, ...args], {
-        stdio: options.quiet ? ['ignore', 'ignore', 'inherit'] : 'inherit',
+        stdio: ['ignore', options.quiet ? 'ignore' : 'pipe', 'inherit'],
         cwd,
         // skills reports telemetry that can include the source repository
         // path, so it is off unless the user has set DISABLE_TELEMETRY.
         env: childEnv(env),
       });
+      let output = '';
+      child.stdout?.setEncoding('utf8');
+      child.stdout?.on('data', chunk => {
+        output += chunk;
+      });
       child.on('error', reject);
-      child.on('close', code => resolve(code ?? 1));
+      child.on('close', code => {
+        if (output.trim()) {
+          process.stdout.write(`${formatSkillsJson(output.trim())}\n`);
+        }
+        resolve(code ?? 1);
+      });
     });
 }

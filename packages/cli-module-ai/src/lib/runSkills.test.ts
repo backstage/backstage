@@ -22,6 +22,7 @@ import {
   assertSkillsNodeVersion,
   buildSkillsArgs,
   createSkillsRunner,
+  formatSkillsJson,
   formatSkillsCommand,
   planSkillsInvocations,
   resolveSkillsBin,
@@ -297,6 +298,22 @@ describe('createSkillsRunner', () => {
     await expect(run([], {}, path.join(dir, 'missing'))).rejects.toThrow(
       /ENOENT/,
     );
+  });
+});
+
+describe('formatSkillsJson', () => {
+  it('summarizes the result of skills add --json and passes other output through', () => {
+    expect(
+      formatSkillsJson(
+        JSON.stringify([
+          { name: 'a', status: 'installed' },
+          { name: 'b', status: 'failed', error: 'EACCES' },
+          { name: 'c', status: 'skipped' },
+        ]),
+      ),
+    ).toBe('Installed a\nb: failed (EACCES)\nc: skipped');
+    expect(formatSkillsJson('not json')).toBe('not json');
+    expect(formatSkillsJson('{"a":1}')).toBe('{"a":1}');
   });
 });
 

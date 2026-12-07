@@ -360,6 +360,8 @@ The module uses `skills` agent IDs, such as `claude-code`, `codex`, and
 `cursor`, both for `--agent` and as the values of `spec.agents` in `AiResource`
 entities.
 
+Each skill is copied into the skills directory of every agent that it applies to. Agents that share a skills directory, such as `codex` and `cursor`, which both use `.agents/skills`, cannot be separated, so a skill installed for one of them is available to the others as well.
+
 When you do not pass `--agent`, the module detects the current agent from
 environment variables that the agent vendors document:
 
