@@ -209,6 +209,40 @@ describe.each(databases.eachSupportedId())('syncSearchRows, %p', databaseId => {
     );
   });
 
+  it('replaces a null-value row whose original_value changed', async () => {
+    await syncRows([row('a', null, 'Old'), row('b', 'y')]);
+    await syncRows([row('a', null, 'New'), row('b', 'y')]);
+
+    const rows = await getSearchRows();
+    expect(rows.filter(r => r.key === 'a')).toEqual([
+      expect.objectContaining({ key: 'a', value: null, original_value: 'New' }),
+    ]);
+    expect(rows).toHaveLength(2);
+  });
+
+  it('applies a small change to an entity with many rows under one key', async () => {
+    const many = Array.from({ length: 5000 }, (_, i) =>
+      row('relations.haspart', `subcomponent:default/s${i}`),
+    );
+    await syncRows([...many, row('metadata.name', 'x')]);
+
+    const updated = [
+      ...many.slice(1),
+      row('relations.haspart', 'subcomponent:default/new'),
+      row('metadata.name', 'x', 'X'),
+    ];
+    await syncRows(updated);
+
+    const rows = await getSearchRows();
+    expect(rows).toHaveLength(5001);
+    const values = new Set(rows.map(r => r.value));
+    expect(values.has('subcomponent:default/s0')).toBe(false);
+    expect(values.has('subcomponent:default/new')).toBe(true);
+    expect(rows.find(r => r.key === 'metadata.name')).toEqual(
+      expect.objectContaining({ value: 'x', original_value: 'X' }),
+    );
+  });
+
   it('distinguishes rows by original_value', async () => {
     await syncRows([row('a', 'v', 'V')]);
     await syncRows([row('a', 'v', 'v')]);

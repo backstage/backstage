@@ -67,6 +67,13 @@ const scriptProtocolPattern =
  * Requires a root database connection so publication commits and releases
  * its counter lock before claim settlement acquires queue write locks.
  */
+function compareCodeUnits(a: string, b: string): number {
+  if (a < b) {
+    return -1;
+  }
+  return a > b ? 1 : 0;
+}
+
 export async function performStitching(options: {
   knex: Knex;
   logger: LoggerService;
@@ -120,9 +127,7 @@ export async function performStitching(options: {
           relationTarget: 'target_entity_ref',
         })
         .from('relations')
-        .where({ source_entity_ref: entityRef })
-        .orderBy('relationType', 'asc')
-        .orderBy('relationTarget', 'asc'),
+        .where({ source_entity_ref: entityRef }),
     ]);
 
     const slot = slotResult[0] as
@@ -227,8 +232,16 @@ export async function performStitching(options: {
 
     // TODO: entityRef is lower case and should be uppercase in the final
     // result
+    // Sorted here rather than in SQL: a database sort compares in the
+    // database collation, which for a non-C collation is slow for entities
+    // with many relations, and which also differs between databases.
     entity.relations = relationsResult
       .filter(row => row.relationType /* exclude null row, if relevant */)
+      .sort(
+        (a, b) =>
+          compareCodeUnits(a.relationType!, b.relationType!) ||
+          compareCodeUnits(a.relationTarget!, b.relationTarget!),
+      )
       .map<EntityRelation>(row => ({
         type: row.relationType!,
         targetRef: row.relationTarget!,
