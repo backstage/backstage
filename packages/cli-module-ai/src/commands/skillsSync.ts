@@ -28,6 +28,7 @@ import {
 } from '../lib/runSkills';
 import { shortName, style, symbols } from '../lib/format';
 import { errorMessage } from '../lib/errorMessage';
+import { compareInstalledCopies } from '../lib/skillContent';
 import {
   isSkillInstalled,
   readSkillsLock,
@@ -211,8 +212,33 @@ export default async ({ args, info }: CliCommandContext) => {
   // skills installs project skills into its working directory, so run it from
   // the repository root rather than wherever the command was started.
   const cwd = flags.global ? undefined : await getRepoRoot();
+
+  // Install only into the agents whose copy of a skill is missing or differs
+  // from its source. Global installs are always installed again, because the
+  // global skills directories are not compared.
+  let pending = invocations;
+  if (!flags.global) {
+    pending = [];
+    for (const invocation of invocations) {
+      const states = await compareInstalledCopies(
+        invocation,
+        cwd ?? process.cwd(),
+      );
+      const stale = invocation.agents.filter(agent => states[agent] !== 'ok');
+      if (stale.length > 0) {
+        pending.push({ ...invocation, agents: stale });
+      } else {
+        out(
+          `  ${symbols.ok} ${style.ref(
+            shortName(invocation.ref),
+          )} ${style.muted('up to date')}`,
+        );
+      }
+    }
+  }
+
   const { failed } = await runSkills(
-    invocations,
+    pending,
     createSkillsRunner(undefined, { quiet: !flags.verbose }),
     undefined,
     cwd,
@@ -231,10 +257,12 @@ export default async ({ args, info }: CliCommandContext) => {
     );
   }
   out(
-    `\n${symbols.ok} Installed ${
-      invocations.length
-    } skill(s) into ${agents.join(
-      ', ',
-    )}. Start a new agent session to use them.`,
+    pending.length === 0
+      ? `\n${symbols.ok} All ${invocations.length} skill(s) are up to date.`
+      : `\n${symbols.ok} Installed ${
+          pending.length
+        } skill(s) into ${agents.join(', ')}, ${
+          invocations.length - pending.length
+        } up to date. Start a new agent session to use them.`,
   );
 };

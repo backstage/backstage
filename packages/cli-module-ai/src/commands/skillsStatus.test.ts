@@ -21,12 +21,16 @@ import type { CliCommandContext } from '@backstage/cli-node';
 
 const mockResolveSelection = jest.fn();
 const mockGetRepoRoot = jest.fn();
+const mockCompare = jest.fn();
 
 jest.mock('cleye', () => ({
   cli: jest.fn().mockReturnValue({ flags: {} }),
 }));
 jest.mock('../lib/resolveContext', () => ({
   resolveSelection: (...args: unknown[]) => mockResolveSelection(...args),
+}));
+jest.mock('../lib/skillContent', () => ({
+  compareInstalledCopies: (...args: unknown[]) => mockCompare(...args),
 }));
 jest.mock('../lib/gitRemote', () => ({
   ...jest.requireActual('../lib/gitRemote'),
@@ -104,16 +108,46 @@ describe('ai skills status', () => {
     expect(out()).toMatch(/✖ b\s+missing/);
     expect(out()).toContain('1 installed, 1 missing');
 
-    (cli as jest.Mock).mockReturnValue({
-      flags: { agent: ['claude-code'], check: true },
-    });
-    await expect(skillsStatus(ctx)).rejects.toThrow(/1 skill\(s\)/);
+    // Without --check, nothing is fetched.
+    expect(mockCompare).not.toHaveBeenCalled();
+  });
 
+  it('compares the installed copies with their sources for --check, and fails when one is missing or out of date', async () => {
     mockResolveSelection.mockResolvedValue({
       context: {},
-      agents: ['claude-code'],
-      decisions: [decision('a')],
+      agents: ['claude-code', 'codex'],
+      decisions: [decision('a'), decision('b'), decision('c')],
     });
+    (cli as jest.Mock).mockReturnValue({
+      flags: { agent: ['claude-code', 'codex'], check: true },
+    });
+    mockCompare.mockImplementation(async (invocation: { ref: string }) => {
+      if (invocation.ref.endsWith('/a')) {
+        return { 'claude-code': 'ok', codex: 'ok' };
+      }
+      if (invocation.ref.endsWith('/b')) {
+        return { 'claude-code': 'ok', codex: 'differs' };
+      }
+      return { 'claude-code': 'missing', codex: 'missing' };
+    });
+
+    await expect(skillsStatus(ctx)).rejects.toThrow(
+      '2 skill(s) are not installed or not up to date',
+    );
+    expect(mockCompare).toHaveBeenCalledWith(
+      expect.objectContaining({ ref: 'airesource:default/a' }),
+      root,
+    );
+    expect(out()).toMatch(/✔ a\s+installed/);
+    expect(out()).toMatch(/✖ b\s+out of date for codex/);
+    expect(out()).toMatch(/✖ c\s+missing/);
+
+    mockCompare.mockRejectedValue(new Error('Could not fetch the repository'));
+    await expect(skillsStatus(ctx)).rejects.toThrow(
+      'Could not fetch the repository',
+    );
+
+    mockCompare.mockResolvedValue({ 'claude-code': 'ok', codex: 'ok' });
     await expect(skillsStatus(ctx)).resolves.toBeUndefined();
   });
 });

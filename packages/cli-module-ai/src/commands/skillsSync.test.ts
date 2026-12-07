@@ -20,6 +20,7 @@ const mockResolveSelection = jest.fn();
 const mockRunner = jest.fn();
 const mockGetRepoRoot = jest.fn();
 const mockCreateRunner = jest.fn();
+const mockCompare = jest.fn();
 
 jest.mock('cleye', () => ({
   cli: jest.fn().mockReturnValue({ flags: {} }),
@@ -30,6 +31,9 @@ jest.mock('../lib/resolveContext', () => ({
 jest.mock('../lib/gitRemote', () => ({
   ...jest.requireActual('../lib/gitRemote'),
   getRepoRoot: (...args: unknown[]) => mockGetRepoRoot(...args),
+}));
+jest.mock('../lib/skillContent', () => ({
+  compareInstalledCopies: (...args: unknown[]) => mockCompare(...args),
 }));
 jest.mock('../lib/runSkills', () => ({
   ...jest.requireActual('../lib/runSkills'),
@@ -89,6 +93,10 @@ describe('ai skills sync', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // By default no agent has a copy of any skill.
+    mockCompare.mockImplementation(async (invocation: { agents: string[] }) =>
+      Object.fromEntries(invocation.agents.map(a => [a, 'missing'])),
+    );
     stdoutSpy = jest
       .spyOn(process.stdout, 'write')
       .mockImplementation(() => true);
@@ -224,6 +232,66 @@ describe('ai skills sync', () => {
     mockRunner.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
     await expect(skillsSync(ctx([]))).rejects.toThrow(/airesource:default\/a/);
     expect(mockRunner).toHaveBeenCalledTimes(2);
+  });
+
+  it('installs only into the agents whose copy is missing or differs, and skips skills that are up to date', async () => {
+    (mockCli as jest.Mock).mockReturnValue({
+      flags: { agent: ['claude-code', 'codex'] },
+    });
+    mockResolveSelection.mockResolvedValue(
+      selection([
+        decision('a', 'one', 'selected'),
+        decision('b', 'two', 'selected'),
+      ]),
+    );
+    mockGetRepoRoot.mockResolvedValue('/work/repo');
+    mockRunner.mockResolvedValue(0);
+    mockCompare.mockImplementation(async (invocation: { source: string }) =>
+      invocation.source === url('one', 'a')
+        ? { 'claude-code': 'ok', codex: 'differs' }
+        : { 'claude-code': 'ok', codex: 'ok' },
+    );
+
+    await skillsSync(ctx([]));
+
+    expect(mockCompare).toHaveBeenCalledWith(
+      expect.objectContaining({ source: url('one', 'a') }),
+      '/work/repo',
+    );
+    expect(mockRunner).toHaveBeenCalledTimes(1);
+    expect(mockRunner.mock.calls[0][0]).toEqual([
+      'add',
+      url('one', 'a'),
+      '-a',
+      'codex',
+      '-y',
+      '--copy',
+      '--json',
+    ]);
+    expect(out()).toMatch(/b\s+up to date/);
+    expect(out()).toContain('Installed 1 skill(s)');
+
+    mockRunner.mockClear();
+    mockCompare.mockImplementation(async () => ({
+      'claude-code': 'ok',
+      codex: 'ok',
+    }));
+    await skillsSync(ctx([]));
+    expect(mockRunner).not.toHaveBeenCalled();
+    expect(out()).toContain('All 2 skill(s) are up to date.');
+  });
+
+  it('fails without installing when a skill cannot be fetched for the comparison', async () => {
+    (mockCli as jest.Mock).mockReturnValue({ flags: { agent: ['codex'] } });
+    mockResolveSelection.mockResolvedValue(
+      selection([decision('a', 'one', 'selected')]),
+    );
+    mockCompare.mockRejectedValue(new Error('Could not fetch the repository'));
+
+    await expect(skillsSync(ctx([]))).rejects.toThrow(
+      'Could not fetch the repository',
+    );
+    expect(mockRunner).not.toHaveBeenCalled();
   });
 
   it('runs project installs from the repository root and falls back to the current directory outside a repository', async () => {

@@ -65,7 +65,7 @@ function realOrResolved(p: string): string {
  * The directory name that `skills` installs a skill under. The lock records
  * the name from the front matter, which can differ from the directory name.
  */
-function sanitizeSkillName(name: string): string {
+export function sanitizeSkillName(name: string): string {
   return (
     name
       .toLowerCase()

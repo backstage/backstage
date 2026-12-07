@@ -162,14 +162,14 @@ const HOST_TOKEN_VARIABLES = [
  * from catalog data, so unless it is the host the user set themselves, tokens
  * for other hosts must stay away from it.
  */
-function keepsTokensFromHost(env: Record<string, string>): boolean {
+export function keepsTokensFromHost(env: Record<string, string>): boolean {
   return Boolean(
     env.GH_HOST &&
       env.GH_HOST.toLowerCase() !== process.env.GH_HOST?.trim().toLowerCase(),
   );
 }
 
-function childEnv(env: Record<string, string>): NodeJS.ProcessEnv {
+export function childEnv(env: Record<string, string>): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {
     DISABLE_TELEMETRY: '1',
     ...process.env,

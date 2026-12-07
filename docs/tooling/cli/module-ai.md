@@ -122,6 +122,18 @@ Without `--global`, skills are installed into the project. The module runs
 directory, so the skills do not end up in a subdirectory. Outside a git
 repository, for example with `--entity`, it uses the current directory.
 
+Without `--global`, the command first fetches each skill from its repository at
+the ref in the catalog and compares it with the copy in the skills directory of
+each target agent. It installs the skill only into the agents whose copy is
+missing or differs, so a skill that changed in its repository, or that you
+updated for only one agent, is brought up to date everywhere. A skill that is
+up to date is not installed again. This needs `git` and network access to the
+repository, and the command fails without installing anything when a
+repository cannot be fetched. For a private repository, set `GITHUB_TOKEN` or
+`GH_TOKEN` for github.com, or configure a git credential for the host. With
+`--global` and `--dry-run`, nothing is compared, and every applicable skill is
+installed.
+
 The command prints one line per skill as it installs, and a closing summary.
 The output of `skills` is hidden unless you pass `--verbose`.
 
@@ -130,7 +142,7 @@ Syncing 2 skill(s) for component:default/payments-service into claude-code
   ✔ api-error-handling
   ✔ payments-code-shape
 
-✔ Installed 2 skill(s) into claude-code. Start a new agent session to use them.
+✔ Installed 2 skill(s) into claude-code, 0 up to date. Start a new agent session to use them.
 ```
 
 Skills that cannot be installed are reported on standard error with the reason.
@@ -157,7 +169,7 @@ for you. In this mode the command:
 
 - Always exits successfully. Any error, such as a missing login or an unreachable backend, is reported as short messages on standard error.
 - Never starts a login. If you are not signed in, it asks you on standard error to run `backstage-cli auth login`.
-- Only installs skills that are recorded in `skills-lock.json` with the same repository, ref, and directory and whose folder is missing from the skills directory of the target agent, for example `.claude/skills` for Claude Code. A skill that is only in the lock file, or only installed for another agent, is installed. A normal run installs every applicable skill again.
+- Only installs skills that are not up to date. It installs a skill when `skills-lock.json` has no entry for it with the same repository, ref, and directory, or when its folder is missing from the skills directory of any target agent, for example `.claude/skills` for Claude Code. It does not fetch the skills, so it does not notice that a skill changed.
 - Always installs into the project, and cannot be combined with `--global`.
 - Discards the output of `skills` and writes at most one line to standard output, such as `Backstage: installed 2 skill(s) (api-error-handling, payments-code-shape), 1 up to date.`, because agents add the output of session start hooks to the session context. It prints nothing when no skill was installed.
 
@@ -167,7 +179,9 @@ Claude Code stops a hook after 120 seconds, which is the timeout that
 
 Because installed skills are skipped, a skill that changed in its repository is
 not updated by the hook. Run `ai skills sync` without `--hook` to update the
-installed skills.
+installed skills. For the same reason, a skill that you updated for one agent
+may not be installed again for another agent that still has an older copy. Run
+`ai skills sync` without `--hook` to update all agents.
 
 ## ai skills status
 
@@ -181,14 +195,21 @@ Options:
   --agent <string>     Target agent, repeatable (default: detected)
   --instance <string>  Name of the instance to use
   --allow-file-sources Allow skills whose source location is a local directory (file:)
-  --check              Exit with an error when any skill is missing
+  --check              Fetch each skill and exit with an error when any skill is missing or differs in any target agent
 ```
 
 Resolves the applicable skills like `ai skills sync` and compares them with
 `skills-lock.json` and the skills directory of each target agent. It does not
 change anything. A skill whose repository changed since you installed it still
-shows as installed, because the check does not fetch the repository. Use
-`--check` in a script or CI to fail when a skill is missing.
+shows as installed, because the check does not fetch the repository.
+
+With `--check`, the command instead fetches each skill from its repository at
+the ref in the catalog, like `ai skills sync`, and compares it with the copy in
+the skills directory of each target agent. A skill is reported as missing, or as
+out of date for the agents whose copy differs, and the command fails when any
+skill is not installed or not up to date. Use `--check` in a script or CI. It
+needs `git` and network access to the repository, and fails when a repository
+cannot be fetched.
 
 ```text
 Skill status for component:default/payments-service (claude-code)
