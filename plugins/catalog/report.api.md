@@ -237,7 +237,6 @@ export interface CatalogTableProps {
 export interface CatalogTableRow {
   // (undocumented)
   entity: Entity;
-  id?: string;
   // (undocumented)
   resolved: {
     name: string;

@@ -20,11 +20,6 @@ import { TableColumn } from '@backstage/core-components';
 
 /** @public */
 export interface CatalogTableRow {
-  /**
-   * A stable identifier for the row, used by the table to keep track of rows
-   * across re-renders. Set to the stringified entity ref by the catalog table.
-   */
-  id?: string;
   entity: Entity;
   resolved: {
     // This name is here for backwards compatibility mostly; the presentation of

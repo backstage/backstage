@@ -303,10 +303,16 @@ export const CatalogTable = (props: CatalogTableProps) => {
 CatalogTable.columns = columnFactories;
 CatalogTable.defaultColumnsFunc = defaultCatalogTableColumnsFunc;
 
+/**
+ * A stable id lets the underlying table keep the same row elements across
+ * re-renders instead of remounting every row.
+ */
+type CatalogTableRowWithId = CatalogTableRow & { id: string };
+
 function toEntityRow(
   entity: Entity,
   api?: EntityPresentationApi,
-): CatalogTableRow {
+): CatalogTableRowWithId {
   const partOfSystemRelations = getEntityRelations(entity, RELATION_PART_OF, {
     kind: 'system',
   });
@@ -314,8 +320,6 @@ function toEntityRow(
   const entityRef = stringifyEntityRef(entity);
 
   return {
-    // A stable id lets the underlying table keep the same row elements across
-    // re-renders instead of remounting every row
     id: entityRef,
     entity,
     resolved: {
