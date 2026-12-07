@@ -324,6 +324,69 @@ describe('compareInstalledCopies', () => {
     ).rejects.toThrow(/pipe is not a regular file or a directory/);
   });
 
+  it('reads the skill name from the YAML front matter', async () => {
+    const compare = (skillMd: string) =>
+      compareInstalledCopies(
+        invocation({ agents: ['claude-code'] }),
+        root,
+        fakeGit({ 'SKILL.md': skillMd }).git,
+      );
+
+    // Quotes, comments, folded values and CRLF line endings are YAML.
+    await expect(
+      compare(
+        "---\r\nname: 'My Skill' # the name\r\ndescription: >\r\n  a\r\n  b\r\n---\r\n",
+      ),
+    ).resolves.toMatchObject({ folder: 'my-skill' });
+    await expect(
+      compare('---\ndescription: "name: other"\nname: plain\n---\n'),
+    ).resolves.toMatchObject({ folder: 'plain' });
+
+    await expect(compare('---\ndescription: x\n---\n')).rejects.toThrow(
+      'has no name in its front matter',
+    );
+    await expect(compare('---\nname: 42\n---\n')).rejects.toThrow(
+      'has no name in its front matter',
+    );
+    await expect(compare('# No front matter\n')).rejects.toThrow(
+      'has no name in its front matter',
+    );
+    await expect(compare('---\nname: [oops\n---\n')).rejects.toThrow(
+      'has invalid YAML in its front matter',
+    );
+  });
+
+  it('leaves the SKILL.md that skills rewrites out of the comparison for eve', async () => {
+    const files = {
+      'SKILL.md': '---\nname: a\nextra: x\n---\n',
+      'guide.md': 'one',
+    };
+    const { git } = fakeGit(files);
+    // skills rewrites the front matter of SKILL.md for eve only.
+    const rewritten = '---\nname: a\n---\n';
+    for (const dir of ['agent/skills', '.claude/skills']) {
+      write(path.join(root, dir, 'a/SKILL.md'), rewritten);
+      write(path.join(root, dir, 'a/guide.md'), 'one');
+    }
+    const compare = () =>
+      compareInstalledCopies(
+        invocation({ agents: ['eve', 'claude-code'] }),
+        root,
+        git,
+      );
+
+    await expect(compare()).resolves.toEqual({
+      folder: 'a',
+      states: { eve: 'ok', 'claude-code': 'differs' },
+    });
+
+    // Other files are still compared.
+    write(path.join(root, 'agent/skills/a/guide.md'), 'two');
+    await expect(compare()).resolves.toMatchObject({
+      states: { eve: 'differs' },
+    });
+  });
+
   it('detects a change to the executable bits of a file', async () => {
     // Windows has no executable bits.
     if (process.platform === 'win32') {

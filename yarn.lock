@@ -2138,6 +2138,7 @@ __metadata:
     cleye: "npm:^2.6.0"
     git-url-parse: "npm:^15.0.0"
     skills: "npm:1.7.0"
+    yaml: "npm:^2.0.0"
   bin:
     cli-module-ai: bin/backstage-cli-module-ai
   languageName: unknown

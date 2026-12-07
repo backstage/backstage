@@ -41,7 +41,8 @@
     "chalk": "^4.0.0",
     "cleye": "^2.6.0",
     "git-url-parse": "^15.0.0",
-    "skills": "1.7.0"
+    "skills": "1.7.0",
+    "yaml": "^2.0.0"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",

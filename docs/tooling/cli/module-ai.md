@@ -134,9 +134,13 @@ private repository is fetched with your own git credentials for the host, such
 as a credential helper. When a GitHub repository refuses the fetch over HTTPS,
 the module tries again over SSH with your SSH keys, like `skills` does. The
 comparison follows symlinks in the skill
-like `skills` does, and fails for a symlink that leads outside the skill
-directory, or for a file that is not a regular file, such as a device or a
-named pipe. With `--global` and `--dry-run`, nothing is compared, and every
+like `skills` does. It fails for a symlink that leads outside the skill
+directory, in the source or in an installed copy, so such a skill can never be
+reported as up to date. It also fails for a file that is not a regular file,
+such as a device or a named pipe. For the `eve` agent, `skills` rewrites the
+front matter of `SKILL.md` when it installs it, so the comparison leaves
+`SKILL.md` files out for that agent and only reports a difference in the other
+files of the skill. With `--global` and `--dry-run`, nothing is compared, and every
 applicable skill is installed.
 
 A skill is installed into a folder named after the `name` in its `SKILL.md`.

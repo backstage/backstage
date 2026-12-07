@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { parse as parseYaml } from 'yaml';
 import { AGENT_SKILLS_DIRS } from './agentSkillsDirs';
 import { errorMessage } from './errorMessage';
 import { childEnv, type SkillsInvocation } from './runSkills';
@@ -184,6 +185,23 @@ function readSkillTree(
   return files;
 }
 
+/**
+ * `skills` rewrites the front matter of SKILL.md files that it installs for
+ * the eve agent, so the installed file never matches the source and is left
+ * out of the comparison.
+ */
+function withoutRewrittenFiles(
+  agent: string,
+  tree: Map<string, string>,
+): Map<string, string> {
+  if (agent !== 'eve') return tree;
+  return new Map(
+    [...tree].filter(
+      ([name]) => path.posix.basename(name).toLowerCase() !== 'skill.md',
+    ),
+  );
+}
+
 function sameSkillTree(
   expected: Map<string, string>,
   installed: Map<string, string>,
@@ -199,14 +217,21 @@ function readSkillName(skillDir: string): string {
   const file = path.join(skillDir, 'SKILL.md');
   const frontMatter = fs
     .readFileSync(file, 'utf8')
-    .match(/^---\r?\n([\s\S]*?)\r?\n---/);
-  const name = frontMatter?.[1]
-    .match(/^name:\s*(.+?)\s*$/m)?.[1]
-    ?.replace(/^(["'])(.*)\1$/, '$2');
-  if (!name) {
+    .match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1];
+  let name: unknown;
+  if (frontMatter) {
+    try {
+      name = parseYaml(frontMatter)?.name;
+    } catch (error) {
+      throw new Error(
+        `${file} has invalid YAML in its front matter: ${errorMessage(error)}`,
+      );
+    }
+  }
+  if (typeof name !== 'string' || !name.trim()) {
     throw new Error(`${file} has no name in its front matter`);
   }
-  return name;
+  return name.trim();
 }
 
 /** Splits the tree URL that is passed to `skills add` into what git needs. */
@@ -387,8 +412,11 @@ export async function compareInstalledCopies(
         states[agent] = 'missing';
       } else {
         states[agent] = sameSkillTree(
-          expectedTree,
-          readSkillTree(installed, INSTALLED_EXCLUSIONS),
+          withoutRewrittenFiles(agent, expectedTree),
+          withoutRewrittenFiles(
+            agent,
+            readSkillTree(installed, INSTALLED_EXCLUSIONS),
+          ),
         )
           ? 'ok'
           : 'differs';
