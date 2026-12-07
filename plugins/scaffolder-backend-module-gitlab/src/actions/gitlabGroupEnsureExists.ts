@@ -79,7 +79,8 @@ export const createGitlabGroupEnsureExistsAction = (options: {
         groupId: z =>
           z
             .number({
-              description: 'The id of the innermost sub-group',
+              description:
+                'The id of the innermost sub-group, or of the user namespace when the path is a single user namespace',
             })
             .optional(),
       },
@@ -115,32 +116,30 @@ export const createGitlabGroupEnsureExistsAction = (options: {
         } catch (error: any) {
           // 404 means the group doesn't exist - we'll create it below
           // Any other error should be thrown
-          if (error.cause?.response?.status !== 404 && error.status !== 404) {
+          if (!isNotFound(error)) {
             throw error;
           }
         }
         if (!subGroup && i === 0) {
+          let namespace: NamespaceSchema | undefined;
           try {
-            const namespace = (await api.Namespaces.show(
+            namespace = (await api.Namespaces.show(
               slug,
             )) as unknown as NamespaceSchema;
-            if (namespace && namespace.kind === 'user') {
-              if (pathParts.length > 1) {
-                throw new InputError(
-                  `Cannot create subgroups under user namespace '${slug}'`,
-                );
-              }
-              parentId = namespace.id;
-              currentPath = slug;
-              continue;
-            }
           } catch (error: any) {
-            if (error instanceof InputError) {
+            if (!isNotFound(error)) {
               throw error;
             }
-            if (error.cause?.response?.status !== 404 && error.status !== 404) {
-              throw error;
+          }
+          if (namespace?.kind === 'user') {
+            if (pathParts.length > 1) {
+              throw new InputError(
+                `Cannot create subgroups under user namespace '${slug}'`,
+              );
             }
+            parentId = namespace.id;
+            currentPath = slug;
+            continue;
           }
         }
         if (!subGroup) {
@@ -183,4 +182,8 @@ function* pathIterator(items: PathItem[]): Generator<PathPart> {
       yield item;
     }
   }
+}
+
+function isNotFound(error: any): boolean {
+  return error?.cause?.response?.status === 404 || error?.status === 404;
 }

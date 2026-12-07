@@ -125,7 +125,7 @@ export const examples: TemplateExample[] = [
     }),
   },
   {
-    description: 'Ensure a personal user namespace exists',
+    description: 'Use an existing personal user namespace',
     example: yaml.stringify({
       steps: [
         {

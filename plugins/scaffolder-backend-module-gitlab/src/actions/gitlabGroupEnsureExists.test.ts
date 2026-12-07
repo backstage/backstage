@@ -398,7 +398,7 @@ describe('gitlab:group:ensureExists', () => {
       kind: 'group',
     });
     mockGitlabClient.Groups.create.mockResolvedValueOnce({
-      id: 55,
+      id: 56,
       full_path: 'hidden-group',
     });
 
@@ -415,6 +415,6 @@ describe('gitlab:group:ensureExists', () => {
       'hidden-group',
       {},
     );
-    expect(mockContext.output).toHaveBeenCalledWith('groupId', 55);
+    expect(mockContext.output).toHaveBeenCalledWith('groupId', 56);
   });
 });
