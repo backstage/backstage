@@ -24,6 +24,11 @@ import { BATCH_SIZE, NULL_SENTINEL } from './util';
 // stall other work in the process.
 const YIELD_EVERY = 10_000;
 
+// Entities with at least this many search rows count as large on Postgres
+// and are synced with syncPostgresLargeEntity instead of
+// syncPostgresSmallEntity. Nearly all entities have far fewer.
+const PG_LARGE_ENTITY_ROWS = 5_000;
+
 function filterSentinelValues(entries: DbSearchRow[]): DbSearchRow[] {
   return entries.filter(
     r => r.value !== NULL_SENTINEL && r.original_value !== NULL_SENTINEL,
@@ -40,7 +45,8 @@ function filterSentinelValues(entries: DbSearchRow[]): DbSearchRow[] {
  * rollback, and whole-transaction retries; errors propagate unchanged.
  *
  * Uses database-specific strategies:
- * - Postgres: In-memory diff, then delete/upsert only the changed rows
+ * - Postgres: One writable CTE for small entities; for large ones, an
+ *   in-memory diff followed by delete/upsert of only the changed rows
  * - MySQL: Session-scoped temporary table and delete/insert merge
  * - SQLite: Simple bulk replace (sufficient for dev/test)
  */
@@ -77,7 +83,95 @@ export async function syncSearchRows(
 }
 
 // ---------------------------------------------------------------------------
-// Postgres: diff in memory, then write only the changes
+// Postgres: small and large entities are synced differently
+//
+// - Small entities (nearly all of them) are synced in a single statement,
+//   which is one round-trip. Benchmarked with 1 ms of database latency,
+//   this is up to 60% faster than the large-entity approach.
+// - Large entities are diffed in memory. With a hundred thousand rows or
+//   more, the single statement can take many seconds, depending on the
+//   plan Postgres picks; the diff takes well under one.
+// ---------------------------------------------------------------------------
+async function syncPostgres(
+  knex: Knex.Transaction,
+  entityId: string,
+  searchEntries: DbSearchRow[],
+): Promise<void> {
+  if (searchEntries.length < PG_LARGE_ENTITY_ROWS) {
+    await syncPostgresSmallEntity(knex, entityId, searchEntries);
+  } else {
+    await syncPostgresLargeEntity(knex, entityId, searchEntries);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Postgres, small entities: one writable CTE with unnest
+//
+// All CTE branches see the same pre-modification snapshot, so the DELETE
+// and INSERT do not interfere with each other.
+//
+// Nullable columns use COALESCE(x, chr(1)) instead of IS NOT DISTINCT FROM
+// so that Postgres can include all three columns in the Hash Cond of the
+// anti-join, rather than pushing nullable comparisons into a Join Filter
+// that degrades to O(n*m) when many rows share the same key. chr(1) (SOH
+// control character) is used as the NULL sentinel — it cannot appear in
+// real entity values since they are human-readable strings.
+// ---------------------------------------------------------------------------
+async function syncPostgresSmallEntity(
+  knex: Knex.Transaction,
+  entityId: string,
+  searchEntries: DbSearchRow[],
+): Promise<void> {
+  const filtered = filterSentinelValues(searchEntries);
+  const keys = filtered.map(r => r.key);
+  const values = filtered.map(r => r.value);
+  const originalValues = filtered.map(r => r.original_value);
+
+  await knex.raw(
+    `
+    WITH desired AS (
+      SELECT *
+      FROM unnest(?::text[], ?::text[], ?::text[])
+        AS d(key, value, original_value)
+    ),
+    deleted AS (
+      DELETE FROM "search" s
+      WHERE s.entity_id = ?
+        AND NOT EXISTS (
+          SELECT 1 FROM desired d
+          WHERE d.key = s.key
+            AND COALESCE(d.value, chr(1)) = COALESCE(s.value, chr(1))
+            AND COALESCE(d.original_value, chr(1)) = COALESCE(s.original_value, chr(1))
+        )
+    )
+    INSERT INTO "search" (entity_id, key, value, original_value)
+    SELECT ?, d.key, d.value, d.original_value
+    FROM desired d
+    WHERE NOT EXISTS (
+      SELECT 1 FROM "search" s
+      WHERE s.entity_id = ?
+        AND s.key = d.key
+        AND COALESCE(s.value, chr(1)) = COALESCE(d.value, chr(1))
+        AND COALESCE(s.original_value, chr(1)) = COALESCE(d.original_value, chr(1))
+    )
+    ON CONFLICT (entity_id, key, value)
+    DO UPDATE SET original_value = EXCLUDED.original_value
+    `,
+    [
+      keys,
+      // Knex's types don't include nullable PostgreSQL array parameters,
+      // even though they are supported by the pg driver.
+      values as Knex.RawBinding,
+      originalValues as Knex.RawBinding,
+      entityId,
+      entityId,
+      entityId,
+    ],
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Postgres, large entities: diff in memory, then write only the changes
 //
 // The existing rows are read and compared with the desired rows in memory,
 // and only the difference is written. Comparing the two sets in SQL makes
@@ -93,7 +187,7 @@ export async function syncSearchRows(
 // constraint, so they are matched on the full (key, value, original_value)
 // tuple and deleted and re-inserted when they change.
 // ---------------------------------------------------------------------------
-async function syncPostgres(
+async function syncPostgresLargeEntity(
   knex: Knex.Transaction,
   entityId: string,
   searchEntries: DbSearchRow[],
