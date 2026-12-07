@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -57,7 +58,7 @@ describe('compareInstalledCopies', () => {
     const calls: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
     const git: GitRunner = async (args, env, cwd) => {
       calls.push({ args, env });
-      if (args[0] === 'checkout') {
+      if (args.includes('checkout')) {
         for (const [name, content] of Object.entries(files)) {
           write(path.join(cwd, 'skills/a', name), content);
         }
@@ -109,7 +110,22 @@ describe('compareInstalledCopies', () => {
         'https://github.com/acme/one',
         'v1',
       ],
-      ['checkout', '-q', '--detach', 'FETCH_HEAD'],
+      [
+        // LFS files are compared as the pointer files that skills installs.
+        '-c',
+        'filter.lfs.required=false',
+        '-c',
+        'filter.lfs.smudge=',
+        '-c',
+        'filter.lfs.clean=',
+        '-c',
+        'filter.lfs.process=',
+        'checkout',
+        '-q',
+        'FETCH_HEAD',
+        '--',
+        ':(literal)skills/a',
+      ],
     ]);
     expect(calls[0].env.GIT_TERMINAL_PROMPT).toBe('0');
   });
@@ -165,8 +181,7 @@ describe('compareInstalledCopies', () => {
     );
     expect(fs.existsSync(created[0])).toBe(false);
 
-    // The whole repository is checked out, so the skill directory must stay
-    // inside it.
+    // The skill directory must be inside the repository.
     await expect(
       compareInstalledCopies(
         invocation({ source: 'https://github.com/acme/one/tree/v1/skills/..' }),
@@ -176,21 +191,67 @@ describe('compareInstalledCopies', () => {
     ).rejects.toThrow('is not a skill tree URL');
   });
 
+  it('fetches a GitHub repository over SSH when HTTPS is refused, like skills', async () => {
+    delete process.env.GIT_SSH_COMMAND;
+    const files = { 'SKILL.md': '---\nname: a\n---\n' };
+    write(path.join(root, '.claude/skills/a/SKILL.md'), files['SKILL.md']);
+    const fetched = (source: string, sshFails = false) => {
+      const { git, calls } = fakeGit(files);
+      const failing: GitRunner = async (args, env, cwd) => {
+        const url = args[args.length - 2];
+        if (args[0] === 'fetch' && url.startsWith('https:')) {
+          throw new Error('remote: Repository not found.');
+        }
+        if (args[0] === 'fetch' && sshFails) {
+          throw new Error('Permission denied (publickey).');
+        }
+        await git(args, env, cwd);
+      };
+      return {
+        calls,
+        result: compareInstalledCopies(
+          invocation({ source, agents: ['claude-code'] }),
+          root,
+          failing,
+        ),
+      };
+    };
+
+    const github = fetched('https://github.com/acme/one/tree/v1/skills/a');
+    await expect(github.result).resolves.toEqual({
+      folder: 'a',
+      states: { 'claude-code': 'ok' },
+    });
+    const ssh = github.calls.find(c =>
+      c.args.includes('git@github.com:acme/one.git'),
+    );
+    expect(ssh?.env.GIT_SSH_COMMAND).toBe('ssh -o BatchMode=yes');
+
+    await expect(
+      fetched('https://github.com/acme/one/tree/v1/skills/a', true).result,
+    ).rejects.toThrow(/Repository not found.*and over SSH: Permission denied/);
+
+    // Other hosts are only fetched over HTTPS.
+    await expect(
+      fetched('https://gitlab.com/acme/one/-/tree/v1/skills/a').result,
+    ).rejects.toThrow('Repository not found');
+  });
+
   it('compares the content that symlinks point at, as the installer copies it', async () => {
     const skillMd = '---\nname: a\n---\n';
     const { git } = fakeGit({ 'SKILL.md': skillMd }, checkout => {
-      write(path.join(checkout, 'shared/guide.md'), 'guide');
-      write(path.join(checkout, 'shared/refs/one.md'), 'one');
-      write(path.join(checkout, 'shared/refs/metadata.json'), 'kept');
-      fs.symlinkSync(
-        '../../shared/guide.md',
-        path.join(checkout, 'skills/a/guide.md'),
-      );
-      fs.symlinkSync('../../shared/refs', path.join(checkout, 'skills/a/refs'));
-      fs.symlinkSync('missing.md', path.join(checkout, 'skills/a/broken.md'));
+      const skill = path.join(checkout, 'skills/a');
+      write(path.join(skill, 'docs/guide.md'), 'guide');
+      write(path.join(skill, 'docs/refs/one.md'), 'one');
+      write(path.join(skill, 'docs/refs/metadata.json'), 'kept');
+      fs.symlinkSync('docs/guide.md', path.join(skill, 'guide.md'));
+      fs.symlinkSync('docs/refs', path.join(skill, 'refs'));
+      fs.symlinkSync('missing.md', path.join(skill, 'broken.md'));
     });
     const installed = path.join(root, '.claude/skills/a');
     write(path.join(installed, 'SKILL.md'), skillMd);
+    write(path.join(installed, 'docs/guide.md'), 'guide');
+    write(path.join(installed, 'docs/refs/one.md'), 'one');
     write(path.join(installed, 'guide.md'), 'guide');
     write(path.join(installed, 'refs/one.md'), 'one');
     // A linked directory is copied whole, so nothing is left out of it.
@@ -214,7 +275,60 @@ describe('compareInstalledCopies', () => {
     });
   });
 
+  it('rejects symlinks that lead outside the skill directory', async () => {
+    const skillMd = '---\nname: a\n---\n';
+    const fetched = (link: string) =>
+      fakeGit({ 'SKILL.md': skillMd }, checkout => {
+        write(path.join(checkout, 'skills/other.md'), 'other');
+        fs.symlinkSync(link, path.join(checkout, 'skills/a/link'));
+      }).git;
+    write(path.join(root, '.claude/skills/a/SKILL.md'), skillMd);
+    const compare = (git: GitRunner, source?: string) =>
+      compareInstalledCopies(
+        invocation({ agents: ['claude-code'], ...(source && { source }) }),
+        root,
+        git,
+      );
+
+    await expect(compare(fetched('../other.md'))).rejects.toThrow(
+      /link links to .*other\.md, outside the skill directory/,
+    );
+    // Also when the target does not exist.
+    await expect(compare(fetched('/nonexistent/secret'))).rejects.toThrow(
+      'outside the skill directory',
+    );
+    // And for a local source.
+    const local = path.join(root, 'local');
+    write(path.join(local, 'SKILL.md'), skillMd);
+    fs.symlinkSync(os.homedir(), path.join(local, 'home'));
+    await expect(compare(jest.fn(), local)).rejects.toThrow(
+      'outside the skill directory',
+    );
+  });
+
+  it('rejects files that are not regular files, without reading them', async () => {
+    // Windows has no named pipes in the file system.
+    if (process.platform === 'win32') {
+      return;
+    }
+    const local = path.join(root, 'local');
+    write(path.join(local, 'SKILL.md'), '---\nname: a\n---\n');
+    execFileSync('mkfifo', [path.join(local, 'pipe')]);
+
+    await expect(
+      compareInstalledCopies(
+        invocation({ source: local, agents: ['claude-code'] }),
+        root,
+        jest.fn(),
+      ),
+    ).rejects.toThrow(/pipe is not a regular file or a directory/);
+  });
+
   it('detects a change to the executable bits of a file', async () => {
+    // Windows has no executable bits.
+    if (process.platform === 'win32') {
+      return;
+    }
     const files = { 'SKILL.md': '---\nname: a\n---\n', 'run.sh': 'echo' };
     const { git } = fakeGit(files, checkout =>
       fs.chmodSync(path.join(checkout, 'skills/a/run.sh'), 0o755),

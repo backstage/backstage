@@ -131,8 +131,13 @@ up to date is not installed again. This needs `git` and network access to the
 repository, and the command fails without installing anything when a
 repository cannot be fetched. The module does not pass a token to `git`, so a
 private repository is fetched with your own git credentials for the host, such
-as a credential helper or SSH key. With `--global` and `--dry-run`, nothing is
-compared, and every applicable skill is installed.
+as a credential helper. When a GitHub repository refuses the fetch over HTTPS,
+the module tries again over SSH with your SSH keys, like `skills` does. The
+comparison follows symlinks in the skill
+like `skills` does, and fails for a symlink that leads outside the skill
+directory, or for a file that is not a regular file, such as a device or a
+named pipe. With `--global` and `--dry-run`, nothing is compared, and every
+applicable skill is installed.
 
 A skill is installed into a folder named after the `name` in its `SKILL.md`.
 When two skills have the same name and would be installed into the same skills
@@ -343,7 +348,10 @@ symlinks, into `.agents/skills/<name>` or `.claude/skills/<name>` in your
 project. A `.env` file, or a symlink to a private key, in the skill directory
 therefore ends up in your repository tree, where your agent can read it and
 where it can be committed. Keep skill directories free of secrets and add the
-installed skills directories to your `.gitignore`.
+installed skills directories to your `.gitignore`. Without `--global`,
+`ai skills sync` compares each skill before installing it, and fails for a
+skill with a symlink that leads outside its directory, but with `--global` or
+`--hook` nothing is compared.
 
 The catalog also decides which directory is installed. Only use
 `--allow-file-sources` on machines where you control the paths that the catalog

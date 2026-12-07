@@ -42,6 +42,11 @@ export type GitRunner = (
   cwd: string,
 ) => Promise<void>;
 
+/** The git command in the arguments, after any `-c` options. */
+function gitCommand(args: string[]): string {
+  return args.find((arg, i) => arg !== '-c' && args[i - 1] !== '-c') ?? '';
+}
+
 export const runGit: GitRunner = (args, env, cwd) =>
   new Promise((resolve, reject) => {
     const child = spawn('git', args, {
@@ -67,7 +72,9 @@ export const runGit: GitRunner = (args, env, cwd) =>
         ? resolve()
         : reject(
             new Error(
-              `git ${args[0]} failed with exit code ${code}: ${stderr.trim()}`,
+              `git ${gitCommand(
+                args,
+              )} failed with exit code ${code}: ${stderr.trim()}`,
             ),
           ),
     );
@@ -94,13 +101,46 @@ const INSTALLED_EXCLUSIONS: Exclusions = {
 /** `skills add` copies a linked directory whole. */
 const NO_EXCLUSIONS: Exclusions = { files: new Set(), dirs: new Set() };
 
+function isInside(target: string, root: string): boolean {
+  return target === root || target.startsWith(`${root}${path.sep}`);
+}
+
+/**
+ * Where a symlink resolves to, or undefined when it is broken. Throws when it
+ * resolves outside the root, so that a skill cannot have files outside its
+ * own directory read.
+ */
+function resolveLink(link: string, root: string): string | undefined {
+  let target: string;
+  try {
+    target = fs.realpathSync(link);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    target = path.resolve(
+      fs.realpathSync(path.dirname(link)),
+      fs.readlinkSync(link),
+    );
+    if (isInside(target, root)) return undefined;
+  }
+  if (!isInside(target, root)) {
+    throw new Error(`${link} links to ${target}, outside the skill directory`);
+  }
+  return target;
+}
+
 /**
  * Reads a skill directory into a map from relative path to the executable
  * bits and a digest of the content. For a source, this is what
  * `skills add --copy` copies: it follows symlinks and leaves out broken ones,
- * and it reads a linked directory whole.
+ * and it reads a linked directory whole. Throws for a symlink that leads
+ * outside the directory, and for anything that is not a regular file or a
+ * directory, such as a device or a FIFO that would never finish reading.
  */
-function readSkillTree(root: string, rootExclusions: Exclusions) {
+function readSkillTree(
+  root: string,
+  rootExclusions: Exclusions,
+): Map<string, string> {
+  const realRoot = fs.realpathSync(root);
   const files = new Map<string, string>();
   const visit = (
     dir: string,
@@ -118,50 +158,45 @@ function readSkillTree(root: string, rootExclusions: Exclusions) {
         continue;
       }
       if (exclusions.files.has(entry.name)) continue;
-      let stat: fs.Stats;
-      try {
-        stat = fs.statSync(full);
-      } catch (error) {
-        if (
-          entry.isSymbolicLink() &&
-          (error as NodeJS.ErrnoException).code === 'ENOENT'
-        ) {
-          continue;
-        }
-        throw error;
+      let target = full;
+      if (entry.isSymbolicLink()) {
+        const resolved = resolveLink(full, realRoot);
+        if (!resolved) continue;
+        target = resolved;
       }
+      const stat = fs.statSync(target);
       if (stat.isDirectory()) {
-        const real = fs.realpathSync(full);
-        if (linkedDirs.includes(real)) {
+        if (linkedDirs.includes(target)) {
           throw new Error(`${full} links to a directory that contains it`);
         }
-        visit(full, name, NO_EXCLUSIONS, [...linkedDirs, real]);
-      } else {
+        visit(target, name, NO_EXCLUSIONS, [...linkedDirs, target]);
+      } else if (stat.isFile()) {
         const digest = createHash('sha256')
-          .update(fs.readFileSync(full))
+          .update(fs.readFileSync(target))
           .digest('hex');
         files.set(name, `${(stat.mode & 0o111).toString(8)}:${digest}`);
+      } else {
+        throw new Error(`${full} is not a regular file or a directory`);
       }
     }
   };
-  visit(root, '', rootExclusions, [fs.realpathSync(root)]);
+  visit(root, '', rootExclusions, [realRoot]);
   return files;
 }
 
-function sameSkillTree(expected: string, installed: string): boolean {
-  const a = readSkillTree(expected, COPY_EXCLUSIONS);
-  const b = readSkillTree(installed, INSTALLED_EXCLUSIONS);
+function sameSkillTree(
+  expected: Map<string, string>,
+  installed: Map<string, string>,
+): boolean {
   return (
-    a.size === b.size && [...a].every(([name, hash]) => b.get(name) === hash)
+    expected.size === installed.size &&
+    [...expected].every(([name, hash]) => installed.get(name) === hash)
   );
 }
 
 /** The name from the front matter of a SKILL.md, which names the installed folder. */
 function readSkillName(skillDir: string): string {
   const file = path.join(skillDir, 'SKILL.md');
-  if (!fs.existsSync(file)) {
-    throw new Error(`${file} does not exist`);
-  }
   const frontMatter = fs
     .readFileSync(file, 'utf8')
     .match(/^---\r?\n([\s\S]*?)\r?\n---/);
@@ -194,6 +229,8 @@ function parseInstallUrl(installUrl: string) {
     throw new Error(`${installUrl} is not a skill tree URL`);
   }
   return {
+    host: url.hostname,
+    repoSegments: split.repoSegments,
     repoUrl: `${url.origin}/${split.repoSegments.join('/')}`,
     ref,
     skillDir: skillSegments.join('/'),
@@ -210,25 +247,100 @@ function gitEnv(invocation: SkillsInvocation): NodeJS.ProcessEnv {
   return { ...childEnv(invocation.env), GIT_TERMINAL_PROMPT: '0' };
 }
 
+/** Git failures that other credentials could fix, as `skills` matches them. */
+function isAuthFailure(message: string): boolean {
+  return /Authentication failed|could not read Username|Permission denied|Repository not found|requested URL returned error: 403|SAML SSO|enforced SSO/i.test(
+    message,
+  );
+}
+
 /**
- * Fetches a repository at a ref into a new temporary directory, and returns
- * the skill directory in it. The whole tree is checked out, like `skills`
- * does, so that symlinks to files elsewhere in the repository resolve.
+ * The SSH URL of a GitHub repository, which `skills` falls back to when it
+ * cannot clone over HTTPS. Only for github.com and the GitHub Enterprise host
+ * in `GH_HOST`, and only for an `owner/repo` path.
  */
+function gitHubSshUrl(
+  invocation: SkillsInvocation,
+  host: string,
+  repoSegments: string[],
+): string | undefined {
+  const gitHubHost = (invocation.env.GH_HOST ?? process.env.GH_HOST)
+    ?.trim()
+    .toLowerCase();
+  const name = host.toLowerCase();
+  if (
+    (name !== 'github.com' && name !== gitHubHost) ||
+    repoSegments.length !== 2
+  ) {
+    return undefined;
+  }
+  const [owner, repo] = repoSegments;
+  return `git@${host}:${owner}/${repo.replace(/\.git$/, '')}.git`;
+}
+
+/**
+ * Checks out with the Git LFS filters off, like `skills` does, so that LFS
+ * files are compared as the pointer files that it installs.
+ */
+const NO_LFS = [
+  '-c',
+  'filter.lfs.required=false',
+  '-c',
+  'filter.lfs.smudge=',
+  '-c',
+  'filter.lfs.clean=',
+  '-c',
+  'filter.lfs.process=',
+];
+
+/** Fetches one skill directory at a ref into a new temporary directory. */
 async function fetchSkill(
   invocation: SkillsInvocation,
   tmp: string,
   git: GitRunner,
 ): Promise<string> {
-  const { repoUrl, ref, skillDir } = parseInstallUrl(invocation.source);
+  const { host, repoSegments, repoUrl, ref, skillDir } = parseInstallUrl(
+    invocation.source,
+  );
   if (ref.startsWith('-')) {
     throw new Error(`the ref "${ref}" is not valid`);
   }
   const env = gitEnv(invocation);
+  const fetch = (url: string, fetchEnv: NodeJS.ProcessEnv) =>
+    git(['fetch', '-q', '--depth', '1', '--', url, ref], fetchEnv, tmp);
   try {
     await git(['init', '-q'], env, tmp);
-    await git(['fetch', '-q', '--depth', '1', '--', repoUrl, ref], env, tmp);
-    await git(['checkout', '-q', '--detach', 'FETCH_HEAD'], env, tmp);
+    try {
+      await fetch(repoUrl, env);
+    } catch (error) {
+      // Like `skills`, try SSH when HTTPS is refused for a GitHub repository.
+      const sshUrl = gitHubSshUrl(invocation, host, repoSegments);
+      if (!sshUrl || !isAuthFailure(errorMessage(error))) {
+        throw error;
+      }
+      try {
+        await fetch(sshUrl, {
+          ...env,
+          GIT_SSH_COMMAND: env.GIT_SSH_COMMAND ?? 'ssh -o BatchMode=yes',
+        });
+      } catch (sshError) {
+        throw new Error(
+          `${errorMessage(error)}, and over SSH: ${errorMessage(sshError)}`,
+        );
+      }
+    }
+    await git(
+      [
+        ...NO_LFS,
+        'checkout',
+        '-q',
+        'FETCH_HEAD',
+        '--',
+        `:(literal)${skillDir}`,
+      ],
+      env,
+      tmp,
+    );
   } catch (error) {
     throw new Error(
       `Could not fetch ${repoUrl} at ${ref} to compare it with the installed skills. Check your network connection and your access to the repository: ${errorMessage(
@@ -258,6 +370,12 @@ export async function compareInstalledCopies(
     const expected = tmp
       ? await fetchSkill(invocation, tmp, git)
       : invocation.source;
+    if (!fs.existsSync(path.join(expected, 'SKILL.md'))) {
+      throw new Error(`${path.join(expected, 'SKILL.md')} does not exist`);
+    }
+    // Reading the tree first checks every file, SKILL.md too, before
+    // anything is read.
+    const expectedTree = readSkillTree(expected, COPY_EXCLUSIONS);
     const folder = sanitizeSkillName(readSkillName(expected));
     const states: Record<string, CopyState> = {};
     for (const agent of invocation.agents) {
@@ -268,7 +386,12 @@ export async function compareInstalledCopies(
       if (!installed || !fs.existsSync(installed)) {
         states[agent] = 'missing';
       } else {
-        states[agent] = sameSkillTree(expected, installed) ? 'ok' : 'differs';
+        states[agent] = sameSkillTree(
+          expectedTree,
+          readSkillTree(installed, INSTALLED_EXCLUSIONS),
+        )
+          ? 'ok'
+          : 'differs';
       }
     }
     return { folder, states };
