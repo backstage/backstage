@@ -64,6 +64,7 @@ exports[`CatalogClusterLocator returns the microsoft authenticated cluster detai
   "dashboardApp": "my-app",
   "dashboardParameters": undefined,
   "dashboardUrl": "my-url",
+  "entityRef": "resource:default/owned",
   "name": "owned",
   "skipMetricsLookup": false,
   "skipTLSVerify": false,
