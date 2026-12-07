@@ -220,6 +220,53 @@ describe.each(databases.eachSupportedId())('syncSearchRows, %p', databaseId => {
     expect(rows).toHaveLength(2);
   });
 
+  // Postgres syncs small and large entities differently, so the null
+  // handling is also exercised with enough padding rows to count as large.
+  it.each([
+    ['small', 0],
+    ['large', 1500],
+  ])(
+    'handles null values and null original values for a %s entity',
+    async (_size, paddingCount) => {
+      const padding = Array.from({ length: paddingCount }, (_, i) =>
+        row('pad', `p${i}`),
+      );
+      const initial = [
+        ...padding,
+        row('gone', null),
+        row('changes', null, 'Old'),
+        { ...row('nullorig', 'v'), original_value: null },
+        row('keep', null),
+      ];
+      await syncRows(initial);
+      await syncRows(initial);
+      expect(await getSearchRows()).toHaveLength(paddingCount + 4);
+
+      await syncRows([
+        ...padding,
+        row('changes', null, 'New'),
+        row('nullorig', 'v', 'V'),
+        row('keep', null),
+      ]);
+
+      const rows = await getSearchRows();
+      expect(rows.filter(r => r.key !== 'pad')).toEqual([
+        expect.objectContaining({
+          key: 'changes',
+          value: null,
+          original_value: 'New',
+        }),
+        expect.objectContaining({ key: 'keep', value: null }),
+        expect.objectContaining({
+          key: 'nullorig',
+          value: 'v',
+          original_value: 'V',
+        }),
+      ]);
+      expect(rows).toHaveLength(paddingCount + 3);
+    },
+  );
+
   it('applies a small change to an entity with many rows under one key', async () => {
     // On Postgres, more rows than the diff processes between event loop
     // yields. The other databases use different strategies, and MySQL's is
