@@ -88,15 +88,6 @@ export function buildSkillsArgs(invocation: SkillsInvocation): string[] {
   ];
 }
 
-export function formatSkillsCommand(invocation: SkillsInvocation): string {
-  const env = Object.entries(invocation.env).map(
-    ([name, value]) => `${name}=${quote(value)}`,
-  );
-  return [...env, 'skills', ...buildSkillsArgs(invocation).map(quote)].join(
-    ' ',
-  );
-}
-
 /** The oldest Node.js version that the pinned `skills` package supports. */
 const MIN_SKILLS_NODE = [22, 20, 0];
 
@@ -166,23 +157,55 @@ const HOST_TOKEN_VARIABLES = [
   'GITHUB_ENTERPRISE_TOKEN',
 ];
 
+/**
+ * Whether tokens must be kept from the invocation's GH_HOST. That host comes
+ * from catalog data, so unless it is the host the user set themselves, tokens
+ * for other hosts must stay away from it.
+ */
+function keepsTokensFromHost(env: Record<string, string>): boolean {
+  return Boolean(
+    env.GH_HOST &&
+      env.GH_HOST.toLowerCase() !== process.env.GH_HOST?.trim().toLowerCase(),
+  );
+}
+
 function childEnv(env: Record<string, string>): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {
     DISABLE_TELEMETRY: '1',
     ...process.env,
     ...env,
   };
-  // An invocation's GH_HOST comes from catalog data. Unless it is the host the
-  // user set themselves, keep tokens for other hosts away from it.
-  if (
-    env.GH_HOST &&
-    env.GH_HOST.toLowerCase() !== process.env.GH_HOST?.trim().toLowerCase()
-  ) {
+  if (keepsTokensFromHost(env)) {
     for (const name of HOST_TOKEN_VARIABLES) {
       delete result[name];
     }
   }
   return result;
+}
+
+/**
+ * Formats the command that the runner would run, for the user to run
+ * themselves, with the same environment policy as the runner. Only the names
+ * of inherited tokens are printed, never their values.
+ */
+export function formatSkillsCommand(invocation: SkillsInvocation): string {
+  const unset = keepsTokensFromHost(invocation.env)
+    ? HOST_TOKEN_VARIABLES.filter(name => process.env[name] !== undefined)
+    : [];
+  const assignments = Object.entries({
+    ...(process.env.DISABLE_TELEMETRY === undefined
+      ? { DISABLE_TELEMETRY: '1' }
+      : {}),
+    ...invocation.env,
+  }).map(([name, value]) => `${name}=${quote(value)}`);
+  return [
+    ...(unset.length > 0
+      ? ['env', ...unset.flatMap(name => ['-u', name])]
+      : []),
+    ...assignments,
+    'skills',
+    ...buildSkillsArgs(invocation).map(quote),
+  ].join(' ');
 }
 
 /**

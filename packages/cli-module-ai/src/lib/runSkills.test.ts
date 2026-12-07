@@ -159,21 +159,48 @@ describe('planSkillsInvocations', () => {
     ]);
   });
 
-  it('formats a copy-pasteable command including the environment', () => {
-    const [plain] = planSkillsInvocations(
-      [selected('one', 'https://github.com/a/b/tree/main/my skill')],
-      { agents: ['codex'], global: false },
-    );
-    expect(formatSkillsCommand(plain)).toBe(
-      "skills add 'https://github.com/a/b/tree/main/my skill' -a codex -y --copy --json",
-    );
-    const [enterprise] = planSkillsInvocations(
-      [selected('three', ghe, 'github.acme.com')],
-      { agents: ['codex'], global: true },
-    );
-    expect(formatSkillsCommand(enterprise)).toBe(
-      `GH_HOST=github.acme.com skills add ${ghe} -a codex -y --copy --json -g`,
-    );
+  it('formats a copy-pasteable command with the same environment policy as the runner', () => {
+    const originalEnv = { ...process.env };
+    try {
+      delete process.env.DISABLE_TELEMETRY;
+      delete process.env.GH_HOST;
+      delete process.env.GH_TOKEN;
+      delete process.env.GH_ENTERPRISE_TOKEN;
+      delete process.env.GITHUB_TOKEN;
+      delete process.env.GITHUB_ENTERPRISE_TOKEN;
+      const [plain] = planSkillsInvocations(
+        [selected('one', 'https://github.com/a/b/tree/main/my skill')],
+        { agents: ['codex'], global: false },
+      );
+      expect(formatSkillsCommand(plain)).toBe(
+        "DISABLE_TELEMETRY=1 skills add 'https://github.com/a/b/tree/main/my skill' -a codex -y --copy --json",
+      );
+      const [enterprise] = planSkillsInvocations(
+        [selected('three', ghe, 'github.acme.com')],
+        { agents: ['codex'], global: true },
+      );
+      expect(formatSkillsCommand(enterprise)).toBe(
+        `DISABLE_TELEMETRY=1 GH_HOST=github.acme.com skills add ${ghe} -a codex -y --copy --json -g`,
+      );
+
+      // Inherited tokens are unset for a host that the user did not set, and
+      // only their names are printed.
+      process.env.GH_TOKEN = 'secret-token';
+      process.env.GH_ENTERPRISE_TOKEN = 'secret-ghe-token';
+      process.env.DISABLE_TELEMETRY = '0';
+      const command = formatSkillsCommand(enterprise);
+      expect(command).toBe(
+        `env -u GH_TOKEN -u GH_ENTERPRISE_TOKEN GH_HOST=github.acme.com skills add ${ghe} -a codex -y --copy --json -g`,
+      );
+      expect(command).not.toContain('secret');
+
+      process.env.GH_HOST = 'GITHUB.acme.com';
+      expect(formatSkillsCommand(enterprise)).toBe(
+        `GH_HOST=github.acme.com skills add ${ghe} -a codex -y --copy --json -g`,
+      );
+    } finally {
+      process.env = originalEnv;
+    }
   });
 });
 
@@ -379,8 +406,8 @@ describe('resolveSkillsBin', () => {
       '--json',
     ]);
     expect(invocations[0].env).toEqual({});
-    expect(formatSkillsCommand(invocations[0])).toBe(
-      'skills add /skills/a -a codex -y --copy --json',
+    expect(formatSkillsCommand(invocations[0])).toMatch(
+      /^(DISABLE_TELEMETRY=1 )?skills add \/skills\/a -a codex -y --copy --json$/,
     );
   });
 });
