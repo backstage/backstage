@@ -101,7 +101,7 @@ export class GithubCreateAppServer {
 
     this.baseUrl = await this.listen(app);
 
-    openBrowser(this.baseUrl);
+    await openBrowser(this.baseUrl);
 
     return callPromise;
   }

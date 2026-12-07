@@ -278,7 +278,7 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
   });
 
   if (!options.skipOpenBrowser) {
-    openBrowser(url.href);
+    await openBrowser(url.href);
   }
 
   const waitForExit = async () => {

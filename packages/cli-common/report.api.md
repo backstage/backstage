@@ -26,7 +26,7 @@ export function findPaths(searchDir: string): Paths;
 export function isChildPath(base: string, path: string): boolean;
 
 // @public
-export function openBrowser(url: string): boolean;
+export function openBrowser(url: string): Promise<boolean>;
 
 // @public
 export type OwnPaths = {

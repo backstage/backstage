@@ -132,7 +132,7 @@ async function verifyGithubOrg(org: string): Promise<void> {
       process.exit(1);
     }
 
-    openBrowser('https://github.com/account/organizations/new');
+    await openBrowser('https://github.com/account/organizations/new');
 
     console.log(
       chalk.yellow(

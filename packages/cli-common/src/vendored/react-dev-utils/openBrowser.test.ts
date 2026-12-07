@@ -21,8 +21,6 @@ import { execFileSync } from 'node:child_process';
 import { openBrowser } from './openBrowser';
 import { isOpenInstalled, loadOpen } from './loadOpen';
 
-const flush = () => new Promise(resolve => setImmediate(resolve));
-
 describe('openBrowser', () => {
   const originalEnv = process.env;
   const originalPlatform = process.platform;
@@ -53,50 +51,53 @@ describe('openBrowser', () => {
     jest.clearAllMocks();
   });
 
-  it('returns false when BROWSER=none', () => {
+  it('returns false when BROWSER=none', async () => {
     process.env.BROWSER = 'none';
-    expect(openBrowser('http://example.com')).toBe(false);
+    await expect(openBrowser('http://example.com')).resolves.toBe(false);
   });
 
-  it('warns and returns false when the fallback needs the missing open peer dependency', () => {
+  it('warns and returns false when the fallback needs the missing open peer dependency', async () => {
     jest.mocked(isOpenInstalled).mockReturnValue(false);
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(openBrowser('http://example.com')).toBe(false);
+    await expect(openBrowser('http://example.com')).resolves.toBe(false);
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("optional 'open' peer dependency"),
     );
     warn.mockRestore();
   });
 
-  it('reuses a macOS Chromium tab without the open peer dependency', () => {
+  it('reuses a macOS Chromium tab without the open peer dependency', async () => {
     jest.mocked(isOpenInstalled).mockReturnValue(false);
     setPlatform('darwin');
     jest.mocked(execFileSync).mockReturnValue('');
-    expect(openBrowser('http://example.com')).toBe(true);
+    await expect(openBrowser('http://example.com')).resolves.toBe(true);
     expect(openMock).not.toHaveBeenCalled();
   });
 
   it('opens the default browser when BROWSER is unset', async () => {
-    expect(openBrowser('http://example.com')).toBe(true);
-    await flush();
+    await expect(openBrowser('http://example.com')).resolves.toBe(true);
     expect(openMock).toHaveBeenCalledWith('http://example.com', {
       app: undefined,
       wait: false,
     });
   });
 
+  it('resolves to false when open fails', async () => {
+    openMock.mockRejectedValue(new Error('spawn failed'));
+    await expect(openBrowser('http://example.com')).resolves.toBe(false);
+  });
+
   it('passes BROWSER and BROWSER_ARGS as an app name and arguments', async () => {
     process.env.BROWSER = 'firefox';
     process.env.BROWSER_ARGS = '--private-window --new-tab';
-    expect(openBrowser('http://example.com')).toBe(true);
-    await flush();
+    await expect(openBrowser('http://example.com')).resolves.toBe(true);
     expect(openMock).toHaveBeenCalledWith('http://example.com', {
       app: { name: 'firefox', arguments: ['--private-window', '--new-tab'] },
       wait: false,
     });
   });
 
-  it('reuses a running Chromium tab on macOS without re-encoding the URL', () => {
+  it('reuses a running Chromium tab on macOS without re-encoding the URL', async () => {
     setPlatform('darwin');
     // pgrep finds nothing until Chrome, then osascript succeeds.
     jest.mocked(execFileSync).mockImplementation((_file, args) => {
@@ -106,7 +107,9 @@ describe('openBrowser', () => {
       return '';
     });
 
-    expect(openBrowser('http://example.com/?to=a%2Fb')).toBe(true);
+    await expect(openBrowser('http://example.com/?to=a%2Fb')).resolves.toBe(
+      true,
+    );
     expect(execFileSync).toHaveBeenCalledWith(
       'osascript',
       ['-', 'http://example.com/?to=a%2Fb', 'Google Chrome'],
@@ -120,7 +123,7 @@ describe('openBrowser', () => {
     expect(openMock).not.toHaveBeenCalled();
   });
 
-  it('tries Chromium browsers in priority order, including long app names', () => {
+  it('tries Chromium browsers in priority order, including long app names', async () => {
     setPlatform('darwin');
     // Only Google Chrome Beta is running.
     jest.mocked(execFileSync).mockImplementation((file, args) => {
@@ -130,7 +133,7 @@ describe('openBrowser', () => {
       return '';
     });
 
-    expect(openBrowser('http://example.com')).toBe(true);
+    await expect(openBrowser('http://example.com')).resolves.toBe(true);
     expect(execFileSync).toHaveBeenNthCalledWith(
       1,
       'pgrep',

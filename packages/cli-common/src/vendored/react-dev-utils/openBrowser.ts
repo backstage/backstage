@@ -44,11 +44,12 @@
  * - osascript is invoked via execFileSync with an argument array rather than a shell string. The URL is therefore passed verbatim instead of through encodeURI, which upstream needed for shell quoting but which double-encodes already-escaped query parameters.
  * - Process check on macOS: original uses "ps cax | grep <browser>"; we use "pgrep -x <browser>", which matches the command name exactly rather than by substring, and without spawning a shell. macOS pgrep matches the full executable name even beyond the kernel's 15-character comm limit.
  * - open() options: original used url: true; removed in open v8, deprecated in v7.2
- * - open() app option: original passed [browser, ...args], which open v8+ reads as a list of fallback apps rather than a browser and its arguments; we pass { name, arguments } so BROWSER_ARGS is honoured.
+ * - open() app option: original passed [browser, ...args], and a plain string without BROWSER_ARGS; open v8+ reads neither as an app, so BROWSER was ignored. We pass { name, arguments } so BROWSER and BROWSER_ARGS are honoured.
  * - Browser list follows current upstream main, which adds Google Chrome Dev and Google Chrome Beta over the released react-dev-utils 12.0.1.
- * - Make open an optional peer dependency; only the default-browser fallback path needs it, and openBrowser warns and returns false if that path is reached without it
- * - The open fallback is loaded on demand, so its browser launch starts only after openBrowser has returned; upstream loaded open at require time and began the spawn before returning
- * - Ported to TypeScript with basic types; same API openBrowser(url: string): boolean.
+ * - Make open an optional peer dependency; only the default-browser fallback path needs it, and openBrowser warns and resolves to false if that path is reached without it
+ * - openBrowser is async and resolves once the browser process has been spawned. open v10 is ESM-only, so it is loaded on demand, and it awaits before spawning on Windows and for the default browser on Linux; upstream returned before the spawn, so callers that exit right away could lose the launch
+ * - Resolves to false if open rejects; upstream returned true regardless
+ * - Ported to TypeScript with basic types; the API is openBrowser(url: string): Promise<boolean>.
  *
  * -----------------------------------------------------------------------
  */
@@ -212,11 +213,11 @@ function executeNodeScript(scriptPath: string, url: string): boolean {
   return true;
 }
 
-function startBrowserProcess(
+async function startBrowserProcess(
   browser: string | undefined,
   url: string,
   args: string[],
-): boolean {
+): Promise<boolean> {
   // If we're on OS X, the user hasn't specifically
   // requested a different browser, we can try opening
   // Chrome with AppleScript. This lets us reuse an
@@ -273,37 +274,38 @@ function startBrowserProcess(
   }
 
   // Fallback to open (ESM-only; load via dynamic import from CJS build).
-  // It will always open a new tab. The result has to be reported
-  // synchronously, so any later failure goes unreported.
+  // It will always open a new tab.
   if (!isOpenInstalled()) {
     console.warn(
       "openBrowser requires the optional 'open' peer dependency of @backstage/cli-common to open the default browser",
     );
     return false;
   }
-  loadOpen()
-    .then(m => m.default(url, { app: appOption, wait: false }).catch(() => {}))
-    .catch(() => {});
-  return true;
+  try {
+    const { default: open } = await loadOpen();
+    await open(url, { app: appOption, wait: false });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
  * Reads the BROWSER environment variable and decides what to do with it.
- * Returns true if it opened a browser or ran a node.js script, otherwise false.
+ * Resolves to true once it has started a browser or a node.js script, otherwise false.
  *
  * Adapted from `react-dev-utils/openBrowser`.
  *
  * Only the default-browser fallback requires the optional `open` peer
- * dependency; that path warns and returns false without it. The macOS
- * Chromium tab-reuse path works without it. On the fallback path the launch
- * starts asynchronously after this function has returned, so a true result
- * means it was started, not that it succeeded.
+ * dependency; that path warns and resolves to false without it. The macOS
+ * Chromium tab-reuse path works without it. Await the result before exiting
+ * the process, or the browser may never start.
  *
  * @public
  * @param url - The URL to open.
- * @returns True if it opened a browser or ran a node.js script, otherwise false.
+ * @returns Resolves to true once it has started a browser or a node.js script, otherwise false.
  */
-export function openBrowser(url: string): boolean {
+export async function openBrowser(url: string): Promise<boolean> {
   const { action, value, args } = getBrowserEnv();
   switch (action) {
     case Actions.NONE:

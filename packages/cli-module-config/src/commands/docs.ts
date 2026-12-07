@@ -67,7 +67,7 @@ export default async ({ args, info }: CliCommandContext) => {
   console.log(`  ${chalk.cyan(url)}`);
   console.log();
 
-  const opened = openBrowser(url);
+  const opened = await openBrowser(url);
 
   if (!opened) {
     console.log(
