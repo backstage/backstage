@@ -545,9 +545,6 @@ export type TestDatabaseId =
   | 'SQLITE_3';
 
 // @public
-export type TestDatabaseSelector = TestDatabaseId | 'POSTGRES';
-
-// @public
 export class TestDatabases {
   static create(options?: {
     ids?: TestDatabaseSelector[];
@@ -560,4 +557,7 @@ export class TestDatabases {
   // (undocumented)
   supports(id: TestDatabaseId): boolean;
 }
+
+// @public
+export type TestDatabaseSelector = TestDatabaseId | 'POSTGRES';
 ```
