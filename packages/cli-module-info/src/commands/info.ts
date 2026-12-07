@@ -289,6 +289,20 @@ export default async ({ args, info }: CliCommandContext) => {
         }
 
         if (anchor && releaseMap) {
+          // Only a version ahead of the anchor can gain a release from the scan:
+          // applyProvenance answers the rest from the comparison. Seeding the
+          // scan with those as well would keep it probing lines for a version no
+          // manifest will ever contain, such as a duplicate that is behind or a
+          // prerelease, so the early exit would rarely fire.
+          const unresolvedVersions = new Set<string>();
+          for (const entry of releaseMap.entries) {
+            for (const item of entry.versions) {
+              if (item.status === 'ahead') {
+                unresolvedVersions.add(`${entry.name}@${item.version}`);
+              }
+            }
+          }
+
           if (env.BACKSTAGE_MANIFEST_FILE) {
             // The variable exists to keep the command off the network, so a
             // window fetch would defeat its purpose.
@@ -307,7 +321,7 @@ export default async ({ args, info }: CliCommandContext) => {
               });
               const { earliest, unavailable } = await findEarliestReleases(
                 window,
-                installedVersions,
+                unresolvedVersions,
                 { versionsBaseUrl: env.BACKSTAGE_VERSIONS_BASE_URL },
               );
               releaseMap = applyProvenance(releaseMap, earliest);

@@ -39,8 +39,13 @@ const anchor = manifest('1.48.0', [
 
 const fixtures: Record<string, ReleaseManifest> = {
   '1.48.0': anchor,
+  '1.48.1': manifest('1.48.1', [packageJson('a', '1.0.1')]),
+  '1.48.2': manifest('1.48.2', [packageJson('a', '1.0.2')]),
   '1.48.3': manifest('1.48.3', [packageJson('a', '1.0.3')]),
   '1.48.4': manifest('1.48.4', [packageJson('a', '1.0.4')]),
+  // `1.48.5` was never published, which is a hole rather than the end of the
+  // line: the same shape as the real 1.45.4.
+  '1.48.6': manifest('1.48.6', [packageJson('f', '0.1.0')]),
   '1.49.0': manifest('1.49.0', [
     packageJson('a', '1.1.0'),
     packageJson('b', '2.0.0'),
@@ -253,10 +258,14 @@ describe('fetchReleaseWindow', () => {
 });
 
 describe('findEarliestReleases', () => {
-  const installed = new Map<string, string[]>([
-    ['@backstage/a', ['1.0.0', '1.1.0', '1.1.1', '1.2.0']],
-    ['@backstage/b', ['2.0.0', '2.1.0']],
-    ['@backstage/c', ['0.1.0']],
+  const installed = new Set([
+    '@backstage/a@1.0.0',
+    '@backstage/a@1.1.0',
+    '@backstage/a@1.1.1',
+    '@backstage/a@1.2.0',
+    '@backstage/b@2.0.0',
+    '@backstage/b@2.1.0',
+    '@backstage/c@0.1.0',
   ]);
 
   it('maps every version to the first release that contains it', async () => {
@@ -291,7 +300,7 @@ describe('findEarliestReleases', () => {
     // the line's own patches would blame 1.50.0 for a version from 1.49.1.
     const { earliest } = await findEarliestReleases(
       window,
-      new Map([['@backstage/e', ['0.5.0']]]),
+      new Set(['@backstage/e@0.5.0']),
       { fetch: fetchFn },
     );
 
@@ -302,38 +311,57 @@ describe('findEarliestReleases', () => {
     const { fetchFn, requests } = createFetch();
     const window = await fetchReleaseWindow({ anchor, fetch: fetchFn });
 
-    await findEarliestReleases(window, new Map([['@backstage/a', ['1.1.0']]]), {
+    await findEarliestReleases(window, new Set(['@backstage/a@1.0.3']), {
       fetch: fetchFn,
     });
 
-    // 1.48.1 has to be asked for, because only its absence rules out the anchor
-    // line. Once the version is placed at 1.49.0 nothing after it is fetched.
-    expect(requestedReleases(requests)).toEqual(['1.49.0', '1.50.0', '1.48.1']);
-  });
-
-  it('stops probing a line at the first patch release that does not exist', async () => {
-    const { fetchFn, requests } = createFetch();
-    const window = await fetchReleaseWindow({ anchor, fetch: fetchFn });
-
-    // The second package never matches, so the probe keeps going after
-    // 1.49.1 answers and only ends when 1.49.2 does not exist.
-    await findEarliestReleases(
-      window,
-      new Map([
-        ['@backstage/a', ['1.1.1']],
-        ['@backstage/unmatched', ['9.9.9']],
-      ]),
-      { fetch: fetchFn },
-    );
-
+    // The version is placed by 1.48.3, so the rest of the anchor line is never
+    // asked for, and neither is the next line.
     expect(requestedReleases(requests)).toEqual([
       '1.49.0',
       '1.50.0',
       '1.48.1',
-      '1.49.1',
-      '1.49.2',
-      '1.50.1',
+      '1.48.2',
+      '1.48.3',
     ]);
+  });
+
+  it('walks over a hole in a release line', async () => {
+    const { fetchFn, requests } = createFetch();
+    const window = await fetchReleaseWindow({ anchor, fetch: fetchFn });
+
+    // 1.48.5 does not exist and 1.48.6 does, so ending the line at the first
+    // missing patch would leave this version to 1.49.0.
+    const { earliest } = await findEarliestReleases(
+      window,
+      new Set(['@backstage/f@0.1.0']),
+      { fetch: fetchFn },
+    );
+
+    expect(earliest.get('@backstage/f@0.1.0')).toBe('1.48.6');
+    expect(requestedReleases(requests)).toContain('1.48.5');
+    expect(requestedReleases(requests)).toContain('1.48.6');
+  });
+
+  it('ends a line after two consecutive missing patch releases', async () => {
+    const { fetchFn, requests } = createFetch();
+    const window = await fetchReleaseWindow({ anchor, fetch: fetchFn });
+
+    // The package never matches, so the probe runs to the end of the line:
+    // 1.48.5 is the hole, 1.48.7 and 1.48.8 are the two misses that end it.
+    await findEarliestReleases(
+      window,
+      new Set(['@backstage/unmatched@9.9.9']),
+      { fetch: fetchFn },
+    );
+
+    const anchorLine = requestedReleases(requests).filter(version =>
+      version.startsWith('1.48.'),
+    );
+    expect(anchorLine).toContain('1.48.6');
+    expect(anchorLine).toContain('1.48.7');
+    expect(anchorLine).toContain('1.48.8');
+    expect(anchorLine).not.toContain('1.48.9');
   });
 
   it('probes the anchor line from the patch after the anchor, not from .1', async () => {
@@ -343,7 +371,7 @@ describe('findEarliestReleases', () => {
       fetch: fetchFn,
     });
 
-    await findEarliestReleases(window, new Map([['@backstage/a', ['1.0.4']]]), {
+    await findEarliestReleases(window, new Set(['@backstage/a@1.0.4']), {
       fetch: fetchFn,
     });
 
@@ -362,7 +390,7 @@ describe('findEarliestReleases', () => {
 
     const { earliest } = await findEarliestReleases(
       window,
-      new Map([['@backstage/c', ['0.1.0']]]),
+      new Set(['@backstage/c@0.1.0']),
       { fetch: fetchFn },
     );
 
@@ -377,7 +405,7 @@ describe('findEarliestReleases', () => {
 
     const { earliest } = await findEarliestReleases(
       window,
-      new Map([['@backstage/local-link', ['9.9.9']]]),
+      new Set(['@backstage/local-link@9.9.9']),
       { fetch: fetchFn },
     );
 
@@ -405,7 +433,7 @@ describe('findEarliestReleases', () => {
 
     const { earliest, unavailable } = await findEarliestReleases(
       window,
-      new Map([['@backstage/never', ['1.0.0']]]),
+      new Set(['@backstage/never@1.0.0']),
       { fetch: failing },
     );
 
@@ -429,11 +457,9 @@ describe('findEarliestReleases', () => {
         : fetchFn(url, options);
     };
 
-    await findEarliestReleases(
-      window,
-      new Map([['@backstage/never', ['1.0.0']]]),
-      { fetch: alwaysAnswers },
-    );
+    await findEarliestReleases(window, new Set(['@backstage/never@1.0.0']), {
+      fetch: alwaysAnswers,
+    });
 
     const anchorLineProbes = requestedReleases(probes).filter(version =>
       version.startsWith('1.48.'),

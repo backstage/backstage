@@ -42,6 +42,17 @@ export const MAX_RELEASE_LINES = 25;
 export const MAX_PATCHES_PER_LINE = 20;
 
 /**
+ * How many patch releases in a row may be missing before a line is treated as
+ * finished.
+ *
+ * A release line can have a hole: `1.45.4` was never published, and `1.45.5` and
+ * `1.45.6` exist. Ending the line at the first gap would never read those, so a
+ * single gap is walked over and two in a row end the line. That costs one extra
+ * request per line, and no published line seen so far has two gaps side by side.
+ */
+export const MAX_CONSECUTIVE_MISSES = 2;
+
+/**
  * The releases an app is compared against: its own release first, then every
  * release line up to the newest one.
  *
@@ -211,25 +222,24 @@ export async function fetchReleaseWindow(
  * first, and a line is only recorded once its own patches have been probed,
  * because a version usually survives several releases: recording the next line
  * first would blame the release that kept the version rather than the patch
- * that introduced it. Probing stops at the first patch release that does not
- * exist, which is how a line ends. Versions still unmatched are left out, and
- * the caller keeps the comparison against the anchor for those.
+ * that introduced it. Probing stops once `MAX_CONSECUTIVE_MISSES` releases in a
+ * row do not exist, which is how a line ends. Versions still unmatched are left
+ * out, and the caller keeps the comparison against the anchor for those.
+ *
+ * `installed` is a set of `name@version` keys, and should hold only the versions
+ * the caller still needs placed. Anything it can already answer stays out, or
+ * the scan keeps probing lines for a version no manifest will ever contain.
  */
 export async function findEarliestReleases(
   window: ReleaseWindow,
-  installed: ReadonlyMap<string, readonly string[]>,
+  installed: ReadonlySet<string>,
   options: Omit<FetchReleaseWindowOptions, 'anchor' | 'maxLines'> = {},
 ): Promise<EarliestReleases> {
   const { versionsBaseUrl, fetch: fetchFn } = options;
 
   const earliest = new Map<string, string>();
   const unavailable: string[] = [];
-  const pending = new Set<string>();
-  for (const [name, versions] of installed) {
-    for (const version of versions) {
-      pending.add(`${name}@${version}`);
-    }
-  }
+  const pending = new Set(installed);
   if (pending.size === 0) {
     return { earliest, unavailable };
   }
@@ -278,6 +288,7 @@ export async function findEarliestReleases(
     // The anchor can itself be a patch release, in which case its own patches
     // start after it rather than at `.1`.
     let patch = lineVersion.patch + 1;
+    let misses = 0;
     for (; patch <= MAX_PATCHES_PER_LINE; patch++) {
       if (pending.size === 0) {
         break;
@@ -292,17 +303,25 @@ export async function findEarliestReleases(
             fetch: fetchFn,
           });
         } catch (error) {
-          // A release that does not exist ends this line, which is expected. Any
-          // other failure means the scan stopped early, so it is reported rather
-          // than being mistaken for the end of the line.
           if (!isMissingRelease(error)) {
+            // Any other failure means the scan stopped early, so it is reported
+            // rather than being mistaken for the end of the line.
             unavailable.push(version);
             stopped = true;
+            break;
           }
-          break;
+          // A release that does not exist is how the probe learns where a line
+          // stops, but a single gap is not the end: lines have holes. Only
+          // MAX_CONSECUTIVE_MISSES gaps in a row end the line.
+          misses += 1;
+          if (misses >= MAX_CONSECUTIVE_MISSES) {
+            break;
+          }
+          continue;
         }
         loaded.set(version, patchManifest);
       }
+      misses = 0;
       record(patchManifest);
     }
   }

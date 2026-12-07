@@ -133,9 +133,17 @@ line at a time to the newest release. Each line's patch releases are checked
 before the next line is read, because a package version usually survives several
 releases: reading the next line first would name the release that kept the
 version rather than the patch that introduced it. That is what places a package
-that was introduced or bumped by a patch release. The walk stops probing a line
-at the first patch release that does not exist. Up to 25 release lines are
-scanned, counting the anchor's own line.
+that was introduced or bumped by a patch release. Release lines can have holes,
+so a single missing patch release is walked over and a line ends only after two
+misses in a row: `1.45.4` was never published, and stopping at it would never read
+`1.45.5` or `1.45.6`. Up to 25 release lines are scanned, counting the anchor's
+own line.
+
+Only versions ahead of the release in `backstage.json` are looked for, because
+the comparison already answers everything else. A version at, behind, or absent
+from the anchor can never appear in a later manifest, and asking for it would
+keep every line's patch probe running to the end for an answer the comparison
+already gave.
 
 An app that follows the next line names a prerelease in `backstage.json`, such as
 `1.49.0-next.2`. The walk starts after that minor, and a prerelease has no patches

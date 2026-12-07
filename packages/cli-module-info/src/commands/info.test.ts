@@ -487,6 +487,27 @@ describe('info command', () => {
     });
   });
 
+  it('does not scan for versions the anchor comparison already answers', async () => {
+    mockCliFlags.releaseMap = true;
+    lockfile = {
+      '@backstage/core-app-api': ['1.19.5'],
+      '@backstage/plugin-catalog': ['1.24.1'],
+      // Gone from the release, so no manifest in the window contains it.
+      '@backstage/removed-package': ['0.1.0'],
+    };
+    await run();
+    const text = textOutput();
+
+    // Nothing is ahead of the anchor, so there is no version for the scan to
+    // place and it must not probe a patch release looking for one. The window
+    // itself is still fetched: the anchor and the two lines up to the newest.
+    const probed = mockGetManifestByVersion.mock.calls
+      .map(([options]) => options.version)
+      .filter(version => !['1.48.0', '1.49.0', '1.50.0'].includes(version));
+    expect(probed).toEqual([]);
+    expect(text).toContain('Scanned 3 release manifests, 1.48.0 to 1.50.0.');
+  });
+
   it('honours BACKSTAGE_VERSIONS_BASE_URL for the release manifest', async () => {
     mockCliFlags.releaseMap = true;
     process.env.BACKSTAGE_VERSIONS_BASE_URL = 'https://mirror.example.com';
