@@ -177,7 +177,10 @@ describe('embedded Postgres as root', () => {
   });
 
   it('starts the helper as an unprivileged user, and refuses without one', async () => {
-    jest.spyOn(process, 'getuid').mockReturnValue(0);
+    jest.replaceProperty(globalThis, 'process', {
+      ...process,
+      getuid: () => 0,
+    });
     // A helper that fails right away, so that no server is started
     jest.mocked(spawn).mockImplementationOnce(() => {
       const child = Object.assign(new EventEmitter(), {
