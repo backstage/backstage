@@ -2999,8 +2999,10 @@ export interface PaginationOptions
       | 'pageSize'
       | 'pageSizeOptions'
       | 'onPageSizeChange'
+      | 'onFirstPage'
       | 'onNextPage'
       | 'onPreviousPage'
+      | 'onLastPage'
       | 'showPageSizeOptions'
       | 'getLabel'
       | 'showPaginationLabel'
@@ -4772,7 +4774,10 @@ export interface UseTableCursorOptions<T extends TableItem, TFilter = unknown>
   // (undocumented)
   mode: 'cursor';
   // (undocumented)
-  paginationOptions?: Omit<PaginationOptions, 'initialOffset'>;
+  paginationOptions?: Omit<
+    PaginationOptions,
+    'initialOffset' | 'onFirstPage' | 'onLastPage'
+  >;
 }
 
 // @public (undocumented)
