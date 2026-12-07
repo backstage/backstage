@@ -509,9 +509,12 @@ export class LocalPublish implements PublisherBase {
     const router = express.Router();
 
     // Sites being assembled are never served. Static file serving still
-    // serves files within dot-directories, so they are excluded here.
-    const stagingRoot = path.join(this.staticDocsDir, STAGING_DIR_NAME);
-    router.use(async (req, res, next) => {
+    // serves files within dot-directories, so every top-level path that
+    // starts with a dot is excluded here. Top-level directories are entity
+    // namespaces, which never start with a dot, and excluding all of them
+    // also covers other spellings of the staging directory that
+    // case-insensitive file systems accept.
+    router.use((req, res, next) => {
       let firstSegment: string;
       try {
         // Normalize the path the way static file serving resolves it, so
@@ -526,30 +529,8 @@ export class LocalPublish implements PublisherBase {
       } catch {
         return res.status(400).end();
       }
-      if (
-        firstSegment.toLocaleLowerCase('en-US') ===
-        STAGING_DIR_NAME.toLocaleLowerCase('en-US')
-      ) {
-        return res.status(404).end();
-      }
-      // File systems that ignore case can accept other spellings of the
-      // name too, so the directory that the request resolves to is compared
-      // with the staging directory itself
       if (firstSegment.startsWith('.')) {
-        const [requested, staging] = await Promise.all([
-          fs
-            .stat(path.join(this.staticDocsDir, firstSegment))
-            .catch(() => undefined),
-          fs.stat(stagingRoot).catch(() => undefined),
-        ]);
-        if (
-          requested &&
-          staging &&
-          requested.ino === staging.ino &&
-          requested.dev === staging.dev
-        ) {
-          return res.status(404).end();
-        }
+        return res.status(404).end();
       }
       return next();
     });

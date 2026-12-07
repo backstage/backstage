@@ -850,8 +850,10 @@ describe('local publisher', () => {
         '/%2e/.techdocs-staging/some-id/index.html',
         '/./.techdocs-staging/some-id/index.html',
         '/default/%2e%2e/.techdocs-staging/some-id/index.html',
-        // Other spellings that case-insensitive file systems accept
+        // Other spellings that case-insensitive file systems accept, and
+        // any other top-level dot-directory
         `/${encodeURIComponent('.techdocs-\u017Ftaging')}/some-id/index.html`,
+        '/.other/some-id/index.html',
       ]) {
         const response = await request(app).get(url);
         expect(response.status).toBe(404);
