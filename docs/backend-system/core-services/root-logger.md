@@ -21,6 +21,8 @@ The following parameters are available:
 
 - `level` (string, optional): Sets the global log level. Possible values are `debug`, `info`, `warn`, or `error`. Only messages at or above this level will be logged. This can also be set via the `LOG_LEVEL` environment variable, which takes precedence. Defaults to `info`. See [Modifying the log level](#modifying-the-log-level).
 
+- `format` (string, optional): Sets the log output format. Possible values are `json` or `console`. When not set, the format depends on `NODE_ENV`. See [Choosing the log format](#choosing-the-log-format).
+
 - `meta` (object, optional): Additional metadata to include with every log entry.
 
 - `overrides` (array, optional): Allows to specify logger overrides for specific plugins or messages. Each override can match on plugin names, message patterns, or any field contained in the log, and set a custom log level for those matches.
@@ -41,6 +43,8 @@ backend:
       env: prod # Every log message will have `env="prod"`
 
     level: info # Set the global log level to info (the default)
+
+    format: json # Always write logs as JSON, regardless of NODE_ENV
 
     overrides:
       # Set the log level to 'debug' for the catalog plugin logs
@@ -80,6 +84,25 @@ To increase the log level, you can set the `LOG_LEVEL` environment variable to a
 No additional steps are required beyond setting the `LOG_LEVEL` environment variable, but the effectiveness depends on the existing logging statements in the code.
 
 To learn more, see the [Debugging Backstage](https://backstage.io/docs/tooling/local-dev/debugging) guide.
+
+### Choosing the log format
+
+Use `backend.logger.format` to choose how log lines are written to standard output:
+
+- `json`: Writes each log entry as a single JSON object with an ISO `timestamp` field. Use this format when a log pipeline parses the output.
+- `console`: Writes colored, human-readable lines. The output always contains ANSI color codes, even when standard output is not a terminal, such as in a container or when redirected to a file.
+
+When `format` is not set, logs are written as JSON when `NODE_ENV` is `production`, and in the `console` format otherwise.
+
+```yaml
+backend:
+  logger:
+    format: console
+```
+
+Any other value prevents the backend from starting, with an error that names `backend.logger.format` and lists the allowed values. The format is applied when the backend starts, so a change to this setting takes effect only after a restart.
+
+This setting applies to the default root logger. If you [override the default implementation](#overriding-the-default-implementation), pass a `format` option to `DefaultRootLoggerService.create` instead.
 
 ### Overriding the default implementation
 

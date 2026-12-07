@@ -1273,6 +1273,18 @@ export interface Config {
       level?: 'debug' | 'info' | 'warn' | 'error';
 
       /**
+       * Configures the output format of the logs.
+       *
+       * - `json` writes one JSON object per line.
+       * - `console` writes colored, human-readable lines. The output always
+       *   contains ANSI color codes, even when it is not written to a terminal.
+       *
+       * When not set, logs are written as JSON if NODE_ENV is 'production', and in
+       * the `console` format otherwise. Changing this value requires a restart.
+       */
+      format?: 'json' | 'console';
+
+      /**
        * Additional metadata to include with every log entry.
        */
       meta?: JsonObject;

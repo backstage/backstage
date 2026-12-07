@@ -73,4 +73,20 @@ describe('getRootLoggerConfig', () => {
       "Invalid config at backend.logger.overrides[0].level, 'invalid' is not a valid logging level, must be one of 'error', 'warn', 'info' or 'debug'.",
     );
   });
+
+  it('should read the log format', () => {
+    const read = (format?: string) =>
+      getRootLoggerConfig(
+        mockServices.rootConfig({
+          data: { backend: { logger: format ? { format } : {} } },
+        }),
+      ).format;
+
+    expect(read()).toBeUndefined();
+    expect(read('json')).toBe('json');
+    expect(read('console')).toBe('console');
+    expect(() => read('pretty')).toThrow(
+      "Invalid config at backend.logger.format, 'pretty' is not a valid log format, must be one of 'json' or 'console'.",
+    );
+  });
 });

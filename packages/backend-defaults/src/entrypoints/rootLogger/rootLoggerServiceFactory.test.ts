@@ -75,6 +75,72 @@ describe('rootLoggerServiceFactory', () => {
     }
   });
 
+  it('should use the configured log format regardless of NODE_ENV', async () => {
+    const stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const createLogger = async (
+      nodeEnv: 'development' | 'production',
+      format?: string,
+    ) => {
+      jest.replaceProperty(process, 'env', {
+        ...process.env,
+        NODE_ENV: nodeEnv,
+      });
+      const logger = await ServiceFactoryTester.from(rootLoggerServiceFactory, {
+        dependencies: [
+          mockServices.rootConfig.factory({
+            data: { backend: { logger: format ? { format } : {} } },
+          }),
+        ],
+      }).getSubject();
+      stdout.mockClear();
+      logger.info('hello');
+      return String(stdout.mock.calls[0][0]);
+    };
+    // eslint-disable-next-line no-control-regex
+    const ansi = /\u001b\[\d+m/;
+
+    // Unset: JSON in production, colored console output otherwise
+    expect(JSON.parse(await createLogger('production'))).toMatchObject({
+      message: 'hello',
+    });
+    expect(DefaultRootLoggerService.create).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ format: expect.anything() }),
+    );
+    expect(await createLogger('development')).toMatch(ansi);
+
+    // json is used outside of production
+    const json = await createLogger('development', 'json');
+    expect(JSON.parse(json)).toEqual({
+      service: 'backstage',
+      level: 'info',
+      message: 'hello',
+      timestamp: expect.any(String),
+    });
+    expect(DefaultRootLoggerService.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ format: expect.anything() }),
+    );
+
+    // console is used in production, and still includes ANSI codes
+    const consoleLine = await createLogger('production', 'console');
+    expect(consoleLine).toMatch(ansi);
+    expect(consoleLine).toContain('hello');
+    expect(() => JSON.parse(consoleLine)).toThrow();
+  });
+
+  it('should reject an invalid log format', async () => {
+    await expect(
+      ServiceFactoryTester.from(rootLoggerServiceFactory, {
+        dependencies: [
+          mockServices.rootConfig.factory({
+            data: { backend: { logger: { format: 'pretty' } } },
+          }),
+        ],
+      }).getSubject(),
+    ).rejects.toThrow(
+      "Invalid config at backend.logger.format, 'pretty' is not a valid log format, must be one of 'json' or 'console'.",
+    );
+  });
+
   it('should create DefaultRootLoggerService from config', async () => {
     jest.replaceProperty(process, 'env', {
       ...process.env,
