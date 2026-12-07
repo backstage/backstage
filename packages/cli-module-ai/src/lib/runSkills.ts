@@ -212,7 +212,8 @@ export function formatSkillsJson(output: string): string {
 
 /**
  * Creates a runner for `skills`. `skills` is run with `--json`, so its result
- * is read from standard output. In quiet mode that is discarded, so that
+ * is read from standard output, and its progress goes to standard error. In
+ * quiet mode both are discarded, so that
  * nothing but the caller's own output reaches it, and otherwise it is printed
  * as a short summary. Standard input is closed so that it can never prompt.
  */
@@ -223,7 +224,13 @@ export function createSkillsRunner(
   return (args, env, cwd) =>
     new Promise((resolve, reject) => {
       const child = spawn(process.execPath, [bin, ...args], {
-        stdio: ['ignore', options.quiet ? 'ignore' : 'pipe', 'inherit'],
+        // --json sends the installer's progress to stderr, so quiet mode
+        // discards both streams.
+        stdio: [
+          'ignore',
+          options.quiet ? 'ignore' : 'pipe',
+          options.quiet ? 'ignore' : 'inherit',
+        ],
         cwd,
         // skills reports telemetry that can include the source repository
         // path, so it is off unless the user has set DISABLE_TELEMETRY.

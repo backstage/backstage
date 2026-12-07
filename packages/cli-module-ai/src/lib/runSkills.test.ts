@@ -242,6 +242,14 @@ describe('createSkillsRunner', () => {
         cwd: process.cwd(),
         telemetry: process.env.DISABLE_TELEMETRY,
         ghHost: process.env.GH_HOST,
+        discarded: [1, 2].map(fd => {
+          const fs = require('fs');
+          try {
+            return fs.fstatSync(fd).rdev === fs.statSync(require('os').devNull).rdev;
+          } catch {
+            return true;
+          }
+        }),
         tokens: [process.env.GH_TOKEN, process.env.GH_ENTERPRISE_TOKEN],
       }));
       process.exit(Number(process.env.TEST_EXIT || 0));`,
@@ -265,6 +273,7 @@ describe('createSkillsRunner', () => {
       cwd: fs.realpathSync(dir),
       telemetry: '1',
       ghHost: 'h.example.com',
+      discarded: [false, expect.any(Boolean)],
       tokens: [null, null],
     });
 
@@ -272,6 +281,11 @@ describe('createSkillsRunner', () => {
     await run(['add', 'y'], {});
     expect(read().telemetry).toBe('0');
     expect(read().cwd).toBe(fs.realpathSync(process.cwd()));
+  });
+
+  it('discards both output streams in quiet mode', async () => {
+    await createSkillsRunner(bin, { quiet: true })(['add', 'x'], {});
+    expect(read().discarded).toEqual([true, true]);
   });
 
   it('keeps GitHub tokens away from a GH_HOST that the user did not set', async () => {

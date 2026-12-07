@@ -242,6 +242,23 @@ describe('skills lock', () => {
         isSkillInstalled(localLock, source, () => true, path.join(dir, 'repo'));
       expect(installed(path.join(dir, 'src', 'my-skill'))).toBe(true);
       expect(installed(path.join(dir, 'src', 'other'))).toBe(false);
+      const namedLock = {
+        version: 1,
+        skills: {
+          'My Skill': { source: '../src/my-skill', sourceType: 'local' },
+        },
+      };
+      const seen: string[] = [];
+      isSkillInstalled(
+        namedLock,
+        path.join(dir, 'src', 'my-skill'),
+        name => {
+          seen.push(name);
+          return true;
+        },
+        path.join(dir, 'repo'),
+      );
+      expect(seen).toEqual(['my-skill']);
       expect(
         isSkillInstalled(
           localLock,

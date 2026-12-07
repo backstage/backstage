@@ -138,7 +138,7 @@ export function isSkillInstalled(
         entry.sourceType === 'local' &&
         entry.source !== undefined &&
         realOrResolved(path.resolve(lockDir, entry.source)) === installUrl &&
-        isPresent(name),
+        isPresent(sanitizeSkillName(name)),
     );
   }
   // The path is taken from the original string rather than from `URL`, which

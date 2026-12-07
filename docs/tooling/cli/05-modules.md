@@ -41,9 +41,9 @@ quick reference index of all commands.
 
 These modules are not part of `@backstage/cli-defaults`. Install them in your project root to use them.
 
-| Module               | Package                    | Commands                       |
-| -------------------- | -------------------------- | ------------------------------ |
-| [AI](./module-ai.md) | `@backstage/cli-module-ai` | `ai resolve`, `ai skills sync` |
+| Module               | Package                    | Commands                                                               |
+| -------------------- | -------------------------- | ---------------------------------------------------------------------- |
+| [AI](./module-ai.md) | `@backstage/cli-module-ai` | `ai resolve`, `ai skills sync`, `ai skills status`, `ai hooks install` |
 
 ## How module discovery works
 
