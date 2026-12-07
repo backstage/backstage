@@ -620,4 +620,7 @@ export class TestDatabases {
   eachSupportedId(): [TestDatabaseId][];
   init(id: TestDatabaseId): Promise<import('knex').Knex>;
 }
+
+// @public
+export type TestDatabaseSelector = TestDatabaseId | 'POSTGRES';
 ```
