@@ -234,16 +234,18 @@ describe.each(databases.eachSupportedId())('syncSearchRows, %p', databaseId => {
       const initial = [
         ...padding,
         row('gone', null),
+        row('becomes', null),
         row('changes', null, 'Old'),
         { ...row('nullorig', 'v'), original_value: null },
         row('keep', null),
       ];
       await syncRows(initial);
       await syncRows(initial);
-      expect(await getSearchRows()).toHaveLength(paddingCount + 4);
+      expect(await getSearchRows()).toHaveLength(paddingCount + 5);
 
       await syncRows([
         ...padding,
+        row('becomes', 'w'),
         row('changes', null, 'New'),
         row('nullorig', 'v', 'V'),
         row('keep', null),
@@ -251,6 +253,7 @@ describe.each(databases.eachSupportedId())('syncSearchRows, %p', databaseId => {
 
       const rows = await getSearchRows();
       expect(rows.filter(r => r.key !== 'pad')).toEqual([
+        expect.objectContaining({ key: 'becomes', value: 'w' }),
         expect.objectContaining({
           key: 'changes',
           value: null,
@@ -263,7 +266,7 @@ describe.each(databases.eachSupportedId())('syncSearchRows, %p', databaseId => {
           original_value: 'V',
         }),
       ]);
-      expect(rows).toHaveLength(paddingCount + 3);
+      expect(rows).toHaveLength(paddingCount + 4);
     },
   );
 
