@@ -56,11 +56,13 @@ import {
   LoggerService,
 } from '@backstage/backend-plugin-api';
 
+import { InputError } from '@backstage/errors';
+
 function parseNamespaces(annotation: string | undefined): string[] {
   if (!annotation) {
     return [];
   }
-  return Array.from(
+  const namespaces = Array.from(
     new Set(
       annotation
         .split(',')
@@ -68,6 +70,12 @@ function parseNamespaces(annotation: string | undefined): string[] {
         .filter(Boolean),
     ),
   );
+  if (namespaces.length === 0) {
+    throw new InputError(
+      'The backstage.io/kubernetes-namespace annotation must contain at least one namespace name.',
+    );
+  }
+  return namespaces;
 }
 
 function mergeFetchResponseWrappers(
