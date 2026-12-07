@@ -221,7 +221,11 @@ describe.each(databases.eachSupportedId())('syncSearchRows, %p', databaseId => {
   });
 
   it('applies a small change to an entity with many rows under one key', async () => {
-    const many = Array.from({ length: 5000 }, (_, i) =>
+    // On Postgres, more rows than the diff processes between event loop
+    // yields. The other databases use different strategies, and MySQL's is
+    // too slow for that many rows in a unit test.
+    const count = databaseId.startsWith('POSTGRES') ? 25000 : 5000;
+    const many = Array.from({ length: count }, (_, i) =>
       row('relations.haspart', `subcomponent:default/s${i}`),
     );
     await syncRows([...many, row('metadata.name', 'x')]);
@@ -234,7 +238,7 @@ describe.each(databases.eachSupportedId())('syncSearchRows, %p', databaseId => {
     await syncRows(updated);
 
     const rows = await getSearchRows();
-    expect(rows).toHaveLength(5001);
+    expect(rows).toHaveLength(count + 1);
     const values = new Set(rows.map(r => r.value));
     expect(values.has('subcomponent:default/s0')).toBe(false);
     expect(values.has('subcomponent:default/new')).toBe(true);

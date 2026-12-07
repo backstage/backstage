@@ -15,8 +15,14 @@
  */
 
 import { Knex } from 'knex';
+import { setImmediate } from 'node:timers/promises';
 import { DbSearchRow } from '../../tables';
 import { BATCH_SIZE, NULL_SENTINEL } from './util';
+
+// Large entities can have hundreds of thousands of search rows. The diff
+// loops yield to the event loop this often, so that one huge entity does not
+// stall other work in the process.
+const YIELD_EVERY = 10_000;
 
 function filterSentinelValues(entries: DbSearchRow[]): DbSearchRow[] {
   return entries.filter(
@@ -107,12 +113,20 @@ async function syncPostgres(
   // Single pass over each side; whatever remains in `unmatched` afterwards
   // exists in the database but is no longer desired.
   const unmatched = new Map<string, (typeof existing)[number]>();
-  for (const r of existing) {
+  for (let i = 0; i < existing.length; i++) {
+    if (i > 0 && i % YIELD_EVERY === 0) {
+      await setImmediate();
+    }
+    const r = existing[i];
     unmatched.set(tupleKey(r), r);
   }
   const toUpsert: DbSearchRow[] = [];
   const upsertedPairs = new Set<string>();
-  for (const r of desired) {
+  for (let i = 0; i < desired.length; i++) {
+    if (i > 0 && i % YIELD_EVERY === 0) {
+      await setImmediate();
+    }
+    const r = desired[i];
     const k = tupleKey(r);
     if (unmatched.has(k)) {
       unmatched.delete(k);
@@ -129,7 +143,11 @@ async function syncPostgres(
   const deleteValues: string[] = [];
   const deleteNullKeys: string[] = [];
   const deleteNullOriginalValues: (string | null)[] = [];
+  let visited = 0;
   for (const r of unmatched.values()) {
+    if (++visited % YIELD_EVERY === 0) {
+      await setImmediate();
+    }
     if (r.value === null) {
       deleteNullKeys.push(r.key);
       deleteNullOriginalValues.push(r.original_value);
