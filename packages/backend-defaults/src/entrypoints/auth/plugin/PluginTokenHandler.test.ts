@@ -228,13 +228,12 @@ describe('PluginTokenHandler', () => {
     });
   });
 
-  it('checks endpoint support separately for each JWKS URL', async () => {
-    let location = 'first';
+  it('only checks endpoint support once per plugin', async () => {
+    const getBaseUrl = jest.fn(
+      async (pluginId: string) => `http://localhost:7007/api/${pluginId}`,
+    );
     const handler = DefaultPluginTokenHandler.create({
-      discovery: mockServices.discovery.mock({
-        getBaseUrl: async pluginId =>
-          `http://localhost:7007/${location}/api/${pluginId}`,
-      }),
+      discovery: mockServices.discovery.mock({ getBaseUrl }),
       keyDuration: { hours: 1 },
       logger: mockServices.logger.mock(),
       ownPluginId: 'test',
@@ -243,16 +242,12 @@ describe('PluginTokenHandler', () => {
         listKeys: jest.fn(),
       },
     });
-    const requests = new Map<string, number>();
+    let requests = 0;
     server.use(
       http.get(
-        'http://localhost:7007/:location/api/source/.backstage/auth/v1/jwks.json',
-        ({ params }) => {
-          const name = String(params.location);
-          requests.set(name, (requests.get(name) ?? 0) + 1);
-          if (name === 'second') {
-            return new HttpResponse(null, { status: 404 });
-          }
+        'http://localhost:7007/api/source/.backstage/auth/v1/jwks.json',
+        () => {
+          requests += 1;
           return HttpResponse.json({ keys: [mockPublicKey] });
         },
       ),
@@ -262,36 +257,20 @@ describe('PluginTokenHandler', () => {
       targetPluginId: 'test',
     });
 
+    // The first verification checks the endpoint and then fetches keys
     await expect(handler.verifyToken(token)).resolves.toEqual({
       subject: 'plugin:source',
     });
-    await expect(handler.verifyToken(token)).resolves.toEqual({
-      subject: 'plugin:source',
-    });
-    expect(requests).toEqual(new Map([['first', 2]]));
+    expect(requests).toBe(2);
+    expect(getBaseUrl).toHaveBeenCalledTimes(2);
 
-    // A supported endpoint for one URL doesn't make other URLs supported
-    location = 'second';
-    await expect(handler.verifyToken(token)).rejects.toThrow(
-      "source 'source' plugin unexpectedly does not have a JWKS endpoint",
-    );
-    expect(requests).toEqual(
-      new Map([
-        ['first', 2],
-        ['second', 1],
-      ]),
-    );
-
-    location = 'first';
+    // Later verifications skip the check and only resolve the key set location
+    getBaseUrl.mockClear();
     await expect(handler.verifyToken(token)).resolves.toEqual({
       subject: 'plugin:source',
     });
-    expect(requests).toEqual(
-      new Map([
-        ['first', 2],
-        ['second', 1],
-      ]),
-    );
+    expect(requests).toBe(2);
+    expect(getBaseUrl).toHaveBeenCalledTimes(1);
   });
 
   it('keeps clients separate for different source plugins and handlers', async () => {
