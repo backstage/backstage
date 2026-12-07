@@ -36,8 +36,20 @@ describe('installed skills record', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-installed-'));
     try {
       expect(readInstalledSkills(dir)).toEqual({ version: 1, agents: {} });
-      fs.writeFileSync(path.join(dir, 'backstage-ai-skills.json'), 'nope');
-      expect(readInstalledSkills(dir)).toEqual({ version: 1, agents: {} });
+      for (const malformed of [
+        'nope',
+        { version: 1, agents: null },
+        { version: 1, agents: [] },
+        { version: 1, agents: { codex: null } },
+        { version: 1, agents: { codex: [] } },
+        { version: 2, agents: {} },
+      ]) {
+        fs.writeFileSync(
+          path.join(dir, 'backstage-ai-skills.json'),
+          typeof malformed === 'string' ? malformed : JSON.stringify(malformed),
+        );
+        expect(readInstalledSkills(dir)).toEqual({ version: 1, agents: {} });
+      }
 
       recordInstalledSkill(dir, invocation(['claude-code', 'codex'], 'v1'));
       recordInstalledSkill(dir, invocation(['codex'], 'v2'));

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { errorMessage } from './errorMessage';
@@ -228,10 +229,17 @@ export async function installHooks(
     // Write next to the target and rename, so that a crash cannot leave a
     // partly written settings file behind. Settings can hold secrets, so the
     // replacement keeps the permissions of the existing file.
-    const temp = `${file}.${process.pid}.tmp`;
+    // The name is unpredictable and the file is created exclusively, so that a
+    // file or symlink that is already there is never written through.
+    const temp = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     const mode = fs.existsSync(file) ? fs.statSync(file).mode : undefined;
-    fs.writeFileSync(temp, json, { mode });
-    fs.renameSync(temp, file);
+    try {
+      fs.writeFileSync(temp, json, { mode, flag: 'wx' });
+      fs.renameSync(temp, file);
+    } catch (error) {
+      fs.rmSync(temp, { force: true });
+      throw error;
+    }
     const excludedFrom = await excludeFromGit(
       options.rootDir,
       HOOK_FILES[agent],

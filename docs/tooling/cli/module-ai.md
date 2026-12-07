@@ -176,9 +176,13 @@ to `skills-lock.json`. It records, for each agent, the source that each skill
 was last installed from. `skills-lock.json` is shared by all agents, so it
 cannot tell when one agent still has an older copy of a skill that you updated
 for another agent. A project that was installed before this file existed
-installs its skills once more to create it. Commit the file along with
-`skills-lock.json` if you want status checks to match across machines, and
-delete it to have the next hook run install everything again. Global installs
+installs its skills once more to create it.
+
+Do not commit this file. It describes the skills installed in your own checkout,
+which are not committed either, so a copy from another machine would be wrong
+for yours. Add it to your `.gitignore` together with the installed skills
+directories. `skills-lock.json` is different and can be committed. Delete the
+record to have the next hook run install everything again. Global installs
 are not recorded.
 
 ## ai skills status

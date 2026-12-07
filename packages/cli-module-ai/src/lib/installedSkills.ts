@@ -31,13 +31,22 @@ export interface InstalledSkillsRecord {
   agents: Record<string, Record<string, string>>;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /** Reads the record next to the skills lock, or an empty one if it is missing or unreadable. */
 export function readInstalledSkills(dir: string): InstalledSkillsRecord {
   try {
     const parsed = JSON.parse(
       fs.readFileSync(path.join(dir, RECORD_FILE), 'utf8'),
     );
-    if (parsed?.version === 1 && typeof parsed.agents === 'object') {
+    const agents = parsed?.agents;
+    if (
+      parsed?.version === 1 &&
+      isPlainObject(agents) &&
+      Object.values(agents).every(isPlainObject)
+    ) {
       return parsed;
     }
   } catch {

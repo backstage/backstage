@@ -121,6 +121,26 @@ describe('installHooks', () => {
     });
   });
 
+  it('does not write through a symlink at the old temporary file name and leaves no temporary files', async () => {
+    const victim = path.join(root, 'victim.txt');
+    fs.writeFileSync(victim, 'untouched');
+    fs.mkdirSync(path.join(root, '.claude'));
+    const file = path.join(root, '.claude', 'settings.local.json');
+    fs.writeFileSync(file, '{"model":"x"}\n', { mode: 0o600 });
+    fs.symlinkSync(victim, `${file}.${process.pid}.tmp`);
+
+    await installHooks({ ...base(), agents: ['claude-code'] });
+
+    expect(fs.readFileSync(victim, 'utf8')).toBe('untouched');
+    expect(JSON.parse(read('.claude/settings.local.json')).model).toBe('x');
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expect(
+      fs
+        .readdirSync(path.join(root, '.claude'))
+        .filter(name => name.endsWith('.tmp') && name.includes('.')),
+    ).toEqual([`settings.local.json.${process.pid}.tmp`]);
+  });
+
   it('merges into an empty file and keeps other settings and hooks', async () => {
     fs.mkdirSync(path.join(root, '.claude'));
     fs.writeFileSync(path.join(root, '.claude/settings.local.json'), '  \n');
