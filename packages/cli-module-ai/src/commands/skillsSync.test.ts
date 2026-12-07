@@ -100,6 +100,19 @@ describe('ai skills sync', () => {
     stdoutSpy.mockRestore();
     stderrSpy.mockRestore();
   });
+
+  // Installs are recorded in the current directory outside a repository, so
+  // keep it away from the real one.
+  let cwdDir: string;
+  let cwdSpy: jest.SpiedFunction<typeof process.cwd>;
+  beforeEach(() => {
+    cwdDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-sync-default-cwd-'));
+    cwdSpy = jest.spyOn(process, 'cwd').mockReturnValue(cwdDir);
+  });
+  afterEach(() => {
+    cwdSpy.mockRestore();
+    fs.rmSync(cwdDir, { recursive: true, force: true });
+  });
   const out = () => stdoutSpy.mock.calls.map(c => c[0]).join('');
   const err = () => stderrSpy.mock.calls.map(c => c[0]).join('');
 
@@ -282,6 +295,12 @@ describe('ai skills sync', () => {
       skillPath: `skills/${name}/SKILL.md`,
     });
 
+    const writeRecord = (agents: Record<string, Record<string, string>>) =>
+      fs.writeFileSync(
+        path.join(repoRoot, 'backstage-ai-skills.json'),
+        JSON.stringify({ version: 1, agents }),
+      );
+
     const installDir = (name: string) =>
       fs.mkdirSync(path.join(repoRoot, '.claude', 'skills', name), {
         recursive: true,
@@ -304,6 +323,9 @@ describe('ai skills sync', () => {
         path.join(repoRoot, 'skills-lock.json'),
         JSON.stringify({ version: 1, skills: { a: lockEntry('a', 'one') } }),
       );
+      writeRecord({
+        'claude-code': { 'airesource:default/a': url('one', 'a') },
+      });
       mockResolveSelection.mockResolvedValue(
         selection([
           decision('a', 'one', 'selected'),
@@ -337,6 +359,51 @@ describe('ai skills sync', () => {
         'Backstage: installed 1 skill(s) (b), 1 up to date.\n',
       );
       expect(err()).toBe('');
+      expect(
+        JSON.parse(
+          fs.readFileSync(
+            path.join(repoRoot, 'backstage-ai-skills.json'),
+            'utf8',
+          ),
+        ),
+      ).toEqual({
+        version: 1,
+        agents: {
+          'claude-code': {
+            'airesource:default/a': url('one', 'a'),
+            'airesource:default/b': url('one', 'b'),
+          },
+        },
+      });
+    });
+
+    it('installs again for an agent whose copy is older than the one recorded in the lock file', async () => {
+      installDir('a');
+      fs.writeFileSync(
+        path.join(repoRoot, 'skills-lock.json'),
+        JSON.stringify({ version: 1, skills: { a: lockEntry('a', 'one') } }),
+      );
+      // Codex was synced at the current source, Claude is still on an older one.
+      writeRecord({
+        'claude-code': { 'airesource:default/a': url('old', 'a') },
+        codex: { 'airesource:default/a': url('one', 'a') },
+      });
+      mockResolveSelection.mockResolvedValue(
+        selection([decision('a', 'one', 'selected')]),
+      );
+      mockRunner.mockResolvedValue(0);
+
+      await skillsSync(ctx([]));
+
+      expect(mockRunner).toHaveBeenCalledTimes(1);
+      expect(
+        JSON.parse(
+          fs.readFileSync(
+            path.join(repoRoot, 'backstage-ai-skills.json'),
+            'utf8',
+          ),
+        ).agents['claude-code'],
+      ).toEqual({ 'airesource:default/a': url('one', 'a') });
     });
 
     it('only prints the pending commands with --dry-run', async () => {
@@ -370,6 +437,7 @@ describe('ai skills sync', () => {
         }),
       );
       installDir('a');
+      writeRecord({ 'claude-code': { 'airesource:default/a': real } });
       (mockCli as jest.Mock).mockReturnValue({
         flags: {
           agent: ['claude-code'],
@@ -404,6 +472,9 @@ describe('ai skills sync', () => {
         path.join(repoRoot, 'skills-lock.json'),
         JSON.stringify({ version: 1, skills: { a: lockEntry('a', 'one') } }),
       );
+      writeRecord({
+        'claude-code': { 'airesource:default/a': url('one', 'a') },
+      });
       mockResolveSelection.mockResolvedValue(
         selection([decision('a', 'one', 'selected')]),
       );

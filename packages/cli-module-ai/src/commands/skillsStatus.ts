@@ -26,6 +26,10 @@ import {
   readSkillsLock,
   skillPresence,
 } from '../lib/skillsLock';
+import {
+  isInstalledForAgents,
+  readInstalledSkills,
+} from '../lib/installedSkills';
 
 export default async ({ args, info }: CliCommandContext) => {
   const { flags } = cli(
@@ -75,6 +79,7 @@ export default async ({ args, info }: CliCommandContext) => {
 
   const cwd = (await getRepoRoot()) ?? process.cwd();
   const lock = readSkillsLock(cwd);
+  const record = readInstalledSkills(cwd);
   const lines = [
     `${style.heading('Skill status')}${style.muted(
       `${
@@ -85,12 +90,13 @@ export default async ({ args, info }: CliCommandContext) => {
   let missing = 0;
   const width = Math.max(0, ...invocations.map(i => shortName(i.ref).length));
   for (const invocation of invocations) {
-    const installed = isSkillInstalled(
-      lock,
-      invocation.source,
-      skillPresence(cwd, invocation.agents),
-      cwd,
-    );
+    const installed =
+      isSkillInstalled(
+        lock,
+        invocation.source,
+        skillPresence(cwd, invocation.agents),
+        cwd,
+      ) && isInstalledForAgents(record, invocation);
     if (!installed) missing++;
     lines.push(
       `  ${installed ? symbols.ok : symbols.fail} ${style.ref(
