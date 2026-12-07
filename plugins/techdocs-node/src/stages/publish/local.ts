@@ -91,6 +91,52 @@ async function listEntries(
   return entries;
 }
 
+/**
+ * Lists the entries of a generated site by relative path, the way they are
+ * published: symlinks, which have been checked to point within the site,
+ * are listed as what they point to, so that the published site contains no
+ * symlinks. Symlinks that point to nothing are skipped, and entries that
+ * are neither files nor directories are rejected.
+ */
+async function listSiteEntries(
+  root: string,
+): Promise<Map<string, 'file' | 'directory'>> {
+  const entries = new Map<string, 'file' | 'directory'>();
+  const visit = async (dir: string, ancestors: Set<string>) => {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      const relPath = path.relative(root, fullPath);
+      if (entry.isSymbolicLink() && !isChildPath(root, fullPath)) {
+        throw new NotAllowedError(
+          `Symlink at ${fullPath} points outside the output directory`,
+        );
+      }
+      const stat = await fs.stat(fullPath).catch(() => undefined);
+      if (!stat) {
+        continue;
+      }
+      if (stat.isDirectory()) {
+        const realPath = await fs.realpath(fullPath);
+        if (ancestors.has(realPath)) {
+          throw new NotAllowedError(
+            `Symlink at ${fullPath} points to a directory that contains it`,
+          );
+        }
+        entries.set(relPath, 'directory');
+        await visit(fullPath, new Set([...ancestors, realPath]));
+      } else if (stat.isFile()) {
+        entries.set(relPath, 'file');
+      } else {
+        throw new NotAllowedError(
+          `Unsupported file type at ${fullPath}, only files and directories can be published`,
+        );
+      }
+    }
+  };
+  await visit(root, new Set([await fs.realpath(root)]));
+  return entries;
+}
+
 function filesOf(entries: Map<string, 'file' | 'directory'>): string[] {
   return [...entries].filter(([, type]) => type === 'file').map(([p]) => p);
 }
@@ -191,9 +237,10 @@ async function removeEmptyDirs(
 }
 
 /**
- * Copies the listed entries from one directory to another, preserving
- * symlinks as they are. Every started operation settles before an error is
- * thrown, so that no write is still running once the copy has failed.
+ * Copies the listed entries from one directory to another, copying the
+ * content of symlinks rather than the links themselves. Every started
+ * operation settles before an error is thrown, so that no write is still
+ * running once the copy has failed.
  */
 async function copyEntries(
   entries: Map<string, 'file' | 'directory'>,
@@ -214,15 +261,10 @@ async function copyEntries(
       limit(async () => {
         const source = path.join(from, relPath);
         const target = path.join(to, relPath);
-        const stat = await fs.lstat(source);
         // Remove a file previously stored at this path rather than writing
         // over it, so that read-only files can be replaced too
         await fs.remove(target);
-        if (stat.isSymbolicLink()) {
-          await fs.symlink(await fs.readlink(source), target);
-        } else {
-          await fs.copyFile(source, target);
-        }
+        await fs.copyFile(source, target);
       }),
     ),
   );
@@ -381,6 +423,7 @@ export class LocalPublish implements PublisherBase {
     }
 
     const staleFiles: string[] = [];
+    const renamedFiles: string[] = [];
     let publishedFiles: string[] = [];
     try {
       await validateNoExternalSymlinks(directory, directory);
@@ -391,7 +434,7 @@ export class LocalPublish implements PublisherBase {
         const existingEntries = await listEntries(publishDir);
         const previousSiteFiles = await readSiteFiles(publishDir);
         const existingFiles = filesOf(existingEntries);
-        const newEntries = await listEntries(directory);
+        const newEntries = await listSiteEntries(directory);
         const newFiles = new Set(filesOf(newEntries));
         const conflicts = await removeTypeConflicts(newEntries, publishDir);
         await copyEntries(newEntries, directory, publishDir);
@@ -407,8 +450,9 @@ export class LocalPublish implements PublisherBase {
             continue;
           }
           // On case-insensitive file systems, a file renamed only by case
-          // is written over the existing file, which keeps its old name.
-          // Keep it if it is the same file as the new one.
+          // replaces the existing file, so the old spelling now names the
+          // new file. It isn't removed, but it is reported so that cached
+          // copies under the old spelling are invalidated.
           const newMatch = newFilesByLowerCase.get(
             relPath.toLocaleLowerCase('en-US'),
           );
@@ -416,6 +460,7 @@ export class LocalPublish implements PublisherBase {
             newMatch &&
             (await isSameEntry(file, path.join(publishDir, newMatch)))
           ) {
+            renamedFiles.push(file);
             continue;
           }
           staleFiles.push(file);
@@ -494,9 +539,13 @@ export class LocalPublish implements PublisherBase {
 
     // Generate publish response.
     const techdocsApiUrl = await this.discovery.getBaseUrl('techdocs');
-    // Removed files are included so that their cached copies are
-    // invalidated too.
-    const publishedFilePaths = [...publishedFiles, ...staleFiles].map(abs => {
+    // Removed files and the old spellings of renamed files are included so
+    // that their cached copies are invalidated too.
+    const publishedFilePaths = [
+      ...publishedFiles,
+      ...staleFiles,
+      ...renamedFiles,
+    ].map(abs => {
       return abs.split(`${this.staticDocsDir}/`)[1];
     });
 

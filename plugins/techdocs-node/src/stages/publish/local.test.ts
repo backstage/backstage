@@ -22,6 +22,7 @@ import * as os from 'node:os';
 import { LocalPublish } from './local';
 import fs from 'fs-extra';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import {
   createMockDirectory,
   mockServices,
@@ -154,12 +155,15 @@ describe('local publisher', () => {
         ]),
       );
 
-      // Symlinks are never followed, so removing a stale link leaves the
-      // files it pointed to in place
+      // Symlinks left in the publish directory by earlier versions are never
+      // followed, so removing a stale link leaves the files it pointed to in
+      // place
+      const siteDir = 'default/testkind/test-component-name';
+      const linkInSite = (target: string, name: string) =>
+        fs.symlinkSync(target, mockPublishDir.resolve(`${siteDir}/${name}`));
       mockDir.setContent({ 'index.html': 'v2', real: { 'x.html': 'x' } });
-      fs.symlinkSync('real', path.join(mockDir.path, 'alias'));
       await publisher.publish({ entity: mockEntity, directory: mockDir.path });
-      mockDir.setContent({ 'index.html': 'v2', real: { 'x.html': 'x' } });
+      linkInSite('real', 'alias');
       await publisher.publish({ entity: mockEntity, directory: mockDir.path });
       expect(
         mockPublishDir.content({
@@ -170,7 +174,6 @@ describe('local publisher', () => {
       // Files served through a removed directory symlink are reported from
       // the previous site's metadata, so that their cached copies are
       // invalidated
-      const siteDir = 'default/testkind/test-component-name';
       mockDir.setContent({
         'index.html': 'v2',
         real: { 'x.html': 'x' },
@@ -178,8 +181,8 @@ describe('local publisher', () => {
           files: ['index.html', 'real/x.html', 'alias/x.html'],
         }),
       });
-      fs.symlinkSync('real', path.join(mockDir.path, 'alias'));
       await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      linkInSite('real', 'alias');
       mockDir.setContent({ 'index.html': 'v2', real: { 'x.html': 'x' } });
       const unlinked = await publisher.publish({
         entity: mockEntity,
@@ -198,11 +201,8 @@ describe('local publisher', () => {
           files: ['index.html', 'real/x.html', 'abs/x.html', '../escape.html'],
         }),
       });
-      fs.symlinkSync(
-        path.join(mockDir.path, 'real'),
-        path.join(mockDir.path, 'abs'),
-      );
       await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      linkInSite(mockPublishDir.resolve(`${siteDir}/real`), 'abs');
       mockDir.setContent({ 'index.html': 'v2', real: { 'x.html': 'x' } });
       const absUnlinked = await publisher.publish({
         entity: mockEntity,
@@ -215,8 +215,8 @@ describe('local publisher', () => {
         expect.stringContaining('escape.html'),
       );
 
-      // Replacing a directory with a symlink never removes directories
-      // reached through the new link, and directories that the new site
+      // A directory replaced by a symlink in the new site is published as a
+      // copy of what the link points to, and directories that the new site
       // contains are kept even when they are empty
       mockDir.setContent({
         'index.html': 'v2',
@@ -230,6 +230,11 @@ describe('local publisher', () => {
       expect(fs.existsSync(mockPublishDir.resolve(`${siteDir}/real/sub`))).toBe(
         true,
       );
+      expect(
+        fs
+          .lstatSync(mockPublishDir.resolve(`${siteDir}/alias/sub`))
+          .isDirectory(),
+      ).toBe(true);
       expect(fs.existsSync(mockPublishDir.resolve(`${siteDir}/foo`))).toBe(
         true,
       );
@@ -251,6 +256,27 @@ describe('local publisher', () => {
           path: 'default/testkind/test-component-name',
         }),
       ).toEqual({ 'index.html': 'v2', foo: { 'index.html': 'dir' }, baz: {} });
+
+      // A file renamed only by case is stored under its new spelling, and on
+      // case-insensitive file systems its old spelling is reported too, so
+      // that cached copies under either spelling are invalidated
+      mockDir.setContent({ 'index.html': 'v2', 'Page.html': 'old' });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      mockDir.setContent({ 'index.html': 'v2', 'page.html': 'new' });
+      const renamed = await publisher.publish({
+        entity: mockEntity,
+        directory: mockDir.path,
+      });
+      expect(mockPublishDir.content({ path: siteDir })).toEqual({
+        'index.html': 'v2',
+        'page.html': 'new',
+      });
+      expect(renamed?.objects).toEqual(
+        expect.arrayContaining([
+          `${siteDir}/page.html`,
+          `${siteDir}/Page.html`,
+        ]),
+      );
 
       // Overlapping publishes run one after the other, so whichever finishes
       // last is stored in full and neither deletes files the other copied.
@@ -338,21 +364,50 @@ describe('local publisher', () => {
       const mockEntity = createMockEntity();
       const siteDir = 'default/testkind/test-component-name';
 
-      // A file that can't be read makes the first publish fail part way
+      // One file fails to copy while the others are still being written
       const failingDir = createMockDirectory();
       const files: Record<string, string> = { 'index.html': 'v1' };
       for (let i = 0; i < 50; i++) {
         files[`page-${i}.html`] = `page ${i}`;
       }
-      failingDir.setContent({ ...files, 'unreadable.html': 'secret' });
-      fs.chmodSync(failingDir.resolve('unreadable.html'), 0o000);
+      failingDir.setContent({ ...files, 'broken.html': 'broken' });
+      const originalCopyFile = fs.copyFile.bind(fs);
+      let copyStarted: () => void = () => {};
+      const firstCopy = new Promise<void>(resolve => {
+        copyStarted = resolve;
+      });
+      const failingCopies: Promise<unknown>[] = [];
+      const copyFile = jest.spyOn(fs, 'copyFile').mockImplementation(((
+        src: string,
+        dest: string,
+      ) => {
+        if (!src.startsWith(failingDir.path)) {
+          return originalCopyFile(src, dest);
+        }
+        copyStarted();
+        const copy = src.endsWith('broken.html')
+          ? Promise.reject(new Error('copy failed'))
+          : new Promise(resolve => setTimeout(resolve, 20)).then(() =>
+              originalCopyFile(src, dest),
+            );
+        failingCopies.push(copy.catch(() => {}));
+        return copy;
+      }) as any);
 
       mockDir.setContent({ 'index.html': 'v2' });
+      const failing = publisher.publish({
+        entity: mockEntity,
+        directory: failingDir.path,
+      });
+      // Queue the next publish once the failing one is copying
+      await firstCopy;
       const [failed, succeeded] = await Promise.allSettled([
-        publisher.publish({ entity: mockEntity, directory: failingDir.path }),
+        failing,
         publisher.publish({ entity: mockEntity, directory: mockDir.path }),
       ]);
-      fs.chmodSync(failingDir.resolve('unreadable.html'), 0o644);
+      // Let any write of the failed publish finish before checking
+      await Promise.all(failingCopies);
+      copyFile.mockRestore();
 
       expect(failed.status).toBe('rejected');
       expect(succeeded.status).toBe('fulfilled');
@@ -371,15 +426,17 @@ describe('local publisher', () => {
         'ro.html': 'ro',
       });
 
-      // A symlink can replace a file stored at the same path
+      // A symlink in the new site replaces a file stored at the same path
+      // with a copy of what it points to
       mockDir.setContent({ 'index.html': 'v2', 'link.html': 'file' });
       await publisher.publish({ entity: mockEntity, directory: mockDir.path });
       mockDir.setContent({ 'index.html': 'v2' });
       fs.symlinkSync('index.html', mockDir.resolve('link.html'));
       await publisher.publish({ entity: mockEntity, directory: mockDir.path });
-      expect(
-        fs.readlinkSync(mockPublishDir.resolve(`${siteDir}/link.html`)),
-      ).toBe('index.html');
+      expect(mockPublishDir.content({ path: siteDir })).toEqual({
+        'index.html': 'v2',
+        'link.html': 'v2',
+      });
     });
 
     it('should throw with unsafe triplet', async () => {
@@ -489,6 +546,40 @@ describe('local publisher', () => {
       await expect(
         publisher.publish({ entity: mockEntity, directory: mockDir.path }),
       ).resolves.toBeDefined();
+
+      // The published site contains copies rather than symlinks
+      const published = mockPublishDir.resolve(
+        'default/testkind/test-component-name/linked.html',
+      );
+      expect(fs.lstatSync(published).isSymbolicLink()).toBe(false);
+      expect(fs.readFileSync(published, 'utf8')).toBe('content');
+
+      // A symlink to a directory that contains it is rejected
+      mockDir.setContent({ 'index.html': 'content', sub: {} });
+      await fs.symlink('..', path.join(mockDir.path, 'sub', 'loop'));
+      await expect(
+        publisher.publish({ entity: mockEntity, directory: mockDir.path }),
+      ).rejects.toThrow(/points to a directory that contains it/);
+    });
+
+    it('should reject entries that are neither files nor directories', async () => {
+      // Windows has no named pipes in the file system
+      if (process.platform === 'win32') {
+        return;
+      }
+      const publisher = LocalPublish.fromConfig(
+        new ConfigReader({}),
+        logger,
+        testDiscovery,
+      );
+      mockDir.setContent({ 'index.html': 'content' });
+      execFileSync('mkfifo', [path.join(mockDir.path, 'pipe')]);
+      await expect(
+        publisher.publish({
+          entity: createMockEntity(),
+          directory: mockDir.path,
+        }),
+      ).rejects.toThrow(/Unsupported file type/);
     });
   });
 
