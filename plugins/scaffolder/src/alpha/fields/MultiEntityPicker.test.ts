@@ -19,7 +19,7 @@ import { validateMultiEntityPickerValidation } from '../../components/fields/Mul
 import { MultiEntityPicker } from './MultiEntityPicker';
 
 describe('MultiEntityPicker form field', () => {
-  it('should validate entity refs', () => {
+  it('should use the entity ref validator', () => {
     expect(OpaqueFormField.toInternal(MultiEntityPicker).validation).toBe(
       validateMultiEntityPickerValidation,
     );
