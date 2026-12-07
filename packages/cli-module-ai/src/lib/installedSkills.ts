@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SkillsInvocation } from './runSkills';
@@ -80,8 +81,17 @@ export function recordInstalledSkill(
       [invocation.ref]: invocation.source,
     };
   }
-  fs.writeFileSync(
-    path.join(dir, RECORD_FILE),
-    `${JSON.stringify(record, null, 2)}\n`,
-  );
+  // Replace the file through an exclusively created temporary file, so that a
+  // symlink in its place is replaced rather than written through.
+  const file = path.join(dir, RECORD_FILE);
+  const temp = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+  try {
+    fs.writeFileSync(temp, `${JSON.stringify(record, null, 2)}\n`, {
+      flag: 'wx',
+    });
+    fs.renameSync(temp, file);
+  } catch (error) {
+    fs.rmSync(temp, { force: true });
+    throw error;
+  }
 }

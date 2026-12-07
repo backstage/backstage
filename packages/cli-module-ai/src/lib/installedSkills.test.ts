@@ -78,4 +78,26 @@ describe('installed skills record', () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('replaces a symlink at the record path instead of writing through it', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-installed-link-'));
+    try {
+      const victim = path.join(dir, 'victim.txt');
+      fs.writeFileSync(victim, 'untouched');
+      fs.symlinkSync(victim, path.join(dir, 'backstage-ai-skills.json'));
+
+      recordInstalledSkill(dir, invocation(['codex'], 'v1'));
+
+      expect(fs.readFileSync(victim, 'utf8')).toBe('untouched');
+      expect(readInstalledSkills(dir).agents).toEqual({
+        codex: { 'airesource:default/a': 'v1' },
+      });
+      expect(fs.readdirSync(dir).sort()).toEqual([
+        'backstage-ai-skills.json',
+        'victim.txt',
+      ]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
