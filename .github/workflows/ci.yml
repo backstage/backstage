@@ -294,6 +294,13 @@ jobs:
         with:
           cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
 
+      - name: test development process lifecycle
+        run: |
+          if git diff --quiet origin/master...HEAD -- packages/cli-module-build/src/lib/runner; then
+            exit 0
+          fi
+          yarn backstage-cli repo test packages/cli-module-build/src/lib/runner --runInBand
+
       # This check is done here since it needs git history
       - name: verify release
         run: node scripts/verify-release.js
