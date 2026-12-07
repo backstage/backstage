@@ -231,6 +231,50 @@ describe('<EntityListProvider />', () => {
     });
   });
 
+  it('leaves out query param filter values that filter updates made stale', async () => {
+    const catalogApi = catalogApiMock({ entities });
+    const query = qs.stringify({
+      filters: { kind: 'component', type: 'service' },
+    });
+    const { result } = renderHook(() => useEntityList(), {
+      wrapper: createWrapper({
+        catalogApi,
+        location: `/catalog?${query}`,
+        pagination,
+      }),
+    });
+    await waitFor(() => {
+      expect(result.current.filters.kind?.value).toBe('component');
+    });
+    expect(result.current.queryParameters).toEqual({
+      kind: 'component',
+      type: 'service',
+    });
+
+    // Filter components that mount after this update, for example when the
+    // filter layout changes, must start from the current kind filter rather
+    // than the kind from page load
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('domain', 'Domain'),
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.queryParameters).toEqual({ type: 'service' });
+    });
+
+    // Changing back doesn't bring the stale value back
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('component', 'Component'),
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.filters.kind?.value).toBe('component');
+    });
+    expect(result.current.queryParameters).toEqual({ type: 'service' });
+  });
+
   it('resolves query param filter values with large arrays', async () => {
     const catalogApi = catalogApiMock({ entities });
     const largeArray = Array.from({ length: 50 }, (_, i) => `owner-${i}`);
