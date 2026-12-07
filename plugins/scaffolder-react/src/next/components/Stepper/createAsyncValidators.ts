@@ -126,14 +126,19 @@ export const createAsyncValidators = (
         }
       };
 
-      const doValidateDependency = async (propValue: JsonObject) => {
+      const doValidateDependency = async (
+        propValue: JsonObject,
+        itemsValidation: FormValidation,
+      ) => {
         const { schema: itemsSchema, uiSchema: itemsUiSchema } =
           extractSchemaFromStep(propValue);
         await doValidateItem(propValue, itemsSchema, itemsUiSchema);
 
         const iterable = Array.isArray(value) ? value : [value];
-        for (const item of iterable) {
+        for (const [index, item] of iterable.entries()) {
           if (item && isObject(item)) {
+            const itemValidation = (itemsValidation[index] ??=
+              {}) as FormValidation;
             const keys = Object.keys(item);
             for (const k of keys) {
               if (itemsUiSchema[k] && 'ui:field' in itemsUiSchema[k]) {
@@ -143,6 +148,7 @@ export const createAsyncValidators = (
                   item[k],
                   itemsSchema,
                   itemsUiSchema,
+                  itemValidation,
                 );
               }
             }
@@ -191,7 +197,7 @@ export const createAsyncValidators = (
         const dependencies = (definitionInSchema.items?.dependencies ??
           []) as JsonObject[];
         for (const [, propValue] of Object.entries(dependencies)) {
-          await doValidateDependency(propValue);
+          await doValidateDependency(propValue, itemsValidation);
         }
       } else if (isObject(value)) {
         formValidation[key] = await validate(formData, pointer, value);

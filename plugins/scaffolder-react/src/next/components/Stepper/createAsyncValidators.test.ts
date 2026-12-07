@@ -579,25 +579,43 @@ describe('createAsyncValidators', () => {
 
     expect(validatorsForChoice1.ValidateKebabCase).not.toHaveBeenCalled();
 
-    const validatorsForChoice2 = { ValidateKebabCase: jest.fn() };
+    const validatorsForChoice2 = {
+      ValidateKebabCase: jest.fn(
+        (value: unknown, { addError }: { addError: (msg: string) => void }) => {
+          if (!/^[a-z]+(-[a-z]+)*$/.test(String(value))) {
+            addError(`${value} is not kebab-case`);
+          }
+        },
+      ),
+    };
 
     const validateChoice2 = createAsyncValidators(
       schema,
-      validatorsForChoice2,
+      validatorsForChoice2 as Record<string, CustomFieldValidator<unknown>>,
       {
         apiHolder: { get: jest.fn() },
       },
     );
 
-    await validateChoice2({
+    const result = await validateChoice2({
       myArray: [
-        {
-          selector: 'Choice 2',
-          customValidatedField: 'apple',
-        },
+        { selector: 'Choice 2', customValidatedField: 'apple' },
+        { selector: 'Choice 2', customValidatedField: 'Not Kebab' },
       ],
     });
 
-    expect(validatorsForChoice2.ValidateKebabCase).toHaveBeenCalled();
+    expect(validatorsForChoice2.ValidateKebabCase).toHaveBeenCalledTimes(2);
+    expect(result).toEqual({
+      myArray: {
+        0: {
+          customValidatedField: expect.objectContaining({ __errors: [] }),
+        },
+        1: {
+          customValidatedField: expect.objectContaining({
+            __errors: ['Not Kebab is not kebab-case'],
+          }),
+        },
+      },
+    });
   });
 });
