@@ -83,7 +83,8 @@ export function useOffsetPagination<T extends TableItem, TFilter>(
     resetCursor: 0,
   });
 
-  useDebouncedReload(query, pageSize, cache.reload);
+  // Disable navigation until the pending reload completes to not load stale cached pages.
+  const hasPendingReload = useDebouncedReload(query, pageSize, cache.reload);
 
   const onPageSizeChange = useCallback(
     (newSize: number) => setPageSize(newSize),
@@ -91,27 +92,39 @@ export function useOffsetPagination<T extends TableItem, TFilter>(
   );
 
   const onFirstPage = useCallback(() => {
+    if (hasPendingReload) return;
     cache.onJumpToPage(0);
-  }, [cache.onJumpToPage]);
+  }, [cache.onJumpToPage, hasPendingReload]);
+
+  const onNextPage = useCallback(() => {
+    if (hasPendingReload) return;
+    cache.onNextPage();
+  }, [cache.onNextPage, hasPendingReload]);
+
+  const onPreviousPage = useCallback(() => {
+    if (hasPendingReload) return;
+    cache.onPreviousPage();
+  }, [cache.onPreviousPage, hasPendingReload]);
 
   const onLastPage = useCallback(() => {
+    if (hasPendingReload) return;
     if (cache.totalCount === undefined || cache.totalCount === 0) return;
     const lastOffset = Math.floor((cache.totalCount - 1) / pageSize) * pageSize;
     cache.onJumpToPage(lastOffset);
-  }, [cache.totalCount, cache.onJumpToPage, pageSize]);
+  }, [cache.totalCount, cache.onJumpToPage, pageSize, hasPendingReload]);
 
   return {
     data: cache.data,
-    isPending: cache.isPending,
+    isPending: cache.isPending || hasPendingReload,
     error: cache.error,
     totalCount: cache.totalCount,
     offset: cache.currentCursor ?? 0,
     pageSize,
-    hasNextPage: cache.hasNextPage,
-    hasPreviousPage: cache.hasPreviousPage,
+    hasNextPage: !hasPendingReload && cache.hasNextPage,
+    hasPreviousPage: !hasPendingReload && cache.hasPreviousPage,
     onFirstPage,
-    onNextPage: cache.onNextPage,
-    onPreviousPage: cache.onPreviousPage,
+    onNextPage,
+    onPreviousPage,
     onLastPage,
     onPageSizeChange,
     reload: cache.reload,

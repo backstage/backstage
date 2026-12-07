@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import type { QueryState } from './types';
+import { useStableCallback } from './useStableCallback';
 
 /**
  * Triggers a debounced reload when query or pageSize changes.
  * Debouncing reduces backend load during rapid changes (e.g., typing in search).
+ * Returns whether a reload for the current inputs is still queued.
  */
 /** @internal */
 export function useDebouncedReload<TFilter>(
@@ -27,22 +29,35 @@ export function useDebouncedReload<TFilter>(
   pageSize: number,
   reload: () => void,
   delay: number = 200,
-): void {
+): boolean {
   const { sort, filter, search } = query;
-  const prevDepsRef = useRef({ sort, filter, search, pageSize });
+  // Track the inputs used for the last reload, not the last render. Until the
+  // timer fires, pagination must treat pages cached for those inputs as stale.
+  const [lastReloaded, setLastReloaded] = useState(() => ({
+    sort,
+    filter,
+    search,
+    pageSize,
+  }));
+  // Changing pages changes the cache's reload callback. Keep the pending timer
+  // across that render while still calling the latest version when it fires.
+  const stableReload = useStableCallback(reload);
+  const hasPendingReload =
+    lastReloaded.sort !== sort ||
+    lastReloaded.filter !== filter ||
+    lastReloaded.search !== search ||
+    lastReloaded.pageSize !== pageSize;
 
   useEffect(() => {
-    const prev = prevDepsRef.current;
-    if (
-      prev.sort !== sort ||
-      prev.filter !== filter ||
-      prev.search !== search ||
-      prev.pageSize !== pageSize
-    ) {
-      prevDepsRef.current = { sort, filter, search, pageSize };
-      const timer = setTimeout(reload, delay);
-      return () => clearTimeout(timer);
+    if (!hasPendingReload) {
+      return undefined;
     }
-    return undefined;
-  }, [sort, filter, search, pageSize, reload, delay]);
+    const timer = setTimeout(() => {
+      stableReload();
+      setLastReloaded({ sort, filter, search, pageSize });
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [sort, filter, search, pageSize, stableReload, hasPendingReload, delay]);
+
+  return hasPendingReload;
 }
