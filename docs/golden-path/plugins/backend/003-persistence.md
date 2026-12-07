@@ -25,7 +25,7 @@ To start, let's just plumb through the general `databaseService` usage we expect
 
 First, add a new service dependency on `databaseService`,
 
-```diff file="src/services/TodoListService.ts"
+```diff title="src/services/TodoListService.ts"
 
 export const todoListServiceRef = createServiceRef<Expand<TodoListService>>({
   id: 'todo.list',
@@ -46,7 +46,7 @@ export const todoListServiceRef = createServiceRef<Expand<TodoListService>>({
 
 We then need to add it to our service,
 
-```diff file="src/services/TodoListService.ts"
+```diff title="src/services/TodoListService.ts"
 +import type { Knex } from 'knex';
 import {
   coreServices,
@@ -92,13 +92,13 @@ Unfortunately, without tables in our database, our `knex` client is not doing mu
 Let's get started. First, we need to install `knex` as a dependency so both its CLI and imported `Knex` types are available,
 
 ```bash
-yarn workspace @internal/plugin-todo-backend add knex
+yarn workspace @internal/backstage-plugin-todo-backend add knex
 ```
 
 Now, running this command will scaffold a file in that `migrations/` directory for us.
 
 ```bash
-yarn workspace @internal/plugin-todo-backend knex migrate:make init --migrations-directory ./migrations
+yarn workspace @internal/backstage-plugin-todo-backend knex migrate:make init --migrations-directory ./migrations
 ```
 
 This should spit out a message like
@@ -159,7 +159,7 @@ exports.down = async function down(knex) {
 
 Now, we need to actually tell our `knex` client to automatically apply these migrations. We'll add the `database` service to our plugin's `init` function,
 
-```diff file="src/plugin.ts"
+```diff title="src/plugin.ts"
 import {
   coreServices,
   createBackendPlugin,
@@ -183,7 +183,7 @@ import {
 +          logger.info('Running database migrations...');
 +
 +          const migrationsDir = resolvePackagePath(
-+            '@internal/plugin-todo-backend',
++            '@internal/backstage-plugin-todo-backend',
 +            'migrations',
 +          );
 +
@@ -208,7 +208,7 @@ Walking through what we've written -
 
 We also need to do 1 more thing,
 
-```diff file="package.json"
+```diff title="package.json"
 "files": [
 -    "dist"
 +    "dist",

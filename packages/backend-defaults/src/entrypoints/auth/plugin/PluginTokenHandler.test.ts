@@ -48,13 +48,13 @@ describe('PluginTokenHandler', () => {
     jest.restoreAllMocks();
   });
 
-  function createHandler() {
+  function createHandler(logger = mockServices.logger.mock()) {
     return DefaultPluginTokenHandler.create({
       discovery: mockServices.discovery.mock({
         getBaseUrl: async pluginId => `http://localhost:7007/api/${pluginId}`,
       }),
       keyDuration: { hours: 1 },
-      logger: mockServices.logger.mock(),
+      logger,
       ownPluginId: 'test',
       keySource: {
         getPrivateSigningKey: async () => mockPrivateKey,
@@ -62,6 +62,40 @@ describe('PluginTokenHandler', () => {
       },
     });
   }
+
+  it('rejects a plugin token with the wrong audience without logging its claims', async () => {
+    const logger = mockServices.logger.mock();
+    const handler = createHandler(logger);
+    server.use(
+      http.get(
+        'http://localhost:7007/api/source/.backstage/auth/v1/jwks.json',
+        () => HttpResponse.json({ keys: [mockPublicKey] }),
+      ),
+    );
+    const { token } = await handler.issueToken({
+      pluginId: 'source',
+      targetPluginId: 'another-target',
+      onBehalfOf: {
+        limitedUserToken: 'dummy-delegated-user-token',
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    await expect(handler.verifyToken(token)).rejects.toMatchObject({
+      name: 'AuthenticationError',
+      message: 'Failed plugin token verification',
+    });
+    expect(logger.warn.mock.calls).toStrictEqual([
+      [
+        'Failed to verify incoming plugin token',
+        {
+          code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+          claim: 'aud',
+          reason: 'check_failed',
+        },
+      ],
+    ]);
+  });
 
   it('shares the JWKS client across cold verifications and later cache refreshes', async () => {
     const handler = createHandler();
@@ -208,6 +242,7 @@ describe('PluginTokenHandler', () => {
 
   it('runs issueToken', async () => {
     jest.useFakeTimers({
+      doNotFake: ['nextTick'],
       now: new Date(0),
     });
 
@@ -236,5 +271,31 @@ describe('PluginTokenHandler', () => {
     });
 
     expect(getKeyMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('includes the issuer in issued tokens', async () => {
+    const handler = DefaultPluginTokenHandler.create({
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async pluginId =>
+          `https://backstage.example.com/api/${pluginId}`,
+      }),
+      keyDuration: { seconds: 10 },
+      logger: mockServices.logger.mock(),
+      ownPluginId: 'test',
+      keySource: {
+        getPrivateSigningKey: async () => mockPrivateKey,
+        listKeys: jest.fn(),
+      },
+    });
+
+    const { token } = await handler.issueToken({
+      pluginId: 'test',
+      targetPluginId: 'other',
+    });
+    expect(decodeJwt(token)).toMatchObject({
+      iss: 'https://backstage.example.com/api/test',
+      sub: 'test',
+      aud: 'other',
+    });
   });
 });

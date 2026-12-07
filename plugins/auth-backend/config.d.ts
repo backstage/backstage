@@ -20,6 +20,21 @@ export interface Config {
   /** Configuration options for the auth plugin */
   auth?: {
     /**
+     * Include an issuer claim in the user identity proof embedded in user
+     * tokens, which carries over to the limited user tokens that backends
+     * send along with on-behalf-of requests. Defaults to `false`.
+     *
+     * Only enable this once every backend in the deployment has been
+     * upgraded to a version that supports it, otherwise on-behalf-of
+     * requests from backends running older versions will fail.
+     *
+     * This flag is temporary and will be removed in a future release, at
+     * which point the user identity proof will always include an issuer
+     * claim.
+     */
+    experimentalUserIdentityProofIssuer?: boolean;
+
+    /**
      * The 'environment' attribute
      * @visibility frontend
      */
@@ -152,32 +167,30 @@ export interface Config {
     experimentalExtraAllowedOrigins?: string[];
 
     /**
-     * Configuration for dynamic client registration
-     * @deprecated Use `auth.clientIdMetadataDocuments` instead.
+     * Pre-registered OAuth clients that can act on behalf of signed-in users
+     * through the auth backend's OIDC provider.
+     *
+     * All clients must use PKCE, including clients with a `clientSecret`.
      */
-    experimentalDynamicClientRegistration?: {
+    staticClients?: Array<{
       /**
-       * Whether to enable dynamic client registration
-       * Defaults to false
+       * The client ID. Must be unique and must not be a URL or the reserved value 'backstage'.
        */
-      enabled?: boolean;
-
+      clientId: string;
       /**
-       * A list of allowed URI patterns to use for redirect URIs during
-       * dynamic client registration.
-       *
-       * Patterns are matched per URL component: a `*` in the hostname or
-       * path only matches within that component, and a `:*` port matches
-       * any port. Patterns must include an explicit protocol and only
-       * match the path they list, e.g. `http://localhost:*\/*` allows any
-       * port and any path on localhost.
-       *
-       * Defaults to Cursor and loopback addresses (localhost, 127.0.0.1, [::1]).
-       *
-       * @example ['http://localhost:*\/*', 'https://*.example.com/callback']
+       * The name shown to users when they approve the client. Defaults to the client ID.
        */
-      allowedRedirectUriPatterns?: string[];
-    };
+      clientName?: string;
+      /**
+       * The client secret. When set, the client must authenticate at the token endpoint.
+       * @visibility secret
+       */
+      clientSecret?: string;
+      /**
+       * The allowed redirect URIs, which must match exactly.
+       */
+      redirectUris: string[];
+    }>;
 
     /**
      * Configuration for Client ID Metadata Documents (CIMD)

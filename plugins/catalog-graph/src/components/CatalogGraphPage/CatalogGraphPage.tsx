@@ -14,28 +14,21 @@
  * limitations under the License.
  */
 
-import { parseEntityRef } from '@backstage/catalog-model';
+import { parseEntityRef, stringifyEntityRef } from '@backstage/catalog-model';
+import { Header, Page, SupportButton } from '@backstage/core-components';
+import { useAnalytics, useApi, useRouteRef } from '@backstage/core-plugin-api';
 import {
-  Content,
-  ContentHeader,
-  Header,
-  Page,
-  SupportButton,
-} from '@backstage/core-components';
-import { useAnalytics, useRouteRef } from '@backstage/core-plugin-api';
-import {
+  catalogApiRef,
   entityPresentationSnapshot,
+  useEntityPresentation,
   entityRouteRef,
 } from '@backstage/plugin-catalog-react';
-import Grid from '@material-ui/core/Grid';
-import Paper from '@material-ui/core/Paper';
-import Typography from '@material-ui/core/Typography';
-import { makeStyles } from '@material-ui/core/styles';
-import FilterListIcon from '@material-ui/icons/FilterList';
-import ZoomOutMap from '@material-ui/icons/ZoomOutMap';
-import ToggleButton from '@material-ui/lab/ToggleButton';
-import { MouseEvent, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Alert, Flex, FullPage, Text, ToggleButton } from '@backstage/ui';
+import { RiFilterLine, RiFullscreenLine } from '@remixicon/react';
+import classNames from 'classnames';
+import { MouseEvent, useCallback, useMemo } from 'react';
+import useAsync from 'react-use/esm/useAsync';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   EntityRelationsGraph,
   EntityRelationsGraphProps,
@@ -47,11 +40,19 @@ import { SelectedKindsFilter } from './SelectedKindsFilter';
 import { SelectedRelationsFilter } from './SelectedRelationsFilter';
 import { SwitchFilter } from './SwitchFilter';
 import { useCatalogGraphPage } from './useCatalogGraphPage';
-import { useTranslationRef } from '@backstage/frontend-plugin-api';
+import {
+  BreadcrumbEntry,
+  useTranslationRef,
+} from '@backstage/frontend-plugin-api';
 import { catalogGraphTranslationRef } from '../../translation';
 import { Direction, EntityNode } from '../../lib/types';
+import styles from './CatalogGraphPage.module.css';
 
-/** @public */
+/**
+ * @public
+ * @deprecated The catalog graph page is styled with CSS modules and no longer
+ * reads theme overrides, so this type has no effect and will be removed.
+ */
 export type CatalogGraphPageClassKey =
   | 'content'
   | 'container'
@@ -60,61 +61,6 @@ export type CatalogGraphPageClassKey =
   | 'graph'
   | 'legend'
   | 'filters';
-
-const useStyles = makeStyles(
-  theme => ({
-    content: {
-      minHeight: 0,
-    },
-    container: {
-      height: '100%',
-      maxHeight: '100%',
-      minHeight: 0,
-    },
-    fullHeight: {
-      maxHeight: '100%',
-      display: 'flex',
-      minHeight: 0,
-    },
-    graphWrapper: {
-      position: 'relative',
-      flex: 1,
-      minHeight: 0,
-      display: 'flex',
-    },
-    graph: {
-      flex: 1,
-      minHeight: 0,
-    },
-    legend: {
-      position: 'absolute',
-      bottom: 0,
-      right: 0,
-      padding: theme.spacing(1),
-      '& .icon': {
-        verticalAlign: 'bottom',
-      },
-    },
-    filters: {
-      display: 'grid',
-      gridGap: theme.spacing(1),
-      gridAutoRows: 'auto',
-      [theme.breakpoints.up('lg')]: {
-        display: 'block',
-      },
-      [theme.breakpoints.only('md')]: {
-        gridTemplateColumns: 'repeat(3, 1fr)',
-      },
-      [theme.breakpoints.only('sm')]: {
-        gridTemplateColumns: 'repeat(2, 1fr)',
-      },
-      [theme.breakpoints.down('xs')]: {
-        gridTemplateColumns: 'repeat(1, 1fr)',
-      },
-    },
-  }),
-  { name: 'PluginCatalogGraphCatalogGraphPage' },
-);
 
 type CatalogGraphPageProps = {
   initialState?: {
@@ -130,17 +76,16 @@ type CatalogGraphPageProps = {
   };
 } & Partial<EntityRelationsGraphProps>;
 
-function CatalogGraphPageContent(
-  props: CatalogGraphPageProps & { headerVariant: 'legacy' | 'bui' },
+type HeaderVariant = 'legacy' | 'bui';
+
+type CatalogGraphPageState = ReturnType<typeof useCatalogGraphPage>;
+
+function CatalogGraphRoots(
+  props: Omit<CatalogGraphPageProps, 'initialState'> &
+    CatalogGraphPageState & { headerVariant: HeaderVariant },
 ) {
-  const { headerVariant, ...pageProps } = props;
-  const { relationPairs, initialState, entityFilter, showArrowHeads } =
-    pageProps;
-  const { t } = useTranslationRef(catalogGraphTranslationRef);
-  const navigate = useNavigate();
-  const classes = useStyles();
-  const catalogEntityRoute = useRouteRef(entityRouteRef);
   const {
+    headerVariant,
     maxDepth,
     setMaxDepth,
     selectedKinds,
@@ -159,7 +104,13 @@ function CatalogGraphPageContent(
     setRootEntityNames,
     showFilters,
     toggleShowFilters,
-  } = useCatalogGraphPage({ initialState });
+    ...pageProps
+  } = props;
+  const { relationPairs, entityFilter, showArrowHeads } = pageProps;
+  const { t } = useTranslationRef(catalogGraphTranslationRef);
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const catalogEntityRoute = useRouteRef(entityRouteRef);
   const analytics = useAnalytics();
   const onNodeClick = useCallback(
     (node: EntityNode, event: MouseEvent<unknown>) => {
@@ -185,26 +136,68 @@ function CatalogGraphPageContent(
     [catalogEntityRoute, navigate, setRootEntityNames, analytics],
   );
 
+  const catalogApi = useApi(catalogApiRef);
+  const firstRoot = rootEntityNames[0];
+  const firstRootTitle = useEntityPresentation(firstRoot).primaryTitle;
+  // The root names are reparsed whenever the URL changes, so key the refs by
+  // value to only check for missing entities when the roots actually change.
+  const rootEntityRefsKey = JSON.stringify(
+    rootEntityNames.map(e => stringifyEntityRef(e)),
+  );
+  const rootEntityRefs = useMemo<string[]>(
+    () => JSON.parse(rootEntityRefsKey),
+    [rootEntityRefsKey],
+  );
+  const { value: rootEntities } = useAsync(async () => {
+    const { items } = await catalogApi.getEntitiesByRefs({
+      entityRefs: rootEntityRefs,
+      fields: ['kind', 'metadata.name', 'metadata.namespace'],
+    });
+    return {
+      key: rootEntityRefsKey,
+      roots: rootEntityRefs.map((ref, index) => ({
+        ref,
+        found: !!items[index],
+      })),
+    };
+  }, [catalogApi, rootEntityRefs, rootEntityRefsKey]);
+  // useAsync keeps the previous value while a new request is loading, so
+  // ignore results that were computed for an earlier root selection.
+  const missingRefs =
+    rootEntities?.key === rootEntityRefsKey
+      ? rootEntities.roots.filter(e => !e.found).map(e => e.ref)
+      : [];
+
   const pageContent = (
-    <Content stretch className={classes.content}>
-      <ContentHeader
-        titleComponent={
-          <ToggleButton
-            value="show filters"
-            selected={showFilters}
-            onChange={() => toggleShowFilters()}
-          >
-            <FilterListIcon /> {t('catalogGraphPage.filterToggleButtonTitle')}
-          </ToggleButton>
-        }
-      >
+    <div className={styles.root}>
+      <Flex justify="between" align="center">
+        <ToggleButton
+          isSelected={showFilters}
+          onChange={toggleShowFilters}
+          iconStart={<RiFilterLine aria-hidden />}
+        >
+          {t('catalogGraphPage.filterToggleButtonTitle')}
+        </ToggleButton>
         <SupportButton>
           {t('catalogGraphPage.supportButtonDescription')}
         </SupportButton>
-      </ContentHeader>
-      <Grid container alignItems="stretch" className={classes.container}>
+      </Flex>
+      {missingRefs.length > 0 && (
+        <Alert
+          status="warning"
+          title={t('catalogGraphPage.entityNotFoundTitle')}
+          description={t('catalogGraphPage.entityNotFoundDescription', {
+            refs: missingRefs.join(', '),
+          })}
+        />
+      )}
+      <div
+        className={classNames(styles.layout, {
+          [styles.layoutWithFilters]: showFilters,
+        })}
+      >
         {showFilters && (
-          <Grid item xs={12} lg={2} className={classes.filters}>
+          <div className={styles.filters}>
             <MaxDepthFilter value={maxDepth} onChange={setMaxDepth} />
             <SelectedKindsFilter
               value={selectedKinds}
@@ -216,73 +209,135 @@ function CatalogGraphPageContent(
             />
             <DirectionFilter value={direction} onChange={setDirection} />
             <CurveFilter value={curve} onChange={setCurve} />
-            <SwitchFilter
-              value={unidirectional}
-              onChange={setUnidirectional}
-              label={t('catalogGraphPage.simplifiedSwitchLabel')}
-            />
-            <SwitchFilter
-              value={mergeRelations}
-              onChange={setMergeRelations}
-              label={t('catalogGraphPage.mergeRelationsSwitchLabel')}
-            />
-          </Grid>
+            <div className={styles.switches}>
+              <SwitchFilter
+                value={unidirectional}
+                onChange={setUnidirectional}
+                label={t('catalogGraphPage.simplifiedSwitchLabel')}
+              />
+              <SwitchFilter
+                value={mergeRelations}
+                onChange={setMergeRelations}
+                label={t('catalogGraphPage.mergeRelationsSwitchLabel')}
+              />
+            </div>
+          </div>
         )}
-        <Grid item xs className={classes.fullHeight}>
-          <Paper className={classes.graphWrapper}>
-            <Typography
-              variant="caption"
-              color="textSecondary"
-              display="block"
-              className={classes.legend}
-            >
-              <ZoomOutMap className="icon" />{' '}
-              {t('catalogGraphPage.zoomOutDescription')}
-            </Typography>
-            <EntityRelationsGraph
-              {...pageProps}
-              rootEntityNames={rootEntityNames}
-              maxDepth={maxDepth}
-              kinds={
-                selectedKinds && selectedKinds.length > 0
-                  ? selectedKinds
-                  : undefined
-              }
-              relations={
-                selectedRelations && selectedRelations.length > 0
-                  ? selectedRelations
-                  : undefined
-              }
-              mergeRelations={mergeRelations}
-              unidirectional={unidirectional}
-              showArrowHeads={showArrowHeads}
-              onNodeClick={onNodeClick}
-              direction={direction}
-              relationPairs={relationPairs}
-              entityFilter={entityFilter}
-              className={classes.graph}
-              zoom="enabled"
-              curve={curve}
-            />
-          </Paper>
-        </Grid>
-      </Grid>
-    </Content>
+        <div className={styles.graphWrapper}>
+          <Text
+            as="p"
+            variant="body-x-small"
+            color="secondary"
+            className={styles.legend}
+          >
+            <RiFullscreenLine size={16} aria-hidden />{' '}
+            {t('catalogGraphPage.zoomOutDescription')}
+          </Text>
+          <EntityRelationsGraph
+            {...pageProps}
+            rootEntityNames={rootEntityNames}
+            maxDepth={maxDepth}
+            kinds={
+              selectedKinds && selectedKinds.length > 0
+                ? selectedKinds
+                : undefined
+            }
+            relations={
+              selectedRelations && selectedRelations.length > 0
+                ? selectedRelations
+                : undefined
+            }
+            mergeRelations={mergeRelations}
+            unidirectional={unidirectional}
+            showArrowHeads={showArrowHeads}
+            onNodeClick={onNodeClick}
+            direction={direction}
+            relationPairs={relationPairs}
+            entityFilter={entityFilter}
+            className={styles.graph}
+            zoom="enabled"
+            curve={curve}
+          />
+        </div>
+      </div>
+    </div>
   );
 
+  const rootEntityTitle =
+    rootEntityNames.length > 1
+      ? `${firstRootTitle} ${t('catalogGraphPage.additionalRootEntities', {
+          count: rootEntityNames.length - 1,
+        })}`
+      : firstRootTitle;
+
   if (headerVariant === 'bui') {
-    return pageContent;
+    // The plugin header has no subtitle, so the root entities are shown as an
+    // extra breadcrumb that links to the first root entity. A trailing crumb
+    // for this page keeps the entity crumb from being the current one.
+    // FullPage sizes itself to the viewport below the plugin header, which
+    // gives the graph a definite height.
+    return (
+      <BreadcrumbEntry
+        entry={{
+          label: rootEntityTitle,
+          href: catalogEntityRoute({
+            kind: firstRoot.kind.toLowerCase(),
+            namespace: firstRoot.namespace.toLowerCase(),
+            name: firstRoot.name,
+          }),
+        }}
+      >
+        <BreadcrumbEntry
+          entry={{
+            label: t('catalogGraphPage.breadcrumbTitle'),
+            href: `${pathname}${search}`,
+          }}
+        >
+          <FullPage>{pageContent}</FullPage>
+        </BreadcrumbEntry>
+      </BreadcrumbEntry>
+    );
   }
 
   return (
     <Page themeId="home">
-      <Header
-        title={t('catalogGraphPage.title')}
-        subtitle={rootEntityNames
-          .map(e => entityPresentationSnapshot(e).primaryTitle)
-          .join(', ')}
+      <Header title={t('catalogGraphPage.title')} subtitle={rootEntityTitle} />
+      <div className={styles.legacyContent}>{pageContent}</div>
+    </Page>
+  );
+}
+
+function CatalogGraphPageContent(
+  props: CatalogGraphPageProps & { headerVariant: HeaderVariant },
+) {
+  const { initialState, ...rest } = props;
+  const { t } = useTranslationRef(catalogGraphTranslationRef);
+  const state = useCatalogGraphPage({ initialState });
+
+  if (state.rootEntityNames.length > 0) {
+    return <CatalogGraphRoots {...rest} {...state} />;
+  }
+
+  // Without a root entity there is nothing to show, and nothing on the page
+  // can select one.
+  const emptyState = (
+    <div className={styles.root}>
+      <Alert
+        status="info"
+        title={t('catalogGraphPage.noRootEntityTitle')}
+        description={t('catalogGraphPage.noRootEntityDescription')}
       />
-      {pageContent}
+    </div>
+  );
+
+  if (props.headerVariant === 'bui') {
+    return <FullPage>{emptyState}</FullPage>;
+  }
+
+  return (
+    <Page themeId="home">
+      <Header title={t('catalogGraphPage.title')} />
+      <div className={styles.legacyContent}>{emptyState}</div>
     </Page>
   );
 }

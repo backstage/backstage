@@ -171,7 +171,11 @@ describe('authServiceFactory', () => {
     );
     expect(logger.warn).toHaveBeenCalledWith(
       'Failed to verify incoming plugin token',
-      expect.any(Error),
+      {
+        code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+        claim: 'aud',
+        reason: 'check_failed',
+      },
     );
     await expect(catalogAuth.authenticate(searchToken)).resolves.toEqual(
       expect.objectContaining({
@@ -243,6 +247,7 @@ describe('authServiceFactory', () => {
     const expectedExpiresAt = 1712075314;
 
     jest.useFakeTimers({
+      doNotFake: ['nextTick'],
       now: expectedIssuedAt * 1000 + 600_000,
     });
 
@@ -361,6 +366,7 @@ describe('authServiceFactory', () => {
     const expectedExpiresAt = 1712075314;
 
     jest.useFakeTimers({
+      doNotFake: ['nextTick'],
       now: expectedIssuedAt * 1000 + 600_000,
     });
 

@@ -50,9 +50,13 @@ import {
 } from '@backstage/core-plugin-api';
 import { MemoryRouter } from 'react-router-dom';
 import { ApiProvider, ConfigReader } from '@backstage/core-app-api';
-import { ComponentType, Fragment, useEffect, useState } from 'react';
+import { ComponentType, Fragment, ReactNode, useEffect, useState } from 'react';
 import appPluginOriginal from '@backstage/plugin-app';
 import { z } from 'zod/v4';
+
+const appRootWrapperComponentDataRef = createExtensionDataRef<
+  ComponentType<{ children?: ReactNode }>
+>().with({ id: 'app.root.wrapper' });
 
 const signInPageComponentDataRef = createExtensionDataRef<
   ComponentType<{ onSignInSuccess(identity: IdentityApi): void }>
@@ -1166,6 +1170,182 @@ describe('specialized app', () => {
       await expect(
         screen.findByText('Deferred Element'),
       ).resolves.toBeInTheDocument();
+    });
+
+    it('should not remount the app when deferred root elements are added during finalization', async () => {
+      const featureFlagsApi = {
+        isActive: jest.fn((name: string) => name === 'test-flag'),
+        registerFlag: jest.fn(),
+        getRegisteredFlags: () => [],
+        save: jest.fn(),
+      } as unknown as typeof featureFlagsApiRef.T;
+      const noSignInAppPlugin = appPluginOriginal.withOverrides({
+        extensions: [
+          appPluginOriginal
+            .getExtension('sign-in-page:app')
+            .override({ disabled: true }),
+        ],
+      });
+      const mounts: string[] = [];
+      function MountTracker(props: { name: string; children?: ReactNode }) {
+        useEffect(() => {
+          mounts.push(`mount ${props.name}`);
+          return () => {
+            mounts.push(`unmount ${props.name}`);
+          };
+        }, [props.name]);
+        return <>{props.children}</>;
+      }
+      function TrackedWrapper(props: { children?: ReactNode }) {
+        return <MountTracker name="wrapper">{props.children}</MountTracker>;
+      }
+
+      const preparedApp = prepareSpecializedApp({
+        features: [
+          noSignInAppPlugin,
+          createFrontendPlugin({
+            pluginId: 'test',
+            featureFlags: [{ name: 'test-flag' }],
+            extensions: [
+              createExtension({
+                name: 'deferred-element',
+                attachTo: { id: 'app/root', input: 'elements' },
+                if: { featureFlags: { $contains: 'test-flag' } },
+                output: [coreExtensionData.reactElement],
+                factory: () => [
+                  coreExtensionData.reactElement(<div>Deferred Element</div>),
+                ],
+              }),
+              createExtension({
+                name: 'bootstrap-element',
+                attachTo: { id: 'app/root', input: 'elements' },
+                output: [coreExtensionData.reactElement],
+                factory: () => [
+                  coreExtensionData.reactElement(
+                    <MountTracker name="element">
+                      Bootstrap Element
+                    </MountTracker>,
+                  ),
+                ],
+              }),
+            ],
+          }),
+          createFrontendModule({
+            pluginId: 'app',
+            extensions: [
+              ApiBlueprint.make({
+                params: defineParams =>
+                  defineParams({
+                    api: featureFlagsApiRef,
+                    deps: {},
+                    factory: () => featureFlagsApi,
+                  }),
+              }),
+              // Root wrappers attach to an internal input, so they have to
+              // come from an app module.
+              createExtension({
+                name: 'tracked-wrapper',
+                attachTo: { id: 'app/root', input: 'wrappers' },
+                output: [appRootWrapperComponentDataRef],
+                factory: () => [appRootWrapperComponentDataRef(TrackedWrapper)],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      const { rerender } = render(preparedApp.getBootstrapApp().element);
+      expect(screen.getByText('Bootstrap Element')).toBeInTheDocument();
+      expect([...mounts].sort()).toEqual(['mount element', 'mount wrapper']);
+
+      const finalizedApp = preparedApp.finalize();
+      rerender(finalizedApp.element);
+
+      await expect(
+        screen.findByText('Deferred Element'),
+      ).resolves.toBeInTheDocument();
+      expect([...mounts].sort()).toEqual(['mount element', 'mount wrapper']);
+    });
+
+    it('should not remount the app when the sign-in page is removed during finalization', async () => {
+      const identityApi = {
+        getProfileInfo: async () => ({ displayName: 'Test User' }),
+        getBackstageIdentity: async () => ({
+          type: 'user' as const,
+          userEntityRef: 'user:default/test-user',
+          ownershipEntityRefs: ['user:default/test-user'],
+        }),
+        getCredentials: async () => ({ token: 'token' }),
+        signOut: async () => {},
+      };
+      const mounts: string[] = [];
+      function TrackedWrapper(props: { children?: ReactNode }) {
+        useEffect(() => {
+          mounts.push('mount wrapper');
+          return () => {
+            mounts.push('unmount wrapper');
+          };
+        }, []);
+        return <>{props.children}</>;
+      }
+      let onSignInSuccess: ((identity: IdentityApi) => void) | undefined;
+
+      const preparedApp = prepareSpecializedApp({
+        features: [
+          appPlugin,
+          createFrontendModule({
+            pluginId: 'app',
+            extensions: [
+              appPlugin.getExtension('sign-in-page:app').override({
+                factory: () => {
+                  function SignInPage(props: {
+                    onSignInSuccess(identity: IdentityApi): void;
+                  }) {
+                    onSignInSuccess = props.onSignInSuccess;
+                    return <div>Custom Sign In</div>;
+                  }
+
+                  return [signInPageComponentDataRef(SignInPage)];
+                },
+              }),
+              createExtension({
+                name: 'tracked-wrapper',
+                attachTo: { id: 'app/root', input: 'wrappers' },
+                output: [appRootWrapperComponentDataRef],
+                factory: () => [appRootWrapperComponentDataRef(TrackedWrapper)],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      const { rerender } = render(preparedApp.getBootstrapApp().element);
+      await expect(
+        screen.findByText('Custom Sign In'),
+      ).resolves.toBeInTheDocument();
+
+      const finalizedAppPromise = waitForFinalizedApp(preparedApp);
+      if (!onSignInSuccess) {
+        throw new Error('Expected sign-in success callback to be captured');
+      }
+      const triggerSignInSuccess = onSignInSuccess;
+      act(() => {
+        triggerSignInSuccess(identityApi);
+      });
+      expect(mounts).toEqual(['mount wrapper']);
+
+      const finalizedApp = await finalizedAppPromise;
+      rerender(finalizedApp.element);
+
+      await expect(
+        screen.findByText('App Layout'),
+      ).resolves.toBeInTheDocument();
+      expect(mounts).toEqual(['mount wrapper']);
+      // The guest fallback in AppRouter runs again after finalization and must
+      // not replace the signed-in identity.
+      await expect(
+        finalizedApp.apis.get(identityApiRef)!.getBackstageIdentity(),
+      ).resolves.toMatchObject({ userEntityRef: 'user:default/test-user' });
     });
 
     it('should defer conditional api roots without resetting visible api instances', () => {

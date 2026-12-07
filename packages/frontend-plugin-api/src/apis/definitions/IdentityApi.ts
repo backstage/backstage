@@ -13,8 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import type { CoreApis } from './coreApis';
 import { createApiRef } from '../system';
 import { BackstageUserIdentity, ProfileInfo } from './auth';
+
+// Retain documentation link targets in declarations.
+export type { CoreApis };
 
 /**
  * The Identity API used to identify and get information about the signed in user.
@@ -41,16 +45,20 @@ export type IdentityApi = {
   getCredentials(): Promise<{ token?: string }>;
 
   /**
-   * Sign out the current user
+   * Sign out the current user.
+   *
+   * @param options - Optional sign-out options. If `preserveLocation` is true,
+   *   requests that the app navigates back to the current window location after
+   *   sign out, preserving path, search query, and hash. Defaults to false.
    */
-  signOut(): Promise<void>;
+  signOut(options?: { preserveLocation?: boolean }): Promise<void>;
 };
 
 /**
  * The {@link ApiRef} of {@link IdentityApi}.
  *
  * @public
- * @deprecated Use {@link coreApis.identity} instead.
+ * @deprecated Use {@link CoreApis.identity | coreApis.identity} instead.
  */
 export const identityApiRef = createApiRef<IdentityApi>().with({
   id: 'core.identity',

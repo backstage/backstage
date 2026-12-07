@@ -22,6 +22,38 @@ Record execution time, plan shape, and buffer usage in `baseline.md`. Keep one
 readable representative full plan per scenario in `plans.md` and the exact
 machine-diffable final-run output in `plans.json`.
 
+**Run request scenarios with and without permissions.** The plans of a
+request with and without a conditional permission filter are very different.
+Scenarios 1-14 and 20 have `_nop` (as written) and `_perm` variants (the same
+request with the `<permission>` predicate from scenarios 15-19 combined with
+its filter using `$all`), except scenarios 8, 9 and 11, which only have a
+`_nop` variant. Scenarios 22-24 are background operations; use only the
+read-only SQL below, without permissions or claim lists.
+
+**Use several claim lists.** Long `$in` lists are matched differently from
+short ones, so measure the `_perm` variants with at least 3, 10 and 40 claims,
+and a list of 100 or more that includes a single claim owning a large share
+of the catalog.
+
+**Capture the generated SQL for long lists.** On PostgreSQL, a long `$in` list
+on a field other than `kind`, `metadata.namespace`, `spec.type` and
+`spec.lifecycle` can be compiled as a set of entity IDs, either joined or
+hashed, instead of the per-row `EXISTS (... = ANY(:claims))` shown in the
+reference SQL. A list that is a direct condition of the filter is a set from
+10 values. A list inside an `$any` or a `$not`, like the claims in the
+permission predicate, is a set only from 100 values and not on a page of up
+to 100 entities. A list that stays per row is matched against a hash of the
+list, as `(value || '') = ANY(:claims)` in a probe with `OFFSET 0`, from 100
+values, and on pages of up to 100 entities from 10 values. See
+`src/service/request/longInLists.ts` for the details.
+For any variant with 10 or more claims, capture the SQL that the method call
+actually generates (for example with knex query logging) and measure that
+instead.
+
+For a faster run that relies on documented assumptions, see the
+[slim profile](./slim-profile.md). It must not be used without checking those
+assumptions first.
+
 ---
 
 ## 1. Paginated entity list (kind=component, ordered by name)
@@ -325,6 +357,7 @@ FROM refresh_state_references
 INNER JOIN final_entities
   ON refresh_state_references.source_entity_ref = final_entities.entity_ref
 WHERE refresh_state_references.target_entity_ref = 'component:default/my-service'
+  AND final_entities.final_entity IS NOT NULL
 LIMIT 10;
 ```
 
@@ -610,7 +643,8 @@ WITH filtered(entity_id, final_entity, value) AS (
     )
 )
 SELECT * FROM filtered
-WHERE value > 's' OR (value = 's' AND entity_id > 'e')
+WHERE value >= 's'
+  AND (value > 's' OR (value = 's' AND entity_id > 'e'))
 ORDER BY value ASC, entity_id ASC
 LIMIT 10001;
 ```
@@ -670,7 +704,10 @@ const permission = {
 ```
 
 In page queries, and in all queries on other databases, `<permission>` in the
-reference SQL below stands for:
+reference SQL below stands for the following. This is the per-row form,
+which is used for fewer than 10 claims, and for fewer than 100 claims on pages
+of more than 100 entities; otherwise, capture the generated SQL as described
+in [How to run](#how-to-run).
 
 ```sql
 (
@@ -838,10 +875,10 @@ ORDER BY search.key, search.original_value;
 SELECT count(*) AS count
 FROM final_entities
 WHERE final_entities.final_entity IS NOT NULL
-  AND EXISTS (
+  AND NOT EXISTS (
     SELECT 1 FROM search
     WHERE search.entity_id = final_entities.entity_id
-      AND search.key = 'metadata.name' AND search.value IS NOT NULL
+      AND search.key = 'metadata.name' AND search.value IS NULL
   )
   AND NOT EXISTS (
     SELECT 1 FROM <denied set> AS fset
@@ -994,10 +1031,10 @@ condition):
 SELECT count(*) AS count
 FROM final_entities
 WHERE final_entities.final_entity IS NOT NULL
-  AND EXISTS (
+  AND NOT EXISTS (
     SELECT 1 FROM search
     WHERE search.entity_id = final_entities.entity_id
-      AND search.key = 'metadata.name' AND search.value IS NOT NULL
+      AND search.key = 'metadata.name' AND search.value IS NULL
   )
   AND NOT EXISTS (
     SELECT 1 FROM (
@@ -1083,6 +1120,177 @@ needed. Execution time is in the low tens of milliseconds.
 
 ---
 
+## 20. Late page of a selective list ordered by name
+
+**User action**: Paging forward in the catalog table to names starting late in
+the alphabet, for a kind with few entities (`group`) and one with many
+(`component`).
+
+**Method call**:
+
+```ts
+catalog.queryEntities({
+  filter: { kind: 'group' }, // and { kind: 'component' }
+  orderFields: [{ field: 'metadata.name', order: 'asc' }],
+  cursor, // positioned after names starting with 't'
+  limit: 20,
+  credentials,
+});
+```
+
+A cursor carries its own filter and ordering, and `queryEntities` ignores the
+top-level `filter` and `orderFields` when a cursor is given. Fetch a separate
+cursor for each kind and for each permission and claim-list variant, rather
+than reusing one and changing the filter.
+
+**Reference SQL**: Scenario 1 with the cursor condition added:
+
+```sql
+AND search.value >= 't'
+AND (search.value > 't' OR (search.value = 't' AND final_entities.entity_id > ''))
+```
+
+**Healthy plan**: Without permissions, walks `metadata.name` from the cursor
+and stops after 21 rows. With permissions, a small kind such as `group` is
+driven from the kind or the permission set, not from the name order.
+
+**Anti-patterns**:
+
+- Walking the name index from the cursor while checking every entity of
+  another kind against the permission filter per row. For `group` this reads
+  the rest of the catalog to find 21 rows, with a per-row `= ANY(:claims)`
+  probe for each.
+
+---
+
+## 21. Request filters with a long `$in` list
+
+**User action**: A client filtering on many values of one field, for example a
+script or plugin streaming entities of 30 different `spec.type` values. These
+cases have no permission filter, and the list length does not depend on the
+user.
+
+**Method calls**: `catalog.queryEntitiesStream` or paged `queryEntities`
+ordered by entity ID, with each of these filters:
+
+```ts
+const types = [
+  /* 30 spec.type values */
+];
+
+// adv_types_or_api
+{
+  $any: [{ 'spec.type': { $in: types } }, { kind: 'api' }];
+}
+
+// adv_types_or_broad
+{
+  $any: [
+    { 'spec.type': { $in: [...types, 'workflow', 'dataset'] } },
+    { 'spec.lifecycle': 'production' },
+  ];
+}
+
+// adv_comp_not_types
+{
+  $all: [{ kind: 'component' }, { $not: { 'spec.type': { $in: types } } }];
+}
+```
+
+**Healthy plan**: Lists on `kind`, `metadata.namespace`, `spec.type` and
+`spec.lifecycle` are probed per row, as with short lists: each of their values
+matches a large share of the catalog, so a set of them is close to the whole
+catalog. The total cost of a full stream grows with the number of matching
+entities.
+
+**Anti-patterns**:
+
+- A set of entity IDs built for a list on one of the broad fields.
+- A negated list planned as a filter that scans a materialized set again for every
+  row.
+
+---
+
+## 22-24. SCM event refresh target selection
+
+**User action**: A source control event schedules a catalog refresh through
+`GenericScmEventRefreshProvider`. Measure one event per case:
+
+| Scenario | Event                | Input                                           |
+| -------- | -------------------- | ----------------------------------------------- |
+| 22       | `location.updated`   | An exact URL matching one candidate             |
+| 23       | `location.updated`   | An exact URL matching no candidates             |
+| 24       | `repository.updated` | A repository prefix matching tens of candidates |
+
+**Read-only SQL (PostgreSQL)**: Run `EXPLAIN (ANALYZE, BUFFERS)` on the
+`SELECT` below in a read-only transaction. Do not call the event handler or
+run `EXPLAIN ANALYZE` on the `UPDATE`. Selecting `ctid` retains heap access
+for target rows. This measures target selection, not the cost of updating
+rows, maintaining indexes, or taking row locks. Use
+`SET LOCAL max_parallel_workers_per_gather = 0` so the `SELECT` does not
+introduce parallelism unavailable to the `UPDATE`.
+
+```sql
+SELECT refresh_state.entity_id, refresh_state.ctid
+FROM refresh_state
+WHERE refresh_state.entity_id IN (
+  SELECT entity_id
+  FROM (
+    SELECT rk.entity_id
+    FROM refresh_keys AS rk
+    WHERE rk.key IN (:'url', :'url_variant')
+    UNION
+    SELECT candidate.entity_id
+    FROM search AS s
+    JOIN final_entities AS f ON f.entity_id = s.entity_id
+    JOIN refresh_state AS candidate ON candidate.entity_ref = f.entity_ref
+    WHERE s.key IN (
+      'metadata.annotations.backstage.io/managed-by-location',
+      'metadata.annotations.backstage.io/managed-by-origin-location'
+    )
+      AND s.value IN (:'url', :'url_variant')
+  ) AS matches
+);
+```
+
+For exact cases bind the `url:`-prefixed event URL and its `/blob/` to
+`/tree/` variant if different; otherwise use one value. For the prefix case,
+replace both `IN` predicates on `rk.key` and `s.value` with `LIKE :'prefix_pattern'`.
+Bind the `url:`-prefixed repository URL ending in `/` followed by `%`.
+Use the same inputs for all three query shapes, and redact URLs, prefixes,
+and any other private values from saved plans.
+
+Compare the wrapped candidate-ID `UNION` with these two shapes, keeping the
+outer `SELECT` and both branches' match predicates unchanged:
+
+- **Base:** Use a single `entity_id IN` over the unwrapped `UNION` of
+  `rk.entity_id` and `s.entity_id`, with no joins in the search branch.
+- **OR:** Use `refresh_state.entity_id IN (<refresh key branch>) OR
+refresh_state.entity_ref IN (<search branch selecting f.entity_ref>)`.
+  Keep the `final_entities` join, but not the `candidate` join.
+
+The wrapped query translates the search row's stable slot ID to a ref and
+then to the current candidate ID. The derived `UNION` also prevents merging
+in MySQL, which avoids the restriction on reading the update target table
+in a subquery (error 1093). Compare returned candidate IDs across shapes,
+not just counts. If candidate IDs differ from slot IDs, use the OR shape
+rather than base as the correctness reference for search matches.
+
+**Healthy plan**: Exact matches use the refresh key index and the search
+key/value index. The search branch joins by slot primary key and candidate
+ref. The outer query probes `refresh_state_pkey` only for matching candidate
+IDs; on an exact miss, the outer probe is never executed. A prefix can still
+filter a large annotation-key index range by `LIKE`; compare that work with
+base separately from target lookup.
+
+**Anti-patterns**:
+
+- A sequential scan of outer `refresh_state`, especially for an exact miss.
+- Work on outer `refresh_state` that grows with the catalog size rather
+  than with the number of matched candidates.
+
+---
+
 ## Global anti-patterns
 
 These should NEVER appear in any of the above queries:
@@ -1102,7 +1310,23 @@ These should NEVER appear in any of the above queries:
    `EXISTS (... s.value = ANY(:values))` with a loop count in the tens of
    thousands. Each time the index scan restarts, it sorts the array again with
    collation-aware comparisons, so the cost per loop grows with the length of the array even
-   though only one index page is read.
+   though only one index page is read. Exceptions: lists on `kind`,
+   `metadata.namespace`, `spec.type` and `spec.lifecycle` are probed per row
+   on purpose, since each of their values matches a large share of the catalog
+   (see scenario 21). So are lists inside an `$any` or a `$not` with fewer
+   than 100 values or on a page of up to 100 entities, where the probe costs
+   less than building the set. Probes of 100 values or more, and of 10 or more
+   on such pages, should show the hashed `(value || '') = ANY(...)` filter
+   rather than an `= ANY` index condition.
+
+7. **Nested Loop with a Join Filter over a Materialize of a set** — The
+   candidate rows are walked in the order of the sort field and each one is
+   compared against every row of a materialized set of entity IDs, with
+   `Rows Removed by Join Filter` in the millions. PostgreSQL chooses this
+   under a LIMIT when it expects the matches to be spread evenly in sort
+   order. Sorted queries with a long list that is a direct condition should
+   instead build the set first, hash join it, and sort the matches, see
+   `sortsAfterMatching` in `src/service/request/longInLists.ts`.
 
 Facets and count queries (scenarios 15-18) have no LIMIT and must visit the
 whole filtered set. For those queries, a bounded spill of an intermediate set

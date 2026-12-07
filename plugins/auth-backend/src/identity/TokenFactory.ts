@@ -23,8 +23,9 @@ import {
   TokenParams,
   tokenTypes,
 } from '@backstage/plugin-auth-node';
-import { AnyJWK, KeyStore, TokenIssuer } from './types';
+import { AnyJWK, IdTokenParams, KeyStore, TokenIssuer } from './types';
 import { JsonValue } from '@backstage/types';
+import { issueIdToken } from './issueIdToken';
 import { issueUserToken } from './issueUserToken';
 
 /**
@@ -67,6 +68,12 @@ export interface BackstageTokenPayload {
   uip: string;
 
   /**
+   * The claims of the user token that the user identity proof was signed
+   * over, in order
+   */
+  uipc: string[];
+
+  /**
    * Any other custom claims that the adopter may have added
    */
   [claim: string]: JsonValue;
@@ -91,6 +98,10 @@ type Options = {
    * A list of claims to omit from issued tokens and only store in the user info database
    */
   omitClaimsFromToken?: string[];
+  /**
+   * Whether to include the issuer in the signed user identity proof, see `auth.experimentalUserIdentityProofIssuer`
+   */
+  includeIssuerInProof?: boolean;
 };
 
 /**
@@ -114,6 +125,7 @@ export class TokenFactory implements TokenIssuer {
   private readonly keyDurationSeconds: number;
   private readonly algorithm: string;
   private readonly omitClaimsFromToken?: string[];
+  private readonly includeIssuerInProof?: boolean;
 
   private keyExpiry?: Date;
   private privateKeyPromise?: Promise<JWK>;
@@ -125,6 +137,7 @@ export class TokenFactory implements TokenIssuer {
     this.keyDurationSeconds = options.keyDurationSeconds;
     this.algorithm = options.algorithm ?? 'ES256';
     this.omitClaimsFromToken = options.omitClaimsFromToken;
+    this.includeIssuerInProof = options.includeIssuerInProof;
   }
 
   async issueToken(
@@ -139,7 +152,17 @@ export class TokenFactory implements TokenIssuer {
       logger: this.logger,
       omitClaimsFromToken: this.omitClaimsFromToken,
       params,
+      includeIssuerInProof: this.includeIssuerInProof,
     });
+  }
+
+  async issueIdToken(params: IdTokenParams): Promise<string> {
+    return issueIdToken(
+      params,
+      await this.getKey(),
+      this.issuer,
+      this.keyDurationSeconds,
+    );
   }
 
   // This will be called by other services that want to verify ID tokens.
