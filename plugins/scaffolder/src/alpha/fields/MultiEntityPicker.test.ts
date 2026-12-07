@@ -15,6 +15,7 @@
  */
 
 import { OpaqueFormField } from '@internal/scaffolder';
+import { FieldValidation } from '@rjsf/utils';
 import { validateMultiEntityPickerValidation } from '../../components/fields/MultiEntityPicker';
 import { MultiEntityPicker } from './MultiEntityPicker';
 
@@ -22,6 +23,24 @@ describe('MultiEntityPicker form field', () => {
   it('should use the entity ref validator', () => {
     expect(OpaqueFormField.toInternal(MultiEntityPicker).validation).toBe(
       validateMultiEntityPickerValidation,
+    );
+  });
+
+  it('should fail on a invalid ref', async () => {
+    const { validation } = OpaqueFormField.toInternal(MultiEntityPicker);
+    const fieldValidation = {
+      addError: jest.fn(),
+    } as unknown as FieldValidation;
+
+    await validation?.(
+      ['component:default/valid-component', 'bad'],
+      fieldValidation,
+      { apiHolder: { get: jest.fn() }, formData: {}, schema: {} },
+    );
+
+    expect(fieldValidation.addError).toHaveBeenCalledTimes(1);
+    expect(fieldValidation.addError).toHaveBeenCalledWith(
+      'bad is not a valid entity ref',
     );
   });
 });
