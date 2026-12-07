@@ -92,7 +92,7 @@ export default async ({ args, info }: CliCommandContext) => {
     if (flags.check) {
       // Compares the installed copies with the skill at its source, which
       // needs network access.
-      const states = await compareInstalledCopies(invocation, cwd);
+      const { states } = await compareInstalledCopies(invocation, cwd);
       const stale = invocation.agents.filter(agent => states[agent] !== 'ok');
       installed = stale.length === 0;
       if (stale.some(agent => states[agent] === 'differs')) {

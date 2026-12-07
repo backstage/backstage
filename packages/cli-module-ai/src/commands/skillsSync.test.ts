@@ -94,8 +94,11 @@ describe('ai skills sync', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     // By default no agent has a copy of any skill.
-    mockCompare.mockImplementation(async (invocation: { agents: string[] }) =>
-      Object.fromEntries(invocation.agents.map(a => [a, 'missing'])),
+    mockCompare.mockImplementation(
+      async (invocation: { ref: string; agents: string[] }) => ({
+        folder: invocation.ref.split('/').pop(),
+        states: Object.fromEntries(invocation.agents.map(a => [a, 'missing'])),
+      }),
     );
     stdoutSpy = jest
       .spyOn(process.stdout, 'write')
@@ -248,8 +251,8 @@ describe('ai skills sync', () => {
     mockRunner.mockResolvedValue(0);
     mockCompare.mockImplementation(async (invocation: { source: string }) =>
       invocation.source === url('one', 'a')
-        ? { 'claude-code': 'ok', codex: 'differs' }
-        : { 'claude-code': 'ok', codex: 'ok' },
+        ? { folder: 'a', states: { 'claude-code': 'ok', codex: 'differs' } }
+        : { folder: 'b', states: { 'claude-code': 'ok', codex: 'ok' } },
     );
 
     await skillsSync(ctx([]));
@@ -272,13 +275,52 @@ describe('ai skills sync', () => {
     expect(out()).toContain('Installed 1 skill(s)');
 
     mockRunner.mockClear();
-    mockCompare.mockImplementation(async () => ({
-      'claude-code': 'ok',
-      codex: 'ok',
+    mockCompare.mockImplementation(async (invocation: { ref: string }) => ({
+      folder: invocation.ref.split('/').pop(),
+      states: { 'claude-code': 'ok', codex: 'ok' },
     }));
     await skillsSync(ctx([]));
     expect(mockRunner).not.toHaveBeenCalled();
     expect(out()).toContain('All 2 skill(s) are up to date.');
+  });
+
+  it('installs nothing when two skills would replace each other in a skills directory', async () => {
+    // Both skills are named "shared" in their SKILL.md.
+    mockCompare.mockImplementation(
+      async (invocation: { agents: string[] }) => ({
+        folder: 'shared',
+        states: Object.fromEntries(invocation.agents.map(a => [a, 'missing'])),
+      }),
+    );
+
+    // Codex and Cursor share .agents/skills.
+    (mockCli as jest.Mock).mockReturnValue({
+      flags: { agent: ['codex', 'cursor'] },
+    });
+    mockResolveSelection.mockResolvedValue(
+      selection([
+        { ...decision('a', 'one', 'selected'), agents: ['codex'] },
+        { ...decision('b', 'two', 'selected'), agents: ['cursor'] },
+      ]),
+    );
+    await expect(skillsSync(ctx([]))).rejects.toThrow(
+      /airesource:default\/a and airesource:default\/b both install into \.agents\/skills\/shared.*distinct name/,
+    );
+    expect(mockRunner).not.toHaveBeenCalled();
+
+    // Agents with their own skills directories do not conflict.
+    (mockCli as jest.Mock).mockReturnValue({
+      flags: { agent: ['claude-code', 'codex'] },
+    });
+    mockResolveSelection.mockResolvedValue(
+      selection([
+        { ...decision('a', 'one', 'selected'), agents: ['claude-code'] },
+        { ...decision('b', 'two', 'selected'), agents: ['codex'] },
+      ]),
+    );
+    mockRunner.mockResolvedValue(0);
+    await skillsSync(ctx([]));
+    expect(mockRunner).toHaveBeenCalledTimes(2);
   });
 
   it('fails without installing when a skill cannot be fetched for the comparison', async () => {

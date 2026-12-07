@@ -123,12 +123,18 @@ describe('ai skills status', () => {
     });
     mockCompare.mockImplementation(async (invocation: { ref: string }) => {
       if (invocation.ref.endsWith('/a')) {
-        return { 'claude-code': 'ok', codex: 'ok' };
+        return { folder: 'a', states: { 'claude-code': 'ok', codex: 'ok' } };
       }
       if (invocation.ref.endsWith('/b')) {
-        return { 'claude-code': 'ok', codex: 'differs' };
+        return {
+          folder: 'b',
+          states: { 'claude-code': 'ok', codex: 'differs' },
+        };
       }
-      return { 'claude-code': 'missing', codex: 'missing' };
+      return {
+        folder: 'c',
+        states: { 'claude-code': 'missing', codex: 'missing' },
+      };
     });
 
     await expect(skillsStatus(ctx)).rejects.toThrow(
@@ -147,7 +153,10 @@ describe('ai skills status', () => {
       'Could not fetch the repository',
     );
 
-    mockCompare.mockResolvedValue({ 'claude-code': 'ok', codex: 'ok' });
+    mockCompare.mockResolvedValue({
+      folder: 'a',
+      states: { 'claude-code': 'ok', codex: 'ok' },
+    });
     await expect(skillsStatus(ctx)).resolves.toBeUndefined();
   });
 });

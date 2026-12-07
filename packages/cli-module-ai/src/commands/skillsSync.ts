@@ -20,6 +20,7 @@ import { getRepoRoot } from '../lib/gitRemote';
 import { resolveTargetAgents } from '../lib/detectAgent';
 import { resolveSelection } from '../lib/resolveContext';
 import {
+  assertDistinctInstallFolders,
   assertSkillsNodeVersion,
   createSkillsRunner,
   formatSkillsCommand,
@@ -218,12 +219,17 @@ export default async ({ args, info }: CliCommandContext) => {
   // global skills directories are not compared.
   let pending = invocations;
   if (!flags.global) {
-    pending = [];
+    const resolved = [];
     for (const invocation of invocations) {
-      const states = await compareInstalledCopies(
+      resolved.push({
         invocation,
-        cwd ?? process.cwd(),
-      );
+        ...(await compareInstalledCopies(invocation, cwd ?? process.cwd())),
+      });
+    }
+    // Two skills in the same folder would replace each other on every sync.
+    assertDistinctInstallFolders(resolved);
+    pending = [];
+    for (const { invocation, states } of resolved) {
       const stale = invocation.agents.filter(agent => states[agent] !== 'ok');
       if (stale.length > 0) {
         pending.push({ ...invocation, agents: stale });

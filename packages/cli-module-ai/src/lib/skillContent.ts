@@ -21,16 +21,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { AGENT_SKILLS_DIRS } from './agentSkillsDirs';
 import { errorMessage } from './errorMessage';
-import {
-  childEnv,
-  keepsTokensFromHost,
-  type SkillsInvocation,
-} from './runSkills';
+import { childEnv, type SkillsInvocation } from './runSkills';
 import { sanitizeSkillName } from './skillsLock';
 import { splitTreeUrlPath } from './skillSource';
 
 /** Whether an agent's installed copy of a skill matches its source. */
 export type CopyState = 'ok' | 'missing' | 'differs';
+
+export interface InstalledCopies {
+  /** The folder that the skill is installed into in each skills directory. */
+  folder: string;
+  /** The state of the copy of each target agent. */
+  states: Record<string, CopyState>;
+}
 
 /** Runs git with the given arguments in a directory, rejecting on failure. */
 export type GitRunner = (
@@ -70,38 +73,84 @@ export const runGit: GitRunner = (args, env, cwd) =>
     );
   });
 
-/** Names that `skills add` leaves out when it copies a skill. */
-const EXCLUDED_FILES = new Set(['metadata.json']);
-const EXCLUDED_DIRS = new Set(['.git', '__pycache__', '__pypackages__']);
+interface Exclusions {
+  files: ReadonlySet<string>;
+  dirs: ReadonlySet<string>;
+}
 
-/** Reads a skill directory into a map from relative path to a content digest. */
-function readSkillTree(root: string): Map<string, string> {
+/** What `skills add` leaves out when it copies a skill. */
+const COPY_EXCLUSIONS: Exclusions = {
+  files: new Set(['metadata.json']),
+  dirs: new Set(['.git', '__pycache__', '__pypackages__']),
+};
+/**
+ * What is ignored in an installed copy: directories that tools such as Python
+ * create in it when the skill runs.
+ */
+const INSTALLED_EXCLUSIONS: Exclusions = {
+  files: new Set(),
+  dirs: COPY_EXCLUSIONS.dirs,
+};
+/** `skills add` copies a linked directory whole. */
+const NO_EXCLUSIONS: Exclusions = { files: new Set(), dirs: new Set() };
+
+/**
+ * Reads a skill directory into a map from relative path to the executable
+ * bits and a digest of the content. For a source, this is what
+ * `skills add --copy` copies: it follows symlinks and leaves out broken ones,
+ * and it reads a linked directory whole.
+ */
+function readSkillTree(root: string, rootExclusions: Exclusions) {
   const files = new Map<string, string>();
-  const visit = (dir: string) => {
+  const visit = (
+    dir: string,
+    rel: string,
+    exclusions: Exclusions,
+    linkedDirs: string[],
+  ) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
-      const rel = path.relative(root, full).split(path.sep).join('/');
+      const name = rel ? `${rel}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
-        if (!EXCLUDED_DIRS.has(entry.name)) visit(full);
-      } else if (!EXCLUDED_FILES.has(entry.name)) {
-        files.set(
-          rel,
-          entry.isSymbolicLink()
-            ? `link:${fs.readlinkSync(full)}`
-            : `file:${createHash('sha256')
-                .update(fs.readFileSync(full))
-                .digest('hex')}`,
-        );
+        if (!exclusions.dirs.has(entry.name)) {
+          visit(full, name, exclusions, linkedDirs);
+        }
+        continue;
+      }
+      if (exclusions.files.has(entry.name)) continue;
+      let stat: fs.Stats;
+      try {
+        stat = fs.statSync(full);
+      } catch (error) {
+        if (
+          entry.isSymbolicLink() &&
+          (error as NodeJS.ErrnoException).code === 'ENOENT'
+        ) {
+          continue;
+        }
+        throw error;
+      }
+      if (stat.isDirectory()) {
+        const real = fs.realpathSync(full);
+        if (linkedDirs.includes(real)) {
+          throw new Error(`${full} links to a directory that contains it`);
+        }
+        visit(full, name, NO_EXCLUSIONS, [...linkedDirs, real]);
+      } else {
+        const digest = createHash('sha256')
+          .update(fs.readFileSync(full))
+          .digest('hex');
+        files.set(name, `${(stat.mode & 0o111).toString(8)}:${digest}`);
       }
     }
   };
-  visit(root);
+  visit(root, '', rootExclusions, [fs.realpathSync(root)]);
   return files;
 }
 
 function sameSkillTree(expected: string, installed: string): boolean {
-  const a = readSkillTree(expected);
-  const b = readSkillTree(installed);
+  const a = readSkillTree(expected, COPY_EXCLUSIONS);
+  const b = readSkillTree(installed, INSTALLED_EXCLUSIONS);
   return (
     a.size === b.size && [...a].every(([name, hash]) => b.get(name) === hash)
   );
@@ -136,11 +185,15 @@ function parseInstallUrl(installUrl: string) {
     .filter(Boolean);
   const split = splitTreeUrlPath(url.hostname, segments);
   const [ref, ...skillSegments] = split?.afterTree ?? [];
-  if (!split || !ref || skillSegments.length === 0) {
+  if (
+    !split ||
+    !ref ||
+    skillSegments.length === 0 ||
+    skillSegments.some(segment => segment === '.' || segment === '..')
+  ) {
     throw new Error(`${installUrl} is not a skill tree URL`);
   }
   return {
-    host: url.hostname,
     repoUrl: `${url.origin}/${split.repoSegments.join('/')}`,
     ref,
     skillDir: skillSegments.join('/'),
@@ -148,50 +201,34 @@ function parseInstallUrl(installUrl: string) {
 }
 
 /**
- * The environment for git. It has the same token policy as `skills`, so tokens
- * never go to a host that came from the catalog. A token is only sent to
- * github.com or to the host that the user set in `GH_HOST`.
+ * The environment for git. It has the same token policy as `skills`, so a
+ * credential helper never receives tokens for a host that came from the
+ * catalog. No token is passed to git, so private repositories are fetched
+ * with the user's own git credentials.
  */
-function gitEnv(invocation: SkillsInvocation, host: string): NodeJS.ProcessEnv {
-  const env = childEnv(invocation.env);
-  const result: NodeJS.ProcessEnv = { ...env, GIT_TERMINAL_PROMPT: '0' };
-  const tokenHost =
-    host === 'github.com' ||
-    (invocation.env.GH_HOST === host && !keepsTokensFromHost(invocation.env));
-  const token =
-    env.GH_TOKEN ??
-    env.GITHUB_TOKEN ??
-    env.GH_ENTERPRISE_TOKEN ??
-    env.GITHUB_ENTERPRISE_TOKEN;
-  if (tokenHost && token) {
-    // Through the environment, so that the token is never in a command line.
-    const basic = Buffer.from(`x-access-token:${token}`).toString('base64');
-    result.GIT_CONFIG_COUNT = '1';
-    result.GIT_CONFIG_KEY_0 = `http.https://${host}/.extraheader`;
-    result.GIT_CONFIG_VALUE_0 = `Authorization: Basic ${basic}`;
-  }
-  return result;
+function gitEnv(invocation: SkillsInvocation): NodeJS.ProcessEnv {
+  return { ...childEnv(invocation.env), GIT_TERMINAL_PROMPT: '0' };
 }
 
-/** Fetches one skill directory at a ref into a new temporary directory. */
+/**
+ * Fetches a repository at a ref into a new temporary directory, and returns
+ * the skill directory in it. The whole tree is checked out, like `skills`
+ * does, so that symlinks to files elsewhere in the repository resolve.
+ */
 async function fetchSkill(
   invocation: SkillsInvocation,
   tmp: string,
   git: GitRunner,
 ): Promise<string> {
-  const { host, repoUrl, ref, skillDir } = parseInstallUrl(invocation.source);
+  const { repoUrl, ref, skillDir } = parseInstallUrl(invocation.source);
   if (ref.startsWith('-')) {
     throw new Error(`the ref "${ref}" is not valid`);
   }
-  const env = gitEnv(invocation, host);
+  const env = gitEnv(invocation);
   try {
     await git(['init', '-q'], env, tmp);
     await git(['fetch', '-q', '--depth', '1', '--', repoUrl, ref], env, tmp);
-    await git(
-      ['checkout', '-q', 'FETCH_HEAD', '--', `:(literal)${skillDir}`],
-      env,
-      tmp,
-    );
+    await git(['checkout', '-q', '--detach', 'FETCH_HEAD'], env, tmp);
   } catch (error) {
     throw new Error(
       `Could not fetch ${repoUrl} at ${ref} to compare it with the installed skills. Check your network connection and your access to the repository: ${errorMessage(
@@ -213,7 +250,7 @@ export async function compareInstalledCopies(
   invocation: SkillsInvocation,
   rootDir: string,
   git: GitRunner = runGit,
-): Promise<Record<string, CopyState>> {
+): Promise<InstalledCopies> {
   const tmp = path.isAbsolute(invocation.source)
     ? undefined
     : fs.mkdtempSync(path.join(os.tmpdir(), 'backstage-ai-skill-'));
@@ -234,7 +271,7 @@ export async function compareInstalledCopies(
         states[agent] = sameSkillTree(expected, installed) ? 'ok' : 'differs';
       }
     }
-    return states;
+    return { folder, states };
   } finally {
     if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
   }

@@ -17,6 +17,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { AGENT_SKILLS_DIRS } from './agentSkillsDirs';
 import { errorMessage } from './errorMessage';
 import { shellQuote as quote } from './shellQuote';
 import type { SkillDecision } from './selectSkills';
@@ -70,6 +71,44 @@ export function planSkillsInvocations(
   return [...bySource.values()].sort((a, b) =>
     a.source.localeCompare(b.source),
   );
+}
+
+/**
+ * Throws when two skills would be installed into the same folder of a skills
+ * directory, where the second one would replace the first. The folder of each
+ * skill comes from the name in its SKILL.md. Agents that share a skills
+ * directory, such as Codex and Cursor in `.agents/skills`, share its folders.
+ */
+export function assertDistinctInstallFolders(
+  resolved: { invocation: SkillsInvocation; folder: string }[],
+): void {
+  const owners = new Map<string, SkillsInvocation>();
+  const conflicts: string[] = [];
+  for (const { invocation, folder } of resolved) {
+    const dirs = new Set(
+      invocation.agents
+        .filter(agent => Object.hasOwn(AGENT_SKILLS_DIRS, agent))
+        .map(agent => AGENT_SKILLS_DIRS[agent]),
+    );
+    for (const dir of dirs) {
+      const target = `${dir}/${folder}`;
+      const owner = owners.get(target);
+      if (!owner) {
+        owners.set(target, invocation);
+      } else if (owner !== invocation) {
+        conflicts.push(
+          `${owner.ref} and ${invocation.ref} both install into ${target}`,
+        );
+      }
+    }
+  }
+  if (conflicts.length > 0) {
+    throw new Error(
+      `Some skills have the same name and would replace each other, so nothing was installed: ${conflicts.join(
+        '; ',
+      )}. Give each skill a distinct name in its SKILL.md.`,
+    );
+  }
 }
 
 export function buildSkillsArgs(invocation: SkillsInvocation): string[] {

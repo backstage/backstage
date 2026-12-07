@@ -48,8 +48,12 @@ describe('compareInstalledCopies', () => {
     ...overrides,
   });
 
-  // A git runner that checks out the skill from a fixed set of files.
-  const fakeGit = (files: Record<string, string>) => {
+  // A git runner that checks out a fixed set of files into skills/a, and
+  // whatever else a test sets up in the checkout.
+  const fakeGit = (
+    files: Record<string, string>,
+    setup?: (checkout: string) => void,
+  ) => {
     const calls: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
     const git: GitRunner = async (args, env, cwd) => {
       calls.push({ args, env });
@@ -57,6 +61,7 @@ describe('compareInstalledCopies', () => {
         for (const [name, content] of Object.entries(files)) {
           write(path.join(cwd, 'skills/a', name), content);
         }
+        setup?.(cwd);
       }
     };
     return { git, calls };
@@ -85,9 +90,12 @@ describe('compareInstalledCopies', () => {
     await expect(
       compareInstalledCopies(invocation(), root, git),
     ).resolves.toEqual({
-      'claude-code': 'ok',
-      codex: 'differs',
-      'unknown-agent': 'missing',
+      folder: 'my-skill',
+      states: {
+        'claude-code': 'ok',
+        codex: 'differs',
+        'unknown-agent': 'missing',
+      },
     });
 
     expect(calls.map(c => c.args)).toEqual([
@@ -101,7 +109,7 @@ describe('compareInstalledCopies', () => {
         'https://github.com/acme/one',
         'v1',
       ],
-      ['checkout', '-q', 'FETCH_HEAD', '--', ':(literal)skills/a'],
+      ['checkout', '-q', '--detach', 'FETCH_HEAD'],
     ]);
     expect(calls[0].env.GIT_TERMINAL_PROMPT).toBe('0');
   });
@@ -118,7 +126,7 @@ describe('compareInstalledCopies', () => {
         root,
         git,
       ),
-    ).resolves.toEqual({ 'claude-code': 'differs' });
+    ).resolves.toEqual({ folder: 'a', states: { 'claude-code': 'differs' } });
   });
 
   it('compares a local source in place without fetching', async () => {
@@ -136,7 +144,10 @@ describe('compareInstalledCopies', () => {
         root,
         git,
       ),
-    ).resolves.toEqual({ 'claude-code': 'ok', codex: 'missing' });
+    ).resolves.toEqual({
+      folder: 'local',
+      states: { 'claude-code': 'ok', codex: 'missing' },
+    });
     expect(git).not.toHaveBeenCalled();
   });
 
@@ -153,33 +164,103 @@ describe('compareInstalledCopies', () => {
       /Could not fetch https:\/\/github.com\/acme\/one at v1.*network connection.*Could not resolve host/,
     );
     expect(fs.existsSync(created[0])).toBe(false);
+
+    // The whole repository is checked out, so the skill directory must stay
+    // inside it.
+    await expect(
+      compareInstalledCopies(
+        invocation({ source: 'https://github.com/acme/one/tree/v1/skills/..' }),
+        root,
+        git,
+      ),
+    ).rejects.toThrow('is not a skill tree URL');
   });
 
-  it('only sends tokens to github.com or to the host that the user set', async () => {
+  it('compares the content that symlinks point at, as the installer copies it', async () => {
+    const skillMd = '---\nname: a\n---\n';
+    const { git } = fakeGit({ 'SKILL.md': skillMd }, checkout => {
+      write(path.join(checkout, 'shared/guide.md'), 'guide');
+      write(path.join(checkout, 'shared/refs/one.md'), 'one');
+      write(path.join(checkout, 'shared/refs/metadata.json'), 'kept');
+      fs.symlinkSync(
+        '../../shared/guide.md',
+        path.join(checkout, 'skills/a/guide.md'),
+      );
+      fs.symlinkSync('../../shared/refs', path.join(checkout, 'skills/a/refs'));
+      fs.symlinkSync('missing.md', path.join(checkout, 'skills/a/broken.md'));
+    });
+    const installed = path.join(root, '.claude/skills/a');
+    write(path.join(installed, 'SKILL.md'), skillMd);
+    write(path.join(installed, 'guide.md'), 'guide');
+    write(path.join(installed, 'refs/one.md'), 'one');
+    // A linked directory is copied whole, so nothing is left out of it.
+    write(path.join(installed, 'refs/metadata.json'), 'kept');
+    const compare = () =>
+      compareInstalledCopies(
+        invocation({ agents: ['claude-code'] }),
+        root,
+        git,
+      );
+
+    await expect(compare()).resolves.toEqual({
+      folder: 'a',
+      states: { 'claude-code': 'ok' },
+    });
+
+    write(path.join(installed, 'guide.md'), 'old guide');
+    await expect(compare()).resolves.toEqual({
+      folder: 'a',
+      states: { 'claude-code': 'differs' },
+    });
+  });
+
+  it('detects a change to the executable bits of a file', async () => {
+    const files = { 'SKILL.md': '---\nname: a\n---\n', 'run.sh': 'echo' };
+    const { git } = fakeGit(files, checkout =>
+      fs.chmodSync(path.join(checkout, 'skills/a/run.sh'), 0o755),
+    );
+    const installed = path.join(root, '.claude/skills/a');
+    write(path.join(installed, 'SKILL.md'), files['SKILL.md']);
+    write(path.join(installed, 'run.sh'), files['run.sh']);
+    fs.chmodSync(path.join(installed, 'run.sh'), 0o644);
+    const compare = () =>
+      compareInstalledCopies(
+        invocation({ agents: ['claude-code'] }),
+        root,
+        git,
+      );
+
+    await expect(compare()).resolves.toEqual({
+      folder: 'a',
+      states: { 'claude-code': 'differs' },
+    });
+
+    fs.chmodSync(path.join(installed, 'run.sh'), 0o755);
+    await expect(compare()).resolves.toEqual({
+      folder: 'a',
+      states: { 'claude-code': 'ok' },
+    });
+  });
+
+  it('passes no token to git, and keeps tokens from a host that came from the catalog', async () => {
     process.env.GH_TOKEN = 'secret';
     process.env.GITHUB_ENTERPRISE_TOKEN = 'other';
     delete process.env.GH_HOST;
+    delete process.env.GIT_CONFIG_COUNT;
     const files = { 'SKILL.md': '---\nname: a\n---\n' };
-    const header = async (inv: SkillsInvocation) => {
+    const gitEnv = async (inv: SkillsInvocation) => {
       const { git, calls } = fakeGit(files);
       await compareInstalledCopies(inv, root, git);
       return calls[0].env;
     };
 
-    const github = await header(invocation());
-    expect(github.GIT_CONFIG_KEY_0).toBe(
-      'http.https://github.com/.extraheader',
-    );
-    expect(github.GIT_CONFIG_VALUE_0).toContain(
-      Buffer.from('x-access-token:secret').toString('base64'),
-    );
+    const github = await gitEnv(invocation());
+    expect(github.GIT_CONFIG_COUNT).toBeUndefined();
+    expect(
+      Object.keys(github).filter(name => name.startsWith('GIT_CONFIG_')),
+    ).toEqual([]);
 
-    const gitlab = await header(
-      invocation({ source: 'https://gitlab.com/acme/one/-/tree/v1/skills/a' }),
-    );
-    expect(gitlab.GIT_CONFIG_COUNT).toBeUndefined();
-
-    const fromCatalog = await header(
+    const fromCatalog = await gitEnv(
       invocation({
         source: 'https://ghe.example.com/acme/one/tree/v1/skills/a',
         env: { GH_HOST: 'ghe.example.com' },
@@ -187,16 +268,7 @@ describe('compareInstalledCopies', () => {
     );
     expect(fromCatalog.GIT_CONFIG_COUNT).toBeUndefined();
     expect(fromCatalog.GH_TOKEN).toBeUndefined();
-
-    process.env.GH_HOST = 'ghe.example.com';
-    const chosen = await header(
-      invocation({
-        source: 'https://ghe.example.com/acme/one/tree/v1/skills/a',
-        env: { GH_HOST: 'ghe.example.com' },
-      }),
-    );
-    expect(chosen.GIT_CONFIG_KEY_0).toBe(
-      'http.https://ghe.example.com/.extraheader',
-    );
+    expect(fromCatalog.GITHUB_ENTERPRISE_TOKEN).toBeUndefined();
+    expect(fromCatalog.GIT_TERMINAL_PROMPT).toBe('0');
   });
 });

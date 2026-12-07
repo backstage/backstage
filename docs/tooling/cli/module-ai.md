@@ -129,10 +129,17 @@ missing or differs, so a skill that changed in its repository, or that you
 updated for only one agent, is brought up to date everywhere. A skill that is
 up to date is not installed again. This needs `git` and network access to the
 repository, and the command fails without installing anything when a
-repository cannot be fetched. For a private repository, set `GITHUB_TOKEN` or
-`GH_TOKEN` for github.com, or configure a git credential for the host. With
-`--global` and `--dry-run`, nothing is compared, and every applicable skill is
-installed.
+repository cannot be fetched. The module does not pass a token to `git`, so a
+private repository is fetched with your own git credentials for the host, such
+as a credential helper or SSH key. With `--global` and `--dry-run`, nothing is
+compared, and every applicable skill is installed.
+
+A skill is installed into a folder named after the `name` in its `SKILL.md`.
+When two skills have the same name and would be installed into the same skills
+directory, the second would replace the first, so the command fails without
+installing anything. Agents that share a skills directory, such as Codex and
+Cursor in `.agents/skills`, count as the same directory. Give each skill a
+distinct name to fix this. With `--global`, the names are not checked.
 
 The command prints one line per skill as it installs, and a closing summary.
 The output of `skills` is hidden unless you pass `--verbose`.
