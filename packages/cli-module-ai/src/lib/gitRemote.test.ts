@@ -264,6 +264,15 @@ describe('isManagedWithinSameRepo', () => {
     expect(
       isManagedWithinSameRepo(source, 'file:/work/main/c.yaml', repo, roots),
     ).toBe(false);
+    // Dot segments, plain or percent-encoded, escape to another repository.
+    for (const escaped of [
+      `url:${repo}/../../attacker/catalog/blob/main/c.yaml`,
+      `url:${repo}/%2e%2e/%2E%2E/attacker/catalog/blob/main/c.yaml`,
+      `url:${repo}/blob/main/..%2F..%2Fattacker/c.yaml`,
+      `url:${repo}/blob/main/..\\..\\attacker/c.yaml`,
+    ]) {
+      expect(isManagedWithinSameRepo(source, escaped, repo, [])).toBe(false);
+    }
 
     const fileSource = 'file:/work/main/svc';
     expect(

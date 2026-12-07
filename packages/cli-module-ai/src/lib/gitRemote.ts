@@ -247,7 +247,20 @@ export function isManagedWithinSameRepo(
       parseFileLocationFolder(managedByLocation, roots) !== undefined
     );
   }
-  return startsWithIgnoreCase(managedByLocation, `url:${repoUrl}/`);
+  const prefix = `url:${repoUrl}/`;
+  if (!startsWithIgnoreCase(managedByLocation, prefix)) {
+    return false;
+  }
+  // The prefix check is on the raw string, but a URL with dot segments, even
+  // percent-encoded ones, resolves to a different repository.
+  return managedByLocation
+    .slice(prefix.length)
+    .split(/[?#]/)[0]
+    .split(/[/\\]/)
+    .every(segment => {
+      const decoded = safeDecode(segment);
+      return decoded !== '.' && decoded !== '..' && !/[/\\]/.test(decoded);
+    });
 }
 
 /** Location URLs are percent-encoded, while checkout folders are not. */
