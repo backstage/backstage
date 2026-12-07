@@ -94,15 +94,6 @@ describe('ai skills status', () => {
     fs.mkdirSync(path.join(root, '.claude', 'skills', 'a'), {
       recursive: true,
     });
-    const writeRecord = (source: string) =>
-      fs.writeFileSync(
-        path.join(root, 'backstage-ai-skills.json'),
-        JSON.stringify({
-          version: 1,
-          agents: { 'claude-code': { 'airesource:default/a': source } },
-        }),
-      );
-    writeRecord(decision('a').source.installUrl);
     (cli as jest.Mock).mockReturnValue({
       flags: { agent: ['claude-code'] },
     });
@@ -124,10 +115,5 @@ describe('ai skills status', () => {
       decisions: [decision('a')],
     });
     await expect(skillsStatus(ctx)).resolves.toBeUndefined();
-
-    // A copy installed from an older source is not up to date, even though
-    // the shared lock file has been updated by another agent.
-    writeRecord('https://github.com/acme/one/tree/v1/skills/a');
-    await expect(skillsStatus(ctx)).rejects.toThrow(/1 skill\(s\)/);
   });
 });

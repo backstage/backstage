@@ -157,7 +157,7 @@ for you. In this mode the command:
 
 - Always exits successfully. Any error, such as a missing login or an unreachable backend, is reported as short messages on standard error.
 - Never starts a login. If you are not signed in, it asks you on standard error to run `backstage-cli auth login`.
-- Only installs skills that are not up to date for the target agents. A skill is up to date when `skills-lock.json` records it with the same repository, ref, and directory, its folder is present in the skills directory of each target agent, for example `.claude/skills` for Claude Code, and `backstage-ai-skills.json` records that source for each of those agents. A skill that is only in the lock file, or that was updated for another agent only, is installed. A normal run installs every applicable skill again.
+- Only installs skills that are recorded in `skills-lock.json` with the same repository, ref, and directory and whose folder is missing from the skills directory of the target agent, for example `.claude/skills` for Claude Code. A skill that is only in the lock file, or only installed for another agent, is installed. A normal run installs every applicable skill again.
 - Always installs into the project, and cannot be combined with `--global`.
 - Discards the output of `skills` and writes at most one line to standard output, such as `Backstage: installed 2 skill(s) (api-error-handling, payments-code-shape), 1 up to date.`, because agents add the output of session start hooks to the session context. It prints nothing when no skill was installed.
 
@@ -168,22 +168,6 @@ Claude Code stops a hook after 120 seconds, which is the timeout that
 Because installed skills are skipped, a skill that changed in its repository is
 not updated by the hook. Run `ai skills sync` without `--hook` to update the
 installed skills.
-
-### Installation record
-
-`ai skills sync` writes `backstage-ai-skills.json` to the repository root, next
-to `skills-lock.json`. It records, for each agent, the source that each skill
-was last installed from. `skills-lock.json` is shared by all agents, so it
-cannot tell when one agent still has an older copy of a skill that you updated
-for another agent. A project that was installed before this file existed
-installs its skills once more to create it.
-
-Do not commit this file. It describes the skills installed in your own checkout,
-which are not committed either, so a copy from another machine would be wrong
-for yours. Add it to your `.gitignore` together with the installed skills
-directories. `skills-lock.json` is different and can be committed. Delete the
-record to have the next hook run install everything again. Global installs
-are not recorded.
 
 ## ai skills status
 
@@ -201,8 +185,8 @@ Options:
 ```
 
 Resolves the applicable skills like `ai skills sync` and compares them with
-`skills-lock.json`, `backstage-ai-skills.json` and the skills directory of each
-target agent. It does not change anything. A skill whose repository changed since you installed it still
+`skills-lock.json` and the skills directory of each target agent. It does not
+change anything. A skill whose repository changed since you installed it still
 shows as installed, because the check does not fetch the repository. Use
 `--check` in a script or CI to fail when a skill is missing.
 
@@ -319,8 +303,8 @@ With the flag, the path must be absolute, exist, be a directory, and contain
 `SKILL.md` directly. A trailing slash and the `file:///absolute/path` form are
 accepted, percent-encoded characters such as `%20` are decoded in both forms,
 and symlinks are resolved to the real path, which is what `skills add` receives. Skills that share a directory are installed once. In hook mode, a
-local skill is skipped when `skills-lock.json` and `backstage-ai-skills.json`
-record it from the same directory and its folder is present, so edits to the skill are not picked up
+local skill is skipped when `skills-lock.json` records it from the same
+directory and its folder is present, so edits to the skill are not picked up
 by the hook. Run `ai skills sync --allow-file-sources` to install them again.
 
 :::warning

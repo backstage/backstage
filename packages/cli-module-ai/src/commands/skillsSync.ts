@@ -25,7 +25,6 @@ import {
   formatSkillsCommand,
   planSkillsInvocations,
   runSkills,
-  type SkillsInvocation,
 } from '../lib/runSkills';
 import { shortName, style, symbols } from '../lib/format';
 import { errorMessage } from '../lib/errorMessage';
@@ -34,11 +33,6 @@ import {
   readSkillsLock,
   skillPresence,
 } from '../lib/skillsLock';
-import {
-  isInstalledForAgents,
-  readInstalledSkills,
-  recordInstalledSkill,
-} from '../lib/installedSkills';
 
 interface SyncFlags {
   entity?: string;
@@ -56,21 +50,6 @@ interface SyncFlags {
  * standard output to a single summary line, because agents add the output of
  * session start hooks to the session context.
  */
-/** Records an installation, which must not turn a successful installation into a failure. */
-function recordInstall(
-  dir: string,
-  invocation: SkillsInvocation,
-  warn: (message: string) => void,
-) {
-  try {
-    recordInstalledSkill(dir, invocation);
-  } catch (error) {
-    warn(
-      `Could not record ${invocation.ref} as installed: ${errorMessage(error)}`,
-    );
-  }
-}
-
 async function syncInHook(flags: SyncFlags) {
   const warn = (message: string) =>
     process.stderr.write(
@@ -95,7 +74,6 @@ async function syncInHook(flags: SyncFlags) {
 
     const cwd = (await getRepoRoot()) ?? process.cwd();
     const lock = readSkillsLock(cwd);
-    const record = readInstalledSkills(cwd);
     const pending = invocations.filter(
       invocation =>
         !isSkillInstalled(
@@ -103,7 +81,7 @@ async function syncInHook(flags: SyncFlags) {
           invocation.source,
           skillPresence(cwd, invocation.agents),
           cwd,
-        ) || !isInstalledForAgents(record, invocation),
+        ),
     );
     if (flags['dry-run']) {
       for (const invocation of pending) {
@@ -116,9 +94,6 @@ async function syncInHook(flags: SyncFlags) {
       createSkillsRunner(undefined, { quiet: true }),
       warn,
       cwd,
-      (invocation, ok) => {
-        if (ok) recordInstall(cwd, invocation, warn);
-      },
     );
 
     const installed = pending.length - failed.length;
@@ -241,18 +216,12 @@ export default async ({ args, info }: CliCommandContext) => {
     createSkillsRunner(undefined, { quiet: !flags.verbose }),
     undefined,
     cwd,
-    (invocation, ok) => {
-      if (ok && !flags.global) {
-        recordInstall(cwd ?? process.cwd(), invocation, line =>
-          process.stderr.write(`${line}\n`),
-        );
-      }
+    (invocation, ok) =>
       out(
         `  ${ok ? symbols.ok : symbols.fail} ${style.ref(
           shortName(invocation.ref),
         )}`,
-      );
-    },
+      ),
   );
   if (failed.length > 0) {
     throw new Error(
