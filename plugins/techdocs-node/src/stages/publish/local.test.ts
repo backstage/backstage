@@ -847,6 +847,11 @@ describe('local publisher', () => {
         '/.TECHDOCS-STAGING/some-id/index.html',
         '//.techdocs-staging/some-id/index.html',
         '/%5C.techdocs-staging/some-id/index.html',
+        '/%2e/.techdocs-staging/some-id/index.html',
+        '/./.techdocs-staging/some-id/index.html',
+        '/default/%2e%2e/.techdocs-staging/some-id/index.html',
+        // Other spellings that case-insensitive file systems accept
+        `/${encodeURIComponent('.techdocs-\u017Ftaging')}/some-id/index.html`,
       ]) {
         const response = await request(app).get(url);
         expect(response.status).toBe(404);

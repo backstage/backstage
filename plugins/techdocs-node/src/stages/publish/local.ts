@@ -510,12 +510,18 @@ export class LocalPublish implements PublisherBase {
 
     // Sites being assembled are never served. Static file serving still
     // serves files within dot-directories, so they are excluded here.
-    router.use((req, res, next) => {
+    const stagingRoot = path.join(this.staticDocsDir, STAGING_DIR_NAME);
+    router.use(async (req, res, next) => {
       let firstSegment: string;
       try {
+        // Normalize the path the way static file serving resolves it, so
+        // that dot segments, repeated slashes and backslashes can't hide
+        // the staging directory
+        const decodedPath = decodeURIComponent(req.path).replace(/\\/g, '/');
         firstSegment =
-          decodeURIComponent(req.path)
-            .split(/[\\/]/)
+          path.posix
+            .normalize(`/${decodedPath}`)
+            .split('/')
             .find(segment => segment !== '') ?? '';
       } catch {
         return res.status(400).end();
@@ -525,6 +531,25 @@ export class LocalPublish implements PublisherBase {
         STAGING_DIR_NAME.toLocaleLowerCase('en-US')
       ) {
         return res.status(404).end();
+      }
+      // File systems that ignore case can accept other spellings of the
+      // name too, so the directory that the request resolves to is compared
+      // with the staging directory itself
+      if (firstSegment.startsWith('.')) {
+        const [requested, staging] = await Promise.all([
+          fs
+            .stat(path.join(this.staticDocsDir, firstSegment))
+            .catch(() => undefined),
+          fs.stat(stagingRoot).catch(() => undefined),
+        ]);
+        if (
+          requested &&
+          staging &&
+          requested.ino === staging.ino &&
+          requested.dev === staging.dev
+        ) {
+          return res.status(404).end();
+        }
       }
       return next();
     });
