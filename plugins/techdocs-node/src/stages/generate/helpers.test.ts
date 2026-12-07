@@ -1555,6 +1555,52 @@ plugins:
       expect(warn).not.toHaveBeenCalled();
     });
 
+    it('should rewrite a config with a tag after a quoted key in a flow mapping', async () => {
+      // A flow mapping with a quoted key needs no space after the colon, so the
+      // tag applies and js-yaml and MkDocs can read the file differently.
+      const original = `site_name: Test site name
+nav:
+  - {"Env":!ENV DOCS_PAGE}
+`;
+      mockDir.setContent({ 'mkdocs_quoted_flow_tag.yml': original });
+
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_quoted_flow_tag.yml'),
+        mockLogger,
+      );
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_quoted_flow_tag.yml'),
+        'utf8',
+      );
+      expect(after).not.toBe(original);
+    });
+
+    it('should rewrite an empty sequence given as an extension config', async () => {
+      // The sequence is normalized to an empty mapping, which changes the parsed
+      // configuration even though nothing is removed.
+      const original = `site_name: Test site name
+markdown_extensions:
+  pymdownx.snippets: []
+`;
+      mockDir.setContent({ 'mkdocs_empty_seq_snippets.yml': original });
+
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_empty_seq_snippets.yml'),
+        mockLogger,
+      );
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_empty_seq_snippets.yml'),
+        'utf8',
+      );
+      expect(after).not.toBe(original);
+      expect(yaml.load(after)).toEqual({
+        site_name: 'Test site name',
+        markdown_extensions: { 'pymdownx.snippets': {} },
+      });
+    });
+
     it('should remove multiple disallowed keys and list them all in the warning', async () => {
       const mkdocsWithMultipleDisallowed = `site_name: Test
 hooks:

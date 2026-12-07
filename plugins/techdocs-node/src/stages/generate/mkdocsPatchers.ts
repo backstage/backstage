@@ -480,9 +480,9 @@ export const patchMkdocsYmlWithFontDisabled = async (
 // one: at the beginning of the source, or after whitespace or a flow
 // indicator, which is what the prefix class below captures.
 const usesYamlFeatures = (source: string): boolean =>
-  /(^|[\s[{,])[&*]\S/.test(source) ||
+  /(^|[\s[{,:])[&*]\S/.test(source) ||
   /<<\s*:/.test(source) ||
-  /(^|[\s[{,])!/.test(source);
+  /(^|[\s[{,:])!/.test(source);
 
 /**
  * Sanitize mkdocs.yml by keeping only allowed configuration keys.
@@ -650,10 +650,11 @@ export const sanitizeMkdocsYml = async (
                 Object.keys(extensionConfig).length > 0)
             ) {
               removedEntries.push(`${extensionName} configuration`);
-            } else if (extensionConfig === null) {
-              // A null value is rewritten to an empty mapping below. Nothing
-              // is logged for it, so flag the change to keep MkDocs reading
-              // exactly what was validated.
+            } else if (!isPlainObject(extensionConfig)) {
+              // A null value and an empty sequence are both rewritten to an
+              // empty mapping below, and neither is logged, so flag the change
+              // to keep MkDocs reading exactly what was validated. An empty
+              // mapping is already what gets written, so it changes nothing.
               didSanitize = true;
             }
             sanitizedExtension[extensionName] = {};
