@@ -215,9 +215,10 @@ async function copyEntries(
         const source = path.join(from, relPath);
         const target = path.join(to, relPath);
         const stat = await fs.lstat(source);
+        // Remove a file previously stored at this path rather than writing
+        // over it, so that read-only files can be replaced too
+        await fs.remove(target);
         if (stat.isSymbolicLink()) {
-          // A file previously stored at this path is replaced
-          await fs.remove(target);
           await fs.symlink(await fs.readlink(source), target);
         } else {
           await fs.copyFile(source, target);

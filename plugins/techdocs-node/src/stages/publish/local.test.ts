@@ -361,6 +361,16 @@ describe('local publisher', () => {
         'index.html': 'v2',
       });
 
+      // Read-only files can be published again
+      mockDir.setContent({ 'index.html': 'v2', 'ro.html': 'ro' });
+      fs.chmodSync(mockDir.resolve('ro.html'), 0o444);
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+      expect(mockPublishDir.content({ path: siteDir })).toEqual({
+        'index.html': 'v2',
+        'ro.html': 'ro',
+      });
+
       // A symlink can replace a file stored at the same path
       mockDir.setContent({ 'index.html': 'v2', 'link.html': 'file' });
       await publisher.publish({ entity: mockEntity, directory: mockDir.path });
