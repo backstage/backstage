@@ -118,6 +118,19 @@ describe('IncrementalIngestionContent', () => {
     expect(api.getMarks).toHaveBeenCalledWith('local-pages');
   });
 
+  it('loads marks when the provider row is activated from the keyboard', async () => {
+    const api = createApi();
+
+    renderContent(api);
+
+    const row = await screen.findByRole('row', { name: /local-pages/ });
+    row.focus();
+    await userEvent.keyboard('{Enter}');
+
+    expect(await screen.findByText('7')).toBeInTheDocument();
+    expect(api.getMarks).toHaveBeenCalledWith('local-pages');
+  });
+
   it('formats a SQLite mark timestamp instead of Invalid DateTime', async () => {
     const createdAt = '2026-11-29 16:00:00';
     const api = createApi({
@@ -172,7 +185,7 @@ describe('IncrementalIngestionContent', () => {
 
     await userEvent.click(screen.getByText('local-resting'));
 
-    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+    expect(await screen.findByText('Loading table data.')).toBeInTheDocument();
     expect(screen.queryByText('7')).not.toBeInTheDocument();
     expect(screen.getAllByText('local-pages')).toHaveLength(1);
 
