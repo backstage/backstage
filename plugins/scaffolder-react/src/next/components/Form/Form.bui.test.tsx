@@ -90,6 +90,15 @@ describe('Form with BUI theme', () => {
                     email: { type: 'string', title: 'Email' },
                   },
                 },
+                // A title ending in "-<digit>" must not be mistaken for an array item
+                phase: {
+                  type: 'object',
+                  title: 'Phase-2',
+                  description: 'Second rollout phase',
+                  properties: {
+                    date: { type: 'string', title: 'Date' },
+                  },
+                },
               },
             },
           },
@@ -108,6 +117,10 @@ describe('Form with BUI theme', () => {
       await screen.findByText('Main point of contact'),
     ).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Email' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Phase-2' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Second rollout phase')).toBeInTheDocument();
     expect(screen.queryByText('Step title')).not.toBeInTheDocument();
     expect(screen.queryByText('Step description')).not.toBeInTheDocument();
   });
