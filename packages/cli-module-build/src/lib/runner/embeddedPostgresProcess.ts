@@ -142,10 +142,17 @@ export function embeddedPostgresProcess(
         await pg?.stop();
       }
     }
-    startPostgres().then(
-      () => process.exit(0),
-      () => process.exit(1),
-    );
+    startPostgres()
+      .finally(() => {
+        // A dead supervisor cannot collect descendants after this worker exits.
+        if (!process.connected && process.platform !== 'win32') {
+          terminateWorker(process.pid);
+        }
+      })
+      .then(
+        () => process.exit(0),
+        () => process.exit(1),
+      );
   }
 
   let stopping = !process.connected;

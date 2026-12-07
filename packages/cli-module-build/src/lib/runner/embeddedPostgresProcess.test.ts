@@ -149,13 +149,30 @@ describe('embeddedPostgresProcess', () => {
   }, 30_000);
 
   describe('forced cleanup', () => {
-    it('terminates its blocked worker and descendants without stopping unrelated processes', async () => {
+    it('collects descendants after blocked shutdown, worker death, and supervisor death without stopping unrelated processes', async () => {
       const source = await compileSource(true);
-      for (const { initializing, killHelper, killWorker } of [
+      for (const {
+        initializing,
+        killHelper,
+        killWorker,
+        stopMode = 'hang',
+      } of [
         { initializing: false, killHelper: false, killWorker: false },
         { initializing: true, killHelper: false, killWorker: false },
         { initializing: false, killHelper: true, killWorker: false },
         { initializing: false, killHelper: false, killWorker: true },
+        {
+          initializing: false,
+          killHelper: true,
+          killWorker: false,
+          stopMode: 'resolve',
+        },
+        {
+          initializing: false,
+          killHelper: true,
+          killWorker: false,
+          stopMode: 'reject',
+        },
       ]) {
         const unrelated = spawn(
           process.execPath,
@@ -169,6 +186,12 @@ describe('embeddedPostgresProcess', () => {
         const fakeModule = resolvePath(mockDir.path, 'fake-postgres.mjs');
         const descendantPath = resolvePath(mockDir.path, 'descendant.pid');
         const workerPath = resolvePath(mockDir.path, 'worker.pid');
+        let stopImplementation = 'new Promise(() => {})';
+        if (stopMode === 'resolve') {
+          stopImplementation = 'Promise.resolve()';
+        } else if (stopMode === 'reject') {
+          stopImplementation = "Promise.reject(new Error('stop failed'))";
+        }
         writeFileSync(
           fakeModule,
           `
@@ -194,7 +217,7 @@ describe('embeddedPostgresProcess', () => {
                 String(unrelated.pid),
               )});
             }
-            stop() { return new Promise(() => {}); }
+            stop() { return ${stopImplementation}; }
           }
         `,
         );
@@ -222,6 +245,7 @@ describe('embeddedPostgresProcess', () => {
           stderr += data;
         });
         const helperExit = once(helper, 'exit');
+        let descendantCollected = false;
         try {
           const ready = once(helper, 'message');
           helper.send({
@@ -260,6 +284,7 @@ describe('embeddedPostgresProcess', () => {
             await delay(10);
           }
           expect(() => process.kill(descendantPid, 0)).toThrow();
+          descendantCollected = true;
           expect(
             readdirSync(mockDir.path).filter(name =>
               name.startsWith('backstage-embedded-db-'),
@@ -271,11 +296,21 @@ describe('embeddedPostgresProcess', () => {
             helper.kill('SIGKILL');
             await helperExit;
           }
+          if (!descendantCollected) {
+            try {
+              process.kill(
+                Number(readFileSync(descendantPath, 'utf8')),
+                'SIGKILL',
+              );
+            } catch {
+              // Best-effort cleanup if the regression leaves a descendant running.
+            }
+          }
           unrelated.kill('SIGKILL');
           await unrelatedExit;
           mockDir.clear();
         }
       }
-    }, 20_000);
+    }, 30_000);
   });
 });

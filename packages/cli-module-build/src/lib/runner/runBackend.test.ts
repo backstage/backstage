@@ -16,6 +16,7 @@
 
 import { runBackend } from './runBackend';
 import spawn from 'cross-spawn';
+import { EventEmitter } from 'node:events';
 
 // Mock external dependencies
 jest.mock('chokidar', () => ({
@@ -34,7 +35,7 @@ jest.mock('cross-spawn', () =>
     killed: false,
     exitCode: null,
     signalCode: null,
-    pid: 12345,
+    pid: 54321,
   })),
 );
 
@@ -111,6 +112,58 @@ describe('runBackend', () => {
     await waitForScheduledExit();
     await jest.advanceTimersByTimeAsync(100);
     expect(mockSpawn).not.toHaveBeenCalled();
+  });
+
+  it('does not signal a collected group after its ID could have been reused', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    const kill = jest.spyOn(process, 'kill').mockReturnValue(true);
+    for (const action of ['interrupt', 'restart', 'send-error']) {
+      (process.once as jest.Mock).mockClear();
+      (process.stdin.on as jest.Mock).mockClear();
+      kill.mockClear();
+      const backend = Object.assign(new EventEmitter(), {
+        pid: 12345,
+        exitCode: null as number | null,
+        signalCode: null as NodeJS.Signals | null,
+        connected: true,
+        send: jest.fn(),
+      });
+      mockSpawn.mockReturnValueOnce(
+        backend as unknown as ReturnType<typeof spawn>,
+      );
+      const waitForExit = await runBackend({ entry: 'src/index' });
+      await jest.advanceTimersByTimeAsync(100);
+      backend.emit('message', { type: '@backstage/cli/channel/ready' });
+      const input = (process.stdin.on as jest.Mock).mock.calls.find(
+        ([event]) => event === 'data',
+      )![1];
+      const interrupt = (process.once as jest.Mock).mock.calls.find(
+        ([event]) => event === 'SIGINT',
+      )![1];
+      if (action === 'send-error') {
+        input(Buffer.from('\n'));
+        await jest.advanceTimersByTimeAsync(100);
+      }
+      backend.signalCode = 'SIGKILL';
+      backend.connected = false;
+      backend.emit('exit', null, 'SIGKILL');
+      expect(kill).toHaveBeenCalledTimes(1);
+      expect(kill).toHaveBeenCalledWith(-12345, 'SIGKILL');
+      // From this point, the numeric group ID may belong to an unrelated process.
+      kill.mockClear();
+      if (action === 'interrupt') {
+        interrupt();
+      } else if (action === 'restart') {
+        input(Buffer.from('rs\n'));
+        await jest.advanceTimersByTimeAsync(100);
+      } else {
+        backend.send.mock.calls[0][1](new Error('late IPC failure'));
+      }
+      expect(kill).not.toHaveBeenCalled();
+      interrupt();
+      await waitForExit();
+      await jest.advanceTimersByTimeAsync(100);
+    }
   });
 
   describe('embedded-postgres support', () => {

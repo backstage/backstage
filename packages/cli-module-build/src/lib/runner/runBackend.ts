@@ -53,21 +53,25 @@ export type RunBackendOptions = {
   signal?: AbortSignal;
 };
 
-function terminateBackend(child: ChildProcess) {
-  if (process.platform === 'win32') {
-    if (child.exitCode !== null || child.signalCode !== null) {
-      return;
+function terminateBackendGroup(pid: number) {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
+      throw error;
     }
+  }
+}
+
+function terminateBackend(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return;
+  }
+  if (process.platform === 'win32') {
     // The loader assigns itself to a kill-on-close Job before running user code.
     child.kill('SIGKILL');
   } else if (child.pid) {
-    try {
-      process.kill(-child.pid, 'SIGKILL');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
-        throw error;
-      }
-    }
+    terminateBackendGroup(child.pid);
   }
 }
 
@@ -274,9 +278,10 @@ export async function runBackend(options: RunBackendOptions) {
     server.addChild(child);
 
     const startedChild = child;
-    if (process.platform !== 'win32') {
-      // Descendants can outlive the leader, including after a graceful restart.
-      startedChild.once('exit', () => terminateBackend(startedChild));
+    if (process.platform !== 'win32' && startedChild.pid) {
+      // Collect once on exit; later requests must not signal a potentially reused ID.
+      const processGroup = startedChild.pid;
+      startedChild.once('exit', () => terminateBackendGroup(processGroup));
     }
     // This captures messages sent by @esbuild-kit/cjs-loader
     child.on('message', (data: { type?: string } | null) => {
