@@ -54,10 +54,10 @@ export type RunBackendOptions = {
 };
 
 function terminateBackend(child: ChildProcess) {
-  if (child.exitCode !== null || child.signalCode !== null) {
-    return;
-  }
   if (process.platform === 'win32') {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      return;
+    }
     // The loader assigns itself to a kill-on-close Job before running user code.
     child.kill('SIGKILL');
   } else if (child.pid) {
@@ -273,8 +273,12 @@ export async function runBackend(options: RunBackendOptions) {
 
     server.addChild(child);
 
-    // This captures messages sent by @esbuild-kit/cjs-loader
     const startedChild = child;
+    if (process.platform !== 'win32') {
+      // Descendants can outlive the leader, including after a graceful restart.
+      startedChild.once('exit', () => terminateBackend(startedChild));
+    }
+    // This captures messages sent by @esbuild-kit/cjs-loader
     child.on('message', (data: { type?: string } | null) => {
       if (
         data?.type === '@backstage/cli/channel/ready' &&

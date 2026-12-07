@@ -406,7 +406,8 @@ If you want to inspect the running Node.js process, the `--inspect` and
 
 When running a backend with `package start` or `repo start`, file changes and
 pressing Enter restart it gracefully. The CLI waits for its shutdown hooks before
-starting the replacement. Ctrl-C exits the development backend immediately,
+starting the replacement. Any remaining backend child processes are terminated
+after the backend exits. Ctrl-C exits the development backend immediately,
 including during startup or an existing shutdown, without waiting for hooks.
 Backends running outside the development CLI retain their normal signal handling.
 

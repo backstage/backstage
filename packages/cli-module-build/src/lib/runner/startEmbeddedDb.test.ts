@@ -466,6 +466,81 @@ describe('embedded Postgres process lifecycle', () => {
     expect((await readEvents()).match(/drained/g)).toHaveLength(1);
   }, 30_000);
 
+  describeUnix('backend exit', () => {
+    it('collects descendants after graceful reload and a crash while preserving the database and unrelated processes', async () => {
+      const unrelated = spawn(
+        process.execPath,
+        ['--eval', 'setInterval(() => {}, 1000)'],
+        { detached: true, stdio: 'ignore' },
+      );
+      const unrelatedExit = once(unrelated, 'exit');
+      const eventsPath = resolvePath(dir, 'events');
+      const readEvents = () => fs.readFile(eventsPath, 'utf8').catch(() => '');
+      try {
+        const { exit } = await start(true, '', { TEST_CHILD: '1' });
+        await waitFor(async () => (await readEvents()).includes('ready:'));
+        const databaseDir = (await readEvents()).match(/database:(.+)/)![1];
+        for (const crash of [false, true]) {
+          const events = await readEvents();
+          const backendPids = [...events.matchAll(/ready:(\d+)/g)];
+          const descendants = [...events.matchAll(/descendant:(\d+)/g)];
+          const backendPid = Number(backendPids[backendPids.length - 1][1]);
+          const descendantPid = Number(descendants[descendants.length - 1][1]);
+          expect(() => process.kill(descendantPid, 0)).not.toThrow();
+          if (crash) {
+            process.kill(backendPid, 'SIGKILL');
+          } else {
+            parent.stdin!.write('\n');
+          }
+          await waitFor(async () => {
+            try {
+              process.kill(descendantPid, 0);
+              return false;
+            } catch {
+              return true;
+            }
+          });
+          expect(() => process.kill(unrelated.pid!, 0)).not.toThrow();
+          expect(await isAvailable()).toBe(true);
+          expect((await readEvents()).match(/drained/g)).toHaveLength(1);
+          if (crash) {
+            parent.stdin!.write('\n');
+          }
+          await waitFor(
+            async () =>
+              [...(await readEvents()).matchAll(/ready:(\d+)/g)].length ===
+              backendPids.length + 1,
+          );
+          expect(
+            [...(await readEvents()).matchAll(/database:(.+)/g)].map(
+              match => match[1],
+            ),
+          ).toEqual(Array(backendPids.length + 1).fill(databaseDir));
+        }
+        parent.send('terminate');
+        expect(await exit).toEqual([0, null]);
+        expect((await readEvents()).match(/drained/g)).toHaveLength(2);
+        expect(await isAvailable()).toBe(false);
+      } finally {
+        // Also collect the intentionally orphaned groups if the regression fails.
+        for (const match of (await readEvents()).matchAll(/ready:(\d+)/g)) {
+          try {
+            process.kill(-Number(match[1]), 'SIGKILL');
+          } catch {
+            // Best-effort cleanup after a failed test.
+          }
+        }
+        if (parent.exitCode === null && parent.signalCode === null) {
+          const exit = once(parent, 'exit');
+          parent.send('terminate');
+          await exit;
+        }
+        unrelated.kill('SIGKILL');
+        await unrelatedExit;
+      }
+    }, 30_000);
+  });
+
   it('kills backend descendants on a parent-only interrupt without touching unrelated processes', async () => {
     const unrelated = spawn(
       process.execPath,
