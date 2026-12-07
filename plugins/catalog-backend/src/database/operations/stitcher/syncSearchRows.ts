@@ -26,8 +26,11 @@ const YIELD_EVERY = 10_000;
 
 // Entities with at least this many search rows count as large on Postgres
 // and are synced with syncPostgresLargeEntity instead of
-// syncPostgresSmallEntity. Nearly all entities have far fewer.
-const PG_LARGE_ENTITY_ROWS = 5_000;
+// syncPostgresSmallEntity. Nearly all entities have far fewer. Around this
+// size both approaches cost about the same. Measured on PostgreSQL 18, the
+// single statement switched to slow merge anti-joins from about 2,800 rows
+// on, depending on the data, so this leaves a wide margin below that.
+const PG_LARGE_ENTITY_ROWS = 1_000;
 
 function filterSentinelValues(entries: DbSearchRow[]): DbSearchRow[] {
   return entries.filter(
