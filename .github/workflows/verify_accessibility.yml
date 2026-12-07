@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: 24.22.1
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.7.13
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
           cache-prefix: ${{ runner.os }}-v24.x
       - name: run Lighthouse CI

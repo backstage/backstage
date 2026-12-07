@@ -55,9 +55,12 @@ jobs:
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.7.13
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
           cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+          # Pull request caches are only available to the same pull request,
+          # which is exactly what the jobs below need
+          save-cache: 'true'
 
   # The verify jobs runs all the verification that doesn't require a
   # diff towards master, since it takes some time to fetch that.
@@ -91,7 +94,7 @@ jobs:
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.7.13
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
           cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
 
@@ -290,7 +293,7 @@ jobs:
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.7.13
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
           cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
 
