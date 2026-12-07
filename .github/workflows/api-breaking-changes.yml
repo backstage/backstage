@@ -36,7 +36,7 @@ jobs:
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.0
         with:
-          cache-prefix: linux-v24
+          cache-prefix: ${{ runner.os }}-v24.x
 
       - name: install oasdiff
         env:
