@@ -40,8 +40,10 @@ function useTableProps<T extends TableItem>(
     showPageSizeOptions = true,
     pageSizeOptions,
     onPageSizeChange: onPageSizeChangeCallback,
+    onFirstPage: onFirstPageCallback,
     onNextPage: onNextPageCallback,
     onPreviousPage: onPreviousPageCallback,
+    onLastPage: onLastPageCallback,
     getLabel,
     showPaginationLabel,
   } = paginationOptions;
@@ -68,7 +70,12 @@ function useTableProps<T extends TableItem>(
       totalCount: paginationResult.totalCount,
       hasNextPage: paginationResult.hasNextPage,
       hasPreviousPage: paginationResult.hasPreviousPage,
-      onFirstPage: paginationResult.onFirstPage,
+      onFirstPage: paginationResult.onFirstPage
+        ? () => {
+            paginationResult.onFirstPage?.();
+            onFirstPageCallback?.();
+          }
+        : undefined,
       onNextPage: () => {
         paginationResult.onNextPage();
         onNextPageCallback?.();
@@ -77,7 +84,12 @@ function useTableProps<T extends TableItem>(
         paginationResult.onPreviousPage();
         onPreviousPageCallback?.();
       },
-      onLastPage: paginationResult.onLastPage,
+      onLastPage: paginationResult.onLastPage
+        ? () => {
+            paginationResult.onLastPage?.();
+            onLastPageCallback?.();
+          }
+        : undefined,
       onPageSizeChange: (size: number) => {
         paginationResult.onPageSizeChange(size);
         onPageSizeChangeCallback?.(size);
@@ -99,8 +111,10 @@ function useTableProps<T extends TableItem>(
     paginationResult.onPreviousPage,
     paginationResult.onLastPage,
     paginationResult.onPageSizeChange,
+    onFirstPageCallback,
     onNextPageCallback,
     onPreviousPageCallback,
+    onLastPageCallback,
     onPageSizeChangeCallback,
     showPageSizeOptions,
     getLabel,
