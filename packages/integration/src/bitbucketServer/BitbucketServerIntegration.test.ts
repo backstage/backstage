@@ -102,6 +102,17 @@ describe('BitbucketServerIntegration', () => {
       'https://h.com/bitbucket/projects/my-project/repos/my-repo/browse/README.md',
     );
 
+    // The repository link returned by Bitbucket Server ends in /browse
+    expect(
+      integration.resolveUrl({ url: 'docs/adrs', base: `${repo}/browse` }),
+    ).toBe(`${repo}/browse/docs/adrs`);
+    expect(
+      integration.resolveUrl({
+        url: './README.md',
+        base: `${repo}/browse?at=refs%2Fheads%2Fmain`,
+      }),
+    ).toBe(`${repo}/browse/README.md?at=refs%2Fheads%2Fmain`);
+
     // URLs that already point at repository content are left as they are
     expect(
       integration.resolveUrl({

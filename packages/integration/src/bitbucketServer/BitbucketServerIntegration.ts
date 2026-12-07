@@ -27,7 +27,9 @@ const REPOSITORY_PATH =
 /**
  * Repository root URLs such as `https://host/projects/PROJ/repos/repo` don't
  * point at repository content, so paths resolved against them would end up
- * outside of the repository. Point them at the `/browse/` view instead.
+ * outside of the repository. The same goes for `.../repos/repo/browse`
+ * without a trailing slash, which is the repository link Bitbucket Server
+ * itself returns. Point both at the `/browse/` view instead.
  */
 function toBrowseUrl(base: string): string {
   let url: URL;
@@ -38,7 +40,8 @@ function toBrowseUrl(base: string): string {
   }
 
   const match = url.pathname.match(REPOSITORY_PATH);
-  if (!match || (match[2] && match[2] !== '/')) {
+  const rest = match?.[2];
+  if (!match || (rest && rest !== '/' && rest !== '/browse')) {
     return base;
   }
 
