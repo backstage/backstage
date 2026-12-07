@@ -111,9 +111,16 @@ async function listSiteEntries(
           `Symlink at ${fullPath} points outside the output directory`,
         );
       }
-      const stat = await fs.stat(fullPath).catch(() => undefined);
-      if (!stat) {
-        continue;
+      let stat: fs.Stats;
+      try {
+        stat = await fs.stat(fullPath);
+      } catch (error) {
+        // Only a symlink that points to nothing is skipped. Any other error
+        // fails the publish before the published site is changed.
+        if (entry.isSymbolicLink() && error.code === 'ENOENT') {
+          continue;
+        }
+        throw error;
       }
       if (stat.isDirectory()) {
         const realPath = await fs.realpath(fullPath);
@@ -426,6 +433,16 @@ export class LocalPublish implements PublisherBase {
     const renamedFiles: string[] = [];
     let publishedFiles: string[] = [];
     try {
+      // The site is removed from and copied into the publish directory, so
+      // it must not overlap the directory it is published from
+      if (
+        isChildPath(directory, publishDir) ||
+        isChildPath(publishDir, directory)
+      ) {
+        throw new NotAllowedError(
+          `Cannot publish from ${directory} into ${publishDir}, the directories overlap`,
+        );
+      }
       await validateNoExternalSymlinks(directory, directory);
       // Key the lock by the physical directory, so that paths that differ
       // only by case share it on case-insensitive file systems.

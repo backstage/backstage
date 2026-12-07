@@ -562,6 +562,79 @@ describe('local publisher', () => {
       ).rejects.toThrow(/points to a directory that contains it/);
     });
 
+    it('should reject publishing from a directory that overlaps the published site', async () => {
+      const publisher = LocalPublish.fromConfig(
+        new ConfigReader({}),
+        logger,
+        testDiscovery,
+      );
+      const mockEntity = createMockEntity();
+      const siteDir = 'default/testkind/test-component-name';
+      mockDir.setContent({ 'index.html': 'content' });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+
+      // The published site itself, a symlink to it, and a directory inside
+      // it are all rejected, and the site is left as it was
+      const linkDir = createMockDirectory();
+      fs.symlinkSync(
+        mockPublishDir.resolve(siteDir),
+        path.join(linkDir.path, 'site'),
+      );
+      fs.mkdirSync(mockPublishDir.resolve(`${siteDir}/inner`));
+      for (const directory of [
+        mockPublishDir.resolve(siteDir),
+        path.join(linkDir.path, 'site'),
+        mockPublishDir.resolve(`${siteDir}/inner`),
+      ]) {
+        await expect(
+          publisher.publish({ entity: mockEntity, directory }),
+        ).rejects.toThrow(/the directories overlap/);
+      }
+      expect(mockPublishDir.content({ path: siteDir })).toEqual({
+        'index.html': 'content',
+        inner: {},
+      });
+    });
+
+    it('should fail without changing the site when a file cannot be read', async () => {
+      const publisher = LocalPublish.fromConfig(
+        new ConfigReader({}),
+        logger,
+        testDiscovery,
+      );
+      const mockEntity = createMockEntity();
+      const siteDir = 'default/testkind/test-component-name';
+      mockDir.setContent({ 'index.html': 'v1', docs: { 'page.html': 'p' } });
+      await publisher.publish({ entity: mockEntity, directory: mockDir.path });
+
+      const pagePath = path.join(mockDir.path, 'docs', 'page.html');
+      const originalStat = fs.stat.bind(fs);
+      const stat = jest.spyOn(fs, 'stat').mockImplementation(((
+        p: string,
+        ...rest: any[]
+      ) => {
+        if (p === pagePath) {
+          return Promise.reject(
+            Object.assign(new Error('permission denied'), {
+              code: 'EACCES',
+            }),
+          );
+        }
+        return (originalStat as any)(p, ...rest);
+      }) as any);
+      try {
+        await expect(
+          publisher.publish({ entity: mockEntity, directory: mockDir.path }),
+        ).rejects.toThrow(/permission denied/);
+      } finally {
+        stat.mockRestore();
+      }
+      expect(mockPublishDir.content({ path: siteDir })).toEqual({
+        'index.html': 'v1',
+        docs: { 'page.html': 'p' },
+      });
+    });
+
     it('should reject entries that are neither files nor directories', async () => {
       // Windows has no named pipes in the file system
       if (process.platform === 'win32') {
