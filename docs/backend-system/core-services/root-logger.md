@@ -160,3 +160,25 @@ contract only requires a writable stream in object mode.
 
 `WinstonLoggerLevelOverride` and `WinstonLoggerLevelOverrideMatchers` remain
 deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
+
+### Upgrading custom loggers
+
+The logger does not perform printf-style interpolation. The second argument of
+a log call is metadata, not a list of format values, so a call like
+`logger.info('Processed %s items', { count: 3 })` logs the literal message
+`Processed %s items` with `count` as a metadata field. This also applies when
+you pass your own `format`, including `format.splat()`. Interpolate values into
+the message before logging, and pass structured metadata separately:
+
+```ts
+logger.info(`Processed ${count} items`, { count });
+```
+
+The auditor's default formatter does not interpolate either.
+
+The `handleExceptions` and `handleRejections` flags on a custom transport do
+not install process handlers. The backend logs uncaught exceptions and
+unhandled rejections through the root logger, with the `type` field set to
+`uncaughtException` or `unhandledRejection`, outside of tests. Attach your
+transports to the root logger to receive these logs, and configure any separate
+crash reporting, flushing, and process exit behavior yourself.
