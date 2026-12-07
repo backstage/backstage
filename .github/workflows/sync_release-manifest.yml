@@ -45,7 +45,7 @@ jobs:
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.8.0
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
           cache-prefix: ${{ runner.os }}-v24.x
 

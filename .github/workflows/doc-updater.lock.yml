@@ -664,7 +664,7 @@ jobs:
       - env:
           HUSKY: '0'
         name: Install dependencies
-        uses: backstage/actions/yarn-install@v0.8.0
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
           cache-prefix: ${{ runner.os }}-v24.x
       - env:
