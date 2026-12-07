@@ -26,6 +26,9 @@ import { PluginKeySource } from './keys/types';
 
 const SECONDS_IN_MS = 1000;
 
+// Matches the timeout used by the JWKS client when fetching keys
+const JWKS_CHECK_TIMEOUT_MS = 5000;
+
 const ALLOWED_PLUGIN_ID_PATTERN = /^[a-z0-9_-]+$/i;
 
 type Options = {
@@ -202,15 +205,19 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     const doCheck = async () => {
       try {
         const res = await fetch(
-          `${await this.discovery.getBaseUrl(
-            targetPluginId,
-          )}/.backstage/auth/v1/jwks.json`,
+          await this.getJwksUrl(targetPluginId),
+          // Apply the same restrictions as the JWKS client so that an
+          // endpoint that passes this check can also be used to fetch keys
+          {
+            redirect: 'manual',
+            signal: AbortSignal.timeout(JWKS_CHECK_TIMEOUT_MS),
+          },
         );
         if (res.status === 404) {
           return false;
         }
 
-        if (!res.ok) {
+        if (res.status !== 200) {
           throw new Error(`Failed to fetch jwks.json, ${res.status}`);
         }
 
@@ -238,7 +245,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
   }
 
   private async getJwksClient(pluginId: string) {
-    // Double check that the target plugin has a valid JWKS endpoint, otherwise avoid creating a remote key set
+    // Double check that the source plugin has a valid JWKS endpoint, otherwise avoid creating a remote key set
     if (
       !this.jwksMap.has(pluginId) &&
       !(await this.isTargetPluginSupported(pluginId))
@@ -256,15 +263,17 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       return existingClient;
     }
 
-    const newClient = new JwksClient(async () => {
-      return new URL(
-        `${await this.discovery.getBaseUrl(
-          pluginId,
-        )}/.backstage/auth/v1/jwks.json`,
-      );
-    });
+    const newClient = new JwksClient(
+      async () => new URL(await this.getJwksUrl(pluginId)),
+    );
 
     this.jwksMap.set(pluginId, newClient);
     return newClient;
+  }
+
+  private async getJwksUrl(pluginId: string) {
+    return `${await this.discovery.getBaseUrl(
+      pluginId,
+    )}/.backstage/auth/v1/jwks.json`;
   }
 }
