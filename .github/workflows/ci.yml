@@ -296,7 +296,7 @@ jobs:
 
       - name: test development process lifecycle
         run: |
-          if git diff --quiet origin/master...HEAD -- packages/cli-module-build/src/lib/runner; then
+          if git diff --quiet origin/master HEAD -- packages/cli-module-build/src/lib/runner; then
             exit 0
           fi
           yarn backstage-cli repo test packages/cli-module-build/src/lib/runner --runInBand
