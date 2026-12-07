@@ -644,3 +644,4 @@ zsh
 Zensical
 zensical
 oxlint
+Astro
