@@ -129,10 +129,13 @@ was tagged leaves behind.
 #### How the releases are scanned
 
 The scan starts at the release in `backstage.json` and walks forward one release
-line at a time to the newest release. A version that no release line contains is
-looked for in the patch releases of each line in turn, which is what places a
-package that was introduced or bumped by a patch release. Up to 25 release lines
-are scanned, counting the anchor's own line.
+line at a time to the newest release. Each line's patch releases are checked
+before the next line is read, because a package version usually survives several
+releases: reading the next line first would name the release that kept the
+version rather than the patch that introduced it. That is what places a package
+that was introduced or bumped by a patch release. The walk stops probing a line
+at the first patch release that does not exist. Up to 25 release lines are
+scanned, counting the anchor's own line.
 
 An app that follows the next line names a prerelease in `backstage.json`, such as
 `1.49.0-next.2`. The walk starts after that minor, and a prerelease has no patches
@@ -147,7 +150,10 @@ record:
   behind takes a few dozen requests and a few seconds.
 - If a manifest cannot be fetched, the comparison against the release in
   `backstage.json` is still printed, and the last line says how many manifests
-  were unavailable or that the scan stopped early.
+  were unavailable or that the scan stopped early. A patch release that does not
+  exist is how a line ends and is not counted; any other failure, a server error
+  or a dropped connection, stops the scan there and is counted, so the count and
+  the `complete` flag stay true to what was read.
 - The scan never runs when `BACKSTAGE_MANIFEST_FILE` is set, because that
   variable exists to keep the command off the network. Set
   `BACKSTAGE_VERSIONS_BASE_URL` to fetch from a mirror, as `versions:bump` does.

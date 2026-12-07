@@ -72,6 +72,17 @@ export type FetchReleaseWindowOptions = {
   onProgress?: (message: string) => void;
 };
 
+/** What a scan of the release window resolved. */
+export type EarliestReleases = {
+  /** The release each installed version first appeared in, keyed by `name@version`. */
+  earliest: Map<string, string>;
+  /**
+   * Release versions whose manifest could not be fetched, which ended the scan
+   * before it was finished. A release that does not exist is not an entry here.
+   */
+  unavailable: string[];
+};
+
 /**
  * Collects the release manifests from the anchor's line up to the newest release.
  *
@@ -138,7 +149,11 @@ export async function fetchReleaseWindow(
     // Without this, a package that moved to `1.49.0` is attributed to `1.50.0`.
     if (anchorVersion.prerelease.length > 0) {
       const stable = `${anchorVersion.major}.${anchorVersion.minor}.0`;
-      if (semver.lt(stable, newest.releaseVersion)) {
+      if (stable === newest.releaseVersion) {
+        // The main tag already answered with exactly this release, so it joins
+        // the window without a second request for the same manifest.
+        manifests.push(newest);
+      } else if (semver.lt(stable, newest.releaseVersion)) {
         lines.push(stable);
       }
     }
@@ -190,20 +205,25 @@ export async function fetchReleaseWindow(
  * The release each installed version first appeared in, keyed by
  * `name@version`.
  *
- * Line boundaries answer most versions. A package that was introduced or
+ * Line boundaries answer most versions, but a package that was introduced or
  * updated in a patch release matches no `.0` manifest until the next line, so
- * the patches of every line are probed in turn, stopping at the first release
- * that does not exist. Versions still unmatched are left out, and the caller
- * keeps the comparison against the anchor for those.
+ * the patches of every line are probed as well. The releases are walked oldest
+ * first, and a line is only recorded once its own patches have been probed,
+ * because a version usually survives several releases: recording the next line
+ * first would blame the release that kept the version rather than the patch
+ * that introduced it. Probing stops at the first patch release that does not
+ * exist, which is how a line ends. Versions still unmatched are left out, and
+ * the caller keeps the comparison against the anchor for those.
  */
 export async function findEarliestReleases(
   window: ReleaseWindow,
   installed: ReadonlyMap<string, readonly string[]>,
   options: Omit<FetchReleaseWindowOptions, 'anchor' | 'maxLines'> = {},
-): Promise<Map<string, string>> {
+): Promise<EarliestReleases> {
   const { versionsBaseUrl, fetch: fetchFn } = options;
 
   const earliest = new Map<string, string>();
+  const unavailable: string[] = [];
   const pending = new Set<string>();
   for (const [name, versions] of installed) {
     for (const version of versions) {
@@ -211,7 +231,7 @@ export async function findEarliestReleases(
     }
   }
   if (pending.size === 0) {
-    return earliest;
+    return { earliest, unavailable };
   }
 
   const record = (manifest: ReleaseManifest) => {
@@ -224,22 +244,37 @@ export async function findEarliestReleases(
   };
 
   const loaded = new Map<string, ReleaseManifest>();
-  for (const manifest of window.manifests) {
-    loaded.set(manifest.releaseVersion, manifest);
-    record(manifest);
-  }
-  if (pending.size === 0) {
-    return earliest;
-  }
+  const probed = new Set<string>();
+  let stopped = false;
 
-  for (const line of window.manifests) {
+  let index = 0;
+  while (index < window.manifests.length && !stopped) {
+    const first = window.manifests[index];
+    const line = releaseLineOf(first);
+
+    // Record every manifest on this line before probing its patches. A
+    // prerelease anchor sorts before the stable release it leads to, so reading
+    // only the first entry of the line would probe past a stable release that
+    // ships the version being looked for.
+    do {
+      const manifest = window.manifests[index++];
+      loaded.set(manifest.releaseVersion, manifest);
+      record(manifest);
+    } while (
+      index < window.manifests.length &&
+      releaseLineOf(window.manifests[index]) === line
+    );
+
     if (pending.size === 0) {
       break;
     }
-    const lineVersion = semver.parse(line.releaseVersion);
-    if (!lineVersion) {
+
+    const lineVersion = semver.parse(first.releaseVersion);
+    if (!lineVersion || probed.has(line)) {
       continue;
     }
+    probed.add(line);
+
     // The anchor can itself be a patch release, in which case its own patches
     // start after it rather than at `.1`.
     let patch = lineVersion.patch + 1;
@@ -248,27 +283,53 @@ export async function findEarliestReleases(
         break;
       }
       const version = `${lineVersion.major}.${lineVersion.minor}.${patch}`;
-      let manifest = loaded.get(version);
-      if (!manifest) {
+      let patchManifest = loaded.get(version);
+      if (!patchManifest) {
         try {
-          manifest = await getManifestByVersion({
+          patchManifest = await getManifestByVersion({
             version,
             versionsBaseUrl,
             fetch: fetchFn,
           });
-        } catch {
-          // A missing patch release ends the probes for this line. A failed
-          // fetch does the same, and the versions it would have matched keep
-          // their comparison against the anchor.
+        } catch (error) {
+          // A release that does not exist ends this line, which is expected. Any
+          // other failure means the scan stopped early, so it is reported rather
+          // than being mistaken for the end of the line.
+          if (!isMissingRelease(error)) {
+            unavailable.push(version);
+            stopped = true;
+          }
           break;
         }
-        loaded.set(version, manifest);
+        loaded.set(version, patchManifest);
       }
-      record(manifest);
+      record(patchManifest);
     }
   }
 
-  return earliest;
+  return { earliest, unavailable };
+}
+
+/** The `major.minor` a manifest belongs to, or its version when unparsable. */
+function releaseLineOf(manifest: ReleaseManifest): string {
+  const version = semver.parse(manifest.releaseVersion);
+  return version
+    ? `${version.major}.${version.minor}`
+    : manifest.releaseVersion;
+}
+
+/**
+ * Whether a manifest fetch failed because the release does not exist, which is
+ * how the patch probe learns where a line ends.
+ *
+ * `getManifestByVersion` in `@backstage/release-manifests` throws that message
+ * for a 404 from either host and `Unexpected response status …` for anything
+ * else, so the two failure kinds are only distinguishable by the message.
+ */
+function isMissingRelease(error: unknown): boolean {
+  return (
+    error instanceof Error && error.message.startsWith('No release found for ')
+  );
 }
 
 function compareReleaseVersions(

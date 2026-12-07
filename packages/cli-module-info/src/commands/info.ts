@@ -305,13 +305,23 @@ export default async ({ args, info }: CliCommandContext) => {
                 versionsBaseUrl: env.BACKSTAGE_VERSIONS_BASE_URL,
                 onProgress: message => console.warn(message),
               });
-              const earliest = await findEarliestReleases(
+              const { earliest, unavailable } = await findEarliestReleases(
                 window,
                 installedVersions,
                 { versionsBaseUrl: env.BACKSTAGE_VERSIONS_BASE_URL },
               );
               releaseMap = applyProvenance(releaseMap, earliest);
-              releaseWindow = window;
+              // A probe that failed is not the end of a release line, so the
+              // window has to say the scan stopped rather than reporting a
+              // complete scan that simply could not place some versions.
+              releaseWindow =
+                unavailable.length > 0
+                  ? {
+                      ...window,
+                      missing: [...window.missing, ...unavailable],
+                      complete: false,
+                    }
+                  : window;
             } catch (error) {
               // The comparison against the anchor stands on its own, so a scan
               // that fails only costs the provenance.

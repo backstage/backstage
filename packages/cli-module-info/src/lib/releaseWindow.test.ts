@@ -53,11 +53,13 @@ const fixtures: Record<string, ReleaseManifest> = {
   '1.49.1': manifest('1.49.1', [
     packageJson('a', '1.1.1'),
     packageJson('c', '0.1.0'),
+    packageJson('e', '0.5.0'),
   ]),
   '1.50.0': manifest('1.50.0', [
     packageJson('a', '1.2.0'),
     packageJson('b', '2.1.0'),
     packageJson('c', '0.1.0'),
+    packageJson('e', '0.5.0'),
   ]),
 };
 
@@ -231,7 +233,7 @@ describe('fetchReleaseWindow', () => {
     expect(window.truncated).toBe(true);
   });
 
-  it('skips the stable line when the anchor is already on it', async () => {
+  it('includes the newest release when it is the stable release of the anchor line', async () => {
     const { fetchFn, requests } = createFetch({ newest: '1.49.0' });
 
     const window = await fetchReleaseWindow({
@@ -239,12 +241,14 @@ describe('fetchReleaseWindow', () => {
       fetch: fetchFn,
     });
 
-    // Newer than the newest release, so it is not part of the window and asking
-    // for it again would be a request for a manifest already in hand.
+    // The main tag answered with exactly this release, so it joins the window
+    // without a second request for a manifest already in hand.
     expect(requestedReleases(requests)).toEqual([]);
     expect(window.manifests.map(m => m.releaseVersion)).toEqual([
       '1.49.0-next.2',
+      '1.49.0',
     ]);
+    expect(window.complete).toBe(true);
   });
 });
 
@@ -259,9 +263,11 @@ describe('findEarliestReleases', () => {
     const { fetchFn } = createFetch();
     const window = await fetchReleaseWindow({ anchor, fetch: fetchFn });
 
-    const earliest = await findEarliestReleases(window, installed, {
-      fetch: fetchFn,
-    });
+    const { earliest, unavailable } = await findEarliestReleases(
+      window,
+      installed,
+      { fetch: fetchFn },
+    );
 
     expect(Object.fromEntries(earliest)).toEqual({
       // Answered by the line boundaries.
@@ -274,9 +280,25 @@ describe('findEarliestReleases', () => {
       // Introduced mid-line, so only the patch probe can place it.
       '@backstage/a@1.1.1': '1.49.1',
     });
+    expect(unavailable).toEqual([]);
   });
 
-  it('probes no patches when every version is in a line boundary', async () => {
+  it('keeps the patch release that introduced a version the next line still ships', async () => {
+    const { fetchFn } = createFetch();
+    const window = await fetchReleaseWindow({ anchor, fetch: fetchFn });
+
+    // 1.50.0 ships the same version, so recording the next line before probing
+    // the line's own patches would blame 1.50.0 for a version from 1.49.1.
+    const { earliest } = await findEarliestReleases(
+      window,
+      new Map([['@backstage/e', ['0.5.0']]]),
+      { fetch: fetchFn },
+    );
+
+    expect(earliest.get('@backstage/e@0.5.0')).toBe('1.49.1');
+  });
+
+  it('stops probing as soon as every version has a release', async () => {
     const { fetchFn, requests } = createFetch();
     const window = await fetchReleaseWindow({ anchor, fetch: fetchFn });
 
@@ -284,7 +306,9 @@ describe('findEarliestReleases', () => {
       fetch: fetchFn,
     });
 
-    expect(requestedReleases(requests)).toEqual(['1.49.0', '1.50.0']);
+    // 1.48.1 has to be asked for, because only its absence rules out the anchor
+    // line. Once the version is placed at 1.49.0 nothing after it is fetched.
+    expect(requestedReleases(requests)).toEqual(['1.49.0', '1.50.0', '1.48.1']);
   });
 
   it('stops probing a line at the first patch release that does not exist', async () => {
@@ -336,7 +360,7 @@ describe('findEarliestReleases', () => {
       fetch: fetchFn,
     });
 
-    const earliest = await findEarliestReleases(
+    const { earliest } = await findEarliestReleases(
       window,
       new Map([['@backstage/c', ['0.1.0']]]),
       { fetch: fetchFn },
@@ -351,12 +375,43 @@ describe('findEarliestReleases', () => {
     const { fetchFn } = createFetch();
     const window = await fetchReleaseWindow({ anchor, fetch: fetchFn });
 
-    const earliest = await findEarliestReleases(
+    const { earliest } = await findEarliestReleases(
       window,
       new Map([['@backstage/local-link', ['9.9.9']]]),
       { fetch: fetchFn },
     );
 
+    expect(earliest.size).toBe(0);
+  });
+
+  it('reports a patch release it could not fetch instead of calling it the end of the line', async () => {
+    const { fetchFn, requests } = createFetch();
+    const window = await fetchReleaseWindow({ anchor, fetch: fetchFn });
+
+    // 1.49.2 answers with a server error rather than not existing.
+    const failing: ReleaseManifestFetch = async (url, options) => {
+      const release = /\/v1\/releases\/([^/]+)\/manifest\.json$/.exec(url);
+      if (release && decodeURIComponent(release[1]) === '1.49.2') {
+        return {
+          ok: false,
+          status: 500,
+          url,
+          json: async () => ({}),
+          text: async () => '',
+        } as Awaited<ReturnType<ReleaseManifestFetch>>;
+      }
+      return fetchFn(url, options);
+    };
+
+    const { earliest, unavailable } = await findEarliestReleases(
+      window,
+      new Map([['@backstage/never', ['1.0.0']]]),
+      { fetch: failing },
+    );
+
+    expect(unavailable).toEqual(['1.49.2']);
+    // The scan stops there rather than walking the next line on a broken host.
+    expect(requestedReleases(requests)).not.toContain('1.50.1');
     expect(earliest.size).toBe(0);
   });
 

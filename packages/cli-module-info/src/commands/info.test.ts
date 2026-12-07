@@ -439,6 +439,54 @@ describe('info command', () => {
     );
   });
 
+  it('reports a patch release it could not fetch as unavailable rather than ending the line', async () => {
+    mockCliFlags.releaseMap = true;
+    const resolve = mockGetManifestByVersion.getMockImplementation()!;
+    mockGetManifestByVersion.mockImplementation(
+      async (options: { version: string }) => {
+        if (options.version === '1.48.1') {
+          throw new Error(
+            'Unexpected response status 500 when fetching release from https://versions.example.com.',
+          );
+        }
+        return resolve(options);
+      },
+    );
+    await run();
+    const text = textOutput();
+
+    // The scan stopped on a real failure rather than treating the 500 as the end
+    // of the 1.48 line, so the footer says part of the window is missing...
+    expect(text).toContain(
+      'Scanned 3 release manifests, 1.48.0 to 1.50.0 (1 unavailable).',
+    );
+    // ...and the drifting version keeps its comparison but loses its release.
+    expect(text).toMatch(/@backstage\/core-app-api\s+1\.20\.7\s+from unknown/);
+  });
+
+  it('marks the window incomplete in JSON when a patch release could not be fetched', async () => {
+    mockCliFlags.releaseMap = true;
+    mockCliFlags.format = 'json';
+    const resolve = mockGetManifestByVersion.getMockImplementation()!;
+    mockGetManifestByVersion.mockImplementation(
+      async (options: { version: string }) => {
+        if (options.version === '1.48.1') {
+          throw new Error('Unexpected response status 500');
+        }
+        return resolve(options);
+      },
+    );
+    await run();
+
+    expect(jsonOutput().releaseMap.window).toEqual({
+      from: '1.48.0',
+      to: '1.50.0',
+      manifestCount: 3,
+      complete: false,
+      missing: ['1.48.1'],
+    });
+  });
+
   it('honours BACKSTAGE_VERSIONS_BASE_URL for the release manifest', async () => {
     mockCliFlags.releaseMap = true;
     process.env.BACKSTAGE_VERSIONS_BASE_URL = 'https://mirror.example.com';
