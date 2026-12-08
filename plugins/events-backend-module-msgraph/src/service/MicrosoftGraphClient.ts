@@ -31,15 +31,18 @@ export interface ClientWrapper {
 
 class ClientWrapperImpl implements ClientWrapper {
   static fromConfig(config: Config): ClientWrapper {
-    // Fail fast if the configuration is missing or incomplete
-    config.getString('events.modules.msgraph.tenantId');
-    config.getString('events.modules.msgraph.clientId');
-    config.getString('events.modules.msgraph.clientSecret');
-
     return new ClientWrapperImpl(config);
   }
 
-  private constructor(private readonly config: Config) {}
+  private readonly credential: ClientSecretCredential;
+
+  private constructor(config: Config) {
+    this.credential = new ClientSecretCredential(
+      config.getString('events.modules.msgraph.tenantId'),
+      config.getString('events.modules.msgraph.clientId'),
+      config.getString('events.modules.msgraph.clientSecret'),
+    );
+  }
 
   async clientCall<T>(call: (client: Client) => Promise<T>): Promise<T> {
     const { token } = await this.getToken();
@@ -50,13 +53,7 @@ class ClientWrapperImpl implements ClientWrapper {
   }
 
   private async getToken() {
-    const credential = new ClientSecretCredential(
-      this.config.getString('events.modules.msgraph.tenantId'),
-      this.config.getString('events.modules.msgraph.clientId'),
-      this.config.getString('events.modules.msgraph.clientSecret'),
-    );
-
-    const token = await credential.getToken(
+    const token = await this.credential.getToken(
       'https://graph.microsoft.com/.default',
     );
 

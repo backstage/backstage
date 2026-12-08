@@ -30,7 +30,7 @@ import { hashValidationToken } from './validationToken';
  *
  * @internal
  */
-export class TokenCache {
+class TokenCache {
   private cache = new Map<string, { hash: string; salt: string }>();
 
   has(subscriptionId: string): boolean {
@@ -163,7 +163,7 @@ export function createWebhookRequestValidator(
           `Notification value item is missing or contains invalid required properties (clientState, subscriptionId).`,
         );
         context.reject();
-        continue;
+        return;
       }
 
       if (tokenCache.has(subscriptionId)) {

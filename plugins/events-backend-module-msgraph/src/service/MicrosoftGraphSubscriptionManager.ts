@@ -46,7 +46,7 @@ const SUPPORTED_RESOURCES = ['users', 'groups'];
  *
  * @internal
  */
-export const SUBSCRIPTION_CHANGE_TYPE = 'updated,deleted';
+const SUBSCRIPTION_CHANGE_TYPE = 'updated,deleted';
 
 /**
  * 29 days is the maximum subscription duration according to
@@ -79,7 +79,7 @@ const TASK_ID = 'ms-graph-subscription-refresh';
 
 const validateResources = (resources: string[]) => {
   resources.forEach(resource => {
-    if (!SUPPORTED_RESOURCES.includes(resource.trim())) {
+    if (!SUPPORTED_RESOURCES.includes(resource.trim().toLowerCase())) {
       throw new Error(
         `Unsupported subscription resource ${resource}. ` +
           `Supported resources are: ${SUPPORTED_RESOURCES.join(', ')}`,
@@ -91,13 +91,13 @@ const validateResources = (resources: string[]) => {
 const newExpirationDateTime = () =>
   new Date(Date.now() + SUBSCRIPTION_DURATION_MS);
 
-export interface MicrosoftGraphSubscriptionManagerOptions {
+interface MicrosoftGraphSubscriptionManagerOptions {
   logger: LoggerService;
   databaseClient: MicrosoftGraphSubscriptionsDatabaseClient;
   msGraphClient: MicrosoftGraphClient;
 }
 
-export interface ScheduleOptions {
+interface ScheduleOptions {
   /**
    * The refresh schedule to use.
    */
@@ -216,11 +216,13 @@ export class MicrosoftGraphSubscriptionManager {
       this.resources,
     );
 
-    this.logger.info(
-      `Cleaning up subscriptions for non-configured resources: ${nonConfiguredResources.join(
-        ', ',
-      )}`,
-    );
+    if (nonConfiguredResources.length > 0) {
+      this.logger.debug(
+        `Cleaning up subscriptions for non-configured resources: ${nonConfiguredResources.join(
+          ', ',
+        )}`,
+      );
+    }
 
     let noErrors = true;
 
@@ -284,10 +286,8 @@ export class MicrosoftGraphSubscriptionManager {
       this.msGraphClient.createActiveSubscriptionsCache();
 
     const results = await Promise.allSettled(
-      this.resources.map(
-        resource =>
-          this.ensureActiveResourceSubscription(resource, subscriptionsCache),
-        subscriptionsCache,
+      this.resources.map(resource =>
+        this.ensureActiveResourceSubscription(resource, subscriptionsCache),
       ),
     );
 

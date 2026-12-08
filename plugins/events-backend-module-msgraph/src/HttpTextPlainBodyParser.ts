@@ -16,7 +16,7 @@
 import { HttpBodyParser } from '@backstage/plugin-events-node';
 import { CustomErrorBase } from '@backstage/errors';
 
-export class UnsupportedCharsetError extends CustomErrorBase {
+class UnsupportedCharsetError extends CustomErrorBase {
   name = 'UnsupportedCharsetError' as const;
   statusCode = 415 as const;
 
