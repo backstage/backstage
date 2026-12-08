@@ -20,6 +20,9 @@ import { StaticKeyStore } from './StaticKeyStore';
 import { mockServices } from '@backstage/backend-test-utils';
 
 const logger = mockServices.logger.mock();
+const discovery = mockServices.discovery.mock({
+  getExternalBaseUrl: async () => 'my-issuer',
+});
 const entityRef = stringifyEntityRef({
   kind: 'User',
   namespace: 'default',
@@ -77,7 +80,7 @@ describe('StaticTokenIssuer', () => {
     const issuer = new StaticTokenIssuer(
       {
         logger,
-        issuer: 'my-issuer',
+        discovery,
         sessionExpirationSeconds: keyDurationSeconds,
       },
       staticKeyStore as unknown as StaticKeyStore,
@@ -117,7 +120,7 @@ describe('StaticTokenIssuer', () => {
 
   it('signs the client ID token with the active static key', async () => {
     const issuer = new StaticTokenIssuer(
-      { logger, issuer: 'my-issuer', sessionExpirationSeconds: 3600 },
+      { logger, discovery, sessionExpirationSeconds: 3600 },
       staticKeyStore as unknown as StaticKeyStore,
     );
     const token = await issuer.issueIdToken({
@@ -145,7 +148,7 @@ describe('StaticTokenIssuer', () => {
     const issuer = new StaticTokenIssuer(
       {
         logger,
-        issuer: 'my-issuer',
+        discovery,
         sessionExpirationSeconds: keyDurationSeconds,
         omitClaimsFromToken: ['ent'],
       },

@@ -15,6 +15,7 @@
  */
 import {
   AuthService,
+  DiscoveryService,
   LoggerService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
@@ -212,7 +213,7 @@ export type OidcClientCredentials = {
 export class OidcService {
   private readonly auth: AuthService;
   private readonly tokenIssuer: TokenIssuer;
-  private readonly baseUrl: string;
+  private readonly discovery: DiscoveryService;
   private readonly userInfo: UserInfoDatabase;
   private readonly oidc: OidcDatabase;
   private readonly config: RootConfigService;
@@ -224,7 +225,7 @@ export class OidcService {
   private constructor(
     auth: AuthService,
     tokenIssuer: TokenIssuer,
-    baseUrl: string,
+    discovery: DiscoveryService,
     userInfo: UserInfoDatabase,
     oidc: OidcDatabase,
     config: RootConfigService,
@@ -233,7 +234,7 @@ export class OidcService {
   ) {
     this.auth = auth;
     this.tokenIssuer = tokenIssuer;
-    this.baseUrl = baseUrl;
+    this.discovery = discovery;
     this.userInfo = userInfo;
     this.oidc = oidc;
     this.config = config;
@@ -246,7 +247,7 @@ export class OidcService {
   static create(options: {
     auth: AuthService;
     tokenIssuer: TokenIssuer;
-    baseUrl: string;
+    discovery: DiscoveryService;
     userInfo: UserInfoDatabase;
     oidc: OidcDatabase;
     config: RootConfigService;
@@ -256,7 +257,7 @@ export class OidcService {
     return new OidcService(
       options.auth,
       options.tokenIssuer,
-      options.baseUrl,
+      options.discovery,
       options.userInfo,
       options.oidc,
       options.config,
@@ -265,7 +266,8 @@ export class OidcService {
     );
   }
 
-  public getConfiguration() {
+  public async getConfiguration() {
+    const baseUrl = await this.discovery.getExternalBaseUrl('auth');
     const cimdEnabled = this.isCimdEnabled();
     const staticClientsEnabled = this.hasStaticClients();
     const confidentialClientsEnabled = [...this.staticClients.values()].some(
@@ -276,10 +278,10 @@ export class OidcService {
       [...this.staticClients.values()].some(client => !client.clientSecret);
 
     return {
-      issuer: this.baseUrl,
-      token_endpoint: `${this.baseUrl}/v1/token`,
-      userinfo_endpoint: `${this.baseUrl}/v1/userinfo`,
-      jwks_uri: `${this.baseUrl}/.well-known/jwks.json`,
+      issuer: baseUrl,
+      token_endpoint: `${baseUrl}/v1/token`,
+      userinfo_endpoint: `${baseUrl}/v1/userinfo`,
+      jwks_uri: `${baseUrl}/.well-known/jwks.json`,
       response_types_supported: ['code', 'id_token'],
       subject_types_supported: ['public'],
       id_token_signing_alg_values_supported: [
@@ -309,17 +311,20 @@ export class OidcService {
         'authorization_code',
         ...(this.offlineAccess ? ['refresh_token'] : []),
       ],
-      authorization_endpoint: `${this.baseUrl}/v1/authorize`,
+      authorization_endpoint: `${baseUrl}/v1/authorize`,
       code_challenge_methods_supported: ['S256'],
       ...((cimdEnabled || staticClientsEnabled) && {
-        revocation_endpoint: `${this.baseUrl}/v1/revoke`,
+        revocation_endpoint: `${baseUrl}/v1/revoke`,
       }),
       ...(cimdEnabled && { client_id_metadata_document_supported: true }),
     };
   }
 
   public isCimdEnabled(): boolean {
-    return this.getCimdConfig().enabled;
+    return (
+      this.config.getOptionalBoolean(`${this.getCimdConfigPath()}.enabled`) ??
+      false
+    );
   }
 
   public hasStaticClients(): boolean {
@@ -409,14 +414,18 @@ export class OidcService {
     };
   }
 
-  private getCimdConfig() {
-    const configPath = this.config.has('auth.clientIdMetadataDocuments')
+  private getCimdConfigPath() {
+    return this.config.has('auth.clientIdMetadataDocuments')
       ? 'auth.clientIdMetadataDocuments'
       : 'auth.experimentalClientIdMetadataDocuments';
-    const enabled =
-      this.config.getOptionalBoolean(`${configPath}.enabled`) ?? false;
+  }
 
-    const cliClientId = `${this.baseUrl}/.well-known/oauth-client/cli.json`;
+  private async getCimdConfig() {
+    const configPath = this.getCimdConfigPath();
+    const enabled = this.isCimdEnabled();
+
+    const baseUrl = await this.discovery.getExternalBaseUrl('auth');
+    const cliClientId = `${baseUrl}/.well-known/oauth-client/cli.json`;
 
     // This backend serves the CLI client metadata document itself at
     // /.well-known/oauth-client/cli.json whenever CIMD is enabled, so its
@@ -475,7 +484,7 @@ export class OidcService {
     cimdUrl: URL;
     redirectUri?: string;
   }) {
-    const cimd = this.getCimdConfig();
+    const cimd = await this.getCimdConfig();
 
     if (!cimd.enabled) {
       throw new InputError('Client ID metadata documents not enabled');
@@ -832,7 +841,7 @@ export class OidcService {
       return false;
     }
 
-    const cimd = this.getCimdConfig();
+    const cimd = await this.getCimdConfig();
     return (
       cimd.enabled &&
       cimd.allowedClientIdPatterns.some(pattern =>
