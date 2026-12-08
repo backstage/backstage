@@ -68,6 +68,12 @@ const DEFAULT_MAX_AGE: HumanDuration = { days: 7 };
 // so only this many of the most recent results are kept in memory.
 const MAX_LOADED = 100;
 
+// Sorts by value, the same way on every database. The catalog returns facets
+// ordered by the database collation, which differs between databases.
+function sortByValue(values: EntityFacetValue[]): EntityFacetValue[] {
+  return [...values].sort((a, b) => a.value.localeCompare(b.value));
+}
+
 // Only facets over the whole catalog are remembered between page loads.
 // Filtered requests vary too much to be worth storing.
 function isUnscoped(request: EntityFacetRequest): boolean {
@@ -163,7 +169,7 @@ export class EntityFacetLoader {
     return entry.values;
   }
 
-  /** Loads the current values for this request. */
+  /** Loads the current values for this request, sorted by value. */
   getFacet(request: EntityFacetRequest): Promise<EntityFacetValue[]> {
     const key = requestKey(request);
     const inflight = this.#inflight.get(key);
@@ -222,7 +228,7 @@ export class EntityFacetLoader {
           for (const request of group) {
             results.set(
               requestKey(request),
-              response.facets[request.facet] ?? [],
+              sortByValue(response.facets[request.facet] ?? []),
             );
           }
         } catch (error) {
@@ -256,7 +262,10 @@ export class EntityFacetLoader {
             Array.isArray(e.values) &&
             e.values.every(isFacetValue)
           ) {
-            entries[facet] = { values: e.values, checkedAt: e.checkedAt };
+            entries[facet] = {
+              values: sortByValue(e.values),
+              checkedAt: e.checkedAt,
+            };
           }
         }
         stored = {
