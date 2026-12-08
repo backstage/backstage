@@ -22,6 +22,7 @@ import {
 import { JsonObject } from '@backstage/types';
 import { Knex } from 'knex';
 import { DateTime } from 'luxon';
+import { createHash } from 'node:crypto';
 import { KeyStore } from './types';
 
 const MIGRATIONS_TABLE = 'backstage_backend_public_keys__knex_migrations';
@@ -29,10 +30,13 @@ const MIGRATIONS_TABLE = 'backstage_backend_public_keys__knex_migrations';
 /** @internal */
 export const TABLE = 'backstage_backend_public_keys__keys';
 
+const OAUTH_CLIENT_KEYS_TABLE = 'backstage_backend_oauth_client_keys';
+
 type Row = {
   id: string;
   key: string;
   expires_at: string;
+  client_id_hash?: string;
 };
 
 export function applyDatabaseMigrations(knex: Knex): Promise<void> {
@@ -49,6 +53,7 @@ export class DatabaseKeyStore implements KeyStore {
   static async create(options: {
     database: DatabaseService;
     logger: LoggerService;
+    oauthClientId?: string;
   }) {
     const { database, logger } = options;
 
@@ -56,15 +61,28 @@ export class DatabaseKeyStore implements KeyStore {
     if (!database.migrations?.skip) {
       await applyDatabaseMigrations(client);
     }
-    return new DatabaseKeyStore(client, logger);
+    // Client IDs are case sensitive even when the database collation is not.
+    const clientIdHash =
+      options.oauthClientId === undefined
+        ? undefined
+        : createHash('sha256').update(options.oauthClientId).digest('hex');
+    return new DatabaseKeyStore(client, logger, clientIdHash);
   }
 
   private readonly client: Knex;
   private readonly logger: LoggerService;
 
-  private constructor(client: Knex, logger: LoggerService) {
+  private constructor(
+    client: Knex,
+    logger: LoggerService,
+    private readonly clientIdHash?: string,
+  ) {
     this.client = client;
     this.logger = logger;
+  }
+
+  private get table() {
+    return this.clientIdHash === undefined ? TABLE : OAUTH_CLIENT_KEYS_TABLE;
   }
 
   async addKey(options: {
@@ -72,7 +90,10 @@ export class DatabaseKeyStore implements KeyStore {
     key: JsonObject & { kid: string };
     expiresAt: Date;
   }) {
-    await this.client<Row>(TABLE).insert({
+    await this.client<Row>(this.table).insert({
+      ...(this.clientIdHash === undefined
+        ? {}
+        : { client_id_hash: this.clientIdHash }),
       id: options.key.kid,
       key: JSON.stringify(options.key),
       expires_at: options.expiresAt.toISOString(),
@@ -80,7 +101,11 @@ export class DatabaseKeyStore implements KeyStore {
   }
 
   async listKeys() {
-    const rows = await this.client<Row>(TABLE).select();
+    const query = this.client<Row>(this.table).select();
+    if (this.clientIdHash !== undefined) {
+      query.where({ client_id_hash: this.clientIdHash });
+    }
+    const rows = await query;
     const keys = rows.map(row => ({
       id: row.id,
       key: JSON.parse(row.key),
@@ -107,7 +132,7 @@ export class DatabaseKeyStore implements KeyStore {
       );
 
       // We don't await this, just let it run in the background
-      this.client<Row>(TABLE)
+      this.client<Row>(this.table)
         .delete()
         .whereIn('id', kids)
         .catch(error => {

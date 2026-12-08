@@ -26,3 +26,5 @@ export { externalTokenHandlersServiceRef } from './external/ExternalAuthTokenHan
 export type { ExternalTokenHandler } from './external/types';
 
 export type { PluginTokenHandler } from './plugin/PluginTokenHandler';
+
+export { createOAuthClientSigner } from './createOAuthClientSigner';

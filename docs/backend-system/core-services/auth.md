@@ -114,6 +114,63 @@ if (auth.isPrincipal(credentials, 'user')) {
 }
 ```
 
+### Signing outbound OAuth client assertions
+
+A backend plugin acting as a confidential OAuth client can use
+`createOAuthClientSigner` from `@backstage/backend-defaults/auth` when its
+authorization server supports `private_key_jwt` with RS256. Create one signer
+per client at plugin startup. Use the same client ID for the signer and the
+client ID metadata document.
+
+```ts
+import { createOAuthClientSigner } from '@backstage/backend-defaults/auth';
+
+const baseUrl = await discovery.getExternalBaseUrl(pluginId);
+const clientId = `${baseUrl}/oauth/client.json`;
+const signer = await createOAuthClientSigner({ database, logger, clientId });
+
+router.get('/oauth/jwks.json', async (_req, res) => {
+  res.json(await signer.listPublicKeys());
+});
+httpRouter.addAuthPolicy({
+  path: '/oauth/jwks.json',
+  allow: 'unauthenticated',
+});
+```
+
+Serve the client metadata document publicly and include these fields alongside
+the client's redirect URIs and other registration metadata:
+
+```ts
+const clientMetadata = {
+  client_id: clientId,
+  jwks_uri: `${baseUrl}/oauth/jwks.json`,
+  token_endpoint_auth_method: 'private_key_jwt',
+  token_endpoint_auth_signing_alg: 'RS256',
+};
+```
+
+For each code or refresh exchange, sign a fresh assertion for the authorization
+server's trusted token endpoint. Add the following fields to the token request
+body:
+
+```ts
+body.set('client_id', clientId);
+body.set(
+  'client_assertion_type',
+  'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+);
+body.set('client_assertion', await signer.signClientAssertion(tokenEndpoint));
+```
+
+Keep S256 PKCE on the authorization code flow. Public clients advertise
+`token_endpoint_auth_method: 'none'` and send their code verifier during the
+exchange. They do not need a signer.
+
+Each replica rotates its private key hourly and stores only the public key in
+the plugin database. The JWKS includes unexpired keys from every replica for
+the same client ID, including old keys during rotation.
+
 ## Configuring the service
 
 :::note

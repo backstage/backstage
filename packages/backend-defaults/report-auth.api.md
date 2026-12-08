@@ -5,6 +5,9 @@
 ```ts
 import { AuthService } from '@backstage/backend-plugin-api';
 import type { Config } from '@backstage/config';
+import { DatabaseService } from '@backstage/backend-plugin-api';
+import { JsonObject } from '@backstage/types';
+import { LoggerService } from '@backstage/backend-plugin-api';
 import { ServiceFactory } from '@backstage/backend-plugin-api';
 import { ServiceRef } from '@backstage/backend-plugin-api';
 
@@ -19,6 +22,18 @@ export const authServiceFactory: ServiceFactory<
 export function createExternalTokenHandler<TContext>(
   handler: ExternalTokenHandler<TContext>,
 ): ExternalTokenHandler<TContext>;
+
+// @public
+export function createOAuthClientSigner(options: {
+  database: DatabaseService;
+  logger: LoggerService;
+  clientId: string;
+}): Promise<{
+  signClientAssertion(tokenEndpoint: string): Promise<string>;
+  listPublicKeys(): Promise<{
+    keys: JsonObject[];
+  }>;
+}>;
 
 // @public
 export interface ExternalTokenHandler<TContext> {
