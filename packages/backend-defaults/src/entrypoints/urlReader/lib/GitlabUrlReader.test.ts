@@ -722,6 +722,50 @@ describe('GitlabUrlReader', () => {
       );
     });
 
+    it.each(['docs%2F..%2F..%2Fother', 'docs%2F..%2F..%2F..%2F..%2Fother'])(
+      'rejects traversal in a decoded path: %s',
+      async encodedPath => {
+        const refs: string[] = [];
+        worker.use(
+          http.get(
+            'https://gitlab.com/api/v4/projects/backstage%2Fmock/repository/commits',
+            ({ request }) => {
+              refs.push(
+                new URL(request.url).searchParams.get('ref_name') ?? '',
+              );
+              return HttpResponse.json(commitsOfSubPathGitlabApiResponse);
+            },
+          ),
+        );
+
+        await expect(
+          gitlabProcessor.search(
+            `https://gitlab.com/backstage/mock/-/tree/feature%2F1234/${encodedPath}/**/*.md`,
+          ),
+        ).rejects.toThrow('Invalid GitLab search path');
+        expect(refs).toEqual([]);
+      },
+    );
+
+    it('keeps percent-encoded dot segments inside the requested path', async () => {
+      const paths: string[] = [];
+      worker.use(
+        http.get(
+          'https://gitlab.com/api/v4/projects/backstage%2Fmock/repository/commits',
+          ({ request }) => {
+            const params = new URL(request.url).searchParams;
+            paths.push(`${params.get('ref_name')}:${params.get('path')}`);
+            return HttpResponse.json(commitsOfSubPathGitlabApiResponse);
+          },
+        ),
+      );
+
+      await gitlabProcessor.search(
+        'https://gitlab.com/backstage/mock/-/tree/feature%2F1234/docs%2F%252e%252e%2Fother/**/*.md',
+      );
+      expect(paths).toEqual(['feature/1234:docs/%2e%2e/other']);
+    });
+
     it('searches an encoded directory on a slash-containing branch', async () => {
       const paths: string[] = [];
       worker.use(

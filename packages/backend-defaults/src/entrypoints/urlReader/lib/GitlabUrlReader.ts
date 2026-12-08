@@ -302,8 +302,17 @@ export class GitlabUrlReader implements UrlReaderService {
     const encoded = getEncodedGitLabRef(url);
     let treeUrl: string;
     if (encoded) {
+      // The filepath has been decoded, so a slash hidden in an encoded path
+      // segment can expose dot segments that would change the ref or project.
+      // Escape each safe segment before putting it back into a URL pathname.
+      const segments = staticPart.split('/');
+      if (segments.some(segment => segment === '.' || segment === '..')) {
+        throw new Error(`Invalid GitLab search path in ${url}`);
+      }
       const resolved = new URL(url);
-      resolved.pathname = `${encoded.branchPath}/${staticPart}`;
+      resolved.pathname = `${encoded.branchPath}/${segments
+        .map(encodeURIComponent)
+        .join('/')}`;
       treeUrl = trimEnd(resolved.toString(), '/');
     } else {
       treeUrl = trimEnd(url.replace(filepath, staticPart), '/');
