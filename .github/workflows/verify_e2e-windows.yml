@@ -116,6 +116,7 @@ jobs:
           set "CI=true"
           set "GITHUB_ACTIONS=$env:GITHUB_ACTIONS"
           set "GITHUB_EVENT_PATH=$env:GITHUB_EVENT_PATH"
+          set "RUNNER_TRACKING_ID=$env:RUNNER_TRACKING_ID"
           set "NODE_OPTIONS=$env:NODE_OPTIONS"
           set "GYP_MSVS_VERSION=$env:GYP_MSVS_VERSION"
           set "GYP_MSVS_OVERRIDE_PATH=$env:GYP_MSVS_OVERRIDE_PATH"
