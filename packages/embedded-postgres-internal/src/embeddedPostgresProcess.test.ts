@@ -321,7 +321,8 @@ describeNonRoot('embedded Postgres helper', () => {
             'utf8',
           );
           const pid = Number(pidFile.split('\n')[0]);
-          process.kill(pid, 'SIGKILL');
+          // Exit the database before disconnect without leaking SysV shared memory.
+          process.kill(pid, 'SIGINT');
           for (let attempt = 0; attempt < 400 && !postgresExited; attempt++) {
             try {
               process.kill(pid, 0);
