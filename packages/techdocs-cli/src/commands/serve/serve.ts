@@ -17,13 +17,17 @@
 import { OptionValues } from 'commander';
 import path from 'node:path';
 import openBrowser from 'react-dev-utils/openBrowser';
-import { findOwnPaths, RunOnOutput, SignalError } from '@backstage/cli-common';
+import { findOwnPaths, RunOnOutput } from '@backstage/cli-common';
 import HTTPServer from '../../lib/httpServer';
 import { runEngineServer } from '../../lib/server';
 import { createLogger } from '../../lib/utility';
 import { getMkdocsYml } from '@backstage/plugin-techdocs-node';
 import fs from 'fs-extra';
-import { checkIfDockerIsOperational, resolveDeprecatedOption } from './utils';
+import {
+  checkIfDockerIsOperational,
+  resolveDeprecatedOption,
+  waitForServerExit,
+} from './utils';
 import { getEngineConfig } from '../../lib/engines';
 import { resolveEngine } from '../../lib/catalogEntity';
 import { prepareServeConfig } from '../../lib/prepareServeConfig';
@@ -191,16 +195,7 @@ export default async function serve(opts: OptionValues) {
       );
     });
 
-  try {
-    await docsChildProcess.waitForExit();
-  } catch (error) {
-    // The dev server was stopped with a signal, such as Ctrl+C or a CI
-    // teardown killing the process group, which is not a failure. The
-    // temporary config is still cleaned up below.
-    if (!(error instanceof SignalError)) {
-      throw error;
-    }
-  }
+  await waitForServerExit(docsChildProcess);
 
   if (configIsTemporary) {
     process.on('exit', async () => {

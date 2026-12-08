@@ -87,7 +87,9 @@ export function matchPackages(options: {
     if (hits.length === 0) {
       unmatched.push(value);
     }
-    hits.forEach(hit => matched.add(hit));
+    for (const hit of hits) {
+      matched.add(hit);
+    }
   }
 
   return {
@@ -102,7 +104,7 @@ export function matchPackages(options: {
  *
  * @internal
  */
-export function filterByChanged(options: {
+export function expandToDependents(options: {
   selected: SelectedPackage[];
   graph: PackageGraph;
   changedNames: string[];
@@ -123,21 +125,13 @@ export function filterByChanged(options: {
  *
  * @internal
  */
-export function mapFilesToPackages(
-  files: string[],
-  packages: ReadonlyArray<{ pkg: BackstagePackage }>,
-): Set<string> {
-  const matchers = buildPackageMatchers(packages);
-  const result = new Set<string>();
-  for (const file of files) {
-    const owner = matchers.find(
-      ({ dir }) => file === dir || file.startsWith(dir + path.sep),
-    );
-    if (owner) {
-      result.add(owner.name);
-    }
-  }
-  return result;
+export function findPackageOwner(
+  file: string,
+  matchers: ReadonlyArray<{ name: string; dir: string }>,
+) {
+  return matchers.find(
+    ({ dir }) => file === dir || file.startsWith(dir + path.sep),
+  );
 }
 
 /**

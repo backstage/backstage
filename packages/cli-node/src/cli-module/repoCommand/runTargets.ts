@@ -23,9 +23,9 @@ import type { MergedRunTarget, RegisteredRunTarget } from './types';
  * Merges the registrations of the run targets of all modules. Registrations
  * of the same target, such as toggled variants of a package command, keep
  * their own settings, and the target accepts the flags of all of them. It is
- * an error if the registrations run different package commands, or if a flag
- * has a different type in two of them. The description comes from the
- * variant without an `if` condition, or else the first one.
+ * an error if unconditional registrations have different execution options,
+ * or if a flag has a different type in two registrations. The description
+ * comes from the variant without an `if` condition, or else the first one.
  *
  * @internal
  */
@@ -52,8 +52,25 @@ export function mergeRunTargets(
       throw new InputError(
         `Run target "${name}" is registered for different package commands: "${entry.packageCommand.join(
           ' ',
-        )}" and "${options.packageCommand.join(' ')}" by "${moduleName}"`,
+        )}" by "${
+          entry.variants[0].moduleName
+        }" and "${options.packageCommand.join(' ')}" by "${moduleName}"`,
       );
+    }
+    const previous = entry.variants.find(variant => !variant.if);
+    if (!target.if && previous) {
+      for (const key of [
+        'packageArgs',
+        'workerArgs',
+        'workerFlags',
+        'sharedFiles',
+      ] as const) {
+        if (!isDeepStrictEqual(previous.options[key], options[key])) {
+          throw new InputError(
+            `Run target "${name}" declares different ${key} in "${previous.moduleName}" and "${moduleName}"`,
+          );
+        }
+      }
     }
     for (const [flag, definition] of Object.entries(options.flags ?? {})) {
       const existing = entry.flags[flag];

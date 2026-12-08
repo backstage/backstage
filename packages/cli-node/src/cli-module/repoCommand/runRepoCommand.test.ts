@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import chokidar from 'chokidar';
 import { EventEmitter } from 'node:events';
+import * as childProcess from 'node:child_process';
 import {
   ExitCodeError,
   run,
@@ -30,6 +31,7 @@ import { GitUtils } from '../../git';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
 import { runRepoCommand } from './runRepoCommand';
+import { mergeRunTargets } from './runTargets';
 import type { RunRepoOptions } from './runRepoCommand';
 import type { CliRepoRunOptions } from '../types';
 import { RunInterrupt } from './interrupt';
@@ -40,6 +42,10 @@ jest.mock('@backstage/cli-common', () => ({
 }));
 jest.mock('./packageHash', () => ({ createPackageHasher: jest.fn() }));
 jest.mock('chokidar', () => ({ watch: jest.fn() }));
+jest.mock('node:child_process', () => ({
+  ...jest.requireActual('node:child_process'),
+  spawnSync: jest.fn(() => ({ status: 1, stdout: '' })),
+}));
 
 const runMock = run as jest.Mock;
 
@@ -388,8 +394,20 @@ describe('runRepoCommand', () => {
       ],
     };
 
+    const registered = mergeRunTargets(
+      mixed.variants.map(variant => ({
+        name: mixed.name,
+        moduleName: variant.moduleName,
+        if: variant.if,
+        options: {
+          ...variant.options,
+          description: mixed.description,
+          packageCommand: mixed.packageCommand,
+        },
+      })),
+    ).get('test')!;
     await runRepoCommand(
-      mixed,
+      registered,
       {
         ...context,
         args: [
@@ -687,6 +705,38 @@ describe('runRepoCommand', () => {
     );
   });
 
+  it('includes worker arguments in the cache key', async () => {
+    jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
+    jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+    const hashes: string[][] = [];
+    jest
+      .mocked(createPackageHasher)
+      .mockImplementation(() => async (_item, args) => {
+        hashes.push(args);
+        return args.join(' ');
+      });
+    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-cache-'));
+    try {
+      await runRepoCommand(
+        target({ workerArgs: workers => [`--maxWorkers=${workers}`] }),
+        {
+          ...context,
+          args: [
+            '--success-cache',
+            '--success-cache-dir',
+            dir,
+            '--concurrency',
+            '2',
+          ],
+        },
+      );
+      expect(hashes).toEqual([['--maxWorkers=4'], ['--maxWorkers=4']]);
+    } finally {
+      await fs.remove(dir);
+    }
+  });
+
   it('includes the forwarded flag values in the cache key', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-cache-'));
     try {
@@ -867,14 +917,14 @@ describe('runRepoCommand', () => {
       });
     }
 
-    function startWatch(args: string[] = []) {
+    function startWatch(args: string[] = [], runOptions = options) {
       const watcher: any = new EventEmitter();
       jest.mocked(chokidar.watch).mockReturnValue(watcher);
       emitReadyWhenListened(watcher);
       runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
       // Never resolves in watch mode
       void runRepoCommand(
-        options,
+        runOptions,
         { ...context, args: ['--watch', ...args] },
         new RunInterrupt(jest.fn()),
       ).catch(() => {});
@@ -883,6 +933,148 @@ describe('runRepoCommand', () => {
 
     afterEach(() => {
       jest.mocked(chokidar.watch).mockReset();
+    });
+
+    it('batches changed paths and refreshes workspace membership and scripts', async () => {
+      const git = jest.mocked(childProcess.spawnSync);
+      git.mockClear();
+      const watcher = startWatch();
+      await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
+      expect(jest.mocked(chokidar.watch).mock.calls[0][0]).toContain(
+        targetPaths.resolveRoot(),
+      );
+      jest.mocked(PackageGraph.listTargetPackages).mockResolvedValue([
+        {
+          ...pkg('a'),
+          packageJson: {
+            ...pkg('a').packageJson,
+            scripts: { test: 'backstage-cli package test --new' },
+          },
+        },
+        pkg('c'),
+      ]);
+      watcher.emit('all', 'change', `${pkg('a').dir}${path.sep}package.json`);
+      watcher.emit('all', 'add', `${pkg('c').dir}${path.sep}package.json`);
+      watcher.emit('all', 'unlink', `${pkg('b').dir}${path.sep}package.json`);
+      await waitFor(() => expect(runMock).toHaveBeenCalledTimes(4));
+      expect(git).toHaveBeenCalledTimes(1);
+      expect(git.mock.calls[0][1]).toEqual(['check-ignore', '-z', '--stdin']);
+      const runs = runMock.mock.calls.slice(2);
+      expect(runs.map(call => call[1].cwd).sort()).toEqual([
+        '/repo/a',
+        '/repo/c',
+      ]);
+      expect(runs.find(call => call[1].cwd === '/repo/a')![0]).toContain(
+        '--new',
+      );
+    });
+
+    it('rechecks ignored paths after ignore rules change', async () => {
+      const git = jest.mocked(childProcess.spawnSync);
+      git.mockClear();
+      const fileA = `${pkg('a').dir}${path.sep}source.ts`;
+      const fileB = `${pkg('b').dir}${path.sep}source.ts`;
+      git.mockReturnValueOnce({ status: 0, stdout: `${fileA}\0` } as any);
+      const watcher = startWatch();
+      await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
+      watcher.emit('all', 'change', fileA);
+      watcher.emit('all', 'change', fileB);
+      await waitFor(() => expect(runMock).toHaveBeenCalledTimes(3));
+      expect(runMock.mock.calls[2][1].cwd).toBe('/repo/b');
+      watcher.emit('all', 'change', `${pkg('a').dir}${path.sep}.gitignore`);
+      watcher.emit('all', 'change', fileA);
+      await waitFor(() => expect(runMock).toHaveBeenCalledTimes(4));
+      expect(runMock.mock.calls[3][1].cwd).toBe('/repo/a');
+      expect(git).toHaveBeenCalledTimes(2);
+    });
+
+    it('watches declared shared files and excludes the success cache', async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-watch-'));
+      try {
+        jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+        jest.mocked(createPackageHasher).mockClear();
+        jest
+          .mocked(createPackageHasher)
+          .mockImplementation(() => async item => item.pkg.packageJson.name);
+        const watcher = startWatch(
+          ['--success-cache', '--success-cache-dir', dir],
+          target({ sharedFiles: ['scripts/jest-setup.js'] }),
+        );
+        await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
+        const [paths, settings] = jest.mocked(chokidar.watch).mock.calls[0];
+        expect(paths).toContain(
+          targetPaths.resolveRoot('scripts/jest-setup.js'),
+        );
+        expect(
+          (settings!.ignored as (file: string) => boolean)(
+            path.join(dir, 'run-test', 'marker'),
+          ),
+        ).toBe(true);
+        watcher.emit(
+          'all',
+          'change',
+          targetPaths.resolveRoot('scripts/jest-setup.js'),
+        );
+        await waitFor(() =>
+          expect(createPackageHasher).toHaveBeenCalledTimes(2),
+        );
+      } finally {
+        await fs.remove(dir);
+      }
+    });
+
+    it('exits with failure if interrupted while another package is running', async () => {
+      const watcher: any = new EventEmitter();
+      jest.mocked(chokidar.watch).mockReturnValue(watcher);
+      emitReadyWhenListened(watcher);
+      const exit = jest.fn();
+      let release!: () => void;
+      const blocked = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      runMock.mockImplementation((_args, opts) => ({
+        kill: release,
+        waitForExit: async () => {
+          if (opts.cwd === '/repo/a') throw new ExitCodeError(1, 'test');
+          await blocked;
+        },
+      }));
+      void runRepoCommand(
+        options,
+        { ...context, args: ['--watch', '--concurrency', '2'] },
+        new RunInterrupt(exit),
+      ).catch(() => {});
+      await waitFor(() =>
+        expect(process.stdout.write).toHaveBeenCalledWith(
+          expect.stringContaining('FAIL a'),
+        ),
+      );
+      process.emit('SIGINT');
+      expect(exit).toHaveBeenCalledWith(1);
+    });
+
+    it('exits with failure after a package fails during watch', async () => {
+      const watcher: any = new EventEmitter();
+      jest.mocked(chokidar.watch).mockReturnValue(watcher);
+      emitReadyWhenListened(watcher);
+      const exit = jest.fn();
+      runMock.mockImplementation(() => ({
+        waitForExit: async () => {
+          throw new ExitCodeError(1, 'test');
+        },
+      }));
+      void runRepoCommand(
+        options,
+        { ...context, args: ['--watch'] },
+        new RunInterrupt(exit),
+      ).catch(() => {});
+      await waitFor(() =>
+        expect(process.stdout.write).toHaveBeenCalledWith(
+          expect.stringContaining('2 package(s) failed'),
+        ),
+      );
+      process.emit('SIGINT');
+      expect(exit).toHaveBeenCalledWith(1);
     });
 
     it('re-runs every package when only a shared file changes', async () => {

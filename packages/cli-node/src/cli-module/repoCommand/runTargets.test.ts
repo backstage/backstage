@@ -39,6 +39,7 @@ describe('mergeRunTargets', () => {
         options: {
           ...options,
           description: 'Toggled description',
+          packageArgs: ['--toggled'],
           flags: { fix: { type: Boolean }, max: { type: Number } },
         },
       },
@@ -49,7 +50,6 @@ describe('mergeRunTargets', () => {
         options: {
           ...options,
           flags: { fix: { type: Boolean }, tag: { type: [String] } },
-          workerFlags: ['-i'],
         },
       },
     ]);
@@ -58,12 +58,14 @@ describe('mergeRunTargets', () => {
     // The variant without a condition describes the target
     expect(target.description).toBe('Run tests');
     expect(Object.keys(target.flags)).toEqual(['fix', 'max', 'tag']);
+    expect(target.variants.map(v => v.options.packageArgs)).toEqual([
+      ['--toggled'],
+      ['--no-watch'],
+    ]);
     expect(target.variants.map(v => [v.moduleName, v.if])).toEqual([
       ['@a/oxlint', toggled],
       ['@a/eslint', undefined],
     ]);
-    expect(target.variants[1].options.workerFlags).toEqual(['-i']);
-    expect(target.variants[0].options.workerFlags).toBeUndefined();
 
     // Without a default variant the first one describes the target
     expect(
@@ -78,6 +80,32 @@ describe('mergeRunTargets', () => {
       ]).get('test')!.description,
     ).toBe('Run tests');
   });
+
+  it.each(['packageArgs', 'sharedFiles', 'workerArgs', 'workerFlags'] as const)(
+    'rejects divergent %s and accepts identical registrations',
+    key => {
+      const first = key === 'workerArgs' ? () => ['--workers=1'] : ['first'];
+      const second = key === 'workerArgs' ? () => ['--workers=2'] : ['second'];
+      const registrations = (value: unknown) => [
+        {
+          name: 'test',
+          options: { ...options, [key]: first },
+          moduleName: '@a/one',
+        },
+        {
+          name: 'test',
+          options: { ...options, [key]: value },
+          moduleName: '@a/two',
+        },
+      ];
+      expect(() => mergeRunTargets(registrations(second))).toThrow(
+        `different ${key} in "@a/one" and "@a/two"`,
+      );
+      expect(
+        mergeRunTargets(registrations(first)).get('test')?.variants,
+      ).toHaveLength(2);
+    },
+  );
 
   it('rejects flags with different types and different package commands', () => {
     expect(() =>
