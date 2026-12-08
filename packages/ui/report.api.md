@@ -43,11 +43,14 @@ import type { MenuTriggerProps as MenuTriggerProps_2 } from 'react-aria-componen
 import type { ModalOverlayProps } from 'react-aria-components';
 import type { NumberFieldProps as NumberFieldProps_2 } from 'react-aria-components';
 import { PopoverProps as PopoverProps_2 } from 'react-aria-components';
+import { PreviewTrigger } from 'react-aria-components';
+import { PreviewTriggerProps } from 'react-aria-components';
 import type { RadioGroupProps as RadioGroupProps_2 } from 'react-aria-components';
 import type { RadioProps as RadioProps_2 } from 'react-aria-components';
 import type { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { RefAttributes } from 'react';
+import { ResizableTableContainer } from 'react-aria-components';
 import { RowProps as RowProps_2 } from 'react-aria-components';
 import type { SearchFieldProps as SearchFieldProps_2 } from 'react-aria-components';
 import { Selection as Selection_2 } from 'react-aria-components';
@@ -1003,6 +1006,8 @@ export interface ColumnConfig<T extends TableItem> {
   // (undocumented)
   isHidden?: boolean;
   // (undocumented)
+  isResizable?: boolean;
+  // (undocumented)
   isRowHeader?: boolean;
   // (undocumented)
   isSortable?: boolean;
@@ -1020,6 +1025,7 @@ export interface ColumnConfig<T extends TableItem> {
 export type ColumnOwnProps = {
   children?: React.ReactNode;
   className?: string;
+  isResizable?: boolean;
 };
 
 // @public (undocumented)
@@ -2263,7 +2269,9 @@ export const HeaderDefinition: {
     readonly titleStack: 'bui-HeaderTitleStack';
     readonly title: 'bui-HeaderTitle';
     readonly titleSmall: 'bui-HeaderTitleSmall';
+    readonly tabsRow: 'bui-HeaderTabsRow';
     readonly tabsWrapper: 'bui-HeaderTabsWrapper';
+    readonly tabsScrollButton: 'bui-HeaderTabsScrollButton';
     readonly controls: 'bui-HeaderControls';
     readonly tags: 'bui-HeaderTags';
     readonly tag: 'bui-HeaderTag';
@@ -2445,7 +2453,9 @@ export const HeaderPageDefinition: {
     readonly titleStack: 'bui-HeaderTitleStack';
     readonly title: 'bui-HeaderTitle';
     readonly titleSmall: 'bui-HeaderTitleSmall';
+    readonly tabsRow: 'bui-HeaderTabsRow';
     readonly tabsWrapper: 'bui-HeaderTabsWrapper';
+    readonly tabsScrollButton: 'bui-HeaderTabsScrollButton';
     readonly controls: 'bui-HeaderControls';
     readonly tags: 'bui-HeaderTags';
     readonly tag: 'bui-HeaderTag';
@@ -3143,6 +3153,10 @@ export interface PopoverProps
   extends Omit<PopoverProps_2, 'children' | 'className'>,
     PopoverOwnProps {}
 
+export { PreviewTrigger };
+
+export { PreviewTriggerProps };
+
 // @public
 export type ProviderBg = 'neutral' | 'danger' | 'warning' | 'success';
 
@@ -3234,6 +3248,8 @@ export type RadioOwnProps = {
 export interface RadioProps
   extends RadioOwnProps,
     Omit<RadioProps_2, keyof RadioOwnProps> {}
+
+export { ResizableTableContainer };
 
 // @public (undocumented)
 export type Responsive<T> = T | Partial<Record<Breakpoint, T>>;

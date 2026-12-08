@@ -6,13 +6,44 @@ A collection of ESLint rules useful to Backstage projects.
 
 This ESLint plugin is part of the default lint configuration provided by the [Backstage CLI](https://www.npmjs.com/package/@backstage/cli), so you generally do not need to install it manually.
 
-If you do wish to install this plugin manually, start by adding it as a development dependency to your project:
+If you do wish to install this plugin manually, start by adding it as a development dependency to your project. The plugin requires ESLint 8.57.1 or later.
 
 ```sh
 yarn add --dev @backstage/eslint-plugin
 ```
 
-Then add it to your ESLint configuration:
+Then add it to your ESLint configuration. The plugin supports both the flat config format and the legacy `.eslintrc` format.
+
+### Flat config
+
+In your `eslint.config.js`, add the `flat/recommended` config:
+
+```js
+const backstage = require('@backstage/eslint-plugin');
+
+module.exports = [backstage.configs['flat/recommended']];
+```
+
+Alternatively, if you want to enable individual rules manually, register the plugin with the `@backstage` prefix:
+
+```js
+const backstage = require('@backstage/eslint-plugin');
+
+module.exports = [
+  {
+    plugins: {
+      '@backstage': backstage,
+    },
+    rules: {
+      '@backstage/no-forbidden-package-imports': 'error',
+    },
+  },
+];
+```
+
+### Legacy config
+
+In your `.eslintrc.js`, extend the `recommended` config:
 
 ```js
 extends: [

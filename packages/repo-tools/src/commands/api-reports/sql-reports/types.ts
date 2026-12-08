@@ -31,10 +31,16 @@ export type SchemaIndexInfo = {
   columns: string[];
 };
 
+export type SchemaTriggerInfo = {
+  name: string;
+  definition: string;
+};
+
 export type SchemaTableInfo = {
   name: string;
   columns: Record<string, SchemaColumnInfo>;
   indices: Record<string, SchemaIndexInfo>;
+  triggers: Record<string, SchemaTriggerInfo>;
 };
 
 export type SchemaSequenceInfo = {
@@ -42,7 +48,13 @@ export type SchemaSequenceInfo = {
   type: string;
 };
 
+export type SchemaFunctionInfo = {
+  name: string;
+  definition: string;
+};
+
 export type SchemaInfo = {
   tables: Record<string, SchemaTableInfo>;
   sequences: Record<string, SchemaSequenceInfo>;
+  functions: Record<string, SchemaFunctionInfo>;
 };

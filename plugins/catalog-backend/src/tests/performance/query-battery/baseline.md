@@ -680,3 +680,222 @@ as on master, 24 s on both. It is a page of 10,000 entities with fewer than
   with `ANY(ARRAY(SELECT ... ORDER BY))`, saved 70% per probe, but hid the
   values from the planner: scenario 14 with 99 claims went from 2.6 s to
   14 s.
+
+## Sorting after matching (2026-11-13)
+
+On PostgreSQL, a sorted query whose filter has a long list as a direct
+condition, such as the owned entities page, now orders by
+`(value || '')` instead of `value`. The index of the sort field cannot
+provide that order, so PostgreSQL builds the set of entity IDs first, hash
+joins it with the sort field, and sorts the matches. Before, it could instead
+walk the index of the sort field and compare each row against the whole
+materialized set, expecting to fill the page after a few rows.
+
+### Why the plan changed between runs
+
+With `LIMIT 21`, the planner costs the walk as if the owned entities were
+spread evenly in name order. On the beta replica the claims own about 18% of
+the catalog, but only about 40 of the first 5,600 names, so the walk compared
+5,600 rows against 136,000 IDs (254 million rows removed by the join filter).
+Whether the planner picks the walk or the set-first plan depends on its row
+estimates, which change whenever the table is analyzed: on the same day the
+174-claim page took 0.53 s in one run and 47.9 s in the next, with the same
+SQL. The new ordering takes that choice away.
+
+Related, and not changed here: a per-row probe inside an `$any` is an
+alternative to a hashed set, and PostgreSQL picks one when planning, as the
+cheaper of `startup + num_exec * per_call`, where `num_exec` is twice the
+estimated rows of the node that evaluates it. On the inner side of a nested
+loop that estimate is per loop, about 2, even when the probe runs tens of
+thousands of times. A claim list whose owners are estimated well, such as one
+that includes a group among the most common values of `search.value`, then
+gets the per-row probe, which re-sorts the list on every row. Scenario 14
+with 40 claims took 9 s in one run and 2.6 s an hour later, and with 99
+claims including the largest group 23 s to 100 s across runs. PostgreSQL 17
+and 18 behave the same here.
+
+### Setup
+
+- The beta replica, PostgreSQL 18.6, 759,742 entities, `work_mem` at 32MB.
+  The largest group owns 117,514 entities. Master and this change ran
+  interleaved, median of three runs, with a 120 s statement timeout so that
+  the slow plan could finish.
+- Measured: all owned entities pages (with and without permissions, any
+  kind, by namespace, legacy entities, counts and facets), scenarios 1, 3, 7,
+  12, 14, 15, 16, 18, 19 and 20, and all streams, with every claim list.
+  Every query case returned the same entities as master. Streams are not
+  sorted by a field, so their SQL is unchanged.
+
+### Results
+
+| Owned page, any kind, no permissions | master | this change |
+| ------------------------------------ | -----: | ----------: |
+| 3 claims                             |  12 ms |       13 ms |
+| 10 claims                            |  50 ms |       52 ms |
+| 40 claims                            | 439 ms |      443 ms |
+| 99 claims                            | 1.02 s |      1.03 s |
+| 99 claims with the largest group     | 16.7 s |      575 ms |
+| 174 claims                           | 47.4 s |      521 ms |
+
+Every other owned page, and every other scenario and stream, measured within
+noise of master: those plans already built the set first.
+
+### Rules that were measured and not used
+
+- Matching direct lists in the IN form instead of the JOIN form. PostgreSQL
+  then walked the names with a per-row probe of the list, 2.5 s at 174
+  claims, and most owned pages got 1.5 to 6 times slower.
+- Walking the sort field with a hashed per-row probe. It took 13-68 ms with
+  the battery's claim lists, but 19 s with 10 claims that own 73 entities
+  whose names sort last, since the walk then reads almost every name.
+- Matching lists inside an `$any` as an IN set from 10 values on pages of
+  more than 100 entities. It fixed scenario 14 with 99 claims including the
+  largest group (22.9 s to 5.0 s), but scenario 14 with 40 or 99 claims went
+  from 2.6 s to 4.8 s and scenario 12 from 3.5 s to 4.3 s.
+
+## Cursor range condition (2026-11-29)
+
+A sorted page after the first has a cursor condition of the form
+`value > :v OR (value = :v AND entity_id > :id)`. PostgreSQL cannot use that
+disjunction as a range on the search index of the sort field, so the ordered
+scan started at the first value of the key and discarded every entry before
+the cursor as a filter: the scenario 14 anti-pattern. The cost of a page grew
+with its depth, so walking a whole result set was quadratic in index entries
+read, even for a client that paged with cursors.
+
+The condition now also has a redundant `value >= :v`, or `value <= :v` when
+exactly one of descending order and fetching backwards applies. It does not
+change which rows match, but it is a range on `search_key_value_entity_idx`,
+so the ordered scan starts at the cursor. The reference SQL of scenarios 14
+and 20 in `queries.md` includes it.
+
+### How it was measured
+
+On the beta read replica (PostgreSQL 18.6, `work_mem = 32MB`, 778,510
+non-null final entities). Each case ran `DefaultEntitiesCatalog.queryEntities`
+with a synthetic cursor, captured the list query it generated, and ran
+`EXPLAIN (ANALYZE, BUFFERS)` once to warm up and three times to measure. The
+median is shown. The permission variants use the predicate from scenarios
+15-19, with claim lists of the 3, 10 and 40 largest owners after the
+largest, and of the 120 largest including it. Every case returned the same
+entity IDs in the same order as master.
+
+The `500` rows are pages of 500 components ordered by name, the shape of a
+client walking a result set in large pages.
+
+The change only applies to pages that continue from a cursor of a sorted
+query, so scenarios 2-12, 15-19 and 21 were not measured again. Instead,
+their method calls were run against master and this change, with the 3, 10,
+40 and 120 claim lists where they apply, and sorted and unsorted for
+scenario 21. All 47 calls generated the same 72 SQL statements with the same
+bindings. Scenarios 9 and 11 do not go through `DefaultEntitiesCatalog`,
+which is the only file this change modifies.
+
+### Results
+
+| Case                                       |     master | this change | Index entries discarded before the cursor |
+| ------------------------------------------ | ---------: | ----------: | ----------------------------------------: |
+| 1. First page (no cursor)                  |     3.3 ms |      3.2 ms |                                         — |
+| 13. Deep dataset ID page                   |     347 ms |      354 ms |                                         — |
+| 14. Deep dataset name page                 |     718 ms |      585 ms |                               680,043 → 0 |
+| 14. descending                             |     519 ms |      403 ms |                               644,643 → 0 |
+| 14. fetched backwards                      |     388 ms |      351 ms |                                98,466 → 0 |
+| 14. with permission, 3 claims              |     3.16 s |      2.77 s |                               680,043 → 0 |
+| 14. with permission, 10 claims             |     3.97 s |      3.60 s |                               680,043 → 0 |
+| 14. with permission, 40 claims             |     9.46 s |      9.00 s |                               680,043 → 0 |
+| 14. with permission, 120 incl. the largest |     5.08 s |      4.93 s |                           217,513 → 4,894 |
+| 20. Late group page                        |     192 ms |       17 ms |                               742,728 → 0 |
+| 20. Late component page                    |     192 ms |       18 ms |                               742,728 → 0 |
+| 20. Late group page, with permission       | 434-443 ms |  2.6-2.8 ms |                            742,728 → 0-39 |
+| 20. Late component page, with permission   | 438-453 ms |  5.4-5.7 ms |                            742,728 → 0-85 |
+| 500 components after `m`                   |     147 ms |       65 ms |                               364,473 → 0 |
+| 500 components after `r`                   |     220 ms |       60 ms |                               660,060 → 0 |
+
+In these cases, pages of 20 to 500 entities no longer get slower with depth.
+This holds when ties on the sort value are small, as for names and titles here.
+The bound skips earlier sort values, not earlier entity IDs within a tie, so
+paging through a large group of entities with the same sort value still scans
+the part of the group before the cursor. Deep pages of
+10,000 entities improve less, since most of their time goes to the 10,000
+rows they match, and with a permission to checking each of them against it;
+that remains the scenario 14 bottleneck.
+
+A row comparison `(value, entity_id) > (:v, :id)` was also measured. It is
+only a range on the index when both columns come from `search`, which means
+selecting `search.entity_id` instead of `final_entities.entity_id` in the
+list CTE; it then measured the same as the redundant bound. On the
+`final_entities.entity_id` of the CTE it was applied after the join, and a
+page was 16 times slower than master.
+
+## Sort field check in counts (2026-11-29)
+
+When sorted by `kind`, `metadata.name` or `metadata.uid`, the count of
+`queryEntities` checks for a null search row of the sort field
+(`NOT EXISTS (... value IS NULL)`) instead of probing every match for a
+non-null one. Every entity has exactly one search row for these keys, null
+only when the value is too long to index, so both forms count the same
+entities. Other sort fields, `metadata.namespace` included, keep the
+`EXISTS (... value IS NOT NULL)` check. The reference SQL of scenarios 15
+and 18 is updated accordingly.
+
+### Results
+
+Production-scale staging replica, PostgreSQL 18.6, about 780K
+`final_entities` rows, best of three `EXPLAIN ANALYZE` runs of the count
+sorted by `metadata.name`. The totals were the same in every case.
+
+| Filter                                 | Matches | master | this change |
+| -------------------------------------- | ------: | -----: | ----------: |
+| `kind` and `spec.type` in two values   |   8,064 | 276 ms |      270 ms |
+| `kind`, broad                          | 283,769 | 2.02 s |      501 ms |
+| `kind` and `spec.type`, broad          | 212,623 | 2.05 s |      550 ms |
+| three broad equalities                 | 283,769 | 1.89 s |      1.10 s |
+| two `$any` branches of `kind` and type | 219,299 | 6.77 s |      1.52 s |
+
+### Rules that were measured and not used
+
+- Dropping the check for these keys and `metadata.namespace`. It was a little
+  faster (365 ms instead of 501 ms for the broad `kind` count), but an entity
+  whose name is longer than the indexed maximum of 200 characters, which
+  custom field validators can allow, would be counted without being on any
+  sorted page.
+
+## SCM event refresh target selection (2026-11-22)
+
+Scenarios 22-24 compare the base slot-ID `UNION`, the `OR` of ID and ref
+checks, and the wrapped candidate-ID `UNION` from #36258. PostgreSQL 18.6
+on beta, `work_mem` at 32MB. Each table entry is one representative JSON
+plan of `SELECT entity_id, ctid` in a read-only transaction, with parallel
+query disabled and a 10 s statement timeout. These are selection times,
+not update times. The three shapes returned identical candidate IDs for
+these inputs: one for the exact hit, zero for the miss, and 61 for the
+prefix. These inputs do not establish equivalence when a slot and its
+candidate have different IDs.
+
+| Scenario  | Shape   |  Execution | Planning | Shared hit / read blocks |
+| --------- | ------- | ---------: | -------: | -----------------------: |
+| 22 hit    | Base    |   0.795 ms | 0.459 ms |                   26 / 2 |
+| 22 hit    | OR      |    2.273 s | 0.640 ms |        419,043 / 877,043 |
+| 22 hit    | Wrapped |   0.463 ms | 1.027 ms |                   46 / 0 |
+| 23 miss   | Base    |   0.172 ms | 0.408 ms |                   13 / 0 |
+| 23 miss   | OR      |    1.457 s | 0.594 ms |        419,600 / 876,467 |
+| 23 miss   | Wrapped |   0.196 ms | 1.006 ms |                   13 / 0 |
+| 24 prefix | Base    | 678.058 ms | 0.423 ms |              887,079 / 0 |
+| 24 prefix | OR      |    2.279 s | 0.558 ms |      1,307,486 / 875,891 |
+| 24 prefix | Wrapped | 690.190 ms | 0.972 ms |              888,177 / 0 |
+
+The `OR` shape sequentially scanned outer `refresh_state` and removed about
+739,000 rows by filter in each case. The wrapped `UNION` kept the exact
+lookups indexed and never probed the outer table on a miss. The prefix was
+about 2% slower than base in this run. Both shapes scanned the smaller
+`refresh_keys` table and filtered about 1.47 million entries in the
+annotation-key index range; the wrapped plan then used indexed joins and
+outer primary-key lookups. None of the three shapes scanned the `search`
+heap sequentially or spilled to temp files.
+
+In an earlier beta comparison, base exact hit and miss took 3.3 ms and
+1.3 ms; the `OR` hit reached a 10 s timeout and the miss took 4,964 ms.
+The earlier candidate-ID `UNION` took about 0.7 ms and 0.4 ms, and its
+61-match prefix took 353 ms versus 357 ms for base. Those timings are from
+a separate run, not measurements of the wrapped query; the comparison
+above verifies the wrapper itself.
