@@ -81,7 +81,8 @@ describe('PostgreSQL selection', () => {
     // Both packages point at the wrong major, under a directory that no other
     // test loads, since package manifests are cached by require. The fixture
     // must stay outside the checkout, where the real embedded-postgres would
-    // otherwise be found.
+    // otherwise be found. The entry files must exist, because the call without
+    // requested IDs also tries POSTGRES_17, which matches and gets resolved.
     const wrongMajor = JSON.stringify({
       name: 'embedded-postgres',
       version: '17.0.0',
@@ -89,7 +90,9 @@ describe('PostgreSQL selection', () => {
     });
     fixture.setContent({
       'mismatch/node_modules/embedded-postgres/package.json': wrongMajor,
+      'mismatch/node_modules/embedded-postgres/index.mjs': '',
       'mismatch/node_modules/embedded-postgres-18/package.json': wrongMajor,
+      'mismatch/node_modules/embedded-postgres-18/index.mjs': '',
     });
     const { testPath } = expect.getState();
     jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
