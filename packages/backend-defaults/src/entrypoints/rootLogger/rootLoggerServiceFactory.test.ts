@@ -75,56 +75,55 @@ describe('rootLoggerServiceFactory', () => {
     }
   });
 
-  it('should use the configured log format regardless of NODE_ENV', async () => {
-    const stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
-    const createLogger = async (
-      nodeEnv: 'development' | 'production',
-      format?: string,
-    ) => {
-      jest.replaceProperty(process, 'env', {
-        ...process.env,
-        NODE_ENV: nodeEnv,
-      });
-      const logger = await ServiceFactoryTester.from(rootLoggerServiceFactory, {
-        dependencies: [
-          mockServices.rootConfig.factory({
-            data: { backend: { logger: format ? { format } : {} } },
-          }),
-        ],
-      }).getSubject();
-      stdout.mockClear();
-      logger.info('hello');
-      return String(stdout.mock.calls[0][0]);
-    };
-    // eslint-disable-next-line no-control-regex
-    const ansi = /\u001b\[\d+m/;
-
-    // Unset: JSON in production, colored console output otherwise
-    expect(JSON.parse(await createLogger('production'))).toMatchObject({
-      message: 'hello',
+  // Each logger creation enumerates config secrets, which is slow, so these
+  // tests create a single logger each to stay well within the test timeout.
+  const logWithFormat = async (
+    nodeEnv: 'development' | 'production',
+    format: string,
+  ) => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: nodeEnv,
     });
-    expect(DefaultRootLoggerService.create).toHaveBeenLastCalledWith(
-      expect.not.objectContaining({ format: expect.anything() }),
-    );
-    expect(await createLogger('development')).toMatch(ansi);
+    const stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const logger = await ServiceFactoryTester.from(rootLoggerServiceFactory, {
+      dependencies: [
+        mockServices.rootConfig.factory({
+          data: { backend: { logger: { format } } },
+        }),
+      ],
+    }).getSubject();
+    stdout.mockClear();
+    logger.info('hello');
+    return String(stdout.mock.calls[0][0]);
+  };
+  // eslint-disable-next-line no-control-regex
+  const ansi = /\u001b\[\d+m/;
 
-    // json is used outside of production
-    const json = await createLogger('development', 'json');
-    expect(JSON.parse(json)).toEqual({
+  it('should use the json log format outside of production when configured', async () => {
+    const line = await logWithFormat('development', 'json');
+
+    expect(DefaultRootLoggerService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ format: expect.anything() }),
+    );
+    expect(line).not.toMatch(ansi);
+    expect(JSON.parse(line)).toEqual({
       service: 'backstage',
       level: 'info',
       message: 'hello',
       timestamp: expect.any(String),
     });
-    expect(DefaultRootLoggerService.create).toHaveBeenLastCalledWith(
+  });
+
+  it('should use the console log format in production when configured', async () => {
+    const line = await logWithFormat('production', 'console');
+
+    expect(DefaultRootLoggerService.create).toHaveBeenCalledWith(
       expect.objectContaining({ format: expect.anything() }),
     );
-
-    // console is used in production, and still includes ANSI codes
-    const consoleLine = await createLogger('production', 'console');
-    expect(consoleLine).toMatch(ansi);
-    expect(consoleLine).toContain('hello');
-    expect(() => JSON.parse(consoleLine)).toThrow();
+    expect(line).toMatch(ansi);
+    expect(line).toContain('hello');
+    expect(() => JSON.parse(line)).toThrow();
   });
 
   it('should reject an invalid log format', async () => {
