@@ -162,6 +162,42 @@ describe('EntityFacetLoader', () => {
     ).toHaveLength(1);
   });
 
+  it('sorts values by value, including remembered ones', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      'k',
+      JSON.stringify({
+        entries: {
+          tags: {
+            values: [
+              { value: 'b', count: 1 },
+              { value: 'a', count: 2 },
+            ],
+            checkedAt: Date.now(),
+          },
+        },
+      }),
+    );
+    const { api } = setup({
+      storage,
+      getEntityFacets: jest.fn(async () => ({
+        facets: {
+          kind: [
+            { value: 'b', count: 5 },
+            { value: 'C', count: 1 },
+            { value: 'a', count: 3 },
+          ],
+        },
+      })),
+    });
+
+    expect(
+      api.getRememberedFacet({ facet: 'tags' })!.map(v => v.value),
+    ).toEqual(['a', 'b']);
+    const kinds = await api.getFacet({ facet: 'kind' });
+    expect(kinds.map(v => v.value)).toEqual(['a', 'b', 'C']);
+  });
+
   it('returns an empty list for a facet missing from the response', async () => {
     const { api } = setup({
       getEntityFacets: jest.fn(async () => ({ facets: {} })),

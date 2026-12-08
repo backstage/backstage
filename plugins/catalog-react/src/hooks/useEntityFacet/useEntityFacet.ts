@@ -31,7 +31,7 @@ export type UseEntityFacetResult =
   | {
       loading: false;
       /**
-       * The facet's values. While the current values load, these can be the
+       * The facet's values, sorted by value. While the current values load, these can be the
        * remembered ones from an earlier load. If loading failed and nothing
        * was remembered, this is empty.
        */
@@ -46,7 +46,7 @@ type LiveState = {
 };
 
 /**
- * Loads the values of an entity facet.
+ * Loads the values of an entity facet, sorted by value.
  *
  * @remarks
  *
@@ -56,6 +56,9 @@ type LiveState = {
  * The component only renders again if the current values differ from the
  * remembered ones, and the returned `values` array keeps its identity until
  * then, so it can be used as a dependency of memoized computations.
+ *
+ * The values are sorted by value with a locale-aware comparison, the same way
+ * on every database. Sort them yourself for another order, such as by count.
  *
  * @alpha
  */

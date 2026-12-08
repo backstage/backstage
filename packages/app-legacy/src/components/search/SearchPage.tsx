@@ -57,14 +57,11 @@ const useStyles = makeStyles((theme: Theme) => ({
   },
 }));
 
-// The values of a catalog facet, sorted. Uses remembered values right away
-// when there are any, so the filter does not wait for the catalog.
+// The values of a catalog facet, sorted by value. Uses remembered values right
+// away when there are any, so the filter does not wait for the catalog.
 function useFacetValues(facet: string): string[] {
   const { values } = useEntityFacet(facet);
-  return useMemo(
-    () => (values ?? []).map(v => v.value).sort((a, b) => a.localeCompare(b)),
-    [values],
-  );
+  return useMemo(() => (values ?? []).map(v => v.value), [values]);
 }
 
 const SearchPage = () => {
