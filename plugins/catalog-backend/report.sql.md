@@ -51,6 +51,23 @@ AS $function$
     $function$
 ```
 
+### `search_documents_invalidate()`
+
+```sql
+CREATE OR REPLACE FUNCTION public.search_documents_invalidate()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+    BEGIN
+      DELETE FROM search_documents
+      WHERE entity_id = NEW.entity_id
+        AND (NEW.final_entity IS NULL OR hash IS DISTINCT FROM NEW.hash);
+      RETURN NULL;
+    END
+    $function$
+```
+
 ## Table `catalog_generation_counter`
 
 | Column       | Type      | Nullable | Max Length | Default |
@@ -87,6 +104,12 @@ AS $function$
 
   ```sql
   CREATE CONSTRAINT TRIGGER final_entities_assign_generation_at_commit AFTER INSERT OR UPDATE OF final_entity ON public.final_entities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION final_entities_assign_generation_at_commit()
+  ```
+
+- `search_documents_invalidate`
+
+  ```sql
+  CREATE TRIGGER search_documents_invalidate AFTER UPDATE OF hash, final_entity ON public.final_entities FOR EACH ROW WHEN ((((old.hash)::text IS DISTINCT FROM (new.hash)::text) OR ((new.final_entity IS NULL) AND (old.final_entity IS NOT NULL)))) EXECUTE FUNCTION search_documents_invalidate()
   ```
 
 ## Table `location_update_log`
