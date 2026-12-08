@@ -466,6 +466,14 @@ describe('createAsyncValidators', () => {
               primary: { type: 'string', 'ui:field': 'EntityRefField' },
               secondary: { type: 'string', 'ui:field': 'EntityRefField' },
               note: { type: 'string' },
+              hasBackup: { type: 'boolean' },
+            },
+            dependencies: {
+              hasBackup: {
+                properties: {
+                  backup: { type: 'string', 'ui:field': 'EntityRefField' },
+                },
+              },
             },
           },
         },
@@ -497,8 +505,19 @@ describe('createAsyncValidators', () => {
     await expect(
       validate({
         owners: [
-          { primary: 'bad', secondary: 'user:default/b', note: 'x' },
-          { primary: 'user:default/c', secondary: 'user:default/d' },
+          {
+            primary: 'bad',
+            secondary: 'user:default/b',
+            note: 'x',
+            hasBackup: true,
+            backup: 'user:default/e',
+          },
+          {
+            primary: 'user:default/c',
+            secondary: 'user:default/d',
+            hasBackup: true,
+            backup: 'bad-backup',
+          },
         ],
         tags: [{ name: 'tag' }],
       }),
@@ -509,19 +528,30 @@ describe('createAsyncValidators', () => {
             __errors: ['bad is not a valid entity ref'],
           }),
           secondary: expect.objectContaining({ __errors: [] }),
+          backup: expect.objectContaining({ __errors: [] }),
         },
         1: {
           primary: expect.objectContaining({ __errors: [] }),
           secondary: expect.objectContaining({ __errors: [] }),
+          backup: expect.objectContaining({
+            __errors: ['bad-backup is not a valid entity ref'],
+          }),
         },
       },
       tags: { 0: {} },
     });
 
-    expect(validators.EntityRefField).toHaveBeenCalledTimes(4);
+    expect(validators.EntityRefField).toHaveBeenCalledTimes(6);
     expect(
       validators.EntityRefField.mock.calls.map(([value]) => value),
-    ).toEqual(['bad', 'user:default/b', 'user:default/c', 'user:default/d']);
+    ).toEqual([
+      'bad',
+      'user:default/b',
+      'user:default/c',
+      'user:default/d',
+      'user:default/e',
+      'bad-backup',
+    ]);
   });
 
   it('should validate field in the dependencies in an array field', async () => {
