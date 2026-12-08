@@ -160,3 +160,16 @@ contract only requires a writable stream in object mode.
 
 `WinstonLoggerLevelOverride` and `WinstonLoggerLevelOverrideMatchers` remain
 deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
+
+### Migrating custom Winston setups
+
+The default logger no longer depends on Winston, so the following behavior applies to custom loggers created with `DefaultRootLoggerService`, including through the deprecated `WinstonLogger` alias.
+
+- **No printf-style interpolation.** The second argument of a log call is structured metadata, not a list of values to interpolate into the message. This is also true when you supply `format.splat()` in a custom `format`. Interpolate values into the message before logging, and pass structured data as metadata:
+
+  ```ts
+  // Before: logger.info('Processed %d items', count);
+  logger.info(`Processed ${count} items`, { count });
+  ```
+
+- **Transport exception handling flags are ignored.** The `handleExceptions` and `handleRejections` flags on a transport no longer install process handlers. The backend registers its own `uncaughtException` and `unhandledRejection` handlers and logs these errors through the root logger, so attach your transports to the root logger to receive them. Configure any separate crash reporting, flushing and process exit behavior explicitly.
