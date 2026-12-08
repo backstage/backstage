@@ -593,18 +593,7 @@ async function runRepoCommandInternal(
         path.relative(rootDir, file).split(path.sep).join(path.posix.sep),
       ),
     );
-    // Yarn Classic lockfiles do not list workspace packages, so a lockfile
-    // change cannot be mapped to the packages it affects
-    const lockfileChanged = changedFiles.includes('yarn.lock');
-    const lockfileHasWorkspaces =
-      lockfileChanged &&
-      (await Lockfile.load(targetPaths.resolveRoot('yarn.lock')).then(
-        lockfile => Array.from(graph.keys()).some(name => lockfile.get(name)),
-      ));
-    if (
-      changedFiles.some(file => sharedPaths.has(file)) ||
-      (lockfileChanged && !lockfileHasWorkspaces)
-    ) {
+    if (changedFiles.some(file => sharedPaths.has(file))) {
       selected = scoped;
     } else {
       selected = filterByChanged({

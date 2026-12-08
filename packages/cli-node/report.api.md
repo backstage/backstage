@@ -200,7 +200,6 @@ export class Lockfile {
   diff(otherLockfile: Lockfile): LockfileDiff;
   get(name: string): LockfileQueryEntry[] | undefined;
   getDependencyTreeHash(startName: string): string;
-  getExternalDependencyTreeHash(roots: ReadonlyArray<string>): string;
   keys(): IterableIterator<string>;
   static load(path: string): Promise<Lockfile>;
   static parse(content: string): Lockfile;

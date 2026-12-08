@@ -268,24 +268,10 @@ export class Lockfile {
     if (!this.packages.has(startName)) {
       throw new Error(`Package '${startName}' not found in lockfile`);
     }
-    return this.hashDependencyTree([startName]);
-  }
 
-  /**
-   * Generates a sha1 hex hash of the dependency graphs for a set of external
-   * dependency roots, such as the dependencies of a workspace package in a
-   * Yarn Classic lockfile, which does not list workspace packages themselves.
-   * Roots that are not present in the lockfile are skipped, so this never
-   * throws for a missing workspace entry.
-   */
-  getExternalDependencyTreeHash(roots: ReadonlyArray<string>): string {
-    return this.hashDependencyTree(roots);
-  }
-
-  private hashDependencyTree(roots: ReadonlyArray<string>): string {
     const hash = crypto.createHash('sha1');
 
-    const queue = [...roots];
+    const queue = [startName];
     const seen = new Set<string>();
 
     while (queue.length > 0) {

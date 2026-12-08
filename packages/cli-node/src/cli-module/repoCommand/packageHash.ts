@@ -72,8 +72,6 @@ export function createPackageHasher(options: {
   const excludeDirs = options.excludeDirs ?? [];
   const dirHashes = new Map<string, Promise<string>>();
 
-  // Workspace packages are not listed in Yarn Classic lockfiles, so fall
-  // back to hashing the external dependency roots of the package instead
   // The child inherits the parent environment as well, so result-affecting
   // variables that are not part of the script assignments, such as NODE_ENV,
   // TZ and BACKSTAGE_OLD_TESTS, are part of the effective environment and
@@ -99,42 +97,8 @@ export function createPackageHasher(options: {
     );
   };
 
-  const dependencyTreeHash = (item: SelectedPackage): string => {
-    try {
-      return lockfile.getDependencyTreeHash(item.pkg.packageJson.name);
-    } catch (error) {
-      if (!(error as Error).message.includes('not found in lockfile')) {
-        throw error;
-      }
-      // The local packages that the package depends on, including itself
-      const localNames = new Set(
-        graph.collectPackageNames([item.pkg.packageJson.name], dep =>
-          dep.allLocalDependencies.keys(),
-        ),
-      );
-      // The external dependencies of every one of them count, since a
-      // change to what a local dependency resolves to affects this package too
-      const roots = new Set<string>();
-      for (const localName of localNames) {
-        const packageJson =
-          localName === item.pkg.packageJson.name
-            ? item.pkg.packageJson
-            : graph.get(localName)?.packageJson;
-        const declared = {
-          ...packageJson?.dependencies,
-          ...packageJson?.devDependencies,
-          ...packageJson?.peerDependencies,
-          ...packageJson?.optionalDependencies,
-        };
-        for (const dep of Object.keys(declared)) {
-          if (!localNames.has(dep)) {
-            roots.add(dep);
-          }
-        }
-      }
-      return lockfile.getExternalDependencyTreeHash(Array.from(roots));
-    }
-  };
+  const dependencyTreeHash = (item: SelectedPackage): string =>
+    lockfile.getDependencyTreeHash(item.pkg.packageJson.name);
 
   const hashDir = (dir: string) => {
     let result = dirHashes.get(dir);

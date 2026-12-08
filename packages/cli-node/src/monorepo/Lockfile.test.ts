@@ -562,35 +562,6 @@ d@^1:
     });
   });
 
-  describe('getExternalDependencyTreeHash', () => {
-    const content = `${MODERN_HEADER}
-"a@npm:^1":
-  version: "1.0.0"
-  checksum: sha512-a-1
-  dependencies:
-    b: "^2"
-
-"b@npm:^2":
-  version: "2.0.0"
-  checksum: sha512-b-1
-`;
-    const lockfile = Lockfile.parse(content);
-
-    it('hashes only the roots and their transitive dependencies, skipping missing roots', () => {
-      const roots = lockfile.getExternalDependencyTreeHash([
-        'a',
-        'workspace-pkg',
-      ]);
-      expect(roots).toBe(lockfile.getExternalDependencyTreeHash(['a']));
-      expect(roots).toMatchInlineSnapshot(
-        `"a502df21f44334847f3bc7fc0e1556846e162cdb"`,
-      );
-      expect(lockfile.getExternalDependencyTreeHash(['missing'])).not.toBe(
-        roots,
-      );
-    });
-  });
-
   describe('getDependencyTreeHash', () => {
     const content = `${MODERN_HEADER}
 "a@npm:^1":
