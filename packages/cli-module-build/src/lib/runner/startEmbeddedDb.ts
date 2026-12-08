@@ -20,10 +20,10 @@ import {
   resolve as resolvePath,
 } from 'node:path';
 import { z } from 'zod';
-import { getPortPromise } from 'portfinder';
+import getPort from 'get-port';
 import { ConfigSources } from '@backstage/config-loader';
 import { targetPaths } from '@backstage/cli-common';
-import chalk from 'chalk';
+import { randomUUID } from 'node:crypto';
 import { ForwardedError } from '@backstage/errors';
 import { embeddedPostgresProcess } from './embeddedPostgresProcess';
 
@@ -39,10 +39,12 @@ export interface EmbeddedDbConnectionConfig {
 }
 
 const connectionSchema: z.ZodType<EmbeddedDbConnectionConfig> = z.object({
-  host: z.string().optional(),
-  port: z.number().optional(),
-  user: z.string().optional(),
-  password: z.string().optional(),
+  connectionString: z.never().optional(),
+  type: z.literal('default').optional(),
+  host: z.string().min(1).optional(),
+  port: z.number().int().min(1).max(65535).optional(),
+  user: z.string().min(1).optional(),
+  password: z.string().min(1).optional(),
   flags: z
     .object({
       postgres: z.array(z.string()).optional(),
@@ -87,16 +89,16 @@ async function startEmbeddedDbInternal(
   userConfig?: EmbeddedDbConnectionConfig,
   signal?: AbortSignal,
 ) {
-  console.warn(
-    chalk.yellow(
-      'WARNING: Using embedded-postgres for local development is experimental and subject to change',
-    ),
-  );
+  if (process.getuid?.() === 0) {
+    throw new Error(
+      'Embedded PostgreSQL development requires a non-root user. Run the CLI as a non-root user or configure an external PostgreSQL connection.',
+    );
+  }
 
   const host = userConfig?.host ?? 'localhost';
   const user = userConfig?.user ?? 'postgres';
-  const password = userConfig?.password ?? 'postgres';
-  const port = userConfig?.port ?? (await getPortPromise());
+  const password = userConfig?.password ?? randomUUID();
+  const port = userConfig?.port ?? (await getPort({ host }));
   let embeddedPostgresPath: string;
   try {
     embeddedPostgresPath = require.resolve('embedded-postgres');
@@ -176,7 +178,7 @@ async function startEmbeddedDbInternal(
         reject(new Error('Embedded Postgres helper exited before starting')),
       reject,
     );
-    child.send({ user, password, port, flags: userConfig?.flags });
+    child.send({ host, user, password, port, flags: userConfig?.flags });
   })
     .catch(async error => {
       if (child.connected) {
@@ -250,7 +252,7 @@ async function readDatabaseConfig(
   const config = await ConfigSources.toConfig(source);
   try {
     const client = config.getOptionalString('backend.database.client');
-    if (!client) {
+    if (client !== 'embedded-postgres') {
       return undefined;
     }
 
@@ -258,12 +260,19 @@ async function readDatabaseConfig(
     // through the config reader, because the config reader's fallback chain
     // throws when a lower-priority config file has connection as a string.
     const rawConnection = config.getOptional('backend.database.connection');
-    const connectionResult = connectionSchema.safeParse(rawConnection);
-    const connection = connectionResult.success
-      ? connectionResult.data
-      : undefined;
-
-    return { client, connection };
+    // A client-only override may inherit a SQLite connection string.
+    if (typeof rawConnection === 'string' || rawConnection === undefined) {
+      return { client };
+    }
+    const result = connectionSchema.safeParse(rawConnection);
+    if (!result.success) {
+      throw new Error(
+        `Invalid backend.database.connection for embedded PostgreSQL: ${result.error.issues
+          .map(issue => `${issue.path.join('.')}: ${issue.message}`)
+          .join(', ')}`,
+      );
+    }
+    return { client, connection: result.data };
   } finally {
     config.close();
   }

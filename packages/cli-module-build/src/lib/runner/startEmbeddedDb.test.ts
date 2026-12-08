@@ -22,7 +22,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
-import { getPortPromise } from 'portfinder';
+import getPort from 'get-port';
 import { createConnection } from 'node:net';
 
 const describeUnix = process.platform === 'win32' ? describe.skip : describe;
@@ -36,7 +36,7 @@ describe('embedded Postgres process lifecycle', () => {
 
   beforeEach(async () => {
     dir = await fs.mkdtemp(resolvePath(os.tmpdir(), 'backstage-db-test-'));
-    port = await getPortPromise({ port: 25_000 });
+    port = await getPort();
     output = '';
     parents = [];
   });
@@ -324,7 +324,7 @@ describe('embedded Postgres process lifecycle', () => {
       resolvePath(dir, 'database'),
       'utf8',
     );
-    port = await getPortPromise({ port: 25_000 });
+    port = await getPort();
     const second = await start();
     await second.ready;
     const secondDirectory = await fs.readFile(

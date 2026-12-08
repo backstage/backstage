@@ -22,7 +22,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
-import { getPortPromise } from 'portfinder';
+import getPort from 'get-port';
 import { setTimeout as delay } from 'node:timers/promises';
 import { OutputOptions, rollup } from 'rollup';
 import { makeRollupConfigs } from '../builder/config';
@@ -113,7 +113,7 @@ describe('embeddedPostgresProcess', () => {
         child.send({
           user: 'postgres',
           password: 'postgres',
-          port: await getPortPromise({ port: 20_000 }),
+          port: await getPort(),
         });
         expect(
           await Promise.race([

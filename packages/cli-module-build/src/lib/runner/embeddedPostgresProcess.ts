@@ -94,6 +94,10 @@ export function embeddedPostgresProcess(
       const [options] = (await workerOnce(process, 'message')) as [
         EmbeddedDbConnectionConfig,
       ];
+      // initdb's password file is temporary and must be private to this user.
+      if (process.platform !== 'win32') {
+        process.umask(0o077);
+      }
       let pg: import('embedded-postgres').default | undefined;
       let startupLog = '';
       try {
@@ -106,7 +110,11 @@ export function embeddedPostgresProcess(
           password: options.password,
           port: options.port,
           persistent: false,
-          postgresFlags: options.flags?.postgres ?? [],
+          postgresFlags: [
+            '-h',
+            options.host ?? 'localhost',
+            ...(options.flags?.postgres ?? []),
+          ],
           initdbFlags: options.flags?.initdb ?? [],
           onError(messageOrError) {
             process.send?.(

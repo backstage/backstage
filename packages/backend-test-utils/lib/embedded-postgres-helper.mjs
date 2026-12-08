@@ -35,6 +35,10 @@ async function run() {
   }
 
   const { packagePath, connection, postgresConnectionFlags } = options;
+  // The embedded package creates a temporary password file during initdb.
+  if (process.platform !== 'win32') {
+    process.umask(0o077);
+  }
   const databaseDir = await mkdtemp(join(tmpdir(), 'backstage-test-pg-'));
   let started = false;
   let pg;

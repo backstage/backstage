@@ -12,6 +12,43 @@ This guide walks through how to set up a PostgreSQL database to host your Backst
 
 By the end of this tutorial, you will have a working PostgreSQL database hooked up to your Backstage install.
 
+## Temporary PostgreSQL for local development
+
+To use PostgreSQL while developing an app, install the embedded server at the
+workspace root. The CLI starts it when you run `yarn start`.
+
+```sh
+yarn add --dev --exact embedded-postgres@18.3.0-beta.17
+```
+
+Set the database client in `app-config.local.yaml`:
+
+```yaml
+backend:
+  database:
+    client: embedded-postgres
+```
+
+The CLI chooses a local port and generates a password for the session. To
+connect with tools such as `psql`, set `backend.database.connection.port`,
+`user`, and `password` in your local config. The server listens on localhost
+by default. Set `backend.database.connection.host` to choose another local
+address to listen on. Under `backend.database.connection.flags`, use the
+`postgres` and `initdb` arrays for additional server and initialization arguments.
+
+Backend reloads reuse the database. Starting a new CLI session creates an empty
+database. For data you want to keep, or when running a built backend in
+production, configure the `pg` client with an independently operated PostgreSQL
+server as described below.
+
+Run the CLI as a non-root user. The installed package needs a native binary for
+your operating system and CPU, its required system libraries, and permission to
+execute it. Enable optional dependencies and the native package's `postinstall`
+script when installing. If your environment cannot run the binary, configure
+`pg` with an external server. For plugin tests, see
+[Testing database interactions](../../backend-system/building-plugins-and-modules/02-testing.md#testing-database-interactions)
+for database selection and running tests as root.
+
 ## Prerequisites
 
 This guide assumes a basic understanding of working on a Linux based operating system and have some experience with the terminal, specifically, these commands: `apt-get`, `psql`, `yarn`.

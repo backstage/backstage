@@ -181,6 +181,12 @@ describe('runBackend', () => {
         close: jest.fn(),
       });
 
+      process.env.APP_CONFIG_backend_database = JSON.stringify({
+        client: 'embedded-postgres',
+        prefix: 'dev_',
+        connection: { ssl: false, application_name: null },
+      });
+      process.env.APP_CONFIG_backend_baseUrl = 'http://localhost:7007';
       runBackend({ entry: 'src/index' });
       await jest.advanceTimersByTimeAsync(100);
 
@@ -194,16 +200,46 @@ describe('runBackend', () => {
         string,
         string
       >;
+      expect(spawnEnv.APP_CONFIG_backend_baseUrl).toBe('http://localhost:7007');
       const injected = JSON.parse(spawnEnv.APP_CONFIG_backend_database);
       expect(injected).toEqual({
         client: 'pg',
+        prefix: 'dev_',
         connection: {
+          ssl: false,
+          application_name: null,
           host: 'localhost',
           user: 'postgres',
           password: 'password',
           port: 5555,
         },
       });
+    });
+
+    it('overrides split database environment settings without masking other values', async () => {
+      process.env.APP_CONFIG_backend = JSON.stringify({ auth: { keys: null } });
+      process.env.APP_CONFIG_backend_database_client = 'embedded-postgres';
+      process.env.APP_CONFIG_backend_database_connection = JSON.stringify({
+        port: 4321,
+      });
+      mockStartEmbeddedDb.mockResolvedValue({
+        configOverride: { client: 'pg', connection: { password: 'generated' } },
+        close: jest.fn(),
+      });
+
+      runBackend({ entry: 'src/index' });
+      await jest.advanceTimersByTimeAsync(100);
+
+      const env = mockSpawn.mock.calls[0][2]?.env;
+      expect(env).toMatchObject({
+        APP_CONFIG_backend: process.env.APP_CONFIG_backend,
+        APP_CONFIG_backend_database_client: '"pg"',
+        APP_CONFIG_backend_database_connection: JSON.stringify({
+          port: 4321,
+          password: 'generated',
+        }),
+      });
+      expect(env?.APP_CONFIG_backend_database).toBeUndefined();
     });
 
     it('should forward configPaths and targetDir to startEmbeddedDb', async () => {
