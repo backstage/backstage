@@ -42,7 +42,8 @@ database. For data you want to keep, or when running a built backend in
 production, configure the `pg` client with an independently operated PostgreSQL
 server as described below.
 
-Run the CLI as a non-root user. The installed package needs a native binary for
+Run the CLI as a non-root user. On Windows, use a non-elevated terminal.
+The installed package needs a native binary for
 your operating system and CPU, its required system libraries, and permission to
 execute it. Enable optional dependencies and the native package's `postinstall`
 script when installing. If your environment cannot run the binary, configure
