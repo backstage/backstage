@@ -1,5 +1,45 @@
 # @backstage/plugin-scaffolder-node
 
+## 1.0.2-next.1
+
+### Patch Changes
+
+- 5b78dd2: The `fetchContents` helper used behind `fetch:plain` and `fetch:template` now rejects fetched trees that contain a `.git` directory, matched case-insensitively. The repository initialization used by scaffolder publish actions now replaces any pre-existing `.git` directory in the source path instead of reusing it.
+- Updated dependencies
+  - @backstage/integration@2.4.0-next.1
+  - @backstage/plugin-scaffolder-common@2.4.1-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.1
+
+## 1.0.2-next.0
+
+### Patch Changes
+
+- Bumped version to account for a patch release.
+
+## 1.0.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-test-utils@1.12.1-next.0
+  - @backstage/backend-plugin-api@1.12.1-next.0
+  - @backstage/integration@2.2.1-next.0
+  - @backstage/plugin-permission-node@0.11.7-next.0
+  - @backstage/plugin-scaffolder-common@2.4.1-next.0
+
+## 1.0.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/integration@2.2.0
+  - @backstage/backend-plugin-api@1.12.0
+  - @backstage/errors@1.4.0
+  - @backstage/plugin-scaffolder-common@2.4.0
+  - @backstage/catalog-model@1.10.3
+  - @backstage/plugin-permission-common@0.9.13
+  - @backstage/plugin-permission-node@0.11.6
+
 ## 1.0.0-next.2
 
 ### Patch Changes

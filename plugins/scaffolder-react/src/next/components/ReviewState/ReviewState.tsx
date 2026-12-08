@@ -15,11 +15,10 @@
  */
 import { Suspense, useMemo } from 'react';
 import { Progress } from '@backstage/core-components';
-import { ReviewStateContent, ReviewItem } from './ReviewStateContent';
 import { JsonObject, JsonValue } from '@backstage/types';
-import { Draft07 as JSONSchema } from 'json-schema-library';
-import { cloneDeep } from 'lodash';
+import { Draft07 as JSONSchema, JsonSchema } from 'json-schema-library';
 import { ParsedTemplateSchema } from '../../hooks/useTemplateSchema';
+import { ReviewStateContent, ReviewItem } from './ReviewStateContent';
 import {
   isJsonObject,
   formatKey,
@@ -41,16 +40,135 @@ export type ReviewStateProps = {
    * values removed. Defaults to `formState`.
    */
   schemaFormState?: JsonObject;
+  /**
+   * All parameter steps, including hidden ones. A field is masked on review
+   * if any of these steps marks it as a password or secret, or sets a review
+   * mask for it. Defaults to `schemas`.
+   */
+  maskSchemas?: Pick<ParsedTemplateSchema, 'mergedSchema'>[];
 };
+
+type MaskSchema = Pick<ParsedTemplateSchema, 'mergedSchema'>;
+
+type CompiledStep = { source: MaskSchema; parsed: JSONSchema };
+
+type ReviewOverride = { kind: 'hide' } | { kind: 'mask'; value: string };
+
+function getReviewOverride(
+  definition: JsonSchema | undefined,
+  allowHide: boolean = true,
+): ReviewOverride | undefined {
+  const reviewOptions = definition?.['ui:backstage']?.review;
+  if (reviewOptions?.mask) {
+    return { kind: 'mask', value: reviewOptions.mask };
+  }
+  if (allowHide && reviewOptions?.show === false) {
+    return { kind: 'hide' };
+  }
+  if (
+    definition?.['ui:widget'] === 'password' ||
+    definition?.['ui:field']?.toLowerCase() === 'secret'
+  ) {
+    return { kind: 'mask', value: '******' };
+  }
+  return undefined;
+}
+
+/**
+ * Finds the review override for a field. The step that shows the field can
+ * mask or hide it, and any other step can mask it.
+ */
+function findOverride(
+  pointer: string,
+  ownStep: CompiledStep | undefined,
+  steps: CompiledStep[],
+  formState: JsonObject,
+): ReviewOverride | undefined {
+  const ownOverride = getReviewOverride(
+    ownStep?.parsed.getSchema({ pointer: `#/${pointer}`, data: formState }),
+  );
+  if (ownOverride) {
+    return ownOverride;
+  }
+  for (const step of steps) {
+    if (step === ownStep) {
+      continue;
+    }
+    // Only masks apply across steps, another step can't hide a field. Hiding
+    // is skipped here so that a secret that is also hidden is still masked.
+    const override = getReviewOverride(
+      step.parsed.getSchema({ pointer: `#/${pointer}`, data: formState }),
+      false,
+    );
+    if (override) {
+      return override;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Applies review masks and `show: false` to the items and fields nested in
+ * an array or unexploded object, as these are rendered as a single value.
+ */
+function maskNestedValue(
+  key: string,
+  value: JsonValue,
+  ownStep: CompiledStep | undefined,
+  steps: CompiledStep[],
+  formState: JsonObject,
+): JsonValue {
+  const maskChild = (
+    pointer: string,
+    child: JsonValue,
+  ): JsonValue | undefined => {
+    const override = findOverride(pointer, ownStep, steps, formState);
+    if (override?.kind === 'hide') {
+      return undefined;
+    }
+    if (override?.kind === 'mask') {
+      return override.value;
+    }
+    return maskNestedValue(pointer, child, ownStep, steps, formState);
+  };
+
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => {
+      const masked = maskChild(`${key}/${index}`, item);
+      return masked === undefined ? [] : [masked];
+    });
+  }
+
+  if (!isJsonObject(value)) {
+    return value;
+  }
+
+  const entries: [string, JsonValue | undefined][] = [];
+  for (const [nestedKey, nestedValue] of Object.entries(value)) {
+    const pointer = `${key}/${escapePointerSegment(nestedKey)}`;
+    const override = findOverride(pointer, ownStep, steps, formState);
+    if (override?.kind === 'hide') {
+      continue;
+    }
+    const displayValue =
+      override?.kind === 'mask'
+        ? override.value
+        : nestedValue === undefined
+        ? undefined
+        : maskNestedValue(pointer, nestedValue, ownStep, steps, formState);
+    entries.push([nestedKey, displayValue]);
+  }
+  return Object.fromEntries(entries);
+}
 
 function processSchema(
   key: string,
   value: JsonValue | undefined,
-  schema: ParsedTemplateSchema,
+  ownStep: CompiledStep,
+  steps: CompiledStep[],
   formState: JsonObject,
 ): ReviewItem[] {
-  const parsedSchema = new JSONSchema(schema.mergedSchema);
-  const definitionInSchema = parsedSchema.getSchema({
+  const definitionInSchema = ownStep.parsed.getSchema({
     pointer: `#/${key}`,
     data: formState,
   });
@@ -66,29 +184,21 @@ function processSchema(
   ): ReviewItem => ({
     path: `/${key}`,
     label: name,
-    // Detach objects and arrays from the state used by submission.
-    displayValue: cloneDeep(displayValue),
+    displayValue,
     presentation: masked ? 'masked' : 'value',
     fieldType: masked ? undefined : definitionInSchema?.['ui:field'],
   });
 
+  const override = findOverride(key, ownStep, steps, formState);
+  if (override?.kind === 'mask') {
+    return [item(override.value, true)];
+  }
+  if (override?.kind === 'hide') {
+    return [];
+  }
+
   if (definitionInSchema) {
     const backstageReviewOptions = definitionInSchema['ui:backstage']?.review;
-    if (backstageReviewOptions) {
-      if (backstageReviewOptions.mask) {
-        return [item(backstageReviewOptions.mask, true)];
-      }
-      if (backstageReviewOptions.show === false) {
-        return [];
-      }
-    }
-
-    if (
-      definitionInSchema['ui:widget'] === 'password' ||
-      definitionInSchema['ui:field']?.toLowerCase() === 'secret'
-    ) {
-      return [item('******', true)];
-    }
 
     if (definitionInSchema.enum && definitionInSchema.enumNames) {
       return [
@@ -106,11 +216,16 @@ function processSchema(
         processSchema(
           `${key}/${escapePointerSegment(nestedKey)}`,
           nestedValue,
-          schema,
+          ownStep,
+          steps,
           formState,
         ),
       );
     }
+  }
+
+  if (Array.isArray(value) || isJsonObject(value)) {
+    return [item(maskNestedValue(key, value, ownStep, steps, formState))];
   }
 
   return [item(value)];
@@ -122,28 +237,55 @@ function processSchema(
  */
 export const ReviewState = (props: ReviewStateProps) => {
   const schemaFormState = props.schemaFormState ?? props.formState;
+  const maskSchemas = props.maskSchemas ?? props.schemas;
+  const steps = useMemo(
+    () =>
+      maskSchemas.map(source => ({
+        source,
+        parsed: new JSONSchema(source.mergedSchema),
+      })),
+    [maskSchemas],
+  );
   const { formState, schemas } = props;
   const items = useMemo<ReviewItem[]>(
     () =>
       Object.entries(formState).flatMap(([key, value]) => {
+        const pointer = escapePointerSegment(key);
         const schema = findSchemaForKey(key, schemas, schemaFormState);
-        return schema
-          ? processSchema(
-              escapePointerSegment(key),
-              value,
-              schema,
-              schemaFormState,
-            )
-          : [
-              {
-                path: `/${escapePointerSegment(key)}`,
-                label: formatKey(key),
-                displayValue: cloneDeep(value),
-                presentation: 'value' as const,
-              },
-            ];
+        if (schema) {
+          const ownStep = steps.find(step => step.source === schema) ?? {
+            source: schema,
+            parsed: new JSONSchema(schema.mergedSchema),
+          };
+          return processSchema(pointer, value, ownStep, steps, schemaFormState);
+        }
+        const override = findOverride(
+          pointer,
+          undefined,
+          steps,
+          schemaFormState,
+        );
+        return [
+          {
+            path: `/${pointer}`,
+            label: formatKey(key),
+            displayValue:
+              override?.kind === 'mask'
+                ? override.value
+                : value === undefined
+                ? undefined
+                : maskNestedValue(
+                    pointer,
+                    value,
+                    undefined,
+                    steps,
+                    schemaFormState,
+                  ),
+            presentation: override?.kind === 'mask' ? 'masked' : 'value',
+          },
+        ];
       }),
-    [formState, schemas, schemaFormState],
+    [formState, schemas, schemaFormState, steps],
   );
   return (
     <Suspense fallback={<Progress />}>

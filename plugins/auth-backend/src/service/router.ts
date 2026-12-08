@@ -120,20 +120,25 @@ export async function createRouter(
       ? ['ent']
       : [];
 
+  const includeIssuerInProof =
+    config.getOptionalBoolean('auth.experimentalUserIdentityProofIssuer') ??
+    false;
+
   let tokenIssuer: TokenIssuer;
   if (keyStore instanceof StaticKeyStore) {
     tokenIssuer = new StaticTokenIssuer(
       {
         logger: logger.child({ component: 'token-factory' }),
-        issuer: authUrl,
+        discovery,
         sessionExpirationSeconds: backstageTokenExpiration,
         omitClaimsFromToken,
+        includeIssuerInProof,
       },
       keyStore as StaticKeyStore,
     );
   } else {
     tokenIssuer = new TokenFactory({
-      issuer: authUrl,
+      discovery,
       keyStore,
       keyDurationSeconds: backstageTokenExpiration,
       logger: logger.child({ component: 'token-factory' }),
@@ -141,6 +146,7 @@ export async function createRouter(
         tokenFactoryAlgorithm ??
         config.getOptionalString('auth.identityTokenAlgorithm'),
       omitClaimsFromToken,
+      includeIssuerInProof,
     });
   }
 
@@ -185,7 +191,7 @@ export async function createRouter(
   const oidcRouter = OidcRouter.create({
     auth: options.auth,
     tokenIssuer,
-    baseUrl: authUrl,
+    discovery,
     appUrl,
     userInfo,
     oidc,

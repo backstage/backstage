@@ -20,6 +20,21 @@ export interface Config {
   /** Configuration options for the auth plugin */
   auth?: {
     /**
+     * Include an issuer claim in the user identity proof embedded in user
+     * tokens, which carries over to the limited user tokens that backends
+     * send along with on-behalf-of requests. Defaults to `false`.
+     *
+     * Only enable this once every backend in the deployment has been
+     * upgraded to a version that supports it, otherwise on-behalf-of
+     * requests from backends running older versions will fail.
+     *
+     * This flag is temporary and will be removed in a future release, at
+     * which point the user identity proof will always include an issuer
+     * claim.
+     */
+    experimentalUserIdentityProofIssuer?: boolean;
+
+    /**
      * The 'environment' attribute
      * @visibility frontend
      */
@@ -150,6 +165,32 @@ export interface Config {
      * Additional app origins to allow for authenticating
      */
     experimentalExtraAllowedOrigins?: string[];
+
+    /**
+     * Pre-registered OAuth clients that can act on behalf of signed-in users
+     * through the auth backend's OIDC provider.
+     *
+     * All clients must use PKCE, including clients with a `clientSecret`.
+     */
+    staticClients?: Array<{
+      /**
+       * The client ID. Must be unique and must not be a URL or the reserved value 'backstage'.
+       */
+      clientId: string;
+      /**
+       * The name shown to users when they approve the client. Defaults to the client ID.
+       */
+      clientName?: string;
+      /**
+       * The client secret. When set, the client must authenticate at the token endpoint.
+       * @visibility secret
+       */
+      clientSecret?: string;
+      /**
+       * The allowed redirect URIs, which must match exactly.
+       */
+      redirectUris: string[];
+    }>;
 
     /**
      * Configuration for Client ID Metadata Documents (CIMD)

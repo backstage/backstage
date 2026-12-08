@@ -14,13 +14,19 @@
  * limitations under the License.
  */
 
-import { randomBytes } from 'node:crypto';
+import { ForwardedError } from '@backstage/errors';
+import { randomBytes, randomUUID as uuid } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import getPort from 'get-port';
 import knexFactory, { Knex } from 'knex';
 import { parse as parsePgConnectionString } from 'pg-connection-string';
-import { randomUUID as uuid } from 'node:crypto';
 import { waitForReady } from '../util/waitForReady';
 import { Engine, TEST_POOL_CONFIG, TestDatabaseProperties } from './types';
 import { dropDatabases } from './dropDatabases';
+import { findUnprivilegedUser } from './unprivilegedUser';
+
+const postgresConnectionFlags = ['-c', 'max_connections=1000'];
 
 async function waitForPostgresReady(
   connection: Knex.PgConnectionConfig,
@@ -64,7 +70,7 @@ export async function startPostgresContainer(image: string): Promise<{
       POSTGRES_PASSWORD: password,
     })
     .withTmpFs({ '/var/lib/postgresql/data': 'rw' })
-    .withCommand(['-c', 'max_connections=1000'])
+    .withCommand(postgresConnectionFlags)
     .start();
 
   const host = container.getHost();
@@ -77,6 +83,91 @@ export async function startPostgresContainer(image: string): Promise<{
   await waitForPostgresReady(connection);
 
   return { connection, stopContainer };
+}
+
+async function startEmbeddedPostgres(packagePath: string, name: string) {
+  const host = '127.0.0.1';
+  const helperPath = require.resolve(
+    '@backstage/backend-test-utils/embedded-postgres-helper',
+  );
+  // Postgres refuses to run as root, so in that case the helper, and with it
+  // the server, runs as an existing unprivileged user instead
+  const runAs =
+    process.getuid?.() === 0 ? await findUnprivilegedUser() : undefined;
+  if (process.getuid?.() === 0 && !runAs) {
+    throw new Error(
+      `Failed to start embedded ${name}: Postgres cannot run as root, and no ` +
+        `'postgres' or 'nobody' user exists to run it as instead. Run the tests ` +
+        `as a non-root user, or configure a connection string for this database.`,
+    );
+  }
+  const runAsDetails = runAs
+    ? `. Since the tests run as root, the server runs as the '${runAs.name}' ` +
+      `user, which must be able to read Node.js, this package and ` +
+      `${packagePath}. Checkouts or Node.js installations below /root are ` +
+      `usually not readable by other users.`
+    : '';
+
+  let firstCollision: string | undefined;
+  for (;;) {
+    const port = await getPort({ host });
+    const connection = { host, port, user: 'postgres', password: uuid() };
+    const child = spawn(process.execPath, [helperPath], {
+      detached: true,
+      windowsHide: true,
+      stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+      ...(runAs && { uid: runAs.uid, gid: runAs.gid }),
+    });
+    const exited = once(child, 'exit').then(([code, signal]) => {
+      if (code !== 0) {
+        throw new Error(
+          `Embedded Postgres helper exited with ${signal ?? code}`,
+        );
+      }
+    });
+    const stop = async () => {
+      if (child.connected) {
+        child.disconnect();
+      }
+      await exited;
+    };
+    try {
+      const ready = once(child, 'message');
+      child.send({
+        packagePath,
+        connection,
+        postgresConnectionFlags,
+      });
+      const [result] = await Promise.race([
+        ready,
+        exited.then(() => {
+          throw new Error(
+            'Embedded Postgres helper exited before reporting readiness',
+          );
+        }),
+      ]);
+      if (result.error) {
+        if (result.collision && !firstCollision) {
+          await stop();
+          firstCollision = result.error;
+          continue;
+        }
+        const cause = new Error(result.error);
+        cause.stack = result.stack ?? cause.stack;
+        throw cause;
+      }
+      return { connection, stop };
+    } catch (error) {
+      await stop().catch(() => {});
+      const retryDetails = firstCollision
+        ? ` after retrying a port collision (${firstCollision})`
+        : '';
+      throw new ForwardedError(
+        `Failed to start embedded ${name} on ${process.platform}/${process.arch}${retryDetails}${runAsDetails}`,
+        error,
+      );
+    }
+  }
 }
 
 export class PostgresEngine implements Engine {
@@ -98,6 +189,14 @@ export class PostgresEngine implements Engine {
       }
     }
 
+    if (properties.embeddedPackagePath) {
+      const { connection, stop } = await startEmbeddedPostgres(
+        properties.embeddedPackagePath,
+        properties.name,
+      );
+      return new PostgresEngine(properties, connection, stop);
+    }
+
     if (dockerImageName) {
       const { connection, stopContainer } = await startPostgresContainer(
         dockerImageName,
@@ -105,25 +204,25 @@ export class PostgresEngine implements Engine {
       return new PostgresEngine(properties, connection, stopContainer);
     }
 
-    throw new Error(`Test databasee for ${properties.name} not configured`);
+    throw new Error(`Test database for ${properties.name} not configured`);
   }
 
   readonly #properties: TestDatabaseProperties;
   readonly #connection: Knex.PgConnectionConfig;
   readonly #knexInstances: Knex[];
   readonly #databaseNames: string[];
-  readonly #stopContainer?: () => Promise<void>;
+  readonly #stopServer?: () => Promise<void>;
 
   constructor(
     properties: TestDatabaseProperties,
     connection: Knex.PgConnectionConfig,
-    stopContainer?: () => Promise<void>,
+    stopServer?: () => Promise<void>,
   ) {
     this.#properties = properties;
     this.#connection = connection;
     this.#knexInstances = [];
     this.#databaseNames = [];
-    this.#stopContainer = stopContainer;
+    this.#stopServer = stopServer;
   }
 
   async createDatabaseInstance(): Promise<Knex> {
@@ -170,7 +269,7 @@ export class PostgresEngine implements Engine {
     }
 
     try {
-      await this.#stopContainer?.();
+      await this.#stopServer?.();
     } catch {
       // Best-effort
     }
