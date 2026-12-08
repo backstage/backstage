@@ -109,7 +109,15 @@ export type EntityListContextProps<
   ) => void;
 
   /**
-   * Filter values from query parameters.
+   * Filter values from the query parameters of the current location.
+   *
+   * @remarks
+   *
+   * Filter updates aren't reflected here. Values of filters that have
+   * changed since the latest navigation are left out, since they are no
+   * longer current, so filter components should fall back to the current
+   * value in `filters` when a value is missing. A missing value doesn't mean
+   * that the filter should be reset.
    */
   queryParameters: Partial<Record<keyof EntityFilters, string | string[]>>;
 
@@ -202,7 +210,7 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
     typeof props.pagination === 'object' ? props.pagination.limit ?? 20 : 20;
 
   const {
-    queryParameters,
+    filterParameters,
     cursor: initialCursor,
     offset: initialOffset,
     limit: initialLimit,
@@ -225,16 +233,11 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
         ? Number.parseInt(parsed.offset, 10)
         : undefined;
 
-    const filterParameters = (parsed.filters ?? {}) as Record<
-      string,
-      string | string[]
-    >;
-
     return {
-      queryParameters:
-        staleParameters.location === location
-          ? omit(filterParameters, staleParameters.keys)
-          : filterParameters,
+      filterParameters: (parsed.filters ?? {}) as Record<
+        string,
+        string | string[]
+      >,
       cursor:
         typeof parsed.cursor === 'string' && paginationMode === 'cursor'
           ? parsed.cursor
@@ -245,7 +248,17 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
           : undefined,
       limit,
     };
-  }, [paginationMode, location, staleParameters, paginationLimit]);
+  }, [paginationMode, location.search, paginationLimit]);
+
+  // Kept apart from the parsing above, so that values keep their identity
+  // when only the stale parameters change.
+  const queryParameters = useMemo(
+    () =>
+      staleParameters.location === location
+        ? omit(filterParameters, staleParameters.keys)
+        : filterParameters,
+    [filterParameters, staleParameters, location],
+  );
 
   const [cursor, setCursor] = useState(initialCursor);
   const [offset, setOffset] = useState<number | undefined>(initialOffset);
@@ -445,10 +458,14 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
       arrayLimit: 10000,
     });
     const locationFilters = (parsed.filters ?? {}) as Record<string, unknown>;
+    // A single value is written to the URL as a string, but filters can
+    // represent it as an array of one.
+    const normalize = (value: unknown) =>
+      value === undefined ? undefined : [value].flat();
     const changedKeys = Object.keys(queryValues).filter(
       key =>
         !isEqual(previousQueryValues[key], queryValues[key]) &&
-        !isEqual(locationFilters[key], queryValues[key]),
+        !isEqual(normalize(locationFilters[key]), normalize(queryValues[key])),
     );
     setStaleParameters(prev => {
       // Once stale, a parameter stays left out until the next navigation

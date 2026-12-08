@@ -234,9 +234,12 @@ describe('<EntityListProvider />', () => {
 
   it('leaves out query param filter values that filter updates made stale', async () => {
     const catalogApi = catalogApiMock({ entities });
-    const query = qs.stringify({
-      filters: { kind: 'component', type: 'service' },
-    });
+    // The same format that the provider writes, where a single value is a
+    // string rather than an array
+    const query = qs.stringify(
+      { filters: { kind: 'component', type: 'service', tags: ['a', 'b'] } },
+      { arrayFormat: 'repeat' },
+    );
     const { result } = renderHook(() => useEntityList(), {
       wrapper: createWrapper({
         catalogApi,
@@ -250,7 +253,26 @@ describe('<EntityListProvider />', () => {
     expect(result.current.queryParameters).toEqual({
       kind: 'component',
       type: 'service',
+      tags: ['a', 'b'],
     });
+
+    // Applying the values from the URL doesn't make them stale, even when
+    // a single value is represented as an array
+    act(() =>
+      result.current.updateFilters({
+        type: new EntityTypeFilter(['service']),
+        tags: new EntityTagFilter(['a', 'b']),
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.filters.type?.getTypes()).toEqual(['service']);
+    });
+    expect(result.current.queryParameters).toEqual({
+      kind: 'component',
+      type: 'service',
+      tags: ['a', 'b'],
+    });
+    const tags = result.current.queryParameters.tags;
 
     // Filter components that mount after this update, for example when the
     // filter layout changes, must start from the current kind filter rather
@@ -261,8 +283,14 @@ describe('<EntityListProvider />', () => {
       }),
     );
     await waitFor(() => {
-      expect(result.current.queryParameters).toEqual({ type: 'service' });
+      expect(result.current.queryParameters).toEqual({
+        type: 'service',
+        tags: ['a', 'b'],
+      });
     });
+    // Values that aren't stale keep their identity, so that filter
+    // components don't treat them as an update
+    expect(result.current.queryParameters.tags).toBe(tags);
 
     // Changing back doesn't bring the stale value back
     act(() =>
@@ -273,7 +301,10 @@ describe('<EntityListProvider />', () => {
     await waitFor(() => {
       expect(result.current.filters.kind?.value).toBe('component');
     });
-    expect(result.current.queryParameters).toEqual({ type: 'service' });
+    expect(result.current.queryParameters).toEqual({
+      type: 'service',
+      tags: ['a', 'b'],
+    });
   });
 
   it('keeps query param filter values that filters have not applied yet', async () => {
