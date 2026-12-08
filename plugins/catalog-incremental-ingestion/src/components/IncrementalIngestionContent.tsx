@@ -18,9 +18,6 @@ import useAsync from 'react-use/esm/useAsync';
 import { catalogIncrementalIngestionApiRef } from '../api';
 import {
   Alert,
-  Card,
-  CardBody,
-  CardHeader,
   CellText,
   ColumnConfig,
   Flex,
@@ -34,11 +31,6 @@ import { ResponseError } from '@backstage/errors';
 import { IncrementalIngestionMark } from '../types';
 import { useState, useCallback } from 'react';
 import { DateTime } from 'luxon';
-
-const alertStyle = {
-  placeSelf: 'center',
-  margin: 'var(--bui-space-4)',
-} as const;
 
 const pageSize = { pageSize: 20, showPageSizeOptions: false } as const;
 
@@ -253,14 +245,10 @@ export const IncrementalIngestionContent = () => {
   });
 
   const markRecords = marks?.kind === 'records' ? marks.records : [];
-  const { tableProps: marksTableProps, search: marksSearch } = useTable({
+  const { tableProps: marksTableProps } = useTable({
     mode: 'complete',
     data: !selectedProvider || marksLoading ? undefined : markRecords,
-    paginationOptions: pageSize,
-    searchFn: (items, query) =>
-      items.filter(item =>
-        matchesQuery([item.sequence, item.created_at], query),
-      ),
+    paginationOptions: { type: 'none' },
     sortFn: sortByColumn,
   });
 
@@ -295,63 +283,50 @@ export const IncrementalIngestionContent = () => {
         emptyState={
           <Alert
             status="info"
+            icon
             title={
               providerSearch.value
                 ? 'No matching providers'
                 : 'No incremental providers'
             }
-            style={alertStyle}
+            style={{ width: '100%' }}
           />
         }
       />
       {selectedProvider && (
-        <Card>
-          <CardHeader>
-            <Text as="h2" variant="title-small">
-              {selectedProvider}
-            </Text>
-          </CardHeader>
-          <CardBody>
-            {marksLoading && (
-              <Table
-                columnConfig={markColumns}
-                data={undefined}
-                pagination={{ type: 'none' }}
-                isPending
-              />
-            )}
-            {!marksLoading && marksError && (
-              <Alert status="danger" icon title={marksError.message} />
-            )}
-            {!marksLoading && marks?.kind === 'message' && (
-              <Alert status="info" title={marks.message} style={alertStyle} />
-            )}
-            {!marksLoading && marks?.kind === 'records' && (
-              <Flex direction="column" gap="4">
-                <SearchField
-                  aria-label="Search marks"
-                  placeholder="Search"
-                  {...marksSearch}
+        <Flex direction="column" gap="2">
+          <Text as="h2" variant="title-small">
+            {selectedProvider}
+          </Text>
+          {marksLoading && (
+            <Table
+              columnConfig={markColumns}
+              data={undefined}
+              pagination={{ type: 'none' }}
+              isPending
+            />
+          )}
+          {!marksLoading && marksError && (
+            <Alert status="danger" icon title={marksError.message} />
+          )}
+          {!marksLoading && marks?.kind === 'message' && (
+            <Alert status="info" icon title={marks.message} />
+          )}
+          {!marksLoading && marks?.kind === 'records' && (
+            <Table
+              {...marksTableProps}
+              columnConfig={markColumns}
+              emptyState={
+                <Alert
+                  status="info"
+                  icon
+                  title="No ingestion marks"
+                  style={{ width: '100%' }}
                 />
-                <Table
-                  {...marksTableProps}
-                  columnConfig={markColumns}
-                  emptyState={
-                    <Alert
-                      status="info"
-                      title={
-                        marksSearch.value
-                          ? 'No matching marks'
-                          : 'No ingestion marks'
-                      }
-                      style={alertStyle}
-                    />
-                  }
-                />
-              </Flex>
-            )}
-          </CardBody>
-        </Card>
+              }
+            />
+          )}
+        </Flex>
       )}
     </Flex>
   );
