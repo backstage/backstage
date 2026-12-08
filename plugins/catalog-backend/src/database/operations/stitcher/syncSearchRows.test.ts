@@ -18,6 +18,7 @@ import { TestDatabases } from '@backstage/backend-test-utils';
 import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../migrations';
 import { DbSearchRow } from '../../tables';
+import { buildEntitySearch } from './buildEntitySearch';
 import { syncSearchRows } from './syncSearchRows';
 
 jest.setTimeout(60_000);
@@ -86,6 +87,23 @@ describe.each(databases.eachSupportedId())('syncSearchRows, %p', databaseId => {
       ]),
     );
     expect(rows).toHaveLength(3);
+  });
+
+  it('keeps one row per key for values equal to the null sentinel', async () => {
+    const entries = buildEntitySearch('e1', {
+      apiVersion: 'a',
+      kind: 'k',
+      metadata: { name: '\x01', namespace: 'default', uid: 'u' },
+    });
+
+    await syncRows(entries);
+
+    const nameRows = (await getSearchRows()).filter(
+      r => r.key === 'metadata.name',
+    );
+    expect(nameRows).toEqual([
+      expect.objectContaining({ value: null, original_value: null }),
+    ]);
   });
 
   it('uses the caller transaction without savepoints and rolls back all chunks', async () => {
@@ -188,6 +206,94 @@ describe.each(databases.eachSupportedId())('syncSearchRows, %p', databaseId => {
         expect.objectContaining({ key: 'a', value: 'v' }),
         expect.objectContaining({ key: 'b', value: 'y' }),
       ]),
+    );
+  });
+
+  it('replaces a null-value row whose original_value changed', async () => {
+    await syncRows([row('a', null, 'Old'), row('b', 'y')]);
+    await syncRows([row('a', null, 'New'), row('b', 'y')]);
+
+    const rows = await getSearchRows();
+    expect(rows.filter(r => r.key === 'a')).toEqual([
+      expect.objectContaining({ key: 'a', value: null, original_value: 'New' }),
+    ]);
+    expect(rows).toHaveLength(2);
+  });
+
+  // Postgres syncs small and large entities differently, so the null
+  // handling is also exercised with enough padding rows to count as large.
+  it.each([
+    ['small', 0],
+    ['large', 1500],
+  ])(
+    'handles null values and null original values for a %s entity',
+    async (_size, paddingCount) => {
+      const padding = Array.from({ length: paddingCount }, (_, i) =>
+        row('pad', `p${i}`),
+      );
+      const initial = [
+        ...padding,
+        row('gone', null),
+        row('becomes', null),
+        row('changes', null, 'Old'),
+        { ...row('nullorig', 'v'), original_value: null },
+        row('keep', null),
+      ];
+      await syncRows(initial);
+      await syncRows(initial);
+      expect(await getSearchRows()).toHaveLength(paddingCount + 5);
+
+      await syncRows([
+        ...padding,
+        row('becomes', 'w'),
+        row('changes', null, 'New'),
+        row('nullorig', 'v', 'V'),
+        row('keep', null),
+      ]);
+
+      const rows = await getSearchRows();
+      expect(rows.filter(r => r.key !== 'pad')).toEqual([
+        expect.objectContaining({ key: 'becomes', value: 'w' }),
+        expect.objectContaining({
+          key: 'changes',
+          value: null,
+          original_value: 'New',
+        }),
+        expect.objectContaining({ key: 'keep', value: null }),
+        expect.objectContaining({
+          key: 'nullorig',
+          value: 'v',
+          original_value: 'V',
+        }),
+      ]);
+      expect(rows).toHaveLength(paddingCount + 4);
+    },
+  );
+
+  it('applies a small change to an entity with many rows under one key', async () => {
+    // On Postgres, more rows than the diff processes between event loop
+    // yields. The other databases use different strategies, and MySQL's is
+    // too slow for that many rows in a unit test.
+    const count = databaseId.startsWith('POSTGRES') ? 25000 : 5000;
+    const many = Array.from({ length: count }, (_, i) =>
+      row('relations.haspart', `subcomponent:default/s${i}`),
+    );
+    await syncRows([...many, row('metadata.name', 'x')]);
+
+    const updated = [
+      ...many.slice(1),
+      row('relations.haspart', 'subcomponent:default/new'),
+      row('metadata.name', 'x', 'X'),
+    ];
+    await syncRows(updated);
+
+    const rows = await getSearchRows();
+    expect(rows).toHaveLength(count + 1);
+    const values = new Set(rows.map(r => r.value));
+    expect(values.has('subcomponent:default/s0')).toBe(false);
+    expect(values.has('subcomponent:default/new')).toBe(true);
+    expect(rows.find(r => r.key === 'metadata.name')).toEqual(
+      expect.objectContaining({ value: 'x', original_value: 'X' }),
     );
   });
 

@@ -1,5 +1,36 @@
 # @backstage/plugin-scaffolder-react
 
+## 3.1.0-next.2
+
+### Patch Changes
+
+- 60d4ce3: Fixed the BUI ObjectFieldTemplate so that a description defined on a Scaffolder parameter step is rendered, matching MUI theme behavior.
+- 1dd1e39: Removed the `react-router` peer dependency. The package now uses `react-router-dom` like the other Backstage plugins, so apps no longer need to provide `react-router` separately.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/theme@0.7.5-next.0
+  - @backstage/plugin-catalog-react@4.0.1-next.2
+  - @backstage/plugin-permission-react@0.5.8-next.1
+
+## 3.1.0-next.1
+
+### Minor Changes
+
+- 4595cd3: The review step now masks a field whenever any parameter step marks it as a password or secret, or sets a review mask for it. This includes steps hidden by a `when` condition, and no longer depends on which step declares the field first.
+
+  Custom review step components now also receive the complete form state as `schemaFormState` and all parameter steps, including hidden ones, as `allSteps`. Forward these to `ReviewState` as `schemaFormState` and `maskSchemas` to keep the same masking behavior as the built-in review step. The steps passed to custom review step components are now typed with their `title`, so they can be passed to `ReviewState` as `schemas` without a type error. Code that builds these props by hand, for example in tests, now needs to include a `title` for each step.
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.1
+  - @backstage/plugin-catalog-react@4.0.1-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/ui@0.20.1-next.0
+  - @backstage/plugin-scaffolder-common@2.4.1-next.1
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/plugin-permission-react@0.5.8-next.0
+
 ## 3.0.1-next.0
 
 ### Patch Changes

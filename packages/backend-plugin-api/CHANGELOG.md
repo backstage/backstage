@@ -1,5 +1,18 @@
 # @backstage/backend-plugin-api
 
+## 1.12.1-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-auth-node@0.8.0-next.1
+
+## 1.12.1-next.1
+
+### Patch Changes
+
+- 82a5c6f: Simplified the `SchedulerServiceTaskFunction` type to a single signature that receives an abort signal. Task functions that ignore the signal are still accepted.
+
 ## 1.12.1-next.0
 
 ### Patch Changes

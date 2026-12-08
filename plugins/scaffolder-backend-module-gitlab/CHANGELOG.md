@@ -1,5 +1,24 @@
 # @backstage/plugin-scaffolder-backend-module-gitlab
 
+## 0.12.5-next.2
+
+### Patch Changes
+
+- 82bab42: `gitlab:group:ensureExists`: allow owner to be an existing GitLab user namespace when no subgroups are requested (updating the `groupId` output description to clarify it can also hold the user namespace id), and fail with a descriptive error if subgroups are specified under a personal namespace.
+- Updated dependencies
+  - @backstage/plugin-scaffolder-node@2.0.0-next.2
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
+## 0.12.5-next.1
+
+### Patch Changes
+
+- 91f7410: Fixed `publish:gitlab:merge-request` failing with `The branch creation failed because the branch already exists at: ...` when a scaffolder task is retried with experimental task recovery enabled. A retried task now reuses the branch and the merge request that its first attempt created, instead of failing at a step that had already done its job, and it no longer tries to create a branch that was deleted in between. The step keeps the outputs of the original run, so the following steps still see the original merge request. A task that is not being retried is unaffected, including the error you get for a branch that the task did not create itself.
+- Updated dependencies
+  - @backstage/integration@2.4.0-next.1
+  - @backstage/plugin-scaffolder-node@1.0.2-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.1
+
 ## 0.12.5-next.0
 
 ### Patch Changes

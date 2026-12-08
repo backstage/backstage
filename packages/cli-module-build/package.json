@@ -1,6 +1,6 @@
 {
   "name": "@backstage/cli-module-build",
-  "version": "0.2.0-next.0",
+  "version": "0.2.0-next.1",
   "description": "CLI module for Backstage CLI",
   "backstage": {
     "role": "cli-module"
@@ -68,7 +68,9 @@
     "cross-spawn": "^7.0.3",
     "css-loader": "^7.1.5",
     "ctrlc-windows": "^2.1.0",
+    "esbuild": "^0.28.1",
     "esbuild-loader": "^4.0.0",
+    "eslint": "^8.6.0",
     "eslint-rspack-plugin": "^4.2.1",
     "eslint-webpack-plugin": "^4.2.0",
     "fork-ts-checker-webpack-plugin": "^9.0.0",
@@ -96,7 +98,7 @@
     "shell-quote": "^1.9.0",
     "style-loader": "^3.3.1",
     "swc-loader": "^0.2.3",
-    "tar": "^7.5.21",
+    "tar": "^8.0.2",
     "ts-checker-rspack-plugin": "^1.6.1",
     "ts-morph": "^24.0.0",
     "util": "^0.12.3",

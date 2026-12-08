@@ -1,5 +1,24 @@
 # @backstage/plugin-catalog-backend-module-incremental-ingestion
 
+## 0.9.2-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-defaults@0.20.0-next.2
+  - @backstage/plugin-catalog-backend@4.0.7-next.2
+  - @backstage/backend-plugin-api@1.12.1-next.2
+  - @backstage/plugin-catalog-node@4.0.0-next.1
+
+## 0.9.2-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-defaults@0.20.0-next.1
+  - @backstage/plugin-catalog-backend@4.0.7-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.1
+
 ## 0.9.2-next.0
 
 ### Patch Changes

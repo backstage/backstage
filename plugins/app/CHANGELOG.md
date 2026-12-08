@@ -1,5 +1,37 @@
 # @backstage/plugin-app
 
+## 0.6.2-next.2
+
+### Patch Changes
+
+- 96b9610: Declared runtime dependencies that were only available through hoisting, so these packages work with package managers that don't hoist dependencies, such as pnpm: `@remix-run/router` in `@backstage/plugin-app`, and `@babel/runtime`, `@codemirror/state` and `@codemirror/theme-one-dark` in `@backstage/plugin-scaffolder`, which `@uiw/react-codemirror` needs.
+- 093ceb5: Fixed the app remounting when it is finalized after sign-in. App root wrappers and everything below them mounted twice, so their effects, such as data fetching, ran twice during startup.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/integration-react@1.3.1-next.2
+  - @backstage/theme@0.7.5-next.0
+  - @backstage/plugin-permission-react@0.5.8-next.1
+
+## 0.6.2-next.1
+
+### Patch Changes
+
+- c046db6: The legacy React Aria router bridge now leaves absolute and protocol-relative link URLs to the browser instead of passing them to React Router's `navigate`. React Aria client-navigates same-origin absolute URLs, and since React Router 6.30.5 those resolved to broken in-app paths such as `/https:/example.com/page`.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/ui@0.20.1-next.0
+  - @backstage/integration-react@1.3.1-next.1
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/plugin-app-react@0.3.1-next.0
+  - @backstage/plugin-permission-react@0.5.8-next.0
+
+## 0.6.2-next.0
+
+### Patch Changes
+
+- Bumped version to account for a patch release.
+
 ## 0.6.1-next.0
 
 ### Patch Changes

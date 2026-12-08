@@ -117,6 +117,7 @@ describe('OidcRouter', () => {
     });
 
     const mockTokenIssuer = {
+      issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
       issueToken: jest.fn(),
       listPublicKeys: jest.fn(),
     } as unknown as jest.Mocked<TokenIssuer>;
@@ -133,7 +134,9 @@ describe('OidcRouter', () => {
     const oidcService = OidcService.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       userInfo: userInfoDatabase,
       oidc: oidcDatabase,
       config: mockConfig,
@@ -143,7 +146,9 @@ describe('OidcRouter', () => {
     const oidcRouter = OidcRouter.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       appUrl: 'http://localhost:3000',
       logger: mockLogger,
       userInfo: userInfoDatabase,
@@ -190,6 +195,7 @@ describe('OidcRouter', () => {
     });
 
     const mockTokenIssuer = {
+      issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
       issueToken: jest.fn(),
       listPublicKeys: jest.fn(),
     } as unknown as jest.Mocked<TokenIssuer>;
@@ -235,7 +241,9 @@ describe('OidcRouter', () => {
     const oidcService = OidcService.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       userInfo: userInfoDatabase,
       oidc: oidcDatabase,
       config: mockConfig,
@@ -246,7 +254,9 @@ describe('OidcRouter', () => {
     const oidcRouter = OidcRouter.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       appUrl: 'http://localhost:3000',
       logger: mockLogger,
       userInfo: userInfoDatabase,
@@ -400,7 +410,7 @@ describe('OidcRouter', () => {
           },
         });
         expect(
-          mocks.service.getConfiguration()
+          (await mocks.service.getConfiguration())
             .token_endpoint_auth_methods_supported,
         ).toEqual(['none']);
         mocks.tokenIssuer.issueToken.mockResolvedValue({
@@ -519,7 +529,9 @@ describe('OidcRouter', () => {
         tokenIssuer: mocks.tokenIssuer,
         offlineAccess: mocks.offlineAccess,
         logger: mockServices.logger.mock(),
-        baseUrl: 'http://localhost:7000',
+        discovery: mockServices.discovery.mock({
+          getExternalBaseUrl: async () => 'http://localhost:7000',
+        }),
         appUrl: 'http://localhost:3000',
         config: mockServices.rootConfig({
           data: {
@@ -1010,7 +1022,7 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
@@ -1147,7 +1159,7 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token-pkce',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token-pkce',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
@@ -1284,7 +1296,7 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token-s256',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token-s256',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
@@ -1385,7 +1397,7 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token',
+          id_token: 'mock-id-token',
           scope: 'openid offline_access',
           refresh_token: expect.any(String),
         });
@@ -1860,6 +1872,7 @@ describe('OidcRouter', () => {
         });
 
         const mockTokenIssuer = {
+          issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
           issueToken: jest.fn(),
           listPublicKeys: jest.fn(),
         } as unknown as jest.Mocked<TokenIssuer>;
@@ -1867,7 +1880,9 @@ describe('OidcRouter', () => {
         const oidcRouter = OidcRouter.create({
           auth: mockServices.auth.mock(),
           tokenIssuer: mockTokenIssuer,
-          baseUrl: 'http://localhost:7007/api/auth',
+          discovery: mockServices.discovery.mock({
+            getExternalBaseUrl: async () => 'http://localhost:7007/api/auth',
+          }),
           appUrl: 'http://localhost:3000',
           logger: mockServices.logger.mock(),
           userInfo: userInfoDatabase,
@@ -1957,6 +1972,7 @@ describe('OidcRouter', () => {
         });
 
         const mockTokenIssuer = {
+          issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
           issueToken: jest.fn(),
           listPublicKeys: jest.fn(),
         } as unknown as jest.Mocked<TokenIssuer>;
@@ -1978,7 +1994,9 @@ describe('OidcRouter', () => {
         const oidcRouter = OidcRouter.create({
           auth: mockAuth,
           tokenIssuer: mockTokenIssuer,
-          baseUrl: 'http://localhost:7007/api/auth',
+          discovery: mockServices.discovery.mock({
+            getExternalBaseUrl: async () => 'http://localhost:7007/api/auth',
+          }),
           appUrl: 'http://localhost:3000',
           logger: mockServices.logger.mock(),
           userInfo: userInfoDatabase,

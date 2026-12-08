@@ -1,5 +1,28 @@
 # @backstage/plugin-kubernetes-cluster
 
+## 0.0.44-next.2
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/plugin-catalog-react@4.0.1-next.2
+  - @backstage/plugin-kubernetes-react@0.7.0-next.2
+  - @backstage/plugin-permission-react@0.5.8-next.1
+  - @backstage/plugin-kubernetes-common@0.10.0-next.0
+
+## 0.0.44-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.1
+  - @backstage/plugin-catalog-react@4.0.1-next.1
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/plugin-kubernetes-react@0.6.3-next.1
+  - @backstage/plugin-permission-react@0.5.8-next.0
+
 ## 0.0.44-next.0
 
 ### Patch Changes

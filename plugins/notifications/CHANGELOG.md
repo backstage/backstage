@@ -1,5 +1,27 @@
 # @backstage/plugin-notifications
 
+## 0.6.3-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/theme@0.7.5-next.0
+  - @backstage/plugin-home-react@0.1.45-next.2
+  - @backstage/plugin-signals-react@0.0.29-next.1
+
+## 0.6.3-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/ui@0.20.1-next.0
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/plugin-home-react@0.1.45-next.1
+  - @backstage/plugin-signals-react@0.0.29-next.0
+
 ## 0.6.3-next.0
 
 ### Patch Changes

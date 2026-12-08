@@ -27,12 +27,17 @@ import waitForExpect from 'wait-for-expect';
 describe('plugin-scanner', () => {
   describe('rootDirectoryWatcher', () => {
     let backstageRootDirectory: string;
+    let activeScanner: PluginScanner | undefined;
     beforeEach(() => {
       backstageRootDirectory = mkdtempSync(
         path.join(tmpdir(), 'backstage-plugin-scanner-test'),
       );
     });
-    afterEach(() => {
+    afterEach(async () => {
+      // Stop watching before removing the directory, so that the removal
+      // doesn't trigger a scan that outlives the test
+      await activeScanner?.untrackChanges();
+      activeScanner = undefined;
       if (backstageRootDirectory) {
         rmSync(backstageRootDirectory, { recursive: true, force: true });
       }
@@ -70,6 +75,7 @@ describe('plugin-scanner', () => {
         backstageRoot: backstageRootDirectory,
         preferAlpha: false,
       });
+      activeScanner = pluginScanner;
       await pluginScanner.trackChanges();
 
       expect(onConfigChange).toBeDefined();
@@ -124,7 +130,7 @@ describe('plugin-scanner', () => {
         ]);
       });
 
-      expect(logger.logs).toEqual<Logs>({
+      expect(logger.logs).toMatchObject<Logs>({
         infos: expect.arrayContaining([
           {
             message: `rootDirectory changed (addDir - ${path.resolve(
@@ -155,7 +161,7 @@ describe('plugin-scanner', () => {
         expect(scannedPlugins).toEqual([]);
       });
 
-      expect(logger.logs).toEqual<Logs>({
+      expect(logger.logs).toMatchObject<Logs>({
         infos: expect.arrayContaining([
           {
             message: `rootDirectory changed in Config from '${path.resolve(
@@ -211,7 +217,7 @@ describe('plugin-scanner', () => {
         ]);
       });
 
-      expect(logger.logs).toEqual<Logs>({
+      expect(logger.logs).toMatchObject<Logs>({
         infos: expect.arrayContaining([
           {
             message: `rootDirectory changed (addDir - ${path.resolve(
@@ -230,6 +236,15 @@ describe('plugin-scanner', () => {
       logger.logs = {};
 
       const debug = jest.spyOn(logger, 'debug');
+      const waitForDebug = (event: string, relativePath: string) =>
+        waitForExpect(() => {
+          expect(logger.logs.debugs).toContainEqual({
+            message: `rootDirectory changed (${event} - ${path.resolve(
+              backstageRootDirectory,
+              relativePath,
+            )}): no need to scan plugins again`,
+          });
+        });
       const info = jest.spyOn(logger, 'info');
 
       // Check that not all file changes trigger a new scan of plugins
@@ -241,9 +256,12 @@ describe('plugin-scanner', () => {
           'sub-directory',
         ),
       );
-      await waitForExpect(() => {
-        expect(debug).toHaveBeenCalled();
-      });
+      // Wait for this specific event, since the watcher may also report
+      // others, such as a 'change' right after a file was added
+      await waitForDebug(
+        'addDir',
+        'second-dir/second-test-backend-plugin/sub-directory',
+      );
       expect(info).toHaveBeenCalledTimes(0);
       debug.mockClear();
 
@@ -256,9 +274,12 @@ describe('plugin-scanner', () => {
         ),
         'content',
       );
-      await waitForExpect(() => {
-        expect(debug).toHaveBeenCalled();
-      });
+      // Wait for this specific event, since the watcher may also report
+      // others, such as a 'change' right after a file was added
+      await waitForDebug(
+        'add',
+        'second-dir/second-test-backend-plugin/not-package.json',
+      );
       expect(info).toHaveBeenCalledTimes(0);
       debug.mockClear();
 
@@ -270,9 +291,12 @@ describe('plugin-scanner', () => {
           'not-package.json',
         ),
       );
-      await waitForExpect(() => {
-        expect(debug).toHaveBeenCalled();
-      });
+      // Wait for this specific event, since the watcher may also report
+      // others, such as a 'change' right after a file was added
+      await waitForDebug(
+        'unlink',
+        'second-dir/second-test-backend-plugin/not-package.json',
+      );
       expect(info).toHaveBeenCalledTimes(0);
       debug.mockClear();
 
@@ -285,16 +309,19 @@ describe('plugin-scanner', () => {
         ),
         { recursive: true },
       );
-      await waitForExpect(() => {
-        expect(debug).toHaveBeenCalled();
-      });
+      // Wait for this specific event, since the watcher may also report
+      // others, such as a 'change' right after a file was added
+      await waitForDebug(
+        'unlinkDir',
+        'second-dir/second-test-backend-plugin/sub-directory',
+      );
       expect(info).toHaveBeenCalledTimes(0);
       debug.mockClear();
 
-      // Order of events is not fixed on Windows.
-      // Windows sometimes even adds a 'change' event when a file is unlinked.
-      // So let's not try to tes the detail of received events on Windows
-      expect(logger.logs).toEqual<Logs>({
+      // The order of events isn't fixed, and file watchers can report extra
+      // ones, such as a 'change' when a file is added or unlinked, so only
+      // check that the expected events were reported.
+      expect(logger.logs).toMatchObject<Logs>({
         debugs: expect.arrayContaining([
           {
             message: `rootDirectory changed (addDir - ${path.resolve(
@@ -391,7 +418,7 @@ describe('plugin-scanner', () => {
       });
       rootDirectorySubscriber.mockClear();
 
-      expect(logger.logs).toEqual<Logs>({
+      expect(logger.logs).toMatchObject<Logs>({
         infos: expect.arrayContaining([
           {
             message: `rootDirectory changed (unlinkDir - ${path.resolve(
@@ -408,7 +435,7 @@ describe('plugin-scanner', () => {
       });
       await onConfigChange!();
 
-      expect(logger.logs).toEqual<Logs>({
+      expect(logger.logs).toMatchObject<Logs>({
         errors: expect.arrayContaining([
           {
             message: 'failed to apply new config for dynamic plugins',

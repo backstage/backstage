@@ -139,7 +139,6 @@ describe('API integration tests', () => {
         };
       }),
     });
-
     const { server } = await startTestBackend({
       features: [
         minimalValidConfigService,

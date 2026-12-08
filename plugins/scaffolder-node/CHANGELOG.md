@@ -1,5 +1,32 @@
 # @backstage/plugin-scaffolder-node
 
+## 2.0.0-next.2
+
+### Patch Changes
+
+- 5123ab0: Replace the LGPL-3.0 licensed `@isomorphic-git/pgp-plugin` dependency used for git commit signing with the MIT-licensed `@isomorphic-pgp/sign-and-verify`. No behavior change.
+- 041f8bd: Saving a task workspace now fails with an error when the workspace directory is missing or contains files that can't be read. Previously this could hang indefinitely.
+- cf9583d: Updated the `tar` dependency to version 8, which fixes a number of security issues in reading and extracting archives. The produced archives are unchanged.
+- Updated dependencies
+  - @backstage/backend-test-utils@1.13.0-next.2
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
+## 1.0.2-next.1
+
+### Patch Changes
+
+- 5b78dd2: The `fetchContents` helper used behind `fetch:plain` and `fetch:template` now rejects fetched trees that contain a `.git` directory, matched case-insensitively. The repository initialization used by scaffolder publish actions now replaces any pre-existing `.git` directory in the source path instead of reusing it.
+- Updated dependencies
+  - @backstage/integration@2.4.0-next.1
+  - @backstage/plugin-scaffolder-common@2.4.1-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.1
+
+## 1.0.2-next.0
+
+### Patch Changes
+
+- Bumped version to account for a patch release.
+
 ## 1.0.1-next.0
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @backstage/plugin-notifications-backend
 
+## 0.6.12-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-openapi-utils@0.7.5-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+  - @backstage/plugin-catalog-node@4.0.0-next.1
+
 ## 0.6.12-next.0
 
 ### Patch Changes
