@@ -19,6 +19,14 @@ Usage: backstage-cli repo fix [options]
 Automatically fix packages in the project
 ```
 
+| Option      | Description                                                                |
+| ----------- | -------------------------------------------------------------------------- |
+| `--publish` | Enable additional fixes that only apply when publishing packages           |
+| `--engines` | Sync the `engines` field of all non-private packages with the root package |
+| `--check`   | Fail if any packages would have been changed by the command                |
+
+See [package metadata](../package-metadata.md) for details on what each fix does.
+
 ## repo list-deprecations
 
 List deprecations found across all packages in the project. Use the output to

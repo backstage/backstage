@@ -56,5 +56,8 @@
     "@backstage/cli": "workspace:^",
     "@backstage/config": "workspace:^",
     "@types/http-proxy-middleware": "^1.0.0"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }

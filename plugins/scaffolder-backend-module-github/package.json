@@ -66,5 +66,8 @@
     "@types/libsodium-wrappers": "^0.8.0",
     "fs-extra": "^11.2.0",
     "jsonschema": "^1.2.6"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }

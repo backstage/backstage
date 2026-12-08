@@ -85,5 +85,8 @@
     "wait-for-expect": "^4.0.0",
     "winston": "^3.2.1"
   },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
+  },
   "configSchema": "config.d.ts"
 }

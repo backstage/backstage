@@ -51,5 +51,8 @@
     "@types/passport-github2": "^1.2.4",
     "supertest": "^7.0.0"
   },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
+  },
   "configSchema": "config.d.ts"
 }

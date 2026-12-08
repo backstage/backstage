@@ -60,5 +60,8 @@
     "@types/command-exists": "^1.2.0",
     "@types/fs-extra": "^11.0.0",
     "@types/node": "^24.0.0"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }

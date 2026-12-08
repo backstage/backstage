@@ -47,5 +47,8 @@
     "@backstage/cli": "workspace:^",
     "@types/fs-extra": "^11.0.0",
     "@types/shell-quote": "^1.7.5"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }

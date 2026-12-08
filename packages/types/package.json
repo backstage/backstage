@@ -40,5 +40,8 @@
     "@types/zen-observable": "^0.8.0",
     "luxon": "^3.0.0",
     "zen-observable": "^0.10.0"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }

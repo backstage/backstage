@@ -51,5 +51,8 @@
     "msw": "^3.0.4",
     "node-mocks-http": "^1.0.0"
   },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
+  },
   "configSchema": "config.d.ts"
 }

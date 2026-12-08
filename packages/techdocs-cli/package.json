@@ -73,5 +73,8 @@
     "find-process": "^2.0.0",
     "nodemon": "^3.0.1",
     "techdocs-cli-embedded-app": "link:../techdocs-cli-embedded-app"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }

@@ -59,5 +59,8 @@
     "@types/minimist": "^1.2.5",
     "msw": "^3.0.4",
     "zen-observable": "^0.10.0"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }

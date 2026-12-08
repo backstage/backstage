@@ -46,5 +46,8 @@
     "@backstage/config": "workspace:^",
     "express": "^4.22.0"
   },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
+  },
   "configSchema": "config.d.ts"
 }

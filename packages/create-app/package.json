@@ -62,5 +62,8 @@
     "@types/recursive-readdir": "^2.2.0",
     "msw": "^3.0.4",
     "nodemon": "^3.0.1"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }

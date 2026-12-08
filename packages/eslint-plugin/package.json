@@ -25,5 +25,8 @@
     "@backstage/cli": "workspace:^",
     "@types/estree": "^1.0.5",
     "eslint": "^8.57.1"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }

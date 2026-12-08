@@ -47,5 +47,8 @@
   "devDependencies": {
     "@backstage/cli": "workspace:^",
     "@types/json-schema": "^7.0.6"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }

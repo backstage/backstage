@@ -57,5 +57,8 @@
     "@types/supertest": "^2.0.8",
     "@types/ws": "^8.5.10",
     "supertest": "^7.0.0"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }

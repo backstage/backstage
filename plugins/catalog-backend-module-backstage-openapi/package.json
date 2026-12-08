@@ -48,5 +48,8 @@
     "@backstage/cli": "workspace:^",
     "openapi3-ts": "^3.1.2"
   },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
+  },
   "configSchema": "config.d.ts"
 }

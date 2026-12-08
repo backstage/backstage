@@ -55,5 +55,8 @@
     "@backstage/cli": "workspace:^",
     "@types/cross-spawn": "^6.0.2",
     "@types/node": "^24.0.0"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.13.0"
   }
 }
