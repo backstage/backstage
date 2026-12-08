@@ -134,7 +134,9 @@ describe('OidcRouter', () => {
     const oidcService = OidcService.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       userInfo: userInfoDatabase,
       oidc: oidcDatabase,
       config: mockConfig,
@@ -144,7 +146,9 @@ describe('OidcRouter', () => {
     const oidcRouter = OidcRouter.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       appUrl: 'http://localhost:3000',
       logger: mockLogger,
       userInfo: userInfoDatabase,
@@ -237,7 +241,9 @@ describe('OidcRouter', () => {
     const oidcService = OidcService.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       userInfo: userInfoDatabase,
       oidc: oidcDatabase,
       config: mockConfig,
@@ -248,7 +254,9 @@ describe('OidcRouter', () => {
     const oidcRouter = OidcRouter.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       appUrl: 'http://localhost:3000',
       logger: mockLogger,
       userInfo: userInfoDatabase,
@@ -402,7 +410,7 @@ describe('OidcRouter', () => {
           },
         });
         expect(
-          mocks.service.getConfiguration()
+          (await mocks.service.getConfiguration())
             .token_endpoint_auth_methods_supported,
         ).toEqual(['none']);
         mocks.tokenIssuer.issueToken.mockResolvedValue({
@@ -521,7 +529,9 @@ describe('OidcRouter', () => {
         tokenIssuer: mocks.tokenIssuer,
         offlineAccess: mocks.offlineAccess,
         logger: mockServices.logger.mock(),
-        baseUrl: 'http://localhost:7000',
+        discovery: mockServices.discovery.mock({
+          getExternalBaseUrl: async () => 'http://localhost:7000',
+        }),
         appUrl: 'http://localhost:3000',
         config: mockServices.rootConfig({
           data: {
@@ -1870,7 +1880,9 @@ describe('OidcRouter', () => {
         const oidcRouter = OidcRouter.create({
           auth: mockServices.auth.mock(),
           tokenIssuer: mockTokenIssuer,
-          baseUrl: 'http://localhost:7007/api/auth',
+          discovery: mockServices.discovery.mock({
+            getExternalBaseUrl: async () => 'http://localhost:7007/api/auth',
+          }),
           appUrl: 'http://localhost:3000',
           logger: mockServices.logger.mock(),
           userInfo: userInfoDatabase,
@@ -1982,7 +1994,9 @@ describe('OidcRouter', () => {
         const oidcRouter = OidcRouter.create({
           auth: mockAuth,
           tokenIssuer: mockTokenIssuer,
-          baseUrl: 'http://localhost:7007/api/auth',
+          discovery: mockServices.discovery.mock({
+            getExternalBaseUrl: async () => 'http://localhost:7007/api/auth',
+          }),
           appUrl: 'http://localhost:3000',
           logger: mockServices.logger.mock(),
           userInfo: userInfoDatabase,

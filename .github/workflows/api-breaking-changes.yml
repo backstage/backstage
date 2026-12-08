@@ -34,9 +34,9 @@ jobs:
           registry-url: https://registry.npmjs.org/
 
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.7.13
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: linux-v24
+          cache-prefix: ${{ runner.os }}-v24.x
 
       - name: install oasdiff
         env:

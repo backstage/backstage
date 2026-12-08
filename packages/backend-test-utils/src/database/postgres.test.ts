@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import { fork } from 'node:child_process';
-import { once } from 'node:events';
+import { fork, spawn } from 'node:child_process';
+import { EventEmitter, once } from 'node:events';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -26,6 +26,15 @@ import { isDockerDisabledForTests } from '../util/isDockerDisabledForTests';
 import { waitForReady } from '../util/waitForReady';
 import { startPostgresContainer, PostgresEngine } from './postgres';
 import { Engine, TestDatabaseId, allDatabases } from './types';
+import { findUnprivilegedUser } from './unprivilegedUser';
+
+jest.mock('node:child_process', () => {
+  const actual = jest.requireActual('node:child_process');
+  return { ...actual, spawn: jest.fn(actual.spawn) };
+});
+jest.mock('./unprivilegedUser', () => ({
+  findUnprivilegedUser: jest.fn(),
+}));
 
 const itIfDocker = isDockerDisabledForTests() ? it.skip : it;
 const ourDatabaseIds = Object.entries(allDatabases)
@@ -160,6 +169,57 @@ describeNonRoot('embedded Postgres helper', () => {
       ]);
     },
   );
+});
+
+describe('embedded Postgres as root', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('starts the helper as an unprivileged user, and refuses without one', async () => {
+    jest.replaceProperty(globalThis, 'process', {
+      ...process,
+      getuid: () => 0,
+    });
+    // A helper that fails right away, so that no server is started
+    jest.mocked(spawn).mockImplementationOnce(() => {
+      const child = Object.assign(new EventEmitter(), {
+        connected: true,
+        send() {
+          setImmediate(() => child.emit('message', { error: 'stopped' }));
+        },
+        disconnect() {
+          child.connected = false;
+          setImmediate(() => child.emit('exit', 0, null));
+        },
+      });
+      return child as any;
+    });
+    const properties = {
+      name: 'Postgres 18.x',
+      driver: 'pg',
+      embeddedPackagePath: '/embedded-postgres/index.js',
+    };
+
+    jest
+      .mocked(findUnprivilegedUser)
+      .mockResolvedValue({ name: 'nobody', uid: 65534, gid: 65534 });
+    await expect(PostgresEngine.create(properties)).rejects.toThrow(
+      "Since the tests run as root, the server runs as the 'nobody' user",
+    );
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(spawn).mock.calls[0][2]).toMatchObject({
+      uid: 65534,
+      gid: 65534,
+    });
+
+    jest.mocked(spawn).mockClear();
+    jest.mocked(findUnprivilegedUser).mockResolvedValue(undefined);
+    await expect(PostgresEngine.create(properties)).rejects.toThrow(
+      "Postgres cannot run as root, and no 'postgres' or 'nobody' user exists",
+    );
+    expect(spawn).not.toHaveBeenCalled();
+  });
 });
 
 describe('startPostgresContainer', () => {

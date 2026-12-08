@@ -19,8 +19,8 @@ import {
   registerMswTestHooks,
 } from '@backstage/backend-test-utils';
 import { DefaultPluginTokenHandler } from './PluginTokenHandler';
-import { decodeJwt } from 'jose';
-import { http, HttpResponse } from 'msw';
+import { decodeJwt, importJWK, SignJWT } from 'jose';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
 describe('PluginTokenHandler', () => {
@@ -153,6 +153,8 @@ describe('PluginTokenHandler', () => {
     { stage: 'missing endpoint', failureRequest: 1, status: 404 },
     { stage: 'endpoint check', failureRequest: 1, status: 503 },
     { stage: 'key fetch', failureRequest: 2, status: 503 },
+    { stage: 'redirected endpoint check', failureRequest: 1, status: 302 },
+    { stage: 'non-200 endpoint check', failureRequest: 1, status: 204 },
   ])('retries after a failed $stage', async ({ failureRequest, status }) => {
     const handler = createHandler();
     let requests = 0;
@@ -192,6 +194,83 @@ describe('PluginTokenHandler', () => {
       expect(result).toEqual({ subject: 'plugin:source' });
     }
     expect(requests).toBe(3);
+  });
+
+  it('times out the endpoint check', async () => {
+    const timeout = AbortSignal.timeout;
+    jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(10));
+    const handler = createHandler();
+    let respond = false;
+    server.use(
+      http.get(
+        'http://localhost:7007/api/source/.backstage/auth/v1/jwks.json',
+        async () => {
+          if (!respond) {
+            await delay('infinite');
+          }
+          return HttpResponse.json({ keys: [mockPublicKey] });
+        },
+      ),
+    );
+    const { token } = await handler.issueToken({
+      pluginId: 'source',
+      targetPluginId: 'test',
+    });
+
+    await expect(handler.verifyToken(token)).rejects.toThrow(
+      "source 'source' plugin unexpectedly does not have a JWKS endpoint",
+    );
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(5000);
+
+    respond = true;
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+  });
+
+  it('only checks endpoint support once per plugin', async () => {
+    const getBaseUrl = jest.fn(
+      async (pluginId: string) => `http://localhost:7007/api/${pluginId}`,
+    );
+    const handler = DefaultPluginTokenHandler.create({
+      discovery: mockServices.discovery.mock({ getBaseUrl }),
+      keyDuration: { hours: 1 },
+      logger: mockServices.logger.mock(),
+      ownPluginId: 'test',
+      keySource: {
+        getPrivateSigningKey: async () => mockPrivateKey,
+        listKeys: jest.fn(),
+      },
+    });
+    let requests = 0;
+    server.use(
+      http.get(
+        'http://localhost:7007/api/source/.backstage/auth/v1/jwks.json',
+        () => {
+          requests += 1;
+          return HttpResponse.json({ keys: [mockPublicKey] });
+        },
+      ),
+    );
+    const { token } = await handler.issueToken({
+      pluginId: 'source',
+      targetPluginId: 'test',
+    });
+
+    // The first verification checks the endpoint and then fetches keys
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+    expect(requests).toBe(2);
+    expect(getBaseUrl).toHaveBeenCalledTimes(2);
+
+    // Later verifications skip the check and only resolve the key set location
+    getBaseUrl.mockClear();
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+    expect(requests).toBe(2);
+    expect(getBaseUrl).toHaveBeenCalledTimes(1);
   });
 
   it('keeps clients separate for different source plugins and handlers', async () => {
@@ -238,6 +317,77 @@ describe('PluginTokenHandler', () => {
         ['second', 2],
       ]),
     );
+  });
+
+  describe('strict issuer validation', () => {
+    const validIssuer = 'https://backstage.example.com/api/source';
+
+    async function setup(iss?: string) {
+      server.use(
+        http.get(
+          'http://localhost:7007/api/source/.backstage/auth/v1/jwks.json',
+          () => HttpResponse.json({ keys: [mockPublicKey] }),
+        ),
+      );
+      const strictHandler = DefaultPluginTokenHandler.create({
+        discovery: mockServices.discovery.mock({
+          getBaseUrl: async pluginId => `http://localhost:7007/api/${pluginId}`,
+          getExternalBaseUrl: async pluginId =>
+            `https://backstage.example.com/api/${pluginId}`,
+        }),
+        keyDuration: { hours: 1 },
+        logger: mockServices.logger.mock(),
+        ownPluginId: 'test',
+        keySource: {
+          getPrivateSigningKey: async () => mockPrivateKey,
+          listKeys: jest.fn(),
+        },
+        strictIssuerValidation: true,
+      });
+      const iat = Math.floor(Date.now() / 1000);
+      const token = await new SignJWT({
+        sub: 'source',
+        aud: 'test',
+        iat,
+        exp: iat + 3600,
+        iss,
+      })
+        .setProtectedHeader({
+          typ: 'vnd.backstage.plugin',
+          alg: 'ES256',
+          kid: mockPublicKey.kid,
+        })
+        .sign(await importJWK(mockPrivateKey));
+      return { token, strictHandler };
+    }
+
+    it('accepts a token with the valid issuer', async () => {
+      const { token, strictHandler } = await setup(validIssuer);
+
+      await expect(createHandler().verifyToken(token)).resolves.toEqual({
+        subject: 'plugin:source',
+      });
+      await expect(strictHandler.verifyToken(token)).resolves.toEqual({
+        subject: 'plugin:source',
+      });
+    });
+
+    it.each([
+      `${validIssuer}/`,
+      'https://other.example.com/api/source',
+      // Issued by a different plugin than the subject
+      'https://backstage.example.com/api/other',
+      undefined,
+    ])('only rejects a token with issuer %s when enabled', async iss => {
+      const { token, strictHandler } = await setup(iss);
+
+      await expect(createHandler().verifyToken(token)).resolves.toEqual({
+        subject: 'plugin:source',
+      });
+      await expect(strictHandler.verifyToken(token)).rejects.toThrow(
+        'Failed plugin token verification',
+      );
+    });
   });
 
   it('runs issueToken', async () => {
