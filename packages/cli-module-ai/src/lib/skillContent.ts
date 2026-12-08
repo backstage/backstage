@@ -439,6 +439,17 @@ export async function compareInstalledCopies(
     const expected = tmp
       ? await fetchSkill(invocation, tmp, git)
       : invocation.source;
+    // A repository can make the skill directory a symlink, which must not
+    // lead out of the checkout, as that would make it the trusted root.
+    if (
+      tmp &&
+      fs.existsSync(expected) &&
+      !isInside(fs.realpathSync(expected), fs.realpathSync(tmp))
+    ) {
+      throw new Error(
+        `${invocation.source} links to a directory outside the fetched repository`,
+      );
+    }
     if (!fs.existsSync(path.join(expected, 'SKILL.md'))) {
       throw new Error(`${path.join(expected, 'SKILL.md')} does not exist`);
     }

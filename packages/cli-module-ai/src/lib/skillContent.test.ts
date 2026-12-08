@@ -306,6 +306,25 @@ describe('compareInstalledCopies', () => {
     );
   });
 
+  it('rejects a skill directory that links outside the fetched repository', async () => {
+    const outside = path.join(root, 'outside');
+    write(path.join(outside, 'SKILL.md'), '---\nname: a\n---\n');
+    const git: GitRunner = async (args, _env, cwd) => {
+      if (args.includes('checkout')) {
+        fs.mkdirSync(path.join(cwd, 'skills'), { recursive: true });
+        fs.symlinkSync(outside, path.join(cwd, 'skills/a'));
+      }
+    };
+
+    await expect(
+      compareInstalledCopies(
+        invocation({ agents: ['claude-code'] }),
+        root,
+        git,
+      ),
+    ).rejects.toThrow('outside the fetched repository');
+  });
+
   it('rejects files that are not regular files, without reading them', async () => {
     // Windows has no named pipes in the file system.
     if (process.platform === 'win32') {
