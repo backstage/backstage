@@ -711,8 +711,7 @@ describe('<EntityListProvider pagination />', () => {
       expect(result.current.entities.length).toBe(2);
     });
     // EntityUserFilter.all() doesn't change the backend filter, so no
-    // additional list call should fire (count effect fires, but not
-    // the list fetch).
+    // additional list call should fire.
     const listCallsAfterUpdate = queryEntities.mock.calls.filter(
       (c: any) => c[0]?.totalItems === 'exclude',
     ).length;
@@ -855,6 +854,77 @@ describe('<EntityListProvider pagination />', () => {
     ).length;
 
     expect(countCallsAfter).toBe(countCallsBefore);
+  });
+
+  it('does not re-count when the backend filter is unchanged', async () => {
+    const catalogApi = catalogApiMock({ entities });
+    const queryEntities = jest.spyOn(catalogApi, 'queryEntities');
+    const { result } = renderHook(() => useEntityList(), {
+      wrapper: createWrapper({ catalogApi, pagination }),
+    });
+
+    await waitFor(() => {
+      expect(result.current.totalItems).toBe(2);
+    });
+    const countCalls = () =>
+      queryEntities.mock.calls.filter((c: any) => c[0]?.limit === 0).length;
+    const countCallsBefore = countCalls();
+
+    // Re-applying equal filters, as starring an entity does, leaves the
+    // backend filter unchanged.
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('component', 'Component'),
+      }),
+    );
+    act(() =>
+      result.current.updateFilters({
+        user: EntityUserFilter.all(),
+      }),
+    );
+    // Wait past the debounce.
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    expect(countCalls()).toBe(countCallsBefore);
+    expect(result.current.totalItems).toBe(2);
+    expect(result.current.totalItemsLoading).toBe(false);
+  });
+
+  it('re-counts the same backend filter after a failed count', async () => {
+    const catalogApi = catalogApiMock({ entities });
+    const queryEntitiesImpl = catalogApi.queryEntities.bind(catalogApi);
+    let failNextCount = true;
+    const queryEntities = jest
+      .spyOn(catalogApi, 'queryEntities')
+      .mockImplementation(async (request?: any) => {
+        if (request?.limit === 0 && failNextCount) {
+          failNextCount = false;
+          throw new Error('count failed');
+        }
+        return queryEntitiesImpl(request);
+      });
+    const { result } = renderHook(() => useEntityList(), {
+      wrapper: createWrapper({ catalogApi, pagination }),
+    });
+
+    await waitFor(() => {
+      expect(result.current.backendEntities.length).toBe(2);
+      expect(result.current.totalItemsLoading).toBe(false);
+    });
+    expect(result.current.totalItems).toBeUndefined();
+
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('component', 'Component'),
+      }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.totalItems).toBe(2);
+    });
+    expect(
+      queryEntities.mock.calls.filter((c: any) => c[0]?.limit === 0).length,
+    ).toBe(2);
   });
 
   it('re-fetches list and count when refresh is called', async () => {
@@ -1201,8 +1271,7 @@ describe(`<EntityListProvider pagination={{ mode: 'offset' }} />`, () => {
       expect(result.current.entities.length).toBe(2);
     });
     // EntityUserFilter.all() doesn't change the backend filter, so no
-    // additional list call should fire (count effect fires, but not
-    // the list fetch).
+    // additional list call should fire.
     const listCallsAfterUpdate = queryEntities.mock.calls.filter(
       (c: any) => c[0]?.totalItems === 'exclude',
     ).length;

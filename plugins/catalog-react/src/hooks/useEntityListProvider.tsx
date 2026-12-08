@@ -248,6 +248,10 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
   // Generation counter — only the most recent fetch updates state,
   // so out-of-order responses from overlapping requests are discarded.
   const fetchGenRef = useRef(0);
+  // Tracks the backend filter of the last count query, so that filter
+  // updates that leave it unchanged (e.g. starring an entity) don't
+  // re-run the count and briefly clear it.
+  const lastCountParamsRef = useRef<unknown>(undefined);
 
   // Adjusted filters remove the owners filter for user/group kinds,
   // since ownership is not meaningful for those entity types.
@@ -367,10 +371,10 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
     refreshToken,
   ]);
 
-  // Fetch the total count separately, only when filters change. This is
-  // decoupled from the main list fetch so that page navigation doesn't
-  // re-run the expensive count query, and so that the count can arrive
-  // asynchronously without blocking the list response.
+  // Fetch the total count separately, only when the backend filter
+  // changes. This is decoupled from the main list fetch so that page
+  // navigation doesn't re-run the expensive count query, and so that the
+  // count can arrive asynchronously without blocking the list response.
   const [{ value: totalItems, loading: totalItemsLoading }, refreshCount] =
     useAsyncFn(async () => {
       if (paginationMode === 'none') {
@@ -388,11 +392,29 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
         });
         return response.totalItems;
       } catch {
+        // Clear the ref so the same filter can be counted again.
+        lastCountParamsRef.current = undefined;
         return undefined;
       }
     }, [catalogApi, paginationMode, adjustedFilters]);
 
-  useDebounce(refreshCount, 10, [adjustedFilters, refreshToken]);
+  useDebounce(
+    () => {
+      const compacted = compact(Object.values(adjustedFilters));
+      if (paginationMode !== 'none' && compacted.length > 0) {
+        const countParams = reduceCatalogFilters(compacted);
+        if (isEqual(countParams, lastCountParamsRef.current)) {
+          return;
+        }
+        lastCountParamsRef.current = countParams;
+      } else {
+        lastCountParamsRef.current = undefined;
+      }
+      refreshCount();
+    },
+    10,
+    [adjustedFilters, refreshToken],
+  );
 
   // Frontend filtering — synchronous, no debounce needed. Updates
   // instantly when requestedFilters or backendEntities change.
@@ -482,6 +504,7 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
   const triggerRefresh = useCallback(() => {
     // Clear the ref to allow refetching with the same params.
     lastFetchParamsRef.current = undefined;
+    lastCountParamsRef.current = undefined;
     setRefreshToken(t => t + 1);
   }, []);
 
