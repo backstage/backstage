@@ -54,6 +54,8 @@ it('exits immediately on development interrupts but preserves graceful restart a
             ...process.env,
             BACKSTAGE_CLI_CHANNEL: channel,
             BACKSTAGE_CLI_BACKEND_LIFECYCLE: lifecycle,
+            BACKSTAGE_CLI_BACKEND_JOB_MODULE_PATH:
+              require.resolve('@seydx/win-job'),
           },
           timeout: 10_000,
         },
@@ -110,7 +112,12 @@ it('uses the platform restart signal and can still interrupt an asynchronous dra
           ],
           {
             encoding: 'utf8',
-            env: { ...process.env, BACKSTAGE_CLI_BACKEND_LIFECYCLE: '1' },
+            env: {
+              ...process.env,
+              BACKSTAGE_CLI_BACKEND_LIFECYCLE: '1',
+              BACKSTAGE_CLI_BACKEND_JOB_MODULE_PATH:
+                require.resolve('@seydx/win-job'),
+            },
             timeout: 10_000,
           },
         );

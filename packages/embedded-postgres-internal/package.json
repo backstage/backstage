@@ -1,0 +1,36 @@
+{
+  "name": "@internal/embedded-postgres",
+  "version": "0.0.1",
+  "backstage": {
+    "role": "node-library",
+    "inline": true
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "packages/embedded-postgres-internal"
+  },
+  "license": "Apache-2.0",
+  "sideEffects": false,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "lint": "backstage-cli package lint",
+    "test": "backstage-cli package test"
+  },
+  "devDependencies": {
+    "@backstage/backend-test-utils": "workspace:^",
+    "@backstage/cli": "workspace:^",
+    "@swc/core": "^1.15.6",
+    "embedded-postgres": "18.3.0-beta.17",
+    "get-port": "^7.2.0"
+  },
+  "description": "Shared embedded PostgreSQL process runner",
+  "dependencies": {
+    "@seydx/win-job": "^0.1.0"
+  }
+}

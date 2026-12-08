@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-import type { EmbeddedDbConnectionConfig } from './startEmbeddedDb';
+import type { EmbeddedPostgresOptions } from './types';
 
-// This function is serialized into a separate Node process. Keep all runtime
-// dependencies and helpers inside its body.
+// Serialized entry point for a detached, IPC-connected Node supervisor. Send
+// EmbeddedPostgresOptions once and wait for ready/error; disconnect to clean up.
+// Keep all runtime dependencies and helpers inside its body.
 export function embeddedPostgresProcess(
   modulePath: string,
   jobModulePath: string,
@@ -92,10 +93,11 @@ export function embeddedPostgresProcess(
     });
     async function startPostgres() {
       const [options] = (await workerOnce(process, 'message')) as [
-        EmbeddedDbConnectionConfig,
+        EmbeddedPostgresOptions,
       ];
       let pg: import('embedded-postgres').default | undefined;
       let startupLog = '';
+      let started = false;
       try {
         const { default: EmbeddedPostgres } = (await import(
           pathToFileURL(entryPath).href
@@ -117,20 +119,37 @@ export function embeddedPostgresProcess(
             );
           },
           onLog(message) {
-            startupLog = (startupLog + message).slice(-16_384);
+            if (!started) {
+              startupLog = (startupLog + message).slice(-16_384);
+            }
           },
         });
         await pg.initialise();
         if (!stopping) {
-          await pg.start();
-          process.send?.({ ready: true }, undefined, undefined, () => {});
+          startupLog = '';
+          await Promise.race([pg.start(), stopped]);
+          if (!stopping) {
+            started = true;
+            startupLog = '';
+            process.send?.({ ready: true }, undefined, undefined, () => {});
+          }
         }
         await stopped;
       } catch (error) {
         if (process.connected) {
           await new Promise<void>(resolve => {
             process.send?.(
-              { error: `${String(error)}\n${startupLog}`.trim() },
+              {
+                error:
+                  [error?.message ?? error, startupLog.trim()]
+                    .filter(Boolean)
+                    .join('\n') || 'Postgres failed to start',
+                stack: error?.stack,
+                collision:
+                  /could not bind [^\r\n]*: (?:address already in use|only one usage of each socket address)/i.test(
+                    startupLog,
+                  ),
+              },
               undefined,
               undefined,
               () => resolve(),
@@ -139,7 +158,19 @@ export function embeddedPostgresProcess(
         }
         throw error;
       } finally {
-        await pg?.stop();
+        // The library has no public liveness check. Its stop() waits for an exit
+        // event, which may have already fired for the underlying child.
+        const child = (
+          pg as unknown as
+            | { process?: import('node:child_process').ChildProcess }
+            | undefined
+        )?.process;
+        if (
+          pg &&
+          (!child || (child.exitCode === null && child.signalCode === null))
+        ) {
+          await pg.stop();
+        }
       }
     }
     startPostgres()
@@ -176,7 +207,7 @@ export function embeddedPostgresProcess(
     if (stopping) {
       return;
     }
-    const [options] = message as [EmbeddedDbConnectionConfig];
+    const [options] = message as [EmbeddedPostgresOptions];
     // Older CLI versions sweep backstage-dev-db-* directories without PID markers.
     const tmpDir = await fs.mkdtemp(
       resolvePath(os.tmpdir(), 'backstage-embedded-db-'),
@@ -219,7 +250,7 @@ export function embeddedPostgresProcess(
       }
       worker.on('message', response => {
         if (response && typeof response === 'object' && 'error' in response) {
-          process.exitCode = 1;
+          // Startup errors are reported over IPC; callers decide whether to retry.
           requestStop!();
         }
         if (process.connected) {
@@ -238,11 +269,13 @@ export function embeddedPostgresProcess(
     } finally {
       // Give PostgreSQL a short chance to release OS resources. A separate
       // supervisor can still terminate a blocked worker or a hanging stop().
+      let groupTerminated = false;
       const timeout = setTimeout(() => {
         if (job) {
           job.terminate();
         } else if (worker?.pid) {
           terminate(worker.pid);
+          groupTerminated = true;
         }
       }, 2000);
       try {
@@ -255,7 +288,7 @@ export function embeddedPostgresProcess(
         // A Job remains valid after its original worker has exited.
         if (job) {
           await closeJob(job);
-        } else if (worker?.pid) {
+        } else if (worker?.pid && !groupTerminated) {
           terminate(worker.pid);
         }
       }

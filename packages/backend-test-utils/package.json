@@ -22,8 +22,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json",
-    "./alpha": "./src/alpha/index.ts",
-    "./embedded-postgres-helper": "./lib/embedded-postgres-helper.mjs"
+    "./alpha": "./src/alpha/index.ts"
   },
   "main": "src/index.ts",
   "types": "src/index.ts",
@@ -38,8 +37,7 @@
     }
   },
   "files": [
-    "dist",
-    "lib/embedded-postgres-helper.mjs"
+    "dist"
   ],
   "scripts": {
     "build": "backstage-cli package build",
@@ -64,6 +62,7 @@
     "@keyv/memcache": "^2.0.1",
     "@keyv/redis": "^4.0.1",
     "@keyv/valkey": "^1.0.1",
+    "@seydx/win-job": "^0.1.0",
     "@types/express": "^4.17.6",
     "@types/express-serve-static-core": "^4.17.5",
     "@types/keyv": "^4.2.0",

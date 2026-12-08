@@ -25,7 +25,7 @@ import { ConfigSources } from '@backstage/config-loader';
 import { targetPaths } from '@backstage/cli-common';
 import chalk from 'chalk';
 import { ForwardedError } from '@backstage/errors';
-import { embeddedPostgresProcess } from './embeddedPostgresProcess';
+import { embeddedPostgresProcess } from '@internal/embedded-postgres';
 
 export interface EmbeddedDbConnectionConfig {
   host?: string;

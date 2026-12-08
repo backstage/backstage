@@ -283,6 +283,8 @@ export async function runBackend(options: RunBackendOptions) {
           BACKSTAGE_CLI_CHANNEL: '1',
           BACKSTAGE_CLI_BACKEND_LIFECYCLE: '1',
           BACKSTAGE_CLI_BACKEND_PROCESS_GROUP: '1',
+          BACKSTAGE_CLI_BACKEND_JOB_MODULE_PATH:
+            require.resolve('@seydx/win-job'),
           ESBK_TSCONFIG_PATH: targetPaths.resolveRoot('tsconfig.json'),
         },
         serialization: 'advanced',
