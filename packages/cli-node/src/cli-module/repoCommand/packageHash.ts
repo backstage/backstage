@@ -22,7 +22,7 @@ import type { Lockfile, PackageGraph } from '../../monorepo';
 import type { SelectedPackage } from './types';
 
 /** Bump when the way hashes are calculated changes */
-const IMPLEMENTATION_VERSION = 'v2';
+const IMPLEMENTATION_VERSION = 'v3';
 
 /** @internal */
 export interface PackageHasherDeps {
@@ -56,6 +56,8 @@ export function createPackageHasher(options: {
   lockfile: Lockfile;
   /** Files outside of the packages that affect all of them, for example the root package.json */
   sharedFiles?: string[];
+  /** Directories whose files never count as package inputs, such as the success cache */
+  excludeDirs?: string[];
   /** Identifies what is being run, which is part of every hash */
   target: {
     name: string;
@@ -67,6 +69,7 @@ export function createPackageHasher(options: {
   const { graph, lockfile, target } = options;
   const deps = options.deps ?? defaultDeps;
   const sharedFiles = options.sharedFiles ?? [];
+  const excludeDirs = options.excludeDirs ?? [];
   const dirHashes = new Map<string, Promise<string>>();
 
   // Workspace packages are not listed in Yarn Classic lockfiles, so fall
@@ -75,14 +78,26 @@ export function createPackageHasher(options: {
   // variables that are not part of the script assignments, such as NODE_ENV,
   // TZ and BACKSTAGE_OLD_TESTS, are part of the effective environment and
   // included in the hash
-  const hashEnv = (item: SelectedPackage) =>
-    JSON.stringify(
-      Object.entries({
-        ...process.env,
-        FORCE_COLOR: 'true',
-        ...item.scriptEnv,
-      }).sort(([a], [b]) => (a < b ? -1 : 1)),
+  const hashEnv = (item: SelectedPackage) => {
+    const env: Record<string, string | undefined> = {
+      ...process.env,
+      FORCE_COLOR: 'true',
+      ...item.scriptEnv,
+    };
+    // Yarn creates a fresh temporary bin directory for every invocation and
+    // exports it, both directly and through PATH, which would otherwise
+    // make every key differ between runs with identical inputs
+    const transientBin = process.env.BERRY_BIN_FOLDER;
+    delete env.BERRY_BIN_FOLDER;
+    if (transientBin && env.PATH) {
+      env.PATH = env.PATH.split(path.delimiter)
+        .filter(entry => entry !== transientBin)
+        .join(path.delimiter);
+    }
+    return JSON.stringify(
+      Object.entries(env).sort(([a], [b]) => (a < b ? -1 : 1)),
     );
+  };
 
   const dependencyTreeHash = (item: SelectedPackage): string => {
     try {
@@ -125,7 +140,15 @@ export function createPackageHasher(options: {
     let result = dirHashes.get(dir);
     if (!result) {
       result = (async () => {
-        const files = (await deps.listFiles(dir)).sort();
+        const files = (await deps.listFiles(dir))
+          .filter(file => {
+            const full = path.resolve(dir, file);
+            return !excludeDirs.some(
+              excluded =>
+                full === excluded || full.startsWith(excluded + path.sep),
+            );
+          })
+          .sort();
         const hash = crypto.createHash('sha1');
         for (const file of files) {
           let content: Buffer;

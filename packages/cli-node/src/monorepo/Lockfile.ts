@@ -39,6 +39,7 @@ type LockfileData = {
     checksum?: string /* new */;
     dependencies?: { [name: string]: string };
     peerDependencies?: { [name: string]: string };
+    optionalDependencies?: { [name: string]: string };
   };
 };
 
@@ -326,6 +327,7 @@ export class Lockfile {
 
         deps.push(...Object.keys(data.dependencies ?? {}));
         deps.push(...Object.keys(data.peerDependencies ?? {}));
+        deps.push(...Object.keys(data.optionalDependencies ?? {}));
       }
 
       queue.push(...new Set(deps));

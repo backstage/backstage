@@ -112,6 +112,7 @@ function createWatchSession(options: {
     includeDependents,
     interrupt,
   } = options;
+  const cacheDir = settings.successCache?.cacheDir;
   const pending = new Set<string>();
   // True when a shared file changed, meaning every package is re-run
   let runAll = false;
@@ -178,7 +179,10 @@ function createWatchSession(options: {
   const watcher = chokidar.watch(
     [...packages.map(({ pkg }) => pkg.dir), ...sharedFiles],
     {
-      ignored: IGNORED_WATCH_PATHS,
+      ignored: (file: string) =>
+        IGNORED_WATCH_PATHS.test(file) ||
+        (cacheDir !== undefined &&
+          (file === cacheDir || file.startsWith(cacheDir + path.sep))),
       ignoreInitial: true,
     },
   );
@@ -200,7 +204,11 @@ function createWatchSession(options: {
     }
     let ignoredPromise = gitIgnoreCache.get(file);
     if (!ignoredPromise) {
-      ignoredPromise = isGitIgnored(file);
+      // Only in-flight checks are shared, so that a later change to the
+      // ignore rules is picked up by the next event for the same file
+      ignoredPromise = isGitIgnored(file).finally(() =>
+        gitIgnoreCache.delete(file),
+      );
       gitIgnoreCache.set(file, ignoredPromise);
     }
     void ignoredPromise.then(ignored => {
@@ -240,6 +248,8 @@ interface RunSettings {
     /** Files that affect every package, such as the root package.json */
     sharedFiles: string[];
     targetName: string;
+    /** Where the cache markers are written, which never counts as a change */
+    cacheDir?: string;
   };
 }
 
@@ -337,6 +347,7 @@ async function runPackages(
         // Loaded for each run, so that a watch run sees lockfile changes
         lockfile: await Lockfile.load(targetPaths.resolveRoot('yarn.lock')),
         sharedFiles: cacheSettings.sharedFiles,
+        excludeDirs: cacheSettings.cacheDir ? [cacheSettings.cacheDir] : [],
         target: {
           name: cacheSettings.targetName,
           packageCommand: options.packageCommand,
@@ -582,7 +593,18 @@ async function runRepoCommandInternal(
         path.relative(rootDir, file).split(path.sep).join(path.posix.sep),
       ),
     );
-    if (changedFiles.some(file => sharedPaths.has(file))) {
+    // Yarn Classic lockfiles do not list workspace packages, so a lockfile
+    // change cannot be mapped to the packages it affects
+    const lockfileChanged = changedFiles.includes('yarn.lock');
+    const lockfileHasWorkspaces =
+      lockfileChanged &&
+      (await Lockfile.load(targetPaths.resolveRoot('yarn.lock')).then(
+        lockfile => Array.from(graph.keys()).some(name => lockfile.get(name)),
+      ));
+    if (
+      changedFiles.some(file => sharedPaths.has(file)) ||
+      (lockfileChanged && !lockfileHasWorkspaces)
+    ) {
       selected = scoped;
     } else {
       selected = filterByChanged({
@@ -647,6 +669,9 @@ async function runRepoCommandInternal(
           graph,
           sharedFiles,
           targetName: options.name,
+          cacheDir: flags.successCacheDir
+            ? path.resolve(flags.successCacheDir, `run-${options.name}`)
+            : undefined,
         }
       : undefined,
   };
