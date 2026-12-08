@@ -146,18 +146,21 @@ export function EntityAutocompletePicker<
   const availableOptions = Object.keys(availableValues ?? {});
   const shouldAddFilter = selectedOptions.length && availableOptions.length;
 
-  // Update filter value when selectedOptions change. Leave any existing
+  // Update filter value when selectedOptions change. Leave an existing
   // filter alone until the options have loaded for the first time, so that
   // remounting the picker doesn't clear a selection it is about to restore.
+  // Without an existing filter, the filter is registered right away, together
+  // with other filters that mount at the same time.
   const optionsLoaded = availableValues !== undefined || !loadingValues;
+  const keepExistingFilter = !optionsLoaded && filters[name] !== undefined;
   useEffect(() => {
-    if (!optionsLoaded) return;
+    if (keepExistingFilter) return;
     updateFilters({
       [name]: shouldAddFilter ? new Filter(selectedOptions) : undefined,
     } as Partial<T>);
   }, [
     name,
-    optionsLoaded,
+    keepExistingFilter,
     shouldAddFilter,
     selectedOptions,
     Filter,
