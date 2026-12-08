@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import path from 'node:path';
 import { getEnvironmentConcurrency } from '../../concurrency/concurrency';
 import { PackageGraph } from '../../monorepo';
 import {
@@ -30,7 +31,7 @@ import {
 
 function pkg(name: string, scripts?: Record<string, string>, deps?: string[]) {
   return {
-    dir: `/repo/packages/${name}`,
+    dir: path.resolve('/repo/packages', name),
     packageJson: {
       name,
       version: '1.0.0',
@@ -49,7 +50,7 @@ describe('matchPackages', () => {
     'example-app',
   ].map(name => ({
     pkg: {
-      dir: `/repo/${name.replace('@backstage/', '')}`,
+      dir: path.resolve('/repo', name.replace('@backstage/', '')),
       packageJson: { name },
     } as any,
     scriptArgs: [],
@@ -59,7 +60,7 @@ describe('matchPackages', () => {
     const { matched, unmatched } = matchPackages({
       selected,
       values,
-      cwd: '/repo/sub',
+      cwd: path.resolve('/repo/sub'),
     });
     return [matched.map(m => m.pkg.packageJson.name), unmatched];
   };
@@ -250,7 +251,7 @@ describe('repo command helpers', () => {
     const selected = [
       { pkg: pkg('a'), scriptArgs: [], scriptEnv: {} },
       {
-        pkg: { ...pkg('nested'), dir: '/repo/packages/a/nested' },
+        pkg: { ...pkg('nested'), dir: path.resolve('/repo/packages/a/nested') },
         scriptArgs: [],
       },
       { pkg: pkg('ab'), scriptArgs: [], scriptEnv: {} },
@@ -258,14 +259,16 @@ describe('repo command helpers', () => {
     expect(
       mapFilesToPackages(
         [
-          '/repo/packages/a/src/x.ts',
-          '/repo/packages/a/nested/y.ts',
-          '/repo/packages/ab/z.ts',
-          '/repo/other/w.ts',
+          path.resolve('/repo/packages/a/src/x.ts'),
+          path.resolve('/repo/packages/a/nested/y.ts'),
+          path.resolve('/repo/packages/ab/z.ts'),
+          path.resolve('/repo/other/w.ts'),
         ],
         selected,
       ),
     ).toEqual(new Set(['a', 'nested', 'ab']));
-    expect(mapFilesToPackages(['/repo/packages/abc/x'], selected).size).toBe(0);
+    expect(
+      mapFilesToPackages([path.resolve('/repo/packages/abc/x')], selected).size,
+    ).toBe(0);
   });
 });

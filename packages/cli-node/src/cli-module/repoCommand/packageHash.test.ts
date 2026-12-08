@@ -27,6 +27,11 @@ function node(name: string, deps: string[] = []) {
   return n;
 }
 
+/** Converts native paths, such as `C:\\repo\\a` on Windows, to `/repo/a` */
+function toPosix(file: string) {
+  return file.replace(/^[A-Za-z]:/, '').replace(/\\/g, '/');
+}
+
 describe('createPackageHasher', () => {
   const files: Record<string, Record<string, string>> = {
     a: { 'src/index.ts': 'a1' },
@@ -63,9 +68,10 @@ describe('createPackageHasher', () => {
     },
   };
   const deps = {
-    listFiles: async (dir: string) => Object.keys(files[dir.split('/')[2]]),
+    listFiles: async (dir: string) =>
+      Object.keys(files[toPosix(dir).split('/')[2]]),
     readFile: async (file: string) => {
-      const [, , name, ...rest] = file.split('/');
+      const [, , name, ...rest] = toPosix(file).split('/');
       const content = files[name]?.[rest.join('/')];
       if (content === undefined) {
         throw Object.assign(new Error('missing'), { code: 'ENOENT' });

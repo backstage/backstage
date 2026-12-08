@@ -252,6 +252,7 @@ class LiveReporter extends BaseReporter {
     this.running.delete(name);
     if (status === 'PASS') {
       this.#passed += 1;
+      this.finishTail(name, status);
       this.#draw();
       return;
     }
@@ -265,6 +266,10 @@ class LiveReporter extends BaseReporter {
     this.#clear();
     this.finishTail(name, status);
     this.#print(`${statusLabel(status)} ${name}\n`);
+  }
+
+  override message(text: string): void {
+    this.#print(`${text}\n`);
   }
 
   interrupt(): void {

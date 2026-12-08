@@ -274,7 +274,7 @@ export function parseScriptArgs(
   if (!script) {
     return undefined;
   }
-  const tokens = parseShellArgs(script);
+  const tokens = parseShellArgs(script, process.env);
   // Command wrappers and environment assignments that a script legitimately
   // uses before the command, such as `cross-env CI=true yarn backstage-cli`.
   // Anything else before the command means the script does not run it.

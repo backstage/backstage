@@ -16,9 +16,34 @@
 
 import { RunInterrupt } from './interrupt';
 
+const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+
+function mockPlatform(platform: NodeJS.Platform) {
+  Object.defineProperty(process, 'platform', {
+    ...originalPlatform,
+    value: platform,
+  });
+}
+
 describe('RunInterrupt', () => {
+  beforeEach(() => {
+    mockPlatform('linux');
+  });
+
   afterEach(() => {
+    Object.defineProperty(process, 'platform', originalPlatform);
     jest.restoreAllMocks();
+  });
+
+  it('kills the child directly on Windows, where there are no process groups', () => {
+    mockPlatform('win32');
+    const killSpy = jest.spyOn(process, 'kill').mockReturnValue(true);
+    const interrupt = new RunInterrupt(jest.fn());
+    const child = { pid: 123, kill: jest.fn() };
+    interrupt.track(child);
+    interrupt.handleSignal('SIGTERM');
+    expect(child.kill).toHaveBeenCalledWith('SIGKILL');
+    expect(killSpy).not.toHaveBeenCalled();
   });
 
   it('kills the process groups and exits immediately', () => {

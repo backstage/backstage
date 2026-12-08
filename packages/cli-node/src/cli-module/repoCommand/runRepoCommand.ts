@@ -49,8 +49,30 @@ const DEBOUNCE_MS = 200;
 const IGNORED_WATCH_PATHS =
   /(^|[/\\])(node_modules|dist|dist-types|coverage|\.cache|\.turbo|\.git)([/\\]|$)/;
 
+/** Bounds the number of Git processes, as a branch switch can touch thousands of files */
+const gitIgnoreSlots = {
+  free: 8,
+  waiting: new Array<() => void>(),
+  async acquire() {
+    if (this.free > 0) {
+      this.free -= 1;
+      return;
+    }
+    await new Promise<void>(resolve => this.waiting.push(resolve));
+  },
+  release() {
+    const next = this.waiting.shift();
+    if (next) {
+      next();
+    } else {
+      this.free += 1;
+    }
+  },
+};
+
 /** Checks whether Git ignores a file, for example through a .gitignore */
 async function isGitIgnored(file: string): Promise<boolean> {
+  await gitIgnoreSlots.acquire();
   try {
     await execFileAsync('git', ['check-ignore', '--quiet', file], {
       cwd: path.dirname(file),
@@ -60,6 +82,8 @@ async function isGitIgnored(file: string): Promise<boolean> {
     // Exit code 1 means not ignored, and any other failure, such as not being
     // in a Git repository, is treated the same way
     return false;
+  } finally {
+    gitIgnoreSlots.release();
   }
 }
 
@@ -210,8 +234,6 @@ interface RunSettings {
   verbose: boolean;
   /** Parsed values of the flags that the target declares */
   flagValues: Record<string, unknown>;
-  /** The number of workers that each package command may use */
-  workers: number;
   successCache?: {
     cache: SuccessCache;
     graph: PackageGraph;
@@ -274,9 +296,9 @@ function workerArgs(
   variant: CliRepoRunOptions,
   item: SelectedPackage,
   forwardArgs: string[],
-  settings: RunSettings,
+  workers: number,
 ): string[] {
-  const args = variant.workerArgs?.(settings.workers) ?? [];
+  const args = variant.workerArgs?.(workers) ?? [];
   if (args.length === 0) {
     return [];
   }
@@ -322,6 +344,14 @@ async function runPackages(
         },
       })
     : undefined;
+  // Packages run side by side, so each one only gets its share of the CPUs
+  const packageWorkers = Math.max(
+    1,
+    Math.floor(
+      os.cpus().length /
+        Math.max(1, Math.min(settings.concurrency, selected.length)),
+    ),
+  );
   reporter.begin(selected.map(item => item.pkg.packageJson.name));
   const stopListening = interrupt.onInterrupt(() => reporter.interrupt());
 
@@ -359,7 +389,7 @@ async function runPackages(
           ...item.scriptArgs,
           ...(variant.packageArgs ?? []),
           ...forwardArgs,
-          ...workerArgs(variant, item, forwardArgs, settings),
+          ...workerArgs(variant, item, forwardArgs, packageWorkers),
         ],
         {
           cwd: item.pkg.dir,
@@ -378,6 +408,9 @@ async function runPackages(
       error = e as Error;
       if (!interrupt.interrupted) {
         failed.push(name);
+        // Recorded right away, so that an interrupt while other packages are
+        // still running exits with code 1
+        interrupt.markFailed();
       }
     }
     if (!started) {
@@ -597,18 +630,12 @@ async function runRepoCommandInternal(
     return { scope, graph: freshGraph };
   };
 
-  // Packages run side by side, so each one only gets its share of the CPUs
-  const effectiveConcurrency = Math.max(
-    1,
-    Math.min(flags.concurrency, scoped.length),
-  );
   // Shared configuration, such as the Jest options in the root package.json,
   // affects every package, as do the files declared by the target. They are
   // part of the cache keys, and a change to them or to the lockfile re-runs
   // every package in watch mode.
   const settings: RunSettings = {
     concurrency: flags.concurrency,
-    workers: Math.max(1, Math.floor(os.cpus().length / effectiveConcurrency)),
     verbose: flags.verbose,
     flagValues: flags.flagValues,
     successCache: flags.successCache
