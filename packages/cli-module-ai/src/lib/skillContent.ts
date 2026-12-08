@@ -193,15 +193,57 @@ function readSkillTree(
 
 /**
  * `skills` rewrites the front matter of the SKILL.md files that it installs
- * for the eve agent and writes them without the executable bits of the
- * source. They are compared by what follows the front matter.
+ * for the eve agent. It keeps only the fields that eve supports, and writes
+ * the file without the executable bits of the source. They are compared by
+ * those fields and by what follows the front matter.
  */
 function eveSkillMarkdown(content: Buffer): { digest: string; mode: number } {
-  const body = content
-    .toString('utf8')
-    .replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, '')
-    .replace(/^\r?\n/, '');
-  return { digest: createHash('sha256').update(body).digest('hex'), mode: 0 };
+  const raw = content.toString('utf8');
+  const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(\r?\n|$)/);
+  const body = (match ? raw.slice(match[0].length) : raw).replace(/^\r?\n/, '');
+  let data: Record<string, unknown> = {};
+  if (match) {
+    try {
+      const parsed = parseYaml(match[1]);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        data = parsed;
+      }
+    } catch {
+      // Front matter that cannot be read is compared as it is.
+      data = { unreadable: match[1] };
+    }
+  }
+  const kept: Record<string, unknown> = {};
+  for (const key of ['name', 'description', 'license']) {
+    if (typeof data[key] === 'string') kept[key] = data[key];
+  }
+  if (data.compatibility !== undefined) kept.compatibility = data.compatibility;
+  if (typeof data.version === 'string' || typeof data.version === 'number') {
+    kept.version = data.version;
+  }
+  const { metadata } = data;
+  if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
+    kept.metadata = metadata;
+  }
+  return {
+    digest: createHash('sha256')
+      .update(JSON.stringify([stableValue(kept), body]))
+      .digest('hex'),
+    mode: 0,
+  };
+}
+
+/** Sorts object keys, so that equal values serialize equally. */
+function stableValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => [key, stableValue(item)]),
+    );
+  }
+  return value;
 }
 
 function sameSkillTree(

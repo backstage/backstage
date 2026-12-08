@@ -383,6 +383,15 @@ describe('compareInstalledCopies', () => {
     // A change to the instructions, to other files, or a missing SKILL.md
     // is a difference.
     const eveDir = path.join(root, 'agent/skills/a');
+    // So is a change to a field that eve keeps.
+    write(
+      path.join(eveDir, 'SKILL.md'),
+      '---\nname: a\ndescription: new\n---\nBody\n',
+    );
+    await expect(compare()).resolves.toMatchObject({
+      states: { eve: 'differs' },
+    });
+    write(path.join(eveDir, 'SKILL.md'), rewritten);
     write(path.join(eveDir, 'SKILL.md'), '---\nname: a\n---\nOther\n');
     await expect(compare()).resolves.toMatchObject({
       states: { eve: 'differs' },
