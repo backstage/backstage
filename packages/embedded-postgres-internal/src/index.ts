@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+export { startEmbeddedPostgres } from './startEmbeddedPostgres';
 export { embeddedPostgresProcess } from './embeddedPostgresProcess';
 export type {
   EmbeddedPostgresOptions,

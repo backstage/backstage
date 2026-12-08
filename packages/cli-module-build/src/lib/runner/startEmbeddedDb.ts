@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { spawn } from 'node:child_process';
 import {
   isAbsolute as isAbsolutePath,
   resolve as resolvePath,
@@ -25,7 +24,7 @@ import { ConfigSources } from '@backstage/config-loader';
 import { targetPaths } from '@backstage/cli-common';
 import { randomUUID } from 'node:crypto';
 import { ForwardedError } from '@backstage/errors';
-import { embeddedPostgresProcess } from '@internal/embedded-postgres';
+import { startEmbeddedPostgres } from '@internal/embedded-postgres';
 
 export interface EmbeddedDbConnectionConfig {
   host?: string;
@@ -109,76 +108,9 @@ async function startEmbeddedDbInternal(
     );
   }
 
-  // Isolate both Postgres and the library's exit hooks from terminal signals.
-  const child = spawn(
-    process.execPath,
-    [
-      '--eval',
-      `(${embeddedPostgresProcess.toString()})(${JSON.stringify(
-        embeddedPostgresPath,
-      )}, ${JSON.stringify(require.resolve('@seydx/win-job'))})`,
-    ],
-    {
-      detached: true,
-      windowsHide: true,
-      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    },
-  );
-  child.on('message', (message: { log?: string }) => {
-    if (message.log) {
-      console.error('[embedded-postgres]', message.log);
-    }
-  });
-  const disconnect = () => {
-    child.unref();
-    if (child.connected) {
-      child.disconnect();
-    }
-  };
-  signal?.addEventListener('abort', disconnect, { once: true });
-  if (signal?.aborted) {
-    disconnect();
-  }
-  const exitPromise = new Promise<void>((resolve, reject) => {
-    child.once('error', reject);
-    child.once('exit', code => {
-      if (code === 0) {
-        resolve();
-      } else {
-        reject(new Error(`Embedded Postgres helper exited with code ${code}`));
-      }
-    });
-  });
-  exitPromise.then(
-    () => signal?.removeEventListener('abort', disconnect),
-    () => signal?.removeEventListener('abort', disconnect),
-  );
-  // Observe failures even while the backend is running.
-  exitPromise.catch(error => console.error(error));
-
-  let aborted: () => void;
-  let ready: (message: { ready?: boolean; error?: string }) => void;
-  await new Promise<void>((resolve, reject) => {
-    aborted = () => reject(signal?.reason);
-    ready = message => {
-      if (message.error) {
-        reject(new Error(message.error));
-      } else if (message.ready) {
-        resolve();
-      }
-    };
-    child.on('message', ready);
-    signal?.addEventListener('abort', aborted, { once: true });
-    if (signal?.aborted) {
-      aborted();
-      return;
-    }
-    exitPromise.then(
-      () =>
-        reject(new Error('Embedded Postgres helper exited before starting')),
-      reject,
-    );
-    child.send({
+  const database = await startEmbeddedPostgres({
+    modulePath: embeddedPostgresPath,
+    connection: {
       user,
       password,
       port,
@@ -186,23 +118,12 @@ async function startEmbeddedDbInternal(
         ...userConfig?.flags,
         postgres: ['-h', host, ...(userConfig?.flags?.postgres ?? [])],
       },
-    });
-  })
-    .catch(async error => {
-      if (child.connected) {
-        child.disconnect();
-      }
-      if (!signal?.aborted) {
-        await exitPromise.catch(() => {});
-      }
-      throw error;
-    })
-    .finally(() => {
-      signal?.removeEventListener('abort', aborted);
-      child.removeListener('message', ready);
-    });
-
-  child.unref();
+    },
+    signal,
+    unref: true,
+    onLog: message => console.error('[embedded-postgres]', message),
+  });
+  database.exited.catch(error => console.error(error));
 
   const configOverride: Record<string, unknown> = {
     client: 'pg',
@@ -226,13 +147,7 @@ async function startEmbeddedDbInternal(
 
   return {
     configOverride,
-    async close() {
-      child.ref();
-      if (child.connected) {
-        child.disconnect();
-      }
-      await exitPromise;
-    },
+    close: database.close,
   };
 }
 

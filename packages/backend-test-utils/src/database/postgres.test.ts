@@ -51,6 +51,8 @@ describe('embedded Postgres as root', () => {
     jest.mocked(spawn).mockImplementationOnce(() => {
       const child = Object.assign(new EventEmitter(), {
         connected: true,
+        unref: jest.fn(),
+        ref: jest.fn(),
         send() {
           setImmediate(() => child.emit('message', { error: 'stopped' }));
         },

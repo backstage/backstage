@@ -14,14 +14,9 @@
  * limitations under the License.
  */
 
-import {
-  embeddedPostgresProcess,
-  EmbeddedPostgresResponse,
-} from '@internal/embedded-postgres';
+import { startEmbeddedPostgres as launchEmbeddedPostgres } from '@internal/embedded-postgres';
 import { ForwardedError } from '@backstage/errors';
 import { randomBytes, randomUUID as uuid } from 'node:crypto';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import getPort from 'get-port';
 import knexFactory, { Knex } from 'knex';
 import { parse as parsePgConnectionString } from 'pg-connection-string';
@@ -113,72 +108,25 @@ async function startEmbeddedPostgres(packagePath: string, name: string) {
   for (;;) {
     const port = await getPort({ host });
     const connection = { host, port, user: 'postgres', password: uuid() };
-    const child = spawn(
-      process.execPath,
-      [
-        '--eval',
-        `(${embeddedPostgresProcess.toString()})(${JSON.stringify(
-          packagePath,
-        )}, ${JSON.stringify(require.resolve('@seydx/win-job'))})`,
-      ],
-      {
-        detached: true,
-        windowsHide: true,
-        stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
-        ...(runAs && { uid: runAs.uid, gid: runAs.gid }),
-      },
-    );
-    const exited = once(child, 'exit').then(([code, signal]) => {
-      if (code !== 0) {
-        throw new Error(
-          `Embedded Postgres helper exited with ${signal ?? code}`,
-        );
-      }
-    });
-    const stop = async () => {
-      if (child.connected) {
-        child.disconnect();
-      }
-      await exited;
-    };
     try {
-      const ready = new Promise<EmbeddedPostgresResponse>(resolve => {
-        const onMessage = (message: EmbeddedPostgresResponse) => {
-          if (message.ready || message.error) {
-            child.removeListener('message', onMessage);
-            resolve(message);
-          }
-        };
-        child.on('message', onMessage);
-        child.once('exit', () => child.removeListener('message', onMessage));
+      const database = await launchEmbeddedPostgres({
+        modulePath: packagePath,
+        connection: {
+          user: connection.user,
+          password: connection.password,
+          port,
+          flags: { postgres: ['-h', host, '-F', ...postgresConnectionFlags] },
+        },
+        uid: runAs?.uid,
+        gid: runAs?.gid,
+        output: 'inherit',
       });
-      child.send({
-        user: connection.user,
-        password: connection.password,
-        port,
-        flags: { postgres: ['-h', host, '-F', ...postgresConnectionFlags] },
-      });
-      const result = await Promise.race([
-        ready,
-        exited.then(() => {
-          throw new Error(
-            'Embedded Postgres helper exited before reporting readiness',
-          );
-        }),
-      ]);
-      if (result.error) {
-        if (result.collision && !firstCollision) {
-          await stop();
-          firstCollision = result.error;
-          continue;
-        }
-        const cause = new Error(result.error);
-        cause.stack = result.stack ?? cause.stack;
-        throw cause;
-      }
-      return { connection, stop };
+      return { connection, stop: database.close };
     } catch (error) {
-      await stop().catch(() => {});
+      if (error.collision && !firstCollision) {
+        firstCollision = error.message;
+        continue;
+      }
       const retryDetails = firstCollision
         ? ` after retrying a port collision (${firstCollision})`
         : '';
