@@ -124,4 +124,20 @@ export const examples: TemplateExample[] = [
       ],
     }),
   },
+  {
+    description: 'Use an existing personal user namespace',
+    example: yaml.stringify({
+      steps: [
+        {
+          id: 'gitlabGroup',
+          name: 'Group',
+          action: 'gitlab:group:ensureExists',
+          input: {
+            repoUrl: 'gitlab.com?repo=my-project&owner=my-username',
+            path: ['my-username'],
+          },
+        },
+      ],
+    }),
+  },
 ];
