@@ -19,7 +19,7 @@ import {
   registerMswTestHooks,
 } from '@backstage/backend-test-utils';
 import { DefaultPluginTokenHandler } from './PluginTokenHandler';
-import { decodeJwt } from 'jose';
+import { decodeJwt, importJWK, SignJWT } from 'jose';
 import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
@@ -317,6 +317,77 @@ describe('PluginTokenHandler', () => {
         ['second', 2],
       ]),
     );
+  });
+
+  describe('strict issuer validation', () => {
+    const validIssuer = 'https://backstage.example.com/api/source';
+
+    async function setup(iss?: string) {
+      server.use(
+        http.get(
+          'http://localhost:7007/api/source/.backstage/auth/v1/jwks.json',
+          () => HttpResponse.json({ keys: [mockPublicKey] }),
+        ),
+      );
+      const strictHandler = DefaultPluginTokenHandler.create({
+        discovery: mockServices.discovery.mock({
+          getBaseUrl: async pluginId => `http://localhost:7007/api/${pluginId}`,
+          getExternalBaseUrl: async pluginId =>
+            `https://backstage.example.com/api/${pluginId}`,
+        }),
+        keyDuration: { hours: 1 },
+        logger: mockServices.logger.mock(),
+        ownPluginId: 'test',
+        keySource: {
+          getPrivateSigningKey: async () => mockPrivateKey,
+          listKeys: jest.fn(),
+        },
+        strictIssuerValidation: true,
+      });
+      const iat = Math.floor(Date.now() / 1000);
+      const token = await new SignJWT({
+        sub: 'source',
+        aud: 'test',
+        iat,
+        exp: iat + 3600,
+        iss,
+      })
+        .setProtectedHeader({
+          typ: 'vnd.backstage.plugin',
+          alg: 'ES256',
+          kid: mockPublicKey.kid,
+        })
+        .sign(await importJWK(mockPrivateKey));
+      return { token, strictHandler };
+    }
+
+    it('accepts a token with the valid issuer', async () => {
+      const { token, strictHandler } = await setup(validIssuer);
+
+      await expect(createHandler().verifyToken(token)).resolves.toEqual({
+        subject: 'plugin:source',
+      });
+      await expect(strictHandler.verifyToken(token)).resolves.toEqual({
+        subject: 'plugin:source',
+      });
+    });
+
+    it.each([
+      `${validIssuer}/`,
+      'https://other.example.com/api/source',
+      // Issued by a different plugin than the subject
+      'https://backstage.example.com/api/other',
+      undefined,
+    ])('only rejects a token with issuer %s when enabled', async iss => {
+      const { token, strictHandler } = await setup(iss);
+
+      await expect(createHandler().verifyToken(token)).resolves.toEqual({
+        subject: 'plugin:source',
+      });
+      await expect(strictHandler.verifyToken(token)).rejects.toThrow(
+        'Failed plugin token verification',
+      );
+    });
   });
 
   it('runs issueToken', async () => {

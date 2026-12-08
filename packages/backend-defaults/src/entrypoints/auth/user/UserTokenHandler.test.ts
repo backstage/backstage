@@ -453,6 +453,78 @@ describe('UserTokenHandler', () => {
     });
   });
 
+  describe('strict issuer validation', () => {
+    const issuedAt = 1712071714;
+    const validIssuer = 'http://localhost:0/api/auth';
+    const headers = {
+      user: { typ: 'vnd.backstage.user', alg: 'ES256', kid: mockPublicKey.kid },
+      'limited user': {
+        typ: 'vnd.backstage.limited-user',
+        alg: 'ES256',
+        kid: mockPublicKey.kid,
+      },
+      legacy: { alg: 'ES256', kid: mockPublicKey.kid },
+    };
+    const types = Object.keys(headers) as (keyof typeof headers)[];
+    const invalidIssuers = [
+      `${validIssuer}/`,
+      'http://localhost:0/api/other',
+      'https://evil.example.com/api/auth',
+      undefined,
+    ];
+
+    async function setup(type: keyof typeof headers, iss?: string) {
+      jest.useFakeTimers({
+        doNotFake: ['nextTick'],
+        now: issuedAt * 1000 + 600_000,
+      });
+      const token = await createToken({
+        header: headers[type],
+        payload: {
+          sub: 'user:development/guest',
+          aud: 'backstage',
+          iat: issuedAt,
+          exp: issuedAt + 3600,
+          iss,
+        },
+      });
+      const strictHandler = UserTokenHandler.create({
+        discovery: mockServices.discovery(),
+        logger,
+        strictIssuerValidation: true,
+      });
+      return { token, strictHandler };
+    }
+
+    it.each(types)(
+      'should accept a %s token with the valid issuer',
+      async type => {
+        const { token, strictHandler } = await setup(type, validIssuer);
+
+        await expect(userTokenHandler.verifyToken(token)).resolves.toEqual({
+          userEntityRef: 'user:development/guest',
+        });
+        await expect(strictHandler.verifyToken(token)).resolves.toEqual({
+          userEntityRef: 'user:development/guest',
+        });
+      },
+    );
+
+    it.each(types.flatMap(type => invalidIssuers.map(iss => ({ type, iss }))))(
+      'should only reject a $type token with issuer $iss when enabled',
+      async ({ type, iss }) => {
+        const { token, strictHandler } = await setup(type, iss);
+
+        await expect(userTokenHandler.verifyToken(token)).resolves.toEqual({
+          userEntityRef: 'user:development/guest',
+        });
+        await expect(strictHandler.verifyToken(token)).rejects.toThrow(
+          'Failed user token verification',
+        );
+      },
+    );
+  });
+
   describe('createLimitedUserToken', () => {
     it('should return the original token if it a legacy backstage token', async () => {
       const backstageToken = await createToken({
