@@ -34,7 +34,7 @@ steps:
       node-version: 24.22.1
 
   - name: Install dependencies
-    uses: backstage/actions/yarn-install@v0.7.13
+    uses: backstage/actions/yarn-install@v0.8.1
     env:
       # Skip installing the Husky git hooks, which would run the docs quality check on commit.
       HUSKY: '0'

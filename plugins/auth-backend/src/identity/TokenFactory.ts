@@ -23,8 +23,9 @@ import {
   TokenParams,
   tokenTypes,
 } from '@backstage/plugin-auth-node';
-import { AnyJWK, KeyStore, TokenIssuer } from './types';
+import { AnyJWK, IdTokenParams, KeyStore, TokenIssuer } from './types';
 import { JsonValue } from '@backstage/types';
+import { issueIdToken } from './issueIdToken';
 import { issueUserToken } from './issueUserToken';
 
 /**
@@ -153,6 +154,15 @@ export class TokenFactory implements TokenIssuer {
       params,
       includeIssuerInProof: this.includeIssuerInProof,
     });
+  }
+
+  async issueIdToken(params: IdTokenParams): Promise<string> {
+    return issueIdToken(
+      params,
+      await this.getKey(),
+      this.issuer,
+      this.keyDurationSeconds,
+    );
   }
 
   // This will be called by other services that want to verify ID tokens.

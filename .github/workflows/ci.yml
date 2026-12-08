@@ -55,9 +55,12 @@ jobs:
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.7.13
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
           cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+          # Pull request caches are only available to the same pull request,
+          # which is exactly what the jobs below need
+          save-cache: 'true'
 
   # The verify jobs runs all the verification that doesn't require a
   # diff towards master, since it takes some time to fetch that.
@@ -91,7 +94,7 @@ jobs:
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.7.13
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
           cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
 
@@ -109,6 +112,9 @@ jobs:
 
       - name: verify peer dependency ranges
         run: yarn lint:peer-deps
+
+      - name: verify no circular dependencies
+        run: yarn lint:circular-deps
 
       - name: check for missing repo fixes
         run: yarn fix --check
@@ -238,7 +244,7 @@ jobs:
         ports:
           - 5432/tcp
       mysql8:
-        image: mysql:8.4@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00
+        image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
         env:
           MYSQL_ROOT_PASSWORD: root
         options: >-
@@ -287,7 +293,7 @@ jobs:
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
-        uses: backstage/actions/yarn-install@v0.7.13
+        uses: backstage/actions/yarn-install@v0.8.1
         with:
           cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
 

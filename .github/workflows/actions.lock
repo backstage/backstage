@@ -15,14 +15,14 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
         - 'actions/upload-artifact@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/automate_area-labels.yml':
         - 'actions/labeler@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/automate_changeset_feedback.yml':
         - 'actions/checkout@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/automate_issue_labels.yml':
         - 'actions-ecosystem/action-remove-labels@v1'
@@ -44,18 +44,18 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
         - 'actions/upload-artifact@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'crate-ci/typos@v1.52.2'
         - 'step-security/harden-runner@v2'
     '.github/workflows/cron.yml':
         - 'actions/create-github-app-token@v3'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/deploy_docker-image.yml':
         - 'actions/checkout@v7'
         - 'actions/github-script@v9'
         - 'actions/setup-node@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'docker/build-push-action@v7'
         - 'docker/login-action@v4'
         - 'docker/setup-buildx-action@v4'
@@ -67,7 +67,7 @@ workflows:
         - 'actions/github-script@v9'
         - 'actions/setup-node@v7'
         - 'actions/upload-artifact@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'jamesives/github-pages-deploy-action@v4'
         - 'step-security/harden-runner@v2'
     '.github/workflows/deploy_packages.yml':
@@ -75,7 +75,7 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/github-script@v9'
         - 'actions/setup-node@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/doc-updater.lock.yml':
         - 'actions/checkout@v7'
@@ -83,7 +83,7 @@ workflows:
         - 'actions/github-script@v9'
         - 'actions/setup-node@v7'
         - 'actions/upload-artifact@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'github/gh-aw-actions@v1.4.0'
     '.github/workflows/issue.yaml':
         - 'actions/checkout@v7'
@@ -95,7 +95,7 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/github-script@v9'
         - 'actions/setup-node@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/notify_discord-pr.yml':
         - 'actions/github-script@v9'
@@ -109,12 +109,12 @@ workflows:
     '.github/workflows/sync_bui-docs.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/sync_code-formatting.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'creyd/prettier_action@v4.6'
         - 'step-security/harden-runner@v2'
     '.github/workflows/sync_dependabot-changesets.yml':
@@ -134,7 +134,7 @@ workflows:
     '.github/workflows/sync_pull-requests-scheduled.yml':
         - 'actions/create-github-app-token@v3'
         - 'actions/github-script@v9'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/sync_pull-requests-trigger.yml':
         - 'actions/upload-artifact@v7'
@@ -142,13 +142,13 @@ workflows:
     '.github/workflows/sync_pull-requests.yml':
         - 'actions/download-artifact@v8'
         - 'actions/github-script@v9'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/sync_release-manifest.yml':
         - 'actions/checkout@v7'
         - 'actions/github-script@v9'
         - 'actions/setup-node@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/sync_renovate-changesets.yml':
         - 'actions/checkout@v7'
@@ -157,7 +157,7 @@ workflows:
     '.github/workflows/sync_snyk-github-issues.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'snyk/actions@master'
         - 'step-security/harden-runner@v2'
     '.github/workflows/sync_snyk-monitor.yml':
@@ -175,14 +175,14 @@ workflows:
     '.github/workflows/verify_accessibility.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_chromatic-noop.yml':
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_chromatic.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'chromaui/action@v18'
         - 'mshick/add-pr-comment@v3'
         - 'step-security/harden-runner@v2'
@@ -199,13 +199,13 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
         - 'actions/upload-artifact@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_e2e-techdocs.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
         - 'actions/setup-python@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_e2e-windows-noop.yml':
         - 'step-security/harden-runner@v2'
@@ -213,7 +213,7 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
         - 'actions/setup-python@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'browser-actions/setup-chrome@v2'
         - 'microsoft/setup-msbuild@v3'
         - 'step-security/harden-runner@v2'
@@ -233,7 +233,7 @@ workflows:
         - 'actions/setup-node@v7'
         - 'actions/setup-python@v7'
         - 'actions/upload-artifact@v7'
-        - 'backstage/actions@v0.7.13'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_microsite_accessibility-noop.yml':
         - 'step-security/harden-runner@v2'
@@ -308,9 +308,9 @@ dependencies:
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
-    'backstage/actions@v0.7.13':
-        ref: 'v0.7.13'
-        commit: 'sha1-a9e1b58ad52aaf319264e18c3ff6887a4c824b52'
+    'backstage/actions@v0.8.1':
+        ref: 'v0.8.1'
+        commit: 'sha1-3346ed9ed3ea88b500a7b59066a245b8dcc74cdc'
         owner_id: 72526453
         repo_id: 505861970
         uses:

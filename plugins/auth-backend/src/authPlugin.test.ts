@@ -22,8 +22,11 @@ import {
 } from '@backstage/backend-test-utils';
 import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
 import request from 'supertest';
+import { createHash, randomBytes } from 'node:crypto';
+import { createLocalJWKSet, jwtVerify } from 'jose';
 import { authPlugin } from './authPlugin';
 import authModuleGuestProvider from '@backstage/plugin-auth-backend-module-guest-provider';
+import { httpAuthServiceFactory } from '@backstage/backend-defaults/httpAuth';
 import { authServiceFactory } from '@backstage/backend-defaults/auth';
 
 describe('authPlugin', () => {
@@ -71,6 +74,93 @@ describe('authPlugin', () => {
       userEntityRef: 'user:default/tester',
       ownershipEntityRefs: ['group:default/testers', 'group:default/testers2'],
     };
+
+    it('issues an ID token for the registered OpenID client', async () => {
+      const clientId = 'portal-client';
+      const redirectUri = 'https://example.com/callback';
+      const nonce = randomBytes(32).toString('base64url');
+      const verifier = randomBytes(32).toString('base64url');
+      const { server } = await startTestBackend({
+        features: [
+          authPlugin,
+          authModuleGuestProvider,
+          authServiceFactory,
+          httpAuthServiceFactory,
+          mockServices.rootConfig.factory({
+            data: {
+              app: { baseUrl: 'http://localhost' },
+              auth: {
+                ...mockProvidersConfig,
+                staticClients: [{ clientId, redirectUris: [redirectUri] }],
+              },
+            },
+          }),
+        ],
+      });
+      const api = request(server);
+      const { body: metadata } = await api
+        .get('/api/auth/.well-known/openid-configuration')
+        .expect(200);
+      const authorization = await api
+        .get(new URL(metadata.authorization_endpoint).pathname)
+        .query({
+          client_id: clientId,
+          redirect_uri: redirectUri,
+          response_type: 'code',
+          scope: 'openid',
+          nonce,
+          code_challenge: createHash('sha256')
+            .update(verifier)
+            .digest('base64url'),
+          code_challenge_method: 'S256',
+        })
+        .expect(302);
+      const sessionId = new URL(authorization.header.location).pathname
+        .split('/')
+        .pop();
+      const guest = await api.post('/api/auth/guest/refresh').expect(200);
+      const approval = await api
+        .post(`/api/auth/v1/sessions/${sessionId}/approve`)
+        .auth(guest.body.backstageIdentity.token, { type: 'bearer' })
+        .expect(200);
+      const { body: tokens } = await api
+        .post(new URL(metadata.token_endpoint).pathname)
+        .type('form')
+        .send({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          redirect_uri: redirectUri,
+          code_verifier: verifier,
+          code: new URL(approval.body.redirectUrl).searchParams.get('code'),
+        })
+        .expect(200);
+
+      const jwks = await api
+        .get(new URL(metadata.jwks_uri).pathname)
+        .expect(200);
+      const { payload } = await jwtVerify(
+        tokens.id_token,
+        createLocalJWKSet(jwks.body),
+        {
+          issuer: metadata.issuer,
+          audience: clientId,
+          algorithms: ['ES256'],
+          requiredClaims: ['iat', 'exp'],
+        },
+      );
+      expect(payload).toMatchObject({
+        sub: expectedIdentity.userEntityRef,
+        nonce,
+      });
+      await api
+        .get(new URL(metadata.userinfo_endpoint).pathname)
+        .auth(tokens.access_token, { type: 'bearer' })
+        .expect(200);
+      await api
+        .get(new URL(metadata.userinfo_endpoint).pathname)
+        .auth(tokens.id_token, { type: 'bearer' })
+        .expect(401);
+    });
 
     it('should return tokens with all identity claims by default', async () => {
       const { server } = await startTestBackend({
