@@ -19,6 +19,11 @@ import isEqual from 'lodash/isEqual';
 import { TestApiProvider } from '@backstage/test-utils';
 import { renderHook, waitFor } from '@testing-library/react';
 import { ReactNode } from 'react';
+import {
+  BackstageUserIdentity,
+  identityApiRef,
+} from '@backstage/core-plugin-api';
+import { act } from 'react';
 import { catalogApiRef } from '../../api';
 import { catalogApiMock } from '../../testUtils';
 import { useEntityFacet } from './useEntityFacet';
@@ -216,5 +221,44 @@ describe('useEntityFacet', () => {
         values: [{ value: 'X', count: 1 }],
       }),
     );
+  });
+
+  it('does not load again when the user becomes known after loading', async () => {
+    let resolveIdentity: (value: BackstageUserIdentity) => void = () => {};
+    const identityApi = {
+      getBackstageIdentity: () =>
+        new Promise<BackstageUserIdentity>(resolve => {
+          resolveIdentity = resolve;
+        }),
+    };
+    const getEntityFacets = jest.fn(async () => facets({ kind: ['X'] }));
+    const catalogApi = catalogApiMock.mock({ getEntityFacets });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <TestApiProvider
+        apis={[
+          [catalogApiRef, catalogApi],
+          [identityApiRef, identityApi],
+        ]}
+      >
+        {children}
+      </TestApiProvider>
+    );
+    const { result } = renderHook(() => useEntityFacet('kind'), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      resolveIdentity({
+        type: 'user',
+        userEntityRef: 'user:default/alice',
+        ownershipEntityRefs: [],
+      });
+    });
+    // Leaves time for a batch that a rerun of the effect would schedule.
+    await act(() => new Promise(r => setTimeout(r, 50)));
+    expect(result.current).toEqual({
+      loading: false,
+      values: [{ value: 'X', count: 1 }],
+    });
+    expect(getEntityFacets).toHaveBeenCalledTimes(1);
   });
 });

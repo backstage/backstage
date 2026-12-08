@@ -71,7 +71,9 @@ export function useEntityTypeFilter(): {
     value: facets,
   } = useAsync(async () => {
     if (kind) {
-      return facetLoader.getFacet({ filter: { kind }, facet: 'spec.type' });
+      // The same query as the kind filter gives the other pickers, so that
+      // this request is loaded together with theirs.
+      return facetLoader.getFacet({ query: { kind }, facet: 'spec.type' });
     }
     return undefined;
   }, [kind, facetLoader]);
