@@ -109,7 +109,7 @@ async function syncInHook(flags: SyncFlags) {
     }
     await withSyncLock(
       cwd,
-      async () => {
+      async signal => {
         // Installed skills are not fetched, which keeps a hook with nothing
         // to install fast. Their folders come from the lock file, so that a
         // new skill can still be checked against them.
@@ -117,6 +117,7 @@ async function syncInHook(flags: SyncFlags) {
         const pending: SkillsInvocation[] = [];
         const lock = readSkillsLock(cwd);
         for (const invocation of invocations) {
+          signal.throwIfAborted();
           const installed = findInstalled(lock, invocation);
           if (installed !== undefined) {
             resolved.push({ invocation, folder: sanitizeSkillName(installed) });
@@ -139,6 +140,8 @@ async function syncInHook(flags: SyncFlags) {
           createSkillsRunner(undefined, { quiet: true }),
           warn,
           cwd,
+          undefined,
+          signal,
         );
 
         const installed = pending.length - failed.length;
@@ -260,7 +263,7 @@ export default async ({ args, info }: CliCommandContext) => {
   // the repository root rather than wherever the command was started.
   const cwd = flags.global ? undefined : await getRepoRoot();
 
-  const install = async () => {
+  const install = async (signal?: AbortSignal) => {
     // Every skill is fetched to check that it is a single skill and to read
     // the folder it is installed into. Project installs are also compared
     // with the installed copies, and only the agents whose copy of a skill is
@@ -269,6 +272,7 @@ export default async ({ args, info }: CliCommandContext) => {
     // compared.
     const resolved = [];
     for (const invocation of invocations) {
+      signal?.throwIfAborted();
       resolved.push({
         invocation,
         ...(await compareInstalledCopies(
@@ -321,6 +325,7 @@ export default async ({ args, info }: CliCommandContext) => {
             shortName(invocation.ref),
           )}`,
         ),
+      signal,
     );
     if (failed.length > 0) {
       throw new Error(

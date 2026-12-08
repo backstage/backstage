@@ -106,7 +106,8 @@ describe('ai skills sync', () => {
       }),
     );
     mockWithSyncLock.mockImplementation(
-      async (_dir: string, fn: () => Promise<unknown>) => fn(),
+      async (_dir: string, fn: (signal: AbortSignal) => Promise<unknown>) =>
+        fn(new AbortController().signal),
     );
     stdoutSpy = jest
       .spyOn(process.stdout, 'write')
@@ -449,6 +450,7 @@ describe('ai skills sync', () => {
       expect.any(Array),
       {},
       '/work/repo',
+      expect.any(AbortSignal),
     );
 
     mockGetRepoRoot.mockResolvedValueOnce(undefined);
@@ -457,6 +459,7 @@ describe('ai skills sync', () => {
       expect.any(Array),
       {},
       undefined,
+      expect.any(AbortSignal),
     );
   });
 
@@ -544,6 +547,7 @@ describe('ai skills sync', () => {
           ],
           {},
           repoRoot,
+          expect.any(AbortSignal),
         ],
       ]);
       expect(out()).toBe(

@@ -396,12 +396,20 @@ export function parseSkillSource(
 
   // skills does not URL-decode the ref or the path it receives.
   const repoUrl = `${url.origin}/${repoSegments.join('/')}`;
+  const installUrl = `${repoUrl}${dashed ? '/-' : ''}/tree/${ref}/${skillPath}`;
+  // skills looks for "github.com/<owner>/<repo>" anywhere in a URL before it
+  // tries the GitLab form, so such a GitLab URL would install from GitHub.
+  if (dashed && /github\.com\/[^/]+\/[^/]+/i.test(installUrl)) {
+    return fail(
+      'the URL contains "github.com/<owner>/<repo>", which skills would read as a GitHub repository instead of this GitLab repository',
+    );
+  }
   return {
     ok: true,
     source: {
       repoUrl,
       ref,
-      installUrl: `${repoUrl}${dashed ? '/-' : ''}/tree/${ref}/${skillPath}`,
+      installUrl,
       ...(isEnterprise ? { ghHost: url.hostname } : {}),
     },
   };

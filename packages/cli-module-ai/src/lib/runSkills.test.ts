@@ -264,6 +264,28 @@ describe('runSkills', () => {
     env,
   });
 
+  it('stops at once when the signal is aborted', async () => {
+    const controller = new AbortController();
+    const run = jest.fn(async () => {
+      controller.abort(new Error('lost the lock'));
+      throw new Error('killed');
+    });
+    const log = jest.fn();
+    await expect(
+      runSkills(
+        [inv('a'), inv('b')],
+        run,
+        log,
+        undefined,
+        undefined,
+        controller.signal,
+      ),
+    ).rejects.toThrow('lost the lock');
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0]).toContain(controller.signal);
+    expect(log).not.toHaveBeenCalled();
+  });
+
   it('continues after failures and reports which skills failed', async () => {
     const run = jest
       .fn()
@@ -291,6 +313,7 @@ describe('runSkills', () => {
       ],
       { GH_HOST: 'h.example.com' },
       '/work/repo',
+      undefined,
     );
     expect(result.failed).toEqual([
       'airesource:default/a',

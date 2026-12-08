@@ -120,6 +120,43 @@ describe('skills lock', () => {
     ).toBeUndefined();
   });
 
+  it('leaves out lock entries and fields that are not in the expected format', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-lock-format-'));
+    try {
+      const write = (value: unknown) =>
+        fs.writeFileSync(
+          path.join(dir, 'skills-lock.json'),
+          JSON.stringify(value),
+        );
+      write({
+        version: 1,
+        skills: {
+          a: null,
+          b: [],
+          c: { source: 'acme/skills', ref: 1, skillPath: { x: 1 } },
+          d: lock.skills.a,
+        },
+      });
+      const read = readSkillsLock(dir);
+      expect(read).toEqual({
+        version: 1,
+        skills: { c: { source: 'acme/skills' }, d: lock.skills.a },
+      });
+      expect(
+        isSkillInstalled(
+          read,
+          'https://github.com/acme/skills/tree/main/skills/c',
+          () => true,
+          dir,
+        ),
+      ).toBe(false);
+      write({ version: 1, skills: [] });
+      expect(readSkillsLock(dir)).toBeUndefined();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('tells the repository from a tree marker and tolerates repos named tree', () => {
     const treeLock = {
       version: 1,

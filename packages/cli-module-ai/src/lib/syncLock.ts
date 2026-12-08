@@ -37,6 +37,8 @@ export interface SyncLockOptions {
   onWait?: () => void;
   /** Where to keep the lock, by default in the git directory of `dir`. */
   lockPath?: string;
+  /** When a lock that is not refreshed is stale, by default 30 seconds. */
+  staleMs?: number;
 }
 
 /**
@@ -49,20 +51,23 @@ export interface SyncLockOptions {
  */
 export async function withSyncLock<T>(
   dir: string,
-  fn: () => Promise<T>,
+  fn: (signal: AbortSignal) => Promise<T>,
   options: SyncLockOptions,
 ): Promise<T> {
   const lockfilePath =
     options.lockPath ?? path.join((await getGitDir(dir)) ?? dir, LOCK_NAME);
   let compromised: Error | undefined;
+  const controller = new AbortController();
   const lockOptions = {
     lockfilePath,
     realpath: false,
-    stale: STALE_MS,
+    stale: options.staleMs ?? STALE_MS,
     // By default a lost lock throws from a timer, which would crash the
-    // process. It is reported when the sync finishes instead.
+    // process. Instead, the sync is aborted, which stops a running
+    // installation and any that would follow.
     onCompromised: (error: Error) => {
       compromised = error;
+      controller.abort(lostLockError(dir, error));
     },
   };
   const intervalMs = options.intervalMs ?? 1000;
@@ -95,17 +100,22 @@ export async function withSyncLock<T>(
   }
   let result: T;
   try {
-    result = await fn();
+    result = await fn(controller.signal);
+  } catch (error) {
+    if (compromised) throw lostLockError(dir, compromised);
+    throw error;
   } finally {
     // A lost lock has already been released.
     if (!compromised) await release();
   }
-  if (compromised) {
-    throw new Error(
-      `Lost the lock for the skills sync in ${dir}, so another sync may have run at the same time: ${errorMessage(
-        compromised,
-      )}`,
-    );
-  }
+  if (compromised) throw lostLockError(dir, compromised);
   return result;
+}
+
+function lostLockError(dir: string, cause: Error): Error {
+  return new Error(
+    `Lost the lock for the skills sync in ${dir}, because it was not refreshed in time and another sync may have taken it over, so the sync was stopped: ${errorMessage(
+      cause,
+    )}`,
+  );
 }

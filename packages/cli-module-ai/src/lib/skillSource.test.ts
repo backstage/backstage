@@ -170,6 +170,20 @@ describe('parseSkillSource', () => {
     });
   });
 
+  it('rejects GitLab URLs that skills would read as a GitHub repository', () => {
+    const result = parseSkillSource(
+      'url:https://gitlab.acme.com/g/r/-/tree/main/github.com/other/repo/tree/main/x',
+    );
+    expect(result).toEqual({
+      ok: false,
+      reason: expect.stringMatching(/github\.com\/<owner>\/<repo>/),
+    });
+    // A host name that ends in github.com counts too.
+    expect(
+      parseSkillSource('url:https://notgithub.com/g/r/-/tree/main/skills/x').ok,
+    ).toBe(false);
+  });
+
   it('reads GH_HOST the way skills does', () => {
     expect(gitHubHostFromEnv(' GHE.acme.com ')).toBe('ghe.acme.com');
     expect(gitHubHostFromEnv('')).toBeUndefined();

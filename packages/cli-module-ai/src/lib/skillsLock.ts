@@ -35,22 +35,49 @@ export interface SkillsLock {
 
 const LOCK_FILE = 'skills-lock.json';
 
+const LOCK_ENTRY_FIELDS = [
+  'sourceType',
+  'source',
+  'sourceUrl',
+  'ref',
+  'skillPath',
+] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
  * Reads the project lock file that `skills` maintains in the install root.
  * Returns undefined when it is missing or not in the expected format.
  */
 export function readSkillsLock(dir: string): SkillsLock | undefined {
+  let parsed: unknown;
   try {
-    const parsed = JSON.parse(
-      fs.readFileSync(path.join(dir, LOCK_FILE), 'utf8'),
-    );
-    if (parsed?.skills) {
-      return parsed;
-    }
+    parsed = JSON.parse(fs.readFileSync(path.join(dir, LOCK_FILE), 'utf8'));
   } catch {
     // Missing or unreadable lock files mean that nothing is installed.
+    return undefined;
   }
-  return undefined;
+  if (!isRecord(parsed) || !isRecord(parsed.skills)) {
+    return undefined;
+  }
+  // Entries and fields that are not in the expected format are left out, so
+  // that the skills they describe are treated as not installed.
+  const skills: Record<string, SkillsLockEntry> = {};
+  for (const [name, entry] of Object.entries(parsed.skills)) {
+    if (!isRecord(entry)) continue;
+    const kept: SkillsLockEntry = {};
+    for (const key of LOCK_ENTRY_FIELDS) {
+      const value = entry[key];
+      if (typeof value === 'string') kept[key] = value;
+    }
+    skills[name] = kept;
+  }
+  return {
+    version: typeof parsed.version === 'number' ? parsed.version : 0,
+    skills,
+  };
 }
 
 function realOrResolved(p: string): string {

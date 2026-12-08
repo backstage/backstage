@@ -165,8 +165,9 @@ Only one sync runs at a time in a project. A sync that starts while another one
 is running in the same project waits for it to finish, for up to ten minutes,
 so that they do not install into the same folders or write `skills-lock.json`
 at the same time. The lock is kept in the `.git` directory, and a lock that a
-stopped process left behind is taken over after 30 seconds. Global syncs are
-not locked.
+stopped process left behind is taken over after 30 seconds. If a sync loses
+its lock because it could not refresh it in time, it stops at once, also
+stopping a running installation, and fails. Global syncs are not locked.
 
 The command prints one line per skill as it installs, and a closing summary.
 The output of `skills` is hidden unless you pass `--verbose`.
@@ -479,6 +480,10 @@ A skill whose source location can be read in both forms on a host that is not
 known is skipped, with a reason that asks you to add the host to your
 integrations or to set `GH_HOST`. A source location on a known GitLab host must
 use the `/-/tree/` form.
+
+`skills` reads any URL that contains `github.com/<owner>/<repo>` as a GitHub
+URL, so a GitLab source location that contains it, in its host name or in its
+path, is skipped.
 
 ## Limitations
 

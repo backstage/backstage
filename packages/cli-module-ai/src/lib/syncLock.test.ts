@@ -108,6 +108,26 @@ describe('withSyncLock', () => {
     ).resolves.toBe('ran');
   });
 
+  it('stops the sync as soon as the lock is lost', async () => {
+    let aborted = false;
+    await expect(
+      withSyncLock(
+        dir,
+        signal =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => {
+              aborted = true;
+              reject(signal.reason);
+            });
+            // Another process removes the lock while this sync holds it.
+            fs.rmSync(lockPath, { recursive: true });
+          }),
+        { waitMs: 100, lockPath, staleMs: 2000 },
+      ),
+    ).rejects.toThrow(/Lost the lock .* so the sync was stopped/);
+    expect(aborted).toBe(true);
+  });
+
   it('keeps the lock in the git directory by default', async () => {
     execFileSync('git', ['init', '-q'], { cwd: dir });
     let held = false;

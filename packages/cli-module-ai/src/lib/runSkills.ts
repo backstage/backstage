@@ -38,11 +38,15 @@ export interface SkillsInvocation {
   skill?: string;
 }
 
-/** Runs `skills` with the given arguments and resolves with its exit code. */
+/**
+ * Runs `skills` with the given arguments and resolves with its exit code. An
+ * aborted signal stops the process.
+ */
 export type SkillsRunner = (
   args: string[],
   env: Record<string, string>,
   cwd?: string,
+  signal?: AbortSignal,
 ) => Promise<number>;
 
 /** Plans one `skills add` per distinct skill source. */
@@ -149,7 +153,11 @@ export function assertSkillsNodeVersion(
   }
 }
 
-/** Runs one `skills add` per invocation, continuing past failures. */
+/**
+ * Runs one `skills add` per invocation, continuing past failures. When the
+ * signal is aborted, the running installation is stopped and the signal's
+ * reason is thrown.
+ */
 export async function runSkills(
   invocations: SkillsInvocation[],
   run: SkillsRunner,
@@ -157,17 +165,26 @@ export async function runSkills(
     process.stderr.write(`${message}\n`),
   cwd?: string,
   onResult?: (invocation: SkillsInvocation, ok: boolean) => void,
+  signal?: AbortSignal,
 ): Promise<{ failed: string[] }> {
   const failed: string[] = [];
   for (const invocation of invocations) {
+    signal?.throwIfAborted();
     try {
-      const code = await run(buildSkillsArgs(invocation), invocation.env, cwd);
+      const code = await run(
+        buildSkillsArgs(invocation),
+        invocation.env,
+        cwd,
+        signal,
+      );
+      signal?.throwIfAborted();
       if (code !== 0) {
         failed.push(invocation.ref);
         log(`skills add failed for ${invocation.ref} (exit code ${code})`);
       }
       onResult?.(invocation, code === 0);
     } catch (error) {
+      signal?.throwIfAborted();
       failed.push(invocation.ref);
       log(`skills add failed for ${invocation.ref}: ${errorMessage(error)}`);
       onResult?.(invocation, false);
@@ -284,9 +301,10 @@ export function createSkillsRunner(
   bin: string = resolveSkillsBin(),
   options: { quiet?: boolean } = {},
 ): SkillsRunner {
-  return (args, env, cwd) =>
+  return (args, env, cwd, signal) =>
     new Promise((resolve, reject) => {
       const child = spawn(process.execPath, [bin, ...args], {
+        signal,
         // --json sends the installer's progress to stderr, so quiet mode
         // discards both streams.
         stdio: [
