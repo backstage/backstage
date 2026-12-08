@@ -34,7 +34,8 @@ import { useTranslationRef } from '@backstage/frontend-plugin-api';
 export type CatalogSearchResultListItemClassKey =
   | 'item'
   | 'flexContainer'
-  | 'itemText';
+  | 'itemText'
+  | 'chipLabel';
 
 const useStyles = makeStyles(
   {
@@ -48,6 +49,13 @@ const useStyles = makeStyles(
       width: '100%',
       wordBreak: 'break-all',
       marginBottom: '1rem',
+    },
+    chipLabel: {
+      maxWidth: '280px',
+      display: 'inline-block',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
     },
   },
   { name: 'CatalogSearchResultListItem' },
@@ -66,6 +74,52 @@ export interface CatalogSearchResultListItemProps {
   lineClamp?: number;
 }
 
+const HIDDEN_MATCH_FIELDS = new Set([
+  'title',
+  'text',
+  'location',
+  'kind',
+  'type',
+  'lifecycle',
+  'owner',
+]);
+
+const SYSTEM_FIELD_PREFIXES = [
+  'authorization.',
+  'annotations.backstage.io/',
+  'labels.backstage.io/',
+];
+
+const matchFieldLabel = (field: string): string => {
+  if (field.startsWith('annotations.') || field.startsWith('labels.')) {
+    return field.slice(field.indexOf('.') + 1);
+  }
+  if (field.startsWith('links.')) {
+    return 'link';
+  }
+  if (field === 'tags') {
+    return 'tag';
+  }
+  return field;
+};
+
+const getMatchedFields = (highlight?: ResultHighlight): string[] => {
+  return Object.entries(highlight?.fields ?? {}).reduce<string[]>(
+    (fields, [field, excerpt]) => {
+      if (
+        excerpt &&
+        !HIDDEN_MATCH_FIELDS.has(field) &&
+        !field.endsWith('.keyword') &&
+        !SYSTEM_FIELD_PREFIXES.some(prefix => field.startsWith(prefix))
+      ) {
+        fields.push(field);
+      }
+      return fields;
+    },
+    [],
+  );
+};
+
 /** @public */
 export function CatalogSearchResultListItem(
   props: CatalogSearchResultListItemProps,
@@ -75,6 +129,8 @@ export function CatalogSearchResultListItem(
 
   const classes = useStyles();
   const { t } = useTranslationRef(catalogTranslationRef);
+
+  const matchedFields = getMatchedFields(highlight);
 
   if (!result) return null;
 
@@ -151,6 +207,25 @@ export function CatalogSearchResultListItem(
               size="small"
             />
           )}
+          {matchedFields.map(field => (
+            <Chip
+              key={field}
+              classes={{ label: classes.chipLabel }}
+              label={
+                <>
+                  {matchFieldLabel(field)}:{' '}
+                  <HighlightedSearchResultText
+                    text={highlight.fields[field]}
+                    preTag={highlight.preTag}
+                    postTag={highlight.postTag}
+                  />
+                </>
+              }
+              size="small"
+              variant="outlined"
+              color="primary"
+            />
+          ))}
         </Box>
       </div>
     </div>

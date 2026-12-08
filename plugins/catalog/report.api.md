@@ -165,7 +165,8 @@ export const CatalogSearchResultListItem: (
 export type CatalogSearchResultListItemClassKey =
   | 'item'
   | 'flexContainer'
-  | 'itemText';
+  | 'itemText'
+  | 'chipLabel';
 
 // @public
 export interface CatalogSearchResultListItemProps {
