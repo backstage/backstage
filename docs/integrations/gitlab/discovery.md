@@ -278,8 +278,8 @@ using these encoded branch URLs, including source locations used by TechDocs.
 
 When adding a GitLab URL manually, encode slashes in the branch name as `%2F`.
 For example, use `/-/tree/feature%2F1234/docs` rather than
-`/-/tree/feature/1234/docs`. URLs with unencoded slashes in the branch name
-are not supported for this use case.
+`/-/tree/feature/1234/docs`. The latter form is not supported for branches
+containing slashes.
 Wildcard searches on encoded branch URLs do not support `.` or `..` segments
 in the path before the first wildcard; these searches return an error rather
 than reading a different branch or project.
