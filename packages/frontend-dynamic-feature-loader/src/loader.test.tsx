@@ -898,7 +898,7 @@ describe('dynamicFrontendFeaturesLoader', () => {
     ]);
     expect(mocks.console.error.mock.calls.flatMap(call => call[0])).toEqual([
       expect.stringContaining(
-        "Failed reading remote module 'plugin_1' of dynamic plugin 'plugin-1': ReferenceError: Cannot access 'v' before initialization",
+        "Failed reading default export of remote module 'plugin_1' of dynamic plugin 'plugin-1': ReferenceError: Cannot access 'v' before initialization",
       ),
     ]);
   });

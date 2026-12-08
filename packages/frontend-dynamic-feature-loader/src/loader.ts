@@ -186,23 +186,24 @@ export function dynamicFrontendFeaturesLoader(
                 console.info(
                   `Remote module '${remoteModuleName}' of dynamic plugin '${remote.packageName}' loaded from ${remote.remoteInfo.entry}`,
                 );
+                let defaultEntry: unknown;
                 try {
-                  const defaultEntry = module.default;
-                  if (!isLoadable(defaultEntry)) {
-                    // eslint-disable-next-line no-console
-                    console.debug(
-                      `Skipping dynamic plugin remote module '${remoteModuleName}' since it doesn't export a new 'FrontendFeature' or 'FrontendFeatureLoader' as default export.`,
-                    );
-                    return undefined;
-                  }
-                  return defaultEntry;
+                  defaultEntry = module.default;
                 } catch (err) {
                   error(
-                    `Failed reading remote module '${remoteModuleName}' of dynamic plugin '${remote.packageName}'`,
+                    `Failed reading default export of remote module '${remoteModuleName}' of dynamic plugin '${remote.packageName}'`,
                     err,
                   );
                   return undefined;
                 }
+                if (!isLoadable(defaultEntry)) {
+                  // eslint-disable-next-line no-console
+                  console.debug(
+                    `Skipping dynamic plugin remote module '${remoteModuleName}' since it doesn't export a new 'FrontendFeature' or 'FrontendFeatureLoader' as default export.`,
+                  );
+                  return undefined;
+                }
+                return defaultEntry;
               }),
             );
             return moduleFeatures;
