@@ -150,12 +150,18 @@ function maskNestedValue(
     if (override?.kind === 'hide') {
       continue;
     }
-    const displayValue =
-      override?.kind === 'mask'
-        ? override.value
-        : nestedValue === undefined
-        ? undefined
-        : maskNestedValue(pointer, nestedValue, ownStep, steps, formState);
+    let displayValue: JsonValue | undefined;
+    if (override?.kind === 'mask') {
+      displayValue = override.value;
+    } else if (nestedValue !== undefined) {
+      displayValue = maskNestedValue(
+        pointer,
+        nestedValue,
+        ownStep,
+        steps,
+        formState,
+      );
+    }
     entries.push([nestedKey, displayValue]);
   }
   return Object.fromEntries(entries);
@@ -265,22 +271,23 @@ export const ReviewState = (props: ReviewStateProps) => {
           steps,
           schemaFormState,
         );
+        let displayValue: JsonValue | undefined;
+        if (override?.kind === 'mask') {
+          displayValue = override.value;
+        } else if (value !== undefined) {
+          displayValue = maskNestedValue(
+            pointer,
+            value,
+            undefined,
+            steps,
+            schemaFormState,
+          );
+        }
         return [
           {
             path: `/${pointer}`,
             label: formatKey(key),
-            displayValue:
-              override?.kind === 'mask'
-                ? override.value
-                : value === undefined
-                ? undefined
-                : maskNestedValue(
-                    pointer,
-                    value,
-                    undefined,
-                    steps,
-                    schemaFormState,
-                  ),
+            displayValue,
             presentation: override?.kind === 'mask' ? 'masked' : 'value',
           },
         ];
