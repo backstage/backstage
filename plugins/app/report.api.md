@@ -351,6 +351,21 @@ const appPlugin: OverridableFrontendPlugin<
         params: ApiFactory<TApi, TImpl, TDeps>,
       ) => ExtensionBlueprintParams<ApiFactory>;
     }>;
+    'api:app/diagnostics': OverridableExtensionDefinition<{
+      kind: 'api';
+      name: 'diagnostics';
+      config: {};
+      configInput: {};
+      output: ExtensionDataRef<ApiFactory, 'core.api.factory', {}>;
+      inputs: {};
+      params: <
+        TApi,
+        TImpl extends TApi,
+        TDeps extends { [name in string]: unknown },
+      >(
+        params: ApiFactory<TApi, TImpl, TDeps>,
+      ) => ExtensionBlueprintParams<ApiFactory>;
+    }>;
     'api:app/dialog': OverridableExtensionDefinition<{
       kind: 'api';
       name: 'dialog';

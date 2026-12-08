@@ -168,6 +168,32 @@ export function declareConnection(
 ): void;
 
 // @alpha
+export type Diagnostic = {
+  code: string;
+  key?: string;
+  impact: 'none' | 'degraded' | 'unavailable';
+  message: string;
+  remediation?: string;
+  links?: Array<{
+    label: string;
+    href: string;
+  }>;
+};
+
+// @alpha
+export interface DiagnosticsService {
+  // (undocumented)
+  report(report: Diagnostic): void;
+}
+
+// @alpha
+export const diagnosticsServiceRef: ServiceRef<
+  DiagnosticsService,
+  'plugin',
+  'singleton'
+>;
+
+// @alpha
 export interface MetricAdvice {
   explicitBucketBoundaries?: number[];
 }
