@@ -241,7 +241,7 @@ notifications:
 
 If the retention is set to false, notifications will not be automatically deleted.
 
-### Audit events
+## Audit events
 
 The notifications backend emits a `notification-create` audit event at `medium`
 severity when a service sends a notification through
