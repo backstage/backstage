@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Suspense } from 'react';
 import { ReviewStateContentImpl } from './ReviewStateContentImpl';
 import {
   createSwappableComponent,
@@ -45,12 +44,6 @@ export type ReviewStateContentProps = Readonly<{
   items: readonly ReviewItem[];
 }>;
 
-const SwappableReviewStateContent =
-  createSwappableComponent<ReviewStateContentProps>({
-    id: 'scaffolder.reviewStateContent',
-    loader: () => ReviewStateContentImpl,
-  });
-
 /**
  * Presentation of values already prepared by the native review logic.
  * The default implementation preserves the existing metadata table.
@@ -76,11 +69,7 @@ const SwappableReviewStateContent =
 export const ReviewStateContent: {
   (props: ReviewStateContentProps): JSX.Element | null;
   ref: SwappableComponentRef<ReviewStateContentProps, ReviewStateContentProps>;
-} = Object.assign(
-  (props: ReviewStateContentProps) => (
-    <Suspense fallback={<ReviewStateContentImpl {...props} />}>
-      <SwappableReviewStateContent {...props} />
-    </Suspense>
-  ),
-  { ref: SwappableReviewStateContent.ref },
-);
+} = createSwappableComponent<ReviewStateContentProps>({
+  id: 'scaffolder.reviewStateContent',
+  loader: () => ReviewStateContentImpl,
+});

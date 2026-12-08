@@ -15,6 +15,7 @@
  */
 import { act, screen } from '@testing-library/react';
 import { renderInTestApp } from '@backstage/frontend-test-utils';
+import { renderInTestApp as renderInLegacyTestApp } from '@backstage/test-utils';
 import { createFrontendModule } from '@backstage/frontend-plugin-api';
 import { SwappableComponentBlueprint } from '@backstage/plugin-app-react';
 import { ReviewState } from './ReviewState';
@@ -76,7 +77,15 @@ it('preserves native default presentation', async () => {
   expect(screen.queryByText('secret-original')).not.toBeInTheDocument();
 });
 
-it('loads a real NFS swap after masking and detaches values from submission state', async () => {
+it('renders the default metadata table in a legacy app', async () => {
+  await renderInLegacyTestApp(
+    <ReviewState schemas={[schema]} formState={state} />,
+  );
+  expect(await screen.findByText('Responsible')).toBeInTheDocument();
+  expect(screen.getByText('Development')).toBeInTheDocument();
+});
+
+it('loads a replacement in the new frontend system after masking and detaches values from submission state', async () => {
   let captured: ReviewStateContentProps | undefined;
   const replacement = (props: ReviewStateContentProps) => {
     captured = props;
@@ -212,7 +221,7 @@ it('distinguishes literal separators from nested field paths', async () => {
   ]);
 });
 
-it('keeps native metadata visible until a deferred replacement resolves', async () => {
+it('shows progress until a deferred replacement resolves', async () => {
   const replacement = () => <div>Deferred review</div>;
   let resolveLoader!: (component: typeof replacement) => void;
   const pending = new Promise<typeof replacement>(resolve => {
@@ -232,14 +241,15 @@ it('keeps native metadata visible until a deferred replacement resolves', async 
   renderInTestApp(<ReviewState schemas={[schema]} formState={state} />, {
     features: [module],
   });
-  expect(await screen.findByText('Responsible')).toBeInTheDocument();
+  expect(await screen.findByRole('progressbar')).toBeInTheDocument();
   expect(loader).toHaveBeenCalled();
-  expect(screen.getByText('Development')).toBeInTheDocument();
+  expect(screen.queryByText('Responsible')).not.toBeInTheDocument();
   expect(screen.queryByText('Deferred review')).not.toBeInTheDocument();
   expect(screen.queryByText('secret-original')).not.toBeInTheDocument();
   await act(async () => {
     resolveLoader(replacement);
   });
   expect(await screen.findByText('Deferred review')).toBeInTheDocument();
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   expect(screen.queryByText('Responsible')).not.toBeInTheDocument();
 });

@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { Suspense, useMemo } from 'react';
+import { Progress } from '@backstage/core-components';
 import { ReviewStateContent, ReviewItem } from './ReviewStateContent';
 import { JsonObject, JsonValue } from '@backstage/types';
 import { Draft07 as JSONSchema } from 'json-schema-library';
@@ -23,6 +25,7 @@ import {
   formatKey,
   findSchemaForKey,
   escapePointerSegment,
+  unescapePointerSegment,
 } from './util';
 
 /**
@@ -55,7 +58,7 @@ function processSchema(
   const name =
     definitionInSchema?.['ui:backstage']?.review?.name ??
     definitionInSchema?.title ??
-    formatKey(key.replace(/~1/g, '/').replace(/~0/g, '~'));
+    formatKey(unescapePointerSegment(key));
 
   const item = (
     displayValue: JsonValue | undefined,
@@ -119,25 +122,32 @@ function processSchema(
  */
 export const ReviewState = (props: ReviewStateProps) => {
   const schemaFormState = props.schemaFormState ?? props.formState;
-  const items: ReviewItem[] = Object.entries(props.formState).flatMap(
-    ([key, value]) => {
-      const schema = findSchemaForKey(key, props.schemas, schemaFormState);
-      return schema
-        ? processSchema(
-            escapePointerSegment(key),
-            value,
-            schema,
-            schemaFormState,
-          )
-        : [
-            {
-              path: `/${escapePointerSegment(key)}`,
-              label: formatKey(key),
-              displayValue: cloneDeep(value),
-              presentation: 'value' as const,
-            },
-          ];
-    },
+  const { formState, schemas } = props;
+  const items = useMemo<ReviewItem[]>(
+    () =>
+      Object.entries(formState).flatMap(([key, value]) => {
+        const schema = findSchemaForKey(key, schemas, schemaFormState);
+        return schema
+          ? processSchema(
+              escapePointerSegment(key),
+              value,
+              schema,
+              schemaFormState,
+            )
+          : [
+              {
+                path: `/${escapePointerSegment(key)}`,
+                label: formatKey(key),
+                displayValue: cloneDeep(value),
+                presentation: 'value' as const,
+              },
+            ];
+      }),
+    [formState, schemas, schemaFormState],
   );
-  return <ReviewStateContent items={items} />;
+  return (
+    <Suspense fallback={<Progress />}>
+      <ReviewStateContent items={items} />
+    </Suspense>
+  );
 };
