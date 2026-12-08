@@ -17,7 +17,6 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AGENT_SKILLS_DIRS } from './agentSkillsDirs';
 import { errorMessage } from './errorMessage';
 import { shellQuote as quote } from './shellQuote';
 import type { SkillDecision } from './selectSkills';
@@ -80,11 +79,13 @@ export function planSkillsInvocations(
 }
 
 /**
- * Throws when two skills would be installed into the same folder of a skills
- * directory, where the second one would replace the first. The folder of each
- * skill comes from the name in its SKILL.md. Agents that share a project
- * skills directory, such as Codex and Cursor in `.agents/skills`, share its
- * folders. For global installs, each agent is checked by itself.
+ * Throws when two skills have the same name, so that the second would replace
+ * the first. The folder of each skill comes from the name in its SKILL.md.
+ * `skills` records skills by name, in `skills-lock.json` for a project and in
+ * its global lock file, so two skills with the same name replace each other
+ * in the lock file even when they target agents with separate skills
+ * directories. Agents can also share a skills directory, such as Codex and
+ * Cursor in `.agents/skills`.
  */
 export function assertDistinctInstallFolders(
   resolved: { invocation: SkillsInvocation; folder: string }[],
@@ -92,24 +93,13 @@ export function assertDistinctInstallFolders(
   const owners = new Map<string, SkillsInvocation>();
   const conflicts: string[] = [];
   for (const { invocation, folder } of resolved) {
-    const targets = new Set(
-      invocation.global
-        ? invocation.agents.map(
-            agent => `${folder} in the global skills directory of ${agent}`,
-          )
-        : invocation.agents
-            .filter(agent => Object.hasOwn(AGENT_SKILLS_DIRS, agent))
-            .map(agent => `${AGENT_SKILLS_DIRS[agent]}/${folder}`),
-    );
-    for (const target of targets) {
-      const owner = owners.get(target);
-      if (!owner) {
-        owners.set(target, invocation);
-      } else if (owner !== invocation) {
-        conflicts.push(
-          `${owner.ref} and ${invocation.ref} both install into ${target}`,
-        );
-      }
+    const owner = owners.get(folder);
+    if (!owner) {
+      owners.set(folder, invocation);
+    } else if (owner !== invocation) {
+      conflicts.push(
+        `${owner.ref} and ${invocation.ref} are both installed as "${folder}"`,
+      );
     }
   }
   if (conflicts.length > 0) {

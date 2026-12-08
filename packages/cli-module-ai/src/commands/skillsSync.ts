@@ -277,13 +277,28 @@ export default async ({ args, info }: CliCommandContext) => {
         )),
       });
     }
-    // Two skills in the same folder would replace each other on every sync.
+    // Two skills with the same name would replace each other on every sync.
     assertDistinctInstallFolders(resolved);
+    const root = cwd ?? process.cwd();
+    const lock = flags.global ? undefined : readSkillsLock(root);
     const pending: SkillsInvocation[] = [];
     for (const { invocation, name, states } of resolved) {
-      const stale = flags.global
-        ? invocation.agents
-        : invocation.agents.filter(agent => states[agent] !== 'ok');
+      // A skill whose copies match but that skills-lock.json does not record
+      // from this source, for example after its ref changed, is installed
+      // again into every agent, so that the lock file is brought up to date.
+      const recorded =
+        flags.global ||
+        installedSkillName(
+          lock,
+          invocation.source,
+          skillPresence(root, invocation.agents),
+          root,
+          invocation.env.GH_HOST,
+        ) !== undefined;
+      const stale =
+        flags.global || !recorded
+          ? invocation.agents
+          : invocation.agents.filter(agent => states[agent] !== 'ok');
       if (stale.length > 0) {
         pending.push({ ...invocation, agents: stale, skill: name });
       } else {

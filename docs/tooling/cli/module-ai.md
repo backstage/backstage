@@ -127,7 +127,10 @@ the ref in the catalog and compares it with the copy in the skills directory of
 each target agent. It installs the skill only into the agents whose copy is
 missing or differs, so a skill that changed in its repository, or that you
 updated for only one agent, is brought up to date everywhere. A skill that is
-up to date is not installed again. This needs `git` and network access to the
+up to date is not installed again. A skill whose copies match but that
+`skills-lock.json` does not record from the same repository, ref, and
+directory, for example after its ref changed in the catalog, is installed again
+into every target agent so that the lock file is brought up to date. This needs `git` and network access to the
 repository, and the command fails without installing anything when a
 repository cannot be fetched. The module does not pass a token to `git`, so a
 private repository is fetched with your own git credentials for the host, such
@@ -151,13 +154,12 @@ skill by that name, so that nothing else from the source is installed. This
 check also runs with `--global` and `--hook`, for the skills that are about to
 be installed.
 
-A skill is installed into a folder named after the `name` in its `SKILL.md`.
-When two skills have the same name and would be installed into the same skills
-directory, the second would replace the first, so the command fails without
-installing anything. Agents that share a skills directory, such as Codex and
-Cursor in `.agents/skills`, count as the same directory. With `--global`, each
-agent's own skills directory is checked by itself. Give each skill a distinct
-name to fix this.
+A skill is installed into a folder named after the `name` in its `SKILL.md`,
+and `skills` records installed skills by that name, in `skills-lock.json` for a
+project and in its own lock file for `--global`. When two applicable skills
+have the same name, the second would replace the first, so the command fails
+without installing anything, even when the skills target agents with separate
+skills directories. Give each skill a distinct name to fix this.
 
 Only one sync runs at a time in a project. A sync that starts while another one
 is running in the same project waits for it to finish, for up to ten minutes,

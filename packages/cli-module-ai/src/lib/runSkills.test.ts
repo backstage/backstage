@@ -224,7 +224,7 @@ describe('checked skills', () => {
     ]);
   });
 
-  it('finds skills that share a folder, per directory in a project and per agent globally', () => {
+  it('finds skills with the same name, whatever agents they target', () => {
     const inv = (name: string, agents: string[], global = false) => ({
       ref: `airesource:default/${name}`,
       source: `https://github.com/acme/skills/tree/main/skills/${name}`,
@@ -232,30 +232,26 @@ describe('checked skills', () => {
       global,
       env: {},
     });
-    // Codex and Cursor share .agents/skills in a project.
+    // skills records skills by name in its lock files, so separate skills
+    // directories, in a project or globally, do not keep them apart.
+    for (const global of [false, true]) {
+      expect(() =>
+        assertDistinctInstallFolders([
+          { invocation: inv('a', ['claude-code'], global), folder: 'same' },
+          { invocation: inv('b', ['codex'], global), folder: 'same' },
+        ]),
+      ).toThrow(
+        'airesource:default/a and airesource:default/b are both installed as "same"',
+      );
+    }
+    const shared = inv('a', ['codex']);
     expect(() =>
       assertDistinctInstallFolders([
-        { invocation: inv('a', ['codex']), folder: 'same' },
-        { invocation: inv('b', ['cursor']), folder: 'same' },
-      ]),
-    ).toThrow(
-      'airesource:default/a and airesource:default/b both install into .agents/skills/same',
-    );
-    // Their global skills directories are separate.
-    expect(() =>
-      assertDistinctInstallFolders([
-        { invocation: inv('a', ['codex'], true), folder: 'same' },
-        { invocation: inv('b', ['cursor'], true), folder: 'same' },
+        { invocation: shared, folder: 'same' },
+        { invocation: shared, folder: 'same' },
+        { invocation: inv('b', ['codex']), folder: 'other' },
       ]),
     ).not.toThrow();
-    expect(() =>
-      assertDistinctInstallFolders([
-        { invocation: inv('a', ['codex', 'cursor'], true), folder: 'same' },
-        { invocation: inv('b', ['cursor'], true), folder: 'same' },
-      ]),
-    ).toThrow(
-      'both install into same in the global skills directory of cursor',
-    );
   });
 });
 

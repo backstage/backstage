@@ -267,7 +267,29 @@ describe('ai skills sync', () => {
         decision('b', 'two', 'selected'),
       ]),
     );
-    mockGetRepoRoot.mockResolvedValue('/work/repo');
+    // Both skills are recorded in the lock file and present for both agents.
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-sync-stale-'));
+    const skills: Record<string, object> = {};
+    for (const [name, repo] of [
+      ['a', 'one'],
+      ['b', 'two'],
+    ]) {
+      skills[name] = {
+        source: `acme/${repo}`,
+        ref: 'main',
+        sourceType: 'github',
+        skillPath: `skills/${name}/SKILL.md`,
+      };
+      for (const dir of ['.claude/skills', '.agents/skills']) {
+        fs.mkdirSync(path.join(root, dir, name), { recursive: true });
+        fs.writeFileSync(path.join(root, dir, name, 'SKILL.md'), '');
+      }
+    }
+    fs.writeFileSync(
+      path.join(root, 'skills-lock.json'),
+      JSON.stringify({ version: 1, skills }),
+    );
+    mockGetRepoRoot.mockResolvedValue(root);
     mockRunner.mockResolvedValue(0);
     mockCompare.mockImplementation(async (invocation: { source: string }) =>
       invocation.source === url('one', 'a')
@@ -287,7 +309,7 @@ describe('ai skills sync', () => {
 
     expect(mockCompare).toHaveBeenCalledWith(
       expect.objectContaining({ source: url('one', 'a') }),
-      '/work/repo',
+      root,
     );
     expect(mockRunner).toHaveBeenCalledTimes(1);
     expect(mockRunner.mock.calls[0][0]).toEqual([
@@ -304,7 +326,7 @@ describe('ai skills sync', () => {
     expect(out()).toMatch(/b\s+up to date/);
     // The comparison and the installation run while the project is locked.
     expect(mockWithSyncLock).toHaveBeenCalledWith(
-      '/work/repo',
+      root,
       expect.any(Function),
       expect.objectContaining({ waitMs: 600_000 }),
     );
@@ -312,70 +334,93 @@ describe('ai skills sync', () => {
 
     mockRunner.mockClear();
     mockCompare.mockImplementation(async (invocation: { ref: string }) => ({
+      name: invocation.ref.split('/').pop(),
       folder: invocation.ref.split('/').pop(),
       states: { 'claude-code': 'ok', codex: 'ok' },
     }));
     await skillsSync(ctx([]));
     expect(mockRunner).not.toHaveBeenCalled();
     expect(out()).toContain('All 2 skill(s) are up to date.');
+    fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it('installs nothing when two skills would replace each other in a skills directory', async () => {
+  it('installs nothing when two skills have the same name', async () => {
     // Both skills are named "shared" in their SKILL.md.
     mockCompare.mockImplementation(
       async (invocation: { agents: string[] }) => ({
+        name: 'shared',
         folder: 'shared',
         states: Object.fromEntries(invocation.agents.map(a => [a, 'missing'])),
       }),
     );
-
-    // Codex and Cursor share .agents/skills.
-    (mockCli as jest.Mock).mockReturnValue({
-      flags: { agent: ['codex', 'cursor'] },
-    });
-    mockResolveSelection.mockResolvedValue(
-      selection([
-        { ...decision('a', 'one', 'selected'), agents: ['codex'] },
-        { ...decision('b', 'two', 'selected'), agents: ['cursor'] },
-      ]),
-    );
-    await expect(skillsSync(ctx([]))).rejects.toThrow(
-      /airesource:default\/a and airesource:default\/b both install into \.agents\/skills\/shared.*distinct name/,
-    );
-    expect(mockRunner).not.toHaveBeenCalled();
-
-    // Globally, each agent has its own skills directory.
-    (mockCli as jest.Mock).mockReturnValue({
-      flags: { agent: ['codex', 'cursor'], global: true },
-    });
-    mockRunner.mockResolvedValue(0);
-    await skillsSync(ctx([]));
-    expect(mockRunner).toHaveBeenCalledTimes(2);
-    mockRunner.mockClear();
-    mockResolveSelection.mockResolvedValue(
-      selection([
-        { ...decision('a', 'one', 'selected'), agents: ['codex'] },
-        { ...decision('b', 'two', 'selected'), agents: ['codex'] },
-      ]),
-    );
-    await expect(skillsSync(ctx([]))).rejects.toThrow(
-      /both install into shared in the global skills directory of codex/,
-    );
-    expect(mockRunner).not.toHaveBeenCalled();
-
-    // Agents with their own skills directories do not conflict.
-    (mockCli as jest.Mock).mockReturnValue({
-      flags: { agent: ['claude-code', 'codex'] },
-    });
     mockResolveSelection.mockResolvedValue(
       selection([
         { ...decision('a', 'one', 'selected'), agents: ['claude-code'] },
         { ...decision('b', 'two', 'selected'), agents: ['codex'] },
       ]),
     );
-    mockRunner.mockResolvedValue(0);
-    await skillsSync(ctx([]));
-    expect(mockRunner).toHaveBeenCalledTimes(2);
+
+    // Separate skills directories do not help, in a project or globally,
+    // because skills records skills by name.
+    for (const global of [false, true]) {
+      (mockCli as jest.Mock).mockReturnValue({
+        flags: { agent: ['claude-code', 'codex'], global },
+      });
+      await expect(skillsSync(ctx([]))).rejects.toThrow(
+        /airesource:default\/a and airesource:default\/b are both installed as "shared".*distinct name/,
+      );
+    }
+    expect(mockRunner).not.toHaveBeenCalled();
+  });
+
+  it('installs a skill again when the lock file does not record it from its source', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-sync-lock-entry-'));
+    try {
+      mockGetRepoRoot.mockResolvedValue(root);
+      const skillMd = path.join(root, '.claude', 'skills', 'a', 'SKILL.md');
+      fs.mkdirSync(path.dirname(skillMd), { recursive: true });
+      fs.writeFileSync(skillMd, '---\nname: a\ndescription: d\n---\n');
+      const writeLock = (ref: string) =>
+        fs.writeFileSync(
+          path.join(root, 'skills-lock.json'),
+          JSON.stringify({
+            version: 1,
+            skills: {
+              a: {
+                source: 'acme/one',
+                ref,
+                sourceType: 'github',
+                skillPath: 'skills/a/SKILL.md',
+              },
+            },
+          }),
+        );
+      (mockCli as jest.Mock).mockReturnValue({
+        flags: { agent: ['claude-code'] },
+      });
+      mockResolveSelection.mockResolvedValue(
+        selection([decision('a', 'one', 'selected')]),
+      );
+      mockCompare.mockResolvedValue({
+        name: 'a',
+        folder: 'a',
+        states: { 'claude-code': 'ok' },
+      });
+      mockRunner.mockResolvedValue(0);
+
+      // The copy matches, but the lock records the skill at another ref.
+      writeLock('v1');
+      await skillsSync(ctx([]));
+      expect(mockRunner).toHaveBeenCalledTimes(1);
+
+      mockRunner.mockClear();
+      writeLock('main');
+      await skillsSync(ctx([]));
+      expect(mockRunner).not.toHaveBeenCalled();
+      expect(out()).toContain('All 1 skill(s) are up to date.');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('fails without installing when a skill cannot be fetched for the comparison', async () => {
@@ -537,7 +582,7 @@ describe('ai skills sync', () => {
       expect(mockRunner).not.toHaveBeenCalled();
       expect(out()).toBe('');
       expect(err()).toMatch(
-        /^Backstage: skills sync skipped: .*airesource:default\/a and airesource:default\/b both install into \.claude\/skills\/a/,
+        /^Backstage: skills sync skipped: .*airesource:default\/a and airesource:default\/b are both installed as "a"/,
       );
 
       // A skill that is not a single skill is skipped, and the others are
