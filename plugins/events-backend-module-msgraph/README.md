@@ -29,6 +29,19 @@ backend.add(import('@backstage/plugin-events-backend-module-msgraph'));
 This module uses one set of Microsoft Entra application credentials, and therefore supports one tenant per Backstage
 backend. Use `subscriptionResources` to select `users`, `groups`, or both.
 
+The module supports the Microsoft Graph global service (`graph.microsoft.com`) only. Microsoft Graph
+[national cloud deployments](https://learn.microsoft.com/en-us/graph/deployments) are not supported.
+
+Add the following Microsoft Graph **application permissions** to the app registration for the resources you configure,
+and grant administrator consent:
+
+- `users`: `User.Read.All`
+- `groups`: `Group.Read.All`
+
+Configure both permissions if you subscribe to both resources. See Microsoft's
+[subscription permissions reference](https://learn.microsoft.com/en-us/graph/api/subscription-post-subscriptions?view=graph-rest-1.0#permissions).
+Consumers that retrieve resource data may require additional permissions.
+
 Add module configuration in your `app-config.yaml`:
 
 ```yaml

@@ -13,10 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { mockServices } from '@backstage/backend-test-utils';
+import { ClientSecretCredential } from '@azure/identity';
+import {
+  mockServices,
+  registerMswTestHooks,
+} from '@backstage/backend-test-utils';
 import type { Config } from '@backstage/config';
 import { ConflictError, NotFoundError } from '@backstage/errors';
 import type { Client } from '@microsoft/microsoft-graph-client';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
 import {
   type ClientWrapper,
   MicrosoftGraphClient,
@@ -34,11 +40,12 @@ class ApiClientMock implements ClientWrapper {
   }
 }
 
-jest.mock('@microsoft/microsoft-graph-client', () => ({
-  Client: jest.fn(),
-}));
+jest.mock('@azure/identity');
 
 describe('MicrosoftGraphClient', () => {
+  const server = setupServer();
+  registerMswTestHooks(server);
+
   let config: Config;
   let client: MicrosoftGraphClient;
   let apiClientMock: ApiClientMock;
@@ -118,6 +125,54 @@ describe('MicrosoftGraphClient', () => {
   });
 
   describe('listSubscriptions', () => {
+    it('reuses one credential across pages and subsequent Graph calls', async () => {
+      const graphClient = MicrosoftGraphClient.fromConfig(config);
+      expect(ClientSecretCredential).toHaveBeenCalledTimes(1);
+      expect(ClientSecretCredential).toHaveBeenCalledWith(
+        'tenant',
+        'client',
+        'secret',
+      );
+      const credential = jest.mocked(ClientSecretCredential).mock.instances[0];
+      jest.mocked(credential.getToken).mockResolvedValue({
+        token: 'access-token',
+        expiresOnTimestamp: Date.now() + 3_600_000,
+      });
+      const authorizationHeaders: (string | null)[] = [];
+      server.use(
+        http.get(
+          'https://graph.microsoft.com/v1.0/subscriptions',
+          ({ request }) => {
+            authorizationHeaders.push(request.headers.get('authorization'));
+            return HttpResponse.json({
+              value: [{ id: 'a' }],
+              '@odata.nextLink': 'https://graph.microsoft.com/v1.0/next',
+            });
+          },
+        ),
+        http.get('https://graph.microsoft.com/v1.0/next', ({ request }) => {
+          authorizationHeaders.push(request.headers.get('authorization'));
+          return HttpResponse.json({ value: [{ id: 'b' }] });
+        }),
+      );
+
+      for (let refresh = 0; refresh < 2; refresh++) {
+        await expect(graphClient.listSubscriptions()).resolves.toEqual([
+          { id: 'a' },
+          { id: 'b' },
+        ]);
+      }
+
+      expect(ClientSecretCredential).toHaveBeenCalledTimes(1);
+      expect(credential.getToken).toHaveBeenCalledTimes(4);
+      expect(credential.getToken).toHaveBeenCalledWith(
+        'https://graph.microsoft.com/.default',
+      );
+      expect(authorizationHeaders).toEqual(
+        Array(4).fill('Bearer access-token'),
+      );
+    });
+
     it('follows paging links and returns all subscriptions', async () => {
       apiClientMock.get
         .mockResolvedValueOnce({

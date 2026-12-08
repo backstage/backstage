@@ -17,7 +17,7 @@
 import { resolvePackagePath } from '@backstage/backend-plugin-api';
 import type { Knex } from 'knex';
 
-export const DB_MIGRATIONS_TABLE = 'module_msgraph__knex_migrations';
+const DB_MIGRATIONS_TABLE = 'module_msgraph__knex_migrations';
 
 export function applyDatabaseMigrations(knex: Knex): Promise<void> {
   const migrationsDir = resolvePackagePath(
