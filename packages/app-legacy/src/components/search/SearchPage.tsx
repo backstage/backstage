@@ -28,7 +28,7 @@ import {
   CATALOG_FILTER_EXISTS,
   catalogApiRef,
 } from '@backstage/plugin-catalog-react';
-import { useMemo } from 'react';
+import { ReactElement, useMemo } from 'react';
 import { useEntityFacet } from '@backstage/plugin-catalog-react/alpha';
 import { SearchType } from '@backstage/plugin-search';
 import {
@@ -38,6 +38,7 @@ import {
   SearchResult,
   SearchResultPager,
   useSearch,
+  SearchFilterComponentProps,
 } from '@backstage/plugin-search-react';
 import { TechDocsSearchResultListItem } from '@backstage/plugin-techdocs';
 import Paper from '@material-ui/core/Paper';
@@ -57,11 +58,19 @@ const useStyles = makeStyles((theme: Theme) => ({
   },
 }));
 
-// The values of a catalog facet, sorted by value. Uses remembered values right
-// away when there are any, so the filter does not wait for the catalog.
-function useFacetValues(facet: string): string[] {
+// A filter with the values of a catalog facet, sorted by value. Uses remembered
+// values right away when there are any, so the filter does not wait for the
+// catalog. The facet only loads while the filter is shown.
+function CatalogFacetFilter(
+  props: Omit<SearchFilterComponentProps, 'values'> & {
+    facet: string;
+    component: (props: SearchFilterComponentProps) => ReactElement;
+  },
+) {
+  const { facet, component: Filter, ...rest } = props;
   const { values } = useEntityFacet(facet);
-  return useMemo(() => (values ?? []).map(v => v.value), [values]);
+  const names = useMemo(() => (values ?? []).map(v => v.value), [values]);
+  return <Filter {...rest} values={names} />;
 }
 
 const SearchPage = () => {
@@ -69,7 +78,6 @@ const SearchPage = () => {
   const { isMobile } = useSidebarPinState();
   const { types } = useSearch();
   const catalogApi = useApi(catalogApiRef);
-  const lifecycleValues = useFacetValues('spec.lifecycle');
   const configApi = useApi(configApiRef);
 
   return (
@@ -130,11 +138,12 @@ const SearchPage = () => {
                   name="kind"
                   values={['Component', 'Template']}
                 />
-                <SearchFilter.Select
+                <CatalogFacetFilter
+                  component={SearchFilter.Select}
+                  facet="spec.lifecycle"
                   className={classes.filter}
                   label="Lifecycle"
                   name="lifecycle"
-                  values={lifecycleValues}
                 />
               </Paper>
             </Grid>

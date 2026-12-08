@@ -121,7 +121,8 @@ export class EntityFacetLoader {
   readonly #storage: Pick<Storage, 'getItem' | 'setItem'> | null;
   readonly #storageKey: string;
   readonly #maxAgeMs: number;
-  readonly #loader: DataLoader<EntityFacetRequest, EntityFacetValue[], string>;
+  readonly #batchDelayMs: number;
+  readonly #loaders = new Map<string, DataLoader<string, EntityFacetValue[]>>();
   readonly #inflight = new Map<string, Promise<EntityFacetValue[]>>();
   // Values loaded during this page load, by request key.
   readonly #loaded = new Map<string, EntityFacetValue[]>();
@@ -130,6 +131,7 @@ export class EntityFacetLoader {
   readonly #listeners = new Set<() => void>();
   #stored: Stored | undefined;
   #user: string | undefined;
+  #rememberedVersion = 0;
 
   constructor(options: EntityFacetLoaderOptions) {
     this.#catalogApi = options.catalogApi;
@@ -138,13 +140,9 @@ export class EntityFacetLoader {
     this.#storageKey = options.storageKey ?? DEFAULT_STORAGE_KEY;
     this.#maxAgeMs = durationToMilliseconds(options.maxAge ?? DEFAULT_MAX_AGE);
 
-    const batchDelayMs = durationToMilliseconds(
+    this.#batchDelayMs = durationToMilliseconds(
       options.batchDelay ?? DEFAULT_BATCH_DELAY,
     );
-    this.#loader = new DataLoader(requests => this.#loadBatch(requests), {
-      cache: false,
-      batchScheduleFn: callback => setTimeout(callback, batchDelayMs),
-    });
 
     options.identityApi?.getBackstageIdentity().then(
       ({ userEntityRef }) => this.#setUser(userEntityRef),
@@ -180,8 +178,16 @@ export class EntityFacetLoader {
   }
 
   /**
-   * Calls the listener when the remembered values may have changed, which
-   * happens once the signed-in user is known. Returns an unsubscribe function.
+   * Changes whenever the remembered values may have changed, which happens
+   * once the signed-in user is known. For use with `useSyncExternalStore`.
+   */
+  get rememberedVersion(): number {
+    return this.#rememberedVersion;
+  }
+
+  /**
+   * Calls the listener when {@link EntityFacetLoader.rememberedVersion}
+   * changes. Returns an unsubscribe function.
    */
   onRememberedChange(listener: () => void): () => void {
     this.#listeners.add(listener);
@@ -197,72 +203,73 @@ export class EntityFacetLoader {
     if (inflight) {
       return inflight;
     }
-    const promise = this.#loader.load(request).then(
-      values => {
-        this.#inflight.delete(key);
-        this.#loaded.delete(key);
-        this.#loaded.set(key, values);
-        if (this.#loaded.size > MAX_LOADED) {
-          // Maps iterate in insertion order, so this is the oldest result.
-          this.#loaded.delete(this.#loaded.keys().next().value!);
-        }
-        if (isUnscoped(request)) {
-          this.#loadedUnscoped.set(request.facet, values);
-          this.#remember(request.facet, values);
-        }
-        return values;
-      },
-      error => {
-        this.#inflight.delete(key);
-        throw error;
-      },
-    );
+    const promise = this.#loaderFor(request)
+      .load(request.facet)
+      .then(
+        values => {
+          this.#inflight.delete(key);
+          this.#loaded.delete(key);
+          this.#loaded.set(key, values);
+          if (this.#loaded.size > MAX_LOADED) {
+            // Maps iterate in insertion order, so this is the oldest result.
+            this.#loaded.delete(this.#loaded.keys().next().value!);
+          }
+          if (isUnscoped(request)) {
+            this.#loadedUnscoped.set(request.facet, values);
+            this.#remember(request.facet, values);
+          }
+          return values;
+        },
+        error => {
+          this.#inflight.delete(key);
+          throw error;
+        },
+      );
     this.#inflight.set(key, promise);
     return promise;
   }
 
-  async #loadBatch(
-    requests: readonly EntityFacetRequest[],
-  ): Promise<Array<EntityFacetValue[] | Error>> {
-    const groups = new Map<string, EntityFacetRequest[]>();
-    for (const request of requests) {
-      const key = scopeKey(request);
-      const group = groups.get(key);
-      if (group) {
-        group.push(request);
-      } else {
-        groups.set(key, [request]);
-      }
+  // Each scope is batched on its own, so that a slow catalog call for one
+  // scope doesn't hold back the facets of another. A scope's loader is
+  // dropped once its batch is dispatched, so filtered scopes don't pile up.
+  #loaderFor(request: EntityFacetRequest) {
+    const key = scopeKey(request);
+    let loader = this.#loaders.get(key);
+    if (!loader) {
+      const { filter, query } = request;
+      loader = new DataLoader<string, EntityFacetValue[]>(
+        facets => this.#loadBatch({ filter, query }, facets),
+        {
+          cache: false,
+          batchScheduleFn: callback =>
+            setTimeout(() => {
+              this.#loaders.delete(key);
+              callback();
+            }, this.#batchDelayMs),
+        },
+      );
+      this.#loaders.set(key, loader);
     }
+    return loader;
+  }
 
-    const results = new Map<string, EntityFacetValue[] | Error>();
-    await Promise.all(
-      Array.from(groups.values()).map(async group => {
-        const { filter, query } = group[0];
-        const facets = [...new Set(group.map(r => r.facet))];
-        try {
-          const response = await this.#catalogApi.getEntityFacets({
-            ...(filter !== undefined && { filter }),
-            ...(query !== undefined && { query }),
-            facets,
-          });
-          for (const request of group) {
-            results.set(
-              requestKey(request),
-              sortByValue(response.facets[request.facet] ?? []),
-            );
-          }
-        } catch (error) {
-          // DataLoader only treats Error instances as failures.
-          const failure =
-            error instanceof Error ? error : new Error(String(error));
-          for (const request of group) {
-            results.set(requestKey(request), failure);
-          }
-        }
-      }),
-    );
-    return requests.map(r => results.get(requestKey(r))!);
+  async #loadBatch(
+    scope: Omit<EntityFacetRequest, 'facet'>,
+    facets: readonly string[],
+  ): Promise<Array<EntityFacetValue[] | Error>> {
+    const { filter, query } = scope;
+    try {
+      const response = await this.#catalogApi.getEntityFacets({
+        ...(filter !== undefined && { filter }),
+        ...(query !== undefined && { query }),
+        facets: [...new Set(facets)],
+      });
+      return facets.map(facet => sortByValue(response.facets[facet] ?? []));
+    } catch (error) {
+      // DataLoader only treats Error instances as failures.
+      const failure = error instanceof Error ? error : new Error(String(error));
+      return facets.map(() => failure);
+    }
   }
 
   #readStored(): Stored {
@@ -342,6 +349,7 @@ export class EntityFacetLoader {
       entries[facet] = { values, checkedAt: now };
     }
     this.#writeStored({ user, entries });
+    this.#rememberedVersion += 1;
     for (const listener of this.#listeners) {
       listener();
     }

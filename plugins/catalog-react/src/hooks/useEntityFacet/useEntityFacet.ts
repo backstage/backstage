@@ -15,7 +15,13 @@
  */
 
 import isEqual from 'lodash/isEqual';
-import { useEffect, useMemo, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { GetEntityFacetsRequest } from '@backstage/catalog-client';
 import { EntityFacetRequest } from './EntityFacetLoader';
 import { requestKey } from './requestKey';
@@ -78,11 +84,14 @@ export function useEntityFacet(
   const stableRequest = useMemo(() => request, [key]);
 
   // Remembered values can change once the signed-in user is known.
-  const [rememberedVersion, setRememberedVersion] = useState(0);
-  useEffect(
-    () =>
-      facetLoader.onRememberedChange(() => setRememberedVersion(v => v + 1)),
-    [facetLoader],
+  // useSyncExternalStore also catches a change that happens between this
+  // render and the subscription.
+  const rememberedVersion = useSyncExternalStore(
+    useMemo(
+      () => (listener: () => void) => facetLoader.onRememberedChange(listener),
+      [facetLoader],
+    ),
+    () => facetLoader.rememberedVersion,
   );
   const remembered = useMemo(
     () => facetLoader.getRememberedFacet(stableRequest),
@@ -91,6 +100,11 @@ export function useEntityFacet(
   );
   const [live, setLive] = useState<LiveState>();
 
+  // Read when a response arrives rather than being a dependency of the effect,
+  // so that remembered values that become known don't load the facet again.
+  const rememberedRef = useRef(remembered);
+  rememberedRef.current = remembered;
+
   useEffect(() => {
     let cancelled = false;
     facetLoader.getFacet(stableRequest).then(
@@ -98,7 +112,7 @@ export function useEntityFacet(
         if (cancelled) {
           return;
         }
-        if (isEqual(values, remembered)) {
+        if (isEqual(values, rememberedRef.current)) {
           // Values equal to the remembered ones are not a change, and must
           // not cause a repaint. Earlier results for this request, such as
           // an error, are outdated though, so they are cleared. Returning the
@@ -117,7 +131,7 @@ export function useEntityFacet(
     return () => {
       cancelled = true;
     };
-  }, [facetLoader, stableRequest, remembered]);
+  }, [facetLoader, stableRequest]);
 
   const current = live?.request === stableRequest ? live : undefined;
   if (current?.values) {

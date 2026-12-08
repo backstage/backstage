@@ -370,4 +370,24 @@ describe('EntityFacetLoader', () => {
       'tags',
     );
   });
+
+  it('delivers each filter as soon as its own call finishes', async () => {
+    let resolveSlow: (value: unknown) => void = () => {};
+    const getEntityFacets = jest.fn(async (request: { filter?: unknown }) => {
+      if (request.filter === undefined) {
+        await new Promise(resolve => {
+          resolveSlow = resolve;
+        });
+      }
+      return facetsFor(['kind']);
+    });
+    const { api } = setup({ getEntityFacets });
+    const slow = api.getFacet({ facet: 'kind' });
+    const fast = api.getFacet({ facet: 'kind', filter: { kind: 'a' } });
+
+    await expect(fast).resolves.toHaveLength(1);
+    expect(getEntityFacets).toHaveBeenCalledTimes(2);
+    resolveSlow(undefined);
+    await expect(slow).resolves.toHaveLength(1);
+  });
 });
