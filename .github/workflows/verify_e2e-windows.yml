@@ -103,6 +103,9 @@ jobs:
           $password = ConvertTo-SecureString ("Aa1!" + [guid]::NewGuid()) -AsPlainText -Force
           New-LocalUser -Name $user -Password $password | Out-Null
           Add-LocalGroupMember -Group Users -Member $user
+          # Yarn runs prepack scripts in the checkout when creating the test workspace.
+          icacls $env:GITHUB_WORKSPACE /grant "${user}:(OI)(CI)M"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $credential = [pscredential]::new(".\$user", $password)
 
           # Use the new user's profile and the tools selected by the setup steps.
