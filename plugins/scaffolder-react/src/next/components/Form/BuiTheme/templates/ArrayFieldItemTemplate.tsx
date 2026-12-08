@@ -38,6 +38,7 @@ import {
   RiAddLine,
   RiArrowRightSLine,
 } from '@remixicon/react';
+import { ArrayItemProvider } from './ArrayItemContext';
 
 export default function ArrayFieldItemTemplate<
   T = any,
@@ -149,7 +150,9 @@ export default function ArrayFieldItemTemplate<
               </CardHeader>
               <DisclosurePanel>
                 <CardBody>
-                  <Box p="4">{children}</Box>
+                  <Box p="4">
+                    <ArrayItemProvider value>{children}</ArrayItemProvider>
+                  </Box>
                 </CardBody>
               </DisclosurePanel>
             </>
