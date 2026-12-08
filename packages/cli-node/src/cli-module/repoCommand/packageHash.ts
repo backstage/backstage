@@ -22,7 +22,7 @@ import type { Lockfile, PackageGraph } from '../../monorepo';
 import type { SelectedPackage } from './types';
 
 /** Bump when the way hashes are calculated changes */
-const IMPLEMENTATION_VERSION = 'v3';
+const IMPLEMENTATION_VERSION = 'v1';
 
 /** @internal */
 export interface PackageHasherDeps {
@@ -76,12 +76,17 @@ export function createPackageHasher(options: {
   // variables that are not part of the script assignments, such as NODE_ENV,
   // TZ and BACKSTAGE_OLD_TESTS, are part of the effective environment and
   // included in the hash
-  const hashEnv = (item: SelectedPackage) => {
-    const env: Record<string, string | undefined> = {
-      ...process.env,
-      FORCE_COLOR: 'true',
-      ...item.scriptEnv,
-    };
+  const hashEnv = (item: SelectedPackage, included: string[]) => {
+    const env: Record<string, string | undefined> = Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([name]) =>
+          included.includes(name) ||
+          !/^(npm_|PNPM_|COREPACK_|INIT_CWD$|TERM_PROGRAM|SHELL$|TTY$|COLUMNS$|LINES$|COLORTERM$)/i.test(
+            name,
+          ),
+      ),
+    );
+    Object.assign(env, { FORCE_COLOR: 'true' }, item.scriptEnv);
     // Yarn creates a fresh temporary bin directory for every invocation and
     // exports it, both directly and through PATH, which would otherwise
     // make every key differ between runs with identical inputs
@@ -154,7 +159,11 @@ export function createPackageHasher(options: {
   };
   let sharedHash: Promise<string> | undefined;
 
-  return async (item: SelectedPackage, packageArgs: string[]) => {
+  return async (
+    item: SelectedPackage,
+    packageArgs: string[],
+    env: string[] = [],
+  ) => {
     const name = item.pkg.packageJson.name;
     const hash = crypto.createHash('sha1');
     hash.update(
@@ -165,7 +174,7 @@ export function createPackageHasher(options: {
         target.packageCommand.join(' '),
         target.scriptName,
         JSON.stringify([...item.scriptArgs, ...packageArgs]),
-        hashEnv(item),
+        hashEnv(item, env),
         await (sharedHash ??= hashSharedFiles()),
         dependencyTreeHash(item),
         await hashDir(item.pkg.dir),

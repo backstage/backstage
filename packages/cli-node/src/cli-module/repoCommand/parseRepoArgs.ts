@@ -19,6 +19,7 @@ import { parse as parseShellArgs } from 'shell-quote';
 import { InputError } from '@backstage/errors';
 import { getEnvironmentConcurrency } from '../../concurrency/concurrency';
 import type { RepoCommandFlags } from './types';
+import type { CliRunTargetFlag } from '../types';
 
 function kebabFlagName(key: string) {
   return key.replace(/([A-Z])/g, part => `-${part.toLowerCase()}`);
@@ -172,7 +173,7 @@ export function formatForwardArgs(
 export function parseRepoArgs(
   allArgs: string[],
   name: string,
-  targetFlags?: Record<string, { type: any; description?: string }>,
+  targetFlags?: Record<string, CliRunTargetFlag>,
 ): RepoCommandFlags {
   if (allArgs.includes('--')) {
     throw new InputError(
@@ -206,7 +207,7 @@ export function parseRepoArgs(
   const declaredFlagTypes = new Map<string, unknown>(
     Object.entries(targetFlags ?? {}).map(([key, flag]) => [
       kebabFlagName(key),
-      (flag as any)?.type,
+      flag.type,
     ]),
   );
   const isBooleanTargetFlag = (kebab: string) =>

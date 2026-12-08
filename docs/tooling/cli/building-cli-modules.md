@@ -228,8 +228,8 @@ reg.addPackageCommand({
 });
 ```
 
-The CLI registers `repo run` itself when at least one command has `repoRun`.
-The command is experimental, so it is hidden from the help output.
+The CLI registers `repo run` when at least one command has `repoRun`.
+The command is experimental and hidden from the help output.
 The target is named after the last segment of the command path, so
 `backstage-cli repo run test` runs the target above, and
 `backstage-cli repo run --help` lists all targets. The `description` defaults
@@ -243,14 +243,16 @@ are passed on to the package command. Arguments in `packageArgs` are always
 appended.
 
 Several registrations of the same command path, such as toggled variants from
-different modules, share one target, and each variant keeps its own `repoRun`
-settings. The target accepts the flags of all variants. For each package, the
-variant that is enabled for it is selected with `if`, in the same way as for
-the package command, and only that variant's flags, `packageArgs`,
-`workerArgs` and `workerFlags` are used. A flag that the variant does not
-declare is not passed to the package command, and is not an error. The
-description comes from the variant without `if`, or else the first variant.
-The CLI fails if two variants declare the same flag with different types.
+different modules, share one target. Conditional variants can use different
+settings because their `if` conditions select the variant for each package.
+For multiple unconditional registrations, `packageArgs`, `workerArgs`,
+`workerFlags` and `sharedFiles` must match. Functions cannot be compared by
+value, so use the same function reference for `workerArgs`.
+
+The target accepts the flags of all variants. A flag that the selected variant
+does not declare is not passed to the package command. The description comes
+from the variant without `if`, or else the first variant. The CLI fails if two
+variants declare the same flag with different types.
 
 A target can declare its own flags, which are accepted by `repo run <name>`
 and forwarded to the package command, after `packageArgs`:
@@ -305,6 +307,12 @@ referenced from the root configuration, list them in `sharedFiles`, resolved
 against the repository root. They are part of the `--success-cache` keys of
 every package, and editing them re-runs every package in `--watch` mode.
 
+If a command depends on an inherited environment variable that is normally
+excluded from the success cache as volatile, list its name in `env`. The cache
+then includes its value. Script environment assignments are always included.
+Cache files in the configured success-cache directory are excluded from watch
+re-runs and package cache inputs.
+
 Selection also runs the local dependents of the selected packages, which
 `--no-include-dependents` turns off. The command also supports `--since <ref>`, `--watch`, `--concurrency <n>`
 (default half the CPU count, or `BACKSTAGE_CLI_CONCURRENCY`), `--verbose`, `-p, --package <selector>`, and `--success-cache`
@@ -318,8 +326,8 @@ package name, a glob on the name with or without its scope, or a package
 directory relative to the current directory. Selected packages include their
 local dependents unless `--no-include-dependents` is passed, and with `--since`
 the result is the intersection. A selector that matches no package for the
-target is an error. Unknown options and `--` are errors, unless the target declared them with
-`flags`, in which case they are forwarded to the package command.
+target is an error. The command rejects `--` and options not declared by the
+target. Declared flags are forwarded to the package command.
 
 ## Command context
 

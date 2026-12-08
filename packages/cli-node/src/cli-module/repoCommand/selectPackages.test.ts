@@ -23,8 +23,9 @@ import {
   parseScriptArgs,
 } from './parseRepoArgs';
 import {
-  filterByChanged,
-  mapFilesToPackages,
+  expandToDependents,
+  buildPackageMatchers,
+  findPackageOwner,
   matchPackages,
   selectPackages,
 } from './selectPackages';
@@ -142,9 +143,12 @@ describe('repo command helpers', () => {
       scriptName: 'test',
     });
     const names = (includeDependents: boolean, changedNames: string[]) =>
-      filterByChanged({ selected, graph, changedNames, includeDependents }).map(
-        s => s.pkg.packageJson.name,
-      );
+      expandToDependents({
+        selected,
+        graph,
+        changedNames,
+        includeDependents,
+      }).map(s => s.pkg.packageJson.name);
 
     expect(names(true, ['a'])).toEqual(['a', 'b']);
     expect(names(false, ['a'])).toEqual(['a']);
@@ -247,6 +251,22 @@ describe('repo command helpers', () => {
     ]);
   });
 
+  it('expands inherited environment references in script assignments', () => {
+    const original = process.env.NODE_OPTIONS;
+    try {
+      process.env.NODE_OPTIONS = '--existing';
+      expect(
+        parseScriptArgs(
+          'NODE_OPTIONS="$NODE_OPTIONS --new" backstage-cli package test',
+          ['package', 'test'],
+        )?.env,
+      ).toEqual({ NODE_OPTIONS: '--existing --new' });
+    } finally {
+      if (original === undefined) delete process.env.NODE_OPTIONS;
+      else process.env.NODE_OPTIONS = original;
+    }
+  });
+
   it('maps files to the owning package by longest dir', () => {
     const selected = [
       { pkg: pkg('a'), scriptArgs: [], scriptEnv: {} },
@@ -256,19 +276,13 @@ describe('repo command helpers', () => {
       },
       { pkg: pkg('ab'), scriptArgs: [], scriptEnv: {} },
     ];
+    const matchers = buildPackageMatchers(selected);
     expect(
-      mapFilesToPackages(
-        [
-          path.resolve('/repo/packages/a/src/x.ts'),
-          path.resolve('/repo/packages/a/nested/y.ts'),
-          path.resolve('/repo/packages/ab/z.ts'),
-          path.resolve('/repo/other/w.ts'),
-        ],
-        selected,
-      ),
-    ).toEqual(new Set(['a', 'nested', 'ab']));
+      findPackageOwner(path.resolve('/repo/packages/a/nested/y.ts'), matchers)
+        ?.name,
+    ).toBe('nested');
     expect(
-      mapFilesToPackages([path.resolve('/repo/packages/abc/x')], selected).size,
-    ).toBe(0);
+      findPackageOwner(path.resolve('/repo/packages/abc/x'), matchers),
+    ).toBeUndefined();
   });
 });

@@ -147,6 +147,7 @@ export interface CliPackageContext {
 // @public
 export interface CliRepoRunOptions {
   description?: string;
+  env?: string[];
   flags?: Record<string, CliRunTargetFlag>;
   packageArgs?: string[];
   sharedFiles?: string[];

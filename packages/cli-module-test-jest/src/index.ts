@@ -40,6 +40,7 @@ export default createCliModule({
         // The Jest setup file referenced from the root Jest options affects
         // every package, so it is part of the cache keys and the watcher
         sharedFiles: ['scripts/jest-setup.js'],
+        env: ['BACKSTAGE_OLD_TESTS'],
       },
     });
   },

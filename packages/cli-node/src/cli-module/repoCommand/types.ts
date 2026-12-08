@@ -22,6 +22,21 @@ import type {
 } from '../types';
 
 /** @internal */
+export type PackageStatus = 'PASS' | 'FAIL' | 'INTERRUPTED' | 'SKIPPED';
+
+/** Presents the progress of a repo run. @internal */
+export interface RunReporter {
+  begin(names: string[]): void;
+  onStart(name: string): void;
+  onOutput(name: string, data: Buffer): void;
+  onFinish(name: string, status: PackageStatus): void;
+  onSkipped(name: string): void;
+  message(text: string): void;
+  interrupt(): void;
+  end(): void;
+}
+
+/** @internal */
 export type RunTargetOptions = CliRepoRunOptions & {
   description: string;
   /** The package command to run, for example `['package', 'test']` */

@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
+import path from 'node:path';
 import { createPackageHasher } from './packageHash';
 
 function node(name: string, deps: string[] = []) {
   const n: any = {
     name,
     packageJson: { name },
-    dir: `/repo/${name}`,
+    dir: path.resolve('/repo', name),
     allLocalDependencies: new Map(),
     _deps: deps,
   };
@@ -88,18 +89,23 @@ describe('createPackageHasher', () => {
     args: string[] = [],
     target = 'test',
     env: Record<string, string> = {},
+    included: string[] = [],
   ) =>
     createPackageHasher({
       graph,
       lockfile,
-      sharedFiles: ['/repo/shared/root.json'],
+      sharedFiles: [path.resolve('/repo/shared/root.json')],
       target: {
         name: target,
         packageCommand: ['package', 'test'],
         scriptName: 'test',
       },
       deps,
-    })({ pkg: nodes.get(name), scriptArgs: [], scriptEnv: env } as any, args);
+    })(
+      { pkg: nodes.get(name), scriptArgs: [], scriptEnv: env } as any,
+      args,
+      included,
+    );
 
   it('includes the inherited environment in the hash', async () => {
     const original = process.env.BACKSTAGE_HASH_PROBE;

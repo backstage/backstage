@@ -112,10 +112,9 @@ interrupted run keeps its progress. By default the cache is stored in
 that location. The cache also applies to the re-runs in `--watch` mode, which
 also re-runs every package when the root `package.json` or `yarn.lock` changes.
 
-Arguments are not passed on to the package command. Each package runs with the
-extra arguments from its own `test` script and the arguments that the target
-defines. An unknown option, or a `--` argument, is an error. Tests run once by
-default, use `--watch` to keep running.
+Each package runs with the extra arguments from its own `test` script and the
+arguments that the target defines. The command rejects unknown options and `--`.
+Tests run once by default; use `--watch` to keep running.
 
 ```text
 Usage: backstage-cli repo run test [packages...] [options]
@@ -138,8 +137,9 @@ run the selected packages. If nothing has changed, the command prints
 `No packages changed since <ref>` and exits successfully. Use
 `--no-include-dependents` to skip the dependents.
 
-With `--watch`, the command runs all selected packages once, then watches the
+With `--watch`, the command runs the selected packages, then watches the
 files of all packages and re-runs the affected packages and their dependents.
+If you also pass `--since`, it limits the initial run only.
 Changes made while a run is in progress, including the first run,
 are queued for the next run. Output directories such as `dist`, `coverage` and
 `.cache`, and files ignored by Git, do not trigger a re-run. If any package

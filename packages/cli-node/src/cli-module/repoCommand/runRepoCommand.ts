@@ -16,32 +16,29 @@
 
 import os from 'node:os';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawnSync } from 'node:child_process';
 import chokidar from 'chokidar';
 import { ExitCodeError, run, targetPaths } from '@backstage/cli-common';
 import { Lockfile, PackageGraph } from '../../monorepo';
 import type { BackstagePackage } from '../../monorepo';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
-import { InputError } from '@backstage/errors';
+import { InputError, isError } from '@backstage/errors';
 import type { CliCommandContext } from '../types';
 import { RunInterrupt } from './interrupt';
 import { createReporter } from './reporter';
-import type { PackageStatus } from './reporter';
-import type { MergedRunTarget, SelectedPackage } from './types';
+import type { MergedRunTarget, PackageStatus, SelectedPackage } from './types';
 import type { CliRepoRunOptions } from '../types';
 import { selectVariant } from '../resolveCommandVariant';
 import { formatForwardArgs, parseRepoArgs } from './parseRepoArgs';
 import { GitUtils } from '../../git';
 import {
-  filterByChanged,
+  expandToDependents,
   matchPackages,
   buildPackageMatchers,
+  findPackageOwner,
   selectPackages,
 } from './selectPackages';
-
-const execFileAsync = promisify(execFile);
 
 const DEBOUNCE_MS = 200;
 
@@ -70,18 +67,20 @@ const gitIgnoreSlots = {
   },
 };
 
-/** Checks whether Git ignores a file, for example through a .gitignore */
-async function isGitIgnored(file: string): Promise<boolean> {
+/** Checks all changed paths together against the current Git ignore rules. */
+async function ignoredFiles(files: string[]): Promise<Set<string>> {
+  if (files.length === 0) return new Set();
   await gitIgnoreSlots.acquire();
   try {
-    await execFileAsync('git', ['check-ignore', '--quiet', file], {
-      cwd: path.dirname(file),
+    const result = spawnSync('git', ['check-ignore', '-z', '--stdin'], {
+      cwd: targetPaths.resolveRoot(),
+      input: `${files.join('\0')}\0`,
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
     });
-    return true;
-  } catch {
-    // Exit code 1 means not ignored, and any other failure, such as not being
-    // in a Git repository, is treated the same way
-    return false;
+    return new Set(
+      result.status === 0 ? result.stdout.split('\0').filter(Boolean) : [],
+    );
   } finally {
     gitIgnoreSlots.release();
   }
@@ -97,7 +96,11 @@ function createWatchSession(options: {
   /** Files that affect every package, a change re-runs the whole selection */
   sharedFiles: string[];
   /** Reads the current scope and graph again, so that re-runs see edited manifests, scripts and dependency ranges */
-  getScope: () => Promise<{ scope: SelectedPackage[]; graph: PackageGraph }>;
+  getScope: () => Promise<{
+    scope: SelectedPackage[];
+    graph: PackageGraph;
+    packages: BackstagePackage[];
+  }>;
   target: RunRepoOptions;
   settings: RunSettings;
   includeDependents: boolean;
@@ -116,7 +119,7 @@ function createWatchSession(options: {
   const pending = new Set<string>();
   // True when a shared file changed, meaning every package is re-run
   let runAll = false;
-  const gitIgnoreCache = new Map<string, Promise<boolean>>();
+  let matchers = buildPackageMatchers(packages);
   let timer: NodeJS.Timeout | undefined;
   // True while a run is in flight, including the initial run
   let running = true;
@@ -143,19 +146,42 @@ function createWatchSession(options: {
     running = true;
     try {
       while (hasWork()) {
-        const changedNames = Array.from(pending);
+        const changedFiles = Array.from(pending);
         const all = runAll;
         runAll = false;
         pending.clear();
-        const { scope, graph } = await getScope();
-        const toRun = all
-          ? scope
-          : filterByChanged({
-              selected: scope,
-              graph,
-              changedNames,
-              includeDependents,
-            });
+        const ignored = await ignoredFiles(changedFiles);
+        const { scope, graph, packages: freshPackages } = await getScope();
+        const freshMatchers = buildPackageMatchers(
+          freshPackages.map(pkg => ({ pkg })),
+        );
+        const changedNames = new Set<string>();
+        let manifestChanged = false;
+        for (const file of changedFiles) {
+          if (!ignored.has(file)) {
+            const owner =
+              findPackageOwner(file, freshMatchers) ??
+              findPackageOwner(file, matchers);
+            if (owner) {
+              if (path.basename(file) === 'package.json')
+                manifestChanged = true;
+              changedNames.add(owner.name);
+            }
+          }
+        }
+        matchers = freshMatchers;
+        const toRun =
+          all || manifestChanged
+            ? scope
+            : expandToDependents({
+                selected: scope,
+                graph,
+                changedNames: Array.from(changedNames),
+                includeDependents,
+              });
+        if (toRun.length === 0) {
+          continue;
+        }
         // The success cache hashes through the graph, so it needs the
         // refreshed one to see dependency edges added since the start
         const runSettings: RunSettings = settings.successCache
@@ -175,17 +201,13 @@ function createWatchSession(options: {
     }
   }
 
-  const matchers = buildPackageMatchers(packages);
-  const watcher = chokidar.watch(
-    [...packages.map(({ pkg }) => pkg.dir), ...sharedFiles],
-    {
-      ignored: (file: string) =>
-        IGNORED_WATCH_PATHS.test(file) ||
-        (cacheDir !== undefined &&
-          (file === cacheDir || file.startsWith(cacheDir + path.sep))),
-      ignoreInitial: true,
-    },
-  );
+  const watcher = chokidar.watch([targetPaths.resolveRoot(), ...sharedFiles], {
+    ignored: (file: string) =>
+      IGNORED_WATCH_PATHS.test(file) ||
+      (cacheDir !== undefined &&
+        (file === cacheDir || file.startsWith(cacheDir + path.sep))),
+    ignoreInitial: true,
+  });
   const ready = new Promise<void>((resolve, reject) => {
     watcher.once('ready', () => resolve());
     watcher.once('error', reject);
@@ -196,28 +218,16 @@ function createWatchSession(options: {
       scheduleFlush();
       return;
     }
-    const owner = matchers.find(
-      ({ dir }) => file === dir || file.startsWith(dir + path.sep),
-    );
-    if (!owner) {
+    // Unknown package manifests can introduce new workspaces. Other files
+    // only matter once their owning package is known.
+    if (
+      !findPackageOwner(file, matchers) &&
+      path.basename(file) !== 'package.json'
+    ) {
       return;
     }
-    let ignoredPromise = gitIgnoreCache.get(file);
-    if (!ignoredPromise) {
-      // Only in-flight checks are shared, so that a later change to the
-      // ignore rules is picked up by the next event for the same file
-      ignoredPromise = isGitIgnored(file).finally(() =>
-        gitIgnoreCache.delete(file),
-      );
-      gitIgnoreCache.set(file, ignoredPromise);
-    }
-    void ignoredPromise.then(ignored => {
-      if (ignored) {
-        return;
-      }
-      pending.add(owner.name);
-      scheduleFlush();
-    });
+    pending.add(file);
+    scheduleFlush();
   });
 
   return {
@@ -231,7 +241,7 @@ function createWatchSession(options: {
       }
     },
     /** Never resolves, the watch runs until the process is interrupted */
-    done(): Promise<never> {
+    waitForInterrupt(): Promise<never> {
       return new Promise<never>(() => {});
     },
   };
@@ -268,32 +278,19 @@ async function resolveVariant(
   pkg: SelectedPackage['pkg'],
 ): Promise<CliRepoRunOptions> {
   const context = { dir: pkg.dir, packageJson: pkg.packageJson };
-  if (target.commandVariants) {
-    // Select the same variant that the package command itself would select
-    // for the package; the child re-resolves it independently, so running
-    // settings that belong to a different variant would be applied to an
-    // implementation they were not written for
-    const selected = await selectVariant({
-      variants: target.commandVariants,
-      getContext: async () => context,
-      subject: `Run target "${target.name}"`,
-      enabledUnit: 'it',
-      describe: variant => `"${variant.moduleName}"`,
-    });
-    if (!selected.options) {
-      throw new InputError(
-        `Run target "${target.name}" is not enabled for package "${pkg.packageJson.name}": the selected package command implementation ("${selected.moduleName}") does not declare a repo run target. Add \`repoRun\` to its registration, or adjust the \`if\` conditions so an implementation that does is selected.`,
-      );
-    }
-    return selected.options;
-  }
+  // Select from all command variants, including those without repoRun settings.
   const selected = await selectVariant({
-    variants: target.variants,
+    variants: target.commandVariants ?? target.variants,
     getContext: async () => context,
     subject: `Run target "${target.name}"`,
     enabledUnit: 'it',
     describe: variant => `"${variant.moduleName}"`,
   });
+  if (!selected.options) {
+    throw new InputError(
+      `Run target "${target.name}" is not enabled for package "${pkg.packageJson.name}": the selected package command implementation ("${selected.moduleName}") does not declare a repo run target. Add \`repoRun\` to its registration, or adjust the \`if\` conditions so an implementation that does is selected.`,
+    );
+  }
   return selected.options;
 }
 
@@ -382,10 +379,12 @@ async function runPackages(
         variant.flags ?? {},
         settings.flagValues,
       );
-      hash = await hashPackage?.(item, [
-        ...(variant.packageArgs ?? []),
-        ...forwardArgs,
-      ]);
+      const workers = workerArgs(variant, item, forwardArgs, packageWorkers);
+      hash = await hashPackage?.(
+        item,
+        [...(variant.packageArgs ?? []), ...forwardArgs, ...workers],
+        variant.env,
+      );
       if (hash && cacheEntries?.has(hash)) {
         reporter.onSkipped(name);
         return;
@@ -400,7 +399,7 @@ async function runPackages(
           ...item.scriptArgs,
           ...(variant.packageArgs ?? []),
           ...forwardArgs,
-          ...workerArgs(variant, item, forwardArgs, packageWorkers),
+          ...workers,
         ],
         {
           cwd: item.pkg.dir,
@@ -436,7 +435,11 @@ async function runPackages(
     } else if (error) {
       status = 'FAIL';
     }
-    if (error && !interrupt.interrupted && !(error instanceof ExitCodeError)) {
+    if (
+      error &&
+      !interrupt.interrupted &&
+      (!isError(error) || error.name !== 'ExitCodeError')
+    ) {
       reporter.message(`${name}: ${error.message}`);
     }
     reporter.onFinish(name, status);
@@ -557,7 +560,7 @@ async function runRepoCommandInternal(
         )}" matches ${unmatched.map(value => `"${value}"`).join(', ')}`,
       );
     }
-    scoped = filterByChanged({
+    scoped = expandToDependents({
       selected: eligible,
       graph,
       changedNames: matched.map(({ pkg }) => pkg.packageJson.name),
@@ -596,7 +599,7 @@ async function runRepoCommandInternal(
     if (changedFiles.some(file => sharedPaths.has(file))) {
       selected = scoped;
     } else {
-      selected = filterByChanged({
+      selected = expandToDependents({
         selected: scoped,
         graph,
         changedNames: changed.map(pkg => pkg.name),
@@ -617,6 +620,7 @@ async function runRepoCommandInternal(
   const computeScope = async (): Promise<{
     scope: SelectedPackage[];
     graph: PackageGraph;
+    packages: BackstagePackage[];
   }> => {
     const freshPackages = await PackageGraph.listTargetPackages();
     const freshGraph = PackageGraph.fromPackages(freshPackages);
@@ -631,14 +635,14 @@ async function runRepoCommandInternal(
         values: flags.packages,
         cwd: process.cwd(),
       });
-      scope = filterByChanged({
+      scope = expandToDependents({
         selected: scope,
         graph: freshGraph,
         changedNames: matched.map(({ pkg }) => pkg.packageJson.name),
         includeDependents,
       });
     }
-    return { scope, graph: freshGraph };
+    return { scope, graph: freshGraph, packages: freshPackages };
   };
 
   // Shared configuration, such as the Jest options in the root package.json,
@@ -695,5 +699,5 @@ async function runRepoCommandInternal(
     return;
   }
   watch!.initialRunFinished();
-  await watch!.done();
+  await watch!.waitForInterrupt();
 }

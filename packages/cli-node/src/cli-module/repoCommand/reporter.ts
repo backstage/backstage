@@ -15,30 +15,7 @@
  */
 
 import chalk from 'chalk';
-
-/** @internal */
-export type PackageStatus = 'PASS' | 'FAIL' | 'INTERRUPTED' | 'SKIPPED';
-
-/**
- * Presents the progress of a repo run.
- *
- * @internal
- */
-export interface RunReporter {
-  /** Called once with the names of all packages that will run */
-  begin(names: string[]): void;
-  onStart(name: string): void;
-  onOutput(name: string, data: Buffer): void;
-  onFinish(name: string, status: PackageStatus): void;
-  /** Called instead of onStart and onFinish for a package that is skipped */
-  onSkipped(name: string): void;
-  /** Prints a message that must always be visible */
-  message(text: string): void;
-  /** Called when the run is interrupted, shows running packages as interrupted */
-  interrupt(): void;
-  /** Called when all packages are done, releases any terminal state */
-  end(): void;
-}
+import type { PackageStatus, RunReporter } from './types';
 
 const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const SPINNER_INTERVAL_MS = 80;
