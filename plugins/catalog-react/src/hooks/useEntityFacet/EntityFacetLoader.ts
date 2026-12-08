@@ -1,0 +1,316 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { CatalogApi, GetEntityFacetsRequest } from '@backstage/catalog-client';
+import { IdentityApi } from '@backstage/core-plugin-api';
+import { durationToMilliseconds, HumanDuration } from '@backstage/types';
+import DataLoader from 'dataloader';
+import { requestKey, scopeKey } from './requestKey';
+
+/** One value of an entity facet, and how many entities have it. */
+export type EntityFacetValue = {
+  value: string;
+  count: number;
+};
+
+/**
+ * A request for the values of a single entity facet, optionally limited to
+ * the entities that match a filter.
+ */
+export type EntityFacetRequest = Omit<GetEntityFacetsRequest, 'facets'> & {
+  facet: string;
+};
+
+/** Options for {@link EntityFacetLoader}. */
+export type EntityFacetLoaderOptions = {
+  catalogApi: CatalogApi;
+  /**
+   * Used to tell whose remembered facets are stored. Remembered facets of
+   * another user are discarded as soon as the signed-in user is known.
+   */
+  identityApi?: IdentityApi;
+  /**
+   * Where facets are remembered between page loads. Defaults to the
+   * browser's local storage; null remembers them for this page load only.
+   */
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
+  /** The local storage key to remember facets under. */
+  storageKey?: string;
+  /**
+   * How long to wait for more requests before loading a batch. Facet pickers
+   * that mount together are loaded in one catalog call.
+   */
+  batchDelay?: HumanDuration;
+  /** How long remembered facets may be used after they were loaded. */
+  maxAge?: HumanDuration;
+};
+
+type StoredEntry = { values: EntityFacetValue[]; checkedAt: number };
+type Stored = { user?: string; entries: Record<string, StoredEntry> };
+
+const DEFAULT_STORAGE_KEY = 'backstage:catalog:entity-facets';
+const DEFAULT_BATCH_DELAY: HumanDuration = { milliseconds: 10 };
+const DEFAULT_MAX_AGE: HumanDuration = { days: 7 };
+// Filtered requests vary with every combination of filters that a user picks,
+// so only this many of the most recent results are kept in memory.
+const MAX_LOADED = 100;
+
+// Only facets over the whole catalog are remembered between page loads.
+// Filtered requests vary too much to be worth storing.
+function isUnscoped(request: EntityFacetRequest): boolean {
+  return request.filter === undefined && request.query === undefined;
+}
+
+function isFacetValue(value: unknown): value is EntityFacetValue {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as EntityFacetValue).value === 'string' &&
+    typeof (value as EntityFacetValue).count === 'number'
+  );
+}
+
+function defaultStorage(): Pick<Storage, 'getItem' | 'setItem'> | null {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage;
+  } catch {
+    // Accessing local storage throws when it is disabled.
+    return null;
+  }
+}
+
+/**
+ * Loads entity facets through the catalog API, for {@link useEntityFacet}.
+ *
+ * @remarks
+ *
+ * Requests made within a short delay of each other are loaded together, one
+ * catalog call per filter, and a request that is already loading is not sent
+ * again.
+ *
+ * Facets over the whole catalog are remembered in the browser's local storage,
+ * together with the user they were loaded for, so that the next page load can
+ * render them right away. The values depend on the user's permissions, so a
+ * different signed-in user discards them. They are only for display: storage
+ * is best effort, and anything unreadable counts as nothing remembered.
+ */
+export class EntityFacetLoader {
+  readonly #catalogApi: CatalogApi;
+  readonly #storage: Pick<Storage, 'getItem' | 'setItem'> | null;
+  readonly #storageKey: string;
+  readonly #maxAgeMs: number;
+  readonly #loader: DataLoader<EntityFacetRequest, EntityFacetValue[], string>;
+  readonly #inflight = new Map<string, Promise<EntityFacetValue[]>>();
+  // Values loaded during this page load, by request key.
+  readonly #loaded = new Map<string, EntityFacetValue[]>();
+  // The unscoped ones among them, by facet.
+  readonly #loadedUnscoped = new Map<string, EntityFacetValue[]>();
+  #stored: Stored | undefined;
+  #user: string | undefined;
+
+  constructor(options: EntityFacetLoaderOptions) {
+    this.#catalogApi = options.catalogApi;
+    this.#storage =
+      options.storage === undefined ? defaultStorage() : options.storage;
+    this.#storageKey = options.storageKey ?? DEFAULT_STORAGE_KEY;
+    this.#maxAgeMs = durationToMilliseconds(options.maxAge ?? DEFAULT_MAX_AGE);
+
+    const batchDelayMs = durationToMilliseconds(
+      options.batchDelay ?? DEFAULT_BATCH_DELAY,
+    );
+    this.#loader = new DataLoader(requests => this.#loadBatch(requests), {
+      cache: false,
+      batchScheduleFn: callback => setTimeout(callback, batchDelayMs),
+    });
+
+    options.identityApi?.getBackstageIdentity().then(
+      ({ userEntityRef }) => this.#setUser(userEntityRef),
+      () => {
+        // Without a known user, remembered facets stay as they are.
+      },
+    );
+  }
+
+  /**
+   * Returns the values last seen for this request, if they are remembered,
+   * without waiting. They may be outdated.
+   */
+  getRememberedFacet(
+    request: EntityFacetRequest,
+  ): EntityFacetValue[] | undefined {
+    const key = requestKey(request);
+    const loaded = this.#loaded.get(key);
+    if (loaded || !isUnscoped(request)) {
+      return loaded;
+    }
+    const entry = this.#readStored().entries[request.facet];
+    if (!entry || Date.now() - entry.checkedAt > this.#maxAgeMs) {
+      return undefined;
+    }
+    return entry.values;
+  }
+
+  /** Loads the current values for this request. */
+  getFacet(request: EntityFacetRequest): Promise<EntityFacetValue[]> {
+    const key = requestKey(request);
+    const inflight = this.#inflight.get(key);
+    if (inflight) {
+      return inflight;
+    }
+    const promise = this.#loader.load(request).then(
+      values => {
+        this.#inflight.delete(key);
+        this.#loaded.delete(key);
+        this.#loaded.set(key, values);
+        if (this.#loaded.size > MAX_LOADED) {
+          // Maps iterate in insertion order, so this is the oldest result.
+          this.#loaded.delete(this.#loaded.keys().next().value!);
+        }
+        if (isUnscoped(request)) {
+          this.#loadedUnscoped.set(request.facet, values);
+          this.#remember(request.facet, values);
+        }
+        return values;
+      },
+      error => {
+        this.#inflight.delete(key);
+        throw error;
+      },
+    );
+    this.#inflight.set(key, promise);
+    return promise;
+  }
+
+  async #loadBatch(
+    requests: readonly EntityFacetRequest[],
+  ): Promise<Array<EntityFacetValue[] | Error>> {
+    const groups = new Map<string, EntityFacetRequest[]>();
+    for (const request of requests) {
+      const key = scopeKey(request);
+      const group = groups.get(key);
+      if (group) {
+        group.push(request);
+      } else {
+        groups.set(key, [request]);
+      }
+    }
+
+    const results = new Map<string, EntityFacetValue[] | Error>();
+    await Promise.all(
+      Array.from(groups.values()).map(async group => {
+        const { filter, query } = group[0];
+        const facets = [...new Set(group.map(r => r.facet))];
+        try {
+          const response = await this.#catalogApi.getEntityFacets({
+            ...(filter !== undefined && { filter }),
+            ...(query !== undefined && { query }),
+            facets,
+          });
+          for (const request of group) {
+            results.set(
+              requestKey(request),
+              response.facets[request.facet] ?? [],
+            );
+          }
+        } catch (error) {
+          // DataLoader only treats Error instances as failures.
+          const failure =
+            error instanceof Error ? error : new Error(String(error));
+          for (const request of group) {
+            results.set(requestKey(request), failure);
+          }
+        }
+      }),
+    );
+    return requests.map(r => results.get(requestKey(r))!);
+  }
+
+  #readStored(): Stored {
+    if (this.#stored) {
+      return this.#stored;
+    }
+    let stored: Stored = { entries: {} };
+    try {
+      const raw = this.#storage?.getItem(this.#storageKey);
+      const parsed = raw ? JSON.parse(raw) : undefined;
+      if (parsed && typeof parsed === 'object' && parsed.entries) {
+        const entries: Record<string, StoredEntry> = {};
+        for (const [facet, entry] of Object.entries(parsed.entries)) {
+          const e = entry as StoredEntry;
+          if (
+            e &&
+            typeof e.checkedAt === 'number' &&
+            Array.isArray(e.values) &&
+            e.values.every(isFacetValue)
+          ) {
+            entries[facet] = { values: e.values, checkedAt: e.checkedAt };
+          }
+        }
+        stored = {
+          user: typeof parsed.user === 'string' ? parsed.user : undefined,
+          entries,
+        };
+      }
+    } catch {
+      // Unreadable storage counts as nothing remembered.
+    }
+    this.#stored = stored;
+    return stored;
+  }
+
+  #writeStored(stored: Stored) {
+    this.#stored = stored;
+    try {
+      this.#storage?.setItem(this.#storageKey, JSON.stringify(stored));
+    } catch {
+      // Remembering is best effort; a full or unavailable storage only means
+      // that the next page load waits for the facets.
+    }
+  }
+
+  #remember(facet: string, values: EntityFacetValue[]) {
+    const stored = this.#readStored();
+    const now = Date.now();
+    const entries: Record<string, StoredEntry> = {};
+    for (const [f, entry] of Object.entries(stored.entries)) {
+      if (now - entry.checkedAt <= this.#maxAgeMs) {
+        entries[f] = entry;
+      }
+    }
+    entries[facet] = { values, checkedAt: now };
+    this.#writeStored({ user: this.#user ?? stored.user, entries });
+  }
+
+  #setUser(user: string) {
+    this.#user = user;
+    const stored = this.#readStored();
+    if (stored.user === user) {
+      return;
+    }
+    // Remembered facets of another user are discarded. Facets loaded during
+    // this page load were loaded for the current user and are kept.
+    const entries: Record<string, StoredEntry> = {};
+    if (stored.user === undefined) {
+      Object.assign(entries, stored.entries);
+    } else {
+      const now = Date.now();
+      for (const [facet, values] of this.#loadedUnscoped) {
+        entries[facet] = { values, checkedAt: now };
+      }
+    }
+    this.#writeStored({ user, entries });
+  }
+}

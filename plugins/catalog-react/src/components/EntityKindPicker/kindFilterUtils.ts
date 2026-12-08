@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 
-import { useApi } from '@backstage/core-plugin-api';
-import useAsync from 'react-use/esm/useAsync';
-import { catalogApiRef } from '../../api';
+import { useMemo } from 'react';
+import { useEntityFacet } from '../../hooks/useEntityFacet';
 
 /**
  * Fetch and return all available kinds.
@@ -26,19 +25,12 @@ export function useAllKinds(): {
   error?: Error;
   allKinds: Map<string, string>;
 } {
-  const catalogApi = useApi(catalogApiRef);
-
-  const {
-    error,
-    loading,
-    value: allKinds,
-  } = useAsync(async () => {
-    const { facets } = await catalogApi.getEntityFacets({ facets: ['kind'] });
-    const kindFacets = (facets.kind ?? []).map(f => f.value);
-    return new Map(kindFacets.map(kind => [kind.toLowerCase(), kind]));
-  }, [catalogApi]);
-
-  return { loading, error, allKinds: allKinds ?? new Map() };
+  const { loading, values, error } = useEntityFacet('kind');
+  const allKinds = useMemo(
+    () => new Map((values ?? []).map(f => [f.value.toLowerCase(), f.value])),
+    [values],
+  );
+  return { loading, error, allKinds };
 }
 
 /**
