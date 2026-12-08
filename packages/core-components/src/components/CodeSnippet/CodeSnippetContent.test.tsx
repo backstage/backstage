@@ -15,21 +15,47 @@
  */
 
 import { renderInTestApp } from '@backstage/test-utils';
+import { waitFor } from '@testing-library/react';
 import { createTheme, ThemeProvider } from '@material-ui/core/styles';
 import LightAsync from 'react-syntax-highlighter/dist/esm/light-async';
 import { CopyTextButton } from '../CopyTextButton';
 import { CodeSnippet } from './CodeSnippetContent';
 
+const registeredLanguages = new Set<string>();
+
 jest.mock('react-syntax-highlighter/dist/esm/light-async', () =>
-  jest.fn(() => null),
+  Object.assign(
+    jest.fn(() => null),
+    {
+      isRegistered: jest.fn((language: string) =>
+        registeredLanguages.has(language),
+      ),
+      preload: jest.fn(() => Promise.resolve()),
+      loadLanguage: jest.fn(() => Promise.resolve()),
+    },
+  ),
 );
 jest.mock('../CopyTextButton', () => ({
   CopyTextButton: jest.fn(() => null),
 }));
 
+const mockedLightAsync = LightAsync as unknown as jest.Mock & {
+  loadLanguage: jest.Mock;
+};
+
 describe('<CodeSnippet /> highlighting limit', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    registeredLanguages.clear();
+    [
+      'yaml',
+      'json',
+      'markdown',
+      'powershell',
+      'r',
+      'xquery',
+      'javascript',
+    ].forEach(language => registeredLanguages.add(language));
   });
 
   it('does not highlight long snippets but retains the full text for display and copying', async () => {
@@ -100,6 +126,66 @@ describe('<CodeSnippet /> highlighting limit', () => {
       expect(LightAsync).not.toHaveBeenCalled();
       expect(container.querySelector('pre code')?.textContent).toBe(text);
     }
+  });
+
+  it('avoids highlighting long snippets of grammars that delegate to an affected one', async () => {
+    const text = 'a'.repeat(4097);
+    for (const language of [
+      'shell',
+      'console',
+      'dockerfile',
+      'docker',
+      'mojolicious',
+      'pgsql',
+      'postgresql',
+      'http',
+      'https',
+    ]) {
+      jest.clearAllMocks();
+      registeredLanguages.add(language);
+      const { container } = await renderInTestApp(
+        <CodeSnippet text={text} language={language} />,
+      );
+
+      expect(LightAsync).not.toHaveBeenCalled();
+      expect(container.querySelector('pre code')?.textContent).toBe(text);
+    }
+  });
+
+  it('waits for the grammar to be registered before highlighting long snippets', async () => {
+    const text = 'a'.repeat(4097);
+    const loading = Promise.withResolvers<void>();
+    mockedLightAsync.loadLanguage.mockImplementationOnce(() => loading.promise);
+    const { container } = await renderInTestApp(
+      <CodeSnippet text={text} language="go" />,
+    );
+
+    expect(LightAsync).not.toHaveBeenCalled();
+    expect(container.querySelector('pre code')?.textContent).toBe(text);
+    expect(mockedLightAsync.loadLanguage).toHaveBeenCalledWith('go');
+
+    registeredLanguages.add('go');
+    loading.resolve();
+    await waitFor(() => expect(LightAsync).toHaveBeenCalled());
+    expect(jest.mocked(LightAsync).mock.calls[0][0]).toEqual(
+      expect.objectContaining({ language: 'go' }),
+    );
+    expect(container.querySelector('pre code')).not.toBeInTheDocument();
+  });
+
+  it('keeps long snippets of unsupported languages unhighlighted', async () => {
+    const text = 'a'.repeat(4097);
+    const { container } = await renderInTestApp(
+      <CodeSnippet text={text} language="not-a-language" />,
+    );
+
+    await waitFor(() =>
+      expect(mockedLightAsync.loadLanguage).toHaveBeenCalledWith(
+        'not-a-language',
+      ),
+    );
+    expect(LightAsync).not.toHaveBeenCalled();
+    expect(container.querySelector('pre code')?.textContent).toBe(text);
   });
 
   it('retains the dark theme for unhighlighted snippets', async () => {
