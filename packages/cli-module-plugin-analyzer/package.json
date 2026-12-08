@@ -1,6 +1,6 @@
 {
   "name": "@backstage/cli-module-plugin-analyzer",
-  "version": "0.0.0",
+  "version": "0.1.0-next.0",
   "description": "Measure frontend feature entry point sizes",
   "backstage": {
     "role": "cli-module"

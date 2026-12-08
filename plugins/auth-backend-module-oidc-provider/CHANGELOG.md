@@ -1,5 +1,14 @@
 # @backstage/plugin-auth-backend-module-oidc-provider
 
+## 0.4.24-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-auth-backend@0.32.0-next.2
+  - @backstage/plugin-auth-node@0.8.0-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 0.4.24-next.0
 
 ### Patch Changes

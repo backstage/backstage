@@ -1,5 +1,13 @@
 # @backstage/cli-module-migrate
 
+## 0.2.4-next.1
+
+### Patch Changes
+
+- 6cf146d: The `migrate package-lint-configs` command now looks up the legacy ESLint configs in the project's own `@backstage/cli`, so it no longer fails when the package manager doesn't hoist `@backstage/cli`, such as with pnpm.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+
 ## 0.2.4-next.0
 
 ### Patch Changes

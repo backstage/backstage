@@ -1,5 +1,19 @@
 # @backstage/plugin-catalog-backend
 
+## 4.0.7-next.2
+
+### Patch Changes
+
+- bc0e08e: Deleting an entity now leaves an internal tombstone in place of its published row, as groundwork for future catalog change tracking. Deleted entities still disappear from all catalog APIs, but only once the deletion has been processed in the background, usually within seconds, rather than immediately. An entity that is deleted and later created again still gets a new `metadata.uid`.
+- c95b71c: Made stitching of entities with very many relations or search rows much faster on PostgreSQL. It no longer depends on sorts in the database collation, which could take tens of seconds per stitch for an entity with a hundred thousand relations or more.
+
+  Relations in stitched entities are now ordered by plain code unit comparison on every database, instead of by the database collation. Where this changes the order of an entity's relations, that entity is written once more on its next stitch.
+
+- Updated dependencies
+  - @backstage/backend-openapi-utils@0.7.5-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+  - @backstage/plugin-catalog-node@4.0.0-next.1
+
 ## 4.0.7-next.1
 
 ### Patch Changes

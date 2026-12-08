@@ -1,5 +1,11 @@
 # @backstage/core-app-api
 
+## 1.20.9-next.2
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+
 ## 1.20.9-next.1
 
 ### Patch Changes

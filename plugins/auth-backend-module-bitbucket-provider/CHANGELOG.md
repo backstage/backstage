@@ -1,5 +1,14 @@
 # @backstage/plugin-auth-backend-module-bitbucket-provider
 
+## 0.3.22-next.1
+
+### Patch Changes
+
+- This provider now requires Zod 4.2 or later for its sign-in resolver option schemas. Existing sign-in resolver configuration in `app-config.yaml` stays the same.
+- Updated dependencies
+  - @backstage/plugin-auth-node@0.8.0-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 0.3.22-next.0
 
 ### Patch Changes

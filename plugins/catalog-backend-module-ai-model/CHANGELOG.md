@@ -1,5 +1,13 @@
 # @backstage/plugin-catalog-backend-module-ai-model
 
+## 0.1.7-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1-next.2
+  - @backstage/plugin-catalog-node@4.0.0-next.1
+
 ## 0.1.7-next.0
 
 ### Patch Changes
