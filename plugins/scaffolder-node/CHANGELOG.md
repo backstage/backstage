@@ -1,5 +1,16 @@
 # @backstage/plugin-scaffolder-node
 
+## 2.0.0-next.2
+
+### Patch Changes
+
+- 5123ab0: Replace the LGPL-3.0 licensed `@isomorphic-git/pgp-plugin` dependency used for git commit signing with the MIT-licensed `@isomorphic-pgp/sign-and-verify`. No behavior change.
+- 041f8bd: Saving a task workspace now fails with an error when the workspace directory is missing or contains files that can't be read. Previously this could hang indefinitely.
+- cf9583d: Updated the `tar` dependency to version 8, which fixes a number of security issues in reading and extracting archives. The produced archives are unchanged.
+- Updated dependencies
+  - @backstage/backend-test-utils@1.13.0-next.2
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 1.0.2-next.1
 
 ### Patch Changes

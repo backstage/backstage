@@ -1,5 +1,13 @@
 # @backstage/plugin-mcp-actions-backend
 
+## 0.2.5-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1-next.2
+  - @backstage/plugin-catalog-node@4.0.0-next.1
+
 ## 0.2.5-next.0
 
 ### Patch Changes

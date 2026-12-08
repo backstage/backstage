@@ -1,5 +1,13 @@
 # @backstage/plugin-techdocs-node
 
+## 2.3.1-next.2
+
+### Patch Changes
+
+- f3efb83: Updated the default TechDocs container image to `spotify/techdocs:v1.3.0`, which includes `mkdocs-techdocs-core` v2.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 2.3.1-next.1
 
 ### Patch Changes

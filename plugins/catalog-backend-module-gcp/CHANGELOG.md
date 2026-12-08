@@ -1,5 +1,14 @@
 # @backstage/plugin-catalog-backend-module-gcp
 
+## 0.3.26-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-kubernetes-common@0.10.0-next.0
+  - @backstage/backend-plugin-api@1.12.1-next.2
+  - @backstage/plugin-catalog-node@4.0.0-next.1
+
 ## 0.3.26-next.0
 
 ### Patch Changes

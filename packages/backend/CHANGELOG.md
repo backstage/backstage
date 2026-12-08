@@ -1,5 +1,38 @@
 # example-backend
 
+## 0.0.57-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-auth-backend-module-github-provider@0.5.10-next.1
+  - @backstage/plugin-auth-backend-module-openshift-provider@0.1.14-next.1
+  - @backstage/backend-defaults@0.20.0-next.2
+  - @backstage/plugin-auth-backend@0.32.0-next.2
+  - @backstage/plugin-catalog-backend@4.0.7-next.2
+  - @backstage/plugin-catalog-backend-module-unprocessed@0.6.19-next.1
+  - @backstage/plugin-proxy-backend@0.6.21-next.1
+  - @backstage/plugin-kubernetes-backend@0.22.0-next.1
+  - @backstage/plugin-auth-node@0.8.0-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+  - @backstage/plugin-app-backend@0.5.21-next.1
+  - @backstage/plugin-auth-backend-module-guest-provider@0.2.26-next.1
+  - @backstage/plugin-catalog-backend-module-ai-model@0.1.7-next.1
+  - @backstage/plugin-catalog-backend-module-openapi@0.2.29-next.2
+  - @backstage/plugin-catalog-backend-module-scaffolder-entity-model@0.2.27-next.1
+  - @backstage/plugin-mcp-actions-backend@0.2.5-next.1
+  - @backstage/plugin-notifications-backend@0.6.12-next.1
+  - @backstage/plugin-permission-backend@0.7.19-next.1
+  - @backstage/plugin-permission-backend-module-allow-all-policy@0.2.26-next.1
+  - @backstage/plugin-scaffolder-backend@4.3.2-next.2
+  - @backstage/plugin-scaffolder-backend-module-github@0.10.5-next.2
+  - @backstage/plugin-search-backend-module-catalog@0.3.22-next.1
+  - @backstage/plugin-search-backend-module-techdocs@0.4.21-next.1
+  - @backstage/plugin-techdocs-backend@2.4.4-next.2
+  - @backstage/plugin-user-settings-backend@0.4.10-next.1
+  - @backstage/plugin-catalog-backend-module-backstage-openapi@0.5.21-next.1
+  - @backstage/plugin-scaffolder-backend-module-notifications@0.1.29-next.1
+
 ## 0.0.57-next.1
 
 ### Patch Changes
