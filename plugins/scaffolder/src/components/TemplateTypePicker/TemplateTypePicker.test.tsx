@@ -93,7 +93,7 @@ describe('<TemplateTypePicker/>', () => {
         </MockEntityListContextProvider>
       </ApiProvider>,
     );
-    expect(rendered.getByText('Categories')).toBeInTheDocument();
+    expect(await rendered.findByText('Categories')).toBeInTheDocument();
     fireEvent.click(rendered.getByTestId('categories-picker-expand'));
 
     entities.forEach(entity => {
@@ -117,7 +117,7 @@ describe('<TemplateTypePicker/>', () => {
       </ApiProvider>,
     );
 
-    fireEvent.click(rendered.getByTestId('categories-picker-expand'));
+    fireEvent.click(await rendered.findByTestId('categories-picker-expand'));
     expect(rendered.getByLabelText('Service')).not.toBeChecked();
     expect(rendered.getByLabelText('Website')).not.toBeChecked();
 
