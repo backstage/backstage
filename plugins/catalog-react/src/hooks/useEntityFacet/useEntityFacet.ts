@@ -40,7 +40,10 @@ export type UseEntityFacetResult =
     };
 
 type LiveState = {
-  key: string;
+  // The request these results were loaded for. A new request object is made
+  // whenever the request changes, so results of an earlier request with the
+  // same content, such as when switching from A to B and back, aren't used.
+  request: EntityFacetRequest;
   values?: Array<{ value: string; count: number }>;
   error?: Error;
 };
@@ -73,9 +76,18 @@ export function useEntityFacet(
   // The request object is new on every render; key captures its content.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stableRequest = useMemo(() => request, [key]);
+
+  // Remembered values can change once the signed-in user is known.
+  const [rememberedVersion, setRememberedVersion] = useState(0);
+  useEffect(
+    () =>
+      facetLoader.onRememberedChange(() => setRememberedVersion(v => v + 1)),
+    [facetLoader],
+  );
   const remembered = useMemo(
     () => facetLoader.getRememberedFacet(stableRequest),
-    [facetLoader, stableRequest],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [facetLoader, stableRequest, rememberedVersion],
   );
   const [live, setLive] = useState<LiveState>();
 
@@ -83,24 +95,31 @@ export function useEntityFacet(
     let cancelled = false;
     facetLoader.getFacet(stableRequest).then(
       values => {
-        // Values equal to the remembered ones are not a change, and must not
-        // cause a repaint.
-        if (!cancelled && !isEqual(values, remembered)) {
-          setLive({ key, values });
+        if (cancelled) {
+          return;
+        }
+        if (isEqual(values, remembered)) {
+          // Values equal to the remembered ones are not a change, and must
+          // not cause a repaint. Earlier results for this request, such as
+          // an error, are outdated though, so they are cleared. Returning the
+          // same state when there is nothing to clear skips the render.
+          setLive(prev => (prev?.request === stableRequest ? undefined : prev));
+        } else {
+          setLive({ request: stableRequest, values });
         }
       },
       error => {
         if (!cancelled) {
-          setLive({ key, error });
+          setLive({ request: stableRequest, error });
         }
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [facetLoader, stableRequest, key, remembered]);
+  }, [facetLoader, stableRequest, remembered]);
 
-  const current = live?.key === key ? live : undefined;
+  const current = live?.request === stableRequest ? live : undefined;
   if (current?.values) {
     return { loading: false, values: current.values };
   }

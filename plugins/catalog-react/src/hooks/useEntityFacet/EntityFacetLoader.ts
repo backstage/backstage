@@ -38,8 +38,10 @@ export type EntityFacetRequest = Omit<GetEntityFacetsRequest, 'facets'> & {
 export type EntityFacetLoaderOptions = {
   catalogApi: CatalogApi;
   /**
-   * Used to tell whose remembered facets are stored. Remembered facets of
-   * another user are discarded as soon as the signed-in user is known.
+   * Used to tell whose remembered facets are stored. Remembered facets are
+   * only used once the signed-in user is known to be the one they were
+   * loaded for, and are discarded if they belong to another user. Without
+   * an identity API, facets are only remembered for this page load.
    */
   identityApi?: IdentityApi;
   /**
@@ -109,7 +111,8 @@ function defaultStorage(): Pick<Storage, 'getItem' | 'setItem'> | null {
  *
  * Facets over the whole catalog are remembered in the browser's local storage,
  * together with the user they were loaded for, so that the next page load can
- * render them right away. The values depend on the user's permissions, so a
+ * render them right away. The values depend on the user's permissions, so
+ * they are only used once the signed-in user is known to be the same, and a
  * different signed-in user discards them. They are only for display: storage
  * is best effort, and anything unreadable counts as nothing remembered.
  */
@@ -124,6 +127,7 @@ export class EntityFacetLoader {
   readonly #loaded = new Map<string, EntityFacetValue[]>();
   // The unscoped ones among them, by facet.
   readonly #loadedUnscoped = new Map<string, EntityFacetValue[]>();
+  readonly #listeners = new Set<() => void>();
   #stored: Stored | undefined;
   #user: string | undefined;
 
@@ -162,11 +166,28 @@ export class EntityFacetLoader {
     if (loaded || !isUnscoped(request)) {
       return loaded;
     }
-    const entry = this.#readStored().entries[request.facet];
+    const stored = this.#readStored();
+    // Stored facets depend on the permissions of the user they were loaded
+    // for, so they are only used once the current user is known to match.
+    if (this.#user === undefined || stored.user !== this.#user) {
+      return undefined;
+    }
+    const entry = stored.entries[request.facet];
     if (!entry || Date.now() - entry.checkedAt > this.#maxAgeMs) {
       return undefined;
     }
     return entry.values;
+  }
+
+  /**
+   * Calls the listener when the remembered values may have changed, which
+   * happens once the signed-in user is known. Returns an unsubscribe function.
+   */
+  onRememberedChange(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
   }
 
   /** Loads the current values for this request, sorted by value. */
@@ -291,6 +312,11 @@ export class EntityFacetLoader {
   }
 
   #remember(facet: string, values: EntityFacetValue[]) {
+    if (this.#user === undefined) {
+      // Facets can't be stored without knowing whose they are. Those loaded
+      // before the user is known are stored once it is.
+      return;
+    }
     const stored = this.#readStored();
     const now = Date.now();
     const entries: Record<string, StoredEntry> = {};
@@ -300,26 +326,24 @@ export class EntityFacetLoader {
       }
     }
     entries[facet] = { values, checkedAt: now };
-    this.#writeStored({ user: this.#user ?? stored.user, entries });
+    this.#writeStored({ user: this.#user, entries });
   }
 
   #setUser(user: string) {
     this.#user = user;
     const stored = this.#readStored();
-    if (stored.user === user) {
-      return;
-    }
-    // Remembered facets of another user are discarded. Facets loaded during
-    // this page load were loaded for the current user and are kept.
-    const entries: Record<string, StoredEntry> = {};
-    if (stored.user === undefined) {
-      Object.assign(entries, stored.entries);
-    } else {
-      const now = Date.now();
-      for (const [facet, values] of this.#loadedUnscoped) {
-        entries[facet] = { values, checkedAt: now };
-      }
+    // Stored facets of anyone else, or of an unknown user, are discarded.
+    // Facets loaded during this page load were loaded for the current user
+    // and are kept.
+    const entries: Record<string, StoredEntry> =
+      stored.user === user ? { ...stored.entries } : {};
+    const now = Date.now();
+    for (const [facet, values] of this.#loadedUnscoped) {
+      entries[facet] = { values, checkedAt: now };
     }
     this.#writeStored({ user, entries });
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

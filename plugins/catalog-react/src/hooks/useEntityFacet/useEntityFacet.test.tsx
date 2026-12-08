@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { CatalogApi } from '@backstage/catalog-client';
+import { CatalogApi, GetEntityFacetsRequest } from '@backstage/catalog-client';
+import isEqual from 'lodash/isEqual';
 import { TestApiProvider } from '@backstage/test-utils';
 import { renderHook, waitFor } from '@testing-library/react';
 import { ReactNode } from 'react';
@@ -176,5 +177,44 @@ describe('useEntityFacet', () => {
       filter: { kind: 'b' },
       facets: ['kind'],
     });
+  });
+
+  it('does not show outdated results when switching back to a request', async () => {
+    let failA = false;
+    const error = new Error('boom');
+    const getEntityFacets = jest.fn(async (request: GetEntityFacetsRequest) => {
+      if (failA && isEqual(request.filter, { kind: 'a' })) {
+        throw error;
+      }
+      return facets({ kind: ['X'] });
+    });
+    const { result, rerender } = render(
+      catalogApiMock.mock({ getEntityFacets }),
+      { kind: 'a' },
+    );
+    await waitFor(() =>
+      expect(result.current).toEqual({
+        loading: false,
+        values: [{ value: 'X', count: 1 }],
+      }),
+    );
+
+    // Refreshing A fails, so it shows the remembered values and the error
+    failA = true;
+    rerender({ filter: { kind: 'b' } });
+    rerender({ filter: { kind: 'a' } });
+    await waitFor(() => expect(result.current.error).toBe(error));
+
+    // A later refresh of A succeeds with the remembered values, which must
+    // clear the error
+    failA = false;
+    rerender({ filter: { kind: 'b' } });
+    rerender({ filter: { kind: 'a' } });
+    await waitFor(() =>
+      expect(result.current).toEqual({
+        loading: false,
+        values: [{ value: 'X', count: 1 }],
+      }),
+    );
   });
 });
