@@ -49,8 +49,5 @@
     "@openapitools/openapi-generator-cli": "^2.41.0",
     "msw": "^3.0.4",
     "ts-morph": "^24.0.0"
-  },
-  "engines": {
-    "node": "^24.15.0 || >=26.13.0"
   }
 }

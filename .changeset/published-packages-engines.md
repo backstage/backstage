@@ -221,4 +221,4 @@
 '@backstage/plugin-user-settings': patch
 ---
 
-All published packages now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or reject them when engine checks are strict.
+Published packages now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.

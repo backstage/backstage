@@ -23,6 +23,7 @@ import type { ConfigSchemaError } from '@backstage/config-loader';
 import { readEntryPoints } from '../entryPoints';
 import { getEntryPointDefaultFeatureType } from '../typeDistProject';
 import { Project } from 'ts-morph';
+import { targetPaths } from '@backstage/cli-common';
 
 const PKG_PATH = 'package.json';
 const PKG_BACKUP_PATH = 'package.json-prepack';
@@ -108,6 +109,40 @@ export async function compilePackageConfigSchemas(
   return result;
 }
 
+/**
+ * Derives the engines field for a published package from the engines field of
+ * the workspace root. The last `^X.Y.Z` range of the `node` engine is widened
+ * to `>=X.Y.Z`, so that future Node.js releases are accepted while the minimum
+ * version of each supported release line is still enforced.
+ */
+export function derivePackageEngines(
+  rootEngines: Record<string, string>,
+): Record<string, string> {
+  const engines = { ...rootEngines };
+  if (typeof engines.node === 'string') {
+    const ranges = engines.node.split('||').map(r => r.trim());
+    const match = ranges[ranges.length - 1].match(/^\^(\d+\.\d+\.\d+)$/);
+    if (match) {
+      ranges[ranges.length - 1] = `>=${match[1]}`;
+    }
+    engines.node = ranges.join(' || ');
+  }
+  return engines;
+}
+
+async function readRootEngines(): Promise<Record<string, string> | undefined> {
+  const rootPkgPath = targetPaths.resolveRoot(PKG_PATH);
+  if (!(await fs.pathExists(rootPkgPath))) {
+    return undefined;
+  }
+  const rootPkg = await fs.readJson(rootPkgPath);
+  const engines = rootPkg.engines;
+  if (!engines || typeof engines !== 'object') {
+    return undefined;
+  }
+  return Object.keys(engines).length > 0 ? engines : undefined;
+}
+
 export async function productionPack(options: ProductionPackOptions) {
   const { packageDir, targetDir } = options;
   const pkgPath = resolvePath(packageDir, PKG_PATH);
@@ -127,6 +162,15 @@ export async function productionPack(options: ProductionPackOptions) {
   for (const key of Object.keys(publishConfig)) {
     if (!SKIPPED_KEYS.includes(key)) {
       (pkg as any)[key] = publishConfig[key as keyof typeof publishConfig];
+    }
+  }
+
+  // Packages that don't declare their own engines inherit them from the root
+  const pkgWithEngines = pkg as { engines?: Record<string, string> };
+  if (!pkgWithEngines.engines) {
+    const rootEngines = await readRootEngines();
+    if (rootEngines) {
+      pkgWithEngines.engines = derivePackageEngines(rootEngines);
     }
   }
 

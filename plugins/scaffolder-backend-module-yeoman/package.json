@@ -53,8 +53,5 @@
   "devDependencies": {
     "@backstage/cli": "workspace:^",
     "@backstage/plugin-scaffolder-node-test-utils": "workspace:^"
-  },
-  "engines": {
-    "node": "^24.15.0 || >=26.13.0"
   }
 }

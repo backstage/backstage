@@ -64,8 +64,5 @@
   },
   "optionalDependencies": {
     "@napi-rs/keyring": "^2.1.2"
-  },
-  "engines": {
-    "node": "^24.15.0 || >=26.13.0"
   }
 }

@@ -67,8 +67,5 @@
     "@backstage/plugin-events-backend-test-utils": "workspace:^",
     "msw": "^3.0.4"
   },
-  "engines": {
-    "node": "^24.15.0 || >=26.13.0"
-  },
   "configSchema": "config.d.ts"
 }

@@ -268,64 +268,6 @@ export function createRepositoryFieldFixer() {
   };
 }
 
-/**
- * Derives the engines field for published packages from the root engines
- * field. The last `^X.Y.Z` range of the `node` engine is opened up to
- * `>=X.Y.Z`, so that future Node.js releases are not rejected while still
- * enforcing the minimum versions of each supported release line.
- */
-export function derivePackageEngines(
-  rootEngines: Record<string, string>,
-): Record<string, string> {
-  const engines = { ...rootEngines };
-  if (typeof engines.node === 'string') {
-    const ranges = engines.node.split('||').map(r => r.trim());
-    const last = ranges[ranges.length - 1];
-    const match = last.match(/^\^(\d+\.\d+\.\d+)$/);
-    if (match) {
-      ranges[ranges.length - 1] = `>=${match[1]}`;
-    }
-    engines.node = ranges.join(' || ');
-  }
-  return engines;
-}
-
-export function createEnginesFixer(rootEngines?: Record<string, string>) {
-  if (!rootEngines || Object.keys(rootEngines).length === 0) {
-    return () => {};
-  }
-
-  const expected = derivePackageEngines(rootEngines);
-
-  return (pkg: FixablePackage) => {
-    if (pkg.packageJson.private) {
-      return;
-    }
-
-    const current = (pkg.packageJson as { engines?: unknown }).engines;
-    if (JSON.stringify(current) === JSON.stringify(expected)) {
-      return;
-    }
-
-    if (current) {
-      (pkg.packageJson as { engines?: unknown }).engines = { ...expected };
-    } else {
-      const pkgEntries = Object.entries(pkg.packageJson);
-      const backstageIndex = pkgEntries.findIndex(
-        ([name]) => name === 'backstage',
-      );
-      pkgEntries.splice(
-        // Place it just above the backstage field
-        backstageIndex === -1 ? pkgEntries.length : backstageIndex,
-        0,
-        ['engines', { ...expected }],
-      );
-      pkg.packageJson = Object.fromEntries(pkgEntries) as BackstagePackageJson;
-    }
-    pkg.changed = true;
-  };
-}
-
 function guessPluginId(role: PackageRole, pkgName: string): string | undefined {
   switch (role) {
     case 'frontend':
@@ -555,7 +497,7 @@ export default async ({
   info,
 }: import('@backstage/cli-node').CliCommandContext) => {
   const {
-    flags: { publish, engines, check },
+    flags: { publish, check },
   } = cli(
     {
       name: info.usage,
@@ -565,11 +507,6 @@ export default async ({
           type: Boolean,
           description:
             'Enable additional fixes that only apply when publishing packages',
-        },
-        engines: {
-          type: Boolean,
-          description:
-            'Sync the engines field of all non-private packages with the root package.json',
         },
         check: {
           type: Boolean,
@@ -594,11 +531,6 @@ export default async ({
       fixPluginPackages,
       fixPeerModules,
     );
-  }
-
-  if (engines) {
-    const rootPkg = require(targetPaths.resolveRoot('package.json'));
-    fixers.push(createEnginesFixer(rootPkg.engines));
   }
 
   for (const fixer of fixers) {

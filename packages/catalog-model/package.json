@@ -60,8 +60,5 @@
     "@types/json-schema": "^7.0.5",
     "@types/lodash": "^4.14.151",
     "yaml": "^2.0.0"
-  },
-  "engines": {
-    "node": "^24.15.0 || >=26.13.0"
   }
 }

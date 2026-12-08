@@ -16,8 +16,10 @@
 
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import npmPackList from 'npm-packlist';
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import {
   compilePackageConfigSchemas,
+  derivePackageEngines,
   productionPack,
   revertProductionPack,
 } from './productionPack';
@@ -27,6 +29,7 @@ jest.setTimeout(30_000);
 describe('productionPack', () => {
   const mockDir = createMockDirectory();
   const originalDir = process.cwd();
+  overrideTargetPaths(mockDir.path);
 
   afterEach(() => {
     process.chdir(originalDir);
@@ -107,6 +110,55 @@ describe('productionPack', () => {
     const packedPackage = JSON.parse(packedContent['package.json']);
     expect(packedPackage.files).toEqual(['README.md', 'config.schema.json']);
     expect(packedContent['config.schema.json']).toBeDefined();
+  });
+
+  it('should inherit engines from the root unless the package declares its own', async () => {
+    expect(
+      derivePackageEngines({ node: '^24.15.0 || ^26.13.0', npm: '>=10' }),
+    ).toEqual({ node: '^24.15.0 || >=26.13.0', npm: '>=10' });
+    expect(derivePackageEngines({ node: '>=22 <27' })).toEqual({
+      node: '>=22 <27',
+    });
+
+    mockDir.setContent({
+      'package.json': JSON.stringify({
+        name: 'root',
+        engines: { node: '^24.15.0 || ^26.13.0' },
+      }),
+      inherits: {
+        'package.json': JSON.stringify({ name: 'inherits', version: '1.0.0' }),
+      },
+      own: {
+        'package.json': JSON.stringify({
+          name: 'own',
+          version: '1.0.0',
+          engines: { node: '>=20' },
+        }),
+      },
+    });
+
+    await productionPack({
+      packageDir: mockDir.resolve('inherits'),
+      targetDir: mockDir.resolve('target-inherits'),
+    });
+    await productionPack({
+      packageDir: mockDir.resolve('own'),
+      targetDir: mockDir.resolve('target-own'),
+    });
+
+    const read = (dir: string) =>
+      JSON.parse(
+        (
+          mockDir.content({ path: dir, shouldReadAsText: true }) as Record<
+            string,
+            string
+          >
+        )['package.json'],
+      );
+    expect(read('target-inherits').engines).toEqual({
+      node: '^24.15.0 || >=26.13.0',
+    });
+    expect(read('target-own').engines).toEqual({ node: '>=20' });
   });
 
   it('should restore TypeScript schemas after packing for publishing', async () => {

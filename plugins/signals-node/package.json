@@ -44,8 +44,5 @@
   "devDependencies": {
     "@backstage/cli": "workspace:^",
     "@types/express": "^4.17.21"
-  },
-  "engines": {
-    "node": "^24.15.0 || >=26.13.0"
   }
 }

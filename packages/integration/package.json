@@ -69,8 +69,5 @@
     "@types/git-url-parse": "^9.0.0",
     "msw": "^3.0.4"
   },
-  "engines": {
-    "node": "^24.15.0 || >=26.13.0"
-  },
   "configSchema": "config.d.ts"
 }

@@ -48,8 +48,5 @@
     "@backstage/cli": "workspace:^",
     "@types/express": "^4.17.6",
     "@types/fs-extra": "^11.0.0"
-  },
-  "engines": {
-    "node": "^24.15.0 || >=26.13.0"
   }
 }

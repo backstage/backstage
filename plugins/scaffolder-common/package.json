@@ -76,8 +76,5 @@
     "@backstage/cli": "workspace:^",
     "@backstage/test-utils": "workspace:^",
     "msw": "^3.0.4"
-  },
-  "engines": {
-    "node": "^24.15.0 || >=26.13.0"
   }
 }

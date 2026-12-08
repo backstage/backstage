@@ -56,8 +56,5 @@
     "@backstage/test-utils": "workspace:^",
     "@faker-js/faker": "^10.5.0"
   },
-  "engines": {
-    "node": "^24.15.0 || >=26.13.0"
-  },
   "configSchema": "config.d.ts"
 }
