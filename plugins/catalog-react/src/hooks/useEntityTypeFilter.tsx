@@ -18,8 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import useAsync from 'react-use/esm/useAsync';
 import isEqual from 'lodash/isEqual';
 import sortBy from 'lodash/sortBy';
-import { useApi } from '@backstage/core-plugin-api';
-import { catalogApiRef } from '../api';
+import { useEntityFacetLoader } from './useEntityFacet/useEntityFacetLoader';
 import { useEntityList } from './useEntityListProvider';
 import { EntityTypeFilter } from '../filters';
 
@@ -35,7 +34,7 @@ export function useEntityTypeFilter(): {
   selectedTypes: string[];
   setSelectedTypes: (types: string[]) => void;
 } {
-  const catalogApi = useApi(catalogApiRef);
+  const facetLoader = useEntityFacetLoader();
   const {
     filters: { kind: kindFilter, type: typeFilter },
     queryParameters: { type: typeParameter },
@@ -72,16 +71,10 @@ export function useEntityTypeFilter(): {
     value: facets,
   } = useAsync(async () => {
     if (kind) {
-      const items = await catalogApi
-        .getEntityFacets({
-          filter: { kind },
-          facets: ['spec.type'],
-        })
-        .then(response => response.facets['spec.type'] || []);
-      return items;
+      return facetLoader.getFacet({ filter: { kind }, facet: 'spec.type' });
     }
     return undefined;
-  }, [kind, catalogApi]);
+  }, [kind, facetLoader]);
 
   const facetsRef = useRef(facets);
   useEffect(() => {

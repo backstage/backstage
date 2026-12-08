@@ -25,6 +25,11 @@ import { searchApiRef } from '@backstage/plugin-search-react';
 import { searchPage } from './alpha';
 
 describe('searchPage', () => {
+  beforeEach(() => {
+    // Facets are remembered in local storage between page loads.
+    localStorage.clear();
+  });
+
   it('includes custom catalog kinds in the kind filter', async () => {
     const catalogApi = catalogApiMock.mock({
       getEntityFacets: jest.fn().mockResolvedValue({
@@ -60,30 +65,23 @@ describe('searchPage', () => {
     expect(
       await screen.findByRole('option', { name: 'CustomKind' }),
     ).toBeInTheDocument();
+    // The Kind and Lifecycle filters share one catalog request.
+    expect(catalogApi.getEntityFacets).toHaveBeenCalledTimes(1);
     expect(catalogApi.getEntityFacets).toHaveBeenCalledWith({
-      facets: ['kind'],
+      facets: ['kind', 'spec.lifecycle'],
     });
   });
 
   it('loads lifecycle filter options from catalog facets', async () => {
     const catalogApi = catalogApiMock.mock({
-      getEntityFacets: jest.fn().mockImplementation(async ({ facets }) => {
-        if (facets.includes('spec.lifecycle')) {
-          return {
-            facets: {
-              'spec.lifecycle': [
-                { value: 'production', count: 3 },
-                { value: 'deprecated', count: 1 },
-              ],
-            },
-          };
-        }
-
-        return {
-          facets: {
-            kind: [{ value: 'Component', count: 2 }],
-          },
-        };
+      getEntityFacets: jest.fn().mockResolvedValue({
+        facets: {
+          kind: [{ value: 'Component', count: 2 }],
+          'spec.lifecycle': [
+            { value: 'production', count: 3 },
+            { value: 'deprecated', count: 1 },
+          ],
+        },
       }),
     });
     const searchApi = {
@@ -116,7 +114,7 @@ describe('searchPage', () => {
       }),
     ).not.toBeInTheDocument();
     expect(catalogApi.getEntityFacets).toHaveBeenCalledWith({
-      facets: ['spec.lifecycle'],
+      facets: ['kind', 'spec.lifecycle'],
     });
   });
 });

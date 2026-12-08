@@ -28,6 +28,8 @@ import {
   CATALOG_FILTER_EXISTS,
   catalogApiRef,
 } from '@backstage/plugin-catalog-react';
+import { useMemo } from 'react';
+import { useEntityFacet } from '@backstage/plugin-catalog-react/alpha';
 import { SearchType } from '@backstage/plugin-search';
 import {
   SearchBar,
@@ -55,11 +57,22 @@ const useStyles = makeStyles((theme: Theme) => ({
   },
 }));
 
+// The values of a catalog facet, sorted. Uses remembered values right away
+// when there are any, so the filter does not wait for the catalog.
+function useFacetValues(facet: string): string[] {
+  const { values } = useEntityFacet(facet);
+  return useMemo(
+    () => (values ?? []).map(v => v.value).sort((a, b) => a.localeCompare(b)),
+    [values],
+  );
+}
+
 const SearchPage = () => {
   const classes = useStyles();
   const { isMobile } = useSidebarPinState();
   const { types } = useSearch();
   const catalogApi = useApi(catalogApiRef);
+  const lifecycleValues = useFacetValues('spec.lifecycle');
   const configApi = useApi(configApiRef);
 
   return (
@@ -124,14 +137,7 @@ const SearchPage = () => {
                   className={classes.filter}
                   label="Lifecycle"
                   name="lifecycle"
-                  values={async () => {
-                    const { facets } = await catalogApi.getEntityFacets({
-                      facets: ['spec.lifecycle'],
-                    });
-                    return (facets['spec.lifecycle'] ?? [])
-                      .map(facet => facet.value)
-                      .sort((a, b) => a.localeCompare(b));
-                  }}
+                  values={lifecycleValues}
                 />
               </Paper>
             </Grid>

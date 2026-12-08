@@ -1,0 +1,111 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import isEqual from 'lodash/isEqual';
+import { useEffect, useMemo, useState } from 'react';
+import { GetEntityFacetsRequest } from '@backstage/catalog-client';
+import { EntityFacetRequest } from './EntityFacetLoader';
+import { requestKey } from './requestKey';
+import { useEntityFacetLoader } from './useEntityFacetLoader';
+
+/**
+ * The result of {@link useEntityFacet}.
+ *
+ * @alpha
+ */
+export type UseEntityFacetResult =
+  | { loading: true; values?: undefined; error?: undefined }
+  | {
+      loading: false;
+      /**
+       * The facet's values. While the current values load, these can be the
+       * remembered ones from an earlier load. If loading failed and nothing
+       * was remembered, this is empty.
+       */
+      values: Array<{ value: string; count: number }>;
+      error?: Error;
+    };
+
+type LiveState = {
+  key: string;
+  values?: Array<{ value: string; count: number }>;
+  error?: Error;
+};
+
+/**
+ * Loads the values of an entity facet.
+ *
+ * @remarks
+ *
+ * Facets that several components request around the same time are loaded in
+ * a single catalog call. Values remembered from an earlier load are returned
+ * right away, and are replaced by the current values once those have loaded.
+ * The component only renders again if the current values differ from the
+ * remembered ones, and the returned `values` array keeps its identity until
+ * then, so it can be used as a dependency of memoized computations.
+ *
+ * @alpha
+ */
+export function useEntityFacet(
+  facet: string,
+  options?: Omit<GetEntityFacetsRequest, 'facets'>,
+): UseEntityFacetResult {
+  const facetLoader = useEntityFacetLoader();
+  const request: EntityFacetRequest = { ...options, facet };
+  const key = requestKey(request);
+
+  // The request object is new on every render; key captures its content.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stableRequest = useMemo(() => request, [key]);
+  const remembered = useMemo(
+    () => facetLoader.getRememberedFacet(stableRequest),
+    [facetLoader, stableRequest],
+  );
+  const [live, setLive] = useState<LiveState>();
+
+  useEffect(() => {
+    let cancelled = false;
+    facetLoader.getFacet(stableRequest).then(
+      values => {
+        // Values equal to the remembered ones are not a change, and must not
+        // cause a repaint.
+        if (!cancelled && !isEqual(values, remembered)) {
+          setLive({ key, values });
+        }
+      },
+      error => {
+        if (!cancelled) {
+          setLive({ key, error });
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [facetLoader, stableRequest, key, remembered]);
+
+  const current = live?.key === key ? live : undefined;
+  if (current?.values) {
+    return { loading: false, values: current.values };
+  }
+  if (current?.error) {
+    return { loading: false, values: remembered ?? [], error: current.error };
+  }
+  if (remembered) {
+    return { loading: false, values: remembered };
+  }
+  return { loading: true };
+}
