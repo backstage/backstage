@@ -77,10 +77,82 @@ export const nodeLocalSkillProbe: LocalSkillProbe = {
   hasSkillMd: p => fs.existsSync(path.join(p, 'SKILL.md')),
 };
 
+/** Which kind of server a host is, as far as the tree URL form goes. */
+export type HostKind = 'github' | 'gitlab';
+
+/** Tells the kind of a host, or undefined when it is not known. */
+export type HostKindResolver = (hostname: string) => HostKind | undefined;
+
+/** The bare host name in `GH_HOST`, read the way `skills` reads it. */
+export function gitHubHostFromEnv(
+  value: string | undefined = process.env.GH_HOST,
+): string | undefined {
+  const host = value?.trim();
+  if (!host) return undefined;
+  try {
+    const url = new URL(`https://${host}`);
+    if (
+      url.username ||
+      url.password ||
+      url.port ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash
+    ) {
+      return undefined;
+    }
+    return url.hostname;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Creates a resolver from what is known about hosts. github.com and the host
+ * in `GH_HOST` are always GitHub, because `skills` reads tree URLs on those
+ * as GitHub URLs. gitlab.com is always GitLab. Other hosts are known from the
+ * given integration hosts, and a host that is listed as both is not known.
+ */
+export function createHostKindResolver(
+  options: {
+    gitHubHosts?: string[];
+    gitLabHosts?: string[];
+    ghHost?: string;
+  } = {},
+): HostKindResolver {
+  const lower = (hosts: (string | undefined)[] = []) =>
+    new Set(hosts.flatMap(host => (host ? [host.toLowerCase()] : [])));
+  const gitHub = lower(['github.com', options.ghHost]);
+  const configuredGitHub = lower(options.gitHubHosts);
+  const configuredGitLab = lower([
+    'gitlab.com',
+    ...(options.gitLabHosts ?? []),
+  ]);
+  return hostname => {
+    const host = hostname.toLowerCase();
+    if (gitHub.has(host)) return 'github';
+    const isGitHub = configuredGitHub.has(host);
+    const isGitLab = configuredGitLab.has(host);
+    if (isGitHub === isGitLab) return undefined;
+    return isGitHub ? 'github' : 'gitlab';
+  };
+}
+
 export interface ParseSkillSourceOptions {
   /** Whether `file:` locations may be used. They are off by default. */
   allowFileSources?: boolean;
   probe?: LocalSkillProbe;
+  /**
+   * Tells GitHub and GitLab hosts apart. Defaults to the hosts that are
+   * always known, see {@link createHostKindResolver}.
+   */
+  hostKind?: HostKindResolver;
+  /**
+   * Explains why the kind of hosts may be missing, such as a configuration
+   * file that could not be read. Added to the reason for a URL that cannot be
+   * read either way.
+   */
+  hostKindNote?: string;
 }
 
 export type SkillSourceResult =
@@ -89,33 +161,45 @@ export type SkillSourceResult =
 
 const fail = (reason: string): SkillSourceResult => ({ ok: false, reason });
 
+/** The parts of a tree URL path. */
+export interface TreeUrlPath {
+  repoSegments: string[];
+  /** Whether the URL has the GitLab `/-/tree/` form. */
+  dashed: boolean;
+  afterTree: string[];
+}
+
 /**
  * Splits the path segments of a tree URL into the repository path and the
  * segments after `tree`. GitLab URLs have a `/-/tree/` marker, and the
  * repository path of those can have any depth and contain a segment named
- * `tree`. Everywhere else the repository is the first two segments, which
- * can also be named `tree`. A `/-/tree/` further into the path of a GitHub
- * skill is not a marker, so github.com URLs never use the GitLab form.
+ * `tree`. GitHub repositories are the first two segments, which can also be
+ * named `tree`, and a `/-/tree/` further into the path of a GitHub skill is
+ * not a marker. When the kind of host is not known and the path can be read
+ * in both ways, `'ambiguous'` is returned.
  */
 export function splitTreeUrlPath(
-  hostname: string,
   segments: string[],
-):
-  | { repoSegments: string[]; dashed: boolean; afterTree: string[] }
-  | undefined {
-  if (hostname !== 'github.com') {
-    const marker = segments.findIndex(
-      (s, i) => i >= 3 && s === 'tree' && segments[i - 1] === '-',
-    );
-    if (marker >= 0) {
-      return {
-        repoSegments: segments.slice(0, marker - 1),
-        dashed: true,
-        afterTree: segments.slice(marker + 1),
-      };
-    }
+  kind: HostKind | undefined,
+): TreeUrlPath | 'ambiguous' | undefined {
+  const marker =
+    kind === 'github'
+      ? -1
+      : segments.findIndex(
+          (s, i) => i >= 3 && s === 'tree' && segments[i - 1] === '-',
+        );
+  const gitHubForm = kind !== 'gitlab' && segments[2] === 'tree';
+  if (marker >= 0 && gitHubForm) {
+    return 'ambiguous';
   }
-  if (segments[2] === 'tree') {
+  if (marker >= 0) {
+    return {
+      repoSegments: segments.slice(0, marker - 1),
+      dashed: true,
+      afterTree: segments.slice(marker + 1),
+    };
+  }
+  if (gitHubForm) {
     return {
       repoSegments: segments.slice(0, 2),
       dashed: false,
@@ -123,6 +207,28 @@ export function splitTreeUrlPath(
     };
   }
   return undefined;
+}
+
+/**
+ * Splits the path of a tree URL that was planned for `skills add`. Tree URLs
+ * of GitHub Enterprise hosts are planned with `GH_HOST` set to the host, so a
+ * URL on another host that can be read in both ways is a GitLab URL.
+ */
+export function splitPlannedTreeUrlPath(
+  hostname: string,
+  segments: string[],
+  ghHost: string | undefined,
+): TreeUrlPath | undefined {
+  const kind = createHostKindResolver({
+    ghHost: ghHost ?? gitHubHostFromEnv(),
+  })(hostname);
+  const split = splitTreeUrlPath(
+    segments,
+    kind === 'github' ? 'github' : undefined,
+  );
+  if (split !== 'ambiguous') return split;
+  const gitLab = splitTreeUrlPath(segments, 'gitlab');
+  return gitLab === 'ambiguous' ? undefined : gitLab;
 }
 
 function safeDecode(value: string): string {
@@ -212,8 +318,23 @@ export function parseSkillSource(
   }
 
   const segments = url.pathname.split('/').filter(Boolean);
-  const split = splitTreeUrlPath(url.hostname, segments);
+  const kind = (options.hostKind ?? createHostKindResolver())(url.hostname);
+  const split = splitTreeUrlPath(segments, kind);
+  if (split === 'ambiguous') {
+    return fail(
+      `the URL can be read as a GitHub Enterprise or a GitLab tree URL, and the kind of the host "${
+        url.hostname
+      }" is not known; add the host to the github or gitlab integrations in your app-config.yaml, or set GH_HOST for a GitHub Enterprise host${
+        options.hostKindNote ? ` (${options.hostKindNote})` : ''
+      }`,
+    );
+  }
   if (!split) {
+    if (kind === 'gitlab' && segments[2] === 'tree') {
+      return fail(
+        `"${url.hostname}" is a GitLab host, so the source location must use the "/-/tree/" form`,
+      );
+    }
     return fail(
       segments.some((s, i) => i >= 3 && s === 'tree')
         ? 'tree URLs without "/-/" must have exactly an owner/repo path before "/tree/"; skills would install a different repository'

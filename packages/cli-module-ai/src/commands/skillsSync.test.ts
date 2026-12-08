@@ -21,6 +21,7 @@ const mockRunner = jest.fn();
 const mockGetRepoRoot = jest.fn();
 const mockCreateRunner = jest.fn();
 const mockCompare = jest.fn();
+const mockWithSyncLock = jest.fn();
 
 jest.mock('cleye', () => ({
   cli: jest.fn().mockReturnValue({ flags: {} }),
@@ -34,6 +35,9 @@ jest.mock('../lib/gitRemote', () => ({
 }));
 jest.mock('../lib/skillContent', () => ({
   compareInstalledCopies: (...args: unknown[]) => mockCompare(...args),
+}));
+jest.mock('../lib/syncLock', () => ({
+  withSyncLock: (...args: unknown[]) => mockWithSyncLock(...args),
 }));
 jest.mock('../lib/runSkills', () => ({
   ...jest.requireActual('../lib/runSkills'),
@@ -96,9 +100,13 @@ describe('ai skills sync', () => {
     // By default no agent has a copy of any skill.
     mockCompare.mockImplementation(
       async (invocation: { ref: string; agents: string[] }) => ({
+        name: invocation.ref.split('/').pop(),
         folder: invocation.ref.split('/').pop(),
         states: Object.fromEntries(invocation.agents.map(a => [a, 'missing'])),
       }),
+    );
+    mockWithSyncLock.mockImplementation(
+      async (_dir: string, fn: () => Promise<unknown>) => fn(),
     );
     stdoutSpy = jest
       .spyOn(process.stdout, 'write')
@@ -142,6 +150,8 @@ describe('ai skills sync', () => {
           url('one', 'a'),
           '-a',
           'claude-code',
+          '--skill',
+          'a',
           '-y',
           '--copy',
           '--json',
@@ -156,6 +166,8 @@ describe('ai skills sync', () => {
           url('one', 'b'),
           '-a',
           'claude-code',
+          '--skill',
+          'b',
           '-y',
           '--copy',
           '--json',
@@ -168,8 +180,16 @@ describe('ai skills sync', () => {
     expect(out()).toContain('Syncing 2 skill(s)');
     expect(out()).toMatch(/✔ a\n\s+✔ b/);
     expect(out()).toContain('Installed 2 skill(s) into claude-code');
-    // Global installs do not depend on the project, so git is not consulted.
+    // Global installs do not depend on the project, so git is not consulted,
+    // but each skill is still fetched and checked, and no lock is taken.
     expect(mockGetRepoRoot).not.toHaveBeenCalled();
+    expect(
+      mockCompare.mock.calls.map(([inv, root]) => [inv.ref, root]),
+    ).toEqual([
+      ['airesource:default/a', undefined],
+      ['airesource:default/b', undefined],
+    ]);
+    expect(mockWithSyncLock).not.toHaveBeenCalled();
     expect(err()).toMatch(
       /Skipped airesource:default\/c.*outside the component scope/,
     );
@@ -251,8 +271,16 @@ describe('ai skills sync', () => {
     mockRunner.mockResolvedValue(0);
     mockCompare.mockImplementation(async (invocation: { source: string }) =>
       invocation.source === url('one', 'a')
-        ? { folder: 'a', states: { 'claude-code': 'ok', codex: 'differs' } }
-        : { folder: 'b', states: { 'claude-code': 'ok', codex: 'ok' } },
+        ? {
+            name: 'A',
+            folder: 'a',
+            states: { 'claude-code': 'ok', codex: 'differs' },
+          }
+        : {
+            name: 'b',
+            folder: 'b',
+            states: { 'claude-code': 'ok', codex: 'ok' },
+          },
     );
 
     await skillsSync(ctx([]));
@@ -267,11 +295,19 @@ describe('ai skills sync', () => {
       url('one', 'a'),
       '-a',
       'codex',
+      '--skill',
+      'A',
       '-y',
       '--copy',
       '--json',
     ]);
     expect(out()).toMatch(/b\s+up to date/);
+    // The comparison and the installation run while the project is locked.
+    expect(mockWithSyncLock).toHaveBeenCalledWith(
+      '/work/repo',
+      expect.any(Function),
+      expect.objectContaining({ waitMs: 600_000 }),
+    );
     expect(out()).toContain('Installed 1 skill(s)');
 
     mockRunner.mockClear();
@@ -305,6 +341,25 @@ describe('ai skills sync', () => {
     );
     await expect(skillsSync(ctx([]))).rejects.toThrow(
       /airesource:default\/a and airesource:default\/b both install into \.agents\/skills\/shared.*distinct name/,
+    );
+    expect(mockRunner).not.toHaveBeenCalled();
+
+    // Globally, each agent has its own skills directory.
+    (mockCli as jest.Mock).mockReturnValue({
+      flags: { agent: ['codex', 'cursor'], global: true },
+    });
+    mockRunner.mockResolvedValue(0);
+    await skillsSync(ctx([]));
+    expect(mockRunner).toHaveBeenCalledTimes(2);
+    mockRunner.mockClear();
+    mockResolveSelection.mockResolvedValue(
+      selection([
+        { ...decision('a', 'one', 'selected'), agents: ['codex'] },
+        { ...decision('b', 'two', 'selected'), agents: ['codex'] },
+      ]),
+    );
+    await expect(skillsSync(ctx([]))).rejects.toThrow(
+      /both install into shared in the global skills directory of codex/,
     );
     expect(mockRunner).not.toHaveBeenCalled();
 
@@ -436,6 +491,8 @@ describe('ai skills sync', () => {
             url('one', 'b'),
             '-a',
             'claude-code',
+            '--skill',
+            'b',
             '-y',
             '--copy',
             '--json',
@@ -448,6 +505,76 @@ describe('ai skills sync', () => {
         'Backstage: installed 1 skill(s) (b), 1 up to date.\n',
       );
       expect(err()).toBe('');
+      // Only the skill that is installed is fetched and checked, while the
+      // project is locked.
+      expect(
+        mockCompare.mock.calls.map(([inv, root]) => [inv.ref, root]),
+      ).toEqual([['airesource:default/b', undefined]]);
+      expect(mockWithSyncLock).toHaveBeenCalledWith(
+        repoRoot,
+        expect.any(Function),
+        { waitMs: 60_000 },
+      );
+    });
+
+    it('checks new skills before installing them, also against installed ones', async () => {
+      installDir('a');
+      fs.writeFileSync(
+        path.join(repoRoot, 'skills-lock.json'),
+        JSON.stringify({ version: 1, skills: { a: lockEntry('a', 'one') } }),
+      );
+      // b has the name "a" in its SKILL.md, so it would replace the installed a.
+      mockCompare.mockResolvedValue({ name: 'A', folder: 'a', states: {} });
+      mockResolveSelection.mockResolvedValue(
+        selection([
+          decision('a', 'one', 'selected'),
+          decision('b', 'one', 'selected'),
+        ]),
+      );
+      mockRunner.mockResolvedValue(0);
+
+      await expect(skillsSync(ctx([]))).resolves.toBeUndefined();
+      expect(mockRunner).not.toHaveBeenCalled();
+      expect(out()).toBe('');
+      expect(err()).toMatch(
+        /^Backstage: skills sync skipped: .*airesource:default\/a and airesource:default\/b both install into \.claude\/skills\/a/,
+      );
+
+      // A skill that is not a single skill is skipped, and the others are
+      // still installed.
+      stderrSpy.mockClear();
+      mockCompare.mockImplementation(async (invocation: { ref: string }) => {
+        if (invocation.ref.endsWith('/b')) {
+          throw new Error('SKILL.md has no description in its front matter');
+        }
+        return { name: 'c', folder: 'c', states: {} };
+      });
+      mockResolveSelection.mockResolvedValue(
+        selection([
+          decision('a', 'one', 'selected'),
+          decision('b', 'one', 'selected'),
+          decision('c', 'one', 'selected'),
+        ]),
+      );
+      await expect(skillsSync(ctx([]))).resolves.toBeUndefined();
+      expect(mockRunner).toHaveBeenCalledTimes(1);
+      expect(mockRunner.mock.calls[0][0]).toContain(url('one', 'c'));
+      expect(err()).toBe(
+        'Backstage: skipped airesource:default/b: SKILL.md has no description in its front matter\n',
+      );
+      expect(out()).toBe(
+        'Backstage: installed 1 skill(s) (c), 1 up to date.\n',
+      );
+
+      // Waiting too long for another sync skips the hook with a warning.
+      stderrSpy.mockClear();
+      mockRunner.mockClear();
+      mockWithSyncLock.mockRejectedValue(
+        new Error('Another skills sync is running'),
+      );
+      await expect(skillsSync(ctx([]))).resolves.toBeUndefined();
+      expect(mockRunner).not.toHaveBeenCalled();
+      expect(err()).toContain('Another skills sync is running');
     });
 
     it('only prints the pending commands with --dry-run', async () => {

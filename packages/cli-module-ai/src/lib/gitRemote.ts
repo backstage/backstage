@@ -348,3 +348,22 @@ export async function getMainCheckoutRoot(
     return undefined;
   }
 }
+
+/**
+ * Finds the absolute git directory of the checkout around a directory, which
+ * is a separate directory for each linked worktree, or undefined when not
+ * inside a repository.
+ */
+export async function getGitDir(
+  cwd = process.cwd(),
+  exec: ExecFn = defaultExec,
+): Promise<string | undefined> {
+  try {
+    const { stdout } = await exec('git', ['rev-parse', '--absolute-git-dir'], {
+      cwd,
+    });
+    return stdout.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}

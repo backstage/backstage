@@ -24,15 +24,17 @@ import { AGENT_SKILLS_DIRS } from './agentSkillsDirs';
 import { errorMessage } from './errorMessage';
 import { childEnv, type SkillsInvocation } from './runSkills';
 import { sanitizeSkillName } from './skillsLock';
-import { splitTreeUrlPath } from './skillSource';
+import { splitPlannedTreeUrlPath } from './skillSource';
 
 /** Whether an agent's installed copy of a skill matches its source. */
 export type CopyState = 'ok' | 'missing' | 'differs';
 
 export interface InstalledCopies {
+  /** The name in the SKILL.md of the skill, which `skills add` selects it by. */
+  name: string;
   /** The folder that the skill is installed into in each skills directory. */
   folder: string;
-  /** The state of the copy of each target agent. */
+  /** The state of the copy of each target agent, empty without a root. */
   states: Record<string, CopyState>;
 }
 
@@ -256,16 +258,24 @@ function sameSkillTree(
   );
 }
 
-/** The name from the front matter of a SKILL.md, which names the installed folder. */
+/**
+ * The name from the front matter of a SKILL.md, which names the installed
+ * folder. `skills add` installs the SKILL.md at the source only when its front
+ * matter has both a name and a description, and otherwise installs whatever
+ * skills it finds in the folders below, so both are required. The name is
+ * passed to `skills add --skill`, which cannot take a name that starts with
+ * `-` or that is `*`.
+ */
 function readSkillName(skillDir: string): string {
   const file = path.join(skillDir, 'SKILL.md');
   const frontMatter = fs
     .readFileSync(file, 'utf8')
     .match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1];
   let name: unknown;
+  let description: unknown;
   if (frontMatter) {
     try {
-      name = parseYaml(frontMatter)?.name;
+      ({ name, description } = parseYaml(frontMatter) ?? {});
     } catch (error) {
       throw new Error(
         `${file} has invalid YAML in its front matter: ${errorMessage(error)}`,
@@ -275,11 +285,21 @@ function readSkillName(skillDir: string): string {
   if (typeof name !== 'string' || !name.trim()) {
     throw new Error(`${file} has no name in its front matter`);
   }
-  return name.trim();
+  if (typeof description !== 'string' || !description.trim()) {
+    throw new Error(`${file} has no description in its front matter`);
+  }
+  const trimmed = name.trim();
+  if (trimmed.startsWith('-') || trimmed === '*') {
+    throw new Error(
+      `${file} has the name "${trimmed}", which skills cannot select; give the skill a name that does not start with "-"`,
+    );
+  }
+  return trimmed;
 }
 
 /** Splits the tree URL that is passed to `skills add` into what git needs. */
-function parseInstallUrl(installUrl: string) {
+function parseInstallUrl(invocation: SkillsInvocation) {
+  const installUrl = invocation.source;
   const url = new URL(installUrl);
   const prefix = installUrl.match(/^https?:\/\/[^/?#]+/)?.[0] ?? '';
   const segments = installUrl
@@ -287,7 +307,11 @@ function parseInstallUrl(installUrl: string) {
     .split(/[?#]/)[0]
     .split('/')
     .filter(Boolean);
-  const split = splitTreeUrlPath(url.hostname, segments);
+  const split = splitPlannedTreeUrlPath(
+    url.hostname,
+    segments,
+    invocation.env.GH_HOST,
+  );
   const [ref, ...skillSegments] = split?.afterTree ?? [];
   if (
     !split ||
@@ -368,9 +392,8 @@ async function fetchSkill(
   tmp: string,
   git: GitRunner,
 ): Promise<string> {
-  const { host, repoSegments, repoUrl, ref, skillDir } = parseInstallUrl(
-    invocation.source,
-  );
+  const { host, repoSegments, repoUrl, ref, skillDir } =
+    parseInstallUrl(invocation);
   if (ref.startsWith('-')) {
     throw new Error(`the ref "${ref}" is not valid`);
   }
@@ -425,11 +448,12 @@ async function fetchSkill(
  * agent with the skill at its source. A skill from a repository is fetched at
  * its ref, and a local skill is read from its directory. Throws when the
  * source cannot be fetched, so that an outdated copy is never reported as
- * current.
+ * current, and when the source is not a skill that `skills add` would install
+ * by itself. Without a root directory, only the source is checked.
  */
 export async function compareInstalledCopies(
   invocation: SkillsInvocation,
-  rootDir: string,
+  rootDir: string | undefined,
   git: GitRunner = runGit,
 ): Promise<InstalledCopies> {
   const tmp = path.isAbsolute(invocation.source)
@@ -456,9 +480,11 @@ export async function compareInstalledCopies(
     // Reading the tree first checks every file, SKILL.md too, before
     // anything is read.
     readSkillTree(expected, COPY_EXCLUSIONS);
-    const folder = sanitizeSkillName(readSkillName(expected));
+    const name = readSkillName(expected);
+    const folder = sanitizeSkillName(name);
     const states: Record<string, CopyState> = {};
     for (const agent of invocation.agents) {
+      if (rootDir === undefined) break;
       const dir = Object.hasOwn(AGENT_SKILLS_DIRS, agent)
         ? AGENT_SKILLS_DIRS[agent]
         : undefined;
@@ -474,7 +500,7 @@ export async function compareInstalledCopies(
           : 'differs';
       }
     }
-    return { folder, states };
+    return { name, folder, states };
   } finally {
     if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
   }

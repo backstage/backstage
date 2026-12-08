@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { AGENT_SKILLS_DIRS } from './agentSkillsDirs';
-import { splitTreeUrlPath } from './skillSource';
+import { splitPlannedTreeUrlPath } from './skillSource';
 
 /** The parts of an entry in `skills-lock.json` that we compare against. */
 interface SkillsLockEntry {
@@ -130,26 +130,29 @@ export function skillPresence(
 }
 
 /**
- * Checks whether the skill at a tree URL, as passed to `skills add`, is
- * recorded in the lock with the same repository, ref and directory, and is
- * present on disk according to `isPresent`.
+ * Finds the skill at a tree URL, as passed to `skills add`, in the lock: the
+ * entry with the same repository, ref and directory that is present on disk
+ * according to `isPresent`. Returns the name it is recorded under, which
+ * names its installed folder, or undefined when it is not installed.
+ * `ghHost` is the `GH_HOST` that the skill is installed with, if any.
  */
-export function isSkillInstalled(
+export function installedSkillName(
   lock: SkillsLock | undefined,
   installUrl: string,
   isPresent: (skillName: string) => boolean,
   lockDir: string,
-): boolean {
-  if (!lock) return false;
+  ghHost?: string,
+): string | undefined {
+  if (!lock) return undefined;
   if (path.isAbsolute(installUrl)) {
     // Local sources are recorded relative to the directory of the lock file.
-    return Object.entries(lock.skills).some(
+    return Object.entries(lock.skills).find(
       ([name, entry]) =>
         entry.sourceType === 'local' &&
         entry.source !== undefined &&
         realOrResolved(path.resolve(lockDir, entry.source)) === installUrl &&
         isPresent(sanitizeSkillName(name)),
-    );
+    )?.[0];
   }
   // The path is taken from the original string rather than from `URL`, which
   // would percent-encode it differently than `skills` records it in the lock.
@@ -167,16 +170,16 @@ export function isSkillInstalled(
       .split('/')
       .filter(Boolean);
   } catch {
-    return false;
+    return undefined;
   }
-  const split = splitTreeUrlPath(hostname, segments);
-  if (!split) return false;
+  const split = splitPlannedTreeUrlPath(hostname, segments, ghHost);
+  if (!split) return undefined;
   const [ref, ...skillSegments] = split.afterTree;
-  if (!ref || skillSegments.length === 0) return false;
+  if (!ref || skillSegments.length === 0) return undefined;
   const skillDir = skillSegments.join('/');
   const repo = normalizeRepo(`${origin}/${split.repoSegments.join('/')}`);
 
-  return Object.entries(lock.skills).some(([name, entry]) => {
+  return Object.entries(lock.skills).find(([name, entry]) => {
     if (entry.ref !== ref) return false;
     const entryDir = entry.skillPath?.replace(/\/?SKILL\.md$/i, '');
     if (entryDir !== skillDir) return false;
@@ -185,5 +188,19 @@ export function isSkillInstalled(
         candidate => candidate && normalizeRepo(candidate) === repo,
       ) && isPresent(sanitizeSkillName(name))
     );
-  });
+  })?.[0];
+}
+
+/** Whether the skill at a tree URL is installed, see {@link installedSkillName}. */
+export function isSkillInstalled(
+  lock: SkillsLock | undefined,
+  installUrl: string,
+  isPresent: (skillName: string) => boolean,
+  lockDir: string,
+  ghHost?: string,
+): boolean {
+  return (
+    installedSkillName(lock, installUrl, isPresent, lockDir, ghHost) !==
+    undefined
+  );
 }

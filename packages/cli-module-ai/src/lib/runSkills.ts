@@ -31,6 +31,12 @@ export interface SkillsInvocation {
   global: boolean;
   /** Extra environment variables, `GH_HOST` for GitHub Enterprise sources. */
   env: Record<string, string>;
+  /**
+   * The name in the SKILL.md at the source, once it has been checked. It is
+   * passed to `skills add --skill`, so that only that skill is installed and
+   * never other skills in folders below it.
+   */
+  skill?: string;
 }
 
 /** Runs `skills` with the given arguments and resolves with its exit code. */
@@ -76,8 +82,9 @@ export function planSkillsInvocations(
 /**
  * Throws when two skills would be installed into the same folder of a skills
  * directory, where the second one would replace the first. The folder of each
- * skill comes from the name in its SKILL.md. Agents that share a skills
- * directory, such as Codex and Cursor in `.agents/skills`, share its folders.
+ * skill comes from the name in its SKILL.md. Agents that share a project
+ * skills directory, such as Codex and Cursor in `.agents/skills`, share its
+ * folders. For global installs, each agent is checked by itself.
  */
 export function assertDistinctInstallFolders(
   resolved: { invocation: SkillsInvocation; folder: string }[],
@@ -85,13 +92,16 @@ export function assertDistinctInstallFolders(
   const owners = new Map<string, SkillsInvocation>();
   const conflicts: string[] = [];
   for (const { invocation, folder } of resolved) {
-    const dirs = new Set(
-      invocation.agents
-        .filter(agent => Object.hasOwn(AGENT_SKILLS_DIRS, agent))
-        .map(agent => AGENT_SKILLS_DIRS[agent]),
+    const targets = new Set(
+      invocation.global
+        ? invocation.agents.map(
+            agent => `${folder} in the global skills directory of ${agent}`,
+          )
+        : invocation.agents
+            .filter(agent => Object.hasOwn(AGENT_SKILLS_DIRS, agent))
+            .map(agent => `${AGENT_SKILLS_DIRS[agent]}/${folder}`),
     );
-    for (const dir of dirs) {
-      const target = `${dir}/${folder}`;
+    for (const target of targets) {
       const owner = owners.get(target);
       if (!owner) {
         owners.set(target, invocation);
@@ -116,6 +126,7 @@ export function buildSkillsArgs(invocation: SkillsInvocation): string[] {
     'add',
     invocation.source,
     ...invocation.agents.flatMap(agent => ['-a', agent]),
+    ...(invocation.skill ? ['--skill', invocation.skill] : []),
     '-y',
     // Copy into each agent's own skills directory. By default skills copies
     // into the shared .agents/skills and symlinks from there, which would

@@ -104,6 +104,7 @@ export default async ({ args, info }: CliCommandContext) => {
         invocation.source,
         skillPresence(cwd, invocation.agents),
         cwd,
+        invocation.env.GH_HOST,
       );
     }
     if (!installed) missing++;

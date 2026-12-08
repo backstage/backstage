@@ -31,7 +31,9 @@ import {
   defaultComponentResolvers,
   type ComponentResolver,
 } from './componentResolvers';
+import { getRepoRoot } from './gitRemote';
 import { fetchIdentity } from './identity';
+import { loadHostKindResolver } from './integrationHosts';
 import { resolveAuth } from './resolveAuth';
 import {
   relationTargets,
@@ -252,6 +254,9 @@ export async function resolveSelection(
   const query = buildSkillQuery(scope);
   const candidates = query ? await queryAllEntities(client, { query }) : [];
   const dependencies = await fetchDependencies(client, candidates);
+  const { hostKind, note: hostKindNote } = await loadHostKindResolver(
+    (await getRepoRoot()) ?? process.cwd(),
+  );
 
   const decisions = selectSkills({
     candidates,
@@ -259,6 +264,8 @@ export async function resolveSelection(
     scope,
     agents: options.agents,
     allowFileSources: options.allowFileSources,
+    hostKind,
+    hostKindNote,
   });
 
   return {

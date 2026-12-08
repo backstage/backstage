@@ -36,16 +36,20 @@
     "@backstage/catalog-client": "workspace:^",
     "@backstage/catalog-model": "workspace:^",
     "@backstage/cli-node": "workspace:^",
+    "@backstage/config": "workspace:^",
+    "@backstage/config-loader": "workspace:^",
     "@backstage/errors": "workspace:^",
     "@backstage/filter-predicates": "workspace:^",
     "chalk": "^4.0.0",
     "cleye": "^2.6.0",
     "git-url-parse": "^15.0.0",
+    "proper-lockfile": "^4.1.2",
     "skills": "1.7.0",
     "yaml": "^2.0.0"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
-    "@types/git-url-parse": "^9.0.0"
+    "@types/git-url-parse": "^9.0.0",
+    "@types/proper-lockfile": "^4"
   }
 }

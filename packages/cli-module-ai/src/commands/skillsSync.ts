@@ -26,15 +26,27 @@ import {
   formatSkillsCommand,
   planSkillsInvocations,
   runSkills,
+  type SkillsInvocation,
 } from '../lib/runSkills';
 import { shortName, style, symbols } from '../lib/format';
 import { errorMessage } from '../lib/errorMessage';
 import { compareInstalledCopies } from '../lib/skillContent';
 import {
-  isSkillInstalled,
+  installedSkillName,
   readSkillsLock,
+  sanitizeSkillName,
   skillPresence,
+  type SkillsLock,
 } from '../lib/skillsLock';
+import { withSyncLock } from '../lib/syncLock';
+
+/**
+ * How long a hook waits for another sync in the same project. Claude Code
+ * stops a hook after 120 seconds, and resolving the skills takes time too.
+ */
+const HOOK_LOCK_WAIT_MS = 60_000;
+/** How long `ai skills sync` waits for another sync in the same project. */
+const SYNC_LOCK_WAIT_MS = 600_000;
 
 interface SyncFlags {
   entity?: string;
@@ -75,40 +87,74 @@ async function syncInHook(flags: SyncFlags) {
     });
 
     const cwd = (await getRepoRoot()) ?? process.cwd();
-    const lock = readSkillsLock(cwd);
-    const pending = invocations.filter(
-      invocation =>
-        !isSkillInstalled(
-          lock,
-          invocation.source,
-          skillPresence(cwd, invocation.agents),
-          cwd,
-        ),
-    );
+    const findInstalled = (
+      lock: SkillsLock | undefined,
+      invocation: SkillsInvocation,
+    ) =>
+      installedSkillName(
+        lock,
+        invocation.source,
+        skillPresence(cwd, invocation.agents),
+        cwd,
+        invocation.env.GH_HOST,
+      );
     if (flags['dry-run']) {
-      for (const invocation of pending) {
-        process.stdout.write(`${formatSkillsCommand(invocation)}\n`);
+      const lock = readSkillsLock(cwd);
+      for (const invocation of invocations) {
+        if (findInstalled(lock, invocation) === undefined) {
+          process.stdout.write(`${formatSkillsCommand(invocation)}\n`);
+        }
       }
       return;
     }
-    const { failed } = await runSkills(
-      pending,
-      createSkillsRunner(undefined, { quiet: true }),
-      warn,
+    await withSyncLock(
       cwd,
-    );
+      async () => {
+        // Installed skills are not fetched, which keeps a hook with nothing
+        // to install fast. Their folders come from the lock file, so that a
+        // new skill can still be checked against them.
+        const resolved: { invocation: SkillsInvocation; folder: string }[] = [];
+        const pending: SkillsInvocation[] = [];
+        const lock = readSkillsLock(cwd);
+        for (const invocation of invocations) {
+          const installed = findInstalled(lock, invocation);
+          if (installed !== undefined) {
+            resolved.push({ invocation, folder: sanitizeSkillName(installed) });
+            continue;
+          }
+          try {
+            const { name, folder } = await compareInstalledCopies(
+              invocation,
+              undefined,
+            );
+            resolved.push({ invocation, folder });
+            pending.push({ ...invocation, skill: name });
+          } catch (error) {
+            warn(`skipped ${invocation.ref}: ${errorMessage(error)}`);
+          }
+        }
+        assertDistinctInstallFolders(resolved);
+        const { failed } = await runSkills(
+          pending,
+          createSkillsRunner(undefined, { quiet: true }),
+          warn,
+          cwd,
+        );
 
-    const installed = pending.length - failed.length;
-    if (installed > 0) {
-      const upToDate = invocations.length - pending.length;
-      const names = pending
-        .filter(invocation => !failed.includes(invocation.ref))
-        .map(invocation => shortName(invocation.ref))
-        .join(', ');
-      process.stdout.write(
-        `Backstage: installed ${installed} skill(s) (${names}), ${upToDate} up to date.\n`,
-      );
-    }
+        const installed = pending.length - failed.length;
+        if (installed > 0) {
+          const upToDate = resolved.length - pending.length;
+          const names = pending
+            .filter(invocation => !failed.includes(invocation.ref))
+            .map(invocation => shortName(invocation.ref))
+            .join(', ');
+          process.stdout.write(
+            `Backstage: installed ${installed} skill(s) (${names}), ${upToDate} up to date.\n`,
+          );
+        }
+      },
+      { waitMs: HOOK_LOCK_WAIT_MS },
+    );
   } catch (error) {
     warn(`skills sync skipped: ${errorMessage(error)}`);
   }
@@ -214,25 +260,32 @@ export default async ({ args, info }: CliCommandContext) => {
   // the repository root rather than wherever the command was started.
   const cwd = flags.global ? undefined : await getRepoRoot();
 
-  // Install only into the agents whose copy of a skill is missing or differs
-  // from its source. Global installs are always installed again, because the
-  // global skills directories are not compared.
-  let pending = invocations;
-  if (!flags.global) {
+  const install = async () => {
+    // Every skill is fetched to check that it is a single skill and to read
+    // the folder it is installed into. Project installs are also compared
+    // with the installed copies, and only the agents whose copy of a skill is
+    // missing or differs from its source are installed. Global installs are
+    // always installed again, because the global skills directories are not
+    // compared.
     const resolved = [];
     for (const invocation of invocations) {
       resolved.push({
         invocation,
-        ...(await compareInstalledCopies(invocation, cwd ?? process.cwd())),
+        ...(await compareInstalledCopies(
+          invocation,
+          flags.global ? undefined : cwd ?? process.cwd(),
+        )),
       });
     }
     // Two skills in the same folder would replace each other on every sync.
     assertDistinctInstallFolders(resolved);
-    pending = [];
-    for (const { invocation, states } of resolved) {
-      const stale = invocation.agents.filter(agent => states[agent] !== 'ok');
+    const pending: SkillsInvocation[] = [];
+    for (const { invocation, name, states } of resolved) {
+      const stale = flags.global
+        ? invocation.agents
+        : invocation.agents.filter(agent => states[agent] !== 'ok');
       if (stale.length > 0) {
-        pending.push({ ...invocation, agents: stale });
+        pending.push({ ...invocation, agents: stale, skill: name });
       } else {
         out(
           `  ${symbols.ok} ${style.ref(
@@ -241,34 +294,48 @@ export default async ({ args, info }: CliCommandContext) => {
         );
       }
     }
-  }
 
-  const { failed } = await runSkills(
-    pending,
-    createSkillsRunner(undefined, { quiet: !flags.verbose }),
-    undefined,
-    cwd,
-    (invocation, ok) =>
-      out(
-        `  ${ok ? symbols.ok : symbols.fail} ${style.ref(
-          shortName(invocation.ref),
-        )}`,
-      ),
-  );
-  if (failed.length > 0) {
-    throw new Error(
-      `skills add failed for: ${failed.join(
-        ', ',
-      )} (run again with --verbose for details)`,
+    const { failed } = await runSkills(
+      pending,
+      createSkillsRunner(undefined, { quiet: !flags.verbose }),
+      undefined,
+      cwd,
+      (invocation, ok) =>
+        out(
+          `  ${ok ? symbols.ok : symbols.fail} ${style.ref(
+            shortName(invocation.ref),
+          )}`,
+        ),
     );
+    if (failed.length > 0) {
+      throw new Error(
+        `skills add failed for: ${failed.join(
+          ', ',
+        )} (run again with --verbose for details)`,
+      );
+    }
+    out(
+      pending.length === 0
+        ? `\n${symbols.ok} All ${invocations.length} skill(s) are up to date.`
+        : `\n${symbols.ok} Installed ${
+            pending.length
+          } skill(s) into ${agents.join(', ')}, ${
+            invocations.length - pending.length
+          } up to date. Start a new agent session to use them.`,
+    );
+  };
+
+  if (flags.global) {
+    await install();
+  } else {
+    await withSyncLock(cwd ?? process.cwd(), install, {
+      waitMs: SYNC_LOCK_WAIT_MS,
+      onWait: () =>
+        out(
+          style.muted(
+            '  Waiting for another skills sync in this project to finish',
+          ),
+        ),
+    });
   }
-  out(
-    pending.length === 0
-      ? `\n${symbols.ok} All ${invocations.length} skill(s) are up to date.`
-      : `\n${symbols.ok} Installed ${
-          pending.length
-        } skill(s) into ${agents.join(', ')}, ${
-          invocations.length - pending.length
-        } up to date. Start a new agent session to use them.`,
-  );
 };

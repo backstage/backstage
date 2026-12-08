@@ -21,6 +21,7 @@ const mockGetRepoPrefix = jest.fn();
 const mockGetRepoRoot = jest.fn();
 const mockGetMainRoot = jest.fn();
 const mockGetKnownRefs = jest.fn();
+const mockLoadHostKind = jest.fn();
 const mockClient: jest.Mocked<CatalogReader> = {
   queryEntities: jest.fn(),
   getEntitiesByRefs: jest.fn(),
@@ -35,6 +36,9 @@ jest.mock('./identity', () => ({
 jest.mock('./catalogClient', () => ({
   ...jest.requireActual('./catalogClient'),
   createCatalogClient: () => mockClient,
+}));
+jest.mock('./integrationHosts', () => ({
+  loadHostKindResolver: (...args: unknown[]) => mockLoadHostKind(...args),
 }));
 jest.mock('./gitRemote', () => ({
   ...jest.requireActual('./gitRemote'),
@@ -555,6 +559,10 @@ describe('fetchDependencies', () => {
 });
 
 describe('resolveSelection', () => {
+  beforeEach(() => {
+    mockLoadHostKind.mockResolvedValue({ hostKind: () => undefined });
+  });
+
   it('resolves identity, component, ancestors, candidates and dependencies end to end', async () => {
     mockResolveAuth.mockResolvedValue({
       baseUrl: 'https://b.example.com',
@@ -621,6 +629,56 @@ describe('resolveSelection', () => {
     expect(JSON.stringify(skillQuery)).toContain('group:default/org-x');
     // Only skills are requested; selectSkills does not reject other AiResources.
     expect(JSON.stringify(skillQuery)).toContain('"spec.type":"skill"');
+    // Hosts are known from the config in the repository, or the current
+    // directory outside one.
+    expect(mockLoadHostKind).toHaveBeenCalledWith(process.cwd());
+  });
+
+  it('reads source locations with what is known about their hosts', async () => {
+    mockResolveAuth.mockResolvedValue({
+      baseUrl: 'https://b.example.com',
+      accessToken: 'tok',
+    });
+    mockFetchIdentity.mockResolvedValue({
+      sub: 'user:default/jane',
+      ent: ['group:default/team-a'],
+    });
+    mockGetRepoRoot.mockResolvedValue('/work/repo');
+    mockClient.getEntityByRef.mockResolvedValue(
+      component('svc', [rel('ownedBy', 'group:default/team-a')]),
+    );
+    mockClient.getEntitiesByRefs.mockImplementation(lookup({}));
+    const location = 'url:https://git.acme.com/o/r/tree/main/x/-/tree/y/z';
+    const ambiguous = {
+      ...skill('mine', 'group:default/team-a'),
+      metadata: {
+        name: 'mine',
+        namespace: 'default',
+        annotations: { 'backstage.io/source-location': location },
+      },
+    };
+    mockClient.queryEntities.mockResolvedValue(page([ambiguous]));
+
+    mockLoadHostKind.mockResolvedValue({
+      hostKind: () => undefined,
+      note: 'the config could not be read',
+    });
+    const unknown = await resolveSelection({
+      entity: 'svc',
+      agents: ['codex'],
+    });
+    expect(mockLoadHostKind).toHaveBeenLastCalledWith('/work/repo');
+    expect(unknown.decisions[0]).toMatchObject({
+      status: 'skipped',
+      reason: expect.stringMatching(/is not known.*config could not be read/),
+    });
+
+    mockLoadHostKind.mockResolvedValue({ hostKind: () => 'github' });
+    const known = await resolveSelection({ entity: 'svc', agents: ['codex'] });
+    expect(known.decisions[0]).toMatchObject({
+      status: 'selected',
+      source: { repoUrl: 'https://git.acme.com/o/r', ghHost: 'git.acme.com' },
+    });
   });
 
   it('skips the candidate query when there is no scope at all', async () => {

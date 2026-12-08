@@ -140,19 +140,31 @@ reported as up to date. It also fails for a file that is not a regular file,
 such as a device or a named pipe. For the `eve` agent, `skills` rewrites the
 front matter of `SKILL.md` when it installs it, so the comparison only looks at
 the front matter fields that `eve` keeps and at the text after the front
-matter. With `--global` and `--dry-run`, nothing is compared, and every
-applicable skill is installed.
+matter. With `--global`, nothing is compared, and every applicable skill is
+installed. With `--dry-run`, nothing is fetched.
+
+Before it installs a skill, the command checks that its source is a single
+skill: a directory with a `SKILL.md` directly in it, whose front matter has a
+`name` and a `description`. Without both, `skills` would install the skills it
+finds in the folders below instead, so the command fails. It then installs the
+skill by that name, so that nothing else from the source is installed. This
+check also runs with `--global` and `--hook`, for the skills that are about to
+be installed.
 
 A skill is installed into a folder named after the `name` in its `SKILL.md`.
 When two skills have the same name and would be installed into the same skills
 directory, the second would replace the first, so the command fails without
 installing anything. Agents that share a skills directory, such as Codex and
-Cursor in `.agents/skills`, count as the same directory. Give each skill a
-distinct name to fix this. `ai skills sync` and `ai skills status --check`
-check that each skill source is a directory with a `SKILL.md` directly in it,
-and the names. With `--global` and `--hook`, the skill sources are not fetched,
-so neither the `SKILL.md` check nor the check for skills that share a folder
-runs. Run `ai skills sync` without those options to check them.
+Cursor in `.agents/skills`, count as the same directory. With `--global`, each
+agent's own skills directory is checked by itself. Give each skill a distinct
+name to fix this.
+
+Only one sync runs at a time in a project. A sync that starts while another one
+is running in the same project waits for it to finish, for up to ten minutes,
+so that they do not install into the same folders or write `skills-lock.json`
+at the same time. The lock is kept in the `.git` directory, and a lock that a
+stopped process left behind is taken over after 30 seconds. Global syncs are
+not locked.
 
 The command prints one line per skill as it installs, and a closing summary.
 The output of `skills` is hidden unless you pass `--verbose`.
@@ -189,18 +201,14 @@ for you. In this mode the command:
 
 - Always exits successfully. Any error, such as a missing login or an unreachable backend, is reported as short messages on standard error.
 - Never starts a login. If you are not signed in, it asks you on standard error to run `backstage-cli auth login`.
-- Only installs skills that are not up to date. It installs a skill when `skills-lock.json` has no entry for it with the same repository, ref, and directory, or when its folder is missing from the skills directory of any target agent, for example `.claude/skills` for Claude Code. It does not fetch the skills, so it does not notice that a skill changed.
+- Only installs skills that are not up to date. It installs a skill when `skills-lock.json` has no entry for it with the same repository, ref, and directory, or when its folder is missing from the skills directory of any target agent, for example `.claude/skills` for Claude Code. It does not fetch the installed skills, so it does not notice that a skill changed. The skills that it installs are fetched and checked like in `ai skills sync`, also against the folders of the installed skills, and a skill that fails the check is skipped with a message on standard error.
+- Waits for up to 60 seconds for another sync in the same project to finish, and is skipped with a message on standard error when it does not.
 - Always installs into the project, and cannot be combined with `--global`.
 - Discards the output of `skills` and writes at most one line to standard output, such as `Backstage: installed 2 skill(s) (api-error-handling, payments-code-shape), 1 up to date.`, because agents add the output of session start hooks to the session context. It prints nothing when no skill was installed.
 
 Claude Code stops a hook after 120 seconds, which is the timeout that
 `ai hooks install` sets. A large first install can take longer, so run
 `ai skills sync` manually once before you rely on the hook.
-
-If two agent sessions start at the same time in the same project, their hooks
-can both update `skills-lock.json`, and one update can overwrite the other. A
-skill that is then missing from the lock file is installed again by the next
-hook run or `ai skills sync`.
 
 Because installed skills are skipped, a skill that changed in its repository is
 not updated by the hook. Run `ai skills sync` without `--hook` to update the
@@ -431,7 +439,7 @@ is detected, the command fails and asks you to pass `--agent`.
 This module pins `skills` to version 1.7.0 and runs it from its own
 dependencies, so the `skills` package itself is not downloaded when you run the
 command. The module depends on how the `skills add` command parses GitHub and
-GitLab tree URLs and on its `-a`, `-y`, and `-g` flags. Other versions are not
+GitLab tree URLs and on its `-a`, `--skill`, `-y`, and `-g` flags. Other versions are not
 supported.
 
 ### Telemetry
@@ -453,11 +461,28 @@ host, the invocation does not receive `GITHUB_TOKEN`, `GH_TOKEN`,
 in the catalog cannot send your tokens to another host. `skills` then uses your
 git credentials and `gh` login for that host.
 
+### GitHub Enterprise and GitLab hosts
+
+A source location on a host other than github.com is read as a GitLab URL when
+it has the `/-/tree/` form, and as a GitHub Enterprise URL otherwise. A URL
+can have both forms, for example a GitHub Enterprise skill in a folder named
+`-` with a subfolder named `tree`. To read such a URL, the module uses what it
+knows about the host:
+
+- github.com and the host in your `GH_HOST` environment variable are GitHub hosts, because `skills` reads tree URLs on those hosts as GitHub URLs.
+- gitlab.com is a GitLab host.
+- The hosts of the `integrations.github` and `integrations.gitlab` entries in the `app-config.yaml` and `app-config.local.yaml` files in the root of your repository are GitHub and GitLab hosts. A host that is listed under both is not known.
+
+A skill whose source location can be read in both forms on a host that is not
+known is skipped, with a reason that asks you to add the host to your
+integrations or to set `GH_HOST`. A source location on a known GitLab host must
+use the `/-/tree/` form.
+
 ## Limitations
 
 - Skills that were synced earlier are never removed, even if they no longer apply. Use `skills remove` to remove them.
 - Rules are not handled. Only skills are installed.
 - Source locations must use `https:`. Skills with a plain `http:` source location are skipped, so that they cannot be changed in transit.
 - Skills with a ref that contains `/`, GitHub Enterprise hosts with a port, and refs or paths that contain `#`, `?`, or `\` are skipped.
-- Source locations without the GitLab `/-/` form must have exactly an `owner/repo` path before `/tree/`. GitLab sources in nested groups need the `/-/tree/` form. A URL that contains `/-/tree/` on a host other than github.com is always read as a GitLab URL, so a GitHub Enterprise path that contains a folder named `-` followed by a folder named `tree` is not supported.
+- Source locations without the GitLab `/-/` form must have exactly an `owner/repo` path before `/tree/`. GitLab sources in nested groups need the `/-/tree/` form. See [GitHub Enterprise and GitLab hosts](#github-enterprise-and-gitlab-hosts) for URLs that could be read in both forms.
 - Components are matched through source locations in the GitHub `/tree/` or GitLab `/-/tree/` form. For other hosts, or when the source location is longer than 200 characters, pass `--entity`.

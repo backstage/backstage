@@ -17,7 +17,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseSkillSource, type ParseSkillSourceOptions } from './skillSource';
+import {
+  createHostKindResolver,
+  gitHubHostFromEnv,
+  parseSkillSource,
+  type ParseSkillSourceOptions,
+} from './skillSource';
 
 describe('parseSkillSource', () => {
   it('parses GitHub, Enterprise and GitLab tree URLs into the skill tree URL', () => {
@@ -63,9 +68,13 @@ describe('parseSkillSource', () => {
   });
 
   it('finds the GitLab marker when a repository path has a segment named tree', () => {
+    const hostKind = createHostKindResolver({
+      gitLabHosts: ['gitlab.acme.com'],
+    });
     expect(
       parseSkillSource(
         'url:https://gitlab.acme.com/group/sub/tree/repo/-/tree/main/skills/a',
+        { hostKind },
       ),
     ).toEqual({
       ok: true,
@@ -87,6 +96,86 @@ describe('parseSkillSource', () => {
         installUrl: 'https://github.com/acme/tree/tree/main/x/-/tree/y',
       },
     });
+  });
+
+  it('tells GitHub Enterprise and GitLab URLs apart by what is known about the host', () => {
+    const location = 'url:https://git.acme.com/o/r/tree/main/x/-/tree/y/z';
+    const gitHub = createHostKindResolver({ gitHubHosts: ['git.acme.com'] });
+    expect(parseSkillSource(location, { hostKind: gitHub })).toEqual({
+      ok: true,
+      source: {
+        repoUrl: 'https://git.acme.com/o/r',
+        ref: 'main',
+        installUrl: 'https://git.acme.com/o/r/tree/main/x/-/tree/y/z',
+        ghHost: 'git.acme.com',
+      },
+    });
+    // GH_HOST makes skills read the host as GitHub, whatever the config says.
+    expect(
+      parseSkillSource(location, {
+        hostKind: createHostKindResolver({
+          ghHost: 'git.acme.com',
+          gitLabHosts: ['git.acme.com'],
+        }),
+      }),
+    ).toMatchObject({ ok: true, source: { ghHost: 'git.acme.com' } });
+    const gitLab = createHostKindResolver({ gitLabHosts: ['git.acme.com'] });
+    expect(parseSkillSource(location, { hostKind: gitLab })).toEqual({
+      ok: true,
+      source: {
+        repoUrl: 'https://git.acme.com/o/r/tree/main/x',
+        ref: 'y',
+        installUrl: 'https://git.acme.com/o/r/tree/main/x/-/tree/y/z',
+      },
+    });
+
+    const reason = (value: string, options: ParseSkillSourceOptions = {}) => {
+      const result = parseSkillSource(value, options);
+      if (result.ok) throw new Error('expected failure');
+      return result.reason;
+    };
+    // An unknown host, or one that is listed as both, is not guessed.
+    expect(reason(location)).toMatch(
+      /GitHub Enterprise or a GitLab tree URL.*"git\.acme\.com".*integrations.*GH_HOST/,
+    );
+    expect(
+      reason(location, {
+        hostKind: createHostKindResolver({
+          gitHubHosts: ['git.acme.com'],
+          gitLabHosts: ['GIT.acme.com'],
+        }),
+        hostKindNote: 'the config could not be read',
+      }),
+    ).toMatch(/is not known.*\(the config could not be read\)$/);
+    // A GitLab host needs the "/-/tree/" form.
+    expect(
+      reason('url:https://gitlab.com/o/r/tree/main/skills/s', {
+        hostKind: gitLab,
+      }),
+    ).toMatch(/GitLab host.*"\/-\/tree\/"/);
+    expect(
+      reason('url:https://git.acme.com/o/r/tree/main/skills/s', {
+        hostKind: gitLab,
+      }),
+    ).toMatch(/GitLab host/);
+    // URLs that can only be read one way still work on unknown hosts.
+    expect(
+      parseSkillSource('url:https://git.acme.com/o/r/tree/main/skills/s'),
+    ).toMatchObject({ ok: true, source: { ghHost: 'git.acme.com' } });
+    expect(
+      parseSkillSource('url:https://git.acme.com/g/s/r/-/tree/main/skills/s'),
+    ).toMatchObject({
+      ok: true,
+      source: { repoUrl: 'https://git.acme.com/g/s/r' },
+    });
+  });
+
+  it('reads GH_HOST the way skills does', () => {
+    expect(gitHubHostFromEnv(' GHE.acme.com ')).toBe('ghe.acme.com');
+    expect(gitHubHostFromEnv('')).toBeUndefined();
+    expect(gitHubHostFromEnv('ghe.acme.com:8443')).toBeUndefined();
+    expect(gitHubHostFromEnv('ghe.acme.com/api')).toBeUndefined();
+    expect(gitHubHostFromEnv('user@ghe.acme.com')).toBeUndefined();
   });
 
   it('decodes an encoded path because skills does not decode it', () => {

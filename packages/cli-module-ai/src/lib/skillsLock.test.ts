@@ -17,7 +17,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isSkillInstalled, readSkillsLock, skillPresence } from './skillsLock';
+import {
+  installedSkillName,
+  isSkillInstalled,
+  readSkillsLock,
+  skillPresence,
+} from './skillsLock';
 
 const lock = {
   version: 1,
@@ -76,6 +81,43 @@ describe('skills lock', () => {
         '/',
       ),
     ).toBe(false);
+  });
+
+  it('reads a GitHub Enterprise URL with a "/-/tree/" path by its GH_HOST', () => {
+    const gheLock = {
+      version: 1,
+      skills: {
+        'Skill D': {
+          source: 'https://ghe.example.com/acme/skills',
+          ref: 'v1',
+          sourceType: 'git',
+          skillPath: 'x/-/tree/y/SKILL.md',
+        },
+      },
+    };
+    const installUrl = 'https://ghe.example.com/acme/skills/tree/v1/x/-/tree/y';
+    expect(
+      installedSkillName(
+        gheLock,
+        installUrl,
+        () => true,
+        '/',
+        'ghe.example.com',
+      ),
+    ).toBe('Skill D');
+    // Without GH_HOST, the URL is read as the GitLab URL it would be then.
+    expect(
+      installedSkillName(gheLock, installUrl, () => true, '/'),
+    ).toBeUndefined();
+    expect(
+      installedSkillName(
+        gheLock,
+        installUrl,
+        () => false,
+        '/',
+        'ghe.example.com',
+      ),
+    ).toBeUndefined();
   });
 
   it('tells the repository from a tree marker and tolerates repos named tree', () => {

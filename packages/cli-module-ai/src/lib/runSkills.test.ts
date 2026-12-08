@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { SkillDecision } from './selectSkills';
 import {
+  assertDistinctInstallFolders,
   assertSkillsNodeVersion,
   buildSkillsArgs,
   createSkillsRunner,
@@ -201,6 +202,60 @@ describe('planSkillsInvocations', () => {
     } finally {
       process.env = originalEnv;
     }
+  });
+});
+
+describe('checked skills', () => {
+  it('selects the checked skill by name, so that skills add installs nothing else', () => {
+    const [invocation] = planSkillsInvocations([selected('one', one)], {
+      agents: ['codex'],
+      global: false,
+    });
+    expect(buildSkillsArgs({ ...invocation, skill: 'My Skill' })).toEqual([
+      'add',
+      one,
+      '-a',
+      'codex',
+      '--skill',
+      'My Skill',
+      '-y',
+      '--copy',
+      '--json',
+    ]);
+  });
+
+  it('finds skills that share a folder, per directory in a project and per agent globally', () => {
+    const inv = (name: string, agents: string[], global = false) => ({
+      ref: `airesource:default/${name}`,
+      source: `https://github.com/acme/skills/tree/main/skills/${name}`,
+      agents,
+      global,
+      env: {},
+    });
+    // Codex and Cursor share .agents/skills in a project.
+    expect(() =>
+      assertDistinctInstallFolders([
+        { invocation: inv('a', ['codex']), folder: 'same' },
+        { invocation: inv('b', ['cursor']), folder: 'same' },
+      ]),
+    ).toThrow(
+      'airesource:default/a and airesource:default/b both install into .agents/skills/same',
+    );
+    // Their global skills directories are separate.
+    expect(() =>
+      assertDistinctInstallFolders([
+        { invocation: inv('a', ['codex'], true), folder: 'same' },
+        { invocation: inv('b', ['cursor'], true), folder: 'same' },
+      ]),
+    ).not.toThrow();
+    expect(() =>
+      assertDistinctInstallFolders([
+        { invocation: inv('a', ['codex', 'cursor'], true), folder: 'same' },
+        { invocation: inv('b', ['cursor'], true), folder: 'same' },
+      ]),
+    ).toThrow(
+      'both install into same in the global skills directory of cursor',
+    );
   });
 });
 

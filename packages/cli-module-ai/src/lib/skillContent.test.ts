@@ -70,7 +70,7 @@ describe('compareInstalledCopies', () => {
 
   it('fetches the skill at its ref and reports each agent as ok, differs or missing', async () => {
     const files = {
-      'SKILL.md': '---\nname: "My Skill"\n---\nBody\n',
+      'SKILL.md': '---\nname: "My Skill"\ndescription: d\n---\nBody\n',
       'refs/one.md': 'one',
       'metadata.json': 'ignored',
     };
@@ -91,6 +91,7 @@ describe('compareInstalledCopies', () => {
     await expect(
       compareInstalledCopies(invocation(), root, git),
     ).resolves.toEqual({
+      name: 'My Skill',
       folder: 'my-skill',
       states: {
         'claude-code': 'ok',
@@ -131,7 +132,7 @@ describe('compareInstalledCopies', () => {
   });
 
   it('detects extra and removed files', async () => {
-    const files = { 'SKILL.md': '---\nname: a\n---\n' };
+    const files = { 'SKILL.md': '---\nname: a\ndescription: d\n---\n' };
     const { git } = fakeGit(files);
     write(path.join(root, '.claude/skills/a/SKILL.md'), files['SKILL.md']);
     write(path.join(root, '.claude/skills/a/extra.md'), 'extra');
@@ -142,15 +143,22 @@ describe('compareInstalledCopies', () => {
         root,
         git,
       ),
-    ).resolves.toEqual({ folder: 'a', states: { 'claude-code': 'differs' } });
+    ).resolves.toEqual({
+      name: 'a',
+      folder: 'a',
+      states: { 'claude-code': 'differs' },
+    });
   });
 
   it('compares a local source in place without fetching', async () => {
     const local = path.join(root, 'local-skill');
-    write(path.join(local, 'SKILL.md'), '---\nname: local\n---\n');
+    write(
+      path.join(local, 'SKILL.md'),
+      '---\nname: local\ndescription: d\n---\n',
+    );
     write(
       path.join(root, '.claude/skills/local/SKILL.md'),
-      '---\nname: local\n---\n',
+      '---\nname: local\ndescription: d\n---\n',
     );
     const git = jest.fn();
 
@@ -161,6 +169,7 @@ describe('compareInstalledCopies', () => {
         git,
       ),
     ).resolves.toEqual({
+      name: 'local',
       folder: 'local',
       states: { 'claude-code': 'ok', codex: 'missing' },
     });
@@ -193,7 +202,7 @@ describe('compareInstalledCopies', () => {
 
   it('fetches a GitHub repository over SSH when HTTPS is refused, like skills', async () => {
     delete process.env.GIT_SSH_COMMAND;
-    const files = { 'SKILL.md': '---\nname: a\n---\n' };
+    const files = { 'SKILL.md': '---\nname: a\ndescription: d\n---\n' };
     write(path.join(root, '.claude/skills/a/SKILL.md'), files['SKILL.md']);
     const fetched = (source: string, sshFails = false) => {
       const { git, calls } = fakeGit(files);
@@ -219,6 +228,7 @@ describe('compareInstalledCopies', () => {
 
     const github = fetched('https://github.com/acme/one/tree/v1/skills/a');
     await expect(github.result).resolves.toEqual({
+      name: 'a',
       folder: 'a',
       states: { 'claude-code': 'ok' },
     });
@@ -238,7 +248,7 @@ describe('compareInstalledCopies', () => {
   });
 
   it('compares the content that symlinks point at, as the installer copies it', async () => {
-    const skillMd = '---\nname: a\n---\n';
+    const skillMd = '---\nname: a\ndescription: d\n---\n';
     const { git } = fakeGit({ 'SKILL.md': skillMd }, checkout => {
       const skill = path.join(checkout, 'skills/a');
       write(path.join(skill, 'docs/guide.md'), 'guide');
@@ -264,19 +274,21 @@ describe('compareInstalledCopies', () => {
       );
 
     await expect(compare()).resolves.toEqual({
+      name: 'a',
       folder: 'a',
       states: { 'claude-code': 'ok' },
     });
 
     write(path.join(installed, 'guide.md'), 'old guide');
     await expect(compare()).resolves.toEqual({
+      name: 'a',
       folder: 'a',
       states: { 'claude-code': 'differs' },
     });
   });
 
   it('rejects symlinks that lead outside the skill directory', async () => {
-    const skillMd = '---\nname: a\n---\n';
+    const skillMd = '---\nname: a\ndescription: d\n---\n';
     const fetched = (link: string) =>
       fakeGit({ 'SKILL.md': skillMd }, checkout => {
         write(path.join(checkout, 'skills/other.md'), 'other');
@@ -308,7 +320,10 @@ describe('compareInstalledCopies', () => {
 
   it('rejects a skill directory that links outside the fetched repository', async () => {
     const outside = path.join(root, 'outside');
-    write(path.join(outside, 'SKILL.md'), '---\nname: a\n---\n');
+    write(
+      path.join(outside, 'SKILL.md'),
+      '---\nname: a\ndescription: d\n---\n',
+    );
     const git: GitRunner = async (args, _env, cwd) => {
       if (args.includes('checkout')) {
         fs.mkdirSync(path.join(cwd, 'skills'), { recursive: true });
@@ -331,7 +346,7 @@ describe('compareInstalledCopies', () => {
       return;
     }
     const local = path.join(root, 'local');
-    write(path.join(local, 'SKILL.md'), '---\nname: a\n---\n');
+    write(path.join(local, 'SKILL.md'), '---\nname: a\ndescription: d\n---\n');
     execFileSync('mkfifo', [path.join(local, 'pipe')]);
 
     await expect(
@@ -373,16 +388,44 @@ describe('compareInstalledCopies', () => {
     await expect(compare('---\nname: [oops\n---\n')).rejects.toThrow(
       'has invalid YAML in its front matter',
     );
+    // Without a description, skills would install the skills that it finds
+    // in the folders below instead, so the skill is rejected.
+    await expect(compare('---\nname: a\n---\n')).rejects.toThrow(
+      'has no description in its front matter',
+    );
+    await expect(
+      compare('---\nname: a\ndescription: "  "\n---\n'),
+    ).rejects.toThrow('has no description in its front matter');
+    // skills add --skill cannot take these names.
+    await expect(
+      compare('---\nname: -a\ndescription: d\n---\n'),
+    ).rejects.toThrow('which skills cannot select');
+    await expect(
+      compare('---\nname: "*"\ndescription: d\n---\n'),
+    ).rejects.toThrow('which skills cannot select');
+  });
+
+  it('checks only the source without a root directory', async () => {
+    const { git } = fakeGit({
+      'SKILL.md': '---\nname: A\ndescription: d\n---\n',
+    });
+    await expect(
+      compareInstalledCopies(
+        invocation({ agents: ['claude-code', 'codex'] }),
+        undefined,
+        git,
+      ),
+    ).resolves.toEqual({ name: 'A', folder: 'a', states: {} });
   });
 
   it('compares the SKILL.md of eve by what follows the front matter', async () => {
     const files = {
-      'SKILL.md': '---\nname: a\nextra: x\n---\n\nBody\n',
+      'SKILL.md': '---\nname: a\ndescription: d\nextra: x\n---\n\nBody\n',
       'guide.md': 'one',
     };
     const { git } = fakeGit(files);
     // skills keeps the supported front matter fields for eve only.
-    const rewritten = '---\nname: a\n---\nBody\n';
+    const rewritten = '---\nname: a\ndescription: d\n---\nBody\n';
     for (const dir of ['agent/skills', '.claude/skills']) {
       write(path.join(root, dir, 'a/SKILL.md'), rewritten);
       write(path.join(root, dir, 'a/guide.md'), 'one');
@@ -395,6 +438,7 @@ describe('compareInstalledCopies', () => {
       );
 
     await expect(compare()).resolves.toEqual({
+      name: 'a',
       folder: 'a',
       states: { eve: 'ok', 'claude-code': 'differs' },
     });
@@ -411,7 +455,10 @@ describe('compareInstalledCopies', () => {
       states: { eve: 'differs' },
     });
     write(path.join(eveDir, 'SKILL.md'), rewritten);
-    write(path.join(eveDir, 'SKILL.md'), '---\nname: a\n---\nOther\n');
+    write(
+      path.join(eveDir, 'SKILL.md'),
+      '---\nname: a\ndescription: d\n---\nOther\n',
+    );
     await expect(compare()).resolves.toMatchObject({
       states: { eve: 'differs' },
     });
@@ -432,7 +479,10 @@ describe('compareInstalledCopies', () => {
     if (process.platform === 'win32') {
       return;
     }
-    const files = { 'SKILL.md': '---\nname: a\n---\n', 'run.sh': 'echo' };
+    const files = {
+      'SKILL.md': '---\nname: a\ndescription: d\n---\n',
+      'run.sh': 'echo',
+    };
     const { git } = fakeGit(files, checkout =>
       fs.chmodSync(path.join(checkout, 'skills/a/run.sh'), 0o755),
     );
@@ -448,12 +498,14 @@ describe('compareInstalledCopies', () => {
       );
 
     await expect(compare()).resolves.toEqual({
+      name: 'a',
       folder: 'a',
       states: { 'claude-code': 'differs' },
     });
 
     fs.chmodSync(path.join(installed, 'run.sh'), 0o755);
     await expect(compare()).resolves.toEqual({
+      name: 'a',
       folder: 'a',
       states: { 'claude-code': 'ok' },
     });
@@ -464,7 +516,7 @@ describe('compareInstalledCopies', () => {
     process.env.GITHUB_ENTERPRISE_TOKEN = 'other';
     delete process.env.GH_HOST;
     delete process.env.GIT_CONFIG_COUNT;
-    const files = { 'SKILL.md': '---\nname: a\n---\n' };
+    const files = { 'SKILL.md': '---\nname: a\ndescription: d\n---\n' };
     const gitEnv = async (inv: SkillsInvocation) => {
       const { git, calls } = fakeGit(files);
       await compareInstalledCopies(inv, root, git);

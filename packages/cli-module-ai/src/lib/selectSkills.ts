@@ -18,6 +18,7 @@ import { stringifyEntityRef, type Entity } from '@backstage/catalog-model';
 import { isSkillAiResourceEntity } from '@backstage/catalog-model/alpha';
 import {
   parseSkillSource,
+  type HostKindResolver,
   type LocalSkillProbe,
   type SkillSource,
 } from './skillSource';
@@ -60,6 +61,10 @@ export interface SelectSkillsInput {
   allowFileSources?: boolean;
   /** Reads the file system for `file:` sources, defaults to the real one. */
   probe?: LocalSkillProbe;
+  /** Tells GitHub and GitLab hosts apart in source locations. */
+  hostKind?: HostKindResolver;
+  /** Why the kind of hosts may be missing, see `parseSkillSource`. */
+  hostKindNote?: string;
 }
 
 export function relationTargets(entity: Entity, type: string): string[] {
@@ -134,7 +139,12 @@ export function selectSkills(input: SelectSkillsInput): SkillDecision[] {
 
     const parsed = parseSkillSource(
       entity.metadata.annotations?.[SOURCE_LOCATION_ANNOTATION],
-      { allowFileSources: input.allowFileSources, probe: input.probe },
+      {
+        allowFileSources: input.allowFileSources,
+        probe: input.probe,
+        hostKind: input.hostKind,
+        hostKindNote: input.hostKindNote,
+      },
     );
     if (!parsed.ok) {
       return skipped(`not installable: ${parsed.reason}`);
