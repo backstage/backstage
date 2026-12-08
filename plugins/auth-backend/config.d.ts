@@ -170,7 +170,8 @@ export interface Config {
      * Pre-registered OAuth clients that can act on behalf of signed-in users
      * through the auth backend's OIDC provider.
      *
-     * All clients must use PKCE, including clients with a `clientSecret`.
+     * All clients must use PKCE, unless a client with a `clientSecret` sets
+     * `requirePkce` to false.
      */
     staticClients?: Array<{
       /**
@@ -186,6 +187,13 @@ export interface Config {
        * @visibility secret
        */
       clientSecret?: string;
+      /**
+       * Whether the client must use PKCE. Defaults to true. Can only be set to
+       * false for clients with a `clientSecret`, for integrations that can't
+       * send a PKCE challenge. If the client sends a challenge it is still
+       * verified, and it must use the S256 method.
+       */
+      requirePkce?: boolean;
       /**
        * The allowed redirect URIs, which must match exactly.
        */

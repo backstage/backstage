@@ -1851,7 +1851,7 @@ describe('OidcService', () => {
               redirectUri: 'http://localhost:8080/callback',
               responseType: 'code',
             }),
-          ).rejects.toThrow('PKCE is required for all clients');
+          ).rejects.toThrow('PKCE is required for this client');
         });
       });
 
@@ -2126,7 +2126,7 @@ describe('OidcService', () => {
               redirectUri,
               responseType: 'code',
             }),
-          ).rejects.toThrow('PKCE is required for all clients');
+          ).rejects.toThrow('PKCE is required for this client');
 
           const authSession = await service.createAuthorizationSession({
             clientId,
@@ -2144,6 +2144,120 @@ describe('OidcService', () => {
           ).resolves.toBe(true);
         },
       );
+
+      describe('with requirePkce disabled', () => {
+        const noPkceConfig = {
+          auth: {
+            staticClients: [
+              {
+                clientId: 'no-pkce-client',
+                clientSecret: 'super-secret',
+                requirePkce: false,
+                redirectUris: [redirectUri],
+              },
+            ],
+          },
+        };
+
+        it('should exchange a code created without a challenge for an authenticated client', async () => {
+          const { service, mocks } = await createOidcService({
+            databaseId,
+            config: noPkceConfig,
+          });
+          mocks.tokenIssuer.issueToken.mockResolvedValue({ token: 'token' });
+
+          const code = await createCode(service, 'no-pkce-client', {
+            codeChallenge: undefined,
+            codeChallengeMethod: undefined,
+          });
+
+          await expect(
+            service.exchangeCodeForToken({
+              code,
+              redirectUri,
+              grantType: 'authorization_code',
+            }),
+          ).rejects.toThrow('Client authentication required');
+
+          const secondCode = await createCode(service, 'no-pkce-client', {
+            codeChallenge: undefined,
+            codeChallengeMethod: undefined,
+          });
+          await expect(
+            service.exchangeCodeForToken({
+              code: secondCode,
+              redirectUri,
+              grantType: 'authorization_code',
+              authenticatedClientId: 'no-pkce-client',
+            }),
+          ).resolves.toEqual(expect.objectContaining({ accessToken: 'token' }));
+        });
+
+        it('should still verify a challenge that is sent', async () => {
+          const { service, mocks } = await createOidcService({
+            databaseId,
+            config: noPkceConfig,
+          });
+          mocks.tokenIssuer.issueToken.mockResolvedValue({ token: 'token' });
+
+          await expect(
+            service.createAuthorizationSession({
+              clientId: 'no-pkce-client',
+              redirectUri,
+              responseType: 'code',
+              codeChallenge,
+              codeChallengeMethod: 'plain',
+            }),
+          ).rejects.toThrow('Invalid code_challenge_method');
+
+          const code = await createCode(service, 'no-pkce-client');
+          await expect(
+            service.exchangeCodeForToken({
+              code,
+              redirectUri,
+              grantType: 'authorization_code',
+              authenticatedClientId: 'no-pkce-client',
+            }),
+          ).rejects.toThrow('Code verifier required for PKCE');
+
+          const secondCode = await createCode(service, 'no-pkce-client');
+          await expect(
+            service.exchangeCodeForToken({
+              code: secondCode,
+              redirectUri,
+              grantType: 'authorization_code',
+              authenticatedClientId: 'no-pkce-client',
+              codeVerifier: 'wrong',
+            }),
+          ).rejects.toThrow('Invalid code verifier');
+        });
+
+        it('should not let other clients skip PKCE', async () => {
+          const { service } = await createOidcService({
+            databaseId,
+            config: {
+              auth: {
+                staticClients: [
+                  ...noPkceConfig.auth.staticClients,
+                  {
+                    clientId: 'default-client',
+                    clientSecret: 'other-secret',
+                    redirectUris: [redirectUri],
+                  },
+                ],
+              },
+            },
+          });
+
+          await expect(
+            service.createAuthorizationSession({
+              clientId: 'default-client',
+              redirectUri,
+              responseType: 'code',
+            }),
+          ).rejects.toThrow('PKCE is required for this client');
+        });
+      });
     });
   });
 
@@ -2176,6 +2290,16 @@ describe('OidcService', () => {
       [
         [{ clientId: 'invalid', redirectUris: ['/relative'] }],
         "Invalid redirect URI '/relative'",
+      ],
+      [
+        [
+          {
+            clientId: 'public',
+            requirePkce: false,
+            redirectUris: ['https://example.com/cb'],
+          },
+        ],
+        'can only set requirePkce to false when it has a clientSecret',
       ],
     ])('should reject invalid config %#', async (clients, message) => {
       await expect(
