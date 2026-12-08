@@ -143,6 +143,7 @@ describe('embedded Postgres process lifecycle', () => {
     const readEvents = () => fs.readFile(eventsPath, 'utf8').catch(() => '');
     await waitFor(async () => (await readEvents()).includes('ready:'));
     const databaseDir = (await readEvents()).match(/database:(.+)/)![1];
+    await delay(2_100);
     parent.stdin!.write('\n');
     await waitFor(
       async () => (await readEvents()).split('ready:').length === 3,
@@ -182,6 +183,7 @@ describe('embedded Postgres process lifecycle', () => {
           await fs.readFile(resolvePath(databaseDir, 'postmaster.pid'), 'utf8')
         ).split('\n')[0],
       );
+      await delay(2_100);
       parent.stdin!.write('\n');
       await waitFor(
         async () => (await readEvents()).split('ready:').length === 3,
@@ -209,6 +211,7 @@ describe('embedded Postgres process lifecycle', () => {
         await waitFor(async () => (await readEvents()).includes('ready:'));
         const databaseDir = (await readEvents()).match(/database:(.+)/)![1];
         if (draining) {
+          await delay(2_100);
           parent.stdin!.write('\n');
           await waitFor(async () => (await readEvents()).includes('draining'));
         }
@@ -414,6 +417,7 @@ describe('embedded Postgres process lifecycle', () => {
     await waitFor(
       async () => (output.match(/Debugger listening/g) ?? []).length === 2,
     );
+    await delay(2_100);
     parent.stdin!.write('\n');
     await waitFor(
       async () => (output.match(/Debugger listening/g) ?? []).length === 3,
@@ -428,51 +432,6 @@ describe('embedded Postgres process lifecycle', () => {
         name.startsWith('backstage-embedded-db-'),
       ),
     ).toEqual([]);
-  }, 30_000);
-
-  it('force restarts a debugger-paused backend without truncating normal reload drains', async () => {
-    const { exit } = await start(true, '', { TEST_INSPECT: '1' });
-    const eventsPath = resolvePath(dir, 'events');
-    const readEvents = () => fs.readFile(eventsPath, 'utf8').catch(() => '');
-    await waitFor(async () => (await readEvents()).includes('ready:'));
-    const inspectorUrl = output.match(
-      /Debugger listening on (ws:\/\/[^\s]+)/,
-    )![1];
-    const socket = new WebSocket(inspectorUrl);
-    try {
-      await new Promise<void>((resolve, reject) => {
-        socket.addEventListener('open', () => resolve(), { once: true });
-        socket.addEventListener(
-          'error',
-          () => reject(new Error('Inspector connection failed')),
-          { once: true },
-        );
-      });
-      const paused = new Promise<void>(resolve => {
-        socket.addEventListener('message', event => {
-          if (JSON.parse(String(event.data)).method === 'Debugger.paused') {
-            resolve();
-          }
-        });
-      });
-      socket.send(JSON.stringify({ id: 1, method: 'Debugger.enable' }));
-      socket.send(JSON.stringify({ id: 2, method: 'Debugger.pause' }));
-      await paused;
-      parent.stdin!.write('\n');
-      await waitFor(async () => output.includes('Change detected'));
-      expect((await readEvents()).match(/ready:/g)).toHaveLength(1);
-      expect(await readEvents()).not.toContain('draining');
-      parent.stdin!.write('rs\n');
-      await waitFor(
-        async () => (await readEvents()).split('ready:').length === 3,
-      );
-      expect(await readEvents()).not.toContain('drained');
-    } finally {
-      socket.close();
-    }
-    parent.send('terminate');
-    expect(await exit).toEqual([0, null]);
-    expect((await readEvents()).match(/drained/g)).toHaveLength(1);
   }, 30_000);
 
   describeUnix('backend exit', () => {
@@ -499,6 +458,7 @@ describe('embedded Postgres process lifecycle', () => {
           if (crash) {
             process.kill(backendPid, 'SIGKILL');
           } else {
+            await delay(2_100);
             parent.stdin!.write('\n');
           }
           await waitFor(async () => {
@@ -513,6 +473,7 @@ describe('embedded Postgres process lifecycle', () => {
           expect(await isAvailable()).toBe(true);
           expect((await readEvents()).match(/drained/g)).toHaveLength(1);
           if (crash) {
+            await delay(2_100);
             parent.stdin!.write('\n');
           }
           await waitFor(

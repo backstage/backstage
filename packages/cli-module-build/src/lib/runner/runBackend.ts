@@ -21,6 +21,7 @@ import debounce from 'lodash/debounce';
 import set from 'lodash/set';
 import { fileURLToPath } from 'node:url';
 import { isAbsolute as isAbsolutePath } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { targetPaths } from '@backstage/cli-common';
 
 import spawn from 'cross-spawn';
@@ -108,8 +109,29 @@ export async function runBackend(options: RunBackendOptions) {
   let shutdownPromise: Promise<void> | undefined;
   let embeddedDb: Awaited<ReturnType<typeof startEmbeddedDb>>;
   let restart: ReturnType<typeof debounce> | undefined = undefined;
-  const stdinListener = (data: Buffer) =>
-    restart?.(data.toString().trim() === 'rs');
+  let ignoreEnterUntil = Infinity;
+  let previousInputEndedWithCR = false;
+  const stdinListener = (data: Buffer) => {
+    // Handle each Enter immediately, independently of the file-watcher debounce.
+    const input = data.toString();
+    if (!input) {
+      return;
+    }
+    let presses = input.split(/\r\n|[\r\n]/).length - 1;
+    if (previousInputEndedWithCR && input.startsWith('\n')) {
+      presses -= 1;
+    }
+    previousInputEndedWithCR = input.endsWith('\r');
+    for (let i = 0; i < presses && !exiting; i++) {
+      if (shutdownPromise) {
+        if (child) {
+          terminateBackend(child);
+        }
+      } else if (performance.now() >= ignoreEnterUntil) {
+        void restartBackend();
+      }
+    }
+  };
   const startup = new AbortController();
   let resolveExitPromise: () => void;
   let rejectExitPromise: (error: unknown) => void;
@@ -226,7 +248,7 @@ export async function runBackend(options: RunBackendOptions) {
 
   const watchedPaths = new Set<string>();
 
-  restart = debounce(async (force = false) => {
+  async function restartBackend() {
     if (exiting) {
       return;
     }
@@ -239,20 +261,13 @@ export async function runBackend(options: RunBackendOptions) {
     }
     // If a re-trigger happens during an existing shutdown, we just ignore it
     if (shutdownPromise) {
-      if (force && child) {
-        terminateBackend(child);
-      }
       return;
     }
 
     if (child && child.exitCode === null && child.signalCode === null) {
       // We always wait for the existing process to exit, to make sure we don't get IPC conflicts
       shutdownPromise = new Promise(resolve => child!.once('exit', resolve));
-      if (force) {
-        terminateBackend(child);
-      } else {
-        requestShutdown(child, childReady);
-      }
+      requestShutdown(child, childReady);
       await shutdownPromise;
       shutdownPromise = undefined;
     }
@@ -304,6 +319,8 @@ export async function runBackend(options: RunBackendOptions) {
           BACKSTAGE_CLI_CHANNEL: '1',
           BACKSTAGE_CLI_BACKEND_LIFECYCLE: '1',
           BACKSTAGE_CLI_BACKEND_PROCESS_GROUP: '1',
+          BACKSTAGE_CLI_BACKEND_JOB_MODULE_PATH:
+            require.resolve('@seydx/win-job'),
           ESBK_TSCONFIG_PATH: targetPaths.resolveRoot('tsconfig.json'),
         },
         serialization: 'advanced',
@@ -311,6 +328,7 @@ export async function runBackend(options: RunBackendOptions) {
       },
     );
 
+    ignoreEnterUntil = performance.now() + 2_000;
     server.addChild(child);
 
     const startedChild = child;
@@ -342,8 +360,9 @@ export async function runBackend(options: RunBackendOptions) {
         }
       }
     });
-  }, 100);
+  }
 
+  restart = debounce(restartBackend, 100);
   restart();
 
   watcher = watch(['./package.json'], {
@@ -352,8 +371,7 @@ export async function runBackend(options: RunBackendOptions) {
     ignorePermissionErrors: true,
   }).on('all', () => restart!());
 
-  // Trigger restart on hitting enter in the terminal
-  // An explicit force restart also works while a debugger or shutdown hook is paused.
+  // Trigger a restart or escalate an ongoing shutdown on Enter.
   process.stdin.on('data', stdinListener);
 
   return () => exitPromise;

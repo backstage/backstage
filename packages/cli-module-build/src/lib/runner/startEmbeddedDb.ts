@@ -25,7 +25,7 @@ import { ConfigSources } from '@backstage/config-loader';
 import { targetPaths } from '@backstage/cli-common';
 import { randomUUID } from 'node:crypto';
 import { ForwardedError } from '@backstage/errors';
-import { embeddedPostgresProcess } from './embeddedPostgresProcess';
+import { embeddedPostgresProcess } from '@internal/embedded-postgres';
 
 export interface EmbeddedDbConnectionConfig {
   host?: string;
@@ -178,7 +178,15 @@ async function startEmbeddedDbInternal(
         reject(new Error('Embedded Postgres helper exited before starting')),
       reject,
     );
-    child.send({ host, user, password, port, flags: userConfig?.flags });
+    child.send({
+      user,
+      password,
+      port,
+      flags: {
+        ...userConfig?.flags,
+        postgres: ['-h', host, ...(userConfig?.flags?.postgres ?? [])],
+      },
+    });
   })
     .catch(async error => {
       if (child.connected) {

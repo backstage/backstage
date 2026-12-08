@@ -17,6 +17,8 @@
 import { runBackend } from './runBackend';
 import spawn from 'cross-spawn';
 import { EventEmitter } from 'node:events';
+import { performance } from 'node:perf_hooks';
+import { watch } from 'chokidar';
 
 // Mock external dependencies
 jest.mock('chokidar', () => ({
@@ -27,17 +29,7 @@ jest.mock('chokidar', () => ({
   })),
 }));
 
-jest.mock('cross-spawn', () =>
-  jest.fn(() => ({
-    on: jest.fn().mockReturnThis(),
-    once: jest.fn().mockReturnThis(),
-    kill: jest.fn(),
-    killed: false,
-    exitCode: null,
-    signalCode: null,
-    pid: 54321,
-  })),
-);
+jest.mock('cross-spawn', () => jest.fn());
 
 jest.mock('../ipc', () => ({
   IpcServer: jest.fn().mockImplementation(() => ({
@@ -62,6 +54,21 @@ describe('runBackend', () => {
   beforeEach(() => {
     // Use fake timers to control debounce
     jest.useFakeTimers();
+    jest.spyOn(performance, 'now').mockImplementation(() => Date.now());
+
+    mockSpawn.mockReset();
+    mockSpawn.mockImplementation(
+      () =>
+        ({
+          on: jest.fn().mockReturnThis(),
+          once: jest.fn().mockReturnThis(),
+          kill: jest.fn(),
+          killed: false,
+          exitCode: null,
+          signalCode: null,
+          pid: 54321,
+        } as unknown as ReturnType<typeof spawn>),
+    );
 
     // Save original environment
     originalEnv = { ...process.env };
@@ -114,6 +121,89 @@ describe('runBackend', () => {
     expect(mockSpawn).not.toHaveBeenCalled();
   });
 
+  it('ignores Enter after each spawn and escalates shutdown immediately without delaying file changes', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    const kill = jest.spyOn(process, 'kill').mockReturnValue(true);
+    const children: Array<
+      EventEmitter & {
+        pid: number;
+        exitCode: number | null;
+        signalCode: NodeJS.Signals | null;
+        connected: boolean;
+        send: jest.Mock;
+      }
+    > = [];
+    mockSpawn.mockImplementation(() => {
+      const backend = Object.assign(new EventEmitter(), {
+        pid: 12345 + children.length,
+        exitCode: null,
+        signalCode: null,
+        connected: true,
+        send: jest.fn(),
+      });
+      children.push(backend);
+      return backend as unknown as ReturnType<typeof spawn>;
+    });
+    const waitForExit = await runBackend({ entry: 'src/index' });
+    const input = (process.stdin.on as jest.Mock).mock.calls.find(
+      ([event]) => event === 'data',
+    )![1];
+    const change = (watch as jest.Mock).mock.results[0].value.on.mock
+      .calls[0][1];
+    await jest.advanceTimersByTimeAsync(100);
+    children[0].emit('message', { type: '@backstage/cli/channel/ready' });
+    input(Buffer.from('\n'));
+    await jest.advanceTimersByTimeAsync(1_999);
+    input(Buffer.from('\n'));
+    expect(children).toHaveLength(1);
+    expect(children[0].send).not.toHaveBeenCalled();
+    expect(kill).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    input(Buffer.from('\r'));
+    expect(children[0].send).toHaveBeenCalledTimes(1);
+    // A CRLF split across chunks is still a single Enter.
+    input(Buffer.from('\n'));
+    expect(kill).not.toHaveBeenCalled();
+    input(Buffer.from('\r\n'));
+    expect(kill).toHaveBeenCalledWith(-children[0].pid, 'SIGKILL');
+    children[0].signalCode = 'SIGKILL';
+    children[0].emit('exit', null, 'SIGKILL');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(children).toHaveLength(2);
+    children[1].emit('message', { type: '@backstage/cli/channel/ready' });
+    kill.mockClear();
+    input(Buffer.from('\n\n'));
+    expect(children[1].send).not.toHaveBeenCalled();
+    expect(kill).not.toHaveBeenCalled();
+    change('change', 'src/index.ts');
+    await jest.advanceTimersByTimeAsync(100);
+    expect(children[1].send).toHaveBeenCalledTimes(1);
+    input(Buffer.from('\n'));
+    expect(kill).toHaveBeenCalledWith(-children[1].pid, 'SIGKILL');
+    children[1].signalCode = 'SIGKILL';
+    children[1].emit('exit', null, 'SIGKILL');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(children).toHaveLength(3);
+    children[2].emit('message', { type: '@backstage/cli/channel/ready' });
+    kill.mockClear();
+    input(Buffer.from('\n'));
+    await jest.advanceTimersByTimeAsync(2_000);
+    expect(children[2].send).not.toHaveBeenCalled();
+    expect(kill).not.toHaveBeenCalled();
+    // Multiple Enters in one input chunk still act individually.
+    input(Buffer.from('\n\n'));
+    expect(children[2].send).toHaveBeenCalledTimes(1);
+    expect(kill).toHaveBeenCalledWith(-children[2].pid, 'SIGKILL');
+    children[2].signalCode = 'SIGKILL';
+    children[2].emit('exit', null, 'SIGKILL');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(children).toHaveLength(4);
+    (process.once as jest.Mock).mock.calls.find(
+      ([event]) => event === 'SIGINT',
+    )![1]();
+    await waitForExit();
+  });
+
   it('does not signal a collected group after its ID could have been reused', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux' });
     const kill = jest.spyOn(process, 'kill').mockReturnValue(true);
@@ -134,6 +224,7 @@ describe('runBackend', () => {
       const waitForExit = await runBackend({ entry: 'src/index' });
       await jest.advanceTimersByTimeAsync(100);
       backend.emit('message', { type: '@backstage/cli/channel/ready' });
+      await jest.advanceTimersByTimeAsync(2_000);
       const input = (process.stdin.on as jest.Mock).mock.calls.find(
         ([event]) => event === 'data',
       )![1];
@@ -154,7 +245,7 @@ describe('runBackend', () => {
       if (action === 'interrupt') {
         interrupt();
       } else if (action === 'restart') {
-        input(Buffer.from('rs\n'));
+        input(Buffer.from('\n'));
         await jest.advanceTimersByTimeAsync(100);
       } else {
         backend.send.mock.calls[0][1](new Error('late IPC failure'));

@@ -26,6 +26,9 @@ import { PluginKeySource } from './keys/types';
 
 const SECONDS_IN_MS = 1000;
 
+// Matches the timeout used by the JWKS client when fetching keys
+const JWKS_CHECK_TIMEOUT_MS = 5000;
+
 const ALLOWED_PLUGIN_ID_PATTERN = /^[a-z0-9_-]+$/i;
 
 type Options = {
@@ -34,6 +37,11 @@ type Options = {
   keySource: PluginKeySource;
   discovery: DiscoveryService;
   logger: LoggerService;
+  /**
+   * When enabled, the issuer of every plugin token must match the external
+   * base URL of the plugin that is the subject of the token.
+   */
+  strictIssuerValidation?: boolean;
   /**
    * JWS "alg" (Algorithm) Header Parameter value. Defaults to ES256.
    * Must match one of the algorithms defined for IdentityClient.
@@ -75,6 +83,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       options.algorithm ?? 'ES256',
       Math.round(durationToMilliseconds(options.keyDuration) / 1000),
       options.discovery,
+      options.strictIssuerValidation ?? false,
     );
   }
 
@@ -84,6 +93,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
   private readonly algorithm: string;
   private readonly keyDurationSeconds: number;
   private readonly discovery: DiscoveryService;
+  private readonly strictIssuerValidation: boolean;
 
   private constructor(
     logger: LoggerService,
@@ -92,6 +102,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     algorithm: string,
     keyDurationSeconds: number,
     discovery: DiscoveryService,
+    strictIssuerValidation: boolean,
   ) {
     this.logger = logger;
     this.ownPluginId = ownPluginId;
@@ -99,6 +110,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     this.algorithm = algorithm;
     this.keyDurationSeconds = keyDurationSeconds;
     this.discovery = discovery;
+    this.strictIssuerValidation = strictIssuerValidation;
   }
 
   async verifyToken(
@@ -123,6 +135,10 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       );
     }
 
+    const issuer = this.strictIssuerValidation
+      ? await this.discovery.getExternalBaseUrl(pluginId)
+      : undefined;
+
     const jwksClient = await this.getJwksClient(pluginId);
 
     const { payload } = await jwtVerify<{ sub: string; obo?: string }>(
@@ -131,12 +147,15 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       {
         typ: tokenTypes.plugin.typParam,
         audience: this.ownPluginId,
+        issuer,
         requiredClaims: ['iat', 'exp', 'sub', 'aud'],
       },
     ).catch(error => {
       this.logger.warn(
         'Failed to verify incoming plugin token',
-        getTokenVerificationErrorLogMetadata(error),
+        getTokenVerificationErrorLogMetadata(error, {
+          expectedIssuer: issuer,
+        }),
       );
       throw new AuthenticationError('Failed plugin token verification');
     });
@@ -202,15 +221,19 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     const doCheck = async () => {
       try {
         const res = await fetch(
-          `${await this.discovery.getBaseUrl(
-            targetPluginId,
-          )}/.backstage/auth/v1/jwks.json`,
+          await this.getJwksUrl(targetPluginId),
+          // Apply the same restrictions as the JWKS client so that an
+          // endpoint that passes this check can also be used to fetch keys
+          {
+            redirect: 'manual',
+            signal: AbortSignal.timeout(JWKS_CHECK_TIMEOUT_MS),
+          },
         );
         if (res.status === 404) {
           return false;
         }
 
-        if (!res.ok) {
+        if (res.status !== 200) {
           throw new Error(`Failed to fetch jwks.json, ${res.status}`);
         }
 
@@ -238,7 +261,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
   }
 
   private async getJwksClient(pluginId: string) {
-    // Double check that the target plugin has a valid JWKS endpoint, otherwise avoid creating a remote key set
+    // Double check that the source plugin has a valid JWKS endpoint, otherwise avoid creating a remote key set
     if (
       !this.jwksMap.has(pluginId) &&
       !(await this.isTargetPluginSupported(pluginId))
@@ -256,15 +279,17 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       return existingClient;
     }
 
-    const newClient = new JwksClient(async () => {
-      return new URL(
-        `${await this.discovery.getBaseUrl(
-          pluginId,
-        )}/.backstage/auth/v1/jwks.json`,
-      );
-    });
+    const newClient = new JwksClient(
+      async () => new URL(await this.getJwksUrl(pluginId)),
+    );
 
     this.jwksMap.set(pluginId, newClient);
     return newClient;
+  }
+
+  private async getJwksUrl(pluginId: string) {
+    return `${await this.discovery.getBaseUrl(
+      pluginId,
+    )}/.backstage/auth/v1/jwks.json`;
   }
 }

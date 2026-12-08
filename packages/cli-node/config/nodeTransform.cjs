@@ -18,7 +18,7 @@
 if (process.env.BACKSTAGE_CLI_BACKEND_LIFECYCLE === '1') {
   if (process.platform === 'win32') {
     // The kernel retains the tree even if this process crashes or is killed.
-    const { Job } = require('@seydx/win-job');
+    const { Job } = require(process.env.BACKSTAGE_CLI_BACKEND_JOB_MODULE_PATH);
     const job = new Job();
     job.assign(process.pid);
   }

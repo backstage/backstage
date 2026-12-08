@@ -129,7 +129,7 @@ export async function createRouter(
     tokenIssuer = new StaticTokenIssuer(
       {
         logger: logger.child({ component: 'token-factory' }),
-        issuer: authUrl,
+        discovery,
         sessionExpirationSeconds: backstageTokenExpiration,
         omitClaimsFromToken,
         includeIssuerInProof,
@@ -138,7 +138,7 @@ export async function createRouter(
     );
   } else {
     tokenIssuer = new TokenFactory({
-      issuer: authUrl,
+      discovery,
       keyStore,
       keyDurationSeconds: backstageTokenExpiration,
       logger: logger.child({ component: 'token-factory' }),
@@ -191,7 +191,7 @@ export async function createRouter(
   const oidcRouter = OidcRouter.create({
     auth: options.auth,
     tokenIssuer,
-    baseUrl: authUrl,
+    discovery,
     appUrl,
     userInfo,
     oidc,
