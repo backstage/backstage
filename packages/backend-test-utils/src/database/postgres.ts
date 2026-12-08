@@ -24,6 +24,7 @@ import { parse as parsePgConnectionString } from 'pg-connection-string';
 import { waitForReady } from '../util/waitForReady';
 import { Engine, TEST_POOL_CONFIG, TestDatabaseProperties } from './types';
 import { dropDatabases } from './dropDatabases';
+import { findUnprivilegedUser } from './unprivilegedUser';
 
 const postgresConnectionFlags = ['-c', 'max_connections=1000'];
 
@@ -89,6 +90,24 @@ async function startEmbeddedPostgres(packagePath: string, name: string) {
   const helperPath = require.resolve(
     '@backstage/backend-test-utils/embedded-postgres-helper',
   );
+  // Postgres refuses to run as root, so in that case the helper, and with it
+  // the server, runs as an existing unprivileged user instead
+  const runAs =
+    process.getuid?.() === 0 ? await findUnprivilegedUser() : undefined;
+  if (process.getuid?.() === 0 && !runAs) {
+    throw new Error(
+      `Failed to start embedded ${name}: Postgres cannot run as root, and no ` +
+        `'postgres' or 'nobody' user exists to run it as instead. Run the tests ` +
+        `as a non-root user, or configure a connection string for this database.`,
+    );
+  }
+  const runAsDetails = runAs
+    ? `. Since the tests run as root, the server runs as the '${runAs.name}' ` +
+      `user, which must be able to read Node.js, this package and ` +
+      `${packagePath}. Checkouts or Node.js installations below /root are ` +
+      `usually not readable by other users.`
+    : '';
+
   let firstCollision: string | undefined;
   for (;;) {
     const port = await getPort({ host });
@@ -97,6 +116,7 @@ async function startEmbeddedPostgres(packagePath: string, name: string) {
       detached: true,
       windowsHide: true,
       stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+      ...(runAs && { uid: runAs.uid, gid: runAs.gid }),
     });
     const exited = once(child, 'exit').then(([code, signal]) => {
       if (code !== 0) {
@@ -143,7 +163,7 @@ async function startEmbeddedPostgres(packagePath: string, name: string) {
         ? ` after retrying a port collision (${firstCollision})`
         : '';
       throw new ForwardedError(
-        `Failed to start embedded ${name} on ${process.platform}/${process.arch}${retryDetails}`,
+        `Failed to start embedded ${name} on ${process.platform}/${process.arch}${retryDetails}${runAsDetails}`,
         error,
       );
     }

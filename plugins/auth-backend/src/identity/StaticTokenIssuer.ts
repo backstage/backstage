@@ -16,7 +16,7 @@
 
 import { AnyJWK, IdTokenParams, TokenIssuer } from './types';
 import { JWK } from 'jose';
-import { LoggerService } from '@backstage/backend-plugin-api';
+import { DiscoveryService, LoggerService } from '@backstage/backend-plugin-api';
 import { StaticKeyStore } from './StaticKeyStore';
 import {
   BackstageSignInResult,
@@ -34,8 +34,8 @@ export type Config = {
 
 export type Options = {
   logger: LoggerService;
-  /** Value of the issuer claim in issued tokens */
-  issuer: string;
+  /** Used to look up the issuer claim of each issued token */
+  discovery: DiscoveryService;
   /** Expiration time of the JWT in seconds */
   sessionExpirationSeconds: number;
   /**
@@ -53,7 +53,7 @@ export type Options = {
  * public/private key pair stored in the static key store.
  */
 export class StaticTokenIssuer implements TokenIssuer {
-  private readonly issuer: string;
+  private readonly discovery: DiscoveryService;
   private readonly logger: LoggerService;
   private readonly keyStore: StaticKeyStore;
   private readonly sessionExpirationSeconds: number;
@@ -61,7 +61,7 @@ export class StaticTokenIssuer implements TokenIssuer {
   private readonly includeIssuerInProof?: boolean;
 
   public constructor(options: Options, keyStore: StaticKeyStore) {
-    this.issuer = options.issuer;
+    this.discovery = options.discovery;
     this.logger = options.logger;
     this.sessionExpirationSeconds = options.sessionExpirationSeconds;
     this.keyStore = keyStore;
@@ -75,7 +75,7 @@ export class StaticTokenIssuer implements TokenIssuer {
     const key = await this.getSigningKey();
 
     return issueUserToken({
-      issuer: this.issuer,
+      issuer: await this.discovery.getExternalBaseUrl('auth'),
       key,
       keyDurationSeconds: this.sessionExpirationSeconds,
       logger: this.logger,
@@ -89,7 +89,7 @@ export class StaticTokenIssuer implements TokenIssuer {
     return issueIdToken(
       params,
       await this.getSigningKey(),
-      this.issuer,
+      await this.discovery.getExternalBaseUrl('auth'),
       this.sessionExpirationSeconds,
     );
   }
