@@ -138,9 +138,9 @@ like `skills` does. It fails for a symlink that leads outside the skill
 directory, in the source or in an installed copy, so such a skill can never be
 reported as up to date. It also fails for a file that is not a regular file,
 such as a device or a named pipe. For the `eve` agent, `skills` rewrites the
-front matter of `SKILL.md` when it installs it, so the comparison leaves
-`SKILL.md` files out for that agent and only reports a difference in the other
-files of the skill. With `--global` and `--dry-run`, nothing is compared, and every
+front matter of `SKILL.md` when it installs it, so the comparison only looks at
+the front matter fields that `eve` keeps and at the text after the front
+matter. With `--global` and `--dry-run`, nothing is compared, and every
 applicable skill is installed.
 
 A skill is installed into a folder named after the `name` in its `SKILL.md`.
@@ -148,7 +148,11 @@ When two skills have the same name and would be installed into the same skills
 directory, the second would replace the first, so the command fails without
 installing anything. Agents that share a skills directory, such as Codex and
 Cursor in `.agents/skills`, count as the same directory. Give each skill a
-distinct name to fix this. With `--global`, the names are not checked.
+distinct name to fix this. `ai skills sync` and `ai skills status --check`
+check that each skill source is a directory with a `SKILL.md` directly in it,
+and the names. With `--global` and `--hook`, the skill sources are not fetched,
+so neither the `SKILL.md` check nor the check for skills that share a folder
+runs. Run `ai skills sync` without those options to check them.
 
 The command prints one line per skill as it installs, and a closing summary.
 The output of `skills` is hidden unless you pass `--verbose`.
@@ -192,6 +196,11 @@ for you. In this mode the command:
 Claude Code stops a hook after 120 seconds, which is the timeout that
 `ai hooks install` sets. A large first install can take longer, so run
 `ai skills sync` manually once before you rely on the hook.
+
+If two agent sessions start at the same time in the same project, their hooks
+can both update `skills-lock.json`, and one update can overwrite the other. A
+skill that is then missing from the lock file is installed again by the next
+hook run or `ai skills sync`.
 
 Because installed skills are skipped, a skill that changed in its repository is
 not updated by the hook. Run `ai skills sync` without `--hook` to update the
@@ -450,5 +459,5 @@ git credentials and `gh` login for that host.
 - Rules are not handled. Only skills are installed.
 - Source locations must use `https:`. Skills with a plain `http:` source location are skipped, so that they cannot be changed in transit.
 - Skills with a ref that contains `/`, GitHub Enterprise hosts with a port, and refs or paths that contain `#`, `?`, or `\` are skipped.
-- Source locations without the GitLab `/-/` form must have exactly an `owner/repo` path before `/tree/`. GitLab sources in nested groups need the `/-/tree/` form.
+- Source locations without the GitLab `/-/` form must have exactly an `owner/repo` path before `/tree/`. GitLab sources in nested groups need the `/-/tree/` form. A URL that contains `/-/tree/` on a host other than github.com is always read as a GitLab URL, so a GitHub Enterprise path that contains a folder named `-` followed by a folder named `tree` is not supported.
 - Components are matched through source locations in the GitHub `/tree/` or GitLab `/-/tree/` form. For other hosts, or when the source location is longer than 200 characters, pass `--entity`.
