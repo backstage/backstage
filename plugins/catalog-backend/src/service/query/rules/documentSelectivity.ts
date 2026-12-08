@@ -219,7 +219,7 @@ export class SearchDocumentCounts {
     collectLeaves(filter, leaves);
     const now = Date.now();
     const seen = new Set<string>();
-    const waitFor = new Set<Promise<void>>();
+    const waitFor = new Set<Promise<unknown>>();
     const unknown: Leaf[] = [];
     const expired: Leaf[] = [];
     for (const leaf of leaves) {
@@ -232,7 +232,7 @@ export class SearchDocumentCounts {
       const inFlight = this.#inFlight.get(id);
       if (inFlight) {
         if (!cached) {
-          waitFor.add(inFlight);
+          waitFor.add(inFlight.catch(() => {}));
         }
       } else if (!cached) {
         unknown.push(leaf);
@@ -241,8 +241,11 @@ export class SearchDocumentCounts {
       }
     }
     if (unknown.length > 0) {
-      // Expired ones go along, since a statement is being sent anyway
-      waitFor.add(this.#fetch(knex, [...unknown, ...expired]));
+      // Expired ones go along, since a statement is being sent anyway. The
+      // counts only shape the query, so a failure leaves these leaves
+      // without a count, which counts as not selective, rather than failing
+      // the request.
+      waitFor.add(this.#fetch(knex, [...unknown, ...expired]).catch(() => {}));
     } else if (expired.length > 0) {
       // A failed refresh leaves the expired counts, and a later request
       // tries again

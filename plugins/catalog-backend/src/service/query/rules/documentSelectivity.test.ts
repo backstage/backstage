@@ -108,6 +108,27 @@ describe('SearchDocumentCounts', () => {
     expect(counts.count(leaf)).toBe(2);
   });
 
+  it('treats a count that fails to load as not selective, without failing', async () => {
+    const counts = new SearchDocumentCounts();
+    const { knex, raw, release } = fakeKnex();
+    raw.mockRejectedValueOnce(new Error('timeout'));
+    // a second request waits on the same failing statement
+    const [first, second] = [
+      counts.prime(knex, filter),
+      counts.prime(knex, filter),
+    ];
+    await expect(first).resolves.toBeUndefined();
+    await expect(second).resolves.toBeUndefined();
+    expect(counts.isSelective(leaf)).toBe(false);
+
+    // and a later request tries again
+    const primed = counts.prime(knex, filter);
+    await release();
+    await primed;
+    expect(raw).toHaveBeenCalledTimes(2);
+    expect(counts.isSelective(leaf)).toBe(true);
+  });
+
   it('spreads expiry between 8 and 12 minutes', async () => {
     const counts = new SearchDocumentCounts();
     const { knex, raw, release } = fakeKnex();

@@ -28,6 +28,7 @@ import {
 import { markForStitching } from './markForStitching';
 import { performStitching } from './performStitching';
 import { buildEntityDocument } from './buildEntityDocument';
+import { writeSearchDocument } from './writeSearchDocument';
 import { syncSearchRows } from './syncSearchRows';
 import { getDeferredStitchableEntities } from './getDeferredStitchableEntities';
 
@@ -225,6 +226,54 @@ it.each(databases.eachSupportedId())(
     expect(documents).toEqual(
       isPostgres ? [buildEntityDocument('my-id', hash, searchRows)] : [],
     );
+  },
+);
+
+it.each(
+  databases.eachSupportedId().filter(([id]) => id.startsWith('POSTGRES')),
+)(
+  'never replaces a search document of a newer format, for %p',
+  async databaseId => {
+    const knex = await databases.init(databaseId);
+    await applyDatabaseMigrations(knex);
+    const logger = mockServices.logger.mock();
+
+    await knex<DbRefreshStateRow>('refresh_state').insert({
+      entity_id: 'my-id',
+      entity_ref: 'component:default/n',
+      unprocessed_entity: JSON.stringify({}),
+      processed_entity: JSON.stringify({
+        apiVersion: 'a',
+        kind: 'Component',
+        metadata: { name: 'n', namespace: 'default' },
+        spec: { type: 'service' },
+      }),
+      errors: '[]',
+      next_update_at: knex.fn.now(),
+      last_discovery_at: knex.fn.now(),
+    });
+    await markForStitching({ knex, entityRefs: ['component:default/n'] });
+    await performStitching({
+      knex,
+      logger,
+      ...(await getStitchClaim(knex, 'component:default/n')),
+      writeSearchDocuments: true,
+    });
+
+    // As if a newer version of the catalog had rewritten it in a newer format
+    await knex('search_documents')
+      .where('entity_id', 'my-id')
+      .update({ doc_version: 999, doc: JSON.stringify({ newer: true }) });
+
+    const searchRows = await knex('search').where('entity_id', 'my-id');
+    const [{ hash }] = await knex('final_entities').where('entity_id', 'my-id');
+    await knex.transaction(tx =>
+      writeSearchDocument(tx, 'my-id', hash, searchRows),
+    );
+
+    const [document] = await knex('search_documents');
+    expect(document.doc_version).toBe(999);
+    expect(document.doc).toEqual({ newer: true });
   },
 );
 

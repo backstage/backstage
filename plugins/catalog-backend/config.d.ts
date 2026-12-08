@@ -189,6 +189,11 @@ export interface Config {
        * When enabled, a background task first writes a document for every
        * entity that does not have a current one, and queries keep using the
        * search table until it is done. The default is false.
+       *
+       * Set the same value on every catalog instance that stitches entities.
+       * An instance that stitches with it off removes the documents of the
+       * entities it publishes without writing new ones, and those entities
+       * drop out of document queries until the background task rebuilds them.
        */
       documentQueries?: boolean;
     };

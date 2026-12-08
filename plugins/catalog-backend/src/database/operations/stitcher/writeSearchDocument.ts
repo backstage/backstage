@@ -65,7 +65,10 @@ export async function writeSearchDocument(
   await tx.raw(
     `insert into search_documents ${COLUMNS} values ${VALUES}
      on conflict (entity_id) do update set ${UPDATE}
-     where (search_documents.doc, search_documents.doc_version,
+     -- Never replace a document of a newer format, such as one written by a
+     -- newer version of the catalog during a rolling deployment
+     where search_documents.doc_version <= excluded.doc_version
+       and (search_documents.doc, search_documents.doc_version,
             search_documents.hash, search_documents.kind,
             search_documents.spec_type, search_documents.namespace,
             search_documents.name)
