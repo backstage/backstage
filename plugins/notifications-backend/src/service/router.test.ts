@@ -211,6 +211,34 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
       expect(auditorEvent.fail).not.toHaveBeenCalled();
     });
 
+    it('audits the stored id when a scoped broadcast replaces an existing one', async () => {
+      const first = await sendNotification({
+        recipients: { type: 'broadcast' },
+        payload: { title: 'first', scope: 'test-scope' },
+      });
+      expect(first.status).toEqual(200);
+
+      const second = await sendNotification({
+        recipients: { type: 'broadcast' },
+        payload: { title: 'second', scope: 'test-scope' },
+      });
+      expect(second.status).toEqual(200);
+
+      const client = await database.getClient();
+      const broadcasts = await client('broadcast').select('id');
+      expect(broadcasts).toEqual([{ id: first.body[0].id }]);
+
+      expect(auditorEvent.success).toHaveBeenCalledTimes(2);
+      expect(auditorEvent.success).toHaveBeenNthCalledWith(2, {
+        meta: {
+          recipientType: 'broadcast',
+          notificationId: first.body[0].id,
+          notificationCount: 1,
+        },
+      });
+      expect(auditorEvent.fail).not.toHaveBeenCalled();
+    });
+
     it('returns error on invalid link', async () => {
       const javascriptXSS = await sendNotification({
         recipients: {
