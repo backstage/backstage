@@ -111,11 +111,7 @@
     "@yarnpkg/plugin-npm@npm:^3.1.0": "patch:@yarnpkg/plugin-npm@npm%3A3.7.1#~/.yarn/patches/@yarnpkg-plugin-npm-npm-3.7.1-ab2f1a850e.patch",
     "GendocuPublicApis": "npm:gendocu-public-apis@^1.0.0",
     "ast-types@npm:^0.13.4": "0.16.3",
-    "csstype@npm:^3.0.2": "3.0.9",
-    "@microsoft/api-extractor@npm:^7.57.3": "7.59.4",
-    "@microsoft/api-documenter@npm:^7.28.1": "7.28.9",
-    "js-yaml@npm:~4.1.0": "4.3.3",
-    "ajv@npm:~8.13.0": "8.18.0"
+    "csstype@npm:^3.0.2": "3.0.9"
   },
   "dependencies": {
     "@backstage/errors": "workspace:^",
