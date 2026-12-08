@@ -390,7 +390,8 @@ JavaScript. The transpilation is done with a custom transform based on
 [SWC](https://swc.rs/).
 
 During development the backend Node.js process will restart whenever there is a
-change to the source code. This means that any in-memory data will be lost. In
+change to the source code. You can also press Enter in the terminal to restart
+the backend. This means that any in-memory data will be lost. In
 order to store data between restarts, the backend process has an IPC channel
 available to store and restore data from the parent CLI process. The primary
 purpose of this, which is already built-in, is to restore the contents of
@@ -401,31 +402,6 @@ purposes, with the `DevDataStore` utility exported from the
 If you want to inspect the running Node.js process, the `--inspect` and
 `--inspect-brk` flags can be used, as they will be passed through as options to
 `node` execution.
-
-#### Restarts and interrupts
-
-When running a backend with `package start` or `repo start`, file changes and
-pressing Enter restart it gracefully. The CLI waits for its shutdown hooks before
-starting the replacement. Any remaining backend child processes are terminated
-after the backend exits. Ctrl-C exits the development backend immediately,
-including during startup or an existing shutdown, without waiting for hooks.
-Backends running outside the development CLI retain their normal signal handling.
-
-If a debugger or shutdown hook prevents a graceful restart, type `rs` and press
-Enter to force a restart without waiting for shutdown hooks. Restarts before the
-backend can handle lifecycle requests, such as while waiting at `--inspect-brk`,
-also terminate the backend immediately.
-
-#### Embedded PostgreSQL
-
-When using `backend.database.client: embedded-postgres` for local development,
-PostgreSQL stays available across backend reloads. A separate helper owns the
-database and terminates it when the CLI disconnects, including after Ctrl-C or an
-unexpected CLI exit. Database cleanup is bounded and may terminate PostgreSQL
-abruptly. Ctrl-C does not wait for database cleanup to finish. The helper also
-handles termination signals and attempts to remove only its own database directory.
-Files left after forcibly killing the helper or a machine failure are left to the
-operating system's temporary-file cleanup policy.
 
 ### Backend Production
 
