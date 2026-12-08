@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { CATALOG_FILTER_EXISTS } from '@backstage/catalog-client';
 import { catalogApiMock } from '../../testUtils';
 import { IdentityApi } from '@backstage/core-plugin-api';
 import { EntityFacetLoader } from './EntityFacetLoader';
@@ -36,9 +37,14 @@ function facetsFor(facets: string[]) {
   };
 }
 
+const ALICE = 'user:default/alice';
+
+// Lets the identity lookup in the loader constructor resolve.
+const settle = () => new Promise(r => setTimeout(r, 0));
+
 function setup(options?: {
   storage?: MemoryStorage | null;
-  identityApi?: IdentityApi;
+  identityApi?: IdentityApi | null;
   getEntityFacets?: jest.Mock;
 }) {
   const getEntityFacets =
@@ -51,7 +57,10 @@ function setup(options?: {
     catalogApi,
     storage,
     storageKey: 'k',
-    identityApi: options?.identityApi,
+    identityApi:
+      options?.identityApi === undefined
+        ? identity(ALICE)
+        : options.identityApi ?? undefined,
   });
   return { api, getEntityFacets, storage };
 }
@@ -103,6 +112,24 @@ describe('EntityFacetLoader', () => {
       facets: ['spec.type'],
     });
     expect(getEntityFacets).toHaveBeenCalledWith({ facets: ['kind'] });
+  });
+
+  it('tells existence filters apart from no filter', async () => {
+    const { api, getEntityFacets } = setup();
+    await Promise.all([
+      api.getFacet({ facet: 'kind', filter: { kind: 'component' } }),
+      api.getFacet({
+        facet: 'kind',
+        filter: { kind: 'component', 'spec.owner': CATALOG_FILTER_EXISTS },
+      }),
+    ]);
+    expect(getEntityFacets).toHaveBeenCalledTimes(2);
+    expect(
+      api.getRememberedFacet({
+        facet: 'kind',
+        filter: { kind: 'component', 'spec.type': CATALOG_FILTER_EXISTS },
+      }),
+    ).toBeUndefined();
   });
 
   it('does not send a request again while it is loading', async () => {
@@ -167,6 +194,7 @@ describe('EntityFacetLoader', () => {
     storage.setItem(
       'k',
       JSON.stringify({
+        user: ALICE,
         entries: {
           tags: {
             values: [
@@ -190,6 +218,7 @@ describe('EntityFacetLoader', () => {
         },
       })),
     });
+    await settle();
 
     expect(
       api.getRememberedFacet({ facet: 'tags' })!.map(v => v.value),
@@ -208,6 +237,7 @@ describe('EntityFacetLoader', () => {
   it('remembers loaded facets for this page load, and whole-catalog ones in storage', async () => {
     const storage = new MemoryStorage();
     const { api } = setup({ storage });
+    await settle();
 
     expect(api.getRememberedFacet({ facet: 'kind' })).toBeUndefined();
     await api.getFacet({ facet: 'kind' });
@@ -222,6 +252,7 @@ describe('EntityFacetLoader', () => {
 
     // A new page load only remembers the whole-catalog facet.
     const next = setup({ storage }).api;
+    await settle();
     expect(next.getRememberedFacet({ facet: 'kind' })).toEqual([
       { value: 'kind-value', count: 1 },
     ]);
@@ -235,6 +266,7 @@ describe('EntityFacetLoader', () => {
     storage.setItem(
       'k',
       JSON.stringify({
+        user: ALICE,
         entries: {
           kind: {
             values: [{ value: 'old', count: 1 }],
@@ -245,6 +277,7 @@ describe('EntityFacetLoader', () => {
       }),
     );
     const { api } = setup({ storage });
+    await settle();
 
     expect(api.getRememberedFacet({ facet: 'kind' })).toBeUndefined();
     expect(api.getRememberedFacet({ facet: 'tags' })).toEqual([
@@ -287,26 +320,54 @@ describe('EntityFacetLoader', () => {
     }
   });
 
-  it("discards another user's remembered facets", async () => {
+  it("only uses remembered facets once the user is known, and discards another user's", async () => {
     const storage = new MemoryStorage();
-    const alice = setup({
-      storage,
-      identityApi: identity('user:default/alice'),
-    });
+    const alice = setup({ storage });
     await alice.api.getFacet({ facet: 'kind' });
     await alice.api.getFacet({ facet: 'tags' });
-    expect(JSON.parse(storage.getItem('k')!).user).toBe('user:default/alice');
+    await settle();
+    expect(JSON.parse(storage.getItem('k')!).user).toBe(ALICE);
 
+    // Alice's facets are used on her next page load, once she is known.
+    const again = setup({ storage });
+    const listener = jest.fn();
+    again.api.onRememberedChange(listener);
+    expect(again.api.getRememberedFacet({ facet: 'kind' })).toBeUndefined();
+    await settle();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(again.api.getRememberedFacet({ facet: 'kind' })).toHaveLength(1);
+
+    // Bob never sees them, not even before he is known.
     const bob = setup({ storage, identityApi: identity('user:default/bob') });
-    // Until the user is known, the remembered facets are used.
-    expect(bob.api.getRememberedFacet({ facet: 'kind' })).toHaveLength(1);
+    expect(bob.api.getRememberedFacet({ facet: 'kind' })).toBeUndefined();
     await bob.api.getFacet({ facet: 'kind' });
-    await new Promise(r => setTimeout(r, 0));
+    await settle();
 
     // Bob's own facet stays; Alice's other one is gone.
     expect(bob.api.getRememberedFacet({ facet: 'tags' })).toBeUndefined();
     const stored = JSON.parse(storage.getItem('k')!);
     expect(stored.user).toBe('user:default/bob');
     expect(Object.keys(stored.entries)).toEqual(['kind']);
+  });
+
+  it('only remembers facets for this page load without a known user', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      'k',
+      JSON.stringify({
+        entries: {
+          kind: { values: [{ value: 'x', count: 1 }], checkedAt: Date.now() },
+        },
+      }),
+    );
+    const { api } = setup({ storage, identityApi: null });
+    await settle();
+    expect(api.getRememberedFacet({ facet: 'kind' })).toBeUndefined();
+
+    await api.getFacet({ facet: 'tags' });
+    expect(api.getRememberedFacet({ facet: 'tags' })).toHaveLength(1);
+    expect(JSON.parse(storage.getItem('k')!).entries).not.toHaveProperty(
+      'tags',
+    );
   });
 });

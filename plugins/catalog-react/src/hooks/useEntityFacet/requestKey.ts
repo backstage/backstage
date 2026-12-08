@@ -17,6 +17,11 @@
 import type { EntityFacetRequest } from './EntityFacetLoader';
 
 function canonical(value: unknown): unknown {
+  // Symbols such as CATALOG_FILTER_EXISTS are dropped by JSON, so they are
+  // encoded explicitly. The NUL character keeps them apart from strings.
+  if (typeof value === 'symbol') {
+    return `\0symbol:${value.description ?? ''}`;
+  }
   if (Array.isArray(value)) {
     return value.map(canonical);
   }
