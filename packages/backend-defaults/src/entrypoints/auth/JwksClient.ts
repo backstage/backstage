@@ -24,7 +24,7 @@ import {
 
 const FORCED_RELOAD_LIMIT = 10;
 const FORCED_RELOAD_WINDOW_MS = 60_000;
-const KEY_STORE_CACHE_LIMIT = 100;
+const DEFAULT_KEY_STORE_CACHE_LIMIT = 100;
 
 type RemoteJWKSet = ReturnType<typeof createRemoteJWKSet>;
 
@@ -81,9 +81,15 @@ export class JwksClient {
   #keyStores = new Map<string, JwksKeyStore>();
 
   private readonly getEndpoint: () => Promise<URL>;
+  private readonly keyStoreCacheLimit: number;
 
-  constructor(getEndpoint: () => Promise<URL>) {
+  constructor(
+    getEndpoint: () => Promise<URL>,
+    options?: { keyStoreCacheLimit?: number },
+  ) {
     this.getEndpoint = getEndpoint;
+    this.keyStoreCacheLimit =
+      options?.keyStoreCacheLimit ?? DEFAULT_KEY_STORE_CACHE_LIMIT;
   }
 
   get getKey() {
@@ -108,7 +114,7 @@ export class JwksClient {
       keyStore = new JwksKeyStore(endpoint);
     }
     this.#keyStores.set(endpoint.href, keyStore);
-    if (this.#keyStores.size > KEY_STORE_CACHE_LIMIT) {
+    if (this.#keyStores.size > this.keyStoreCacheLimit) {
       this.#keyStores.delete(this.#keyStores.keys().next().value!);
     }
     return keyStore;
