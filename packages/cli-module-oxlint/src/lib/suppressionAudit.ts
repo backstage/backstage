@@ -60,23 +60,14 @@ interface TypeScriptParser {
   ): { ast: { comments?: unknown } };
 }
 
-interface AuditDiagnostic {
-  code: string;
-  message: string;
-  filePath?: string;
-  source?: string;
-  line?: number;
-  column?: number;
-  offset?: number;
-  length?: number;
-}
-
 export interface SuppressionAuditResult {
   diagnostics: AuditDiagnostic[];
   errors: string[];
   receiptCount: number;
   strict: boolean;
 }
+
+import type { AuditDiagnostic } from './report/types';
 
 const validateSuppressionCommentsModule =
   require('../../config/lib/validateSuppressionComments') as {
