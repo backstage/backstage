@@ -19,6 +19,7 @@ import userEvent from '@testing-library/user-event';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import {
   createRouteRef,
+  createSubRouteRef,
   PageBlueprint,
   useRouteRef,
   useAppNavigate,
@@ -33,7 +34,10 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { createTanStackPageRouter } from './TanStackPageRouter';
+import {
+  createTanStackPageRouter,
+  TanStackPageRouter,
+} from './TanStackPageRouter';
 
 it('binds neutral anchors and collection navigation to nested routes', async () => {
   const user = userEvent.setup();
@@ -184,4 +188,87 @@ it('binds neutral anchors and collection navigation to nested routes', async () 
   );
   expect(await screen.findByText('Other page')).toBeInTheDocument();
   expect(appHistory.getSnapshot().location.pathname).toBe('/catalog');
+});
+
+it('resolves relative targets and sub route refs from the current location under a splat mount', async () => {
+  const user = userEvent.setup();
+  const toolsRef = createRouteRef({ params: ['name'] });
+  const detailsRef = createSubRouteRef({
+    parent: toolsRef,
+    path: '/details/:id',
+  });
+  function Controls() {
+    const details = useRouteRef(detailsRef)!;
+    const navigation = useRoutingIntegration();
+    return (
+      <>
+        <RouterLink href="./edit">Below</RouterLink>
+        <RouterLink href="../sibling">Sibling</RouterLink>
+        <RouterLink href={details({ id: '42' })}>Details</RouterLink>
+        <output aria-label="Collection href">
+          {navigation.createHref('./edit')}
+        </output>
+        <output aria-label="Pathname">{navigation.pathname}</output>
+      </>
+    );
+  }
+
+  const page = PageBlueprint.make({
+    name: 'tools',
+    params: {
+      path: '/tools/:name',
+      routeRef: toolsRef,
+      loader: async () => (
+        <TanStackPageRouter>
+          <Controls />
+        </TanStackPageRouter>
+      ),
+    },
+  });
+  const { apis } = renderTestApp({
+    extensions: [page],
+    initialRouteEntries: ['/tools/alpha/section/item'],
+  });
+  const appHistory = apis.get(coreApis.appHistory)!;
+
+  // The page content is matched by the mount's splat route, so these targets
+  // must resolve against the location rather than the route template.
+  expect(await screen.findByRole('link', { name: 'Below' })).toHaveAttribute(
+    'href',
+    '/tools/alpha/section/item/edit',
+  );
+  expect(screen.getByRole('link', { name: 'Sibling' })).toHaveAttribute(
+    'href',
+    '/tools/alpha/section/sibling',
+  );
+  expect(
+    screen.getByRole('status', { name: 'Collection href' }),
+  ).toHaveTextContent('/tools/alpha/section/item/edit');
+  expect(screen.getByRole('status', { name: 'Pathname' })).toHaveTextContent(
+    '/tools/alpha/section/item',
+  );
+
+  // Sub route refs inherit the page's params and resolve app-absolute.
+  expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute(
+    'href',
+    '/tools/alpha/details/42',
+  );
+
+  await user.click(screen.getByRole('link', { name: 'Below' }));
+  expect(appHistory.getSnapshot().location.pathname).toBe(
+    '/tools/alpha/section/item/edit',
+  );
+  expect(await screen.findByRole('link', { name: 'Details' })).toHaveAttribute(
+    'href',
+    '/tools/alpha/details/42',
+  );
+
+  await user.click(screen.getByRole('link', { name: 'Details' }));
+  expect(appHistory.getSnapshot().location.pathname).toBe(
+    '/tools/alpha/details/42',
+  );
+  expect(await screen.findByRole('link', { name: 'Sibling' })).toHaveAttribute(
+    'href',
+    '/tools/alpha/details/sibling',
+  );
 });

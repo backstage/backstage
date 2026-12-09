@@ -38,7 +38,6 @@ import type { RouterHistory } from '@tanstack/history';
 import {
   Outlet,
   useRouter,
-  useMatch,
   useLocation,
   RouterProvider,
   createRootRoute,
@@ -48,14 +47,10 @@ import {
 } from '@tanstack/react-router';
 import { createTanStackHistory } from './createTanStackHistory';
 
-/** Resolves authored targets using the same route scope as a native TanStack Link. */
+/** Resolves authored targets relative to the current location. */
 function useAdapterNavigation(): RoutingIntegration {
   const history = useApi(coreApis.appHistory);
   const router = useRouter();
-  const from = useMatch({
-    strict: false,
-    select: (match): string => match.fullPath,
-  });
   const location = useLocation();
   const resolve = (to: string) => {
     const safeTo = sanitizeHref(to);
@@ -65,8 +60,11 @@ function useAdapterNavigation(): RoutingIntegration {
     // TanStack exposes search and hash as separate options, while this contract accepts string targets.
     const url = new URL(safeTo, 'http://backstage.local');
     const pathname = safeTo.split(/[?#]/, 1)[0];
+    // Resolve from the current pathname rather than the matched route
+    // template. Page content is mounted under a splat route, and TanStack drops
+    // anything that follows the splat when it fills in a template.
     return router.buildLocation({
-      from,
+      unsafeRelative: 'path',
       to: pathname || location.pathname,
       search: router.options.parseSearch!(url.search),
       hash: url.hash.slice(1),
