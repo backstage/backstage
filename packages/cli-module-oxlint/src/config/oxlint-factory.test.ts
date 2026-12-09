@@ -198,12 +198,7 @@ describe('Oxlint configuration factory', () => {
         `Unknown Oxlint preset: ${preset}`,
       );
     }
-    expect(config.overrides).toHaveLength(2);
-    expect(config.overrides[0].plugins).toEqual([
-      ...BASE_PLUGINS,
-      'node',
-      'jest',
-    ]);
+    expect(config.overrides).toHaveLength(1);
     const generatedFiles = ['ts', 'tsx', 'mts', 'cts'].map(
       extension => `**/src/**/generated/**/*.${extension}`,
     );
@@ -214,7 +209,7 @@ describe('Oxlint configuration factory', () => {
       argsIgnorePattern: '^_',
       fix: { imports: 'safe-fix' },
     };
-    expect(config.overrides[1]).toEqual({
+    expect(config.overrides[0]).toEqual({
       files: generatedFiles,
       rules: {
         'no-unused-vars': ['error', generatedUnusedVars],
@@ -236,7 +231,7 @@ describe('Oxlint configuration factory', () => {
           },
           overrides: [packageOverride],
         })
-        .overrides.slice(1),
+        .overrides.slice(0),
     ).toEqual([
       packageOverride,
       {
@@ -252,18 +247,18 @@ describe('Oxlint configuration factory', () => {
     expect(
       factory.createConfigForRole(PACKAGE_DIR, 'node-library', {
         categories: { correctness: 'warn' },
-      }).overrides[1].rules?.['no-unused-vars'],
+      }).overrides[0].rules?.['no-unused-vars'],
     ).toEqual(['warn', generatedUnusedVars]);
     expect(
       factory.createConfigForRole(PACKAGE_DIR, 'node-library', {
         categories: { correctness: 'off' },
-      }).overrides[1].rules,
+      }).overrides[0].rules,
     ).toEqual({ 'import/newline-after-import': 'error' });
     for (const name of ['eslint/no-unused-vars', 'typescript/no-unused-vars']) {
       expect(
         factory.createConfigForRole(PACKAGE_DIR, 'node-library', {
           rules: { [name]: 'off' },
-        }).overrides[1].rules,
+        }).overrides[0].rules,
       ).toEqual({ 'import/newline-after-import': 'error' });
     }
     expect(
@@ -273,7 +268,7 @@ describe('Oxlint configuration factory', () => {
           'import/newline-after-import': 'off',
         },
       }).overrides,
-    ).toHaveLength(1);
+    ).toHaveLength(0); // both generated-file rules are off, so no override is added
   });
 
   it('uses a package role and rejects packages without one', () => {
@@ -293,13 +288,14 @@ describe('Oxlint configuration factory', () => {
         'react/jsx-key': 'error',
         'jsx-a11y/alt-text': 'error',
       });
-      expect(config.overrides).toHaveLength(2);
-      expect(config.overrides[0].plugins).toEqual([
-        ...BASE_PLUGINS,
-        'react',
-        'jsx-a11y',
-        'jest',
-      ]);
+      expect(config.overrides).toHaveLength(1);
+      // The consumer decides which test framework lint plugin to enable;
+      // no test-framework plugin is added by default
+      expect(
+        config.overrides.some(override =>
+          (override as { plugins?: string[] }).plugins?.includes('jest'),
+        ),
+      ).toBe(false);
 
       writeFileSync(
         path.join(tempDir, 'package.json'),
@@ -396,21 +392,23 @@ describe('Oxlint configuration factory', () => {
       expect(() =>
         factory.createConfig(PACKAGE_DIR, {
           preset: 'strict',
-          rules: { 'jest/no-focused-tests': 'off' },
+          rules: { 'backstage/no-undeclared-imports': 'off' },
         }),
-      ).toThrow('The strict preset cannot disable jest/no-focused-tests');
+      ).toThrow(
+        'The strict preset cannot disable backstage/no-undeclared-imports',
+      );
       expect(() =>
         factory.createConfig(PACKAGE_DIR, {
           preset: 'strict',
           overrides: [
             {
-              files: ['**/*.test.js'],
-              rules: { 'jest/no-focused-tests': 'off' },
+              files: ['src/**'],
+              rules: { 'backstage/no-undeclared-imports': 'off' },
             },
           ],
         }),
       ).toThrow(
-        'The strict preset cannot disable jest/no-focused-tests in an override',
+        'The strict preset cannot disable backstage/no-undeclared-imports in an override',
       );
     } finally {
       rmSync(auditDir, { recursive: true, force: true });
@@ -469,7 +467,7 @@ describe('Oxlint configuration factory', () => {
     };
     const nodeModules = path.resolve(__dirname, '../../../../node_modules');
     const factoryUsage =
-      "module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(__dirname, {});\n";
+      "module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(__dirname, { overrides: [{ files: ['**/*.test.*'], plugins: ['jest'], rules: { 'jest/no-focused-tests': 'error' } }] });\n";
 
     try {
       writeFileSync(

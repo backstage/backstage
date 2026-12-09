@@ -28,8 +28,6 @@ const BASE_PLUGINS = [
   'import',
   'promise',
 ];
-const TEST_FILES = ['**/*.test.*', '**/*.spec.*', '**/__tests__/**'];
-const JEST_RULES = { 'jest/no-focused-tests': 'error' };
 // Code generators such as `backstage-repo-tools package schema openapi
 // generate` rely on `--fix` to remove unused imports and separate imports from
 // the code that follows. Unused import removal is a suggestion by default, so
@@ -193,13 +191,10 @@ function createGeneratedRules(extraRules, categories) {
  * @param {any[]} extraOverrides
  * @param {Record<string, any>} generatedRules
  */
+// No test framework plugin is added by default: the choice of Jest, Vitest,
+// or another runner is the consumer's to make, via overrides.
 function createOverrides(plugins, extraOverrides, generatedRules) {
   return [
-    {
-      files: TEST_FILES,
-      plugins: withPlugins(plugins, ['jest']),
-      rules: { ...JEST_RULES },
-    },
     ...extraOverrides.map(override => ({
       ...override,
       ...(override.plugins
@@ -332,7 +327,6 @@ function createConfigForRole(dir, role, extraConfig = {}) {
         .filter(([, rule]) => !isDisabled(rule))
         .map(([rule]) => rule),
       ...Object.keys(STRICT_RULES),
-      ...Object.keys(JEST_RULES),
     ]);
     for (const rule of protectedRules) {
       if (isDisabled(extraRules[rule])) {

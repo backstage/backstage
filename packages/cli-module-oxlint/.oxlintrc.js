@@ -16,4 +16,11 @@
 
 module.exports = require('./config/oxlint-factory')(__dirname, {
   preset: 'strict',
+  overrides: [
+    {
+      files: ['**/*.test.*', '**/__tests__/**'],
+      plugins: ['jest'],
+      rules: { 'jest/no-focused-tests': 'error' },
+    },
+  ],
 });

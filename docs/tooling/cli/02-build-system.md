@@ -219,7 +219,8 @@ from the intended package.
 The default `backstage` preset enables a selected set of native correctness and
 Backstage rules. Frontend roles load React and JSX accessibility plugins at
 the top level of the package config; backend and CLI roles load Node rules at
-the top level; Jest rules are scoped to test-file overrides. TypeScript files
+the top level. The factory deliberately does not enable a test framework such
+as Jest or Vitest; consumers opt in with an override. TypeScript files
 under `src/**/generated/` also require a blank line after imports, and `--fix`
 removes their unused imports, which code generators such as
 `backstage-repo-tools package schema openapi generate` rely on. Like ESLint,

@@ -49,6 +49,25 @@ module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
 );
 ```
 
+The factory deliberately does not enable a test-framework plugin. Jest,
+or any other runner such as Vitest, is the consumer's choice; add it with an
+override:
+
+```javascript
+module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
+  __dirname,
+  {
+    overrides: [
+      {
+        files: ['**/*.test.*', '**/__tests__/**'],
+        plugins: ['jest'],
+        rules: { 'jest/no-focused-tests': 'error' },
+      },
+    ],
+  },
+);
+```
+
 The `/oxlint-factory` entry point reads `backstage.role` from the package
 manifest and returns native Oxlint configuration. It exports the same callable as
 `createPackageConfig`, plus named `createConfig` and `createConfigForRole`
@@ -66,8 +85,7 @@ directory passed to the factory.
 The default `backstage` preset enables selected correctness and Backstage
 rules. Frontend configs load React and JSX accessibility plugins at top level;
 backend and CLI configs load Node rules at top level. Those role checks apply to
-JavaScript and TypeScript, while Jest is added only in test-file overrides with
-the full role plugin list. TypeScript AST rules also live at top level. TypeScript
+JavaScript and TypeScript. TypeScript AST rules also live at top level. TypeScript
 files under `src/**/generated/` also require a blank line after imports, and
 `--fix` removes their unused imports, which code generators such as
 `backstage-repo-tools package schema openapi generate` rely on. Like ESLint,
