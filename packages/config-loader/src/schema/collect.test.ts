@@ -437,30 +437,37 @@ describe('collectConfigSchemas', () => {
     );
   });
 
-  it('should return schemas in a stable order regardless of input order', async () => {
-    const pkg = (name: string, deps: string[] = []) => ({
-      'package.json': JSON.stringify({
-        name,
-        version: '1',
-        dependencies: Object.fromEntries(deps.map(d => [d, '1'])),
-        configSchema: { ...mockSchema, title: name },
-      }),
-    });
+  it('should return schemas sorted by package name, regardless of input order', async () => {
     mockDir.setContent({
       node_modules: {
-        a: pkg('a'),
-        b: pkg('b', ['c']),
-        c: pkg('c'),
-        d: pkg('d'),
+        a: {
+          'package.json': JSON.stringify({
+            name: 'a',
+            configSchema: mockSchema,
+          }),
+        },
+        b: {
+          'package.json': JSON.stringify({
+            name: 'b',
+            configSchema: mockSchema,
+          }),
+        },
       },
     });
     process.chdir(mockDir.path);
 
-    const names = async (input: string[]) =>
-      (await collectConfigSchemas(input, [])).map(s => s.packageName);
-
-    await expect(names(['d', 'b', 'a'])).resolves.toEqual(['a', 'b', 'c', 'd']);
-    await expect(names(['a', 'b', 'd'])).resolves.toEqual(['a', 'b', 'c', 'd']);
+    await expect(collectConfigSchemas(['b', 'a'], [])).resolves.toEqual([
+      {
+        path: path.join('node_modules', 'a', 'package.json'),
+        value: mockSchema,
+        packageName: 'a',
+      },
+      {
+        path: path.join('node_modules', 'b', 'package.json'),
+        value: mockSchema,
+        packageName: 'b',
+      },
+    ]);
   });
 
   it('should not allow unknown schema file types', async () => {

@@ -173,11 +173,14 @@ export async function collectConfigSchemas(
   ]);
 
   const tsSchemas = await compileTsSchemas(tsSchemaPaths, options);
-  // Schemas are collected concurrently, so sort them to keep the output
-  // independent of file system timing.
+  // Collection runs concurrently, so sort to keep the output reproducible
   const allSchemas = schemas
     .concat(tsSchemas)
-    .sort((a, b) => sortKey(a).localeCompare(sortKey(b), 'en'));
+    .sort(
+      (a, b) =>
+        a.packageName.localeCompare(b.packageName, 'en') ||
+        a.path.localeCompare(b.path, 'en'),
+    );
 
   const hasBackendDefaults = allSchemas.some(
     ({ packageName }) => packageName === '@backstage/backend-defaults',
@@ -193,10 +196,6 @@ export async function collectConfigSchemas(
   }
 
   return allSchemas;
-}
-
-function sortKey({ packageName, path }: ConfigSchemaPackageEntry) {
-  return `${packageName}\0${path}`;
 }
 
 function namespaceSchemaDefinitions(
