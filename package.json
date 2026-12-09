@@ -37,7 +37,7 @@
     "fix": "backstage-cli repo fix --publish",
     "postinstall": "husky || true",
     "lint": "backstage-cli repo run lint --since origin/master",
-    "lint:all": "backstage-cli repo lint",
+    "lint:all": "backstage-cli repo run lint",
     "lint:circular-deps": "depcruise packages plugins",
     "lint:docs": "node ./scripts/check-docs-quality",
     "lint:peer-deps": "backstage-repo-tools peer-deps",
