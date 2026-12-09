@@ -313,6 +313,12 @@ then includes its value. Script environment assignments are always included.
 Cache files in the configured success-cache directory are excluded from watch
 re-runs and package cache inputs.
 
+Pressing Ctrl+C stops scheduling new work, kills the process groups of the
+running package commands, and exits with code 1 when any package failed during
+the session; otherwise it exits with the conventional signal exit code. On
+Windows there are no process groups, so grandchildren spawned by a package
+command are not killed with it.
+
 Selection also runs the local dependents of the selected packages, which
 `--no-include-dependents` turns off. The command also supports `--since <ref>`, `--watch`, `--concurrency <n>`
 (default half the CPU count, or `BACKSTAGE_CLI_CONCURRENCY`), `--verbose`, `-p, --package <selector>`, and `--success-cache`

@@ -107,6 +107,18 @@ describe('createPackageHasher', () => {
       included,
     );
 
+  it('changes the hash when a declared shared file disappears', async () => {
+    const present = await hash('a');
+    delete files.shared;
+    try {
+      const absent = await hash('a');
+      expect(absent).not.toBe(present);
+    } finally {
+      files.shared = { 'root.json': 'root1' };
+    }
+    expect(await hash('a')).toBe(present);
+  });
+
   it('includes the inherited environment in the hash', async () => {
     const original = process.env.BACKSTAGE_HASH_PROBE;
     try {

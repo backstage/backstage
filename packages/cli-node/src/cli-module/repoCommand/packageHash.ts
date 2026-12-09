@@ -153,6 +153,8 @@ export function createPackageHasher(options: {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
           throw error;
         }
+        // Include missing files in the key the same way deleted package files are
+        hash.update(`${file}\0deleted\0`);
       }
     }
     return hash.digest('hex');
