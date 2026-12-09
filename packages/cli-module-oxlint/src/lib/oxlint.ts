@@ -15,7 +15,7 @@
  */
 
 import { resolve, dirname, join } from 'node:path';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { targetPaths } from '@backstage/cli-common';
 
 const CONFIG_NAMES = [
@@ -27,11 +27,22 @@ const CONFIG_NAMES = [
 ];
 
 export function resolveOxlintBin(): string {
-  // require.resolve('oxlint') gives us .../dist/index.js, so we go up
-  // two levels to the package root and find the bin from there.
-  const mainPath = require.resolve('oxlint');
-  const pkgDir = resolve(dirname(mainPath), '..');
-  const binPath = join(pkgDir, 'bin', 'oxlint');
+  // Find the binary from oxlint's own manifest instead of guessing at its
+  // package layout
+  const pkgJsonPath = require.resolve('oxlint/package.json');
+  const pkgDir = dirname(pkgJsonPath);
+  const binField = (
+    JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as {
+      bin?: string | Record<string, string>;
+    }
+  ).bin;
+  const relativeBin =
+    typeof binField === 'string' ? binField : binField?.oxlint;
+
+  if (!relativeBin) {
+    throw new Error('Could not find the oxlint binary in oxlint package.json');
+  }
+  const binPath = join(pkgDir, relativeBin);
 
   if (!existsSync(binPath)) {
     throw new Error(

@@ -32,6 +32,11 @@ ESLint configuration for you.
 
 ## Configuration
 
+Configuration discovery walks up from the package directory to the repository
+root. A repository-level `.oxlintrc.js` at the root opts every package into
+Oxlint, which is usually not what you want while migrating; keep the config in
+the packages themselves.
+
 Create a CommonJS `.oxlintrc.js` beside each package's `package.json`:
 
 ```javascript
@@ -115,6 +120,11 @@ unused directives fail linting. Use configured rule IDs, not diagnostic codes:
 `eqeqeq` works; `eslint(eqeqeq)` is a diagnostic code and cannot be used in a
 directive. Selecting Oxlint is an explicit migration: legacy ESLint rule IDs do
 not have an alias bridge.
+
+A note on dependencies: the module depends on `@typescript-eslint/parser`
+solely to locate suppression comments. ESLint itself is never loaded, and
+`eslint-disable` directives are honored as a migration aid. The ESLint
+configuration is never read.
 
 ## Reports and fixes
 

@@ -122,11 +122,11 @@ help [command]                                 display help for command
 
 ### [Lint Module](./module-lint.md)
 
-| Command         | Description                                         |
-| --------------- | --------------------------------------------------- |
-| `package lint`  | Lint a package                                      |
-| `repo lint`     | Lint all packages in the project                    |
-| `repo run lint` | Lint each package that lints with the Backstage CLI |
+| Command         | Description                                                        |
+| --------------- | ------------------------------------------------------------------ |
+| `package lint`  | Lint a package                                                     |
+| `repo lint`     | Lint all packages in the project                                   |
+| `repo run lint` | (experimental) Lint each package that lints with the Backstage CLI |
 
 ### [Maintenance Module](./module-maintenance.md)
 

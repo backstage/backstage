@@ -23,8 +23,18 @@ export default createCliModule({
     reg.addPackageCommand({
       path: ['lint'],
       description: 'Lint a package using oxlint',
-      if: ({ dir }) => Boolean(resolveOxlintConfig(dir)),
+      // Ambiguous or broken Oxlint configuration must not abort command
+      // resolution; select the Oxlint variant and fail loudly inside the
+      // command instead
+      if: ({ dir }) => {
+        try {
+          return Boolean(resolveOxlintConfig(dir));
+        } catch {
+          return true;
+        }
+      },
       execute: { loader: () => import('./commands/package/lint') },
+      // Keep in sync with the untoggled registration in @backstage/cli-module-lint
       repoRun: {
         description: 'Lint all packages that lint with backstage-cli',
         flags: {

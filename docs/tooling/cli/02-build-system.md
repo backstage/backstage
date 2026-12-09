@@ -289,7 +289,8 @@ complete report, then exits nonzero if any lint or audit error occurred.
 
 The repository's pre-commit hook groups staged source files by the package
 that owns them and runs `backstage-cli package lint --fix` for each group,
-with the selected filenames. Engine selection comes from each package's
+with the selected filenames. The hook requires the repository's own
+`@backstage/cli` to be installed. Engine selection comes from each package's
 Oxlint configuration through the CLI's per-package toggle, not from a
 package-to-engine list in lint-staged.
 

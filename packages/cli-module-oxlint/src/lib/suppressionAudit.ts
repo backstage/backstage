@@ -135,6 +135,8 @@ function isTypeScriptParser(value: unknown): value is TypeScriptParser {
 
 let parserCache: TypeScriptParser | undefined;
 
+// The parser is used only to locate suppression comments; ESLint itself is
+// never loaded
 function loadParser(): TypeScriptParser {
   if (!parserCache) {
     const parser: unknown = require('@typescript-eslint/parser');

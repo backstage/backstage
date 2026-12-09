@@ -23,6 +23,7 @@ export default createCliModule({
       path: ['lint'],
       description: 'Lint a package',
       execute: { loader: () => import('./commands/package/lint') },
+      // Keep in sync with the toggled registration in @backstage/cli-module-oxlint
       repoRun: {
         description: 'Lint all packages that lint with backstage-cli',
         flags: {

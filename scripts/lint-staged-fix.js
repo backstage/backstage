@@ -85,10 +85,11 @@ function main(files) {
     if (!contains(rootDir, absolutePath)) {
       throw new Error(`Staged file is outside the repository: ${file}`);
     }
-    const pkg = all.find(candidate => contains(candidate.dir, absolutePath));
-    if (!pkg) {
-      throw new Error(`Staged file is outside the repository: ${file}`);
-    }
+    // The root is always last in `all` (sorted by dir length, descending)
+    // and every path inside it matches, so there is always a package
+    const pkg =
+      all.find(candidate => contains(candidate.dir, absolutePath)) ??
+      all[all.length - 1];
     if (!groups.has(pkg.dir)) {
       groups.set(pkg.dir, new Set());
     }
@@ -119,6 +120,6 @@ function main(files) {
 try {
   main(process.argv.slice(2));
 } catch (error) {
-  console.error(error);
+  console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 }
