@@ -27,7 +27,6 @@ import {
 } from '@backstage/plugin-catalog-node';
 import { GitLabClient, GitLabProject, paginated } from './lib';
 import { CacheService, LoggerService } from '@backstage/backend-plugin-api';
-import { CacheManager } from '@backstage/backend-defaults/cache';
 
 /**
  * Extracts repositories out of an GitLab instance.
@@ -45,6 +44,7 @@ export class GitLabDiscoveryProcessor implements CatalogProcessor {
   static fromConfig(
     config: Config,
     options: {
+      cache: CacheService;
       logger: LoggerService;
       skipReposWithoutExactFileMatch?: boolean;
       skipForkedRepos?: boolean;
@@ -53,19 +53,16 @@ export class GitLabDiscoveryProcessor implements CatalogProcessor {
     },
   ): GitLabDiscoveryProcessor {
     const integrations = ScmIntegrations.fromConfig(config);
-    const pluginCache =
-      CacheManager.fromConfig(config).forPlugin('gitlab-discovery');
 
     return new GitLabDiscoveryProcessor({
       ...options,
       integrations,
-      pluginCache,
     });
   }
 
   private constructor(options: {
     integrations: ScmIntegrationRegistry;
-    pluginCache: CacheService;
+    cache: CacheService;
     logger: LoggerService;
     skipReposWithoutExactFileMatch?: boolean;
     skipForkedRepos?: boolean;
@@ -73,7 +70,7 @@ export class GitLabDiscoveryProcessor implements CatalogProcessor {
     skipReposMarkedForDeletion?: boolean;
   }) {
     this.integrations = options.integrations;
-    this.cache = options.pluginCache;
+    this.cache = options.cache;
     this.logger = options.logger;
     this.skipReposWithoutExactFileMatch =
       options.skipReposWithoutExactFileMatch || false;

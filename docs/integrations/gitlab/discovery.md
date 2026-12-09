@@ -269,8 +269,9 @@ reduced project response does not include `marked_for_deletion_on`.
 
 ## Alternative processor
 
-As alternative to the entity provider `GitlabDiscoveryEntityProvider`
-you can still use the `GitLabDiscoveryProcessor`.
+`GitLabDiscoveryProcessor` remains available when you
+want to use `catalog.locations` entries of type `gitlab-discovery` and have the
+catalog process those locations in its processing loop.
 
 Note the `gitlab-discovery` type, as this is not a regular `url` processor.
 
@@ -285,28 +286,51 @@ The target is composed of three parts:
   repository. If you want to use the repository's default branch use the `*`
   wildcard, e.g.: `/blob/*/catalog-info.yaml`
 
-Finally, you will have to add the processor in the catalog initialization code
-of your backend.
+To use the processor, register it through a catalog backend module in your
+backend application. The module receives the catalog's cache service and passes
+it to the processor.
 
-```ts title="packages/backend/src/plugins/catalog.ts"
-/* highlight-add-next-line */
+```ts title="packages/backend/src/modules/gitlabDiscoveryProcessor.ts"
+import {
+  coreServices,
+  createBackendModule,
+} from '@backstage/backend-plugin-api';
+import { catalogProcessingExtensionPoint } from '@backstage/plugin-catalog-node';
 import { GitLabDiscoveryProcessor } from '@backstage/plugin-catalog-backend-module-gitlab';
 
-export default async function createPlugin(
-  env: PluginEnvironment,
-): Promise<Router> {
-  const builder = await CatalogBuilder.create(env);
-  /* highlight-add-start */
-  builder.addProcessor(
-    GitLabDiscoveryProcessor.fromConfig(env.config, { logger: env.logger }),
-  );
-  /* highlight-add-end */
-
-  // ..
-}
+export default createBackendModule({
+  pluginId: 'catalog',
+  moduleId: 'gitlab-discovery-processor',
+  register(reg) {
+    reg.registerInit({
+      deps: {
+        cache: coreServices.cache,
+        catalog: catalogProcessingExtensionPoint,
+        config: coreServices.rootConfig,
+        logger: coreServices.logger,
+      },
+      async init({ cache, catalog, config, logger }) {
+        catalog.addProcessor(
+          GitLabDiscoveryProcessor.fromConfig(config, { cache, logger }),
+        );
+      },
+    });
+  },
+});
 ```
 
-And add the following to your app-config.yaml
+Add the module to your backend alongside the catalog backend plugin:
+
+```ts title="packages/backend/src/index.ts"
+backend.add(import('@backstage/plugin-catalog-backend'));
+backend.add(import('./modules/gitlabDiscoveryProcessor'));
+```
+
+If you only want the processor, leave out the
+`backend.add(import('@backstage/plugin-catalog-backend-module-gitlab'))` line
+shown in the installation example above since that registers the entity provider.
+
+Then add the following to your `app-config.yaml`:
 
 ```yaml
 catalog:
