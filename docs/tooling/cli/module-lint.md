@@ -50,6 +50,9 @@ Lint the packages of the repository that lint through the Backstage CLI, one
 package per process. It is a target of `repo run`, so the same options apply as
 for other targets, including `--since` and `--success-cache`. Only packages
 with `backstage-cli package lint` in their `lint` script are included.
+The `--output-file` flag is not available for this target, because each
+package lints in its own process and produces its own report. Use the
+package lint command directly for a single report file.
 
 If a different lint engine is provided by another CLI module for
 `package lint`, that engine is used for packages that enable it, and the
