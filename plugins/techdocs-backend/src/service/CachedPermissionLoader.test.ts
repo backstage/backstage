@@ -16,7 +16,7 @@
 
 import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
-import { techDocsEntityReadPermission } from '@backstage/plugin-techdocs-common';
+import { techdocsEntityReadPermission } from '@backstage/plugin-techdocs-common/alpha';
 import { CachedPermissionLoader } from './CachedPermissionLoader';
 
 describe('CachedPermissionLoader', () => {
@@ -39,7 +39,7 @@ describe('CachedPermissionLoader', () => {
       false,
     );
     expect(permissions.authorize).toHaveBeenCalledWith(
-      [{ permission: techDocsEntityReadPermission, resourceRef: entityRef }],
+      [{ permission: techdocsEntityReadPermission, resourceRef: entityRef }],
       { credentials: userCredentials },
     );
     expect(cache.set).toHaveBeenCalledWith(

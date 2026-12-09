@@ -24,24 +24,18 @@ import { createPermission } from '@backstage/plugin-permission-common';
  * the documentation for the entity, even if they can see the entity in the
  * catalog.
  *
- * @public
+ * @alpha
  */
-export const techDocsEntityReadPermission = createPermission({
+export const techdocsEntityReadPermission = createPermission({
   name: 'techdocs.entity.read',
   attributes: {
     action: 'read',
   },
   // Matches the catalog's `catalog-entity` resource type so that catalog
   // permission conditions can be reused when authorizing TechDocs access. The
-  // literal is inlined to avoid coupling this public API to an alpha export.
+  // literal is inlined to avoid depending on the catalog packages.
   resourceType: 'catalog-entity',
 });
-
-/**
- * List of all TechDocs permissions.
- * @public
- */
-export const techDocsPermissions = [techDocsEntityReadPermission];
 
 /**
  * This permission is used to authorize the TechDocs actions that are registered
@@ -64,4 +58,7 @@ export const techdocsActionsReadPermission = createPermission({
  *
  * @alpha
  */
-export const techdocsPermissions = [techdocsActionsReadPermission];
+export const techdocsPermissions = [
+  techdocsEntityReadPermission,
+  techdocsActionsReadPermission,
+];

@@ -39,7 +39,7 @@ import {
 } from '@backstage/backend-test-utils';
 import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
-import { techDocsEntityReadPermission } from '@backstage/plugin-techdocs-common';
+import { techdocsEntityReadPermission } from '@backstage/plugin-techdocs-common/alpha';
 
 jest.mock('./CachedEntityLoader');
 jest.mock('./DocsSynchronizer');
@@ -945,46 +945,10 @@ data: {"updated":true}
       expect(permissions.authorize).not.toHaveBeenCalled();
     });
 
-    it('should make techdocs.entity.read the only gate while the flag is on', async () => {
-      const permissions = mockServices.permissions.mock({
-        authorize: jest
-          .fn()
-          .mockResolvedValue([{ result: AuthorizeResult.ALLOW }]),
-      });
+    it('should require both techdocs.entity.read and catalog.entity.read while the flag is on', async () => {
+      const docsRouter = jest.fn((_req, res) => res.sendStatus(200));
+      publisher.docsRouter.mockReturnValue(docsRouter);
 
-      const app = await createApp({
-        ...outOfTheBoxOptions,
-        permissions,
-        config: techDocsPermissionsConfig,
-      });
-
-      publisher.fetchTechDocsMetadata.mockResolvedValue({
-        site_name: 'Test',
-        site_description: 'Test description',
-        etag: 'abc123',
-        build_timestamp: 1704067200,
-      });
-
-      const response = await request(app)
-        .get('/metadata/techdocs/default/Component/test')
-        .send();
-
-      expect(response.status).toBe(200);
-      expect(permissions.authorize).toHaveBeenCalledWith(
-        [
-          {
-            permission: techDocsEntityReadPermission,
-            resourceRef: 'component:default/test',
-          },
-        ],
-        { credentials: mockCredentials.user() },
-      );
-      // The entity content is not used on this route, so the catalog is not
-      // queried at all once techdocs.entity.read authorizes the request.
-      expect(MockCachedEntityLoader.prototype.load).not.toHaveBeenCalled();
-    });
-
-    it('should load the entity with the plugin credentials on routes that use it', async () => {
       const permissions = mockServices.permissions.mock({
         authorize: jest
           .fn()
@@ -998,24 +962,60 @@ data: {"updated":true}
       });
 
       docsBuildStrategy.shouldBuild.mockResolvedValue(false);
-      MockCachedEntityLoader.prototype.load.mockResolvedValue(entity);
+      MockCachedEntityLoader.prototype.load.mockResolvedValue({
+        ...entity,
+        metadata: {
+          ...entity.metadata,
+          annotations: {
+            'backstage.io/techdocs-ref':
+              'url:https://github.com/backstage/backstage',
+          },
+        },
+      });
+      publisher.fetchTechDocsMetadata.mockResolvedValue({
+        site_name: 'Test',
+        site_description: 'Test description',
+        etag: 'abc123',
+        build_timestamp: 1704067200,
+      });
 
-      const response = await request(app)
-        .get('/sync/default/Component/test')
-        .set('accept', 'text/event-stream')
-        .send();
+      for (const path of [
+        '/metadata/techdocs/default/Component/test',
+        '/metadata/entity/default/Component/test',
+        '/sync/default/Component/test',
+        '/static/docs/default/Component/test/index.html',
+      ]) {
+        permissions.authorize.mockClear();
+        MockCachedEntityLoader.prototype.load.mockClear();
 
-      expect(response.status).toBe(200);
-      // This route needs the entity content, and access is already gated by
-      // techdocs.entity.read, so the catalog lookup carries the plugin's own
-      // credentials rather than the caller's.
-      expect(MockCachedEntityLoader.prototype.load).toHaveBeenCalledWith(
-        mockCredentials.service('plugin:test'),
-        expect.objectContaining({ name: 'test' }),
-      );
+        const response = await request(app)
+          .get(path)
+          .set('accept', 'text/event-stream')
+          .send();
+
+        expect(response.status).toBe(200);
+        expect(permissions.authorize).toHaveBeenCalledWith(
+          [
+            {
+              permission: techdocsEntityReadPermission,
+              resourceRef: 'component:default/test',
+            },
+          ],
+          { credentials: mockCredentials.user() },
+        );
+        // The caller's credentials make the catalog enforce catalog.entity.read.
+        expect(MockCachedEntityLoader.prototype.load).toHaveBeenCalledTimes(1);
+        expect(MockCachedEntityLoader.prototype.load).toHaveBeenCalledWith(
+          mockCredentials.user(),
+          expect.objectContaining({ name: 'test' }),
+        );
+      }
     });
 
-    it('should keep catalog.entity.read on the entity metadata route', async () => {
+    it('should not serve documentation to users denied catalog.entity.read while the flag is on', async () => {
+      const docsRouter = jest.fn((_req, res) => res.sendStatus(200));
+      publisher.docsRouter.mockReturnValue(docsRouter);
+
       const permissions = mockServices.permissions.mock({
         authorize: jest
           .fn()
@@ -1028,28 +1028,28 @@ data: {"updated":true}
         config: techDocsPermissionsConfig,
       });
 
-      MockCachedEntityLoader.prototype.load.mockResolvedValue({
-        ...entity,
-        metadata: {
-          ...entity.metadata,
-          annotations: {
-            'backstage.io/techdocs-ref':
-              'url:https://github.com/backstage/backstage',
-          },
-        },
-      });
+      // The catalog hides the entity from the user, but not from the plugin.
+      MockCachedEntityLoader.prototype.load.mockImplementation(
+        async credentials =>
+          (credentials.principal as { type?: string }).type === 'user'
+            ? undefined
+            : entity,
+      );
 
       const response = await request(app)
-        .get('/metadata/entity/default/Component/test')
+        .get('/static/docs/default/component/test/index.html')
         .send();
 
-      expect(response.status).toBe(200);
-      // This route returns the entity itself, so it must still be looked up
-      // with the caller's credentials rather than the plugin's.
-      expect(MockCachedEntityLoader.prototype.load).toHaveBeenCalledWith(
-        mockCredentials.user(),
-        expect.objectContaining({ name: 'test' }),
-      );
+      expect(response.status).toBe(404);
+      expect(permissions.authorize).toHaveBeenCalled();
+      expect(docsRouter).not.toHaveBeenCalled();
+
+      const metadataResponse = await request(app)
+        .get('/metadata/techdocs/default/component/test')
+        .send();
+
+      expect(metadataResponse.status).toBe(404);
+      expect(publisher.fetchTechDocsMetadata).not.toHaveBeenCalled();
     });
 
     it('should warn and fall back to catalog access when the permission framework is disabled', async () => {

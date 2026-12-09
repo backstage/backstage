@@ -36,7 +36,7 @@ import {
   techdocsPublisherExtensionPoint,
 } from '@backstage/plugin-techdocs-node';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
-import { techDocsPermissions } from '@backstage/plugin-techdocs-common';
+import { techdocsPermissions } from '@backstage/plugin-techdocs-common/alpha';
 import * as winston from 'winston';
 import { createRouter } from './service/router';
 import { createTechdocsActions } from './actions';
@@ -162,9 +162,9 @@ export const techdocsPlugin = createBackendPlugin({
         // checks if the publisher is working and logs the result
         await publisher.getReadiness();
 
-        // The `catalog-entity` resource type that the permission targets is owned
-        // and registered by the catalog, so only the permission itself is added here.
-        permissionsRegistry.addPermissions(techDocsPermissions);
+        // The `catalog-entity` resource type that `techdocs.entity.read` targets is
+        // owned and registered by the catalog, so only the permissions are added here.
+        permissionsRegistry.addPermissions(techdocsPermissions);
 
         http.use(
           await createRouter({

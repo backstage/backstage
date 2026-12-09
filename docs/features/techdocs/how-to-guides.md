@@ -820,17 +820,17 @@ This is an all-or-nothing gate per entity. Restricting individual pages within a
 
 ### Understanding how TechDocs permissions work
 
-Which permission gates documentation depends on whether you have opted in:
+Which permissions gate documentation depends on whether you have opted in:
 
 - **Without the flag (default)**: documentation is gated by the catalog's `catalog.entity.read` permission. Anyone who can see the entity in the catalog can read its documentation.
 
-- **With the flag enabled**: documentation content is gated by `techdocs.entity.read` instead. `catalog.entity.read` is no longer applied to documentation content, so a user who can view an entity in the catalog can still be denied its documentation.
+- **With the flag enabled**: documentation requires **both** `catalog.entity.read` and `techdocs.entity.read`. A user who can view an entity in the catalog can still be denied its documentation, but a user who cannot view the entity never gets its documentation, whatever your policy returns for `techdocs.entity.read`.
 
-The route that returns the catalog entity behind a documentation site requires **both** `techdocs.entity.read` and `catalog.entity.read`, so enabling the flag never exposes catalog data to users who cannot already read it. Because the TechDocs reader always requests that route, readers still need access to the catalog entity — this feature restricts documentation for users who can see the entity, not the other way around.
+This feature restricts documentation further for users who can see the entity, not the other way around.
 
 :::danger
 
-Because `catalog.entity.read` no longer applies to documentation content once the flag is enabled, `techdocs.entity.read` becomes the **only** thing standing between a user and the documentation. If your permission policy does not handle `techdocs.entity.read` and falls through to a default `ALLOW`, documentation becomes readable by everyone. Write and test your policy before enabling the flag.
+If your permission policy does not handle `techdocs.entity.read` and falls through to a default `ALLOW`, the flag has no effect on documentation pages and they remain readable by everyone who can see the entity. Write and test your policy before enabling the flag.
 
 :::
 
@@ -879,10 +879,8 @@ Your permission policy can then read this annotation and restrict access to
 entity owners only, while leaving all other documentation open by default:
 
 ```typescript
-import {
-  techDocsEntityReadPermission,
-  TECHDOCS_VISIBILITY_ANNOTATION,
-} from '@backstage/plugin-techdocs-common';
+import { TECHDOCS_VISIBILITY_ANNOTATION } from '@backstage/plugin-techdocs-common';
+import { techdocsEntityReadPermission } from '@backstage/plugin-techdocs-common/alpha';
 import {
   AuthorizeResult,
   PolicyDecision,
@@ -903,7 +901,7 @@ class MyPermissionPolicy implements PermissionPolicy {
     request: PolicyQuery,
     user?: PolicyQueryUser,
   ): Promise<PolicyDecision> {
-    if (isPermission(request.permission, techDocsEntityReadPermission)) {
+    if (isPermission(request.permission, techdocsEntityReadPermission)) {
       return createCatalogConditionalDecision(request.permission, {
         anyOf: [
           // Documentation without the annotation stays open to everyone.
@@ -937,6 +935,10 @@ The TechDocs search collator follows the same flag. With it enabled, indexed
 documentation is filtered against `techdocs.entity.read` rather than
 `catalog.entity.read`, so hiding an entity's documentation also removes it from
 search results and keeps titles and content snippets from leaking.
+
+Unlike documentation pages, search results are only checked against
+`techdocs.entity.read`. If you hide entities with `catalog.entity.read`, make
+sure your policy also denies `techdocs.entity.read` for them.
 
 Both permissions use the `catalog-entity` resource type and documents are
 filtered at query time, so there is no need to rebuild the search index when you

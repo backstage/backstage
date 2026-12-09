@@ -29,7 +29,7 @@ import { Config } from '@backstage/config';
 import { catalogEntityReadPermission } from '@backstage/plugin-catalog-common/alpha';
 import { Permission } from '@backstage/plugin-permission-common';
 import { DocumentCollatorFactory } from '@backstage/plugin-search-common';
-import { techDocsEntityReadPermission } from '@backstage/plugin-techdocs-common';
+import { techdocsEntityReadPermission } from '@backstage/plugin-techdocs-common/alpha';
 import { TechDocsDocument } from '@backstage/plugin-techdocs-node';
 import pLimit from 'p-limit';
 import { Readable } from 'node:stream';
@@ -101,7 +101,7 @@ export class DefaultTechDocsCollatorFactory implements DocumentCollatorFactory {
 
   private constructor(options: TechDocsCollatorFactoryConstructorOptions) {
     this.visibilityPermission = options.techDocsPermissionsEnabled
-      ? techDocsEntityReadPermission
+      ? techdocsEntityReadPermission
       : catalogEntityReadPermission;
     this.discovery = options.discovery;
     this.locationTemplate =

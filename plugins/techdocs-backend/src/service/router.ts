@@ -138,9 +138,9 @@ export async function createRouter(
     options.docsBuildStrategy ?? DefaultDocsBuildStrategy.fromConfig(config);
   const buildLogTransport = options.buildLogTransport;
 
-  // Opt-in flag for authorizing documentation access with `techdocs.entity.read`
-  // rather than the catalog's `catalog.entity.read`. Behavior is unchanged for
-  // deployments that have not enabled it.
+  // Opt-in flag for additionally authorizing documentation access with
+  // `techdocs.entity.read` on top of the catalog's `catalog.entity.read`.
+  // Behavior is unchanged for deployments that have not enabled it.
   const techDocsPermissionsEnabled =
     config.getOptionalBoolean('techdocs.experimentalTechdocsPermissions') ??
     false;
@@ -186,7 +186,7 @@ export async function createRouter(
   // permissions are active this defers to the permission framework, which loads
   // the entity through the catalog's resource loader only when a conditional
   // policy needs it. With the flag off nothing is authorized here and access
-  // keeps relying on `catalog.entity.read`, enforced while loading the entity.
+  // relies on `catalog.entity.read` alone, enforced while loading the entity.
   const authorizeDocsRead = async (
     credentials: BackstageCredentials,
     entityName: CompoundEntityRef,
@@ -203,25 +203,14 @@ export async function createRouter(
     }
   };
 
-  // Loads an entity for routes that use its content, authorizing read access
-  // first. With the flag off the caller's credentials make the catalog enforce
-  // `catalog.entity.read`. With the flag on access is already gated by
-  // `techdocs.entity.read` above, so the entity is fetched with the plugin's own
-  // credentials rather than the caller's. Routes that return the entity itself
-  // pass `returnsCatalogData` so `catalog.entity.read` keeps applying to it.
+  // Loads an entity with the caller's credentials so that the catalog always
+  // enforces `catalog.entity.read`, after authorizing `techdocs.entity.read`.
   const loadEntity = async (
     credentials: BackstageCredentials,
     entityName: CompoundEntityRef,
-    opts: { returnsCatalogData?: boolean } = {},
   ) => {
     await authorizeDocsRead(credentials, entityName);
-
-    const loadCredentials =
-      techDocsPermissionsActive && !opts.returnsCatalogData
-        ? await auth.getOwnServiceCredentials()
-        : credentials;
-
-    return entityLoader.load(loadCredentials, entityName);
+    return entityLoader.load(credentials, entityName);
   };
 
   // Set up a cache client if configured.
@@ -258,16 +247,10 @@ export async function createRouter(
 
     const credentials = await httpAuth.credentials(req);
 
-    if (techDocsPermissionsActive) {
-      // The entity content is not used on this route, so only the permission is
-      // checked and the catalog is not queried.
-      await authorizeDocsRead(credentials, entityName);
-    } else {
-      // Verify that the related entity exists and the caller may read it.
-      const entity = await loadEntity(credentials, entityName);
-      if (!entity) {
-        throw new NotFoundError(`Unable to get metadata for '${entityRef}'`);
-      }
+    // Verify that the related entity exists and the caller may read it.
+    const entity = await loadEntity(credentials, entityName);
+    if (!entity) {
+      throw new NotFoundError(`Unable to get metadata for '${entityRef}'`);
     }
 
     try {
@@ -291,11 +274,7 @@ export async function createRouter(
 
     const credentials = await httpAuth.credentials(req);
 
-    // This route responds with the entity itself, so it stays subject to
-    // `catalog.entity.read` even when TechDocs permissions are enabled.
-    const entity = await loadEntity(credentials, entityName, {
-      returnsCatalogData: true,
-    });
+    const entity = await loadEntity(credentials, entityName);
 
     if (!entity) {
       throw new NotFoundError(`Unable to get metadata for '${entityRef}'`);

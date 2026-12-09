@@ -348,15 +348,15 @@ export interface Config {
 
     /**
      * (Experimental) Opt in to authorizing documentation access with the
-     * dedicated `techdocs.entity.read` permission instead of the catalog's
+     * dedicated `techdocs.entity.read` permission in addition to the catalog's
      * `catalog.entity.read` permission.
      *
-     * When enabled, `techdocs.entity.read` becomes the only permission that
-     * gates documentation content and TechDocs search results, allowing
-     * documentation visibility to be controlled independently from catalog
-     * entity visibility. Make sure your permission policy handles
-     * `techdocs.entity.read` before enabling this, otherwise documentation
-     * access falls back to whatever your policy returns by default.
+     * When enabled, documentation content requires both permissions, allowing
+     * documentation to be restricted further for users who can see the entity
+     * in the catalog. TechDocs search results are filtered by
+     * `techdocs.entity.read` instead of `catalog.entity.read`. Make sure your
+     * permission policy handles `techdocs.entity.read` before enabling this,
+     * otherwise access falls back to whatever your policy returns by default.
      *
      * Defaults to `false`. This flag will be removed once the behavior becomes
      * the default.

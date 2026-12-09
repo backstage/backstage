@@ -20,7 +20,7 @@ import {
   PermissionsService,
 } from '@backstage/backend-plugin-api';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
-import { techDocsEntityReadPermission } from '@backstage/plugin-techdocs-common';
+import { techdocsEntityReadPermission } from '@backstage/plugin-techdocs-common/alpha';
 
 type CachedPermissionLoaderOptions = {
   permissions: PermissionsService;
@@ -53,7 +53,7 @@ export class CachedPermissionLoader {
     }
 
     const [decision] = await this.permissions.authorize(
-      [{ permission: techDocsEntityReadPermission, resourceRef: entityRef }],
+      [{ permission: techdocsEntityReadPermission, resourceRef: entityRef }],
       { credentials },
     );
 
@@ -89,7 +89,7 @@ export class CachedPermissionLoader {
   ): string {
     return [
       'permission',
-      techDocsEntityReadPermission.name,
+      techdocsEntityReadPermission.name,
       entityRef,
       String(credentials), // these have a well defined toString method
     ].join(':');

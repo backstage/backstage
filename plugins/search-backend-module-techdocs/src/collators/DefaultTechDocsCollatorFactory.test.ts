@@ -24,7 +24,7 @@ import {
 } from '@backstage/backend-test-utils';
 import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
 import { catalogEntityReadPermission } from '@backstage/plugin-catalog-common/alpha';
-import { techDocsEntityReadPermission } from '@backstage/plugin-techdocs-common';
+import { techdocsEntityReadPermission } from '@backstage/plugin-techdocs-common/alpha';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { Readable } from 'node:stream';
@@ -115,7 +115,7 @@ describe('DefaultTechDocsCollatorFactory', () => {
         }),
         options,
       ).visibilityPermission,
-    ).toBe(techDocsEntityReadPermission);
+    ).toBe(techdocsEntityReadPermission);
   });
 
   describe('getCollator', () => {
