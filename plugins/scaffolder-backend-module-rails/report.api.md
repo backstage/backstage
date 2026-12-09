@@ -51,9 +51,9 @@ export function createFetchRailsAction(options: {
             api?: boolean | undefined;
             force?: boolean | undefined;
             database?:
+              | 'postgresql'
               | 'sqlite3'
               | 'mysql'
-              | 'postgresql'
               | 'oracle'
               | 'sqlserver'
               | 'jdbcmysql'
