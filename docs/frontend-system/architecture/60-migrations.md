@@ -130,7 +130,7 @@ If your content needs the matched tail, read it from your page router's own para
 
 Backstage UI (BUI) components now use explicit routing integration based on React Aria's native link behavior:
 
-- In Backstage apps, BUI navigation is configured automatically. BUI controls accept app-absolute destinations, query and hash targets, and external URLs. Relative targets work inside a page adapter, using that library's semantics at the control's route scope.
+- In Backstage apps, BUI navigation is configured automatically. BUI controls accept app-absolute destinations, query and hash targets, and external URLs. Relative targets work inside a page adapter, using that library's relative semantics: the nearest enclosing route scope, which is the matched route in declared trees and the enclosing page or sub-page mount otherwise.
 - Standalone apps that relied on ambient React Router integration must supply a `useNavigation` hook to `BUIProvider`. React Router is no longer a peer dependency of `@backstage/ui`.
 - The `routerOptions` prop is retained, but it now supports only the router-neutral `replace` and `state` fields, so library-specific options are gone. Usage stays the same:
 

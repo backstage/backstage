@@ -160,7 +160,10 @@ navigation APIs and through BUI controls, including navigation to other plugins.
 
 The adapter supplies `RoutingProvider` from `@backstage/frontend-plugin-api/routing`.
 `useRoutingIntegration`, `RouterLink`, and BUI controls resolve relative targets using
-the routing library at the consuming control's route scope. Other component
+the routing library's relative semantics: in this adapter, through the nearest
+enclosing route scope — the declared route, otherwise the page or sub-page
+mount. (The React Router adapters resolve them at the consuming control's
+route scope.) Other component
 libraries can integrate through the same public hook; the adapter has no BUI
 runtime dependency. Outside an adapter, framework routing accepts only app-absolute
 paths, empty/query/hash targets, and external URLs.

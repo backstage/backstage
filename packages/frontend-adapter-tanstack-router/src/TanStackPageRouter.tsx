@@ -28,6 +28,7 @@ import {
   useRouteMatches,
   isExternalTarget,
   sanitizeHref,
+  resolveAppPath,
 } from '@internal/frontend';
 import {
   RoutingProvider,
@@ -39,6 +40,7 @@ import {
   Outlet,
   useRouter,
   useLocation,
+  useMatches,
   RouterProvider,
   createRootRoute,
   createRoute,
@@ -47,28 +49,54 @@ import {
 } from '@tanstack/react-router';
 import { createTanStackHistory } from './createTanStackHistory';
 
-/** Resolves authored targets relative to the current location. */
+/** Concrete base path of a match: its pathname without the splat tail. */
+function matchBase(match: {
+  fullPath: string;
+  pathname: string;
+  params: Record<string, string | undefined>;
+}): string {
+  const splat = match.params._splat;
+  if (splat === undefined || splat === '') {
+    return match.pathname || '/';
+  }
+  const base = match.pathname
+    .slice(0, match.pathname.length - splat.length)
+    .replace(/\/$/, '');
+  return base === '' ? '/' : base;
+}
+
+/**
+ * Resolves authored targets through the nearest enclosing route scope, as the
+ * documentation describes it: declared in-page routes resolve from the matched
+ * route; undeclared content resolves from the page or sub-page mount. Each
+ * leading `..` climbs one scope.
+ */
 function useAdapterNavigation(): RoutingIntegration {
   const history = useApi(coreApis.appHistory);
   const router = useRouter();
   const location = useLocation();
+  const mounts = useRouteMatches();
+  const libraryMatches = useMatches();
+  // The framework chain contributes the page/sub-page mount scope; the
+  // library matches contribute the declared in-page scopes. Each leading `..`
+  // climbs one scope, so the page mount is the floor a target cannot escape.
+  const bases = [
+    ...mounts.filter(m => m.contributesPath).map(m => m.basePath),
+    ...libraryMatches.filter(m => m.fullPath !== '/').map(matchBase),
+  ];
   const resolve = (to: string) => {
     const safeTo = sanitizeHref(to);
     if (isExternalTarget(safeTo)) {
       return safeTo;
     }
-    // TanStack exposes search and hash as separate options, while this contract accepts string targets.
+    // Empty, query-only, and hash-only targets keep the current pathname.
     const url = new URL(safeTo, 'http://backstage.local');
     const pathname = safeTo.split(/[?#]/, 1)[0];
-    // Resolve from the current pathname rather than the matched route
-    // template. Page content is mounted under a splat route, and TanStack drops
-    // anything that follows the splat when it fills in a template.
-    return router.buildLocation({
-      unsafeRelative: 'path',
-      to: pathname || location.pathname,
-      search: router.options.parseSearch!(url.search),
-      hash: url.hash.slice(1),
-    }).href;
+    const target = pathname
+      ? safeTo
+      : `${location.pathname}${url.search}${url.hash}`;
+    const resolved = resolveAppPath(target, bases, location.pathname);
+    return resolved.pathname + resolved.search + resolved.hash;
   };
   return {
     createHref: to => history.createHref(resolve(to)),
@@ -300,6 +328,12 @@ const DefaultTanStackPageRouter = createTanStackPageRouter({
  * systems: under the old frontend system there is no page mount and no app
  * history, and the wrap has to be invisible rather than a crash. The same
  * holds in a plugin's own `render()` unit tests.
+ *
+ * Relative targets passed through Backstage routing (for example by BUI
+ * controls or `useRoutingIntegration`) resolve through the nearest enclosing
+ * route scope: the declared route in a page's own route tree, otherwise the
+ * page or sub-page mount. Native TanStack `<Link>`s resolve relative targets
+ * from the matched route instead.
  *
  * @public
  */

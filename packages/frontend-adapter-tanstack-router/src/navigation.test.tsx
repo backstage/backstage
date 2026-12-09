@@ -190,7 +190,7 @@ it('binds neutral anchors and collection navigation to nested routes', async () 
   expect(appHistory.getSnapshot().location.pathname).toBe('/catalog');
 });
 
-it('resolves relative targets and sub route refs from the current location under a splat mount', async () => {
+it('resolves relative targets and sub route refs through the nearest route scope under a splat mount', async () => {
   const user = userEvent.setup();
   const toolsRef = createRouteRef({ params: ['name'] });
   const detailsRef = createSubRouteRef({
@@ -234,18 +234,19 @@ it('resolves relative targets and sub route refs from the current location under
   const appHistory = apis.get(coreApis.appHistory)!;
 
   // The page content is matched by the mount's splat route, so these targets
-  // must resolve against the location rather than the route template.
+  // must resolve against the enclosing mount scope, not the route template
+  // and not the unresolved tail of the URL.
   expect(await screen.findByRole('link', { name: 'Below' })).toHaveAttribute(
     'href',
-    '/tools/alpha/section/item/edit',
+    '/tools/alpha/edit',
   );
   expect(screen.getByRole('link', { name: 'Sibling' })).toHaveAttribute(
     'href',
-    '/tools/alpha/section/sibling',
+    '/tools/alpha/sibling',
   );
   expect(
     screen.getByRole('status', { name: 'Collection href' }),
-  ).toHaveTextContent('/tools/alpha/section/item/edit');
+  ).toHaveTextContent('/tools/alpha/edit');
   expect(screen.getByRole('status', { name: 'Pathname' })).toHaveTextContent(
     '/tools/alpha/section/item',
   );
@@ -257,9 +258,7 @@ it('resolves relative targets and sub route refs from the current location under
   );
 
   await user.click(screen.getByRole('link', { name: 'Below' }));
-  expect(appHistory.getSnapshot().location.pathname).toBe(
-    '/tools/alpha/section/item/edit',
-  );
+  expect(appHistory.getSnapshot().location.pathname).toBe('/tools/alpha/edit');
   expect(await screen.findByRole('link', { name: 'Details' })).toHaveAttribute(
     'href',
     '/tools/alpha/details/42',
@@ -271,6 +270,6 @@ it('resolves relative targets and sub route refs from the current location under
   );
   expect(await screen.findByRole('link', { name: 'Sibling' })).toHaveAttribute(
     'href',
-    '/tools/alpha/details/sibling',
+    '/tools/alpha/sibling',
   );
 });

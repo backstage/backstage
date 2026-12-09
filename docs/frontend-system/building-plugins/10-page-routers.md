@@ -14,8 +14,10 @@ Framework path targets must start with `/`, excluding the deployment basename.
 Use route refs to generate paths without hardcoding where a plugin is mounted.
 Empty, query-only, and hash-only targets keep the current pathname; external URLs remain
 supported. Relative paths such as `details`, `.` and `../edit` require a page
-router. BUI controls inside an adapter use that library's relative semantics at
-the control's route scope. App-absolute paths and route-ref destinations work
+router. BUI controls inside an adapter use that library's relative semantics:
+relative targets resolve through the nearest enclosing route scope, which is
+the page or sub-page mount for content the page does not declare routes for.
+App-absolute paths and route-ref destinations work
 across plugins through both BUI and the library's own navigation APIs.
 
 Existing new frontend system pages retain implicit React Router v6 routing, including relative BUI links resolved at each control's route scope. An explicit page adapter overrides this compatibility navigation context. Framework hooks such as `useAppHref` and `useAppNavigate` still require app-absolute paths.
@@ -262,6 +264,12 @@ TanStack's own `Link` or `navigate`, including when generated from a route ref. 
 TanStack types stay inside the adapter package and your plugin, so nothing leaks
 into the framework's public contract.
 
+Relative targets passed through Backstage routing (for example by BUI controls,
+`RouterLink`, or `useRoutingIntegration`) resolve through the nearest enclosing
+route scope in this adapter: the declared route in the page's own route tree,
+otherwise the page or sub-page mount. Native TanStack `<Link>`s resolve
+relative targets from the matched route, which is TanStack's default.
+
 The adapter uses TanStack's native history implementation for subscriptions,
 push and replace blockers, and navigation state. Backstage's app history owns
 the shared browser timeline. If your app provides a custom `AppHistoryApi`, a
@@ -444,8 +452,10 @@ The hook returns a `BUINavigation` with three members:
 - `navigate` navigates to that target and accepts `replace` and `state` options.
 - `pathname` contains the current browser pathname.
 
-The hook runs at each consuming control. Both callbacks must interpret relative
-targets from that control's route scope. Resolved hrefs and `pathname` must
+The hook runs at each consuming control. Both callbacks interpret relative
+targets through the nearest enclosing route scope of the consuming control:
+the declared route in a page's own route tree, otherwise the enclosing mount.
+Resolved hrefs and `pathname` must
 include the deployment basename. Nested BUI providers inherit the enclosing
 hook. Without a hook, controls use an explicitly supplied React Aria
 `RouterProvider` from the same installation, or native browser navigation.
