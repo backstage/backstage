@@ -1,0 +1,104 @@
+import{j as e,r as d,p as g}from"./iframe-CUQXiXDc.js";import{T as x}from"./TestRouter-DK9NC0C3.js";import{a as i,e as a,M as r,b as j,S as I}from"./Menu-DipqE_jW.js";import{B as b}from"./BUIProvider-DMlbhjXl.js";import{B as s}from"./Button-Bj4PmLY8.js";import"./preload-helper-PPVm8Dsz.js";import"./index-YXgyibvs.js";import"./Autocomplete-uv9m1sjD.js";import"./utils-BBP819Ef.js";import"./useObjectRef-dBJURrSR.js";import"./keyboard-CuWYVijM.js";import"./useFocusRing-C5owfsOC.js";import"./getMetaValue-7iKoEEAx.js";import"./useEvent-CAJadrIo.js";import"./useLabels-B56D7iEC.js";import"./useLocalizedStringFormatter-D4FP866s.js";import"./I18nProvider-C8KehtUU.js";import"./useControlledState-jAypMb1J.js";import"./Button-sbBGmnmI.js";import"./Label-DnWFUGRq.js";import"./Hidden-DNavN75L.js";import"./useLabel-D2bgC4WL.js";import"./number-DaBBEI3G.js";import"./useButton-D-o1B8BP.js";import"./usePress-xyHgSyOb.js";import"./textSelection-BGB4qkFx.js";import"./useHover-DY71O5fu.js";import"./useLoadMoreSentinel-B-O1AoT_.js";import"./useCollection-xJDDt5Zj.js";import"./FocusScope-0sufgw9H.js";import"./Input-D0UvTU4i.js";import"./ListBox-DJ60Pl-j.js";import"./SelectionIndicator-1TZ9CaNM.js";import"./Text-bku0U2bK.js";import"./useListState-Apgpvf1t.js";import"./Dialog-Ddi-OWbR.js";import"./Heading-yjxzq3ZQ.js";import"./useOverlayTriggerState-DIviif5U.js";import"./VisuallyHidden-D3gx7yP_.js";import"./animation-09Y9if9e.js";import"./SearchField-BvGEbzr8.js";import"./FieldError-B7JrKZ0n.js";import"./Form-Df2AOvc3.js";import"./useFormValidation-DblS4Mrk.js";import"./useTextField-BvEugBmY.js";import"./useField-CFTC5ENB.js";import"./useFormReset-CxoX1L-x.js";import"./Virtualizer-C8zoWeH9.js";import"./useFilter-CAGrdD29.js";import"./index-Cza6bXNi.js";import"./getNodeText-D2onsDvd.js";import"./BUIRoutingProvider-CJx54beD.js";const u=g.meta({title:"Backstage UI/MenuAutocomplete",component:i,decorators:[t=>e.jsx(x,{children:e.jsx(b,{children:e.jsx(t,{})})})]}),f=[{label:"Apple",value:"apple"},{label:"Banana",value:"banana"},{label:"Blueberry",value:"blueberry"},{label:"Cherry",value:"cherry"},{label:"Durian",value:"durian"},{label:"Elderberry",value:"elderberry"},{label:"Fig",value:"fig"},{label:"Grape",value:"grape"},{label:"Honeydew",value:"honeydew"}],o=u.story({args:{children:null},render:()=>e.jsxs(i,{isOpen:!0,children:[e.jsx(s,{"aria-label":"Menu",children:"Menu"}),e.jsxs(a,{placeholder:"Filter",children:[e.jsx(r,{children:"Create new file..."}),e.jsx(r,{children:"Create new folder..."}),e.jsx(r,{children:"Assign to..."}),e.jsx(r,{children:"Assign to me"}),e.jsx(r,{children:"Change status..."}),e.jsx(r,{children:"Change priority..."}),e.jsx(r,{children:"Add label..."}),e.jsx(r,{children:"Remove label..."})]})]})}),m=u.story({args:{...o.input.args},render:()=>e.jsxs(i,{children:[e.jsx(s,{"aria-label":"Menu",children:"Menu"}),e.jsxs(a,{placeholder:"Filter",children:[e.jsx(r,{children:"Create new file..."}),e.jsx(r,{children:"Create new folder..."}),e.jsx(r,{children:"Assign to..."}),e.jsx(r,{children:"Assign to me"}),e.jsx(r,{children:"Change status..."}),e.jsx(r,{children:"Change priority..."}),e.jsx(r,{children:"Add label..."}),e.jsx(r,{children:"Remove label..."})]})]})}),p=u.story({args:{...o.input.args},render:()=>{const[t,h]=d.useState([]);return d.useEffect(()=>{fetch("https://pokeapi.co/api/v2/pokemon?limit=1000").then(n=>n.json()).then(n=>{h(n.results)}).catch(n=>{console.error("Error fetching Pokemon:",n)})},[]),e.jsxs(i,{isOpen:!0,children:[e.jsx(s,{"aria-label":"Menu",children:"Menu"}),e.jsx(a,{items:t,placeholder:"Search Pokemon...",virtualized:!0,children:t.map((n,M)=>e.jsx(r,{id:n.name,children:n.name.charAt(0).toUpperCase()+n.name.slice(1)},M))})]})}}),l=u.story({args:{...o.input.args},render:()=>{const[t,h]=d.useState([]);return d.useEffect(()=>{fetch("https://pokeapi.co/api/v2/pokemon?limit=1000").then(n=>n.json()).then(n=>{h(n.results)}).catch(n=>{console.error("Error fetching Pokemon:",n)})},[]),e.jsxs(i,{isOpen:!0,children:[e.jsx(s,{"aria-label":"Menu",children:"Menu"}),e.jsx(a,{items:t,placeholder:"Search Pokemon...",virtualized:!0,maxHeight:"300px",children:t.map((n,M)=>e.jsx(r,{id:n.name,children:n.name.charAt(0).toUpperCase()+n.name.slice(1)},M))})]})}}),c=u.story({args:{...o.input.args},render:()=>e.jsxs(i,{isOpen:!0,children:[e.jsx(s,{"aria-label":"Menu",children:"Menu"}),e.jsxs(j,{children:[e.jsx(r,{children:"Edit"}),e.jsx(r,{children:"Duplicate"}),e.jsxs(I,{children:[e.jsx(r,{children:"Submenu"}),e.jsx(a,{placement:"right top",children:f.map(t=>e.jsx(r,{id:t.value,children:t.label},t.value))})]})]})]})});o.input.parameters={...o.input.parameters,docs:{...o.input.parameters?.docs,source:{originalSource:`meta.story({
+  args: {
+    children: null
+  },
+  render: () => <MenuTrigger isOpen>
+      <Button aria-label="Menu">Menu</Button>
+      <MenuAutocomplete placeholder="Filter">
+        <MenuItem>Create new file...</MenuItem>
+        <MenuItem>Create new folder...</MenuItem>
+        <MenuItem>Assign to...</MenuItem>
+        <MenuItem>Assign to me</MenuItem>
+        <MenuItem>Change status...</MenuItem>
+        <MenuItem>Change priority...</MenuItem>
+        <MenuItem>Add label...</MenuItem>
+        <MenuItem>Remove label...</MenuItem>
+      </MenuAutocomplete>
+    </MenuTrigger>
+})`,...o.input.parameters?.docs?.source}}};m.input.parameters={...m.input.parameters,docs:{...m.input.parameters?.docs,source:{originalSource:`meta.story({
+  args: {
+    ...Default.input.args
+  },
+  render: () => <MenuTrigger>
+      <Button aria-label="Menu">Menu</Button>
+      <MenuAutocomplete placeholder="Filter">
+        <MenuItem>Create new file...</MenuItem>
+        <MenuItem>Create new folder...</MenuItem>
+        <MenuItem>Assign to...</MenuItem>
+        <MenuItem>Assign to me</MenuItem>
+        <MenuItem>Change status...</MenuItem>
+        <MenuItem>Change priority...</MenuItem>
+        <MenuItem>Add label...</MenuItem>
+        <MenuItem>Remove label...</MenuItem>
+      </MenuAutocomplete>
+    </MenuTrigger>
+})`,...m.input.parameters?.docs?.source}}};p.input.parameters={...p.input.parameters,docs:{...p.input.parameters?.docs,source:{originalSource:`meta.story({
+  args: {
+    ...Default.input.args
+  },
+  render: () => {
+    const [pokemon, setPokemon] = useState<Array<{
+      name: string;
+      url: string;
+    }>>([]);
+    useEffect(() => {
+      fetch('https://pokeapi.co/api/v2/pokemon?limit=1000').then(response => response.json()).then(data => {
+        setPokemon(data.results);
+      }).catch(error => {
+        console.error('Error fetching Pokemon:', error);
+      });
+    }, []);
+    return <MenuTrigger isOpen>
+        <Button aria-label="Menu">Menu</Button>
+        <MenuAutocomplete items={pokemon} placeholder="Search Pokemon..." virtualized>
+          {pokemon.map((p, index) => <MenuItem key={index} id={p.name}>
+              {p.name.charAt(0).toUpperCase() + p.name.slice(1)}
+            </MenuItem>)}
+        </MenuAutocomplete>
+      </MenuTrigger>;
+  }
+})`,...p.input.parameters?.docs?.source}}};l.input.parameters={...l.input.parameters,docs:{...l.input.parameters?.docs,source:{originalSource:`meta.story({
+  args: {
+    ...Default.input.args
+  },
+  render: () => {
+    const [pokemon, setPokemon] = useState<Array<{
+      name: string;
+      url: string;
+    }>>([]);
+    useEffect(() => {
+      fetch('https://pokeapi.co/api/v2/pokemon?limit=1000').then(response => response.json()).then(data => {
+        setPokemon(data.results);
+      }).catch(error => {
+        console.error('Error fetching Pokemon:', error);
+      });
+    }, []);
+    return <MenuTrigger isOpen>
+        <Button aria-label="Menu">Menu</Button>
+        <MenuAutocomplete items={pokemon} placeholder="Search Pokemon..." virtualized maxHeight="300px">
+          {pokemon.map((p, index) => <MenuItem key={index} id={p.name}>
+              {p.name.charAt(0).toUpperCase() + p.name.slice(1)}
+            </MenuItem>)}
+        </MenuAutocomplete>
+      </MenuTrigger>;
+  }
+})`,...l.input.parameters?.docs?.source}}};c.input.parameters={...c.input.parameters,docs:{...c.input.parameters?.docs,source:{originalSource:`meta.story({
+  args: {
+    ...Default.input.args
+  },
+  render: () => <MenuTrigger isOpen>
+      <Button aria-label="Menu">Menu</Button>
+      <Menu>
+        <MenuItem>Edit</MenuItem>
+        <MenuItem>Duplicate</MenuItem>
+        <SubmenuTrigger>
+          <MenuItem>Submenu</MenuItem>
+          <MenuAutocomplete placement="right top">
+            {options.map(option => <MenuItem key={option.value} id={option.value}>
+                {option.label}
+              </MenuItem>)}
+          </MenuAutocomplete>
+        </SubmenuTrigger>
+      </Menu>
+    </MenuTrigger>
+})`,...c.input.parameters?.docs?.source}}};const be=["Default","PreviewAutocompleteMenu","Virtualized","VirtualizedMaxHeight","Submenu"];export{o as Default,m as PreviewAutocompleteMenu,c as Submenu,p as Virtualized,l as VirtualizedMaxHeight,be as __namedExportsOrder};
