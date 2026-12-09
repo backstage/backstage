@@ -18639,11 +18639,11 @@ __metadata:
   linkType: hard
 
 "@testing-library/user-event@npm:^14.0.0, @testing-library/user-event@npm:^14.6.3":
-  version: 14.6.13
-  resolution: "@testing-library/user-event@npm:14.6.13"
+  version: 14.6.14
+  resolution: "@testing-library/user-event@npm:14.6.14"
   peerDependencies:
     "@testing-library/dom": ">=7.21.4"
-  checksum: 10/d3904066cf622586356b0d85cd6b6840e1f89f68697db27d9c3d800e8868dd2446b59c3a28e2d109ea7d6c0ba4e2713ae2e3d9f980073924886caac878d25b8a
+  checksum: 10/1895918881aec25c2110c5ea64fb91c1fa90b8556753b46c4e14a70ee5679acf059b03fce3327b9b08f1445ebf7928f7d3562ef084fcf0d23136fd28f1f39477
   languageName: node
   linkType: hard
 
