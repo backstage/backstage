@@ -21,7 +21,7 @@ import { Project } from 'ts-morph';
 
 export function findFeatures(packages: BackstagePackage[]) {
   const project = new Project({
-    tsConfigFilePath: targetPaths.resolveRoot('tsconfig.json'),
+    tsConfigFilePath: targetPaths.resolveInstallationRoot('tsconfig.json'),
     skipAddingFilesFromTsConfig: true,
   });
   const entries = packages.flatMap(({ dir, packageJson }) => {
