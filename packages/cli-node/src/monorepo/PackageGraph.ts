@@ -15,7 +15,7 @@
  */
 
 import path from 'node:path';
-import { getPackages, Package } from '@manypkg/get-packages';
+import { getPackages } from '@manypkg/get-packages';
 import { targetPaths } from '@backstage/cli-common';
 import { PackageRole } from '../roles';
 import { GitUtils } from '../git';
@@ -195,13 +195,13 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
   static async listTargetPackages(): Promise<BackstagePackage[]> {
     const { packages } = await getPackages(targetPaths.dir);
 
-    return packages as BackstagePackage[];
+    return packages;
   }
 
   /**
    * Creates a package graph from a list of local packages.
    */
-  static fromPackages(packages: Package[]): PackageGraph {
+  static fromPackages(packages: BackstagePackage[]): PackageGraph {
     const graph = new PackageGraph();
 
     // Add all local packages to the graph
@@ -217,7 +217,7 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
       graph.set(name, {
         name,
         dir: pkg.dir,
-        packageJson: pkg.packageJson as BackstagePackageJson,
+        packageJson: pkg.packageJson,
 
         allLocalDependencies: new Map(),
         publishedLocalDependencies: new Map(),

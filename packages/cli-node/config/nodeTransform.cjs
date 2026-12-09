@@ -23,9 +23,14 @@ const { Module } = require('node:module');
 if (process.env.BACKSTAGE_CLI_LINKED_WORKSPACE) {
   const { join: joinPath } = require('node:path');
   const { getPackagesSync } = require('@manypkg/get-packages');
-  const { packages: linkedPackages, root: linkedRoot } = getPackagesSync(
+  const { packages: linkedPackages, rootPackage: linkedRoot } = getPackagesSync(
     process.env.BACKSTAGE_CLI_LINKED_WORKSPACE,
   );
+  if (!linkedRoot) {
+    throw new Error(
+      `No root package.json found in linked workspace: ${process.env.BACKSTAGE_CLI_LINKED_WORKSPACE}`,
+    );
+  }
 
   // Matches all packages in the linked workspaces, as well as sub-path exports from them
   const replacementRegex = new RegExp(

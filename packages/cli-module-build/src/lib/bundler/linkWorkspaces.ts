@@ -29,9 +29,13 @@ export async function createWorkspaceLinkingPlugins(
   bundler: typeof rspack,
   workspace: string,
 ) {
-  const { packages: linkedPackages, root: linkedRoot } = await getPackages(
-    workspace,
-  );
+  const { packages: linkedPackages, rootPackage: linkedRoot } =
+    await getPackages(workspace);
+  if (!linkedRoot) {
+    throw new Error(
+      `No root package.json found in linked workspace: ${workspace}`,
+    );
+  }
 
   // Matches all packages in the linked workspaces, as well as sub-path exports from them
   const replacementRegex = new RegExp(

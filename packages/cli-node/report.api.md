@@ -4,7 +4,6 @@
 
 ```ts
 import { JsonValue } from '@backstage/types';
-import { Package } from '@manypkg/get-packages';
 
 // @public
 export type BackstagePackage = {
@@ -242,7 +241,7 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
     startingPackageNames: string[],
     collectFn: (pkg: PackageGraphNode) => Iterable<string> | undefined,
   ): Set<string>;
-  static fromPackages(packages: Package[]): PackageGraph;
+  static fromPackages(packages: BackstagePackage[]): PackageGraph;
   listChangedPackages(options: {
     ref: string;
     analyzeLockfile?: boolean;

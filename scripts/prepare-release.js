@@ -46,7 +46,7 @@ const DEPENDENCY_TYPES = [
  * stable version is present.
  */
 async function findCurrentReleaseVersion(repo) {
-  const rootPkgPath = path.resolve(repo.root.dir, 'package.json');
+  const rootPkgPath = path.resolve(repo.rootPackage.dir, 'package.json');
   const pkg = await fs.readJson(rootPkgPath);
 
   if (!semver.prerelease(pkg.version)) {
@@ -91,12 +91,12 @@ async function findPatchBranches(repo) {
       'origin',
       `+refs/heads/${PATCH_BRANCH_PREFIX}*:${remotePrefix}*`,
     ],
-    { cwd: repo.root.dir },
+    { cwd: repo.rootPackage.dir },
   );
   const { stdout } = await execFile(
     'git',
     ['for-each-ref', '--format=%(refname)', `${remotePrefix}*`],
-    { cwd: repo.root.dir },
+    { cwd: repo.rootPackage.dir },
   );
 
   const branches = [];
@@ -121,7 +121,7 @@ async function detectPatchVersions(repo, release, ref) {
   const packagesByPath = new Map(
     repo.packages.map(pkg => [
       path.posix.join(
-        path.relative(repo.root.dir, pkg.dir).split(path.sep).join('/'),
+        path.relative(repo.rootPackage.dir, pkg.dir).split(path.sep).join('/'),
         'package.json',
       ),
       pkg,
@@ -141,18 +141,20 @@ async function detectPatchVersions(repo, release, ref) {
   const { stdout: diffStr } = await execFile(
     'git',
     ['diff', '--name-status', ...diffArgs],
-    { cwd: repo.root.dir },
+    { cwd: repo.rootPackage.dir },
   );
 
   // In a partial clone, each read below would otherwise fetch its blob from
   // the remote one by one. Diffing the contents fetches them all in one batch.
   await execFile('git', ['diff', '--numstat', ...diffArgs], {
-    cwd: repo.root.dir,
+    cwd: repo.rootPackage.dir,
   });
 
   const readPackageJson = async (rev, pkgJsonPath) => {
     const args = ['show', `${rev}:${pkgJsonPath}`];
-    const { stdout } = await execFile('git', args, { cwd: repo.root.dir });
+    const { stdout } = await execFile('git', args, {
+      cwd: repo.rootPackage.dir,
+    });
     return JSON.parse(stdout);
   };
 
@@ -245,7 +247,7 @@ async function applyPatchVersions(repo, patchVersions) {
     });
   }
 
-  for (const { dir, packageJson } of [repo.root, ...repo.packages]) {
+  for (const { dir, packageJson } of [repo.rootPackage, ...repo.packages]) {
     let hasChanges = false;
 
     if (pendingVersionBumps.has(packageJson.name)) {
@@ -339,7 +341,7 @@ async function updatePackageVersions(repo) {
  * in the .changeset/pre.json file
  */
 async function getPreInfo(repo) {
-  const pre = path.join(repo.root.dir, '.changeset', 'pre.json');
+  const pre = path.join(repo.rootPackage.dir, '.changeset', 'pre.json');
   if (!(await fs.pathExists(pre))) {
     return { mode: undefined, tag: undefined };
   }
@@ -355,7 +357,7 @@ async function getCurrentBranch(repo) {
   const { stdout } = await execFile(
     'git',
     ['rev-parse', '--abbrev-ref', 'HEAD'],
-    { cwd: repo.root.dir, shell: true },
+    { cwd: repo.rootPackage.dir, shell: true },
   );
   return stdout.trim();
 }
@@ -368,7 +370,7 @@ async function getCurrentBranch(repo) {
 async function updateBackstageReleaseVersion(repo, type) {
   const { mode: preMode, tag: preTag } = await getPreInfo(repo);
 
-  const { version: currentVersion } = repo.root.packageJson;
+  const { version: currentVersion } = repo.rootPackage.packageJson;
 
   let nextVersion;
   if (type === 'minor') {
@@ -391,9 +393,9 @@ async function updateBackstageReleaseVersion(repo, type) {
   }
 
   await fs.writeJson(
-    path.join(repo.root.dir, 'package.json'),
+    path.join(repo.rootPackage.dir, 'package.json'),
     {
-      ...repo.root.packageJson,
+      ...repo.rootPackage.packageJson,
       version: nextVersion,
     },
     { spaces: 2, encoding: 'utf8' },
@@ -454,6 +456,9 @@ Bumped create-app version.\n`;
 
 async function main() {
   const repo = await getPackages(__dirname);
+  if (!repo.rootPackage) {
+    throw new Error(`No root package.json found in repository: ${__dirname}`);
+  }
   const branchName = await getCurrentBranch(repo);
   const isMainBranch = MAIN_BRANCHES.includes(branchName);
 

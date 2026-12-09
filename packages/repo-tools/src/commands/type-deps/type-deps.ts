@@ -26,11 +26,15 @@ import {
 // eslint-disable-next-line @backstage/no-undeclared-imports
 import chalk from 'chalk';
 import { getPackages, Package } from '@manypkg/get-packages';
+import type { JsonObject } from '@backstage/types';
 import { getPackageExportDetails } from '../../lib/getPackageExportDetails';
 import * as ts from 'typescript';
 
 export default async () => {
-  const { packages, root } = await getPackages(resolvePath('.'));
+  const { packages, rootPackage } = await getPackages(resolvePath('.'));
+  if (!rootPackage) {
+    throw new Error('No root package.json found in this repository');
+  }
 
   let hadErrors = false;
   let checkedCount = 0;
@@ -40,7 +44,7 @@ export default async () => {
       continue;
     }
     checkedCount += 1;
-    const { errors } = await checkTypes(pkg, root.dir);
+    const { errors } = await checkTypes(pkg, rootPackage.dir);
     if (errors.length) {
       hadErrors = true;
       console.error(
@@ -231,7 +235,9 @@ function findAllDeps(declSrc: string, specifiers: string[]) {
  */
 function checkTypes(pkg: Package, root: string) {
   const realRoot = fs.realpathSync(root);
-  const allDeps = getPackageExportDetails(pkg.packageJson).flatMap(exp => {
+  const allDeps = getPackageExportDetails(
+    pkg.packageJson as unknown as JsonObject,
+  ).flatMap(exp => {
     const entryPath = resolvePath(pkg.dir, 'dist', exp.distPath);
     return collectDeclDeps(entryPath);
   });
