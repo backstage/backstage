@@ -15,6 +15,11 @@
  */
 import { CustomErrorBase } from '@backstage/errors';
 
+/**
+ * The body parser does not support the charset of the request.
+ *
+ * @public
+ */
 export class UnsupportedCharsetError extends CustomErrorBase {
   name = 'UnsupportedCharsetError' as const;
   statusCode = 415 as const;
@@ -24,6 +29,11 @@ export class UnsupportedCharsetError extends CustomErrorBase {
   }
 }
 
+/**
+ * The body parser does not support the media type of the request.
+ *
+ * @public
+ */
 export class UnsupportedMediaTypeError extends CustomErrorBase {
   name = 'UnsupportedMediaTypeError' as const;
   statusCode = 415 as const;
