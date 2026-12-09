@@ -17,9 +17,8 @@
 const fs = require('fs-extra');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { glob } = require('glob');
 const { version } = require('../package.json');
-const paths = require('@backstage/cli-common').findPaths(process.cwd());
+const { targetPaths } = require('@backstage/cli-common');
 const {
   getJestEnvironment,
   getJestMajorVersion,
@@ -51,7 +50,7 @@ const envOptions = {
 
 try {
   require.resolve('react-dom/client', {
-    paths: [paths.targetRoot],
+    paths: [targetPaths.installationRootDir],
   });
   process.env.HAS_REACT_DOM_CLIENT = true;
 } catch {
@@ -311,7 +310,12 @@ async function getProjectConfig(targetPath, extraConfig, extraOptions) {
       .createHash('sha256')
       .update(version)
       .update(Buffer.alloc(1))
-      .update(JSON.stringify(config.transform).replaceAll(paths.targetRoot, ''))
+      .update(
+        JSON.stringify(config.transform).replaceAll(
+          targetPaths.workspaceRootDir,
+          '',
+        ),
+      )
       .digest('hex');
     config.id = `backstage_cli_${configHash}`;
   }
@@ -324,11 +328,11 @@ async function getProjectConfig(targetPath, extraConfig, extraOptions) {
 // the target workspace packages
 async function getRootConfig() {
   const rootPkgJson = await fs.readJson(
-    paths.resolveTargetRoot('package.json'),
+    targetPaths.resolveInstallationRoot('package.json'),
   );
 
   const baseCoverageConfig = {
-    coverageDirectory: paths.resolveTarget('coverage'),
+    coverageDirectory: targetPaths.resolve('coverage'),
     coverageProvider: envOptions.oldTests ? 'v8' : 'babel',
     collectCoverageFrom: ['**/*.{js,jsx,ts,tsx,mjs,cjs}', '!**/*.d.ts'],
   };
@@ -339,13 +343,27 @@ async function getRootConfig() {
     rejectFrontendNetworkRequests,
   };
 
-  const ws = rootPkgJson.workspaces;
-  const workspacePatterns = Array.isArray(ws) ? ws : ws?.packages;
+  // If the target package is the root of the installation, we find all its
+  // packages and load those in as separate jest projects instead.
+  let workspacePackages;
+  if (targetPaths.installationRootDir === targetPaths.dir) {
+    // Loaded here, since only runs from the installation root need it
+    const { isMonoRepo, PackageGraph } = require('@backstage/cli-node');
+    if (await isMonoRepo()) {
+      workspacePackages = await PackageGraph.listTargetPackages();
+    }
+  }
 
   // Check if we're running within a specific monorepo package. In that case just get the single project config.
-  if (!workspacePatterns || paths.targetRoot !== paths.targetDir) {
+  // An installation in a subdirectory of a pnpm workspace with no workspace
+  // packages inside it is a single package too.
+  if (
+    !workspacePackages ||
+    (workspacePackages.length === 0 &&
+      targetPaths.installationRootDir !== targetPaths.workspaceRootDir)
+  ) {
     return getProjectConfig(
-      paths.targetDir,
+      targetPaths.dir,
       {
         ...baseCoverageConfig,
         ...rootOptions,
@@ -365,26 +383,11 @@ async function getRootConfig() {
     }
   }
 
-  // If the target package is a workspace root, we find all packages in the
-  // workspace and load those in as separate jest projects instead.
-  const projectPaths = await Promise.all(
-    workspacePatterns.map(pattern =>
-      glob(path.join(paths.targetRoot, pattern), {
-        windowsPathsNoEscape: true,
-      }),
-    ),
-  ).then(_ => _.flat());
-
   let projects = await Promise.all(
-    projectPaths.flat().map(async projectPath => {
-      const packagePath = path.resolve(projectPath, 'package.json');
-      if (!(await fs.pathExists(packagePath))) {
-        return undefined;
-      }
-
+    workspacePackages.map(async ({ dir: projectPath, packageJson }) => {
       // We check for the presence of "backstage-cli test" in the package test
       // script to determine whether a given package should be tested
-      const packageData = await fs.readJson(packagePath);
+      const packageData = packageJson;
       const testScript = packageData.scripts && packageData.scripts.test;
       const isSupportedTestScript =
         testScript?.includes('backstage-cli test') ||
@@ -414,7 +417,7 @@ async function getRootConfig() {
   }
 
   return {
-    rootDir: paths.targetRoot,
+    rootDir: targetPaths.installationRootDir,
     projects,
     testResultsProcessor: cache
       ? require.resolve('./jestCacheResultProcessor.cjs')
