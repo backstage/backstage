@@ -19094,9 +19094,9 @@ __metadata:
   linkType: hard
 
 "@types/d3-selection@npm:*, @types/d3-selection@npm:^3.0.1":
-  version: 3.0.12
-  resolution: "@types/d3-selection@npm:3.0.12"
-  checksum: 10/81d53d1866cd1ed80ff01fa285138e2938d2d03f0af120c06eb367129a38d5fda3feb20897896bebfdd2bd191b69323dc65a5f94f9157a4233e972bcd536085e
+  version: 3.0.14
+  resolution: "@types/d3-selection@npm:3.0.14"
+  checksum: 10/a581dc86b8427d4eb7b3c706a69f11142c3ebc72839eaa383931a687bff74e7bf6677edf37b4b2848833967ca4f2adbff169751b45802bac436b83f157fd65ad
   languageName: node
   linkType: hard
 
