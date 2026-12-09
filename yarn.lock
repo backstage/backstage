@@ -6560,7 +6560,7 @@ __metadata:
     "@backstage/plugin-permission-node": "workspace:^"
     "@backstage/plugin-scaffolder-common": "workspace:^"
     "@backstage/types": "workspace:^"
-    "@isomorphic-pgp/sign-and-verify": "npm:^0.0.10"
+    "@isomorphic-pgp/sign-and-verify": "npm:^0.0.12"
     "@types/lodash": "npm:^4.14.151"
     fs-extra: "npm:^11.2.0"
     globby: "npm:^11.0.0"
@@ -10237,9 +10237,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@isomorphic-pgp/parser@npm:^0.0.3":
-  version: 0.0.3
-  resolution: "@isomorphic-pgp/parser@npm:0.0.3"
+"@isomorphic-pgp/parser@npm:^0.0.4":
+  version: 0.0.4
+  resolution: "@isomorphic-pgp/parser@npm:0.0.4"
   dependencies:
     array-buffer-to-hex: "npm:^1.0.0"
     base64-js: "npm:^1.3.0"
@@ -10249,34 +10249,34 @@ __metadata:
     crc: "npm:^3.8.0"
     isomorphic-textencoder: "npm:^1.0.1"
     select-case: "npm:^1.0.0"
-  checksum: 10/9b0470114427a21fdea02a91fa073be7ceb6accc3aa923141bd27a08db4e04a4f6b46f281317ab3ed9ed4799573b0edf90ed648628a08f847850e6688e755180
+  checksum: 10/5defe723e7567a9209eadd5f42d961c328d50f2072b067828ec41f9f3decf0dbbc2c7d4315a73637a8af56810aac7f1aabdfb50324f1d33d9ce82a37be1b9cfe
   languageName: node
   linkType: hard
 
-"@isomorphic-pgp/sign-and-verify@npm:^0.0.10":
-  version: 0.0.10
-  resolution: "@isomorphic-pgp/sign-and-verify@npm:0.0.10"
+"@isomorphic-pgp/sign-and-verify@npm:^0.0.12":
+  version: 0.0.12
+  resolution: "@isomorphic-pgp/sign-and-verify@npm:0.0.12"
   dependencies:
-    "@isomorphic-pgp/parser": "npm:^0.0.3"
-    "@isomorphic-pgp/util": "npm:^0.0.6"
+    "@isomorphic-pgp/parser": "npm:^0.0.4"
+    "@isomorphic-pgp/util": "npm:^0.0.7"
     "@wmhilton/crypto-hash": "npm:^1.0.2"
     array-buffer-to-hex: "npm:^1.0.0"
     isomorphic-textencoder: "npm:^1.0.1"
     jsbn: "npm:^1.1.0"
     sha.js: "npm:^2.4.11"
-  checksum: 10/64c3c74e84e7067bd9e67122444baf957bfdf6ab25d90074177dbbca707957fb6c5a5f125b6b7bca5a48d98df0b996a511c84822b57bdf3ebc9aadf402bf7f35
+  checksum: 10/13bedce7e331d106283e77b44fa8c0b66004590e1aafd61eee8b5cffc3f7d9629e435a1d58fa1554ba63c4271f3a9dff70fb04ef59d119446e32745a51b4329f
   languageName: node
   linkType: hard
 
-"@isomorphic-pgp/util@npm:^0.0.6":
-  version: 0.0.6
-  resolution: "@isomorphic-pgp/util@npm:0.0.6"
+"@isomorphic-pgp/util@npm:^0.0.7":
+  version: 0.0.7
+  resolution: "@isomorphic-pgp/util@npm:0.0.7"
   dependencies:
-    "@isomorphic-pgp/parser": "npm:^0.0.3"
+    "@isomorphic-pgp/parser": "npm:^0.0.4"
     array-buffer-to-hex: "npm:^1.0.0"
     concat-buffers: "npm:^1.0.0"
     sha.js: "npm:^2.4.11"
-  checksum: 10/09c464a20b67289066352c07d4be90ea29bcffbecfb2d12dc843d70b71e25b23cacfc760388ed081faefc4ef7df4eb177547ba6a2dfb0fb722780e12fbd2529c
+  checksum: 10/0be5751861035f730fd6ac9b164ae618c5c3b89536a5469f8c508dd55a3d4fe9918944993e411704686eb508fe22c9fd4ec7cfea09c43164ce205c1ea3dbf93d
   languageName: node
   linkType: hard
 
