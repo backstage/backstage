@@ -9036,16 +9036,16 @@ __metadata:
   linkType: hard
 
 "@google-cloud/cloud-sql-connector@npm:^1.4.0":
-  version: 1.13.0
-  resolution: "@google-cloud/cloud-sql-connector@npm:1.13.0"
+  version: 1.13.1
+  resolution: "@google-cloud/cloud-sql-connector@npm:1.13.1"
   dependencies:
     "@google-cloud/sql": "npm:^0.32.0"
-    "@googleapis/sqladmin": "npm:^42.0.0"
+    "@googleapis/sqladmin": "npm:^43.0.0"
     "@grpc/grpc-js": "npm:^1.14.7"
-    gaxios: "npm:^8.3.2"
+    gaxios: "npm:^8.3.3"
     google-auth-library: "npm:^11.3.4"
     p-throttle: "npm:^8.1.1"
-  checksum: 10/3f4ee37c204b009350a3e86ebb9e3b046a5fa24e008565c8444fbaf0d8b64b38c09cda3fad19af694670b27fd52d605b41dadec5393c8a70adeb362bd37b9559
+  checksum: 10/3fbd8fc7bf77ad37f32edf11549d52f046c606f54992618b22728735c1505ba749c89389e1bf7c34ccf9337547327b4f17d38ababddfb56679b7e856c739ecf9
   languageName: node
   linkType: hard
 
@@ -9191,12 +9191,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@googleapis/sqladmin@npm:^42.0.0":
-  version: 42.0.0
-  resolution: "@googleapis/sqladmin@npm:42.0.0"
+"@googleapis/sqladmin@npm:^43.0.0":
+  version: 43.0.0
+  resolution: "@googleapis/sqladmin@npm:43.0.0"
   dependencies:
     googleapis-common: "npm:^9.0.0"
-  checksum: 10/0cebea72339e59fb041883e322cf09b33d1ddb8e19cf5e44bf3dbc9c90b9094b7cd1afc1508b08f739780f43bae3074ef6eef12e565ac3ef7fa8f5aceb4d5861
+  checksum: 10/75862c10d2defd135b369a7f7207667be67bd7d308ad585f0a4449073d43dd135f3f8dcef35791bbdd5613f46f7181bdfb96843dd8acfd6dcea25943a7422140
   languageName: node
   linkType: hard
 
@@ -29238,14 +29238,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"gaxios@npm:^8.3.1, gaxios@npm:^8.3.2":
-  version: 8.3.3
-  resolution: "gaxios@npm:8.3.3"
+"gaxios@npm:^8.3.1, gaxios@npm:^8.3.3":
+  version: 8.4.0
+  resolution: "gaxios@npm:8.4.0"
   dependencies:
     extend: "npm:^3.0.2"
     https-proxy-agent: "npm:^7.0.1"
     node-fetch: "npm:^3.3.2"
-  checksum: 10/697c54052d627bbe9dd1589ba6325fbe7b1be8484e03ccf299f1de64255e2dfc7ee1e4089c210697bbb99c5162a2c17b517303bd89bee740386863cf7ecee835
+  checksum: 10/512f0131b929331b799c1ed5ae2e51ff4d57c4b6b1b268b7d7677e08567a25c6e5585c8177c841faabd03a1a78c9de5f93ad9eb854450389140ef8166f36c5ff
   languageName: node
   linkType: hard
 
