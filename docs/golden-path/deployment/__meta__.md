@@ -41,7 +41,7 @@ While you can run this build locally, we generally expect that you will run this
 
 ### Database
 
-SQLite is the default database for Backstage development, it's a fast in-memory database that can handle the day-to-day needs of developers. It doesn't work well for production use cases though - you generally want a dedicated database.
+New apps use temporary PostgreSQL for local development and need a dedicated database for production.
 
 Use this section to walk through database options, talk through why Postgres is generally the best option and what config is needed to connect to common providers.
 

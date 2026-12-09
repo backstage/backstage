@@ -390,7 +390,9 @@ JavaScript. The transpilation is done with a custom transform based on
 [SWC](https://swc.rs/).
 
 During development the backend Node.js process will restart whenever there is a
-change to the source code. This means that any in-memory data will be lost. In
+change to the source code. You can also press Enter in the terminal to restart
+the backend, or press it again during shutdown to force the restart. This means
+that any in-memory data will be lost. In
 order to store data between restarts, the backend process has an IPC channel
 available to store and restore data from the parent CLI process. The primary
 purpose of this, which is already built-in, is to restore the contents of

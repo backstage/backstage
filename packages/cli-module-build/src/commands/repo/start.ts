@@ -119,8 +119,23 @@ export default async ({ args, info }: CliCommandContext) => {
       .join(', ')}`,
   );
 
-  // Each of these block until interrupted by user
-  await Promise.all(packageOptions.map(entry => startPackage(entry.options)));
+  const startup = new AbortController();
+  const interrupt = () => {
+    // Abort backend children synchronously before exiting the shared frontend
+    // process, including when a frontend has not installed signal handlers yet.
+    startup.abort();
+    process.exit(0);
+  };
+  process.once('SIGINT', interrupt);
+  try {
+    await Promise.all(
+      packageOptions.map(entry =>
+        startPackage({ ...entry.options, signal: startup.signal }),
+      ),
+    );
+  } finally {
+    process.removeListener('SIGINT', interrupt);
+  }
 };
 
 export async function findTargetPackages(
