@@ -45,6 +45,11 @@ setting have been removed. If an external catalog API consumer reads
 `relation.target`, update it to use `relation.targetRef` instead. The
 `targetRef` value is a full [entity reference](references.md).
 
+The `relations` array of an entity is sorted by relation `type` and then by
+`targetRef`, comparing strings by their UTF-16 code units. This order does not
+depend on the database or its collation, so for example uppercase letters sort
+before lowercase ones. Clients should not rely on any other ordering.
+
 ### `GET /entities/by-query`
 
 Query entities. Supports the following query parameters, described in the section below:
@@ -239,6 +244,14 @@ For example, to return entities by their name:
 
 Each parameter can be followed by `asc` for ascending lexicographical order or
 `desc` for descending (reverse) lexicographical order.
+
+> **Note:** Although `orderField` can be supplied multiple times, the
+> `/entities/by-query` endpoint currently applies only the **first** one; any
+> additional `orderField` values are ignored (the backend logs a warning).
+> Multi-field ordering is tracked in
+> [backstage#17560](https://github.com/backstage/backstage/issues/17560). If you
+> need multi-field ordering today, use the legacy `GET /entities` endpoint, which
+> honors multiple `order` parameters.
 
 #### Pagination
 

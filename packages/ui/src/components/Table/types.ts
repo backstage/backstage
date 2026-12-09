@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import type { BUINavigationOptions } from '../../provider/BUINavigation';
 import {
   CellProps as ReactAriaCellProps,
   ColumnProps as ReactAriaColumnProps,
@@ -82,12 +83,20 @@ export type RowOwnProps<T = object> = {
 /** @public */
 export interface RowProps<T>
   extends RowOwnProps<T>,
-    Omit<ReactAriaRowProps<T>, keyof RowOwnProps> {}
+    Omit<ReactAriaRowProps<T>, keyof RowOwnProps | 'routerOptions'> {
+  /** Options passed to the router configured on BUIProvider. */
+  routerOptions?: BUINavigationOptions;
+}
 
 /** @public */
 export type ColumnOwnProps = {
   children?: React.ReactNode;
   className?: string;
+  /**
+   * Enables users to resize the column using a pointer or keyboard.
+   * When you use {@link TableRoot} directly, wrap it in a `ResizableTableContainer`.
+   */
+  isResizable?: boolean;
 };
 
 /** @public */
@@ -218,6 +227,7 @@ export interface ColumnConfig<T extends TableItem> {
   header?: () => ReactElement;
   isSortable?: boolean;
   isHidden?: boolean;
+  isResizable?: boolean;
   width?: ColumnSize | null;
   defaultWidth?: ColumnSize | null;
   minWidth?: ColumnStaticSize | null;

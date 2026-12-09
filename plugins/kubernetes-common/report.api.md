@@ -39,6 +39,10 @@ export const ANNOTATION_KUBERNETES_AUTH_PROVIDER =
   'kubernetes.io/auth-provider';
 
 // @public
+export const ANNOTATION_KUBERNETES_AWS_ACCOUNT_ID =
+  'kubernetes.io/aws-account-id';
+
+// @public
 export const ANNOTATION_KUBERNETES_AWS_ASSUME_ROLE =
   'kubernetes.io/aws-assume-role';
 
@@ -61,6 +65,10 @@ export const ANNOTATION_KUBERNETES_DASHBOARD_PARAMETERS =
 // @public
 export const ANNOTATION_KUBERNETES_DASHBOARD_URL =
   'kubernetes.io/dashboard-url';
+
+// @public
+export const ANNOTATION_KUBERNETES_MICROSOFT_ENTRA_ID_SCOPE =
+  'kubernetes.io/microsoft-entra-id-scope';
 
 // @public
 export const ANNOTATION_KUBERNETES_OIDC_TOKEN_PROVIDER =

@@ -15,9 +15,11 @@
  */
 import {
   AuthService,
+  DiscoveryService,
   LoggerService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
+import { tokenTypes } from '@backstage/plugin-auth-node';
 import { TokenIssuer } from '../identity/types';
 import { UserInfoDatabase } from '../database/UserInfoDatabase';
 import {
@@ -31,7 +33,9 @@ import { OidcDatabase } from '../database/OidcDatabase';
 import { DateTime } from 'luxon';
 import matcher from 'matcher';
 import { OfflineAccessService } from './OfflineAccessService';
+import { OidcError } from './OidcError';
 import { validateCimdUrl, fetchCimdMetadata } from './CimdClient';
+import { readBackstageTokenExpiration } from './readTokenExpiration';
 
 const WILDCARD_PORT = /:\*(?=\/|$)/;
 const EXPLICIT_PROTOCOL = /^[a-z][a-z0-9+.-]*:/i;
@@ -70,7 +74,8 @@ function createUrlPatternMatcher(pattern: string): (url: URL) => boolean {
     url.protocol === patternUrl.protocol &&
     matcher.isMatch(url.hostname, hostnamePattern) &&
     (hasWildcardPort || url.port === patternUrl.port) &&
-    matcher.isMatch(url.pathname, pathPattern);
+    // URL paths are case-sensitive, unlike schemes and hosts (RFC 3986)
+    matcher.isMatch(url.pathname, pathPattern, { caseSensitive: true });
 }
 
 function validateRedirectUri(
@@ -131,6 +136,70 @@ function matchesRedirectUri(
   });
 }
 
+type StaticClient = {
+  clientName: string;
+  clientSecret?: string;
+  redirectUris: string[];
+};
+
+function readStaticClients(
+  config: RootConfigService,
+): Map<string, StaticClient> {
+  const clients = new Map<string, StaticClient>();
+
+  const clientConfigs =
+    config.getOptionalConfigArray('auth.staticClients') ?? [];
+  for (const clientConfig of clientConfigs) {
+    const clientId = clientConfig.getString('clientId');
+    if (clientId === tokenTypes.user.audClaim) {
+      throw new Error(
+        `The client ID '${clientId}' is reserved for Backstage access tokens`,
+      );
+    }
+    if (URL.canParse(clientId)) {
+      throw new Error(
+        `Invalid client ID '${clientId}' in auth.staticClients, client IDs must not be URLs`,
+      );
+    }
+    if (clients.has(clientId)) {
+      throw new Error(
+        `Duplicate client ID '${clientId}' in auth.staticClients`,
+      );
+    }
+
+    const redirectUris = clientConfig.getStringArray('redirectUris');
+    if (redirectUris.length === 0) {
+      throw new Error(
+        `Client '${clientId}' in auth.staticClients must have at least one redirect URI`,
+      );
+    }
+    for (const redirectUri of redirectUris) {
+      if (!URL.canParse(redirectUri)) {
+        throw new Error(
+          `Invalid redirect URI '${redirectUri}' for client '${clientId}' in auth.staticClients`,
+        );
+      }
+    }
+
+    clients.set(clientId, {
+      clientName: clientConfig.getOptionalString('clientName') ?? clientId,
+      clientSecret: clientConfig.getOptionalString('clientSecret'),
+      redirectUris,
+    });
+  }
+
+  return clients;
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const expected = Buffer.from(a, 'utf8');
+  const provided = Buffer.from(b, 'utf8');
+  if (expected.length !== provided.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(expected, provided);
+}
+
 /**
  * Credentials presented by an OAuth client. Confidential clients authenticate
  * with both a client ID and a client secret, while public clients identify
@@ -144,17 +213,19 @@ export type OidcClientCredentials = {
 export class OidcService {
   private readonly auth: AuthService;
   private readonly tokenIssuer: TokenIssuer;
-  private readonly baseUrl: string;
+  private readonly discovery: DiscoveryService;
   private readonly userInfo: UserInfoDatabase;
   private readonly oidc: OidcDatabase;
   private readonly config: RootConfigService;
   private readonly logger: LoggerService;
   private readonly offlineAccess?: OfflineAccessService;
+  private readonly tokenExpirationSeconds: number;
+  private readonly staticClients: Map<string, StaticClient>;
 
   private constructor(
     auth: AuthService,
     tokenIssuer: TokenIssuer,
-    baseUrl: string,
+    discovery: DiscoveryService,
     userInfo: UserInfoDatabase,
     oidc: OidcDatabase,
     config: RootConfigService,
@@ -163,18 +234,20 @@ export class OidcService {
   ) {
     this.auth = auth;
     this.tokenIssuer = tokenIssuer;
-    this.baseUrl = baseUrl;
+    this.discovery = discovery;
     this.userInfo = userInfo;
     this.oidc = oidc;
     this.config = config;
     this.logger = logger;
     this.offlineAccess = offlineAccess;
+    this.tokenExpirationSeconds = readBackstageTokenExpiration(config);
+    this.staticClients = readStaticClients(config);
   }
 
   static create(options: {
     auth: AuthService;
     tokenIssuer: TokenIssuer;
-    baseUrl: string;
+    discovery: DiscoveryService;
     userInfo: UserInfoDatabase;
     oidc: OidcDatabase;
     config: RootConfigService;
@@ -184,7 +257,7 @@ export class OidcService {
     return new OidcService(
       options.auth,
       options.tokenIssuer,
-      options.baseUrl,
+      options.discovery,
       options.userInfo,
       options.oidc,
       options.config,
@@ -193,17 +266,22 @@ export class OidcService {
     );
   }
 
-  public getConfiguration() {
-    const dcrEnabled = this.config.getOptionalBoolean(
-      'auth.experimentalDynamicClientRegistration.enabled',
-    );
+  public async getConfiguration() {
+    const baseUrl = await this.discovery.getExternalBaseUrl('auth');
     const cimdEnabled = this.isCimdEnabled();
+    const staticClientsEnabled = this.hasStaticClients();
+    const confidentialClientsEnabled = [...this.staticClients.values()].some(
+      client => !!client.clientSecret,
+    );
+    const publicClientsEnabled =
+      cimdEnabled ||
+      [...this.staticClients.values()].some(client => !client.clientSecret);
 
     return {
-      issuer: this.baseUrl,
-      token_endpoint: `${this.baseUrl}/v1/token`,
-      userinfo_endpoint: `${this.baseUrl}/v1/userinfo`,
-      jwks_uri: `${this.baseUrl}/.well-known/jwks.json`,
+      issuer: baseUrl,
+      token_endpoint: `${baseUrl}/v1/token`,
+      userinfo_endpoint: `${baseUrl}/v1/userinfo`,
+      jwks_uri: `${baseUrl}/.well-known/jwks.json`,
       response_types_supported: ['code', 'id_token'],
       subject_types_supported: ['public'],
       id_token_signing_alg_values_supported: [
@@ -223,29 +301,34 @@ export class OidcService {
         ...(this.offlineAccess ? ['offline_access'] : []),
       ],
       token_endpoint_auth_methods_supported: [
-        'client_secret_basic',
-        'client_secret_post',
-        ...(cimdEnabled ? ['none'] : []),
+        ...(confidentialClientsEnabled
+          ? ['client_secret_basic', 'client_secret_post']
+          : []),
+        ...(publicClientsEnabled ? ['none'] : []),
       ],
       claims_supported: ['sub', 'ent'],
       grant_types_supported: [
         'authorization_code',
         ...(this.offlineAccess ? ['refresh_token'] : []),
       ],
-      authorization_endpoint: `${this.baseUrl}/v1/authorize`,
-      code_challenge_methods_supported: ['S256', 'plain'],
-      ...(dcrEnabled && {
-        registration_endpoint: `${this.baseUrl}/v1/register`,
-      }),
-      ...((dcrEnabled || cimdEnabled) && {
-        revocation_endpoint: `${this.baseUrl}/v1/revoke`,
+      authorization_endpoint: `${baseUrl}/v1/authorize`,
+      code_challenge_methods_supported: ['S256'],
+      ...((cimdEnabled || staticClientsEnabled) && {
+        revocation_endpoint: `${baseUrl}/v1/revoke`,
       }),
       ...(cimdEnabled && { client_id_metadata_document_supported: true }),
     };
   }
 
   public isCimdEnabled(): boolean {
-    return this.getCimdConfig().enabled;
+    return (
+      this.config.getOptionalBoolean(`${this.getCimdConfigPath()}.enabled`) ??
+      false
+    );
+  }
+
+  public hasStaticClients(): boolean {
+    return this.staticClients.size > 0;
   }
 
   public async listPublicKeys() {
@@ -268,39 +351,6 @@ export class OidcService {
       throw new Error('Invalid user token, user entity ref must be a string');
     }
     return await this.userInfo.getUserInfo(userEntityRef);
-  }
-
-  public async registerClient(opts: {
-    responseTypes?: string[];
-    grantTypes?: string[];
-    clientName: string;
-    redirectUris?: string[];
-    scope?: string;
-  }) {
-    const generatedClientId = crypto.randomUUID();
-    const generatedClientSecret = crypto.randomUUID();
-
-    const allowedRedirectUriPatterns = this.config.getOptionalStringArray(
-      'auth.experimentalDynamicClientRegistration.allowedRedirectUriPatterns',
-    ) ?? [
-      'cursor://*',
-      'https://www.cursor.com/*',
-      ...LOOPBACK_REDIRECT_PATTERNS,
-    ];
-
-    for (const redirectUri of opts.redirectUris ?? []) {
-      validateRedirectUri(redirectUri, allowedRedirectUriPatterns);
-    }
-
-    return await this.oidc.createClient({
-      clientId: generatedClientId,
-      clientName: opts.clientName,
-      clientSecret: generatedClientSecret,
-      redirectUris: opts.redirectUris ?? [],
-      responseTypes: opts.responseTypes ?? ['code'],
-      grantTypes: opts.grantTypes ?? ['authorization_code'],
-      scope: opts.scope,
-    });
   }
 
   public async createAuthorizationSession(opts: {
@@ -330,19 +380,14 @@ export class OidcService {
 
     const client = await this.resolveClient({ clientId, redirectUri });
 
-    if (client.requiresPkce && !codeChallenge) {
+    if (!codeChallenge) {
       throw new InputError(
-        'PKCE is required for public clients. Provide a code_challenge parameter.',
+        'PKCE is required for all clients. Provide a code_challenge parameter.',
       );
     }
 
-    if (codeChallenge) {
-      if (
-        !codeChallengeMethod ||
-        !['S256', 'plain'].includes(codeChallengeMethod)
-      ) {
-        throw new InputError('Invalid code_challenge_method');
-      }
+    if (codeChallengeMethod !== 'S256') {
+      throw new InputError('Invalid code_challenge_method');
     }
 
     const sessionId = crypto.randomUUID();
@@ -369,14 +414,18 @@ export class OidcService {
     };
   }
 
-  private getCimdConfig() {
-    const configPath = this.config.has('auth.clientIdMetadataDocuments')
+  private getCimdConfigPath() {
+    return this.config.has('auth.clientIdMetadataDocuments')
       ? 'auth.clientIdMetadataDocuments'
       : 'auth.experimentalClientIdMetadataDocuments';
-    const enabled =
-      this.config.getOptionalBoolean(`${configPath}.enabled`) ?? false;
+  }
 
-    const cliClientId = `${this.baseUrl}/.well-known/oauth-client/cli.json`;
+  private async getCimdConfig() {
+    const configPath = this.getCimdConfigPath();
+    const enabled = this.isCimdEnabled();
+
+    const baseUrl = await this.discovery.getExternalBaseUrl('auth');
+    const cliClientId = `${baseUrl}/.well-known/oauth-client/cli.json`;
 
     // This backend serves the CLI client metadata document itself at
     // /.well-known/oauth-client/cli.json whenever CIMD is enabled, so its
@@ -395,6 +444,7 @@ export class OidcService {
             'https://claude.ai/*',
             'https://vscode.dev/*',
             'https://chatgpt.com/oauth/codex/*/client.json',
+            'https://cursor.com/oauth/mcp-client.json',
             cliClientId,
           ],
       allowedRedirectUriPatterns:
@@ -407,18 +457,26 @@ export class OidcService {
   private async resolveClient(opts: {
     clientId: string;
     redirectUri?: string;
-  }) {
-    let cimdUrl: URL | undefined;
-    try {
-      cimdUrl = validateCimdUrl(opts.clientId);
-    } catch {
-      // Not a valid CIMD URL, fall through to DCR
+  }): Promise<{
+    clientName: string;
+    redirectUris: string[];
+  }> {
+    const staticClient = this.staticClients.get(opts.clientId);
+    if (staticClient) {
+      if (
+        opts.redirectUri &&
+        !staticClient.redirectUris.includes(opts.redirectUri)
+      ) {
+        throw new InputError(`Invalid redirect_uri '${opts.redirectUri}'`);
+      }
+      return {
+        clientName: staticClient.clientName,
+        redirectUris: staticClient.redirectUris,
+      };
     }
 
-    if (cimdUrl) {
-      return this.resolveCimdClient({ ...opts, cimdUrl });
-    }
-    return this.resolveDcrClient(opts);
+    const cimdUrl = validateCimdUrl(opts.clientId);
+    return this.resolveCimdClient({ ...opts, cimdUrl });
   }
 
   private async resolveCimdClient(opts: {
@@ -426,7 +484,7 @@ export class OidcService {
     cimdUrl: URL;
     redirectUri?: string;
   }) {
-    const cimd = this.getCimdConfig();
+    const cimd = await this.getCimdConfig();
 
     if (!cimd.enabled) {
       throw new InputError('Client ID metadata documents not enabled');
@@ -462,31 +520,7 @@ export class OidcService {
       }
     }
 
-    return {
-      clientName: cimdClient.clientName,
-      redirectUris: cimdClient.redirectUris,
-      requiresPkce: true,
-    };
-  }
-
-  private async resolveDcrClient(opts: {
-    clientId: string;
-    redirectUri?: string;
-  }) {
-    const client = await this.oidc.getClient({ clientId: opts.clientId });
-    if (!client) {
-      throw new InputError('Invalid client_id');
-    }
-
-    if (opts.redirectUri && !client.redirectUris.includes(opts.redirectUri)) {
-      throw new InputError(`Invalid redirect_uri '${opts.redirectUri}'`);
-    }
-
-    return {
-      clientName: client.clientName,
-      redirectUris: client.redirectUris,
-      requiresPkce: false,
-    };
+    return cimdClient;
   }
 
   private async getValidPendingSession(sessionId: string) {
@@ -578,12 +612,21 @@ export class OidcService {
   }
 
   public async exchangeCodeForToken(params: {
+    clientId?: string;
     code: string;
     redirectUri: string;
     codeVerifier?: string;
     grantType: string;
+    authenticatedClientId?: string;
   }) {
-    const { code, redirectUri, codeVerifier, grantType } = params;
+    const {
+      clientId,
+      code,
+      redirectUri,
+      codeVerifier,
+      grantType,
+      authenticatedClientId,
+    } = params;
 
     if (grantType !== 'authorization_code') {
       throw new InputError('Unsupported grant type');
@@ -610,8 +653,28 @@ export class OidcService {
       throw new NotFoundError('Invalid authorization session');
     }
 
+    if (clientId && clientId !== session.clientId) {
+      throw new AuthenticationError('Client ID mismatch');
+    }
+
     if (session.redirectUri !== redirectUri) {
       throw new AuthenticationError('Redirect URI mismatch');
+    }
+
+    const requiresClientAuthentication = this.requiresClientAuthentication(
+      session.clientId,
+    );
+    if (!authenticatedClientId && requiresClientAuthentication) {
+      throw new OidcError(
+        'invalid_client',
+        'Client authentication required',
+        401,
+      );
+    }
+    if (authenticatedClientId && authenticatedClientId !== session.clientId) {
+      throw new AuthenticationError(
+        'Authorization code was not issued to this client',
+      );
     }
 
     if (session.status !== 'approved') {
@@ -622,20 +685,25 @@ export class OidcService {
       throw new AuthenticationError('No user associated with authorization');
     }
 
-    if (session.codeChallenge) {
-      if (!codeVerifier) {
-        throw new AuthenticationError('Code verifier required for PKCE');
-      }
+    if (!codeVerifier) {
+      throw new AuthenticationError('Code verifier required for PKCE');
+    }
 
-      if (
-        !this.verifyPkce({
-          codeChallenge: session.codeChallenge,
-          codeVerifier,
-          method: session.codeChallengeMethod,
-        })
-      ) {
-        throw new AuthenticationError('Invalid code verifier');
-      }
+    if (
+      !session.codeChallenge ||
+      !this.verifyPkce({
+        codeChallenge: session.codeChallenge,
+        codeVerifier,
+        method: session.codeChallengeMethod,
+      })
+    ) {
+      throw new AuthenticationError('Invalid code verifier');
+    }
+
+    if (!clientId) {
+      this.logger.warn(
+        'Authorization-code exchange without client_id is deprecated and will be rejected in a future release. Update the client to include client_id.',
+      );
     }
 
     await this.oidc.updateAuthorizationCode({
@@ -649,9 +717,17 @@ export class OidcService {
       },
     });
 
-    // Check if offline_access scope is requested
+    const scope = session.scope || 'openid';
+    const scopes = scope.split(' ');
+    const idToken = scopes.includes('openid')
+      ? await this.tokenIssuer.issueIdToken({
+          clientId: session.clientId,
+          userEntityRef: session.userEntityRef,
+          nonce: session.nonce,
+        })
+      : undefined;
+
     let refreshToken: string | undefined;
-    const scopes = session.scope?.split(' ') ?? [];
     if (scopes.includes('offline_access') && this.offlineAccess) {
       try {
         refreshToken = await this.offlineAccess.issueRefreshToken({
@@ -670,9 +746,9 @@ export class OidcService {
     return {
       accessToken: token,
       tokenType: 'Bearer',
-      expiresIn: 3600,
-      idToken: token,
-      scope: session.scope || 'openid',
+      expiresIn: this.tokenExpirationSeconds,
+      idToken,
+      scope,
       refreshToken,
     };
   }
@@ -680,6 +756,7 @@ export class OidcService {
   public async refreshAccessToken(params: {
     refreshToken: string;
     clientId?: string;
+    authenticatedClientId?: string;
   }): Promise<{
     accessToken: string;
     tokenType: string;
@@ -695,69 +772,82 @@ export class OidcService {
         refreshToken: params.refreshToken,
         tokenIssuer: this.tokenIssuer,
         clientId: params.clientId,
+        isClientAuthenticationRequired: clientId => {
+          const required = this.requiresClientAuthentication(clientId);
+          return required && params.authenticatedClientId !== clientId;
+        },
       });
 
     return {
       accessToken,
       tokenType: 'Bearer',
-      expiresIn: 3600,
+      expiresIn: this.tokenExpirationSeconds,
       refreshToken,
     };
   }
 
   /**
-   * Verifies client credentials against the registered OIDC clients
+   * Verifies the credentials of a configured confidential client.
    */
   public async verifyClientCredentials(
     options: Required<OidcClientCredentials>,
   ): Promise<boolean> {
     const { clientId, clientSecret } = options;
-    const client = await this.oidc.getClient({ clientId });
-    if (!client?.clientSecret) {
+    const staticClient = this.staticClients.get(clientId);
+    if (!staticClient?.clientSecret) {
       return false;
     }
-    const expected = Buffer.from(client.clientSecret, 'utf8');
-    const provided = Buffer.from(clientSecret, 'utf8');
-    if (expected.length !== provided.length) {
-      return false;
+    return safeEqual(staticClient.clientSecret, clientSecret);
+  }
+
+  private requiresClientAuthentication(clientId: string): boolean {
+    const staticClient = this.staticClients.get(clientId);
+    if (staticClient) {
+      return !!staticClient.clientSecret;
     }
-    return crypto.timingSafeEqual(expected, provided);
+
+    // CIMD clients have no database registration and need no metadata fetch here.
+    try {
+      validateCimdUrl(clientId);
+      return false;
+    } catch {
+      throw new AuthenticationError('Client is no longer registered');
+    }
   }
 
   /**
-   * Verifies a client for token revocation. DCR clients are confidential
-   * clients and must present a valid client secret, while CIMD clients are
-   * public clients that are identified by their client ID alone. The CIMD
-   * metadata document is deliberately not fetched here, so that tokens can
-   * still be revoked when the document is unreachable or has been removed.
+   * Confidential static clients must present a valid secret for revocation.
+   * Public static clients and CIMD clients use their client ID alone. CIMD
+   * metadata is not fetched, so tokens can still be revoked when the document
+   * is unreachable or has been removed.
    */
   public async verifyRevocationClient(
     options: OidcClientCredentials,
   ): Promise<boolean> {
     const { clientId, clientSecret } = options;
 
+    const staticClient = this.staticClients.get(clientId);
+    if (staticClient) {
+      return (
+        !staticClient.clientSecret ||
+        (!!clientSecret && safeEqual(staticClient.clientSecret, clientSecret))
+      );
+    }
+
     let cimdUrl: URL | undefined;
     try {
       cimdUrl = validateCimdUrl(clientId);
     } catch {
-      // Not a valid CIMD URL, fall through to DCR
-    }
-
-    if (cimdUrl) {
-      const cimd = this.getCimdConfig();
-      return (
-        cimd.enabled &&
-        cimd.allowedClientIdPatterns.some(pattern =>
-          createUrlPatternMatcher(pattern)(cimdUrl),
-        )
-      );
-    }
-
-    if (!clientSecret) {
       return false;
     }
 
-    return this.verifyClientCredentials({ clientId, clientSecret });
+    const cimd = await this.getCimdConfig();
+    return (
+      cimd.enabled &&
+      cimd.allowedClientIdPatterns.some(pattern =>
+        createUrlPatternMatcher(pattern)(cimdUrl),
+      )
+    );
   }
 
   /**
@@ -775,10 +865,6 @@ export class OidcService {
     codeVerifier: string;
     method?: string;
   }): boolean {
-    if (!opts.method || opts.method === 'plain') {
-      return opts.codeChallenge === opts.codeVerifier;
-    }
-
     if (opts.method === 'S256') {
       const hash = crypto
         .createHash('sha256')

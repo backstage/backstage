@@ -117,6 +117,14 @@ export const ANNOTATION_KUBERNETES_AWS_ASSUME_ROLE =
   'kubernetes.io/aws-assume-role';
 
 /**
+ * Annotation for selecting credentials configured for an AWS account.
+ *
+ * @public
+ */
+export const ANNOTATION_KUBERNETES_AWS_ACCOUNT_ID =
+  'kubernetes.io/aws-account-id';
+
+/**
  * Annotation for specifying the AWS ID of a cluster when signing STS tokens
  *
  * @public
@@ -131,3 +139,11 @@ export const ANNOTATION_KUBERNETES_AWS_CLUSTER_ID =
  */
 export const ANNOTATION_KUBERNETES_AWS_EXTERNAL_ID =
   'kubernetes.io/aws-external-id';
+
+/**
+ * Annotation for specifying the microsoft authorization scope for Microsoft Entra ID
+ *
+ * @public
+ */
+export const ANNOTATION_KUBERNETES_MICROSOFT_ENTRA_ID_SCOPE =
+  'kubernetes.io/microsoft-entra-id-scope';

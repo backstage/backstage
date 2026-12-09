@@ -278,8 +278,9 @@ export async function makeRollupConfigs(
         json(),
         yaml(),
         esbuild({
-          target: 'ES2023',
+          target: 'ES2024',
           minify: options.minify,
+          loaders: { '.mts': 'ts', '.cts': 'ts' },
         }),
         cssEntryPoints({ entryPoints, targetDir }),
       ],

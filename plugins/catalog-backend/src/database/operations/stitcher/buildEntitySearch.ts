@@ -156,7 +156,11 @@ export function mapToRows(input: Kv[], entityId: string): DbSearchRow[] {
       });
     } else {
       const value = String(rawValue).toLowerCase();
-      if (value.length <= MAX_VALUE_LENGTH) {
+      // A value equal to the null sentinel of the search row sync would be
+      // dropped by it on PostgreSQL, leaving no row for the key at all. It is
+      // indexed as null instead, like a value that is too long, so that every
+      // key that the entity has keeps exactly one row.
+      if (value.length <= MAX_VALUE_LENGTH && value !== NULL_SENTINEL) {
         result.push({
           entity_id: entityId,
           key,

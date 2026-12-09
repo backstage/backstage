@@ -22,7 +22,7 @@
 /** @type{import('prism-react-renderer').PrismTheme} **/
 // @ts-ignore
 import { themes } from 'prism-react-renderer';
-import { cpSync, existsSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import type * as Preset from '@docusaurus/preset-classic';
 import { Config, Plugin } from '@docusaurus/types';
@@ -34,8 +34,10 @@ const backstageTheme = themes.vsDark;
 backstageTheme.plain.backgroundColor = '#232323';
 
 const useVersionedDocs = existsSync('versions.json');
-const wellKnownDocsPath = resolvePath(__dirname, '../docs/.well-known');
-const wellKnownPublicPath = '/.well-known';
+// Agent skills live in the repo root so that agents working in the repo find
+// them. Only the skills listed in index.json are published.
+const skillsPath = resolvePath(__dirname, '../.agents/skills');
+const skillsPublicPath = '/.well-known/skills';
 
 // This patches the redirect plugin to ignore the error when it tries to override existing fields.
 // This lets us add redirects that only apply to the next docs, while the stable docs still contain the source path.
@@ -145,6 +147,7 @@ const config: Config = {
       src: 'https://widget.kapa.ai/kapa-widget.bundle.js',
       'data-website-id': '4f3b7b51-4ea6-4a5b-aede-44fbe128c0f2',
       'data-project-name': 'Backstage',
+      'data-view-mode': 'sidebar',
       'data-project-color': '#36baa2',
       'data-project-logo': 'https://backstage.io/img/favicon.svg',
       'data-launcher-button-image': 'https://backstage.io/img/favicon.svg',
@@ -294,12 +297,12 @@ const config: Config = {
       },
     }),
     () => ({
-      name: 'publish-well-known-docs',
+      name: 'publish-skills',
       getPathsToWatch() {
-        return [wellKnownDocsPath];
+        return [skillsPath];
       },
       configureWebpack() {
-        if (!existsSync(wellKnownDocsPath)) {
+        if (!existsSync(skillsPath)) {
           return undefined;
         }
 
@@ -307,8 +310,8 @@ const config: Config = {
           devServer: {
             static: [
               {
-                publicPath: wellKnownPublicPath,
-                directory: wellKnownDocsPath,
+                publicPath: skillsPublicPath,
+                directory: skillsPath,
                 staticOptions: {
                   dotfiles: 'allow',
                 },
@@ -318,13 +321,23 @@ const config: Config = {
         };
       },
       async postBuild({ outDir }: { outDir: string }) {
-        if (!existsSync(wellKnownDocsPath)) {
+        const indexPath = resolvePath(skillsPath, 'index.json');
+        if (!existsSync(indexPath)) {
           return;
         }
 
-        cpSync(wellKnownDocsPath, resolvePath(outDir, '.well-known'), {
-          recursive: true,
-        });
+        // Only publish the skills listed in index.json. Other skills in the
+        // folder are for working on this repository only.
+        const targetPath = resolvePath(outDir, `.${skillsPublicPath}`);
+        const { skills }: { skills: { name: string }[] } = JSON.parse(
+          readFileSync(indexPath, 'utf8'),
+        );
+        cpSync(indexPath, resolvePath(targetPath, 'index.json'));
+        for (const { name } of skills) {
+          cpSync(resolvePath(skillsPath, name), resolvePath(targetPath, name), {
+            recursive: true,
+          });
+        }
       },
     }),
     ctx =>
@@ -334,8 +347,90 @@ const config: Config = {
         fromExtensions: [],
         redirects: [
           {
+            from: '/docs/tutorials/migrate-to-mui5',
+            to: '/docs/conf/user-interface#material-ui-v5-compatibility',
+          },
+          ...(useVersionedDocs
+            ? [
+                {
+                  from: '/docs/next/tutorials/migrate-to-mui5',
+                  to: '/docs/next/conf/user-interface#material-ui-v5-compatibility',
+                },
+              ]
+            : []),
+          {
             from: '/docs',
             to: '/docs/landing-page/doc-landing-page',
+          },
+          // Annotation and status keys look like URLs (e.g. backstage.io/orphan) and
+          // get auto-linked in many tools, so send them to their docs
+          {
+            from: '/managed-by-location',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageiomanaged-by-location',
+          },
+          {
+            from: '/managed-by-origin-location',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageiomanaged-by-origin-location',
+          },
+          {
+            from: '/orphan',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageioorphan',
+          },
+          {
+            from: '/techdocs-ref',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageiotechdocs-ref',
+          },
+          {
+            from: '/techdocs-entity',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageiotechdocs-entity',
+          },
+          {
+            from: '/techdocs-entity-path',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageiotechdocs-entity-path',
+          },
+          {
+            from: '/view-url',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageioview-url-backstageioedit-url',
+          },
+          {
+            from: '/edit-url',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageioview-url-backstageioedit-url',
+          },
+          {
+            from: '/source-location',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageiosource-location',
+          },
+          {
+            from: '/source-template',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageiosource-template',
+          },
+          {
+            from: '/ldap-rdn',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageioldap-rdn-backstageioldap-uuid-backstageioldap-dn',
+          },
+          {
+            from: '/ldap-uuid',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageioldap-rdn-backstageioldap-uuid-backstageioldap-dn',
+          },
+          {
+            from: '/ldap-dn',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageioldap-rdn-backstageioldap-uuid-backstageioldap-dn',
+          },
+          {
+            from: '/code-coverage',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageiocode-coverage',
+          },
+          {
+            from: '/github-actions-id',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageiogithub-actions-id',
+          },
+          {
+            from: '/definition-at-location',
+            to: '/docs/features/software-catalog/well-known-annotations#backstageiodefinition-at-location',
+          },
+          {
+            from: '/catalog-processing',
+            to: '/docs/features/software-catalog/well-known-statuses#backstageiocatalog-processing',
           },
           {
             from: '/docs/features/software-catalog/software-catalog-overview',

@@ -64,4 +64,59 @@ describe('searchPage', () => {
       facets: ['kind'],
     });
   });
+
+  it('loads lifecycle filter options from catalog facets', async () => {
+    const catalogApi = catalogApiMock.mock({
+      getEntityFacets: jest.fn().mockImplementation(async ({ facets }) => {
+        if (facets.includes('spec.lifecycle')) {
+          return {
+            facets: {
+              'spec.lifecycle': [
+                { value: 'production', count: 3 },
+                { value: 'deprecated', count: 1 },
+              ],
+            },
+          };
+        }
+
+        return {
+          facets: {
+            kind: [{ value: 'Component', count: 2 }],
+          },
+        };
+      }),
+    });
+    const searchApi = {
+      query: jest.fn().mockResolvedValue({ results: [], numberOfResults: 0 }),
+    };
+
+    const tester = createExtensionTester(searchPage);
+    await renderInTestApp(tester.reactElement(), {
+      apis: [catalogApi, [searchApiRef, searchApi]],
+      config: {
+        backend: { baseUrl: 'http://localhost:7007' },
+        search: { query: { pageLimit: 10 } },
+      },
+    });
+
+    const lifecycleFilter = await screen.findByTestId(
+      'search-checkboxfilter-next',
+    );
+    await waitFor(() => {
+      expect(
+        within(lifecycleFilter).getByRole('checkbox', { name: 'production' }),
+      ).toBeInTheDocument();
+    });
+    expect(
+      within(lifecycleFilter).getByRole('checkbox', { name: 'deprecated' }),
+    ).toBeInTheDocument();
+    expect(
+      within(lifecycleFilter).queryByRole('checkbox', {
+        name: 'experimental',
+      }),
+    ).not.toBeInTheDocument();
+    expect(catalogApi.getEntityFacets).toHaveBeenCalledWith({
+      facets: ['spec.lifecycle'],
+    });
+  });
 });
