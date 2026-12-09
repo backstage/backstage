@@ -60,7 +60,8 @@
     "fast-xml-parser": "^5.12.1",
     "minimatch": "^11.0.12",
     "oxlint": "^1.97.0",
-    "oxlint-tsgolint": "^7.0.2009"
+    "oxlint-tsgolint": "^7.0.2009",
+    "p-limit": "^3.1.0"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^"

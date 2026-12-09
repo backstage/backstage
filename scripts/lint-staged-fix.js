@@ -15,7 +15,7 @@
  */
 
 const { spawnSync } = require('node:child_process');
-const { readFileSync, realpathSync } = require('node:fs');
+const { realpathSync } = require('node:fs');
 const { join, relative, resolve, sep } = require('node:path');
 const { getPackagesSync } = require('@manypkg/get-packages');
 
@@ -66,16 +66,18 @@ function main(files) {
     return;
   }
 
-  const { root, packages } = getPackagesSync(process.cwd());
-  const rootDir = real(root.dir);
+  const {
+    packages,
+    rootPackage,
+    rootDir: manypkgRoot,
+  } = getPackagesSync(process.cwd());
+  const rootDir = real(manypkgRoot ?? rootPackage.dir);
   const bin = backstageCli(rootDir);
   const all = [
     ...packages.map(p => ({ ...p, dir: real(p.dir) })),
     {
       dir: rootDir,
-      packageJson: JSON.parse(
-        readFileSync(join(rootDir, 'package.json'), 'utf8'),
-      ),
+      packageJson: rootPackage.packageJson,
     },
   ].sort((a, b) => b.dir.length - a.dir.length);
 

@@ -25,6 +25,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import pLimit from 'p-limit';
 import { ExitCodeError } from '@backstage/cli-common';
 import { assembleOxlintReport } from './assembleOxlintReport';
 import {
@@ -234,25 +235,6 @@ function runOxlintGroup(
   });
 }
 
-async function runWithConcurrency<T>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<void>,
-): Promise<void> {
-  let index = 0;
-  const workers = Array.from(
-    { length: Math.max(1, Math.min(limit, items.length)) },
-    async () => {
-      while (index < items.length) {
-        const current = items[index];
-        index += 1;
-        await worker(current);
-      }
-    },
-  );
-  await Promise.all(workers);
-}
-
 export async function executeOxlint(
   options: OxlintExecutionOptions,
 ): Promise<void> {
@@ -310,18 +292,21 @@ export async function executeOxlint(
     const results: Array<GroupResult | undefined> = Array.from({
       length: groups.length,
     });
-    await runWithConcurrency(
-      groups.map((group, index) => ({ group, index })),
-      MAX_CONCURRENT_OXLINT,
-      async ({ group, index }) => {
-        results[index] = await runOxlintGroup(
-          group,
-          index,
-          tempDir,
-          options,
-          oxlintBin,
-        );
-      },
+    const limit = pLimit(
+      Math.max(1, Math.min(MAX_CONCURRENT_OXLINT, groups.length)),
+    );
+    await Promise.all(
+      groups.map((group, index) =>
+        limit(async () => {
+          results[index] = await runOxlintGroup(
+            group,
+            index,
+            tempDir,
+            options,
+            oxlintBin,
+          );
+        }),
+      ),
     );
 
     const reports: string[] = [];
