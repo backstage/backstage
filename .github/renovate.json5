@@ -58,6 +58,11 @@
       matchPackageNames: ['@remixicon/react'],
       allowedVersions: '<4.9.0',
     },
+    // changesets/action v2 requires Changesets CLI v3, which we haven't migrated to yet
+    {
+      matchPackageNames: ['changesets/action'],
+      allowedVersions: '<2.0.0',
+    },
     // React Router majors are blocked until the routing system rewrite lands
     {
       matchPackageNames: ['react-router', 'react-router-dom'],
