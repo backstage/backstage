@@ -26,7 +26,7 @@ import { MicrosoftGraphClient } from './service/MicrosoftGraphClient';
 import { MicrosoftGraphSubscriptionManager } from './service/MicrosoftGraphSubscriptionManager';
 import { createWebhookRequestValidator } from './service/createWebhookRequestValidator';
 import { MICROSOFT_GRAPH_TOPIC } from './topics';
-import { HttpTextPlainBodyParser } from './HttpTextPlainBodyParser';
+import { createHttpTextPlainBodyParser } from './createHttpTextPlainBodyParser';
 
 export default createBackendModule({
   pluginId: 'events',
@@ -66,7 +66,7 @@ export default createBackendModule({
 
         events.addHttpPostBodyParser({
           contentType: 'text/plain',
-          parser: HttpTextPlainBodyParser,
+          parser: createHttpTextPlainBodyParser([MICROSOFT_GRAPH_TOPIC]),
         });
 
         events.addHttpPostIngress({

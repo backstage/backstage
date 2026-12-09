@@ -134,6 +134,10 @@ Graph's subscription-validation request is answered with its `validationToken` a
 validated against the subscription's stored `clientState` hash; the `clientState` value is removed from notifications
 before they are published to avoid exposing it in logs or otherwise.
 
+The module registers a `text/plain` body parser globally for the events backend, but that parser only accepts requests
+for the `msgraph` topic. When this module is active, requests to other HTTP ingress topics with a `text/plain` body are
+rejected with `415 Unsupported Media Type`. This may affect future ingresses that need to parse `text/plain` bodies.
+
 ```mermaid
 sequenceDiagram
   participant Scheduler

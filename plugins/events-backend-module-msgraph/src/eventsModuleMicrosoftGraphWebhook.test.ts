@@ -35,7 +35,6 @@ import { MicrosoftGraphSubscriptionsDatabaseClient } from './database/databaseCl
 import { MicrosoftGraphClient } from './service/MicrosoftGraphClient';
 import { MicrosoftGraphSubscriptionManager } from './service/MicrosoftGraphSubscriptionManager';
 import { createWebhookRequestValidator } from './service/createWebhookRequestValidator';
-import { HttpTextPlainBodyParser } from './HttpTextPlainBodyParser';
 
 jest.mock('./database/migrations', () => ({
   applyDatabaseMigrations: jest.fn(() => Promise.resolve()),
@@ -176,7 +175,7 @@ describe('eventsModuleMicrosoftGraphWebhook', () => {
         mockEventsExtensionPoint.addHttpPostBodyParser,
       ).toHaveBeenCalledWith({
         contentType: 'text/plain',
-        parser: HttpTextPlainBodyParser,
+        parser: expect.any(Function),
       });
 
       expect(mockEventsExtensionPoint.addHttpPostIngress).toHaveBeenCalledWith(
