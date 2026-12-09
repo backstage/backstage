@@ -4,7 +4,7 @@ title: Adding your own Templates
 description: Documentation on Adding your own Templates
 ---
 
-Templates are stored in the **Software Catalog** under a kind `Template`. The
+Templates are stored in the **[Software Catalog](../../references/glossary.md#software-catalog)** under a [kind](../../references/glossary.md#kind) `Template`. The
 minimum that is needed to define a template is a `template.yaml` file, but it
 would be good to also have some files in there that can be templated in.
 
@@ -84,11 +84,11 @@ spec:
 contains more information about the required fields.
 
 Once we have a `template.yaml` ready, we can then add it to the software catalog
-for use by the scaffolder.
+for use by the [scaffolder](../../references/glossary.md#scaffolder).
 
 :::note
 
-When you add or modify a template, you will need to refresh the location entity.
+When you add or modify a template, you will need to refresh the location [entity](../../references/glossary.md#entity).
 Otherwise, Backstage won't display the template in the available templates,
 or it will keep showing the old template. You can refresh the location instance by
 going into `Catalog` web page, choosing `Locations` instead of `Components`, and selecting the correct
@@ -113,7 +113,7 @@ catalog:
       target: template.yaml # Backstage will expect the file to be in packages/backend/template.yaml
 ```
 
-Or you can add the template using the `catalog-import` plugin, which unless
+Or you can add the template using the `catalog-import` [plugin](../../references/glossary.md#plugin), which unless
 configured differently should be running on `/catalog-import`.
 
 For information about writing your own templates, you can check out the docs

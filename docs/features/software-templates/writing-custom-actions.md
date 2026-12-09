@@ -4,7 +4,7 @@ title: Writing Custom Actions
 description: How to write your own actions
 ---
 
-If you want to extend the functionality of the Scaffolder, you can do so
+If you want to extend the functionality of the [Scaffolder](../../references/glossary.md#scaffolder), you can do so
 by writing custom actions which can be used alongside our
 [built-in actions](./builtin-actions.md).
 
@@ -83,7 +83,7 @@ The `createTemplateAction` takes an object which specifies the following:
 
 - `id` - A **unique** ID for your custom action. We encourage you to namespace these
   in some way so that they won't collide with future built-in actions that we
-  may ship with the `scaffolder-backend` plugin.
+  may ship with the `scaffolder-backend` [plugin](../../references/glossary.md#plugin).
 - `description` - An optional field to describe the purpose of the action. This will populate in the `/create/actions`
   endpoint.
 - `schema.input` - A `zod` schema object for input values to your function
@@ -101,7 +101,7 @@ We follow `provider:entity:verb` or as close to this as possible for our built-i
 Also feel free to use your company name to namespace them if you prefer too, for example `acme:file:create` like above.
 
 Prefer to use `camelCase` over `snake_case` or `kebab-case` for these actions if possible, which leads to better reading
-and writing of template entity definitions.
+and writing of template [entity](../../references/glossary.md#entity) definitions.
 
 ### Adding a TemplateExample
 

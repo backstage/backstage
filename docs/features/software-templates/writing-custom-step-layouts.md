@@ -13,7 +13,7 @@ instead.
 
 :::caution
 Custom step layouts are not yet supported in the new frontend system. The
-scaffolder plugin does not provide an extension blueprint or input for
+[scaffolder](../../references/glossary.md#scaffolder) plugin does not provide an extension blueprint or input for
 registering custom layouts in the new system.
 
 If you need custom step layouts, you can continue using the

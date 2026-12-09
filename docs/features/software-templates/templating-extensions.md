@@ -11,7 +11,7 @@ documentation as a general syntax reference, and check the
 
 # Templating Filters
 
-The [filter][] is a critical mechanism for rendering Scaffolder templates,
+The [filter][] is a critical mechanism for rendering [Scaffolder](../../references/glossary.md#scaffolder) templates,
 providing a means of transforming values in a familiar [piped][] fashion.
 Templating filters are functions that help you transform data, extract specific
 information, and perform various operations in Scaffolder templates.
@@ -42,7 +42,7 @@ The `parseRepoUrl` filter parses a repository URL into its constituent parts:
 ### parseEntityRef
 
 The `parseEntityRef` filter allows you to extract different parts of
-an entity reference, such as the `kind`, `namespace`, and `name`.
+an [entity](../../references/glossary.md#entity) reference, such as the `kind`, `namespace`, and `name`.
 
 **Usage example**
 
@@ -110,7 +110,7 @@ The `projectSlug` filter generates a project slug from a repository URL.
 
 In addition to its powerful filtering functionality, Nunjitsu allows access from
 the template expression context to specified globally-accessible references.
-Backstage propagates this capability via the scaffolder backend plugin, which we
+Backstage propagates this capability via the scaffolder backend [plugin](../../references/glossary.md#plugin), which we
 shall soon see in action.
 
 # Customizing the templating environment
