@@ -58,9 +58,22 @@ accept a `credentials` argument directly instead of a token. For those, just
 pass in the credentials as acquired above, instead of making a token. The client
 code will know what to do with those credentials internally.
 
-This flow has only one permanent configuration option to set in your
-app-config: `backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can be
-set to `true` if you for some reason need to completely disable both the
+By default, plugin-to-plugin tokens are signed with the ES256 algorithm. You can
+choose a different algorithm with `backend.auth.pluginTokenAlgorithm`. For
+example, set it to `ML-DSA-65` if your runtime supports that algorithm (Node
+24 or newer with a compatible OpenSSL build):
+
+```yaml
+backend:
+  auth:
+    pluginTokenAlgorithm: ML-DSA-65
+```
+
+Leave the option unset to keep the ES256 default. All backends in a deployment
+should use the same algorithm so they can verify each other's tokens.
+
+This flow also has `backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can
+be set to `true` if you for some reason need to completely disable both the
 issuing and verification of tokens between backend plugins. This makes your backends
 insecure and callable by anyone without auth, so only use this as a last resort
 and when your deployment is behind a secure ingress like a VPN.
@@ -155,7 +168,13 @@ backend:
           - publicKeyFile: /absolute/path/to/public.key
             privateKeyFile: /absolute/path/to/private.key
             keyId: some-custom-id
+            # Optional. Defaults to ES256. Must match the key material.
+            # algorithm: ES256
 ```
+
+Set `algorithm` on each key entry to match the key material. For example, use
+`ML-DSA-65` when the files contain ML-DSA keys. Generating those keys requires a
+post-quantum-capable runtime; the OpenSSL commands above are for ES256 only.
 
 As long as all your nodes have this same config with the same set of keys, they
 will now be able to successfully communicate with each other without touching the

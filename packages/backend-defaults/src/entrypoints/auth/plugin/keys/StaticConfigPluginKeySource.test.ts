@@ -17,6 +17,7 @@
 import { StaticConfigPluginKeySource } from './StaticConfigPluginKeySource';
 import { ConfigReader } from '@backstage/config';
 import { createMockDirectory } from '@backstage/backend-test-utils';
+import { exportPKCS8, exportSPKI, generateKeyPair } from 'jose';
 
 const privateKey = `
 -----BEGIN PRIVATE KEY-----
@@ -84,6 +85,48 @@ describe('StaticConfigPluginKeySource', () => {
       alg: 'ES256',
     });
     expect(pk.d).toBeDefined();
+  });
+
+  it('should provide ML-DSA-65 keys from disk', async () => {
+    const algorithm = 'ML-DSA-65';
+    const pair = await generateKeyPair(algorithm, { extractable: true });
+    const privatePem = await exportPKCS8(pair.privateKey);
+    const publicPem = await exportSPKI(pair.publicKey);
+
+    mockDir.addContent({
+      'mldsa-public.pem': publicPem,
+      'mldsa-private.pem': privatePem,
+    });
+
+    const staticKeyStore = await StaticConfigPluginKeySource.create({
+      sourceConfig: new ConfigReader({
+        type: 'static',
+        static: {
+          keys: [
+            {
+              publicKeyFile: mockDir.resolve('mldsa-public.pem'),
+              privateKeyFile: mockDir.resolve('mldsa-private.pem'),
+              keyId: 'mldsa-1',
+              algorithm,
+            },
+          ],
+        },
+      }),
+      keyDuration: { hours: 1 },
+    });
+
+    const keys = await staticKeyStore.listKeys();
+    expect(keys.keys).toHaveLength(1);
+    expect(keys.keys[0].key).toMatchObject({
+      kid: 'mldsa-1',
+      alg: algorithm,
+    });
+
+    const pk = await staticKeyStore.getPrivateSigningKey();
+    expect(pk).toMatchObject({
+      kid: 'mldsa-1',
+      alg: algorithm,
+    });
   });
 
   it('throws an error for misconfigurations', async () => {

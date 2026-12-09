@@ -23,7 +23,7 @@ import {
   authServiceFactory,
   pluginTokenHandlerDecoratorServiceRef,
 } from './authServiceFactory';
-import { base64url, decodeJwt } from 'jose';
+import { base64url, decodeJwt, decodeProtectedHeader } from 'jose';
 import { discoveryServiceFactory } from '../discovery';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -165,6 +165,7 @@ describe('authServiceFactory', () => {
       targetPluginId: 'catalog',
     });
 
+    expect(decodeProtectedHeader(searchToken).alg).toBe('ES256');
     expect(logger.warn).not.toHaveBeenCalled();
     await expect(searchAuth.authenticate(searchToken)).rejects.toThrow(
       'Failed plugin token verification',
@@ -177,6 +178,54 @@ describe('authServiceFactory', () => {
         reason: 'check_failed',
       },
     );
+    await expect(catalogAuth.authenticate(searchToken)).resolves.toEqual(
+      expect.objectContaining({
+        principal: {
+          type: 'service',
+          subject: 'plugin:search',
+        },
+      }),
+    );
+  });
+
+  it('should mint and verify plugin tokens with pluginTokenAlgorithm ML-DSA-65', async () => {
+    const tester = ServiceFactoryTester.from(authServiceFactory, {
+      dependencies: [
+        discoveryServiceFactory,
+        mockServices.rootConfig.factory({
+          data: {
+            backend: {
+              baseUrl: 'http://localhost',
+              auth: {
+                pluginTokenAlgorithm: 'ML-DSA-65',
+              },
+            },
+          },
+        }),
+      ],
+    });
+
+    const searchAuth = await tester.getSubject('search');
+    const catalogAuth = await tester.getSubject('catalog');
+
+    server.use(
+      http.get(
+        'http://localhost:7007/api/catalog/.backstage/auth/v1/jwks.json',
+        async () =>
+          HttpResponse.json(await catalogAuth.listPublicServiceKeys()),
+      ),
+      http.get(
+        'http://localhost:7007/api/search/.backstage/auth/v1/jwks.json',
+        async () => HttpResponse.json(await searchAuth.listPublicServiceKeys()),
+      ),
+    );
+
+    const { token: searchToken } = await searchAuth.getPluginRequestToken({
+      onBehalfOf: await searchAuth.getOwnServiceCredentials(),
+      targetPluginId: 'catalog',
+    });
+
+    expect(decodeProtectedHeader(searchToken).alg).toBe('ML-DSA-65');
     await expect(catalogAuth.authenticate(searchToken)).resolves.toEqual(
       expect.objectContaining({
         principal: {
