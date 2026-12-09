@@ -309,61 +309,6 @@ export const ErrorState: Story = {
   },
 };
 
-export const NavigationErrorState: Story = {
-  render: () => {
-    const [offset, setOffset] = useState(10);
-    const [pageSize, setPageSize] = useState(10);
-    // Simulating a navigation error which should keep the last loaded page available
-    const [error, setError] = useState<Error | undefined>(
-      () => new Error('Failed to fetch the requested page'),
-    );
-    const columns: ColumnConfig<Data1Item>[] = [
-      {
-        id: 'name',
-        label: 'Name',
-        isRowHeader: true,
-        cell: item => <CellText title={item.name} />,
-      },
-      {
-        id: 'type',
-        label: 'Type',
-        cell: item => <CellText title={item.type} />,
-      },
-    ];
-
-    const navigate = (nextOffset: number) => {
-      setOffset(nextOffset);
-      setError(undefined);
-    };
-
-    return (
-      <Table
-        columnConfig={columns}
-        data={data1.slice(offset, offset + pageSize)}
-        error={error}
-        pagination={{
-          type: 'page',
-          pageSize,
-          offset,
-          totalCount: data1.length,
-          hasNextPage: offset + pageSize < data1.length,
-          hasPreviousPage: offset > 0,
-          showFirstLastButtons: true,
-          onFirstPage: () => navigate(0),
-          onNextPage: () => navigate(offset + pageSize),
-          onPreviousPage: () => navigate(Math.max(0, offset - pageSize)),
-          onLastPage: () =>
-            navigate(Math.floor((data1.length - 1) / pageSize) * pageSize),
-          onPageSizeChange: size => {
-            setPageSize(size);
-            navigate(0);
-          },
-        }}
-      />
-    );
-  },
-};
-
 export const StaleState: Story = {
   render: () => {
     const columns: ColumnConfig<Data1Item>[] = [

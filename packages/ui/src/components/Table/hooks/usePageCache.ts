@@ -235,10 +235,6 @@ export function usePageCache<T, TCursor extends CursorType = string>(
           return;
         }
 
-        // Keep the last loaded page available when navigation fails.
-        if (cacheStore.get(sourceCursor)?.data !== undefined) {
-          setCurrentCursor(sourceCursor);
-        }
         setError(err instanceof Error ? err : new Error(String(err)));
         setIsPending(false);
       }

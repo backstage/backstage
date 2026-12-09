@@ -102,7 +102,6 @@ function useLiveRegionLabel(
 /**
  * A full-featured data table with built-in pagination, sorting, row selection, loading and error states, and optional virtualization.
  * Pair with `useTable` to manage data fetching and state, or pass `data`, `columnConfig`, and `pagination` directly for manual control.
- * When the current page has loaded data and an error occurs, the error appears above the table.
  *
  * @public
  */
@@ -143,9 +142,9 @@ export function Table<T extends TableItem>({
 
   const isInitialLoading = pending && !data;
 
-  if (error && (!data || isStale)) {
+  if (error) {
     return (
-      <div className={classes.root} style={style} role="alert">
+      <div className={classes.root} style={style}>
         <Text variant="body-medium">Error: {error.message}</Text>
       </div>
     );
@@ -193,11 +192,6 @@ export function Table<T extends TableItem>({
 
   return (
     <div className={classes.root} style={style}>
-      {error && (
-        <div role="alert">
-          <Text variant="body-medium">Error: {error.message}</Text>
-        </div>
-      )}
       <VisuallyHidden aria-live="polite" id={liveRegionId}>
         {liveRegionLabel}
       </VisuallyHidden>

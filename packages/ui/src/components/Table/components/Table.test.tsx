@@ -22,7 +22,6 @@ import { BUIProvider } from '../../../provider/BUIProvider';
 import { Cell } from './Cell';
 import { Table } from './Table';
 import { useTable } from '../hooks/useTable';
-import type { OffsetParams } from '../hooks/types';
 import type { ColumnConfig } from '../types';
 
 const routerFuture = {
@@ -51,7 +50,7 @@ function RouterFixture({ children }: PropsWithChildren) {
   );
 }
 
-const paginationItems = Array.from({ length: 45 }, (_, id) => ({
+const paginationItems = Array.from({ length: 25 }, (_, id) => ({
   id,
   name: `Item ${id}`,
 }));
@@ -95,95 +94,12 @@ describe('Table pagination', () => {
     expect(lastPage).toBeEnabled();
 
     fireEvent.click(lastPage);
-    expect(screen.getByText('41 - 45 of 45')).toBeInTheDocument();
+    expect(screen.getByText('21 - 25 of 25')).toBeInTheDocument();
     expect(firstPage).toBeEnabled();
     expect(lastPage).toBeDisabled();
 
     fireEvent.click(firstPage);
-    expect(screen.getByText('1 - 10 of 45')).toBeInTheDocument();
-  });
-
-  it('keeps the current page available when pagination requests fail', async () => {
-    const failedOffsets = new Set([0, 10, 30, 40]);
-    const getData = jest.fn(
-      async ({ offset, pageSize }: OffsetParams<unknown>) => {
-        if (failedOffsets.delete(offset)) {
-          throw new Error(`Failed to fetch rows at offset ${offset}`);
-        }
-        return {
-          data: paginationItems.slice(offset, offset + pageSize),
-          totalCount: paginationItems.length,
-        };
-      },
-    );
-
-    function OffsetPaginationFixture() {
-      const { tableProps } = useTable({
-        mode: 'offset',
-        getData,
-        paginationOptions: {
-          pageSize: 10,
-          initialOffset: 20,
-          showFirstLastButtons: true,
-        },
-      });
-      return <Table columnConfig={paginationColumns} {...tableProps} />;
-    }
-
-    render(<OffsetPaginationFixture />);
-    expect(await screen.findByText('Item 20')).toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Previous table page' }),
-    );
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Failed to fetch rows at offset 10',
-    );
-    expect(screen.getByText('Item 20')).toBeInTheDocument();
-    expect(screen.getByText('21 - 30 of 45')).toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Previous table page' }),
-    );
-    expect(await screen.findByText('Item 10')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Next table page' }));
-    expect(screen.getByText('21 - 30 of 45')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Next table page' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Failed to fetch rows at offset 30',
-    );
-    expect(screen.getByText('Item 20')).toBeInTheDocument();
-    expect(screen.getByText('21 - 30 of 45')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Next table page' }));
-    expect(await screen.findByText('Item 30')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'First table page' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Failed to fetch rows at offset 0',
-    );
-    expect(screen.getByText('Item 30')).toBeInTheDocument();
-    expect(screen.getByText('31 - 40 of 45')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'First table page' }));
-    expect(await screen.findByText('Item 0')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Last table page' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Failed to fetch rows at offset 40',
-    );
-    expect(screen.getByText('Item 0')).toBeInTheDocument();
-    expect(screen.getByText('1 - 10 of 45')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Last table page' }));
-    expect(await screen.findByText('Item 40')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(getData).toHaveBeenCalledTimes(9);
+    expect(screen.getByText('1 - 10 of 25')).toBeInTheDocument();
   });
 });
 
