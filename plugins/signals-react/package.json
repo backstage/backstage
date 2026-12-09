@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-signals-react",
-  "version": "0.0.29-next.0",
+  "version": "0.0.29-next.1",
   "description": "Web library for the signals plugin",
   "backstage": {
     "role": "web-library",
@@ -40,6 +40,7 @@
   },
   "dependencies": {
     "@backstage/core-plugin-api": "workspace:^",
+    "@backstage/frontend-plugin-api": "workspace:^",
     "@backstage/types": "workspace:^"
   },
   "devDependencies": {

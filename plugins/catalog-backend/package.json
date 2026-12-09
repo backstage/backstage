@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-catalog-backend",
-  "version": "4.0.7-next.1",
+  "version": "4.0.7-next.2",
   "description": "The Backstage backend plugin that provides the Backstage catalog",
   "backstage": {
     "role": "backend-plugin",
@@ -109,7 +109,7 @@
     "@types/git-url-parse": "^9.0.0",
     "@types/lodash": "^4.14.151",
     "@types/supertest": "^2.0.8",
-    "better-sqlite3": "^12.0.0",
+    "better-sqlite3": "^13.2.0",
     "msw": "^3.0.4",
     "supertest": "^7.0.0",
     "wait-for-expect": "^4.0.0",

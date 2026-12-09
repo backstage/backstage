@@ -1,5 +1,16 @@
 # @backstage/frontend-test-utils
 
+## 1.0.1-next.2
+
+### Patch Changes
+
+- 1dd1e39: Added `react-router-dom` (`^6.30.2`) as a peer dependency. Their dependencies already required it from the app, and declaring it lets package managers that don't hoist dependencies, such as pnpm, pass the app's copy on.
+- Updated dependencies
+  - @backstage/plugin-app@0.6.2-next.2
+  - @backstage/core-app-api@1.20.9-next.2
+  - @backstage/plugin-permission-react@0.5.8-next.1
+  - @backstage/test-utils@1.8.1-next.2
+
 ## 1.0.1-next.1
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @backstage/cli-module-test-jest
 
+## 0.1.9-next.1
+
+### Patch Changes
+
+- 6cf146d: Added dependencies that these packages used without declaring them, so that they also work with package managers that don't hoist dependencies, such as pnpm: `esbuild` and `eslint` in `@backstage/cli-module-build`, `@typescript-eslint/parser` in `@backstage/cli-module-maintenance`, and `yaml` in `@backstage/cli-module-test-jest`.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+
 ## 0.1.9-next.0
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @backstage/backend-plugin-api
 
+## 1.12.1-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-auth-node@0.8.0-next.1
+
 ## 1.12.1-next.1
 
 ### Patch Changes

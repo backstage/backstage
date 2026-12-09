@@ -1,5 +1,16 @@
 # @backstage/plugin-search
 
+## 1.8.1-next.2
+
+### Patch Changes
+
+- e1de555: The default Search Lifecycle filter now loads options from catalog facets instead of hardcoding `experimental` and `production`, so only lifecycle values that exist in the catalog are offered.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/plugin-catalog-react@4.0.1-next.2
+  - @backstage/plugin-home-react@0.1.45-next.2
+  - @backstage/plugin-search-react@1.12.1-next.2
+
 ## 1.8.1-next.1
 
 ### Patch Changes

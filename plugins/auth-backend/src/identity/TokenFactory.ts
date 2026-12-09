@@ -17,14 +17,15 @@
 import { exportJWK, generateKeyPair, JWK } from 'jose';
 import { DateTime } from 'luxon';
 import { randomUUID as uuid } from 'node:crypto';
-import { LoggerService } from '@backstage/backend-plugin-api';
+import { DiscoveryService, LoggerService } from '@backstage/backend-plugin-api';
 import {
   BackstageSignInResult,
   TokenParams,
   tokenTypes,
 } from '@backstage/plugin-auth-node';
-import { AnyJWK, KeyStore, TokenIssuer } from './types';
+import { AnyJWK, IdTokenParams, KeyStore, TokenIssuer } from './types';
 import { JsonValue } from '@backstage/types';
+import { issueIdToken } from './issueIdToken';
 import { issueUserToken } from './issueUserToken';
 
 /**
@@ -80,8 +81,8 @@ export interface BackstageTokenPayload {
 
 type Options = {
   logger: LoggerService;
-  /** Value of the issuer claim in issued tokens */
-  issuer: string;
+  /** Used to look up the issuer claim of each issued token */
+  discovery: DiscoveryService;
   /** Key store used for storing signing keys */
   keyStore: KeyStore;
   /** Expiration time of signing keys in seconds */
@@ -118,7 +119,7 @@ type Options = {
  * in circulation that could have been signed by that key.
  */
 export class TokenFactory implements TokenIssuer {
-  private readonly issuer: string;
+  private readonly discovery: DiscoveryService;
   private readonly logger: LoggerService;
   private readonly keyStore: KeyStore;
   private readonly keyDurationSeconds: number;
@@ -130,7 +131,7 @@ export class TokenFactory implements TokenIssuer {
   private privateKeyPromise?: Promise<JWK>;
 
   constructor(options: Options) {
-    this.issuer = options.issuer;
+    this.discovery = options.discovery;
     this.logger = options.logger;
     this.keyStore = options.keyStore;
     this.keyDurationSeconds = options.keyDurationSeconds;
@@ -145,7 +146,7 @@ export class TokenFactory implements TokenIssuer {
     const key = await this.getKey();
 
     return issueUserToken({
-      issuer: this.issuer,
+      issuer: await this.discovery.getExternalBaseUrl('auth'),
       key,
       keyDurationSeconds: this.keyDurationSeconds,
       logger: this.logger,
@@ -153,6 +154,15 @@ export class TokenFactory implements TokenIssuer {
       params,
       includeIssuerInProof: this.includeIssuerInProof,
     });
+  }
+
+  async issueIdToken(params: IdTokenParams): Promise<string> {
+    return issueIdToken(
+      params,
+      await this.getKey(),
+      await this.discovery.getExternalBaseUrl('auth'),
+      this.keyDurationSeconds,
+    );
   }
 
   // This will be called by other services that want to verify ID tokens.
