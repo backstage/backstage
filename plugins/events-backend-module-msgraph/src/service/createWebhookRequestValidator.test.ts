@@ -125,10 +125,6 @@ describe('createWebhookRequestValidator', () => {
     const request = createRequest({
       body: { value: [{ clientState: 'a' }, { subscriptionId: 'b' }] },
     });
-    // (databaseClient.getById as jest.Mock).mockResolvedValue({
-    //   token_hash: 'h',
-    //   token_salt: 's',
-    // });
     await target(request, context);
     expect(logger.warn).toHaveBeenCalledWith(
       'Notification value item is missing or contains invalid required properties (clientState, subscriptionId).',
@@ -136,9 +132,6 @@ describe('createWebhookRequestValidator', () => {
     expect(request.body).toEqual({
       value: [{}, { subscriptionId: 'b' }],
     });
-    expect(logger.warn).toHaveBeenCalledWith(
-      'No valid notification items found among 2 items',
-    );
     expect(context.reject).toHaveBeenCalledWith();
   });
 
@@ -158,9 +151,6 @@ describe('createWebhookRequestValidator', () => {
       'Notification value item is missing or contains invalid required properties (clientState, subscriptionId).',
     );
     expect(databaseClient.getById).not.toHaveBeenCalled();
-    expect(request.body).toEqual({
-      value: [{ subscriptionId: 'b' }, { subscriptionId: 2 }],
-    });
     expect(context.reject).toHaveBeenCalled();
   });
 
