@@ -96,7 +96,8 @@ The `createCliModule` function accepts an options object with two fields:
   imported `package.json`. The name is used in error messages when command
   conflicts occur.
 - **`init`** — An async callback that receives a registry object. Use the
-  registry's `addCommand` method to register commands.
+  registry's `addCommand` method to register commands, and `addPackageCommand`
+  to register commands under `package`.
 
 The `init` callback runs when the module is loaded, not when a command is
 executed. Keep it lightweight and use the deferred loader pattern for commands
@@ -208,6 +209,131 @@ A module that is installed on its own and has `if` set does not replace
 the matching command in a default module set. The default command stays
 available as the fallback. Setting `if` on a command outside `package`, for
 example by passing it to `addCommand`, is an error.
+
+### Run targets
+
+Set `repoRun` on a command registered with `reg.addPackageCommand` to make it
+a target of `backstage-cli repo run`. A target runs the `package` command for
+each package in the workspace, in a separate process per package:
+
+```ts
+reg.addPackageCommand({
+  path: ['test'],
+  description: 'Run the tests of the package',
+  execute: { loader: () => import('./commands/test') },
+  repoRun: {
+    description: 'Run the tests of each package',
+    packageArgs: ['--no-watch'],
+  },
+});
+```
+
+The CLI registers `repo run` when at least one command has `repoRun`.
+The command is experimental and hidden from the help output.
+The target is named after the last segment of the command path, so
+`backstage-cli repo run test` runs the target above, and
+`backstage-cli repo run --help` lists all targets. The `description` defaults
+to the description of the command.
+
+A package is included if the script in its `package.json` named after the last
+segment of the path, such as `test` for `package test`, starts with
+`backstage-cli package <path>`. Any further arguments and environment variable
+assignments in the script, such as `NODE_OPTIONS=--experimental-vm-modules`,
+are passed on to the package command. Arguments in `packageArgs` are always
+appended.
+
+Several registrations of the same command path, such as toggled variants from
+different modules, share one target. Conditional variants can use different
+settings because their `if` conditions select the variant for each package.
+For multiple unconditional registrations, `packageArgs`, `workerArgs`,
+`workerFlags` and `sharedFiles` must match. Functions cannot be compared by
+value, so use the same function reference for `workerArgs`.
+
+The target accepts the flags of all variants. A flag that the selected variant
+does not declare is not passed to the package command. The description comes
+from the variant without `if`, or else the first variant. The CLI fails if two
+variants declare the same flag with different types.
+
+A target can declare its own flags, which are accepted by `repo run <name>`
+and forwarded to the package command, after `packageArgs`:
+
+```ts
+reg.addPackageCommand({
+  path: ['build'],
+  description: 'Build the package with Vite',
+  execute: { loader: () => import('./commands/build') },
+  repoRun: {
+    flags: {
+      mode: { type: String, description: 'The build mode to use' },
+      maxWarnings: { type: Number },
+      fix: { type: Boolean },
+      tag: { type: [String] },
+    },
+  },
+});
+```
+
+Running `repo run build --mode production --max-warnings 0 --fix --tag a --tag b`
+then builds each package with those arguments. On the command line the flags are
+kebab-case, so `maxWarnings` is passed as `--max-warnings`. Boolean flags can be
+negated with `--no-`, such as `--no-fix`, and array flags can be repeated. The
+flag names `since`, `package`, `include-dependents`, `concurrency`, `verbose`,
+`success-cache`, `success-cache-dir` and `watch` are reserved, and registration
+fails if a target declares one of them.
+
+The `workerArgs` option splits the CPU budget between packages and the workers
+that each package command starts, which avoids oversubscribing the machine when
+several packages run at once. It is a function that returns the arguments for a
+given number of workers, which is the CPU count divided by the number of
+packages running at the same time, and at least 1. The arguments are not added
+to a package whose script or a declared flag already passes the same flag:
+
+```ts
+reg.addPackageCommand({
+  path: ['test'],
+  description: 'Run the tests of the package',
+  execute: { loader: () => import('./commands/test') },
+  repoRun: {
+    workerArgs: workers => [`--maxWorkers=${workers}`],
+  },
+});
+```
+
+If other flags also set the worker count, list them in `workerFlags` so that they
+are treated the same way. For Jest this is `['-i', '--runInBand', '-w']`.
+
+If the command reads shared files outside of the packages, such as a setup file
+referenced from the root configuration, list them in `sharedFiles`, resolved
+against the repository root. They are part of the `--success-cache` keys of
+every package, and editing them re-runs every package in `--watch` mode.
+
+If a command depends on an inherited environment variable that is normally
+excluded from the success cache as volatile, list its name in `env`. The cache
+then includes its value. Script environment assignments are always included.
+Cache files in the configured success-cache directory are excluded from watch
+re-runs and package cache inputs.
+
+Pressing Ctrl+C stops scheduling new work, kills the process groups of the
+running package commands, and exits with code 1 when any package failed during
+the session; otherwise it exits with the conventional signal exit code. On
+Windows there are no process groups, so grandchildren spawned by a package
+command are not killed with it.
+
+Selection also runs the local dependents of the selected packages, which
+`--no-include-dependents` turns off. The command also supports `--since <ref>`, `--watch`, `--concurrency <n>`
+(default half the CPU count, or `BACKSTAGE_CLI_CONCURRENCY`), `--verbose`, `-p, --package <selector>`, and `--success-cache`
+with `--success-cache-dir`, which skips packages that passed before and have
+not changed since. In a terminal it shows a progress view, and without one it
+prints one line per finished package. The output of a failing package is
+printed, and `--verbose` streams the output of every package.
+
+Positional arguments and `--package` values select packages. A selector is a
+package name, a glob on the name with or without its scope, or a package
+directory relative to the current directory. Selected packages include their
+local dependents unless `--no-include-dependents` is passed, and with `--since`
+the result is the intersection. A selector that matches no package for the
+target is an error. The command rejects `--` and options not declared by the
+target. Declared flags are forwarded to the package command.
 
 ## Command context
 

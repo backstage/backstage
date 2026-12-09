@@ -19,6 +19,7 @@ import {
   OpaqueCommandLeafNode,
   OpaqueCommandTreeNode,
   isCommandNodeHidden,
+  unwrapCliCommand,
 } from '@internal/cli';
 import type { CommandNode } from '@internal/cli';
 import { ForwardedError, isError, stringifyError } from '@backstage/errors';
@@ -31,6 +32,8 @@ import {
   resolveCommandVariant,
 } from './resolveCommandVariant';
 import type { CliCommand, CliModule, CliPackageCommand } from './types';
+import { createRunCommand, mergeRunTargets } from './repoCommand/runTargets';
+import type { RegisteredRunTarget } from './repoCommand/types';
 
 interface HelpNode {
   id?: string;
@@ -407,6 +410,12 @@ export async function runCli(options: {
 }): Promise<void> {
   const { modules, name, version } = options;
   const graph = new CommandGraph();
+  const runTargets = new Array<RegisteredRunTarget>();
+  let runTargetModule: CliModule | undefined;
+  const moduleCommands: Array<{
+    packageName: string;
+    registrations: Array<ReturnType<typeof unwrapCliCommand>>;
+  }> = [];
 
   for (const module of modules) {
     if (!OpaqueCliModule.isType(module)) {
@@ -415,10 +424,53 @@ export async function runCli(options: {
       );
     }
 
-    for (const commandToAdd of await OpaqueCliModule.toInternal(module)
-      .commands) {
+    const internal = OpaqueCliModule.toInternal(module);
+    const commands = await internal.commands;
+    for (const commandToAdd of commands) {
       graph.add(commandToAdd, module);
     }
+    moduleCommands.push({
+      packageName: internal.packageName,
+      registrations: commands.map(unwrapCliCommand),
+    });
+    for (const target of (await internal.runTargets) ?? []) {
+      runTargetModule ??= module;
+      runTargets.push({ ...target, moduleName: internal.packageName });
+    }
+  }
+
+  if (runTargetModule) {
+    const merged = mergeRunTargets(runTargets);
+    // The `repo run` dispatch has to select the same package command variant
+    // that the child would select for a package, so it needs to know about
+    // all registered variants of the package command, not only the ones that
+    // declared a repo run target
+    for (const target of merged.values()) {
+      target.commandVariants = moduleCommands.flatMap(module =>
+        module.registrations
+          .filter(
+            ({ command: registered }) =>
+              registered.path.join(' ') === target.packageCommand.join(' '),
+          )
+          .map(({ command: cmd, if: condition }) => {
+            const match = runTargets.find(
+              candidate =>
+                candidate.moduleName === module.packageName &&
+                candidate.options.packageCommand.join(' ') ===
+                  cmd.path.join(' ') &&
+                candidate.if === condition,
+            );
+            return {
+              moduleName: module.packageName,
+              if: condition,
+              options: match?.options,
+            };
+          }),
+      );
+    }
+    // Only added when some module provides a target, so that `repo run` does
+    // not show up in CLIs that have nothing to run.
+    graph.add(createRunCommand(merged), runTargetModule);
   }
 
   if (
