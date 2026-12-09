@@ -96,6 +96,7 @@ describe('Microsoft Graph events module integration', () => {
 
       const upserts = new Array<unknown>();
       const deletes = new Array<unknown>();
+      const otherTopicEvents = new Array<unknown>();
       const consumer = createBackendModule({
         pluginId: 'events',
         moduleId: 'test-consumer',
@@ -117,6 +118,13 @@ describe('Microsoft Graph events module integration', () => {
                   deletes.push(event.eventPayload);
                 },
               });
+              await events.subscribe({
+                id: 'test-consumer3',
+                topics: ['other'],
+                onEvent: async event => {
+                  otherTopicEvents.push(event.eventPayload);
+                },
+              });
             },
           });
         },
@@ -128,7 +136,12 @@ describe('Microsoft Graph events module integration', () => {
           eventsModuleMicrosoftGraph,
           consumer,
           mockServices.rootConfig.factory({
-            data: { events: { modules: { msgraph: msgraphConfig } } },
+            data: {
+              events: {
+                http: { topics: ['other'] },
+                modules: { msgraph: msgraphConfig },
+              },
+            },
           }),
           mockServices.database.factory({
             knex: await databases.init(databaseId),
@@ -149,6 +162,15 @@ describe('Microsoft Graph events module integration', () => {
       expect(validation.status).toBe(200);
       expect(validation.text).toBe('Validation: token with spaces');
       expect(validation.type).toBe('text/plain');
+
+      // The text/plain parser is registered globally, but only accepts the msgraph topic
+      const otherTopic = await request(server)
+        .post('/api/events/http/other')
+        .type('text/plain')
+        .send('Textual information');
+      expect(otherTopic.status).toBe(415);
+      expect(otherTopic.body.error.name).toBe('UnsupportedMediaTypeError');
+      expect(otherTopicEvents).toEqual([]);
 
       // Notifications with a wrong clientState are rejected
       const rejected = await request(server)
