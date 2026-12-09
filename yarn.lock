@@ -16174,8 +16174,8 @@ __metadata:
   linkType: hard
 
 "@rspack/dev-server@npm:^2.2.1":
-  version: 2.2.2
-  resolution: "@rspack/dev-server@npm:2.2.2"
+  version: 2.2.3
+  resolution: "@rspack/dev-server@npm:2.2.3"
   dependencies:
     "@rspack/dev-middleware": "npm:^2.0.6"
   peerDependencies:
@@ -16184,7 +16184,7 @@ __metadata:
   peerDependenciesMeta:
     selfsigned:
       optional: true
-  checksum: 10/a10be73ebcce39ce79fb9ae3d0b9715226c6f9c253b47112df9814a84860bb63df7a45a427a7988b3cdf9ca381ebd0ea88020305215617a086220adb9369afd0
+  checksum: 10/ef18fcff4496c373c038744a22b8901493921f2fea490972c128b3739a7c171330e5bbcf318a7241feffa5aa994fbbc3c274683c8cbf0eaeca8a14ab7428fcbf
   languageName: node
   linkType: hard
 
