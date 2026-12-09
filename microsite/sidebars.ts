@@ -479,6 +479,7 @@ export default {
               },
               [
                 'features/software-templates/builtin-actions',
+                'features/software-templates/yeoman',
                 'features/software-templates/authorizing-scaffolder-template-details',
                 'features/software-templates/experimental',
                 'features/software-templates/audit-events',
