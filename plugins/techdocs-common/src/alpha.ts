@@ -15,6 +15,7 @@
  */
 
 export {
+  techdocsEntityReadPermission,
   techdocsActionsReadPermission,
   techdocsPermissions,
 } from './permissions';
