@@ -204,7 +204,9 @@ it('resolves relative targets and sub route refs from the current location under
       <>
         <RouterLink href="./edit">Below</RouterLink>
         <RouterLink href="../sibling">Sibling</RouterLink>
-        <RouterLink href={details({ id: '42' })}>Details</RouterLink>
+        <RouterLink href={details({ name: 'alpha', id: '42' })}>
+          Details
+        </RouterLink>
         <output aria-label="Collection href">
           {navigation.createHref('./edit')}
         </output>
@@ -248,7 +250,7 @@ it('resolves relative targets and sub route refs from the current location under
     '/tools/alpha/section/item',
   );
 
-  // Sub route refs inherit the page's params and resolve app-absolute.
+  // Sub route refs resolve app-absolute, independent of the in-page router.
   expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute(
     'href',
     '/tools/alpha/details/42',
