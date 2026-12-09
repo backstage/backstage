@@ -111,7 +111,7 @@ export async function compilePackageConfigSchemas(
 
 /**
  * Derives the engines field for a published package from the engines field of
- * the workspace root. The last `^X.Y.Z` range of the `node` engine is widened
+ * the workspace root. The `^X.Y.Z` range with the highest major version of the `node` engine is widened
  * to `>=X.Y.Z`, so that future Node.js releases are accepted while the minimum
  * version of each supported release line is still enforced.
  */
@@ -121,9 +121,18 @@ export function derivePackageEngines(
   const engines = { ...rootEngines };
   if (typeof engines.node === 'string') {
     const ranges = engines.node.split('||').map(r => r.trim());
-    const match = ranges[ranges.length - 1].match(/^\^(\d+\.\d+\.\d+)$/);
-    if (match) {
-      ranges[ranges.length - 1] = `>=${match[1]}`;
+    // Widen the caret range of the highest major version, regardless of the
+    // order in which the ranges are listed.
+    let highest: { index: number; version: string; major: number } | undefined;
+    ranges.forEach((range, index) => {
+      const match = range.match(/^\^((\d+)\.\d+\.\d+)$/);
+      const major = match ? Number(match[2]) : undefined;
+      if (match && major !== undefined && (!highest || major > highest.major)) {
+        highest = { index, version: match[1], major };
+      }
+    });
+    if (highest) {
+      ranges[highest.index] = `>=${highest.version}`;
     }
     engines.node = ranges.join(' || ');
   }

@@ -116,6 +116,9 @@ describe('productionPack', () => {
     expect(
       derivePackageEngines({ node: '^24.15.0 || ^26.13.0', npm: '>=10' }),
     ).toEqual({ node: '^24.15.0 || >=26.13.0', npm: '>=10' });
+    expect(derivePackageEngines({ node: '^26.13.0 || ^24.15.0' })).toEqual({
+      node: '>=26.13.0 || ^24.15.0',
+    });
     expect(derivePackageEngines({ node: '>=22 <27' })).toEqual({
       node: '>=22 <27',
     });
