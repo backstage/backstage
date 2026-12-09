@@ -4563,6 +4563,195 @@ describe('NunjucksWorkflowRunner', () => {
     });
   });
 
+  describe('step onError message', () => {
+    let failingHandler: jest.Mock;
+
+    beforeEach(() => {
+      failingHandler = jest
+        .fn()
+        .mockRejectedValue(new Error('Command git failed, exit code: 1'));
+
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'failing-action',
+          description: 'Action that always fails',
+          handler: failingHandler,
+        }),
+      );
+    });
+
+    const loggedMessages = () =>
+      fakeTaskLog.mock.calls.map(args => stripAnsi(String(args[0])));
+
+    it('should replace the error message with the rendered onError message', async () => {
+      const task = createMockTaskWithSpec({
+        parameters: { repoName: 'my-repo' },
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: 'Could not push to ${{ parameters.repoName }}.',
+          },
+        ],
+      });
+
+      const error = await runner.execute(task).catch(e => e);
+
+      expect(error.message).toBe('Could not push to my-repo.');
+      expect(error.cause.message).toBe('Command git failed, exit code: 1');
+    });
+
+    it('should still log the original error', async () => {
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: 'Could not push.',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow('Could not push.');
+      expect(
+        loggedMessages().some(m =>
+          m.includes('Command git failed, exit code: 1'),
+        ),
+      ).toBe(true);
+    });
+
+    it('should have access to the outputs of previous steps', async () => {
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'first',
+            name: 'First',
+            action: 'output-action',
+            input: {},
+          },
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: 'Failed after ${{ steps.first.output.mock }}.',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Failed after backstage.',
+      );
+    });
+
+    it('should throw the original error if no onError is defined', async () => {
+      const task = createMockTaskWithSpec({
+        steps: [{ id: 'push', name: 'Push', action: 'failing-action' }],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Command git failed, exit code: 1',
+      );
+    });
+
+    it('should throw the original error if onError renders to an empty string', async () => {
+      const task = createMockTaskWithSpec({
+        parameters: { empty: '' },
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: '${{ parameters.empty }}',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Command git failed, exit code: 1',
+      );
+    });
+
+    it('should throw the original error if onError cannot be rendered', async () => {
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: '${{ parameters.repoName | doesNotExist }}',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Command git failed, exit code: 1',
+      );
+    });
+
+    it('should not replace the error when the task was cancelled', async () => {
+      const controller = new AbortController();
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'cancelled-action',
+          description: 'Action that is cancelled while running',
+          handler: async () => {
+            controller.abort();
+            throw new Error('Action was cancelled');
+          },
+        }),
+      );
+      const task = {
+        ...createMockTaskWithSpec({
+          steps: [
+            {
+              id: 'push',
+              name: 'Push',
+              action: 'cancelled-action',
+              onError: 'Could not push.',
+            },
+          ],
+        }),
+        cancelSignal: controller.signal,
+      };
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Action was cancelled',
+      );
+    });
+
+    it('should use the onError message as task error when failure() steps run', async () => {
+      const cleanupHandler = jest.fn();
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'cleanup-action',
+          description: 'Cleanup action',
+          handler: cleanupHandler,
+        }),
+      );
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: 'Could not push.',
+          },
+          {
+            id: 'cleanup',
+            name: 'Cleanup',
+            action: 'cleanup-action',
+            if: '${{ failure() }}',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow('Could not push.');
+      expect(cleanupHandler).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('task recovery - step resumption', () => {
     // Recovery behavior (persistence + resumption) is gated behind
     // `scaffolder.taskRecovery.enabled`, so these tests use a runner with
