@@ -104,9 +104,9 @@ describe('createDistWorkspace', () => {
 
     expect(result.targetDir).toBe(targetDir);
     expect(result.targets).toHaveLength(1);
-    expect(await fs.pathExists(mockDir.resolve('dist-workspace/yarn.lock'))).toBe(
-      true,
-    );
+    expect(
+      await fs.pathExists(mockDir.resolve('dist-workspace/yarn.lock')),
+    ).toBe(true);
     expect(
       await fs.pathExists(mockDir.resolve('dist-workspace/package.json')),
     ).toBe(true);
