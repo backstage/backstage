@@ -122,6 +122,7 @@
     "@backstage/cli": "workspace:*",
     "@backstage/cli-defaults": "workspace:*",
     "@backstage/cli-module-oxlint": "workspace:*",
+    "@backstage/cli-module-plugin-analyzer": "workspace:*",
     "@backstage/create-app": "workspace:*",
     "@backstage/e2e-test-utils": "workspace:*",
     "@backstage/eslint-plugin": "workspace:*",

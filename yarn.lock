@@ -2454,7 +2454,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/cli-module-plugin-analyzer@workspace:packages/cli-module-plugin-analyzer":
+"@backstage/cli-module-plugin-analyzer@workspace:*, @backstage/cli-module-plugin-analyzer@workspace:packages/cli-module-plugin-analyzer":
   version: 0.0.0-use.local
   resolution: "@backstage/cli-module-plugin-analyzer@workspace:packages/cli-module-plugin-analyzer"
   dependencies:
@@ -41720,6 +41720,7 @@ __metadata:
     "@backstage/cli": "workspace:*"
     "@backstage/cli-defaults": "workspace:*"
     "@backstage/cli-module-oxlint": "workspace:*"
+    "@backstage/cli-module-plugin-analyzer": "workspace:*"
     "@backstage/create-app": "workspace:*"
     "@backstage/e2e-test-utils": "workspace:*"
     "@backstage/errors": "workspace:^"
