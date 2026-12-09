@@ -5,9 +5,8 @@ description: Oxlint-powered linting for Backstage packages.
 ---
 
 The Oxlint module (`@backstage/cli-module-oxlint`) provides an Oxlint-backed
-implementation of `package lint`, for projects that want to migrate away from
-ESLint. Oxlint is a Rust-based linter with a typed rule host. The module
-requires Node.js ^24.15 or ^26.13. For more on the linting setup, see the
+`package lint`, for projects that want to migrate away from ESLint. The
+module requires Node.js ^24.15 or ^26.13. For more on the linting setup, see the
 [Oxlint](./02-build-system.md#oxlint-experimental) section in the build
 system documentation and the package README.
 

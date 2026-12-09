@@ -9,9 +9,9 @@ or ^26.13.
 | :------------- | :--------------------------------------- |
 | `package lint` | Lint selected package files with Oxlint. |
 
-Repository-wide linting is not a command of this module. Installing the module
-makes `backstage-cli repo run lint` dispatch per package: packages with an
-Oxlint config lint with Oxlint, the rest with ESLint.
+There is no repository-wide command in this module. Installing it makes
+`backstage-cli repo run lint` dispatch per package: packages with an Oxlint
+config lint with Oxlint and the rest use the bundled ESLint lint.
 
 Install the module as a development dependency to make Oxlint available:
 
@@ -19,16 +19,14 @@ Install the module as a development dependency to make Oxlint available:
 yarn add --dev @backstage/cli-module-oxlint
 ```
 
-Installing the module does not replace package lint wholesale. `package lint`
-is toggled per package: a package with an Oxlint config (`.oxlintrc.js` and
-similar, discovered from the package directory upward) lints with Oxlint, and
-packages without one fall back to the bundled ESLint lint automatically.
-Repository linting follows the same dispatch: `repo run lint` runs each
-selected package's `backstage-cli package lint` and the per-package toggle
-picks the engine, so neither `package lint` nor `repo run lint` needs to be
-configured per repo. Keep ESLint configuration and lint commands until you
-choose to switch the project. The module does not migrate source comments or
-ESLint configuration for you.
+`package lint` is toggled per package: a package with an Oxlint config
+(`.oxlintrc.js` and similar, discovered from the package directory upward)
+lints with Oxlint, and packages without one fall back to the bundled ESLint
+lint. `repo run lint` runs each selected package's `backstage-cli package
+lint` in its own process and the per-package toggle picks the engine, so no
+repository-level configuration is needed. Keep the ESLint configuration until
+you switch the project; the module does not migrate source comments or ESLint
+configuration for you.
 
 ## Configuration
 
@@ -73,7 +71,8 @@ manifest and returns native Oxlint configuration. It exports the same callable a
 `createPackageConfig`, plus named `createConfig` and `createConfigForRole`
 methods. Use `createConfig` for a workspace root without a package role and
 `createConfigForRole` when the role is supplied directly. The root config uses
-common-library policy; packages without local configs inherit it. If neither
+the common-library role defaults; packages without local configs inherit it.
+If neither
 the package nor any parent directory up to the repository root has an Oxlint
 config, `package lint` falls back to the bundled ESLint lint instead of
 running Oxlint's built-in defaults, which would skip every Backstage rule.
@@ -139,10 +138,10 @@ unused directives fail linting. Use configured rule IDs, not diagnostic codes:
 directive. Selecting Oxlint is an explicit migration: legacy ESLint rule IDs do
 not have an alias bridge.
 
-A note on dependencies: the module depends on `@typescript-eslint/parser`
-solely to locate suppression comments. ESLint itself is never loaded, and
-`eslint-disable` directives are honored as a migration aid. The ESLint
-configuration is never read.
+The module depends on `@typescript-eslint/parser` solely to locate
+suppression comments; ESLint itself is never loaded, and `eslint-disable`
+directives are honored as a migration aid. The ESLint configuration is never
+read.
 
 ## Reports and fixes
 
@@ -155,7 +154,7 @@ Supported formats are `default`, `checkstyle`,
 `github`, `gitlab`, `json`, `junit`, `sarif`, `stylish`, and `unix`. JSON, SARIF,
 and GitLab Code Quality reports are merged across config groups. `checkstyle` and
 `junit` are rejected before linting when a command selects multiple config
-groups, and a run with no groups writes an empty report. Config groups lint concurrently, the complete
+groups, and a run with no groups writes an empty report. Config groups lint concurrently. The complete
 report is written, and a nonzero exit status is returned if any group or
 suppression audit fails.
 

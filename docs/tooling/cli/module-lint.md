@@ -46,18 +46,17 @@ Options:
 
 This command is experimental. It is hidden from the help output, but can still be used.
 
-Lint the packages of the repository that lint through the Backstage CLI, one
-package per process. It is a target of `repo run`, so the same options apply as
-for other targets, including `--since` and `--success-cache`. Only packages
-with `backstage-cli package lint` in their `lint` script are included.
-The `--output-file` flag is not available for this target, because each
-package lints in its own process and produces its own report. Use the
-package lint command directly for a single report file.
+Run `package lint` for every selected package in the repository, one process
+per package. It is a target of `repo run`, so the same options apply as for
+other targets, including `--since` and `--success-cache`. Only packages whose
+`lint` script invokes `backstage-cli package lint` are included. The
+`--output-file` flag is not available for this target, because each package
+lints in its own process and produces its own report. Use `package lint`
+directly for a single report file.
 
-If a different lint engine is provided by another CLI module for
-`package lint`, that engine is used for packages that enable it, and the
-remaining packages use the bundled ESLint lint. This allows a repository to
-adopt Oxlint or another engine package by package.
+If another CLI module provides a different engine for `package lint`, that
+engine lints the packages that enable it and the remaining packages use the
+bundled ESLint lint, so a repository can adopt Oxlint package by package.
 
 ```sh title="Lint all packages that lint with the Backstage CLI"
 yarn backstage-cli repo run lint

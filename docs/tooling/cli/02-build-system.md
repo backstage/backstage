@@ -191,9 +191,8 @@ package directory upward) lints with Oxlint, while packages without one keep
 using the bundled ESLint lint. The same toggle applies to `backstage-cli repo
 run lint`, which runs each selected package's `backstage-cli package lint` in
 a separate process; every package is linted by the engine its own
-configuration selects. This does not migrate
-ESLint configuration or source
-suppressions. Keep `.eslintrc.js` files and `.eslintignore` while migrating; run
+configuration selects. Existing ESLint configuration and
+source suppressions are not migrated. Keep `.eslintrc.js` files and `.eslintignore` while migrating; run
 Oxlint against selected packages before changing the project's default lint
 workflow.
 
