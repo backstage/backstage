@@ -17,12 +17,6 @@ import { JsonObject } from '@backstage/types';
 import { CustomFieldValidator } from '../../../extensions';
 import { createAsyncValidators } from './createAsyncValidators';
 
-type UrlItem = {
-  icon?: string;
-  title?: string;
-  url: string;
-};
-
 describe('createAsyncValidators', () => {
   it('should call the correct functions for validation', async () => {
     const schema: JsonObject = {
@@ -408,7 +402,6 @@ describe('createAsyncValidators', () => {
   });
 
   it('should call validator for array object property from a custom field extension', async () => {
-    let validatorTriggered = false;
     const validationErrors = [] as string[];
 
     const schema: JsonObject = {
@@ -434,20 +427,15 @@ describe('createAsyncValidators', () => {
     };
 
     const validators = {
-      CustomLinkField: (input: unknown) => {
+      CustomLinkField: jest.fn((input: unknown) => {
         const regex = /https?:\/\/(\S+)/;
-        const items = input instanceof Array ? input : [input];
 
-        items.forEach((item: UrlItem) => {
-          if (!regex.test(item.url)) {
-            validationErrors.push(
-              `Url ${item.url} is invalid. Urls must start with http:// or https://`,
-            );
-          }
-        });
-
-        validatorTriggered = true;
-      },
+        if (!regex.test(String(input))) {
+          validationErrors.push(
+            `Url ${input} is invalid. Urls must start with http:// or https://`,
+          );
+        }
+      }),
     };
 
     const validate = createAsyncValidators(schema, validators, {
@@ -458,8 +446,112 @@ describe('createAsyncValidators', () => {
       links: [{ url: 'http://my-url.spotify.com' }],
     });
 
-    expect(validatorTriggered).toBe(true);
+    expect(validators.CustomLinkField).toHaveBeenCalledWith(
+      'http://my-url.spotify.com',
+      expect.anything(),
+      expect.anything(),
+    );
     expect(validationErrors).toEqual([]);
+  });
+
+  it('should validate each item field separately in an array of objects', async () => {
+    const schema: JsonObject = {
+      type: 'object',
+      properties: {
+        owners: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              primary: { type: 'string', 'ui:field': 'EntityRefField' },
+              secondary: { type: 'string', 'ui:field': 'EntityRefField' },
+              note: { type: 'string' },
+              hasBackup: { type: 'boolean' },
+            },
+            dependencies: {
+              hasBackup: {
+                properties: {
+                  backup: { type: 'string', 'ui:field': 'EntityRefField' },
+                },
+              },
+            },
+          },
+        },
+        tags: {
+          type: 'array',
+          items: { type: 'object' },
+        },
+      },
+    };
+
+    const validators = {
+      EntityRefField: jest.fn(
+        (value: unknown, { addError }: { addError: (msg: string) => void }) => {
+          if (!String(value).includes(':')) {
+            addError(`${value} is not a valid entity ref`);
+          }
+        },
+      ),
+    };
+
+    const validate = createAsyncValidators(
+      schema,
+      validators as Record<string, CustomFieldValidator<unknown>>,
+      {
+        apiHolder: { get: jest.fn() },
+      },
+    );
+
+    await expect(
+      validate({
+        owners: [
+          {
+            primary: 'bad',
+            secondary: 'user:default/b',
+            note: 'x',
+            hasBackup: true,
+            backup: 'user:default/e',
+          },
+          {
+            primary: 'user:default/c',
+            secondary: 'user:default/d',
+            hasBackup: true,
+            backup: 'bad-backup',
+          },
+        ],
+        tags: [{ name: 'tag' }],
+      }),
+    ).resolves.toEqual({
+      owners: {
+        0: {
+          primary: expect.objectContaining({
+            __errors: ['bad is not a valid entity ref'],
+          }),
+          secondary: expect.objectContaining({ __errors: [] }),
+          backup: expect.objectContaining({ __errors: [] }),
+        },
+        1: {
+          primary: expect.objectContaining({ __errors: [] }),
+          secondary: expect.objectContaining({ __errors: [] }),
+          backup: expect.objectContaining({
+            __errors: ['bad-backup is not a valid entity ref'],
+          }),
+        },
+      },
+      tags: { 0: {} },
+    });
+
+    expect(validators.EntityRefField).toHaveBeenCalledTimes(6);
+    expect(
+      validators.EntityRefField.mock.calls.map(([value]) => value),
+    ).toEqual([
+      'bad',
+      'user:default/b',
+      'user:default/c',
+      'user:default/d',
+      'user:default/e',
+      'bad-backup',
+    ]);
   });
 
   it('should validate field in the dependencies in an array field', async () => {
@@ -517,25 +609,43 @@ describe('createAsyncValidators', () => {
 
     expect(validatorsForChoice1.ValidateKebabCase).not.toHaveBeenCalled();
 
-    const validatorsForChoice2 = { ValidateKebabCase: jest.fn() };
+    const validatorsForChoice2 = {
+      ValidateKebabCase: jest.fn(
+        (value: unknown, { addError }: { addError: (msg: string) => void }) => {
+          if (!/^[a-z]+(-[a-z]+)*$/.test(String(value))) {
+            addError(`${value} is not kebab-case`);
+          }
+        },
+      ),
+    };
 
     const validateChoice2 = createAsyncValidators(
       schema,
-      validatorsForChoice2,
+      validatorsForChoice2 as Record<string, CustomFieldValidator<unknown>>,
       {
         apiHolder: { get: jest.fn() },
       },
     );
 
-    await validateChoice2({
+    const result = await validateChoice2({
       myArray: [
-        {
-          selector: 'Choice 2',
-          customValidatedField: 'apple',
-        },
+        { selector: 'Choice 2', customValidatedField: 'apple' },
+        { selector: 'Choice 2', customValidatedField: 'Not Kebab' },
       ],
     });
 
-    expect(validatorsForChoice2.ValidateKebabCase).toHaveBeenCalled();
+    expect(validatorsForChoice2.ValidateKebabCase).toHaveBeenCalledTimes(2);
+    expect(result).toEqual({
+      myArray: {
+        0: {
+          customValidatedField: expect.objectContaining({ __errors: [] }),
+        },
+        1: {
+          customValidatedField: expect.objectContaining({
+            __errors: ['Not Kebab is not kebab-case'],
+          }),
+        },
+      },
+    });
   });
 });
