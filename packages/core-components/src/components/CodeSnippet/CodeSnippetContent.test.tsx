@@ -23,12 +23,29 @@ import { CodeSnippet } from './CodeSnippetContent';
 
 const registeredLanguages = new Set<string>();
 
+// The languages react-syntax-highlighter has a loader for in these tests.
+const SUPPORTED_LANGUAGES = [
+  'yaml',
+  'json',
+  'markdown',
+  'powershell',
+  'r',
+  'xquery',
+  'javascript',
+  'go',
+];
+
 jest.mock('react-syntax-highlighter/dist/esm/light-async', () =>
   Object.assign(
     jest.fn(() => null),
     {
       isRegistered: jest.fn((language: string) =>
         registeredLanguages.has(language),
+      ),
+      isSupportedLanguage: jest.fn(
+        (language: string) =>
+          registeredLanguages.has(language) ||
+          SUPPORTED_LANGUAGES.includes(language),
       ),
       preload: jest.fn(() => Promise.resolve()),
       loadLanguage: jest.fn(() => Promise.resolve()),
@@ -173,19 +190,20 @@ describe('<CodeSnippet /> highlighting limit', () => {
     expect(container.querySelector('pre code')).not.toBeInTheDocument();
   });
 
-  it('keeps long snippets of unsupported languages unhighlighted', async () => {
+  it('highlights long snippets of languages without a loader right away', async () => {
     const text = 'a'.repeat(4097);
-    const { container } = await renderInTestApp(
-      <CodeSnippet text={text} language="not-a-language" />,
-    );
+    for (const language of ['text', 'tsx', 'not-a-language']) {
+      jest.clearAllMocks();
+      const { container } = await renderInTestApp(
+        <CodeSnippet text={text} language={language} showLineNumbers />,
+      );
 
-    await waitFor(() =>
-      expect(mockedLightAsync.loadLanguage).toHaveBeenCalledWith(
-        'not-a-language',
-      ),
-    );
-    expect(LightAsync).not.toHaveBeenCalled();
-    expect(container.querySelector('pre code')?.textContent).toBe(text);
+      expect(jest.mocked(LightAsync).mock.calls[0][0]).toEqual(
+        expect.objectContaining({ language, showLineNumbers: true }),
+      );
+      expect(mockedLightAsync.loadLanguage).not.toHaveBeenCalled();
+      expect(container.querySelector('pre code')).not.toBeInTheDocument();
+    }
   });
 
   it('retains the dark theme for unhighlighted snippets', async () => {

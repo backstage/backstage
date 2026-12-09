@@ -61,6 +61,7 @@ const MAX_HIGHLIGHT_LENGTH = 4096;
 // published react-syntax-highlighter types.
 type AsyncHighlighterStatics = {
   isRegistered?: (language: string) => boolean;
+  isSupportedLanguage?: (language: string) => boolean;
   loadLanguage?: (language: string) => Promise<void>;
   preload?: () => Promise<void>;
 };
@@ -73,6 +74,16 @@ const asyncHighlighter = LightAsync as unknown as AsyncHighlighterStatics;
 function isLanguageRegistered(language: string): boolean {
   try {
     return asyncHighlighter.isRegistered?.(language) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+// Languages without a loader, such as `text`, are rendered as plain text by
+// react-syntax-highlighter and never reach the auto-detection fallback.
+function hasLanguageLoader(language: string): boolean {
+  try {
+    return asyncHighlighter.isSupportedLanguage?.(language) ?? false;
   } catch {
     return false;
   }
@@ -165,7 +176,11 @@ export function CodeSnippet(props: CodeSnippetProps) {
   >(() => (isLanguageRegistered(language) ? language : undefined));
   const isRegistered =
     registeredLanguage === language || isLanguageRegistered(language);
-  const waitForRegistration = isLong && !isGuardedLanguage && !isRegistered;
+  const waitForRegistration =
+    isLong &&
+    !isGuardedLanguage &&
+    !isRegistered &&
+    hasLanguageLoader(language);
 
   useEffect(() => {
     if (!waitForRegistration) {
@@ -174,7 +189,6 @@ export function CodeSnippet(props: CodeSnippetProps) {
     let cancelled = false;
     loadLanguage(language).then(
       () => {
-        // Unsupported languages never get registered and stay unhighlighted.
         if (!cancelled && isLanguageRegistered(language)) {
           setRegisteredLanguage(language);
         }
@@ -186,7 +200,7 @@ export function CodeSnippet(props: CodeSnippetProps) {
     };
   }, [language, waitForRegistration]);
 
-  const skipHighlighting = isLong && (isGuardedLanguage || !isRegistered);
+  const skipHighlighting = isLong && (isGuardedLanguage || waitForRegistration);
 
   return (
     <Box position="relative">
