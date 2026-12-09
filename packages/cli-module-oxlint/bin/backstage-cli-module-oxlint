@@ -16,7 +16,7 @@
  */
 
 // Entry point for the @backstage/cli-module-oxlint CLI module.
-// Provides oxlint-powered `package lint` and `repo lint` commands.
+// Provides the oxlint-powered `package lint` command.
 const path = require('node:path');
 
 /* eslint-disable-next-line no-restricted-syntax */

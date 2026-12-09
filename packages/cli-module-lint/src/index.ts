@@ -19,10 +19,25 @@ import packageJson from '../package.json';
 export default createCliModule({
   packageJson,
   init: async reg => {
-    reg.addCommand({
-      path: ['package', 'lint'],
+    reg.addPackageCommand({
+      path: ['lint'],
       description: 'Lint a package',
       execute: { loader: () => import('./commands/package/lint') },
+      repoRun: {
+        description: 'Lint all packages that lint with backstage-cli',
+        flags: {
+          fix: {
+            type: Boolean,
+            description: 'Attempt to automatically fix violations',
+          },
+          format: { type: String, description: 'Lint report output format' },
+          maxWarnings: {
+            type: Number,
+            description:
+              'Fail if more than this number of warnings. -1 allows warnings.',
+          },
+        },
+      },
     });
 
     reg.addCommand({

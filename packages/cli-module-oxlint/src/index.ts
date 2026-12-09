@@ -25,12 +25,21 @@ export default createCliModule({
       description: 'Lint a package using oxlint',
       if: ({ dir }) => Boolean(resolveOxlintConfig(dir)),
       execute: { loader: () => import('./commands/package/lint') },
-    });
-
-    reg.addCommand({
-      path: ['repo', 'lint'],
-      description: 'Lint the repository using oxlint',
-      execute: { loader: () => import('./commands/repo/lint') },
+      repoRun: {
+        description: 'Lint all packages that lint with backstage-cli',
+        flags: {
+          fix: {
+            type: Boolean,
+            description: 'Attempt to automatically fix violations',
+          },
+          format: { type: String, description: 'Lint report output format' },
+          maxWarnings: {
+            type: Number,
+            description:
+              'Fail if more than this number of warnings. -1 allows warnings.',
+          },
+        },
+      },
     });
   },
 });

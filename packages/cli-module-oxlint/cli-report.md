@@ -14,7 +14,6 @@ Options:
 Commands:
   help
   package
-  repo
 ```
 
 ### `backstage-cli-module-oxlint package`
@@ -41,35 +40,5 @@ Options:
   --format <string>
   --max-warnings <number>
   --output-file <string>
-  -h, --help
-```
-
-### `backstage-cli-module-oxlint repo`
-
-```
-Usage: @backstage/cli-module-oxlint repo [flags...]
-
-Options:
-  -V, --version
-  -h, --help
-
-Commands:
-  help
-  lint
-```
-
-### `backstage-cli-module-oxlint repo lint`
-
-```
-Usage: @backstage/cli-module-oxlint repo lint
-
-Options:
-  --fix
-  --format <string>
-  --max-warnings <number>
-  --output-file <string>
-  --since <string>
-  --success-cache
-  --success-cache-dir <string>
   -h, --help
 ```

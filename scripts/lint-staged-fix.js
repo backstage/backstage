@@ -15,14 +15,50 @@
  */
 
 const { spawnSync } = require('node:child_process');
-const { readFileSync } = require('node:fs');
-const { isAbsolute, join, relative, resolve, sep } = require('node:path');
+const { readFileSync, realpathSync } = require('node:fs');
+const { join, relative, resolve, sep } = require('node:path');
 const { getPackagesSync } = require('@manypkg/get-packages');
-const YAML = require('yaml');
+
+// Manypkg reports real paths; staged file paths may still go through
+// symlinks, and may point at files that do not exist yet
+function real(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return p;
+  }
+}
+
+function realFile(p) {
+  let current = resolve(p);
+  const suffix = [];
+  for (;;) {
+    try {
+      const base = realpathSync(current);
+      return suffix.length ? join(base, ...suffix.reverse()) : base;
+    } catch {
+      suffix.push(current.slice(current.lastIndexOf(sep) + 1));
+      const parent = current.slice(0, current.lastIndexOf(sep));
+      current = parent || sep;
+    }
+  }
+}
 
 function contains(directory, file) {
   const path = relative(directory, file);
-  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+  return path !== '..' && !path.startsWith(`..${sep}`) && !path.startsWith('/');
+}
+
+function backstageCli(rootDir) {
+  try {
+    return require.resolve('@backstage/cli/bin/backstage-cli', {
+      paths: [rootDir],
+    });
+  } catch {
+    throw new Error(
+      'This script requires @backstage/cli to be installed in the repository',
+    );
+  }
 }
 
 function main(files) {
@@ -31,66 +67,53 @@ function main(files) {
   }
 
   const { root, packages } = getPackagesSync(process.cwd());
-  const { yarnPath } = YAML.parse(
-    readFileSync(join(root.dir, '.yarnrc.yml'), 'utf8'),
-  );
-  if (typeof yarnPath !== 'string') {
-    throw new Error('Staged linting requires yarnPath in .yarnrc.yml');
-  }
+  const rootDir = real(root.dir);
+  const bin = backstageCli(rootDir);
+  const all = [
+    ...packages.map(p => ({ ...p, dir: real(p.dir) })),
+    {
+      dir: rootDir,
+      packageJson: JSON.parse(
+        readFileSync(join(rootDir, 'package.json'), 'utf8'),
+      ),
+    },
+  ].sort((a, b) => b.dir.length - a.dir.length);
 
-  packages.sort((a, b) => b.dir.length - a.dir.length);
-  // Files in packages that lint through the Backstage CLI are fixed with a
-  // single ESLint run from the root; other packages use their own lint script
-  const eslintFiles = new Set();
-  const scriptGroups = new Map();
+  const groups = new Map();
   for (const file of files) {
-    const absolutePath = resolve(file);
-    if (!contains(root.dir, absolutePath)) {
+    const absolutePath = realFile(file);
+    if (!contains(rootDir, absolutePath)) {
       throw new Error(`Staged file is outside the repository: ${file}`);
     }
-    const pkg = packages.find(candidate =>
-      contains(candidate.dir, absolutePath),
-    );
-    const lintScript = pkg?.packageJson.scripts?.lint;
-    if (!pkg || !lintScript || lintScript.startsWith('backstage-cli ')) {
-      eslintFiles.add(absolutePath);
-      continue;
+    const pkg = all.find(candidate => contains(candidate.dir, absolutePath));
+    if (!pkg) {
+      throw new Error(`Staged file is outside the repository: ${file}`);
     }
-    if (!scriptGroups.has(pkg)) {
-      scriptGroups.set(pkg, new Set());
+    if (!groups.has(pkg.dir)) {
+      groups.set(pkg.dir, new Set());
     }
     // Prefix paths so filenames starting with "-" cannot become lint flags.
-    scriptGroups
-      .get(pkg)
+    groups
+      .get(pkg.dir)
       .add(`./${relative(pkg.dir, absolutePath).split(sep).join('/')}`);
   }
 
-  const runs = [];
-  if (eslintFiles.size > 0) {
-    runs.push({
-      cwd: root.dir,
-      args: ['eslint', '--fix', '--', ...eslintFiles],
-    });
-  }
-  for (const [pkg, paths] of scriptGroups) {
-    runs.push({ cwd: pkg.dir, args: ['run', 'lint', '--fix', ...paths] });
-  }
-
   // Every group runs even if an earlier one fails, so all files get fixed
-  for (const { cwd, args } of runs) {
-    // Run the pinned Yarn entry through Node; no shell or Windows .cmd handling.
+  let exitCode = 0;
+  for (const [dir, paths] of groups) {
     const result = spawnSync(
       process.execPath,
-      [resolve(root.dir, yarnPath), ...args],
-      { cwd, stdio: 'inherit' },
+      [bin, 'package', 'lint', '--fix', '--', ...paths],
+      { cwd: dir, stdio: 'inherit' },
     );
     if (result.error) {
       throw result.error;
     }
     if (result.status !== 0) {
-      process.exitCode = result.status ?? 1;
+      exitCode = result.status ?? 1;
     }
   }
+  process.exitCode = exitCode;
 }
 
 try {

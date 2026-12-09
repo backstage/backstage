@@ -30,6 +30,8 @@ afterEach(() => {
   }
 });
 
+const real = p => fs.realpathSync(p);
+
 function writePackage(directory, packageJson) {
   fs.mkdirSync(directory, { recursive: true });
   fs.writeFileSync(
@@ -43,35 +45,35 @@ function createWorkspace() {
     path.join(os.tmpdir(), 'staged-lint-'),
   );
   temporaryDirectories.push(temporaryDirectory);
-  const root = path.join(temporaryDirectory, '.hidden workspace');
+  let root = path.join(temporaryDirectory, '.hidden workspace');
+  fs.mkdirSync(root, { recursive: true });
+  root = real(root);
   writePackage(root, {
     name: 'root',
     private: true,
     workspaces: ['packages/*', 'packages/*/nested'],
     scripts: { lint: 'do-not-run-repository-wide-lint' },
   });
-  fs.mkdirSync(path.join(root, '.tools'));
+  // Stub `@backstage/cli/bin/backstage-cli`, logging invocations and
+  // mimicking a linter that fixes files when its package asks for it.
+  const binDir = path.join(root, 'node_modules', '@backstage', 'cli', 'bin');
+  fs.mkdirSync(binDir, { recursive: true });
   fs.writeFileSync(
-    path.join(root, '.yarnrc.yml'),
-    'yarnPath: ".tools/yarn entry.cjs"\n',
-  );
-  fs.writeFileSync(
-    path.join(root, '.tools/yarn entry.cjs'),
+    path.join(binDir, 'backstage-cli'),
     `const fs = require('node:fs');
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const args = process.argv.slice(2);
-fs.appendFileSync(process.env.LINT_TRACE, JSON.stringify({
-  cwd: process.cwd(), args, script: args[0] === 'run' ? pkg.scripts.lint : null,
-}) + '\\n');
+const files = args.slice(args.indexOf('--') + 1);
 if (pkg.fix) {
-  for (const file of args.slice(args.indexOf('--fix') + 1)) {
+  for (const file of files) {
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace("'staged'", "'fixed'"));
   }
 }
+fs.appendFileSync(process.env.LINT_TRACE, JSON.stringify({ cwd: process.cwd(), args }) + '\\n');
 process.exitCode = pkg.fail || 0;
 `,
   );
-  return root;
+  return real(root);
 }
 
 function addPackage(root, directory, options = {}) {
@@ -95,79 +97,70 @@ function calls(root) {
         .readFileSync(trace, 'utf8')
         .trim()
         .split(/\r?\n/)
-        .map(line => JSON.parse(line))
+        .map(line => {
+          const entry = JSON.parse(line);
+          return {
+            cwd: entry.cwd,
+            args: entry.args.slice(1), // drop the leading 'package' segment
+          };
+        })
     : [];
 }
 
-test('fixes Backstage CLI packages with one ESLint run and other packages with their own lint script', () => {
+test('lints every staged file through the owning package lint command', () => {
   const root = createWorkspace();
-  const eslint = addPackage(root, 'eslint', {
+  const cli = addPackage(root, 'backstage-cli', {
     scripts: { lint: 'backstage-cli package lint' },
   });
-  const oxlint = addPackage(root, 'eslint-extra', {
-    scripts: { lint: 'node bin/backstage-cli-module-oxlint package lint' },
+  const extra = addPackage(root, 'oxlint', {
+    scripts: { lint: 'backstage-cli package lint' },
   });
-  const nested = addPackage(root, 'eslint/nested', {
-    scripts: { lint: 'custom-linter' },
+  const nested = addPackage(root, 'backstage-cli/nested', {
+    scripts: { lint: 'backstage-cli package lint' },
   });
-  const fallback = addPackage(root, 'fallback');
-  // Config presence must not select an engine.
-  fs.writeFileSync(path.join(eslint, '.oxlintrc.js'), 'module.exports = {};');
-  fs.writeFileSync(path.join(oxlint, '.eslintrc.js'), 'module.exports = {};');
+  const fallback = addPackage(root, 'fallback'); // no lint script at all
+  // Config presence must not select an engine; the CLI dispatches, not us.
+  fs.writeFileSync(path.join(cli, '.oxlintrc.js'), 'module.exports = {};');
+  fs.writeFileSync(path.join(extra, '.eslintrc.js'), 'module.exports = {};');
 
   const result = run(root, [
-    path.join(eslint, 'src/first.ts'),
-    "packages/eslint-extra/src/space & apostrophe's.ts",
-    path.join(eslint, '-flag.ts'),
+    path.join(cli, 'src/first.ts'),
+    "packages/oxlint/src/space & apostrophe's.ts",
+    path.join(cli, '-flag.ts'),
     path.join(nested, 'src/nested.ts'),
     path.join(fallback, 'src/fallback.ts'),
     'scripts/root.ts',
-    path.join(eslint, 'src/first.ts'),
+    path.join(cli, 'src/first.ts'),
   ]);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(calls(root), [
     {
-      cwd: root,
-      args: [
-        'eslint',
-        '--fix',
-        '--',
-        path.join(eslint, 'src/first.ts'),
-        path.join(eslint, '-flag.ts'),
-        path.join(fallback, 'src/fallback.ts'),
-        path.join(root, 'scripts/root.ts'),
-      ],
-      script: null,
+      cwd: cli,
+      args: ['lint', '--fix', '--', './src/first.ts', './-flag.ts'],
     },
     {
-      cwd: oxlint,
-      args: ['run', 'lint', '--fix', "./src/space & apostrophe's.ts"],
-      script: 'node bin/backstage-cli-module-oxlint package lint',
+      cwd: extra,
+      args: ['lint', '--fix', '--', "./src/space & apostrophe's.ts"],
     },
     {
       cwd: nested,
-      args: ['run', 'lint', '--fix', './src/nested.ts'],
-      script: 'custom-linter',
+      args: ['lint', '--fix', '--', './src/nested.ts'],
+    },
+    {
+      cwd: fallback,
+      args: ['lint', '--fix', '--', './src/fallback.ts'],
+    },
+    {
+      cwd: root,
+      args: ['lint', '--fix', '--', './scripts/root.ts'],
     },
   ]);
-
-  writePackage(eslint, {
-    name: 'eslint',
-    scripts: { lint: 'a-new-native-linter' },
-  });
-  assert.equal(run(root, [path.join(eslint, 'src/first.ts')]).status, 0);
-  assert.equal(calls(root).at(-1).script, 'a-new-native-linter');
 });
 
 test('fails closed for invalid paths and propagates lint failures after running every package', () => {
   const root = createWorkspace();
-  const first = addPackage(root, 'first', {
-    scripts: { lint: 'first-linter' },
-    fail: 7,
-  });
-  const second = addPackage(root, 'second', {
-    scripts: { lint: 'second-linter' },
-  });
+  const first = addPackage(root, 'first', { fail: 7 });
+  const second = addPackage(root, 'second');
 
   assert.equal(run(root, []).status, 0);
   assert.deepEqual(calls(root), []);
@@ -185,12 +178,6 @@ test('fails closed for invalid paths and propagates lint failures after running 
   ]);
   assert.equal(failed.status, 7);
   assert.equal(calls(root).length, 2);
-
-  fs.writeFileSync(path.join(root, '.yarnrc.yml'), '{}');
-  const missingYarn = run(root, [path.join(first, 'src/file.ts')]);
-  assert.equal(missingYarn.status, 1);
-  assert.match(missingYarn.stderr, /requires yarnPath/);
-  assert.equal(calls(root).length, 2);
 });
 
 function git(root, ...args) {
@@ -201,10 +188,7 @@ function git(root, ...args) {
 
 test('lint-staged fixes only selected files and preserves partial staging, including failure rollback', () => {
   const root = createWorkspace();
-  const pkg = addPackage(root, 'native', {
-    scripts: { lint: 'native-linter' },
-    fix: true,
-  });
+  const pkg = addPackage(root, 'native', { fix: true });
   const staged = path.join(pkg, 'src/staged.ts');
   const unstaged = path.join(pkg, 'src/unstaged.ts');
   fs.mkdirSync(path.dirname(staged));
@@ -264,16 +248,14 @@ test('lint-staged fixes only selected files and preserves partial staging, inclu
     "export const other = 'staged';\n",
   );
   assert.deepEqual(calls(root)[0].args, [
-    'run',
     'lint',
     '--fix',
+    '--',
     './src/staged.ts',
   ]);
 
   writePackage(pkg, {
     name: 'native',
-    scripts: { lint: 'native-linter' },
-    fix: true,
     fail: 7,
   });
   fs.writeFileSync(staged, "export const value = 'staged';\n");

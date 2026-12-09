@@ -8,7 +8,10 @@ or ^26.13.
 | Command        | Description                              |
 | :------------- | :--------------------------------------- |
 | `package lint` | Lint selected package files with Oxlint. |
-| `repo lint`    | Lint repository packages with Oxlint.    |
+
+Repository-wide linting is not a command of this module. Installing the module
+makes `backstage-cli repo run lint` dispatch per package: packages with an
+Oxlint config lint with Oxlint, the rest with ESLint.
 
 Install the module as a development dependency to make Oxlint available:
 
@@ -20,11 +23,12 @@ Installing the module does not replace package lint wholesale. `package lint`
 is toggled per package: a package with an Oxlint config (`.oxlintrc.js` and
 similar, discovered from the package directory upward) lints with Oxlint, and
 packages without one fall back to the bundled ESLint lint automatically.
-`repo lint` remains an all-or-nothing replacement: installing the module
-replaces the bundled repo lint for the whole repository, and packages without
-an Oxlint config then fail loudly. Keep ESLint configuration and lint commands
-until you choose to switch the project. The module does not migrate source
-comments or ESLint configuration for you.
+Repository linting follows the same dispatch: `repo run lint` runs each
+selected package's `backstage-cli package lint` and the per-package toggle
+picks the engine, so neither `package lint` nor `repo run lint` needs to be
+configured per repo. Keep ESLint configuration and lint commands until you
+choose to switch the project. The module does not migrate source comments or
+ESLint configuration for you.
 
 ## Configuration
 
@@ -47,9 +51,9 @@ methods. Use `createConfig` for a workspace root without a package role and
 `createConfigForRole` when the role is supplied directly. The root config uses
 common-library policy; packages without local configs inherit it. If neither
 the package nor any parent directory up to the repository root has an Oxlint
-config, `package lint` falls back to the bundled ESLint lint, while `repo lint`
-fails for the package instead of running Oxlint's built-in defaults, which
-would skip every Backstage rule. The factory
+config, `package lint` falls back to the bundled ESLint lint instead of
+running Oxlint's built-in defaults, which would skip every Backstage rule.
+The factory
 does not enumerate the workspace or aggregate package roles. The package
 directory anchors the config's role and file scopes, so put each config in the
 directory passed to the factory.
@@ -114,22 +118,16 @@ not have an alias bridge.
 
 ## Reports and fixes
 
-Both commands accept `--fix`, `--format`, `--output-file`, and `--max-warnings`;
-`repo lint` also accepts `--since` and selects packages with a Backstage
-`package lint` script, without executing custom lint scripts. Warning
-thresholds apply across the whole run rather than per config group, and
-`repo lint` honors a `--max-warnings` value declared in a package's own lint
-script. `--max-warnings=-1`
+`package lint` accepts `--fix`, `--format`, `--output-file`, and
+`--max-warnings`. Warning thresholds apply across the whole run rather than
+per config group. `--max-warnings=-1`
 allows warnings, matching the ESLint module. Relative output paths resolve from
-the package directory for `package lint` and repository root for `repo lint`.
+the package directory.
 Supported formats are `default`, `checkstyle`,
 `github`, `gitlab`, `json`, `junit`, `sarif`, `stylish`, and `unix`. JSON, SARIF,
 and GitLab Code Quality reports are merged across config groups. `checkstyle` and
 `junit` are rejected before linting when a command selects multiple config
-groups, and a run with no groups writes an empty report. `repo lint` accepts
-`--success-cache` and `--success-cache-dir` for
-script compatibility, but Oxlint always checks selected packages and does not
-read or write a success cache. Config groups lint concurrently, the complete
+groups, and a run with no groups writes an empty report. Config groups lint concurrently, the complete
 report is written, and a nonzero exit status is returned if any group or
 suppression audit fails.
 

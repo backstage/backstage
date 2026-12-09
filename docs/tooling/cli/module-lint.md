@@ -41,3 +41,28 @@ Options:
   --success-cache-dir <path>  Set the success cache location, (default: node_modules/.cache/backstage-cli)
   --fix                       Attempt to automatically fix violations
 ```
+
+## repo run lint
+
+This command is experimental. It is hidden from the help output, but can still be used.
+
+Lint the packages of the repository that lint through the Backstage CLI, one
+package per process. It is a target of `repo run`, so the same options apply as
+for other targets, including `--since` and `--success-cache`. Only packages
+with `backstage-cli package lint` in their `lint` script are included.
+
+If a different lint engine is provided by another CLI module for
+`package lint`, that engine is used for packages that enable it, and the
+remaining packages use the bundled ESLint lint. This allows a repository to
+adopt Oxlint or another engine package by package.
+
+```sh title="Lint all packages that lint with the Backstage CLI"
+yarn backstage-cli repo run lint
+```
+
+```sh title="Lint only changed packages"
+yarn backstage-cli repo run lint --since origin/master --success-cache
+```
+
+Only the passed packages and their local dependents are linted with `--since`.
+The root package is included when the root manifest or lockfile change.

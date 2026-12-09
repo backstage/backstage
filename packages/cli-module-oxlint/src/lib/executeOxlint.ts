@@ -54,7 +54,7 @@ export interface OxlintTarget {
 export interface OxlintExecutionOptions {
   targets: OxlintTarget[];
   cwd: string;
-  /** Command name used in error messages, for example `repo lint`. */
+  /** Command name used in error messages, for example `package lint`. */
   command: string;
   fix?: boolean;
   format: string;

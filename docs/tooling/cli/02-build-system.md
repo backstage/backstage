@@ -188,9 +188,10 @@ ESLint. Adding `@backstage/cli-module-oxlint` to the project root does not
 replace package lint wholesale: `package lint` is toggled per package, so a
 package with an Oxlint config (such as `.oxlintrc.js`, discovered from the
 package directory upward) lints with Oxlint, while packages without one keep
-using the bundled ESLint lint. `repo lint` is an all-or-nothing replacement:
-installing the module replaces the bundled repo lint for the whole repository,
-and packages without an Oxlint config then fail loudly. This does not migrate
+using the bundled ESLint lint. The same toggle applies to `backstage-cli repo
+run lint`, which runs each selected package's `backstage-cli package lint` in
+a separate process; every package is linted by the engine its own
+configuration selects. This does not migrate
 ESLint configuration or source
 suppressions. Keep `.eslintrc.js` files and `.eslintignore` while migrating; run
 Oxlint against selected packages before changing the project's default lint
@@ -274,10 +275,10 @@ text is kept. Enable it with
 `rules: { 'backstage/notice': 'error' }` in each package's `.oxlintrc.js`,
 since the factory builds each package configuration on its own.
 
-Both lint commands accept `--fix`, `--format`, `--output-file`, and
-`--max-warnings`; `repo lint` also accepts `--since <ref>` and accepts
-`--success-cache` and `--success-cache-dir` for script compatibility. These
-cache flags are no-ops because Oxlint checks every selected package. Supported formats
+`package lint` accepts `--fix`, `--format`, `--output-file`, and
+`--max-warnings`. The success cache for repository linting is provided by
+`repo run lint`, which skips packages that passed before and have not
+changed, including files that changed in other packages that affect them. Supported formats
 are `default`, `checkstyle`, `github`, `gitlab`, `json`, `junit`, `sarif`,
 `stylish`, and `unix`. JSON, SARIF, and GitLab Code Quality reports merge across
 config groups. Grouped `checkstyle` and `junit` reports are rejected before linting
@@ -286,17 +287,15 @@ complete report, then exits nonzero if any lint or audit error occurred.
 
 ### Staged linting in the Backstage repository
 
-The repository's pre-commit hook groups staged source files by workspace
-package and runs that package's `lint` script with `--fix` and the selected
-filenames. A package's lint script must accept those arguments. Engine
-selection comes from the script and CLI module configuration, not a separate
+The repository's pre-commit hook groups staged source files by the package
+that owns them and runs `backstage-cli package lint --fix` for each group,
+with the selected filenames. Engine selection comes from each package's
+Oxlint configuration through the CLI's per-package toggle, not from a
 package-to-engine list in lint-staged.
 
-Changing a package's lint script also changes its staged-file linting. Only
-the selected files are passed to the linter; other package files are not
-autofixed. Files outside workspace packages, and packages without a lint
-script, use the default `backstage-cli package lint` command. Prettier runs
-after lint fixes, and lint-staged handles partially staged files.
+Only the selected files are passed to the linter; other package files are not
+autofixed. Prettier runs after lint fixes, and lint-staged handles partially
+staged files.
 
 ## Type Checking
 
