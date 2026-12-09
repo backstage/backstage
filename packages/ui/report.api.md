@@ -2999,6 +2999,7 @@ export interface PaginationOptions
       | 'pageSize'
       | 'pageSizeOptions'
       | 'onPageSizeChange'
+      | 'showFirstLastButtons'
       | 'onFirstPage'
       | 'onNextPage'
       | 'onPreviousPage'
@@ -4177,6 +4178,9 @@ export const TablePaginationDefinition: {
     readonly totalCount: {};
     readonly hasNextPage: {};
     readonly hasPreviousPage: {};
+    readonly showFirstLastButtons: {
+      readonly default: false;
+    };
     readonly onFirstPage: {};
     readonly onNextPage: {};
     readonly onPreviousPage: {};
@@ -4200,6 +4204,7 @@ export type TablePaginationOwnProps = {
   totalCount?: number;
   hasNextPage: boolean;
   hasPreviousPage: boolean;
+  showFirstLastButtons?: boolean;
   onFirstPage?: () => void;
   onNextPage: () => void;
   onPreviousPage: () => void;
@@ -4776,7 +4781,7 @@ export interface UseTableCursorOptions<T extends TableItem, TFilter = unknown>
   // (undocumented)
   paginationOptions?: Omit<
     PaginationOptions,
-    'initialOffset' | 'onFirstPage' | 'onLastPage'
+    'initialOffset' | 'showFirstLastButtons' | 'onFirstPage' | 'onLastPage'
   >;
 }
 

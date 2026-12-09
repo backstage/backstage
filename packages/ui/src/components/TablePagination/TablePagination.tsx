@@ -66,6 +66,7 @@ export function TablePagination(props: TablePaginationProps) {
     totalCount,
     hasNextPage,
     hasPreviousPage,
+    showFirstLastButtons,
     onFirstPage,
     onNextPage,
     onPreviousPage,
@@ -115,7 +116,9 @@ export function TablePagination(props: TablePaginationProps) {
   return (
     <div
       className={classes.root}
-      data-has-first-last={onFirstPage || onLastPage ? 'true' : undefined}
+      data-has-first-last={
+        showFirstLastButtons && (onFirstPage || onLastPage) ? 'true' : undefined
+      }
     >
       <div className={classes.left}>
         {showPageSizeOptions && normalizedOptions.length > 0 && (
@@ -142,7 +145,7 @@ export function TablePagination(props: TablePaginationProps) {
             {label}
           </Text>
         )}
-        {onFirstPage && (
+        {showFirstLastButtons && onFirstPage && (
           <ButtonIcon
             variant="secondary"
             size="small"
@@ -171,7 +174,7 @@ export function TablePagination(props: TablePaginationProps) {
           aria-label="Next table page"
           aria-describedby={showLabel ? labelId : undefined}
         />
-        {onLastPage && (
+        {showFirstLastButtons && onLastPage && (
           <ButtonIcon
             variant="secondary"
             size="small"

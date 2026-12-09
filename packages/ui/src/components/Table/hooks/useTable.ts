@@ -38,6 +38,7 @@ function useTableProps<T extends TableItem>(
 > {
   const {
     showPageSizeOptions = true,
+    showFirstLastButtons = false,
     pageSizeOptions,
     onPageSizeChange: onPageSizeChangeCallback,
     onFirstPage: onFirstPageCallback,
@@ -94,6 +95,7 @@ function useTableProps<T extends TableItem>(
         paginationResult.onPageSizeChange(size);
         onPageSizeChangeCallback?.(size);
       },
+      showFirstLastButtons,
       showPageSizeOptions,
       getLabel,
       showPaginationLabel,
@@ -116,6 +118,7 @@ function useTableProps<T extends TableItem>(
     onPreviousPageCallback,
     onLastPageCallback,
     onPageSizeChangeCallback,
+    showFirstLastButtons,
     showPageSizeOptions,
     getLabel,
     showPaginationLabel,
@@ -145,7 +148,7 @@ function useTableProps<T extends TableItem>(
 /**
  * A hook that manages table data fetching, pagination, sorting, search, and filtering.
  * Supports three modes: `complete` for client-side data, `offset` for server-side offset pagination, and `cursor` for server-side cursor pagination.
- * Paged complete and offset modes provide first and last page controls by default.
+ * Set `paginationOptions.showFirstLastButtons` to true to enable first and last page controls in paged complete and offset modes.
  * If navigation to another page fails, the current page remains available for retry.
  * Cursor mode provides only previous and next controls because the last cursor is not known.
  *

@@ -82,6 +82,11 @@ export const useTableOptionsPropDefs: Record<string, PropDef> = {
           type: '(props) => string',
           description: 'Custom function to generate the pagination label text.',
         },
+        showFirstLastButtons: {
+          type: 'boolean',
+          description:
+            'Show first and last page controls. Defaults to false. Available in complete and offset modes.',
+        },
         onFirstPage: {
           type: '() => void',
           description:
@@ -475,6 +480,12 @@ export const tablePaginationPropDefs: Record<string, PropDef> = {
   hasPreviousPage: {
     type: 'boolean',
     description: 'Whether there is a previous page available.',
+  },
+  showFirstLastButtons: {
+    type: 'boolean',
+    default: 'false',
+    description:
+      'Show first and last page controls when their corresponding handlers are provided.',
   },
   onFirstPage: {
     type: 'enum',

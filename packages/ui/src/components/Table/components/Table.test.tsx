@@ -64,19 +64,30 @@ const paginationColumns: ColumnConfig<(typeof paginationItems)[number]>[] = [
   },
 ];
 
-function PaginationFixture() {
+function PaginationFixture({
+  showFirstLastButtons,
+}: {
+  showFirstLastButtons?: boolean;
+}) {
   const { tableProps } = useTable({
     mode: 'complete',
     data: paginationItems,
-    paginationOptions: { pageSize: 10 },
+    paginationOptions: { pageSize: 10, showFirstLastButtons },
   });
 
   return <Table columnConfig={paginationColumns} {...tableProps} />;
 }
 
 describe('Table pagination', () => {
-  it('shows first and last controls by default', () => {
-    render(<PaginationFixture />);
+  it('shows first and last controls only when enabled', () => {
+    const { rerender } = render(<PaginationFixture />);
+    expect(
+      screen.queryByRole('button', { name: 'First table page' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Last table page' }),
+    ).not.toBeInTheDocument();
+    rerender(<PaginationFixture showFirstLastButtons />);
 
     const firstPage = screen.getByRole('button', { name: 'First table page' });
     const lastPage = screen.getByRole('button', { name: 'Last table page' });
@@ -110,7 +121,11 @@ describe('Table pagination', () => {
       const { tableProps } = useTable({
         mode: 'offset',
         getData,
-        paginationOptions: { pageSize: 10, initialOffset: 20 },
+        paginationOptions: {
+          pageSize: 10,
+          initialOffset: 20,
+          showFirstLastButtons: true,
+        },
       });
       return <Table columnConfig={paginationColumns} {...tableProps} />;
     }

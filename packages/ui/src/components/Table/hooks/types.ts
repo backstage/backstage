@@ -52,6 +52,7 @@ export interface PaginationOptions
       | 'pageSize'
       | 'pageSizeOptions'
       | 'onPageSizeChange'
+      | 'showFirstLastButtons'
       | 'onFirstPage'
       | 'onNextPage'
       | 'onPreviousPage'
@@ -162,7 +163,7 @@ export interface UseTableCursorOptions<T extends TableItem, TFilter = unknown>
   getData: (params: CursorParams<TFilter>) => Promise<CursorResponse<T>>;
   paginationOptions?: Omit<
     PaginationOptions,
-    'initialOffset' | 'onFirstPage' | 'onLastPage'
+    'initialOffset' | 'showFirstLastButtons' | 'onFirstPage' | 'onLastPage'
   >;
 }
 

@@ -291,6 +291,7 @@ export function Table<T extends TableItem>({
           totalCount={pagination.totalCount}
           hasNextPage={pagination.hasNextPage}
           hasPreviousPage={pagination.hasPreviousPage}
+          showFirstLastButtons={pagination.showFirstLastButtons}
           onFirstPage={pagination.onFirstPage}
           onNextPage={pagination.onNextPage}
           onPreviousPage={pagination.onPreviousPage}

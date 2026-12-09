@@ -93,7 +93,7 @@ describe('TablePagination', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows first and last page controls by default and disables them at the boundaries', () => {
+  it('toggles first and last controls and disables them at the boundaries', () => {
     const onFirstPage = jest.fn();
     const onLastPage = jest.fn();
     const props = {
@@ -113,6 +113,23 @@ describe('TablePagination', () => {
       />,
     );
 
+    expect(
+      screen.queryByRole('button', { name: 'First table page' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Last table page' }),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <TablePagination
+        {...props}
+        showFirstLastButtons
+        offset={0}
+        hasNextPage
+        hasPreviousPage={false}
+      />,
+    );
+
     const firstPage = screen.getByRole('button', { name: 'First table page' });
     const lastPage = screen.getByRole('button', { name: 'Last table page' });
     expect(firstPage).toBeDisabled();
@@ -123,6 +140,7 @@ describe('TablePagination', () => {
     rerender(
       <TablePagination
         {...props}
+        showFirstLastButtons
         offset={20}
         hasNextPage={false}
         hasPreviousPage
@@ -132,6 +150,40 @@ describe('TablePagination', () => {
     expect(lastPage).toBeDisabled();
     fireEvent.click(firstPage);
     expect(onFirstPage).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <TablePagination
+        {...props}
+        showFirstLastButtons={false}
+        offset={0}
+        hasNextPage
+        hasPreviousPage={false}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'First table page' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Last table page' }),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <TablePagination
+        {...props}
+        showFirstLastButtons
+        offset={undefined}
+        hasNextPage
+        hasPreviousPage={false}
+        onFirstPage={undefined}
+        onLastPage={undefined}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'First table page' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Last table page' }),
+    ).not.toBeInTheDocument();
   });
 
   it('falls back to the first option when pageSize is unavailable', () => {

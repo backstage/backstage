@@ -348,6 +348,7 @@ export const NavigationErrorState: Story = {
           totalCount: data1.length,
           hasNextPage: offset + pageSize < data1.length,
           hasPreviousPage: offset > 0,
+          showFirstLastButtons: true,
           onFirstPage: () => navigate(0),
           onNextPage: () => navigate(offset + pageSize),
           onPreviousPage: () => navigate(Math.max(0, offset - pageSize)),

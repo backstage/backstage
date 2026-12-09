@@ -56,6 +56,7 @@ describe('useTable', () => {
     expect(getPagination(suppliedPageSize.result.current)).toMatchObject({
       pageSize: 10,
       pageSizeOptions: [],
+      showFirstLastButtons: false,
     });
     expect(suppliedPageSize.result.current.tableProps.data).toHaveLength(10);
 
@@ -70,6 +71,7 @@ describe('useTable', () => {
     expect(getPagination(defaultPageSize.result.current)).toMatchObject({
       pageSize: 20,
       pageSizeOptions: [],
+      showFirstLastButtons: false,
     });
     expect(defaultPageSize.result.current.tableProps.data).toHaveLength(20);
   });
@@ -89,14 +91,19 @@ describe('useTable', () => {
     expect(result.current.tableProps.pagination).toMatchObject({ offset: 10 });
   });
 
-  it('jumps to the first and last pages in complete mode by default', () => {
+  it('exposes first and last navigation and callbacks in complete mode', () => {
     const onFirstPage = jest.fn();
     const onLastPage = jest.fn();
     const { result } = renderHook(() =>
       useTable<Item>({
         mode: 'complete',
         data: items,
-        paginationOptions: { pageSize: 10, onFirstPage, onLastPage },
+        paginationOptions: {
+          pageSize: 10,
+          showFirstLastButtons: true,
+          onFirstPage,
+          onLastPage,
+        },
       }),
     );
 
@@ -110,6 +117,7 @@ describe('useTable', () => {
     act(() => getPagination(result.current).onLastPage?.());
     expect(getPagination(result.current)).toMatchObject({
       offset: 20,
+      showFirstLastButtons: true,
       hasNextPage: false,
       hasPreviousPage: true,
     });
@@ -237,7 +245,12 @@ describe('useTable', () => {
       useTable<Item>({
         mode: 'offset',
         getData,
-        paginationOptions: { pageSize: 10, onFirstPage, onLastPage },
+        paginationOptions: {
+          pageSize: 10,
+          showFirstLastButtons: true,
+          onFirstPage,
+          onLastPage,
+        },
       }),
     );
 
@@ -251,6 +264,7 @@ describe('useTable', () => {
     );
     expect(getPagination(result.current)).toMatchObject({
       offset: 20,
+      showFirstLastButtons: true,
       hasNextPage: false,
       hasPreviousPage: true,
     });

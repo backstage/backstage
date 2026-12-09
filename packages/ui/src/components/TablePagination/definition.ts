@@ -47,6 +47,7 @@ export const TablePaginationDefinition =
       totalCount: {},
       hasNextPage: {},
       hasPreviousPage: {},
+      showFirstLastButtons: { default: false },
       onFirstPage: {},
       onNextPage: {},
       onPreviousPage: {},
