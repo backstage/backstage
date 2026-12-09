@@ -55,12 +55,12 @@
     "@backstage/cli-common": "workspace:^",
     "@backstage/cli-node": "workspace:^",
     "@manypkg/get-packages": "^3.1.0",
-    "@typescript-eslint/parser": "^8.16.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "cleye": "^2.7.0",
-    "fast-xml-parser": "^5.11.2",
-    "minimatch": "^10.2.6",
-    "oxlint": "^1.87.0",
-    "oxlint-tsgolint": "^7.0.2004"
+    "fast-xml-parser": "^5.12.1",
+    "minimatch": "^11.0.12",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^"
