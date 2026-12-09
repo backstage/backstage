@@ -13,8 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { HttpBodyParser } from '@backstage/plugin-events-node';
-import { UnsupportedCharsetError } from '../errors';
+import {
+  HttpBodyParser,
+  UnsupportedCharsetError,
+} from '@backstage/plugin-events-node';
 
 export const HttpApplicationJsonBodyParser: HttpBodyParser = async (
   request,
