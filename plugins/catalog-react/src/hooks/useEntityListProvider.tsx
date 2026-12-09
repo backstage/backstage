@@ -252,6 +252,9 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
   // updates that leave it unchanged (e.g. starring an entity) don't
   // re-run the count and briefly clear it.
   const lastCountParamsRef = useRef<unknown>(undefined);
+  // Generation counter for the count query, so that a failed count only
+  // clears lastCountParamsRef when no newer count has started since.
+  const countGenRef = useRef(0);
 
   // Adjusted filters remove the owners filter for user/group kinds,
   // since ownership is not meaningful for those entity types.
@@ -377,6 +380,7 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
   // count can arrive asynchronously without blocking the list response.
   const [{ value: totalItems, loading: totalItemsLoading }, refreshCount] =
     useAsyncFn(async () => {
+      const gen = ++countGenRef.current;
       if (paginationMode === 'none') {
         return undefined;
       }
@@ -392,8 +396,11 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
         });
         return response.totalItems;
       } catch {
-        // Clear the ref so the same filter can be counted again.
-        lastCountParamsRef.current = undefined;
+        // Clear the ref so the same filter can be counted again, unless a
+        // newer count has started: the ref then holds that count's filter.
+        if (gen === countGenRef.current) {
+          lastCountParamsRef.current = undefined;
+        }
         return undefined;
       }
     }, [catalogApi, paginationMode, adjustedFilters]);

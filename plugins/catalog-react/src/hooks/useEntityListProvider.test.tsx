@@ -927,6 +927,68 @@ describe('<EntityListProvider pagination />', () => {
     ).toBe(2);
   });
 
+  it('keeps the filter of a newer count when an older count fails', async () => {
+    const catalogApi = catalogApiMock({ entities });
+    const queryEntitiesImpl = catalogApi.queryEntities.bind(catalogApi);
+    let rejectSlowCount: (error: Error) => void = () => {};
+    const queryEntities = jest
+      .spyOn(catalogApi, 'queryEntities')
+      .mockImplementation(async (request?: any) => {
+        if (request?.limit === 0 && request?.query?.kind === 'api') {
+          return new Promise((_resolve, reject) => {
+            rejectSlowCount = reject;
+          });
+        }
+        return queryEntitiesImpl(request);
+      });
+    const countCalls = () =>
+      queryEntities.mock.calls.filter((c: any) => c[0]?.limit === 0).length;
+    const { result } = renderHook(() => useEntityList(), {
+      wrapper: createWrapper({ catalogApi, pagination }),
+    });
+
+    await waitFor(() => {
+      expect(result.current.totalItems).toBe(2);
+    });
+
+    // A count that stays pending
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('api', 'API'),
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.totalItemsLoading).toBe(true);
+    });
+
+    // A newer count, for another filter, that succeeds
+    act(() =>
+      result.current.updateFilters({
+        kind: new EntityKindFilter('component', 'Component'),
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.totalItems).toBe(2);
+      expect(result.current.totalItemsLoading).toBe(false);
+    });
+
+    // The older count fails after the newer one
+    await act(async () => {
+      rejectSlowCount(new Error('count failed'));
+    });
+    const countCallsBefore = countCalls();
+
+    // An update that leaves the backend filter unchanged
+    act(() =>
+      result.current.updateFilters({
+        user: EntityUserFilter.all(),
+      }),
+    );
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    expect(countCalls()).toBe(countCallsBefore);
+  });
+
   it('re-fetches list and count when refresh is called', async () => {
     const catalogApi = catalogApiMock({ entities });
     const queryEntities = jest.spyOn(catalogApi, 'queryEntities');
