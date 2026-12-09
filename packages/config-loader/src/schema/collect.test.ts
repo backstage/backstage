@@ -160,11 +160,6 @@ describe('collectConfigSchemas', () => {
       collectConfigSchemas(['root'], [path.join('root', 'package.json')]),
     ).resolves.toEqual([
       {
-        path: path.join('root', 'package.json'),
-        value: { ...mockSchema, title: 'root' },
-        packageName: 'root',
-      },
-      {
         path: path.join(
           'node_modules',
           '@backstage',
@@ -173,6 +168,11 @@ describe('collectConfigSchemas', () => {
         ),
         value: { ...mockSchema, title: 'backend-defaults' },
         packageName: '@backstage/backend-defaults',
+      },
+      {
+        path: path.join('root', 'package.json'),
+        value: { ...mockSchema, title: 'root' },
+        packageName: 'root',
       },
     ]);
   });
@@ -435,6 +435,32 @@ describe('collectConfigSchemas', () => {
         },
       ]),
     );
+  });
+
+  it('should return schemas in a stable order regardless of input order', async () => {
+    const pkg = (name: string, deps: string[] = []) => ({
+      'package.json': JSON.stringify({
+        name,
+        version: '1',
+        dependencies: Object.fromEntries(deps.map(d => [d, '1'])),
+        configSchema: { ...mockSchema, title: name },
+      }),
+    });
+    mockDir.setContent({
+      node_modules: {
+        a: pkg('a'),
+        b: pkg('b', ['c']),
+        c: pkg('c'),
+        d: pkg('d'),
+      },
+    });
+    process.chdir(mockDir.path);
+
+    const names = async (input: string[]) =>
+      (await collectConfigSchemas(input, [])).map(s => s.packageName);
+
+    await expect(names(['d', 'b', 'a'])).resolves.toEqual(['a', 'b', 'c', 'd']);
+    await expect(names(['a', 'b', 'd'])).resolves.toEqual(['a', 'b', 'c', 'd']);
   });
 
   it('should not allow unknown schema file types', async () => {
