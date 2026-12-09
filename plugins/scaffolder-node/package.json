@@ -66,7 +66,7 @@
     "@backstage/plugin-permission-node": "workspace:^",
     "@backstage/plugin-scaffolder-common": "workspace:^",
     "@backstage/types": "workspace:^",
-    "@isomorphic-pgp/sign-and-verify": "^0.0.10",
+    "@isomorphic-pgp/sign-and-verify": "^0.0.12",
     "fs-extra": "^11.2.0",
     "globby": "^11.0.0",
     "isomorphic-git": "^1.23.0",
