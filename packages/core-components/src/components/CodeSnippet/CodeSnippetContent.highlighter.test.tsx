@@ -16,6 +16,8 @@
 
 import { renderInTestApp } from '@backstage/test-utils';
 import { waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ErrorPage } from '../../layout/ErrorPage';
 import { CodeSnippet } from './CodeSnippetContent';
 
 // react-syntax-highlighter renders highlighted tokens as spans with inline
@@ -58,5 +60,28 @@ describe('<CodeSnippet /> highlighting limit with the real highlighter', () => {
       expect(container.querySelector(HIGHLIGHTED_TOKEN)).toBeInTheDocument(),
     );
     expect(container.querySelector('pre')?.textContent).toBe(text);
+  });
+
+  it('keeps line numbers for a long stack trace on the error page', async () => {
+    const frame =
+      '    at Object.render (https://backstage.example.com/static/main.0123456789abcdef.js:1:23456)\n';
+    const stack = `Error: Something broke\n${frame.repeat(80)}`;
+    expect(stack.length).toBeGreaterThan(4096);
+
+    const { container, getByText } = await renderInTestApp(
+      <ErrorPage status="500" statusMessage="INTERNAL ERROR" stack={stack} />,
+    );
+    await userEvent.click(getByText(/Show more details/i));
+
+    await waitFor(() =>
+      expect(
+        container.querySelector(
+          '.linenumber.react-syntax-highlighter-line-number',
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      container.querySelectorAll('.react-syntax-highlighter-line-number'),
+    ).toHaveLength(stack.split('\n').length);
   });
 });
