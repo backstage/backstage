@@ -23263,13 +23263,13 @@ __metadata:
   linkType: hard
 
 "bfj@npm:^9.0.2":
-  version: 9.1.4
-  resolution: "bfj@npm:9.1.4"
+  version: 9.1.5
+  resolution: "bfj@npm:9.1.5"
   dependencies:
     check-types: "npm:^11.2.3"
     hoopy: "npm:^0.1.4"
     tryer: "npm:^1.0.1"
-  checksum: 10/07e3617898d7618e47eeae710c76d5496e33cb7ce8f72be05f6bc5d95b5079785be348f0a915cb07000b9f6ff547df3f2bcd213b133ccef583fbdeb6adc85196
+  checksum: 10/b275790f8e651f0ab7c86a7efa8722f03a2e5ab0ed8ab23ae3a73f0650127714fe45badb335b9e07933233a4a568ca21049ed99cf63a35dcb678e79c678b2885
   languageName: node
   linkType: hard
 
