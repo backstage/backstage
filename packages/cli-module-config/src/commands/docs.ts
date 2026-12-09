@@ -18,7 +18,7 @@ import { cli } from 'cleye';
 import { JsonObject } from '@backstage/types';
 import { mergeConfigSchemas } from '@backstage/config-loader';
 import type { JSONSchema7 as JSONSchema } from 'json-schema';
-import openBrowser from 'react-dev-utils/openBrowser';
+import { openBrowser } from '@backstage/cli-common';
 import chalk from 'chalk';
 import { loadCliConfig } from '../lib/config';
 import type { CliCommandContext } from '@backstage/cli-node';
@@ -67,7 +67,7 @@ export default async ({ args, info }: CliCommandContext) => {
   console.log(`  ${chalk.cyan(url)}`);
   console.log();
 
-  const opened = openBrowser(url);
+  const opened = await openBrowser(url);
 
   if (!opened) {
     console.log(

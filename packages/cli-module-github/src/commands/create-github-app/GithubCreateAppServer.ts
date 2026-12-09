@@ -15,7 +15,7 @@
  */
 
 import crypto from 'node:crypto';
-import openBrowser from 'react-dev-utils/openBrowser';
+import { openBrowser } from '@backstage/cli-common';
 import { request } from '@octokit/request';
 import express, { Express, Request, Response } from 'express';
 
@@ -101,7 +101,7 @@ export class GithubCreateAppServer {
 
     this.baseUrl = await this.listen(app);
 
-    openBrowser(this.baseUrl);
+    await openBrowser(this.baseUrl);
 
     return callPromise;
   }
