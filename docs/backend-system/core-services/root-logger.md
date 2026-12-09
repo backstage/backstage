@@ -160,3 +160,21 @@ contract only requires a writable stream in object mode.
 
 `WinstonLoggerLevelOverride` and `WinstonLoggerLevelOverrideMatchers` remain
 deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
+
+### Interpolation and process error handlers
+
+The logger does not interpolate values into messages. Its second argument is
+structured metadata, so a call like `logger.info('Fetched %s items', count)` no
+longer formats the message, even if you supply a custom `format.splat()`.
+Interpolate values into the message before logging, and pass structured
+metadata separately:
+
+```ts
+logger.info(`Fetched ${count} items`, { source: 'example' });
+```
+
+The `handleExceptions` and `handleRejections` flags on a custom Winston
+transport do not install process handlers. The backend instead logs uncaught
+exceptions and unhandled rejections through the root logger, so attach your
+transports to the root logger to receive them. Configure any separate crash
+reporting, flushing, and process exit behavior explicitly.
