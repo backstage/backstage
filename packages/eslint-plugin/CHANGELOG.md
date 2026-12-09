@@ -1,5 +1,28 @@
 # @backstage/eslint-plugin
 
+## 0.4.0-next.0
+
+### Minor Changes
+
+- 17c05fa: **BREAKING**: The plugin now requires ESLint 8.57.1 or later.
+
+  Added support for the ESLint flat config format, which also makes the plugin work with ESLint 9 and 10. Use the new `flat/recommended` config in your `eslint.config.js`:
+
+  ```js
+  const backstage = require('@backstage/eslint-plugin');
+
+  module.exports = [backstage.configs['flat/recommended']];
+  ```
+
+  The `recommended` config for the legacy `.eslintrc` format is unchanged.
+
+## 0.3.4
+
+### Patch Changes
+
+- 1892d2f: chore(deps): bump `minimatch` from 10.2.6 to 11.0.1
+- 245d9e3: Internal changes for TypeScript 7 compatibility. The rules work the same as before.
+
 ## 0.3.4-next.1
 
 ### Patch Changes

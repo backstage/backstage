@@ -1,5 +1,38 @@
 # @backstage/plugin-notifications-backend-module-email
 
+## 0.3.28-next.1
+
+### Patch Changes
+
+- 9a54851: The default email template now HTML-escapes notification descriptions and links, so markup in a notification is shown as text instead of being rendered in the email body. Line breaks in descriptions are kept. Custom template renderers still receive the raw notification data and must escape values themselves.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1-next.2
+  - @backstage/plugin-catalog-node@4.0.0-next.1
+
+## 0.3.28-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1-next.0
+  - @backstage/integration-aws-node@0.2.5-next.0
+  - @backstage/plugin-catalog-node@3.0.1-next.0
+  - @backstage/plugin-notifications-node@0.2.33-next.0
+
+## 0.3.27
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/integration-aws-node@0.2.4
+  - @backstage/catalog-client@1.16.4
+  - @backstage/backend-plugin-api@1.12.0
+  - @backstage/catalog-model@1.10.3
+  - @backstage/config@1.3.11
+  - @backstage/plugin-catalog-node@3.0.0
+  - @backstage/plugin-notifications-common@0.2.6
+  - @backstage/plugin-notifications-node@0.2.32
+
 ## 0.3.27-next.2
 
 ### Patch Changes

@@ -58,15 +58,60 @@ accept a `credentials` argument directly instead of a token. For those, just
 pass in the credentials as acquired above, instead of making a token. The client
 code will know what to do with those credentials internally.
 
-This flow has only one configuration option to set in your app-config:
-`backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can be set to `true`
-if you for some reason need to completely disable both the issuing and
-verification of tokens between backend plugins. This makes your backends
+This flow has only one permanent configuration option to set in your
+app-config: `backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can be
+set to `true` if you for some reason need to completely disable both the
+issuing and verification of tokens between backend plugins. This makes your backends
 insecure and callable by anyone without auth, so only use this as a last resort
 and when your deployment is behind a secure ingress like a VPN.
 
 External callers cannot leverage this flow; it's only used internally by backend
 plugins calling other backend plugins.
+
+Plugin-to-plugin tokens include an `iss` (issuer) claim set to the external
+base URL of the plugin that issued them. There's also an experimental option for
+adding the issuer to limited user tokens, which is described in
+[Issuer Claims](#issuer-claims).
+
+### Issuer Claims
+
+`auth.experimentalUserIdentityProofIssuer` adds the issuer to the limited user
+tokens that backends send along with on-behalf-of requests. Only the auth
+backend reads this setting. Before you enable it, upgrade every backend in your
+deployment to a version of `@backstage/backend-defaults` that supports it.
+Otherwise, on-behalf-of requests from backends running older versions will
+fail.
+
+```yaml
+auth:
+  experimentalUserIdentityProofIssuer: true
+```
+
+This option is temporary. When it's removed, limited user tokens will always
+include an issuer claim.
+
+### Strict Issuer Validation
+
+`backend.auth.strictIssuerValidation` makes backends reject user and plugin
+tokens unless their issuer exactly matches the external base URL that the
+discovery service returns for the issuing plugin. User tokens, including limited
+user tokens, must be issued by the `auth` plugin, and plugin tokens must be
+issued by the plugin named in their subject.
+
+```yaml
+backend:
+  auth:
+    strictIssuerValidation: true
+```
+
+Only enable this option if your discovery service returns a single, stable
+external base URL for each plugin. You also need to enable
+`auth.experimentalUserIdentityProofIssuer` in the auth backend first, since
+limited user tokens without an issuer are rejected. User tokens issued before
+that option was enabled can only produce limited user tokens without an issuer,
+so wait for them to expire, which takes an hour by default, before enabling
+strict issuer validation. Otherwise, requests that backends make on behalf of
+those users fail until the users sign in again or their tokens are refreshed.
 
 ### Static Keys for Plugin-to-Plugin Auth
 

@@ -1,5 +1,45 @@
 # @backstage/integration
 
+## 2.4.0-next.1
+
+### Minor Changes
+
+- 1f44c7e: SCM URLs whose repository, owner, or reference parts contain path traversal or URL query and fragment delimiter sequences are now rejected by the SCM URL helpers, and the Bitbucket Cloud and Server default branch lookups now apply the same validation.
+
+### Patch Changes
+
+- b053d1b: Gitea location URLs are now rejected when their repository path contains traversal sequences or URL query and fragment delimiters.
+- 84bf4e5: The Gerrit and Bitbucket Cloud URL readers now derive the base of their request URLs from the parsed URL rather than from the raw URL string.
+- 42de49e: When `allowedInstallationOwners` is configured for a GitHub App, installations owned by other accounts are now left out when enumerating the app's installations. This makes the enumeration consistent with how the list is already enforced when installation tokens are issued, so that consumers deriving organizations from the app's installations, such as catalog providers, only see the allowed ones.
+- c6ca344: When `allowedInstallationOwners` is configured for a GitHub App, the `publicAccess` token fallback now only mints its token from an installation owned by one of the allowed accounts, instead of using the first available installation. This makes the fallback consistent with how the list is already enforced when installation tokens are issued, so that the fallback is always served by an installation within the allow list.
+
+## 2.3.1-next.0
+
+### Patch Changes
+
+- Bumped version to account for a patch release.
+
+## 2.2.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/connections@0.5.0-next.0
+
+## 2.2.0
+
+### Minor Changes
+
+- 2b201b6: Added a `ClientCertificate` credential kind for the Azure DevOps integration. Configure `clientId`, `tenantId` and either `clientCertificate` (PEM including the private key) or `clientCertificatePath` to authenticate an App Registration with a certificate instead of a client secret.
+
+### Patch Changes
+
+- f56086a: Fixed GitHub app credentials failing for every owner with `Cannot read properties of null (reading 'account')` when the list of app installations returned by GitHub contained null entries. Those entries are now ignored.
+- Updated dependencies
+  - @backstage/errors@1.4.0
+  - @backstage/config@1.3.11
+  - @backstage/connections@0.4.2
+
 ## 2.1.4-next.0
 
 ### Patch Changes

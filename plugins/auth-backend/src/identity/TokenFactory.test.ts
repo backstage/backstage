@@ -18,6 +18,7 @@ import { stringifyEntityRef } from '@backstage/catalog-model';
 import {
   base64url,
   createLocalJWKSet,
+  decodeJwt,
   decodeProtectedHeader,
   jwtVerify,
 } from 'jose';
@@ -27,6 +28,9 @@ import { tokenTypes } from '@backstage/plugin-auth-node';
 import { mockServices } from '@backstage/backend-test-utils';
 
 const logger = mockServices.logger.mock();
+const discovery = mockServices.discovery.mock({
+  getExternalBaseUrl: async () => 'my-issuer',
+});
 
 function jwtKid(jwt: string): string {
   const header = decodeProtectedHeader(jwt);
@@ -46,7 +50,7 @@ describe('TokenFactory', () => {
   it('should issue valid tokens signed by a listed key', async () => {
     const keyDurationSeconds = 5;
     const factory = new TokenFactory({
-      issuer: 'my-issuer',
+      discovery,
       keyStore: new MemoryKeyStore(),
       keyDurationSeconds,
       logger,
@@ -81,6 +85,7 @@ describe('TokenFactory', () => {
       iat: expect.any(Number),
       exp: expect.any(Number),
       uip: expect.any(String),
+      uipc: ['sub', 'iat', 'exp'],
     });
     expect(verifyResult.payload.exp).toBe(
       verifyResult.payload.iat! + keyDurationSeconds,
@@ -119,12 +124,88 @@ describe('TokenFactory', () => {
     );
   });
 
+  it('should include the issuer in the user identity proof when enabled', async () => {
+    const factory = new TokenFactory({
+      discovery,
+      keyStore: new MemoryKeyStore(),
+      keyDurationSeconds: 5,
+      logger,
+      includeIssuerInProof: true,
+    });
+
+    const { token } = await factory.issueToken({
+      claims: { sub: entityRef, ent: [entityRef] },
+    });
+    const keyStore = createLocalJWKSet(await factory.listPublicKeys());
+    const { payload, protectedHeader } = await jwtVerify(token, keyStore);
+    expect(payload.uipc).toEqual(['sub', 'iat', 'exp', 'iss']);
+
+    // Emulate the reconstruction of a limited user token
+    const limitedUserToken = [
+      base64url.encode(
+        JSON.stringify({
+          typ: tokenTypes.limitedUser.typParam,
+          alg: protectedHeader.alg,
+          kid: protectedHeader.kid!,
+        }),
+      ),
+      base64url.encode(
+        JSON.stringify(
+          Object.fromEntries(
+            (payload.uipc as string[]).map(claim => [claim, payload[claim]]),
+          ),
+        ),
+      ),
+      payload.uip,
+    ].join('.');
+
+    const verifyProofResult = await jwtVerify(limitedUserToken, keyStore);
+    expect(verifyProofResult.payload).toEqual({
+      sub: entityRef,
+      iat: expect.any(Number),
+      exp: expect.any(Number),
+      iss: 'my-issuer',
+    });
+  });
+
+  it('should look up the issuer for each issued token', async () => {
+    let issuer = 'first-issuer';
+    const factory = new TokenFactory({
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => issuer,
+      }),
+      keyStore: new MemoryKeyStore(),
+      keyDurationSeconds: 5,
+      logger,
+    });
+
+    const first = await factory.issueToken({
+      claims: { sub: entityRef, ent: [entityRef] },
+    });
+    issuer = 'second-issuer';
+    const second = await factory.issueToken({
+      claims: { sub: entityRef, ent: [entityRef] },
+    });
+    const idToken = await factory.issueIdToken({
+      clientId: 'my-client',
+      userEntityRef: entityRef,
+    });
+
+    expect(decodeJwt(first.token).iss).toBe('first-issuer');
+    expect(decodeJwt(second.token).iss).toBe('second-issuer');
+    await expect(
+      jwtVerify(idToken, createLocalJWKSet(await factory.listPublicKeys()), {
+        issuer: 'second-issuer',
+      }),
+    ).resolves.toBeDefined();
+  });
+
   it('should generate new signing keys when the current one expires', async () => {
     const fixedTime = Date.now();
     jest.spyOn(Date, 'now').mockImplementation(() => fixedTime);
 
     const factory = new TokenFactory({
-      issuer: 'my-issuer',
+      discovery,
       keyStore: new MemoryKeyStore(),
       keyDurationSeconds: 5,
       logger,
@@ -169,7 +250,7 @@ describe('TokenFactory', () => {
   it('should throw an error with a non entityRef sub claim', async () => {
     const keyDurationSeconds = 5;
     const factory = new TokenFactory({
-      issuer: 'my-issuer',
+      discovery,
       keyStore: new MemoryKeyStore(),
       keyDurationSeconds,
       logger,
@@ -185,7 +266,7 @@ describe('TokenFactory', () => {
   it('should throw error on empty algorithm string', async () => {
     const keyDurationSeconds = 5;
     const factory = new TokenFactory({
-      issuer: 'my-issuer',
+      discovery,
       keyStore: new MemoryKeyStore(),
       keyDurationSeconds,
       logger,
@@ -201,7 +282,7 @@ describe('TokenFactory', () => {
 
   it('should refuse to issue excessively large tokens', async () => {
     const factory = new TokenFactory({
-      issuer: 'my-issuer',
+      discovery,
       keyStore: new MemoryKeyStore(),
       keyDurationSeconds: 5,
       logger,
@@ -219,7 +300,7 @@ describe('TokenFactory', () => {
   it('should defaults to ES256 when no algorithm string is supplied', async () => {
     const keyDurationSeconds = 5;
     const factory = new TokenFactory({
-      issuer: 'my-issuer',
+      discovery,
       keyStore: new MemoryKeyStore(),
       keyDurationSeconds,
       logger,
@@ -238,7 +319,7 @@ describe('TokenFactory', () => {
 
   it('should issue valid tokens signed with ML-DSA-65', async () => {
     const factory = new TokenFactory({
-      issuer: 'my-issuer',
+      discovery,
       keyStore: new MemoryKeyStore(),
       keyDurationSeconds: 5,
       logger,

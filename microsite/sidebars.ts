@@ -89,52 +89,59 @@ export default {
     ...(process.env.GOLDEN_PATH
       ? [
           sidebarElementWithIndex({ label: 'Golden Paths' }, [
-            sidebarElementWithIndex({ label: '000 - Adoption' }, [
-              'golden-path/adoption/getting-started',
-              'golden-path/adoption/leadership-buy-in',
+            sidebarElementWithIndex({ label: 'Build Backstage' }, [
+              sidebarElementWithIndex({ label: '001 - Create an App' }, [
+                'golden-path/create-app/index',
+                'golden-path/create-app/npx-create-app',
+                'golden-path/create-app/local-development',
+                'golden-path/create-app/explore-app',
+                'golden-path/create-app/understand-project',
+              ]),
+              sidebarElementWithIndex({ label: '002 - Plugins' }, [
+                'golden-path/plugins/index',
+                sidebarElementWithIndex({ label: 'Backend Plugins' }, [
+                  'golden-path/plugins/backend/first-steps',
+                  'golden-path/plugins/backend/poking-around',
+                  'golden-path/plugins/backend/persistence',
+                  'golden-path/plugins/backend/reading-from-source',
+                  'golden-path/plugins/backend/testing',
+                ]),
+                sidebarElementWithIndex({ label: 'Frontend Plugins' }, [
+                  'golden-path/plugins/frontend/first-steps',
+                  'golden-path/plugins/frontend/poking-around',
+                  'golden-path/plugins/frontend/dynamic-config',
+                  'golden-path/plugins/frontend/http-client',
+                  'golden-path/plugins/frontend/testing',
+                ]),
+                sidebarElementWithIndex({ label: 'Integrations' }, [
+                  'golden-path/plugins/integrations/catalog',
+                  'golden-path/plugins/integrations/permissions',
+                  'golden-path/plugins/integrations/search',
+                  'golden-path/plugins/integrations/notifications',
+                  'golden-path/plugins/integrations/scaffolder',
+                  'golden-path/plugins/integrations/actions-mcp',
+                ]),
+                'golden-path/plugins/conclusion',
+              ]),
+              sidebarElementWithIndex({ label: '003 - Deployment' }, [
+                'golden-path/deployment/index',
+                'golden-path/deployment/docker',
+                'golden-path/deployment/database',
+                'golden-path/deployment/authentication',
+                'golden-path/deployment/deploying',
+                'golden-path/deployment/config-first',
+                'golden-path/deployment/monitoring',
+                'golden-path/deployment/scaling',
+              ]),
+            ]),
+            sidebarElementWithIndex({ label: 'Adopt Backstage' }, [
+              'golden-path/adoption/define-the-problem',
               'golden-path/adoption/setting-up-a-poc',
               'golden-path/adoption/first-stakeholder-feedback',
-              'golden-path/adoption/customizing-your-instance',
-              'golden-path/adoption/preparing-for-ga',
-            ]),
-            sidebarElementWithIndex({ label: '001 - Create an App' }, [
-              'golden-path/create-app/index',
-              'golden-path/create-app/npx-create-app',
-              'golden-path/create-app/local-development',
-              'golden-path/create-app/installing-plugins',
-              'golden-path/create-app/logging-in',
-              'golden-path/create-app/custom-theme',
-              'golden-path/create-app/keeping-backstage-updated',
-            ]),
-            sidebarElementWithIndex({ label: '002 - Plugins' }, [
-              'golden-path/plugins/index',
-              'golden-path/plugins/why-build-plugins',
-              'golden-path/plugins/sustainable-plugin-development',
-              sidebarElementWithIndex({ label: 'Backend Plugins' }, [
-                'golden-path/plugins/backend/first-steps',
-                'golden-path/plugins/backend/poking-around',
-                'golden-path/plugins/backend/persistence',
-                'golden-path/plugins/backend/reading-from-source',
-                'golden-path/plugins/backend/testing',
-              ]),
-              sidebarElementWithIndex({ label: 'Frontend Plugins' }, [
-                'golden-path/plugins/frontend/first-steps',
-                'golden-path/plugins/frontend/poking-around',
-                'golden-path/plugins/frontend/dynamic-config',
-                'golden-path/plugins/frontend/http-client',
-                'golden-path/plugins/frontend/testing',
-              ]),
-            ]),
-            sidebarElementWithIndex({ label: '003 - Deployment' }, [
-              'golden-path/deployment/index',
-            ]),
-            sidebarElementWithIndex({ label: '004 - Adoption' }, [
-              'golden-path/adoption/getting-started',
               'golden-path/adoption/leadership-buy-in',
-              'golden-path/adoption/setting-up-a-poc',
-              'golden-path/adoption/first-stakeholder-feedback',
               'golden-path/adoption/customize-your-instance',
               'golden-path/adoption/preparing-for-ga',
+              'golden-path/adoption/operate-after-launch',
               'golden-path/adoption/plugin-ownership',
               'golden-path/adoption/full-catalog',
             ]),
@@ -193,16 +200,27 @@ export default {
                 'auth/okta/provider',
                 'auth/oauth2-proxy/provider',
                 'auth/onelogin/provider',
+                'auth/openshift/provider',
                 'auth/vmware-cloud/provider',
               ],
             ),
-            'auth/identity-resolver',
-            'auth/oauth',
-            'auth/oidc',
-            'auth/add-auth-provider',
-            'auth/service-to-service-auth',
-            'auth/offline-access',
-            'auth/autologout',
+            sidebarElementWithIndex(
+              {
+                label: 'Guides',
+                description:
+                  'Resolve identities, set up OAuth and OIDC, and add providers.',
+                differentiator: 'auth/',
+              },
+              [
+                'auth/identity-resolver',
+                'auth/oauth',
+                'auth/oidc',
+                'auth/service-to-service-auth',
+                'auth/offline-access',
+                'auth/autologout',
+                'auth/add-auth-provider',
+              ],
+            ),
             'auth/troubleshooting',
           ],
         ),
@@ -217,9 +235,11 @@ export default {
             'features/kubernetes/configuration',
             'features/kubernetes/authentication',
             'features/kubernetes/authentication-strategies',
-            'features/kubernetes/troubleshooting',
+            'features/kubernetes/permissions',
+            'features/kubernetes/watch',
             'features/kubernetes/proxy',
             'features/kubernetes/audit-events',
+            'features/kubernetes/troubleshooting',
           ],
         ),
         sidebarElementWithIndex(
@@ -292,6 +312,7 @@ export default {
               items: ['features/search/custom-collators'],
             },
             'features/search/how-to-guides',
+            'features/search/declarative-integration',
           ],
         ),
         sidebarElementWithIndex(
@@ -301,49 +322,105 @@ export default {
           },
           [
             'features/software-catalog/software-catalog-overview',
-            'features/software-catalog/life-of-an-entity',
-            'features/software-catalog/configuration',
-            'features/software-catalog/system-model',
-            'features/software-catalog/descriptor-format',
-            'features/software-catalog/references',
-            'features/software-catalog/well-known-annotations',
-            'features/software-catalog/well-known-relations',
-            'features/software-catalog/well-known-statuses',
-            'features/software-catalog/extending-the-model',
-            {
-              type: 'category',
-              label: 'External integrations',
-              link: {
-                type: 'doc',
-                id: 'features/software-catalog/external-integrations/index',
+            sidebarElementWithIndex(
+              {
+                label: 'Concepts',
+                description:
+                  'How the catalog models, stores and references entities.',
+                differentiator: 'software-catalog/',
               },
-              items: [
-                'features/software-catalog/external-integrations/entity-providers',
-                'features/software-catalog/external-integrations/processors',
-                'features/software-catalog/external-integrations/incremental-entity-providers',
+              [
+                'features/software-catalog/life-of-an-entity',
+                'features/software-catalog/system-model',
+                'features/software-catalog/references',
               ],
-            },
-            'features/software-catalog/catalog-customization',
-            'features/software-catalog/entity-presentation',
-            'features/software-catalog/audit-events',
-            {
-              type: 'category',
-              label: 'API',
-              link:
-                catalogSidebar.length > 0
-                  ? {
-                      type: 'generated-index',
-                      title: 'Catalog API',
-                      slug: '/category/catalog-api',
-                    }
-                  : {
-                      type: 'doc',
-                      id: 'openapi/generated-docs/404',
-                    },
-              items: catalogSidebar,
-            },
-            'features/software-catalog/creating-the-catalog-graph',
-            'features/software-catalog/faq',
+            ),
+            sidebarElementWithIndex(
+              {
+                label: 'Setup & Configuration',
+                description:
+                  'Configure and customize the catalog and how it presents entities.',
+                differentiator: 'software-catalog/',
+              },
+              [
+                'features/software-catalog/configuration',
+                'features/software-catalog/catalog-customization',
+                'features/software-catalog/entity-presentation',
+              ],
+            ),
+            sidebarElementWithIndex(
+              {
+                label: 'Extending',
+                description:
+                  'Extend the entity model and ingest entities from external sources.',
+                differentiator: 'software-catalog/',
+              },
+              [
+                {
+                  type: 'category',
+                  label: 'Extending the model',
+                  link: {
+                    type: 'doc',
+                    id: 'features/software-catalog/extending-the-model',
+                  },
+                  items: ['features/software-catalog/catalog-model-layers'],
+                },
+                {
+                  type: 'category',
+                  label: 'External integrations',
+                  link: {
+                    type: 'doc',
+                    id: 'features/software-catalog/external-integrations/index',
+                  },
+                  items: [
+                    'features/software-catalog/external-integrations/entity-providers',
+                    'features/software-catalog/external-integrations/processors',
+                    'features/software-catalog/external-integrations/incremental-entity-providers',
+                  ],
+                },
+              ],
+            ),
+            sidebarElementWithIndex(
+              {
+                label: 'Reference',
+                description:
+                  'Descriptor format, well-known values, audit events and the catalog API.',
+                differentiator: 'software-catalog/',
+              },
+              [
+                'features/software-catalog/descriptor-format',
+                'features/software-catalog/well-known-annotations',
+                'features/software-catalog/well-known-relations',
+                'features/software-catalog/well-known-statuses',
+                'features/software-catalog/audit-events',
+                {
+                  type: 'category',
+                  label: 'API',
+                  link:
+                    catalogSidebar.length > 0
+                      ? {
+                          type: 'generated-index',
+                          title: 'Catalog API',
+                          slug: '/category/catalog-api',
+                        }
+                      : { type: 'doc', id: 'openapi/generated-docs/404' },
+                  items: catalogSidebar,
+                },
+              ],
+            ),
+            sidebarElementWithIndex(
+              {
+                label: 'Help',
+                description:
+                  'Troubleshoot catalog problems and find answers to common questions.',
+                differentiator: 'software-catalog/',
+              },
+              [
+                'features/software-catalog/unprocessed-entities',
+                'features/software-catalog/creating-the-catalog-graph',
+                'features/software-catalog/faq',
+              ],
+            ),
           ],
         ),
         sidebarElementWithIndex(
@@ -353,37 +430,73 @@ export default {
           },
           [
             'features/software-templates/software-templates-index',
-            'features/software-templates/configuration',
-            'features/software-templates/adding-templates',
-            'features/software-templates/writing-templates',
-            'features/software-templates/input-examples',
-            'features/software-templates/ui-options-examples',
-            'features/software-templates/builtin-actions',
-            'features/software-templates/writing-custom-actions',
-            'features/software-templates/writing-tests-for-actions',
-            'features/software-templates/writing-custom-field-extensions',
-            'features/software-templates/writing-custom-step-layouts',
-            'features/software-templates/authorizing-scaffolder-template-details',
-            'features/software-templates/dry-run-testing',
-            'features/software-templates/experimental',
-            'features/software-templates/templating-extensions',
-            'features/software-templates/audit-events',
-            {
-              type: 'category',
-              label: 'API',
-              link:
-                scaffolderSidebar.length > 0
-                  ? {
-                      type: 'generated-index',
-                      title: 'Scaffolder API',
-                      slug: '/category/scaffolder-api',
-                    }
-                  : {
-                      type: 'doc',
-                      id: 'openapi/generated-docs/404',
-                    },
-              items: scaffolderSidebar,
-            },
+            sidebarElementWithIndex(
+              {
+                label: 'Setup & Configuration',
+                description:
+                  'Configure the scaffolder and add templates to your catalog.',
+                differentiator: 'software-templates/',
+              },
+              [
+                'features/software-templates/configuration',
+                'features/software-templates/adding-templates',
+              ],
+            ),
+            sidebarElementWithIndex(
+              {
+                label: 'Writing Templates',
+                description: 'Write templates, inputs and steps.',
+                differentiator: 'software-templates/',
+              },
+              [
+                'features/software-templates/writing-templates',
+                'features/software-templates/input-examples',
+                'features/software-templates/ui-options-examples',
+                'features/software-templates/templating-extensions',
+                'features/software-templates/dry-run-testing',
+              ],
+            ),
+            sidebarElementWithIndex(
+              {
+                label: 'Extending',
+                description:
+                  'Add custom actions, field extensions and step layouts.',
+                differentiator: 'software-templates/',
+              },
+              [
+                'features/software-templates/writing-custom-actions',
+                'features/software-templates/writing-tests-for-actions',
+                'features/software-templates/writing-custom-field-extensions',
+                'features/software-templates/writing-custom-step-layouts',
+              ],
+            ),
+            sidebarElementWithIndex(
+              {
+                label: 'Reference',
+                description:
+                  'Built-in actions, permissions, experimental features, audit events and the scaffolder API.',
+                differentiator: 'software-templates/',
+              },
+              [
+                'features/software-templates/builtin-actions',
+                'features/software-templates/authorizing-scaffolder-template-details',
+                'features/software-templates/experimental',
+                'features/software-templates/audit-events',
+                {
+                  type: 'category',
+                  label: 'API',
+                  link:
+                    scaffolderSidebar.length > 0
+                      ? {
+                          type: 'generated-index',
+                          title: 'Scaffolder API',
+                          slug: '/category/scaffolder-api',
+                        }
+                      : { type: 'doc', id: 'openapi/generated-docs/404' },
+                  items: scaffolderSidebar,
+                },
+              ],
+            ),
           ],
         ),
         sidebarElementWithIndex(
@@ -393,25 +506,61 @@ export default {
           },
           [
             'features/techdocs/techdocs-overview',
-            'features/techdocs/getting-started',
-            'features/techdocs/concepts',
-            'features/techdocs/addons',
-            'features/techdocs/architecture',
-            {
-              type: 'category',
-              label: 'Engines',
-              link: { type: 'doc', id: 'features/techdocs/engines' },
-              items: ['features/techdocs/engines-zensical'],
-            },
-            'features/techdocs/extensions',
-            'features/techdocs/creating-and-publishing',
-            'features/techdocs/configuration',
-            'features/techdocs/using-cloud-storage',
-            'features/techdocs/configuring-ci-cd',
-            'features/techdocs/cli',
-            'features/techdocs/how-to-guides',
-            'features/techdocs/troubleshooting',
-            'features/techdocs/faqs',
+            sidebarElementWithIndex(
+              {
+                label: 'Concepts',
+                description:
+                  'How TechDocs works and the engines that build your docs.',
+                differentiator: 'techdocs/',
+              },
+              [
+                'features/techdocs/concepts',
+                'features/techdocs/architecture',
+                {
+                  type: 'category',
+                  label: 'Engines',
+                  link: { type: 'doc', id: 'features/techdocs/engines' },
+                  items: ['features/techdocs/engines-zensical'],
+                },
+              ],
+            ),
+            sidebarElementWithIndex(
+              {
+                label: 'Setup & Configuration',
+                description:
+                  'Set up TechDocs, configure storage and publish your docs.',
+                differentiator: 'techdocs/',
+              },
+              [
+                'features/techdocs/getting-started',
+                'features/techdocs/configuration',
+                'features/techdocs/using-cloud-storage',
+                'features/techdocs/configuring-ci-cd',
+                'features/techdocs/creating-and-publishing',
+                'features/techdocs/cli',
+              ],
+            ),
+            sidebarElementWithIndex(
+              {
+                label: 'Extending',
+                description: 'Add addons and extensions to TechDocs.',
+                differentiator: 'techdocs/',
+              },
+              ['features/techdocs/addons', 'features/techdocs/extensions'],
+            ),
+            sidebarElementWithIndex(
+              {
+                label: 'Help',
+                description:
+                  'How-to guides, troubleshooting and frequently asked questions.',
+                differentiator: 'techdocs/',
+              },
+              [
+                'features/techdocs/how-to-guides',
+                'features/techdocs/troubleshooting',
+                'features/techdocs/faqs',
+              ],
+            ),
           ],
         ),
       ],
@@ -423,6 +572,9 @@ export default {
       },
       [
         'integrations/index',
+        sidebarElementWithIndex({ label: 'AWS CodeCommit' }, [
+          'integrations/aws-codecommit/locations',
+        ]),
         sidebarElementWithIndex({ label: 'AWS S3' }, [
           'integrations/aws-s3/locations',
           'integrations/aws-s3/discovery',
@@ -509,6 +661,7 @@ export default {
               },
               [
                 'backend-system/architecture/index',
+                'backend-system/architecture/backends',
                 'backend-system/architecture/services',
                 'backend-system/architecture/plugins',
                 'backend-system/architecture/extension-points',
@@ -567,6 +720,7 @@ export default {
                 'backend-system/core-services/root-logger',
                 'backend-system/core-services/scheduler',
                 'backend-system/core-services/token-manager',
+                'backend-system/core-services/tracing',
                 'backend-system/core-services/url-reader',
                 'backend-system/core-services/user-info',
                 'backend-system/core-services/actions-registry',
@@ -614,6 +768,7 @@ export default {
                 'frontend-system/building-plugins/common-extension-blueprints',
                 'frontend-system/building-plugins/built-in-data-refs',
                 'frontend-system/building-plugins/page-routers',
+                'frontend-system/building-plugins/swappable-components',
                 'frontend-system/building-plugins/migrating',
                 'frontend-system/building-plugins/internationalization',
                 'frontend-system/building-plugins/analytics',
@@ -680,6 +835,7 @@ export default {
                 'tooling/cli/module-auth',
                 'tooling/cli/module-actions',
                 'tooling/cli/module-build',
+                'tooling/cli/module-catalog',
                 'tooling/cli/module-config',
                 'tooling/cli/module-github',
                 'tooling/cli/module-info',
@@ -687,6 +843,8 @@ export default {
                 'tooling/cli/module-maintenance',
                 'tooling/cli/module-migrate',
                 'tooling/cli/module-new',
+                'tooling/cli/module-scaffolder',
+                'tooling/cli/module-search',
                 'tooling/cli/module-test',
                 'tooling/cli/module-translations',
                 'tooling/cli/module-package-manager-yarn',
@@ -778,7 +936,6 @@ export default {
             'tutorials/react18-migration',
             'tutorials/package-role-migration',
             'tutorials/yarn-migration',
-            'tutorials/migrate-to-mui5',
             'tutorials/auth-service-migration',
             'tutorials/jsx-transform-migration',
           ],

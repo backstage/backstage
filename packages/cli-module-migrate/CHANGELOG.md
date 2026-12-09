@@ -1,5 +1,31 @@
 # @backstage/cli-module-migrate
 
+## 0.2.4-next.1
+
+### Patch Changes
+
+- 6cf146d: The `migrate package-lint-configs` command now looks up the legacy ESLint configs in the project's own `@backstage/cli`, so it no longer fails when the package manager doesn't hoist `@backstage/cli`, such as with pnpm.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+
+## 0.2.4-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.3.7-next.0
+
+## 0.2.3
+
+### Patch Changes
+
+- 1892d2f: chore(deps): bump `minimatch` from 10.2.6 to 11.0.1
+- Updated dependencies
+  - @backstage/cli-node@0.3.6
+  - @backstage/errors@1.4.0
+  - @backstage/release-manifests@0.0.16
+  - @backstage/cli-common@0.3.3
+
 ## 0.2.3-next.2
 
 ### Patch Changes

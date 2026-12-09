@@ -1,5 +1,29 @@
 # @backstage/backend-openapi-utils
 
+## 0.7.5-next.1
+
+### Patch Changes
+
+- aeee239: Updated dependency `mockttp` to `^4.7.0`. This removes `@graphql-tools/utils` 8.x from the dependency tree, which is affected by CVE-2026-104852.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
+## 0.7.5-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1-next.0
+
+## 0.7.4
+
+### Patch Changes
+
+- 5695308: Fixed response validation so that an empty response body for a JSON response now reports that the body is required but missing, instead of failing with a JSON parse error when the response schema declares required properties.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.0
+  - @backstage/errors@1.4.0
+
 ## 0.7.4-next.1
 
 ### Patch Changes

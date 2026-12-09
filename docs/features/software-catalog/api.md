@@ -45,6 +45,11 @@ setting have been removed. If an external catalog API consumer reads
 `relation.target`, update it to use `relation.targetRef` instead. The
 `targetRef` value is a full [entity reference](references.md).
 
+The `relations` array of an entity is sorted by relation `type` and then by
+`targetRef`, comparing strings by their UTF-16 code units. This order does not
+depend on the database or its collation, so for example uppercase letters sort
+before lowercase ones. Clients should not rely on any other ordering.
+
 ### `GET /entities/by-query`
 
 Query entities. Supports the following query parameters, described in the section below:

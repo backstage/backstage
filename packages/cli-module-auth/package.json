@@ -1,6 +1,6 @@
 {
   "name": "@backstage/cli-module-auth",
-  "version": "0.1.6-next.1",
+  "version": "0.1.7-next.1",
   "description": "CLI module for Backstage CLI",
   "backstage": {
     "role": "cli-module"
@@ -50,6 +50,6 @@
     "@types/proper-lockfile": "^4"
   },
   "optionalDependencies": {
-    "keytar": "^7.9.0"
+    "@napi-rs/keyring": "^2.1.2"
   }
 }
