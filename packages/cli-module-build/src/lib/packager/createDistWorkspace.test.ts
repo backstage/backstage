@@ -64,13 +64,14 @@ jest.mock('@backstage/cli-node', () => ({
 describe('createDistWorkspace', () => {
   const mockDir = createMockDirectory();
 
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
-    mockDir.setContent({
-      'yarn.lock': '',
-      'package.json': '{}',
-      'packages/app/package.json': JSON.stringify({ name: 'app' }),
-    });
+    await fs.outputFile(mockDir.resolve('yarn.lock'), '');
+    await fs.outputFile(mockDir.resolve('package.json'), '{}');
+    await fs.outputFile(
+      mockDir.resolve('packages/app/package.json'),
+      JSON.stringify({ name: 'app' }),
+    );
 
     (targetPaths as { rootDir: string }).rootDir = mockDir.path;
     (targetPaths.resolveRoot as jest.Mock).mockImplementation(
