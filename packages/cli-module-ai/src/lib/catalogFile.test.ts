@@ -107,6 +107,24 @@ describe('findComponentInCatalogFile', () => {
     ).resolves.toMatchObject({ metadata: { name: 'root' } });
     expect(getEntityByRef).toHaveBeenLastCalledWith('component:default/root');
 
+    // GitLab locations and percent-encoded paths are accepted too
+    write('my service/catalog-info.yaml', catalogFile('spaced'));
+    mockGetDefaultBranch.mockResolvedValue('feat/x');
+    for (const location of [
+      `url:${repoUrl}/-/blob/feat/x/my service/catalog-info.yaml`,
+      `url:${repoUrl}/-/tree/feat/x/my%20service/catalog-info.yaml`,
+      `url:${repoUrl}/blob/feat%2Fx/my%20service/catalog-info.yaml`,
+    ]) {
+      getEntityByRef.mockResolvedValue(entity('spaced', location));
+      await expect(
+        findComponentInCatalogFile({
+          cwd: path.join(root, 'my service'),
+          catalog,
+        }),
+      ).resolves.toMatchObject({ metadata: { name: 'spaced' } });
+    }
+    mockGetDefaultBranch.mockResolvedValue('main');
+
     // fails, pointing at --entity, when no catalog file or not exactly one Component is found
     fs.mkdirSync(path.join(root, 'empty'));
     fs.rmSync(path.join(root, 'catalog-info.yaml'));
