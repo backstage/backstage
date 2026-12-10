@@ -10,4 +10,36 @@ Usage: @backstage/cli-module-ai [flags...]
 Options:
   -V, --version
   -h, --help
+
+Commands:
+  ai
+  help
+```
+
+### `backstage-cli-module-ai ai`
+
+```
+Usage: @backstage/cli-module-ai ai [flags...]
+
+Options:
+  -V, --version
+  -h, --help
+
+Commands:
+  help
+  resolve
+```
+
+### `backstage-cli-module-ai ai resolve`
+
+```
+Usage: @backstage/cli-module-ai ai resolve [flags...]
+
+Options:
+  --agent <string>
+  --allow-file-sources
+  --entity <string>
+  --instance <string>
+  --output <string>
+  -h, --help
 ```

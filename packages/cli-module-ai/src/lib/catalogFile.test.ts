@@ -1,0 +1,159 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+const mockGetRepoRoot = jest.fn();
+const mockGetOriginUrl = jest.fn();
+const mockGetDefaultBranch = jest.fn();
+jest.mock('./gitRemote', () => ({
+  ...jest.requireActual('./gitRemote'),
+  getRepoRoot: (...args: unknown[]) => mockGetRepoRoot(...args),
+  getOriginUrl: (...args: unknown[]) => mockGetOriginUrl(...args),
+  getDefaultBranch: (...args: unknown[]) => mockGetDefaultBranch(...args),
+}));
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { Entity } from '@backstage/catalog-model';
+import type { CatalogReader } from './catalogClient';
+import { findComponentInCatalogFile } from './catalogFile';
+
+const repoUrl = 'https://github.acme.com/acme/mono';
+
+const entity = (name: string, managedBy?: string): Entity => ({
+  apiVersion: 'backstage.io/v1alpha1',
+  kind: 'Component',
+  metadata: {
+    name,
+    namespace: 'default',
+    annotations: managedBy
+      ? { 'backstage.io/managed-by-location': managedBy }
+      : {},
+  },
+  spec: {},
+});
+
+const catalogFile = (...names: string[]) =>
+  names
+    .map(
+      name =>
+        `apiVersion: backstage.io/v1alpha1\nkind: Component\nmetadata:\n  name: ${name}\nspec:\n  type: service\n`,
+    )
+    .join('---\n');
+
+describe('findComponentInCatalogFile', () => {
+  let root: string;
+  const getEntityByRef = jest.fn();
+  const catalog = { getEntityByRef } as unknown as CatalogReader;
+  const write = (file: string, content: string) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), content);
+  };
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    root = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'cli-module-ai-')),
+    );
+    mockGetRepoRoot.mockResolvedValue(root);
+    mockGetOriginUrl.mockResolvedValue('git@github.acme.com:acme/mono.git');
+    mockGetDefaultBranch.mockResolvedValue('main');
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('reads the Component of the nearest catalog file and checks where it was registered from', async () => {
+    // the nearest catalog file wins over ones further up, and other kinds are ignored
+    write('catalog-info.yaml', catalogFile('root'));
+    write(
+      'svc/catalog-info.yaml',
+      `apiVersion: backstage.io/v1alpha1\nkind: System\nmetadata:\n  name: sys\n---\n${catalogFile(
+        'svc',
+      )}`,
+    );
+    fs.mkdirSync(path.join(root, 'svc/src/deep'), { recursive: true });
+    getEntityByRef.mockResolvedValue(
+      entity('svc', `url:${repoUrl}/blob/main/svc/catalog-info.yaml`),
+    );
+    await expect(
+      findComponentInCatalogFile({
+        cwd: path.join(root, 'svc/src/deep'),
+        catalog,
+      }),
+    ).resolves.toMatchObject({ metadata: { name: 'svc' } });
+    expect(getEntityByRef).toHaveBeenCalledWith('component:default/svc');
+
+    // a tree location is accepted too, and the catalog file at the repo root has no folder
+    getEntityByRef.mockResolvedValue(
+      entity('root', `url:${repoUrl}/tree/main/catalog-info.yaml`),
+    );
+    await expect(
+      findComponentInCatalogFile({ cwd: root, catalog }),
+    ).resolves.toMatchObject({ metadata: { name: 'root' } });
+    expect(getEntityByRef).toHaveBeenLastCalledWith('component:default/root');
+
+    // fails, pointing at --entity, when no catalog file or not exactly one Component is found
+    fs.mkdirSync(path.join(root, 'empty'));
+    fs.rmSync(path.join(root, 'catalog-info.yaml'));
+    await expect(
+      findComponentInCatalogFile({ cwd: path.join(root, 'empty'), catalog }),
+    ).rejects.toThrow(/No catalog-info.yaml found.*--entity/);
+    write('many/catalog-info.yaml', catalogFile('a', 'b'));
+    await expect(
+      findComponentInCatalogFile({ cwd: path.join(root, 'many'), catalog }),
+    ).rejects.toThrow(/declares 2 Components.*--entity/);
+    write('none/catalog-info.yaml', 'kind: System\nmetadata:\n  name: s\n');
+    await expect(
+      findComponentInCatalogFile({ cwd: path.join(root, 'none'), catalog }),
+    ).rejects.toThrow(/declares 0 Components.*--entity/);
+    mockGetRepoRoot.mockResolvedValue(undefined);
+    await expect(
+      findComponentInCatalogFile({ cwd: root, catalog }),
+    ).rejects.toThrow(/Not inside a git repository.*--entity/);
+    mockGetRepoRoot.mockResolvedValue(root);
+
+    // fails when the catalog does not have the component
+    getEntityByRef.mockResolvedValue(undefined);
+    await expect(
+      findComponentInCatalogFile({ cwd: path.join(root, 'svc'), catalog }),
+    ).rejects.toThrow(/component:default\/svc.*not found in the catalog/);
+
+    // fails unless the catalog read the component from this file on the default branch of this repo
+    const wrong = [
+      undefined,
+      `url:${repoUrl}/blob/dev/svc/catalog-info.yaml`,
+      `url:${repoUrl}/blob/main/other/catalog-info.yaml`,
+      `url:https://github.acme.com/acme/other/blob/main/svc/catalog-info.yaml`,
+      `url:${repoUrl}/blob/main/svc/catalog-info.yaml/extra`,
+      `file:${root}/svc/catalog-info.yaml`,
+    ];
+    for (const location of wrong) {
+      getEntityByRef.mockResolvedValue(entity('svc', location));
+      await expect(
+        findComponentInCatalogFile({ cwd: path.join(root, 'svc'), catalog }),
+      ).rejects.toThrow(
+        new RegExp(
+          `was not registered from svc/catalog-info.yaml on the main branch of ${repoUrl.replace(
+            /\./g,
+            '\\.',
+          )}.*--entity`,
+        ),
+      );
+    }
+  });
+});
