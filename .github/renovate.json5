@@ -52,6 +52,12 @@
       matchManagers: ['github-actions'],
       pinDigests: true,
     },
+    // Versions from 4.9.0 onward are published under the Remix Icon License,
+    // which is not compatible with the Apache 2.0 license
+    {
+      matchPackageNames: ['@remixicon/react'],
+      allowedVersions: '<4.9.0',
+    },
     // React Router majors are blocked until the routing system rewrite lands
     {
       matchPackageNames: ['react-router', 'react-router-dom'],
