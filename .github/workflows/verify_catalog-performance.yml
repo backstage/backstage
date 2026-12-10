@@ -190,7 +190,6 @@ jobs:
             -c "ALTER SYSTEM SET full_page_writes = off" \
             -c "ALTER SYSTEM SET max_wal_size = '8GB'" \
             -c "ALTER SYSTEM SET checkpoint_timeout = '30min'" \
-            -c "ALTER SYSTEM SET maintenance_work_mem = '1GB'" \
             -c "SELECT pg_reload_conf()"
 
       # Restore with the tools inside the service container, so they match the server version
@@ -215,7 +214,7 @@ jobs:
             -c "SELECT pg_reload_conf()" \
             -c "CHECKPOINT"
           docker exec "$PG_CONTAINER" psql -U postgres -At \
-            -c "SELECT name, setting FROM pg_settings WHERE name IN ('fsync', 'full_page_writes', 'max_wal_size', 'checkpoint_timeout', 'maintenance_work_mem')"
+            -c "SELECT name, setting FROM pg_settings WHERE name IN ('fsync', 'full_page_writes', 'max_wal_size', 'checkpoint_timeout')"
 
       # The template refuses connections after preloading, so open it briefly to dump it
       - name: dump dataset snapshot
