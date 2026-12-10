@@ -17,6 +17,7 @@
 import { actionsRegistryServiceMock } from '@backstage/backend-test-utils/alpha';
 import { CatalogModel } from '@backstage/catalog-model/alpha';
 import { createGetCatalogModelDescriptionAction } from './createGetCatalogModelDescriptionAction';
+import { JsonObject } from '@backstage/types';
 import { ModelHolder } from '../model/ModelHolder';
 
 const model: CatalogModel = {
@@ -51,6 +52,7 @@ const model: CatalogModel = {
     labels: [
       {
         name: 'backstage.io/orphan',
+        title: 'Orphan',
         description: 'Indicates that this entity is an orphan.',
       },
     ],
@@ -351,5 +353,119 @@ describe('createGetCatalogModelDescriptionAction', () => {
     );
 
     expect(jsonBlocks(description)[0].properties.spec).toEqual(spec);
+  });
+
+  it('should narrow the described items with a query', async () => {
+    const mockActionsRegistry = actionsRegistryServiceMock();
+
+    createGetCatalogModelDescriptionAction({
+      modelHolder: ModelHolder.modelPassthroughForTest(model),
+      actionsRegistry: mockActionsRegistry,
+    });
+
+    const describeWith = async (query: JsonObject) => {
+      const result = await mockActionsRegistry.invoke({
+        id: 'test:get-catalog-model-description',
+        input: { query },
+      });
+      return (result as any).output.description as string;
+    };
+
+    const kind = await describeWith({ type: 'kind', name: 'Component' });
+    expect(kind).toContain('### Entity Kind "Component"');
+    expect(kind).toContain('## Entity Metadata field');
+    expect(kind).not.toContain('## Entity Relations');
+    expect(kind).not.toContain('### Annotation');
+
+    const either = await describeWith({
+      $any: [
+        { type: 'kind', name: 'Component' },
+        { type: 'relation', fromKind: { $contains: 'Component' } },
+      ],
+    });
+    expect(either).toContain('### Entity Kind "Component"');
+    expect(either).toContain('### Relation "ownedBy"');
+
+    const relation = await describeWith({ type: 'relation', name: 'ownedBy' });
+    expect(relation).toContain('### Relation "ownedBy"');
+    expect(relation).toContain('## Entity Metadata field');
+    expect(relation).not.toContain('## Entity Kinds');
+
+    // Querying by kind returns everything about that kind
+    const byKind = await describeWith({ kind: 'Component' });
+    expect(byKind).toContain('### Entity Kind "Component"');
+    expect(byKind).toContain('Singular in text: "component"');
+    expect(byKind).toContain('#### JSON Schema (backstage.io/v1alpha1)');
+    expect(byKind).toContain('"lifecycle"');
+    expect(byKind).toContain('* "spec.owner": relation "ownedBy"');
+
+    const annotation = await describeWith({
+      type: 'annotation',
+      name: { $hasPrefix: 'backstage.io/' },
+    });
+    expect(annotation).toContain(
+      '### Annotation "backstage.io/managed-by-location"',
+    );
+    expect(annotation).not.toContain('## Entity Kinds');
+    expect(annotation).not.toContain('### Tag');
+
+    const none = await describeWith({ type: 'kind', name: 'Nope' });
+    expect(none).toContain('No items in the catalog model matched');
+    expect(none).toContain('## Entity Metadata field');
+    expect(none).not.toContain('## Entity Kinds');
+  });
+
+  it('should be able to query every documented key', async () => {
+    const mockActionsRegistry = actionsRegistryServiceMock();
+    createGetCatalogModelDescriptionAction({
+      modelHolder: ModelHolder.modelPassthroughForTest(model),
+      actionsRegistry: mockActionsRegistry,
+    });
+
+    const { actions } = await mockActionsRegistry.list();
+    const inputSchema = actions[0].schema.input as any;
+    const queryDescription = inputSchema.properties.query.description as string;
+
+    // Parses lines like `- kind: { type: "kind", name: kind name, ... }`
+    const documented = queryDescription
+      .split('\n')
+      .map(line => line.match(/^- [^{]+: \{ (.*) \}$/))
+      .filter((match): match is RegExpMatchArray => Boolean(match))
+      .map(match => {
+        const parts = match[1].split(', ');
+        const keys = parts.map(part => part.split(':')[0]);
+        // The first part documents the type, e.g. `type: "annotation" | "label"`
+        const types = [...parts[0].matchAll(/"(\w+)"/g)].map(m => m[1]);
+        return { types, keys };
+      });
+    expect(documented.flatMap(d => d.types).sort()).toEqual([
+      'annotation',
+      'kind',
+      'label',
+      'relation',
+      'tag',
+    ]);
+
+    const describeWith = async (query: JsonObject) => {
+      const result = await mockActionsRegistry.invoke({
+        id: 'test:get-catalog-model-description',
+        input: { query },
+      });
+      return (result as any).output.description as string;
+    };
+    const noMatch = 'No items in the catalog model matched';
+
+    for (const { types, keys } of documented) {
+      for (const type of types) {
+        for (const key of keys) {
+          await expect(
+            describeWith({ type, [key]: { $exists: true } }),
+          ).resolves.not.toContain(noMatch);
+        }
+        await expect(
+          describeWith({ type, undocumented: { $exists: true } }),
+        ).resolves.toContain(noMatch);
+      }
+    }
   });
 });
