@@ -2,4 +2,4 @@
 '@backstage/cli-module-build': patch
 ---
 
-When packing a package for publishing, packages that don't declare an `engines` field now inherit it from the workspace root `package.json`, if the root has one. The caret range with the highest major version in the `node` engine is widened to an open-ended range, so that published packages accept future Node.js releases while still enforcing the minimum version of each supported release line.
+When packing a package for publishing, packages that don't declare an `engines` field now inherit it from the workspace root `package.json`, if the root has one. If the range with the highest major version in the `node` engine is a caret range, it's widened to an open-ended range, so that published packages accept future Node.js releases while still enforcing the minimum version of each supported release line.

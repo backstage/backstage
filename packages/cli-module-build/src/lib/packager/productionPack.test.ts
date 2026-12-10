@@ -119,6 +119,13 @@ describe('productionPack', () => {
     expect(derivePackageEngines({ node: '^26.13.0 || ^24.15.0' })).toEqual({
       node: '>=26.13.0 || ^24.15.0',
     });
+    // Already open ended at the highest major, so left as is
+    expect(derivePackageEngines({ node: '^24.15.0 || >=26.13.0' })).toEqual({
+      node: '^24.15.0 || >=26.13.0',
+    });
+    expect(derivePackageEngines({ node: '^24.15.0 || 26.x' })).toEqual({
+      node: '^24.15.0 || 26.x',
+    });
     expect(derivePackageEngines({ node: '>=22 <27' })).toEqual({
       node: '>=22 <27',
     });

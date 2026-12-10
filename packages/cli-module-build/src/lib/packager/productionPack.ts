@@ -121,18 +121,21 @@ export function derivePackageEngines(
   const engines = { ...rootEngines };
   if (typeof engines.node === 'string') {
     const ranges = engines.node.split('||').map(r => r.trim());
-    // Widen the caret range of the highest major version, regardless of the
-    // order in which the ranges are listed.
-    let highest: { index: number; version: string; major: number } | undefined;
+    // Find the range that starts at the highest major version, regardless of
+    // the order in which the ranges are listed. It's widened only if it's a
+    // caret range, since anything else may already be open ended or bounded
+    // on purpose.
+    let highest: { index: number; major: number } | undefined;
     ranges.forEach((range, index) => {
-      const match = range.match(/^\^((\d+)\.\d+\.\d+)$/);
-      const major = match ? Number(match[2]) : undefined;
-      if (match && major !== undefined && (!highest || major > highest.major)) {
-        highest = { index, version: match[1], major };
+      const match = range.match(/\d+/);
+      const major = match ? Number(match[0]) : undefined;
+      if (major !== undefined && (!highest || major > highest.major)) {
+        highest = { index, major };
       }
     });
-    if (highest) {
-      ranges[highest.index] = `>=${highest.version}`;
+    const caret = highest && ranges[highest.index].match(/^\^(\d+\.\d+\.\d+)$/);
+    if (highest && caret) {
+      ranges[highest.index] = `>=${caret[1]}`;
     }
     engines.node = ranges.join(' || ');
   }
