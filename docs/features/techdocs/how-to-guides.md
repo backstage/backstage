@@ -705,12 +705,6 @@ When Backstage runs in Kubernetes, the `'docker'` generator needs a Docker daemo
 
 Backstage and the build Jobs share a PersistentVolumeClaim. Backstage prepares the documentation source under `backend.workingDirectory` on that volume, the Job mounts the same directories and runs MkDocs, and Backstage streams the Job's logs and publishes the generated site as usual.
 
-:::tip
-
-If you deploy Backstage with the [Backstage Helm chart](https://github.com/backstage/charts/tree/main/charts/backstage), set `techdocs.kubernetesRunner.enabled` instead of following these steps. The chart creates the volume and permissions, and configures Backstage for you.
-
-:::
-
 To run TechDocs builds as Kubernetes Jobs:
 
 1. Create a PersistentVolumeClaim in the namespace the build Jobs will run in, usually the Backstage namespace. Its access mode decides where build Jobs can run:
@@ -800,9 +794,11 @@ To run TechDocs builds as Kubernetes Jobs:
 
    For the other options, such as build timeouts, resources and image pull Secrets, see the [Kubernetes configuration reference](./configuration.md#kubernetes).
 
-Build pods don't receive a service account token, use the `RuntimeDefault` seccomp profile, can't escalate privileges, and drop all Linux capabilities. They run as the same user and group as the Backstage process, so Backstage can read and clean up the generated files. These settings meet the `restricted` [Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/), unless Backstage runs as `root` or the build runs as the image's default user. In those cases, a namespace that enforces the `restricted` standard rejects the build pod.
+Build pods don't receive a service account token, use the `RuntimeDefault` seccomp profile, can't escalate privileges, and drop all Linux capabilities. They run as the same user and group as the Backstage process, so Backstage can read and clean up the generated files, and must not run as `root`. These settings meet the `restricted` [Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/).
 
-Kubernetes deletes finished build Jobs after `ttlSecondsAfterFinished`. Failed Jobs are kept until then too, so you can inspect them with `kubectl describe`. Jobs that Backstage stops itself, for example after an image pull error, are deleted right away. Each Backstage instance marks its `backend.workingDirectory` as in use while it runs. If an instance stops during a build, for example because its node failed, its files stay on the shared volume. When the instance restarts, it removes anything in its directory that's older than the new Backstage process, so treat that directory as scratch space. If the instance doesn't come back, another instance removes its directory about 10 minutes after it stopped. Backstage never removes directories on the volume that no Backstage instance has marked.
+If Backstage runs as `root`, builds fail unless you set `techdocs.generator.kubernetes.allowRunAsRoot`. The same applies to `techdocs.generator.runAsDefaultUser` when the image's default user is `root`, which is the case for the default techdocs-container image. Build pods that run as `root` don't meet the `restricted` standard, so a namespace that enforces it rejects them.
+
+Kubernetes deletes finished build Jobs after `ttlSecondsAfterFinished`. Failed Jobs are kept until then too, so you can inspect them with `kubectl describe`. Jobs that Backstage stops itself, for example after an image pull error, are deleted right away. From the moment it starts, each Backstage instance marks its `backend.workingDirectory` as in use. If an instance stops during a build, for example because its node failed, its files stay on the shared volume. When the instance restarts, it removes anything in its directory that's older than the new Backstage process, so treat that directory as scratch space. If the instance doesn't come back, another instance removes its directory about 10 minutes after it stopped. Backstage never removes directories on the volume that no Backstage instance has marked.
 
 If a build fails, the error shown in TechDocs usually points to the cause:
 
