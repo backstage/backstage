@@ -21,7 +21,7 @@ import { PackageGraph } from '@backstage/cli-node';
 import { runOutput } from '@backstage/cli-common';
 import type { CliCommandContext } from '@backstage/cli-node';
 
-const PREFIX = `module.exports = require('@backstage/cli/config/eslint-factory')`;
+const PREFIX = `module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')`;
 
 const LEGACY_CONFIGS = [
   '@backstage/cli/config/eslint.js',
@@ -102,5 +102,12 @@ export default async ({ args, info }: CliCommandContext) => {
 
   if (hasPrettier) {
     await runOutput(['prettier', '--write', ...configPaths]);
+  }
+
+  if (configPaths.length > 0) {
+    console.log(`Updated ${configPaths.length} package lint config(s)`);
+    console.log(
+      `The lint config factory is provided by @backstage/cli-module-eslint, which is part of @backstage/cli-defaults`,
+    );
   }
 };

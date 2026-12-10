@@ -149,18 +149,23 @@ that is determined based on the package role, but it can be customized to fit th
 A minimal `.eslintrc.js` configuration now looks like this:
 
 ```js
-module.exports = require('@backstage/cli/config/eslint-factory')(__dirname);
+module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(
+  __dirname,
+);
 ```
 
 But you can provide custom overrides for each package using the optional second argument:
 
 ```js
-module.exports = require('@backstage/cli/config/eslint-factory')(__dirname, {
-  ignorePatterns: ['templates/'],
-  rules: {
-    'jest/expect-expect': 'off',
+module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(
+  __dirname,
+  {
+    ignorePatterns: ['templates/'],
+    rules: {
+      'jest/expect-expect': 'off',
+    },
   },
-});
+);
 ```
 
 The configuration factory also provides utilities for extending the configuration in ways that are otherwise very cumbersome to do with plain ESLint, particularly for rules like `no-restricted-syntax`. These are the extra keys that are available:

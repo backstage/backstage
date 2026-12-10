@@ -64,16 +64,19 @@ describe('migrate package-lint-configs', () => {
       packageLintConfigs({ args: [], info: { usage: 'test', name: 'test' } }),
     );
 
-    expect(log).toEqual([]);
+    expect(log).toEqual([
+      'Updated 2 package lint config(s)',
+      'The lint config factory is provided by @backstage/cli-module-eslint, which is part of @backstage/cli-defaults',
+    ]);
     expect(mockDir.content({ path: 'packages/a' })?.['.eslintrc.js']).toBe(
-      `module.exports = require('@backstage/cli/config/eslint-factory')(__dirname, ${JSON.stringify(
+      `module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(__dirname, ${JSON.stringify(
         { rules: { 'no-console': 'off' } },
         null,
         2,
       )});\n`,
     );
     expect(mockDir.content({ path: 'packages/b' })?.['.eslintrc.js']).toBe(
-      `module.exports = require('@backstage/cli/config/eslint-factory')(__dirname);\n`,
+      `module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(__dirname);\n`,
     );
   });
   it('resolves the legacy configs from each package, not from the root', async () => {
@@ -107,9 +110,11 @@ describe('migrate package-lint-configs', () => {
 
     expect(log).toEqual([
       'Skipping d, .eslintrc.js does not extend the legacy config',
+      'Updated 1 package lint config(s)',
+      'The lint config factory is provided by @backstage/cli-module-eslint, which is part of @backstage/cli-defaults',
     ]);
     expect(mockDir.content({ path: 'packages/c' })?.['.eslintrc.js']).toBe(
-      `module.exports = require('@backstage/cli/config/eslint-factory')(__dirname);\n`,
+      `module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(__dirname);\n`,
     );
   });
 });
