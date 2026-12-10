@@ -137,8 +137,8 @@ If you want to supply more advanced options you can invoke `eslint` directly
 instead.
 
 In addition to the `lint` command, the Backstage CLI also includes a set of base
-ESLint configurations, one for frontend and one for backend packages. These lint
-configurations in turn build on top of the lint rules from
+ESLint configurations, one for frontend and one for backend packages. Their base
+rules are derived from the configurations in
 [@spotify/web-scripts](https://github.com/spotify/web-scripts).
 
 In a standard Backstage setup, each individual package has its own lint

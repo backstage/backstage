@@ -237,7 +237,7 @@ function createConfigForRole(dir, role, extraConfig = {}) {
       return createConfig(dir, {
         ...extraConfig,
         extends: [
-          require.resolve('@spotify/eslint-config-react'),
+          require.resolve('./eslint-config-react'),
           ...(extraConfig.extends ?? []),
         ],
         parserOptions: {

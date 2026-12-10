@@ -17215,16 +17215,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@spotify/eslint-plugin@npm:^15.0.0":
-  version: 15.0.0
-  resolution: "@spotify/eslint-plugin@npm:15.0.0"
-  peerDependencies:
-    "@typescript-eslint/parser": ^5.13.0
-    eslint: ">=8.x"
-  checksum: 10/c63d1660732c3513ff8c571c23d57e53ea53fb6ef9b838db0dc888d2118fe4b321b5fce6126adea24bc395478721aecd0627f49022c1493a554af1131da910c2
-  languageName: node
-  linkType: hard
-
 "@standard-schema/spec@npm:^1.0.0, @standard-schema/spec@npm:^1.1.0":
   version: 1.1.0
   resolution: "@standard-schema/spec@npm:1.1.0"
@@ -29983,9 +29973,9 @@ __metadata:
   linkType: hard
 
 "globals@npm:^17.0.0, globals@npm:^17.3.0":
-  version: 17.14.0
-  resolution: "globals@npm:17.14.0"
-  checksum: 10/3d889e226ee8f4401abc568cd853d017b6407b24744c28b3d8260c65200174082bb77eeefecf4d2b40ab48e9484a2b163b1372c8addf782f49ecd546faf27ceb
+  version: 17.15.0
+  resolution: "globals@npm:17.15.0"
+  checksum: 10/0051f5dfa091565380670fe3654eb062cc98b2db78855587d92489c9693d4b71fab107d26bee3951fffa65551d6afccfe16f8e66cd2859f05d813840c1dfbc07
   languageName: node
   linkType: hard
 
@@ -41732,7 +41722,6 @@ __metadata:
     "@manypkg/get-packages": "npm:^3.1.0"
     "@octokit/rest": "npm:^19.0.3"
     "@playwright/test": "npm:^1.32.3"
-    "@spotify/eslint-plugin": "npm:^15.0.0"
     "@storybook/addon-a11y": "npm:^10.4.0"
     "@storybook/addon-docs": "npm:^10.4.0"
     "@storybook/addon-links": "npm:^10.4.0"
