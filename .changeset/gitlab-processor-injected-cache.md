@@ -2,6 +2,8 @@
 '@backstage/plugin-catalog-backend-module-gitlab': minor
 ---
 
+`GitLabDiscoveryProcessor` is deprecated in favor of `GitlabDiscoveryEntityProvider`. Migrate `catalog.locations` entries of type `gitlab-discovery` to `catalog.providers.gitlab`.
+
 **BREAKING**: `GitLabDiscoveryProcessor.fromConfig` now requires a `cache` option. When registering the processor in a catalog backend module, inject `coreServices.cache` and pass it to the processor:
 
 ```ts

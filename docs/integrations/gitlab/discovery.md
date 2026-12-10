@@ -267,11 +267,18 @@ defaults to `false`.
 Enabling this option disables the `simple=true` API optimization because the
 reduced project response does not include `marked_for_deletion_on`.
 
-## Alternative processor
+## Deprecated discovery processor
 
-`GitLabDiscoveryProcessor` remains available when you
-want to use `catalog.locations` entries of type `gitlab-discovery` and have the
-catalog process those locations in its processing loop.
+:::warning
+
+`GitLabDiscoveryProcessor` is deprecated. Migrate `catalog.locations` entries
+of type `gitlab-discovery` to the [GitLab entity provider](#configuration), then
+remove the processor registration from your backend.
+
+:::
+
+The processor remains available for existing `gitlab-discovery` locations. It
+runs discovery in the catalog processing loop.
 
 Note the `gitlab-discovery` type, as this is not a regular `url` processor.
 

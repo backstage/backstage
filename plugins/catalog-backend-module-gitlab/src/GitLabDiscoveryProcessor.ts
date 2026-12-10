@@ -31,6 +31,7 @@ import { CacheService, LoggerService } from '@backstage/backend-plugin-api';
 /**
  * Extracts repositories out of an GitLab instance.
  * @public
+ * @deprecated Use {@link GitlabDiscoveryEntityProvider} instead.
  */
 export class GitLabDiscoveryProcessor implements CatalogProcessor {
   private readonly integrations: ScmIntegrationRegistry;

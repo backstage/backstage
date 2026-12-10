@@ -43,7 +43,7 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
   refresh(logger: LoggerService): Promise<void>;
 }
 
-// @public
+// @public @deprecated
 export class GitLabDiscoveryProcessor implements CatalogProcessor {
   // (undocumented)
   static fromConfig(
