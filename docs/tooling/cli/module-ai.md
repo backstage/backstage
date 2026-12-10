@@ -200,6 +200,37 @@ Claude Code stops a hook after 120 seconds, which is the timeout that
 `ai hooks install` sets. A large first install can take longer, so run
 `ai skills sync` manually once before you rely on the hook.
 
+## ai skills status
+
+Show which of the applicable skills are installed in the project.
+
+```text
+Usage: backstage-cli ai skills status [options]
+
+Options:
+  --entity <string>    Component to resolve against (skips git remote detection)
+  --agent <string>     Target agent, repeatable (default: detected)
+  --instance <string>  Name of the instance to use
+  --allow-file-sources Allow skills whose source location is a local directory (file:)
+  --check              Exit with an error when any skill is not installed for every target agent
+```
+
+Resolves the applicable skills like `ai skills sync` and compares them with
+`skills-lock.json` and the skills directory of each target agent. It does not
+change anything and does not fetch the skills, so a skill whose repository
+changed since you installed it still shows as installed.
+
+With `--check`, the command fails when any skill is not installed for every
+target agent. Use `--check` in a script or CI.
+
+```text
+Skill status for component:default/payments-service (claude-code)
+  ✔ api-error-handling   installed
+  ✖ payments-code-shape  missing
+
+1 installed, 1 missing. Run "ai skills sync" to install them.
+```
+
 ## Local skill sources
 
 A skill can point at a directory on your machine instead of a Git repository,
