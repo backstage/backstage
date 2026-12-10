@@ -23,6 +23,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { globSync } from 'tinyglobby';
 import { parse as parseYaml } from 'yaml';
+import { parse as parseJsonc, type ParseError } from 'jsonc-parser';
 
 /**
  * Returns the names of the root package and all workspace packages declared
@@ -31,16 +32,20 @@ import { parse as parseYaml } from 'yaml';
  * workspaces, without requiring a lockfile to be present.
  *
  * If `dir` is nested inside a workspace, the enclosing workspace root is
- * resolved by walking upwards, so running from a package directory returns
- * the full workspace. A standalone package without an enclosing workspace
- * returns just its own name. Throws when a non-empty workspace
- * configuration yields no discoverable named packages, and when a package
- * manifest or configuration file exists but cannot be read.
+ * resolved by walking upwards, so running from a package directory or any
+ * subdirectory returns the full workspace. A standalone package without an
+ * enclosing workspace returns just its own name. Discovery prefers
+ * `pnpm-workspace.yaml` when present, then the root `package.json`
+ * `workspaces` field, then `lerna.json` (default `packages/*`), and a
+ * `rush.json` project list. Throws when a non-empty workspace
+ * configuration yields no discoverable named packages, and when a
+ * configuration or manifest file exists but cannot be read.
  *
  * @public
  */
 export function getWorkspacePackageNames(dir: string): string[] {
-  const rootDir = findWorkspaceRoot(dir) ?? dir;
+  const { workspaceRoot, nearestPackageDir } = findEnclosing(dir);
+  const rootDir = workspaceRoot ?? nearestPackageDir ?? dir;
 
   const names = new Set<string>();
 
@@ -90,23 +95,38 @@ export function getWorkspacePackageNames(dir: string): string[] {
 
 // Walk upwards to find the enclosing workspace root: a directory whose
 // package.json declares workspaces, which contains a pnpm-workspace.yaml,
-// or which contains a rush.json. Returns undefined for a standalone package.
-function findWorkspaceRoot(dir: string): string | undefined {
+// lerna.json or rush.json. Also remember the nearest directory with a
+// package.json so standalone packages (and their manifest-free
+// subdirectories) still resolve to their own package instead of nothing.
+function findEnclosing(dir: string): {
+  workspaceRoot?: string;
+  nearestPackageDir?: string;
+} {
   let current = path.resolve(dir);
+  let nearestPackageDir: string | undefined;
   for (;;) {
+    if (
+      nearestPackageDir === undefined &&
+      existsSync(path.join(current, 'package.json'))
+    ) {
+      nearestPackageDir = current;
+    }
     if (existsSync(path.join(current, 'rush.json'))) {
-      return current;
+      return { workspaceRoot: current, nearestPackageDir };
+    }
+    if (existsSync(path.join(current, 'lerna.json'))) {
+      return { workspaceRoot: current, nearestPackageDir };
     }
     const rootPackage = readJsonFile(path.join(current, 'package.json'));
     if (hasWorkspaces(rootPackage)) {
-      return current;
+      return { workspaceRoot: current, nearestPackageDir };
     }
     if (existsSync(path.join(current, 'pnpm-workspace.yaml'))) {
-      return current;
+      return { workspaceRoot: current, nearestPackageDir };
     }
     const parent = path.dirname(current);
     if (parent === current) {
-      return undefined;
+      return { nearestPackageDir };
     }
     current = parent;
   }
@@ -129,6 +149,14 @@ function getWorkspaceGlobs(
   dir: string,
   rootPackage: Record<string, unknown> | undefined,
 ): string[] {
+  // pnpm is authoritative at pnpm-workspace.yaml; a stale workspaces field
+  // in package.json must not override it
+  const pnpmWorkspace = readFileOrUndefined(
+    path.join(dir, 'pnpm-workspace.yaml'),
+  );
+  if (pnpmWorkspace !== undefined) {
+    return parsePnpmWorkspace(pnpmWorkspace);
+  }
   const raw = rootPackage?.workspaces;
   if (Array.isArray(raw)) {
     return raw.filter((entry): entry is string => typeof entry === 'string');
@@ -138,11 +166,19 @@ function getWorkspaceGlobs(
       (entry: unknown): entry is string => typeof entry === 'string',
     );
   }
-  const pnpmWorkspace = readFileOrUndefined(
-    path.join(dir, 'pnpm-workspace.yaml'),
-  );
-  if (pnpmWorkspace) {
-    return parsePnpmWorkspace(pnpmWorkspace);
+  const lernaContent = readFileOrUndefined(path.join(dir, 'lerna.json'));
+  if (lernaContent !== undefined) {
+    const parsed = parseJsoncFile(lernaContent, path.join(dir, 'lerna.json'));
+    const packages = (parsed as { packages?: unknown } | undefined)?.packages;
+    if (packages === undefined) {
+      return ['packages/*'];
+    }
+    if (!Array.isArray(packages)) {
+      throw new Error('lerna.json "packages" is not an array');
+    }
+    return packages.filter(
+      (entry): entry is string => typeof entry === 'string',
+    );
   }
   return [];
 }
@@ -150,10 +186,11 @@ function getWorkspaceGlobs(
 // rush.json either lists project folder strings, or objects with a
 // packageName and/or projectFolder property.
 function readRushProjectNames(filePath: string): string[] | undefined {
-  if (!existsSync(filePath)) {
+  const content = readFileOrUndefined(filePath);
+  if (content === undefined) {
     return undefined;
   }
-  const parsed = readJsonFile(filePath);
+  const parsed = parseJsoncFile(content, filePath);
   const projects = (parsed as { projects?: unknown } | undefined)?.projects;
   if (!Array.isArray(projects)) {
     throw new Error(`rush.json at ${filePath} does not have a projects array`);
@@ -240,6 +277,28 @@ function parsePnpmWorkspace(yaml: string): string[] {
     throw new Error('pnpm-workspace.yaml "packages" is not an array');
   }
   return packages.filter((entry): entry is string => typeof entry === 'string');
+}
+
+function parseJsoncFile(
+  content: string,
+  filePath: string,
+): Record<string, unknown> | undefined {
+  const errors: ParseError[] = [];
+  const parsed = parseJsonc(content, errors, {
+    allowTrailingComma: true,
+    disallowComments: false,
+  });
+  if (errors.length > 0) {
+    const first = errors[0];
+    throw new Error(
+      `Failed to parse ${filePath} as JSON with comments: ${
+        first
+          ? `error ${first.error} at offset ${first.offset}`
+          : 'unknown error'
+      }`,
+    );
+  }
+  return parsed && typeof parsed === 'object' ? parsed : undefined;
 }
 
 function isNotFoundError(error: unknown): boolean {

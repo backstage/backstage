@@ -148,6 +148,82 @@ describe('getWorkspacePackageNames', () => {
     expect(getWorkspacePackageNames(dir)).toEqual(['root']);
   });
 
+  it('discovers Lerna packages from lerna.json', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root' }),
+    );
+    await fs.writeFile(
+      path.join(dir, 'lerna.json'),
+      JSON.stringify({ packages: ['packages/*'] }),
+    );
+    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
+  });
+
+  it('falls back to packages/* for lerna.json without a packages field', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root' }),
+    );
+    await fs.writeFile(path.join(dir, 'lerna.json'), JSON.stringify({}));
+    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
+  });
+
+  it('prefers pnpm-workspace.yaml over a stale package.json workspaces field', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root', workspaces: ['does-not-exist/*'] }),
+    );
+    await fs.writeFile(
+      path.join(dir, 'pnpm-workspace.yaml'),
+      "packages:\n  - 'packages/*'\n",
+    );
+    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
+  });
+
+  it('returns the standalone package name for a manifest-free subdirectory', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root' }),
+    );
+    await fs.mkdir(path.join(dir, 'dist'), { recursive: true });
+    expect(getWorkspacePackageNames(path.join(dir, 'dist'))).toEqual(['root']);
+  });
+
+  it('discovers Rush projects from rush.json with comments and trailing commas', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root' }),
+    );
+    await fs.writeFile(
+      path.join(dir, 'rush.json'),
+      [
+        '{',
+        '  // rush project registrations',
+        '  "projects": [',
+        '    { "packageName": "a", "projectFolder": "packages/a" },',
+        '    { "packageName": "b", "projectFolder": "packages/b" },',
+        '  ],',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
+  });
+
+  it('discovers the enclosing workspace from a subdirectory without a manifest', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root', workspaces: ['packages/*'] }),
+    );
+    await fs.mkdir(path.join(dir, 'packages', 'a', 'dist'), {
+      recursive: true,
+    });
+    expect(
+      getWorkspacePackageNames(path.join(dir, 'packages', 'a', 'dist')).sort(),
+    ).toEqual(['a', 'b', 'root']);
+  });
+
   it('throws when workspace patterns match no named packages', async () => {
     await fs.writeFile(
       path.join(dir, 'package.json'),

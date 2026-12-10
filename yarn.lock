@@ -2078,6 +2078,7 @@ __metadata:
     "@types/cross-spawn": "npm:^6.0.2"
     "@types/node": "npm:^24.0.0"
     cross-spawn: "npm:^7.0.3"
+    jsonc-parser: "npm:^3.3.1"
     tinyglobby: "npm:^0.2.13"
     yaml: "npm:^2.7.0"
   languageName: unknown
