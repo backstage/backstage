@@ -194,7 +194,6 @@ jobs:
       - name: preload dataset
         run: node --require @backstage/cli/config/nodeTransform.cjs plugins/catalog-backend/src/tests/performance/lib/preloadDataset.ts
 
-      # Back to the defaults, so the tests measure a normally configured server.
       # The template refuses connections after preloading, so open it briefly to dump it
       - name: dump dataset snapshot
         if: steps.dataset.outputs.cache-hit != 'true'
