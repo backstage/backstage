@@ -136,6 +136,48 @@ describe('useTechDocsReaderHeaderData', () => {
     );
   });
 
+  it('should fall back to the entity title when the site name is missing', async () => {
+    getEntityMetadata.mockResolvedValue({
+      ...mockEntityMetadata,
+      metadata: {
+        ...mockEntityMetadata.metadata,
+        title: 'Custom Entity Title',
+      },
+    });
+    getTechDocsMetadata.mockResolvedValue({ site_description: '' });
+
+    await renderInTestApp(
+      <Wrapper>
+        <HookRenderer />
+      </Wrapper>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('hidden')).toHaveTextContent('false');
+    });
+
+    expect(screen.getByTestId('title')).toHaveTextContent(
+      'Custom Entity Title',
+    );
+  });
+
+  it('should fall back to the entity name when the site name and title are missing', async () => {
+    getEntityMetadata.mockResolvedValue(mockEntityMetadata);
+    getTechDocsMetadata.mockResolvedValue({ site_description: '' });
+
+    await renderInTestApp(
+      <Wrapper>
+        <HookRenderer />
+      </Wrapper>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('hidden')).toHaveTextContent('false');
+    });
+
+    expect(screen.getByTestId('title')).toHaveTextContent('test-name');
+  });
+
   it('should be hidden when entity metadata is missing', async () => {
     getEntityMetadata.mockResolvedValue(undefined);
 
