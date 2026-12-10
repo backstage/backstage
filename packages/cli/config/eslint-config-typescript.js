@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-// Ported from @spotify/eslint-config-typescript 15.0.0 (https://github.com/spotify/web-scripts).
+// Ported from @spotify/eslint-config-typescript 15.0.0 (https://github.com/spotify/web-scripts),
+// Copyright 2020 Spotify AB, licensed under the Apache License, Version 2.0.
 // It is extended by ./eslint-factory-base.js and has the same configuration as
 // the original package, except for `@typescript-eslint/indent` and
 // `@typescript-eslint/semi`, which typescript-eslint 8 removed. They were turned
