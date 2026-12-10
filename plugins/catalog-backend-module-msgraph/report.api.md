@@ -71,6 +71,14 @@ export const MICROSOFT_GRAPH_TENANT_ID_ANNOTATION =
 export const MICROSOFT_GRAPH_USER_ID_ANNOTATION = 'graph.microsoft.com/user-id';
 
 // @public
+export const MICROSOFT_GRAPH_USER_JOB_TITLE_ANNOTATION =
+  'graph.microsoft.com/job-title';
+
+// @public
+export const MICROSOFT_GRAPH_USER_OFFICE_LOCATION_ANNOTATION =
+  'graph.microsoft.com/office-location';
+
+// @public
 export class MicrosoftGraphClient {
   constructor(baseUrl: string, tokenCredential: TokenCredential);
   static create(config: MicrosoftGraphProviderConfig): MicrosoftGraphClient;
