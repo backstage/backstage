@@ -35,25 +35,6 @@ export interface OxlintExecutionOptions {
   command: string;
   /** Explicit configuration path; overrides config discovery. */
   config?: string;
-  tsconfig?: string;
-  init?: boolean;
-  allow?: string[];
-  warn?: string[];
-  deny?: string[];
-  disableUnicornPlugin?: boolean;
-  disableOxcPlugin?: boolean;
-  disableTypescriptPlugin?: boolean;
-  importPlugin?: boolean;
-  reactPlugin?: boolean;
-  jsdocPlugin?: boolean;
-  jestPlugin?: boolean;
-  vitestPlugin?: boolean;
-  jsxA11yPlugin?: boolean;
-  nextjsPlugin?: boolean;
-  reactPerfPlugin?: boolean;
-  promisePlugin?: boolean;
-  nodePlugin?: boolean;
-  vuePlugin?: boolean;
   fix?: boolean;
   /**
    * Apply auto-fixable suggestions. May change program behavior, so this is
@@ -64,47 +45,15 @@ export interface OxlintExecutionOptions {
    * Apply fixes and suggestions that Oxlint considers dangerous.
    */
   fixDangerously?: boolean;
-  ignorePath?: string;
-  ignorePattern?: string[];
-  noIgnore?: boolean;
-  quiet?: boolean;
-  denyWarnings?: boolean;
   /**
    * Fail if more than this number of warnings are reported. `-1` allows
    * warnings. Defaults to oxlint's own default of no limit.
    */
   maxWarnings?: number;
   /**
-   * Use a specific output format, one of oxlint's native formats, for
-   * example `unix`, `stylish`, `json`, `sarif`, `agent`, or `github`.
-   */
-  format?: string;
-  /** Debug output, for example `files` or `timings`. */
-  debug?: string;
-  silent?: boolean;
-  threads?: number;
-  reportUnusedDisableDirectives?: boolean;
-  reportUnusedDisableDirectivesSeverity?: string;
-  /** List all currently registered rules. */
-  rules?: boolean;
-  disableNestedConfig?: boolean;
-  /**
-   * Enable type-aware rules. Overrides the `options.typeAware` setting from
-   * the configuration file when both are set.
-   */
-  typeAware?: boolean;
-  /**
-   * Enable type checking. Overrides the `options.typeCheck` setting from the
-   * configuration file when both are set.
-   */
-  typeCheck?: boolean;
-  /**
-   * Print the resolved configuration instead of linting. Only
-   * config-related options are forwarded in this mode.
+   * Print the resolved configuration instead of linting.
    */
   printConfig?: boolean;
-  /** Start the language server. Only config options are forwarded in this mode. */
-  lsp?: boolean;
   oxlintBin?: string;
 }
 
