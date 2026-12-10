@@ -91,26 +91,29 @@ jobs:
             return `refs/tags/${latest.tag}`
           result-encoding: string
 
-      - name: Checkout node version pin
-        uses: actions/checkout@v7
-        with:
-          path: .node-pin
-          persist-credentials: false
       - name: checkout latest release
         uses: actions/checkout@v7
         with:
           ref: ${{ steps.find-release.outputs.result }}
 
+      - name: Checkout node version pin
+        uses: actions/checkout@v7
+        with:
+          path: .node-pin
+          persist-credentials: false
       - name: Use node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-pin/.node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
+      - name: Read node pin
+        id: node-pin
+        uses: ./.github/actions/node-matrix
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-node-v1
+          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
 
       # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
       - name: restore package-docs cache
@@ -177,10 +180,13 @@ jobs:
           node-version-file: .node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
+      - name: Read node pin
+        id: node-pin
+        uses: ./.github/actions/node-matrix
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-node-v1
+          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
 
       # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
       - name: restore package-docs cache

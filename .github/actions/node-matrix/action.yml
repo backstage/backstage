@@ -9,6 +9,12 @@ outputs:
       keys, and `primary` marking the default pin for steps that should
       run exactly once.
     value: ${{ steps.set.outputs.matrix }}
+  label:
+    description: >-
+      Major label of the default pin (e.g. "24.x"), preferring
+      .node-pin/.node-version when present. For cache keys in jobs that
+      only use the default pin.
+    value: ${{ steps.set.outputs.label }}
 runs:
   using: composite
   steps:
@@ -25,4 +31,8 @@ runs:
           [ "$f" = ".node-version" ] && primary=true
           entries+=("{\"node-version-file\": \"$f\", \"label\": \"$label\", \"primary\": $primary}")
         done
+        pin=".node-version"
+        [ -f .node-pin/.node-version ] && pin=".node-pin/.node-version"
+        default_version="$(tr -d '[:space:]' < "$pin")"
+        echo "label=${default_version%%.*}.x" >> "$GITHUB_OUTPUT"
         IFS=,; echo "matrix={\"include\": [${entries[*]}]}" >> "$GITHUB_OUTPUT"

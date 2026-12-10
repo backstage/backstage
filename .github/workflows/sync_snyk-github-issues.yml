@@ -24,10 +24,13 @@ jobs:
           node-version-file: .node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
+      - name: Read node pin
+        id: node-pin
+        uses: ./.github/actions/node-matrix
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-node-v1
+          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
 
       - name: Create Snyk report
         uses: snyk/actions/node@master

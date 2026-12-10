@@ -42,13 +42,6 @@ jobs:
               event: "APPROVE",
             });
 
-      - name: Checkout base revision for the node pin
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.base_ref }}
-          path: .node-pin
-          persist-credentials: false
-
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -69,6 +62,12 @@ jobs:
         run: |
           git config --global user.email noreply@backstage.io
           git config --global user.name 'Github changeset workflow'
+      - name: Checkout base revision for the node pin
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.base_ref }}
+          path: .node-pin
+          persist-credentials: false
       - name: Setup Node
         if: steps.verify.outputs.is_dependabot == 'true'
         uses: actions/setup-node@v7
