@@ -414,4 +414,127 @@ describe('mergeOmittedStepFormData', () => {
       tupleList: [{ keepTuple0: 'k0', secondFlag: false }, { keepRest: 'k1' }],
     });
   });
+
+  it('preserves values permitted by additionalProperties and additionalItems in other steps', () => {
+    const stepSchema = {
+      properties: {
+        settings: {
+          type: 'object',
+          properties: {
+            mode: { type: 'string' },
+          },
+          dependencies: {
+            mode: {
+              oneOf: [
+                {
+                  properties: {
+                    mode: { const: 'a' },
+                    foo: { type: 'string' },
+                  },
+                },
+              ],
+            },
+          },
+        },
+        unsharedSettings: {
+          type: 'object',
+          properties: {
+            mode: { type: 'string' },
+          },
+          dependencies: {
+            mode: {
+              oneOf: [
+                {
+                  properties: {
+                    mode: { const: 'a' },
+                    dropFoo: { type: 'string' },
+                  },
+                },
+              ],
+            },
+          },
+        },
+        typedMap: {
+          type: 'object',
+          properties: {
+            entry: {
+              type: 'object',
+              properties: {
+                activeOnly: { type: 'string' },
+              },
+            },
+          },
+        },
+        tupleWithExtras: {
+          type: 'array',
+          items: [{ type: 'object', properties: { a: { type: 'string' } } }],
+          additionalItems: {
+            type: 'object',
+            properties: {
+              extraDropped: { type: 'string' },
+            },
+          },
+        },
+      },
+    };
+
+    const otherStepSchemas = [
+      {
+        properties: {
+          settings: {
+            type: 'object',
+            additionalProperties: true,
+          },
+          typedMap: {
+            type: 'object',
+            additionalProperties: {
+              type: 'object',
+              properties: {
+                fromOtherStep: { type: 'string' },
+              },
+            },
+          },
+          tupleWithExtras: {
+            type: 'array',
+            items: [
+              { type: 'object', properties: { keep0: { type: 'string' } } },
+            ],
+            additionalItems: true,
+          },
+        },
+      },
+    ];
+
+    expect(
+      mergeOmittedStepFormData(
+        {
+          settings: { mode: 'a', foo: 'keep-because-additionalProperties' },
+          unsharedSettings: { mode: 'a', dropFoo: 'drop-me' },
+          typedMap: {
+            entry: { fromOtherStep: 'keep-mapped', activeOnly: 'drop-mapped' },
+          },
+          tupleWithExtras: [
+            { keep0: 'k0', a: 'a1' },
+            { extraDropped: 'keep-because-additionalItems-true' },
+          ],
+        },
+        {
+          settings: { mode: 'b' },
+          unsharedSettings: { mode: 'b' },
+          typedMap: { entry: {} },
+          tupleWithExtras: [{ a: 'a2' }, {}],
+        },
+        stepSchema,
+        otherStepSchemas,
+      ),
+    ).toEqual({
+      settings: { mode: 'b', foo: 'keep-because-additionalProperties' },
+      unsharedSettings: { mode: 'b' },
+      typedMap: { entry: { fromOtherStep: 'keep-mapped' } },
+      tupleWithExtras: [
+        { keep0: 'k0', a: 'a2' },
+        { extraDropped: 'keep-because-additionalItems-true' },
+      ],
+    });
+  });
 });

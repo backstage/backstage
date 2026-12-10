@@ -893,6 +893,102 @@ describe('Stepper', () => {
     });
   });
 
+  it('should preserve omitted values permitted by additionalProperties in another visible step', async () => {
+    const manifest: TemplateParameterSchema = {
+      title: 'Shared AdditionalProperties Form',
+      steps: [
+        {
+          title: 'Step 1',
+          schema: {
+            type: 'object',
+            properties: {
+              settings: {
+                type: 'object',
+                additionalProperties: true,
+              },
+            },
+          },
+        },
+        {
+          title: 'Step 2',
+          schema: {
+            type: 'object',
+            properties: {
+              settings: {
+                type: 'object',
+                properties: {
+                  useFoo: {
+                    type: 'boolean',
+                    title: 'Use Foo',
+                  },
+                },
+                dependencies: {
+                  useFoo: {
+                    oneOf: [
+                      {
+                        properties: {
+                          useFoo: { const: true },
+                          foo: {
+                            type: 'string',
+                            title: 'Foo',
+                          },
+                        },
+                      },
+                      {
+                        properties: {
+                          useFoo: { not: { const: true } },
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByRole } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[]}
+          initialState={{
+            settings: {
+              useFoo: true,
+              foo: 'keep-me',
+            },
+          }}
+          formProps={{ omitExtraData: true, liveOmit: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Next' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('checkbox', { name: 'Use Foo' }));
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      settings: {
+        useFoo: false,
+        foo: 'keep-me',
+      },
+    });
+  });
+
   it('should merge and overwrite nested formData correctly', async () => {
     const manifest: TemplateParameterSchema = {
       steps: [

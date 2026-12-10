@@ -54,6 +54,7 @@ type SchemaWithRoot = {
 
 type PropertyLookup = {
   declared: boolean;
+  unrestricted: boolean;
   schemas: SchemaWithRoot[];
 };
 
@@ -144,23 +145,36 @@ function expandSchemas(
 function lookupProperty(
   expanded: ReadonlyArray<SchemaWithRoot>,
   key: string,
+  allowAdditionalProperties = false,
 ): PropertyLookup {
   let declared = false;
+  let unrestricted = false;
   const schemas: SchemaWithRoot[] = [];
   for (const { schema, root } of expanded) {
-    if (
-      !isObject(schema.properties) ||
-      !Object.hasOwn(schema.properties, key)
-    ) {
+    if (isObject(schema.properties) && Object.hasOwn(schema.properties, key)) {
+      const propSchema = schema.properties[key];
+      if (propSchema !== false) {
+        declared = true;
+        if (propSchema === true) {
+          unrestricted = true;
+        } else if (isObject(propSchema)) {
+          schemas.push({ schema: propSchema, root });
+        }
+      }
       continue;
     }
-    declared = true;
-    const propSchema = schema.properties[key];
-    if (isObject(propSchema)) {
-      schemas.push({ schema: propSchema, root });
+
+    if (allowAdditionalProperties) {
+      if (schema.additionalProperties === true) {
+        declared = true;
+        unrestricted = true;
+      } else if (isObject(schema.additionalProperties)) {
+        declared = true;
+        schemas.push({ schema: schema.additionalProperties, root });
+      }
     }
   }
-  return { declared, schemas };
+  return { declared, unrestricted, schemas };
 }
 
 function lookupArrayItem(
@@ -168,6 +182,7 @@ function lookupArrayItem(
   index: number,
 ): PropertyLookup {
   let declared = false;
+  let unrestricted = false;
   const schemas: SchemaWithRoot[] = [];
   for (const { schema, root } of expanded) {
     if (schema.items === undefined) {
@@ -178,20 +193,24 @@ function lookupArrayItem(
         index < schema.items.length
           ? schema.items[index]
           : schema.additionalItems;
-      if (target !== undefined) {
+      if (target !== undefined && target !== false) {
         declared = true;
-        if (isObject(target)) {
+        if (target === true) {
+          unrestricted = true;
+        } else if (isObject(target)) {
           schemas.push({ schema: target, root });
         }
       }
-    } else {
+    } else if (schema.items !== false) {
       declared = true;
-      if (isObject(schema.items)) {
+      if (schema.items === true) {
+        unrestricted = true;
+      } else if (isObject(schema.items)) {
         schemas.push({ schema: schema.items, root });
       }
     }
   }
-  return { declared, schemas };
+  return { declared, unrestricted, schemas };
 }
 
 function hasNestedSchemaFields(
@@ -210,6 +229,7 @@ function reconcileValue(
   next: JsonValue,
   stepSchemas: ReadonlyArray<SchemaWithRoot>,
   otherSchemas: ReadonlyArray<SchemaWithRoot>,
+  otherUnrestricted = false,
 ): JsonValue {
   const stepExpanded = expandSchemas(stepSchemas);
   const otherExpanded = expandSchemas(otherSchemas);
@@ -222,8 +242,9 @@ function reconcileValue(
       const currItem = current[index];
       const stepItem = lookupArrayItem(stepExpanded, index);
       const otherItem = lookupArrayItem(otherExpanded, index);
+      const itemUnrestricted = otherUnrestricted || otherItem.unrestricted;
       if (
-        otherItem.declared &&
+        (itemUnrestricted || otherItem.declared) &&
         ((isObject(currItem) && isObject(nextItem)) ||
           (Array.isArray(currItem) && Array.isArray(nextItem)))
       ) {
@@ -232,6 +253,7 @@ function reconcileValue(
           nextItem,
           stepItem.schemas,
           otherItem.schemas,
+          itemUnrestricted,
         );
       }
       return nextItem;
@@ -243,12 +265,14 @@ function reconcileValue(
 
     for (const [key, currentValue] of Object.entries(current)) {
       const stepProp = lookupProperty(stepExpanded, key);
-      const otherProp = lookupProperty(otherExpanded, key);
+      const otherProp = lookupProperty(otherExpanded, key, true);
+      const childOtherUnrestricted =
+        otherUnrestricted || otherProp.unrestricted;
 
       if (Object.hasOwn(next, key)) {
         const nextValue = next[key];
         result[key] =
-          otherProp.declared &&
+          (childOtherUnrestricted || otherProp.declared) &&
           ((isObject(currentValue) && isObject(nextValue)) ||
             (Array.isArray(currentValue) && Array.isArray(nextValue)))
             ? reconcileValue(
@@ -256,12 +280,15 @@ function reconcileValue(
                 nextValue,
                 stepProp.schemas,
                 otherProp.schemas,
+                childOtherUnrestricted,
               )
             : nextValue;
         continue;
       }
 
       if (!stepProp.declared) {
+        result[key] = currentValue;
+      } else if (childOtherUnrestricted) {
         result[key] = currentValue;
       } else if (otherProp.declared) {
         if (
@@ -273,6 +300,7 @@ function reconcileValue(
             {},
             stepProp.schemas,
             otherProp.schemas,
+            false,
           );
           if (isObject(merged) && Object.keys(merged).length > 0) {
             result[key] = merged;
@@ -286,13 +314,20 @@ function reconcileValue(
           result[key] = currentValue.map((currItem, index) => {
             const stepItem = lookupArrayItem(stepItemExpanded, index);
             const otherItem = lookupArrayItem(otherItemExpanded, index);
-            if (isObject(currItem) && otherItem.declared) {
-              return reconcileValue(
-                currItem,
-                {},
-                stepItem.schemas,
-                otherItem.schemas,
-              );
+            const itemUnrestricted = otherItem.unrestricted;
+            if (
+              (isObject(currItem) || Array.isArray(currItem)) &&
+              (itemUnrestricted || otherItem.declared)
+            ) {
+              return itemUnrestricted
+                ? currItem
+                : reconcileValue(
+                    currItem,
+                    Array.isArray(currItem) ? [] : {},
+                    stepItem.schemas,
+                    otherItem.schemas,
+                    false,
+                  );
             }
             return currItem;
           });
