@@ -34,15 +34,24 @@ import {
 } from '@backstage/frontend-plugin-api';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import appPluginOriginal from '@backstage/plugin-app';
-import {
-  CreateSpecializedAppInternalOptions,
-  prepareSpecializedApp,
-} from './prepareSpecializedApp';
+import { prepareSpecializedApp } from './prepareSpecializedApp';
 import {
   FrontendFeatureManifest,
   OpaqueDeferredFrontendFeature,
 } from '@internal/frontend';
 import { DeferredFeatureController } from './deferredFeatures';
+
+function createDeferredFeature(
+  name: string,
+  featureManifest: FrontendFeatureManifest,
+  load: () => Promise<{ default: unknown }>,
+) {
+  return OpaqueDeferredFrontendFeature.createInstance('v1', {
+    name,
+    manifest: featureManifest,
+    load,
+  }) as unknown as FrontendFeature;
+}
 
 const manifest: FrontendFeatureManifest = {
   manifestVersion: 1,
@@ -151,11 +160,12 @@ describe('deferred features', () => {
     });
 
     const app = prepareSpecializedApp({
-      features: [noSignInAppPlugin, eagerPlugin],
-      __internal: {
-        deferredFeatures: [{ name: 'deferred-pkg', manifest, load }],
-      },
-    } as CreateSpecializedAppInternalOptions).finalize();
+      features: [
+        noSignInAppPlugin,
+        eagerPlugin,
+        createDeferredFeature('deferred-pkg', manifest, load),
+      ],
+    }).finalize();
 
     expect(app.errors).toBeUndefined();
     const eagerInstance = app.tree.nodes.get('page:eager')?.instance;
@@ -208,11 +218,12 @@ describe('deferred features', () => {
       window.history.replaceState(null, '', path);
       const load = jest.fn(async () => ({ default: loaded }));
       const app = prepareSpecializedApp({
-        features: [noSignInAppPlugin, ...features],
-        __internal: {
-          deferredFeatures: [{ name: 'deferred-pkg', manifest, load }],
-        },
-      } as CreateSpecializedAppInternalOptions).finalize();
+        features: [
+          noSignInAppPlugin,
+          ...features,
+          createDeferredFeature('deferred-pkg', manifest, load),
+        ],
+      }).finalize();
       return render(app.element);
     };
 
@@ -357,13 +368,12 @@ describe('deferred features', () => {
     window.history.replaceState(null, '', '/tabbed');
 
     const app = prepareSpecializedApp({
-      features: [noSignInAppPlugin, module],
-      __internal: {
-        deferredFeatures: [
-          { name: 'tabbed-pkg', manifest: tabbedManifest, load },
-        ],
-      },
-    } as CreateSpecializedAppInternalOptions).finalize();
+      features: [
+        noSignInAppPlugin,
+        module,
+        createDeferredFeature('tabbed-pkg', tabbedManifest, load),
+      ],
+    }).finalize();
     const moduleNode = app.tree.nodes.get('page:tabbed/extra');
     expect(moduleNode?.edges.attachedTo?.node.spec.id).toBe('page:tabbed');
 
@@ -498,10 +508,10 @@ describe('deferred features', () => {
 
     const load = jest.fn(async () => ({ default: realPlugin }));
     const deferredFeatures = [
-      { name: 'scored-pkg', manifest: scoredManifest, load },
+      createDeferredFeature('scored-pkg', scoredManifest, load),
     ];
     const app = prepareSpecializedApp({
-      features: [noSignInAppPlugin, hostPlugin],
+      features: [noSignInAppPlugin, hostPlugin, ...deferredFeatures],
       config: new ConfigReader({
         app: {
           routes: { bindings: { 'scored.configuredLink': 'host.root' } },
@@ -516,8 +526,7 @@ describe('deferred features', () => {
           ],
         },
       }),
-      __internal: { deferredFeatures },
-    } as CreateSpecializedAppInternalOptions).finalize();
+    }).finalize();
 
     expect(app.errors).toBeUndefined();
     expect(load).not.toHaveBeenCalled();
@@ -588,12 +597,13 @@ describe('deferred features', () => {
 
     const load = jest.fn(async () => ({ default: realPlugin }));
     const app = prepareSpecializedApp({
-      features: [noSignInAppPlugin, eagerPlugin],
+      features: [
+        noSignInAppPlugin,
+        eagerPlugin,
+        createDeferredFeature('api-pkg', apiManifest, load),
+      ],
       config: new ConfigReader({ app: { title: 'the real API' } }),
-      __internal: {
-        deferredFeatures: [{ name: 'api-pkg', manifest: apiManifest, load }],
-      },
-    } as CreateSpecializedAppInternalOptions).finalize();
+    }).finalize();
     expect(app.errors).toBeUndefined();
     expect(load).not.toHaveBeenCalled();
 
@@ -654,18 +664,16 @@ describe('deferred features', () => {
       };
 
       const app = prepareSpecializedApp({
-        features: [noSignInAppPlugin],
+        features: [
+          noSignInAppPlugin,
+          createDeferredFeature('deferred-pkg', configuredManifest, load),
+        ],
         config: new ConfigReader({
           app: {
             extensions: [{ 'host-content:deferred': { config } }],
           },
         }),
-        __internal: {
-          deferredFeatures: [
-            { name: 'deferred-pkg', manifest: configuredManifest, load },
-          ],
-        },
-      } as CreateSpecializedAppInternalOptions).finalize();
+      }).finalize();
 
       // The plugin is loaded without rendering anything
       await new Promise(resolve => setTimeout(resolve, 0));

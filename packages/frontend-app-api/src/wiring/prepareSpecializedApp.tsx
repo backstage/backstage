@@ -277,13 +277,6 @@ export interface CreateSpecializedAppInternalOptions
      * afterwards.
      */
     onDispose?(dispose: () => void): void;
-
-    /**
-     * Plugins that start out as stubs built from their manifests, and are
-     * loaded the first time one of their pages is rendered. A plugin that is
-     * also in `features` is used from there instead.
-     */
-    deferredFeatures?: DeferredFrontendFeature[];
   };
 }
 
@@ -315,14 +308,13 @@ export function prepareSpecializedApp(
       feature => !OpaqueDeferredFrontendFeature.isType(feature),
     ),
   );
-  const deferredEntries: DeferredFrontendFeature[] = [
-    ...(internalOptions?.__internal?.deferredFeatures ?? []),
-    ...allFeatures.filter(OpaqueDeferredFrontendFeature.isType).map(feature => {
+  const deferredEntries: DeferredFrontendFeature[] = allFeatures
+    .filter(OpaqueDeferredFrontendFeature.isType)
+    .map(feature => {
       const { name, manifest, load } =
         OpaqueDeferredFrontendFeature.toInternal(feature);
       return { name, manifest, load };
-    }),
-  ];
+    });
 
   const collector = createErrorCollector();
   const extensionParameters = readAppExtensionsConfig(config);
