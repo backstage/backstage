@@ -148,7 +148,7 @@ describe('getWorkspacePackageNames', () => {
     expect(getWorkspacePackageNames(dir)).toEqual(['root']);
   });
 
-  it('discovers Lerna packages from lerna.json', async () => {
+  it('rejects Lerna-only layouts with a clear error', async () => {
     await fs.writeFile(
       path.join(dir, 'package.json'),
       JSON.stringify({ name: 'root' }),
@@ -157,16 +157,7 @@ describe('getWorkspacePackageNames', () => {
       path.join(dir, 'lerna.json'),
       JSON.stringify({ packages: ['packages/*'] }),
     );
-    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
-  });
-
-  it('falls back to packages/* for lerna.json without a packages field', async () => {
-    await fs.writeFile(
-      path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root' }),
-    );
-    await fs.writeFile(path.join(dir, 'lerna.json'), JSON.stringify({}));
-    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
+    expect(() => getWorkspacePackageNames(dir)).toThrow(/[Ll]erna/);
   });
 
   it('prefers pnpm-workspace.yaml over a stale package.json workspaces field', async () => {

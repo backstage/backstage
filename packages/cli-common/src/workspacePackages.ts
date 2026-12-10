@@ -36,8 +36,9 @@ import { parse as parseJsonc, type ParseError } from 'jsonc-parser';
  * subdirectory returns the full workspace. A standalone package without an
  * enclosing workspace returns just its own name. Discovery prefers
  * `pnpm-workspace.yaml` when present, then the root `package.json`
- * `workspaces` field, then `lerna.json` (default `packages/*`), and a
- * `rush.json` project list. Throws when a non-empty workspace
+ * `workspaces` field, then a `rush.json` project list; a `lerna.json`
+ * without one of those declarations is rejected with a clear error. Throws
+ * when a non-empty workspace
  * configuration yields no discoverable named packages, and when a
  * configuration or manifest file exists but cannot be read.
  *
@@ -166,18 +167,12 @@ function getWorkspaceGlobs(
       (entry: unknown): entry is string => typeof entry === 'string',
     );
   }
-  const lernaContent = readFileOrUndefined(path.join(dir, 'lerna.json'));
-  if (lernaContent !== undefined) {
-    const parsed = parseJsoncFile(lernaContent, path.join(dir, 'lerna.json'));
-    const packages = (parsed as { packages?: unknown } | undefined)?.packages;
-    if (packages === undefined) {
-      return ['packages/*'];
-    }
-    if (!Array.isArray(packages)) {
-      throw new Error('lerna.json "packages" is not an array');
-    }
-    return packages.filter(
-      (entry): entry is string => typeof entry === 'string',
+  if (existsSync(path.join(dir, 'lerna.json'))) {
+    throw new Error(
+      `A lerna.json was found in ${dir}, but Lerna workspaces are not ` +
+        'supported without a lockfile. Copy the lockfile (for example ' +
+        'yarn.lock, package-lock.json or pnpm-lock.yaml) along with the ' +
+        'workspace.',
     );
   }
   return [];
