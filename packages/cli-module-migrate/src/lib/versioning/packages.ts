@@ -15,9 +15,8 @@
  */
 
 import { minimatch } from 'minimatch';
-import { getPackages } from '@manypkg/get-packages';
 import { detectYarnVersion } from './yarn';
-import { runOutput } from '@backstage/cli-common';
+import { getPackagesChecked, runOutput } from '@backstage/cli-common';
 import { NotFoundError } from '@backstage/errors';
 
 const DEP_TYPES = [
@@ -97,7 +96,7 @@ export async function mapDependencies(
   targetDir: string,
   pattern: string,
 ): Promise<Map<string, PkgVersionInfo[]>> {
-  const { packages, rootPackage } = await getPackages(targetDir);
+  const { packages, rootPackage } = await getPackagesChecked(targetDir);
 
   // Include root package.json too
   if (!rootPackage) {

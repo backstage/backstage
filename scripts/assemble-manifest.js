@@ -18,7 +18,7 @@
 
 const semver = require('semver');
 const fs = require('fs-extra');
-const { getPackages } = require('@manypkg/get-packages');
+const { getPackagesChecked } = require('./getMonorepoPackages');
 const path = require('node:path');
 
 async function main() {
@@ -38,7 +38,7 @@ async function main() {
   }
 
   console.log(`Assembling packages for backstage release ${version}`);
-  const { packages } = await getPackages(path.resolve('.'));
+  const { packages } = await getPackagesChecked(path.resolve('.'));
   const { engines: requirements } = await fs.readJSON(
     path.resolve('package.json'),
   );

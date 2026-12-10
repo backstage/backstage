@@ -18,7 +18,24 @@
 
 const fs = require('fs-extra');
 const semver = require('semver');
+// NOTE: this file is copied into a temporary repository by prepare-release.test.js,
+// keep it self-contained and do not require sibling files from scripts/
 const { getPackages } = require('@manypkg/get-packages');
+
+/** Fails clearly when the monorepo tool cannot be detected because of a missing lockfile. */
+async function getPackagesChecked(dir) {
+  const repo = await getPackages(dir);
+  if (repo.tool.type === 'root') {
+    const workspaces = repo.rootPackage?.packageJson?.workspaces;
+    if (workspaces) {
+      throw new Error(
+        `Detected a package.json with "workspaces" in ${repo.rootDir}, but no lockfile next to it, so the monorepo tool cannot be detected. ` +
+          'Make sure the lockfile (for example yarn.lock, package-lock.json or pnpm-workspace.yaml) is copied along with the workspace.',
+      );
+    }
+  }
+  return repo;
+}
 const path = require('node:path');
 const { execFile: execFileCb } = require('node:child_process');
 const { promisify } = require('node:util');
@@ -455,7 +472,7 @@ Bumped create-app version.\n`;
 }
 
 async function main() {
-  const repo = await getPackages(__dirname);
+  const repo = await getPackagesChecked(__dirname);
   if (!repo.rootPackage) {
     throw new Error(`No root package.json found in repository: ${__dirname}`);
   }

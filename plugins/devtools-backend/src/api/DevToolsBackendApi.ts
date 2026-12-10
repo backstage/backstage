@@ -25,8 +25,7 @@ import {
   PackageDependency,
 } from '@backstage/plugin-devtools-common';
 import { JsonObject } from '@backstage/types';
-import { findPaths } from '@backstage/cli-common';
-import { getPackages } from '@manypkg/get-packages';
+import { findPaths, getPackagesChecked } from '@backstage/cli-common';
 import ping from 'ping';
 import os from 'node:os';
 import fs from 'fs-extra';
@@ -151,7 +150,7 @@ export class DevToolsBackendApi {
     /* eslint-disable-next-line no-restricted-syntax */
     const paths = findPaths(__dirname);
 
-    const { packages } = await getPackages(paths.targetDir);
+    const { packages } = await getPackagesChecked(paths.targetDir);
     const schemaFunc = async () => {
       return await loadConfigSchema({
         dependencies: packages.map(p => p.packageJson.name),

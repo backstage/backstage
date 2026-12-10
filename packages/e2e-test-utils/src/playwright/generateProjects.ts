@@ -17,7 +17,7 @@
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
 import { PlaywrightTestConfig } from '@playwright/test';
-import { getPackagesSync } from '@manypkg/get-packages';
+import { getPackagesSyncChecked } from '@backstage/cli-common';
 import type { BackstagePackage } from '@backstage/cli-node';
 
 /**
@@ -33,7 +33,7 @@ export function generateProjects(options?: {
   channel?: string;
 }): PlaywrightTestConfig['projects'] {
   // TODO(Rugvip): Switch this over to use @backstage/cli-node once released, and support SINCE=origin/main
-  const { rootPackage, packages } = getPackagesSync(process.cwd());
+  const { rootPackage, packages } = getPackagesSyncChecked(process.cwd());
   const e2eTestPackages = [
     ...(rootPackage ? [rootPackage] : []),
     ...packages,

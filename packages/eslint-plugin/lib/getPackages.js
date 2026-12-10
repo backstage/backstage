@@ -20,6 +20,25 @@ const path = require('node:path');
 const manypkg = require('@manypkg/get-packages');
 
 /**
+ * @param {import('@manypkg/get-packages').Packages} repo
+ * @param {string} dir
+ */
+function throwIfUndetectedMonorepo(repo, dir) {
+  if (repo.tool.type !== 'root') {
+    return;
+  }
+  const packageJson = /** @type {{ workspaces?: unknown } | undefined} */ (
+    repo.rootPackage?.packageJson
+  );
+  if (packageJson?.workspaces) {
+    throw new Error(
+      `Detected a package.json with "workspaces" in ${repo.rootDir} (from ${dir}), but no lockfile next to it, so the monorepo tool cannot be detected. ` +
+        'Make sure the lockfile (for example yarn.lock, package-lock.json or pnpm-workspace.yaml) is copied along with the workspace.',
+    );
+  }
+}
+
+/**
  * @typedef ExtendedPackage
  * @type {import('@manypkg/get-packages').Package & { packageJson: { exports?: Record<string, string>, files?: Array<string>, backstage?: { inline?: boolean, role?: string, pluginId?: string } }}} packageJson
  */
@@ -56,6 +75,7 @@ module.exports = (function () {
     if (!packages) {
       return undefined;
     }
+    throwIfUndetectedMonorepo(packages, dir);
     result = {
       map: new Map(packages.packages.map(pkg => [pkg.packageJson.name, pkg])),
       list: packages.packages,

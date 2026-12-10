@@ -20,6 +20,7 @@
  * @packageDocumentation
  */
 
+export { getPackagesChecked, getPackagesSyncChecked } from './getPackages';
 export { findPaths, findOwnPaths, targetPaths, BACKSTAGE_JSON } from './paths';
 export { isChildPath } from './isChildPath';
 export type { Paths, TargetPaths, OwnPaths, ResolveFunc } from './paths';

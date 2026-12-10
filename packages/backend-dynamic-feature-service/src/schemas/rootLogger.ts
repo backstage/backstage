@@ -24,7 +24,7 @@ import {
 } from '@backstage/backend-defaults/rootLogger';
 import { createConfigSecretEnumerator } from '@backstage/backend-defaults/rootConfig';
 import { loadConfigSchema } from '@backstage/config-loader';
-import { getPackages } from '@manypkg/get-packages';
+import { getPackagesChecked } from '@backstage/cli-common';
 import { dynamicPluginsSchemasServiceRef } from './schemas';
 
 /**
@@ -54,7 +54,7 @@ const dynamicPluginsRootLoggerServiceFactoryWithOptions = (
 
       const configSchema = await loadConfigSchema({
         dependencies: (
-          await getPackages(process.cwd())
+          await getPackagesChecked(process.cwd())
         ).packages.map(p => p.packageJson.name),
         onSchemaError: error => logger.warn(error.message),
       });

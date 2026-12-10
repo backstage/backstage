@@ -25,13 +25,14 @@ import {
 // Cba polluting root package.json, we'll have this
 // eslint-disable-next-line @backstage/no-undeclared-imports
 import chalk from 'chalk';
-import { getPackages, Package } from '@manypkg/get-packages';
+import { Package } from '@manypkg/get-packages';
+import { getPackagesChecked } from '@backstage/cli-common';
 import type { JsonObject } from '@backstage/types';
 import { getPackageExportDetails } from '../../lib/getPackageExportDetails';
 import * as ts from 'typescript';
 
 export default async () => {
-  const { packages, rootPackage } = await getPackages(resolvePath('.'));
+  const { packages, rootPackage } = await getPackagesChecked(resolvePath('.'));
   if (!rootPackage) {
     throw new Error('No root package.json found in this repository');
   }

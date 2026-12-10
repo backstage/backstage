@@ -16,12 +16,12 @@
  */
 
 const fs = require('fs-extra');
-const { getPackages } = require('@manypkg/get-packages');
+const { getPackagesChecked } = require('./getMonorepoPackages');
 const { resolve, join } = require('node:path');
 
 async function main() {
   const rootPath = resolve(__dirname, '..');
-  const { packages } = await getPackages(rootPath);
+  const { packages } = await getPackagesChecked(rootPath);
 
   for (const pkg of packages) {
     pkgRole = pkg.packageJson.backstage?.role;

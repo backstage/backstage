@@ -20,7 +20,7 @@ const { execFile: execFileCallback } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { promisify } = require('node:util');
-const { getPackages } = require('@manypkg/get-packages');
+const { getPackagesChecked } = require('./getMonorepoPackages');
 const prettier = require('prettier');
 
 const execFile = promisify(execFileCallback);
@@ -85,7 +85,7 @@ async function readVersionAtHead(rootDir, packageDir) {
 }
 
 async function createReleaseChangelog(rootDir = process.cwd()) {
-  const { packages } = await getPackages(rootDir);
+  const { packages } = await getPackagesChecked(rootDir);
   const entries = [];
 
   for (const pkg of packages) {

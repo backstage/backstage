@@ -23,9 +23,19 @@ const { Module } = require('node:module');
 if (process.env.BACKSTAGE_CLI_LINKED_WORKSPACE) {
   const { join: joinPath } = require('node:path');
   const { getPackagesSync } = require('@manypkg/get-packages');
-  const { packages: linkedPackages, rootPackage: linkedRoot } = getPackagesSync(
-    process.env.BACKSTAGE_CLI_LINKED_WORKSPACE,
-  );
+  const repo = getPackagesSync(process.env.BACKSTAGE_CLI_LINKED_WORKSPACE);
+  const { packages: linkedPackages, rootPackage: linkedRoot } = repo;
+  // @manypkg/get-packages falls back to a single "root" tool when it cannot
+  // detect the monorepo tool, for example when there is no lockfile next to
+  // a workspace root package.json. Fail loudly instead of linking nothing.
+  const rootWorkspaces = /** @type {{ workspaces?: unknown }} */ (
+    linkedRoot?.packageJson
+  )?.workspaces;
+  if (repo.tool.type === 'root' && rootWorkspaces) {
+    throw new Error(
+      `Detected a package.json with "workspaces" in ${repo.rootDir}, but no lockfile next to it, so the monorepo tool cannot be detected. Make sure the lockfile (for example yarn.lock, package-lock.json or pnpm-workspace.yaml) is copied along with the workspace.`,
+    );
+  }
   if (!linkedRoot) {
     throw new Error(
       `No root package.json found in linked workspace: ${process.env.BACKSTAGE_CLI_LINKED_WORKSPACE}`,

@@ -16,13 +16,13 @@
  */
 
 const fs = require('fs-extra');
-const { getPackages } = require('@manypkg/get-packages');
+const { getPackagesChecked } = require('./getMonorepoPackages');
 const { resolve, join } = require('node:path');
 const arrayToTable = require('array-to-table');
 
 async function main(args) {
   const rootPath = resolve(__dirname, '..');
-  const { packages } = await getPackages(rootPath);
+  const { packages } = await getPackagesChecked(rootPath);
 
   const backendFeatureReports = [];
 
