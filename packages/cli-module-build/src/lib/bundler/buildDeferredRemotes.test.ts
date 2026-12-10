@@ -18,12 +18,10 @@ import { ConfigReader } from '@backstage/config';
 import fs from 'fs-extra';
 import os from 'node:os';
 import { join as joinPath } from 'node:path';
-import { buildBundle } from './bundle';
 import { buildDeferredRemotes } from './buildDeferredRemotes';
 
-jest.mock('./bundle', () => ({ buildBundle: jest.fn(async () => {}) }));
-
 describe('buildDeferredRemotes', () => {
+  const buildBundle = jest.fn(async () => {});
   let appDir: string;
 
   beforeEach(async () => {
@@ -74,6 +72,7 @@ describe('buildDeferredRemotes', () => {
       frontendConfig: config,
       frontendAppConfigs: [],
       fullConfig: config,
+      buildBundle,
     });
 
     // Remotes of earlier builds are removed

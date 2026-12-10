@@ -176,6 +176,7 @@ export async function buildBundle(options: BuildOptions) {
       frontendAppConfigs: options.frontendAppConfigs,
       fullConfig: options.fullConfig,
       webpack,
+      buildBundle,
     });
   }
 

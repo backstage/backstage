@@ -25,6 +25,7 @@ import { RspackDevServer } from '@rspack/dev-server';
 import { targetPaths } from '@backstage/cli-common';
 
 import { loadCliConfig } from '../config';
+import { buildBundle } from './bundle';
 import { createConfig, resolveBaseUrl, resolveEndpoint } from './config';
 import { createDetectedModulesEntryPoint } from './packageDetection';
 import { resolveBundlingPaths, resolveOptionalBundlingPaths } from './paths';
@@ -145,6 +146,7 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
             frontendAppConfigs: latestFrontendAppConfigs,
             fullConfig,
             webpack,
+            buildBundle,
           });
         },
   });

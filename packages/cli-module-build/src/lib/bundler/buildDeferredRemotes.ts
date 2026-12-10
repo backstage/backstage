@@ -23,8 +23,8 @@ import {
   BACKSTAGE_MANIFEST_VERSION,
   BackstageManifest,
 } from '../frontendManifest/types';
-import { buildBundle } from './bundle';
 import type { DeferredPackage } from './packageDetection';
+import type { BuildOptions } from './types';
 
 /**
  * The directory in the output directory of the app that holds the remotes of
@@ -78,8 +78,13 @@ export async function buildDeferredRemotes(options: {
   frontendAppConfigs: AppConfig[];
   fullConfig: Config;
   webpack?: typeof import('webpack');
+  /**
+   * Builds a bundle, which is passed in rather than imported to avoid a
+   * circular dependency with the module that builds the app.
+   */
+  buildBundle(options: BuildOptions): Promise<void>;
 }): Promise<void> {
-  const { packages, targetDir, appDir } = options;
+  const { packages, targetDir, appDir, buildBundle } = options;
 
   await fs.emptyDir(targetDir);
   for (const pkg of packages) {
