@@ -14,14 +14,15 @@
  * limitations under the License.
  */
 
-const { spawnSync } = require('node:child_process');
-const { readFileSync, realpathSync } = require('node:fs');
-const { join, relative, resolve, sep } = require('node:path');
-const { getPackagesSync } = require('@manypkg/get-packages');
+import { spawnSync } from 'node:child_process';
+import { readFileSync, realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join, relative, resolve, sep } from 'node:path';
+import { getPackagesSync } from '@manypkg/get-packages';
 
 // Manypkg reports real paths; staged file paths may still go through
 // symlinks, and may point at files that do not exist yet
-function real(p) {
+function real(p: string): string {
   try {
     return realpathSync(p);
   } catch {
@@ -29,7 +30,7 @@ function real(p) {
   }
 }
 
-function realFile(p) {
+function realFile(p: string): string {
   let current = resolve(p);
   const suffix = [];
   for (;;) {
@@ -44,16 +45,16 @@ function realFile(p) {
   }
 }
 
-function contains(directory, file) {
+function contains(directory: string, file: string): boolean {
   const path = relative(directory, file);
   return path !== '..' && !path.startsWith(`..${sep}`) && !path.startsWith('/');
 }
 
-function backstageCli(rootDir) {
+function backstageCli(rootDir: string): string {
   try {
-    return require.resolve('@backstage/cli/bin/backstage-cli', {
-      paths: [rootDir],
-    });
+    return createRequire(join(rootDir, 'noop.js')).resolve(
+      '@backstage/cli/bin/backstage-cli',
+    );
   } catch {
     throw new Error(
       'This script requires @backstage/cli to be installed in the repository',
@@ -61,7 +62,7 @@ function backstageCli(rootDir) {
   }
 }
 
-function main(files) {
+function main(files: string[]) {
   if (files.length === 0) {
     return;
   }
@@ -69,17 +70,20 @@ function main(files) {
   const { root, packages } = getPackagesSync(process.cwd());
   const rootDir = real(root.dir);
   const bin = backstageCli(rootDir);
-  const all = [
+  const all: Array<{
+    dir: string;
+    packageJson: unknown;
+  }> = [
     ...packages.map(p => ({ ...p, dir: real(p.dir) })),
     {
       dir: rootDir,
       packageJson: JSON.parse(
         readFileSync(join(rootDir, 'package.json'), 'utf8'),
-      ),
+      ) as unknown,
     },
   ].sort((a, b) => b.dir.length - a.dir.length);
 
-  const groups = new Map();
+  const groups = new Map<string, Set<string>>();
   for (const file of files) {
     const absolutePath = realFile(file);
     if (!contains(rootDir, absolutePath)) {
@@ -94,9 +98,12 @@ function main(files) {
       groups.set(pkg.dir, new Set());
     }
     // Prefix paths so filenames starting with "-" cannot become lint flags.
-    groups
-      .get(pkg.dir)
-      .add(`./${relative(pkg.dir, absolutePath).split(sep).join('/')}`);
+    let group = groups.get(pkg.dir);
+    if (!group) {
+      group = new Set();
+      groups.set(pkg.dir, group);
+    }
+    group.add(`./${relative(pkg.dir, absolutePath).split(sep).join('/')}`);
   }
 
   // Every group runs even if an earlier one fails, so all files get fixed

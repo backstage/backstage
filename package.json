@@ -68,7 +68,7 @@
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,mjs,cjs}": [
-      "node ./scripts/lint-staged-fix.js",
+      "node ./scripts/lint-staged-fix.ts",
       "prettier --write"
     ],
     "*.json": [

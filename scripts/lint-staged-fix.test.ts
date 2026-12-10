@@ -14,15 +14,16 @@
  * limitations under the License.
  */
 
-const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { afterEach, test } = require('node:test');
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { afterEach, test } from 'node:test';
 
-const dispatcher = path.resolve(__dirname, 'lint-staged-fix.js');
-const temporaryDirectories = [];
+const dispatcher = path.resolve(import.meta.dirname, 'lint-staged-fix.ts');
+const temporaryDirectories: string[] = [];
 
 afterEach(() => {
   for (const directory of temporaryDirectories.splice(0)) {
@@ -30,9 +31,9 @@ afterEach(() => {
   }
 });
 
-const real = p => fs.realpathSync(p);
+const real = (p: string) => fs.realpathSync(p);
 
-function writePackage(directory, packageJson) {
+function writePackage(directory: string, packageJson: Record<string, unknown>) {
   fs.mkdirSync(directory, { recursive: true });
   fs.writeFileSync(
     path.join(directory, 'package.json'),
@@ -76,13 +77,17 @@ process.exitCode = pkg.fail || 0;
   return real(root);
 }
 
-function addPackage(root, directory, options = {}) {
+function addPackage(
+  root: string,
+  directory: string,
+  options: Record<string, unknown> = {},
+) {
   const dir = path.join(root, 'packages', directory);
   writePackage(dir, { name: directory.replaceAll('/', '-'), ...options });
   return dir;
 }
 
-function run(root, files) {
+function run(root: string, files: string[]) {
   return spawnSync(process.execPath, [dispatcher, ...files], {
     cwd: root,
     encoding: 'utf8',
@@ -90,7 +95,7 @@ function run(root, files) {
   });
 }
 
-function calls(root) {
+function calls(root: string) {
   const trace = path.join(root, 'trace.jsonl');
   return fs.existsSync(trace)
     ? fs
@@ -98,7 +103,7 @@ function calls(root) {
         .trim()
         .split(/\r?\n/)
         .map(line => {
-          const entry = JSON.parse(line);
+          const entry = JSON.parse(line) as { cwd: string; args: string[] };
           return {
             cwd: entry.cwd,
             args: entry.args.slice(1), // drop the leading 'package' segment
@@ -180,7 +185,7 @@ test('fails closed for invalid paths and propagates lint failures after running 
   assert.equal(calls(root).length, 2);
 });
 
-function git(root, ...args) {
+function git(root: string, ...args: string[]) {
   const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout;
@@ -195,7 +200,10 @@ test('lint-staged fixes only selected files and preserves partial staging, inclu
   fs.writeFileSync(staged, "export const value = 'baseline';\n");
   fs.writeFileSync(unstaged, "export const other = 'baseline';\n");
   const manifestPath = path.join(root, 'package.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<
+    string,
+    unknown
+  >;
   manifest['lint-staged'] = {
     '*.ts': `node "${dispatcher.replaceAll(path.sep, '/')}"`,
   };
@@ -224,7 +232,7 @@ test('lint-staged fixes only selected files and preserves partial staging, inclu
   fs.writeFileSync(unstaged, "export const other = 'staged';\n");
 
   const lintStaged = path.resolve(
-    path.dirname(require.resolve('lint-staged')),
+    path.dirname(createRequire(import.meta.url).resolve('lint-staged')),
     '../bin/lint-staged.js',
   );
   const runHook = () =>
