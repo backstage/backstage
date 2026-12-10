@@ -30,6 +30,23 @@ import {
 const CATALOG_FILE = 'catalog-info.yaml';
 const MANAGED_BY_LOCATION = 'backstage.io/managed-by-location';
 
+/**
+ * Decodes percent-encoded segments so that locations registered with encoded
+ * paths or branch names compare equal to the decoded values from the checkout.
+ */
+function decodeLocation(location: string): string {
+  return location
+    .split('/')
+    .map(segment => {
+      try {
+        return decodeURIComponent(segment);
+      } catch {
+        return segment;
+      }
+    })
+    .join('/');
+}
+
 /** Finds the nearest catalog file from a folder up to the repository root. */
 function findCatalogFile(cwd: string, repoRoot: string): string | undefined {
   const root = fs.realpathSync(repoRoot);
@@ -103,11 +120,15 @@ export async function findComponentInCatalogFile(options: {
     .relative(fs.realpathSync(repoRoot), file)
     .split(path.sep)
     .join('/');
-  const expected = ['blob', 'tree'].map(
+  // GitHub uses blob/tree, GitLab uses -/blob and -/tree.
+  const expected = ['blob', 'tree', '-/blob', '-/tree'].map(
     kind => `url:${repoUrl}/${kind}/${branch}/${relativePath}`,
   );
   const actual = entity.metadata.annotations?.[MANAGED_BY_LOCATION];
-  if (!actual || !expected.includes(actual)) {
+  if (
+    !actual ||
+    !expected.map(decodeLocation).includes(decodeLocation(actual))
+  ) {
     throw new Error(
       `${escapeControl(
         ref,
