@@ -94,35 +94,6 @@ describe('getWorkspacePackageNames', () => {
     expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'root']);
   });
 
-  it('discovers Rush projects from packageName declarations', async () => {
-    await fs.writeFile(
-      path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root' }),
-    );
-    await fs.writeFile(
-      path.join(dir, 'rush.json'),
-      JSON.stringify({
-        projects: [
-          { packageName: 'a', projectFolder: 'packages/a' },
-          { packageName: 'b', projectFolder: 'packages/b' },
-        ],
-      }),
-    );
-    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
-  });
-
-  it('discovers Rush projects from project folder strings', async () => {
-    await fs.writeFile(
-      path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root' }),
-    );
-    await fs.writeFile(
-      path.join(dir, 'rush.json'),
-      JSON.stringify({ projects: ['packages/a', 'packages/b'] }),
-    );
-    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
-  });
-
   it('discovers the enclosing workspace when running from a nested package', async () => {
     await fs.writeFile(
       path.join(dir, 'package.json'),
@@ -146,6 +117,18 @@ describe('getWorkspacePackageNames', () => {
       JSON.stringify({ name: 'root' }),
     );
     expect(getWorkspacePackageNames(dir)).toEqual(['root']);
+  });
+
+  it('rejects Rush-only layouts with a clear error', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root' }),
+    );
+    await fs.writeFile(
+      path.join(dir, 'rush.json'),
+      JSON.stringify({ projects: [] }),
+    );
+    expect(() => getWorkspacePackageNames(dir)).toThrow(/[Rr]ush/);
   });
 
   it('rejects Lerna-only layouts with a clear error', async () => {
@@ -179,27 +162,6 @@ describe('getWorkspacePackageNames', () => {
     );
     await fs.mkdir(path.join(dir, 'dist'), { recursive: true });
     expect(getWorkspacePackageNames(path.join(dir, 'dist'))).toEqual(['root']);
-  });
-
-  it('discovers Rush projects from rush.json with comments and trailing commas', async () => {
-    await fs.writeFile(
-      path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root' }),
-    );
-    await fs.writeFile(
-      path.join(dir, 'rush.json'),
-      [
-        '{',
-        '  // rush project registrations',
-        '  "projects": [',
-        '    { "packageName": "a", "projectFolder": "packages/a" },',
-        '    { "packageName": "b", "projectFolder": "packages/b" },',
-        '  ],',
-        '}',
-        '',
-      ].join('\n'),
-    );
-    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
   });
 
   it('discovers the enclosing workspace from a subdirectory without a manifest', async () => {
