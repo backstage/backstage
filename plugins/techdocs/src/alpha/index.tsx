@@ -299,5 +299,10 @@ export default createFrontendPlugin({
   },
 });
 
-/** @alpha */
-export { techdocsTranslationRef } from '../translation';
+import { techdocsTranslationRef as _techdocsTranslationRef } from '../translation';
+
+/**
+ * @alpha
+ * @deprecated Import from `@backstage/plugin-techdocs` instead.
+ */
+export const techdocsTranslationRef = _techdocsTranslationRef;
