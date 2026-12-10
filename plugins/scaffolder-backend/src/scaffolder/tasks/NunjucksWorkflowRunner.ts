@@ -444,6 +444,26 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
     });
   }
 
+  /**
+   * Renders the user-facing `onError` message of a step. Returns undefined
+   * when the step has no message, or when the message fails to render or
+   * renders to an empty string, so that the original error is used instead.
+   */
+  private renderOnErrorMessage(
+    step: TaskStep,
+    context: PreparedTemplateContext,
+    templateRenderer: TemplateRenderer,
+  ): string | undefined {
+    if (typeof step.onError !== 'string') {
+      return undefined;
+    }
+    try {
+      return templateRenderer.render(step.onError, context).trim() || undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   async executeStep(
     task: TaskContext,
     step: TaskStep,
@@ -857,9 +877,19 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
       return updatedPreparedContext;
     } catch (cause) {
       const err = taskLogger.redactError(cause);
+      // The original error is logged to the step here, so its details stay
+      // available even when the task error is replaced by an onError message.
       await taskTrack.markFailed(step, err);
       await stepTrack.markFailed();
-      throw err;
+      const onErrorMessage = task.cancelSignal.aborted
+        ? undefined
+        : this.renderOnErrorMessage(step, preparedContext, templateRenderer);
+      if (!onErrorMessage) {
+        throw err;
+      }
+      const userFacingError = taskLogger.redactError(new Error(onErrorMessage));
+      userFacingError.cause = err;
+      throw userFacingError;
     } finally {
       if (!workspaceSerializationAttempted) {
         await task.serializeWorkspace?.({ path: workspacePath });

@@ -389,6 +389,7 @@ export interface TaskStep {
   if?: string | boolean;
   input?: JsonObject;
   name: string;
+  onError?: string;
 }
 
 // @public

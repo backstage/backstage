@@ -98,6 +98,11 @@ export interface TaskStep {
    * Run step repeatedly
    */
   each?: string | JsonArray;
+  /**
+   * A templated, user-facing message that replaces the task error message if
+   * this step fails. The original error is still written to the step log.
+   */
+  onError?: string;
 }
 
 /**

@@ -257,6 +257,13 @@
                     "type": ["string", "boolean"],
                     "description": "A templated condition that skips the step when evaluated to false. If the condition is true or not defined, the step is executed. The condition is true, if the input is not `false`, `undefined`, `null`, `\"\"`, `0`, or `[]`."
                   },
+                  "onError": {
+                    "type": "string",
+                    "description": "A templated, user-facing message that replaces the task error message if the step fails. The original error is still written to the step log.",
+                    "examples": [
+                      "Could not push to ${{ parameters.repoName }}. The release tag may already exist."
+                    ]
+                  },
                   "backstage:permissions": {
                     "type": "object",
                     "description": "Object used for authorizing the step",

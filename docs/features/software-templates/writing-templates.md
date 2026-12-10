@@ -890,6 +890,28 @@ steps:
       message: 'This step is skipped after a previous failure'
 ```
 
+### Custom Error Messages - `onError`
+
+When a step fails, the task page shows the error thrown by the action. This is often a technical message, such as `Command git failed, exit code: 1`, that doesn't tell the user what went wrong or what to do next.
+
+Use the `onError` field of a step to show a message that explains the problem instead. It supports the same templating syntax as `input` and `if`, so it can refer to `parameters` and to the outputs of previous steps:
+
+```yaml
+steps:
+  - id: push
+    name: Push code changes and release tag
+    action: my:git:push
+    onError: >-
+      Pushing to ${{ parameters.repoName }} failed. The release tag probably
+      already exists, or you don't have push permissions. See the log for details.
+    input:
+      repoName: ${{ parameters.repoName }}
+```
+
+The original error is still written to the step log, so the technical details remain available for debugging.
+
+`onError` only changes the message, not the control flow. The task still fails, and later steps are skipped unless they use a [status check function](#status-check-functions---always-and-failure). The original error is shown instead when the message can't be rendered, renders to an empty string, or the task was cancelled.
+
 ## Outputs
 
 Each individual step can output some variables that can be used in the
