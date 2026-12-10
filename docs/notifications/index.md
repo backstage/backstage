@@ -268,6 +268,27 @@ To change which audit events appear in backend logs, configure
 `backend.auditor.severityLogLevelMappings` as described in the
 [Auditor Service documentation](../backend-system/core-services/auditor.md#severity-levels-and-default-mappings).
 
+### Restricting notification link hosts
+
+By default, absolute notification links may use any `http` or `https` host.
+Relative links such as `/catalog/...` are always allowed and resolve against
+`app.baseUrl`.
+
+To restrict absolute links, set `notifications.allowedLinkHosts` to an exact
+list of hostnames (case-insensitive). Subdomains are not implied — for example,
+allowing `example.com` does not allow `evil.example.com`. An empty list rejects
+all absolute links while still allowing relative ones.
+
+```yaml
+notifications:
+  allowedLinkHosts:
+    - localhost
+    - backstage.example.com
+```
+
+When the allowlist is set, create requests that include an absolute link whose
+host is not listed are rejected.
+
 ## Scaffolder Action
 
 :::note
