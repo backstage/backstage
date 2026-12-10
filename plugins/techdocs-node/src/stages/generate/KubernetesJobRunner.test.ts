@@ -277,7 +277,7 @@ describe('KubernetesJobRunner', () => {
   it('only runs builds as root when explicitly allowed', async () => {
     runBackstageAs(0);
     await expect(createRunner().runContainer(runOptions())).rejects.toThrow(
-      'Backstage runs as root, so the TechDocs build Job would too. Run Backstage as a non-root user, or set techdocs.generator.kubernetes.allowRunAsRoot to allow it',
+      'Backstage runs as root, so the TechDocs build Job would too. Run Backstage as a non-root user, or set "techdocs.generator.kubernetes.allowRunAsRoot" to allow it',
     );
     expect(mockBatch.createNamespacedJob).not.toHaveBeenCalled();
 
