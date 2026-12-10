@@ -22,7 +22,34 @@
  * its lockfile).
  */
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { getPackages } = require('@manypkg/get-packages');
+
+/**
+ * @param {string} dir
+ * @returns {string | undefined}
+ */
+function findAncestorWithWorkspaces(dir) {
+  let current = path.dirname(path.resolve(dir));
+  for (;;) {
+    try {
+      const packageJson = JSON.parse(
+        fs.readFileSync(path.join(current, 'package.json'), 'utf8'),
+      );
+      if (packageJson && packageJson.workspaces) {
+        return current;
+      }
+    } catch {
+      // No (readable) package.json at this level, keep walking up
+    }
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return undefined;
+    }
+    current = parent;
+  }
+}
 
 /**
  * @param {string} dir
@@ -30,16 +57,33 @@ const { getPackages } = require('@manypkg/get-packages');
  */
 async function getPackagesChecked(dir) {
   const repo = await getPackages(dir);
-  if (repo.tool.type === 'root') {
-    const workspaces = repo.rootPackage?.packageJson?.workspaces;
-    if (workspaces) {
-      throw new Error(
-        `Detected a package.json with "workspaces" in ${repo.rootDir}, but no lockfile next to it, so the monorepo tool cannot be detected. ` +
-          'Make sure the lockfile (for example yarn.lock, package-lock.json or pnpm-workspace.yaml) is copied along with the workspace.',
-      );
+  if (repo.tool && typeof repo.tool === 'object' && repo.tool.type === 'root') {
+    const message = undetectedMonorepoMessage(repo);
+    if (message) {
+      throw new Error(message);
     }
   }
   return repo;
+}
+
+/**
+ * @param {import('@manypkg/get-packages').Packages} repo
+ * @returns {string | undefined}
+ */
+function undetectedMonorepoMessage(repo) {
+  const workspacesNote =
+    'but no lockfile next to it, so the monorepo tool cannot be detected. ' +
+    'Make sure the lockfile (for example yarn.lock, package-lock.json or ' +
+    'pnpm-workspace.yaml) is copied along with the workspace.';
+  const packageJson = repo.rootPackage?.packageJson;
+  if (packageJson && packageJson.workspaces) {
+    return `Detected a package.json with "workspaces" in ${repo.rootDir}, ${workspacesNote}`;
+  }
+  const ancestor = findAncestorWithWorkspaces(repo.rootDir);
+  if (ancestor) {
+    return `Detected a package.json with "workspaces" in ${ancestor}, ${workspacesNote}`;
+  }
+  return undefined;
 }
 
 module.exports = { getPackagesChecked };

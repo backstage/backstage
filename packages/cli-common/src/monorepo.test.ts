@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { assertMonorepoDetected } from './monorepo';
 
 const yarnRepo = {
@@ -62,5 +65,40 @@ describe('assertMonorepoDetected', () => {
 
   it('does not throw for a single package without workspaces', () => {
     expect(assertMonorepoDetected(singlePackageRepo)).toBe(singlePackageRepo);
+  });
+
+  it('throws when the fallback returns a package nested in an undetected workspace', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cli-common-test-'));
+    try {
+      await fs.mkdir(path.join(dir, 'packages', 'backend'), {
+        recursive: true,
+      });
+      await fs.writeFile(
+        path.join(dir, 'package.json'),
+        JSON.stringify({ name: 'root', workspaces: ['packages/*'] }),
+      );
+      await fs.writeFile(
+        path.join(dir, 'packages', 'backend', 'package.json'),
+        JSON.stringify({ name: 'backend' }),
+      );
+      const nestedFallbackRepo = {
+        tool: { type: 'root' },
+        rootDir: path.join(dir, 'packages', 'backend'),
+        rootPackage: { packageJson: { name: 'backend' } },
+        packages: [
+          {
+            packageJson: { name: 'backend' },
+            dir: path.join(dir, 'packages', 'backend'),
+          },
+        ],
+      };
+      expect(() => assertMonorepoDetected(nestedFallbackRepo)).toThrow(
+        new RegExp(
+          `package.json with "workspaces" in ${dir.replace(/\//g, '\\/')}`,
+        ),
+      );
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });
