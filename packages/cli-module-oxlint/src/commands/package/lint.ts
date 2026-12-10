@@ -20,23 +20,39 @@ import type { CliCommandContext } from '@backstage/cli-node';
 import { executeOxlint } from '../../lib/executeOxlint';
 
 export default async ({ args, info }: CliCommandContext) => {
-  const {
-    flags: { fix, maxWarnings },
-    _: directories,
-  } = cli(
+  const { flags, _: directories } = cli(
     {
       help: { ...info, usage: `${info.usage} [directories...]` },
       booleanFlagNegation: true,
       parameters: ['[directories...]'],
       flags: {
+        config: {
+          type: String,
+          description:
+            'Explicit Oxlint configuration file (defaults to discovery from the package directory)',
+        },
         fix: {
           type: Boolean,
           description: 'Attempt to automatically fix violations',
+        },
+        fixSuggestions: {
+          type: Boolean,
+          description:
+            'Apply auto-fixable suggestions; may change program behavior',
+        },
+        fixDangerously: {
+          type: Boolean,
+          description: 'Apply fixes and suggestions Oxlint considers dangerous',
         },
         maxWarnings: {
           type: Number,
           description:
             'Fail if more than this number of warnings are reported. -1 allows warnings. Defaults to no limit.',
+        },
+        printConfig: {
+          type: Boolean,
+          description:
+            'Print the resolved Oxlint configuration instead of linting',
         },
       },
     },
@@ -53,7 +69,6 @@ export default async ({ args, info }: CliCommandContext) => {
     ],
     cwd: targetPaths.dir,
     command: 'package lint',
-    fix,
-    maxWarnings,
+    ...flags,
   });
 };

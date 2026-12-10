@@ -72,6 +72,53 @@ describe('oxlint command execution', () => {
     );
   });
 
+  it('forwards fix mode and warning threshold flags to the binary', async () => {
+    await runPackage([
+      '--fix-suggestions',
+      '--fix-dangerously',
+      '--max-warnings',
+      '5',
+    ]);
+
+    const [, args] = spawn.mock.calls[0];
+    expect(args).toEqual([
+      '/repo/node_modules/oxlint/bin/oxlint',
+      '-c',
+      '/repo/packages/one/.oxlintrc.js',
+      '--no-error-on-unmatched-pattern',
+      '--fix-suggestions',
+      '--fix-dangerously',
+      '--max-warnings',
+      '5',
+      '.',
+    ]);
+  });
+
+  it('passes --config through to Oxlint instead of the discovered config', async () => {
+    await runPackage(['--config', 'custom/oxlint.json', 'src']);
+
+    const [, args] = spawn.mock.calls[0];
+    expect(args).toEqual([
+      '/repo/node_modules/oxlint/bin/oxlint',
+      '-c',
+      'custom/oxlint.json',
+      '--no-error-on-unmatched-pattern',
+      'src',
+    ]);
+  });
+
+  it('prints the config and skips lint options in print mode', async () => {
+    await runPackage(['--print-config', '--fix', 'src']);
+
+    const [, args] = spawn.mock.calls[0];
+    expect(args).toEqual([
+      '/repo/node_modules/oxlint/bin/oxlint',
+      '-c',
+      '/repo/packages/one/.oxlintrc.js',
+      '--print-config',
+    ]);
+  });
+
   it('launches the JS entry through Node, keeps config in control of type options, and streams output through', async () => {
     await runPackage(['--fix', '--max-warnings', '5', 'src']);
 
@@ -81,6 +128,7 @@ describe('oxlint command execution', () => {
       '/repo/node_modules/oxlint/bin/oxlint',
       '-c',
       '/repo/packages/one/.oxlintrc.js',
+      '--no-error-on-unmatched-pattern',
       '--fix',
       '--max-warnings',
       '5',

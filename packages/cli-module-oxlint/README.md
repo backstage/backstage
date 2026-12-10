@@ -131,11 +131,17 @@ IDs do not have an alias bridge.
 
 ## Fixes and warning thresholds
 
-`package lint` accepts `--fix` and `--max-warnings`. Reports stream straight
-from Oxlint in its
+`package lint` forwards a minimal flag set to Oxlint: `--fix`,
+`--fix-suggestions`, `--fix-dangerously`, `--max-warnings`,
+`--print-config`, and `--config` (explicit configuration, overriding
+discovery), plus positional paths. Anything else — rule toggles, plugin
+enabling, output format, threads — is expressed in the Oxlint configuration
+itself, which the rest of the options are validated against. Reports stream
+straight from Oxlint in its
 default format; each `repo run lint` package reports its own findings in its
 own process rather than a merged repository-wide report. `--max-warnings=-1`
-allows warnings, matching the ESLint module.
+allows warnings, matching the ESLint module. A selection that matches no
+files exits zero.
 
 Oxlint applies `--fix` in one pass. Safe fixes are whatever the consumed
 rules provide — the Backstage rules are `@backstage/eslint-plugin`

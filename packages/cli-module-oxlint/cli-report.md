@@ -36,7 +36,11 @@ Commands:
 Usage: @backstage/cli-module-oxlint package lint [directories...]
 
 Options:
+  --config <string>
   --fix
+  --fix-dangerously
+  --fix-suggestions
   --max-warnings <number>
+  --print-config
   -h, --help
 ```
