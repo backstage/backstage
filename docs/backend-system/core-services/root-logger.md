@@ -160,3 +160,37 @@ contract only requires a writable stream in object mode.
 
 `WinstonLoggerLevelOverride` and `WinstonLoggerLevelOverrideMatchers` remain
 deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
+
+### Message interpolation
+
+The default root logger does not perform printf-style interpolation, such as
+`%s` or `%d`, even when a custom format includes `format.splat()`.
+
+The second argument accepts structured metadata or an `Error` object. If its
+`message` property is truthy, that message is appended to the original log
+message.
+
+Interpolate values into the message before logging and pass structured metadata
+separately:
+
+```ts
+const count = 42;
+
+// The placeholder remains unchanged
+logger.info('Processed %s entities', { count });
+
+// Interpolate the value before logging
+logger.info(`Processed ${count} entities`, { count });
+```
+
+### Uncaught exceptions and unhandled rejections
+
+The backend registers process handlers for uncaught exceptions and unhandled
+rejections outside the test environment and logs these errors through the root
+logger.
+
+The `handleExceptions` and `handleRejections` flags on custom Winston transports
+no longer install process handlers.
+
+Attach transports to the root logger to receive these logs. Configure any
+additional crash reporting, flushing, or process exit behavior explicitly.
