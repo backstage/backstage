@@ -1364,6 +1364,34 @@ extra_templates:
       expect(warn).not.toHaveBeenCalled();
     });
 
+    it('should keep documentation layout keys such as draft_docs', async () => {
+      mockDir.setContent({
+        'mkdocs.yml': `site_name: Test
+exclude_docs: |
+  drafts/private.md
+draft_docs: |
+  drafts/
+  *_unpublished.md
+not_in_nav: |
+  /orphan.md
+`,
+      });
+
+      await sanitizeMkdocsYml(mockDir.resolve('mkdocs.yml'), mockLogger);
+
+      const updatedMkdocsYml = await fs.readFile(mockDir.resolve('mkdocs.yml'));
+      const parsedYml = yaml.load(updatedMkdocsYml.toString()) as Record<
+        string,
+        unknown
+      >;
+
+      expect(parsedYml.site_name).toBe('Test');
+      expect(parsedYml.exclude_docs).toBe('drafts/private.md\n');
+      expect(parsedYml.draft_docs).toBe('drafts/\n*_unpublished.md\n');
+      expect(parsedYml.not_in_nav).toBe('/orphan.md\n');
+      expect(warn).not.toHaveBeenCalled();
+    });
+
     it('should remove multiple disallowed keys and list them all in the warning', async () => {
       const mkdocsWithMultipleDisallowed = `site_name: Test
 hooks:
