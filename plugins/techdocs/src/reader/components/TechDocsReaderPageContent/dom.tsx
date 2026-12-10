@@ -86,6 +86,42 @@ export const getSecondarySidebarRightOffset = (
   return Math.max(minOffset, viewportWidth - containerRight);
 };
 
+// The elements from the docs up to the page body, crossing shadow roots. When
+// something above the docs renders late, at least one of them changes size.
+export const getLayoutAncestors = (element: Element): Element[] => {
+  const ancestors: Element[] = [];
+  let current: Element | null = element;
+  while (current && current !== document.body) {
+    ancestors.push(current);
+    const root = current.getRootNode();
+    current =
+      current.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+  }
+  return ancestors;
+};
+
+// Calls onChange, once per frame, whenever the element or an ancestor changes
+// size. The frame delay keeps a layout update from re-triggering the observer
+// within the same frame.
+export const useLayoutChange = (
+  element: Element | null,
+  onChange: () => void,
+) => {
+  useEffect(() => {
+    if (!element || typeof ResizeObserver === 'undefined') return undefined;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(onChange);
+    });
+    getLayoutAncestors(element).forEach(ancestor => observer.observe(ancestor));
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [element, onChange]);
+};
+
 /**
  * Hook that encapsulates the behavior of getting raw HTML and applying
  * transforms to it in order to make it function at a basic level in the
@@ -190,6 +226,15 @@ export const useTechDocsReaderDom = (
       window.removeEventListener('resize', updateFooterWidth);
     };
   }, [dom, updateFooterWidth]);
+
+  // content that renders above the docs after the sidebars were placed, such as
+  // an entity card waiting for its metadata, moves the docs down without a
+  // scroll or resize
+  const updateLayout = useCallback(() => {
+    updateFooterWidth();
+    updateSidebarPositionAndHeight();
+  }, [updateFooterWidth, updateSidebarPositionAndHeight]);
+  useLayoutChange(dom, updateLayout);
 
   // an update to "state" might lead to an updated UI so we include it as a trigger
   useEffect(() => {

@@ -13,13 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { render } from '@testing-library/react';
+import { render, renderHook } from '@testing-library/react';
 
 // We need to mock react-router-dom hooks used by useInitialRedirect
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 // Import the module from which the hook is defined
-import { getSecondarySidebarRightOffset, useInitialRedirect } from './dom';
+import {
+  getLayoutAncestors,
+  getSecondarySidebarRightOffset,
+  useInitialRedirect,
+  useLayoutChange,
+} from './dom';
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
@@ -94,5 +99,79 @@ describe('getSecondarySidebarRightOffset', () => {
 
   it('should align with the container when it is narrower than the viewport', () => {
     expect(getSecondarySidebarRightOffset(createContainer(2252), 24)).toBe(148);
+  });
+});
+
+describe('getLayoutAncestors', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('should walk out of the shadow root up to, but not including, the body', () => {
+    const container = document.createElement('section');
+    const host = document.createElement('div');
+    container.appendChild(host);
+    document.body.appendChild(container);
+    const docs = document.createElement('html');
+    const content = document.createElement('article');
+    docs.appendChild(content);
+    host.attachShadow({ mode: 'open' }).appendChild(docs);
+
+    expect(getLayoutAncestors(content)).toEqual([
+      content,
+      docs,
+      host,
+      container,
+    ]);
+  });
+});
+
+describe('useLayoutChange', () => {
+  let observed: Element[];
+  let notifySizeChange: () => void;
+  const disconnect = jest.fn();
+
+  beforeEach(() => {
+    observed = [];
+    jest.useFakeTimers();
+    global.ResizeObserver = jest.fn((callback: ResizeObserverCallback) => {
+      notifySizeChange = () => callback([], {} as ResizeObserver);
+      return {
+        observe: (element: Element) => observed.push(element),
+        unobserve: jest.fn(),
+        disconnect,
+      };
+    }) as unknown as typeof ResizeObserver;
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    disconnect.mockReset();
+    document.body.replaceChildren();
+  });
+
+  it('should call back once per frame when the element or an ancestor resizes', () => {
+    const parent = document.createElement('div');
+    const element = document.createElement('div');
+    parent.appendChild(element);
+    document.body.appendChild(parent);
+    const onChange = jest.fn();
+
+    const { unmount } = renderHook(() => useLayoutChange(element, onChange));
+    expect(observed).toEqual([element, parent]);
+
+    notifySizeChange();
+    notifySizeChange();
+    expect(onChange).not.toHaveBeenCalled();
+    jest.runOnlyPendingTimers();
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(disconnect).toHaveBeenCalled();
+  });
+
+  it('should observe nothing without an element', () => {
+    renderHook(() => useLayoutChange(null, jest.fn()));
+    expect(global.ResizeObserver).not.toHaveBeenCalled();
   });
 });
