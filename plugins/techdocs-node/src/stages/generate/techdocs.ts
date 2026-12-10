@@ -378,6 +378,7 @@ function readKubernetesOptions(config: Config): KubernetesOptions | undefined {
     cleanupIntervalSeconds: kubernetes.getOptionalNumber(
       'cleanupIntervalSeconds',
     ),
+    allowRunAsRoot: kubernetes.getOptionalBoolean('allowRunAsRoot'),
     resources: resources && {
       requests: readQuantities(resources, 'requests'),
       limits: readQuantities(resources, 'limits'),

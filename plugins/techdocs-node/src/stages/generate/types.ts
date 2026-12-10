@@ -94,6 +94,10 @@ export type KubernetesOptions = {
    */
   cleanupIntervalSeconds?: number;
   /**
+   * Allow build pods to run as root, when Backstage itself runs as root or the build image's default user is root. Defaults to false.
+   */
+  allowRunAsRoot?: boolean;
+  /**
    * Resource requests and limits for the build container, e.g. `{ requests: { cpu: '250m', memory: '512Mi' } }`.
    */
   resources?: {
