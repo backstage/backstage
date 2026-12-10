@@ -37,7 +37,14 @@ export function createZodV4FilterPredicateSchema(): z.ZodType<
 export function evaluateFilterPredicate(
   predicate: AnyFilterPredicate,
   value: unknown,
+  options?: EvaluateFilterPredicateOptions,
 ): boolean;
+
+// @public
+export interface EvaluateFilterPredicateOptions {
+  case?: 'ignore' | 'strict';
+  coercion?: 'string' | 'strict';
+}
 
 // @public
 export type FilterPredicate =
@@ -66,6 +73,7 @@ export type FilterPredicatePrimitive = string | number | boolean;
 // @public
 export function filterPredicateToFilterFunction<T = unknown>(
   predicate: FilterPredicate,
+  options?: EvaluateFilterPredicateOptions,
 ): (value: T) => boolean;
 
 // @public
