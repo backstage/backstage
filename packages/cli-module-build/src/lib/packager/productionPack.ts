@@ -137,7 +137,8 @@ export function derivePackageEngines(
         highest = { index, major };
       }
     });
-    const caret = highest && ranges[highest.index].match(/^\^(\d+\.\d+\.\d+)$/);
+    const caret =
+      highest && ranges[highest.index].match(/^\^\s*(\d+(?:\.\d+){0,2})$/);
     if (highest && caret) {
       ranges[highest.index] = `>=${caret[1]}`;
     }

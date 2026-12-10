@@ -119,6 +119,13 @@ describe('productionPack', () => {
     expect(derivePackageEngines({ node: '^26.13.0 || ^24.15.0' })).toEqual({
       node: '>=26.13.0 || ^24.15.0',
     });
+    // Partial versions and a space after the caret are widened too
+    expect(derivePackageEngines({ node: '^24 || ^26' })).toEqual({
+      node: '^24 || >=26',
+    });
+    expect(derivePackageEngines({ node: '^24.15.0 || ^ 26.13' })).toEqual({
+      node: '^24.15.0 || >=26.13',
+    });
     // Already open ended at the highest major, so left as is
     expect(derivePackageEngines({ node: '^24.15.0 || >=26.13.0' })).toEqual({
       node: '^24.15.0 || >=26.13.0',
