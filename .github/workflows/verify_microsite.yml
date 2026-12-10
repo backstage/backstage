@@ -3,6 +3,8 @@ on:
   # NOTE: If you change these you must update verify_microsite-noop.yml as well
   pull_request:
     paths:
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_microsite.yml'
       - 'microsite/**'
       - 'beps/**'
@@ -89,6 +91,11 @@ jobs:
             return `refs/tags/${latest.tag}`
           result-encoding: string
 
+      - name: Checkout node version pin
+        uses: actions/checkout@v7
+        with:
+          path: .node-pin
+          persist-credentials: false
       - name: checkout latest release
         uses: actions/checkout@v7
         with:
@@ -97,7 +104,7 @@ jobs:
       - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node-version
+          node-version-file: .node-pin/.node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install

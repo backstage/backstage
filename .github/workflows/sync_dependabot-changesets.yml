@@ -42,6 +42,13 @@ jobs:
               event: "APPROVE",
             });
 
+      - name: Checkout base revision for the node pin
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.base_ref }}
+          path: .node-pin
+          persist-credentials: false
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -66,7 +73,7 @@ jobs:
         if: steps.verify.outputs.is_dependabot == 'true'
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node-version
+          node-version-file: .node-pin/.node-version
       - name: Dedupe lockfiles
         if: steps.verify.outputs.is_dependabot == 'true'
         id: dedupe

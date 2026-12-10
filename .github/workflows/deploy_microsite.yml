@@ -87,14 +87,15 @@ jobs:
         with:
           ref: ${{ steps.find-release.outputs.result }}
 
-      # Expected to fail while no release containing .node-version has been cut:
-      # this job builds the stable docs from the last release, so setup-node
-      # can't find the file there. Goes away with the first release after the
-      # pin landed on master.
+      - name: Checkout node version pin
+        uses: actions/checkout@v7
+        with:
+          path: .node-pin
+          persist-credentials: false
       - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node-version
+          node-version-file: .node-pin/.node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install

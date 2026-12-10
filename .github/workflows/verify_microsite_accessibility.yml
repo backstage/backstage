@@ -4,6 +4,8 @@ on:
   pull_request:
     branches: [master]
     paths:
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_microsite_accessibility.yml'
       - 'microsite/**'
       - 'beps/**'

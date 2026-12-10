@@ -31,6 +31,11 @@ jobs:
             }
             core.setOutput('version', version);
 
+      - name: Checkout node version pin
+        uses: actions/checkout@v7
+        with:
+          path: .node-pin
+          persist-credentials: false
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -41,7 +46,7 @@ jobs:
       - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node-version
+          node-version-file: .node-pin/.node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install

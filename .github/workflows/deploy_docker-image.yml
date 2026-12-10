@@ -23,6 +23,11 @@ jobs:
         with:
           egress-policy: audit
 
+      - name: Checkout node version pin
+        uses: actions/checkout@v7
+        with:
+          path: .node-pin
+          persist-credentials: false
       - name: checkout
         uses: actions/checkout@v7
         with:
@@ -33,7 +38,7 @@ jobs:
       - name: use node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node-version
+          node-version-file: .node-pin/.node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install

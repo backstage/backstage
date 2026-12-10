@@ -5,6 +5,8 @@ on:
     branches: [master]
     paths:
       - 'lighthouserc.js'
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_accessibility.yml'
       - 'plugins/catalog/src/**'
       - 'plugins/catalog-react/src/**'
