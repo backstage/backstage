@@ -346,8 +346,8 @@ are present, a template must pass both filters. Only one
 `ScaffolderTemplateFilterBlueprint` extension can be attached to the templates
 page.
 
-This filter only changes which cards are displayed. Use the [permission
-framework](../../references/glossary.md#permission-permission-plugin) when templates or their actions need access control.
+This filter only changes which cards are displayed. Use the
+[permission framework](../../references/glossary.md#permission-permission-plugin) when templates or their actions need access control.
 
 ### Replacing the default `TemplateCard`
 
