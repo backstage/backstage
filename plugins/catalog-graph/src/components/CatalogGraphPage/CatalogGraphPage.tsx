@@ -21,6 +21,7 @@ import {
   catalogApiRef,
   entityPresentationSnapshot,
   useEntityPresentation,
+  entityRouteParams,
   entityRouteRef,
 } from '@backstage/plugin-catalog-react';
 import { Alert, Flex, FullPage, Text, ToggleButton } from '@backstage/ui';
@@ -280,11 +281,7 @@ function CatalogGraphRoots(
       <BreadcrumbEntry
         entry={{
           label: rootEntityTitle,
-          href: catalogEntityRoute({
-            kind: firstRoot.kind.toLowerCase(),
-            namespace: firstRoot.namespace.toLowerCase(),
-            name: firstRoot.name,
-          }),
+          href: catalogEntityRoute(entityRouteParams(firstRoot)),
         }}
       >
         <BreadcrumbEntry
