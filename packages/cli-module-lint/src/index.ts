@@ -13,18 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 import { createCliModule } from '@backstage/cli-node';
 import packageJson from '../package.json';
 
+/**
+ * The lint module owns the shared definition of the `lint` target of
+ * `backstage-cli repo run`, so that the modules providing the `package lint`
+ * implementations do not need to keep their own copies of it in sync.
+ */
 export default createCliModule({
   packageJson,
   init: async reg => {
-    reg.addPackageCommand({
-      path: ['lint'],
-      description: 'Lint a package',
-      execute: { loader: () => import('./commands/package/lint') },
-    });
-
     reg.addRunTarget({
       name: 'lint',
       description: 'Lint all packages that lint with backstage-cli',
@@ -40,12 +40,6 @@ export default createCliModule({
             'Fail if more than this number of warnings are reported. -1 allows warnings.',
         },
       },
-    });
-
-    reg.addCommand({
-      path: ['repo', 'lint'],
-      description: 'Lint a repository',
-      execute: { loader: () => import('./commands/repo/lint') },
     });
   },
 });

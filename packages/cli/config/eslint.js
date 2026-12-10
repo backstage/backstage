@@ -14,7 +14,14 @@
  * limitations under the License.
  */
 
-module.exports = require('./eslint-factory').createConfigForRole(
-  undefined,
-  'web-library',
-);
+/**
+ * This config moved to `@backstage/cli-module-eslint`, which is installed
+ * through `@backstage/cli-defaults`.
+ *
+ * @deprecated Use `@backstage/cli-module-eslint/config/eslint-factory` instead.
+ *   This re-export will be removed in a future release, after at least one
+ *   minor release.
+ */
+const factory = require('@backstage/cli-module-eslint/config/eslint-factory');
+
+module.exports = factory.createConfigForRole(undefined, 'web-library');

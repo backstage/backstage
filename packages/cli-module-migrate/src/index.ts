@@ -59,7 +59,7 @@ export default createCliModule({
     reg.addCommand({
       path: ['migrate', 'package-lint-configs'],
       description:
-        'Migrates all packages to use @backstage/cli/config/eslint-factory',
+        'Migrates all packages to use @backstage/cli-module-eslint/config/eslint-factory',
       execute: {
         loader: () => import('./commands/packageLintConfigs'),
       },

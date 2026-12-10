@@ -137,15 +137,15 @@ help [command]                                 display help for command
 
 ### [Migrate Module](./module-migrate.md)
 
-| Command                        | Description                                            |
-| ------------------------------ | ------------------------------------------------------ |
-| `versions:bump`                | Bump Backstage packages to the latest versions         |
-| `versions:migrate`             | Migrate plugins to the @backstage-community namespace  |
-| `migrate package-roles`        | Add package role field to packages                     |
-| `migrate package-scripts`      | Set package scripts according to each package role     |
-| `migrate package-exports`      | Synchronize package subpath export definitions         |
-| `migrate package-lint-configs` | Migrate to @backstage/cli/config/eslint-factory        |
-| `migrate react-router-deps`    | Migrate react-router dependencies to peer dependencies |
+| Command                        | Description                                                   |
+| ------------------------------ | ------------------------------------------------------------- |
+| `versions:bump`                | Bump Backstage packages to the latest versions                |
+| `versions:migrate`             | Migrate plugins to the @backstage-community namespace         |
+| `migrate package-roles`        | Add package role field to packages                            |
+| `migrate package-scripts`      | Set package scripts according to each package role            |
+| `migrate package-exports`      | Synchronize package subpath export definitions                |
+| `migrate package-lint-configs` | Migrate to @backstage/cli-module-eslint/config/eslint-factory |
+| `migrate react-router-deps`    | Migrate react-router dependencies to peer dependencies        |
 
 ### [New Module](./module-new.md)
 
