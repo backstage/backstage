@@ -14,7 +14,7 @@ This section is part of the legacy plugins documentation. The audit process desc
 
 We have a simple process in place to audit the plugins in the Plugin Directory:
 
-1. On a quarterly basis we run the following script: `node ./scripts/plugin-directory-audit.js --audit`
+1. On a quarterly basis we run the following script: `node ./scripts/plugin-directory-audit.ts --audit`
 2. This script will flag any plugin as `inactive` that has not been updated on NPM in more than 365 days if it was `active`.
 3. It will also flag any plugin that has not been updated on NPM in more than 365 days as `archived` if it was `inactive`.
 4. For any plugin flagged as `inactive` or `archived` and has been updated on NPM in less than 365 days they will be flagged as `active` again.

@@ -164,10 +164,10 @@ Before reporting to the user, run these checks:
 
 ```shell
 yarn prettier --write docs/releases/v<version>.md
-node scripts/verify-links.js
+node scripts/verify-links.ts
 ```
 
-If `verify-links.js` reports broken links other than the matching generated
+If `verify-links.ts` reports broken links other than the matching generated
 changelog link, fix them before proceeding. If `prettier` is not available,
 run `yarn install` first.
 

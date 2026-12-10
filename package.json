@@ -27,7 +27,7 @@
     "build:api-reports:only": "LANG=en_US.UTF-8 NODE_OPTIONS=--max-old-space-size=8192 backstage-repo-tools api-reports --sql-reports --allow-warnings 'packages/backend-app-api,packages/core-components,plugins/+(catalog|catalog-import|kubernetes)' -o ae-undocumented,ae-wrong-input-file-type --validate-release-tags",
     "build:backend": "yarn workspace example-backend build",
     "build:knip-reports": "backstage-repo-tools knip-reports",
-    "build:plugins-report": "node ./scripts/build-plugins-report",
+    "build:plugins-report": "node ./scripts/build-plugins-report.ts",
     "build-storybook": "storybook build --output-dir dist-storybook",
     "build-storybook:chromatic": "STORYBOOK_STORY_SET=chromatic storybook build --stats-json --output-dir dist-storybook",
     "clean": "backstage-cli repo clean",
@@ -39,16 +39,16 @@
     "lint": "backstage-cli repo run lint --since origin/master",
     "lint:all": "backstage-cli repo run lint",
     "lint:circular-deps": "depcruise packages plugins",
-    "lint:docs": "node ./scripts/check-docs-quality",
+    "lint:docs": "node ./scripts/check-docs-quality.ts",
     "lint:peer-deps": "backstage-repo-tools peer-deps",
     "lint:type-deps": "backstage-repo-tools type-deps",
-    "mui-to-bui": "node scripts/mui-to-bui/backstage-migration-analytics.js",
+    "mui-to-bui": "node scripts/mui-to-bui/backstage-migration-analytics.ts",
     "new": "backstage-cli new",
     "patch-pr": "node .patches/create-pr-patch.js",
     "prepare": "husky",
     "prettier:check": "prettier --check .",
     "prettier:fix": "prettier --write .",
-    "release": "node scripts/prepare-release.js && changeset version && yarn prettier --write '{packages,plugins}/*/{package.json,CHANGELOG.md}' '.changeset/*.json' && node scripts/create-release-changelog.js && yarn install --no-immutable",
+    "release": "node scripts/prepare-release.ts && changeset version && yarn prettier --write '{packages,plugins}/*/{package.json,CHANGELOG.md}' '.changeset/*.json' && node scripts/create-release-changelog.ts && yarn install --no-immutable",
     "snyk:test": "npx snyk test --yarn-workspaces --strict-out-of-sync=false",
     "snyk:test:package": "yarn snyk:test --include",
     "start": "backstage-cli repo start",
@@ -58,8 +58,8 @@
     "start-backend": "echo \"Use 'yarn start example-backend' instead\"",
     "storybook": "storybook dev -p 6006",
     "sync-issue-templates": "node ./.github/ISSUE_TEMPLATE/sync.js",
-    "techdocs-cli": "node scripts/techdocs-cli.js",
-    "techdocs-cli:dev": "cross-env TECHDOCS_CLI_DEV_MODE=true node scripts/techdocs-cli.js",
+    "techdocs-cli": "node scripts/techdocs-cli.ts",
+    "techdocs-cli:dev": "cross-env TECHDOCS_CLI_DEV_MODE=true node scripts/techdocs-cli.ts",
     "test": "NODE_OPTIONS='--experimental-vm-modules' backstage-cli repo test",
     "test:all": "NODE_OPTIONS='--experimental-vm-modules' backstage-cli repo test --coverage",
     "test:e2e": "playwright test",
@@ -76,7 +76,7 @@
     ],
     "*.md": [
       "prettier --write",
-      "node ./scripts/check-docs-quality --lint-staged"
+      "node ./scripts/check-docs-quality.ts --lint-staged"
     ],
     "{plugins,packages}/*/catalog-info.yaml": [
       "yarn backstage-repo-tools generate-catalog-info --ci"
@@ -88,17 +88,17 @@
     "package.json": [
       "yarn backstage-repo-tools generate-catalog-info",
       "git add */catalog-info.yaml",
-      "node ./scripts/sort-package-json.mjs"
+      "node ./scripts/sort-package-json.ts"
     ],
     "yarn.lock": [
-      "node ./scripts/verify-lockfile-duplicates --fix"
+      "node ./scripts/verify-lockfile-duplicates.ts --fix"
     ]
   },
   "prettier": "@backstage/cli/config/prettier",
   "jest": {
     "rejectFrontendNetworkRequests": true,
     "setupFilesAfterEnv": [
-      "<rootDir>/../../../scripts/jest-setup.js"
+      "<rootDir>/../../../scripts/jest-setup.ts"
     ]
   },
   "resolutions": {

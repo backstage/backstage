@@ -90,7 +90,7 @@ jobs:
       - name: Check if release
         if: inputs.force_release != true
         id: release_check
-        run: node scripts/check-if-release.js
+        run: node scripts/check-if-release.ts
         env:
           COMMIT_SHA_BEFORE: '${{ github.event.before }}'
 

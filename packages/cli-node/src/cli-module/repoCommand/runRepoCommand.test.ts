@@ -133,7 +133,7 @@ describe('runRepoCommand', () => {
     expect(runMock).not.toHaveBeenCalled();
   });
 
-  it.each(['package.json', 'scripts/jest-setup.js'])(
+  it.each(['package.json', 'scripts/jest-setup.ts'])(
     'runs the scoped selection when shared input %s changed',
     async changedFile => {
       jest
@@ -143,7 +143,7 @@ describe('runRepoCommand', () => {
       runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
 
       await runRepoCommand(
-        target({ ...noWatch, sharedFiles: ['scripts/jest-setup.js'] }),
+        target({ ...noWatch, sharedFiles: ['scripts/jest-setup.ts'] }),
         { ...context, args: ['--since', 'main', '-p', 'a'] },
       );
 
@@ -998,12 +998,12 @@ describe('runRepoCommand', () => {
           .mockImplementation(() => async item => item.pkg.packageJson.name);
         const watcher = startWatch(
           ['--success-cache', '--success-cache-dir', dir],
-          target({ sharedFiles: ['scripts/jest-setup.js'] }),
+          target({ sharedFiles: ['scripts/jest-setup.ts'] }),
         );
         await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
         const [paths, settings] = jest.mocked(chokidar.watch).mock.calls[0];
         expect(paths).toContain(
-          targetPaths.resolveRoot('scripts/jest-setup.js'),
+          targetPaths.resolveRoot('scripts/jest-setup.ts'),
         );
         expect(
           (settings!.ignored as (file: string) => boolean)(
@@ -1013,7 +1013,7 @@ describe('runRepoCommand', () => {
         watcher.emit(
           'all',
           'change',
-          targetPaths.resolveRoot('scripts/jest-setup.js'),
+          targetPaths.resolveRoot('scripts/jest-setup.ts'),
         );
         await waitFor(() =>
           expect(createPackageHasher).toHaveBeenCalledTimes(2),

@@ -84,7 +84,7 @@ To publish a skill, add an entry with its name to the index:
 Then fill in its description and files from the skill folder:
 
 ```bash
-node scripts/verify-skills.js --fix
+node scripts/verify-skills.ts --fix
 ```
 
 Run the same command after renaming or removing a published skill, or changing its description or files. CI runs the script without `--fix` and fails if the index is out of date.
