@@ -751,6 +751,9 @@ export const scaffolderTranslationRef: TranslationRef<
     readonly 'templateCustomFieldPage.subtitle': 'Edit, preview, and try out custom fields';
     readonly 'templateEditorPage.title': 'Template Editor';
     readonly 'templateEditorPage.subtitle': 'Edit, preview, and try out templates and template forms';
+    readonly 'templateEditorPage.breadcrumbs.editTemplate': 'Edit Template';
+    readonly 'templateEditorPage.breadcrumbs.templateForm': 'Template Form';
+    readonly 'templateEditorPage.breadcrumbs.customFields': 'Custom Fields';
     readonly 'templateEditorPage.dryRunResults.title': 'Dry-run results';
     readonly 'templateEditorPage.dryRunResultsList.title': 'Result {{resultId}}';
     readonly 'templateEditorPage.dryRunResultsList.deleteButtonTitle': 'Delete result';
@@ -795,6 +798,7 @@ export const scaffolderTranslationRef: TranslationRef<
     readonly 'templateWizardPage.subtitle': 'Create new software components using standard templates in your organization';
     readonly 'templateWizardPage.pageTitle': 'Create a new component';
     readonly 'templateWizardPage.templateWithTitle': 'Create new {{templateTitle}}';
+    readonly 'templateWizardPage.breadcrumbFallbackTitle': 'Template';
     readonly 'templateWizardPage.pageContextMenu.editConfigurationTitle': 'Edit Configuration';
     readonly 'templateEditorToolbar.customFieldExplorerTooltip': 'Custom Fields Explorer';
     readonly 'templateEditorToolbar.installedActionsDocumentationTooltip': 'Installed Actions Documentation';
