@@ -26067,8 +26067,8 @@ __metadata:
   linkType: hard
 
 "dependency-cruiser@npm:^18.8.0":
-  version: 18.8.0
-  resolution: "dependency-cruiser@npm:18.8.0"
+  version: 18.9.1
+  resolution: "dependency-cruiser@npm:18.9.1"
   dependencies:
     acorn: "npm:8.19.0"
     acorn-jsx: "npm:5.3.2"
@@ -26076,8 +26076,8 @@ __metadata:
     acorn-loose: "npm:8.5.2"
     acorn-walk: "npm:8.3.5"
     commander: "npm:15.1.0"
-    enhanced-resolve: "npm:5.27.0"
-    ignore: "npm:7.0.14"
+    enhanced-resolve: "npm:5.27.2"
+    ignore: "npm:7.0.17"
     interpret: "npm:3.1.1"
     is-installed-globally: "npm:1.0.1"
     json5: "npm:2.2.3"
@@ -26095,7 +26095,7 @@ __metadata:
     depcruise-wrap-stream-in-html: bin/wrap-stream-in-html.mjs
     dependency-cruise: bin/dependency-cruiser.mjs
     dependency-cruiser: bin/dependency-cruiser.mjs
-  checksum: 10/909fc79885b50b41d7e7ff39350655c0c5e38d4e7650f80146aedb58ca1eb9f3229237a0de53f608e7dbd0aaec0d40e0b009c5f1210f4c2d594508c1770ac24b
+  checksum: 10/2ffaf85bbd628f413dba5ec1008db038f585e5b474d163e2e689b4a9cc8c67828610de0b9ebf2743ae1fd0d6a9917a70995ec3d58e6482212bd8b1517c0a8070
   languageName: node
   linkType: hard
 
@@ -26817,17 +26817,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"enhanced-resolve@npm:5.27.0":
-  version: 5.27.0
-  resolution: "enhanced-resolve@npm:5.27.0"
-  dependencies:
-    graceful-fs: "npm:^4.2.4"
-    tapable: "npm:^2.3.3"
-  checksum: 10/6822538b18aaba1ee596b7fed3465c31b3ed7b682e03f6870673cf9e83a85ca1279af34c49c8f366cce1d99a5d07cd36ca4dbac413ce23e36880fc0f0996e64f
-  languageName: node
-  linkType: hard
-
-"enhanced-resolve@npm:^5.27.0, enhanced-resolve@npm:^5.7.0":
+"enhanced-resolve@npm:5.27.2, enhanced-resolve@npm:^5.27.0, enhanced-resolve@npm:^5.7.0":
   version: 5.27.2
   resolution: "enhanced-resolve@npm:5.27.2"
   dependencies:
@@ -30923,10 +30913,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ignore@npm:7.0.14, ignore@npm:^7.0.5":
-  version: 7.0.14
-  resolution: "ignore@npm:7.0.14"
-  checksum: 10/47ed87f5943d538b5320a8aff31e09e5b7a87505fbddf254f86604f222486b0fa36993269acab5697d5b707d336d0c26b8fb24b0adb2ddbea0aa7ce225757458
+"ignore@npm:7.0.17, ignore@npm:^7.0.5":
+  version: 7.0.17
+  resolution: "ignore@npm:7.0.17"
+  checksum: 10/51f2101fc8fe56f9a12ceb2868b213b34864cc02fc2af17bd3b84486c0410382794fab06281fffc3e7c043d60c9dd1ef290e6489c553e3ae1b08289ca519ac58
   languageName: node
   linkType: hard
 
