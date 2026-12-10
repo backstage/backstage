@@ -1,0 +1,173 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>@backstage/cli-module-oxlint | Backstage</title><meta name="description" content="Documentation for Backstage"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">Backstage</a>
+<div id="tsd-toolbar-links"><a href="https://backstage.io/docs">Docs</a><a href="https://github.com/backstage/backstage">GitHub</a></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<ul class="tsd-breadcrumb" aria-label="Breadcrumb">
+<li><a href="" aria-current="page">@backstage/cli-module-oxlint</a></li></ul>
+<h1>Module @backstage/cli-module-oxlint</h1></div>
+<section class="tsd-panel tsd-typography"><h1 id="backstagecli-module-oxlint" class="tsd-anchor-link">@backstage/cli-module-oxlint<a href="#backstagecli-module-oxlint" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>Oxlint-powered lint commands for the Backstage CLI. Requires Node.js ^24.15
+or ^26.13.</p>
+<h2 id="commands" class="tsd-anchor-link">Commands<a href="#commands" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Command</th>
+<th style="text-align:left">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>package lint</code></td>
+<td style="text-align:left">Lint selected package files with Oxlint.</td>
+</tr>
+</tbody>
+</table>
+<p>There is no repository-wide command in this module. Installing it makes
+<code>backstage-cli repo run lint</code> dispatch per package: packages with an Oxlint
+config lint with Oxlint and the rest use the bundled ESLint lint.</p>
+<p>Install the module as a development dependency to make Oxlint available:</p>
+<pre><code class="shell"><span class="hl-1">yarn</span><span class="hl-2"> </span><span class="hl-4">add</span><span class="hl-2"> </span><span class="hl-3">--dev</span><span class="hl-2"> </span><span class="hl-4">@backstage/cli-module-oxlint</span>
+</code><button type="button">Copy</button></pre>
+
+<p><code>package lint</code> is toggled per package: a package with an Oxlint config
+(<code>.oxlintrc.js</code> and similar, discovered from the package directory upward)
+lints with Oxlint, and packages without one fall back to the bundled ESLint
+lint. <code>repo run lint</code> runs each selected package's <code>backstage-cli package lint</code> in its own process and the per-package toggle picks the engine, so no
+repository-level configuration is needed. Keep the ESLint configuration until
+you switch the project; the module does not migrate source comments or ESLint
+configuration for you.</p>
+<h2 id="configuration" class="tsd-anchor-link">Configuration<a href="#configuration" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Configuration discovery walks up from the package directory to the repository
+root. A repository-level <code>.oxlintrc.js</code> at the root opts every package into
+Oxlint, which is usually not what you want while migrating; keep the config in
+the packages themselves.</p>
+<p>Create a CommonJS <code>.oxlintrc.js</code> beside each package's <code>package.json</code>:</p>
+<pre><code class="javascript"><span class="hl-13">module</span><span class="hl-2">.</span><span class="hl-13">exports</span><span class="hl-2"> = </span><span class="hl-1">require</span><span class="hl-2">(</span><span class="hl-4">&#39;@backstage/cli-module-oxlint/oxlint-factory&#39;</span><span class="hl-2">)(</span><br/><span class="hl-2">  </span><span class="hl-6">__dirname</span><span class="hl-2">,</span><br/><span class="hl-2">  {</span><br/><span class="hl-2">    </span><span class="hl-6">ignorePatterns:</span><span class="hl-2"> [</span><span class="hl-4">&#39;templates/**&#39;</span><span class="hl-2">],</span><br/><span class="hl-2">    </span><span class="hl-6">rules:</span><span class="hl-2"> { </span><span class="hl-4">&#39;no-console&#39;</span><span class="hl-6">:</span><span class="hl-2"> </span><span class="hl-4">&#39;off&#39;</span><span class="hl-2"> },</span><br/><span class="hl-2">  },</span><br/><span class="hl-2">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p>The factory deliberately does not enable a test-framework plugin. Jest,
+or any other runner such as Vitest, is the consumer's choice; add it with an
+override:</p>
+<pre><code class="javascript"><span class="hl-13">module</span><span class="hl-2">.</span><span class="hl-13">exports</span><span class="hl-2"> = </span><span class="hl-1">require</span><span class="hl-2">(</span><span class="hl-4">&#39;@backstage/cli-module-oxlint/oxlint-factory&#39;</span><span class="hl-2">)(</span><br/><span class="hl-2">  </span><span class="hl-6">__dirname</span><span class="hl-2">,</span><br/><span class="hl-2">  {</span><br/><span class="hl-2">    </span><span class="hl-6">overrides:</span><span class="hl-2"> [</span><br/><span class="hl-2">      {</span><br/><span class="hl-2">        </span><span class="hl-6">files:</span><span class="hl-2"> [</span><span class="hl-4">&#39;**/*.test.*&#39;</span><span class="hl-2">, </span><span class="hl-4">&#39;**/__tests__/**&#39;</span><span class="hl-2">],</span><br/><span class="hl-2">        </span><span class="hl-6">plugins:</span><span class="hl-2"> [</span><span class="hl-4">&#39;jest&#39;</span><span class="hl-2">],</span><br/><span class="hl-2">        </span><span class="hl-6">rules:</span><span class="hl-2"> { </span><span class="hl-4">&#39;jest/no-focused-tests&#39;</span><span class="hl-6">:</span><span class="hl-2"> </span><span class="hl-4">&#39;error&#39;</span><span class="hl-2"> },</span><br/><span class="hl-2">      },</span><br/><span class="hl-2">    ],</span><br/><span class="hl-2">  },</span><br/><span class="hl-2">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p>The <code>/oxlint-factory</code> entry point reads <code>backstage.role</code> from the package
+manifest and returns native Oxlint configuration. It exports the same callable as
+<code>createPackageConfig</code>, plus named <code>createConfig</code> and <code>createConfigForRole</code>
+methods. Use <code>createConfig</code> for a workspace root without a package role and
+<code>createConfigForRole</code> when the role is supplied directly. The root config uses
+the common-library role defaults; packages without local configs inherit it.
+If neither
+the package nor any parent directory up to the repository root has an Oxlint
+config, <code>package lint</code> falls back to the bundled ESLint lint instead of
+running Oxlint's built-in defaults, which would skip every Backstage rule.
+The factory
+does not enumerate the workspace or aggregate package roles. The package
+directory anchors the config's role and file scopes, so put each config in the
+directory passed to the factory.</p>
+<p>The default <code>backstage</code> preset enables selected correctness and Backstage
+rules. Frontend configs load React and JSX accessibility plugins at top level;
+backend and CLI configs load Node rules at top level. Those role checks apply to
+JavaScript and TypeScript. TypeScript AST rules also live at top level. TypeScript
+files under <code>src/**/generated/</code> also require a blank line after imports, and
+<code>--fix</code> removes their unused imports, which code generators such as
+<code>backstage-repo-tools package schema openapi generate</code> rely on. Like ESLint,
+unused arguments and <code>_</code> prefixed variables are allowed in these files. Each
+check follows the package's top-level setting for its rule and stays off when
+the package turns that rule off. When the package doesn't set
+<code>no-unused-vars</code>, it uses the severity of the <code>correctness</code> category. They apply
+after package <code>overrides</code>, so set them in top-level <code>rules</code>. Pass
+native Oxlint options such as <code>plugins</code>, <code>rules</code>, <code>overrides</code>, <code>ignorePatterns</code>,
+<code>categories</code>, and <code>options</code> to customize the returned config; explicit <code>rules</code>
+override factory defaults. Unknown preset names are rejected; <code>preset</code> is
+consumed by the factory and is not passed to Oxlint.</p>
+<p>This is a native Oxlint policy, not an ESLint configuration translator or a
+promise of complete ESLint parity. The Backstage rules come from
+<code>@backstage/eslint-plugin</code>, loaded as an Oxlint JavaScript plugin under the
+<code>backstage</code> namespace, so the module never executes ESLint itself; only
+deliberately selected native plugins and Backstage rules are enabled. The
+plugin host is in alpha, so rule behavior may drift from ESLint until both
+sides stabilize. Repository-specific rules and exceptions belong in the
+repository's <code>.oxlintrc.js</code>; arbitrary <code>.eslintrc</code> extensions are not loaded
+or executed.</p>
+<h2 id="strict-preset" class="tsd-anchor-link">Strict preset<a href="#strict-preset" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Select <code>strict</code> for stricter linting:</p>
+<pre><code class="javascript"><span class="hl-13">module</span><span class="hl-2">.</span><span class="hl-13">exports</span><span class="hl-2"> = </span><span class="hl-1">require</span><span class="hl-2">(</span><span class="hl-4">&#39;@backstage/cli-module-oxlint/oxlint-factory&#39;</span><span class="hl-2">)(</span><br/><span class="hl-2">  </span><span class="hl-6">__dirname</span><span class="hl-2">,</span><br/><span class="hl-2">  { </span><span class="hl-6">preset:</span><span class="hl-2"> </span><span class="hl-4">&#39;strict&#39;</span><span class="hl-2"> },</span><br/><span class="hl-2">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p>The preset turns enabled rules and override rules into errors, enables
+<code>typeAware</code> and <code>typeCheck</code> (through
+<a href="https://www.npmjs.com/package/oxlint-tsgolint"><code>oxlint-tsgolint</code></a>), and
+reports unused disable
+directives as errors. It uses native Oxlint restrictions to reject
+<code>.toLowerCase</code> and <code>.toUpperCase</code> property access and default or namespace
+imports from React and Winston. Use configured rule IDs in directives, not
+diagnostic codes: <code>eqeqeq</code> works; <code>eslint(eqeqeq)</code> is a diagnostic code and
+cannot be used. Selecting Oxlint is an explicit migration: legacy ESLint rule
+IDs do not have an alias bridge.</p>
+<h2 id="fixes-and-warning-thresholds" class="tsd-anchor-link">Fixes and warning thresholds<a href="#fixes-and-warning-thresholds" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>package lint</code> forwards a minimal flag set to Oxlint: <code>--fix</code>,
+<code>--fix-suggestions</code>, <code>--fix-dangerously</code>, <code>--max-warnings</code>,
+<code>--print-config</code>, and <code>--config</code> (explicit configuration, overriding
+discovery), plus positional paths. Anything else — rule toggles, plugin
+enabling, output format, threads — is expressed in the Oxlint configuration
+itself, which the rest of the options are validated against. Reports stream
+straight from Oxlint in its
+default format; each <code>repo run lint</code> package reports its own findings in its
+own process rather than a merged repository-wide report. <code>--max-warnings=-1</code>
+allows warnings, matching the ESLint module. A selection that matches no
+files exits zero.</p>
+<p>Oxlint applies <code>--fix</code> in one pass. Safe fixes are whatever the consumed
+rules provide — the Backstage rules are <code>@backstage/eslint-plugin</code>
+unchanged, including fixes that act on explicit <code>add-import</code> directives when
+those are present (none are used in this repository). A fix pass can expose
+new violations while exiting successfully, so run plain lint after every
+<code>--fix</code>. The CLI does not repeat fixes automatically.</p>
+<h2 id="copyright-headers" class="tsd-anchor-link">Copyright headers<a href="#copyright-headers" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The factory loads <code>eslint-plugin-notice</code> as the <code>notice</code> plugin so that a
+package can require the Apache 2.0 copyright header with <code>notice/notice</code>; the
+rule is off by default. With <code>--fix</code>, the rule inserts the header from the
+given template. The factory builds each package configuration on its own, so
+enable the rule in every package's <code>.oxlintrc.js</code>:</p>
+<pre><code class="javascript"><span class="hl-13">module</span><span class="hl-2">.</span><span class="hl-13">exports</span><span class="hl-2"> = </span><span class="hl-1">require</span><span class="hl-2">(</span><span class="hl-4">&#39;@backstage/cli-module-oxlint/oxlint-factory&#39;</span><span class="hl-2">)(</span><br/><span class="hl-2">  </span><span class="hl-6">__dirname</span><span class="hl-2">,</span><br/><span class="hl-2">  {</span><br/><span class="hl-2">    </span><span class="hl-6">rules:</span><span class="hl-2"> {</span><br/><span class="hl-2">      </span><span class="hl-4">&#39;notice/notice&#39;</span><span class="hl-6">:</span><span class="hl-2"> [</span><br/><span class="hl-2">        </span><span class="hl-4">&#39;error&#39;</span><span class="hl-2">,</span><br/><span class="hl-2">        {</span><br/><span class="hl-2">          </span><span class="hl-6">mustMatch:</span><span class="hl-2"> </span><span class="hl-4">&#39;Copyright </span><span class="hl-12">\\</span><span class="hl-4">d{4} The Backstage Authors&#39;</span><span class="hl-2">,</span><br/><span class="hl-2">          </span><span class="hl-6">templateFile:</span><span class="hl-2"> </span><span class="hl-4">&#39;scripts/templates/copyright-header.txt&#39;</span><span class="hl-2">,</span><br/><span class="hl-2">          </span><span class="hl-6">onNonMatchingHeader:</span><span class="hl-2"> </span><span class="hl-4">&#39;replace&#39;</span><span class="hl-2">,</span><br/><span class="hl-2">        },</span><br/><span class="hl-2">      ],</span><br/><span class="hl-2">    },</span><br/><span class="hl-2">  },</span><br/><span class="hl-2">);</span>
+</code><button type="button">Copy</button></pre>
+
+</section>
+<details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Variables"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h2 class="tsd-anchor-link" id="variables">Variables<a href="#variables" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary><dl class="tsd-member-summaries"><dt class="tsd-member-summary" id="index"><span class="tsd-member-summary-name"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Variable"><use href="../assets/icons.svg#icon-32"></use></svg><a href="../variables/_backstage_cli-module-oxlint.index.html">index</a><a href="#index" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></span></dt><dd class="tsd-member-summary"></dd></dl></details></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-external" name="external"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>External</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details"><a href="#backstagecli-module-oxlint"><span>@backstage/cli-<wbr/>module-<wbr/>oxlint</span></a>
+<ul>
+<li><a href="#commands"><span>Commands</span></a></li>
+<li><a href="#configuration"><span>Configuration</span></a></li>
+<li><a href="#strict-preset"><span>Strict preset</span></a></li>
+<li><a href="#fixes-and-warning-thresholds"><span>Fixes and warning thresholds</span></a></li>
+<li><a href="#copyright-headers"><span>Copyright headers</span></a></li></ul>
+<details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Variables"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Variables</summary>
+<div><a href="#index"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Variable"><use href="../assets/icons.svg#icon-32"></use></svg><span>index</span></a></div></details></div></details></div>
+<div class="site-menu">
+<nav id="tsd-sidebar-links" class="tsd-navigation"><a href="https://backstage.io/docs" class="tsd-nav-link">Docs</a><a href="https://github.com/backstage/backstage" class="tsd-nav-link">GitHub</a></nav>
+<nav class="tsd-navigation"><a href="../modules.html">Backstage</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>
