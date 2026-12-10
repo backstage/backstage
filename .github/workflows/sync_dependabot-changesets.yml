@@ -66,7 +66,7 @@ jobs:
         if: steps.verify.outputs.is_dependabot == 'true'
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
+          node-version-file: .node-version
       - name: Dedupe lockfiles
         if: steps.verify.outputs.is_dependabot == 'true'
         id: dedupe

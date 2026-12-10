@@ -90,7 +90,7 @@ jobs:
       - name: Use Node.js 24.x
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
+          node-version-file: .node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
@@ -163,7 +163,7 @@ jobs:
       - name: Use Node.js 24.x
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
+          node-version-file: .node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
@@ -254,7 +254,7 @@ jobs:
       - name: Use Node.js 24.x
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
+          node-version-file: .node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       # Stable docs

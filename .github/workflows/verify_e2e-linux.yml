@@ -79,7 +79,7 @@ jobs:
       - name: use node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node-version == '26.x' && '26.13.0' || '24.22.1' }}
+          node-version-file: ${{ matrix.node-version == '26.x' && '.node-version-next' || '.node-version' }}
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
