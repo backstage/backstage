@@ -157,4 +157,49 @@ describe('ai skills status', () => {
     await expect(skillsStatus(ctx)).resolves.toBeUndefined();
     expect(out()).toContain('2 installed, 0 missing');
   });
+
+  it('checks each skill against its own target agents, even when skills share a source', async () => {
+    const shared = {
+      repoUrl: 'https://github.com/acme/one',
+      ref: 'main',
+      installUrl: 'https://github.com/acme/one/tree/main/skills/shared',
+    };
+    mockResolveSelection.mockResolvedValue({
+      context: { componentRef: 'component:default/svc' },
+      agents: ['claude-code', 'codex'],
+      decisions: [
+        { ...decision('a'), source: shared, agents: ['claude-code'] },
+        { ...decision('b'), source: shared, agents: ['codex'] },
+      ],
+    });
+    fs.writeFileSync(
+      path.join(root, 'skills-lock.json'),
+      JSON.stringify({
+        version: 1,
+        skills: {
+          shared: {
+            source: 'acme/one',
+            ref: 'main',
+            sourceType: 'github',
+            skillPath: 'skills/shared/SKILL.md',
+          },
+        },
+      }),
+    );
+    fs.mkdirSync(path.join(root, '.claude', 'skills', 'shared'), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      path.join(root, '.claude', 'skills', 'shared', 'SKILL.md'),
+      '---\nname: shared\n---\n',
+    );
+    (cli as jest.Mock).mockReturnValue({
+      flags: { agent: ['claude-code', 'codex'] },
+    });
+
+    await skillsStatus(ctx);
+    expect(out()).toMatch(/✔ a\s+installed/);
+    expect(out()).toMatch(/✖ b\s+missing/);
+    expect(out()).toContain('1 installed, 1 missing');
+  });
 });
