@@ -7,7 +7,13 @@ app:
   packages: all # ✨
   experimental:
     deferredRemotes: true
-    deferredPackages: true
+    # Only the lazy package demo is deferred. The other plugins that support
+    # deferred loading are bundled with the app.
+    deferredPackages:
+      exclude:
+        - '@backstage/plugin-auth'
+        - '@backstage/plugin-catalog-graph'
+        - '@backstage/plugin-catalog-import'
 
   #datadogRum:
   #  clientToken: '123456789'
