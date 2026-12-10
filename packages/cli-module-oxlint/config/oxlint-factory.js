@@ -57,9 +57,19 @@ const BACKEND_ROLES = new Set([
   'backend-plugin',
   'backend-plugin-module',
 ]);
-const BACKSTAGE_PLUGIN = path
-  .join(__dirname, '../config/index.js')
-  .replace(/\\/g, '/');
+// The ESLint plugin is consumed as-is instead of a ported copy, so fixes to
+// the upstream rules reach Oxlint consumers as they are released. The alias
+// keeps the `backstage/<rule>` ids stable.
+const BACKSTAGE_PLUGIN = {
+  name: 'backstage',
+  specifier: require.resolve('@backstage/eslint-plugin'),
+};
+// Loaded so packages can opt into `notice/notice` for the Apache license
+// header without declaring the plugin themselves. Not enabled by default.
+const NOTICE_PLUGIN = {
+  name: 'notice',
+  specifier: require.resolve('eslint-plugin-notice'),
+};
 const BACKSTAGE_RULES = {
   'backstage/no-forbidden-package-imports': 'error',
   'backstage/no-relative-monorepo-imports': 'error',
@@ -75,7 +85,6 @@ const BACKSTAGE_RULES = {
   'no-var': 'off',
 };
 const STRICT_RULES = {
-  'backstage/no-unexplained-suppressions': 'error',
   'no-restricted-properties': [
     'error',
     {
@@ -104,10 +113,12 @@ const STRICT_RULES = {
       ],
     },
   ],
-  'backstage/no-dirname-in-src': 'error',
 };
 
-/** @param {string[]} plugins @param {string[]} [additional] */
+/**
+ * @param {Array<string | { name: string, specifier: string }>} plugins
+ * @param {Array<string | { name: string, specifier: string }>} [additional]
+ */
 function withPlugins(plugins, additional = []) {
   return [...new Set([...plugins, ...additional])];
 }
@@ -187,7 +198,7 @@ function createGeneratedRules(extraRules, categories) {
 }
 
 /**
- * @param {string[]} plugins
+ * @param {Array<string | { name: string, specifier: string }>} plugins
  * @param {any[]} extraOverrides
  * @param {Record<string, any>} generatedRules
  */
@@ -281,7 +292,8 @@ function createConfigForRole(dir, role, extraConfig = {}) {
   const {
     preset = 'backstage',
     plugins: extraPlugins = [],
-    jsPlugins: extraJsPlugins = [],
+    jsPlugins:
+      /** @type {Array<string | { name: string, specifier: string }>} */ extraJsPlugins = [],
     rules: extraRules = {},
     overrides: extraOverrides = [],
     ignorePatterns: extraIgnorePatterns = [],
@@ -358,7 +370,7 @@ function createConfigForRole(dir, role, extraConfig = {}) {
   return {
     ...extraConfigFields,
     plugins: rolePlugins,
-    jsPlugins: withPlugins([BACKSTAGE_PLUGIN], extraJsPlugins),
+    jsPlugins: withPlugins([BACKSTAGE_PLUGIN, NOTICE_PLUGIN], extraJsPlugins),
     categories: {
       correctness: 'error',
       ...extraCategories,

@@ -37,8 +37,6 @@ Usage: @backstage/cli-module-oxlint package lint [directories...]
 
 Options:
   --fix
-  --format <string>
   --max-warnings <number>
-  --output-file <string>
   -h, --help
 ```

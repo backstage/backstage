@@ -16,16 +16,10 @@
 
 import * as childProcess from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import * as fs from 'node:fs';
-import { resolve } from 'node:path';
 import packageLint from './package/lint';
 import { resolveOxlintConfig } from '../lib/oxlint';
 
 jest.mock('node:child_process', () => ({ spawn: jest.fn() }));
-jest.mock('node:fs', () => ({
-  ...jest.requireActual('node:fs'),
-  writeFileSync: jest.fn(),
-}));
 jest.mock('@backstage/cli-common', () => ({
   ...jest.requireActual('@backstage/cli-common'),
   targetPaths: { dir: '/repo/packages/one', rootDir: '/repo' },
@@ -38,7 +32,6 @@ jest.mock('../lib/oxlint', () => ({
 const commandInfo = { usage: 'backstage-cli lint', name: 'lint' };
 const runPackage = (args: string[]) =>
   packageLint({ args, info: commandInfo } as Parameters<typeof packageLint>[0]);
-const writeFile = jest.mocked(fs.writeFileSync);
 const spawn = jest.mocked(childProcess.spawn);
 const resolveConfig = jest.mocked(resolveOxlintConfig);
 
@@ -58,38 +51,11 @@ function mockSpawnResult(
   return child;
 }
 
-function setSpawnResult(
-  status: number | null,
-  output: string,
-  options: { error?: Error; signal?: NodeJS.Signals | null } = {},
-): void {
-  spawn.mockImplementationOnce((_executable, _args, spawnOptions) => {
-    const fd = spawnOptions?.stdio?.[1];
-    if (output && typeof fd === 'number') {
-      fs.writeSync(fd, output);
-    }
-    return mockSpawnResult(status, options);
-  });
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
   process.exitCode = 0;
-  const acknowledgeWrite = (...args: unknown[]) => {
-    args.find((arg): arg is () => void => typeof arg === 'function')?.();
-    return true;
-  };
-  jest.spyOn(process.stdout, 'write').mockImplementation(acknowledgeWrite);
-  jest.spyOn(process.stderr, 'write').mockImplementation(acknowledgeWrite);
-  writeFile.mockImplementation(() => undefined);
   resolveConfig.mockImplementation(dir => `${dir}/.oxlintrc.js`);
-  spawn.mockImplementation((_executable, _args, spawnOptions) => {
-    const fd = spawnOptions?.stdio?.[1];
-    if (typeof fd === 'number') {
-      fs.writeSync(fd, 'lint output');
-    }
-    return mockSpawnResult(0);
-  });
+  spawn.mockImplementation(() => mockSpawnResult(0));
 });
 
 afterEach(() => {
@@ -106,17 +72,8 @@ describe('oxlint command execution', () => {
     );
   });
 
-  it('launches the JS entry through Node, keeps config in control of type options, and captures output above Node’s default limit', async () => {
-    const output = 'x'.repeat(2 * 1024 * 1024);
-    setSpawnResult(0, output);
-
-    await runPackage([
-      '--format',
-      'stylish',
-      '--output-file',
-      'report.txt',
-      'src',
-    ]);
+  it('launches the JS entry through Node, keeps config in control of type options, and streams output through', async () => {
+    await runPackage(['--fix', '--max-warnings', '5', 'src']);
 
     const [executable, args, options] = spawn.mock.calls[0];
     expect(executable).toBe(process.execPath);
@@ -124,16 +81,13 @@ describe('oxlint command execution', () => {
       '/repo/node_modules/oxlint/bin/oxlint',
       '-c',
       '/repo/packages/one/.oxlintrc.js',
-      '--format',
-      'stylish',
+      '--fix',
+      '--max-warnings',
+      '5',
       'src',
     ]);
     expect(args).not.toContain('--type-aware');
     expect(args).not.toContain('--type-check');
-    expect(typeof options?.stdio?.[1]).toBe('number');
-    expect(writeFile).toHaveBeenCalledWith(
-      resolve('/repo/packages/one', 'report.txt'),
-      output,
-    );
+    expect(options?.stdio).toEqual(['inherit', 'inherit', 'inherit']);
   });
 });

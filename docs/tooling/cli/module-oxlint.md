@@ -26,14 +26,12 @@ Usage: backstage-cli package lint [directories...]
 
 Options:
   --fix                    Attempt to automatically fix violations
-  --format <string>        Lint report output format
-  --max-warnings <number>  Fail if more than this number of warnings. -1 allows warnings.
-  --output-file <string>   Write the report to a file instead of stdout
+  --max-warnings <number>  Fail if more than this number of warnings are reported. -1 allows warnings.
 ```
 
-Supported formats are `default`, `checkstyle`, `github`, `gitlab`, `json`,
-`junit`, `sarif`, `stylish`, and `unix`. `checkstyle` and `junit` require a
-single configuration group; a run with no groups writes an empty report.
+Oxlint prints its own default report; findings are not merged into a
+repository-wide report. Use `repo run lint` to lint every package in its own
+process.
 
 Across the repository, `repo run lint` dispatches each package's `package
 lint` in a separate process, so each package uses the engine its own
@@ -42,5 +40,7 @@ same `repo run lint` target as the bundled ESLint lint. See
 [repo run lint](./module-lint.md#repo-run-lint).
 
 The module honors `eslint-disable` directives in source comments as a
-migration aid, and uses `@typescript-eslint/parser` solely to locate
-suppression comments. ESLint itself is never loaded.
+migration aid. The Backstage rules are consumed from
+`@backstage/eslint-plugin` as an Oxlint JavaScript plugin, so ESLint itself
+is never loaded. The JavaScript plugin host is in alpha; rule behavior may
+drift from ESLint until both sides stabilize.

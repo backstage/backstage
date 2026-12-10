@@ -31,11 +31,10 @@ export default createCliModule({
             type: Boolean,
             description: 'Attempt to automatically fix violations',
           },
-          format: { type: String, description: 'Lint report output format' },
           maxWarnings: {
             type: Number,
             description:
-              'Fail if more than this number of warnings. -1 allows warnings.',
+              'Fail if more than this number of warnings are reported. -1 allows warnings.',
           },
         },
       },

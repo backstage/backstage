@@ -19,7 +19,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -36,7 +35,7 @@ const rootDir = path.resolve(__dirname, '../../../..');
 type OxlintConfig = {
   categories: Record<string, string | number>;
   ignorePatterns: string[];
-  jsPlugins: string[];
+  jsPlugins: Array<string | { name: string; specifier: string }>;
   options: Record<string, unknown>;
   overrides: OxlintOverride[];
   plugins: string[];
@@ -73,9 +72,9 @@ const BASE_PLUGINS = [
   'promise',
 ];
 const factory = require('../../config/oxlint-factory') as OxlintFactory;
-const backstageRules = require('../../config').rules as Record<
+const backstageRules = require('@backstage/eslint-plugin').rules as Record<
   string,
-  { createOnce?: unknown }
+  { create?: unknown }
 >;
 
 function expectRegisteredBackstageRules(config: OxlintConfig, count: number) {
@@ -86,7 +85,7 @@ function expectRegisteredBackstageRules(config: OxlintConfig, count: number) {
   expect(ruleIds).toHaveLength(count);
   for (const ruleId of ruleIds) {
     expect(backstageRules[ruleId.slice('backstage/'.length)]).toEqual(
-      expect.objectContaining({ createOnce: expect.any(Function) }),
+      expect.objectContaining({ create: expect.any(Function) }),
     );
   }
 }
@@ -309,117 +308,103 @@ describe('Oxlint configuration factory', () => {
     }
   });
 
-  it('enables native restrictions in the strict preset and stays side-effect free', () => {
-    const auditDir = mkdtempSync(
-      path.join(os.tmpdir(), 'oxlint-factory-audit-'),
-    );
+  it('enables native restrictions in the strict preset', () => {
     const inputOverrideRules = Object.freeze({ 'custom/test': 'warn' });
     const inputOverride = Object.freeze({
       files: ['**/*.test.js'],
       rules: inputOverrideRules,
     });
     const inputOverrides = Object.freeze([inputOverride]);
-    try {
-      const config = factory.createConfig(PACKAGE_DIR, {
-        preset: 'strict',
-        categories: { style: 'warn' },
-        rules: {
-          'custom/rule': 'warn',
-          'no-restricted-imports': ['warn', { paths: ['lodash'] }],
-          'no-restricted-properties': ['warn', { property: 'trim' }],
-        },
-        overrides: inputOverrides,
-      });
+    const config = factory.createConfig(PACKAGE_DIR, {
+      preset: 'strict',
+      categories: { style: 'warn' },
+      rules: {
+        'custom/rule': 'warn',
+        'no-restricted-imports': ['warn', { paths: ['lodash'] }],
+        'no-restricted-properties': ['warn', { property: 'trim' }],
+      },
+      overrides: inputOverrides,
+    });
 
-      // Loading the config must not touch the audit directory; editors and
-      // raw Oxlint invocations load it without CLI-provided environment.
-      expect(readdirSync(auditDir)).toEqual([]);
-      expect(config).not.toHaveProperty('preset');
-      expectRegisteredBackstageRules(config, 9);
-      expect(config.options).toMatchObject({
-        typeAware: true,
-        typeCheck: true,
-        reportUnusedDisableDirectives: 'error',
-      });
-      expect(config.categories).toMatchObject({ style: 'error' });
-      expect(config.rules).toMatchObject({
-        'backstage/no-unexplained-suppressions': 'error',
-        'backstage/no-dirname-in-src': 'error',
-        'custom/rule': 'error',
-      });
-      expect(config.rules['no-restricted-imports']).toEqual([
-        'error',
-        {
-          paths: [
-            'lodash',
-            expect.objectContaining({
-              name: 'react',
-              importNames: ['default'],
-            }),
-            expect.objectContaining({
-              name: 'winston',
-              importNames: ['default'],
-            }),
-          ],
-        },
-      ]);
-      expect(config.rules['no-restricted-properties']).toEqual([
-        'error',
-        { property: 'trim' },
-        expect.objectContaining({ property: 'toLowerCase' }),
-        expect.objectContaining({ property: 'toUpperCase' }),
-      ]);
-      expect(config.overrides.at(-2)?.rules).toEqual({
-        'custom/test': 'error',
-      });
-      expect(inputOverride.rules).toBe(inputOverrideRules);
-      expect(inputOverrideRules).toEqual({ 'custom/test': 'warn' });
-      expect(Object.isFrozen(inputOverrideRules)).toBe(true);
-      for (const severity of ['off', 0, 'allow']) {
-        expect(() =>
-          factory.createConfig(PACKAGE_DIR, {
-            preset: 'strict',
-            categories: { correctness: severity },
+    expect(config).not.toHaveProperty('preset');
+    expectRegisteredBackstageRules(config, 7);
+    expect(config.options).toMatchObject({
+      typeAware: true,
+      typeCheck: true,
+      reportUnusedDisableDirectives: 'error',
+    });
+    expect(config.categories).toMatchObject({ style: 'error' });
+    expect(config.rules).toMatchObject({
+      'custom/rule': 'error',
+    });
+    expect(config.rules['no-restricted-imports']).toEqual([
+      'error',
+      {
+        paths: [
+          'lodash',
+          expect.objectContaining({
+            name: 'react',
+            importNames: ['default'],
           }),
-        ).toThrow('The strict preset cannot disable the correctness category');
-      }
-      expect(
-        factory.createConfig(PACKAGE_DIR, {
-          preset: 'strict',
-          categories: { style: 'off' },
-        }).categories.style,
-      ).toBe('off');
+          expect.objectContaining({
+            name: 'winston',
+            importNames: ['default'],
+          }),
+        ],
+      },
+    ]);
+    expect(config.rules['no-restricted-properties']).toEqual([
+      'error',
+      { property: 'trim' },
+      expect.objectContaining({ property: 'toLowerCase' }),
+      expect.objectContaining({ property: 'toUpperCase' }),
+    ]);
+    expect(config.overrides.at(-2)?.rules).toEqual({
+      'custom/test': 'error',
+    });
+    expect(inputOverride.rules).toBe(inputOverrideRules);
+    expect(inputOverrideRules).toEqual({ 'custom/test': 'warn' });
+    expect(Object.isFrozen(inputOverrideRules)).toBe(true);
+    for (const severity of ['off', 0, 'allow']) {
       expect(() =>
         factory.createConfig(PACKAGE_DIR, {
           preset: 'strict',
-          rules: { 'backstage/no-undeclared-imports': 'off' },
+          categories: { correctness: severity },
         }),
-      ).toThrow(
-        'The strict preset cannot disable backstage/no-undeclared-imports',
-      );
-      expect(() =>
-        factory.createConfig(PACKAGE_DIR, {
-          preset: 'strict',
-          overrides: [
-            {
-              files: ['src/**'],
-              rules: { 'backstage/no-undeclared-imports': 'off' },
-            },
-          ],
-        }),
-      ).toThrow(
-        'The strict preset cannot disable backstage/no-undeclared-imports in an override',
-      );
-    } finally {
-      rmSync(auditDir, { recursive: true, force: true });
+      ).toThrow('The strict preset cannot disable the correctness category');
     }
+    expect(
+      factory.createConfig(PACKAGE_DIR, {
+        preset: 'strict',
+        categories: { style: 'off' },
+      }).categories.style,
+    ).toBe('off');
+    expect(() =>
+      factory.createConfig(PACKAGE_DIR, {
+        preset: 'strict',
+        rules: { 'backstage/no-undeclared-imports': 'off' },
+      }),
+    ).toThrow(
+      'The strict preset cannot disable backstage/no-undeclared-imports',
+    );
+    expect(() =>
+      factory.createConfig(PACKAGE_DIR, {
+        preset: 'strict',
+        overrides: [
+          {
+            files: ['src/**'],
+            rules: { 'backstage/no-undeclared-imports': 'off' },
+          },
+        ],
+      }),
+    ).toThrow(
+      'The strict preset cannot disable backstage/no-undeclared-imports in an override',
+    );
   });
 
   it('enforces strict import and property restrictions with native Oxlint rules', () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'oxlint-strict-native-'));
-    const priorAuditDir = process.env.BACKSTAGE_OXLINT_AUDIT_DIR;
     try {
-      process.env.BACKSTAGE_OXLINT_AUDIT_DIR = path.join(dir, 'audit');
       const source = path.join(dir, 'input.js');
       writeFileSync(
         source,
@@ -448,11 +433,6 @@ describe('Oxlint configuration factory', () => {
         ),
       ).toHaveLength(2);
     } finally {
-      if (priorAuditDir === undefined) {
-        delete process.env.BACKSTAGE_OXLINT_AUDIT_DIR;
-      } else {
-        process.env.BACKSTAGE_OXLINT_AUDIT_DIR = priorAuditDir;
-      }
       rmSync(dir, { recursive: true, force: true });
     }
   });

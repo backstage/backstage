@@ -21,7 +21,7 @@ import { executeOxlint } from '../../lib/executeOxlint';
 
 export default async ({ args, info }: CliCommandContext) => {
   const {
-    flags: { fix, format, outputFile, maxWarnings },
+    flags: { fix, maxWarnings },
     _: directories,
   } = cli(
     {
@@ -33,20 +33,10 @@ export default async ({ args, info }: CliCommandContext) => {
           type: Boolean,
           description: 'Attempt to automatically fix violations',
         },
-        format: {
-          type: String,
-          description:
-            'Output format (default, checkstyle, github, gitlab, json, junit, sarif, stylish, unix)',
-          default: 'default',
-        },
-        outputFile: {
-          type: String,
-          description: 'Write the lint report to a file instead of stdout',
-        },
         maxWarnings: {
           type: Number,
           description:
-            'Fail if more than this number of warnings. -1 allows warnings. (default: -1)',
+            'Fail if more than this number of warnings are reported. -1 allows warnings. Defaults to no limit.',
         },
       },
     },
@@ -64,8 +54,6 @@ export default async ({ args, info }: CliCommandContext) => {
     cwd: targetPaths.dir,
     command: 'package lint',
     fix,
-    format,
-    outputFile,
     maxWarnings,
   });
 };

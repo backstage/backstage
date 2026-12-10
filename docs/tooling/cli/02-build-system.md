@@ -236,7 +236,8 @@ load arbitrary `.eslintrc` files. Keep repository-specific rules and
 exceptions in repository configuration.
 
 Use the `strict` preset to make enabled rules and file-scoped overrides errors,
-enable type-aware linting and type checking, and report unused disable
+enable type-aware linting and type checking (through `tsrs`, the Rust port of
+the TypeScript checker), and report unused disable
 directives as errors:
 
 ```javascript
@@ -246,44 +247,31 @@ module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
 );
 ```
 
-The strict suppression audit runs at the Backstage CLI boundary over files
-Oxlint selected, after `--fix`. It cannot be disabled by source comments.
-Blanket or self-suppressions and missing or placeholder explanations fail;
-rule-specific suppressions need a useful explanation. Update suppression
-comments to use configured Oxlint rule IDs, not diagnostic codes: `eqeqeq`
-works, while `eslint(eqeqeq)` cannot be used in a directive. Legacy ESLint IDs
-have no alias bridge. The audit requires the Backstage CLI and does not run for
-raw Oxlint config invocations.
-
 #### Fixes and reports
 
-Dependency diagnostics retain manual Yarn guidance, but autofixes that generate
-dependency directives for ordinary imports are disabled. Other safe fixes,
-including unrelated import additions, remain enabled. Existing explicit
-dependency directives still support their package-manager commands without
-`--fix`. Oxlint applies fixes in one pass; overlapping or
+Oxlint applies fixes in one pass; overlapping or
 sequential fixes may need another pass. Always run plain lint after `--fix`,
 since a fix pass can exit successfully while exposing new violations. The CLI
 does not loop automatically.
 
-The `backstage/notice` rule requires the Apache 2.0 copyright header used in
-the Backstage repository and is off by default. With `--fix`, it inserts the
-header and replaces a leading empty `//` placeholder comment, as written by
-`backstage-repo-tools package schema openapi generate`, together with any
-license header that follows it. An empty `//` line followed by a line comment with
-text is kept. Enable it with
-`rules: { 'backstage/notice': 'error' }` in each package's `.oxlintrc.js`,
-since the factory builds each package configuration on its own.
+The Backstage rules are consumed from `@backstage/eslint-plugin` as an Oxlint
+JavaScript plugin, so rules, fixes, and diagnostics behave as they do under
+ESLint; ESLint itself is never loaded. The plugin host is in alpha, so rule
+behavior may drift from ESLint until both sides stabilize.
 
-`package lint` accepts `--fix`, `--format`, `--output-file`, and
-`--max-warnings`. The success cache for repository linting is provided by
+The factory also loads `eslint-plugin-notice` as the `notice` plugin, off by
+default. Enable the Apache 2.0 copyright header check in each package's
+`.oxlintrc.js` with `notice/notice`, for example with
+`{ mustMatch: 'Copyright \\d{4} The Backstage Authors', templateFile: 'scripts/templates/copyright-header.txt', onNonMatchingHeader: 'replace' }`;
+with `--fix` the rule inserts the header from the template.
+
+`package lint` accepts `--fix` and `--max-warnings`. Reports stream straight
+from Oxlint in its
+default format; `repo run lint` reports each package's findings in its own
+process rather than a merged repository-wide report. The success cache for
+repository linting is provided by
 `repo run lint`, which skips packages that passed before and have not
-changed, including files that changed in other packages that affect them. Supported formats
-are `default`, `checkstyle`, `github`, `gitlab`, `json`, `junit`, `sarif`,
-`stylish`, and `unix`. JSON, SARIF, and GitLab Code Quality reports merge across
-config groups. Grouped `checkstyle` and `junit` reports are rejected before linting
-when multiple config groups are selected. The CLI runs all groups, writes the
-complete report, then exits nonzero if any lint or audit error occurred.
+changed, including files that changed in other packages that affect them.
 
 ### Staged linting in the Backstage repository
 

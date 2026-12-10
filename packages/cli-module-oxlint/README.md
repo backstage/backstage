@@ -99,12 +99,14 @@ override factory defaults. Unknown preset names are rejected; `preset` is
 consumed by the factory and is not passed to Oxlint.
 
 This is a native Oxlint policy, not an ESLint configuration translator or a
-promise of complete ESLint parity. Backstage rules use Oxlint's `createOnce`
-lifecycle and per-file context; the module does not load ESLint or change the
-ESLint plugin. Only deliberately selected native plugins
-and Backstage rules are enabled. Repository-specific rules and exceptions
-belong in the repository's `.oxlintrc.js`; arbitrary `.eslintrc` extensions are
-not loaded or executed.
+promise of complete ESLint parity. The Backstage rules come from
+`@backstage/eslint-plugin`, loaded as an Oxlint JavaScript plugin under the
+`backstage` namespace, so the module never executes ESLint itself; only
+deliberately selected native plugins and Backstage rules are enabled. The
+plugin host is in alpha, so rule behavior may drift from ESLint until both
+sides stabilize. Repository-specific rules and exceptions belong in the
+repository's `.oxlintrc.js`; arbitrary `.eslintrc` extensions are not loaded
+or executed.
 
 ## Strict preset
 
@@ -118,67 +120,52 @@ module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
 ```
 
 The preset turns enabled rules and override rules into errors, enables
-`typeAware` and `typeCheck`, and reports unused disable directives as errors.
-It uses native Oxlint restrictions to reject `.toLowerCase` and `.toUpperCase`
-property access and default or namespace imports from React and Winston. The
-Backstage `__dirname` check still applies in `src`. The preset collects files
-selected by Oxlint and has the Backstage CLI validate final source comments
-after fixes, before returning. The audit runs only through the Backstage CLI;
-loading a strict config in an editor or with raw Oxlint lints without the
-audit. Use narrow, explained directives with
-configured Oxlint rule IDs, for example:
+`typeAware` and `typeCheck` (through [`tsrs`](https://www.npmjs.com/package/tsrs),
+the Rust port of the TypeScript checker), and reports unused disable
+directives as errors. It uses native Oxlint restrictions to reject
+`.toLowerCase` and `.toUpperCase` property access and default or namespace
+imports from React and Winston. Use configured rule IDs in directives, not
+diagnostic codes: `eqeqeq` works; `eslint(eqeqeq)` is a diagnostic code and
+cannot be used. Selecting Oxlint is an explicit migration: legacy ESLint rule
+IDs do not have an alias bridge.
 
-```javascript
-// oxlint-disable-next-line backstage/no-forbidden-package-imports -- This package must use the public API.
-```
+## Fixes and warning thresholds
 
-Blanket and self-suppressions, missing or placeholder explanations, and stale
-unused directives fail linting. Use configured rule IDs, not diagnostic codes:
-`eqeqeq` works; `eslint(eqeqeq)` is a diagnostic code and cannot be used in a
-directive. Selecting Oxlint is an explicit migration: legacy ESLint rule IDs do
-not have an alias bridge.
+`package lint` accepts `--fix` and `--max-warnings`. Reports stream straight
+from Oxlint in its
+default format; each `repo run lint` package reports its own findings in its
+own process rather than a merged repository-wide report. `--max-warnings=-1`
+allows warnings, matching the ESLint module.
 
-The module depends on `@typescript-eslint/parser` solely to locate
-suppression comments; ESLint itself is never loaded, and `eslint-disable`
-directives are honored as a migration aid. The ESLint configuration is never
-read.
-
-## Reports and fixes
-
-`package lint` accepts `--fix`, `--format`, `--output-file`, and
-`--max-warnings`. Warning thresholds apply across the whole run rather than
-per config group. `--max-warnings=-1`
-allows warnings, matching the ESLint module. Relative output paths resolve from
-the package directory.
-Supported formats are `default`, `checkstyle`,
-`github`, `gitlab`, `json`, `junit`, `sarif`, `stylish`, and `unix`. JSON, SARIF,
-and GitLab Code Quality reports are merged across config groups. `checkstyle` and
-`junit` are rejected before linting when a command selects multiple config
-groups, and a run with no groups writes an empty report. Config groups lint concurrently. The complete
-report is written, and a nonzero exit status is returned if any group or
-suppression audit fails.
-
-Oxlint applies `--fix` in one pass. Automatic fixes that generate dependency
-directives for ordinary imports are disabled; diagnostics retain manual Yarn
-guidance. Other safe fixes, including unrelated import additions, remain
-enabled. Existing explicit dependency directives can still run their suggested
-Yarn command without `--fix`. A fix pass can expose new violations
-while exiting successfully, so run plain lint after every `--fix`. The CLI does
-not repeat fixes automatically.
+Oxlint applies `--fix` in one pass. Safe fixes are whatever the consumed
+rules provide — the Backstage rules are `@backstage/eslint-plugin`
+unchanged, including fixes that act on explicit `add-import` directives when
+those are present (none are used in this repository). A fix pass can expose
+new violations while exiting successfully, so run plain lint after every
+`--fix`. The CLI does not repeat fixes automatically.
 
 ## Copyright headers
 
-The `backstage/notice` rule requires the Apache 2.0 copyright header used in
-the Backstage repository, and `--fix` inserts it. The rule is off by default.
-With `--fix`, the header replaces a leading empty `//` comment, which code
-generators such as `backstage-repo-tools package schema openapi generate` write
-as a placeholder, together with any license header that follows it. An empty
-`//` line followed by a line comment with text is kept. The factory builds each package configuration on its own, so
+The factory loads `eslint-plugin-notice` as the `notice` plugin so that a
+package can require the Apache 2.0 copyright header with `notice/notice`; the
+rule is off by default. With `--fix`, the rule inserts the header from the
+given template. The factory builds each package configuration on its own, so
 enable the rule in every package's `.oxlintrc.js`:
 
 ```javascript
 module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
   __dirname,
-  { rules: { 'backstage/notice': 'error' } },
+  {
+    rules: {
+      'notice/notice': [
+        'error',
+        {
+          mustMatch: 'Copyright \\d{4} The Backstage Authors',
+          templateFile: 'scripts/templates/copyright-header.txt',
+          onNonMatchingHeader: 'replace',
+        },
+      ],
+    },
+  },
 );
 ```
