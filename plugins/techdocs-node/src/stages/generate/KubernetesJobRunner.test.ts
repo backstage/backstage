@@ -485,6 +485,39 @@ describe('KubernetesJobRunner', () => {
     expect(fs.existsSync(workDir.resolve('instance-gone'))).toBe(false);
   });
 
+  it('keeps the directory of a restarted instance that has not built anything yet', async () => {
+    const longAgo = new Date(Date.now() - 2 * 3600 * 1000);
+    workDir.addContent({
+      'instance-a/.techdocs-lease': '',
+      'instance-b': { 'tree/repo': {}, 'techdocs-tmp-1': {} },
+    });
+    await fs.utimes(
+      workDir.resolve('instance-a/.techdocs-lease'),
+      longAgo,
+      longAgo,
+    );
+
+    const restarted = createRunner();
+    await createRunner({
+      workingDirectory: workDir.resolve('instance-b'),
+    }).runContainer({
+      ...runOptions(),
+      mountDirs: {
+        [workDir.resolve('instance-b/tree/repo')]: '/input',
+        [workDir.resolve('instance-b/techdocs-tmp-1')]: '/output',
+      },
+    });
+    expect(fs.existsSync(workDir.resolve('instance-a'))).toBe(true);
+
+    await restarted.runContainer(runOptions());
+    expect(createdJob().body.spec.template.spec.containers[0]).toMatchObject({
+      volumeMounts: [
+        { subPath: 'instance-a/tree/repo' },
+        { subPath: 'instance-a/techdocs-tmp-1' },
+      ],
+    });
+  });
+
   it('checks cluster access and permissions before creating a Job', async () => {
     const runner = createRunner();
 
