@@ -16,6 +16,7 @@
 
 import {
   evaluateFilterPredicate,
+  EvaluateFilterPredicateOptions,
   FilterPredicate,
   readOptionalFilterPredicateFromConfig,
 } from '@backstage/filter-predicates';
@@ -41,6 +42,13 @@ type JWKSTokenContext = {
   jwks: JWTVerifyGetKey;
   allAccessRestrictions?: AccessRestrictionsMap;
   claims?: FilterPredicate;
+};
+
+// JWT claim values such as `sub` and individual scopes are case sensitive and
+// typed, so claims are matched exactly rather than with the lenient defaults.
+const CLAIMS_EVALUATION_OPTIONS: EvaluateFilterPredicateOptions = {
+  case: 'strict',
+  coercion: 'strict',
 };
 
 // Prepares a verified JWT payload for evaluation against the `claims` filter
@@ -102,7 +110,11 @@ export const jwksTokenHandler = createExternalTokenHandler<JWKSTokenContext>({
       if (sub) {
         if (
           context.claims !== undefined &&
-          !evaluateFilterPredicate(context.claims, toClaimsFilterValue(payload))
+          !evaluateFilterPredicate(
+            context.claims,
+            toClaimsFilterValue(payload),
+            CLAIMS_EVALUATION_OPTIONS,
+          )
         ) {
           return undefined;
         }

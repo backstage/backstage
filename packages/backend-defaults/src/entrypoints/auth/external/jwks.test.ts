@@ -272,6 +272,59 @@ describe('JWKSHandler', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('matches claims strictly with regard to letter case and value type', async () => {
+    const context = jwksTokenHandler.initialize({
+      options: new ConfigReader({
+        url: `${mockBaseUrl}/.well-known/jwks.json`,
+        algorithm: 'RS256',
+        issuer: mockBaseUrl,
+        audience: 'backstage',
+        claims: {
+          department: 'infra',
+          tier: { $in: ['gold', 'silver'] },
+          groups: { $contains: 'admins' },
+          scope: { $contains: 'catalog:read' },
+          ver: 2,
+        },
+      }),
+    });
+
+    const claims = {
+      sub: mockSubject,
+      department: 'infra',
+      tier: 'gold',
+      groups: ['admins'],
+      scope: 'catalog:read',
+      ver: 2,
+    };
+
+    const mismatches = [
+      // letter case must match exactly
+      { ...claims, department: 'Infra' },
+      { ...claims, tier: 'GOLD' },
+      { ...claims, groups: ['Admins'] },
+      { ...claims, scope: 'Catalog:Read' },
+      // upper-casing based comparisons would treat these as equal
+      { ...claims, department: 'ınfra' },
+      // a number is not matched by its string form
+      { ...claims, ver: '2' },
+    ];
+
+    const matchingToken = await factory.issueToken({ claims });
+    const mismatchingTokens = await Promise.all(
+      mismatches.map(mismatch => factory.issueToken({ claims: mismatch })),
+    );
+
+    await expect(
+      jwksTokenHandler.verifyToken(matchingToken, context),
+    ).resolves.toEqual({ subject: `external:${mockSubject}` });
+    for (const token of mismatchingTokens) {
+      await expect(
+        jwksTokenHandler.verifyToken(token, context),
+      ).resolves.toBeUndefined();
+    }
+  });
+
   it('only splits the `scope` claim on spaces, not other claims', async () => {
     const context = jwksTokenHandler.initialize({
       options: new ConfigReader({

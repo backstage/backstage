@@ -262,11 +262,12 @@ that's evaluated against the verified JWT payload, and tokens that don't match i
 are claim names, and dot-separated paths can be used to match nested claims. Use `$in` to allow
 any one of several values, and `$contains` to match an entry of a claim whose value is an array. The
 `scope` claim is conventionally a space-delimited string of individual scopes (as used by OAuth), so
-it's split into an array before evaluation and can be matched using `$contains` as well. Note that
-string comparisons are case-insensitive. This applies in addition to the `issuer`, `algorithm`, and
-`audience` checks above, so all of them must pass. For example, the configuration above only accepts
-tokens whose `department` claim is `platform` and whose `scope` claim contains `catalog:read` or
-`catalog:write`.
+it's split into an array before evaluation and can be matched using `$contains` as well. Claims are
+matched strictly, since JWT claim values are case sensitive and typed: string comparisons are
+case-sensitive, and a number only matches a number, so `2` doesn't match `"2"`. The `claims` check
+applies in addition to the `issuer`, `algorithm`, and `audience` checks above, so all of them must
+pass. For example, the configuration above only accepts tokens whose `department` claim is
+`platform` and whose `scope` claim contains `catalog:read` or `catalog:write`.
 
 For additional details regarding the JWKS configuration, please consult your authentication
 provider's documentation.
