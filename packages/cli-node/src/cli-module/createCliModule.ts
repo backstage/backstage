@@ -44,7 +44,7 @@ import { validateTargetFlags } from './repoCommand/parseRepoArgs';
  *
  * export default createCliModule({
  *   packageJson,
- *   init: async reg => {
+ *   init: reg => {
  *     reg.addCommand({
  *       path: ['repo', 'test'],
  *       description: 'Run tests across the repository',
@@ -61,7 +61,9 @@ export function createCliModule(options: {
   packageJson: { name: string };
   /**
    * An initialization callback that registers commands with the CLI.
-   * Called immediately when the plugin is created.
+   * Called immediately when the plugin is created. It may return a promise
+   * when registration involves async work, but a plain return is enough
+   * for synchronous registration.
    */
   init: (registry: {
     /** Registers a new command with the CLI. */
@@ -77,7 +79,7 @@ export function createCliModule(options: {
     addPackageCommand: (command: CliPackageCommand) => void;
     /** Registers a new target for `backstage-cli repo run`. */
     addRunTarget: (target: CliRunTargetRegistration) => void;
-  }) => Promise<void>;
+  }) => void | Promise<void>;
 }): CliModule {
   if (!options.packageJson.name) {
     throw new InputError(

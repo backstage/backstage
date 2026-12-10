@@ -14,13 +14,28 @@
  * limitations under the License.
  */
 
-module.exports = require('./config/oxlint-factory')(__dirname, {
+// This package dogfoods the strict preset; the override shows how the test
+// framework of the consumer's choice is layered on top of it.
+module.exports = require('./config/oxlint-factory.ts')(__dirname, {
   preset: 'strict',
+  rules: {
+    // The repository writes continued comment sentences in lowercase, and
+    // the rule's fix capitalizes and reflows every comment line it touches
+    // during `--fix`, which mangles multi-line comments.
+    'capitalized-comments': 'off',
+  },
   overrides: [
     {
       files: ['**/*.test.*', '**/__tests__/**'],
       plugins: ['jest'],
-      rules: { 'jest/no-focused-tests': 'error' },
+      rules: {
+        'jest/no-focused-tests': 'error',
+        // Tests synthesize Node.js objects such as child processes and
+        // assert on the untyped CommonJS factory output; these assertions
+        // mirror exactly what the checks run against.
+        'typescript/no-unsafe-type-assertion': 'off',
+        'typescript/no-unsafe-class-instance-assignment': 'off',
+      },
     },
   ],
 });

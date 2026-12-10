@@ -67,8 +67,8 @@ function resolveTargetConfig(
   explicitConfig?: string,
 ): ResolvedTarget {
   return {
-    target,
     configPath: explicitConfig ?? resolveOxlintConfig(target.configDir),
+    target,
   };
 }
 
@@ -86,7 +86,7 @@ function makeArgs(
     return args;
   }
   // Exiting zero on an empty selection keeps the repository hook resilient
-  // to commits whose staged files are all ignored.
+  // To commits whose staged files are all ignored.
   args.push('--no-error-on-unmatched-pattern');
   if (options.fix) {
     args.push('--fix');
@@ -105,7 +105,7 @@ function makeArgs(
   return args;
 }
 
-function runOxlint(
+async function runOxlint(
   resolved: ResolvedTarget,
   options: OxlintExecutionOptions,
   oxlintBin: string,
@@ -116,9 +116,9 @@ function runOxlint(
       [oxlintBin, ...makeArgs(resolved, options)],
       {
         cwd: options.cwd,
-        // Oxlint formats its own output and parallelizes work itself; it
-        // only needs its streams passed through. Merging reports is not
-        // possible in this module, so each package streams its own.
+        // Oxlint formats its own output and parallelizes work itself, so
+        // it only needs its streams passed through. Merging reports is
+        // not possible in this module, so each package streams its own.
         stdio: ['inherit', 'inherit', 'inherit'],
       },
     );
@@ -138,7 +138,7 @@ export async function executeOxlint(
 ): Promise<void> {
   const oxlintBin = options.oxlintBin ?? resolveOxlintBin();
   // Resolve every config before spawning so that one bad package cannot
-  // leave earlier ones half linted.
+  // Leave earlier ones half linted.
   const resolved = options.targets.map(target =>
     resolveTargetConfig(target, options.config),
   );
@@ -155,14 +155,25 @@ export async function executeOxlint(
     );
   }
 
-  let status = 0;
-  for (const entry of resolved) {
-    // Repository runs dispatch per package; targets here are sequential.
-    const code = await runOxlint(entry, options, oxlintBin);
-    if (code !== 0) {
-      status = code;
-    }
+  // Targets run in parallel; each streams its own report. Wait for all of
+  // them before deciding: one target crashing or hanging must not cut the
+  // other reports short, and a failed spawn fails the command rather than
+  // folding into an exit code. A crash beats a nonzero exit code; otherwise
+  // the first nonzero exit code in target order decides the overall status.
+  const results = await Promise.allSettled(
+    resolved.map(async entry => runOxlint(entry, options, oxlintBin)),
+  );
+  const rejection = results.find(
+    (result): result is PromiseRejectedResult => result.status === 'rejected',
+  );
+  if (rejection) {
+    throw rejection.reason;
   }
+  const status = results.reduce(
+    (current, result) =>
+      current === 0 && result.status === 'fulfilled' ? result.value : current,
+    0,
+  );
   if (status !== 0) {
     throw new ExitCodeError(status);
   }

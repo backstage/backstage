@@ -189,7 +189,7 @@ export function createCliModule(options: {
     addCommand: (command: CliCommand) => void;
     addPackageCommand: (command: CliPackageCommand) => void;
     addRunTarget: (target: CliRunTargetRegistration) => void;
-  }) => Promise<void>;
+  }) => void | Promise<void>;
 }): CliModule;
 
 // @public

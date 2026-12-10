@@ -26,22 +26,22 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
-type OxlintOverride = {
+interface OxlintOverride {
   files: string[];
   plugins?: string[];
   rules?: Record<string, unknown>;
-};
+}
 const rootDir = path.resolve(__dirname, '../../../..');
-type OxlintConfig = {
+interface OxlintConfig {
   categories: Record<string, string | number>;
   ignorePatterns: string[];
-  jsPlugins: Array<string | { name: string; specifier: string }>;
+  jsPlugins: (string | { name: string; specifier: string })[];
   options: Record<string, unknown>;
   overrides: OxlintOverride[];
   plugins: string[];
   rules: Record<string, unknown>;
-};
-type OxlintFactory = {
+}
+interface OxlintFactory {
   (dir: string, extraConfig?: Record<string, unknown>): OxlintConfig;
   createConfig(
     dir: string,
@@ -56,11 +56,11 @@ type OxlintFactory = {
     dir: string,
     extraConfig?: Record<string, unknown>,
   ): OxlintConfig;
-};
-type OxlintReport = {
-  diagnostics: Array<{ code: string; filename: string }>;
+}
+interface OxlintReport {
+  diagnostics: { code: string; filename: string }[];
   number_of_files: number;
-};
+}
 
 const PACKAGE_DIR = path.resolve(__dirname, '../..');
 const BASE_PLUGINS = [
@@ -138,8 +138,13 @@ function runOxlint(
       { cause: error },
     );
   }
-  return { status: result.status, report, stderr: result.stderr };
+  return { report, status: result.status, stderr: result.stderr };
 }
+
+const findGeneratedOverride = (overrides: OxlintOverride[]) =>
+  overrides.find(override =>
+    override.files.some(file => file.includes('/generated/')),
+  );
 
 function codesFor(report: OxlintReport, basename: string): string[] {
   return report.diagnostics
@@ -155,8 +160,11 @@ describe('Oxlint configuration factory', () => {
       publishConfig,
       typesVersions,
     } = require('../../package.json');
-    expect(typesVersions['*']).toEqual({ 'package.json': ['package.json'] });
-    expect(exports['./oxlint-factory']).toBe('./config/oxlint-factory.cjs');
+    expect(typesVersions['*']).toEqual({
+      'oxlint-factory': ['config/oxlint-factory.ts'],
+      'package.json': ['package.json'],
+    });
+    expect(exports['./oxlint-factory']).toBe('./config/oxlint-factory.ts');
     expect(publishConfig.exports['./oxlint-factory']).toBe(
       exports['./oxlint-factory'],
     );
@@ -176,18 +184,26 @@ describe('Oxlint configuration factory', () => {
     expect(typeof publicFactory.createConfig).toBe('function');
     expect(typeof publicFactory.createConfigForRole).toBe('function');
     expect(factory.createConfig(PACKAGE_DIR).plugins).toEqual(BASE_PLUGINS);
+    // Type awareness is on in every preset, through oxlint-tsgolint
+    expect(factory.createConfig(PACKAGE_DIR).options).toMatchObject({
+      typeAware: true,
+      typeCheck: true,
+    });
 
     const config = publicFactory(PACKAGE_DIR, {
       ignorePatterns: ['templates/**'],
       plugins: ['jest'],
-      rules: { 'import/no-duplicates': 'off', 'custom/rule': 'error' },
+      rules: { 'custom/rule': 'error', 'import/no-duplicates': 'off' },
     });
     expect(config.plugins).toEqual([...BASE_PLUGINS, 'node', 'jest']);
     expect(config.rules).toMatchObject({
       'backstage/no-undeclared-imports': 'error',
-      'no-var': 'off',
-      'import/no-duplicates': 'off',
       'custom/rule': 'error',
+      eqeqeq: 'error',
+      'import/no-duplicates': 'off',
+      'new-cap': ['error', { capIsNew: false }],
+      'no-console': 'off',
+      'no-var': 'error',
     });
     expect(config.ignorePatterns).toContain('templates/**');
     expect(config).not.toHaveProperty('preset');
@@ -197,42 +213,59 @@ describe('Oxlint configuration factory', () => {
         `Unknown Oxlint preset: ${preset}`,
       );
     }
-    expect(config.overrides).toHaveLength(1);
+    expect(config.overrides).toHaveLength(2);
     const generatedFiles = ['ts', 'tsx', 'mts', 'cts'].map(
       extension => `**/src/**/generated/**/*.${extension}`,
     );
     const generatedUnusedVars = {
-      vars: 'all',
-      varsIgnorePattern: '^_',
       args: 'none',
       argsIgnorePattern: '^_',
       fix: { imports: 'safe-fix' },
+      vars: 'all',
+      varsIgnorePattern: '^_',
     };
+    const jsUnusedVars = [
+      'error',
+      {
+        args: 'after-used',
+        argsIgnorePattern: '^_',
+        ignoreRestSiblings: true,
+        vars: 'all',
+      },
+    ];
+    // Unused variable checking for TypeScript is delegated to the compiler
+    // By the ESLint factory, so the rule only covers plain JavaScript.
     expect(config.overrides[0]).toEqual({
+      files: ['**/*.js', '**/*.cjs', '**/*.mjs'],
+      rules: { 'no-unused-vars': jsUnusedVars },
+    });
+    expect(config.overrides[1]).toEqual({
       files: generatedFiles,
       rules: {
-        'no-unused-vars': ['error', generatedUnusedVars],
         'import/newline-after-import': 'error',
+        'no-unused-vars': ['error', generatedUnusedVars],
       },
     });
     // Generated files follow the package's own rule settings, and come after
-    // package overrides so that broader globs keep the generator fixes.
+    // Package overrides so that broader globs keep the generator fixes.
     const packageOverride = {
       files: ['src/**'],
       rules: { 'no-unused-vars': ['error', { args: 'all' }] },
     };
-    expect(
-      factory
-        .createConfigForRole(PACKAGE_DIR, 'node-library', {
-          rules: {
-            'no-unused-vars': ['warn', { varsIgnorePattern: '^unused' }],
-            'import/newline-after-import': 'off',
-          },
-          overrides: [packageOverride],
-        })
-        .overrides.slice(0),
-    ).toEqual([
+    expect([
+      ...factory.createConfigForRole(PACKAGE_DIR, 'node-library', {
+        overrides: [packageOverride],
+        rules: {
+          'import/newline-after-import': 'off',
+          'no-unused-vars': ['warn', { varsIgnorePattern: '^unused' }],
+        },
+      }).overrides,
+    ]).toEqual([
       packageOverride,
+      {
+        files: ['**/*.js', '**/*.cjs', '**/*.mjs'],
+        rules: { 'no-unused-vars': jsUnusedVars },
+      },
       {
         files: generatedFiles,
         rules: {
@@ -243,31 +276,42 @@ describe('Oxlint configuration factory', () => {
         },
       },
     ]);
+    // Generated file rules no longer depend on rule categories: the
+    // generators rely on them, so they stay on.
     expect(
-      factory.createConfigForRole(PACKAGE_DIR, 'node-library', {
-        categories: { correctness: 'warn' },
-      }).overrides[0].rules?.['no-unused-vars'],
-    ).toEqual(['warn', generatedUnusedVars]);
+      findGeneratedOverride(
+        factory.createConfigForRole(PACKAGE_DIR, 'node-library', {
+          categories: { correctness: 'warn' },
+        }).overrides,
+      )?.rules?.['no-unused-vars'],
+    ).toEqual(['error', generatedUnusedVars]);
     expect(
-      factory.createConfigForRole(PACKAGE_DIR, 'node-library', {
-        categories: { correctness: 'off' },
-      }).overrides[0].rules,
-    ).toEqual({ 'import/newline-after-import': 'error' });
+      findGeneratedOverride(
+        factory.createConfigForRole(PACKAGE_DIR, 'node-library', {
+          categories: { correctness: 'off' },
+        }).overrides,
+      )?.rules,
+    ).toEqual({
+      'import/newline-after-import': 'error',
+      'no-unused-vars': ['error', generatedUnusedVars],
+    });
     for (const name of ['eslint/no-unused-vars', 'typescript/no-unused-vars']) {
       expect(
-        factory.createConfigForRole(PACKAGE_DIR, 'node-library', {
-          rules: { [name]: 'off' },
-        }).overrides[0].rules,
+        findGeneratedOverride(
+          factory.createConfigForRole(PACKAGE_DIR, 'node-library', {
+            rules: { [name]: 'off' },
+          }).overrides,
+        )?.rules,
       ).toEqual({ 'import/newline-after-import': 'error' });
     }
     expect(
       factory.createConfigForRole(PACKAGE_DIR, 'node-library', {
         rules: {
-          'no-unused-vars': 'off',
           'import/newline-after-import': 'off',
+          'no-unused-vars': 'off',
         },
       }).overrides,
-    ).toHaveLength(0); // both generated-file rules are off, so no override is added
+    ).toHaveLength(1); // Only the JavaScript unused-vars override remains
   });
 
   it('uses a package role and rejects packages without one', () => {
@@ -276,20 +320,24 @@ describe('Oxlint configuration factory', () => {
       writeFileSync(
         path.join(tempDir, 'package.json'),
         JSON.stringify({
-          name: 'frontend',
           backstage: { role: 'frontend-plugin' },
+          name: 'frontend',
         }),
       );
       const config = factory.createPackageConfig(tempDir);
       expect(config.plugins).toEqual([...BASE_PLUGINS, 'react', 'jsx-a11y']);
       expect(config.rules).toMatchObject({
-        'react/rules-of-hooks': 'error',
-        'react/jsx-key': 'error',
         'jsx-a11y/alt-text': 'error',
+        'no-console': 'error',
+        'react/exhaustive-deps': 'error',
+        'react/rules-of-hooks': 'error',
       });
-      expect(config.overrides).toHaveLength(1);
+      // Backend roles relax new-cap for constructor-style factories such as
+      // express.Router(); frontend roles keep the default.
+      expect(config.rules['new-cap']).toBe('error');
+      expect(config.overrides).toHaveLength(2);
       // The consumer decides which test framework lint plugin to enable;
-      // no test-framework plugin is added by default
+      // No test-framework plugin is added by default
       expect(
         config.overrides.some(override =>
           (override as { plugins?: string[] }).plugins?.includes('jest'),
@@ -304,7 +352,7 @@ describe('Oxlint configuration factory', () => {
         'does not have a backstage.role',
       );
     } finally {
-      rmSync(tempDir, { recursive: true, force: true });
+      rmSync(tempDir, { force: true, recursive: true });
     }
   });
 
@@ -316,22 +364,22 @@ describe('Oxlint configuration factory', () => {
     });
     const inputOverrides = Object.freeze([inputOverride]);
     const config = factory.createConfig(PACKAGE_DIR, {
-      preset: 'strict',
       categories: { style: 'warn' },
+      overrides: inputOverrides,
+      preset: 'strict',
       rules: {
         'custom/rule': 'warn',
         'no-restricted-imports': ['warn', { paths: ['lodash'] }],
         'no-restricted-properties': ['warn', { property: 'trim' }],
       },
-      overrides: inputOverrides,
     });
 
     expect(config).not.toHaveProperty('preset');
     expectRegisteredBackstageRules(config, 7);
     expect(config.options).toMatchObject({
+      reportUnusedDisableDirectives: 'error',
       typeAware: true,
       typeCheck: true,
-      reportUnusedDisableDirectives: 'error',
     });
     expect(config.categories).toMatchObject({ style: 'error' });
     expect(config.rules).toMatchObject({
@@ -343,12 +391,12 @@ describe('Oxlint configuration factory', () => {
         paths: [
           'lodash',
           expect.objectContaining({
-            name: 'react',
             importNames: ['default'],
+            name: 'react',
           }),
           expect.objectContaining({
-            name: 'winston',
             importNames: ['default'],
+            name: 'winston',
           }),
         ],
       },
@@ -359,7 +407,7 @@ describe('Oxlint configuration factory', () => {
       expect.objectContaining({ property: 'toLowerCase' }),
       expect.objectContaining({ property: 'toUpperCase' }),
     ]);
-    expect(config.overrides.at(-2)?.rules).toEqual({
+    expect(config.overrides[0]?.rules).toEqual({
       'custom/test': 'error',
     });
     expect(inputOverride.rules).toBe(inputOverrideRules);
@@ -368,17 +416,19 @@ describe('Oxlint configuration factory', () => {
     for (const severity of ['off', 0, 'allow']) {
       expect(() =>
         factory.createConfig(PACKAGE_DIR, {
-          preset: 'strict',
           categories: { correctness: severity },
+          preset: 'strict',
         }),
       ).toThrow('The strict preset cannot disable the correctness category');
     }
-    expect(
+    // Style only warns in strict, but it is on: disabling it is rejected
+    // Like every other enabled category
+    expect(() =>
       factory.createConfig(PACKAGE_DIR, {
-        preset: 'strict',
         categories: { style: 'off' },
-      }).categories.style,
-    ).toBe('off');
+        preset: 'strict',
+      }),
+    ).toThrow('The strict preset cannot disable the style category');
     expect(() =>
       factory.createConfig(PACKAGE_DIR, {
         preset: 'strict',
@@ -389,13 +439,13 @@ describe('Oxlint configuration factory', () => {
     );
     expect(() =>
       factory.createConfig(PACKAGE_DIR, {
-        preset: 'strict',
         overrides: [
           {
             files: ['src/**'],
             rules: { 'backstage/no-undeclared-imports': 'off' },
           },
         ],
+        preset: 'strict',
       }),
     ).toThrow(
       'The strict preset cannot disable backstage/no-undeclared-imports in an override',
@@ -414,7 +464,7 @@ describe('Oxlint configuration factory', () => {
         const file = path.join(dir, `${preset}.json`);
         writeFileSync(
           file,
-          JSON.stringify(factory.createConfig(dir, { preset })),
+          JSON.stringify(factory.createConfig(PACKAGE_DIR, { preset })),
         );
         return runOxlint(file, dir, [source]);
       });
@@ -433,7 +483,7 @@ describe('Oxlint configuration factory', () => {
         ),
       ).toHaveLength(2);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, recursive: true });
     }
   });
 
@@ -442,8 +492,8 @@ describe('Oxlint configuration factory', () => {
       path.join(os.tmpdir(), 'oxlint-factory-native-'),
     );
     const packageDirs = {
-      frontend: path.join(workspace, 'packages/frontend'),
       backend: path.join(workspace, 'packages/backend'),
+      frontend: path.join(workspace, 'packages/frontend'),
     };
     const nodeModules = path.resolve(__dirname, '../../../../node_modules');
     const factoryUsage =
@@ -470,9 +520,9 @@ describe('Oxlint configuration factory', () => {
         writeFileSync(
           path.join(packageDir, 'package.json'),
           JSON.stringify({
-            name: `@internal/${name}`,
             backstage: { role },
             dependencies: { react: '^18.0.0' },
+            name: `@internal/${name}`,
           }),
         );
         writeFileSync(path.join(packageDir, '.oxlintrc.js'), factoryUsage);
@@ -566,7 +616,7 @@ describe('Oxlint configuration factory', () => {
       writeFileSync(
         frontendOffConfig,
         JSON.stringify(
-          factory.createConfigForRole(frontendDir, 'frontend-plugin', {
+          factory.createConfigForRole(PACKAGE_DIR, 'frontend-plugin', {
             rules: { 'jsx-a11y/alt-text': 'off' },
           }),
         ),
@@ -578,12 +628,16 @@ describe('Oxlint configuration factory', () => {
       expect(frontend.status).toBe(1);
       expect(frontend.report.number_of_files).toBe(frontendFiles.length);
       expect(frontend.stderr).toBe('');
+      // Jsx-key is a strict-preset rule; the base preset matches the ESLint
+      // factory, which does not include it
       expect(codesFor(frontend.report, 'app.jsx')).toEqual(
-        expect.arrayContaining(['react(jsx-key)', 'jsx-a11y(alt-text)']),
+        expect.arrayContaining(['jsx-a11y(alt-text)']),
+      );
+      expect(codesFor(frontend.report, 'app.jsx')).not.toContain(
+        'react(jsx-key)',
       );
       expect(codesFor(frontend.report, 'app.test.jsx')).toEqual(
         expect.arrayContaining([
-          'react(jsx-key)',
           'jsx-a11y(alt-text)',
           'jest(no-focused-tests)',
         ]),
@@ -594,26 +648,32 @@ describe('Oxlint configuration factory', () => {
       expect(codesFor(frontend.report, 'node-only.js')).not.toContain(
         'node(no-path-concat)',
       );
-      expect(codesFor(frontend.report, 'imports.js')).toContain(
+      // import/no-duplicates, promise/no-return-wrap, unicorn rules and the
+      // Type-aware curios are not part of the ESLint factory; they only run
+      // In the strict preset
+      expect(codesFor(frontend.report, 'imports.js')).not.toContain(
         'import(no-duplicates)',
       );
-      expect(codesFor(frontend.report, 'promise.js')).toContain(
+      expect(codesFor(frontend.report, 'promise.js')).not.toContain(
         'promise(no-return-wrap)',
       );
-      expect(codesFor(frontend.report, 'unicorn.js')).toContain(
+      expect(codesFor(frontend.report, 'unicorn.js')).not.toContain(
         'unicorn(no-new-array)',
       );
-      expect(codesFor(frontend.report, 'async-promise.js')).toContain(
+      expect(codesFor(frontend.report, 'async-promise.js')).not.toContain(
         'eslint(no-async-promise-executor)',
       );
-      expect(codesFor(frontend.report, 'base.js')).toContain(
-        'eslint(no-unreachable)',
-      );
-      expect(codesFor(frontend.report, 'types.ts')).toEqual(
+      expect(codesFor(frontend.report, 'base.js')).toEqual(
         expect.arrayContaining([
-          'oxc(no-const-enum)',
-          'typescript(no-explicit-any)',
+          'eslint(no-unreachable)',
+          'eslint(no-debugger)',
         ]),
+      );
+      expect(codesFor(frontend.report, 'types.ts')).not.toContain(
+        'oxc(no-const-enum)',
+      );
+      expect(codesFor(frontend.report, 'types.ts')).not.toContain(
+        'typescript(no-explicit-any)',
       );
       for (const file of ['hook.js', 'hook.ts']) {
         expect(codesFor(frontend.report, file)).toEqual(
@@ -627,14 +687,11 @@ describe('Oxlint configuration factory', () => {
       expect(codesFor(frontendOff.report, 'app.jsx')).not.toContain(
         'jsx-a11y(alt-text)',
       );
-      expect(codesFor(frontendOff.report, 'app.jsx')).toContain(
-        'react(jsx-key)',
-      );
 
       expect(backend.status).toBe(1);
       expect(backend.report.number_of_files).toBe(backendFiles.length);
       expect(backend.stderr).toBe('');
-      expect(codesFor(backend.report, 'path.js')).toContain(
+      expect(codesFor(backend.report, 'path.js')).not.toContain(
         'node(no-path-concat)',
       );
       expect(codesFor(backend.report, 'app.jsx')).not.toContain(
@@ -645,37 +702,46 @@ describe('Oxlint configuration factory', () => {
           code.startsWith('react-hooks('),
         ),
       ).toEqual([]);
-      expect(codesFor(backend.report, 'app.test.jsx')).toEqual(
-        expect.arrayContaining([
-          'node(no-path-concat)',
-          'jest(no-focused-tests)',
-        ]),
+      expect(codesFor(backend.report, 'app.test.jsx')).toContain(
+        'jest(no-focused-tests)',
       );
       expect(codesFor(backend.report, 'app.test.jsx')).not.toContain(
         'jsx-a11y(alt-text)',
       );
     } finally {
-      rmSync(workspace, { recursive: true, force: true });
+      rmSync(workspace, { force: true, recursive: true });
     }
   });
-  it('fixes unused imports and import spacing only in generated files', () => {
+  it('fixes generated files fully and keeps unused TS declarations to tsc', () => {
     const packageDir = mkdtempSync(
       path.join(os.tmpdir(), 'oxlint-factory-generated-'),
     );
     // Generated code may leave arguments and `_` prefixed variables unused.
-    const source =
+    // Type-aware lint resolves every import, so the mock imports point at
+    // The real files below.
+    const modelSource =
+      "import { unused } from '../../../unused';\nimport { used } from '../../../used';\nexport const value = (request: string) => {\n  const _ignored = used;\n  return used;\n};\n";
+    const handwrittenSource =
       "import { unused } from './unused';\nimport { used } from './used';\nexport const value = (request: string) => {\n  const _ignored = used;\n  return used;\n};\n";
     const files = [
-      'src/schema/generated/models/Model.ts',
-      'src/handwritten.ts',
-    ];
+      ['src/schema/generated/models/Model.ts', modelSource],
+      ['src/handwritten.ts', handwrittenSource],
+    ] as const;
     try {
-      for (const file of files) {
+      for (const [file, source] of files) {
         mkdirSync(path.dirname(path.join(packageDir, file)), {
           recursive: true,
         });
         writeFileSync(path.join(packageDir, file), source);
       }
+      writeFileSync(
+        path.join(packageDir, 'src/unused.ts'),
+        'export const unused = 1;\n',
+      );
+      writeFileSync(
+        path.join(packageDir, 'src/used.ts'),
+        'export const used = 1;\n',
+      );
       writeFileSync(
         path.join(packageDir, 'package.json'),
         JSON.stringify({ name: 'generated-fixture' }),
@@ -684,29 +750,33 @@ describe('Oxlint configuration factory', () => {
       writeFileSync(
         configFile,
         JSON.stringify(
-          factory.createConfigForRole(packageDir, 'backend-plugin'),
+          factory.createConfigForRole(PACKAGE_DIR, 'backend-plugin'),
         ),
       );
 
-      const { report, stderr } = runOxlint(configFile, packageDir, files, [
-        '--fix',
-      ]);
+      const { report, stderr } = runOxlint(
+        configFile,
+        packageDir,
+        files.map(([file]) => file),
+        ['--fix'],
+      );
 
       expect(stderr).toBe('');
-      expect(readFileSync(path.join(packageDir, files[0]), 'utf8')).toBe(
-        source
-          .replace("import { unused } from './unused';\n", '')
-          .replace("'./used';\n", "'./used';\n\n"),
+      expect(readFileSync(path.join(packageDir, files[0][0]), 'utf8')).toBe(
+        modelSource
+          .replace("import { unused } from '../../../unused';\n", '')
+          .replace("'../../../used';\n", "'../../../used';\n\n"),
       );
       expect(codesFor(report, 'Model.ts')).toEqual([]);
-      expect(readFileSync(path.join(packageDir, files[1]), 'utf8')).toBe(
-        source,
+      // Outside generated files, unused variables in TypeScript are the
+      // compiler's business, but import spacing still matches the ESLint
+      // factory.
+      expect(readFileSync(path.join(packageDir, files[1][0]), 'utf8')).toBe(
+        handwrittenSource.replace("'./used';\n", "'./used';\n\n"),
       );
-      expect(new Set(codesFor(report, 'handwritten.ts'))).toEqual(
-        new Set(['eslint(no-unused-vars)']),
-      );
+      expect(codesFor(report, 'handwritten.ts')).toEqual([]);
     } finally {
-      rmSync(packageDir, { recursive: true, force: true });
+      rmSync(packageDir, { force: true, recursive: true });
     }
   });
 });

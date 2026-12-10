@@ -15,58 +15,37 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const rootDir = resolve(__dirname, '../../../..');
-const runnerSource = `
-const path = require('node:path');
-const root = process.env.BACKSTAGE_TEST_ROOT;
-require(path.join(root, 'packages/cli/config/nodeTransform.cjs'));
-if (process.env.OXLINT_NODE_PATH) process.execPath = process.env.OXLINT_NODE_PATH;
-const { createCliModule } = require(path.join(root, 'packages/cli-node/src/cli-module/createCliModule.ts'));
-const { runCli } = require(path.join(root, 'packages/cli-node/src/cli-module/runCli.ts'));
-const { executeOxlint } = require(path.join(root, 'packages/cli-module-oxlint/src/lib/executeOxlint.ts'));
-const cliPlugin = createCliModule({
-  packageJson: { name: '@backstage/oxlint-dispatcher-test' },
-  init: async registry => registry.addCommand({
-    path: ['lint'],
-    description: 'Run Oxlint fixture',
-    execute: async () => executeOxlint({
-      targets: JSON.parse(process.env.OXLINT_TARGETS),
-      cwd: root,
-      command: 'lint',
-      fix: process.env.OXLINT_FIX === 'true',
-      maxWarnings:
-        process.env.OXLINT_MAX_WARNINGS === undefined ||
-        process.env.OXLINT_MAX_WARNINGS === ''
-          ? undefined
-          : Number(process.env.OXLINT_MAX_WARNINGS),
-      oxlintBin: process.env.OXLINT_BIN || undefined,
-    }),
-  }),
-});
-runCli({ modules: [cliPlugin], name: 'oxlint-test-cli' });
-`;
-const fixtureLauncher = `
-const args = process.argv.slice(2);
-process.stdout.write('fixture ' + JSON.stringify(args) + '\\n');
-if (process.env.OXLINT_STDERR) process.stderr.write(process.env.OXLINT_STDERR);
-process.exitCode = Number(process.env.OXLINT_EXIT_CODE || 0);
-`;
+const runnerSource = readFileSync(
+  join(__dirname, 'fixtures/oxlintDispatcherRunner.ts'),
+  'utf8',
+);
+const fixtureLauncher = readFileSync(
+  join(__dirname, 'fixtures/oxlintFixtureBin.ts'),
+  'utf8',
+);
 
 function createWorkspace() {
   const dir = mkdtempSync(join(tmpdir(), 'oxlint-dispatcher-'));
-  const runner = join(dir, 'runner.cjs');
-  const launcher = join(dir, 'oxlint-fixture.cjs');
+  const runner = join(dir, 'runner.ts');
+  const launcher = join(dir, 'oxlint-fixture.ts');
   writeFileSync(runner, runnerSource);
   writeFileSync(launcher, fixtureLauncher);
   writeFileSync(
     join(dir, 'oxlint.config.mts'),
     "export default { categories: { correctness: 'error' } };",
   );
-  return { dir, runner, launcher };
+  return { dir, launcher, runner };
 }
 
 function runDispatcher(
@@ -78,39 +57,53 @@ function runDispatcher(
       maxWarnings?: number;
     }[];
     exitCode?: number;
+    exitCodes?: number[];
     fix?: boolean;
     maxWarnings?: number;
     stderr?: string;
     launcher?: string | null;
+    abortArg?: string;
+    lateArg?: string;
   } = {},
 ) {
   const result = spawnSync(process.execPath, [workspace.runner, 'lint'], {
     cwd: rootDir,
     encoding: 'utf8',
-    maxBuffer: 16 * 1024 * 1024,
-    stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
       BACKSTAGE_TEST_ROOT: rootDir,
+      OXLINT_ABORT_ARG: options.abortArg ?? '',
+      OXLINT_BIN: options.launcher ?? workspace.launcher,
+
+      OXLINT_EXIT_CODE_BY: (
+        options.targets ?? [
+          { configDir: workspace.dir, directories: [workspace.dir] },
+        ]
+      )
+        .flatMap((t, i) => {
+          const code = options.exitCodes?.[i] ?? options.exitCode ?? 0;
+          return t.directories.map(dir => `${dir}=${code}`);
+        })
+        .join(';'),
+      OXLINT_FIX: String(options.fix ?? false),
+      OXLINT_LATE_ARG: options.lateArg ?? '',
+      OXLINT_MAX_WARNINGS:
+        options.maxWarnings === undefined ? '' : String(options.maxWarnings),
+      OXLINT_STDERR: options.stderr ?? '',
       OXLINT_TARGETS: JSON.stringify(
         options.targets ?? [
           { configDir: workspace.dir, directories: [workspace.dir] },
         ],
       ),
-      OXLINT_BIN: options.launcher ?? workspace.launcher,
-      OXLINT_EXIT_CODE: String(options.exitCode ?? 0),
-      OXLINT_FIX: String(options.fix ?? false),
-      OXLINT_MAX_WARNINGS:
-        options.maxWarnings === undefined ? '' : String(options.maxWarnings),
-      OXLINT_STDERR: options.stderr ?? '',
-      OXLINT_NODE_PATH: '',
     },
+    maxBuffer: 16 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
   return {
-    status: result.status,
     signal: result.signal,
-    stdout: result.stdout ?? '',
+    status: result.status,
     stderr: result.stderr ?? '',
+    stdout: result.stdout ?? '',
   };
 }
 
@@ -121,9 +114,9 @@ describe('Oxlint through runCli subprocess', () => {
     writeFileSync(join(target, 'oxlint.config.mts'), 'export default {};');
     try {
       const result = runDispatcher(workspace, {
-        targets: [{ configDir: target, directories: [target] }],
         fix: true,
         maxWarnings: 3,
+        targets: [{ configDir: target, directories: [target] }],
       });
 
       expect(result.status).toBe(0);
@@ -134,8 +127,8 @@ describe('Oxlint through runCli subprocess', () => {
       expect(result.stdout).toContain('3');
       expect(result.stdout).toContain(target);
     } finally {
-      rmSync(workspace.dir, { recursive: true, force: true });
-      rmSync(target, { recursive: true, force: true });
+      rmSync(workspace.dir, { force: true, recursive: true });
+      rmSync(target, { force: true, recursive: true });
     }
   });
 
@@ -147,7 +140,72 @@ describe('Oxlint through runCli subprocess', () => {
       expect(result.status).toBe(2);
       expect(result.stdout).toContain('fixture');
     } finally {
-      rmSync(workspace.dir, { recursive: true, force: true });
+      rmSync(workspace.dir, { force: true, recursive: true });
+    }
+  });
+
+  it('runs every target when one fails and keeps the first failure in target order', () => {
+    const workspace = createWorkspace();
+    const first = mkdtempSync(join(tmpdir(), 'oxlint-target-'));
+    const second = mkdtempSync(join(tmpdir(), 'oxlint-target-'));
+    for (const dir of [first, second]) {
+      writeFileSync(join(dir, 'oxlint.config.mts'), 'export default {};');
+    }
+    try {
+      const targets = [
+        { configDir: first, directories: [first] },
+        { configDir: second, directories: [second] },
+      ];
+      // The first target exits nonzero, the second passes
+      const failingFirst = runDispatcher(workspace, {
+        exitCodes: [1, 0],
+        targets,
+      });
+      expect(failingFirst.status).toBe(1);
+      expect(failingFirst.stdout).toContain(first);
+      expect(failingFirst.stdout).toContain(second);
+
+      // The second target exits nonzero, the first passes
+      const failingSecond = runDispatcher(workspace, {
+        exitCodes: [0, 2],
+        targets,
+      });
+      expect(failingSecond.status).toBe(2);
+      expect(failingSecond.stdout).toContain(first);
+      expect(failingSecond.stdout).toContain(second);
+    } finally {
+      rmSync(workspace.dir, { force: true, recursive: true });
+      rmSync(first, { force: true, recursive: true });
+      rmSync(second, { force: true, recursive: true });
+    }
+  });
+
+  it('fails the command when a target crashes without cutting reports short', () => {
+    const workspace = createWorkspace();
+    const first = mkdtempSync(join(tmpdir(), 'oxlint-target-'));
+    const second = mkdtempSync(join(tmpdir(), 'oxlint-target-'));
+    for (const dir of [first, second]) {
+      writeFileSync(join(dir, 'oxlint.config.mts'), 'export default {};');
+    }
+    try {
+      // The fixture aborts itself for the first target, and the second
+      // target holds its report back so only a dispatcher that waits for
+      // every target to settle captures it; the command still fails
+      const result = runDispatcher(workspace, {
+        abortArg: first,
+        lateArg: second,
+        targets: [
+          { configDir: first, directories: [first] },
+          { configDir: second, directories: [second] },
+        ],
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('SIGABRT');
+      expect(result.stdout).toContain(`late report for ${second}`);
+    } finally {
+      rmSync(workspace.dir, { force: true, recursive: true });
+      rmSync(first, { force: true, recursive: true });
+      rmSync(second, { force: true, recursive: true });
     }
   });
 
@@ -165,8 +223,8 @@ describe('Oxlint through runCli subprocess', () => {
       );
       expect(result.stdout).toBe('');
     } finally {
-      rmSync(workspace.dir, { recursive: true, force: true });
-      rmSync(unconfigured, { recursive: true, force: true });
+      rmSync(workspace.dir, { force: true, recursive: true });
+      rmSync(unconfigured, { force: true, recursive: true });
     }
   });
 
@@ -191,8 +249,8 @@ describe('Oxlint through runCli subprocess', () => {
       expect(result.stderr).toContain('(and 1 more)');
       expect(result.stderr).not.toContain('pkg-5');
     } finally {
-      rmSync(workspace.dir, { recursive: true, force: true });
-      rmSync(root, { recursive: true, force: true });
+      rmSync(workspace.dir, { force: true, recursive: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -206,7 +264,7 @@ describe('Oxlint through runCli subprocess', () => {
 
       expect(result.status).toBe(1);
     } finally {
-      rmSync(workspace.dir, { recursive: true, force: true });
+      rmSync(workspace.dir, { force: true, recursive: true });
     }
   });
 });
