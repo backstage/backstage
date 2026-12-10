@@ -57,7 +57,7 @@ import {
 } from './createAsyncValidators';
 import { ErrorListTemplate } from './ErrorListTemplate';
 import * as FieldOverrides from './FieldOverrides';
-import { hasErrors } from './utils';
+import { hasErrors, mergeOmittedStepFormData } from './utils';
 
 const validator = customizeValidator();
 ajvErrors(validator.ajv);
@@ -212,18 +212,48 @@ export const Stepper = (stepperProps: StepperProps) => {
   const {
     formContext: propFormContext,
     uiSchema: propUiSchema,
-    liveOmit: _shouldLiveOmit,
-    omitExtraData: _shouldOmitExtraData,
     ...restFormProps
   } = props.formProps ?? {};
 
+  const shouldOmitExtraData = Boolean(props.formProps?.omitExtraData);
+  const shouldLiveOmit = Boolean(props.formProps?.liveOmit);
+
+  const otherStepSchemas = useMemo(
+    () =>
+      visibleSteps
+        .filter((_, index) => index !== activeStep)
+        .map(step => step.schema),
+    [visibleSteps, activeStep],
+  );
+
+  const mergeStepFormData = useCallback(
+    (
+      current: Record<string, JsonValue>,
+      next: Record<string, JsonValue> = {},
+      omit: boolean,
+    ) =>
+      omit
+        ? mergeOmittedStepFormData(
+            current,
+            next,
+            currentStep?.schema,
+            otherStepSchemas,
+          )
+        : { ...current, ...next },
+    [currentStep?.schema, otherStepSchemas],
+  );
+
   const handleChange = useCallback(
     (e: IChangeEvent) => {
-      setStepsState(current => {
-        return { ...current, ...e.formData };
-      });
+      setStepsState(current =>
+        mergeStepFormData(
+          current,
+          e.formData,
+          shouldOmitExtraData && shouldLiveOmit,
+        ),
+      );
     },
-    [setStepsState],
+    [mergeStepFormData, shouldOmitExtraData, shouldLiveOmit],
   );
 
   const handleNext = useCallback(
@@ -234,11 +264,13 @@ export const Stepper = (stepperProps: StepperProps) => {
       setIsValidating(true);
 
       const returnedValidation = await validation(formData);
+      const nextStepsState = mergeStepFormData(
+        stepsState,
+        formData,
+        shouldOmitExtraData,
+      );
 
-      setStepsState(current => ({
-        ...current,
-        ...formData,
-      }));
+      setStepsState(nextStepsState);
 
       setIsValidating(false);
 
@@ -251,7 +283,7 @@ export const Stepper = (stepperProps: StepperProps) => {
         // Move to the next step that is visible with the submitted values.
         const current = steps.indexOf(visibleSteps[activeStep]);
         const { visible } = resolveParameterSteps(
-          { ...stepsState, ...formData },
+          nextStepsState,
           steps.map(step => ({ schema: step.mergedSchema, when: step.when })),
         );
         const next = visible.findIndex(
@@ -260,7 +292,16 @@ export const Stepper = (stepperProps: StepperProps) => {
         setActiveStepIndex(next === -1 ? steps.length : next);
       }
     },
-    [validation, analytics, activeStep, steps, visibleSteps, stepsState],
+    [
+      validation,
+      mergeStepFormData,
+      stepsState,
+      shouldOmitExtraData,
+      analytics,
+      activeStep,
+      steps,
+      visibleSteps,
+    ],
   );
 
   useEffect(() => {

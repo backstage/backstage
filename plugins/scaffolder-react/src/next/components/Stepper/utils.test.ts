@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { hasErrors } from './utils';
+import { hasErrors, mergeOmittedStepFormData } from './utils';
 
 describe('hasErrors', () => {
   it('should return false for empty _errors', () => {
@@ -88,5 +88,133 @@ describe('hasErrors', () => {
     };
 
     expect(hasErrors(errors)).toBe(true);
+  });
+});
+
+describe('mergeOmittedStepFormData', () => {
+  it('omits fields from active step subschemas while preserving other steps and external state', () => {
+    const stepSchema = {
+      definitions: {
+        BranchA: {
+          properties: {
+            refField: { type: 'string' },
+          },
+        },
+      },
+      properties: {
+        kind: { type: 'string' },
+      },
+      allOf: [
+        {
+          if: { properties: { kind: { const: 'a' } } },
+          then: { $ref: '#/definitions/BranchA' },
+        },
+      ],
+      dependencies: {
+        kind: {
+          oneOf: [
+            {
+              properties: {
+                kind: { const: 'a' },
+                depField: { type: 'string' },
+                nestedObj: {
+                  type: 'object',
+                  properties: { inner: { type: 'string' } },
+                },
+              },
+            },
+          ],
+        },
+      },
+    };
+
+    const otherStepSchemas = [
+      {
+        properties: {
+          fromOtherStep: { type: 'string' },
+        },
+      },
+    ];
+
+    expect(
+      mergeOmittedStepFormData(
+        {
+          fromOtherStep: 'keep',
+          unownedInitial: 'keep-too',
+          kind: 'a',
+          refField: 'drop-ref',
+          depField: 'drop-dep',
+          nestedObj: { inner: 'drop-nested' },
+        },
+        { kind: 'b' },
+        stepSchema,
+        otherStepSchemas,
+      ),
+    ).toEqual({
+      fromOtherStep: 'keep',
+      unownedInitial: 'keep-too',
+      kind: 'b',
+    });
+  });
+
+  it('preserves shared nested keys from other steps while omitting active step nested keys', () => {
+    const stepSchema = {
+      properties: {
+        shared: {
+          type: 'object',
+          properties: {
+            mode: { type: 'string' },
+          },
+          dependencies: {
+            mode: {
+              oneOf: [
+                {
+                  properties: {
+                    mode: { const: 'a' },
+                    aOnly: { type: 'string' },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    };
+
+    const otherStepSchemas = [
+      {
+        properties: {
+          shared: {
+            type: 'object',
+            properties: {
+              fromOtherStep: { type: 'string' },
+              sharedAcrossSteps: { type: 'string' },
+            },
+          },
+        },
+      },
+    ];
+
+    expect(
+      mergeOmittedStepFormData(
+        {
+          shared: {
+            fromOtherStep: 'keep',
+            sharedAcrossSteps: 'keep-shared',
+            mode: 'a',
+            aOnly: 'drop',
+          },
+        },
+        { shared: { mode: 'b' } },
+        stepSchema,
+        otherStepSchemas,
+      ),
+    ).toEqual({
+      shared: {
+        fromOtherStep: 'keep',
+        sharedAcrossSteps: 'keep-shared',
+        mode: 'b',
+      },
+    });
   });
 });
