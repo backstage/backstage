@@ -1303,8 +1303,10 @@ plugins:
         sanitizeMkdocsYml(mockDir.resolve('mkdocs.yml'), mockLogger),
       ).rejects.toThrow();
 
+      // Needs a key to remove: a config that is already clean is not
+      // rewritten, so the write would never be attempted.
       mockDir.setContent({
-        'mkdocs.yml': 'site_name: Test\n',
+        'mkdocs.yml': 'site_name: Test\nhooks:\n  - hooks/main.py\n',
       });
       const writeFile = jest
         .spyOn(fs, 'writeFile')
@@ -1362,6 +1364,241 @@ extra_templates:
       expect(parsedYml.hooks).toBeUndefined();
       expect(parsedYml.site_name).toBe('Test site name');
       expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('should keep comments and key order when nothing is removed', async () => {
+      const original = `# Site configuration
+site_name: Test site name
+
+# Navigation
+nav:
+  - Home: index.md
+`;
+      mockDir.setContent({ 'mkdocs_clean.yml': original });
+
+      await sanitizeMkdocsYml(mockDir.resolve('mkdocs_clean.yml'), mockLogger);
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_clean.yml'),
+        'utf8',
+      );
+      expect(after).toBe(original);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('should rewrite and warn when a disallowed key is present', async () => {
+      const original = `# Site configuration
+site_name: Test site name
+hooks:
+  - hooks/main.py
+`;
+      mockDir.setContent({ 'mkdocs_dirty.yml': original });
+
+      await sanitizeMkdocsYml(mockDir.resolve('mkdocs_dirty.yml'), mockLogger);
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_dirty.yml'),
+        'utf8',
+      );
+      expect(after).not.toBe(original);
+      expect(yaml.load(after)).toEqual({ site_name: 'Test site name' });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('hooks'));
+    });
+
+    it('should rewrite a config that uses anchors even when nothing is removed', async () => {
+      // js-yaml sanitizes here, PyYAML is what MkDocs loads with. Rewriting a
+      // file that uses anchors, aliases, merge keys or tags makes MkDocs read
+      // exactly the configuration that was validated, instead of resolving the
+      // source itself with a different parser.
+      const original = `site_name: &name Test
+site_description: *name
+`;
+      mockDir.setContent({ 'mkdocs_anchors.yml': original });
+
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_anchors.yml'),
+        mockLogger,
+      );
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_anchors.yml'),
+        'utf8',
+      );
+      expect(after).not.toBe(original);
+      expect(after).not.toContain('&name');
+      expect(yaml.load(after)).toEqual({
+        site_name: 'Test',
+        site_description: 'Test',
+      });
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('should rewrite a config that uses a tag in flow context', async () => {
+      const original = `site_name: Test site name
+nav:
+  - Home: index.md
+  - Env: [!ENV DOCS_PAGE]
+`;
+      mockDir.setContent({ 'mkdocs_flow_tag.yml': original });
+
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_flow_tag.yml'),
+        mockLogger,
+      );
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_flow_tag.yml'),
+        'utf8',
+      );
+      expect(after).not.toBe(original);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('should leave a clean config untouched when additional keys are allowed', async () => {
+      // The headline scenario of #32859: an allowed key added through
+      // dangerouslyAllowAdditionalKeys must not force a rewrite on its own.
+      const original = `# Site configuration
+site_name: Test site name
+hooks:
+  - hooks/main.py
+`;
+      mockDir.setContent({ 'mkdocs_allowed_clean.yml': original });
+
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_allowed_clean.yml'),
+        mockLogger,
+        ['hooks'],
+      );
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_allowed_clean.yml'),
+        'utf8',
+      );
+      expect(after).toBe(original);
+      expect(yaml.load(after)).toEqual({
+        site_name: 'Test site name',
+        hooks: ['hooks/main.py'],
+      });
+      expect(warn).not.toHaveBeenCalledWith(
+        expect.stringContaining('Removed the following'),
+      );
+    });
+
+    it('should rewrite silent markdown_extensions mutations', async () => {
+      const emptyMapping = `site_name: Test site name
+markdown_extensions:
+  - {}
+`;
+      const nullSnippets = `site_name: Test site name
+markdown_extensions:
+  pymdownx.snippets: null
+`;
+      mockDir.setContent({
+        'mkdocs_empty_mapping.yml': emptyMapping,
+        'mkdocs_null_snippets.yml': nullSnippets,
+      });
+
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_empty_mapping.yml'),
+        mockLogger,
+      );
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_null_snippets.yml'),
+        mockLogger,
+      );
+
+      const afterEmptyMapping = await fs.readFile(
+        mockDir.resolve('mkdocs_empty_mapping.yml'),
+        'utf8',
+      );
+      expect(afterEmptyMapping).not.toBe(emptyMapping);
+      expect(yaml.load(afterEmptyMapping)).toEqual({
+        site_name: 'Test site name',
+        markdown_extensions: [],
+      });
+
+      const afterNullSnippets = await fs.readFile(
+        mockDir.resolve('mkdocs_null_snippets.yml'),
+        'utf8',
+      );
+      expect(afterNullSnippets).not.toBe(nullSnippets);
+      expect(yaml.load(afterNullSnippets)).toEqual({
+        site_name: 'Test site name',
+        markdown_extensions: { 'pymdownx.snippets': {} },
+      });
+    });
+
+    it('should rewrite a config whose plugins are a mapping, even when none are removed', async () => {
+      // A mapping is normalized to an array, and the generator calls
+      // Array.prototype.includes on the result afterwards. Leaving the normalization
+      // unwritten aborts generation for a configuration MkDocs accepts.
+      const original = `site_name: Test site name
+plugins:
+  techdocs-core:
+`;
+      mockDir.setContent({ 'mkdocs_mapping_plugins.yml': original });
+
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_mapping_plugins.yml'),
+        mockLogger,
+      );
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_mapping_plugins.yml'),
+        'utf8',
+      );
+      expect(after).not.toBe(original);
+      expect(yaml.load(after)).toEqual({
+        site_name: 'Test site name',
+        plugins: [{ 'techdocs-core': null }],
+      });
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('should rewrite a config with a tag after a quoted key in a flow mapping', async () => {
+      // A flow mapping with a quoted key needs no space after the colon, so the
+      // tag applies and js-yaml and MkDocs can read the file differently.
+      const original = `site_name: Test site name
+nav:
+  - {"Env":!ENV DOCS_PAGE}
+`;
+      mockDir.setContent({ 'mkdocs_quoted_flow_tag.yml': original });
+
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_quoted_flow_tag.yml'),
+        mockLogger,
+      );
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_quoted_flow_tag.yml'),
+        'utf8',
+      );
+      expect(after).not.toBe(original);
+    });
+
+    it('should rewrite an empty sequence given as an extension config', async () => {
+      // The sequence is normalized to an empty mapping, which changes the parsed
+      // configuration even though nothing is removed.
+      const original = `site_name: Test site name
+markdown_extensions:
+  pymdownx.snippets: []
+`;
+      mockDir.setContent({ 'mkdocs_empty_seq_snippets.yml': original });
+
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_empty_seq_snippets.yml'),
+        mockLogger,
+      );
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_empty_seq_snippets.yml'),
+        'utf8',
+      );
+      expect(after).not.toBe(original);
+      expect(yaml.load(after)).toEqual({
+        site_name: 'Test site name',
+        markdown_extensions: { 'pymdownx.snippets': {} },
+      });
     });
 
     it('should remove multiple disallowed keys and list them all in the warning', async () => {

@@ -123,6 +123,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null;
 }
 
+// PluginMutations records changes the plugin sanitizer makes that remove nothing, and
+// so warn about nothing, but still leave the parsed configuration different from the
+// file on disk.
+type PluginMutations = { normalized: boolean };
+
 function normalizeMkdocsPlugins(plugins: unknown): unknown[] | undefined {
   if (Array.isArray(plugins)) {
     return plugins;
@@ -139,7 +144,16 @@ function sanitizeMkdocsPlugins(
   plugins: unknown,
   allowedPlugins: Set<string>,
   removedPlugins: Set<string>,
+  mutations: PluginMutations,
 ): unknown[] {
+  // Anything that is not already an array is normalized into one below, which changes
+  // the parsed configuration even when no plugin is removed. That change has to reach
+  // the file: patchMkdocsYmlWithPlugins expects an array, and given a mapping it
+  // throws and aborts generation for a configuration MkDocs accepts.
+  if (!Array.isArray(plugins)) {
+    mutations.normalized = true;
+  }
+
   if (plugins instanceof UnknownTag) {
     removedPlugins.add('dynamically configured plugin name');
     return [];
@@ -190,6 +204,7 @@ function sanitizeMkdocsPlugins(
               config.plugins,
               allowedPlugins,
               removedPlugins,
+              mutations,
             ),
           },
         };
@@ -246,7 +261,7 @@ type MkDocsObject = {
 const patchMkdocsFile = async (
   mkdocsYmlPath: string,
   logger: LoggerService,
-  updateAction: (mkdocsYml: MkDocsObject) => boolean,
+  updateAction: (mkdocsYml: MkDocsObject, source: string) => boolean,
   options?: { failOnError?: boolean },
 ) => {
   // We only want to override the mkdocs.yml if it has actually changed. This is relevant if
@@ -289,7 +304,7 @@ const patchMkdocsFile = async (
     return;
   }
 
-  didEdit = updateAction(mkdocsYml);
+  didEdit = updateAction(mkdocsYml, mkdocsYmlFileString);
 
   try {
     if (didEdit) {
@@ -315,7 +330,7 @@ const patchMkdocsFile = async (
 const patchMkdocsFileOrThrow = async (
   mkdocsYmlPath: string,
   logger: LoggerService,
-  updateAction: (mkdocsYml: MkDocsObject) => boolean,
+  updateAction: (mkdocsYml: MkDocsObject, source: string) => boolean,
 ) =>
   patchMkdocsFile(mkdocsYmlPath, logger, updateAction, {
     failOnError: true,
@@ -455,6 +470,20 @@ export const patchMkdocsYmlWithFontDisabled = async (
   });
 };
 
+// js-yaml, which sanitizes here, and PyYAML, which MkDocs loads with, do not
+// agree on every YAML construct: with duplicate merge keys js-yaml takes the
+// first mapping and PyYAML the last, so a file can sanitize clean here and
+// still load different content in MkDocs. Rewriting such a file makes MkDocs
+// read exactly what was validated. A false positive only costs a rewrite,
+// while a false negative lets unvalidated config through, so anchors, aliases
+// and merge keys are matched eagerly. Tags are matched where YAML can start
+// one: at the beginning of the source, or after whitespace or a flow
+// indicator, which is what the prefix class below captures.
+const usesYamlFeatures = (source: string): boolean =>
+  /(^|[\s[{,:])[&*]\S/.test(source) ||
+  /<<\s*:/.test(source) ||
+  /(^|[\s[{,:])!/.test(source);
+
 /**
  * Sanitize mkdocs.yml by keeping only allowed configuration keys.
  *
@@ -463,8 +492,9 @@ export const patchMkdocsYmlWithFontDisabled = async (
  * discarding everything else. This approach ensures that any unknown
  * or potentially dangerous configuration options are not passed to MkDocs.
  *
- * The file is always rewritten to ensure YAML features like merge keys
- * and anchors are resolved into plain configuration.
+ * The file is rewritten when something was removed, and also when the source
+ * uses YAML anchors, aliases, merge keys or tags. A config that is already
+ * clean and uses none of those keeps its comments and key order.
  *
  * @param mkdocsYmlPath - Absolute path to mkdocs.yml or equivalent of a docs site
  * @param logger - A logger instance
@@ -480,7 +510,7 @@ export const sanitizeMkdocsYml = async (
   additionalAllowedPlugins?: string[],
   additionalAllowedExtensions?: string[],
 ) => {
-  await patchMkdocsFileOrThrow(mkdocsYmlPath, logger, mkdocsYml => {
+  await patchMkdocsFileOrThrow(mkdocsYmlPath, logger, (mkdocsYml, source) => {
     // Combine default allowed keys with additional keys
     const allowedKeys = new Set(ALLOWED_MKDOCS_KEYS);
     if (additionalAllowedKeys && additionalAllowedKeys.length > 0) {
@@ -504,12 +534,18 @@ export const sanitizeMkdocsYml = async (
       );
     }
 
+    // Tracks whether anything was actually removed. An already-clean
+    // mkdocs.yml is then left untouched rather than round-tripped
+    // through yaml.dump, which would strip comments and reorder keys.
+    let didSanitize = false;
+
     // Identify keys that will be removed for logging
     const removedKeys = Object.keys(mkdocsYml).filter(
       key => !allowedKeys.has(key),
     );
 
     if (removedKeys.length > 0) {
+      didSanitize = true;
       logger.warn(
         `Removed the following unsupported configuration keys from mkdocs.yml: ${removedKeys.join(
           ', ',
@@ -577,6 +613,10 @@ export const sanitizeMkdocsYml = async (
         // Check every key, not just the first, so that a multi-key mapping
         // cannot smuggle a dangerous name past the filter.
         const extensionEntries = Object.entries(ext);
+        if (extensionEntries.length === 0) {
+          removedEntries.push('malformed extension declaration');
+          return [];
+        }
         const dangerousNames = extensionEntries
           .map(([extensionName]) => extensionName)
           .filter(
@@ -610,6 +650,12 @@ export const sanitizeMkdocsYml = async (
                 Object.keys(extensionConfig).length > 0)
             ) {
               removedEntries.push(`${extensionName} configuration`);
+            } else if (!isPlainObject(extensionConfig)) {
+              // A null value and an empty sequence are both rewritten to an
+              // empty mapping below, and neither is logged, so flag the change
+              // to keep MkDocs reading exactly what was validated. An empty
+              // mapping is already what gets written, so it changes nothing.
+              didSanitize = true;
             }
             sanitizedExtension[extensionName] = {};
           } else if (isPlainObject(extensionConfig)) {
@@ -655,6 +701,7 @@ export const sanitizeMkdocsYml = async (
     }
 
     if (removedEntries.length > 0) {
+      didSanitize = true;
       logger.warn(
         `Removed the following dangerous or unsupported entries from markdown_extensions in mkdocs.yml: ${removedEntries.join(
           ', ',
@@ -663,6 +710,7 @@ export const sanitizeMkdocsYml = async (
     }
 
     if (removedCustomIcons) {
+      didSanitize = true;
       logger.warn(
         `Removed the custom_icons option from markdown_extensions in mkdocs.yml because it must be an array of string paths inside the documentation input directory.`,
       );
@@ -673,13 +721,20 @@ export const sanitizeMkdocsYml = async (
       additionalAllowedPlugins?.forEach(plugin => allowedPlugins.add(plugin));
 
       const removedPlugins = new Set<string>();
+      const mutations: PluginMutations = { normalized: false };
       sanitized.plugins = sanitizeMkdocsPlugins(
         sanitized.plugins,
         allowedPlugins,
         removedPlugins,
+        mutations,
       );
 
+      if (mutations.normalized) {
+        didSanitize = true;
+      }
+
       if (removedPlugins.size > 0) {
+        didSanitize = true;
         logger.warn(
           `Removed unsupported MkDocs plugins from mkdocs.yml: ${Array.from(
             removedPlugins,
@@ -703,6 +758,7 @@ export const sanitizeMkdocsYml = async (
         key => !ALLOWED_THEME_KEYS.has(key),
       );
       if (removedThemeKeys.length > 0) {
+        didSanitize = true;
         for (const key of removedThemeKeys) {
           delete (theme as Record<string, unknown>)[key];
         }
@@ -714,7 +770,6 @@ export const sanitizeMkdocsYml = async (
       }
     }
 
-    // Always rewrite to ensure clean YAML output (resolves merge keys, anchors, etc.)
-    return true;
+    return didSanitize || usesYamlFeatures(source);
   });
 };
