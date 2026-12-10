@@ -2424,7 +2424,7 @@ __metadata:
     cleye: "npm:^2.7.0"
     eslint-plugin-notice: "npm:^1.0.0"
     oxlint: "npm:^1.97.0"
-    tsrs: "npm:^7.1.0-rc.3"
+    oxlint-tsgolint: "npm:^7.0.2009"
   peerDependencies:
     "@backstage/cli": "workspace:^"
   bin:
@@ -14544,6 +14544,48 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@oxlint-tsgolint/darwin-arm64@npm:7.0.2009":
+  version: 7.0.2009
+  resolution: "@oxlint-tsgolint/darwin-arm64@npm:7.0.2009"
+  conditions: os=darwin & cpu=arm64
+  languageName: node
+  linkType: hard
+
+"@oxlint-tsgolint/darwin-x64@npm:7.0.2009":
+  version: 7.0.2009
+  resolution: "@oxlint-tsgolint/darwin-x64@npm:7.0.2009"
+  conditions: os=darwin & cpu=x64
+  languageName: node
+  linkType: hard
+
+"@oxlint-tsgolint/linux-arm64@npm:7.0.2009":
+  version: 7.0.2009
+  resolution: "@oxlint-tsgolint/linux-arm64@npm:7.0.2009"
+  conditions: os=linux & cpu=arm64
+  languageName: node
+  linkType: hard
+
+"@oxlint-tsgolint/linux-x64@npm:7.0.2009":
+  version: 7.0.2009
+  resolution: "@oxlint-tsgolint/linux-x64@npm:7.0.2009"
+  conditions: os=linux & cpu=x64
+  languageName: node
+  linkType: hard
+
+"@oxlint-tsgolint/win32-arm64@npm:7.0.2009":
+  version: 7.0.2009
+  resolution: "@oxlint-tsgolint/win32-arm64@npm:7.0.2009"
+  conditions: os=win32 & cpu=arm64
+  languageName: node
+  linkType: hard
+
+"@oxlint-tsgolint/win32-x64@npm:7.0.2009":
+  version: 7.0.2009
+  resolution: "@oxlint-tsgolint/win32-x64@npm:7.0.2009"
+  conditions: os=win32 & cpu=x64
+  languageName: node
+  linkType: hard
+
 "@oxlint/binding-android-arm-eabi@npm:1.97.0":
   version: 1.97.0
   resolution: "@oxlint/binding-android-arm-eabi@npm:1.97.0"
@@ -18910,62 +18952,6 @@ __metadata:
     path-browserify: "npm:^1.0.1"
     tinyglobby: "npm:^0.2.9"
   checksum: 10/9b192dfebb7179e96267ea1720f6afe77964f9f89ecaca41d372da206cdfd838a77c1080026c73115a5d3a88752b1504ec7380907e26b6424e8fb7f7625c7461
-  languageName: node
-  linkType: hard
-
-"@tsrs/darwin-arm64@npm:7.1.0-rc.3":
-  version: 7.1.0-rc.3
-  resolution: "@tsrs/darwin-arm64@npm:7.1.0-rc.3"
-  conditions: os=darwin & cpu=arm64
-  languageName: node
-  linkType: hard
-
-"@tsrs/darwin-x64@npm:7.1.0-rc.3":
-  version: 7.1.0-rc.3
-  resolution: "@tsrs/darwin-x64@npm:7.1.0-rc.3"
-  conditions: os=darwin & cpu=x64
-  languageName: node
-  linkType: hard
-
-"@tsrs/linux-arm64-gnu@npm:7.1.0-rc.3":
-  version: 7.1.0-rc.3
-  resolution: "@tsrs/linux-arm64-gnu@npm:7.1.0-rc.3"
-  conditions: os=linux & cpu=arm64 & libc=glibc
-  languageName: node
-  linkType: hard
-
-"@tsrs/linux-arm64-musl@npm:7.1.0-rc.3":
-  version: 7.1.0-rc.3
-  resolution: "@tsrs/linux-arm64-musl@npm:7.1.0-rc.3"
-  conditions: os=linux & cpu=arm64 & libc=musl
-  languageName: node
-  linkType: hard
-
-"@tsrs/linux-x64-gnu@npm:7.1.0-rc.3":
-  version: 7.1.0-rc.3
-  resolution: "@tsrs/linux-x64-gnu@npm:7.1.0-rc.3"
-  conditions: os=linux & cpu=x64 & libc=glibc
-  languageName: node
-  linkType: hard
-
-"@tsrs/linux-x64-musl@npm:7.1.0-rc.3":
-  version: 7.1.0-rc.3
-  resolution: "@tsrs/linux-x64-musl@npm:7.1.0-rc.3"
-  conditions: os=linux & cpu=x64 & libc=musl
-  languageName: node
-  linkType: hard
-
-"@tsrs/win32-arm64@npm:7.1.0-rc.3":
-  version: 7.1.0-rc.3
-  resolution: "@tsrs/win32-arm64@npm:7.1.0-rc.3"
-  conditions: os=win32 & cpu=arm64
-  languageName: node
-  linkType: hard
-
-"@tsrs/win32-x64@npm:7.1.0-rc.3":
-  version: 7.1.0-rc.3
-  resolution: "@tsrs/win32-x64@npm:7.1.0-rc.3"
-  conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
 
@@ -37370,6 +37356,35 @@ __metadata:
   languageName: node
   linkType: hard
 
+"oxlint-tsgolint@npm:^7.0.2009":
+  version: 7.0.2009
+  resolution: "oxlint-tsgolint@npm:7.0.2009"
+  dependencies:
+    "@oxlint-tsgolint/darwin-arm64": "npm:7.0.2009"
+    "@oxlint-tsgolint/darwin-x64": "npm:7.0.2009"
+    "@oxlint-tsgolint/linux-arm64": "npm:7.0.2009"
+    "@oxlint-tsgolint/linux-x64": "npm:7.0.2009"
+    "@oxlint-tsgolint/win32-arm64": "npm:7.0.2009"
+    "@oxlint-tsgolint/win32-x64": "npm:7.0.2009"
+  dependenciesMeta:
+    "@oxlint-tsgolint/darwin-arm64":
+      optional: true
+    "@oxlint-tsgolint/darwin-x64":
+      optional: true
+    "@oxlint-tsgolint/linux-arm64":
+      optional: true
+    "@oxlint-tsgolint/linux-x64":
+      optional: true
+    "@oxlint-tsgolint/win32-arm64":
+      optional: true
+    "@oxlint-tsgolint/win32-x64":
+      optional: true
+  bin:
+    tsgolint: ./bin/tsgolint.js
+  checksum: 10/a83cbc52d6aa8c5f690d5214559137c0cbff870d9c2a03b2e67206964c288a5e11fabe246cde902d7a17b48e05b0987bce318ce1f5a596666ec8a79fff0f51d9
+  languageName: node
+  linkType: hard
+
 "oxlint@npm:^1.97.0":
   version: 1.97.0
   resolution: "oxlint@npm:1.97.0"
@@ -44834,42 +44849,6 @@ __metadata:
   version: 1.14.1
   resolution: "tslib@npm:1.14.1"
   checksum: 10/7dbf34e6f55c6492637adb81b555af5e3b4f9cc6b998fb440dac82d3b42bdc91560a35a5fb75e20e24a076c651438234da6743d139e4feabf0783f3cdfe1dddb
-  languageName: node
-  linkType: hard
-
-"tsrs@npm:^7.1.0-rc.3":
-  version: 7.1.0-rc.3
-  resolution: "tsrs@npm:7.1.0-rc.3"
-  dependencies:
-    "@tsrs/darwin-arm64": "npm:7.1.0-rc.3"
-    "@tsrs/darwin-x64": "npm:7.1.0-rc.3"
-    "@tsrs/linux-arm64-gnu": "npm:7.1.0-rc.3"
-    "@tsrs/linux-arm64-musl": "npm:7.1.0-rc.3"
-    "@tsrs/linux-x64-gnu": "npm:7.1.0-rc.3"
-    "@tsrs/linux-x64-musl": "npm:7.1.0-rc.3"
-    "@tsrs/win32-arm64": "npm:7.1.0-rc.3"
-    "@tsrs/win32-x64": "npm:7.1.0-rc.3"
-  dependenciesMeta:
-    "@tsrs/darwin-arm64":
-      optional: true
-    "@tsrs/darwin-x64":
-      optional: true
-    "@tsrs/linux-arm64-gnu":
-      optional: true
-    "@tsrs/linux-arm64-musl":
-      optional: true
-    "@tsrs/linux-x64-gnu":
-      optional: true
-    "@tsrs/linux-x64-musl":
-      optional: true
-    "@tsrs/win32-arm64":
-      optional: true
-    "@tsrs/win32-x64":
-      optional: true
-  bin:
-    tsrs: ./bin/tsrs
-    tsrs-lint: ./bin/tsrs-lint
-  checksum: 10/4a254a806579e71eca8f94919708c939fa2f8a600a02628b67595c81fe7dcdb39ee5bb4c456b267c206654f1a07ceec830ffa258f9612e328df58ae53f0469f9
   languageName: node
   linkType: hard
 

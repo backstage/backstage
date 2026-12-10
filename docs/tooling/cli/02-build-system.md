@@ -236,8 +236,8 @@ load arbitrary `.eslintrc` files. Keep repository-specific rules and
 exceptions in repository configuration.
 
 Use the `strict` preset to make enabled rules and file-scoped overrides errors,
-enable type-aware linting and type checking (through `tsrs`, the Rust port of
-the TypeScript checker), and report unused disable
+enable type-aware linting and type checking (through `oxlint-tsgolint`), and
+report unused disable
 directives as errors:
 
 ```javascript

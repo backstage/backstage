@@ -120,8 +120,9 @@ module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
 ```
 
 The preset turns enabled rules and override rules into errors, enables
-`typeAware` and `typeCheck` (through [`tsrs`](https://www.npmjs.com/package/tsrs),
-the Rust port of the TypeScript checker), and reports unused disable
+`typeAware` and `typeCheck` (through
+[`oxlint-tsgolint`](https://www.npmjs.com/package/oxlint-tsgolint)), and
+reports unused disable
 directives as errors. It uses native Oxlint restrictions to reject
 `.toLowerCase` and `.toUpperCase` property access and default or namespace
 imports from React and Winston. Use configured rule IDs in directives, not

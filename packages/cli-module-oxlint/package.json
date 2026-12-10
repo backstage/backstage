@@ -58,7 +58,7 @@
     "cleye": "^2.7.0",
     "eslint-plugin-notice": "^1.0.0",
     "oxlint": "^1.97.0",
-    "tsrs": "^7.1.0-rc.3"
+    "oxlint-tsgolint": "^7.0.2009"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^"
