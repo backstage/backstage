@@ -93,9 +93,7 @@ describe('assertMonorepoDetected', () => {
         ],
       };
       expect(() => assertMonorepoDetected(nestedFallbackRepo)).toThrow(
-        new RegExp(
-          `package.json with "workspaces" in ${dir.replace(/\//g, '\\/')}`,
-        ),
+        `package.json with "workspaces" in ${dir}`,
       );
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
