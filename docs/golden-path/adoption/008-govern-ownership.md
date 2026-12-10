@@ -1,6 +1,6 @@
 ---
 id: plugin-ownership
-sidebar_label: 008 - Govern ownership and contributions
+sidebar_label: Govern ownership and contributions
 title: Govern ownership and contributions
 description: Define accountability for Backstage and the capabilities teams contribute to it
 ---

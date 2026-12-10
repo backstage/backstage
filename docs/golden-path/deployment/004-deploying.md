@@ -1,6 +1,6 @@
 ---
 id: deploying
-sidebar_label: 004 - Deploying
+sidebar_label: Deploying
 title: Deploying to production
 description: How to deploy your Backstage instance to production
 ---

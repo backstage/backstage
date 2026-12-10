@@ -1,6 +1,6 @@
 ---
 id: monitoring
-sidebar_label: 006 - Monitoring
+sidebar_label: Monitoring
 title: Monitoring your deployment
 description: Setting up OpenTelemetry and frontend analytics for your Backstage deployment
 ---

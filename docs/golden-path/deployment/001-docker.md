@@ -1,6 +1,6 @@
 ---
 id: docker
-sidebar_label: 001 - Building the Docker image
+sidebar_label: Building the Docker image
 title: Building the Docker image
 description: How to build your Backstage app into a deployable Docker image
 ---

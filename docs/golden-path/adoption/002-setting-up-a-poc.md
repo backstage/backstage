@@ -1,6 +1,6 @@
 ---
 id: setting-up-a-poc
-sidebar_label: 002 - Build a focused PoC
+sidebar_label: Build a focused PoC
 title: Build a focused PoC
 description: Create a small Backstage experiment that can produce useful evidence
 ---

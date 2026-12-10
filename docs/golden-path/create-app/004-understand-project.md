@@ -1,7 +1,7 @@
 ---
 id: understand-project
-sidebar_label: 004 - Understand the project
-title: 004 - Understand the project
+sidebar_label: Understand the project
+title: Understand the project
 description: Understand the main parts of a generated Backstage project
 ---
 
