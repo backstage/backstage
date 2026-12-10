@@ -67,7 +67,7 @@ function throwIfUndetectedMonorepo(repo: Packages): void {
   if (packageJson?.workspaces) {
     throw new Error(
       `Detected a package.json with "workspaces" in ${repo.rootDir}, but no lockfile next to it, so the monorepo tool cannot be detected. ` +
-        'Check that the lockfile (for example yarn.lock, package-lock.json or pnpm-workspace.yaml) is copied along with the workspace.',
+        'Make sure the lockfile (for example yarn.lock, package-lock.json or pnpm-workspace.yaml) is copied along with the workspace.',
     );
   }
 }
