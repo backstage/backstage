@@ -557,9 +557,14 @@ describe('ai skills sync', () => {
             undefined,
           ],
         ]);
-        expect(out()).toBe(
-          'Backstage: installed 1 skill(s) (b), 1 up to date.\n',
-        );
+        expect(JSON.parse(out())).toEqual({
+          hookSpecificOutput: {
+            hookEventName: 'SessionStart',
+            additionalContext:
+              'Backstage: installed 1 skill(s) (b), 1 up to date.',
+            reloadSkills: true,
+          },
+        });
         expect(err()).toBe('');
         // Only the skill that is installed is fetched and checked.
         expect(mockCheck.mock.calls.map(([inv]) => inv.ref)).toEqual([
@@ -617,9 +622,13 @@ describe('ai skills sync', () => {
         expect(err()).toBe(
           'Backstage: skipped airesource:default/b: SKILL.md has no description in its front matter\n',
         );
-        expect(out()).toBe(
-          'Backstage: installed 1 skill(s) (c), 1 up to date.\n',
-        );
+        expect(JSON.parse(out())).toMatchObject({
+          hookSpecificOutput: {
+            additionalContext:
+              'Backstage: installed 1 skill(s) (c), 1 up to date.',
+            reloadSkills: true,
+          },
+        });
       })();
 
       await afterEachHook4();
@@ -735,9 +744,13 @@ describe('ai skills sync', () => {
         mockRunner.mockResolvedValue(0);
         await skillsSync(ctx([]));
         expect(mockRunner).toHaveBeenCalledTimes(1);
-        expect(out()).toBe(
-          'Backstage: installed 1 skill(s) (a), 0 up to date.\n',
-        );
+        expect(JSON.parse(out())).toMatchObject({
+          hookSpecificOutput: {
+            additionalContext:
+              'Backstage: installed 1 skill(s) (a), 0 up to date.',
+            reloadSkills: true,
+          },
+        });
       })();
     });
 
