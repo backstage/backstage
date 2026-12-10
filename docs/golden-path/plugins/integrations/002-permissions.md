@@ -1,6 +1,6 @@
 ---
 id: permissions
-sidebar_label: 002 - Permissions
+sidebar_label: Permissions
 title: Integrating with the Permission framework
 description: Restrict plugin resources using ownership from the Backstage Software Catalog
 ---

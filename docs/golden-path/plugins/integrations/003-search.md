@@ -1,6 +1,6 @@
 ---
 id: search
-sidebar_label: 003 - Search
+sidebar_label: Search
 title: Integrating with Search
 description: Make plugin data searchable without showing private results
 ---

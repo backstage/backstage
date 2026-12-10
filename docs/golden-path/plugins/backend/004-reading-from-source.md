@@ -1,7 +1,7 @@
 ---
 id: reading-from-source
-sidebar_label: 004 - Integrating with SCMs
-title: 004 - Git-tracked TODOs
+sidebar_label: Integrating with SCMs
+title: Git-tracked TODOs
 description: How to ingest TODOs from source code repositories into your plugin
 ---
 

@@ -1,6 +1,6 @@
 ---
 id: scaffolder
-sidebar_label: 005 - Scaffolder
+sidebar_label: Scaffolder
 title: Creating TODOs from Software Templates
 description: Add onboarding TODOs from a Backstage Software Template
 ---

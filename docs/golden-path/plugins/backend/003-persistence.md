@@ -1,7 +1,7 @@
 ---
 id: persistence
-sidebar_label: 003 - Persisting your TODOs
-title: 003 - Persisting your TODOs
+sidebar_label: Persisting your TODOs
+title: Persisting your TODOs
 description: How to add database persistence to your backend plugin
 ---
 

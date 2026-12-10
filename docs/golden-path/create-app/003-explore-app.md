@@ -1,7 +1,7 @@
 ---
 id: explore-app
-sidebar_label: 003 - Explore the portal
-title: 003 - Explore the portal
+sidebar_label: Explore the portal
+title: Explore the portal
 description: Explore the features and example data in a generated Backstage app
 ---
 
