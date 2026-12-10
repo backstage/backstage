@@ -50,7 +50,8 @@
   "dependencies": {
     "@backstage/errors": "workspace:^",
     "cross-spawn": "^7.0.3",
-    "tinyglobby": "^0.2.13"
+    "tinyglobby": "^0.2.13",
+    "yaml": "^2.7.0"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",

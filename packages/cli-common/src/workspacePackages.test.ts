@@ -82,6 +82,64 @@ describe('getWorkspacePackageNames', () => {
     expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
   });
 
+  it('discovers workspaces from a single-line pnpm-workspace.yaml', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root' }),
+    );
+    await fs.writeFile(
+      path.join(dir, 'pnpm-workspace.yaml'),
+      "packages: ['packages/*', '!packages/b']\n",
+    );
+    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'root']);
+  });
+
+  it('discovers Rush projects from packageName declarations', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root' }),
+    );
+    await fs.writeFile(
+      path.join(dir, 'rush.json'),
+      JSON.stringify({
+        projects: [
+          { packageName: 'a', projectFolder: 'packages/a' },
+          { packageName: 'b', projectFolder: 'packages/b' },
+        ],
+      }),
+    );
+    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
+  });
+
+  it('discovers Rush projects from project folder strings', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root' }),
+    );
+    await fs.writeFile(
+      path.join(dir, 'rush.json'),
+      JSON.stringify({ projects: ['packages/a', 'packages/b'] }),
+    );
+    expect(getWorkspacePackageNames(dir).sort()).toEqual(['a', 'b', 'root']);
+  });
+
+  it('discovers the enclosing workspace when running from a nested package', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root', workspaces: ['packages/*'] }),
+    );
+    expect(
+      getWorkspacePackageNames(path.join(dir, 'packages', 'a')).sort(),
+    ).toEqual(['a', 'b', 'root']);
+  });
+
+  it('returns just the nested package when it lives outside any workspace', async () => {
+    // no package.json/workspace config at the tmpdir root level
+    expect(getWorkspacePackageNames(path.join(dir, 'packages', 'a'))).toEqual([
+      'a',
+    ]);
+  });
+
   it('returns just the root package when there is no workspace config', async () => {
     await fs.writeFile(
       path.join(dir, 'package.json'),
@@ -90,12 +148,39 @@ describe('getWorkspacePackageNames', () => {
     expect(getWorkspacePackageNames(dir)).toEqual(['root']);
   });
 
-  it('throws when Rush workspaces are used without a lockfile', async () => {
+  it('throws when workspace patterns match no named packages', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root', workspaces: ['does-not-exist/*'] }),
+    );
+    expect(() => getWorkspacePackageNames(dir)).toThrow(/does-not-exist/);
+  });
+
+  it('throws on malformed root package.json instead of skipping it', async () => {
+    await fs.writeFile(path.join(dir, 'package.json'), '{ not json');
+    expect(() => getWorkspacePackageNames(dir)).toThrow(/package.json/);
+  });
+
+  it('throws on a workspace package.json that cannot be read', async () => {
+    await fs.writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'root', workspaces: ['packages/*'] }),
+    );
+    // Replace a package.json with a directory so reading it fails
+    await fs.rm(path.join(dir, 'packages', 'a', 'package.json'));
+    await fs.mkdir(path.join(dir, 'packages', 'a', 'package.json'));
+    expect(() => getWorkspacePackageNames(dir)).toThrow(/package.json/);
+  });
+
+  it('throws on malformed pnpm-workspace.yaml', async () => {
     await fs.writeFile(
       path.join(dir, 'package.json'),
       JSON.stringify({ name: 'root' }),
     );
-    await fs.writeFile(path.join(dir, 'rush.json'), '{}');
-    expect(() => getWorkspacePackageNames(dir)).toThrow(/rush/i);
+    await fs.writeFile(
+      path.join(dir, 'pnpm-workspace.yaml'),
+      'packages: [unclosed',
+    );
+    expect(() => getWorkspacePackageNames(dir)).toThrow(/pnpm-workspace.yaml/);
   });
 });

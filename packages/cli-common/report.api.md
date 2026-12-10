@@ -29,6 +29,9 @@ export function findOwnPaths(searchDir: string): OwnPaths;
 export function findPaths(searchDir: string): Paths;
 
 // @public
+export function getWorkspacePackageNames(dir: string): string[];
+
+// @public
 export function isChildPath(base: string, path: string): boolean;
 
 // @public
