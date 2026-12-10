@@ -17,7 +17,11 @@
 import fs from 'fs-extra';
 import npmPackList from 'npm-packlist';
 import { resolve as resolvePath, posix as posixPath } from 'node:path';
-import { BackstagePackageJson, PackageGraphNode } from '@backstage/cli-node';
+import {
+  BackstagePackageJson,
+  PackageGraphNode,
+  PackageRoles,
+} from '@backstage/cli-node';
 import { loadConfigSchema } from '@backstage/config-loader';
 import type { ConfigSchemaError } from '@backstage/config-loader';
 import { readEntryPoints } from '../entryPoints';
@@ -142,6 +146,13 @@ export function derivePackageEngines(
   return engines;
 }
 
+function isWebPackage(pkg: BackstagePackageJson): boolean {
+  const role = PackageRoles.getRoleFromPackage(pkg);
+  return (
+    role !== undefined && PackageRoles.getRoleInfo(role).platform === 'web'
+  );
+}
+
 async function readRootEngines(): Promise<Record<string, string> | undefined> {
   const rootPkgPath = targetPaths.resolveRoot(PKG_PATH);
   if (!(await fs.pathExists(rootPkgPath))) {
@@ -177,9 +188,15 @@ export async function productionPack(options: ProductionPackOptions) {
     }
   }
 
-  // Packages that don't declare their own engines inherit them from the root
+  // Packages that run on Node.js and don't declare their own engines inherit
+  // them from the root. Frontend packages don't run on Node.js, so they're
+  // skipped, and an empty engines field opts a package out.
   const pkgWithEngines = pkg as { engines?: Record<string, string> };
-  if (!pkgWithEngines.engines) {
+  if (pkgWithEngines.engines) {
+    if (Object.keys(pkgWithEngines.engines).length === 0) {
+      delete pkgWithEngines.engines;
+    }
+  } else if (!isWebPackage(pkg)) {
     const rootEngines = await readRootEngines();
     if (rootEngines) {
       pkgWithEngines.engines = derivePackageEngines(rootEngines);

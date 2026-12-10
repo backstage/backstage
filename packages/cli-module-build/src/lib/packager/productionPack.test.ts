@@ -112,7 +112,7 @@ describe('productionPack', () => {
     expect(packedContent['config.schema.json']).toBeDefined();
   });
 
-  it('should inherit engines from the root unless the package declares its own', async () => {
+  it('should inherit engines from the root for Node.js packages that do not declare their own', async () => {
     expect(
       derivePackageEngines({ node: '^24.15.0 || ^26.13.0', npm: '>=10' }),
     ).toEqual({ node: '^24.15.0 || >=26.13.0', npm: '>=10' });
@@ -145,16 +145,39 @@ describe('productionPack', () => {
           engines: { node: '>=20' },
         }),
       },
+      'opt-out': {
+        'package.json': JSON.stringify({
+          name: 'opt-out',
+          version: '1.0.0',
+          engines: {},
+        }),
+      },
+      frontend: {
+        'package.json': JSON.stringify({
+          name: 'frontend',
+          version: '1.0.0',
+          backstage: { role: 'frontend-plugin' },
+        }),
+      },
+      backend: {
+        'package.json': JSON.stringify({
+          name: 'backend',
+          version: '1.0.0',
+          backstage: { role: 'backend-plugin' },
+        }),
+      },
     });
 
     await productionPack({
       packageDir: mockDir.resolve('inherits'),
       targetDir: mockDir.resolve('target-inherits'),
     });
-    await productionPack({
-      packageDir: mockDir.resolve('own'),
-      targetDir: mockDir.resolve('target-own'),
-    });
+    for (const name of ['own', 'opt-out', 'frontend', 'backend']) {
+      await productionPack({
+        packageDir: mockDir.resolve(name),
+        targetDir: mockDir.resolve(`target-${name}`),
+      });
+    }
 
     const read = (dir: string) =>
       JSON.parse(
@@ -169,6 +192,11 @@ describe('productionPack', () => {
       node: '^24.15.0 || >=26.13.0',
     });
     expect(read('target-own').engines).toEqual({ node: '>=20' });
+    expect(read('target-opt-out')).not.toHaveProperty('engines');
+    expect(read('target-frontend')).not.toHaveProperty('engines');
+    expect(read('target-backend').engines).toEqual({
+      node: '^24.15.0 || >=26.13.0',
+    });
   });
 
   it('should restore TypeScript schemas after packing for publishing', async () => {
