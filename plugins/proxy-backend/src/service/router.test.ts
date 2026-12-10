@@ -223,7 +223,88 @@ describe('buildMiddleware', () => {
   const httpAuthService = mockServices.httpAuth();
 
   beforeEach(() => {
-    mockCreateProxyMiddleware.mockClear();
+    jest.clearAllMocks();
+  });
+
+  function getLogProvider(): Record<
+    'log' | 'debug' | 'info' | 'warn' | 'error',
+    (message: string) => void
+  > {
+    buildMiddleware(
+      '/proxy',
+      logger,
+      '/test',
+      'http://mocked',
+      httpAuthService,
+      false,
+    );
+
+    const [, fullConfig] = mockCreateProxyMiddleware.mock.calls[0] as [
+      unknown,
+      Options,
+    ];
+    return fullConfig.logProvider!({} as any);
+  }
+
+  it('redacts query strings from error URLs', () => {
+    const logProvider = getLogProvider();
+
+    logProvider.error(
+      '[HPM] Error occurred while proxying request localhost:7007/anything?token=example to http://127.0.0.1:9/ [ECONNREFUSED]',
+    );
+
+    expect(logger.error).toHaveBeenCalledWith(
+      '[HPM] Error occurred while proxying request localhost:7007/anything to http://127.0.0.1:9/ [ECONNREFUSED]',
+    );
+  });
+
+  it('redacts query strings from request paths', () => {
+    const logProvider = getLogProvider();
+
+    logProvider.info(
+      '[HPM] Proxying request - "GET /api/proxy/test/resource?token=example"',
+    );
+
+    expect(logger.info).toHaveBeenCalledWith(
+      '[HPM] Proxying request - "GET /api/proxy/test/resource"',
+    );
+  });
+
+  it('preserves rewrite-rule strings containing question marks', () => {
+    const logProvider = getLogProvider();
+
+    logProvider.debug(
+      '[HPM] Proxy rewrite rule created: "^/api/proxy/test/?" -> "/"',
+    );
+
+    expect(logger.debug).toHaveBeenCalledWith(
+      '[HPM] Proxy rewrite rule created: "^/api/proxy/test/?" -> "/"',
+    );
+  });
+
+  it('redacts through all log provider levels', () => {
+    const logProvider = getLogProvider();
+    const message =
+      '[HPM] https://example.com/path?secret=value "GET /path?secret=value"';
+
+    logProvider.log(message);
+    logProvider.debug(message);
+    logProvider.info(message);
+    logProvider.warn(message);
+    logProvider.error(message);
+
+    expect(logger.info).toHaveBeenCalledWith(
+      '[HPM] https://example.com/path "GET /path"',
+    );
+    expect(logger.debug).toHaveBeenCalledWith(
+      '[HPM] https://example.com/path "GET /path"',
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[HPM] https://example.com/path "GET /path"',
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      '[HPM] https://example.com/path "GET /path"',
+    );
   });
 
   it('accepts strings prefixed by /', async () => {
