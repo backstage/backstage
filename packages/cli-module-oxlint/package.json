@@ -1,0 +1,72 @@
+{
+  "name": "@backstage/cli-module-oxlint",
+  "version": "0.1.0",
+  "description": "CLI module for oxlint integration in Backstage CLI",
+  "backstage": {
+    "role": "cli-module"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.cjs.js"
+      },
+      "./oxlint-factory": "./config/oxlint-factory.cjs",
+      "./package.json": "./package.json"
+    }
+  },
+  "homepage": "https://backstage.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "packages/cli-module-oxlint"
+  },
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./oxlint-factory": "./config/oxlint-factory.cjs",
+    "./package.json": "./package.json"
+  },
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "typesVersions": {
+    "*": {
+      "package.json": [
+        "package.json"
+      ]
+    }
+  },
+  "bin": "bin/backstage-cli-module-oxlint",
+  "files": [
+    "bin",
+    "dist",
+    "config"
+  ],
+  "scripts": {
+    "build": "backstage-cli package build",
+    "clean": "backstage-cli package clean",
+    "lint": "backstage-cli package lint",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack",
+    "test": "backstage-cli package test"
+  },
+  "dependencies": {
+    "@backstage/cli-common": "workspace:^",
+    "@backstage/cli-node": "workspace:^",
+    "@backstage/eslint-plugin": "workspace:^",
+    "cleye": "^2.7.0",
+    "eslint-plugin-notice": "^1.0.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009"
+  },
+  "devDependencies": {
+    "@backstage/cli": "workspace:^"
+  },
+  "peerDependencies": {
+    "@backstage/cli": "workspace:^"
+  },
+  "engines": {
+    "node": "^24.15.0 || ^26.13.0"
+  }
+}

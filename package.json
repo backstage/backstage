@@ -36,8 +36,8 @@
     "docker-build": "yarn tsc && yarn workspace example-backend build && yarn workspace example-backend build-image",
     "fix": "backstage-cli repo fix --publish",
     "postinstall": "husky || true",
-    "lint": "backstage-cli repo lint --since origin/master",
-    "lint:all": "backstage-cli repo lint",
+    "lint": "backstage-cli repo run lint --since origin/master",
+    "lint:all": "backstage-cli repo run lint",
     "lint:circular-deps": "depcruise packages plugins",
     "lint:docs": "node ./scripts/check-docs-quality",
     "lint:peer-deps": "backstage-repo-tools peer-deps",
@@ -68,7 +68,7 @@
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,mjs,cjs}": [
-      "eslint --fix",
+      "node ./scripts/lint-staged-fix.js",
       "prettier --write"
     ],
     "*.json": [
@@ -121,6 +121,7 @@
   "devDependencies": {
     "@backstage/cli": "workspace:*",
     "@backstage/cli-defaults": "workspace:*",
+    "@backstage/cli-module-oxlint": "workspace:*",
     "@backstage/cli-module-plugin-analyzer": "workspace:*",
     "@backstage/create-app": "workspace:*",
     "@backstage/e2e-test-utils": "workspace:*",

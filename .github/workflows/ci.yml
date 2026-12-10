@@ -314,7 +314,7 @@ jobs:
         run: yarn prettier:check --cache --cache-location .cache/backstage-cli/.prettier-cache
 
       - name: lint changed packages
-        run: yarn backstage-cli repo lint --since origin/master --success-cache --success-cache-dir .cache/backstage-cli
+        run: yarn backstage-cli repo run lint --since origin/master --success-cache --success-cache-dir .cache/backstage-cli
 
       - name: test changed packages
         id: test

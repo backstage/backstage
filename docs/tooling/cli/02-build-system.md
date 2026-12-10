@@ -177,6 +177,115 @@ The configuration factory also provides utilities for extending the configuratio
 | `restrictedSrcSyntax`      | Additional patterns to add to `no-restricted-syntax` in src files  |
 | `restrictedTestSyntax`     | Additional patterns to add to `no-restricted-syntax` in test files |
 
+### Oxlint (experimental)
+
+The `@backstage/cli-module-oxlint` package adds Oxlint commands to the Backstage
+CLI. Oxlint is a Rust-based linter. The module requires Node.js ^24.15 or
+^26.13.
+
+By default, `backstage-cli package lint` and `backstage-cli repo lint` use
+ESLint. Adding `@backstage/cli-module-oxlint` to the project root does not
+replace package lint wholesale: `package lint` is toggled per package, so a
+package with an Oxlint config (such as `.oxlintrc.js`, discovered from the
+package directory upward) lints with Oxlint, while packages without one keep
+using the bundled ESLint lint. The same toggle applies to `backstage-cli repo
+run lint`, which runs each selected package's `backstage-cli package lint` in
+a separate process; every package is linted by the engine its own
+configuration selects. Existing ESLint configuration and
+source suppressions are not migrated. Keep `.eslintrc.js` files and `.eslintignore` while migrating; run
+Oxlint against selected packages before changing the project's default lint
+workflow.
+
+#### Configure Oxlint
+
+Add a CommonJS `.oxlintrc.js` file beside each package's `package.json`:
+
+```javascript title=".oxlintrc.js"
+module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
+  __dirname,
+  { ignorePatterns: ['templates/**'], rules: { 'no-console': 'off' } },
+);
+```
+
+The `/oxlint-factory` entry point reads `backstage.role` from the package
+manifest and returns native Oxlint configuration. It exports the same callable as
+`createPackageConfig`, plus named `createConfig` and `createConfigForRole`
+methods. Use `createConfig` for a workspace root without a package role and
+`createConfigForRole` when the role is supplied directly. Place each config in
+the directory passed to the factory so Oxlint resolves its role and file scopes
+from the intended package.
+
+The default `backstage` preset enables a selected set of native correctness and
+Backstage rules. Frontend roles load React and JSX accessibility plugins at
+the top level of the package config; backend and CLI roles load Node rules at
+the top level. The factory deliberately does not enable a test framework such
+as Jest or Vitest; consumers opt in with an override. TypeScript files
+under `src/**/generated/` also require a blank line after imports, and `--fix`
+removes their unused imports, which code generators such as
+`backstage-repo-tools package schema openapi generate` rely on. Like ESLint,
+unused arguments and `_` prefixed variables are allowed in these files. Each
+check follows the package's top-level setting for its rule and stays off when
+the package turns that rule off. When the package doesn't set
+`no-unused-vars`, it uses the severity of the `correctness` category. They apply
+after package `overrides`, so set them in top-level `rules`. Pass native
+Oxlint options such as `plugins`, `rules`,
+`overrides`, `ignorePatterns`, `categories`, and `options` to customize the
+config. Unknown preset names are rejected, and `preset` is not passed to
+Oxlint. This factory is not an ESLint configuration translator and does not
+load arbitrary `.eslintrc` files. Keep repository-specific rules and
+exceptions in repository configuration.
+
+Use the `strict` preset to make enabled rules and file-scoped overrides errors,
+enable type-aware linting and type checking (through `oxlint-tsgolint`), and
+report unused disable
+directives as errors:
+
+```javascript
+module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
+  __dirname,
+  { preset: 'strict' },
+);
+```
+
+#### Fixes and reports
+
+Oxlint applies fixes in one pass; overlapping or
+sequential fixes may need another pass. Always run plain lint after `--fix`,
+since a fix pass can exit successfully while exposing new violations. The CLI
+does not loop automatically.
+
+The Backstage rules are consumed from `@backstage/eslint-plugin` as an Oxlint
+JavaScript plugin, so rules, fixes, and diagnostics behave as they do under
+ESLint; ESLint itself is never loaded. The plugin host is in alpha, so rule
+behavior may drift from ESLint until both sides stabilize.
+
+The factory also loads `eslint-plugin-notice` as the `notice` plugin, off by
+default. Enable the Apache 2.0 copyright header check in each package's
+`.oxlintrc.js` with `notice/notice`, for example with
+`{ mustMatch: 'Copyright \\d{4} The Backstage Authors', templateFile: 'scripts/templates/copyright-header.txt', onNonMatchingHeader: 'replace' }`;
+with `--fix` the rule inserts the header from the template.
+
+`package lint` accepts `--fix` and `--max-warnings`. Reports stream straight
+from Oxlint in its
+default format; `repo run lint` reports each package's findings in its own
+process rather than a merged repository-wide report. The success cache for
+repository linting is provided by
+`repo run lint`, which skips packages that passed before and have not
+changed, including files that changed in other packages that affect them.
+
+### Staged linting in the Backstage repository
+
+The repository's pre-commit hook groups staged source files by the package
+that owns them and runs `backstage-cli package lint --fix` for each group,
+with the selected filenames. The hook requires the repository's own
+`@backstage/cli` to be installed. Engine selection comes from each package's
+Oxlint configuration through the CLI's per-package toggle, not from a
+package-to-engine list in lint-staged.
+
+Only the selected files are passed to the linter; other package files are not
+autofixed. Prettier runs after lint fixes, and lint-staged handles partially
+staged files.
+
 ## Type Checking
 
 Just like formatting, the Backstage CLI does not have its own command for type
