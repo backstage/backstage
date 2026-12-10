@@ -91,6 +91,9 @@ export async function createRouter(
 
   const WEB_NOTIFICATION_CHANNEL = 'Web';
   const frontendBaseUrl = config.getString('app.baseUrl');
+  const allowedLinkHosts = config
+    .getOptionalStringArray('notifications.allowedLinkHosts')
+    ?.map(host => host.toLowerCase());
   const concurrencyLimit =
     config.getOptionalNumber('notifications.concurrencyLimit') ?? 10;
   const throttleInterval = config.has('notifications.throttleInterval')
@@ -447,12 +450,23 @@ export async function createRouter(
   const validateLink = (link: string) => {
     const stripLeadingSlash = (s: string) => s.replace(/^\//, '');
     const ensureTrailingSlash = (s: string) => s.replace(/\/?$/, '/');
+    // Absolute if it parses with a scheme before applying app.baseUrl.
+    const isAbsolute = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(link);
     const url = new URL(
       stripLeadingSlash(link),
       ensureTrailingSlash(frontendBaseUrl),
     );
+
     if (url.protocol !== 'https:' && url.protocol !== 'http:') {
       throw new Error('Only HTTP/HTTPS links are allowed');
+    }
+
+    if (isAbsolute && allowedLinkHosts !== undefined) {
+      const host = url.hostname.toLowerCase();
+
+      if (!allowedLinkHosts.includes(host)) {
+        throw new Error(`Link host '${url.hostname}' is not allowed`);
+      }
     }
   };
 

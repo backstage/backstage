@@ -71,5 +71,13 @@ export interface Config {
      * Can be disabled by setting to false.
      */
     retention?: HumanDuration | string | false;
+    /**
+     * When set, absolute notification links must use one of these hosts
+     * (case-insensitive, exact hostname only; subdomains are not implied).
+     * Relative links are always allowed and resolve against app.baseUrl.
+     * When unset, any http(s) host is accepted (default).
+     * An empty list rejects all absolute links.
+     */
+    allowedLinkHosts?: string[];
   };
 }
