@@ -181,17 +181,6 @@ jobs:
           path: ${{ runner.temp }}/perf/dataset.dump
           key: catalog-perf-dataset-v3-pg${{ matrix.pg }}-n${{ env.PERFORMANCE_DATASET_SIZE }}-${{ hashFiles('plugins/catalog-backend/migrations/**', 'plugins/catalog-backend/src/tests/performance/lib/dataset.ts', 'plugins/catalog-backend/src/tests/performance/lib/preloadDataset.ts') }}
 
-      # Loading the dataset needs no durability, so trade it for speed until the
-      # tests start. All of these apply on reload, without restarting the service.
-      - name: tune database for loading
-        run: |
-          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 \
-            -c "ALTER SYSTEM SET fsync = off" \
-            -c "ALTER SYSTEM SET full_page_writes = off" \
-            -c "ALTER SYSTEM SET max_wal_size = '8GB'" \
-            -c "ALTER SYSTEM SET checkpoint_timeout = '30min'" \
-            -c "SELECT pg_reload_conf()"
-
       # Restore with the tools inside the service container, so they match the server version
       - name: restore dataset into the template database
         if: steps.dataset.outputs.cache-hit == 'true'
@@ -206,16 +195,6 @@ jobs:
         run: node --require @backstage/cli/config/nodeTransform.cjs plugins/catalog-backend/src/tests/performance/lib/preloadDataset.ts
 
       # Back to the defaults, so the tests measure a normally configured server.
-      # The checkpoint flushes the WAL of the load now, rather than during a test.
-      - name: reset database tuning
-        run: |
-          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 \
-            -c "ALTER SYSTEM RESET ALL" \
-            -c "SELECT pg_reload_conf()" \
-            -c "CHECKPOINT"
-          docker exec "$PG_CONTAINER" psql -U postgres -At \
-            -c "SELECT name, setting FROM pg_settings WHERE name IN ('fsync', 'full_page_writes', 'max_wal_size', 'checkpoint_timeout')"
-
       # The template refuses connections after preloading, so open it briefly to dump it
       - name: dump dataset snapshot
         if: steps.dataset.outputs.cache-hit != 'true'
