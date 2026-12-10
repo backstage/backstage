@@ -19,7 +19,12 @@ import packageJson from '../package.json';
 
 export default createCliModule({
   packageJson,
-  init: async () => {
-    /* No commands yet; the first command lands in the follow-up stack PR. */
+  init: async reg => {
+    reg.addCommand({
+      path: ['ai', 'resolve'],
+      description:
+        'Show which catalog AI skills apply to this repository and why',
+      execute: { loader: () => import('./commands/resolve') },
+    });
   },
 });
