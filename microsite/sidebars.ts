@@ -346,6 +346,7 @@ export default {
                 'features/software-catalog/configuration',
                 'features/software-catalog/catalog-customization',
                 'features/software-catalog/entity-presentation',
+                'features/software-catalog/org',
               ],
             ),
             sidebarElementWithIndex(
