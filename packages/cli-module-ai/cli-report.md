@@ -56,7 +56,22 @@ Options:
 
 Commands:
   help
+  status
   sync
+```
+
+### `backstage-cli-module-ai ai skills status`
+
+```
+Usage: @backstage/cli-module-ai ai skills status [flags...]
+
+Options:
+  --agent <string>
+  --allow-file-sources
+  --check
+  --entity <string>
+  --instance <string>
+  -h, --help
 ```
 
 ### `backstage-cli-module-ai ai skills sync`
