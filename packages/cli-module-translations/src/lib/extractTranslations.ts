@@ -67,6 +67,43 @@ export function extractTranslationRefsFromSourceFile(
 }
 
 /**
+ * Reduces a list of discovered translation refs to a single entry per ref ID.
+ *
+ * The same ref is often exported from several entry points of a package, for
+ * example both the main entry point and `./alpha`. The main entry point is
+ * preferred, followed by any other subpath, and `./alpha` is only used when
+ * the ref is not available anywhere else. Among equally preferred exports the
+ * one discovered last is used.
+ */
+export function selectPreferredTranslationRefs(
+  refs: TranslationRefInfo[],
+): TranslationRefInfo[] {
+  const selected = new Map<string, TranslationRefInfo>();
+
+  for (const ref of refs) {
+    const existing = selected.get(ref.id);
+    if (
+      !existing ||
+      exportPathRank(ref.exportPath) <= exportPathRank(existing.exportPath)
+    ) {
+      selected.set(ref.id, ref);
+    }
+  }
+
+  return Array.from(selected.values());
+}
+
+function exportPathRank(exportPath: string): number {
+  if (exportPath === '.') {
+    return 0;
+  }
+  if (exportPath === './alpha') {
+    return 2;
+  }
+  return 1;
+}
+
+/**
  * Checks whether a type is a TranslationRef by inspecting the $$type
  * property on the target type, then extracts the id and messages from
  * the type arguments of the generic instantiation.
