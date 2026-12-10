@@ -4,9 +4,10 @@ outputs:
   matrix:
     description: >-
       JSON matrix with one entry per pin file. Each entry carries the
-      `node-version-file` to pass to actions/setup-node and a `label`
-      derived from the major version (e.g. "24.x") for job names, cache
-      keys and conditionals.
+      `node-version-file` to pass to actions/setup-node, a `label`
+      derived from the major version (e.g. "24.x") for job names and cache
+      keys, and `primary` marking the default pin for steps that should
+      run exactly once.
     value: ${{ steps.set.outputs.matrix }}
 runs:
   using: composite
@@ -20,6 +21,8 @@ runs:
           [ -f "$f" ] || continue
           version="$(tr -d '[:space:]' < "$f")"
           label="${version%%.*}.x"
-          entries+=("{\"node-version-file\": \"$f\", \"label\": \"$label\"}")
+          primary=false
+          [ "$f" = ".node-version" ] && primary=true
+          entries+=("{\"node-version-file\": \"$f\", \"label\": \"$label\", \"primary\": $primary}")
         done
         IFS=,; echo "matrix={\"include\": [${entries[*]}]}" >> "$GITHUB_OUTPUT"

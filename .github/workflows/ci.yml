@@ -46,12 +46,12 @@ jobs:
 
       # Store the PR number for the Sync Pull Requests workflow
       - name: Save PR context
-        if: matrix.label == '24.x'
+        if: matrix.primary
         run: |
           mkdir -p ./context
           echo "${{ github.event.pull_request.number }}" > ./context/pr-number
       - uses: actions/upload-artifact@v7
-        if: matrix.label == '24.x'
+        if: matrix.primary
         with:
           name: pr-context
           path: context/

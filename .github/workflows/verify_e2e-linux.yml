@@ -66,13 +66,13 @@ jobs:
       - name: Save PR context
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        if: matrix.label == '24.x' && github.event_name == 'pull_request'
+        if: matrix.primary && github.event_name == 'pull_request'
         run: |
           mkdir -p ./context
           echo "$PR_NUMBER" > ./context/pr-number
 
       - uses: actions/upload-artifact@v7
-        if: matrix.label == '24.x' && github.event_name == 'pull_request'
+        if: matrix.primary && github.event_name == 'pull_request'
         with:
           name: pr-context
           path: context/
