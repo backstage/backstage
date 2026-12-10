@@ -136,6 +136,8 @@ export const Stepper = (stepperProps: StepperProps) => {
   const [initialState] = useFormDataFromQuery(props.initialState);
   const [stepsState, setStepsState] =
     useState<Record<string, JsonValue>>(initialState);
+  const stepsStateRef = useRef(stepsState);
+  stepsStateRef.current = stepsState;
 
   const { visibleSteps, filteredFormState } = useMemo(() => {
     const resolved = resolveParameterSteps(
@@ -245,13 +247,15 @@ export const Stepper = (stepperProps: StepperProps) => {
 
   const handleChange = useCallback(
     (e: IChangeEvent) => {
-      setStepsState(current =>
-        mergeStepFormData(
+      setStepsState(current => {
+        const next = mergeStepFormData(
           current,
           e.formData,
           shouldOmitExtraData && shouldLiveOmit,
-        ),
-      );
+        );
+        stepsStateRef.current = next;
+        return next;
+      });
     },
     [mergeStepFormData, shouldOmitExtraData, shouldLiveOmit],
   );
@@ -264,13 +268,17 @@ export const Stepper = (stepperProps: StepperProps) => {
       setIsValidating(true);
 
       const returnedValidation = await validation(formData);
-      const nextStepsState = mergeStepFormData(
-        stepsState,
-        formData,
-        shouldOmitExtraData,
-      );
+      let nextStepsState: Record<string, JsonValue> | undefined;
 
-      setStepsState(nextStepsState);
+      setStepsState(current => {
+        nextStepsState = mergeStepFormData(
+          current,
+          formData,
+          shouldOmitExtraData,
+        );
+        stepsStateRef.current = nextStepsState;
+        return nextStepsState;
+      });
 
       setIsValidating(false);
 
@@ -282,8 +290,15 @@ export const Stepper = (stepperProps: StepperProps) => {
         analytics.captureEvent('click', `Next Step (${stepNum})`);
         // Move to the next step that is visible with the submitted values.
         const current = steps.indexOf(visibleSteps[activeStep]);
+        const resolvedState =
+          nextStepsState ??
+          mergeStepFormData(
+            stepsStateRef.current,
+            formData,
+            shouldOmitExtraData,
+          );
         const { visible } = resolveParameterSteps(
-          nextStepsState,
+          resolvedState,
           steps.map(step => ({ schema: step.mergedSchema, when: step.when })),
         );
         const next = visible.findIndex(
@@ -295,7 +310,6 @@ export const Stepper = (stepperProps: StepperProps) => {
     [
       validation,
       mergeStepFormData,
-      stepsState,
       shouldOmitExtraData,
       analytics,
       activeStep,

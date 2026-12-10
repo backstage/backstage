@@ -47,8 +47,14 @@ export function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type SchemaFieldPaths = {
-  children: Map<string, SchemaFieldPaths>;
+type SchemaWithRoot = {
+  schema: JsonObject;
+  root: JsonObject;
+};
+
+type PropertyLookup = {
+  declared: boolean;
+  schemas: SchemaWithRoot[];
 };
 
 function resolveLocalRef(
@@ -78,21 +84,21 @@ function resolveLocalRef(
   return isObject(target) ? target : undefined;
 }
 
-function expandSubschemas(
+function expandSubschema(
   schema: JsonObject,
   root: JsonObject,
   ancestors = new Set<JsonObject>(),
-): JsonObject[] {
+): SchemaWithRoot[] {
   if (ancestors.has(schema)) {
     return [];
   }
   const next = new Set(ancestors).add(schema);
-  const schemas = [schema];
+  const schemas: SchemaWithRoot[] = [{ schema, root }];
 
   if (typeof schema.$ref === 'string') {
     const target = resolveLocalRef(schema.$ref, root);
     if (target) {
-      schemas.push(...expandSubschemas(target, root, next));
+      schemas.push(...expandSubschema(target, root, next));
     }
   }
 
@@ -101,7 +107,7 @@ function expandSubschemas(
     if (Array.isArray(entries)) {
       for (const entry of entries) {
         if (isObject(entry)) {
-          schemas.push(...expandSubschemas(entry, root, next));
+          schemas.push(...expandSubschema(entry, root, next));
         }
       }
     }
@@ -118,103 +124,194 @@ function expandSubschemas(
       : []),
   ]) {
     if (isObject(entry)) {
-      schemas.push(...expandSubschemas(entry, root, next));
+      schemas.push(...expandSubschema(entry, root, next));
     }
   }
 
   return schemas;
 }
 
-function mergeSchemaFieldPaths(
-  target: SchemaFieldPaths,
-  source: SchemaFieldPaths,
-) {
-  for (const [key, child] of source.children) {
-    const existing = target.children.get(key);
-    if (existing) {
-      mergeSchemaFieldPaths(existing, child);
-    } else {
-      target.children.set(key, child);
-    }
+function expandSchemas(
+  entries: ReadonlyArray<SchemaWithRoot>,
+): SchemaWithRoot[] {
+  const expanded: SchemaWithRoot[] = [];
+  for (const { schema, root } of entries) {
+    expanded.push(...expandSubschema(schema, root));
   }
+  return expanded;
 }
 
-function collectSchemaPaths(
-  schema: JsonObject,
-  root: JsonObject = schema,
-): SchemaFieldPaths {
-  const paths: SchemaFieldPaths = { children: new Map() };
-  for (const part of expandSubschemas(schema, root)) {
-    if (!isObject(part.properties)) {
+function lookupProperty(
+  expanded: ReadonlyArray<SchemaWithRoot>,
+  key: string,
+): PropertyLookup {
+  let declared = false;
+  const schemas: SchemaWithRoot[] = [];
+  for (const { schema, root } of expanded) {
+    if (
+      !isObject(schema.properties) ||
+      !Object.hasOwn(schema.properties, key)
+    ) {
       continue;
     }
-    for (const [key, propSchema] of Object.entries(part.properties)) {
-      const child = isObject(propSchema)
-        ? collectSchemaPaths(propSchema, root)
-        : { children: new Map() };
-      const existing = paths.children.get(key);
-      if (existing) {
-        mergeSchemaFieldPaths(existing, child);
-      } else {
-        paths.children.set(key, child);
-      }
+    declared = true;
+    const propSchema = schema.properties[key];
+    if (isObject(propSchema)) {
+      schemas.push({ schema: propSchema, root });
     }
   }
-  return paths;
+  return { declared, schemas };
 }
 
-function reconcileOmittedObject(
-  current: JsonObject,
-  next: JsonObject,
-  stepPaths: SchemaFieldPaths | undefined,
-  otherPaths: SchemaFieldPaths | undefined,
-): JsonObject {
-  const result: JsonObject = {};
-
-  for (const [key, currentValue] of Object.entries(current)) {
-    const stepChild = stepPaths?.children.get(key);
-    const otherChild = otherPaths?.children.get(key);
-
-    if (Object.hasOwn(next, key)) {
-      const nextValue = next[key];
-      result[key] =
-        isObject(currentValue) && isObject(nextValue) && otherChild
-          ? reconcileOmittedObject(
-              currentValue,
-              nextValue,
-              stepChild,
-              otherChild,
-            )
-          : nextValue;
+function lookupArrayItem(
+  expanded: ReadonlyArray<SchemaWithRoot>,
+  index: number,
+): PropertyLookup {
+  let declared = false;
+  const schemas: SchemaWithRoot[] = [];
+  for (const { schema, root } of expanded) {
+    if (schema.items === undefined) {
       continue;
     }
-
-    if (!stepChild) {
-      result[key] = currentValue;
-    } else if (otherChild) {
-      if (isObject(currentValue) && stepChild.children.size > 0) {
-        const merged = reconcileOmittedObject(
-          currentValue,
-          {},
-          stepChild,
-          otherChild,
-        );
-        if (Object.keys(merged).length > 0) {
-          result[key] = merged;
+    if (Array.isArray(schema.items)) {
+      const target =
+        index < schema.items.length
+          ? schema.items[index]
+          : schema.additionalItems;
+      if (target !== undefined) {
+        declared = true;
+        if (isObject(target)) {
+          schemas.push({ schema: target, root });
         }
-      } else {
-        result[key] = currentValue;
+      }
+    } else {
+      declared = true;
+      if (isObject(schema.items)) {
+        schemas.push({ schema: schema.items, root });
       }
     }
   }
+  return { declared, schemas };
+}
 
-  for (const [key, nextValue] of Object.entries(next)) {
-    if (!Object.hasOwn(current, key)) {
-      result[key] = nextValue;
-    }
+function hasNestedSchemaFields(
+  expanded: ReadonlyArray<SchemaWithRoot>,
+): boolean {
+  return expanded.some(
+    ({ schema }) =>
+      (isObject(schema.properties) &&
+        Object.keys(schema.properties).length > 0) ||
+      schema.items !== undefined,
+  );
+}
+
+function reconcileValue(
+  current: JsonValue,
+  next: JsonValue,
+  stepSchemas: ReadonlyArray<SchemaWithRoot>,
+  otherSchemas: ReadonlyArray<SchemaWithRoot>,
+): JsonValue {
+  const stepExpanded = expandSchemas(stepSchemas);
+  const otherExpanded = expandSchemas(otherSchemas);
+
+  if (Array.isArray(current) && Array.isArray(next)) {
+    return next.map((nextItem, index) => {
+      if (index >= current.length) {
+        return nextItem;
+      }
+      const currItem = current[index];
+      const stepItem = lookupArrayItem(stepExpanded, index);
+      const otherItem = lookupArrayItem(otherExpanded, index);
+      if (
+        otherItem.declared &&
+        ((isObject(currItem) && isObject(nextItem)) ||
+          (Array.isArray(currItem) && Array.isArray(nextItem)))
+      ) {
+        return reconcileValue(
+          currItem,
+          nextItem,
+          stepItem.schemas,
+          otherItem.schemas,
+        );
+      }
+      return nextItem;
+    });
   }
 
-  return result;
+  if (isObject(current) && isObject(next)) {
+    const result: JsonObject = {};
+
+    for (const [key, currentValue] of Object.entries(current)) {
+      const stepProp = lookupProperty(stepExpanded, key);
+      const otherProp = lookupProperty(otherExpanded, key);
+
+      if (Object.hasOwn(next, key)) {
+        const nextValue = next[key];
+        result[key] =
+          otherProp.declared &&
+          ((isObject(currentValue) && isObject(nextValue)) ||
+            (Array.isArray(currentValue) && Array.isArray(nextValue)))
+            ? reconcileValue(
+                currentValue,
+                nextValue,
+                stepProp.schemas,
+                otherProp.schemas,
+              )
+            : nextValue;
+        continue;
+      }
+
+      if (!stepProp.declared) {
+        result[key] = currentValue;
+      } else if (otherProp.declared) {
+        if (
+          isObject(currentValue) &&
+          hasNestedSchemaFields(expandSchemas(stepProp.schemas))
+        ) {
+          const merged = reconcileValue(
+            currentValue,
+            {},
+            stepProp.schemas,
+            otherProp.schemas,
+          );
+          if (isObject(merged) && Object.keys(merged).length > 0) {
+            result[key] = merged;
+          }
+        } else if (
+          Array.isArray(currentValue) &&
+          hasNestedSchemaFields(expandSchemas(stepProp.schemas))
+        ) {
+          const stepItemExpanded = expandSchemas(stepProp.schemas);
+          const otherItemExpanded = expandSchemas(otherProp.schemas);
+          result[key] = currentValue.map((currItem, index) => {
+            const stepItem = lookupArrayItem(stepItemExpanded, index);
+            const otherItem = lookupArrayItem(otherItemExpanded, index);
+            if (isObject(currItem) && otherItem.declared) {
+              return reconcileValue(
+                currItem,
+                {},
+                stepItem.schemas,
+                otherItem.schemas,
+              );
+            }
+            return currItem;
+          });
+        } else {
+          result[key] = currentValue;
+        }
+      }
+    }
+
+    for (const [key, nextValue] of Object.entries(next)) {
+      if (!Object.hasOwn(current, key)) {
+        result[key] = nextValue;
+      }
+    }
+
+    return result;
+  }
+
+  return next;
 }
 
 /**
@@ -233,16 +330,10 @@ export function mergeOmittedStepFormData(
   if (!stepSchema) {
     return { ...current, ...next };
   }
-  const stepPaths = collectSchemaPaths(stepSchema, stepSchema);
-  const otherPaths: SchemaFieldPaths = { children: new Map() };
-  for (const otherSchema of otherStepSchemas) {
-    mergeSchemaFieldPaths(
-      otherPaths,
-      collectSchemaPaths(otherSchema, otherSchema),
-    );
-  }
-  return reconcileOmittedObject(current, next, stepPaths, otherPaths) as Record<
-    string,
-    JsonValue
-  >;
+  return reconcileValue(
+    current,
+    next,
+    [{ schema: stepSchema, root: stepSchema }],
+    otherStepSchemas.map(schema => ({ schema, root: schema })),
+  ) as Record<string, JsonValue>;
 }

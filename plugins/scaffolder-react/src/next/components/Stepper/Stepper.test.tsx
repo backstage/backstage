@@ -604,6 +604,295 @@ describe('Stepper', () => {
     });
   });
 
+  it('should not overwrite concurrent edits made while async validation is pending', async () => {
+    let resolveValidation!: () => void;
+    const AsyncField = ({
+      formData,
+      onChange,
+    }: FieldExtensionComponentProps<string>) => (
+      <input
+        aria-label="Submitted Field"
+        value={formData ?? ''}
+        onChange={e => onChange(e.target.value)}
+      />
+    );
+    const LateChangeField = ({
+      onChange,
+    }: FieldExtensionComponentProps<string>) => (
+      <button type="button" onClick={() => onChange('late-edit')}>
+        Late Edit
+      </button>
+    );
+
+    const manifest: TemplateParameterSchema = {
+      title: 'Async Concurrent Edit Test',
+      steps: [
+        {
+          title: 'Step 1',
+          schema: {
+            type: 'object',
+            properties: {
+              submitted: {
+                type: 'string',
+                'ui:field': 'AsyncField',
+              },
+              lateValue: {
+                type: 'string',
+                'ui:field': 'LateChangeField',
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByRole } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[
+            {
+              name: 'AsyncField',
+              component: AsyncField,
+              validation: () =>
+                new Promise<void>(resolve => {
+                  resolveValidation = resolve;
+                }),
+            },
+            {
+              name: 'LateChangeField',
+              component: LateChangeField,
+            },
+          ]}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Submitted Field' }), {
+        target: { value: 'initial' },
+      });
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Late Edit' }));
+    });
+
+    await act(async () => {
+      resolveValidation();
+    });
+
+    expect(getByRole('cell', { name: 'late-edit' })).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      submitted: 'initial',
+      lateValue: 'late-edit',
+    });
+  });
+
+  it('should handle recursive schemas when omitExtraData and liveOmit are enabled', async () => {
+    const manifest: TemplateParameterSchema = {
+      title: 'Recursive Schema Form',
+      steps: [
+        {
+          title: 'Recursive Step',
+          schema: {
+            type: 'object',
+            definitions: {
+              Node: {
+                type: 'object',
+                properties: {
+                  label: { type: 'string', title: 'Label' },
+                  child: { $ref: '#/definitions/Node' },
+                },
+              },
+            },
+            properties: {
+              node: {
+                type: 'object',
+                properties: {
+                  label: { type: 'string', title: 'Root Label' },
+                },
+              },
+              moreInfo: {
+                type: 'boolean',
+                title: 'More info',
+              },
+            },
+            dependencies: {
+              moreInfo: {
+                oneOf: [
+                  {
+                    properties: {
+                      moreInfo: { const: true },
+                      extraNode: { $ref: '#/definitions/Node' },
+                    },
+                  },
+                  {
+                    properties: {
+                      moreInfo: { not: { const: true } },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByRole, queryByText } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[]}
+          initialState={{
+            node: { label: 'root' },
+            moreInfo: false,
+            extraNode: { label: 'stale', child: { label: 'nested-stale' } },
+          }}
+          formProps={{ omitExtraData: true, liveOmit: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(queryByText('stale')).not.toBeInTheDocument();
+    expect(queryByText('nested-stale')).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      node: { label: 'root' },
+      moreInfo: false,
+    });
+  });
+
+  it('should preserve shared array item values from other steps when omitting extra data', async () => {
+    const manifest: TemplateParameterSchema = {
+      title: 'Shared Array Form',
+      steps: [
+        {
+          title: 'Step 1',
+          schema: {
+            type: 'object',
+            properties: {
+              services: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string', title: 'Service Name' },
+                  },
+                },
+              },
+            },
+          },
+        },
+        {
+          title: 'Step 2',
+          schema: {
+            type: 'object',
+            properties: {
+              services: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    enableSidecar: {
+                      type: 'boolean',
+                      title: 'Enable Sidecar',
+                    },
+                  },
+                  dependencies: {
+                    enableSidecar: {
+                      oneOf: [
+                        {
+                          properties: {
+                            enableSidecar: { const: true },
+                            sidecarImage: {
+                              type: 'string',
+                              title: 'Sidecar Image',
+                            },
+                          },
+                        },
+                        {
+                          properties: {
+                            enableSidecar: { not: { const: true } },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByRole, queryByText } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[]}
+          initialState={{
+            services: [
+              {
+                name: 'api',
+                enableSidecar: true,
+                sidecarImage: 'envoy:latest',
+              },
+            ],
+          }}
+          formProps={{ omitExtraData: true, liveOmit: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Next' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('checkbox', { name: 'Enable Sidecar' }));
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(queryByText('envoy:latest')).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      services: [{ name: 'api', enableSidecar: false }],
+    });
+  });
+
   it('should merge and overwrite nested formData correctly', async () => {
     const manifest: TemplateParameterSchema = {
       steps: [
