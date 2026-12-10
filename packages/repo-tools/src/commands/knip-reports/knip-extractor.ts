@@ -86,8 +86,12 @@ async function generateKnipConfig({ knipConfigPath }: KnipConfigOptions) {
       // the ESLint config of @backstage/cli loads these plugins by name from a
       // config file that it extends by path, which knip doesn't follow
       '@backstage/eslint-plugin',
+      '@typescript-eslint/eslint-plugin',
       'eslint-plugin-import',
       'eslint-plugin-jest',
+      'eslint-plugin-jsx-a11y',
+      'eslint-plugin-react',
+      'eslint-plugin-react-hooks',
       'eslint-plugin-unused-imports',
     ],
   };
