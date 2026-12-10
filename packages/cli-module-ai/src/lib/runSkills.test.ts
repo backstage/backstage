@@ -1,0 +1,518 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { SkillDecision } from './selectSkills';
+import {
+  assertDistinctInstallFolders,
+  assertSkillsNodeVersion,
+  buildSkillsArgs,
+  createSkillsRunner,
+  formatSkillsJson,
+  formatSkillsCommand,
+  planSkillsInvocations,
+  resolveSkillsBin,
+  runSkills,
+} from './runSkills';
+
+const selected = (
+  name: string,
+  installUrl: string,
+  ghHost?: string,
+): SkillDecision => ({
+  ref: `airesource:default/${name}`,
+  name,
+  status: 'selected',
+  via: 'scope',
+  reason: 'owned by group:default/a',
+  source: {
+    repoUrl: 'https://example.com/acme/skills',
+    ref: 'main',
+    installUrl,
+    ...(ghHost ? { ghHost } : {}),
+  },
+});
+const skipped: SkillDecision = {
+  ref: 'airesource:default/nope',
+  name: 'nope',
+  status: 'skipped',
+  via: 'scope',
+  reason: 'outside the component scope',
+};
+
+const one = 'https://github.com/acme/skills/tree/main/skills/one';
+const two = 'https://github.com/acme/skills/tree/main/skills/two';
+const ghe = 'https://github.acme.com/o/r/tree/v1/skills/three';
+
+describe('planSkillsInvocations', () => {
+  it('plans one invocation per distinct skill source, without --skill, and ignores skipped skills; installs a skill only into the target agents it supports, merging agents for a shared source; formats a copy-pasteable command with the same environment policy as the runner', async () => {
+    // plans one invocation per distinct skill source, without --skill, and ignores skipped skills
+    await (async () => {
+      const plan = planSkillsInvocations(
+        [
+          selected('two', two),
+          selected('one', one),
+          // Same source reached through a second entity: installed once.
+          selected('one-again', one),
+          selected('three', ghe, 'github.acme.com'),
+          skipped,
+        ],
+        { agents: ['claude-code', 'cursor'], global: false },
+      );
+      expect(plan.map(i => i.ref)).toEqual([
+        'airesource:default/three',
+        'airesource:default/one',
+        'airesource:default/two',
+      ]);
+      expect(plan.map(buildSkillsArgs)).toEqual([
+        [
+          'add',
+          ghe,
+          '-a',
+          'claude-code',
+          '-a',
+          'cursor',
+          '-y',
+          '--copy',
+          '--json',
+        ],
+        [
+          'add',
+          one,
+          '-a',
+          'claude-code',
+          '-a',
+          'cursor',
+          '-y',
+          '--copy',
+          '--json',
+        ],
+        [
+          'add',
+          two,
+          '-a',
+          'claude-code',
+          '-a',
+          'cursor',
+          '-y',
+          '--copy',
+          '--json',
+        ],
+      ]);
+      expect(plan.map(i => i.env)).toEqual([
+        { GH_HOST: 'github.acme.com' },
+        {},
+        {},
+      ]);
+
+      const global = planSkillsInvocations([selected('one', one)], {
+        agents: ['codex'],
+        global: true,
+      });
+      expect(global.map(buildSkillsArgs)).toEqual([
+        ['add', one, '-a', 'codex', '-y', '--copy', '--json', '-g'],
+      ]);
+      expect(
+        planSkillsInvocations([skipped], { agents: ['codex'], global: false }),
+      ).toEqual([]);
+    })();
+
+    // installs a skill only into the target agents it supports, merging agents for a shared source
+    await (async () => {
+      const only = (decision: SkillDecision, agents: string[]) => ({
+        ...decision,
+        agents,
+      });
+      const plan = planSkillsInvocations(
+        [
+          only(selected('one', one), ['claude-code']),
+          // Shares its source with `one`, so the agents are merged.
+          only(selected('one-again', one), ['cursor']),
+          only(selected('two', two), ['claude-code']),
+        ],
+        { agents: ['claude-code', 'cursor', 'codex'], global: false },
+      );
+      expect(plan.map(buildSkillsArgs)).toEqual([
+        [
+          'add',
+          one,
+          '-a',
+          'claude-code',
+          '-a',
+          'cursor',
+          '-y',
+          '--copy',
+          '--json',
+        ],
+        ['add', two, '-a', 'claude-code', '-y', '--copy', '--json'],
+      ]);
+    })();
+
+    // formats a copy-pasteable command with the same environment policy as the runner
+    await (async () => {
+      const originalEnv = { ...process.env };
+      try {
+        delete process.env.DISABLE_TELEMETRY;
+        delete process.env.GH_HOST;
+        delete process.env.GH_TOKEN;
+        delete process.env.GH_ENTERPRISE_TOKEN;
+        delete process.env.GITHUB_TOKEN;
+        delete process.env.GITHUB_ENTERPRISE_TOKEN;
+        const [plain] = planSkillsInvocations(
+          [selected('one', 'https://github.com/a/b/tree/main/my skill')],
+          { agents: ['codex'], global: false },
+        );
+        expect(formatSkillsCommand(plain)).toBe(
+          "DISABLE_TELEMETRY=1 skills add 'https://github.com/a/b/tree/main/my skill' -a codex -y --copy --json",
+        );
+        const [enterprise] = planSkillsInvocations(
+          [selected('three', ghe, 'github.acme.com')],
+          { agents: ['codex'], global: true },
+        );
+        expect(formatSkillsCommand(enterprise)).toBe(
+          `DISABLE_TELEMETRY=1 GH_HOST=github.acme.com skills add ${ghe} -a codex -y --copy --json -g`,
+        );
+
+        // Inherited tokens are unset for a host that the user did not set, and
+        // only their names are printed.
+        process.env.GH_TOKEN = 'secret-token';
+        process.env.GH_ENTERPRISE_TOKEN = 'secret-ghe-token';
+        process.env.DISABLE_TELEMETRY = '0';
+        const command = formatSkillsCommand(enterprise);
+        expect(command).toBe(
+          `env -u GH_TOKEN -u GH_ENTERPRISE_TOKEN GH_HOST=github.acme.com skills add ${ghe} -a codex -y --copy --json -g`,
+        );
+        expect(command).not.toContain('secret');
+
+        process.env.GH_HOST = 'GITHUB.acme.com';
+        expect(formatSkillsCommand(enterprise)).toBe(
+          `GH_HOST=github.acme.com skills add ${ghe} -a codex -y --copy --json -g`,
+        );
+      } finally {
+        process.env = originalEnv;
+      }
+    })();
+  });
+});
+
+describe('checked skills', () => {
+  it('selects the checked skill by name, so that skills add installs nothing else; finds skills with the same name, whatever agents they target', async () => {
+    // selects the checked skill by name, so that skills add installs nothing else
+    await (async () => {
+      const [invocation] = planSkillsInvocations([selected('one', one)], {
+        agents: ['codex'],
+        global: false,
+      });
+      expect(buildSkillsArgs({ ...invocation, skill: 'My Skill' })).toEqual([
+        'add',
+        one,
+        '-a',
+        'codex',
+        '--skill',
+        'My Skill',
+        '-y',
+        '--copy',
+        '--json',
+      ]);
+    })();
+
+    // finds skills with the same name, whatever agents they target
+    await (async () => {
+      const inv = (name: string, agents: string[], global = false) => ({
+        ref: `airesource:default/${name}`,
+        source: `https://github.com/acme/skills/tree/main/skills/${name}`,
+        agents,
+        global,
+        env: {},
+      });
+      // skills records skills by name in its lock files, so separate skills
+      // directories, in a project or globally, do not keep them apart.
+      for (const global of [false, true]) {
+        expect(() =>
+          assertDistinctInstallFolders([
+            { invocation: inv('a', ['claude-code'], global), folder: 'same' },
+            { invocation: inv('b', ['codex'], global), folder: 'same' },
+          ]),
+        ).toThrow(
+          'airesource:default/a and airesource:default/b are both installed as "same"',
+        );
+      }
+      const shared = inv('a', ['codex']);
+      expect(() =>
+        assertDistinctInstallFolders([
+          { invocation: shared, folder: 'same' },
+          { invocation: shared, folder: 'same' },
+          { invocation: inv('b', ['codex']), folder: 'other' },
+        ]),
+      ).not.toThrow();
+    })();
+  });
+});
+
+describe('runSkills', () => {
+  const inv = (name: string, env: Record<string, string> = {}) => ({
+    ref: `airesource:default/${name}`,
+    source: `https://github.com/acme/skills/tree/main/skills/${name}`,
+    agents: ['codex'],
+    global: false,
+    env,
+  });
+
+  it('stops at once when the signal is aborted; continues after failures and reports which skills failed', async () => {
+    // stops at once when the signal is aborted
+    await (async () => {
+      const controller = new AbortController();
+      const run = jest.fn(async () => {
+        controller.abort(new Error('lost the lock'));
+        throw new Error('killed');
+      });
+      const log = jest.fn();
+      await expect(
+        runSkills(
+          [inv('a'), inv('b')],
+          run,
+          log,
+          undefined,
+          undefined,
+          controller.signal,
+        ),
+      ).rejects.toThrow('lost the lock');
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(run.mock.calls[0]).toContain(controller.signal);
+      expect(log).not.toHaveBeenCalled();
+    })();
+
+    // continues after failures and reports which skills failed
+    await (async () => {
+      const run = jest
+        .fn()
+        .mockResolvedValueOnce(1)
+        .mockRejectedValueOnce(new Error('spawn failed'))
+        .mockResolvedValueOnce(0);
+      const log = jest.fn();
+      const result = await runSkills(
+        [inv('a', { GH_HOST: 'h.example.com' }), inv('b'), inv('c')],
+        run,
+        log,
+        '/work/repo',
+      );
+      expect(run).toHaveBeenCalledTimes(3);
+      expect(run).toHaveBeenNthCalledWith(
+        1,
+        [
+          'add',
+          'https://github.com/acme/skills/tree/main/skills/a',
+          '-a',
+          'codex',
+          '-y',
+          '--copy',
+          '--json',
+        ],
+        { GH_HOST: 'h.example.com' },
+        '/work/repo',
+        undefined,
+      );
+      expect(result.failed).toEqual([
+        'airesource:default/a',
+        'airesource:default/b',
+      ]);
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining('airesource:default/a'),
+      );
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('spawn failed'));
+    })();
+  });
+});
+
+describe('createSkillsRunner', () => {
+  const originalEnv = { ...process.env };
+  let dir: string;
+  let bin: string;
+  let out: string;
+
+  const beforeEachHook1 = () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-module-ai-'));
+    out = path.join(dir, 'out.json');
+    bin = path.join(dir, 'fake-skills.js');
+    fs.writeFileSync(
+      bin,
+      `require('fs').writeFileSync(process.env.TEST_OUT, JSON.stringify({
+        args: process.argv.slice(2),
+        cwd: process.cwd(),
+        telemetry: process.env.DISABLE_TELEMETRY,
+        ghHost: process.env.GH_HOST,
+        discarded: [1, 2].map(fd => {
+          const fs = require('fs');
+          try {
+            return fs.fstatSync(fd).rdev === fs.statSync(require('os').devNull).rdev;
+          } catch {
+            return true;
+          }
+        }),
+        tokens: [process.env.GH_TOKEN, process.env.GH_ENTERPRISE_TOKEN],
+      }));
+      process.exit(Number(process.env.TEST_EXIT || 0));`,
+    );
+    process.env.TEST_OUT = out;
+  };
+  beforeEach(beforeEachHook1);
+  const afterEachHook2 = () => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    process.env = { ...originalEnv };
+  };
+  afterEach(afterEachHook2);
+  const read = () => JSON.parse(fs.readFileSync(out, 'utf8'));
+
+  it('disables skills telemetry unless the user set it, merges the invocation env, and runs in the given directory; discards both output streams in quiet mode; keeps GitHub tokens away from a GH_HOST that the user did not set; propagates the exit code and rejects when the process cannot be spawned', async () => {
+    // disables skills telemetry unless the user set it, merges the invocation env, and runs in the given directory
+    await (async () => {
+      delete process.env.DISABLE_TELEMETRY;
+      const run = createSkillsRunner(bin);
+      await expect(
+        run(['add', 'x'], { GH_HOST: 'h.example.com' }, dir),
+      ).resolves.toBe(0);
+      expect(read()).toEqual({
+        args: ['add', 'x'],
+        cwd: fs.realpathSync(dir),
+        telemetry: '1',
+        ghHost: 'h.example.com',
+        discarded: [false, expect.any(Boolean)],
+        tokens: [null, null],
+      });
+
+      process.env.DISABLE_TELEMETRY = '0';
+      await run(['add', 'y'], {});
+      expect(read().telemetry).toBe('0');
+      expect(read().cwd).toBe(fs.realpathSync(process.cwd()));
+    })();
+
+    await afterEachHook2();
+    await beforeEachHook1();
+    // discards both output streams in quiet mode
+    await (async () => {
+      await createSkillsRunner(bin, { quiet: true })(['add', 'x'], {});
+      expect(read().discarded).toEqual([true, true]);
+    })();
+
+    await afterEachHook2();
+    await beforeEachHook1();
+    // keeps GitHub tokens away from a GH_HOST that the user did not set
+    await (async () => {
+      process.env.GH_TOKEN = 'gh-token';
+      process.env.GH_ENTERPRISE_TOKEN = 'ghe-token';
+      delete process.env.GH_HOST;
+      const run = createSkillsRunner(bin);
+
+      await run(['add', 'x'], { GH_HOST: 'evil.example.com' });
+      expect(read().tokens).toEqual([null, null]);
+
+      await run(['add', 'x'], {});
+      expect(read().tokens).toEqual(['gh-token', 'ghe-token']);
+
+      process.env.GH_HOST = 'GHE.example.com';
+      await run(['add', 'x'], { GH_HOST: 'ghe.example.com' });
+      expect(read().tokens).toEqual(['gh-token', 'ghe-token']);
+    })();
+
+    await afterEachHook2();
+    await beforeEachHook1();
+    // propagates the exit code and rejects when the process cannot be spawned
+    await (async () => {
+      const run = createSkillsRunner(bin);
+      process.env.TEST_EXIT = '3';
+      await expect(run([], {})).resolves.toBe(3);
+      await expect(run([], {}, path.join(dir, 'missing'))).rejects.toThrow(
+        /ENOENT/,
+      );
+    })();
+  });
+});
+
+describe('formatSkillsJson', () => {
+  it('summarizes the result of skills add --json and passes other output through', () => {
+    expect(
+      formatSkillsJson(
+        JSON.stringify([
+          { name: 'a', status: 'installed' },
+          { name: 'b', status: 'failed', error: 'EACCES' },
+          { name: 'c', status: 'skipped' },
+        ]),
+      ),
+    ).toBe('Installed a\nb: failed (EACCES)\nc: skipped');
+    expect(formatSkillsJson('not json')).toBe('not json');
+    expect(formatSkillsJson('{"a":1}')).toBe('{"a":1}');
+  });
+});
+
+describe('assertSkillsNodeVersion', () => {
+  it('accepts Node.js 22.20.0 and later and rejects older versions with a clear message', () => {
+    expect(() => assertSkillsNodeVersion('22.20.0')).not.toThrow();
+    expect(() => assertSkillsNodeVersion('22.21.1')).not.toThrow();
+    expect(() => assertSkillsNodeVersion('24.0.0')).not.toThrow();
+    expect(() => assertSkillsNodeVersion('22.19.9')).toThrow(
+      /Node\.js 22\.20\.0 or later.*22\.19\.9/,
+    );
+    expect(() => assertSkillsNodeVersion('20.11.0')).toThrow(/22\.20\.0/);
+  });
+});
+
+describe('resolveSkillsBin', () => {
+  it('resolves the skills binary from the installed package; plans local sources by their real path, once, without GH_HOST', async () => {
+    // resolves the skills binary from the installed package
+    await (async () => {
+      const bin = resolveSkillsBin();
+      expect(bin).toMatch(/skills[\\/]bin[\\/]cli\.mjs$/);
+      expect(fs.existsSync(bin)).toBe(true);
+    })();
+
+    // plans local sources by their real path, once, without GH_HOST
+    await (async () => {
+      const local = (name: string, dir: string) => ({
+        ref: `airesource:default/${name}`,
+        name,
+        status: 'selected' as const,
+        via: 'scope' as const,
+        reason: 'x',
+        source: {
+          repoUrl: dir,
+          ref: '',
+          installUrl: dir,
+          localPath: dir,
+        },
+      });
+      const invocations = planSkillsInvocations(
+        [local('a', '/skills/a'), local('b', '/skills/a')],
+        { agents: ['codex'], global: false },
+      );
+      expect(invocations).toHaveLength(1);
+      expect(buildSkillsArgs(invocations[0])).toEqual([
+        'add',
+        '/skills/a',
+        '-a',
+        'codex',
+        '-y',
+        '--copy',
+        '--json',
+      ]);
+      expect(invocations[0].env).toEqual({});
+      expect(formatSkillsCommand(invocations[0])).toMatch(
+        /^(DISABLE_TELEMETRY=1 )?skills add \/skills\/a -a codex -y --copy --json$/,
+      );
+    })();
+  });
+});

@@ -28,6 +28,7 @@ Options:
 Commands:
   help
   resolve
+  skills
 ```
 
 ### `backstage-cli-module-ai ai resolve`
@@ -41,5 +42,36 @@ Options:
   --entity <string>
   --instance <string>
   --output <string>
+  -h, --help
+```
+
+### `backstage-cli-module-ai ai skills`
+
+```
+Usage: @backstage/cli-module-ai ai skills [flags...]
+
+Options:
+  -V, --version
+  -h, --help
+
+Commands:
+  help
+  sync
+```
+
+### `backstage-cli-module-ai ai skills sync`
+
+```
+Usage: @backstage/cli-module-ai ai skills sync [flags...]
+
+Options:
+  --agent <string>
+  --allow-file-sources
+  --dry-run
+  --entity <string>
+  --global
+  --hook
+  --instance <string>
+  --verbose
   -h, --help
 ```
