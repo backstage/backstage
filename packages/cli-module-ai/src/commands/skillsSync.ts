@@ -189,9 +189,23 @@ async function syncInHook(flags: SyncFlags) {
         .filter(invocation => !failed.includes(invocation.ref))
         .map(invocation => escapeControl(shortName(invocation.ref)))
         .join(', ');
-      process.stdout.write(
-        `Backstage: installed ${installed} skill(s) (${names}), ${upToDate} up to date.\n`,
-      );
+      const summary = `Backstage: installed ${installed} skill(s) (${names}), ${upToDate} up to date.`;
+      if (agents.length === 1 && agents[0] === 'claude-code') {
+        // Claude Code finds skills before session start hooks finish, unless
+        // the hook asks for them to be loaded again.
+        // https://code.claude.com/docs/en/hooks#reload-skills-that-a-hook-installs
+        process.stdout.write(
+          `${JSON.stringify({
+            hookSpecificOutput: {
+              hookEventName: 'SessionStart',
+              additionalContext: summary,
+              reloadSkills: true,
+            },
+          })}\n`,
+        );
+      } else {
+        process.stdout.write(`${summary}\n`);
+      }
     }
   } catch (error) {
     warn(`skills sync skipped: ${errorMessage(error)}`);
