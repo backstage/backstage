@@ -54,6 +54,11 @@ function createWorkspace() {
     workspaces: ['packages/*', 'packages/*/nested'],
     scripts: { lint: 'do-not-run-repository-wide-lint' },
   });
+  // manypkg v3 detects yarn only with a lockfile next to the workspaces
+  fs.writeFileSync(
+    path.join(root, 'yarn.lock'),
+    '__metadata:\n  version: 8\n\n',
+  );
   // Stub `@backstage/cli/bin/backstage-cli`, logging invocations and
   // mimicking a linter that fixes files when its package asks for it.
   const binDir = path.join(root, 'node_modules', '@backstage', 'cli', 'bin');
