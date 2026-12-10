@@ -74,7 +74,7 @@ const REQUIRED_PERMISSIONS = [
 export class KubernetesJobRunner implements TechDocsContainerRunner {
   private clientPromise?: Promise<KubernetesClient>;
   private lastInstanceDirSweep = 0;
-  private leasePromise?: Promise<void>;
+  private readonly leftoversRemoved: Promise<void>;
   private readonly workRoot: string;
   private readonly instanceDir: string;
   // Only used in tests, as jest.mock doesn't intercept the dynamic import
@@ -98,15 +98,13 @@ export class KubernetesJobRunner implements TechDocsContainerRunner {
         `backend.workingDirectory ${options.workingDirectory} must be a directory directly under ${options.workRoot}, one for each Backstage instance`,
       );
     }
+    this.leftoversRemoved = this.holdLease();
   }
 
   async runContainer(opts: RunContainerOptions): Promise<void> {
     const client = await this.getClient();
     const { batch, namespace } = client;
-    await (this.leasePromise ??= this.acquireLease().catch(error => {
-      this.leasePromise = undefined;
-      throw error;
-    }));
+    await this.leftoversRemoved;
     const { cleanupIntervalSeconds = 600 } = this.options;
     if (
       Date.now() - this.lastInstanceDirSweep >
@@ -273,18 +271,20 @@ export class KubernetesJobRunner implements TechDocsContainerRunner {
     return job;
   }
 
-  private async acquireLease(): Promise<void> {
+  // Taken at startup, as a lease left by a previous run in this directory would otherwise expire while idle
+  private holdLease(): Promise<void> {
     const leasePath = path.join(this.instanceDir, LEASE_FILE);
-    const refresh = () => fs.writeFile(leasePath, '');
-    await refresh();
+    fs.writeFileSync(leasePath, '');
     setInterval(
       () =>
-        refresh().catch(error =>
-          this.logger?.warn(`Failed to refresh ${leasePath}`, error),
-        ),
+        fs
+          .writeFile(leasePath, '')
+          .catch(error =>
+            this.logger?.warn(`Failed to refresh ${leasePath}`, error),
+          ),
       LEASE_REFRESH_MS,
     ).unref();
-    await this.removeLeftovers().catch(error =>
+    return this.removeLeftovers().catch(error =>
       this.logger?.warn(
         `Failed to remove leftover TechDocs directories from ${this.instanceDir}`,
         error,
