@@ -87,14 +87,10 @@ jobs:
         with:
           ref: ${{ steps.find-release.outputs.result }}
 
-      # Release refs that predate the pin file don't have it; fetch it from the
-      # commit running this workflow. No-op once releases carry the file.
-      - name: restore node version pin
-        run: |
-          if [ ! -f .node-version ]; then
-            curl -fsSL -o .node-version https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.node-version
-          fi
-
+      # Expected to fail while no release containing .node-version has been cut:
+      # this job builds the stable docs from the last release, so setup-node
+      # can't find the file there. Goes away with the first release after the
+      # pin landed on master.
       - name: Use node.js
         uses: actions/setup-node@v7
         with:
