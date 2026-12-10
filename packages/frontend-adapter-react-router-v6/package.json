@@ -57,7 +57,7 @@
     "@backstage/frontend-test-utils": "workspace:^",
     "@backstage/ui": "workspace:^",
     "@tanstack/history": "1.162.5",
-    "@tanstack/react-router": "patch:@tanstack/react-router@npm%3A1.170.46#~/.yarn/patches/@tanstack-react-router-npm-1.170.46-3b5f3ae304.patch",
+    "@tanstack/react-router": "1.170.46",
     "@testing-library/dom": "^10.0.0",
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^16.0.0",

@@ -3054,7 +3054,7 @@ __metadata:
     "@backstage/ui": "workspace:^"
     "@backstage/version-bridge": "workspace:^"
     "@tanstack/history": "npm:1.162.5"
-    "@tanstack/react-router": "patch:@tanstack/react-router@npm%3A1.170.46#~/.yarn/patches/@tanstack-react-router-npm-1.170.46-3b5f3ae304.patch"
+    "@tanstack/react-router": "npm:1.170.46"
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
@@ -3121,7 +3121,7 @@ __metadata:
     "@backstage/ui": "workspace:^"
     "@backstage/version-bridge": "workspace:^"
     "@tanstack/history": "npm:1.162.5"
-    "@tanstack/react-router": "patch:@tanstack/react-router@npm%3A1.170.46#~/.yarn/patches/@tanstack-react-router-npm-1.170.46-3b5f3ae304.patch"
+    "@tanstack/react-router": "npm:1.170.46"
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
@@ -18461,9 +18461,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/react-router@patch:@tanstack/react-router@npm%3A1.170.46#~/.yarn/patches/@tanstack-react-router-npm-1.170.46-3b5f3ae304.patch":
+"@tanstack/react-router@patch:@tanstack/react-router@npm%3A1.170.46#./.yarn/patches/@tanstack-react-router-npm-1.170.46-3b5f3ae304.patch::locator=root%40workspace%3A.":
   version: 1.170.46
-  resolution: "@tanstack/react-router@patch:@tanstack/react-router@npm%3A1.170.46#~/.yarn/patches/@tanstack-react-router-npm-1.170.46-3b5f3ae304.patch::version=1.170.46&hash=09cb5c"
+  resolution: "@tanstack/react-router@patch:@tanstack/react-router@npm%3A1.170.46#./.yarn/patches/@tanstack-react-router-npm-1.170.46-3b5f3ae304.patch::version=1.170.46&hash=09cb5c&locator=root%40workspace%3A."
   dependencies:
     "@tanstack/history": "npm:1.162.5"
     "@tanstack/react-store": "npm:^0.11.2"

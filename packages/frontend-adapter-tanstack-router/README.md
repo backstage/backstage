@@ -63,6 +63,23 @@ export function ToolsPage() {
 That covers pages that render the content they are handed without routing inside
 it.
 
+The adapter is scoped where the page component renders it. TanStack Router publishes
+its own React context, so it can nest with adapters from other libraries.
+The app also retains a root React Router v6 projection for shared components;
+page content using v6 retains implicit page-relative compatibility. An explicit
+adapter migrates that content away from the fallback.
+
+Rendering it in a sub-page's component scopes it to that sub-page, because the
+sub-page's app node determines its routing scope. Sibling tabs may declare
+different libraries, or none at all.
+
+Declare it in the component that owns the page or sub-page route mount. An
+`EntityContentBlueprint` tab, a card, or anything else filling a region of
+another page already renders inside the adapter that page declared, one
+route match deeper. A second adapter there re-scopes to the page's own mount and
+drops the tab's match, so relative targets in that content resolve from the page
+instead of from the tab.
+
 ### Relative links in page content
 
 `TanStackPageRouter` renders the content through a catch-all route, `<mount>/$`,
