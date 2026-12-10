@@ -69,10 +69,13 @@ export default async ({ args, info }: CliCommandContext) => {
     agents,
     allowFileSources: Boolean(flags['allow-file-sources']),
   });
-  const invocations = planSkillsInvocations(decisions, {
-    agents,
-    global: false,
-  });
+  // Planned one decision at a time, so that skills sharing a source are not
+  // merged and each is checked against its own target agents.
+  const invocations = [...decisions]
+    .sort((a, b) => a.ref.localeCompare(b.ref))
+    .flatMap(decision =>
+      planSkillsInvocations([decision], { agents, global: false }),
+    );
 
   const cwd = (await getRepoRoot()) ?? process.cwd();
   const lock = readSkillsLock(cwd);
@@ -89,12 +92,15 @@ export default async ({ args, info }: CliCommandContext) => {
     ...invocations.map(i => escapeControl(shortName(i.ref)).length),
   );
   for (const invocation of invocations) {
-    const installed = isSkillInstalled(
-      lock,
-      invocation.source,
-      skillPresence(cwd, invocation.agents),
-      cwd,
-      invocation.env.GH_HOST,
+    // Checked per agent, as the skill folder can differ between agents.
+    const installed = invocation.agents.every(agent =>
+      isSkillInstalled(
+        lock,
+        invocation.source,
+        skillPresence(cwd, [agent]),
+        cwd,
+        invocation.env.GH_HOST,
+      ),
     );
     if (!installed) missing++;
     lines.push(
