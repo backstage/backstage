@@ -65,40 +65,14 @@ it.
 
 ### Relative links in page content
 
-The catch-all route that `TanStackPageRouter` renders the content through is a
-splat route, `<mount>/$`, and it also matches the page root. TanStack resolves
-relative targets from the matched route, not from the current URL, so fill in
-the splat to link below the page:
+`TanStackPageRouter` renders the content through a catch-all route, `<mount>/$`,
+and TanStack resolves relative targets from the matched route rather than from
+the current URL. In that content, a target below the page such as `./edit`
+resolves to the current location, while `..` goes to the page root. BUI links
+and other controls that use the routing integration follow the same rules.
 
-```tsx
-<Link to="./$" params={{ _splat: 'edit' }}>
-  Edit
-</Link>
-```
-
-A plain `to="./edit"` leaves the splat as it is and resolves to the current
-location. `to=".."` goes to the page root. BUI links and other controls that
-use the routing integration follow the same rules, so prefer app-absolute paths
-or route refs there. To resolve from the current URL instead, pass TanStack's
-`unsafeRelative="path"` to the link. For links between routes of your own, use
-`createTanStackPageRouter` with a route tree.
-
-The adapter is scoped where the page component renders it. TanStack Router publishes
-its own React context, so it can nest with adapters from other libraries.
-The app also retains a root React Router v6 projection for shared components;
-page content using v6 retains implicit page-relative compatibility. An explicit
-adapter migrates that content away from the fallback.
-
-Rendering it in a sub-page's component scopes it to that sub-page, because the
-sub-page's app node determines its routing scope. Sibling tabs may declare
-different libraries, or none at all.
-
-Declare it in the component that owns the page or sub-page route mount. An
-`EntityContentBlueprint` tab, a card, or anything else filling a region of
-another page already renders inside the adapter that page declared, one
-route match deeper. A second adapter there re-scopes to the page's own mount and
-drops the tab's match, so relative targets in that content resolve from the page
-instead of from the tab.
+To link between pages of your own with relative targets, declare them as routes
+with `createTanStackPageRouter`. Otherwise, use app-absolute paths or route refs.
 
 ### Where there is nothing to scope to
 

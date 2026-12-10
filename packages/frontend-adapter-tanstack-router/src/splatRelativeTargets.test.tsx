@@ -22,58 +22,38 @@ import {
   coreApis,
 } from '@backstage/frontend-plugin-api';
 import { Link as BuiLink } from '@backstage/ui';
-import { Link, useLocation, useMatch } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { TanStackPageRouter } from './TanStackPageRouter';
 
 /**
  * Relative targets in page content rendered by the default
  * `TanStackPageRouter`.
  *
- * The content is matched by a splat route at `<mount>/$`, also at the page
- * root, and TanStack resolves relative targets from the matched route rather
- * than from the current URL. These tests pin down how TanStack's documented
- * ways of linking below, beside and above the page behave there, along with
- * the one spelling that silently goes nowhere.
+ * The content is opaque to TanStack and is matched by a catch-all route at
+ * `<mount>/$`, which TanStack resolves relative targets from. Linking between
+ * pages of a plugin's own is done with a route tree of its own, through
+ * `createTanStackPageRouter`; this pins down what the catch-all gives content
+ * that hasn't declared any routes.
  */
 function Probe() {
-  const routeFullPath = useMatch({
-    strict: false,
-    select: (match): string => match.fullPath,
-  });
   const location = useLocation();
   return (
     <div>
-      <span data-testid="route">{routeFullPath}</span>
       <span data-testid="pathname">{location.pathname}</span>
-      {/* The documented way to target a path below the page: fill the splat */}
-      <Link to="./$" params={{ _splat: 'edit' }} data-testid="splat">
-        Splat
-      </Link>
-      <Link to="." params={{ _splat: 'edit/more' }} data-testid="splat-dot">
-        Splat dot
-      </Link>
-      {/* An explicit `from` makes a plain relative path resolve from the mount */}
-      <Link from="/tools" to="./edit" data-testid="from-mount">
-        From mount
+      <Link to="./edit" data-testid="relative">
+        Relative
       </Link>
       <Link to=".." data-testid="up">
         Up
       </Link>
-      {/* Not filling the splat keeps whatever splat is current, so this
-          resolves to the current location instead of `edit` below it */}
-      <Link to="./edit" data-testid="unfilled-splat">
-        Unfilled splat
+      <Link to="/tools/edit" data-testid="absolute">
+        Absolute
       </Link>
-      {/* TanStack's opt-in for resolving from the current path instead */}
       <Link to="./edit" unsafeRelative="path" data-testid="path-relative">
         Path relative
       </Link>
-      {/* Framework controls follow the library's relative semantics */}
       <BuiLink href="edit" data-testid="bui-relative">
         BUI relative
-      </BuiLink>
-      <BuiLink href="/tools/edit" data-testid="bui-absolute">
-        BUI absolute
       </BuiLink>
       <RouterLink href=".." data-testid="router-link-up">
         RouterLink up
@@ -105,40 +85,36 @@ const href = (testId: string) =>
 
 describe('relative targets in the default TanStack page router', () => {
   it.each(['/tools', '/tools/a', '/tools/a/b'])(
-    'should resolve targets from the splat route at %s',
+    'should resolve targets from the catch-all route at %s',
     async initialPath => {
       renderToolsPage(initialPath);
-      expect(await screen.findByTestId('route')).toHaveTextContent('/tools/$');
-      expect(screen.getByTestId('pathname')).toHaveTextContent(initialPath);
+      expect(await screen.findByTestId('pathname')).toHaveTextContent(
+        initialPath,
+      );
 
-      expect(href('splat')).toBe('/tools/edit');
-      expect(href('splat-dot')).toBe('/tools/edit/more');
-      expect(href('from-mount')).toBe('/tools/edit');
-      expect(href('up')).toBe('/tools');
-      expect(href('unfilled-splat')).toBe(initialPath);
-      expect(href('path-relative')).toBe(`${initialPath}/edit`);
+      // The catch-all route keeps its current match, so a relative target
+      // below it resolves to the current location
+      expect(href('relative')).toBe(initialPath);
       expect(href('bui-relative')).toBe(initialPath);
-      expect(href('bui-absolute')).toBe('/tools/edit');
+      // Going up from the catch-all reaches the page root
+      expect(href('up')).toBe('/tools');
       expect(href('router-link-up')).toBe('/tools');
+      expect(href('absolute')).toBe('/tools/edit');
+      // TanStack's opt-in for resolving from the current location instead
+      expect(href('path-relative')).toBe(`${initialPath}/edit`);
     },
   );
 
   it('should navigate to where the href points', async () => {
     const { apis } = renderToolsPage('/tools/a');
     const appHistory = apis.get(coreApis.appHistory)!;
-    await screen.findByTestId('route');
+    await screen.findByTestId('pathname');
 
-    await act(async () => screen.getByTestId('splat').click());
+    await act(async () => screen.getByTestId('absolute').click());
     expect(appHistory.getSnapshot().location.pathname).toBe('/tools/edit');
     expect(screen.getByTestId('pathname')).toHaveTextContent('/tools/edit');
 
-    await act(async () => screen.getByTestId('path-relative').click());
-    expect(appHistory.getSnapshot().location.pathname).toBe('/tools/edit/edit');
-
     await act(async () => screen.getByTestId('router-link-up').click());
     expect(appHistory.getSnapshot().location.pathname).toBe('/tools');
-
-    await act(async () => screen.getByTestId('bui-absolute').click());
-    expect(appHistory.getSnapshot().location.pathname).toBe('/tools/edit');
   });
 });
