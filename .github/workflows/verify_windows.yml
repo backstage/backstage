@@ -46,7 +46,7 @@ jobs:
         run: yarn install --immutable
 
       - name: lint
-        run: yarn backstage-cli repo lint --success-cache
+        run: yarn backstage-cli repo run lint --success-cache
 
       - name: type checking and declarations
         run: yarn tsc:full
