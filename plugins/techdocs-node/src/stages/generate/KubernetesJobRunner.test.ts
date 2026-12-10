@@ -89,14 +89,23 @@ function createdJob() {
   return mockBatch.createNamespacedJob.mock.calls.at(-1)[0];
 }
 
+const { getuid, getgid } = process;
+
+function runBackstageAs(uid: number) {
+  process.getuid = () => uid;
+  process.getgid = () => uid;
+}
+
 describe('KubernetesJobRunner', () => {
   afterEach(() => {
     jest.useRealTimers();
     jest.restoreAllMocks();
+    Object.assign(process, { getuid, getgid });
   });
 
   beforeEach(() => {
     jest.resetAllMocks();
+    runBackstageAs(1000);
     workDir.setContent({
       'instance-a': { 'tree/repo': {}, 'techdocs-tmp-1': {} },
     });
@@ -173,13 +182,9 @@ describe('KubernetesJobRunner', () => {
     expect(podSpec.automountServiceAccountToken).toBe(false);
     expect(podSpec.imagePullSecrets).toBeUndefined();
     expect(podSpec.securityContext).toEqual({
-      ...(process.getuid && process.getgid
-        ? {
-            runAsUser: process.getuid(),
-            runAsGroup: process.getgid(),
-            runAsNonRoot: process.getuid() !== 0 ? true : undefined,
-          }
-        : {}),
+      runAsUser: 1000,
+      runAsGroup: 1000,
+      runAsNonRoot: true,
       seccompProfile: { type: 'RuntimeDefault' },
     });
     expect(podSpec.affinity).toEqual({
@@ -251,6 +256,7 @@ describe('KubernetesJobRunner', () => {
     });
     expect(podSpec.imagePullSecrets).toEqual([{ name: 'registry-creds' }]);
     expect(podSpec.securityContext).toEqual({
+      runAsNonRoot: true,
       seccompProfile: { type: 'RuntimeDefault' },
     });
     expect(podSpec.containers[0]).toMatchObject({
@@ -266,6 +272,27 @@ describe('KubernetesJobRunner', () => {
 
     await createRunner().runContainer(runOptions());
     expect(createdJob().body.spec.template.spec.affinity).toBeUndefined();
+  });
+
+  it('only runs builds as root when explicitly allowed', async () => {
+    runBackstageAs(0);
+    await expect(createRunner().runContainer(runOptions())).rejects.toThrow(
+      'Backstage runs as root, so the TechDocs build Job would too. Run Backstage as a non-root user, or set techdocs.generator.kubernetes.allowRunAsRoot to allow it',
+    );
+    expect(mockBatch.createNamespacedJob).not.toHaveBeenCalled();
+
+    await createRunner().runContainer({ ...runOptions(), defaultUser: true });
+    expect(createdJob().body.spec.template.spec.securityContext).toEqual({
+      runAsNonRoot: true,
+      seccompProfile: { type: 'RuntimeDefault' },
+    });
+
+    await createRunner({ allowRunAsRoot: true }).runContainer(runOptions());
+    expect(createdJob().body.spec.template.spec.securityContext).toEqual({
+      runAsUser: 0,
+      runAsGroup: 0,
+      seccompProfile: { type: 'RuntimeDefault' },
+    });
   });
 
   it('refuses directories outside its own directory on the shared volume', async () => {

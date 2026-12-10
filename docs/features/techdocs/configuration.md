@@ -123,6 +123,7 @@ Backstage connects to the cluster using its in-cluster service account, or the k
 | `activeDeadlineSeconds`   | Maximum duration of a build before it is stopped. Defaults to `600`.                                                                                                                      |
 | `ttlSecondsAfterFinished` | How long finished build Jobs are kept before Kubernetes deletes them. Defaults to `300`.                                                                                                  |
 | `cleanupIntervalSeconds`  | Minimum time between checks for directories left on the shared volume by Backstage instances that have stopped. Defaults to `600`.                                                        |
+| `allowRunAsRoot`          | Allow build pods to run as `root`. Without it, builds fail if Backstage runs as `root`, or if `runAsDefaultUser` is set and the image's default user is `root`. Defaults to `false`.      |
 | `resources`               | Resource `requests` and `limits` for the build container.                                                                                                                                 |
 
 **Example:**

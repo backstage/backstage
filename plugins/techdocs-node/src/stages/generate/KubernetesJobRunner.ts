@@ -392,12 +392,18 @@ export class KubernetesJobRunner implements TechDocsContainerRunner {
       activeDeadlineSeconds = 600,
       ttlSecondsAfterFinished = 300,
       resources,
+      allowRunAsRoot = false,
     } = this.options;
     // Match the Backstage process so it can read and clean up the output on the shared volume
     const user =
       !defaultUser && process.getuid && process.getgid
         ? { runAsUser: process.getuid(), runAsGroup: process.getgid() }
         : undefined;
+    if (user?.runAsUser === 0 && !allowRunAsRoot) {
+      throw new Error(
+        `Backstage runs as root, so the TechDocs build Job would too. Run Backstage as a non-root user, or set "techdocs.generator.kubernetes.allowRunAsRoot" to allow it`,
+      );
+    }
     const volumeMounts = await Promise.all(
       Object.entries(mountDirs).map(async ([hostDir, mountPath]) => ({
         name: 'work',
@@ -422,7 +428,7 @@ export class KubernetesJobRunner implements TechDocsContainerRunner {
             automountServiceAccountToken: false,
             securityContext: {
               ...user,
-              runAsNonRoot: user && user.runAsUser !== 0 ? true : undefined,
+              runAsNonRoot: allowRunAsRoot ? undefined : true,
               seccompProfile: { type: 'RuntimeDefault' },
             },
             affinity: this.createAffinity(),
