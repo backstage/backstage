@@ -4,9 +4,17 @@
   "description": "Demo frontend plugin used to show deferred loading of discovered packages",
   "backstage": {
     "role": "frontend-plugin",
-    "pluginId": "lazy-package-demo"
+    "pluginId": "lazy-package-demo",
+    "pluginPackages": [
+      "@internal/plugin-lazy-package-demo"
+    ]
   },
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "plugins/lazy-package-demo"
+  },
   "license": "Apache-2.0",
   "sideEffects": false,
   "exports": {

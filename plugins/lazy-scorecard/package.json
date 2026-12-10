@@ -1,11 +1,19 @@
 {
   "name": "@internal/plugin-lazy-scorecard",
   "version": "0.0.0",
-  "private": true,
   "description": "Demo frontend plugin with a page and sub-pages, used to show deferred package loading",
   "backstage": {
     "role": "frontend-plugin",
-    "pluginId": "lazy-scorecard"
+    "pluginId": "lazy-scorecard",
+    "pluginPackages": [
+      "@internal/plugin-lazy-scorecard"
+    ]
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "plugins/lazy-scorecard"
   },
   "license": "Apache-2.0",
   "sideEffects": false,
