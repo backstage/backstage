@@ -16,7 +16,8 @@
 
 import { ConfigSources, loadConfigSchema } from '@backstage/config-loader';
 import { AppConfig, ConfigReader } from '@backstage/config';
-import { getPackagesChecked, targetPaths } from '@backstage/cli-common';
+import { getPackages } from '@manypkg/get-packages';
+import { assertMonorepoDetected, targetPaths } from '@backstage/cli-common';
 
 import { PackageGraph } from '@backstage/cli-node';
 import { resolve as resolvePath } from 'node:path';
@@ -32,7 +33,7 @@ type Options = {
 export async function loadCliConfig(options: Options) {
   const targetDir = options.targetDir ?? targetPaths.dir;
 
-  const { packages } = await getPackagesChecked(targetDir);
+  const { packages } = assertMonorepoDetected(await getPackages(targetDir));
 
   let localPackageNames;
   if (options.fromPackage) {

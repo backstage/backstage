@@ -16,7 +16,8 @@
 
 import { relative as relativePath } from 'node:path';
 import { rspack } from '@rspack/core';
-import { getPackagesChecked, targetPaths } from '@backstage/cli-common';
+import { getPackages } from '@manypkg/get-packages';
+import { assertMonorepoDetected, targetPaths } from '@backstage/cli-common';
 
 /**
  * This returns of collection of plugins that links a separate workspace into
@@ -29,7 +30,7 @@ export async function createWorkspaceLinkingPlugins(
   workspace: string,
 ) {
   const { packages: linkedPackages, rootPackage: linkedRoot } =
-    await getPackagesChecked(workspace);
+    assertMonorepoDetected(await getPackages(workspace));
   if (!linkedRoot) {
     throw new Error(
       `No root package.json found in linked workspace: ${workspace}`,

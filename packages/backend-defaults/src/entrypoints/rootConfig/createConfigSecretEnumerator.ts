@@ -17,7 +17,8 @@
 import { LoggerService } from '@backstage/backend-plugin-api';
 import type { Config } from '@backstage/config';
 import { ConfigSchema, loadConfigSchema } from '@backstage/config-loader';
-import { getPackagesChecked } from '@backstage/cli-common';
+import { getPackages } from '@manypkg/get-packages';
+import { assertMonorepoDetected } from '@backstage/cli-common';
 
 /** @public */
 export async function createConfigSecretEnumerator(options: {
@@ -26,7 +27,9 @@ export async function createConfigSecretEnumerator(options: {
   schema?: ConfigSchema;
 }): Promise<(config: Config) => Iterable<string>> {
   const { logger, dir = process.cwd() } = options;
-  const { packages } = await getPackagesChecked(dir);
+  const { packages } = assertMonorepoDetected(await getPackages(dir), message =>
+    logger.warn(message),
+  );
   const schema =
     options.schema ??
     (await loadConfigSchema({

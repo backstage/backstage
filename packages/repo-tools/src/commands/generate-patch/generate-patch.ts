@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import { Package, Packages } from '@manypkg/get-packages';
-import { getPackagesChecked } from '@backstage/cli-common';
+import { getPackages, Package, Packages } from '@manypkg/get-packages';
+import { assertMonorepoDetected } from '@backstage/cli-common';
 import os from 'node:os';
 import fs from 'fs-extra';
 import {
@@ -74,8 +74,8 @@ export default async (
     skipInstall?: boolean;
   },
 ) => {
-  const sourceRepo = await getPackagesChecked(process.cwd());
-  const targetRepo = await getPackagesChecked(opts.target);
+  const sourceRepo = assertMonorepoDetected(await getPackages(process.cwd()));
+  const targetRepo = assertMonorepoDetected(await getPackages(opts.target));
   const registryUrl = opts.registryUrl || DEFAULT_REGISTRY_URL;
 
   if (targetRepo.tool.type !== 'yarn') {

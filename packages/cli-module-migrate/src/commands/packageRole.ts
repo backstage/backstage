@@ -17,13 +17,16 @@
 import { cli } from 'cleye';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
-import { getPackagesChecked, targetPaths } from '@backstage/cli-common';
+import { getPackages } from '@manypkg/get-packages';
+import { assertMonorepoDetected, targetPaths } from '@backstage/cli-common';
 import { PackageRoles } from '@backstage/cli-node';
 import type { CliCommandContext } from '@backstage/cli-node';
 
 export default async ({ args, info }: CliCommandContext) => {
   cli({ name: info.usage, booleanFlagNegation: true }, undefined, args);
-  const { packages } = await getPackagesChecked(targetPaths.dir);
+  const { packages } = assertMonorepoDetected(
+    await getPackages(targetPaths.dir),
+  );
 
   await Promise.all(
     packages.map(async ({ dir, packageJson: pkg }) => {

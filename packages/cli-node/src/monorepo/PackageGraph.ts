@@ -15,7 +15,8 @@
  */
 
 import path from 'node:path';
-import { getPackagesChecked, targetPaths } from '@backstage/cli-common';
+import { getPackages } from '@manypkg/get-packages';
+import { assertMonorepoDetected, targetPaths } from '@backstage/cli-common';
 import { PackageRole } from '../roles';
 import { GitUtils } from '../git';
 import { Lockfile } from './Lockfile';
@@ -192,7 +193,9 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
    * Lists all local packages in a monorepo.
    */
   static async listTargetPackages(): Promise<BackstagePackage[]> {
-    const { packages } = await getPackagesChecked(targetPaths.dir);
+    const { packages } = assertMonorepoDetected(
+      await getPackages(targetPaths.dir),
+    );
 
     return packages;
   }

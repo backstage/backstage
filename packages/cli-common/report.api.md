@@ -5,8 +5,13 @@
 ```ts
 import { ChildProcess } from 'node:child_process';
 import { CustomErrorBase } from '@backstage/errors';
-import { Packages } from '@manypkg/get-packages';
 import { SpawnOptions } from 'node:child_process';
+
+// @public
+export function assertMonorepoDetected<T extends MonorepoInfo>(
+  repo: T,
+  onUndetected?: (message: string) => void,
+): T;
 
 // @public
 export const BACKSTAGE_JSON = 'backstage.json';
@@ -24,13 +29,18 @@ export function findOwnPaths(searchDir: string): OwnPaths;
 export function findPaths(searchDir: string): Paths;
 
 // @public
-export function getPackagesChecked(dir: string): Promise<Packages>;
-
-// @public
-export function getPackagesSyncChecked(dir: string): Packages;
-
-// @public
 export function isChildPath(base: string, path: string): boolean;
+
+// @public
+export interface MonorepoInfo {
+  readonly rootDir: string;
+  readonly rootPackage?: {
+    readonly packageJson: unknown;
+  };
+  readonly tool: {
+    readonly type: string;
+  };
+}
 
 // @public
 export type OwnPaths = {

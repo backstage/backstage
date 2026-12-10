@@ -2075,7 +2075,6 @@ __metadata:
   dependencies:
     "@backstage/cli": "workspace:^"
     "@backstage/errors": "workspace:^"
-    "@manypkg/get-packages": "npm:^3.1.0"
     "@types/cross-spawn": "npm:^6.0.2"
     "@types/node": "npm:^24.0.0"
     cross-spawn: "npm:^7.0.3"

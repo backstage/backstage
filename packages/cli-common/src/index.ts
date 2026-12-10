@@ -20,7 +20,8 @@
  * @packageDocumentation
  */
 
-export { getPackagesChecked, getPackagesSyncChecked } from './getPackages';
+export { assertMonorepoDetected } from './monorepo';
+export type { MonorepoInfo } from './monorepo';
 export { findPaths, findOwnPaths, targetPaths, BACKSTAGE_JSON } from './paths';
 export { isChildPath } from './isChildPath';
 export type { Paths, TargetPaths, OwnPaths, ResolveFunc } from './paths';
