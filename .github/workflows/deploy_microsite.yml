@@ -87,10 +87,13 @@ jobs:
         with:
           ref: ${{ steps.find-release.outputs.result }}
 
-      # The stable docs are built from the last release, which predates the
-      # pin file, so restore it from the commit running this workflow
+      # Release refs that predate the pin file don't have it; fetch it from the
+      # commit running this workflow. No-op once releases carry the file.
       - name: restore node version pin
-        run: curl -fsSL -o .node-version https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.node-version
+        run: |
+          if [ ! -f .node-version ]; then
+            curl -fsSL -o .node-version https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.node-version
+          fi
 
       - name: Use node.js
         uses: actions/setup-node@v7
