@@ -44,7 +44,7 @@
     "@types/react": "19.2.10",
     "@types/react-dom": "19.3.0",
     "eslint": "^9",
-    "eslint-config-next": "16.4.4",
+    "eslint-config-next": "16.5.1",
     "postcss": "^8.5.18",
     "postcss-import": "^16.1.1",
     "typescript": "^5",
