@@ -22,7 +22,6 @@ import {
 import Card from '@material-ui/core/Card';
 import List from '@material-ui/core/List';
 import ListItemIcon from '@material-ui/core/ListItemIcon';
-import ListItemSecondaryAction from '@material-ui/core/ListItemSecondaryAction';
 import ListItemText from '@material-ui/core/ListItemText';
 import MenuItem from '@material-ui/core/MenuItem';
 import Typography from '@material-ui/core/Typography';
@@ -257,7 +256,6 @@ export const UserListPicker = (props: UserListPickerProps) => {
             <List disablePadding dense role="menu" aria-label={group.name}>
               {group.items.map((item, index) => (
                 <MenuItem
-                  role="none presentation"
                   key={item.id}
                   divider={index !== group.items.length - 1}
                   onClick={() => setSelectedUserFilter(item.id)}
@@ -266,7 +264,6 @@ export const UserListPicker = (props: UserListPickerProps) => {
                   disabled={filterCounts[item.id] === 0}
                   data-testid={`user-picker-${item.id}`}
                   tabIndex={0}
-                  ContainerProps={{ role: 'menuitem' }}
                 >
                   {item.icon && (
                     <ListItemIcon className={classes.listIcon}>
@@ -276,9 +273,9 @@ export const UserListPicker = (props: UserListPickerProps) => {
                   <ListItemText>
                     <Typography variant="body1">{item.label} </Typography>
                   </ListItemText>
-                  <ListItemSecondaryAction>
-                    {filterCounts[item.id] ?? '-'}
-                  </ListItemSecondaryAction>
+                  {/* inline rather than a secondary action, which reserves a fixed
+                      gap that cuts the label in a narrow filter column */}
+                  {filterCounts[item.id] ?? '-'}
                 </MenuItem>
               ))}
             </List>
