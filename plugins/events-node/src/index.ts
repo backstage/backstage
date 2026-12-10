@@ -22,4 +22,5 @@
 
 export * from './api';
 export * from './deprecated';
+export * from './errors';
 export { eventsServiceRef, eventsServiceFactory } from './service';

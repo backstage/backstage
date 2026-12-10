@@ -4,6 +4,7 @@
 
 ```ts
 import { AuthService } from '@backstage/backend-plugin-api';
+import { CustomErrorBase } from '@backstage/errors';
 import { DiscoveryService } from '@backstage/backend-plugin-api';
 import { LifecycleService } from '@backstage/backend-plugin-api';
 import { LoggerService } from '@backstage/backend-plugin-api';
@@ -190,5 +191,23 @@ export abstract class SubTopicEventRouter extends EventRouter {
   protected determineDestinationTopic(params: EventParams): string | undefined;
   // (undocumented)
   protected abstract determineSubTopic(params: EventParams): string | undefined;
+}
+
+// @public
+export class UnsupportedCharsetError extends CustomErrorBase {
+  constructor(charset: string);
+  // (undocumented)
+  name: 'UnsupportedCharsetError';
+  // (undocumented)
+  statusCode: 415;
+}
+
+// @public
+export class UnsupportedMediaTypeError extends CustomErrorBase {
+  constructor(mediaType?: string);
+  // (undocumented)
+  name: 'UnsupportedMediaTypeError';
+  // (undocumented)
+  statusCode: 415;
 }
 ```
