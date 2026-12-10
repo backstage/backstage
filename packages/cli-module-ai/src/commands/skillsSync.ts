@@ -134,7 +134,10 @@ async function syncInHook(flags: SyncFlags) {
     if (flags.global) {
       throw new Error('--hook cannot be combined with --global');
     }
-    assertSkillsNodeVersion();
+    // A dry run prints the commands without running an installer.
+    if (!flags['dry-run']) {
+      assertSkillsNodeVersion();
+    }
     const agents = resolveTargetAgents(flags.agent);
     const { decisions } = await resolveSelection({
       entity: flags.entity,
@@ -161,6 +164,10 @@ async function syncInHook(flags: SyncFlags) {
       return;
     }
     const lock = readSkillsLock(cwd);
+    // Counted before installing, as installing recreates missing folders.
+    const upToDate = invocations.filter(
+      invocation => staleAgents(invocation, lock, cwd).length === 0,
+    ).length;
     const pending = await planInstall({
       invocations,
       stale: invocation => staleAgents(invocation, lock, cwd),
@@ -178,9 +185,6 @@ async function syncInHook(flags: SyncFlags) {
 
     const installed = pending.length - failed.length;
     if (installed > 0) {
-      const upToDate = invocations.filter(
-        invocation => staleAgents(invocation, lock, cwd).length === 0,
-      ).length;
       const names = pending
         .filter(invocation => !failed.includes(invocation.ref))
         .map(invocation => escapeControl(shortName(invocation.ref)))

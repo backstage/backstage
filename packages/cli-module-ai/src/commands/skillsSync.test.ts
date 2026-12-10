@@ -640,6 +640,22 @@ describe('ai skills sync', () => {
         expect(mockRunner).not.toHaveBeenCalled();
         expect(out()).toContain(url('one', 'b'));
         expect(err()).toBe('');
+
+        // the dry run does not need a supported Node.js version
+        const original = Object.getOwnPropertyDescriptor(
+          process.versions,
+          'node',
+        )!;
+        Object.defineProperty(process.versions, 'node', {
+          value: '20.11.0',
+          configurable: true,
+        });
+        try {
+          await skillsSync(ctx([]));
+        } finally {
+          Object.defineProperty(process.versions, 'node', original);
+        }
+        expect(err()).toBe('');
       })();
 
       await afterEachHook4();
