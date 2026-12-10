@@ -19,10 +19,25 @@ import packageJson from '../package.json';
 export default createCliModule({
   packageJson,
   init: async reg => {
-    reg.addCommand({
-      path: ['package', 'lint'],
+    reg.addPackageCommand({
+      path: ['lint'],
       description: 'Lint a package',
       execute: { loader: () => import('./commands/package/lint') },
+      // Keep in sync with the toggled registration in @backstage/cli-module-oxlint
+      repoRun: {
+        description: 'Lint all packages that lint with backstage-cli',
+        flags: {
+          fix: {
+            type: Boolean,
+            description: 'Attempt to automatically fix violations',
+          },
+          maxWarnings: {
+            type: Number,
+            description:
+              'Fail if more than this number of warnings are reported. -1 allows warnings.',
+          },
+        },
+      },
     });
 
     reg.addCommand({
