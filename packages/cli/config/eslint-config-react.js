@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-// Ported from @spotify/eslint-config-react 15.0.0 (https://github.com/spotify/web-scripts),
-// Copyright 2020 Spotify AB, licensed under the Apache License, Version 2.0.
+// Ported from @spotify/eslint-config-react 15.0.0 (https://github.com/spotify/web-scripts).
 // It is extended by ./eslint-factory.js for frontend packages and has the same
 // configuration as the original package, except for `react/jsx-quotes`,
 // `react/jsx-sort-prop-types` and `react/require-extension`, which were off and
