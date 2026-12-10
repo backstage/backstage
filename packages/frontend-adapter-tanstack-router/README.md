@@ -17,17 +17,17 @@ TanStack Router is a peer dependency, so install it alongside the adapter:
 
 ```sh
 cd <package-dir> # if within a monorepo
-yarn add @backstage/frontend-adapter-tanstack-router @tanstack/react-router@1.131.2 @tanstack/history@1.131.2
+yarn add @backstage/frontend-adapter-tanstack-router @tanstack/react-router@1.170.46 @tanstack/history@1.162.5
 ```
 
-The adapter pins `@tanstack/react-router` to `1.131.2`, the latest release
-verified to pass strict dependency type checking with React 18 without a
-package patch. Newer releases through `1.170.36` have declaration errors
-in TanStack Router or its router-core dependency.
+The adapter pins `@tanstack/react-router` to `1.170.46`, the latest release
+verified with the adapter. With React 18 types and `skipLibCheck` turned off,
+its `CatchBoundary` declaration fails to type check. Backstage's default
+TypeScript configuration skips library checks, so this only affects projects
+that turn them on.
 
-This issue may already be fixed in a newer TanStack Router release when you read
-this. Check the [latest releases](https://github.com/TanStack/router/releases)
-and the adapter's current peer dependency range before choosing a version.
+Check the [latest releases](https://github.com/TanStack/router/releases) and
+the adapter's current peer dependency range before choosing a version.
 
 ## Usage
 
@@ -62,6 +62,26 @@ export function ToolsPage() {
 `TanStackPageRouter` renders the content it is given through a catch-all route.
 That covers pages that render the content they are handed without routing inside
 it.
+
+### Relative links in page content
+
+The catch-all route that `TanStackPageRouter` renders the content through is a
+splat route, `<mount>/$`, and it also matches the page root. TanStack resolves
+relative targets from the matched route, not from the current URL, so fill in
+the splat to link below the page:
+
+```tsx
+<Link to="./$" params={{ _splat: 'edit' }}>
+  Edit
+</Link>
+```
+
+A plain `to="./edit"` leaves the splat as it is and resolves to the current
+location. `to=".."` goes to the page root. BUI links and other controls that
+use the routing integration follow the same rules, so prefer app-absolute paths
+or route refs there. To resolve from the current URL instead, pass TanStack's
+`unsafeRelative="path"` to the link. For links between routes of your own, use
+`createTanStackPageRouter` with a route tree.
 
 The adapter is scoped where the page component renders it. TanStack Router publishes
 its own React context, so it can nest with adapters from other libraries.

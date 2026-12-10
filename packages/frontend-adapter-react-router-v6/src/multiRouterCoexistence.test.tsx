@@ -478,8 +478,9 @@ describe('TanStack + RR v6 coexistence', () => {
    * derives its prefix from the sub-page's own full route pattern, page
    * segment included. Two mechanisms, one answer required.
    *
-   * Each case compares native relative links with BUI links at the same scope.
-   * Both retain the app-wide pathname, including the plugin mount.
+   * Each case checks native relative links and BUI links at the same scope.
+   * BUI links follow the relative semantics of the library they are rendered
+   * in, and both retain the app-wide pathname, including the plugin mount.
    *
    * `duplicatePathSegments.test.tsx` next door sweeps every relative spelling
    * against a real `react-router-dom` route tree for the v6 side. What is new
@@ -491,31 +492,39 @@ describe('TanStack + RR v6 coexistence', () => {
     const PAGE_PATTERN = '/catalog-mix';
     /** A target below wherever it is written, spelled for each library. */
     const V6_BELOW = 'edit';
-    const TANSTACK_BELOW = './edit';
+    /**
+     * TanStack matches the page content with a splat route, and resolves
+     * relative targets from the matched route rather than from the URL. The
+     * documented way to target a path below it is to fill in the splat.
+     */
+    const TANSTACK_BELOW = { to: './$', params: { _splat: 'edit' } } as const;
 
     /**
      * A TanStack consumer's own answers: the location it is given, and the
      * app-absolute href its `<Link>` produces.
      *
-     * Native and BUI relative targets must resolve identically. App-absolute
-     * targets keep their meaning regardless of this scope.
+     * BUI links resolve relative targets the way TanStack does, from the
+     * matched route. They can't fill in the splat, so the probe points one
+     * at the mount instead. App-absolute targets keep their meaning
+     * regardless of this scope.
      */
     function TanStackTargetProbe(props: { selfSegment: string }) {
       const location = useTanStackLocation();
       return (
         <div data-testid="tanstack-probe">
           <span data-testid="tanstack-pathname">{location.pathname}</span>
-          <BuiLink data-testid="tanstack-bui-href" href={V6_BELOW}>
-            Edit
+          <BuiLink data-testid="tanstack-bui-up" href="..">
+            Up
           </BuiLink>
-          <TanStackLink to={TANSTACK_BELOW} data-testid="tanstack-below">
+          <TanStackLink {...TANSTACK_BELOW} data-testid="tanstack-below">
             Edit
           </TanStackLink>
           {/* A target whose own first segment repeats the page's. The second
               copy is the one the caller asked for; a third, or a copy the
               caller did not ask for, is the bug. */}
           <TanStackLink
-            to={`./${props.selfSegment}`}
+            to="./$"
+            params={{ _splat: props.selfSegment }}
             data-testid="tanstack-self-naming"
           >
             Self
@@ -644,9 +653,10 @@ describe('TanStack + RR v6 coexistence', () => {
         'href',
         '/catalog-mix/overview/edit',
       );
-      // BUI uses the same native scope.
-      expect(screen.getByTestId('tanstack-bui-href').getAttribute('href')).toBe(
-        '/catalog-mix/overview/edit',
+      // BUI resolves from the same route: one level up from the splat is the
+      // sub-page mount, with the page's segment still in front of it.
+      expect(screen.getByTestId('tanstack-bui-up').getAttribute('href')).toBe(
+        '/catalog-mix/overview',
       );
       // Asking for the page's own segment by name gets exactly the one copy
       // that was asked for, appended below the mount — the bug is the mount
@@ -667,7 +677,8 @@ describe('TanStack + RR v6 coexistence', () => {
           '/catalog-mix/overview/edit',
         );
       });
-      // Native links and BUI keep using the matched page scope.
+      // Native links and BUI keep resolving from the matched route rather
+      // than from the deeper location.
       expect(screen.getByTestId('tanstack-pathname').textContent).toBe(
         '/catalog-mix/overview/edit',
       );
@@ -675,6 +686,19 @@ describe('TanStack + RR v6 coexistence', () => {
         'href',
         '/catalog-mix/overview/edit',
       );
+      expect(screen.getByTestId('tanstack-bui-up').getAttribute('href')).toBe(
+        '/catalog-mix/overview',
+      );
+
+      // BUI navigation lands where its href said it would, too.
+      await act(async () => {
+        screen.getByTestId('tanstack-bui-up').click();
+      });
+      await waitFor(() => {
+        expect(appHistory.getSnapshot().location.pathname).toBe(
+          '/catalog-mix/overview',
+        );
+      });
     });
 
     it('should resolve a v6 sub-page target against the page and the sub-page, beside a TanStack tab', async () => {
@@ -763,8 +787,8 @@ describe('TanStack + RR v6 coexistence', () => {
         'href',
         '/tools-mix/edit',
       );
-      expect(screen.getByTestId('tanstack-bui-href').getAttribute('href')).toBe(
-        '/tools-mix/edit',
+      expect(screen.getByTestId('tanstack-bui-up').getAttribute('href')).toBe(
+        '/tools-mix',
       );
       expect(screen.getByTestId('tanstack-self-naming')).toHaveAttribute(
         'href',

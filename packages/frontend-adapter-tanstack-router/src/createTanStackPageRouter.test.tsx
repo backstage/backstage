@@ -176,10 +176,11 @@ describe('createTanStackPageRouter', () => {
     ['/tools/:item-id?', '/tools/alpha/details'],
     ['/tools/optional?', '/tools/optional/details'],
     ['/tools/optional?', '/tools/details'],
-    ['/touché/a b', '/touch%C3%A9/a%20b/details'],
+    // TanStack decodes the pathname it hands to the page
+    ['/touché/a b', '/touch%C3%A9/a%20b/details', '/touché/a b/details'],
   ])(
     'keeps app-absolute locations for mount %s at %s',
-    async (mountPath, initialRoute) => {
+    async (mountPath, initialRoute, expectedPath = initialRoute) => {
       function Probe() {
         const location = useLocation();
         return <p>Path: {location.pathname}</p>;
@@ -194,7 +195,7 @@ describe('createTanStackPageRouter', () => {
         },
       );
       expect(
-        await screen.findByText(`Path: ${initialRoute}`),
+        await screen.findByText(`Path: ${expectedPath}`),
       ).toBeInTheDocument();
     },
   );

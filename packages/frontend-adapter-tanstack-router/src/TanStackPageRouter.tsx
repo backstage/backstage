@@ -235,16 +235,16 @@ export function createTanStackPageRouter(
 const DefaultTanStackPageRouter = createTanStackPageRouter({
   createRouter: ({ history, routePaths }) => {
     const rootRoute = createRootRoute({ component: Outlet });
-    // The mount and splat keep framework-selected content opaque to TanStack.
+    // The splat keeps framework-selected content opaque to TanStack. It also
+    // matches the mount itself, so a separate route for the mount would
+    // resolve to the same URLs.
     const routeTree = rootRoute.addChildren(
-      routePaths.flatMap(routePath =>
-        [routePath, `${routePath === '/' ? '' : routePath}/$`].map(path =>
-          createRoute({
-            getParentRoute: () => rootRoute,
-            path,
-            component: TanStackPageContent,
-          }),
-        ),
+      routePaths.map(routePath =>
+        createRoute({
+          getParentRoute: () => rootRoute,
+          path: `${routePath === '/' ? '' : routePath}/$`,
+          component: TanStackPageContent,
+        }),
       ),
     );
     return createRouter({ routeTree, history });
