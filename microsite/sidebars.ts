@@ -90,14 +90,14 @@ export default {
       { label: 'Golden Paths (experimental)', differentiator: 'golden-path/' },
       [
         sidebarElementWithIndex({ label: 'Build Backstage' }, [
-          sidebarElementWithIndex({ label: '001 - Create an App' }, [
+          sidebarElementWithIndex({ label: 'Create an App' }, [
             'golden-path/create-app/index',
             'golden-path/create-app/npx-create-app',
             'golden-path/create-app/local-development',
             'golden-path/create-app/explore-app',
             'golden-path/create-app/understand-project',
           ]),
-          sidebarElementWithIndex({ label: '002 - Plugins' }, [
+          sidebarElementWithIndex({ label: 'Plugins' }, [
             'golden-path/plugins/index',
             sidebarElementWithIndex({ label: 'Backend Plugins' }, [
               'golden-path/plugins/backend/first-steps',
@@ -126,7 +126,7 @@ export default {
             ),
             'golden-path/plugins/conclusion',
           ]),
-          sidebarElementWithIndex({ label: '003 - Deployment' }, [
+          sidebarElementWithIndex({ label: 'Deployment' }, [
             'golden-path/deployment/index',
             'golden-path/deployment/docker',
             'golden-path/deployment/database',
