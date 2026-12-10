@@ -102,6 +102,30 @@ export type GeneratorBase = {
    * @public
    */
   run(opts: GeneratorRunOptions): Promise<void>;
+
+  /**
+   * Describes where the documentation sources live in a prepared directory,
+   * and which of them the engine leaves out of the generated site. Used when
+   * storing documentation sources. Engines that don't implement this are
+   * assumed to read their pages from a `docs` directory.
+   */
+  getSourceLayout?(opts: { inputDir: string }): Promise<GeneratorSourceLayout>;
+};
+
+/**
+ * Describes the documentation sources of a site, as reported by its engine.
+ *
+ * @public
+ */
+export type GeneratorSourceLayout = {
+  /** The docs directory, relative to the prepared input directory. */
+  docsDir: string;
+  /**
+   * Returns true for files that the engine leaves out of the generated site.
+   * Called for each file, with its path relative to the docs directory,
+   * using forward slashes.
+   */
+  isExcluded?(relPath: string): boolean;
 };
 
 /**

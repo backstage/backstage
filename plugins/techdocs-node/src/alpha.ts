@@ -20,6 +20,7 @@ import type { TechDocsContainerRunner } from '@backstage/plugin-techdocs-node';
 import { DockerContainerRunner } from './stages/generate/DockerContainerRunner';
 
 export { sanitizeMkdocsYml } from './stages/generate/mkdocsPatchers';
+export { getMkdocsSourceLayout } from './stages/generate/mkdocsSourceLayout';
 export {
   createOrUpdateMetadata,
   storeEtagMetadata,

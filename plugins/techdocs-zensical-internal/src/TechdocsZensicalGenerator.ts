@@ -23,11 +23,13 @@ import type {
   GeneratorBase,
   GeneratorOptions,
   GeneratorRunOptions,
+  GeneratorSourceLayout,
   TechDocsContainerRunner,
 } from '@backstage/plugin-techdocs-node';
 import {
   createDockerContainerRunner,
   createOrUpdateMetadata,
+  getMkdocsSourceLayout,
   patchIndexPreBuild,
   runCommand,
   sanitizeMkdocsYml,
@@ -224,6 +226,14 @@ export class TechdocsZensicalGenerator implements GeneratorBase {
         etag,
       );
     }
+  }
+
+  // Zensical reads the same mkdocs.yml options for the docs directory and
+  // for which pages to leave out of the site.
+  public async getSourceLayout(opts: {
+    inputDir: string;
+  }): Promise<GeneratorSourceLayout> {
+    return getMkdocsSourceLayout(opts.inputDir);
   }
 }
 
