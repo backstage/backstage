@@ -69,4 +69,53 @@ describe('createCliModule', () => {
     };
     expect(unwrapCliCommand(command)).toEqual({ command });
   });
+
+  it('collects repoRun targets and validates their flags', async () => {
+    const register = (repoRun: unknown, path = ['lint', 'test']) =>
+      OpaqueCliModule.toInternal(
+        createCliModule({
+          packageJson: { name: '@example/repo' },
+          init: async reg =>
+            reg.addPackageCommand({
+              path,
+              description: 'Test the package',
+              execute: async () => {},
+              repoRun: repoRun as never,
+            }),
+        }),
+      ).runTargets;
+
+    await expect(register({})).resolves.toEqual([
+      {
+        name: 'test',
+        options: {
+          description: 'Test the package',
+          packageCommand: ['package', 'lint', 'test'],
+        },
+      },
+    ]);
+    await expect(
+      register({ description: 'Run it', packageArgs: ['--x'] }),
+    ).resolves.toEqual([
+      {
+        name: 'test',
+        options: {
+          description: 'Run it',
+          packageArgs: ['--x'],
+          packageCommand: ['package', 'lint', 'test'],
+        },
+      },
+    ]);
+    await expect(register(undefined)).resolves.toEqual([]);
+
+    await expect(
+      register({ flags: { since: { type: String } } }),
+    ).rejects.toThrow('reserved flag "--since"');
+    await expect(
+      register({ flags: { mode: { type: 'string' } } }),
+    ).rejects.toThrow('unsupported type');
+    await expect(
+      register({ flags: { 'max-warnings': { type: Number } } }),
+    ).rejects.toThrow('camelCase identifiers');
+  });
 });

@@ -21,7 +21,7 @@ import { runEngineServer } from '../../lib/server';
 import { RunOnOutput } from '@backstage/cli-common';
 import { getMkdocsYml } from '@backstage/plugin-techdocs-node';
 import fs from 'fs-extra';
-import { checkIfDockerIsOperational } from './utils';
+import { checkIfDockerIsOperational, waitForServerExit } from './utils';
 import { getEngineConfig } from '../../lib/engines';
 import { resolveEngine } from '../../lib/catalogEntity';
 import { prepareServeConfig } from '../../lib/prepareServeConfig';
@@ -106,8 +106,7 @@ export default async function serveMkdocs(opts: OptionValues) {
     }),
   });
 
-  // Keep waiting for user to cancel the process
-  await childProcess.waitForExit();
+  await waitForServerExit(childProcess);
 
   if (configIsTemporary) {
     process.on('exit', async () => {

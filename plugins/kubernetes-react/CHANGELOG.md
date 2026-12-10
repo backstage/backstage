@@ -1,5 +1,18 @@
 # @backstage/plugin-kubernetes-react
 
+## 0.7.0-next.2
+
+### Minor Changes
+
+- 98a1dda: Add Microsoft Entra ID auth provider supporting custom Enterprise App scope
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/plugin-kubernetes-common@0.10.0-next.0
+
 ## 0.6.3-next.1
 
 ### Patch Changes

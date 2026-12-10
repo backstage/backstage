@@ -1,5 +1,12 @@
 # @backstage/plugin-mui-to-bui
 
+## 0.2.14-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/theme@0.7.5-next.0
+
 ## 0.2.14-next.0
 
 ### Patch Changes

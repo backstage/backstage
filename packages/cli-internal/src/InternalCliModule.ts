@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-import { CliCommand, CliModule, CliPackageContext } from '@backstage/cli-node';
+import {
+  CliCommand,
+  CliModule,
+  CliPackageContext,
+  CliRepoRunOptions,
+} from '@backstage/cli-node';
 import { OpaqueType } from '@internal/opaque';
 
 /** @internal */
@@ -92,6 +97,17 @@ export const OpaqueCliModule = OpaqueType.create<{
     readonly version: 'v1';
     readonly packageName: string;
     readonly commands: Promise<ReadonlyArray<CliCommandRegistration>>;
+    /** Missing in modules created before run targets were introduced */
+    readonly runTargets?: Promise<
+      ReadonlyArray<{
+        name: string;
+        options: CliRepoRunOptions & {
+          description: string;
+          packageCommand: string[];
+        };
+        if?: (context: CliPackageContext) => boolean | Promise<boolean>;
+      }>
+    >;
   };
 }>({
   type: '@backstage/CliModule',

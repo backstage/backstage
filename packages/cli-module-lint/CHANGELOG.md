@@ -1,5 +1,13 @@
 # @backstage/cli-module-lint
 
+## 0.1.8-next.1
+
+### Patch Changes
+
+- 17c05fa: Updated dependency `eslint` to `^8.57.1`.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+
 ## 0.1.8-next.0
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @backstage/plugin-scaffolder-backend-module-yeoman
 
+## 0.4.29-next.1
+
+### Patch Changes
+
+- 0de89aa: Declared the peer dependencies that their dependencies require, so these packages work with package managers that don't hoist dependencies, such as pnpm.
+- 0de89aa: Moved `@backstage/plugin-scaffolder-node-test-utils` to the development dependencies, since only the tests use it.
+- Updated dependencies
+  - @backstage/plugin-scaffolder-node@2.0.0-next.2
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 0.4.29-next.0
 
 ### Patch Changes

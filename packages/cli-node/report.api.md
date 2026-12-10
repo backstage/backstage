@@ -135,12 +135,34 @@ export interface CliModule {
 export interface CliPackageCommand extends Omit<CliCommand, 'path'> {
   if?: (context: CliPackageContext) => boolean | Promise<boolean>;
   path: string[];
+  repoRun?: CliRepoRunOptions;
 }
 
 // @public
 export interface CliPackageContext {
   dir: string;
   packageJson: BackstagePackageJson;
+}
+
+// @public
+export interface CliRepoRunOptions {
+  description?: string;
+  env?: string[];
+  flags?: Record<string, CliRunTargetFlag>;
+  packageArgs?: string[];
+  sharedFiles?: string[];
+  workerArgs?: (workers: number) => string[];
+  workerFlags?: string[];
+}
+
+// @public
+export interface CliRunTargetFlag {
+  description?: string;
+  type:
+    | StringConstructor
+    | NumberConstructor
+    | BooleanConstructor
+    | Array<StringConstructor | NumberConstructor>;
 }
 
 // @public
