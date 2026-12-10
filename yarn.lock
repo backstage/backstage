@@ -7473,7 +7473,7 @@ __metadata:
     "@backstage/config-loader": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@backstage/types": "workspace:^"
-    "@electric-sql/pglite": "npm:^0.5.8"
+    "@electric-sql/pglite": "npm:^0.6.0"
     "@manypkg/get-packages": "npm:^1.1.3"
     "@microsoft/api-documenter": "npm:^7.28.1"
     "@microsoft/api-extractor": "npm:^7.57.3"
@@ -8222,10 +8222,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@electric-sql/pglite@npm:^0.5.8":
-  version: 0.5.17
-  resolution: "@electric-sql/pglite@npm:0.5.17"
-  checksum: 10/6399ae1ea30734731f7f47f7526c19ad7a9ba13a5749318676960c77145b64a8f090e656c7d56243d7c4b7f1c4565896fa40e104d2d1bcba0ea8ed5616b2dcb6
+"@electric-sql/pglite@npm:^0.6.0":
+  version: 0.6.3
+  resolution: "@electric-sql/pglite@npm:0.6.3"
+  checksum: 10/2a4b9fc4f1b67ef57f3c52a8e00f62bc9d3b13e35abb763b468397fd86b23b116c0ee4647c1787485022bf67d30202ee28e709c56136ea1453b1da2ebc5317d5
   languageName: node
   linkType: hard
 
