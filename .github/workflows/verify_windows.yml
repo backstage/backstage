@@ -11,13 +11,23 @@ permissions:
   contents: read
 
 jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: matrix
+        uses: ./.github/actions/node-matrix
+
   build:
     runs-on: windows-2025
 
+    needs: config
+
     strategy:
       fail-fast: false
-      matrix:
-        node-version: [24.x, 26.x]
+      matrix: ${{ fromJson(needs.config.outputs.matrix) }}
 
     env:
       CI: true
@@ -35,10 +45,10 @@ jobs:
 
       - uses: actions/checkout@v7
 
-      - name: use node.js ${{ matrix.node-version }}
+      - name: use node.js ${{ matrix.label }}
         uses: actions/setup-node@v7
         with:
-          node-version-file: ${{ matrix.node-version == '26.x' && '.node-version-next' || '.node-version' }}
+          node-version-file: ${{ matrix.node-version-file }}
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       # Windows file operation slowness means there's no point caching this

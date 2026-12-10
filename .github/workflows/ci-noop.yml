@@ -13,16 +13,26 @@ permissions:
   contents: read
 
 jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: matrix
+        uses: ./.github/actions/node-matrix
+
   # The verify jobs runs all the verification that doesn't require a
   # diff towards master, since it takes some time to fetch that.
   verify-noop:
     runs-on: ubuntu-latest
 
-    strategy:
-      matrix:
-        node-version: [24.x, 26.x]
+    needs: config
 
-    name: Verify ${{ matrix.node-version }}
+    strategy:
+      matrix: ${{ fromJson(needs.config.outputs.matrix) }}
+
+    name: Verify ${{ matrix.label }}
     steps:
       # - name: Harden Runner
       #   uses: step-security/harden-runner@f4a75cfd619ee5ce8d5b864b0d183aff3c69b55a # v2.5.1
@@ -41,11 +51,12 @@ jobs:
   test-noop:
     runs-on: ubuntu-latest
 
-    strategy:
-      matrix:
-        node-version: [24.x, 26.x]
+    needs: config
 
-    name: Test ${{ matrix.node-version }}
+    strategy:
+      matrix: ${{ fromJson(needs.config.outputs.matrix) }}
+
+    name: Test ${{ matrix.label }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@v2

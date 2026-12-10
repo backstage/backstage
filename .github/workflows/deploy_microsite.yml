@@ -87,7 +87,7 @@ jobs:
         with:
           ref: ${{ steps.find-release.outputs.result }}
 
-      - name: Use Node.js 24.x
+      - name: Use node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -96,16 +96,16 @@ jobs:
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v24.x
+          cache-prefix: ${{ runner.os }}-node-v1
 
       # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
       - name: restore package-docs cache
         uses: actions/cache/restore@v6
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-stable-${{ github.run_id }}
+          key: ${{ runner.os }}-v1-package-docs-stable-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-stable-
+            ${{ runner.os }}-v1-package-docs-stable-
 
       - name: build API reference
         run: yarn backstage-repo-tools package-docs
@@ -124,7 +124,7 @@ jobs:
         if: always()
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-stable-${{ github.run_id }}
+          key: ${{ runner.os }}-v1-package-docs-stable-${{ github.run_id }}
 
       - name: microsite yarn install
         run: yarn install --immutable
@@ -160,7 +160,7 @@ jobs:
       - name: checkout master
         uses: actions/checkout@v7
 
-      - name: Use Node.js 24.x
+      - name: Use node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -169,16 +169,16 @@ jobs:
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v24.x
+          cache-prefix: ${{ runner.os }}-node-v1
 
       # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
       - name: restore package-docs cache
         uses: actions/cache/restore@v6
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-${{ github.run_id }}
+          key: ${{ runner.os }}-v1-package-docs-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-
+            ${{ runner.os }}-v1-package-docs-
 
       - name: build API reference
         run: yarn backstage-repo-tools package-docs
@@ -197,7 +197,7 @@ jobs:
         if: always()
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-${{ github.run_id }}
+          key: ${{ runner.os }}-v1-package-docs-${{ github.run_id }}
 
       - name: Build Storybook
         run: yarn build-storybook
@@ -251,7 +251,7 @@ jobs:
         with:
           egress-policy: audit
 
-      - name: Use Node.js 24.x
+      - name: Use node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version

@@ -20,7 +20,7 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
-      - name: use node.js 24.x
+      - name: use node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -29,7 +29,7 @@ jobs:
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v24.x
+          cache-prefix: ${{ runner.os }}-node-v1
 
       - name: Run Prettier on ADOPTERS.md
         uses: creyD/prettier_action@v4.6

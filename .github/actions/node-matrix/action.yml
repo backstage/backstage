@@ -1,0 +1,25 @@
+name: Node version matrix
+description: Emits a matrix covering every pinned Node version in .node-version and .node-version-next
+outputs:
+  matrix:
+    description: >-
+      JSON matrix with one entry per pin file. Each entry carries the
+      `node-version-file` to pass to actions/setup-node and a `label`
+      derived from the major version (e.g. "24.x") for job names, cache
+      keys and conditionals.
+    value: ${{ steps.set.outputs.matrix }}
+runs:
+  using: composite
+  steps:
+    - id: set
+      shell: bash
+      run: |
+        set -euo pipefail
+        entries=()
+        for f in .node-version .node-version-next; do
+          [ -f "$f" ] || continue
+          version="$(tr -d '[:space:]' < "$f")"
+          label="${version%%.*}.x"
+          entries+=("{\"node-version-file\": \"$f\", \"label\": \"$label\"}")
+        done
+        IFS=,; echo "matrix={\"include\": [${entries[*]}]}" >> "$GITHUB_OUTPUT"

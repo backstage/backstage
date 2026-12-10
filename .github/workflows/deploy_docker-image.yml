@@ -17,11 +17,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [24.x]
-
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@v2
@@ -35,7 +30,7 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.client_payload.version && env.RELEASE_VERSION || github.ref }}
 
-      - name: use node.js ${{ matrix.node-version }}
+      - name: use node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -44,7 +39,7 @@ jobs:
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+          cache-prefix: ${{ runner.os }}-node-v1
 
       - name: create-app
         run: npx @backstage/create-app

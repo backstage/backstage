@@ -21,12 +21,7 @@ on:
 
 jobs:
   chromatic:
-    runs-on: ${{ matrix.os }}
-
-    strategy:
-      matrix:
-        os: [ubuntu-latest]
-        node-version: [24.x]
+    runs-on: ubuntu-latest
 
     name: Chromatic
     steps:
@@ -41,7 +36,7 @@ jobs:
           fetch-depth: 0 # Required to retrieve git history
           filter: blob:none
 
-      - name: Use node.js ${{ matrix.node-version }}
+      - name: Use node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -50,7 +45,7 @@ jobs:
       - name: Install dependencies
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+          cache-prefix: ${{ runner.os }}-node-v1
 
       - name: Build Storybook
         run: yarn build-storybook:chromatic

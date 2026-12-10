@@ -21,21 +21,31 @@ concurrency:
 permissions: {}
 
 jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: matrix
+        uses: ./.github/actions/node-matrix
+
   build:
     permissions:
       contents: read
 
     runs-on: windows-2025
 
+    needs: config
+
     strategy:
-      matrix:
-        node-version: [24.x, 26.x]
+      matrix: ${{ fromJson(needs.config.outputs.matrix) }}
 
     env:
       CI: true
       NODE_OPTIONS: --max-old-space-size=8192 --experimental-vm-modules
 
-    name: E2E Windows ${{ matrix.node-version }}
+    name: E2E Windows ${{ matrix.label }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@v2
@@ -58,10 +68,10 @@ jobs:
           git config --global user.email noreply@backstage.io
           git config --global user.name 'GitHub e2e user'
 
-      - name: use node.js ${{ matrix.node-version }}
+      - name: use node.js ${{ matrix.label }}
         uses: actions/setup-node@v7
         with:
-          node-version-file: ${{ matrix.node-version == '26.x' && '.node-version-next' || '.node-version' }}
+          node-version-file: ${{ matrix.node-version-file }}
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: setup python
@@ -91,7 +101,7 @@ jobs:
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+          cache-prefix: ${{ runner.os }}-v${{ matrix.label }}
 
       - run: yarn tsc
       - run: yarn backstage-cli repo build

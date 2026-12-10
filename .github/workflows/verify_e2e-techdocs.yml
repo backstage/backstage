@@ -17,6 +17,15 @@ concurrency:
 permissions: {}
 
 jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: matrix
+        uses: ./.github/actions/node-matrix
+
   verify:
     permissions:
       contents: read
@@ -24,9 +33,10 @@ jobs:
     # Python 3.9 is not available on Ubuntu 26.04.
     runs-on: ubuntu-24.04
 
+    needs: config
+
     strategy:
-      matrix:
-        node-version: [24.x, 26.x]
+      matrix: ${{ fromJson(needs.config.outputs.matrix) }}
 
     env:
       CI: true
@@ -46,14 +56,14 @@ jobs:
         with:
           python-version: '3.9'
 
-      - name: use node.js ${{ matrix.node-version }}
+      - name: use node.js ${{ matrix.label }}
         uses: actions/setup-node@v7
         with:
-          node-version-file: ${{ matrix.node-version == '26.x' && '.node-version-next' || '.node-version' }}
+          node-version-file: ${{ matrix.node-version-file }}
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+          cache-prefix: ${{ runner.os }}-v${{ matrix.label }}
 
       - name: build techdocs-cli
         working-directory: packages/techdocs-cli

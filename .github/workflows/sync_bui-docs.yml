@@ -19,7 +19,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Use Node.js 24.x
+      - name: Use node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -28,7 +28,7 @@ jobs:
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v24.x
+          cache-prefix: ${{ runner.os }}-node-v1
 
       - name: Checkout backstage/docs-ui
         uses: actions/checkout@v7

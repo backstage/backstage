@@ -18,11 +18,22 @@ concurrency:
 permissions: {}
 
 jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: matrix
+        uses: ./.github/actions/node-matrix
+
   build:
     permissions:
       contents: read
 
     runs-on: ubuntu-latest
+
+    needs: config
 
     services:
       postgres:
@@ -38,14 +49,13 @@ jobs:
 
     strategy:
       fail-fast: false
-      matrix:
-        node-version: [24.x, 26.x]
+      matrix: ${{ fromJson(needs.config.outputs.matrix) }}
 
     env:
       CI: true
       NODE_OPTIONS: --max-old-space-size=8192 --no-node-snapshot --experimental-vm-modules
 
-    name: E2E Linux ${{ matrix.node-version }}
+    name: E2E Linux ${{ matrix.label }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@v2
@@ -56,13 +66,13 @@ jobs:
       - name: Save PR context
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        if: matrix.node-version == '24.x' && github.event_name == 'pull_request'
+        if: matrix.label == '24.x' && github.event_name == 'pull_request'
         run: |
           mkdir -p ./context
           echo "$PR_NUMBER" > ./context/pr-number
 
       - uses: actions/upload-artifact@v7
-        if: matrix.node-version == '24.x' && github.event_name == 'pull_request'
+        if: matrix.label == '24.x' && github.event_name == 'pull_request'
         with:
           name: pr-context
           path: context/
@@ -76,16 +86,16 @@ jobs:
           git config --global user.email noreply@backstage.io
           git config --global user.name 'GitHub e2e user'
 
-      - name: use node.js ${{ matrix.node-version }}
+      - name: use node.js ${{ matrix.label }}
         uses: actions/setup-node@v7
         with:
-          node-version-file: ${{ matrix.node-version == '26.x' && '.node-version-next' || '.node-version' }}
+          node-version-file: ${{ matrix.node-version-file }}
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+          cache-prefix: ${{ runner.os }}-v${{ matrix.label }}
 
       - run: yarn tsc
 
