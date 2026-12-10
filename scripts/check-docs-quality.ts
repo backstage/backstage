@@ -21,7 +21,6 @@ import {
   relative as relativePath,
 } from 'node:path';
 import fs from 'node:fs/promises';
-import commandExists from 'command-exists';
 
 const IGNORED_WHEN_LISTING = [
   /^ADOPTERS\.md$/,
@@ -69,10 +68,8 @@ async function listFiles(dir = ''): Promise<string[]> {
 
 // Proceed with the script only if Vale linter is installed. Limit the friction and surprises
 // caused by the script. In CI, we want to ensure vale linter is run.
-async function exitIfMissingVale() {
-  try {
-    await commandExists('vale');
-  } catch {
+function exitIfMissingVale() {
+  if (spawnSync('vale', ['--version'], { stdio: 'ignore' }).error) {
     console.log(
       `Language linter (vale) was not found. Please install vale linter (https://vale.sh/docs/vale-cli/installation/).\n`,
     );
@@ -240,7 +237,7 @@ async function main() {
     return;
   }
 
-  await exitIfMissingVale();
+  exitIfMissingVale();
 
   const absolutePaths = process.argv
     .slice(2)
