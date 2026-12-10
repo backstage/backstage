@@ -231,6 +231,88 @@ Skill status for component:default/payments-service (claude-code)
 1 installed, 1 missing. Run "ai skills sync" to install them.
 ```
 
+## ai hooks install
+
+Install a session start hook that runs `ai skills sync --hook` whenever you
+start or resume a session with your coding agent.
+
+```text
+Usage: backstage-cli ai hooks install [options]
+
+Options:
+  --agent <string>     Agent to install the hook for, repeatable (required)
+  --instance <string>  Name of the instance the hook uses
+  --allow-file-sources Let the hook install skills whose source location is a local directory (file:)
+  --dry-run            Print the resulting hook files without writing them
+  --verbose            Print the full resulting hook files on a dry run
+```
+
+A dry run prints the file it would write, the one command it would add, and how
+many other settings in the file stay as they are. Pass `--verbose` to also print
+the whole resulting file.
+
+```text
+Would write /path/to/repo/.claude/settings.local.json (claude-code, 4 other setting(s) kept as they were)
+  SessionStart ✔ backstage-cli ai skills sync --hook --agent claude-code
+```
+
+The hook is written to a file in the root of the git repository that contains
+your current directory, or in the current directory outside a git repository.
+In a linked checkout made with `git worktree`, it is in the root of the main
+checkout, because that is where Claude Code reads it from.
+
+| Agent         | File                          | Notes                                                                     |
+| ------------- | ----------------------------- | ------------------------------------------------------------------------- |
+| `claude-code` | `.claude/settings.local.json` | A personal file that Claude Code does not share with your team.           |
+| `codex`       | `.codex/hooks.json`           | Codex asks you to review and trust the hook with `/hooks` before it runs. |
+
+Neither file is meant to be committed, because the hook contains paths that are
+specific to your machine. When git does not already ignore the file, the
+command adds it to the repository's `.git/info/exclude` and says so, so that the
+hook is not committed by accident. It does not change `.gitignore`. Claude Code
+only adds `settings.local.json` to your global git excludes when it writes the
+file itself. If git already tracks the file, which can be the case for a shared
+`.codex/hooks.json`, the command fails without writing anything.
+
+Other agents fail with `hooks are not supported for <agent> yet`, and nothing
+is written for any agent in that case. Cursor is not supported, because its
+project hooks are meant to be committed and shared within your team.
+
+`--instance` accepts letters, digits, `.`, `_`, and `-`, and cannot start with `-`.
+
+The hook entry runs the same Node.js and CLI binary that ran
+`ai hooks install`, by absolute path, with
+`ai skills sync --hook --agent <agent>` and the `--instance` you passed. Because
+the paths are specific to your machine, do not commit these files, and run
+`ai hooks install` again if you move the project's `node_modules`, switch
+Node.js versions, or change the CLI location. The command replaces its own entry
+when you run it again and keeps all other settings and hooks. It fails without
+writing if an existing file is not valid JSON or does not have the expected
+shape.
+
+To remove the hook, delete the entry whose command contains
+`ai skills sync --hook` from the file.
+
+### Examples
+
+```bash
+# Show what would be written
+yarn backstage-cli ai hooks install --agent claude-code --dry-run
+
+# Install the hook for Claude Code using a named instance
+yarn backstage-cli ai hooks install --agent claude-code --instance production
+```
+
+:::warning
+
+A session start hook installs the skills that the catalog selects for you, with
+no confirmation, at the start of every session. Everything in
+[Security considerations](#security-considerations) applies on every session
+instead of only when you run the command. Review the selection with
+`ai resolve` first, and only install the hook for catalogs that you trust.
+
+:::
+
 ## Local skill sources
 
 A skill can point at a directory on your machine instead of a Git repository,
@@ -245,8 +327,8 @@ metadata:
 
 Local sources are off by default, because anyone who can register catalog
 entities can set the annotation, and the path refers to your own machine. Pass
-`--allow-file-sources` to `ai resolve` or `ai skills sync`
-to use them. Without the
+`--allow-file-sources` to `ai resolve`, `ai skills sync`, or `ai hooks install`
+to use them. `ai hooks install` adds the flag to the hook command. Without the
 flag, `ai resolve` reports these skills as skipped with the reason
 `file sources are disabled; pass --allow-file-sources`.
 
