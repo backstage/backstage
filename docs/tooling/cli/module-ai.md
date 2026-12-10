@@ -36,7 +36,7 @@ the git `origin` remote:
 
 1. The nearest `catalog-info.yaml` from the current folder up to the repository root is used. The file must declare exactly one `Component`. If it declares none or several, the command fails and asks you to pass `--entity`.
 2. That component is fetched from the catalog by its entity ref.
-3. The catalog entity must have been registered from that same file. Its `backstage.io/managed-by-location` annotation, which entities cannot set themselves, must be exactly `url:<repository URL>/blob/<default branch>/<path of the file in the repository>`, or the same with `tree` instead of `blob`. The default branch is read from `origin/HEAD`. If it is not set, run `git remote set-head origin --auto`.
+3. The catalog entity must have been registered from that same file. Its `backstage.io/managed-by-location` annotation, which entities cannot set themselves, must be exactly `url:<repository URL>/blob/<default branch>/<path of the file in the repository>`, or the same with `tree` instead of `blob`. On GitLab, `-/blob` and `-/tree` are accepted too. Percent-encoded paths and branch names are compared by their decoded value. The default branch is read from `origin/HEAD`. If it is not set, run `git remote set-head origin --auto`.
 
 If any step fails, the command fails with an error that says which one, and
 suggests `--entity`.
@@ -102,7 +102,7 @@ A skill is selected when all of the following are true:
 
 1. **Scope:** the skill is `partOf` the component's system, or it is `ownedBy` the component's owner, one of your groups, or an ancestor group of either.
 2. **Agent:** the skill's `spec.agents` is absent or empty, or it contains at least one target agent.
-3. **Installable:** the skill has a `backstage.io/source-location` annotation of the form `url:<git tree URL>`, or `file:<absolute path>` with `--allow-file-sources`, that points at a directory containing `SKILL.md`.
+3. **Installable:** the skill has a `backstage.io/source-location` annotation of the form `url:<git tree URL>`, or `file:<absolute path>` with `--allow-file-sources`, whose URL is well formed. For `file:` sources the directory must contain `SKILL.md`; `url:` sources are not fetched or checked remotely.
 
 Skills that fail a check are reported as skipped, with the reason.
 
