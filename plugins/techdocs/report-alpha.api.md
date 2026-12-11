@@ -138,6 +138,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | undefined;
         group: string | false | undefined;
         icon: string | undefined;
+        withoutSearch: boolean;
         withoutFeedbackLink: boolean;
       };
       configInput: {
@@ -149,6 +150,7 @@ const _default: import('@backstage/frontend-plugin-api').OverridableFrontendPlug
           | undefined;
         group?: string | false | undefined;
         icon?: string | undefined;
+        withoutSearch?: boolean | undefined;
         withoutFeedbackLink?: boolean | undefined;
       };
       output:

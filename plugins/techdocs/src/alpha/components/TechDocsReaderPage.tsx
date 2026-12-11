@@ -21,6 +21,10 @@ import {
 } from '@backstage/plugin-techdocs-react';
 import { attachTechDocsAddonComponentData } from '@backstage/plugin-techdocs-react/alpha';
 import { EmbeddedDocsRouter, TechDocsReaderRouter } from '../../Router';
+import {
+  TechDocsEntityContentLayout,
+  TechDocsEntityReaderPage,
+} from './TechDocsEntityContentLayout';
 import { TechDocsReaderLayout } from './TechDocsReaderLayout';
 
 // Deliberately a function call rather than a component. Addons are discovered
@@ -65,13 +69,18 @@ export function TechDocsReaderPage(props: {
 export function TechDocsEntityContent(props: {
   addonOptions: TechDocsAddonOptions[];
   emptyState?: ReactElement;
+  withSearch: boolean;
   withFeedbackLink: boolean;
 }) {
   return (
     <EmbeddedDocsRouter
       emptyState={props.emptyState}
-      withFeedbackLink={props.withFeedbackLink}
+      page={<TechDocsEntityReaderPage />}
     >
+      <TechDocsEntityContentLayout
+        withSearch={props.withSearch}
+        withFeedbackLink={props.withFeedbackLink}
+      />
       {renderAddons(props.addonOptions)}
     </EmbeddedDocsRouter>
   );

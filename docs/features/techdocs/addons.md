@@ -81,8 +81,10 @@ const app = createApp({
 export default app.createRoot();
 ```
 
-Note that on the entity page, because the Catalog plugin is responsible for the
-page header, TechDocs Addons whose location is `Header` will not be rendered.
+On the entity page, the Catalog plugin is responsible for the page header, so
+TechDocs Addons whose location is `Header` are rendered in a toolbar above the
+documentation instead. In the old frontend system they are not rendered on the
+entity page at all.
 
 ## Available Addons
 
