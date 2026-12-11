@@ -209,6 +209,7 @@ const techDocsReaderPage = PageBlueprint.makeWithOverrides({
  */
 const techDocsEntityContent = EntityContentBlueprint.makeWithOverrides({
   configSchema: {
+    withoutSearch: z.boolean().default(false),
     withoutFeedbackLink: z.boolean().default(false),
   },
   inputs: {
@@ -243,6 +244,7 @@ const techDocsEntityContent = EntityContentBlueprint.makeWithOverrides({
               emptyState={context.inputs.emptyState?.get(
                 coreExtensionData.reactElement,
               )}
+              withSearch={!context.config.withoutSearch}
               withFeedbackLink={!context.config.withoutFeedbackLink}
             />
           ));
