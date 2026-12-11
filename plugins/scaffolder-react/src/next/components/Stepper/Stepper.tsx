@@ -267,7 +267,12 @@ export const Stepper = (stepperProps: StepperProps) => {
       setErrors(undefined);
       setIsValidating(true);
 
-      const returnedValidation = await validation(formData);
+      const merged = mergeStepFormData(
+        stepsStateRef.current,
+        formData,
+        shouldOmitExtraData,
+      );
+      const returnedValidation = await validation(merged);
       let nextStepsState: Record<string, JsonValue> | undefined;
 
       setStepsState(current => {

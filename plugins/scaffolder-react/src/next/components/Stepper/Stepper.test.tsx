@@ -989,6 +989,118 @@ describe('Stepper', () => {
     });
   });
 
+  it('should pass merged formData from previous steps to custom validators when omitExtraData is enabled', async () => {
+    let seenFormData: JsonObject | undefined;
+    const ValidatedField = (props: {
+      formData?: string;
+      onChange: (value: string) => void;
+    }) => (
+      <input
+        aria-label="Component"
+        value={props.formData ?? ''}
+        onChange={e => props.onChange(e.target.value)}
+      />
+    );
+
+    const manifest: TemplateParameterSchema = {
+      title: 'Cross-Step Validation Form',
+      steps: [
+        {
+          title: 'Step 1',
+          schema: {
+            type: 'object',
+            properties: {
+              owner: {
+                type: 'string',
+                title: 'Owner',
+              },
+            },
+          },
+        },
+        {
+          title: 'Step 2',
+          schema: {
+            type: 'object',
+            properties: {
+              component: {
+                type: 'string',
+                'ui:field': 'ValidatedField',
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByRole, getByText } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[
+            {
+              name: 'ValidatedField',
+              component: ValidatedField,
+              validation: (_value, fieldValidation, context) => {
+                seenFormData = context.formData;
+                if (context.formData.owner !== 'team-a') {
+                  fieldValidation.addError('Must belong to team-a');
+                }
+              },
+            },
+          ]}
+          formProps={{ omitExtraData: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Owner' }), {
+        target: { value: 'team-b' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Next' }));
+    });
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Component' }), {
+        target: { value: 'svc' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(seenFormData).toEqual({ owner: 'team-b', component: 'svc' });
+    expect(getByText('Must belong to team-a')).toBeInTheDocument();
+    expect(onCreate).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Back' }));
+    });
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Owner' }), {
+        target: { value: 'team-a' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Next' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(seenFormData).toEqual({ owner: 'team-a', component: 'svc' });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      owner: 'team-a',
+      component: 'svc',
+    });
+  });
+
   it('should merge and overwrite nested formData correctly', async () => {
     const manifest: TemplateParameterSchema = {
       steps: [
