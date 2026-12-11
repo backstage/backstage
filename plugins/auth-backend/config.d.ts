@@ -187,9 +187,18 @@ export interface Config {
        */
       clientSecret?: string;
       /**
-       * The allowed redirect URIs, which must match exactly.
+       * The allowed redirect URIs, which must match exactly. At least one of
+       * `redirectUris` and `redirectUriPatterns` must be set.
        */
-      redirectUris: string[];
+      redirectUris?: string[];
+      /**
+       * Patterns for allowed redirect URIs, for clients that use a different
+       * redirect URI for each connection. Uses the same glob-style matching as
+       * `clientIdMetadataDocuments.allowedRedirectUriPatterns`, where `*`
+       * matches any characters. The pattern must include an explicit protocol,
+       * and a pattern that matches every URI is not allowed.
+       */
+      redirectUriPatterns?: string[];
     }>;
 
     /**

@@ -2171,6 +2171,83 @@ describe('OidcService', () => {
           ).resolves.toBe(true);
         },
       );
+
+      describe('with redirect URI patterns', () => {
+        const patternConfig = {
+          auth: {
+            staticClients: [
+              {
+                clientId: 'pattern-client',
+                clientSecret: 'super-secret',
+                redirectUriPatterns: [
+                  'https://integration.example.com/redirect/*',
+                ],
+              },
+              {
+                clientId: 'mixed-client',
+                redirectUris: [redirectUri],
+                redirectUriPatterns: ['https://other.example.com/cb/*'],
+              },
+            ],
+          },
+        };
+
+        it('should accept URIs that match a pattern or an exact entry', async () => {
+          const { service } = await createOidcService({
+            databaseId,
+            config: patternConfig,
+          });
+
+          await expect(
+            service.createAuthorizationSession({
+              clientId: 'pattern-client',
+              redirectUri: 'https://integration.example.com/redirect/abc-123',
+              responseType: 'code',
+              codeChallenge,
+              codeChallengeMethod: 'S256',
+            }),
+          ).resolves.toEqual(
+            expect.objectContaining({ id: expect.any(String) }),
+          );
+
+          for (const uri of [redirectUri, 'https://other.example.com/cb/1']) {
+            await expect(
+              service.createAuthorizationSession({
+                clientId: 'mixed-client',
+                redirectUri: uri,
+                responseType: 'code',
+                codeChallenge,
+                codeChallengeMethod: 'S256',
+              }),
+            ).resolves.toEqual(
+              expect.objectContaining({ id: expect.any(String) }),
+            );
+          }
+        });
+
+        it.each([
+          'https://integration.example.com/other/abc',
+          'http://integration.example.com/redirect/abc',
+          'https://evil.example.com/redirect/abc',
+          'https://user:pass@integration.example.com/redirect/abc',
+          'not a url',
+        ])('should reject %s', async uri => {
+          const { service } = await createOidcService({
+            databaseId,
+            config: patternConfig,
+          });
+
+          await expect(
+            service.createAuthorizationSession({
+              clientId: 'pattern-client',
+              redirectUri: uri,
+              responseType: 'code',
+              codeChallenge,
+              codeChallengeMethod: 'S256',
+            }),
+          ).rejects.toThrow('Invalid redirect_uri');
+        });
+      });
     });
   });
 
@@ -2203,6 +2280,14 @@ describe('OidcService', () => {
       [
         [{ clientId: 'invalid', redirectUris: ['/relative'] }],
         "Invalid redirect URI '/relative'",
+      ],
+      [
+        [{ clientId: 'catch-all', redirectUriPatterns: ['*'] }],
+        'a pattern that matches every URI is not allowed',
+      ],
+      [
+        [{ clientId: 'no-protocol', redirectUriPatterns: ['example.com/*'] }],
+        'an explicit protocol is required',
       ],
     ])('should reject invalid config %#', async (clients, message) => {
       await expect(
