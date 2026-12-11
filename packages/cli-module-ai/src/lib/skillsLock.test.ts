@@ -87,6 +87,29 @@ describe('skills lock', () => {
       ).toBe(false);
     })();
 
+    // reads an SCP-style SSH source as the same repository as its HTTPS URL
+    await (async () => {
+      const sshLock = {
+        version: 1,
+        skills: {
+          a: {
+            source: 'git@github.com:acme/skills.git',
+            ref: 'main',
+            sourceType: 'git',
+            skillPath: 'skills/a/SKILL.md',
+          },
+        },
+      };
+      expect(
+        installedSkillName(
+          sshLock,
+          'https://github.com/acme/skills/tree/main/skills/a',
+          () => true,
+          '/',
+        ),
+      ).toBe('a');
+    })();
+
     // reads a GitHub Enterprise URL with a "/-/tree/" path by its GH_HOST
     await (async () => {
       const gheLock = {

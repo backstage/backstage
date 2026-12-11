@@ -185,6 +185,14 @@ function readSkillName(skillDir: string): string {
     throw new Error(`${file} has no description in its front matter`);
   }
   const trimmed = name.trim();
+  // skills sanitizes names before it matches --skill, so a name with line
+  // breaks or other control characters could never be selected.
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(trimmed)) {
+    throw new Error(
+      `${file} has a name with line breaks or control characters, which skills cannot select`,
+    );
+  }
   if (trimmed.startsWith('-') || trimmed === '*') {
     throw new Error(
       `${file} has the name "${trimmed}", which skills cannot select; give the skill a name that does not start with "-"`,
