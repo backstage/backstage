@@ -33,7 +33,7 @@ const outDir = fileURLToPath(new URL('../build', import.meta.url));
 const directive =
   '> For the complete documentation index, see [llms.txt](/llms.txt)\n\n';
 
-const walk = dir =>
+const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap(entry => {
     const full = join(dir, entry);
     return statSync(full).isDirectory() ? walk(full) : [full];
