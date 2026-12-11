@@ -39,7 +39,7 @@ This command starts a local development server and opens up a browser window. Mo
 $ yarn build
 ```
 
-This command generates static content into the `build` directory, which is what will be deployed to GitHub pages from the master branch. As part of the build, `scripts/post-build-llms.mts` runs after `docusaurus build` to generate the agent-facing artifacts of the site: an `/llms.txt` index of all documentation pages, `/llms-full.txt` with the full contents, markdown variants of every docs page at `.md` URLs, a blockquote at the top of each generated markdown page pointing agents at `/llms.txt`, and a visually-hidden directive in the HTML of every page (rendered by `src/theme/Root.tsx`). Note that `yarn docusaurus build` alone skips the post-build step; use `yarn build` for a production-accurate output.
+This command generates static content into the `build` directory, which is what is deployed to GitHub pages from the master branch. The build has two steps. `docusaurus build` generates the site. Then `scripts/post-build-llms.mts` runs to add the agent-facing artifacts: an `/llms.txt` index of every documentation page, `/llms-full.txt` with the full documentation in one file, and markdown variants of every docs page at `.md` URLs. The script also prepends a blockquote pointing agents at `/llms.txt` to each generated markdown page, and `src/theme/Root.tsx` renders a visually-hidden directive into the HTML of every page. Note that `yarn docusaurus build` alone skips the second step; use `yarn build` for production-accurate output.
 
 ## Directory Structure
 
