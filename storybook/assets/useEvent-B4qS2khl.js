@@ -1,1 +1,0 @@
-import{f as $,g as o}from"./useFocusRing-cyKP6M4h.js";import{r as u}from"./iframe-CKNy6aGM.js";function p(f,r,t,a){let c=$(t),e=t==null;u.useEffect(()=>{if(!(e||f.current==null))return o(f.current,r,c,a)},[f,r,a,e])}export{p as $};

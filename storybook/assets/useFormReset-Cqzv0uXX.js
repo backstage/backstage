@@ -1,0 +1,1 @@
+import{f as o}from"./useFocusRing-BihVy0GW.js";import{r as d}from"./iframe-D_DdQ-Pr.js";function m(r,a,t){let f=o(e=>{t&&!e.defaultPrevented&&t(a)});d.useEffect(()=>{let e=r?.current?.form;return e?.addEventListener("reset",f),()=>{e?.removeEventListener("reset",f)}},[r])}export{m as $};
