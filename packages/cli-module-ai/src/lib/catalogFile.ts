@@ -31,8 +31,8 @@ const CATALOG_FILE = 'catalog-info.yaml';
 const MANAGED_BY_LOCATION = 'backstage.io/managed-by-location';
 
 /**
- * Decodes percent-encoded segments so that locations registered with encoded
- * paths or branch names compare equal to the decoded values from the checkout.
+ * Decodes percent-encoded segments of a registered location, so that it can be
+ * compared with the literal paths and branch names from the checkout.
  */
 function decodeLocation(location: string): string {
   return location
@@ -125,10 +125,9 @@ export async function findComponentInCatalogFile(options: {
     kind => `url:${repoUrl}/${kind}/${branch}/${relativePath}`,
   );
   const actual = entity.metadata.annotations?.[MANAGED_BY_LOCATION];
-  if (
-    !actual ||
-    !expected.map(decodeLocation).includes(decodeLocation(actual))
-  ) {
+  // Only the annotation is decoded, the expected values already hold the
+  // literal names from the checkout.
+  if (!actual || !expected.includes(decodeLocation(actual))) {
     throw new Error(
       `${escapeControl(
         ref,

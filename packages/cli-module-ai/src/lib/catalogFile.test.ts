@@ -123,6 +123,32 @@ describe('findComponentInCatalogFile', () => {
         }),
       ).resolves.toMatchObject({ metadata: { name: 'spaced' } });
     }
+    // a literal percent escape in a folder name is not decoded a second time
+    write('service%20one/catalog-info.yaml', catalogFile('literal'));
+    getEntityByRef.mockResolvedValue(
+      entity(
+        'literal',
+        `url:${repoUrl}/blob/feat/x/service%2520one/catalog-info.yaml`,
+      ),
+    );
+    await expect(
+      findComponentInCatalogFile({
+        cwd: path.join(root, 'service%20one'),
+        catalog,
+      }),
+    ).resolves.toMatchObject({ metadata: { name: 'literal' } });
+    getEntityByRef.mockResolvedValue(
+      entity(
+        'literal',
+        `url:${repoUrl}/blob/feat/x/service one/catalog-info.yaml`,
+      ),
+    );
+    await expect(
+      findComponentInCatalogFile({
+        cwd: path.join(root, 'service%20one'),
+        catalog,
+      }),
+    ).rejects.toThrow(/was not registered from/);
     mockGetDefaultBranch.mockResolvedValue('main');
 
     // fails, pointing at --entity, when no catalog file or not exactly one Component is found

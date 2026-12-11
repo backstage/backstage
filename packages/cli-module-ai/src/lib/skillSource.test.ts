@@ -229,6 +229,13 @@ describe('parseSkillSource', () => {
           reason(`url:https://github.com/a/b/tree/v${encoded}/skills/s`),
         ).toBeDefined();
       }
+      // Decoded line terminators would make skills parse another directory.
+      expect(
+        reason('url:https://github.com/a/b/tree/main/skills/a%0Ab/s'),
+      ).toMatch(/not a valid ref or path segment/);
+      expect(reason('url:https://github.com/a/b/tree/v%0D1/skills/s')).toMatch(
+        /not a valid ref or path segment/,
+      );
       // Control characters are escaped, so that they cannot reach a terminal.
       expect(
         reason('url:https://github.com/a/b/tree/main/skills/a%1B%2Fb/s'),
@@ -437,6 +444,11 @@ describe('parseSkillSource with file: locations', () => {
       );
       expect(reason(`file:${dir}/empty`)).toBe(
         `${path.join(real, 'empty')} does not contain SKILL.md directly`,
+      );
+      // a directory named SKILL.md is not a skill document
+      fs.mkdirSync(path.join(dir, 'dirmd', 'SKILL.md'), { recursive: true });
+      expect(reason(`file:${dir}/dirmd`)).toBe(
+        `${path.join(real, 'dirmd')} does not contain SKILL.md directly`,
       );
       expect(reason('file://host/share/skill')).toBe(
         'file URLs with a host are not supported',
