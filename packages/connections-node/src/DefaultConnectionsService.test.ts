@@ -23,12 +23,69 @@ const mockConnectionsConfig = (connections: JsonArray) =>
 
 describe('DefaultConnectionsService', () => {
   describe('forPlugin', () => {
-    it('exposes unrestricted connections to every plugin', async () => {
+    it('delegates selection to the type matcher after filtering by type and plugin', async () => {
       const service = DefaultConnectionsService.create({
         logger: mockServices.logger.mock(),
         config: mockConnectionsConfig([
           {
             type: 'github',
+            baseUrl: 'https://hidden.example.com',
+            match: { plugins: ['scaffolder'] },
+            auth: [{ method: 'none' }],
+          },
+          {
+            type: 'gitlab',
+            baseUrl: 'https://other.example.com',
+            auth: [{ method: 'none' }],
+          },
+          {
+            type: 'github',
+            baseUrl: 'https://web.example.com/',
+            auth: [{ method: 'none' }],
+          },
+        ]),
+      });
+      const match = jest
+        .spyOn(connectionTypes.github, 'match')
+        .mockImplementation((connections, query) => {
+          expect(connections).toEqual([
+            expect.objectContaining({
+              type: 'github',
+              baseUrl: 'https://web.example.com/',
+            }),
+          ]);
+          return query.url === 'https://api.example.net/project'
+            ? connections[0]
+            : undefined;
+        });
+      try {
+        const connections = service.forPlugin('catalog');
+        const connection = await connections.find({
+          type: 'github',
+          query: { url: 'https://api.example.net/project' },
+        });
+        expect(connection.baseUrl).toBe('https://web.example.com/');
+        expect(connection).not.toHaveProperty('auth');
+        await expect(
+          connections.find({
+            type: 'github',
+            query: { url: 'https://unknown.example.com' },
+          }),
+        ).rejects.toThrow('Connection not found for type "github"');
+        expect(match).toHaveBeenCalledTimes(2);
+      } finally {
+        match.mockRestore();
+      }
+    });
+
+    it('exposes unrestricted connections to every plugin', async () => {
+      const logger = mockServices.logger.mock();
+      const service = DefaultConnectionsService.create({
+        logger,
+        config: mockConnectionsConfig([
+          {
+            type: 'github',
+            title: 'Public GitHub',
             baseUrl: 'https://github.com/',
             auth: [{ method: 'token', token: 'public-token' }],
           },
@@ -44,6 +101,15 @@ describe('DefaultConnectionsService', () => {
       expect(connection.baseUrl).toBe('https://github.com/');
       expect(connection.auth.method).toBe('token');
       expect(connection.auth.token).toBe('public-token');
+      expect(logger.debug).toHaveBeenCalledWith(
+        'Finding connection of type "github" matching URL "https://github.com/my-org/my-repo"',
+      );
+      expect(logger.debug).toHaveBeenCalledWith(
+        'Matched connection "Public GitHub" of type "github"',
+      );
+      expect(logger.debug).toHaveBeenCalledWith(
+        'Selected connection "Public GitHub" of type "github" using auth method "token"',
+      );
     });
 
     it('hides connections that match a different plugin', async () => {
@@ -1206,6 +1272,15 @@ describe('DefaultConnectionsService', () => {
 
       expect(info.baseUrl).toBe('https://github.com/');
       expect('auth' in info).toBe(false);
+      await expect(
+        service.forPlugin('catalog').find({
+          type: 'github',
+          query: { url: 'https://github.com/foo' },
+          authMethods: ['token'],
+        }),
+      ).rejects.toThrow(
+        'Connection "GitHub" of type "github" has no auth method available to this plugin',
+      );
     });
 
     it('throws NotFoundError when no connection matches', async () => {

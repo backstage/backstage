@@ -100,8 +100,8 @@ export const AcmeConnectionType = createConnectionType({
 ```
 
 `cardinality` defaults to `multiton`. Each definition supplies
-`getLookupIdentity(config)`, returning a key and value for matching, duplicate
-validation and default titles:
+`getLookupIdentity(config)`, returning a key and value for duplicate validation
+and default titles:
 
 ```ts
 getLookupIdentity: config => ({
@@ -111,9 +111,26 @@ getLookupIdentity: config => ({
 ```
 
 The URL helper supplies this callback without adding `host` to returned data.
-The framework compares a `host` identity with the host parsed from the query's
-`url`. URL-based types derive their host identity from `baseUrl`. AWS returns `undefined`
-to select its singleton connection before choosing account credentials.
+Runtime connection selection uses the definition's required `match` function.
+The `createConnectionType` helper supplies a default that compares the query URL's
+host with the connection's base URL host. Queries without a URL select the first
+connection, as used by singleton AWS connections before choosing account credentials.
+
+Types whose content and API URLs use different hosts can override `match`:
+
+```ts
+match: (connections, query) =>
+  connections.find(connection =>
+    [connection.baseUrl, connection.apiBaseUrl].some(
+      baseUrl => new URL(baseUrl).host === new URL(query.url).host,
+    ),
+  ),
+```
+
+This example assumes the type's parsed schema provides both URL fields. The
+matcher receives only connections of this type that are available to the requesting
+plugin. Return a supplied connection, or `undefined` when none match. Its auth and
+metadata are preserved for the separate authentication selection step.
 
 Each type must declare at least one authentication method. Add `none` only
 when consumers can use the system without authentication. An empty method
