@@ -154,6 +154,31 @@ describe('AppLanguageSelector', () => {
     );
   });
 
+  it('should add the pseudo language when pseudo-localization is enabled', () => {
+    expect(
+      AppLanguageSelector.create({
+        pseudoLocalization: true,
+      }).getAvailableLanguages(),
+    ).toEqual({ languages: ['en', 'en-XA'] });
+
+    const availableLanguages = ['en', 'en-XA', 'de'];
+    const selector = AppLanguageSelector.create({
+      availableLanguages,
+      pseudoLocalization: true,
+    });
+    expect(selector.getAvailableLanguages()).toEqual({
+      languages: ['en', 'en-XA', 'de'],
+    });
+    selector.setLanguage('en-XA');
+    expect(selector.getLanguage()).toEqual({ language: 'en-XA' });
+
+    AppLanguageSelector.create({
+      availableLanguages,
+      pseudoLocalization: true,
+    });
+    expect(availableLanguages).toEqual(['en', 'en-XA', 'de']);
+  });
+
   it('should support no en languages', () => {
     const selector = AppLanguageSelector.createWithStorage({
       availableLanguages: ['de'],

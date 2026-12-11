@@ -302,6 +302,34 @@ Register it with the available languages declared:
 
 Go to the Settings page — you should see language switching buttons. Switch languages to verify your translations are loaded correctly.
 
+### Testing translations with pseudo-localization
+
+_Pseudo-localization_ shows the app in a generated test language, so you can find text that can't be translated yet without waiting for real translations. When you enable it, the `en-XA` language is added to the language select dropdown in the Settings page. In this language, every translatable message is generated from its English text:
+
+- Letters are replaced with accented look-alikes, so `Create Component` becomes `[Çŕéåţé Çöɱþöñéñţ ~~~~~~]`.
+- The text is about a third longer, to show how the layout handles languages with longer words.
+- Each message is wrapped in square brackets, to show where a message is cut off or built from several messages.
+
+Placeholders, such as entity names or numbers, are inserted unchanged.
+
+When you browse the app in `en-XA`, look for these signs:
+
+- Plain English text comes from a hardcoded string or a library that doesn't use Backstage translations.
+- A message without its closing bracket is cut off by the layout.
+- Several bracketed fragments that form one sentence are built from separate messages and are hard to translate correctly.
+
+To enable pseudo-localization, set `pseudoLocalization` in the `__experimentalTranslations` option of `createApp`:
+
+```ts title="packages/app/src/App.tsx"
+const app = createApp({
+  __experimentalTranslations: {
+    pseudoLocalization: process.env.NODE_ENV === 'development',
+  },
+});
+```
+
+Pseudo-localization is meant for development and testing. The example enables it only when you run the app locally, so that users don't see the test language.
+
 ### Using the CLI for full translation workflows
 
 When translating your app to other languages at scale — especially when working with external translation systems — the Backstage CLI provides `translations export` and `translations import` commands that automate the extraction and wiring of translation messages across all your plugin dependencies.

@@ -23,10 +23,23 @@ import { BehaviorSubject } from '../../../lib';
 const STORAGE_KEY = 'language';
 export const DEFAULT_LANGUAGE = 'en';
 
+/**
+ * The language code used for pseudo-localization, which renders all
+ * translated messages with accented characters to make untranslated text stand out.
+ */
+export const PSEUDO_LANGUAGE = 'en-XA';
+
 /** @alpha */
 export interface AppLanguageSelectorOptions {
   defaultLanguage?: string;
   availableLanguages?: string[];
+  /**
+   * Adds the `en-XA` pseudo-localization language to the available languages.
+   * Selecting it renders all translated messages with accented characters,
+   * extra length, and surrounding brackets, which makes text that is not yet
+   * translatable stand out. Intended for development and testing.
+   */
+  pseudoLocalization?: boolean;
 }
 
 /**
@@ -36,13 +49,19 @@ export interface AppLanguageSelectorOptions {
  */
 export class AppLanguageSelector implements AppLanguageApi {
   static create(options?: AppLanguageSelectorOptions) {
-    const languages = options?.availableLanguages ?? [DEFAULT_LANGUAGE];
+    const languages = options?.availableLanguages?.slice() ?? [
+      DEFAULT_LANGUAGE,
+    ];
     if (languages.length !== new Set(languages).size) {
       throw new Error(
         `Supported languages may not contain duplicates, got '${languages.join(
           "', '",
         )}'`,
       );
+    }
+
+    if (options?.pseudoLocalization && !languages.includes(PSEUDO_LANGUAGE)) {
+      languages.push(PSEUDO_LANGUAGE);
     }
 
     const initialLanguage = options?.defaultLanguage ?? DEFAULT_LANGUAGE;

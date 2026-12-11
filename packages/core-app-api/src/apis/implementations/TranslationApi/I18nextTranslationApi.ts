@@ -44,7 +44,11 @@ import {
   InternalTranslationRef,
 } from '../../../../../frontend-plugin-api/src/translation/TranslationRef';
 import { Observable } from '@backstage/types';
-import { DEFAULT_LANGUAGE } from '../AppLanguageApi/AppLanguageSelector';
+import {
+  DEFAULT_LANGUAGE,
+  PSEUDO_LANGUAGE,
+} from '../AppLanguageApi/AppLanguageSelector';
+import { pseudoLocalize } from './pseudoLocalize';
 import { createElement, Fragment, ReactNode, isValidElement } from 'react';
 
 /** @alpha */
@@ -270,6 +274,11 @@ export class I18nextTranslationApi implements TranslationApi {
     }
 
     const loader = new ResourceLoader(loaded => {
+      if (loaded.language === DEFAULT_LANGUAGE) {
+        // Pseudo-localized messages are derived from the default language
+        // messages, so they need to be regenerated when those change
+        i18n.removeResourceBundle(PSEUDO_LANGUAGE, loaded.namespace);
+      }
       i18n.addResourceBundle(
         loaded.language,
         loaded.namespace,
@@ -360,7 +369,7 @@ export class I18nextTranslationApi implements TranslationApi {
       const loadResource = () => {
         loadTicket = {};
         const ticket = loadTicket;
-        this.#loader.load(this.#language, internalRef.id).then(
+        this.#loader.load(this.#getResourceLanguage(), internalRef.id).then(
           () => {
             if (ticket === loadTicket) {
               const snapshot = this.#createSnapshot(internalRef);
@@ -387,7 +396,9 @@ export class I18nextTranslationApi implements TranslationApi {
         }
       };
 
-      if (this.#loader.needsLoading(this.#language, internalRef.id)) {
+      if (
+        this.#loader.needsLoading(this.#getResourceLanguage(), internalRef.id)
+      ) {
         loadResource();
       }
 
@@ -397,6 +408,17 @@ export class I18nextTranslationApi implements TranslationApi {
         this.#languageChangeListeners.delete(onChange);
       };
     });
+  }
+
+  /**
+   * The language to load translation resources for. Pseudo-localized messages
+   * are generated from the default language messages, so those are the
+   * resources that need to be loaded when the pseudo language is selected.
+   */
+  #getResourceLanguage(): string {
+    return this.#language === PSEUDO_LANGUAGE
+      ? DEFAULT_LANGUAGE
+      : this.#language;
   }
 
   #changeLanguage(language: string): void {
@@ -410,13 +432,45 @@ export class I18nextTranslationApi implements TranslationApi {
   #createSnapshot<TMessages extends { [key in string]: string }>(
     internalRef: InternalTranslationRef<string, TMessages>,
   ): TranslationSnapshot<TMessages> {
+    if (this.#language === PSEUDO_LANGUAGE) {
+      this.#ensurePseudoMessages(internalRef.id);
+    }
+
     const unwrappedT = this.#i18n.getFixedT(null, internalRef.id);
     const t = this.#jsxInterpolator.wrapT<TMessages>(unwrappedT);
 
     return {
-      ready: !this.#loader.needsLoading(this.#language, internalRef.id),
+      ready: !this.#loader.needsLoading(
+        this.#getResourceLanguage(),
+        internalRef.id,
+      ),
       t,
     };
+  }
+
+  /**
+   * Generates the pseudo-localized messages for a namespace from its default
+   * language messages, including any app-level overrides. Done on demand since
+   * the pseudo language is only meant to be used during development.
+   */
+  #ensurePseudoMessages(namespace: string): void {
+    if (this.#i18n.hasResourceBundle(PSEUDO_LANGUAGE, namespace)) {
+      return;
+    }
+    const messages: Record<string, string> =
+      this.#i18n.getResourceBundle(DEFAULT_LANGUAGE, namespace) ?? {};
+    this.#i18n.addResourceBundle(
+      PSEUDO_LANGUAGE,
+      namespace,
+      Object.fromEntries(
+        Object.entries(messages).map(([key, message]) => [
+          key,
+          typeof message === 'string' ? pseudoLocalize(message) : message,
+        ]),
+      ),
+      false, // do not merge with existing translations
+      true, // overwrite translations
+    );
   }
 
   #registerDefaults(internalRef: InternalTranslationRef): void {

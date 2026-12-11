@@ -25,6 +25,7 @@ export const AppLanguageApi = ApiBlueprint.makeWithOverrides({
   configSchema: {
     defaultLanguage: z.string().optional(),
     availableLanguages: z.array(z.string()).optional(),
+    pseudoLocalization: z.boolean().optional(),
   },
   factory(originalFactory, { config }) {
     return originalFactory(defineParams =>
@@ -35,6 +36,7 @@ export const AppLanguageApi = ApiBlueprint.makeWithOverrides({
           AppLanguageSelector.createWithStorage({
             defaultLanguage: config.defaultLanguage,
             availableLanguages: config.availableLanguages,
+            pseudoLocalization: config.pseudoLocalization,
           }),
       }),
     );

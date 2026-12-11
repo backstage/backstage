@@ -285,6 +285,11 @@ export type AppOptions = {
   __experimentalTranslations?: {
     defaultLanguage?: string;
     availableLanguages?: string[];
+    /**
+     * Adds the `en-XA` pseudo-localization language to the available
+     * languages, which makes text that is not yet translatable stand out.
+     */
+    pseudoLocalization?: boolean;
     resources?: Array<
       // Separate declaration for now to avoid dependency on core-plugin-api/alpha and TS 5.0
       | { $$type: '@backstage/TranslationResource'; id: string }

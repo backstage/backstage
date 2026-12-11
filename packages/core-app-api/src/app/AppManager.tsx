@@ -196,6 +196,8 @@ export class AppManager implements BackstageApp {
       defaultLanguage: options.__experimentalTranslations?.defaultLanguage,
       availableLanguages:
         options.__experimentalTranslations?.availableLanguages,
+      pseudoLocalization:
+        options.__experimentalTranslations?.pseudoLocalization,
     });
     // Create a single AppThemeSelector instance to be shared between
     // the loading phase and the main app, avoiding duplicate event listeners

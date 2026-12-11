@@ -286,6 +286,66 @@ describe('I18nextTranslationApi', () => {
     expect(snapshot.t('foo')).toBe('Föö');
   });
 
+  it('should pseudo-localize messages when the pseudo language is selected', async () => {
+    const ref = createTranslationRef({
+      id: 'pseudo',
+      messages: {
+        title: 'Title',
+        greeting: 'Hello {{name}}',
+        link: 'Go to {{link}}',
+        items_one: 'One item',
+        items_other: '{{count}} items',
+        loaded: 'Not loaded',
+      },
+      translations: {
+        sv: () => Promise.resolve({ default: { title: 'Titel' } as any }),
+      },
+    });
+    const languageApi = AppLanguageSelector.create({
+      availableLanguages: ['en', 'sv'],
+      pseudoLocalization: true,
+    });
+    const translationApi = I18nextTranslationApi.create({
+      languageApi,
+      resources: [
+        createTranslationMessages({ ref, messages: { title: 'App title' } }),
+        createTranslationResource({
+          ref,
+          translations: {
+            en: () => Promise.resolve({ default: { loaded: 'Loaded' } as any }),
+          },
+        }),
+      ],
+    });
+
+    languageApi.setLanguage('en-XA');
+    expect(translationApi.getTranslation(ref).ready).toBe(false);
+
+    const { t } = assertReady(
+      await waitForNext(translationApi.translation$(ref), s => s.ready),
+    );
+    // App overrides and loaded default language resources are pseudo-localized
+    expect(t('title')).toBe('[Åþþ ţîţļé ~~~~]');
+    expect(t('loaded')).toBe('[Ļöåðéð ~~~]');
+    // Interpolated values are not pseudo-localized
+    expect(t('greeting', { name: 'Ada' })).toBe('[Ĥéļļö Ada ~~~]');
+    expect(t('items', { count: 1 })).toBe('[Öñé îţéɱ ~~~]');
+    expect(t('items', { count: 2 })).toBe('[2 îţéɱš ~~~]');
+    expect(
+      render(<>{t('link', { link: <a href="/">here</a> })}</>).container
+        .innerHTML,
+    ).toBe('[Ĝö ţö <a href="/">here</a> ~~~]');
+
+    languageApi.setLanguage('sv');
+    const swedish = assertReady(
+      await waitForNext(translationApi.translation$(ref), s => s.ready),
+    );
+    expect(swedish.t('title')).toBe('Titel');
+
+    languageApi.setLanguage('en');
+    expect(translationApi.getTranslation(ref).t('title')).toBe('App title');
+  });
+
   it('should prefer the last loaded resource', async () => {
     const languageApi = AppLanguageSelector.create({
       availableLanguages: ['en', 'sv'],
