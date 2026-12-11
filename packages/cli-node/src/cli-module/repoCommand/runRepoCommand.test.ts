@@ -310,6 +310,49 @@ describe('runRepoCommand', () => {
     ).toContain('does not declare a repo run target');
   });
 
+  it('runs every package for a directly registered target, whichever variant it selects', async () => {
+    jest
+      .spyOn(PackageGraph, 'listTargetPackages')
+      .mockResolvedValue([pkg('a'), pkg('b')]);
+    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+
+    // The shape that a target registered with `addRunTarget` produces: the
+    // same settings are attached to every command variant, including the
+    // conditional ones, so no package fails with a missing registration.
+    const direct: RunRepoOptions = {
+      name: 'test',
+      description: 'd',
+      packageCommand: ['package', 'test'],
+      flags: {},
+      variants: [{ moduleName: '@a/lint', options: { packageArgs: ['--x'] } }],
+      commandVariants: [
+        {
+          moduleName: '@a/vitest',
+          if: ({ packageJson }) => packageJson.name === 'a',
+          options: { packageArgs: ['--x'] },
+        },
+        {
+          moduleName: '@a/jest',
+          options: { packageArgs: ['--x'] },
+        },
+      ],
+    };
+
+    await runRepoCommand(direct, context, new RunInterrupt(jest.fn()));
+
+    expect(runMock).toHaveBeenCalledTimes(2);
+    expect(runMock.mock.calls[0][0].slice(2)).toEqual([
+      'package',
+      'test',
+      '--x',
+    ]);
+    expect(runMock.mock.calls[1][0].slice(2)).toEqual([
+      'package',
+      'test',
+      '--x',
+    ]);
+  });
+
   it('forwards declared flags to the package command', async () => {
     runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
 

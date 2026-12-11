@@ -18,7 +18,7 @@
     "directory": "packages/cli"
   },
   "license": "Apache-2.0",
-  "main": "dist/index.cjs.js",
+  "main": "src/index.ts",
   "bin": {
     "backstage-cli": "bin/backstage-cli"
   },
@@ -33,6 +33,8 @@
     "build": "backstage-cli package build",
     "clean": "backstage-cli package clean",
     "lint": "backstage-cli package lint",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack",
     "start": "nodemon --",
     "test": "backstage-cli package test"
   },
@@ -49,9 +51,6 @@
     "@backstage/cli-node": "workspace:^",
     "@backstage/eslint-plugin": "workspace:^",
     "@manypkg/get-packages": "^1.1.3",
-    "@spotify/eslint-config-base": "^15.0.0",
-    "@spotify/eslint-config-react": "^15.0.0",
-    "@spotify/eslint-config-typescript": "^15.0.0",
     "@swc/core": "^1.15.6",
     "@swc/jest": "^0.2.39",
     "@types/webpack-env": "^1.15.2",

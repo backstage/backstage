@@ -107,7 +107,7 @@ jobs:
             ${{ runner.os }}-v${{ matrix.node-version }}-backstage-cli-
 
       - name: lint
-        run: yarn backstage-cli repo lint --success-cache --success-cache-dir .cache/backstage-cli
+        run: yarn backstage-cli repo run lint --success-cache --success-cache-dir .cache/backstage-cli
 
       - name: type checking and declarations
         run: yarn tsc:full

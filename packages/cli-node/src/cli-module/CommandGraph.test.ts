@@ -98,6 +98,28 @@ describe('CommandGraph', () => {
     expect(getLeafVariants(graph)).toHaveLength(2);
   });
 
+  it('treats re-registration of the same module as a no-op', () => {
+    const graph = new CommandGraph();
+    graph.add(packageTest().entry, moduleA);
+
+    // Same module object, for example a module re-exported by an alias package
+    graph.add(packageTest().entry, moduleA);
+    // Same package name, for example a duplicated copy of the same module
+    const moduleACopy = createCliModule({
+      packageJson: { name: '@example/a' },
+      init: async () => {},
+    });
+    graph.add(packageTest().entry, moduleACopy);
+
+    expect(getLeafVariants(graph)).toEqual([
+      {
+        command: expect.anything(),
+        if: undefined,
+        module: moduleA,
+      },
+    ]);
+  });
+
   it('rejects commands nested below a toggleable leaf', () => {
     const graph = new CommandGraph();
     graph.add(packageTest({ if: () => true }).entry, moduleA);

@@ -1,6 +1,6 @@
 ---
 id: permissions
-sidebar_label: 002 - Permissions
+sidebar_label: Permissions
 title: Integrating with the Permission framework
 description: Restrict plugin resources using ownership from the Backstage Software Catalog
 ---
@@ -109,6 +109,9 @@ a TODO's `forEntityRef` appears in that list. It can check one TODO in memory or
 turn the same check into a database query.
 
 ```ts title="plugins/todo-backend/src/rules.ts"
+import type { AuthService } from '@backstage/backend-plugin-api';
+import { stringifyEntityRef } from '@backstage/catalog-model';
+import type { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import {
   createPermissionResourceRef,
   createPermissionRule,
@@ -130,6 +133,37 @@ export const todoResourceRef = createPermissionResourceRef<
   resourceType: TODO_RESOURCE_TYPE,
 });
 
+// Must match the placeholder the Catalog chapter's migration assigned to
+// TODOs that have no real Component. Anyone could register a Component with
+// this name, so the rule must never treat it as an owned Component.
+export const UNASSIGNED_ENTITY_REF =
+  'component:default/legacy-todo-without-entity';
+
+// The one place that decides which Components a user owns. The app policy
+// uses it for reads and the create route uses it for writes, so the two can
+// never disagree about what a user is allowed to see.
+export async function listOwnedEntityRefs(options: {
+  catalog: typeof catalogServiceRef.T;
+  auth: AuthService;
+  ownershipEntityRefs: string[];
+}): Promise<string[]> {
+  // An empty filter value would match every entity, so own nothing instead.
+  if (options.ownershipEntityRefs.length === 0) {
+    return [];
+  }
+  const credentials = await options.auth.getOwnServiceCredentials();
+  const { items } = await options.catalog.getEntities(
+    {
+      filter: { 'relations.ownedBy': options.ownershipEntityRefs },
+      fields: ['kind', 'metadata.namespace', 'metadata.name'],
+    },
+    { credentials },
+  );
+  return items
+    .map(stringifyEntityRef)
+    .filter(ref => ref !== UNASSIGNED_ENTITY_REF);
+}
+
 export const hasEntityRef = createPermissionRule({
   name: 'HAS_ENTITY_REF',
   description: 'Allow TODOs that reference one of the supplied entities',
@@ -138,10 +172,16 @@ export const hasEntityRef = createPermissionRule({
     entityRefs: z.array(z.string()).describe('Allowed Catalog entity refs'),
   }),
   apply(todo, { entityRefs }) {
-    return entityRefs.includes(todo.forEntityRef);
+    return (
+      todo.forEntityRef !== UNASSIGNED_ENTITY_REF &&
+      entityRefs.includes(todo.forEntityRef)
+    );
   },
   toQuery({ entityRefs }) {
-    return { key: 'for_entity_ref', values: entityRefs };
+    return {
+      key: 'for_entity_ref',
+      values: entityRefs.filter(ref => ref !== UNASSIGNED_ENTITY_REF),
+    };
   },
 });
 
@@ -196,7 +236,8 @@ export const todoConditions = conditions;
 export const createTodoConditionalDecision = createConditionalDecision;
 ```
 
-Re-export these helpers from `plugins/todo-backend/src/index.ts`.
+Re-export these helpers, and `listOwnedEntityRefs` from the next step, from
+`plugins/todo-backend/src/index.ts`.
 
 ### Step 4: Apply the permission when returning TODOs
 
@@ -204,6 +245,14 @@ Before a route returns TODOs, ask the permission framework what the signed-in
 user may read. The answer may include the Component condition created above:
 
 ```ts title="plugins/todo-backend/src/router.ts"
+import type { BackstageCredentials } from '@backstage/backend-plugin-api';
+import { stringifyEntityRef } from '@backstage/catalog-model';
+import { NotAllowedError, NotFoundError } from '@backstage/errors';
+import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import { createConditionTransformer } from '@backstage/plugin-permission-node';
+import { todoReadPermission } from '@internal/backstage-plugin-todo-common';
+import { todoResourceRef } from './rules';
+
 const transformConditions = createConditionTransformer(
   permissionsRegistry.getPermissionRuleset(todoResourceRef),
 );
@@ -240,9 +289,34 @@ router.get('/todos/by-entity/:kind/:namespace/:name', async (req, res) => {
 });
 ```
 
-Apply the same filter to the general `GET /todos` route. For
-`GET /todos/:id`, pass both the permission and TODO id to `authorize`; the
-framework loads the TODO through `getResources` and applies the same condition.
+Protect the scaffolded `GET /todos` and `GET /todos/:id` routes too. Until you
+do, any signed-in user can read every TODO through them, including on the
+plugin's `/todo` page. Replace both routes:
+
+```ts title="plugins/todo-backend/src/router.ts"
+router.get('/todos', async (req, res) => {
+  const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+  const result = await todoList.listTodos({
+    filter: await getTodoReadFilter(credentials),
+  });
+  res.json(result);
+});
+
+router.get('/todos/:id', async (req, res) => {
+  const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+  const [decision] = await permissions.authorize(
+    [{ permission: todoReadPermission, resourceRef: req.params.id }],
+    { credentials },
+  );
+  if (decision.result !== AuthorizeResult.ALLOW) {
+    throw new NotAllowedError();
+  }
+  res.json(await todoList.getTodo({ id: req.params.id }));
+});
+```
+
+For `GET /todos/:id`, the framework loads the TODO through `getResources` and
+applies the same condition to that one record.
 
 The database query must apply both filters: the Component selected by the page
 and the Components allowed by the permission decision. A `TodoQuery` becomes a
@@ -264,7 +338,24 @@ async listTodosForEntity(request: {
   const rows = await query.select();
   return { items: rows.map(row => this.fromDatabaseRow(row)) };
 }
+
+async listTodos(
+  request: { filter?: PermissionCriteria<TodoQuery> } = {},
+): Promise<{ items: TodoItem[] }> {
+  const query = this.#database<TodoDatabaseRow>('todo');
+
+  if (request.filter) {
+    this.applyPermissionFilter(query, request.filter);
+  }
+
+  const rows = await query.select();
+  return { items: rows.map(row => this.fromDatabaseRow(row)) };
+}
 ```
+
+The `filter` is optional so that a trusted backend caller, such as the Search
+indexing route in the next chapter, can still list every TODO. Routes that
+serve users must always pass the filter.
 
 Permission conditions can be combined with "and," "or," and "not." Add this
 helper to `TodoListService` so every shape produced by the permission framework
@@ -336,7 +427,6 @@ import {
   createBackendModule,
   type AuthService,
 } from '@backstage/backend-plugin-api';
-import { stringifyEntityRef } from '@backstage/catalog-model';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import {
   AuthorizeResult,
@@ -352,6 +442,7 @@ import { policyExtensionPoint } from '@backstage/plugin-permission-node/alpha';
 import { todoReadPermission } from '@internal/backstage-plugin-todo-common';
 import {
   createTodoConditionalDecision,
+  listOwnedEntityRefs,
   todoConditions,
 } from '@internal/backstage-plugin-todo-backend';
 
@@ -370,21 +461,15 @@ class CatalogOwnerTodoPolicy implements PermissionPolicy {
       if (ownershipEntityRefs.length === 0) {
         return { result: AuthorizeResult.DENY };
       }
-      const credentials = await this.auth.getOwnServiceCredentials();
-      const { items } = await this.catalog.getEntities(
-        {
-          filter: {
-            'relations.ownedBy': ownershipEntityRefs,
-          },
-        },
-        { credentials },
-      );
+      const entityRefs = await listOwnedEntityRefs({
+        catalog: this.catalog,
+        auth: this.auth,
+        ownershipEntityRefs,
+      });
 
       return createTodoConditionalDecision(
         request.permission,
-        todoConditions.hasEntityRef({
-          entityRefs: items.map(stringifyEntityRef),
-        }),
+        todoConditions.hasEntityRef({ entityRefs }),
       );
     }
 
@@ -450,13 +535,15 @@ router.post('/todos', async (req, res) => {
     throw new NotFoundError('Entity not found');
   }
 
+  // Use the same lookup as the read policy. Anything the user may create is
+  // then something the user may read back, and the placeholder is excluded.
   const { ownershipEntityRefs } = await userInfo.getUserInfo(credentials);
-  const ownsEntity = (entity.relations ?? []).some(
-    relation =>
-      relation.type === RELATION_OWNED_BY &&
-      ownershipEntityRefs.includes(relation.targetRef),
-  );
-  if (!ownsEntity) {
+  const ownedEntityRefs = await listOwnedEntityRefs({
+    catalog,
+    auth,
+    ownershipEntityRefs,
+  });
+  if (!ownedEntityRefs.includes(stringifyEntityRef(entity))) {
     throw new NotAllowedError(
       'Only the owning Group may create TODOs for this entity',
     );
@@ -467,9 +554,18 @@ router.post('/todos', async (req, res) => {
 });
 ```
 
-Import `RELATION_OWNED_BY` from `@backstage/catalog-model`, add
-`userInfo: coreServices.userInfo` to the plugin dependencies, and pass the
-service into `createRouter`.
+Export `listOwnedEntityRefs` from `rules.ts` and import it here, together with
+`stringifyEntityRef` from `@backstage/catalog-model`. Add
+`userInfo: coreServices.userInfo` and `auth: coreServices.auth` to the plugin
+dependencies, and pass both into `createRouter`.
+
+The policy and this route call the same function, so a TODO that creation
+accepts is always one the creator can read back. The function drops the
+placeholder from the Catalog chapter, so a user who registers a Component with
+that name cannot reach TODOs that were never assigned to a real Component. The
+route compares the loaded entity's canonical reference, not the request string,
+because shorthand such as `component:legacy-todo-without-entity` resolves to the
+same Component.
 
 This check reads ownership from the Component in the Catalog. The TODO continues
 to store only `forEntityRef`; it does not store a second copy of the owner.
@@ -512,9 +608,20 @@ an owner and non-owner instead of changing the guest configuration.
 3. Open the same page as a user outside the Group and confirm the TODO does not
    appear.
 4. Request the TODO directly as the non-owner and confirm access is denied.
-5. Try to create a TODO for the component as the non-owner and confirm the
+5. As the non-owner, open the plugin's `/todo` page and confirm that none of
+   the owner's TODOs appear. Then list TODOs from the terminal:
+
+   ```shell
+   curl -i http://localhost:7007/api/todo/todos \
+     -H "Authorization: Bearer $(curl -s http://localhost:7007/api/auth/guest/refresh | jq -r '.backstageIdentity.token')"
+   ```
+
+   The response is either `403` or `{"items":[]}`. It must not contain the
+   owner's TODO.
+
+6. Try to create a TODO for the component as the non-owner and confirm the
    request is denied.
-6. Change the component to another owning Group and refresh the Catalog entity.
+7. Change the component to another owning Group and refresh the Catalog entity.
    Confirm the previous owner can no longer read the TODO and a member of the
    new owning Group can.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Copyright 2021 The Backstage Authors
+ * Copyright 2026 The Backstage Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,22 +15,20 @@
  * limitations under the License.
  */
 
-/* eslint-disable no-restricted-syntax */
-
-const fs = require('fs-extra');
+// Entry point for the @backstage/cli-module-oxlint CLI module.
+// Provides the oxlint-powered `package lint` command.
 const path = require('node:path');
 
-async function main() {
-  const pkgPath = path.resolve(__dirname, '../package.json');
-  const pkgBackupPath = path.resolve(__dirname, '../package.json-prepack');
+/* eslint-disable-next-line no-restricted-syntax */
+const isLocal = require('node:fs').existsSync(
+  path.resolve(__dirname, '../src'),
+);
 
-  const pkg = await fs.readJson(pkgPath);
-  await fs.writeJson(pkgBackupPath, pkg, { encoding: 'utf8', spaces: 2 });
-  delete pkg.peerDependencies;
-  await fs.writeJson(pkgPath, pkg, { encoding: 'utf8', spaces: 2 });
+if (isLocal) {
+  require('@backstage/cli-node/config/nodeTransform.cjs');
 }
 
-main().catch(err => {
-  console.error(err.stack);
-  process.exit(1);
-});
+const { runCli } = require('@backstage/cli-node');
+const cliModule = require(isLocal ? '../src/index' : '..').default;
+const pkg = require('../package.json');
+runCli({ modules: [cliModule], name: pkg.name, version: pkg.version });

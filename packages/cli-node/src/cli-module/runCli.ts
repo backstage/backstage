@@ -439,33 +439,58 @@ export async function runCli(options: {
     }
   }
 
-  if (runTargetModule) {
-    const merged = mergeRunTargets(runTargets);
+  // The settings attached to a command with `repoRun` stay on its
+  // registration and are only visible to that command's own variants,
+  // while a target registered with `addRunTarget` applies to every
+  // implementation of its package command
+  const attached = moduleCommands.flatMap(({ packageName, registrations }) =>
+    registrations
+      .filter(({ repoRun }) => Boolean(repoRun))
+      .map(({ command: cmd, if: condition, repoRun }) => ({
+        moduleName: packageName,
+        if: condition,
+        name: cmd.path[cmd.path.length - 1],
+        options: {
+          ...repoRun,
+          description: repoRun?.description ?? cmd.description,
+          packageCommand: cmd.path,
+        },
+      })),
+  );
+
+  if (runTargetModule || attached.length > 0) {
+    runTargetModule ??= modules[0];
+    const direct = new Map(
+      runTargets.map(target => [
+        target.options.packageCommand.join(' '),
+        target.options,
+      ]),
+    );
+    const merged = mergeRunTargets([...runTargets, ...attached]);
     // The `repo run` dispatch has to select the same package command variant
     // that the child would select for a package, so it needs to know about
     // all registered variants of the package command, not only the ones that
     // declared a repo run target
+    //
     for (const target of merged.values()) {
-      target.commandVariants = moduleCommands.flatMap(module =>
-        module.registrations
-          .filter(
-            ({ command: registered }) =>
-              registered.path.join(' ') === target.packageCommand.join(' '),
-          )
-          .map(({ command: cmd, if: condition }) => {
-            const match = runTargets.find(
-              candidate =>
-                candidate.moduleName === module.packageName &&
-                candidate.options.packageCommand.join(' ') ===
-                  cmd.path.join(' ') &&
-                candidate.if === condition,
-            );
-            return {
-              moduleName: module.packageName,
+      target.commandVariants = moduleCommands.flatMap(
+        ({ packageName, registrations }) =>
+          registrations
+            .filter(
+              ({ command: registered }) =>
+                registered.path.join(' ') === target.packageCommand.join(' '),
+            )
+            .map(({ command: cmd, if: condition, repoRun }) => ({
+              moduleName: packageName,
               if: condition,
-              options: match?.options,
-            };
-          }),
+              options: repoRun
+                ? {
+                    ...repoRun,
+                    description: repoRun.description ?? cmd.description,
+                    packageCommand: cmd.path,
+                  }
+                : direct.get(cmd.path.join(' ')),
+            })),
       );
     }
     // Only added when some module provides a target, so that `repo run` does

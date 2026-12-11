@@ -18,11 +18,6 @@
   ],
   packageRules: [
     {
-      groupName: 'Spotify web-scripts monorepo packages',
-      rangeStrategy: 'replace',
-      matchSourceUrls: ['https://github.com/spotify/web-scripts{/,}**'],
-    },
-    {
       groupName: 'API Extractor / Rush Stack monorepo packages',
       rangeStrategy: 'replace',
       matchSourceUrls: ['https://github.com/microsoft/rushstack{/,}**'],

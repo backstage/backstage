@@ -1,7 +1,7 @@
 ---
 id: npx-create-app
-sidebar_label: 001 - Scaffolding
-title: '001 - Scaffolding'
+sidebar_label: Scaffolding
+title: 'Scaffolding'
 description: How to scaffold a new Backstage app using create-app
 ---
 

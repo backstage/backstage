@@ -1,6 +1,6 @@
 ---
 id: database
-sidebar_label: 002 - Database
+sidebar_label: Database
 title: Setting up a production database
 description: How to configure PostgreSQL for your Backstage production deployment
 ---

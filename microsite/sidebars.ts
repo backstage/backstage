@@ -86,68 +86,70 @@ export default {
       'overview/support',
       'getting-started/keeping-backstage-updated',
     ]),
-    ...(process.env.GOLDEN_PATH
-      ? [
-          sidebarElementWithIndex({ label: 'Golden Paths' }, [
-            sidebarElementWithIndex({ label: 'Build Backstage' }, [
-              sidebarElementWithIndex({ label: '001 - Create an App' }, [
-                'golden-path/create-app/index',
-                'golden-path/create-app/npx-create-app',
-                'golden-path/create-app/local-development',
-                'golden-path/create-app/explore-app',
-                'golden-path/create-app/understand-project',
-              ]),
-              sidebarElementWithIndex({ label: '002 - Plugins' }, [
-                'golden-path/plugins/index',
-                sidebarElementWithIndex({ label: 'Backend Plugins' }, [
-                  'golden-path/plugins/backend/first-steps',
-                  'golden-path/plugins/backend/poking-around',
-                  'golden-path/plugins/backend/persistence',
-                  'golden-path/plugins/backend/reading-from-source',
-                  'golden-path/plugins/backend/testing',
-                ]),
-                sidebarElementWithIndex({ label: 'Frontend Plugins' }, [
-                  'golden-path/plugins/frontend/first-steps',
-                  'golden-path/plugins/frontend/poking-around',
-                  'golden-path/plugins/frontend/dynamic-config',
-                  'golden-path/plugins/frontend/http-client',
-                  'golden-path/plugins/frontend/testing',
-                ]),
-                sidebarElementWithIndex({ label: 'Integrations' }, [
-                  'golden-path/plugins/integrations/catalog',
-                  'golden-path/plugins/integrations/permissions',
-                  'golden-path/plugins/integrations/search',
-                  'golden-path/plugins/integrations/notifications',
-                  'golden-path/plugins/integrations/scaffolder',
-                  'golden-path/plugins/integrations/actions-mcp',
-                ]),
-                'golden-path/plugins/conclusion',
-              ]),
-              sidebarElementWithIndex({ label: '003 - Deployment' }, [
-                'golden-path/deployment/index',
-                'golden-path/deployment/docker',
-                'golden-path/deployment/database',
-                'golden-path/deployment/authentication',
-                'golden-path/deployment/deploying',
-                'golden-path/deployment/config-first',
-                'golden-path/deployment/monitoring',
-                'golden-path/deployment/scaling',
-              ]),
-            ]),
-            sidebarElementWithIndex({ label: 'Adopt Backstage' }, [
-              'golden-path/adoption/define-the-problem',
-              'golden-path/adoption/setting-up-a-poc',
-              'golden-path/adoption/first-stakeholder-feedback',
-              'golden-path/adoption/leadership-buy-in',
-              'golden-path/adoption/customize-your-instance',
-              'golden-path/adoption/preparing-for-ga',
-              'golden-path/adoption/operate-after-launch',
-              'golden-path/adoption/plugin-ownership',
-              'golden-path/adoption/full-catalog',
-            ]),
+    sidebarElementWithIndex(
+      { label: 'Golden Paths (experimental)', differentiator: 'golden-path/' },
+      [
+        sidebarElementWithIndex({ label: 'Build Backstage' }, [
+          sidebarElementWithIndex({ label: 'Create an App' }, [
+            'golden-path/create-app/index',
+            'golden-path/create-app/npx-create-app',
+            'golden-path/create-app/local-development',
+            'golden-path/create-app/explore-app',
+            'golden-path/create-app/understand-project',
           ]),
-        ]
-      : []),
+          sidebarElementWithIndex({ label: 'Plugins' }, [
+            'golden-path/plugins/index',
+            sidebarElementWithIndex({ label: 'Backend Plugins' }, [
+              'golden-path/plugins/backend/first-steps',
+              'golden-path/plugins/backend/poking-around',
+              'golden-path/plugins/backend/persistence',
+              'golden-path/plugins/backend/reading-from-source',
+              'golden-path/plugins/backend/testing',
+            ]),
+            sidebarElementWithIndex({ label: 'Frontend Plugins' }, [
+              'golden-path/plugins/frontend/first-steps',
+              'golden-path/plugins/frontend/poking-around',
+              'golden-path/plugins/frontend/dynamic-config',
+              'golden-path/plugins/frontend/http-client',
+              'golden-path/plugins/frontend/testing',
+            ]),
+            sidebarElementWithIndex(
+              { label: 'Integrations', differentiator: 'golden-path/' },
+              [
+                'golden-path/plugins/integrations/catalog',
+                'golden-path/plugins/integrations/permissions',
+                'golden-path/plugins/integrations/search',
+                'golden-path/plugins/integrations/notifications',
+                'golden-path/plugins/integrations/scaffolder',
+                'golden-path/plugins/integrations/actions-mcp',
+              ],
+            ),
+            'golden-path/plugins/conclusion',
+          ]),
+          sidebarElementWithIndex({ label: 'Deployment' }, [
+            'golden-path/deployment/index',
+            'golden-path/deployment/docker',
+            'golden-path/deployment/database',
+            'golden-path/deployment/authentication',
+            'golden-path/deployment/deploying',
+            'golden-path/deployment/config-first',
+            'golden-path/deployment/monitoring',
+            'golden-path/deployment/scaling',
+          ]),
+        ]),
+        sidebarElementWithIndex({ label: 'Adopt Backstage' }, [
+          'golden-path/adoption/define-the-problem',
+          'golden-path/adoption/setting-up-a-poc',
+          'golden-path/adoption/first-stakeholder-feedback',
+          'golden-path/adoption/leadership-buy-in',
+          'golden-path/adoption/customize-your-instance',
+          'golden-path/adoption/preparing-for-ga',
+          'golden-path/adoption/operate-after-launch',
+          'golden-path/adoption/plugin-ownership',
+          'golden-path/adoption/full-catalog',
+        ]),
+      ],
+    ),
     sidebarElementWithIndex(
       {
         label: 'Core Features',

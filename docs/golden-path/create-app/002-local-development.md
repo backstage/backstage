@@ -1,7 +1,7 @@
 ---
 id: local-development
-sidebar_label: 002 - Run the app locally
-title: 002 - Run the app locally
+sidebar_label: Run the app locally
+title: Run the app locally
 description: Start and verify a generated Backstage app
 ---
 

@@ -20,7 +20,12 @@ import {
   OpaqueCliPackageCommand,
 } from '@internal/cli';
 import type { CliCommandRegistration } from '@internal/cli';
-import { CliCommand, CliModule, CliPackageCommand } from './types';
+import {
+  CliCommand,
+  CliModule,
+  CliPackageCommand,
+  CliRunTargetRegistration,
+} from './types';
 import type { RunTargetOptions } from './repoCommand/types';
 import { InputError } from '@backstage/errors';
 import { validateTargetFlags } from './repoCommand/parseRepoArgs';
@@ -64,9 +69,14 @@ export function createCliModule(options: {
     /**
      * Registers a command under `package`, with an optional `if` condition
      * that enables it only for matching packages, and an optional `repoRun`
-     * setting that also makes it available as a `repo run` target.
+     * setting that also makes it available as a `repo run` target. Use
+     * {@link CliRunTargetRegistration} through `addRunTarget` instead when
+     * the target is shared between several implementations of the same
+     * command, so it is defined in one place only.
      */
     addPackageCommand: (command: CliPackageCommand) => void;
+    /** Registers a new target for `backstage-cli repo run`. */
+    addRunTarget: (target: CliRunTargetRegistration) => void;
   }) => Promise<void>;
 }): CliModule {
   if (!options.packageJson.name) {
@@ -82,7 +92,6 @@ export function createCliModule(options: {
   const runTargets: Array<{
     name: string;
     options: RunTargetOptions;
-    if?: CliPackageCommand['if'];
   }> = [];
   const addPackageCommand = ({
     path,
@@ -90,28 +99,47 @@ export function createCliModule(options: {
     repoRun,
     ...rest
   }: CliPackageCommand) => {
+    if (repoRun) {
+      validateTargetFlags(
+        repoRun.flags,
+        path[path.length - 1],
+        options.packageJson.name,
+      );
+    }
     commands.push(
       OpaqueCliPackageCommand.createInstance('v1', {
         command: { ...rest, path: ['package', ...path] },
         if: condition,
+        repoRun,
       }),
     );
-    if (repoRun) {
-      const name = path[path.length - 1];
-      validateTargetFlags(repoRun.flags, name, options.packageJson.name);
-      runTargets.push({
-        name,
-        options: {
-          ...repoRun,
-          description: repoRun.description ?? rest.description,
-          packageCommand: ['package', ...path],
-        },
-        if: condition,
-      });
+  };
+  const addRunTarget = ({
+    name,
+    description,
+    packageCommand,
+    flags,
+    ...rest
+  }: CliRunTargetRegistration) => {
+    if (packageCommand[packageCommand.length - 1] !== name) {
+      throw new InputError(
+        `The name of a run target must match the last segment of its package command, ` +
+          `but "${name}" does not match "${packageCommand.join(' ')}"`,
+      );
     }
+    validateTargetFlags(flags, name, options.packageJson.name);
+    runTargets.push({
+      name,
+      options: {
+        ...rest,
+        description,
+        flags,
+        packageCommand,
+      },
+    });
   };
   const initPromise = Promise.resolve().then(() =>
-    options.init({ addCommand, addPackageCommand }),
+    options.init({ addCommand, addPackageCommand, addRunTarget }),
   );
   const commandsPromise = initPromise.then(() => commands);
   const runTargetsPromise = initPromise.then(() => runTargets);
