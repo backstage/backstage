@@ -409,7 +409,14 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
               fileContents.length > 0 &&
               actions.length === 0
             ) {
-              return null;
+              if (e.cause?.response?.status === 404) {
+                return { skipped: true };
+              }
+              throw new InputError(
+                `Failed to check status of branch '${branchName}'. ${getErrorMessage(
+                  e,
+                )}`,
+              );
             }
             createBranch = true;
           }
@@ -434,7 +441,12 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
         },
       });
 
-      if (ensuredBranch === null) {
+      if (
+        typeof ensuredBranch === 'object' &&
+        ensuredBranch !== null &&
+        'skipped' in ensuredBranch &&
+        ensuredBranch.skipped === true
+      ) {
         ctx.logger.warn(
           `No file changes detected for ${repoID} (target branch: ${targetBranch}); skipping branch and merge request creation.`,
         );
