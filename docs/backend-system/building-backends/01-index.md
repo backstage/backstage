@@ -32,10 +32,16 @@ backend.add(
   import('@backstage/plugin-catalog-backend-module-scaffolder-entity-model'),
 );
 
-backend.start();
+backend.start({ exitOnFailure: true });
 ```
 
 There will be a couple more plugins and modules in the initial setup, but the overall layout is the same.
+
+The generated backend opts into exiting with a non-zero status when startup
+fails. This stops the backend and lets process supervisors restart the app. The
+`exitOnFailure` option defaults to `false` for compatibility, so existing apps
+can opt in by passing it to `backend.start()`. Startup errors are still rejected
+from `start()`.
 
 What we're doing in this file is creating a new backend using `createBackend`, and then installing a collection of different plugins, modules, and services that we want to be part of that backend. Plugins are standalone features, modules augment existing plugins or modules, while services can be used to override behavior for deeper customizations. Each module can only target a single plugin, and that plugin must also be present in the same backend. Finally, we start up the backend by calling the `start` method.
 

@@ -50,11 +50,27 @@ export function createExtensionPointFactoryMiddleware<T>(options: {
 }
 
 /**
+ * Options for starting a backend.
+ *
+ * @public
+ */
+export interface BackendStartOptions {
+  /**
+   * Whether to stop the backend and set the process exit status to 1 when
+   * startup fails. The startup error is still rejected from `start()`. Defaults
+   * to false.
+   */
+  exitOnFailure?: boolean;
+}
+
+/**
  * @public
  */
 export interface Backend {
   add(feature: BackendFeature | Promise<{ default: BackendFeature }>): void;
-  start(): Promise<{ result: BackendStartupResult }>;
+  start(
+    options?: BackendStartOptions,
+  ): Promise<{ result: BackendStartupResult }>;
   stop(): Promise<void>;
 }
 
