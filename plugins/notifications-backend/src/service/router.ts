@@ -451,6 +451,22 @@ export async function createRouter(
   };
 
   const validateLink = (link: string) => {
+    const ensureTrailingSlash = (s: string) => s.replace(/\/?$/, '/');
+
+    // Default (allowlist unset): keep master-compatible resolution so existing
+    // callers can use path-relative links, query-only links, etc.
+    if (allowedLinkHosts === undefined) {
+      const stripLeadingSlash = (s: string) => s.replace(/^\//, '');
+      const url = new URL(
+        stripLeadingSlash(link),
+        ensureTrailingSlash(frontendBaseUrl),
+      );
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+        throw new Error('Only HTTP/HTTPS links are allowed');
+      }
+      return;
+    }
+
     const hasControlOrWhitespace = Array.from(link).some(char => {
       const code = char.charCodeAt(0);
       return code <= 0x1f || code === 0x7f || /\s/.test(char);
@@ -467,7 +483,6 @@ export async function createRouter(
       throw new Error('Invalid link provided');
     }
 
-    const ensureTrailingSlash = (s: string) => s.replace(/\/?$/, '/');
     const url = isAbsoluteHttp
       ? new URL(link)
       : new URL(link, ensureTrailingSlash(frontendBaseUrl));
@@ -476,7 +491,7 @@ export async function createRouter(
       throw new Error('Only HTTP/HTTPS links are allowed');
     }
 
-    if (url.origin === appOrigin || allowedLinkHosts === undefined) {
+    if (url.origin === appOrigin) {
       return;
     }
 

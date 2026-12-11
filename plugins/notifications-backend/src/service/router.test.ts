@@ -415,8 +415,8 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
         });
       });
 
-      it('should accept absolute links to any host when allowedLinkHosts is unset', async () => {
-        const response = await sendNotification({
+      it('should accept any resolvable http(s) link when allowedLinkHosts is unset', async () => {
+        const absolute = await sendNotification({
           recipients: {
             type: 'broadcast',
           },
@@ -425,9 +425,40 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
             link: 'https://evil.example',
           },
         });
+        expect(absolute.status).toEqual(200);
+        expect(absolute.body[0].payload.link).toEqual('https://evil.example');
 
-        expect(response.status).toEqual(200);
-        expect(response.body[0].payload.link).toEqual('https://evil.example');
+        const pathRelative = await sendNotification({
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'unset allowlist path relative',
+            link: 'catalog/default/component/x',
+          },
+        });
+        expect(pathRelative.status).toEqual(200);
+        expect(pathRelative.body[0].payload.link).toEqual(
+          'catalog/default/component/x',
+        );
+
+        const queryOnly = await sendNotification({
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'unset allowlist query only',
+            link: '?tab=ci',
+          },
+        });
+        expect(queryOnly.status).toEqual(200);
+        expect(queryOnly.body[0].payload.link).toEqual('?tab=ci');
+
+        const spacedQuery = await sendNotification({
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'unset allowlist spaced query',
+            link: '/search?q=a b',
+          },
+        });
+        expect(spacedQuery.status).toEqual(200);
+        expect(spacedQuery.body[0].payload.link).toEqual('/search?q=a b');
       });
 
       it('should allow listed hosts regardless of case or port', async () => {
