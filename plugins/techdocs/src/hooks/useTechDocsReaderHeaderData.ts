@@ -46,9 +46,12 @@ export function useTechDocsReaderHeaderData() {
     entityMetadata: { value: entityMetadata, loading: entityMetadataLoading },
   } = useTechDocsReaderPage();
 
+  const entityTitle =
+    entityMetadata?.metadata.title ?? entityMetadata?.metadata.name;
+
   useEffect(() => {
     if (!metadata) return;
-    setTitle(metadata.site_name);
+    setTitle(metadata.site_name || entityTitle || '');
     setSubtitle(() => {
       let { site_description } = metadata;
       if (!site_description || site_description === 'None') {
@@ -56,7 +59,7 @@ export function useTechDocsReaderHeaderData() {
       }
       return site_description;
     });
-  }, [metadata, setTitle, setSubtitle]);
+  }, [metadata, entityTitle, setTitle, setSubtitle]);
 
   const appTitle = configApi.getOptionalString('app.title') || 'Backstage';
   const locationMetadata = entityMetadata?.locationMetadata;

@@ -16,6 +16,7 @@
 
 import { Config } from '@backstage/config';
 import fs from 'fs-extra';
+import yaml from 'js-yaml';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { getMkdocsYml } from '@backstage/plugin-techdocs-node';
@@ -26,6 +27,7 @@ import type {
   TechDocsContainerRunner,
 } from '@backstage/plugin-techdocs-node';
 import {
+  MKDOCS_SCHEMA,
   createDockerContainerRunner,
   createOrUpdateMetadata,
   patchIndexPreBuild,
@@ -212,17 +214,28 @@ export class TechdocsZensicalGenerator implements GeneratorBase {
 
     await normalizeSearchIndex(outputDir, childLogger);
 
-    await createOrUpdateMetadata(
-      path.join(outputDir, 'techdocs_metadata.json'),
-      childLogger,
-      'zensical',
-    );
+    const techdocsMetadataPath = path.join(outputDir, 'techdocs_metadata.json');
+    await createOrUpdateMetadata(techdocsMetadataPath, childLogger, 'zensical');
+
+    // Zensical does not write the site metadata itself, unlike the MkDocs
+    // plugin. Copy the configured values so the reader can show the site title
+    // and description.
+    const mkdocsConfig = yaml.load(content, {
+      schema: MKDOCS_SCHEMA,
+    }) as { site_name?: string; site_description?: string } | null;
+    if (mkdocsConfig?.site_name || mkdocsConfig?.site_description) {
+      const metadata = await fs.readJson(techdocsMetadataPath);
+      if (mkdocsConfig.site_name) {
+        metadata.site_name = mkdocsConfig.site_name;
+      }
+      if (mkdocsConfig.site_description) {
+        metadata.site_description = mkdocsConfig.site_description;
+      }
+      await fs.writeJson(techdocsMetadataPath, metadata);
+    }
 
     if (etag) {
-      await storeEtagMetadata(
-        path.join(outputDir, 'techdocs_metadata.json'),
-        etag,
-      );
+      await storeEtagMetadata(techdocsMetadataPath, etag);
     }
   }
 }

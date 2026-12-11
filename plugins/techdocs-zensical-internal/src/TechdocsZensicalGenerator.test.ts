@@ -142,10 +142,32 @@ describe('TechdocsZensicalGenerator', () => {
     ).resolves.toBe(true);
     await expect(
       fs.readJson(mockDir.resolve('output', 'techdocs_metadata.json')),
-    ).resolves.toEqual(expect.objectContaining({ engine: 'zensical' }));
+    ).resolves.toEqual(
+      expect.objectContaining({ engine: 'zensical', site_name: 'Test' }),
+    );
     await expect(
       fs.readFile(mockDir.resolve('input', 'mkdocs.yml'), 'utf8'),
     ).resolves.toBe('site_name: Test\n');
+  });
+
+  it('writes the configured site description to the metadata', async () => {
+    await generate(
+      {},
+      {
+        'mkdocs.yml': 'site_name: Test\nsite_description: Test description\n',
+        docs: { 'index.md': '# Hello\n' },
+      },
+    );
+
+    await expect(
+      fs.readJson(mockDir.resolve('output', 'techdocs_metadata.json')),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        engine: 'zensical',
+        site_name: 'Test',
+        site_description: 'Test description',
+      }),
+    );
   });
 });
 
