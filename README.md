@@ -36,6 +36,10 @@ Backstage was created by Spotify but is now hosted by the [Cloud Native Computin
 
 For information about the detailed project roadmap including delivered milestones, see [the Roadmap](https://backstage.io/docs/overview/roadmap).
 
+## Changelog
+
+Release notes for each Backstage release live in [docs/releases](https://github.com/backstage/backstage/tree/master/docs/releases). Each package also has its own changelog, for example [packages/catalog-model/CHANGELOG.md](https://github.com/backstage/backstage/blob/master/packages/catalog-model/CHANGELOG.md), generated from the changesets in pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md#creating-changesets) for details.
+
 ## Getting Started
 
 To start using Backstage, see the [Getting Started documentation](https://backstage.io/docs/getting-started).
