@@ -70,6 +70,7 @@ extend-exclude = [
 extend-glob = [
     "FileReaderProcessor.test.ts",
     "CatalogPlugin.test.ts",
+    "catalogFileReader.test.ts",
 ]
 # Character classes intentionally split the word "component".
 extend-ignore-re = ['\[(?:c|!x)\]omponent\.yaml']

@@ -26693,10 +26693,13 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "e2e-test@workspace:packages/e2e-test"
   dependencies:
+    "@backstage/backend-plugin-api": "workspace:^"
     "@backstage/cli": "workspace:^"
     "@backstage/cli-common": "workspace:^"
     "@backstage/create-app": "workspace:^"
     "@backstage/errors": "workspace:^"
+    "@backstage/plugin-catalog-node": "workspace:^"
+    "@playwright/test": "npm:^1.32.3"
     "@types/fs-extra": "npm:^11.0.0"
     "@types/node": "npm:^24.0.0"
     chalk: "npm:^4.0.0"
