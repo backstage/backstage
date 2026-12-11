@@ -29,6 +29,7 @@ const meta = {
     hasNextPage: { control: 'boolean' },
     hasPreviousPage: { control: 'boolean' },
     showPageSizeOptions: { control: 'boolean' },
+    showFirstLastButtons: { control: 'boolean' },
   },
 } satisfies Meta<typeof TablePagination>;
 
@@ -42,22 +43,31 @@ export const Default: Story = {
     totalCount: 100,
     hasNextPage: true,
     hasPreviousPage: false,
+    onFirstPage: noop,
     onNextPage: noop,
     onPreviousPage: noop,
+    onLastPage: noop,
     onPageSizeChange: noop,
     showPageSizeOptions: true,
   },
 };
 
-export const FirstPage: Story = {
+export const WithFirstLastButtons: Story = {
   args: {
     ...Default.args,
+    showFirstLastButtons: true,
+  },
+};
+
+export const FirstPage: Story = {
+  args: {
+    ...WithFirstLastButtons.args,
   },
 };
 
 export const LastPage: Story = {
   args: {
-    ...Default.args,
+    ...WithFirstLastButtons.args,
     offset: 90,
     hasNextPage: false,
     hasPreviousPage: true,
@@ -66,7 +76,7 @@ export const LastPage: Story = {
 
 export const MiddlePage: Story = {
   args: {
-    ...Default.args,
+    ...WithFirstLastButtons.args,
     offset: 40,
     hasPreviousPage: true,
   },
@@ -83,6 +93,8 @@ export const CursorPagination: Story = {
   args: {
     ...Default.args,
     offset: undefined,
+    onFirstPage: undefined,
+    onLastPage: undefined,
   },
 };
 

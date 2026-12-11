@@ -30,8 +30,12 @@ export type TablePaginationOwnProps = {
   totalCount?: number;
   hasNextPage: boolean;
   hasPreviousPage: boolean;
+  /** Show first and last page controls when their handlers are provided. Defaults to false. */
+  showFirstLastButtons?: boolean;
+  onFirstPage?: () => void;
   onNextPage: () => void;
   onPreviousPage: () => void;
+  onLastPage?: () => void;
   onPageSizeChange?: (size: number) => void;
   showPageSizeOptions?: boolean;
   getLabel?: (params: {

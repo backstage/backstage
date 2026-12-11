@@ -69,24 +69,35 @@ export function useCursorPagination<T extends TableItem, TFilter>(
 
   const cache = usePageCache<T, string>({ getData: wrappedGetData });
 
-  useDebouncedReload(query, pageSize, cache.reload);
+  // Disable navigation until the pending reload completes to not load stale cached pages.
+  const hasPendingReload = useDebouncedReload(query, pageSize, cache.reload);
 
   const onPageSizeChange = useCallback(
     (newSize: number) => setPageSize(newSize),
     [],
   );
 
+  const onNextPage = useCallback(() => {
+    if (hasPendingReload) return;
+    cache.onNextPage();
+  }, [cache.onNextPage, hasPendingReload]);
+
+  const onPreviousPage = useCallback(() => {
+    if (hasPendingReload) return;
+    cache.onPreviousPage();
+  }, [cache.onPreviousPage, hasPendingReload]);
+
   return {
     data: cache.data,
-    isPending: cache.isPending,
+    isPending: cache.isPending || hasPendingReload,
     error: cache.error,
     totalCount: cache.totalCount,
     offset: undefined,
     pageSize,
-    hasNextPage: cache.hasNextPage,
-    hasPreviousPage: cache.hasPreviousPage,
-    onNextPage: cache.onNextPage,
-    onPreviousPage: cache.onPreviousPage,
+    hasNextPage: !hasPendingReload && cache.hasNextPage,
+    hasPreviousPage: !hasPendingReload && cache.hasPreviousPage,
+    onNextPage,
+    onPreviousPage,
     onPageSizeChange,
     reload: cache.reload,
   };
