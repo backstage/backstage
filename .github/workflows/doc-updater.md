@@ -296,7 +296,8 @@ jobs:
             echo "The agent did not propose a documentation branch." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "Documentation branch: [$BRANCH]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$BRANCH)" >> "$GITHUB_STEP_SUMMARY"
+          BRANCH_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$BRANCH"
+          echo "Documentation branch: $BRANCH_URL" >> "$GITHUB_STEP_SUMMARY"
 
 source: githubnext/agentics/workflows/doc-updater.md@main
 source-sha: '139fa09ef17cde4135e696ff8e7af09bc5ddfa6e'

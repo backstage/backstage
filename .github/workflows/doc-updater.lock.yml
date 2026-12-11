@@ -2264,7 +2264,8 @@ jobs:
             echo "The agent did not propose a documentation branch." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "Documentation branch: [$BRANCH]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$BRANCH)" >> "$GITHUB_STEP_SUMMARY"
+          BRANCH_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$BRANCH"
+          echo "Documentation branch: $BRANCH_URL" >> "$GITHUB_STEP_SUMMARY"
 
   pre_activation:
     name: pre_activation
