@@ -70,43 +70,29 @@ describe('createCliModule', () => {
     expect(unwrapCliCommand(command)).toEqual({ command });
   });
 
-  it('collects repoRun targets and validates their flags', async () => {
-    const register = (repoRun: unknown, path = ['lint', 'test']) =>
+  it('keeps repoRun settings on the command registration and validates their flags', async () => {
+    const register = (repoRun: unknown) =>
       OpaqueCliModule.toInternal(
         createCliModule({
           packageJson: { name: '@example/repo' },
           init: async reg =>
             reg.addPackageCommand({
-              path,
-              description: 'Test the package',
+              path: ['lint'],
+              description: 'Lint the package',
               execute: async () => {},
               repoRun: repoRun as never,
             }),
         }),
-      ).runTargets;
+      ).commands.then(entries => entries.map(unwrapCliCommand));
 
-    await expect(register({})).resolves.toEqual([
-      {
-        name: 'test',
-        options: {
-          description: 'Test the package',
-          packageCommand: ['package', 'lint', 'test'],
-        },
-      },
+    // The settings stay on the command registration itself, where the
+    // dispatch finds them, rather than becoming a run target entry
+    await expect(register({ packageArgs: ['--x'] })).resolves.toEqual([
+      expect.objectContaining({ repoRun: { packageArgs: ['--x'] } }),
     ]);
-    await expect(
-      register({ description: 'Run it', packageArgs: ['--x'] }),
-    ).resolves.toEqual([
-      {
-        name: 'test',
-        options: {
-          description: 'Run it',
-          packageArgs: ['--x'],
-          packageCommand: ['package', 'lint', 'test'],
-        },
-      },
+    await expect(register(undefined)).resolves.toEqual([
+      expect.not.objectContaining({ repoRun: expect.anything() }),
     ]);
-    await expect(register(undefined)).resolves.toEqual([]);
 
     await expect(
       register({ flags: { since: { type: String } } }),
@@ -117,5 +103,53 @@ describe('createCliModule', () => {
     await expect(
       register({ flags: { 'max-warnings': { type: Number } } }),
     ).rejects.toThrow('camelCase identifiers');
+  });
+
+  it('registers run targets directly, validating their flags', async () => {
+    const module = createCliModule({
+      packageJson: { name: '@example/repo' },
+      init: async reg => {
+        reg.addRunTarget({
+          name: 'lint',
+          description: 'Lint all packages that lint with backstage-cli',
+          packageCommand: ['package', 'lint'],
+          flags: { fix: { type: Boolean } },
+        });
+      },
+    });
+
+    await expect(
+      OpaqueCliModule.toInternal(module).runTargets,
+    ).resolves.toEqual([
+      {
+        name: 'lint',
+        options: {
+          description: 'Lint all packages that lint with backstage-cli',
+          packageCommand: ['package', 'lint'],
+          flags: { fix: { type: Boolean } },
+        },
+      },
+    ]);
+
+    const register = (flags: unknown) =>
+      OpaqueCliModule.toInternal(
+        createCliModule({
+          packageJson: { name: '@example/repo' },
+          init: async reg =>
+            reg.addRunTarget({
+              name: 'lint',
+              description: 'Lint all packages that lint with backstage-cli',
+              packageCommand: ['package', 'lint'],
+              flags: flags as never,
+            }),
+        }),
+      ).runTargets;
+
+    await expect(register({ since: { type: String } })).rejects.toThrow(
+      'reserved flag "--since"',
+    );
+    await expect(register({ mode: { type: 'string' } })).rejects.toThrow(
+      'unsupported type',
+    );
   });
 });

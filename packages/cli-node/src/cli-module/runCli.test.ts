@@ -783,4 +783,62 @@ describe('runCli', () => {
     });
     expect(writes.join('')).not.toContain('run');
   });
+
+  it('attaches a directly registered run target to every command variant', async () => {
+    const targetModule = createCliModule({
+      packageJson: { name: '@example/lint' },
+      init: async reg => {
+        reg.addRunTarget({
+          name: 'lint',
+          description: 'Lint all packages',
+          packageCommand: ['package', 'lint'],
+          flags: {
+            fix: { type: Boolean, description: 'Attempt to fix' },
+            maxWarnings: { type: Number, description: 'Fail on warnings' },
+          },
+        });
+      },
+    });
+    const commandModule = (name: string, condition?: () => boolean) =>
+      createCliModule({
+        packageJson: { name },
+        init: async reg =>
+          reg.addPackageCommand({
+            path: ['lint'],
+            description: 'Lint a package',
+            execute: async () => {},
+            ...(condition ? { if: condition } : {}),
+          }),
+      });
+
+    const writes = new Array<string>();
+    jest.spyOn(process.stdout, 'write').mockImplementation(((
+      chunk: unknown,
+      cb?: () => void,
+    ) => {
+      writes.push(String(chunk));
+      cb?.();
+      return true;
+    }) as never);
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+
+    // The target's flags show up even though no command registration carries
+    // a target of its own, and both variants accept them
+    process.argv = ['node', 'cli', 'repo', 'run', 'lint', '--help'];
+    await runCli({
+      modules: [
+        targetModule,
+        commandModule('@example/eslint'),
+        commandModule('@example/oxlint', () => false),
+      ],
+      name: 'example-cli',
+    });
+    const output = stripVTControlCharacters(
+      writes.join('') + logSpy.mock.calls.flat().join('\n'),
+    );
+    expect(output).toContain('repo run lint');
+    expect(output).toContain('--fix');
+    expect(output).toContain('--max-warnings');
+    logSpy.mockRestore();
+  });
 });

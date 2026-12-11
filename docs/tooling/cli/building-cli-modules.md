@@ -235,6 +235,27 @@ The target is named after the last segment of the command path, so
 `backstage-cli repo run --help` lists all targets. The `description` defaults
 to the description of the command.
 
+When several modules provide different implementations of the same command,
+such as alternative lint engines, register the target once in a dedicated
+module with `addRunTarget`, and leave `repoRun` off the command registrations
+so that no implementation has to keep a copy of the target definition in
+sync. Flags are forwarded to the package command variant that is enabled for
+each package:
+
+```ts
+reg.addRunTarget({
+  name: 'lint',
+  description: 'Lint all packages that lint with backstage-cli',
+  packageCommand: ['package', 'lint'],
+  flags: {
+    fix: {
+      type: Boolean,
+      description: 'Attempt to automatically fix violations',
+    },
+  },
+});
+```
+
 A package is included if the script in its `package.json` named after the last
 segment of the path, such as `test` for `package test`, starts with
 `backstage-cli package <path>`. Any further arguments and environment variable

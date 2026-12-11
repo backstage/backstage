@@ -25,4 +25,5 @@ export type {
   CliPackageContext,
   CliRepoRunOptions,
   CliRunTargetFlag,
+  CliRunTargetRegistration,
 } from './types';

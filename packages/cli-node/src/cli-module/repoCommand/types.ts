@@ -72,7 +72,11 @@ export interface SelectedPackage {
 export interface RegisteredRunTarget {
   name: string;
   options: RunTargetOptions;
-  /** The `if` condition of the package command that registered the target */
+  /**
+   * The `if` condition of the package command that attached the target with
+   * `repoRun`, and `undefined` for targets that were registered directly
+   * with `addRunTarget`
+   */
   if?: (context: CliPackageContext) => boolean | Promise<boolean>;
   /** The name of the package that registered the target */
   moduleName: string;
