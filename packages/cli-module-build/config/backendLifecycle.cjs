@@ -1,0 +1,62 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+// Loaded only for detached development backends, before application preloads.
+// Interrupts exit immediately; IPC restart requests run shutdown hooks.
+if (process.platform === 'win32') {
+  // The kernel retains the tree even if this process crashes or is killed.
+  const { Job } = require('@seydx/win-job');
+  const job = new Job();
+  job.assign(process.pid);
+}
+const interrupt = () => {
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(-process.pid, 'SIGKILL');
+    } catch (error) {
+      if (error.code !== 'ESRCH') {
+        throw error;
+      }
+    }
+  }
+  process.exit(130);
+};
+process.on('SIGINT', interrupt);
+process.once('disconnect', interrupt);
+process.on('message', message => {
+  if (message?.type === '@backstage/cli/channel/shutdown') {
+    const signal = process.platform === 'win32' ? 'SIGINT' : 'SIGTERM';
+    // Windows restarts use SIGINT without invoking the CLI's immediate exit.
+    if (signal === 'SIGINT') {
+      process.removeListener('SIGINT', interrupt);
+    }
+    try {
+      if (!process.emit(signal, signal)) {
+        process.exit(0);
+      }
+    } finally {
+      if (signal === 'SIGINT') {
+        process.prependListener('SIGINT', interrupt);
+      }
+    }
+  }
+});
+process.send?.(
+  { type: '@backstage/cli/channel/ready' },
+  undefined,
+  undefined,
+  () => {},
+);

@@ -16,23 +16,31 @@
 
 /** @jest-environment node */
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 
-it('exits immediately on development interrupts but preserves graceful restart and legacy and standalone signal handlers', () => {
+it('exits immediately only with the backend preload and preserves standalone signal handling', async () => {
   for (const [channel, lifecycle] of [
     ['1', '1'],
     ['1', ''],
     ['', ''],
   ]) {
     for (const event of ['SIGINT', 'SIGTERM', 'restart']) {
-      const result = spawnSync(
+      const child = spawn(
         process.execPath,
         [
           '--eval',
           `
         require(${JSON.stringify(
-          require.resolve('../config/nodeTransform.cjs'),
+          require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
         )});
+        if (${JSON.stringify(lifecycle)} === '1') {
+          require(${JSON.stringify(
+            require.resolve(
+              '@backstage/cli-module-build/config/backendLifecycle.cjs',
+            ),
+          )});
+        }
         process.on('SIGINT', () => {
           console.log('shutdown hook');
           process.exit(0);
@@ -49,23 +57,30 @@ it('exits immediately on development interrupts but preserves graceful restart a
       `,
         ],
         {
-          encoding: 'utf8',
+          detached: true,
           env: {
             ...process.env,
             BACKSTAGE_CLI_CHANNEL: channel,
-            BACKSTAGE_CLI_BACKEND_LIFECYCLE: lifecycle,
-            BACKSTAGE_CLI_BACKEND_JOB_MODULE_PATH:
-              require.resolve('@seydx/win-job'),
           },
           timeout: 10_000,
         },
       );
-      expect(result.error).toBeUndefined();
-      expect(result.stderr).toBe('');
-      expect(result.status).toBe(
-        lifecycle === '1' && event === 'SIGINT' ? 130 : 0,
-      );
-      expect(result.stdout.includes('shutdown hook')).toBe(
+      let stdout = '';
+      let stderr = '';
+      child.stdout!.on('data', data => {
+        stdout += data;
+      });
+      child.stderr!.on('data', data => {
+        stderr += data;
+      });
+      const [status, signal] = await once(child, 'close');
+      expect(stderr).toBe('');
+      const interrupted = lifecycle === '1' && event === 'SIGINT';
+      const killedGroup = interrupted && process.platform !== 'win32';
+      const exitStatus = interrupted ? 130 : 0;
+      expect(status).toBe(killedGroup ? null : exitStatus);
+      expect(signal).toBe(killedGroup ? 'SIGKILL' : null);
+      expect(stdout.includes('shutdown hook')).toBe(
         lifecycle === '1' ? event !== 'SIGINT' : event !== 'restart',
       );
     }
@@ -89,8 +104,12 @@ it('uses the platform restart signal and can still interrupt an asynchronous dra
             '--eval',
             `
             require(${JSON.stringify(
-              require.resolve('../config/nodeTransform.cjs'),
+              require.resolve(
+                '@backstage/cli-module-build/config/backendLifecycle.cjs',
+              ),
             )});
+            // Test dispatch independently of native process-group termination.
+            process.kill = () => true;
             // Select the restart branch after loading native dependencies.
             Object.defineProperty(process, 'platform', { value: ${JSON.stringify(
               platform,
@@ -112,12 +131,7 @@ it('uses the platform restart signal and can still interrupt an asynchronous dra
           ],
           {
             encoding: 'utf8',
-            env: {
-              ...process.env,
-              BACKSTAGE_CLI_BACKEND_LIFECYCLE: '1',
-              BACKSTAGE_CLI_BACKEND_JOB_MODULE_PATH:
-                require.resolve('@seydx/win-job'),
-            },
+            env: { ...process.env },
             timeout: 10_000,
           },
         );

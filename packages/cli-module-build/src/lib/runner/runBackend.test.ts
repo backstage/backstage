@@ -332,6 +332,15 @@ describe('runBackend', () => {
       await jest.advanceTimersByTimeAsync(100);
 
       const args = mockSpawn.mock.calls[0][1];
+      expect(args?.slice(0, 5)).toEqual([
+        '--enable-source-maps',
+        '--require',
+        require.resolve(
+          '@backstage/cli-module-build/config/backendLifecycle.cjs',
+        ),
+        '--require',
+        require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
+      ]);
       expect(args?.filter(a => a.startsWith('--require='))).toEqual([
         '--require=./a.js',
         '--require=./b.js',

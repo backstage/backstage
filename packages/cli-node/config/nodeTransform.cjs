@@ -14,57 +14,6 @@
  * limitations under the License.
  */
 
-// Development interrupts exit immediately; restart requests run shutdown hooks.
-if (process.env.BACKSTAGE_CLI_BACKEND_LIFECYCLE === '1') {
-  if (process.platform === 'win32') {
-    // The kernel retains the tree even if this process crashes or is killed.
-    const { Job } = require(process.env.BACKSTAGE_CLI_BACKEND_JOB_MODULE_PATH);
-    const job = new Job();
-    job.assign(process.pid);
-  }
-  const interrupt = () => {
-    if (
-      process.env.BACKSTAGE_CLI_BACKEND_PROCESS_GROUP === '1' &&
-      process.platform !== 'win32'
-    ) {
-      try {
-        process.kill(-process.pid, 'SIGKILL');
-      } catch (error) {
-        if (error.code !== 'ESRCH') {
-          throw error;
-        }
-      }
-    }
-    process.exit(130);
-  };
-  process.on('SIGINT', interrupt);
-  process.once('disconnect', interrupt);
-  process.on('message', message => {
-    if (message?.type === '@backstage/cli/channel/shutdown') {
-      const signal = process.platform === 'win32' ? 'SIGINT' : 'SIGTERM';
-      // Windows restarts use SIGINT without invoking the CLI's immediate exit.
-      if (signal === 'SIGINT') {
-        process.removeListener('SIGINT', interrupt);
-      }
-      try {
-        if (!process.emit(signal, signal)) {
-          process.exit(0);
-        }
-      } finally {
-        if (signal === 'SIGINT') {
-          process.prependListener('SIGINT', interrupt);
-        }
-      }
-    }
-  });
-  process.send?.(
-    { type: '@backstage/cli/channel/ready' },
-    undefined,
-    undefined,
-    () => {},
-  );
-}
-
 const { transformSync } = require('@swc/core');
 const { addHook } = require('pirates');
 const { Module } = require('node:module');

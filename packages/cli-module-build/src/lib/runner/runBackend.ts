@@ -29,6 +29,8 @@ import { startEmbeddedDb } from './startEmbeddedDb';
 const loaderArgs = [
   '--enable-source-maps',
   '--require',
+  require.resolve('@backstage/cli-module-build/config/backendLifecycle.cjs'),
+  '--require',
   require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
   // TODO: Support modules, although there's currently no way to load them since import() is transpiled to require()
 ];
@@ -281,10 +283,6 @@ export async function runBackend(options: RunBackendOptions) {
           ...extraEnv,
           BACKSTAGE_CLI_LINKED_WORKSPACE: options.linkedWorkspace,
           BACKSTAGE_CLI_CHANNEL: '1',
-          BACKSTAGE_CLI_BACKEND_LIFECYCLE: '1',
-          BACKSTAGE_CLI_BACKEND_PROCESS_GROUP: '1',
-          BACKSTAGE_CLI_BACKEND_JOB_MODULE_PATH:
-            require.resolve('@seydx/win-job'),
           ESBK_TSCONFIG_PATH: targetPaths.resolveRoot('tsconfig.json'),
         },
         serialization: 'advanced',
