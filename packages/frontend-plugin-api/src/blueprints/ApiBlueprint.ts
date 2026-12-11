@@ -16,7 +16,10 @@
 
 import { ApiFactory } from '../apis/system';
 import { createExtensionBlueprint, createExtensionDataRef } from '../wiring';
-import { createExtensionBlueprintParams } from '../wiring/createExtensionBlueprint';
+import {
+  createExtensionBlueprintParams,
+  ExtensionBlueprintParams,
+} from '../wiring/createExtensionBlueprint';
 
 const factoryDataRef = createExtensionDataRef<ApiFactory>().with({
   id: 'core.api.factory',
@@ -38,9 +41,34 @@ export const ApiBlueprint = createExtensionBlueprint({
     TApi,
     TImpl extends TApi,
     TDeps extends { [name in string]: unknown },
+    TApiRef extends { readonly id: string } = { readonly id: string },
+    TDepRefs extends { [name in string]: { readonly id: string } } = {
+      [name in string]: { readonly id: string };
+    },
   >(
-    params: ApiFactory<TApi, TImpl, TDeps>,
-  ) => createExtensionBlueprintParams(params as ApiFactory),
+    // The API ref and deps are also inferred on their own, so that the IDs
+    // of the refs are recorded in the literals of the extension
+    params: ApiFactory<TApi, TImpl, TDeps> & {
+      api: TApiRef;
+      deps: TDepRefs;
+    },
+  ) =>
+    createExtensionBlueprintParams(
+      params as ApiFactory,
+    ) as ExtensionBlueprintParams<
+      ApiFactory,
+      {
+        apiRefId: TApiRef['id'];
+        // Whether the ref declares the API as a promise. It's a boolean for
+        // a ref with no declared type, so that it can be assigned from any ref
+        apiIsPromise: TApiRef extends { readonly T: infer TValue }
+          ? [TValue] extends [PromiseLike<unknown>]
+            ? true
+            : false
+          : boolean;
+        deps: { [name in keyof TDepRefs]: TDepRefs[name]['id'] };
+      }
+    >,
   *factory(params) {
     yield factoryDataRef(params);
   },
