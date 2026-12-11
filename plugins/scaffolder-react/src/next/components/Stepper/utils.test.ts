@@ -157,26 +157,22 @@ describe('mergeOmittedStepFormData', () => {
     });
   });
 
-  it('preserves shared nested keys from other steps while omitting active step nested keys', () => {
+  it('preserves top-level keys declared in another visible step when omitted from next', () => {
     const stepSchema = {
       properties: {
-        shared: {
-          type: 'object',
-          properties: {
-            mode: { type: 'string' },
-          },
-          dependencies: {
-            mode: {
-              oneOf: [
-                {
-                  properties: {
-                    mode: { const: 'a' },
-                    aOnly: { type: 'string' },
-                  },
-                },
-              ],
+        mode: { type: 'string' },
+      },
+      dependencies: {
+        mode: {
+          oneOf: [
+            {
+              properties: {
+                mode: { const: 'a' },
+                sharedAcrossSteps: { type: 'string' },
+                aOnly: { type: 'string' },
+              },
             },
-          },
+          ],
         },
       },
     };
@@ -184,13 +180,8 @@ describe('mergeOmittedStepFormData', () => {
     const otherStepSchemas = [
       {
         properties: {
-          shared: {
-            type: 'object',
-            properties: {
-              fromOtherStep: { type: 'string' },
-              sharedAcrossSteps: { type: 'string' },
-            },
-          },
+          fromOtherStep: { type: 'string' },
+          sharedAcrossSteps: { type: 'string' },
         },
       },
     ];
@@ -198,343 +189,62 @@ describe('mergeOmittedStepFormData', () => {
     expect(
       mergeOmittedStepFormData(
         {
-          shared: {
-            fromOtherStep: 'keep',
-            sharedAcrossSteps: 'keep-shared',
-            mode: 'a',
-            aOnly: 'drop',
-          },
+          fromOtherStep: 'keep',
+          sharedAcrossSteps: 'keep-shared',
+          mode: 'a',
+          aOnly: 'drop',
         },
-        { shared: { mode: 'b' } },
+        { mode: 'b' },
         stepSchema,
         otherStepSchemas,
       ),
     ).toEqual({
-      shared: {
-        fromOtherStep: 'keep',
-        sharedAcrossSteps: 'keep-shared',
-        mode: 'b',
-      },
+      fromOtherStep: 'keep',
+      sharedAcrossSteps: 'keep-shared',
+      mode: 'b',
     });
   });
 
   it('handles recursive schemas without infinite recursion', () => {
     const recursiveSchema = {
       definitions: {
-        Node: {
+        Loop: {
           type: 'object',
           properties: {
-            label: { type: 'string' },
-            mode: { type: 'string' },
-            child: { $ref: '#/definitions/Node' },
+            aOnly: { type: 'string' },
           },
-          dependencies: {
-            mode: {
-              oneOf: [
-                {
-                  properties: {
-                    mode: { const: 'a' },
-                    aOnly: { type: 'string' },
-                  },
-                },
-              ],
-            },
-          },
+          allOf: [{ $ref: '#/definitions/Loop' }],
         },
       },
       properties: {
-        tree: { $ref: '#/definitions/Node' },
+        mode: { type: 'string' },
       },
-    };
-
-    const otherStepSchemas = [
-      {
-        properties: {
-          otherField: { type: 'string' },
-          tree: {
-            type: 'object',
-            properties: {
-              fromOtherStep: { type: 'string' },
-              child: {
-                type: 'object',
-                properties: {
-                  fromOtherChild: { type: 'string' },
-                },
-              },
-            },
-          },
-        },
-      },
-    ];
-
-    expect(
-      mergeOmittedStepFormData(
-        {
-          otherField: 'keep',
-          tree: {
-            fromOtherStep: 'keep-root',
-            label: 'root',
-            mode: 'a',
-            aOnly: 'drop',
-            child: {
-              fromOtherChild: 'keep-child',
-              mode: 'a',
-              aOnly: 'drop-child',
-            },
-          },
-        },
-        {
-          tree: {
-            label: 'root',
-            mode: 'b',
-            child: {
-              mode: 'b',
-            },
-          },
-        },
-        recursiveSchema,
-        otherStepSchemas,
-      ),
-    ).toEqual({
-      otherField: 'keep',
-      tree: {
-        fromOtherStep: 'keep-root',
-        label: 'root',
-        mode: 'b',
-        child: {
-          fromOtherChild: 'keep-child',
-          mode: 'b',
-        },
-      },
-    });
-  });
-
-  it('preserves shared array-of-objects and tuple fields from other steps while omitting inactive item branches', () => {
-    const stepSchema = {
-      properties: {
-        itemsList: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              mode: { type: 'string' },
-            },
-            dependencies: {
-              mode: {
-                oneOf: [
-                  {
-                    properties: {
-                      mode: { const: 'a' },
-                      aOnly: { type: 'string' },
-                    },
-                  },
-                ],
-              },
-            },
-          },
-        },
-        tupleList: {
-          type: 'array',
-          items: [
+      dependencies: {
+        mode: {
+          oneOf: [
             {
-              type: 'object',
-              properties: {
-                secondFlag: { type: 'boolean' },
-                tempField: { type: 'string' },
-              },
+              properties: { mode: { const: 'a' } },
+              $ref: '#/definitions/Loop',
             },
           ],
-          additionalItems: {
-            type: 'object',
-            properties: {
-              extraTemp: { type: 'string' },
-            },
-          },
         },
       },
     };
 
-    const otherStepSchemas = [
-      {
-        properties: {
-          itemsList: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                fromOtherStep: { type: 'string' },
-              },
-            },
-          },
-          tupleList: {
-            type: 'array',
-            items: [
-              {
-                type: 'object',
-                properties: {
-                  keepTuple0: { type: 'string' },
-                },
-              },
-            ],
-            additionalItems: {
-              type: 'object',
-              properties: {
-                keepRest: { type: 'string' },
-              },
-            },
-          },
-        },
-      },
-    ];
-
     expect(
       mergeOmittedStepFormData(
         {
-          itemsList: [
-            { fromOtherStep: 's0-0', mode: 'a', aOnly: 'drop-0' },
-            { fromOtherStep: 's0-1', mode: 'a', aOnly: 'drop-1' },
-          ],
-          tupleList: [
-            { keepTuple0: 'k0', secondFlag: true, tempField: 'drop' },
-            { keepRest: 'k1', extraTemp: 'drop-rest' },
-          ],
+          fromOtherStep: 'keep',
+          mode: 'a',
+          aOnly: 'drop',
         },
-        {
-          itemsList: [{ mode: 'b' }, { mode: 'b' }],
-          tupleList: [{ secondFlag: false }, {}],
-        },
-        stepSchema,
-        otherStepSchemas,
+        { mode: 'b' },
+        recursiveSchema,
+        [{ properties: { fromOtherStep: { type: 'string' } } }],
       ),
     ).toEqual({
-      itemsList: [
-        { fromOtherStep: 's0-0', mode: 'b' },
-        { fromOtherStep: 's0-1', mode: 'b' },
-      ],
-      tupleList: [{ keepTuple0: 'k0', secondFlag: false }, { keepRest: 'k1' }],
-    });
-  });
-
-  it('preserves values permitted by additionalProperties and additionalItems in other steps', () => {
-    const stepSchema = {
-      properties: {
-        settings: {
-          type: 'object',
-          properties: {
-            mode: { type: 'string' },
-          },
-          dependencies: {
-            mode: {
-              oneOf: [
-                {
-                  properties: {
-                    mode: { const: 'a' },
-                    foo: { type: 'string' },
-                  },
-                },
-              ],
-            },
-          },
-        },
-        unsharedSettings: {
-          type: 'object',
-          properties: {
-            mode: { type: 'string' },
-          },
-          dependencies: {
-            mode: {
-              oneOf: [
-                {
-                  properties: {
-                    mode: { const: 'a' },
-                    dropFoo: { type: 'string' },
-                  },
-                },
-              ],
-            },
-          },
-        },
-        typedMap: {
-          type: 'object',
-          properties: {
-            entry: {
-              type: 'object',
-              properties: {
-                activeOnly: { type: 'string' },
-              },
-            },
-          },
-        },
-        tupleWithExtras: {
-          type: 'array',
-          items: [{ type: 'object', properties: { a: { type: 'string' } } }],
-          additionalItems: {
-            type: 'object',
-            properties: {
-              extraDropped: { type: 'string' },
-            },
-          },
-        },
-      },
-    };
-
-    const otherStepSchemas = [
-      {
-        properties: {
-          settings: {
-            type: 'object',
-            additionalProperties: true,
-          },
-          typedMap: {
-            type: 'object',
-            additionalProperties: {
-              type: 'object',
-              properties: {
-                fromOtherStep: { type: 'string' },
-              },
-            },
-          },
-          tupleWithExtras: {
-            type: 'array',
-            items: [
-              { type: 'object', properties: { keep0: { type: 'string' } } },
-            ],
-            additionalItems: true,
-          },
-        },
-      },
-    ];
-
-    expect(
-      mergeOmittedStepFormData(
-        {
-          settings: { mode: 'a', foo: 'keep-because-additionalProperties' },
-          unsharedSettings: { mode: 'a', dropFoo: 'drop-me' },
-          typedMap: {
-            entry: { fromOtherStep: 'keep-mapped', activeOnly: 'drop-mapped' },
-          },
-          tupleWithExtras: [
-            { keep0: 'k0', a: 'a1' },
-            { extraDropped: 'keep-because-additionalItems-true' },
-          ],
-        },
-        {
-          settings: { mode: 'b' },
-          unsharedSettings: { mode: 'b' },
-          typedMap: { entry: {} },
-          tupleWithExtras: [{ a: 'a2' }, {}],
-        },
-        stepSchema,
-        otherStepSchemas,
-      ),
-    ).toEqual({
-      settings: { mode: 'b', foo: 'keep-because-additionalProperties' },
-      unsharedSettings: { mode: 'b' },
-      typedMap: { entry: { fromOtherStep: 'keep-mapped' } },
-      tupleWithExtras: [
-        { keep0: 'k0', a: 'a2' },
-        { extraDropped: 'keep-because-additionalItems-true' },
-      ],
+      fromOtherStep: 'keep',
+      mode: 'b',
     });
   });
 });

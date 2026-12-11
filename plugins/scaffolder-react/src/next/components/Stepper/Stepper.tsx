@@ -278,25 +278,16 @@ export const Stepper = (stepperProps: StepperProps) => {
       setErrors(undefined);
       setIsValidating(true);
 
+      const merged = mergeStepFormData(
+        stepsStateRef.current,
+        formData,
+        shouldOmitExtraData,
+      );
       let returnedValidation: FormValidation;
-      let nextStepsState: Record<string, JsonValue> | undefined;
       try {
-        const merged = mergeStepFormData(
-          stepsStateRef.current,
-          formData,
-          shouldOmitExtraData,
-        );
         returnedValidation = await validation(merged);
-
-        setStepsState(current => {
-          nextStepsState = mergeStepFormData(
-            current,
-            formData,
-            shouldOmitExtraData,
-          );
-          stepsStateRef.current = nextStepsState;
-          return nextStepsState;
-        });
+        stepsStateRef.current = merged;
+        setStepsState(merged);
       } finally {
         isValidatingRef.current = false;
         setIsValidating(false);
@@ -310,15 +301,8 @@ export const Stepper = (stepperProps: StepperProps) => {
         analytics.captureEvent('click', `Next Step (${stepNum})`);
         // Move to the next step that is visible with the submitted values.
         const current = steps.indexOf(visibleSteps[activeStep]);
-        const resolvedState =
-          nextStepsState ??
-          mergeStepFormData(
-            stepsStateRef.current,
-            formData,
-            shouldOmitExtraData,
-          );
         const { visible } = resolveParameterSteps(
-          resolvedState,
+          merged,
           steps.map(step => ({ schema: step.mergedSchema, when: step.when })),
         );
         const next = visible.findIndex(

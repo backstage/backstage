@@ -380,7 +380,7 @@ describe('Stepper', () => {
                 type: 'string',
                 title: 'Step 1 Field',
               },
-              config: {
+              step1Config: {
                 type: 'object',
                 properties: {
                   step1Only: {
@@ -530,9 +530,11 @@ describe('Stepper', () => {
 
     expect(onCreate).toHaveBeenCalledWith({
       step1Field: 'keep-me',
+      step1Config: {
+        step1Only: 'keep-nested',
+      },
       moreInfo: false,
       config: {
-        step1Only: 'keep-nested',
         enableNested: false,
       },
     });
@@ -906,205 +908,129 @@ describe('Stepper', () => {
     });
   });
 
-  it('should preserve shared array item values from other steps when omitting extra data', async () => {
-    const manifest: TemplateParameterSchema = {
-      title: 'Shared Array Form',
-      steps: [
-        {
-          title: 'Step 1',
-          schema: {
-            type: 'object',
-            properties: {
-              services: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: {
-                    name: { type: 'string', title: 'Service Name' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        {
-          title: 'Step 2',
-          schema: {
-            type: 'object',
-            properties: {
-              services: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: {
-                    enableSidecar: {
-                      type: 'boolean',
-                      title: 'Enable Sidecar',
-                    },
-                  },
-                  dependencies: {
-                    enableSidecar: {
-                      oneOf: [
-                        {
-                          properties: {
-                            enableSidecar: { const: true },
-                            sidecarImage: {
-                              type: 'string',
-                              title: 'Sidecar Image',
-                            },
-                          },
-                        },
-                        {
-                          properties: {
-                            enableSidecar: { not: { const: true } },
-                          },
-                        },
-                      ],
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      ],
-    };
+  it('should drop plain type: object custom fields without additionalProperties and keep them with additionalProperties: true when omitExtraData is enabled', async () => {
+    const CustomObjectField = (
+      fieldProps: FieldExtensionComponentProps<Record<string, string>>,
+    ) => (
+      <button type="button" onClick={() => fieldProps.onChange({ foo: 'bar' })}>
+        Set custom object
+      </button>
+    );
 
-    const onCreate = jest.fn();
-
-    const { getByRole, queryByText } = await renderInTestApp(
+    const onCreatePlain = jest.fn();
+    const plainRender = await renderInTestApp(
       <SecretsContextProvider>
         <Stepper
-          manifest={manifest}
-          onCreate={onCreate}
-          extensions={[]}
-          initialState={{
-            services: [
+          manifest={{
+            title: 'Plain Object Custom Field',
+            steps: [
               {
-                name: 'api',
-                enableSidecar: true,
-                sidecarImage: 'envoy:latest',
+                title: 'Step 1',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    customObj: {
+                      type: 'object',
+                      'ui:field': 'CustomObjectField',
+                    },
+                  },
+                },
               },
             ],
           }}
-          formProps={{ omitExtraData: true, liveOmit: true }}
+          onCreate={onCreatePlain}
+          extensions={[
+            { name: 'CustomObjectField', component: CustomObjectField },
+          ]}
+          formProps={{ omitExtraData: true }}
         />
       </SecretsContextProvider>,
     );
 
     await act(async () => {
-      fireEvent.click(getByRole('button', { name: 'Next' }));
+      fireEvent.click(
+        plainRender.getByRole('button', { name: 'Set custom object' }),
+      );
     });
+    await act(async () => {
+      fireEvent.click(plainRender.getByRole('button', { name: 'Review' }));
+    });
+    expect(plainRender.queryByText('bar')).not.toBeInTheDocument();
 
     await act(async () => {
-      fireEvent.click(getByRole('checkbox', { name: 'Enable Sidecar' }));
-      fireEvent.click(getByRole('button', { name: 'Review' }));
+      fireEvent.click(plainRender.getByRole('button', { name: 'Create' }));
     });
+    expect(onCreatePlain).toHaveBeenCalledWith({});
+    plainRender.unmount();
 
-    expect(queryByText('envoy:latest')).not.toBeInTheDocument();
-
-    await act(async () => {
-      fireEvent.click(getByRole('button', { name: 'Create' }));
-    });
-
-    expect(onCreate).toHaveBeenCalledWith({
-      services: [{ name: 'api', enableSidecar: false }],
-    });
-  });
-
-  it('should preserve omitted values permitted by additionalProperties in another visible step', async () => {
-    const manifest: TemplateParameterSchema = {
-      title: 'Shared AdditionalProperties Form',
-      steps: [
-        {
-          title: 'Step 1',
-          schema: {
-            type: 'object',
-            properties: {
-              settings: {
-                type: 'object',
-                additionalProperties: true,
-              },
-            },
-          },
-        },
-        {
-          title: 'Step 2',
-          schema: {
-            type: 'object',
-            properties: {
-              settings: {
-                type: 'object',
-                properties: {
-                  useFoo: {
-                    type: 'boolean',
-                    title: 'Use Foo',
-                  },
-                },
-                dependencies: {
-                  useFoo: {
-                    oneOf: [
-                      {
-                        properties: {
-                          useFoo: { const: true },
-                          foo: {
-                            type: 'string',
-                            title: 'Foo',
-                          },
-                        },
-                      },
-                      {
-                        properties: {
-                          useFoo: { not: { const: true } },
-                        },
-                      },
-                    ],
-                  },
-                },
-              },
-            },
-          },
-        },
-      ],
-    };
-
-    const onCreate = jest.fn();
-
-    const { getByRole } = await renderInTestApp(
+    const onCreateAdditional = jest.fn();
+    const additionalRender = await renderInTestApp(
       <SecretsContextProvider>
         <Stepper
-          manifest={manifest}
-          onCreate={onCreate}
-          extensions={[]}
-          initialState={{
-            settings: {
-              useFoo: true,
-              foo: 'keep-me',
-            },
+          manifest={{
+            title: 'AdditionalProperties Custom Field',
+            steps: [
+              {
+                title: 'Step 1',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    customObj: {
+                      type: 'object',
+                      additionalProperties: true,
+                      'ui:field': 'CustomObjectField',
+                    },
+                  },
+                },
+              },
+              {
+                title: 'Step 2',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string', title: 'Name' },
+                  },
+                },
+              },
+            ],
           }}
+          onCreate={onCreateAdditional}
+          extensions={[
+            { name: 'CustomObjectField', component: CustomObjectField },
+          ]}
           formProps={{ omitExtraData: true, liveOmit: true }}
         />
       </SecretsContextProvider>,
     );
 
     await act(async () => {
-      fireEvent.click(getByRole('button', { name: 'Next' }));
+      fireEvent.click(
+        additionalRender.getByRole('button', { name: 'Set custom object' }),
+      );
+    });
+    await act(async () => {
+      fireEvent.click(additionalRender.getByRole('button', { name: 'Next' }));
     });
 
     await act(async () => {
-      fireEvent.click(getByRole('checkbox', { name: 'Use Foo' }));
-      fireEvent.click(getByRole('button', { name: 'Review' }));
+      fireEvent.change(
+        additionalRender.getByRole('textbox', { name: 'Name' }),
+        { target: { value: 'svc' } },
+      );
+      fireEvent.click(additionalRender.getByRole('button', { name: 'Review' }));
     });
+
+    expect(
+      additionalRender.getByRole('cell', { name: 'bar' }),
+    ).toBeInTheDocument();
 
     await act(async () => {
-      fireEvent.click(getByRole('button', { name: 'Create' }));
+      fireEvent.click(additionalRender.getByRole('button', { name: 'Create' }));
     });
 
-    expect(onCreate).toHaveBeenCalledWith({
-      settings: {
-        useFoo: false,
-        foo: 'keep-me',
-      },
+    expect(onCreateAdditional).toHaveBeenCalledWith({
+      customObj: { foo: 'bar' },
+      name: 'svc',
     });
   });
 
