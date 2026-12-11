@@ -220,14 +220,10 @@ export const TechDocsShadowDom = (props: TechDocsShadowDomProps) => {
   // host so the first paint cannot leak global MUI sheets, then retarget into
   // the shadow <head> once it exists. Always rendering StylesProvider also
   // avoids a blank/flashing first frame from delaying children.
-  const fallbackInsertionPoint = useMemo(
-    () => document.createElement('div'),
-    [],
-  );
   const [jss, setJss] = useState(() =>
     create({
       ...jssPreset(),
-      insertionPoint: fallbackInsertionPoint,
+      insertionPoint: document.createElement('div'),
     }),
   );
   // Recreate when jss changes so sheets re-inject into the new insertion point.
@@ -235,11 +231,11 @@ export const TechDocsShadowDom = (props: TechDocsShadowDomProps) => {
   const sheetsManager = useMemo(() => new Map(), [jss]);
 
   // Federated apps may still inject sheets into document.head when the nested
-  // StylesProvider context is not shared. Track exact nodes added during this
-  // mount and remove only those on unmount — never prune by meta counts, which
-  // can delete sheets the next page just injected after remount.
+  // StylesProvider context is not shared. Track nodes added during this mount
+  // and, on unmount, remove a tracked sheet only when another sheet with the
+  // same data-meta remains — so sole light-DOM (shell/sidebar) sheets survive.
   useEffect(() => {
-    const leaked: Element[] = [];
+    const leaked: HTMLStyleElement[] = [];
     const observer = new MutationObserver(mutations => {
       for (const mutation of mutations) {
         mutation.addedNodes.forEach(node => {
@@ -257,7 +253,21 @@ export const TechDocsShadowDom = (props: TechDocsShadowDomProps) => {
     return () => {
       observer.disconnect();
       for (const node of leaked) {
-        node.remove();
+        if (!node.isConnected) {
+          continue;
+        }
+        const meta = node.getAttribute('data-meta');
+        if (!meta) {
+          continue;
+        }
+        const hasDuplicate = Array.from(
+          document.head.querySelectorAll('style[data-meta]'),
+        ).some(
+          other => other !== node && other.getAttribute('data-meta') === meta,
+        );
+        if (hasDuplicate) {
+          node.remove();
+        }
       }
     };
   }, []);
