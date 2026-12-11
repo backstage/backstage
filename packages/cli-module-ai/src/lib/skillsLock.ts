@@ -110,6 +110,9 @@ function normalizeRepo(value: string): string | undefined {
   let normalized = value.trim();
   if (/^[\w.-]+\/[\w.-]+$/.test(normalized)) {
     normalized = `github.com/${normalized}`;
+  } else if (/^[\w.-]+@[\w.-]+:(?!\/\/)/.test(normalized)) {
+    // An SCP-style SSH source, such as git@github.com:acme/skills.git.
+    normalized = normalized.replace(/^[\w.-]+@([\w.-]+):/, '$1/');
   } else {
     try {
       const url = new URL(normalized);
