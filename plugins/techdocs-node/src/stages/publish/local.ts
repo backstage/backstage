@@ -32,6 +32,7 @@ import fs from 'fs-extra';
 import os from 'node:os';
 import createLimiter from 'p-limit';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import {
   PublisherBase,
   PublishRequest,
@@ -67,6 +68,178 @@ async function validateNoExternalSymlinks(
 }
 
 /**
+ * The directory, inside the publish directory, where sites are assembled
+ * before they replace the published site. Its name starts with a dot so
+ * that it is never served.
+ */
+const STAGING_DIR_NAME = '.techdocs-staging';
+
+/**
+ * Entries in the staging directory older than this are left over from
+ * publishes that didn't finish, and are removed.
+ */
+const STAGING_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Lists the entries below a directory by relative path, without following
+ * symlinks: a symlink is listed as a single entry and its target is never
+ * read.
+ */
+async function listEntries(
+  root: string,
+): Promise<Map<string, 'file' | 'directory'>> {
+  const entries = new Map<string, 'file' | 'directory'>();
+  const visit = async (dir: string) => {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      const relPath = path.relative(root, fullPath);
+      if (entry.isDirectory()) {
+        entries.set(relPath, 'directory');
+        await visit(fullPath);
+      } else {
+        entries.set(relPath, 'file');
+      }
+    }
+  };
+  if (await fs.pathExists(root)) {
+    await visit(root);
+  }
+  return entries;
+}
+
+/**
+ * Lists the entries of a generated site by relative path, the way they are
+ * published: symlinks, which must point within the site, are listed as what
+ * they point to, so that the published site contains no symlinks. Symlinks
+ * that point to nothing are skipped, and entries that are neither files nor
+ * directories are rejected.
+ */
+async function listSiteEntries(
+  root: string,
+): Promise<Map<string, 'file' | 'directory'>> {
+  const entries = new Map<string, 'file' | 'directory'>();
+  const visit = async (dir: string, ancestors: Set<string>) => {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      const relPath = path.relative(root, fullPath);
+      if (entry.isSymbolicLink() && !isChildPath(root, fullPath)) {
+        throw new NotAllowedError(
+          `Symlink at ${fullPath} points outside the output directory`,
+        );
+      }
+      let stat: fs.Stats;
+      try {
+        stat = await fs.stat(fullPath);
+      } catch (error) {
+        // Only a symlink that points to nothing is skipped
+        if (entry.isSymbolicLink() && error.code === 'ENOENT') {
+          continue;
+        }
+        throw error;
+      }
+      if (stat.isDirectory()) {
+        const realPath = await fs.realpath(fullPath);
+        if (ancestors.has(realPath)) {
+          throw new NotAllowedError(
+            `Symlink at ${fullPath} points to a directory that contains it`,
+          );
+        }
+        entries.set(relPath, 'directory');
+        await visit(fullPath, new Set([...ancestors, realPath]));
+      } else if (stat.isFile()) {
+        entries.set(relPath, 'file');
+      } else {
+        throw new NotAllowedError(
+          `Unsupported file type at ${fullPath}, only files and directories can be published`,
+        );
+      }
+    }
+  };
+  await visit(root, new Set([await fs.realpath(root)]));
+  return entries;
+}
+
+function filesOf(entries: Map<string, 'file' | 'directory'>): string[] {
+  return [...entries].filter(([, type]) => type === 'file').map(([p]) => p);
+}
+
+/**
+ * Copies the listed entries of a generated site into a new directory. Every
+ * started copy settles before an error is thrown, so that nothing is still
+ * being written once the copy has failed.
+ */
+async function copySite(
+  entries: Map<string, 'file' | 'directory'>,
+  from: string,
+  to: string,
+): Promise<void> {
+  await fs.mkdir(to, { recursive: true });
+  const dirs = [...entries]
+    .filter(([, type]) => type === 'directory')
+    .map(([p]) => p)
+    .sort((a, b) => a.length - b.length);
+  for (const dir of dirs) {
+    await fs.mkdir(path.join(to, dir), { recursive: true });
+  }
+  const limit = createLimiter(10);
+  const results = await Promise.allSettled(
+    filesOf(entries).map(relPath =>
+      limit(() =>
+        fs.copyFile(path.join(from, relPath), path.join(to, relPath)),
+      ),
+    ),
+  );
+  const failed = results.find(r => r.status === 'rejected');
+  if (failed) {
+    throw (failed as PromiseRejectedResult).reason;
+  }
+}
+
+/**
+ * Returns the files listed in the metadata of the site stored in the given
+ * directory, or none if it can't be read. These paths are only used to
+ * invalidate cached copies, so they are checked by name rather than by
+ * resolving symlinks.
+ */
+async function readSiteFiles(dir: string): Promise<string[]> {
+  try {
+    const metadata = await fs.readJson(
+      path.join(dir, 'techdocs_metadata.json'),
+    );
+    return Array.isArray(metadata?.files)
+      ? metadata.files
+          .filter((f: unknown): f is string => typeof f === 'string')
+          .map((f: string) => path.join(...f.split(/[\\/]/)))
+          .filter((f: string) => {
+            const rel = path.relative(dir, path.resolve(dir, f));
+            return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+          })
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Renames a directory, retrying for a short while if the file system reports
+ * it as busy, which happens on Windows while files in it are open.
+ */
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.rename(from, to);
+      return;
+    } catch (error) {
+      const busy = ['EPERM', 'EBUSY', 'EACCES'].includes(error.code);
+      if (!busy || attempt >= 10) {
+        throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, attempt * 50));
+    }
+  }
+}
+
+/**
  * Local publisher which uses the local filesystem to store the generated static files. It uses by default a
  * directory called "static" at the root of techdocs-backend plugin unless a directory has been configured by
  * "techdocs.publisher.local.publishDirectory".
@@ -76,6 +249,9 @@ export class LocalPublish implements PublisherBase {
   private readonly logger: LoggerService;
   private readonly discovery: DiscoveryService;
   private readonly staticDocsDir: string;
+  // Publishes in progress, by physical publish directory. Publishes of the
+  // same site run one at a time, so that they never replace it at once.
+  private readonly publishesInProgress = new Map<string, Promise<void>>();
 
   constructor(options: {
     logger: LoggerService;
@@ -130,6 +306,45 @@ export class LocalPublish implements PublisherBase {
     };
   }
 
+  /** Removes a directory, logging rather than throwing if that fails. */
+  private async removeQuietly(dir: string): Promise<void> {
+    await fs
+      .rm(dir, { recursive: true, force: true })
+      .catch(e => this.logger.warn(`Failed to remove ${dir}: ${e.message}`));
+  }
+
+  /**
+   * Removes entries in the staging directory that were left over by
+   * publishes that didn't finish. Entry names start with the time they were
+   * created, so that entries that other publishes are still using are kept.
+   */
+  private async removeStaleStagingEntries(stagingRoot: string): Promise<void> {
+    const names = await fs.readdir(stagingRoot).catch(() => [] as string[]);
+    const cutoff = Date.now() - STAGING_MAX_AGE_MS;
+    for (const name of names) {
+      const createdAt = Number(name.split('-')[0]);
+      if (Number.isFinite(createdAt) && createdAt < cutoff) {
+        await this.removeQuietly(path.join(stagingRoot, name));
+      }
+    }
+  }
+
+  private async runExclusive(
+    key: string,
+    fn: () => Promise<void>,
+  ): Promise<void> {
+    const previous = this.publishesInProgress.get(key) ?? Promise.resolve();
+    const current = previous.catch(() => {}).then(fn);
+    this.publishesInProgress.set(key, current);
+    try {
+      await current;
+    } finally {
+      if (this.publishesInProgress.get(key) === current) {
+        this.publishesInProgress.delete(key);
+      }
+    }
+  }
+
   async publish({
     entity,
     directory,
@@ -152,29 +367,104 @@ export class LocalPublish implements PublisherBase {
       );
     }
 
-    if (!fs.existsSync(publishDir)) {
-      this.logger.info(`Could not find ${publishDir}, creating the directory.`);
-      fs.mkdirSync(publishDir, { recursive: true });
-    }
-
+    const stagingRoot = path.join(this.staticDocsDir, STAGING_DIR_NAME);
+    let previousFiles: string[] = [];
+    let publishedFiles: string[] = [];
     try {
+      // The site is assembled next to the published site, so the directory
+      // it is published from must not overlap either of them
+      if (isChildPath(stagingRoot, publishDir)) {
+        throw new NotAllowedError(
+          `Cannot publish into ${publishDir}, which is reserved for staging`,
+        );
+      }
+      for (const target of [publishDir, stagingRoot]) {
+        if (isChildPath(directory, target) || isChildPath(target, directory)) {
+          throw new NotAllowedError(
+            `Cannot publish from ${directory} into ${target}, the directories overlap`,
+          );
+        }
+      }
       await validateNoExternalSymlinks(directory, directory);
-      await fs.copy(directory, publishDir);
+      await this.removeStaleStagingEntries(stagingRoot);
+
+      // Key the lock by the physical parent directory and the lower-cased
+      // site name, so that paths that differ only by case share it on
+      // case-insensitive file systems. The site directory itself is briefly
+      // missing while it is replaced, so it isn't used for the key.
+      await fs.mkdir(path.dirname(publishDir), { recursive: true });
+      const lockKey = path.join(
+        fs.realpathSync.native(path.dirname(publishDir)),
+        path.basename(publishDir).toLocaleLowerCase('en-US'),
+      );
+      await this.runExclusive(lockKey, async () => {
+        if (!(await fs.pathExists(publishDir))) {
+          this.logger.info(
+            `Could not find ${publishDir}, creating the directory.`,
+          );
+          await fs.mkdir(publishDir, { recursive: true });
+        }
+        const newEntries = await listSiteEntries(directory);
+
+        // Assemble the new site in a staging directory, so that a failed
+        // publish leaves the published site as it was
+        const id = `${Date.now()}-${randomUUID()}`;
+        const stagingDir = path.join(stagingRoot, id);
+        const retiredDir = path.join(stagingRoot, `${id}-previous`);
+        try {
+          await copySite(newEntries, directory, stagingDir);
+
+          // Files of the previous site, including those served through
+          // symlinks that earlier versions published, so that their cached
+          // copies are invalidated too
+          previousFiles = [
+            ...new Set([
+              ...filesOf(await listEntries(publishDir)),
+              ...(await readSiteFiles(publishDir)),
+            ]),
+          ].map(f => path.join(publishDir, f));
+
+          // Replace the published site with the new one. Requests made
+          // between the two renames find no site.
+          await renameWithRetry(publishDir, retiredDir);
+          try {
+            await renameWithRetry(stagingDir, publishDir);
+          } catch (error) {
+            try {
+              await renameWithRetry(retiredDir, publishDir);
+            } catch (restoreError) {
+              // Keep the previous site, so that it can be restored by hand
+              throw new ForwardedError(
+                `Failed to replace the site at ${publishDir}, and to restore the previous site, which is kept at ${retiredDir}: ${restoreError.message}`,
+                error,
+              );
+            }
+            throw error;
+          }
+          await this.removeQuietly(retiredDir);
+        } finally {
+          // The staging directory is gone once the new site is in place
+          await this.removeQuietly(stagingDir);
+        }
+        publishedFiles = filesOf(newEntries).map(f => path.join(publishDir, f));
+      });
       this.logger.info(`Published site stored at ${publishDir}`);
     } catch (error) {
       this.logger.debug(
-        `Failed to copy docs from ${directory} to ${publishDir}`,
+        `Failed to publish docs from ${directory} to ${publishDir}`,
       );
       throw error;
     }
 
-    // Generate publish response.
+    // Generate publish response. Files of the previous site are included so
+    // that cached copies of removed files, and of files renamed only by
+    // case, are invalidated too.
     const techdocsApiUrl = await this.discovery.getBaseUrl('techdocs');
-    const publishedFilePaths = (await getFileTreeRecursively(publishDir)).map(
-      abs => {
-        return abs.split(`${this.staticDocsDir}/`)[1];
-      },
-    );
+    const publishedFilePaths = [
+      ...new Set([...publishedFiles, ...previousFiles]),
+    ].map(abs => {
+      return abs.split(`${this.staticDocsDir}/`)[1];
+    });
 
     return {
       remoteUrl: `${techdocsApiUrl}/static/docs/${encodeURIComponent(
@@ -217,6 +507,33 @@ export class LocalPublish implements PublisherBase {
 
   docsRouter(): express.Handler {
     const router = express.Router();
+
+    // Sites being assembled are never served. Static file serving still
+    // serves files within dot-directories, so every top-level path that
+    // starts with a dot is excluded here. Top-level directories are entity
+    // namespaces, which never start with a dot, and excluding all of them
+    // also covers other spellings of the staging directory that
+    // case-insensitive file systems accept.
+    router.use((req, res, next) => {
+      let firstSegment: string;
+      try {
+        // Normalize the path the way static file serving resolves it, so
+        // that dot segments, repeated slashes and backslashes can't hide
+        // the staging directory
+        const decodedPath = decodeURIComponent(req.path).replace(/\\/g, '/');
+        firstSegment =
+          path.posix
+            .normalize(`/${decodedPath}`)
+            .split('/')
+            .find(segment => segment !== '') ?? '';
+      } catch {
+        return res.status(400).end();
+      }
+      if (firstSegment.startsWith('.')) {
+        return res.status(404).end();
+      }
+      return next();
+    });
 
     // Redirect middleware ensuring that requests to case-sensitive entity
     // triplet paths are always sent to lower-case versions.
@@ -302,7 +619,10 @@ export class LocalPublish implements PublisherBase {
     concurrency = 25,
   }): Promise<void> {
     // Iterate through every file in the root of the publisher.
-    const files = await getFileTreeRecursively(this.staticDocsDir);
+    const stagingRoot = path.join(this.staticDocsDir, STAGING_DIR_NAME);
+    const files = (await getFileTreeRecursively(this.staticDocsDir)).filter(
+      f => !isChildPath(stagingRoot, f),
+    );
     const limit = createLimiter(concurrency);
 
     await Promise.all(
