@@ -776,6 +776,23 @@ describe('ai skills sync', () => {
       expect(err().trim().split('\n')).toHaveLength(1);
       expect(err()).toContain('airesource:default/a');
 
+      // A SKILL.md that a failed installation left behind is removed, so that
+      // the next sync installs the skill again, but one that was there before
+      // is kept.
+      const skillMd = path.join(repoRoot, '.claude', 'skills', 'a', 'SKILL.md');
+      mockRunner.mockImplementation(async () => {
+        fs.mkdirSync(path.dirname(skillMd), { recursive: true });
+        fs.writeFileSync(skillMd, '---\nname: a\n---\n');
+        return 1;
+      });
+      await skillsSync(ctx([]));
+      expect(fs.existsSync(skillMd)).toBe(false);
+      fs.mkdirSync(path.dirname(skillMd), { recursive: true });
+      fs.writeFileSync(skillMd, 'earlier');
+      await skillsSync(ctx([]));
+      expect(fs.readFileSync(skillMd, 'utf8')).toBe('---\nname: a\n---\n');
+      mockRunner.mockReset();
+
       stderrSpy.mockClear();
       (mockCli as jest.Mock).mockReturnValue({
         flags: { agent: ['claude-code'], hook: true, global: true },

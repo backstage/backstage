@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import fs from 'node:fs';
 import { cli } from 'cleye';
 import type { CliCommandContext } from '@backstage/cli-node';
 import { getRepoRoot } from '../lib/gitRemote';
@@ -32,6 +33,7 @@ import { escapeControl, shortName, style, symbols } from '../lib/format';
 import { errorMessage } from '../lib/errorMessage';
 import { checkSkill } from '../lib/skillCheck';
 import {
+  absentSkillFiles,
   installedSkillName,
   readSkillsLock,
   sanitizeSkillName,
@@ -70,6 +72,38 @@ function staleAgents(
         invocation.env.GH_HOST,
       ) === undefined,
   );
+}
+
+/**
+ * Runs the installation of the pending skills. For a project install, the
+ * SKILL.md that a failed installation created is removed again, so that the
+ * folder is not taken for an installed skill by the next sync, which would
+ * not repair the missing files.
+ */
+async function runPending(
+  pending: SkillsInvocation[],
+  root: string | undefined,
+  run: (pending: SkillsInvocation[]) => Promise<{ failed: string[] }>,
+): Promise<{ failed: string[] }> {
+  const absentBefore = new Map(
+    pending.map(invocation => [
+      invocation.ref,
+      root && invocation.skill
+        ? absentSkillFiles(
+            root,
+            invocation.agents,
+            sanitizeSkillName(invocation.skill),
+          )
+        : [],
+    ]),
+  );
+  const result = await run(pending);
+  for (const ref of result.failed) {
+    for (const file of absentBefore.get(ref) ?? []) {
+      fs.rmSync(file, { force: true });
+    }
+  }
+  return result;
 }
 
 /**
@@ -176,11 +210,13 @@ async function syncInHook(flags: SyncFlags) {
       onInvalid: (invocation, error) =>
         warn(`skipped ${invocation.ref}: ${errorMessage(error)}`),
     });
-    const { failed } = await runSkills(
-      pending,
-      createSkillsRunner(undefined, { quiet: true }),
-      warn,
-      cwd,
+    const { failed } = await runPending(pending, cwd, toRun =>
+      runSkills(
+        toRun,
+        createSkillsRunner(undefined, { quiet: true }),
+        warn,
+        cwd,
+      ),
     );
 
     const installed = pending.length - failed.length;
@@ -342,16 +378,21 @@ export default async ({ args, info }: CliCommandContext) => {
       }
     }
 
-    const { failed } = await runSkills(
+    const { failed } = await runPending(
       pending,
-      createSkillsRunner(undefined, { quiet: !flags.verbose }),
-      undefined,
-      cwd,
-      (invocation, ok) =>
-        out(
-          `  ${ok ? symbols.ok : symbols.fail} ${style.ref(
-            escapeControl(shortName(invocation.ref)),
-          )}`,
+      flags.global ? undefined : root,
+      toRun =>
+        runSkills(
+          toRun,
+          createSkillsRunner(undefined, { quiet: !flags.verbose }),
+          undefined,
+          cwd,
+          (invocation, ok) =>
+            out(
+              `  ${ok ? symbols.ok : symbols.fail} ${style.ref(
+                escapeControl(shortName(invocation.ref)),
+              )}`,
+            ),
         ),
     );
     if (failed.length > 0) {

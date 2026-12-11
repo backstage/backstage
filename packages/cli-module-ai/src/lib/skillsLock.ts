@@ -160,6 +160,29 @@ export function skillPresence(
 }
 
 /**
+ * The SKILL.md files of a skill that do not exist yet in the project skills
+ * directory of each of the given agents. `skills` copies the files of a skill
+ * one by one, so a failed installation can leave a SKILL.md behind without the
+ * files that go with it. Such a folder would be taken for an installed skill.
+ */
+export function absentSkillFiles(
+  rootDir: string,
+  agents: string[],
+  skillName: string,
+): string[] {
+  return agents.flatMap(agent => {
+    const dir = Object.hasOwn(AGENT_SKILLS_DIRS, agent)
+      ? AGENT_SKILLS_DIRS[agent]
+      : undefined;
+    const file =
+      dir === undefined
+        ? undefined
+        : path.join(rootDir, dir, skillName, 'SKILL.md');
+    return file && !fs.existsSync(file) ? [file] : [];
+  });
+}
+
+/**
  * Finds the skill at a tree URL, as passed to `skills add`, in the lock: the
  * entry with the same repository, ref and directory that is present on disk
  * according to `isPresent`. Returns the name it is recorded under, which
