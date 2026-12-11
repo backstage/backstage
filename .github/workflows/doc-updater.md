@@ -41,6 +41,11 @@ steps:
     with:
       cache-prefix: ${{ runner.os }}-v24.x
 
+  - name: Record the run suffix for the branch name
+    run: |
+      mkdir -p /tmp/gh-aw/agent
+      echo "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" > /tmp/gh-aw/agent/run-suffix.txt
+
   - name: Triage changesets against open docs pull requests
     env:
       GH_TOKEN: ${{ github.token }}
@@ -290,10 +295,18 @@ jobs:
           merge-multiple: true
           path: /tmp/gh-aw/
       - name: Link the pushed branch in the job summary
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           BRANCH=$(jq -r '[.items[]? | select(.type == "create_pull_request") | .branch][0] // empty' /tmp/gh-aw/agent_output.json)
           if [[ -z "$BRANCH" ]]; then
             echo "The agent did not propose a documentation branch." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Only link a branch that this run and attempt published. The suffix is part of the
+          # branch name the agent was told to use, so an older branch is never linked by mistake.
+          if [[ "$BRANCH" != *"-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" ]] || ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" --silent 2>/dev/null; then
+            echo "This run did not push the documentation branch." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           BRANCH_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$BRANCH"
@@ -362,7 +375,7 @@ Edit the files with the edit tool. Write for adopters in plain language, in the 
 
 ## Step 7. Open one pull request
 
-1. Create a branch with a descriptive name: `git checkout -b docs/<short-topic-name>-<YYYYMMDD>`.
+1. Create a branch with a descriptive name: `git checkout -b docs/<short-topic-name>-<YYYYMMDD>-<run suffix>`, where `<run suffix>` is the content of `/tmp/gh-aw/agent/run-suffix.txt`. Do not change or omit the suffix, so that a rerun never reuses a branch name.
 2. Stage exactly the edited files by name (never `git add -A`), check that `git status` shows nothing else, and commit.
 3. Call the safe-outputs create-pull-request tool once, with `branch` set to the exact output of `git branch --show-current`. Do not push, and do not change git remotes.
 
