@@ -105,7 +105,7 @@ export function getPseudoLanguageBase(language: string): string | undefined {
 
 /**
  * Transforms a message into a pseudo-localized version of it. Letters are
- * replaced with accented look-alikes, the text is padded to simulate the
+ * replaced with accented lookalikes, the text is padded to simulate the
  * length of longer languages, and the message is wrapped in brackets so that
  * truncation and concatenated messages become visible. Interpolation and
  * nesting tokens are left untouched.

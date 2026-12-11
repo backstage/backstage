@@ -336,7 +336,7 @@ Go to the Settings page — you should see a language select dropdown. Switch la
 
 _Pseudo-localization_ shows the app in generated test variants of your languages, so you can find text that can't be translated yet without waiting for real translations. When you enable it, a variant of each language is added to the language select dropdown in the Settings page, such as `en-XA` for English and `de-XA` for German. In these variants, every translatable message is generated from the text of the original language:
 
-- Letters are replaced with accented look-alikes, so `Create Component` becomes `[Çŕéåţé Çöɱþöñéñţ ~~~~~~]`.
+- Letters are replaced with similar accented lookalikes, so `Create Component` becomes `[Çŕéåţé Çöɱþöñéñţ ~~~~~~]`.
 - The text is about a third longer, to show how the layout handles languages with longer words.
 - Each message is wrapped in square brackets, to show where a message is cut off or built from several messages.
 - A message without a translation in the original language uses the English text and is wrapped in `⟦…⟧` instead, so `de-XA` shows `⟦Çŕéåţé Çöɱþöñéñţ ~~~~~~⟧` if `Create Component` isn't translated to German.
