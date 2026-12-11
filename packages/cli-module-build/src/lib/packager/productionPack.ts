@@ -17,12 +17,17 @@
 import fs from 'fs-extra';
 import npmPackList from 'npm-packlist';
 import { resolve as resolvePath, posix as posixPath } from 'node:path';
-import { BackstagePackageJson, PackageGraphNode } from '@backstage/cli-node';
+import {
+  BackstagePackageJson,
+  PackageGraphNode,
+  PackageRoles,
+} from '@backstage/cli-node';
 import { loadConfigSchema } from '@backstage/config-loader';
 import type { ConfigSchemaError } from '@backstage/config-loader';
 import { readEntryPoints } from '../entryPoints';
 import { getEntryPointDefaultFeatureType } from '../typeDistProject';
 import { Project } from 'ts-morph';
+import { targetPaths } from '@backstage/cli-common';
 
 const PKG_PATH = 'package.json';
 const PKG_BACKUP_PATH = 'package.json-prepack';
@@ -108,6 +113,60 @@ export async function compilePackageConfigSchemas(
   return result;
 }
 
+/**
+ * Derives the engines field for a published package from the engines field of
+ * the workspace root. The `^X.Y.Z` range with the highest major version of the `node` engine is widened
+ * to `>=X.Y.Z`, so that future Node.js releases are accepted while the minimum
+ * version of each supported release line is still enforced.
+ */
+export function derivePackageEngines(
+  rootEngines: Record<string, string>,
+): Record<string, string> {
+  const engines = { ...rootEngines };
+  if (typeof engines.node === 'string') {
+    const ranges = engines.node.split('||').map(r => r.trim());
+    // Find the range that starts at the highest major version, regardless of
+    // the order in which the ranges are listed. It's widened only if it's a
+    // caret range, since anything else may already be open ended or bounded
+    // on purpose.
+    let highest: { index: number; major: number } | undefined;
+    ranges.forEach((range, index) => {
+      const match = range.match(/\d+/);
+      const major = match ? Number(match[0]) : undefined;
+      if (major !== undefined && (!highest || major > highest.major)) {
+        highest = { index, major };
+      }
+    });
+    const caret =
+      highest && ranges[highest.index].match(/^\^\s*(\d+(?:\.\d+){0,2})$/);
+    if (highest && caret) {
+      ranges[highest.index] = `>=${caret[1]}`;
+    }
+    engines.node = ranges.join(' || ');
+  }
+  return engines;
+}
+
+function isWebPackage(pkg: BackstagePackageJson): boolean {
+  const role = PackageRoles.getRoleFromPackage(pkg);
+  return (
+    role !== undefined && PackageRoles.getRoleInfo(role).platform === 'web'
+  );
+}
+
+async function readRootEngines(): Promise<Record<string, string> | undefined> {
+  const rootPkgPath = targetPaths.resolveRoot(PKG_PATH);
+  if (!(await fs.pathExists(rootPkgPath))) {
+    return undefined;
+  }
+  const rootPkg = await fs.readJson(rootPkgPath);
+  const engines = rootPkg.engines;
+  if (!engines || typeof engines !== 'object') {
+    return undefined;
+  }
+  return Object.keys(engines).length > 0 ? engines : undefined;
+}
+
 export async function productionPack(options: ProductionPackOptions) {
   const { packageDir, targetDir } = options;
   const pkgPath = resolvePath(packageDir, PKG_PATH);
@@ -127,6 +186,21 @@ export async function productionPack(options: ProductionPackOptions) {
   for (const key of Object.keys(publishConfig)) {
     if (!SKIPPED_KEYS.includes(key)) {
       (pkg as any)[key] = publishConfig[key as keyof typeof publishConfig];
+    }
+  }
+
+  // Packages that run on Node.js and don't declare their own engines inherit
+  // them from the root. Frontend packages don't run on Node.js, so they're
+  // skipped, and an empty engines field opts a package out.
+  const pkgWithEngines = pkg as { engines?: Record<string, string> };
+  if (pkgWithEngines.engines) {
+    if (Object.keys(pkgWithEngines.engines).length === 0) {
+      delete pkgWithEngines.engines;
+    }
+  } else if (!isWebPackage(pkg)) {
+    const rootEngines = await readRootEngines();
+    if (rootEngines) {
+      pkgWithEngines.engines = derivePackageEngines(rootEngines);
     }
   }
 

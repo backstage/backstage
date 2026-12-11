@@ -13,8 +13,19 @@
   },
   "license": "Apache-2.0",
   "main": "./index.js",
+  "files": [
+    ".eslintrc.js",
+    "docs",
+    "index.js",
+    "knip-report.md",
+    "lib",
+    "rules",
+    "src"
+  ],
   "scripts": {
     "lint": "backstage-cli package lint",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack",
     "test": "backstage-cli package test"
   },
   "dependencies": {
