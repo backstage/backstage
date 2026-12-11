@@ -152,6 +152,18 @@ const logger = DefaultRootLoggerService.create({
 When overriding the root logger, register configuration secrets for redaction as
 shown in the previous example. An empty `transports` array disables output.
 
+The logger methods take a message and optional metadata, either an `Error` or
+a JSON object. They don't perform printf-style interpolation on the message,
+even if your custom `format` includes `format.splat()`. Interpolate values into
+the message before you log it, and pass structured data as metadata:
+
+```ts
+// Before: logger.info('Processed %s entities', count);
+logger.info(`Processed ${count} entities`, { count });
+```
+
+The same applies to the default formatter of the separate auditor output.
+
 `WinstonLogger` remains available as a deprecated alias for
 `DefaultRootLoggerService`. The deprecated `WinstonLoggerOptions` type retains
 Winston transport members for existing code that inspects or wraps transports.
