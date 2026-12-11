@@ -494,28 +494,44 @@ describe('KubernetesFanOutHandler', () => {
         },
       );
 
-      it('combines the resources fetched from each namespace', async () => {
+      it('combines the resources and errors fetched from each namespace', async () => {
         fetchObjectsForService.mockImplementation((params: ObjectFetchParams) =>
-          Promise.resolve({
-            errors: [],
-            responses: [
-              {
-                type: 'pods',
-                resources: [
-                  {
-                    metadata: {
-                      name: `pod-${params.namespace}`,
-                      namespace: params.namespace,
+          Promise.resolve(
+            params.namespace?.startsWith('denied-')
+              ? {
+                  errors: [
+                    {
+                      errorType: 'UNKNOWN_ERROR',
+                      statusCode: 403,
+                      resourcePath: `/api/v1/namespaces/${params.namespace}/pods`,
                     },
-                  },
-                ],
-              },
-            ],
-          }),
+                  ],
+                  responses: [],
+                }
+              : {
+                  errors: [],
+                  responses: [
+                    {
+                      type: 'pods',
+                      resources: [
+                        {
+                          metadata: {
+                            name: `pod-${params.namespace}`,
+                            namespace: params.namespace,
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+          ),
         );
 
         const result = await sut.getKubernetesObjectsByEntity(
-          { entity: withNamespaceAnnotation('ns-a,ns-b'), auth: {} },
+          {
+            entity: withNamespaceAnnotation('ns-a,denied-a,ns-b,denied-b'),
+            auth: {},
+          },
           { credentials: mockCredentials },
         );
 
@@ -526,7 +542,18 @@ describe('KubernetesFanOutHandler', () => {
           expect.anything(),
         );
         expect(result.items).toHaveLength(1);
-        expect(result.items[0].errors).toEqual([]);
+        expect(result.items[0].errors).toEqual([
+          {
+            errorType: 'UNKNOWN_ERROR',
+            statusCode: 403,
+            resourcePath: '/api/v1/namespaces/denied-a/pods',
+          },
+          {
+            errorType: 'UNKNOWN_ERROR',
+            statusCode: 403,
+            resourcePath: '/api/v1/namespaces/denied-b/pods',
+          },
+        ]);
         expect(result.items[0].resources).toEqual([
           {
             type: 'pods',
