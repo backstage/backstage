@@ -211,7 +211,12 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
         projectid: z => z.string().describe('GitLab Project id/Name(slug)'),
         projectPath: z => z.string().describe('GitLab Project path'),
         mergeRequestUrl: z =>
-          z.string().describe('Link to the merge request in GitLab'),
+          z
+            .string()
+            .optional()
+            .describe(
+              'Link to the merge request in GitLab, or omitted when `commitAction` is `auto` and all source files already match the target branch',
+            ),
       },
     },
     async handler(ctx) {
@@ -362,6 +367,20 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
               content: file.content.toString('base64'),
               execute_filemode: file.executable,
             }));
+
+      if (
+        (ctx.input.commitAction ?? 'auto') === 'auto' &&
+        fileContents.length > 0 &&
+        actions.length === 0
+      ) {
+        ctx.logger.info(
+          `No file changes detected for ${repoID} (target branch: ${targetBranch}); skipping branch and merge request creation.`,
+        );
+        ctx.output('projectid', repoID);
+        ctx.output('targetBranchName', targetBranch);
+        ctx.output('projectPath', repoID);
+        return;
+      }
 
       // Checkpointed like the commit and the merge request below: on a task that is
       // started over, the branch created by the previous attempt would make the checks

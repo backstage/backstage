@@ -1496,6 +1496,63 @@ describe('createGitLabMergeRequest', () => {
       );
     });
 
+    it('commitAction auto skips branch and MR creation when all files are unmodified', async () => {
+      const input = {
+        repoUrl: 'gitlab.com?repo=repo&owner=owner',
+        title: 'Create my new MR',
+        branchName: 'new-mr',
+        description: 'MR description',
+        commitAction: 'auto',
+      };
+      mockDir.setContent({
+        [workspacePath]: {
+          source: { 'auto.txt': 'foo-bar-baz' },
+        },
+      });
+
+      const ctx = createMockActionContext({ input, workspacePath });
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.Branches.show).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Branches.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Commits.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.MergeRequests.create).not.toHaveBeenCalled();
+      expect(ctx.output).toHaveBeenCalledWith('projectid', 'owner/repo');
+      expect(ctx.output).toHaveBeenCalledWith('targetBranchName', 'main');
+      expect(ctx.output).toHaveBeenCalledWith('projectPath', 'owner/repo');
+      expect(ctx.output).not.toHaveBeenCalledWith(
+        'mergeRequestUrl',
+        expect.anything(),
+      );
+    });
+
+    it('omitted commitAction skips branch and MR creation when all files are unmodified', async () => {
+      const input = {
+        repoUrl: 'gitlab.com?repo=repo&owner=owner',
+        title: 'Create my new MR',
+        branchName: 'new-mr',
+        description: 'MR description',
+        targetPath: 'source',
+      };
+      mockDir.setContent({
+        [workspacePath]: {
+          source: { 'auto.txt': 'foo-bar-baz' },
+        },
+      });
+
+      const ctx = createMockActionContext({ input, workspacePath });
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.Branches.show).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Branches.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Commits.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.MergeRequests.create).not.toHaveBeenCalled();
+      expect(ctx.output).not.toHaveBeenCalledWith(
+        'mergeRequestUrl',
+        expect.anything(),
+      );
+    });
+
     describe('when the repository tree listing fails', () => {
       beforeEach(() => {
         const timeoutError = new Error('Query timeout was reached');
