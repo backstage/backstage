@@ -302,6 +302,42 @@ Register it with the available languages declared:
 
 Go to the Settings page — you should see language switching buttons. Switch languages to verify your translations are loaded correctly.
 
+### Testing translations with pseudo-localization
+
+_Pseudo-localization_ shows the app in generated test variants of your languages, so you can find text that can't be translated yet without waiting for real translations. When you enable it, a variant of each language is added to the language select dropdown in the Settings page, such as `en-XA` for English and `de-XA` for German. In these variants, every translatable message is generated from the text of the original language:
+
+- Letters are replaced with accented lookalikes, so `Create Component` becomes `[Çŕéåţé Çöɱþöñéñţ ~~~~~~]`.
+- The text is about a third longer, to show how the layout handles languages with longer words.
+- Each message is wrapped in square brackets, to show where a message is cut off or built from several messages.
+- A message without a translation in the original language uses the English text and is wrapped in `⟦…⟧` instead, so `de-XA` shows `⟦Çŕéåţé Çöɱþöñéñţ ~~~~~~⟧` if `Create Component` isn't translated to German.
+
+Placeholders, such as entity names or numbers, are inserted unchanged. Languages that don't use Latin letters, such as Chinese, keep their characters but still get the extra length and brackets.
+
+When you browse the app in a pseudo-localization variant, look for these signs:
+
+- Plain text without brackets comes from a hardcoded string or a library that doesn't use Backstage translations.
+- Text in `⟦…⟧` is missing a translation for the selected language.
+- A message without its closing bracket is cut off by the layout.
+- Several bracketed fragments that form one sentence are built from separate messages and are hard to translate correctly.
+
+To enable pseudo-localization, set `pseudoLocalization` in the `__experimentalTranslations` option of `createApp`:
+
+```ts title="packages/app/src/App.tsx"
+const app = createApp({
+  __experimentalTranslations: {
+    availableLanguages: ['en', 'de'],
+    pseudoLocalization: process.env.NODE_ENV === 'development',
+    resources: [
+      /* ... */
+    ],
+  },
+});
+```
+
+When `pseudoLocalization` is `true`, a variant is added for each available language, so this example adds `en-XA` and `de-XA`. To add variants for only some languages, set `pseudoLocalization` to a list of them instead, such as `['de']`. Languages that include a region or script, such as `pt-BR` or `zh-Hant`, can't have a variant.
+
+Pseudo-localization is meant for development and testing. The example enables it only when you run the app locally, so that users don't see the test languages.
+
 ### Using the CLI for full translation workflows
 
 When translating your app to other languages at scale — especially when working with external translation systems — the Backstage CLI provides `translations export` and `translations import` commands that automate the extraction and wiring of translation messages across all your plugin dependencies.

@@ -332,6 +332,41 @@ The `availableLanguages` array controls which languages appear as options in the
 
 Go to the Settings page — you should see a language select dropdown. Switch languages to verify your translations are loaded correctly.
 
+### Testing translations with pseudo-localization
+
+_Pseudo-localization_ shows the app in generated test variants of your languages, so you can find text that can't be translated yet without waiting for real translations. When you enable it, a variant of each language is added to the language select dropdown in the Settings page, such as `en-XA` for English and `de-XA` for German. In these variants, every translatable message is generated from the text of the original language:
+
+- Letters are replaced with similar accented lookalikes, so `Create Component` becomes `[Çŕéåţé Çöɱþöñéñţ ~~~~~~]`.
+- The text is about a third longer, to show how the layout handles languages with longer words.
+- Each message is wrapped in square brackets, to show where a message is cut off or built from several messages.
+- A message without a translation in the original language uses the English text and is wrapped in `⟦…⟧` instead, so `de-XA` shows `⟦Çŕéåţé Çöɱþöñéñţ ~~~~~~⟧` if `Create Component` isn't translated to German.
+
+Placeholders, such as entity names or numbers, are inserted unchanged. Languages that don't use Latin letters, such as Chinese, keep their characters but still get the extra length and brackets.
+
+When you browse the app in a pseudo-localization variant, look for these signs:
+
+- Plain text without brackets comes from a hardcoded string or a library that doesn't use Backstage translations.
+- Text in `⟦…⟧` is missing a translation for the selected language.
+- A message without its closing bracket is cut off by the layout.
+- Several bracketed fragments that form one sentence are built from separate messages and are hard to translate correctly.
+
+To enable pseudo-localization, set `pseudoLocalization` in the configuration of the `api:app/app-language` extension:
+
+```yaml title="app-config.local.yaml"
+app:
+  extensions:
+    - api:app/app-language:
+        config:
+          availableLanguages:
+            - en
+            - de
+          pseudoLocalization: true
+```
+
+When `pseudoLocalization` is `true`, a variant is added for each available language, so this example adds `en-XA` and `de-XA`. To add variants for only some languages, set `pseudoLocalization` to a list of them instead, such as `[de]`. Languages that include a region or script, such as `pt-BR` or `zh-Hant`, can't have a variant.
+
+Pseudo-localization is meant for development and testing. Enable it only in local configuration, such as `app-config.local.yaml`, so that users don't see the test languages in production.
+
 ### Translating page titles
 
 Page and sub-page blueprints accept either a plain title string or a message
