@@ -82,7 +82,9 @@ export default async ({ args, info }: CliCommandContext) => {
   const lines = [
     `${style.heading('Skill status')}${style.muted(
       `${
-        context.componentRef ? ` for ${context.componentRef}` : ''
+        context.componentRef
+          ? ` for ${escapeControl(context.componentRef)}`
+          : ''
       } (${agents.join(', ')})`,
     )}`,
   ];
