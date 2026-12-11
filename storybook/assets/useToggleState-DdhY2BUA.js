@@ -1,0 +1,1 @@
+import{$ as n}from"./useControlledState-CB_Dp0WN.js";import{r as S}from"./iframe-DxMl12f0.js";function s(e={}){let{isReadOnly:l}=e,[t,c]=n(e.isSelected,e.defaultSelected||!1,e.onChange),[d]=S.useState(t);function a(i){l||c(i)}function f(){l||c(!t)}return{isSelected:t,defaultSelected:e.defaultSelected??d,setSelected:a,toggle:f}}export{s as $};
