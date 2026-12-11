@@ -1,4 +1,4 @@
-module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(__dirname, {
+module.exports = require('@backstage/cli-module-eslint/config/factory')(__dirname, {
   ignorePatterns: ['sample-templates/'],
   restrictedSrcImports: [
     {

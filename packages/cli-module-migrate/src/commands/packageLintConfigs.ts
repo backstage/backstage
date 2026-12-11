@@ -21,7 +21,7 @@ import { PackageGraph } from '@backstage/cli-node';
 import { runOutput } from '@backstage/cli-common';
 import type { CliCommandContext } from '@backstage/cli-node';
 
-const PREFIX = `module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')`;
+const PREFIX = `module.exports = require('@backstage/cli-module-eslint/config/factory')`;
 
 const LEGACY_CONFIGS = [
   '@backstage/cli/config/eslint.js',

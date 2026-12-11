@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 module.exports = {
-  ...require('@backstage/cli-module-eslint/config/eslint-factory')(__dirname),
+  ...require('@backstage/cli-module-eslint/config/factory')(__dirname),
   extends: ['plugin:storybook/recommended'],
   rules: {
     'react/forbid-elements': 'off',

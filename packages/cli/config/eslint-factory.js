@@ -18,8 +18,8 @@
  * The ESLint config factory moved to `@backstage/cli-module-eslint`, which is
  * installed through `@backstage/cli-defaults`.
  *
- * @deprecated Use `@backstage/cli-module-eslint/config/eslint-factory`
+ * @deprecated Use `@backstage/cli-module-eslint/config/factory`
  *   instead. This re-export will be removed in a future release, after at
  *   least one minor release.
  */
-module.exports = require('@backstage/cli-module-eslint/config/eslint-factory');
+module.exports = require('@backstage/cli-module-eslint/config/factory');

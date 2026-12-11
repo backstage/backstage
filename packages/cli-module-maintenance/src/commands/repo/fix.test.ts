@@ -40,7 +40,7 @@ describe('fixEslintrcFactoryPath', () => {
       "const factory = require('@backstage/cli/config/eslint-factory');\nmodule.exports = factory(__dirname, { rules: {} });\n",
     );
     const current = await createPackage(
-      "module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(__dirname);\n",
+      "module.exports = require('@backstage/cli-module-eslint/config/factory')(__dirname);\n",
     );
     const noConfig = await createPackage();
 
@@ -56,17 +56,17 @@ describe('fixEslintrcFactoryPath', () => {
     expect(
       await fs.readFile(resolvePath(legacy.dir, '.eslintrc.js'), 'utf8'),
     ).toBe(
-      "module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(__dirname);\n",
+      "module.exports = require('@backstage/cli-module-eslint/config/factory')(__dirname);\n",
     );
     expect(
       await fs.readFile(resolvePath(spread.dir, '.eslintrc.js'), 'utf8'),
     ).toBe(
-      "const factory = require('@backstage/cli-module-eslint/config/eslint-factory');\nmodule.exports = factory(__dirname, { rules: {} });\n",
+      "const factory = require('@backstage/cli-module-eslint/config/factory');\nmodule.exports = factory(__dirname, { rules: {} });\n",
     );
     expect(
       await fs.readFile(resolvePath(current.dir, '.eslintrc.js'), 'utf8'),
     ).toBe(
-      "module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(__dirname);\n",
+      "module.exports = require('@backstage/cli-module-eslint/config/factory')(__dirname);\n",
     );
   });
 
