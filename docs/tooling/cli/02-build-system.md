@@ -149,7 +149,7 @@ that is determined based on the package role, but it can be customized to fit th
 A minimal `.eslintrc.js` configuration now looks like this:
 
 ```js
-module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(
+module.exports = require('@backstage/cli-module-eslint/config/factory')(
   __dirname,
 );
 ```
@@ -157,7 +157,7 @@ module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(
 But you can provide custom overrides for each package using the optional second argument:
 
 ```js
-module.exports = require('@backstage/cli-module-eslint/config/eslint-factory')(
+module.exports = require('@backstage/cli-module-eslint/config/factory')(
   __dirname,
   {
     ignorePatterns: ['templates/'],

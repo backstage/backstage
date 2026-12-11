@@ -498,8 +498,7 @@ type PackageFixer = (pkg: FixablePackage, packages: FixablePackage[]) => void;
  * old require path appears in.
  */
 const DEPRECATED_ESLINT_FACTORY_PATH = '@backstage/cli/config/eslint-factory';
-const ESLINT_FACTORY_PATH =
-  '@backstage/cli-module-eslint/config/eslint-factory';
+const ESLINT_FACTORY_PATH = '@backstage/cli-module-eslint/config/factory';
 
 /**
  * Rewrites the `.eslintrc.js` files of the packages if they still load the
