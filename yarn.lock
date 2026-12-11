@@ -30923,9 +30923,9 @@ __metadata:
   linkType: hard
 
 "humanize-duration@npm:^3.25.1":
-  version: 3.35.1
-  resolution: "humanize-duration@npm:3.35.1"
-  checksum: 10/7c4bc42243ea1c6ab5a11340db743005f7bc378d20dc070538963cb28383eb56c280f2d31b091f7ef98a3037c36efd4cc33b69651771bb38c667656c4a2fe6f5
+  version: 3.36.1
+  resolution: "humanize-duration@npm:3.36.1"
+  checksum: 10/d8ad76b12d65013cef46ac6432c127deeb7ee620c24a8f61d91193628f3d1ec65105f5d5e98c67f6df9846aa58b525dce1f399911dfc161d5015ef2df3da6824
   languageName: node
   linkType: hard
 
