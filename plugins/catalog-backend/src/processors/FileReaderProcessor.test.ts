@@ -214,8 +214,7 @@ describe('FileReaderProcessor', () => {
     });
   });
 
-  // Creating symlinks on Windows requires elevated privileges
-  (process.platform === 'win32' ? describe.skip : describe)('symlinks', () => {
+  describe('symlinks', () => {
     let tmpDir: string;
 
     beforeEach(async () => {
@@ -230,10 +229,11 @@ describe('FileReaderProcessor', () => {
         path.join(tmpDir, 'real', 'nested', 'b.yaml'),
         'kind: Component\nmetadata:\n  name: b\n',
       );
-      await fs.symlink('real', path.join(tmpDir, 'linkDir'));
+      await fs.symlink('real', path.join(tmpDir, 'linkDir'), 'dir');
       await fs.symlink(
         path.join('real', 'a.yaml'),
         path.join(tmpDir, 'linkFile.yaml'),
+        'file',
       );
     });
 
@@ -271,7 +271,11 @@ describe('FileReaderProcessor', () => {
     });
 
     it('should emit an error for a broken symlink', async () => {
-      await fs.symlink('missing.yaml', path.join(tmpDir, 'broken.yaml'));
+      await fs.symlink(
+        'missing.yaml',
+        path.join(tmpDir, 'broken.yaml'),
+        'file',
+      );
 
       const { results } = await readEntityFiles(path.join(tmpDir, '*.yaml'));
 
