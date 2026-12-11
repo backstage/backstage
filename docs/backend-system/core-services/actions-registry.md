@@ -27,6 +27,11 @@ Each action registered with the service must conform to the `ActionsRegistryActi
 ### Optional Properties
 
 - **`visibilityPermission`:** A `BasicPermission` that controls visibility and access to the action through the permissions framework. See [Permissions](#permissions) below.
+- **`examples`:** Array of examples for how to use the action
+  - **`title`:** Title for the example (string)
+  - **`description`:** (optional) Description of the example (string)
+  - **`input`:** Object containing example input
+  - **`output`:** (optional) Object containing example output. The first available output is used in [Scaffolder dry runs](../../features/software-templates/dry-run-testing.md) when the action is skipped.
 - **`attributes`:** Object containing behavioral flags:
   - **`destructive`:** Boolean indicating if the action modifies or deletes data
   - **`idempotent`:** Boolean indicating if running the action multiple times produces the same result

@@ -125,9 +125,7 @@ export class DefaultActionsRegistryService implements ActionsRegistryService {
             input: action.schema?.input
               ? zodToJsonSchema(action.schema.input(z))
               : zodToJsonSchema(z.object({})),
-            output: action.schema?.output
-              ? zodToJsonSchema(action.schema.output(z))
-              : zodToJsonSchema(z.object({})),
+            output: this.outputSchemaWithExamples(action),
             ...(action.schema?.secrets && {
               secrets: zodToJsonSchema(action.schema.secrets(z)),
             }),
@@ -304,6 +302,16 @@ export class DefaultActionsRegistryService implements ActionsRegistryService {
       idempotent: action.attributes?.idempotent ?? false,
       readOnly: action.attributes?.readOnly ?? false,
     };
+  }
+
+  private outputSchemaWithExamples(action: ActionEntry[1]) {
+    const schema = zodToJsonSchema(
+      action.schema?.output ? action.schema.output(z) : z.object({}),
+    );
+    const examples = action.examples?.flatMap(e =>
+      e.output ? [e.output] : [],
+    );
+    return examples?.length ? { ...schema, examples } : schema;
   }
 
   private async filterByPermissions(
