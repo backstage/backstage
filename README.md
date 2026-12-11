@@ -13,8 +13,6 @@ English \| [한국어](README-ko_kr.md) \| [中文版](README-zh_Hans.md) \| [Fr
 [![OpenSSF Best Practices](https://bestpractices.coreinfrastructure.org/projects/7678/badge)](https://bestpractices.coreinfrastructure.org/projects/7678)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/backstage/backstage/badge)](https://securityscorecards.dev/viewer/?uri=github.com/backstage/backstage)
 
-> ☀️ **Summer holiday notice:** Maintainer responses and reviews may be slower than usual during the summer holiday period. Normal service will resume after the summer holidays, but things may remain a bit slow until the beginning of August.
-
 ## What is Backstage?
 
 [Backstage](https://backstage.io/) is an open source framework for building developer portals. Powered by a centralized software catalog, Backstage restores order to your microservices and infrastructure and enables your product teams to ship high-quality code quickly without compromising autonomy.
@@ -35,6 +33,10 @@ Backstage was created by Spotify but is now hosted by the [Cloud Native Computin
 ## Project roadmap
 
 For information about the detailed project roadmap including delivered milestones, see [the Roadmap](https://backstage.io/docs/overview/roadmap).
+
+## Changelog
+
+Release notes for each Backstage release live in [docs/releases](https://github.com/backstage/backstage/tree/master/docs/releases). Each package also has its own changelog, for example [packages/catalog-model/CHANGELOG.md](https://github.com/backstage/backstage/blob/master/packages/catalog-model/CHANGELOG.md), generated from the changesets in pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md#creating-changesets) for details.
 
 ## Getting Started
 
