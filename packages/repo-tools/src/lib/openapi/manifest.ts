@@ -223,13 +223,20 @@ export async function verifyManifest(
     errors.push(`${problems.join('\n')}\n${fix}`);
   }
 
+  // Templates live in this repo, so output generated from an older version of
+  // them is stale and fails the check. A generator version difference may just
+  // be a locally cached jar, so it only warns.
   if (
-    manifest.generator.openapiGenerator !== (await readGeneratorVersion()) ||
     manifest.generator.templateSha256 !==
-      (await computeTemplateHash(manifest.kind))
+    (await computeTemplateHash(manifest.kind))
   ) {
+    errors.push(
+      `\`${OUTPUT_PATH}\` was generated from out-of-date templates. ${fix}`,
+    );
+  }
+  if (manifest.generator.openapiGenerator !== (await readGeneratorVersion())) {
     warnings.push(
-      `\`${OUTPUT_PATH}\` was generated with a different generator version or templates. ${fix.replace(
+      `\`${OUTPUT_PATH}\` was generated with a different generator version. ${fix.replace(
         'Fix: run',
         'Consider running',
       )}`,

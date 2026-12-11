@@ -119,6 +119,17 @@ describe('openapi manifest', () => {
     expect(result!.errors[0]).toContain('generate --client-package ');
   });
 
+  it('reports out-of-date templates as errors', async () => {
+    await write();
+    const manifestPath = join(generated, OPENAPI_MANIFEST_FILE);
+    const manifest = await fs.readJson(manifestPath);
+    manifest.generator.templateSha256 = 'stale';
+    await fs.writeJson(manifestPath, manifest);
+    const result = await verifyManifest(pkg);
+    expect(result!.errors).toHaveLength(1);
+    expect(result!.errors[0]).toContain('out-of-date templates');
+  });
+
   it('only warns about generator changes and missing manifests', async () => {
     await write();
     const manifestPath = join(generated, OPENAPI_MANIFEST_FILE);
