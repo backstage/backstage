@@ -2,4 +2,4 @@
 '@backstage/plugin-scaffolder-backend-module-github': patch
 ---
 
-Updated GitHub App missing installation error message
+Scaffolder GitHub actions now report a clearer error when none of the configured GitHub Apps are installed for the target owner.

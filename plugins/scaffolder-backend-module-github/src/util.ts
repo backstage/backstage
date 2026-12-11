@@ -221,9 +221,13 @@ export async function getOctokitOptions(options: {
     });
 
   if (!credentialProviderToken) {
-    if (integrationConfig.apps && integrationConfig.apps.length > 0) {
+    if (
+      !credentialsProvider &&
+      integrationConfig.apps &&
+      integrationConfig.apps.length > 0
+    ) {
       throw new InputError(
-        `None of the GitHub Apps configured for ${host} are installed on ${owner}.`,
+        `None of the GitHub Apps configured for ${host} are installed on ${owner}, or the owner may be filtered out by allowedInstallationOwners. See https://backstage.io/docs/auth/github/provider for more details.`,
       );
     }
     throw new InputError(
