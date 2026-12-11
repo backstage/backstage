@@ -64,6 +64,18 @@ if (trimmed.length < llmsTxt.length) {
   writeFileSync(llmsTxtPath, trimmed);
 }
 
+const MAX_LLMS_TXT_BYTES = 100_000;
+if (directiveCount === 0) {
+  throw new Error(
+    '[post-build-llms] No generated markdown pages found under build/docs; docusaurus-plugin-llms may have changed its output or failed silently',
+  );
+}
+if (trimmed.length > MAX_LLMS_TXT_BYTES) {
+  throw new Error(
+    `[post-build-llms] llms.txt is ${trimmed.length} bytes after trimming descriptions, over the ${MAX_LLMS_TXT_BYTES} AFDocs limit`,
+  );
+}
+
 console.log(
   `[post-build-llms] Prepended llms.txt directive to ${directiveCount} markdown pages; llms.txt is ${trimmed.length} bytes`,
 );

@@ -5853,7 +5853,7 @@ __metadata:
     "@types/react": "npm:^19.2.4"
     "@types/webpack-env": "npm:^1.18.8"
     clsx: "npm:^2.1.1"
-    docusaurus-plugin-llms: "npm:^0.7.0"
+    docusaurus-plugin-llms: "npm:0.7.0"
     docusaurus-plugin-openapi-docs: "npm:^5.0.0"
     docusaurus-plugin-sass: "npm:^0.2.6"
     docusaurus-pushfeedback: "npm:^1.0.9"
@@ -7635,7 +7635,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"docusaurus-plugin-llms@npm:^0.7.0":
+"docusaurus-plugin-llms@npm:0.7.0":
   version: 0.7.0
   resolution: "docusaurus-plugin-llms@npm:0.7.0"
   dependencies:
