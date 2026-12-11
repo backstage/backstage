@@ -35,21 +35,18 @@ export const DefaultSettingsPage = (props: {
 
   return (
     <SettingsLayout>
-      <SettingsLayout.Route
-        path="general"
-        title={t('defaultSettingsPage.tabsTitle.general')}
-      >
+      <SettingsLayout.Route path="general" title={t('generalTab.title')}>
         <UserSettingsGeneral />
       </SettingsLayout.Route>
       <SettingsLayout.Route
         path="auth-providers"
-        title={t('defaultSettingsPage.tabsTitle.authProviders')}
+        title={t('authProvidersTab.title')}
       >
         <UserSettingsAuthProviders providerSettings={providerSettings} />
       </SettingsLayout.Route>
       <SettingsLayout.Route
         path="feature-flags"
-        title={t('defaultSettingsPage.tabsTitle.featureFlags')}
+        title={t('featureFlagsTab.title')}
       >
         <UserSettingsFeatureFlags />
       </SettingsLayout.Route>

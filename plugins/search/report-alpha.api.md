@@ -357,6 +357,7 @@ export const searchPage: OverridableExtensionDefinition<{
 export const searchTranslationRef: TranslationRef<
   'search',
   {
+    readonly 'page.title': 'Search';
     readonly 'searchModal.viewFullResults': 'View Full Results';
     readonly 'searchType.tabs.allTitle': 'All';
     readonly 'searchType.allResults': 'All Results';

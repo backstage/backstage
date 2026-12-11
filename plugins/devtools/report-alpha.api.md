@@ -15,6 +15,7 @@ import { OverridableExtensionDefinition } from '@backstage/frontend-plugin-api';
 import { OverridableFrontendPlugin } from '@backstage/frontend-plugin-api';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { RouteRef as RouteRef_2 } from '@backstage/frontend-plugin-api';
+import { TranslationRef } from '@backstage/frontend-plugin-api';
 import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 
 // @alpha (undocumented)
@@ -267,6 +268,17 @@ const _default: OverridableFrontendPlugin<
   }
 >;
 export default _default;
+
+// @public
+export const devToolsTranslationRef: TranslationRef<
+  'devtools',
+  {
+    readonly 'page.title': 'DevTools';
+    readonly 'infoTab.title': 'Info';
+    readonly 'configTab.title': 'Config';
+    readonly 'scheduledTasksTab.title': 'Scheduled Tasks';
+  }
+>;
 
 // (No @packageDocumentation comment for this package)
 ```

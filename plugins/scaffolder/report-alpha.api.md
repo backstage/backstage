@@ -810,6 +810,7 @@ export type ScaffolderTemplateFormPreviewerClassKey =
 export const scaffolderTranslationRef: TranslationRef<
   'scaffolder',
   {
+    readonly 'page.title': 'Create';
     readonly 'fields.entityNamePicker.title': 'Name';
     readonly 'fields.entityNamePicker.description': 'Unique name of the component';
     readonly 'fields.entityPicker.title': 'Entity';
@@ -855,6 +856,11 @@ export const scaffolderTranslationRef: TranslationRef<
     readonly 'fields.repoOwnerPicker.title': 'Owner';
     readonly 'fields.repoOwnerPicker.description': 'The owner of the repository';
     readonly 'aboutCard.launchTemplate': 'Launch Template';
+    readonly 'templatesTab.title': 'Templates';
+    readonly 'tasksTab.title': 'Tasks';
+    readonly 'actionsTab.title': 'Actions';
+    readonly 'editorTab.title': 'Template Editor';
+    readonly 'templatingExtensionsTab.title': 'Templating Extensions';
     readonly 'actionsPage.content.emptyState.title': 'No information to display';
     readonly 'actionsPage.content.emptyState.description': 'There are no actions installed or there was an issue communicating with backend.';
     readonly 'actionsPage.content.searchFieldPlaceholder': 'Search for an action';

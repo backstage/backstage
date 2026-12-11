@@ -20,6 +20,9 @@ import { createTranslationRef } from '@backstage/core-plugin-api/alpha';
 export const techdocsTranslationRef = createTranslationRef({
   id: 'techdocs',
   messages: {
+    page: {
+      title: 'Docs',
+    },
     aboutCard: {
       viewTechdocs: 'View TechDocs',
     },

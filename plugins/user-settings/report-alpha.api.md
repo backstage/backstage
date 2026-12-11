@@ -265,6 +265,7 @@ export default _default;
 export const userSettingsTranslationRef: TranslationRef<
   'user-settings',
   {
+    readonly 'page.title': 'Settings';
     readonly 'featureFlags.title': 'Feature Flags';
     readonly 'featureFlags.description': 'Please refresh the page when toggling feature flags';
     readonly 'featureFlags.filterTitle': 'Filter';
@@ -308,9 +309,9 @@ export const userSettingsTranslationRef: TranslationRef<
     readonly 'providerSettingsItem.buttonTitle.signOut': 'Sign out';
     readonly 'providerSettingsItem.buttonTitle.signIn': 'Sign in';
     readonly 'authProviders.title': 'Available Providers';
-    readonly 'defaultSettingsPage.tabsTitle.featureFlags': 'Feature Flags';
-    readonly 'defaultSettingsPage.tabsTitle.authProviders': 'Authentication Providers';
-    readonly 'defaultSettingsPage.tabsTitle.general': 'General';
+    readonly 'generalTab.title': 'General';
+    readonly 'authProvidersTab.title': 'Authentication Providers';
+    readonly 'featureFlagsTab.title': 'Feature Flags';
     readonly 'settingsLayout.title': 'Settings';
     readonly sidebarTitle: 'Settings';
     readonly 'profileCard.title': 'Profile';

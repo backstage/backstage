@@ -9,6 +9,7 @@ import { CatalogUnprocessedEntitiesApi as CatalogUnprocessedEntitiesApi_2 } from
 import { CatalogUnprocessedEntitiesApiResponse as CatalogUnprocessedEntitiesApiResponse_2 } from '@backstage/plugin-catalog-unprocessed-entities-common';
 import { JSX as JSX_2 } from 'react/jsx-runtime';
 import { RouteRef } from '@backstage/core-plugin-api';
+import { TranslationRef } from '@backstage/frontend-plugin-api';
 import type { UnprocessedEntity as UnprocessedEntity_2 } from '@backstage/plugin-catalog-unprocessed-entities-common';
 import type { UnprocessedEntityCache as UnprocessedEntityCache_2 } from '@backstage/plugin-catalog-unprocessed-entities-common';
 import type { UnprocessedEntityError as UnprocessedEntityError_2 } from '@backstage/plugin-catalog-unprocessed-entities-common';
@@ -33,6 +34,15 @@ export const catalogUnprocessedEntitiesPlugin: BackstagePlugin<
     root: RouteRef<undefined>;
   },
   {}
+>;
+
+// @public
+export const catalogUnprocessedEntitiesTranslationRef: TranslationRef<
+  'catalog-unprocessed-entities',
+  {
+    readonly 'page.title': 'Unprocessed Entities';
+    readonly 'devToolsTab.title': 'Unprocessed Entities';
+  }
 >;
 
 // @public (undocumented)

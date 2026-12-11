@@ -11,6 +11,7 @@ import { ReactNode } from 'react';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { TabProps } from '@material-ui/core/Tab';
 import { TaskApiTasksResponse } from '@backstage/plugin-devtools-common/alpha';
+import { TranslationRef } from '@backstage/frontend-plugin-api';
 
 // @public (undocumented)
 export const ConfigContent: () => JSX_2.Element;
@@ -53,6 +54,17 @@ export const devToolsPlugin: BackstagePlugin<
     root: RouteRef<undefined>;
   },
   {}
+>;
+
+// @public
+export const devToolsTranslationRef: TranslationRef<
+  'devtools',
+  {
+    readonly 'page.title': 'DevTools';
+    readonly 'infoTab.title': 'Info';
+    readonly 'configTab.title': 'Config';
+    readonly 'scheduledTasksTab.title': 'Scheduled Tasks';
+  }
 >;
 
 // @public (undocumented)

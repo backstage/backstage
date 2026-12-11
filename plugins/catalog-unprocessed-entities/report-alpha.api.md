@@ -15,7 +15,17 @@ import { OverridableExtensionDefinition } from '@backstage/frontend-plugin-api';
 import { OverridableFrontendPlugin } from '@backstage/frontend-plugin-api';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { RouteRef as RouteRef_2 } from '@backstage/frontend-plugin-api';
+import { TranslationRef } from '@backstage/frontend-plugin-api';
 import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
+
+// @public
+export const catalogUnprocessedEntitiesTranslationRef: TranslationRef<
+  'catalog-unprocessed-entities',
+  {
+    readonly 'page.title': 'Unprocessed Entities';
+    readonly 'devToolsTab.title': 'Unprocessed Entities';
+  }
+>;
 
 // @alpha (undocumented)
 const _default: OverridableFrontendPlugin<

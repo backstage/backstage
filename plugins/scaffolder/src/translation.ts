@@ -19,6 +19,24 @@ import { createTranslationRef } from '@backstage/core-plugin-api/alpha';
 export const scaffolderTranslationRef = createTranslationRef({
   id: 'scaffolder',
   messages: {
+    page: {
+      title: 'Create',
+    },
+    templatesTab: {
+      title: 'Templates',
+    },
+    tasksTab: {
+      title: 'Tasks',
+    },
+    actionsTab: {
+      title: 'Actions',
+    },
+    editorTab: {
+      title: 'Template Editor',
+    },
+    templatingExtensionsTab: {
+      title: 'Templating Extensions',
+    },
     aboutCard: {
       launchTemplate: 'Launch Template',
     },
