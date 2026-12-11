@@ -74,7 +74,13 @@ export const nodeLocalSkillProbe: LocalSkillProbe = {
       return false;
     }
   },
-  hasSkillMd: p => fs.existsSync(path.join(p, 'SKILL.md')),
+  hasSkillMd: p => {
+    try {
+      return fs.statSync(path.join(p, 'SKILL.md')).isFile();
+    } catch {
+      return false;
+    }
+  },
 };
 
 /** Which kind of server a host is, as far as the tree URL form goes. */
@@ -364,7 +370,11 @@ export function parseSkillSource(
   // separator or dot segment cannot move the path to another directory.
   const pathParts = pathSegments.map(safeDecode);
   const badSegment = [ref, ...pathParts].find(
-    part => part === '' || part === '.' || part === '..' || /[/\\]/.test(part),
+    part =>
+      part === '' ||
+      part === '.' ||
+      part === '..' ||
+      /[/\\\r\n\u2028\u2029]/.test(part),
   );
   if (badSegment !== undefined) {
     return fail(
