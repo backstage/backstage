@@ -147,3 +147,25 @@ it('uses the platform restart signal and can still interrupt an asynchronous dra
     }
   }
 });
+
+it('exits with 130 when the backend preload cannot signal its group', () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--eval',
+      `
+      Object.defineProperty(process, 'platform', { value: 'darwin' });
+      require(${JSON.stringify(
+        require.resolve(
+          '@backstage/cli-module-build/config/backendLifecycle.cjs',
+        ),
+      )});
+      process.kill = () => { throw Object.assign(new Error('permission denied'), { code: 'EPERM' }); };
+      process.emit('SIGINT');
+    `,
+    ],
+    { encoding: 'utf8', timeout: 10_000 },
+  );
+  expect(result.stderr).toContain('permission denied');
+  expect(result.status).toBe(130);
+});

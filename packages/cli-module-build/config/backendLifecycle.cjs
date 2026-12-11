@@ -28,7 +28,7 @@ const interrupt = () => {
       process.kill(-process.pid, 'SIGKILL');
     } catch (error) {
       if (error.code !== 'ESRCH') {
-        throw error;
+        console.error('Failed to terminate the backend process group', error);
       }
     }
   }

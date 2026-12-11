@@ -106,6 +106,7 @@ export async function runBackend(options: RunBackendOptions) {
   let firstStart = true;
   let child: ChildProcess | undefined;
   let childReady = false;
+  let childClosed: Promise<void> | undefined;
   let watcher: FSWatcher | undefined = undefined;
   let shutdownPromise: Promise<void> | undefined;
   let embeddedDb: Awaited<ReturnType<typeof startEmbeddedDb>>;
@@ -158,12 +159,15 @@ export async function runBackend(options: RunBackendOptions) {
         terminateBackend(child);
       }
     } else {
-      if (child && child.exitCode === null && child.signalCode === null) {
-        await new Promise<void>(resolve => {
-          child!.once('close', resolve);
-          requestShutdown(child!, childReady);
-        });
+      if (
+        child &&
+        child.exitCode === null &&
+        child.signalCode === null &&
+        !shutdownPromise
+      ) {
+        requestShutdown(child, childReady);
       }
+      await childClosed;
       await embeddedDb?.close();
     }
     resolveExitPromise();
@@ -294,10 +298,21 @@ export async function runBackend(options: RunBackendOptions) {
     server.addChild(child);
 
     const startedChild = child;
+    childClosed = new Promise(resolve => startedChild.once('close', resolve));
     if (process.platform !== 'win32' && startedChild.pid) {
       // Collect once on exit; later requests must not signal a potentially reused ID.
       const processGroup = startedChild.pid;
-      startedChild.once('exit', () => terminateBackendGroup(processGroup));
+      startedChild.once('exit', () => {
+        try {
+          terminateBackendGroup(processGroup);
+        } catch (error) {
+          // macOS can return EPERM when the only remaining members are zombies.
+          console.warn(
+            `Failed to clean up backend process group ${processGroup}`,
+            error,
+          );
+        }
+      });
     }
     // This captures messages sent by @esbuild-kit/cjs-loader
     child.on('message', (data: { type?: string } | null) => {

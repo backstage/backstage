@@ -204,6 +204,59 @@ describe('runBackend', () => {
     await waitForExit();
   });
 
+  it.each(['before', 'after'])(
+    'finishes an in-flight restart when SIGTERM arrives %s backend exit',
+    async timing => {
+      Object.defineProperty(process, 'platform', { value: 'darwin' });
+      const error = Object.assign(new Error('operation not permitted'), {
+        code: 'EPERM',
+      });
+      jest.spyOn(process, 'kill').mockImplementation(() => {
+        throw error;
+      });
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const close = jest.fn();
+      mockStartEmbeddedDb.mockResolvedValue({ configOverride: {}, close });
+      const backend = Object.assign(new EventEmitter(), {
+        pid: 12345,
+        exitCode: null as number | null,
+        signalCode: null,
+        connected: true,
+        send: jest.fn(),
+      });
+      mockSpawn.mockReturnValueOnce(
+        backend as unknown as ReturnType<typeof spawn>,
+      );
+      const waitForExit = await runBackend({ entry: 'src/index' });
+      await jest.advanceTimersByTimeAsync(100);
+      backend.emit('message', { type: '@backstage/cli/channel/ready' });
+      const change = (watch as jest.Mock).mock.results[0].value.on.mock
+        .calls[0][1];
+      change('change', 'src/index.ts');
+      await jest.advanceTimersByTimeAsync(100);
+      expect(backend.send).toHaveBeenCalledTimes(1);
+
+      const terminate = (process.once as jest.Mock).mock.calls.find(
+        ([event]) => event === 'SIGTERM',
+      )![1];
+      if (timing === 'before') terminate();
+      backend.exitCode = 0;
+      backend.emit('exit', 0, null);
+      if (timing === 'after') terminate();
+      expect(backend.send).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('12345'),
+        error,
+      );
+      expect(close).not.toHaveBeenCalled();
+      backend.emit('close', 0, null);
+      await waitForExit();
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(mockSpawn).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('does not signal a collected group after its ID could have been reused', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux' });
     const kill = jest.spyOn(process, 'kill').mockReturnValue(true);
