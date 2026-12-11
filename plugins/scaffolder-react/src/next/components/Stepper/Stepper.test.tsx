@@ -604,22 +604,18 @@ describe('Stepper', () => {
     });
   });
 
-  it('should not overwrite concurrent edits made while async validation is pending', async () => {
+  it('should disable form edits and ignore changes while async validation is pending', async () => {
     let resolveValidation!: () => void;
-    const AsyncField = ({
-      formData,
-      onChange,
-    }: FieldExtensionComponentProps<string>) => (
-      <input
-        aria-label="Submitted Field"
-        value={formData ?? ''}
-        onChange={e => onChange(e.target.value)}
-      />
-    );
+    let shouldFailValidation = true;
     const LateChangeField = ({
+      disabled,
       onChange,
     }: FieldExtensionComponentProps<string>) => (
-      <button type="button" onClick={() => onChange('late-edit')}>
+      <button
+        type="button"
+        data-disabled={String(Boolean(disabled))}
+        onClick={() => onChange('late-edit')}
+      >
         Late Edit
       </button>
     );
@@ -634,10 +630,11 @@ describe('Stepper', () => {
             properties: {
               submitted: {
                 type: 'string',
-                'ui:field': 'AsyncField',
+                title: 'Submitted Field',
               },
               lateValue: {
                 type: 'string',
+                default: 'initial-late',
                 'ui:field': 'LateChangeField',
               },
             },
@@ -648,23 +645,24 @@ describe('Stepper', () => {
 
     const onCreate = jest.fn();
 
-    const { getByRole } = await renderInTestApp(
+    const { getByRole, queryByRole } = await renderInTestApp(
       <SecretsContextProvider>
         <Stepper
           manifest={manifest}
           onCreate={onCreate}
           extensions={[
             {
-              name: 'AsyncField',
-              component: AsyncField,
-              validation: () =>
-                new Promise<void>(resolve => {
-                  resolveValidation = resolve;
-                }),
-            },
-            {
               name: 'LateChangeField',
               component: LateChangeField,
+              validation: (_value, fieldValidation) =>
+                new Promise<void>(resolve => {
+                  resolveValidation = () => {
+                    if (shouldFailValidation) {
+                      fieldValidation.addError('Validation failed');
+                    }
+                    resolve();
+                  };
+                }),
             },
           ]}
         />
@@ -681,6 +679,13 @@ describe('Stepper', () => {
       fireEvent.click(getByRole('button', { name: 'Review' }));
     });
 
+    expect(getByRole('textbox', { name: 'Submitted Field' })).toBeDisabled();
+    expect(getByRole('button', { name: 'Late Edit' })).toHaveAttribute(
+      'data-disabled',
+      'true',
+    );
+
+    // Even if a custom field invokes onChange while validating, the edit is ignored
     await act(async () => {
       fireEvent.click(getByRole('button', { name: 'Late Edit' }));
     });
@@ -689,15 +694,32 @@ describe('Stepper', () => {
       resolveValidation();
     });
 
-    expect(getByRole('cell', { name: 'late-edit' })).toBeInTheDocument();
+    // After failed validation, the form re-enables and can be edited and resubmitted
+    expect(
+      getByRole('textbox', { name: 'Submitted Field' }),
+    ).not.toBeDisabled();
+    shouldFailValidation = false;
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Submitted Field' }), {
+        target: { value: 'updated' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    await act(async () => {
+      resolveValidation();
+    });
+
+    expect(queryByRole('cell', { name: 'late-edit' })).not.toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(getByRole('button', { name: 'Create' }));
     });
 
     expect(onCreate).toHaveBeenCalledWith({
-      submitted: 'initial',
-      lateValue: 'late-edit',
+      submitted: 'updated',
+      lateValue: 'initial-late',
     });
   });
 

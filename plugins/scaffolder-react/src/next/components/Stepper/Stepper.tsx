@@ -133,6 +133,7 @@ export const Stepper = (stepperProps: StepperProps) => {
   // stays the same when other steps are shown or hidden.
   const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [isValidating, setIsValidating] = useState(false);
+  const isValidatingRef = useRef(false);
   const [initialState] = useFormDataFromQuery(props.initialState);
   const [stepsState, setStepsState] =
     useState<Record<string, JsonValue>>(initialState);
@@ -247,6 +248,9 @@ export const Stepper = (stepperProps: StepperProps) => {
 
   const handleChange = useCallback(
     (e: IChangeEvent) => {
+      if (isValidatingRef.current) {
+        return;
+      }
       setStepsState(current => {
         const next = mergeStepFormData(
           current,
@@ -262,30 +266,38 @@ export const Stepper = (stepperProps: StepperProps) => {
 
   const handleNext = useCallback(
     async ({ formData = {} }: { formData?: Record<string, JsonValue> }) => {
+      if (isValidatingRef.current) {
+        return;
+      }
       // The validation should never throw, as the validators are wrapped in a try/catch.
       // This makes it fine to set and unset state without try/catch.
+      isValidatingRef.current = true;
       setErrors(undefined);
       setIsValidating(true);
 
-      const merged = mergeStepFormData(
-        stepsStateRef.current,
-        formData,
-        shouldOmitExtraData,
-      );
-      const returnedValidation = await validation(merged);
+      let returnedValidation: FormValidation;
       let nextStepsState: Record<string, JsonValue> | undefined;
-
-      setStepsState(current => {
-        nextStepsState = mergeStepFormData(
-          current,
+      try {
+        const merged = mergeStepFormData(
+          stepsStateRef.current,
           formData,
           shouldOmitExtraData,
         );
-        stepsStateRef.current = nextStepsState;
-        return nextStepsState;
-      });
+        returnedValidation = await validation(merged);
 
-      setIsValidating(false);
+        setStepsState(current => {
+          nextStepsState = mergeStepFormData(
+            current,
+            formData,
+            shouldOmitExtraData,
+          );
+          stepsStateRef.current = nextStepsState;
+          return nextStepsState;
+        });
+      } finally {
+        isValidatingRef.current = false;
+        setIsValidating(false);
+      }
 
       if (hasErrors(returnedValidation)) {
         setErrors(returnedValidation);
@@ -409,6 +421,7 @@ export const Stepper = (stepperProps: StepperProps) => {
               allOf: 'populateDefaults',
             }}
             {...restFormProps}
+            disabled={isValidating}
           >
             <div className={styles.footer}>
               <Button
