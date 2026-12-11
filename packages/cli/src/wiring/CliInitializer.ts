@@ -62,6 +62,63 @@ async function collectOverrides(installed: CliModule[]): Promise<Overrides> {
 }
 
 /**
+ * Drops the run targets whose package command is not registered by any of
+ * the kept modules, for example because it was removed by an override, and
+ * warns about each dropped target.
+ */
+async function pruneRunTargets(modules: CliModule[]): Promise<CliModule[]> {
+  const commandPaths = new Set<string>();
+  for (const module of modules) {
+    for (const registration of await OpaqueCliModule.toInternal(module)
+      .commands) {
+      commandPaths.add(unwrapCliCommand(registration).command.path.join(' '));
+    }
+  }
+
+  // Every module is checked even if one of them fails, so that a broken
+  // module cannot short-circuit the pruning of the others
+  const settled = await Promise.allSettled(
+    modules.map(async module => {
+      const { packageName, commands, runTargets } =
+        OpaqueCliModule.toInternal(module);
+      const targets = await runTargets;
+      if (!targets?.length) {
+        return module;
+      }
+      const keptTargets = targets.filter(target =>
+        commandPaths.has(target.options.packageCommand.join(' ')),
+      );
+      if (keptTargets.length === targets.length) {
+        return module;
+      }
+      for (const dropped of targets) {
+        if (!commandPaths.has(dropped.options.packageCommand.join(' '))) {
+          console.warn(
+            `Dropping the "${
+              dropped.name
+            }" run target, no kept module registers "${dropped.options.packageCommand.join(
+              ' ',
+            )}"`,
+          );
+        }
+      }
+      return OpaqueCliModule.createInstance('v1', {
+        packageName,
+        commands,
+        runTargets: Promise.resolve(keptTargets),
+      });
+    }),
+  );
+
+  return settled.map(result => {
+    if (result.status === 'rejected') {
+      throw result.reason;
+    }
+    return result.value;
+  });
+}
+
+/**
  * Applies the overrides of installed modules to a bundled module. The rules
  * are:
  *
@@ -72,6 +129,11 @@ async function collectOverrides(installed: CliModule[]): Promise<Overrides> {
  * 3. Everything else is kept. Commands with `if` are never dropped, and which
  *    one runs is decided when the command is invoked, falling back to the
  *    command without `if`.
+ *
+ * A module whose commands were all dropped is kept when it still registers
+ * run targets, since its targets may run commands registered by other
+ * modules. Run targets whose package command no module keeps are dropped
+ * once all modules have been collected, in {@link CliInitializer}.
  *
  * @returns The module to use, or `undefined` if nothing is left of it.
  */
@@ -91,27 +153,22 @@ async function applyOverrides(
     return condition || !overrides.paths.has(command.path.join(' '));
   });
   if (kept.length === 0) {
-    return undefined;
+    if (!(await runTargets)?.length) {
+      return undefined;
+    }
+    return OpaqueCliModule.createInstance('v1', {
+      packageName,
+      commands: Promise.resolve([]),
+      runTargets,
+    });
   }
   if (kept.length === all.length) {
     return module;
   }
-  // The target metadata is attached to the commands that remain, and dropped
-  // with the commands that were removed by the override
-  const keptRegistrations = kept.map(unwrapCliCommand);
-  const filteredTargets = (await runTargets)?.filter(target =>
-    keptRegistrations.some(
-      ({ command, if: condition }) =>
-        command.path.join(' ') === target.options.packageCommand.join(' ') &&
-        condition === target.if,
-    ),
-  );
   return OpaqueCliModule.createInstance('v1', {
     packageName,
     commands: Promise.resolve(kept),
-    ...(runTargets
-      ? { runTargets: Promise.resolve(filteredTargets ?? []) }
-      : {}),
+    ...(runTargets ? { runTargets } : {}),
   });
 }
 
@@ -164,10 +221,10 @@ export class CliInitializer {
       bundled.map(module => applyOverrides(module, overrides)),
     );
 
-    return [
+    return pruneRunTargets([
       ...installed,
       ...keptBundled.filter((m): m is CliModule => m !== undefined),
-    ];
+    ]);
   }
 
   /**

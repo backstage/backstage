@@ -167,6 +167,13 @@ export interface CliRunTargetFlag {
 }
 
 // @public
+export interface CliRunTargetRegistration extends CliRepoRunOptions {
+  description: string;
+  name: string;
+  packageCommand: string[];
+}
+
+// @public
 export type ConcurrentTasksOptions<TItem> = {
   concurrencyFactor?: number;
   items: Iterable<TItem>;
@@ -181,6 +188,7 @@ export function createCliModule(options: {
   init: (registry: {
     addCommand: (command: CliCommand) => void;
     addPackageCommand: (command: CliPackageCommand) => void;
+    addRunTarget: (target: CliRunTargetRegistration) => void;
   }) => Promise<void>;
 }): CliModule;
 

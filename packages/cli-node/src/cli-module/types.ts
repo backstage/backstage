@@ -280,6 +280,30 @@ export interface CliRepoRunOptions {
 }
 
 /**
+ * A run target registered directly through the `addRunTarget` registry
+ * method of {@link createCliModule}.
+ *
+ * Use this instead of the `repoRun` option of {@link CliPackageCommand} when
+ * several modules provide different implementations of the same command, for
+ * example alternative lint engines. The target is then defined in one place,
+ * while each module registers only its own command implementation.
+ *
+ * @public
+ */
+export interface CliRunTargetRegistration extends CliRepoRunOptions {
+  /**
+   * The name of the target, and the last segment of the package command path
+   * that the target runs in every package, for example `lint` for
+   * `backstage-cli repo run lint` running `backstage-cli package lint`.
+   */
+  name: string;
+  /** The package command that the target runs, for example `['package', 'lint']`. */
+  packageCommand: string[];
+  /** A short description of the target, displayed in the `repo run` help output. */
+  description: string;
+}
+
+/**
  * An opaque representation of a Backstage CLI plugin, created
  * using {@link createCliModule}.
  *

@@ -34,21 +34,6 @@ export default createCliModule({
         }
       },
       execute: { loader: () => import('./commands/package/lint') },
-      // Keep in sync with the untoggled registration in @backstage/cli-module-lint
-      repoRun: {
-        description: 'Lint all packages that lint with backstage-cli',
-        flags: {
-          fix: {
-            type: Boolean,
-            description: 'Attempt to automatically fix violations',
-          },
-          maxWarnings: {
-            type: Number,
-            description:
-              'Fail if more than this number of warnings are reported. -1 allows warnings.',
-          },
-        },
-      },
     });
   },
 });
