@@ -118,6 +118,44 @@ describe('IncrementalIngestionContent', () => {
     expect(api.getMarks).toHaveBeenCalledWith('local-pages');
   });
 
+  it('pages ingestion marks and returns to the first page on reload', async () => {
+    const records = Array.from({ length: 21 }, (_, index) =>
+      mark(index + 1, '2026-11-29T15:00:00.000Z'),
+    );
+    const api = createApi({
+      getMarks: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['getMarks']>,
+        [string]
+      >(async () => ({
+        kind: 'records',
+        records,
+      })),
+    });
+
+    renderContent(api);
+
+    await userEvent.click(await screen.findByText('local-pages'));
+
+    expect(await screen.findByText('1 - 20 of 21')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: '1' })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: '21' })).not.toBeInTheDocument();
+
+    const nextPage = screen
+      .getAllByRole('button', { name: 'Next table page' })
+      .find(button => !button.hasAttribute('disabled'));
+    await userEvent.click(nextPage!);
+
+    expect(await screen.findByText('21 - 21 of 21')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: '21' })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: '1' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getAllByText('local-pages')[0]);
+
+    expect(await screen.findByText('1 - 20 of 21')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: '1' })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: '21' })).not.toBeInTheDocument();
+  });
+
   it('loads marks when the provider row is activated from the keyboard', async () => {
     const api = createApi();
 

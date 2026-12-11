@@ -161,6 +161,30 @@ const markColumns: ColumnConfig<IncrementalIngestionMark>[] = [
   },
 ];
 
+function MarksTable({ records }: { records: IncrementalIngestionMark[] }) {
+  const { tableProps } = useTable({
+    mode: 'complete',
+    data: records,
+    paginationOptions: pageSize,
+    sortFn: sortByColumn,
+  });
+
+  return (
+    <Table
+      {...tableProps}
+      columnConfig={markColumns}
+      emptyState={
+        <Alert
+          status="info"
+          icon
+          title="No ingestion marks"
+          style={{ width: '100%' }}
+        />
+      }
+    />
+  );
+}
+
 export const IncrementalIngestionContent = () => {
   const incrementalIngestionApi = useApi(catalogIncrementalIngestionApiRef);
 
@@ -244,14 +268,6 @@ export const IncrementalIngestionContent = () => {
     sortFn: sortByColumn,
   });
 
-  const markRecords = marks?.kind === 'records' ? marks.records : [];
-  const { tableProps: marksTableProps } = useTable({
-    mode: 'complete',
-    data: !selectedProvider || marksLoading ? undefined : markRecords,
-    paginationOptions: { type: 'none' },
-    sortFn: sortByColumn,
-  });
-
   if (loading) {
     return <Table columnConfig={providerColumns} {...providerTableProps} />;
   }
@@ -313,17 +329,9 @@ export const IncrementalIngestionContent = () => {
             <Alert status="info" icon title={marks.message} />
           )}
           {!marksLoading && marks?.kind === 'records' && (
-            <Table
-              {...marksTableProps}
-              columnConfig={markColumns}
-              emptyState={
-                <Alert
-                  status="info"
-                  icon
-                  title="No ingestion marks"
-                  style={{ width: '100%' }}
-                />
-              }
+            <MarksTable
+              key={`${selectedProvider}:${marksRefresh}`}
+              records={marks.records}
             />
           )}
         </Flex>
