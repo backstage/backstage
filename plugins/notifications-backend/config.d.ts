@@ -72,11 +72,16 @@ export interface Config {
      */
     retention?: HumanDuration | string | false;
     /**
-     * When set, absolute notification links must use one of these hosts
-     * (case-insensitive, exact hostname only; subdomains are not implied).
-     * Relative links are always allowed and resolve against app.baseUrl.
-     * When unset, any http(s) host is accepted (default).
-     * An empty list rejects all absolute links.
+     * When set, external absolute notification links must use one of these
+     * hosts (case-insensitive, exact hostname only; subdomains are not
+     * implied). Scheme and port on the link are ignored for matching.
+     * Use bare ASCII/punycode hostnames (for example `backstage.example.com`),
+     * not URLs. Links must be absolute `http(s)` URLs or a single-slash
+     * relative path (for example `/catalog/...`); multi-slash, protocol-
+     * relative, backslash, whitespace, and `/https://...` forms are always
+     * rejected. Links that resolve to the same origin as `app.baseUrl`, and
+     * safe relative links, are always allowed. When unset, any http(s) host
+     * is accepted (default). An empty list rejects external absolute links.
      */
     allowedLinkHosts?: string[];
   };

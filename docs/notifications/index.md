@@ -270,14 +270,25 @@ To change which audit events appear in backend logs, configure
 
 ### Restricting notification link hosts
 
-By default, absolute notification links may use any `http` or `https` host.
-Relative links such as `/catalog/...` are always allowed and resolve against
-`app.baseUrl`.
+Notification `link` values must always be either an absolute `http://` or
+`https://` URL, or a single-slash relative path such as `/catalog/...`.
+Protocol-relative and multi-slash forms (`//...`, `///...`, and so on),
+backslashes, whitespace or control characters, and slash-prefixed absolute
+URLs (`/https://...`) are rejected with HTTP 400, even when
+`allowedLinkHosts` is unset. Relative links resolve against `app.baseUrl`.
+Links that resolve to the same origin as `app.baseUrl` (matching scheme,
+host, and port) are always allowed.
 
-To restrict absolute links, set `notifications.allowedLinkHosts` to an exact
-list of hostnames (case-insensitive). Subdomains are not implied — for example,
-allowing `example.com` does not allow `evil.example.com`. An empty list rejects
-all absolute links while still allowing relative ones.
+By default, absolute notification links may use any `http` or `https` host.
+To restrict external absolute links, set `notifications.allowedLinkHosts` to an
+exact list of hostnames (case-insensitive). Matching is host-only: allowing
+`example.com` also allows `http://example.com:6666`. Subdomains are not
+implied — allowing `example.com` does not allow `test.example.com`. An empty
+list rejects external absolute links while still allowing relative and
+same-origin links.
+
+Use bare ASCII hostnames only (`punycode` for internationalized domains), not
+full URLs:
 
 ```yaml
 notifications:
@@ -286,8 +297,11 @@ notifications:
     - backstage.example.com
 ```
 
-When the allowlist is set, create requests that include an absolute link whose
-host is not listed are rejected.
+Validation runs at create time for service principals that call
+`POST /notifications` (for example a scaffolder `notification:send` step).
+Blocked links return HTTP 400 and fail the template run. Existing stored
+notifications are not re-checked. Only the notification `link` field is
+validated; URLs inside `description` are not covered.
 
 ## Scaffolder Action
 
