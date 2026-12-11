@@ -21939,8 +21939,8 @@ __metadata:
   linkType: hard
 
 "@yeoman/adapter@npm:^4.0.2":
-  version: 4.0.2
-  resolution: "@yeoman/adapter@npm:4.0.2"
+  version: 4.0.3
+  resolution: "@yeoman/adapter@npm:4.0.3"
   dependencies:
     "@inquirer/core": "npm:^11.1.5"
     "@inquirer/prompts": "npm:^8.3.0"
@@ -21950,7 +21950,7 @@ __metadata:
     ora: "npm:^9.3.0"
     p-queue: "npm:^9.1.0"
     text-table: "npm:^0.2.0"
-  checksum: 10/eed0233049d45c1ffa9bb4b3dc282e285482e034c8cc4ab22832599c87d2f7d0d7678544fd3f3f3f3699550ee93338a5609b97b60b5e5bec5008f7f407a1a8dd
+  checksum: 10/451d7e11f9c9fbf5e9dc530172a461b0ee971b8b899e8c562bfb453140a57a9ef31cdb753c01955a9405fefd449cd1e789292f60f3e4bc966386236472fe60e4
   languageName: node
   linkType: hard
 
