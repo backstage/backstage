@@ -346,6 +346,60 @@ describe('I18nextTranslationApi', () => {
     expect(translationApi.getTranslation(ref).t('title')).toBe('App title');
   });
 
+  it('should pseudo-localize translations and mark English fallbacks', async () => {
+    const ref = createTranslationRef({
+      id: 'pseudo-translated',
+      messages: {
+        title: 'Title',
+        missing: 'Missing {{name}}',
+        items_one: '{{count}} item',
+        items_other: '{{count}} items',
+        files_one: '{{count}} file',
+        files_other: '{{count}} files',
+      },
+      translations: {
+        pl: () =>
+          Promise.resolve({
+            default: {
+              title: 'Tytuł',
+              items_one: '{{count}} element',
+              items_few: '{{count}} elementy',
+              items_many: '{{count}} elementów',
+            } as any,
+          }),
+      },
+    });
+    const languageApi = AppLanguageSelector.create({
+      availableLanguages: ['en', 'pl'],
+      defaultLanguage: 'pl-XA',
+      pseudoLocalization: true,
+    });
+    const translationApi = I18nextTranslationApi.create({ languageApi });
+
+    expect(translationApi.getTranslation(ref).ready).toBe(false);
+    const { t } = assertReady(
+      await waitForNext(translationApi.translation$(ref), s => s.ready),
+    );
+    expect(t('title')).toBe('[Ţýţûł ~~]');
+    expect(t('missing', { name: 'Ada' })).toBe('⟦Ṁîššîñĝ Ada ~~~⟧');
+    // Polish plural forms are used for translated messages
+    expect(t('items', { count: 1 })).toBe('[1 éļéɱéñţ ~~~]');
+    expect(t('items', { count: 3 })).toBe('[3 éļéɱéñţý ~~~~]');
+    expect(t('items', { count: 5 })).toBe('[5 éļéɱéñţóŵ ~~~~]');
+    // English plural forms are used for messages that fall back to English
+    expect(t('files', { count: 1 })).toBe('⟦1 ƒîļé ~~⟧');
+    expect(t('files', { count: 5 })).toBe('⟦5 ƒîļéš ~~~⟧');
+
+    languageApi.setLanguage('pl');
+    const polish = translationApi.getTranslation(ref);
+    expect(polish.t('title')).toBe('Tytuł');
+    expect(polish.t('missing', { name: 'Ada' })).toBe('Missing Ada');
+
+    languageApi.setLanguage('en-XA');
+    const english = translationApi.getTranslation(ref);
+    expect(english.t('missing', { name: 'Ada' })).toBe('[Ṁîššîñĝ Ada ~~~]');
+  });
+
   it('should prefer the last loaded resource', async () => {
     const languageApi = AppLanguageSelector.create({
       availableLanguages: ['en', 'sv'],

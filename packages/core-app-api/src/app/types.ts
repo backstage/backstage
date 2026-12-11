@@ -286,10 +286,13 @@ export type AppOptions = {
     defaultLanguage?: string;
     availableLanguages?: string[];
     /**
-     * Adds the `en-XA` pseudo-localization language to the available
-     * languages, which makes text that is not yet translatable stand out.
+     * Adds pseudo-localization variants of languages to the available
+     * languages, such as `en-XA` for `en` and `de-XA` for `de`, which makes
+     * text that is not yet translatable stand out. Set to `true` to add a
+     * variant for each available language without a region or script, or to
+     * a list of languages to add variants for.
      */
-    pseudoLocalization?: boolean;
+    pseudoLocalization?: boolean | string[];
     resources?: Array<
       // Separate declaration for now to avoid dependency on core-plugin-api/alpha and TS 5.0
       | { $$type: '@backstage/TranslationResource'; id: string }

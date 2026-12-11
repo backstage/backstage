@@ -250,12 +250,12 @@ const appPlugin: OverridableFrontendPlugin<
       config: {
         defaultLanguage: string | undefined;
         availableLanguages: string[] | undefined;
-        pseudoLocalization: boolean | undefined;
+        pseudoLocalization: boolean | string[] | undefined;
       };
       configInput: {
         defaultLanguage?: string | undefined;
         availableLanguages?: string[] | undefined;
-        pseudoLocalization?: boolean | undefined;
+        pseudoLocalization?: boolean | string[] | undefined;
       };
       output: ExtensionDataRef<ApiFactory, 'core.api.factory', {}>;
       inputs: {};

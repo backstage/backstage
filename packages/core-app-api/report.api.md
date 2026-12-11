@@ -232,7 +232,7 @@ export type AppOptions = {
   __experimentalTranslations?: {
     defaultLanguage?: string;
     availableLanguages?: string[];
-    pseudoLocalization?: boolean;
+    pseudoLocalization?: boolean | string[];
     resources?: Array<
       | {
           $$type: '@backstage/TranslationResource';

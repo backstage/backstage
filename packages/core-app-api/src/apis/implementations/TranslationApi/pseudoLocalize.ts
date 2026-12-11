@@ -79,6 +79,30 @@ const PRESERVED_TOKEN_PATTERN = /(\{\{[^}]*\}\}|\$t\([^)]*\))/;
 /** How much longer than the original text a pseudo-localized message is. */
 const EXPANSION_FACTOR = 0.35;
 
+const PSEUDO_REGION = 'XA';
+const PSEUDO_LANGUAGE_PATTERN = new RegExp(`^([a-z]{2,3})-${PSEUDO_REGION}$`);
+
+/**
+ * Returns the pseudo-localization variant of a language, for example `de-XA`
+ * for `de`, or `undefined` if the language can't have one. Languages that
+ * already include a region or script, like `pt-BR`, are not supported.
+ */
+export function getPseudoLanguage(language: string): string | undefined {
+  if (!/^[a-z]{2,3}$/.test(language)) {
+    return undefined;
+  }
+  return `${language}-${PSEUDO_REGION}`;
+}
+
+/**
+ * Returns the language that a pseudo-localization language is generated
+ * from, for example `de` for `de-XA`, or `undefined` if the language is not a
+ * pseudo-localization language.
+ */
+export function getPseudoLanguageBase(language: string): string | undefined {
+  return PSEUDO_LANGUAGE_PATTERN.exec(language)?.[1];
+}
+
 /**
  * Transforms a message into a pseudo-localized version of it. Letters are
  * replaced with accented look-alikes, the text is padded to simulate the
@@ -86,12 +110,19 @@ const EXPANSION_FACTOR = 0.35;
  * truncation and concatenated messages become visible. Interpolation and
  * nesting tokens are left untouched.
  *
+ * Messages that are shown in place of a missing translation are marked with
+ * `⟦…⟧` instead of `[…]`.
+ *
  * @example
  * ```
  * pseudoLocalize('Hello {{name}}') // => '[Ĥéļļö {{name}} ~~~]'
+ * pseudoLocalize('Hello', { fallback: true }) // => '⟦Ĥéļļö ~~⟧'
  * ```
  */
-export function pseudoLocalize(message: string): string {
+export function pseudoLocalize(
+  message: string,
+  options?: { fallback?: boolean },
+): string {
   if (!message) {
     return message;
   }
@@ -110,6 +141,7 @@ export function pseudoLocalize(message: string): string {
     .join('');
 
   const padding = '~'.repeat(Math.ceil(textLength * EXPANSION_FACTOR));
+  const [open, close] = options?.fallback ? ['⟦', '⟧'] : ['[', ']'];
 
-  return `[${transformed}${padding ? ` ${padding}` : ''}]`;
+  return `${open}${transformed}${padding ? ` ${padding}` : ''}${close}`;
 }

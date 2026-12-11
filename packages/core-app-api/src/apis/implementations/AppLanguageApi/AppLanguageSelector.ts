@@ -19,27 +19,53 @@
 import { AppLanguageApi } from '@backstage/core-plugin-api/alpha';
 import { Observable } from '@backstage/types';
 import { BehaviorSubject } from '../../../lib';
+import { getPseudoLanguage } from '../TranslationApi/pseudoLocalize';
 
 const STORAGE_KEY = 'language';
 export const DEFAULT_LANGUAGE = 'en';
-
-/**
- * The language code used for pseudo-localization, which renders all
- * translated messages with accented characters to make untranslated text stand out.
- */
-export const PSEUDO_LANGUAGE = 'en-XA';
 
 /** @alpha */
 export interface AppLanguageSelectorOptions {
   defaultLanguage?: string;
   availableLanguages?: string[];
   /**
-   * Adds the `en-XA` pseudo-localization language to the available languages.
-   * Selecting it renders all translated messages with accented characters,
-   * extra length, and surrounding brackets, which makes text that is not yet
-   * translatable stand out. Intended for development and testing.
+   * Adds pseudo-localization variants of languages to the available
+   * languages, such as `en-XA` for `en` and `de-XA` for `de`. Selecting one
+   * renders all translated messages with accented characters, extra length,
+   * and surrounding brackets, which makes text that is not yet translatable
+   * stand out. Messages that are missing a translation fall back to English
+   * and are surrounded by `⟦…⟧` instead. Intended for development and testing.
+   *
+   * Set to `true` to add a variant for each available language without a
+   * region or script, or to a list of languages to add variants for.
    */
-  pseudoLocalization?: boolean;
+  pseudoLocalization?: boolean | string[];
+}
+
+function getPseudoLanguages(
+  languages: string[],
+  pseudoLocalization: boolean | string[] | undefined,
+): string[] {
+  if (!pseudoLocalization) {
+    return [];
+  }
+  if (pseudoLocalization === true) {
+    return languages.flatMap(language => getPseudoLanguage(language) ?? []);
+  }
+  return pseudoLocalization.map(language => {
+    if (!languages.includes(language)) {
+      throw new Error(
+        `Pseudo-localization languages must be one of the supported languages, got '${language}'`,
+      );
+    }
+    const pseudoLanguage = getPseudoLanguage(language);
+    if (!pseudoLanguage) {
+      throw new Error(
+        `Pseudo-localization is not supported for languages with a region or script, got '${language}'`,
+      );
+    }
+    return pseudoLanguage;
+  });
 }
 
 /**
@@ -60,8 +86,13 @@ export class AppLanguageSelector implements AppLanguageApi {
       );
     }
 
-    if (options?.pseudoLocalization && !languages.includes(PSEUDO_LANGUAGE)) {
-      languages.push(PSEUDO_LANGUAGE);
+    for (const pseudoLanguage of getPseudoLanguages(
+      languages,
+      options?.pseudoLocalization,
+    )) {
+      if (!languages.includes(pseudoLanguage)) {
+        languages.push(pseudoLanguage);
+      }
     }
 
     const initialLanguage = options?.defaultLanguage ?? DEFAULT_LANGUAGE;

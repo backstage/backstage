@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
-import { pseudoLocalize } from './pseudoLocalize';
+import {
+  getPseudoLanguage,
+  getPseudoLanguageBase,
+  pseudoLocalize,
+} from './pseudoLocalize';
 
 describe('pseudoLocalize', () => {
   it('should accent, expand, and bracket messages while keeping tokens intact', () => {
@@ -30,5 +34,21 @@ describe('pseudoLocalize', () => {
       '[Šéé $t(other.key) åñð {{- raw}} ~~~~]',
     );
     expect(pseudoLocalize('123 !?')).toBe('[123 !? ~~~]');
+    expect(pseudoLocalize('Hello {{name}}', { fallback: true })).toBe(
+      '⟦Ĥéļļö {{name}} ~~~⟧',
+    );
+    expect(pseudoLocalize('', { fallback: true })).toBe('');
+  });
+
+  it('should map between languages and their pseudo-localization variants', () => {
+    expect(getPseudoLanguage('en')).toBe('en-XA');
+    expect(getPseudoLanguage('fil')).toBe('fil-XA');
+    expect(getPseudoLanguage('pt-BR')).toBeUndefined();
+    expect(getPseudoLanguage('en-XA')).toBeUndefined();
+
+    expect(getPseudoLanguageBase('en-XA')).toBe('en');
+    expect(getPseudoLanguageBase('fil-XA')).toBe('fil');
+    expect(getPseudoLanguageBase('en')).toBeUndefined();
+    expect(getPseudoLanguageBase('pt-BR')).toBeUndefined();
   });
 });

@@ -154,29 +154,48 @@ describe('AppLanguageSelector', () => {
     );
   });
 
-  it('should add the pseudo language when pseudo-localization is enabled', () => {
+  it('should add pseudo languages when pseudo-localization is enabled', () => {
     expect(
       AppLanguageSelector.create({
         pseudoLocalization: true,
       }).getAvailableLanguages(),
     ).toEqual({ languages: ['en', 'en-XA'] });
 
-    const availableLanguages = ['en', 'en-XA', 'de'];
+    const availableLanguages = ['en', 'en-XA', 'de', 'pt-BR'];
     const selector = AppLanguageSelector.create({
       availableLanguages,
       pseudoLocalization: true,
     });
     expect(selector.getAvailableLanguages()).toEqual({
-      languages: ['en', 'en-XA', 'de'],
+      languages: ['en', 'en-XA', 'de', 'pt-BR', 'de-XA'],
     });
-    selector.setLanguage('en-XA');
-    expect(selector.getLanguage()).toEqual({ language: 'en-XA' });
+    selector.setLanguage('de-XA');
+    expect(selector.getLanguage()).toEqual({ language: 'de-XA' });
+    expect(availableLanguages).toEqual(['en', 'en-XA', 'de', 'pt-BR']);
 
-    AppLanguageSelector.create({
-      availableLanguages,
-      pseudoLocalization: true,
-    });
-    expect(availableLanguages).toEqual(['en', 'en-XA', 'de']);
+    expect(
+      AppLanguageSelector.create({
+        availableLanguages,
+        pseudoLocalization: ['de'],
+      }).getAvailableLanguages(),
+    ).toEqual({ languages: ['en', 'en-XA', 'de', 'pt-BR', 'de-XA'] });
+
+    expect(() =>
+      AppLanguageSelector.create({
+        availableLanguages,
+        pseudoLocalization: ['sv'],
+      }),
+    ).toThrow(
+      "Pseudo-localization languages must be one of the supported languages, got 'sv'",
+    );
+    expect(() =>
+      AppLanguageSelector.create({
+        availableLanguages,
+        pseudoLocalization: ['pt-BR'],
+      }),
+    ).toThrow(
+      "Pseudo-localization is not supported for languages with a region or script, got 'pt-BR'",
+    );
   });
 
   it('should support no en languages', () => {
