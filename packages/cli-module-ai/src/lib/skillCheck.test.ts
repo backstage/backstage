@@ -317,6 +317,10 @@ describe('checkSkill', () => {
       await expect(
         compare('---\nname: "*"\ndescription: d\n---\n'),
       ).rejects.toThrow('which skills cannot select');
+      // Names with line breaks are not matched by skills either.
+      await expect(
+        compare('---\nname: "My\\nSkill"\ndescription: d\n---\n'),
+      ).rejects.toThrow('line breaks or control characters');
     })();
 
     await afterEachHook2();
