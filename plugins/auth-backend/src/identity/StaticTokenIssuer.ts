@@ -21,6 +21,7 @@ import { StaticKeyStore } from './StaticKeyStore';
 import {
   BackstageSignInResult,
   TokenParams,
+  TokenClaimsProvider,
 } from '@backstage/plugin-auth-node';
 import { issueIdToken } from './issueIdToken';
 import { issueUserToken } from './issueUserToken';
@@ -46,6 +47,10 @@ export type Options = {
    * Whether to include the issuer in the signed user identity proof, see `auth.experimentalUserIdentityProofIssuer`
    */
   includeIssuerInProof?: boolean;
+  /**
+   * Providers of additional claims to include in issued user tokens
+   */
+  claimsProviders?: TokenClaimsProvider[];
 };
 
 /**
@@ -59,6 +64,7 @@ export class StaticTokenIssuer implements TokenIssuer {
   private readonly sessionExpirationSeconds: number;
   private readonly omitClaimsFromToken?: string[];
   private readonly includeIssuerInProof?: boolean;
+  private readonly claimsProviders?: TokenClaimsProvider[];
 
   public constructor(options: Options, keyStore: StaticKeyStore) {
     this.discovery = options.discovery;
@@ -67,6 +73,7 @@ export class StaticTokenIssuer implements TokenIssuer {
     this.keyStore = keyStore;
     this.omitClaimsFromToken = options.omitClaimsFromToken;
     this.includeIssuerInProof = options.includeIssuerInProof;
+    this.claimsProviders = options.claimsProviders;
   }
 
   public async issueToken(
@@ -82,6 +89,7 @@ export class StaticTokenIssuer implements TokenIssuer {
       omitClaimsFromToken: this.omitClaimsFromToken,
       params,
       includeIssuerInProof: this.includeIssuerInProof,
+      claimsProviders: this.claimsProviders,
     });
   }
 

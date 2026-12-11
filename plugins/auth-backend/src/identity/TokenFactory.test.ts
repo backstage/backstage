@@ -200,6 +200,94 @@ describe('TokenFactory', () => {
     ).resolves.toBeDefined();
   });
 
+  it('should include claims from token claims providers in the token and user identity proof', async () => {
+    const getClaims = jest.fn(async () => ({ department: 'engineering' }));
+    const factory = new TokenFactory({
+      discovery,
+      keyStore: new MemoryKeyStore(),
+      keyDurationSeconds: 5,
+      logger,
+      includeIssuerInProof: true,
+      claimsProviders: [{ getClaims }],
+    });
+
+    const { token } = await factory.issueToken({
+      claims: { sub: entityRef, ent: [entityRef], custom: 'value' },
+    });
+    const keyStore = createLocalJWKSet(await factory.listPublicKeys());
+    const { payload, protectedHeader } = await jwtVerify(token, keyStore);
+
+    expect(payload).toMatchObject({
+      department: 'engineering',
+      custom: 'value',
+      sub: entityRef,
+      ent: [entityRef],
+      uipc: ['sub', 'iat', 'exp', 'iss', 'department'],
+    });
+    expect(getClaims).toHaveBeenCalledWith({
+      type: 'user',
+      userEntityRef: entityRef,
+      ownershipEntityRefs: [entityRef],
+    });
+
+    // Emulate the reconstruction of a limited user token
+    const limitedUserToken = [
+      base64url.encode(
+        JSON.stringify({
+          typ: tokenTypes.limitedUser.typParam,
+          alg: protectedHeader.alg,
+          kid: protectedHeader.kid!,
+        }),
+      ),
+      base64url.encode(
+        JSON.stringify(
+          Object.fromEntries(
+            (payload.uipc as string[]).map(claim => [claim, payload[claim]]),
+          ),
+        ),
+      ),
+      payload.uip,
+    ].join('.');
+    await expect(
+      jwtVerify(limitedUserToken, keyStore).then(r => r.payload),
+    ).resolves.toEqual({
+      sub: entityRef,
+      iat: expect.any(Number),
+      exp: expect.any(Number),
+      iss: 'my-issuer',
+      department: 'engineering',
+    });
+
+    await expect(
+      factory.issueToken({
+        claims: { sub: entityRef, ent: [entityRef], department: 'other' },
+      }),
+    ).rejects.toThrow(
+      "Token claim 'department' was provided by both the sign-in resolver and a token claims provider",
+    );
+  });
+
+  it('should include claims from token claims providers in the user identity proof without the issuer', async () => {
+    const factory = new TokenFactory({
+      discovery,
+      keyStore: new MemoryKeyStore(),
+      keyDurationSeconds: 5,
+      logger,
+      claimsProviders: [
+        { getClaims: async () => ({ department: 'engineering' }) },
+      ],
+    });
+
+    const { token } = await factory.issueToken({
+      claims: { sub: entityRef, ent: [entityRef] },
+    });
+
+    expect(decodeJwt(token)).toMatchObject({
+      department: 'engineering',
+      uipc: ['sub', 'iat', 'exp', 'department'],
+    });
+  });
+
   it('should generate new signing keys when the current one expires', async () => {
     const fixedTime = Date.now();
     jest.spyOn(Date, 'now').mockImplementation(() => fixedTime);

@@ -18,7 +18,11 @@ import { DiscoveryService, LoggerService } from '@backstage/backend-plugin-api';
 import { decodeJwt, importJWK, SignJWT, decodeProtectedHeader } from 'jose';
 import { AuthenticationError, toError } from '@backstage/errors';
 import { jwtVerify } from 'jose';
-import { tokenTypes } from '@backstage/plugin-auth-node';
+import {
+  tokenTypes,
+  collectTokenClaims,
+  TokenClaimsProvider,
+} from '@backstage/plugin-auth-node';
 import { JwksClient } from '../JwksClient';
 import { getTokenVerificationErrorLogMetadata } from '../helpers';
 import { HumanDuration, durationToMilliseconds } from '@backstage/types';
@@ -42,6 +46,10 @@ type Options = {
    * base URL of the plugin that is the subject of the token.
    */
   strictIssuerValidation?: boolean;
+  /**
+   * Providers of additional claims to include in issued plugin tokens
+   */
+  claimsProviders?: TokenClaimsProvider[];
   /**
    * JWS "alg" (Algorithm) Header Parameter value. Defaults to ES256.
    * Must match one of the algorithms defined for IdentityClient.
@@ -84,6 +92,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       Math.round(durationToMilliseconds(options.keyDuration) / 1000),
       options.discovery,
       options.strictIssuerValidation ?? false,
+      options.claimsProviders ?? [],
     );
   }
 
@@ -94,6 +103,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
   private readonly keyDurationSeconds: number;
   private readonly discovery: DiscoveryService;
   private readonly strictIssuerValidation: boolean;
+  private readonly claimsProviders: TokenClaimsProvider[];
 
   private constructor(
     logger: LoggerService,
@@ -103,6 +113,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     keyDurationSeconds: number,
     discovery: DiscoveryService,
     strictIssuerValidation: boolean,
+    claimsProviders: TokenClaimsProvider[],
   ) {
     this.logger = logger;
     this.ownPluginId = ownPluginId;
@@ -111,6 +122,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     this.keyDurationSeconds = keyDurationSeconds;
     this.discovery = discovery;
     this.strictIssuerValidation = strictIssuerValidation;
+    this.claimsProviders = claimsProviders;
   }
 
   async verifyToken(
@@ -184,7 +196,19 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
 
     const iss = await this.discovery.getExternalBaseUrl(pluginId);
 
+    const providedClaims = this.claimsProviders.length
+      ? await collectTokenClaims(this.claimsProviders, {
+          type: 'plugin',
+          pluginId,
+          targetPluginId,
+          onBehalfOf: onBehalfOf && {
+            userEntityRef: String(decodeJwt(onBehalfOf.limitedUserToken).sub),
+          },
+        })
+      : {};
+
     const claims = {
+      ...providedClaims,
       iss,
       sub,
       aud,

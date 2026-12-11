@@ -22,6 +22,7 @@ import {
   BackstageSignInResult,
   TokenParams,
   tokenTypes,
+  TokenClaimsProvider,
 } from '@backstage/plugin-auth-node';
 import { AnyJWK, IdTokenParams, KeyStore, TokenIssuer } from './types';
 import { JsonValue } from '@backstage/types';
@@ -102,6 +103,10 @@ type Options = {
    * Whether to include the issuer in the signed user identity proof, see `auth.experimentalUserIdentityProofIssuer`
    */
   includeIssuerInProof?: boolean;
+  /**
+   * Providers of additional claims to include in issued user tokens
+   */
+  claimsProviders?: TokenClaimsProvider[];
 };
 
 /**
@@ -126,6 +131,7 @@ export class TokenFactory implements TokenIssuer {
   private readonly algorithm: string;
   private readonly omitClaimsFromToken?: string[];
   private readonly includeIssuerInProof?: boolean;
+  private readonly claimsProviders?: TokenClaimsProvider[];
 
   private keyExpiry?: Date;
   private privateKeyPromise?: Promise<JWK>;
@@ -138,6 +144,7 @@ export class TokenFactory implements TokenIssuer {
     this.algorithm = options.algorithm ?? 'ES256';
     this.omitClaimsFromToken = options.omitClaimsFromToken;
     this.includeIssuerInProof = options.includeIssuerInProof;
+    this.claimsProviders = options.claimsProviders;
   }
 
   async issueToken(
@@ -153,6 +160,7 @@ export class TokenFactory implements TokenIssuer {
       omitClaimsFromToken: this.omitClaimsFromToken,
       params,
       includeIssuerInProof: this.includeIssuerInProof,
+      claimsProviders: this.claimsProviders,
     });
   }
 

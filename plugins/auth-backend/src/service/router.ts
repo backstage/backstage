@@ -26,7 +26,10 @@ import {
   LoggerService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
-import { AuthOwnershipResolver } from '@backstage/plugin-auth-node';
+import {
+  AuthOwnershipResolver,
+  TokenClaimsProvider,
+} from '@backstage/plugin-auth-node';
 import { CatalogService } from '@backstage/plugin-catalog-node';
 import { InputError, NotFoundError } from '@backstage/errors';
 import { parseEntityRef, stringifyEntityRef } from '@backstage/catalog-model';
@@ -82,6 +85,7 @@ interface RouterOptions {
   httpAuth: HttpAuthService;
   auditor?: AuditorService;
   offlineAccess?: OfflineAccessService;
+  tokenClaimsProviders?: TokenClaimsProvider[];
 }
 
 export async function createRouter(
@@ -97,6 +101,7 @@ export async function createRouter(
     httpAuth,
     auditor,
     offlineAccess,
+    tokenClaimsProviders,
   } = options;
 
   const router = Router();
@@ -133,6 +138,7 @@ export async function createRouter(
         sessionExpirationSeconds: backstageTokenExpiration,
         omitClaimsFromToken,
         includeIssuerInProof,
+        claimsProviders: tokenClaimsProviders,
       },
       keyStore as StaticKeyStore,
     );
@@ -147,6 +153,7 @@ export async function createRouter(
         config.getOptionalString('auth.identityTokenAlgorithm'),
       omitClaimsFromToken,
       includeIssuerInProof,
+      claimsProviders: tokenClaimsProviders,
     });
   }
 

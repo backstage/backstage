@@ -23,6 +23,7 @@ import {
   AuthOwnershipResolver,
   AuthProviderFactory,
   authProvidersExtensionPoint,
+  tokenClaimsProviderServiceRef,
 } from '@backstage/plugin-auth-node';
 import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
@@ -75,6 +76,7 @@ export const authPlugin = createBackendPlugin({
         catalog: catalogServiceRef,
         actionsRegistry: actionsRegistryServiceRef,
         userInfo: coreServices.userInfo,
+        tokenClaimsProviders: tokenClaimsProviderServiceRef,
       },
       async init({
         httpRouter,
@@ -89,6 +91,7 @@ export const authPlugin = createBackendPlugin({
         catalog,
         actionsRegistry,
         userInfo,
+        tokenClaimsProviders,
       }) {
         const refreshTokensEnabled = config.getOptionalBoolean(
           'auth.experimentalRefreshToken.enabled',
@@ -117,6 +120,7 @@ export const authPlugin = createBackendPlugin({
           httpAuth,
           auditor,
           offlineAccess,
+          tokenClaimsProviders,
         });
         httpRouter.addAuthPolicy({
           path: '/',
