@@ -258,6 +258,10 @@ safe-outputs:
     title-prefix: '[docs] '
     labels: [documentation, automation]
     draft: true
+    # Pull requests cannot be opened yet. Keep the pushed branch and do not open a fallback issue for it.
+    fallback-as-issue: false
+    # Push the branch under exactly the name the agent chose, so the link below is correct.
+    preserve-branch-name: true
     protected-files:
       policy: blocked
       # Matched by basename. allowed-files below still limits README.md edits to package READMEs.
@@ -267,6 +271,32 @@ safe-outputs:
       - docs/**
       - packages/*/README.md
       - plugins/*/README.md
+
+jobs:
+  # Pull requests cannot be opened yet, so the PR step may fail after it pushed the branch.
+  # This job reads the branch name from the agent output and links it in the job summary,
+  # whatever the PR step reported. This relies on preserve-branch-name above: without it
+  # gh-aw appends a random suffix to the pushed branch.
+  docs_branch_link:
+    needs: [agent, safe_outputs]
+    if: always() && needs.agent.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '{agent,agent-output-fallback}'
+          merge-multiple: true
+          path: /tmp/gh-aw/
+      - name: Link the pushed branch in the job summary
+        run: |
+          BRANCH=$(jq -r '[.items[]? | select(.type == "create_pull_request") | .branch][0] // empty' /tmp/gh-aw/agent_output.json)
+          if [[ -z "$BRANCH" ]]; then
+            echo "The agent did not propose a documentation branch." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Documentation branch: [$BRANCH]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$BRANCH)" >> "$GITHUB_STEP_SUMMARY"
 
 source: githubnext/agentics/workflows/doc-updater.md@main
 source-sha: '139fa09ef17cde4135e696ff8e7af09bc5ddfa6e'
@@ -331,7 +361,7 @@ Edit the files with the edit tool. Write for adopters in plain language, in the 
 
 ## Step 7. Open one pull request
 
-1. Create a branch with a descriptive name: `git checkout -b docs/<short-topic-name>`.
+1. Create a branch with a descriptive name: `git checkout -b docs/<short-topic-name>-<YYYYMMDD>`.
 2. Stage exactly the edited files by name (never `git add -A`), check that `git status` shows nothing else, and commit.
 3. Call the safe-outputs create-pull-request tool once, with `branch` set to the exact output of `git branch --show-current`. Do not push, and do not change git remotes.
 
