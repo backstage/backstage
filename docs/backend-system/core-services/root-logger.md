@@ -162,8 +162,6 @@ the message before you log it, and pass structured data as metadata:
 logger.info(`Processed ${count} entities`, { count });
 ```
 
-The same applies to the default formatter of the separate auditor output.
-
 `WinstonLogger` remains available as a deprecated alias for
 `DefaultRootLoggerService`. The deprecated `WinstonLoggerOptions` type retains
 Winston transport members for existing code that inspects or wraps transports.
