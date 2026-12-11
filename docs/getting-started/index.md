@@ -13,7 +13,7 @@ It is not required, although recommended to have a basic understanding of [Yarn]
 
 ## Overview
 
-This guide walks through how to create your own Backstage customizable app. This is the first step in evaluating, developing on, or demoing Backstage.
+This guide walks through how to create your own [Backstage customizable app](../references/glossary.md#app). This is the first step in evaluating, developing on, or demoing Backstage.
 
 By the end of this guide, you will have a standalone Backstage installation running locally with an in-memory `SQLite` database and demo content. To be clear, this is not a production-ready installation, and it does not contain information specific to your organization until you set up integrations with your specific data sources!
 
@@ -46,7 +46,7 @@ app
 
 - **app-config.yaml**: Main configuration file for the app. See
   [Configuration](https://backstage.io/docs/conf/) for more information.
-- **catalog-info.yaml**: Catalog Entities descriptors. See
+- **catalog-info.yaml**: [Catalog Entities](../references/glossary.md#entity) descriptors. See
   [Descriptor Format of Catalog Entities](https://backstage.io/docs/features/software-catalog/descriptor-format)
   to get started.
 - **package.json**: Root package.json for the project. _Note: Be sure that you
@@ -67,7 +67,7 @@ app
 
 This guide also assumes a basic understanding of working on a Linux based operating system and have some experience with the terminal, specifically, these commands: `npm`, `yarn`.
 
-- A minimum of 20 GB disk space to run the standalone Backstage application with demo data. NOTE: As you add more modules and plugins to an installation, the disk space requirements will increase, accordingly.
+- A minimum of 20 GB disk space to run the standalone Backstage application with demo data. NOTE: As you add more modules and [plugins](../references/glossary.md#plugin) to an installation, the disk space requirements will increase, accordingly.
 - A minimum of 6 GB memory.
 - Access to a Unix-based operating system, such as Linux, macOS or
   [Windows Subsystem for Linux](https://docs.microsoft.com/en-us/windows/wsl/). The Linux version must support the required Node.js version.
