@@ -42593,8 +42593,8 @@ __metadata:
   linkType: hard
 
 "snyk-nodejs-lockfile-parser@npm:^2.0.0":
-  version: 2.10.8
-  resolution: "snyk-nodejs-lockfile-parser@npm:2.10.8"
+  version: 2.10.10
+  resolution: "snyk-nodejs-lockfile-parser@npm:2.10.10"
   dependencies:
     "@snyk/dep-graph": "npm:^2.12.0"
     "@snyk/error-catalog-nodejs-public": "npm:^5.82.1"
@@ -42616,7 +42616,7 @@ __metadata:
     uuid: "npm:^11.1.1"
   bin:
     parse-nodejs-lockfile: bin/index.js
-  checksum: 10/c8943f3be90ac20cf02332659c8331f17d90ac7d7ec2ffb3951fb294c8b12c570331298b7743ad1a2b719da3890eb3686b08fadb1960a5814d3bf6ada1ad2ce5
+  checksum: 10/f04b07f9d757e7ebd8a91ac2612b6b0471f964ba6c7879795331ca6c3555fca6ce8e0f8fe03c0eba3be7e349acabb5ee492e5761fd0441b236deee3551d27c97
   languageName: node
   linkType: hard
 
