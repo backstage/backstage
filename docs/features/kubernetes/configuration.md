@@ -844,6 +844,10 @@ annotations:
   'backstage.io/kubernetes-namespace': dice-space-production, dice-space-staging
 ```
 
+:::note
+Every listed namespace is queried in every cluster that the entity is mapped to. For example, if `dice-space-production` only exists on the production cluster and `dice-space-staging` only on the staging cluster, each cluster is still asked for both. If the service account on a cluster can't list resources in one of the namespaces, Kubernetes rejects the request and that cluster shows an error. To avoid this, make sure the service account on each cluster can list resources in every namespace in the annotation.
+:::
+
 #### Labeling Kubernetes components
 
 In order for Kubernetes components to show up in the software catalog as a part
