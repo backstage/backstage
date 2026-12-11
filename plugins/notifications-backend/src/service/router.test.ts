@@ -35,6 +35,7 @@ import { DatabaseService } from '@backstage/backend-plugin-api';
 import { InputError } from '@backstage/errors';
 import { randomUUID as uuid } from 'node:crypto';
 import { DatabaseNotificationsStore, generateSettingsHash } from '../database';
+import { JsonValue } from '@backstage/types';
 
 jest.setTimeout(60_000);
 
@@ -370,191 +371,305 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
       expect(broadcasts[0].title).toEqual('second');
     });
 
-    it('should accept absolute links to any host when allowedLinkHosts is unset', async () => {
-      const response = await sendNotification({
-        recipients: {
-          type: 'broadcast',
-        },
-        payload: {
-          title: 'test notification',
-          link: 'https://evil.example',
-        },
-      });
-
-      expect(response.status).toEqual(200);
-    });
-
     describe('allowedLinkHosts', () => {
       let appWithAllowlist: express.Express;
       let appWithEmptyAllowlist: express.Express;
 
+      const createAppWithConfig = async (data: Record<string, JsonValue>) => {
+        const router = await createRouter({
+          logger: mockServices.logger.mock(),
+          store,
+          signals: signalService,
+          userInfo,
+          config: mockServices.rootConfig({ data }),
+          httpAuth,
+          auth,
+          catalog,
+        });
+        return express().use(router).use(mockErrorHandler());
+      };
+
+      const postNotification = (
+        testApp: express.Express,
+        data: NotificationSendOptions,
+      ) =>
+        request(testApp)
+          .post('/notifications')
+          .send(data)
+          .set('Content-Type', 'application/json')
+          .set('Accept', 'application/json');
+
       beforeAll(async () => {
-        const configWithAllowlist = mockServices.rootConfig({
-          data: {
-            app: { baseUrl: 'http://localhost' },
-            notifications: {
-              allowedLinkHosts: ['example.com', 'localhost'],
-            },
+        appWithAllowlist = await createAppWithConfig({
+          app: { baseUrl: 'http://localhost' },
+          notifications: {
+            allowedLinkHosts: ['example.com', 'localhost'],
           },
         });
-
-        const routerWithAllowlist = await createRouter({
-          logger: mockServices.logger.mock(),
-          store,
-          signals: signalService,
-          userInfo,
-          config: configWithAllowlist,
-          httpAuth,
-          auth,
-          catalog,
-        });
-
-        appWithAllowlist = express()
-          .use(routerWithAllowlist)
-          .use(mockErrorHandler());
-
-        const configWithEmptyAllowlist = mockServices.rootConfig({
-          data: {
-            app: { baseUrl: 'http://localhost' },
-            notifications: {
-              allowedLinkHosts: [],
-            },
+        appWithEmptyAllowlist = await createAppWithConfig({
+          app: { baseUrl: 'http://localhost' },
+          notifications: {
+            allowedLinkHosts: [],
           },
         });
-
-        const routerWithEmptyAllowlist = await createRouter({
-          logger: mockServices.logger.mock(),
-          store,
-          signals: signalService,
-          userInfo,
-          config: configWithEmptyAllowlist,
-          httpAuth,
-          auth,
-          catalog,
-        });
-
-        appWithEmptyAllowlist = express()
-          .use(routerWithEmptyAllowlist)
-          .use(mockErrorHandler());
       });
 
-      const sendWithAllowlist = (data: NotificationSendOptions) =>
-        request(appWithAllowlist)
-          .post('/notifications')
-          .send(data)
-          .set('Content-Type', 'application/json')
-          .set('Accept', 'application/json');
-
-      const sendWithEmptyAllowlist = (data: NotificationSendOptions) =>
-        request(appWithEmptyAllowlist)
-          .post('/notifications')
-          .send(data)
-          .set('Content-Type', 'application/json')
-          .set('Accept', 'application/json');
-
-      it('should accept absolute links whose host is in the allowlist', async () => {
-        const response = await sendWithAllowlist({
-          recipients: { type: 'broadcast' },
+      it('should accept absolute links to any host when allowedLinkHosts is unset', async () => {
+        const response = await sendNotification({
+          recipients: {
+            type: 'broadcast',
+          },
           payload: {
-            title: 'test notification',
-            link: 'https://example.com/path',
+            title: 'unset allowlist external',
+            link: 'https://evil.example',
           },
         });
 
         expect(response.status).toEqual(200);
+        expect(response.body[0].payload.link).toEqual('https://evil.example');
       });
 
-      it('should reject absolute links whose host is not in the allowlist', async () => {
-        const response = await sendWithAllowlist({
+      it('should allow listed hosts regardless of case or port', async () => {
+        const allowed = await postNotification(appWithAllowlist, {
           recipients: { type: 'broadcast' },
           payload: {
-            title: 'test notification',
-            link: 'https://evil.example/path',
+            title: 'allowed host',
+            link: 'https://example.com/path',
           },
         });
+        expect(allowed.status).toEqual(200);
+        expect(allowed.body[0].payload.link).toEqual(
+          'https://example.com/path',
+        );
 
-        expect(response.status).toEqual(400);
-      });
-
-      it('should match allowed hosts case-insensitively', async () => {
-        const response = await sendWithAllowlist({
+        const caseInsensitive = await postNotification(appWithAllowlist, {
           recipients: { type: 'broadcast' },
           payload: {
-            title: 'test notification',
+            title: 'case insensitive host',
             link: 'https://Example.COM/path',
           },
         });
+        expect(caseInsensitive.status).toEqual(200);
 
-        expect(response.status).toEqual(200);
-      });
-
-      it('should not imply subdomains from an allowed host', async () => {
-        const response = await sendWithAllowlist({
+        const portIgnored = await postNotification(appWithAllowlist, {
           recipients: { type: 'broadcast' },
           payload: {
-            title: 'test notification',
+            title: 'port ignored for allowlist match',
+            link: 'http://example.com:6666/path',
+          },
+        });
+        expect(portIgnored.status).toEqual(200);
+        expect(portIgnored.body[0].payload.link).toEqual(
+          'http://example.com:6666/path',
+        );
+      });
+
+      it('should allow relative and same-origin links when allowlist is set', async () => {
+        const relative = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'relative link',
+            link: '/catalog',
+          },
+        });
+        expect(relative.status).toEqual(200);
+        expect(relative.body[0].payload.link).toEqual('/catalog');
+
+        const relativeWithHttpInQuery = await postNotification(
+          appWithAllowlist,
+          {
+            recipients: { type: 'broadcast' },
+            payload: {
+              title: 'relative link with http in query',
+              link: '/search?q=https://example.com',
+            },
+          },
+        );
+        expect(relativeWithHttpInQuery.status).toEqual(200);
+        expect(relativeWithHttpInQuery.body[0].payload.link).toEqual(
+          '/search?q=https://example.com',
+        );
+
+        const sameOrigin = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'same origin absolute',
+            link: 'http://localhost/catalog',
+          },
+        });
+        expect(sameOrigin.status).toEqual(200);
+      });
+
+      it('should reject hosts that are not on the allowlist', async () => {
+        const denied = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'denied host',
+            link: 'https://evil.example/path',
+          },
+        });
+        expect(denied.status).toEqual(400);
+
+        const subdomain = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'subdomain not implied',
             link: 'https://evil.example.com/path',
           },
         });
+        expect(subdomain.status).toEqual(400);
 
-        expect(response.status).toEqual(400);
-      });
-
-      it('should still accept relative links when allowlist is set', async () => {
-        const response = await sendWithAllowlist({
+        const trailingDot = await postNotification(appWithAllowlist, {
           recipients: { type: 'broadcast' },
           payload: {
-            title: 'test notification',
-            link: '/catalog',
+            title: 'trailing dot host',
+            link: 'https://example.com./path',
+          },
+        });
+        expect(trailingDot.status).toEqual(400);
+
+        const client = await database.getClient();
+        const broadcasts = await client('broadcast').whereIn('title', [
+          'denied host',
+          'subdomain not implied',
+          'trailing dot host',
+        ]);
+        expect(broadcasts).toHaveLength(0);
+      });
+
+      it('should match punycode IDN hosts from the allowlist', async () => {
+        const appWithIdnAllowlist = await createAppWithConfig({
+          app: { baseUrl: 'http://localhost' },
+          notifications: {
+            allowedLinkHosts: ['xn--e1aybc.example'],
           },
         });
 
-        expect(response.status).toEqual(200);
-      });
-
-      it('should reject non-http(s) links when allowlist is set', async () => {
-        const javascriptXSS = await sendWithAllowlist({
+        const allowed = await postNotification(appWithIdnAllowlist, {
           recipients: { type: 'broadcast' },
           payload: {
-            title: 'test notification',
-            // eslint-disable-next-line no-script-url
-            link: 'javascript:alert(document.domain)',
+            title: 'punycode idn host',
+            link: 'https://xn--e1aybc.example/path',
           },
         });
-        expect(javascriptXSS.status).toEqual(400);
+        expect(allowed.status).toEqual(200);
+        expect(allowed.body[0].payload.link).toEqual(
+          'https://xn--e1aybc.example/path',
+        );
 
-        const ftpLink = await sendWithAllowlist({
+        const unicodeForm = await postNotification(appWithIdnAllowlist, {
           recipients: { type: 'broadcast' },
           payload: {
-            title: 'test notification',
-            link: 'ftp://example.com',
+            title: 'unicode idn host',
+            // URL parsing normalizes "тест" to xn--e1aybc.
+            link: 'https://тест.example/path',
           },
         });
-        expect(ftpLink.status).toEqual(400);
-      });
+        expect(unicodeForm.status).toEqual(200);
 
-      it('should reject all absolute links when allowedLinkHosts is empty', async () => {
-        const response = await sendWithEmptyAllowlist({
+        const denied = await postNotification(appWithIdnAllowlist, {
           recipients: { type: 'broadcast' },
           payload: {
-            title: 'test notification',
+            title: 'non matching idn host',
             link: 'https://example.com/path',
           },
         });
+        expect(denied.status).toEqual(400);
 
-        expect(response.status).toEqual(400);
+        const client = await database.getClient();
+        const broadcasts = await client('broadcast').where(
+          'title',
+          'non matching idn host',
+        );
+        expect(broadcasts).toHaveLength(0);
       });
 
-      it('should accept relative links when allowedLinkHosts is empty', async () => {
-        const response = await sendWithEmptyAllowlist({
+      it('should reject ambiguous, non-http, and bypass link forms when allowlist is set', async () => {
+        const bypassLinks = [
+          ' https://evil.example',
+          'ht\ttps://evil.example',
+          '/https://evil.example',
+          '/http://evil.example',
+          '/https://example.com',
+          '//evil.example/x',
+          '///evil.example/x',
+          '//////evil.example/x',
+          '/\\evil.example/x',
+          '\\\\evil.example/x',
+          'https://user@evil.example',
+          'https://example.com@evil.example',
+          // eslint-disable-next-line no-script-url
+          'javascript:alert(document.domain)',
+          'ftp://example.com',
+        ];
+
+        for (const link of bypassLinks) {
+          const response = await postNotification(appWithAllowlist, {
+            recipients: { type: 'broadcast' },
+            payload: {
+              title: `bypass ${link}`,
+              link,
+            },
+          });
+          expect(response.status).toEqual(400);
+        }
+
+        const client = await database.getClient();
+        const broadcasts = await client('broadcast').where(
+          'title',
+          'like',
+          'bypass %',
+        );
+        expect(broadcasts).toHaveLength(0);
+      });
+
+      it('should allow same-origin and relative links when allowlist is empty', async () => {
+        const relative = await postNotification(appWithEmptyAllowlist, {
           recipients: { type: 'broadcast' },
           payload: {
-            title: 'test notification',
+            title: 'empty allowlist relative',
             link: '/catalog',
           },
         });
+        expect(relative.status).toEqual(200);
+        expect(relative.body[0].payload.link).toEqual('/catalog');
 
-        expect(response.status).toEqual(200);
+        const sameOrigin = await postNotification(appWithEmptyAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'empty allowlist same origin',
+            link: 'http://localhost/catalog',
+          },
+        });
+        expect(sameOrigin.status).toEqual(200);
+        expect(sameOrigin.body[0].payload.link).toEqual(
+          'http://localhost/catalog',
+        );
+
+        const differentPort = await postNotification(appWithEmptyAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'empty allowlist different port',
+            link: 'http://localhost:9999/catalog',
+          },
+        });
+        expect(differentPort.status).toEqual(400);
+
+        const external = await postNotification(appWithEmptyAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'empty allowlist external',
+            link: 'https://example.com/path',
+          },
+        });
+        expect(external.status).toEqual(400);
+
+        const client = await database.getClient();
+        const broadcasts = await client('broadcast').whereIn('title', [
+          'empty allowlist external',
+          'empty allowlist different port',
+        ]);
+        expect(broadcasts).toHaveLength(0);
       });
     });
 
