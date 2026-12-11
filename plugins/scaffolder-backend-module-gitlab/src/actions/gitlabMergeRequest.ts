@@ -373,7 +373,7 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
         fileContents.length > 0 &&
         actions.length === 0
       ) {
-        ctx.logger.info(
+        ctx.logger.warn(
           `No file changes detected for ${repoID} (target branch: ${targetBranch}); skipping branch and merge request creation.`,
         );
         ctx.output('projectid', repoID);
