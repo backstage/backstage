@@ -270,22 +270,22 @@ To change which audit events appear in backend logs, configure
 
 ### Restricting notification link hosts
 
-Notification `link` values must always be either an absolute `http://` or
-`https://` URL, or a single-slash relative path such as `/catalog/...`.
-Protocol-relative and multi-slash forms (`//...`, `///...`, and so on),
-backslashes, whitespace or control characters, and slash-prefixed absolute
-URLs (`/https://...`) are rejected with HTTP 400, even when
-`allowedLinkHosts` is unset. Relative links resolve against `app.baseUrl`.
-Links that resolve to the same origin as `app.baseUrl` (matching scheme,
-host, and port) are always allowed.
+By default, notification `link` values may be any string that resolves to an
+`http` or `https` URL against `app.baseUrl`. That includes absolute URLs,
+single-slash paths such as `/catalog/...`, and path-relative forms such as
+`catalog/default/component/x`.
 
-By default, absolute notification links may use any `http` or `https` host.
 To restrict external absolute links, set `notifications.allowedLinkHosts` to an
-exact list of hostnames (case-insensitive). Matching is host-only: allowing
-`example.com` also allows `http://example.com:6666`. Subdomains are not
-implied — allowing `example.com` does not allow `test.example.com`. An empty
-list rejects external absolute links while still allowing relative and
-same-origin links.
+exact list of hostnames (case-insensitive). When this option is set, links must
+be either an absolute `http://` or `https://` URL, or a single-slash relative
+path. Protocol-relative and multi-slash forms (`//...`, `///...`, and so on),
+backslashes, whitespace or control characters, and slash-prefixed absolute URLs
+(`/https://...`) are rejected with HTTP 400. Links that resolve to the same
+origin as `app.baseUrl` (matching scheme, host, and port) are always allowed.
+Matching is host-only: allowing `example.com` also allows
+`http://example.com:6666`. Subdomains are not implied — allowing `example.com`
+does not allow `test.example.com`. An empty list rejects external absolute
+links while still allowing relative and same-origin links.
 
 Use bare ASCII hostnames only (`punycode` for internationalized domains), not
 full URLs:
