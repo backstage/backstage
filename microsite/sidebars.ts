@@ -916,6 +916,7 @@ export default {
           },
           [
             'tutorials/configuring-plugin-databases',
+            'tutorials/technical/database-maintenance',
             'tutorials/manual-knex-rollback',
             'tutorials/switching-sqlite-postgres',
             'tutorials/using-backstage-proxy-within-plugin',
