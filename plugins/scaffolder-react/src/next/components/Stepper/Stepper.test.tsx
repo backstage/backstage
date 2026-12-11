@@ -723,6 +723,103 @@ describe('Stepper', () => {
     });
   });
 
+  it('should prevent navigating back via step labels while async validation is pending', async () => {
+    let resolveValidation!: () => void;
+    const AsyncStep2Field = ({
+      formData,
+      onChange,
+    }: FieldExtensionComponentProps<string>) => (
+      <input
+        aria-label="Step 2 Field"
+        value={formData ?? ''}
+        onChange={e => onChange(e.target.value)}
+      />
+    );
+
+    const manifest: TemplateParameterSchema = {
+      title: 'Step Label Navigation Guard Test',
+      steps: [
+        {
+          title: 'Step 1',
+          schema: {
+            type: 'object',
+            properties: {
+              step1Value: { type: 'string', title: 'Step 1 Field' },
+            },
+          },
+        },
+        {
+          title: 'Step 2',
+          schema: {
+            type: 'object',
+            properties: {
+              step2Value: {
+                type: 'string',
+                default: 'step2-default',
+                'ui:field': 'AsyncStep2Field',
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByLabelText, getByRole, queryByRole } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[
+            {
+              name: 'AsyncStep2Field',
+              component: AsyncStep2Field,
+              validation: () =>
+                new Promise<void>(resolve => {
+                  resolveValidation = resolve;
+                }),
+            },
+          ]}
+          formProps={{ omitExtraData: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Step 1 Field' }), {
+        target: { value: 'step1-data' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Next' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(getByLabelText('Step 1')).toHaveStyle({ cursor: 'default' });
+    await act(async () => {
+      fireEvent.click(getByLabelText('Step 1'));
+    });
+
+    // Clicking Step 1 label while validating must not navigate away from Step 2
+    expect(queryByRole('textbox', { name: 'Step 1 Field' })).toBeNull();
+    expect(getByRole('textbox', { name: 'Step 2 Field' })).toBeInTheDocument();
+
+    await act(async () => {
+      resolveValidation();
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      step1Value: 'step1-data',
+      step2Value: 'step2-default',
+    });
+  });
+
   it('should handle recursive schemas when omitExtraData and liveOmit are enabled', async () => {
     const manifest: TemplateParameterSchema = {
       title: 'Recursive Schema Form',

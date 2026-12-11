@@ -205,6 +205,9 @@ export const Stepper = (stepperProps: StepperProps) => {
   }, [visibleSteps, activeStep, validators, apiHolder]);
 
   const handleBack = useCallback(() => {
+    if (isValidatingRef.current) {
+      return;
+    }
     setActiveStep(activeStep - 1);
   }, [activeStep, setActiveStep]);
 
@@ -381,14 +384,16 @@ export const Stepper = (stepperProps: StepperProps) => {
         style={{ overflowX: 'auto' }}
       >
         {visibleSteps.map((step, index) => {
-          const isAllowedLabelClick = activeStep > index;
+          const isAllowedLabelClick = activeStep > index && !isValidating;
           return (
             <MuiStep key={steps.indexOf(step)}>
               <MuiStepLabel
                 aria-label={t('stepper.stepIndexLabel', { index: index + 1 })}
                 style={{ cursor: isAllowedLabelClick ? 'pointer' : 'default' }}
                 onClick={() => {
-                  if (isAllowedLabelClick) setActiveStep(index);
+                  if (isAllowedLabelClick && !isValidatingRef.current) {
+                    setActiveStep(index);
+                  }
                 }}
               >
                 {step.title}
