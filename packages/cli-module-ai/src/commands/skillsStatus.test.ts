@@ -106,6 +106,14 @@ describe('ai skills status', () => {
 
     await skillsStatus(ctx);
     expect(out()).toContain('component:default/svc');
+    // control characters from the catalog are escaped before they are printed
+    mockResolveSelection.mockResolvedValueOnce({
+      context: { componentRef: 'component:default/s\u001b[2Jvc' },
+      agents: ['claude-code'],
+      decisions: [],
+    });
+    await skillsStatus(ctx);
+    expect(out()).not.toContain('\u001b');
     expect(out()).toMatch(/✔ a\s+installed/);
     expect(out()).toMatch(/✖ b\s+missing/);
     expect(out()).toContain('1 installed, 1 missing');
