@@ -19,7 +19,7 @@ import { resolveOxlintConfig } from './lib/oxlint';
 
 export default createCliModule({
   packageJson,
-  init: async reg => {
+  init: reg => {
     reg.addPackageCommand({
       path: ['lint'],
       description: 'Lint a package using oxlint',

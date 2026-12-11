@@ -29,9 +29,9 @@ jest.mock('../lib/oxlint', () => ({
   resolveOxlintConfig: jest.fn(),
 }));
 
-const commandInfo = { usage: 'backstage-cli lint', name: 'lint' };
-const runPackage = (args: string[]) =>
-  packageLint({ args, info: commandInfo } as Parameters<typeof packageLint>[0]);
+const commandInfo = { name: 'lint', usage: 'backstage-cli lint' };
+const runPackage = async (args: string[]) =>
+  packageLint({ args, info: commandInfo });
 const spawn = jest.mocked(childProcess.spawn);
 const resolveConfig = jest.mocked(resolveOxlintConfig);
 
@@ -39,16 +39,17 @@ function mockSpawnResult(
   status: number | null,
   options: { error?: Error; signal?: NodeJS.Signals | null } = {},
 ): childProcess.ChildProcess {
-  const child = new EventEmitter() as childProcess.ChildProcess;
-  // The mock only implements the EventEmitter surface that executeOxlint uses
-  (child as unknown as { stderr: EventEmitter }).stderr = new EventEmitter();
+  // The double implements only the EventEmitter surface that `runOxlint`
+  // uses, synthesizing a process object; the package config turns off the
+  // assertion checks that forbid that in tests.
+  const child = new EventEmitter();
   setImmediate(() => {
     if (options.error) {
       child.emit('error', options.error);
     }
     child.emit('close', status, options.signal ?? null);
   });
-  return child;
+  return child as unknown as childProcess.ChildProcess;
 }
 
 beforeEach(() => {

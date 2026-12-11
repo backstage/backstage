@@ -69,8 +69,9 @@ module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
 The `/oxlint-factory` entry point reads `backstage.role` from the package
 manifest and returns native Oxlint configuration. It exports the same callable as
 `createPackageConfig`, plus named `createConfig` and `createConfigForRole`
-methods. Use `createConfig` for a workspace root without a package role and
-`createConfigForRole` when the role is supplied directly. The root config uses
+methods. The signatures mirror `@backstage/cli/config/eslint-factory`,
+including its `dir` parameter, which only `createPackageConfig` reads the
+`package.json` from. The root config uses
 the common-library role defaults; packages without local configs inherit it.
 If neither
 the package nor any parent directory up to the repository root has an Oxlint
@@ -81,36 +82,70 @@ does not enumerate the workspace or aggregate package roles. The package
 directory anchors the config's role and file scopes, so put each config in the
 directory passed to the factory.
 
-The default `backstage` preset enables selected correctness and Backstage
-rules. Frontend configs load React and JSX accessibility plugins at top level;
-backend and CLI configs load Node rules at top level. Those role checks apply to
-JavaScript and TypeScript. TypeScript AST rules also live at top level. TypeScript
-files under `src/**/generated/` also require a blank line after imports, and
-`--fix` removes their unused imports, which code generators such as
-`backstage-repo-tools package schema openapi generate` rely on. Like ESLint,
-unused arguments and `_` prefixed variables are allowed in these files. Each
-check follows the package's top-level setting for its rule and stays off when
-the package turns that rule off. When the package doesn't set
-`no-unused-vars`, it uses the severity of the `correctness` category. They apply
-after package `overrides`, so set them in top-level `rules`. Pass
-native Oxlint options such as `plugins`, `rules`, `overrides`, `ignorePatterns`,
-`categories`, and `options` to customize the returned config; explicit `rules`
-override factory defaults. Unknown preset names are rejected; `preset` is
-consumed by the factory and is not passed to Oxlint.
+The default `backstage` preset mirrors the ESLint factory shipped with the
+Backstage CLI (`@backstage/cli/config/eslint-factory.js`): the classic rule
+set of `eslint-config-carte-blanche` minus the stylistic rules that
+`eslint-config-prettier` disables, the TypeScript variants from
+`eslint-config-typescript`, the React, React Hooks and `jsx-a11y/recommended`
+rules for frontend roles, the `@backstage/recommended` rules, the per-role
+restricted imports, and `import/newline-after-import`. As in the ESLint
+factory, unused variables in TypeScript files are the TypeScript compiler's
+business: `no-unused-vars` only covers plain JavaScript. Every preset runs
+type-aware through
+[`oxlint-tsgolint`](https://www.npmjs.com/package/oxlint-tsgolint), so lint
+also reports TypeScript diagnostics of the package's tsconfig.
 
-This is a native Oxlint policy, not an ESLint configuration translator or a
-promise of complete ESLint parity. The Backstage rules come from
-`@backstage/eslint-plugin`, loaded as an Oxlint JavaScript plugin under the
-`backstage` namespace, so the module never executes ESLint itself; only
-deliberately selected native plugins and Backstage rules are enabled. The
-plugin host is in alpha, so rule behavior may drift from ESLint until both
-sides stabilize. Repository-specific rules and exceptions belong in the
-repository's `.oxlintrc.js`; arbitrary `.eslintrc` extensions are not loaded
-or executed.
+Files under `src/**/generated/` also require a blank line after imports, and
+`--fix` removes their unused imports, which code generators such as
+`backstage-repo-tools package schema openapi generate` rely on. Unused
+arguments and `_` prefixed variables are allowed in these files. Package-level
+`rules` keep precedence over these generated-file fixes, so set them in
+top-level `rules`. Pass native Oxlint options such as `plugins`, `rules`,
+`overrides`, `ignorePatterns`, `categories`, and `options` to customize the
+returned config; explicit `rules` override factory defaults. Unknown preset
+names are rejected; `preset` is consumed by the factory and is not passed to
+Oxlint.
+
+The Backstage rules come from `@backstage/eslint-plugin`, loaded as an Oxlint
+JavaScript plugin under the `backstage` namespace, so the module never
+executes ESLint itself. The plugin host is in alpha, so rule behavior may
+drift from ESLint until both sides stabilize. Repository-specific rules and
+exceptions belong in the repository's `.oxlintrc.js`; arbitrary `.eslintrc`
+extensions are not loaded or executed.
+
+### Differences from the ESLint factory
+
+The base preset matches the ESLint factory's enforcement, with these
+exceptions:
+
+- Type awareness is a deliberate addition: every preset lints with
+  `oxlint-tsgolint` and reports TypeScript diagnostics, which the ESLint
+  factory does not do.
+
+- Oxlint has no rule for restricted-syntax selectors. The React default
+  import ban and the winston default-import ban are folded into
+  `no-restricted-imports`; the React ban is an error where the ESLint factory
+  warns, because one native rule carries one severity. The namespace-import
+  half of the React ban rides along with the `default` restriction for as
+  long as Oxlint reports namespace imports for it, which is the behavior
+  today but not a documented guarantee. The `lodash` named-import
+  restriction for common libraries and the backend `__dirname` restriction
+  have no Oxlint expression and are not enforced.
+- The rules `consistent-this`, `no-dupe-args`, `no-native-reassign`,
+  `no-new-object`, `no-octal`, `no-octal-escape`, `spaced-comment`,
+  `react/jsx-wrap-multilines` and `react/sort-comp` have no Oxlint
+  counterpart and are not enforced. `react/jsx-uses-react` and
+  `react/jsx-uses-vars` are no-ops under the Oxlint parser and equally
+  omitted. `no-negated-in-lhs` is enforced as `no-unsafe-negation`, its
+  modern spelling.
+- Test framework presets stay out on purpose. The ESLint factory extends
+  `plugin:jest/recommended`; Oxlint ships both `jest` and `vitest` plugins,
+  and enabling either by default would conflict with a later adoption of the
+  other. Add the test framework of your choice through an override.
 
 ## Strict preset
 
-Select `strict` for stricter linting:
+Select `strict` to go beyond the ESLint factory:
 
 ```javascript
 module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
@@ -119,15 +154,29 @@ module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
 );
 ```
 
-The preset turns enabled rules and override rules into errors, enables
-`typeAware` and `typeCheck` (through
-[`oxlint-tsgolint`](https://www.npmjs.com/package/oxlint-tsgolint)), and
-reports unused disable
-directives as errors. It uses native Oxlint restrictions to reject
-`.toLowerCase` and `.toUpperCase` property access and default or namespace
-imports from React and Winston. Use configured rule IDs in directives, not
-diagnostic codes: `eqeqeq` works; `eslint(eqeqeq)` is a diagnostic code and
-cannot be used. Selecting Oxlint is an explicit migration: legacy ESLint rule
+Findings from the correctness, suspicious and performance categories fail
+the lint. Restriction and style rules only warn: restrictions are
+target-platform bans such as `no-async-await`, and formatting is Prettier's
+job. Expect a fair number of those warnings in packages with traditional
+JavaScript; they carry signal, but they never fail the lint. The pedantic
+and nursery categories are curated rather than turned on wholesale. Rules
+that solve real bugs, and rules that the Backstage monorepo already
+follows, are enabled as errors; rules with a heavy backlog stay off, so
+adopting strict leaves a bounded cleanup instead of a flood. The curated
+set also covers `jsdoc` tag hygiene, which keeps TSDoc and API reports
+well-formed, and keeps rules that earlier versions of the base preset
+carried, such as `typescript/no-explicit-any` and `react/jsx-key`. The
+preset enables `typeAware` and `typeCheck` (through
+[`oxlint-tsgolint`](https://www.npmjs.com/package/oxlint-tsgolint)), reports
+unused disable directives as errors, and uses native Oxlint restrictions to
+reject `.toLowerCase` and `.toUpperCase` property access and default or
+namespace imports from React and Winston. It promotes the rules it names
+explicitly to errors and rejects attempts to disable any of those rules, in
+overrides as well; rules that only come from a category keep their category
+severity and stay configurable. Use configured rule IDs in directives, not
+diagnostic codes:
+`eqeqeq` works; `eslint(eqeqeq)` is a diagnostic code and cannot be used.
+Selecting Oxlint is an explicit migration: legacy ESLint rule
 IDs do not have an alias bridge.
 
 ## Fixes and warning thresholds

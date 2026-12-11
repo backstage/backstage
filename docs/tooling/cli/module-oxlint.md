@@ -44,3 +44,11 @@ migration aid. The Backstage rules are consumed from
 `@backstage/eslint-plugin` as an Oxlint JavaScript plugin, so ESLint itself
 is never loaded. The JavaScript plugin host is in alpha; rule behavior may
 drift from ESLint until both sides stabilize.
+
+The factory's default `backstage` preset mirrors the ESLint factory shipped
+with the Backstage CLI, so a package switching engines keeps the same
+enforcement. The `strict` preset goes beyond it: it enables nearly every
+Oxlint rule that the Backstage monorepo already follows or that solves real
+bugs, plus `jsdoc` tag-hygiene checks that keep TSDoc and API reports
+well-formed, and type-aware checking through `oxlint-tsgolint`. The package
+README lists the known differences from the ESLint factory.

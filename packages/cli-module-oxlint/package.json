@@ -12,7 +12,7 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.cjs.js"
       },
-      "./oxlint-factory": "./config/oxlint-factory.cjs",
+      "./oxlint-factory": "./config/oxlint-factory.ts",
       "./package.json": "./package.json"
     }
   },
@@ -25,13 +25,16 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",
-    "./oxlint-factory": "./config/oxlint-factory.cjs",
+    "./oxlint-factory": "./config/oxlint-factory.ts",
     "./package.json": "./package.json"
   },
   "main": "src/index.ts",
   "types": "src/index.ts",
   "typesVersions": {
     "*": {
+      "oxlint-factory": [
+        "config/oxlint-factory.ts"
+      ],
       "package.json": [
         "package.json"
       ]

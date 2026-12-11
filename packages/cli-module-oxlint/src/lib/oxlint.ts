@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { resolve, dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { targetPaths } from '@backstage/cli-common';
 
@@ -31,11 +31,11 @@ export function resolveOxlintBin(): string {
   // package layout
   const pkgJsonPath = require.resolve('oxlint/package.json');
   const pkgDir = dirname(pkgJsonPath);
-  const binField = (
-    JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as {
-      bin?: string | Record<string, string>;
-    }
-  ).bin;
+  const manifest: unknown = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
+  const binField =
+    typeof manifest === 'object' && manifest !== null
+      ? (manifest as { bin?: string | Record<string, string> }).bin
+      : undefined;
   const relativeBin =
     typeof binField === 'string' ? binField : binField?.oxlint;
 
@@ -60,14 +60,18 @@ export function resolveOxlintBin(): string {
  * @param startDir - Directory to start searching from
  * @returns The absolute path to the nearest config file, or undefined
  */
+function findConfigFiles(dir: string): string[] {
+  return CONFIG_NAMES.filter(name => existsSync(join(dir, name)));
+}
+
 export function resolveOxlintConfig(
   startDir: string = targetPaths.dir,
 ): string | undefined {
-  const rootDir = targetPaths.rootDir;
+  const { rootDir } = targetPaths;
   let dir = resolve(startDir);
 
   while (true) {
-    const matches = CONFIG_NAMES.filter(name => existsSync(join(dir, name)));
+    const matches = findConfigFiles(dir);
     if (matches.length > 1) {
       throw new Error(
         `Multiple Oxlint config files found in ${dir}: ${matches.join(', ')}`,

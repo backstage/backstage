@@ -14,4 +14,6 @@
  * limitations under the License.
  */
 
-module.exports = require('./oxlint-factory.js');
+// Pulls the Oxlint factory into the workspace type program, so that its
+// declarations are emitted for the `oxlint-factory` API report.
+export type * from './config/oxlint-factory';
