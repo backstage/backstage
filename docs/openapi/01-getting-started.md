@@ -72,12 +72,13 @@ yarn backstage-repo-tools repo schema openapi validate
 
 This compares each manifest against the current state of the repository:
 
-| Finding                                                                | Result  |
-| :--------------------------------------------------------------------- | :------ |
-| The spec changed since the code was generated                          | Error   |
-| A generated file was edited, added, or removed                         | Error   |
-| The code was generated with a different generator version or templates | Warning |
-| The generated directory has no `.openapi-manifest.json` file           | Warning |
+| Finding                                                      | Result  |
+| :----------------------------------------------------------- | :------ |
+| The spec changed since the code was generated                | Error   |
+| A generated file was edited, added, or removed               | Error   |
+| The code was generated with outdated generator templates     | Error   |
+| The code was generated with a different generator version    | Warning |
+| The generated directory has no `.openapi-manifest.json` file | Warning |
 
 Errors fail the command. Warnings are printed, but the command still succeeds, unless you pass the `--strict` flag, which makes warnings fail the command as well. The Backstage CI pipeline runs the command with `--strict`, so generated code that was not regenerated after a spec or template change fails the build.
 

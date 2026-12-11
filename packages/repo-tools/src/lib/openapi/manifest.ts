@@ -223,21 +223,24 @@ export async function verifyManifest(
     errors.push(`${problems.join('\n')}\n${fix}`);
   }
 
-  const changed: string[] = [];
-  if (manifest.generator.openapiGenerator !== (await readGeneratorVersion())) {
-    changed.push('generator version');
-  }
+  // Templates live in this repo, so output generated from an older version of
+  // them is stale and always fails the check. A generator version difference
+  // may just be a locally cached jar, so it only warns, and fails in strict
+  // mode.
   if (
     manifest.generator.templateSha256 !==
     (await computeTemplateHash(manifest.kind))
   ) {
-    changed.push('templates');
+    errors.push(
+      `\`${OUTPUT_PATH}\` was generated from out-of-date templates. ${fix}`,
+    );
   }
-  if (changed.length > 0) {
+  if (manifest.generator.openapiGenerator !== (await readGeneratorVersion())) {
     warnings.push(
-      `\`${OUTPUT_PATH}\` was generated with a different ${changed.join(
-        ' and ',
-      )}. ${fix.replace('Fix: run', 'Consider running')}`,
+      `\`${OUTPUT_PATH}\` was generated with a different generator version. ${fix.replace(
+        'Fix: run',
+        'Consider running',
+      )}`,
     );
   }
 

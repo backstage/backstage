@@ -84,20 +84,30 @@ describe('validate command', () => {
       failed: false,
     });
 
-    // The templates are read from this package, so a template change is
-    // simulated by recording a different template hash in the manifest.
+    // The generator version is read from this package, so a version change is
+    // simulated by recording a different version in the manifest.
     const manifest = await fs.readJson(mockDir.resolve(manifestPath));
-    manifest.generator.templateSha256 = 'outdated';
+    manifest.generator.openapiGenerator = '0.0.0';
     await fs.writeJson(mockDir.resolve(manifestPath), manifest);
 
     let result = await run();
     expect(result.failed).toBe(false);
-    expect(result.output).toContain('different templates.');
+    expect(result.output).toContain('different generator version.');
 
     result = await run({ strict: true });
     expect(result.failed).toBe(true);
-    expect(result.output).toContain('different templates.');
+    expect(result.output).toContain('different generator version.');
     expect(result.output).toContain('generate --client-package');
+
+    // Outdated templates are an error regardless of the mode.
+    manifest.generator.templateSha256 = 'outdated';
+    await fs.writeJson(mockDir.resolve(manifestPath), manifest);
+
+    for (const strict of [false, true]) {
+      result = await run({ strict });
+      expect(result.failed).toBe(true);
+      expect(result.output).toContain('out-of-date templates');
+    }
 
     // Hand-edited generated files are an error regardless of the mode.
     await writeManifest({

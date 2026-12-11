@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { resolvePackagePath } from '@backstage/backend-plugin-api';
 import fs from 'fs-extra';
 import { join } from 'node:path';
 import os from 'node:os';
@@ -120,6 +119,17 @@ describe('openapi manifest', () => {
     expect(result!.errors[0]).toContain('generate --client-package ');
   });
 
+  it('reports out-of-date templates as errors', async () => {
+    await write();
+    const manifestPath = join(generated, OPENAPI_MANIFEST_FILE);
+    const manifest = await fs.readJson(manifestPath);
+    manifest.generator.templateSha256 = 'stale';
+    await fs.writeJson(manifestPath, manifest);
+    const result = await verifyManifest(pkg);
+    expect(result!.errors).toHaveLength(1);
+    expect(result!.errors[0]).toContain('out-of-date templates');
+  });
+
   it('only warns about generator changes and missing manifests', async () => {
     await write();
     const manifestPath = join(generated, OPENAPI_MANIFEST_FILE);
@@ -130,22 +140,6 @@ describe('openapi manifest', () => {
     expect(result!.errors).toEqual([]);
     expect(result!.warnings).toHaveLength(1);
     expect(result!.warnings[0]).toContain('different generator version.');
-
-    manifest.generator.templateSha256 = 'outdated';
-    await fs.writeJson(manifestPath, manifest);
-    result = await verifyManifest(pkg);
-    expect(result!.warnings[0]).toContain(
-      'different generator version and templates.',
-    );
-
-    manifest.generator.openapiGenerator = (
-      await fs.readJson(
-        resolvePackagePath('@backstage/repo-tools', 'openapitools.json'),
-      )
-    )['generator-cli'].version;
-    await fs.writeJson(manifestPath, manifest);
-    result = await verifyManifest(pkg);
-    expect(result!.warnings[0]).toContain('different templates.');
 
     await fs.remove(manifestPath);
     result = await verifyManifest(pkg);
