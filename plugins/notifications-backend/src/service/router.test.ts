@@ -378,6 +378,7 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
       const createAppWithConfig = async (data: Record<string, JsonValue>) => {
         const router = await createRouter({
           logger: mockServices.logger.mock(),
+          auditor,
           store,
           signals: signalService,
           userInfo,
