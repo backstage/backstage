@@ -39,7 +39,7 @@ This command starts a local development server and opens up a browser window. Mo
 $ yarn build
 ```
 
-This command generates static content into the `build` directory, which is what is deployed to GitHub Pages from the master branch. Note that `yarn docusaurus build` alone skips the post-build step that adds the agent-facing artifacts; use `yarn build`.
+This command generates static content into the `build` directory, which is what is deployed to GitHub Pages from the master branch. A post-build script then adds `/llms.txt` for agent navigation.
 
 ## Directory Structure
 
