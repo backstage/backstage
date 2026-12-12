@@ -16,6 +16,7 @@
 
 import { targetPaths } from '@backstage/cli-common';
 import fs from 'fs-extra';
+import { dirname, posix, relative as relativePath, sep } from 'node:path';
 
 export async function createTemporaryTsConfig(dir: string) {
   const path = targetPaths.resolveInstallationRoot(
@@ -37,8 +38,19 @@ export async function createTemporaryTsConfig(dir: string) {
     /** ignore */
   }
 
+  // The package can be at any depth below the root. A relative path in
+  // extends has to start with a dot.
+  const rootTsConfigPath = relativePath(
+    dirname(path),
+    targetPaths.resolveInstallationRoot('tsconfig.json'),
+  )
+    .split(sep)
+    .join(posix.sep);
+
   await fs.writeJson(path, {
-    extends: '../../tsconfig.json',
+    extends: rootTsConfigPath.startsWith('.')
+      ? rootTsConfigPath
+      : `./${rootTsConfigPath}`,
     include: [...assetTypeFile, 'src'],
     exclude: [],
   });
