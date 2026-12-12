@@ -36,6 +36,7 @@ function embeddedPostgresProcess(modulePath: string) {
     const { once: workerOnce } =
       require('node:events') as typeof import('node:events');
     const stopped = workerOnce(process, 'disconnect');
+    let started = false;
     async function startPostgres() {
       const [options] = (await workerOnce(process, 'message')) as [
         EmbeddedPostgresOptions,
@@ -52,7 +53,6 @@ function embeddedPostgresProcess(modulePath: string) {
       };
       let pg: Database | undefined;
       let startupLog = '';
-      let started = false;
       try {
         // Older CLIs sweep backstage-dev-db-* directories without ownership markers.
         databaseDir = await fs.mkdtemp(
@@ -202,8 +202,17 @@ function embeddedPostgresProcess(modulePath: string) {
     startPostgres().then(
       () => process.exit(0),
       error => {
-        if (!process.connected && error) console.error(error);
-        process.exit(1);
+        if (started && process.connected) {
+          process.send?.(
+            { shutdownError: String(error) },
+            undefined,
+            undefined,
+            () => process.exit(1),
+          );
+        } else {
+          if (!process.connected && error) console.error(error);
+          process.exit(1);
+        }
       },
     );
   }
