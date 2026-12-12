@@ -77,4 +77,19 @@ describe('typescript-backstage-client templates', () => {
       expect.arrayContaining(['!apis/*.client.ts', '!apis/*.types.ts']),
     );
   });
+
+  it('only exports the frontend and backend clients when they are enabled', () => {
+    const index = fs.readFileSync(
+      resolve(packageRoot, config.templateDir, 'apis/index.mustache'),
+      'utf8',
+    );
+    expect(index).toMatch(
+      /\{\{#generateFrontendClient\}\}\s*export \* from '\.\/Api\.frontend\.client';\s*\{\{\/generateFrontendClient\}\}/,
+    );
+    expect(index).toMatch(
+      /\{\{#generateBackendClient\}\}\s*export \* from '\.\/Api\.backend\.client';\s*\{\{\/generateBackendClient\}\}/,
+    );
+    expect(index).toMatch(/^export \* from '\.\/Api\.isomorphic\.client';$/m);
+    expect(index).toMatch(/^export \* from '\.\/Api\.types';$/m);
+  });
 });

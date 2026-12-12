@@ -49,6 +49,7 @@ describe('generateOpenApiSchema', () => {
         `,
     });
     jest.mock('../../../../../lib/openapi/helpers', () => ({
+      ...jest.requireActual('../../../../../lib/openapi/helpers'),
       getPathToCurrentOpenApiSpec: jest.fn(() =>
         Promise.resolve(path.join(inputDir.path, 'openapi.yaml')),
       ),
@@ -127,6 +128,7 @@ describe('generateOpenApiSchema', () => {
     jest.doMock('./client', () => ({ command: generateClientMock }));
     jest.doMock('./server', () => ({ command: generateServerMock }));
     jest.doMock('../../../../../lib/openapi/helpers', () => ({
+      ...jest.requireActual('../../../../../lib/openapi/helpers'),
       getPathToCurrentOpenApiSpec: jest.fn(() =>
         Promise.resolve(path.join(inputDir.path, 'openapi.yaml')),
       ),
@@ -167,6 +169,7 @@ describe('generateOpenApiSchema', () => {
     jest.doMock('./client', () => ({ command: generateClientMock }));
     jest.doMock('./server', () => ({ command: generateServerMock }));
     jest.doMock('../../../../../lib/openapi/helpers', () => ({
+      ...jest.requireActual('../../../../../lib/openapi/helpers'),
       getPathToCurrentOpenApiSpec: jest.fn(() =>
         Promise.resolve(path.join(inputDir.path, 'openapi.yaml')),
       ),
@@ -192,5 +195,88 @@ describe('generateOpenApiSchema', () => {
         /OpenAPI client generation failed[\s\S]*OpenAPI server stub generation failed/,
       ),
     );
+  });
+
+  describe('--client-runtimes', () => {
+    async function runCommand(opts: Record<string, unknown>) {
+      jest.resetModules();
+      const generateClientMock = jest.fn();
+      jest.doMock('./client', () => ({ command: generateClientMock }));
+      jest.doMock('./server', () => ({ command: jest.fn() }));
+      jest.doMock('../../../../../lib/openapi/helpers', () => ({
+        ...jest.requireActual('../../../../../lib/openapi/helpers'),
+        getPathToCurrentOpenApiSpec: jest.fn(() =>
+          Promise.resolve(path.join(inputDir.path, 'openapi.yaml')),
+        ),
+        loadAndValidateOpenApiYaml: jest.fn(),
+      }));
+      const exitSpy = jest.spyOn(process, 'exit').mockImplementation((() => {
+        throw new Error('process.exit');
+      }) as any);
+      const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+      const {
+        default: { command },
+      } = (await import('./index')) as unknown as {
+        default: typeof import('./index');
+      };
+      const result = await command(opts).then(
+        () => undefined,
+        error => error,
+      );
+      return { generateClientMock, exitSpy, logSpy, result };
+    }
+
+    it('passes the parsed runtimes to the client generator', async () => {
+      const { generateClientMock, exitSpy } = await runCommand({
+        clientPackage: 'test123',
+        clientRuntimes: 'frontend,backend',
+      });
+
+      expect(exitSpy).not.toHaveBeenCalled();
+      expect(generateClientMock).toHaveBeenCalledWith(
+        'test123',
+        undefined,
+        ['frontend', 'backend'],
+        expect.anything(),
+      );
+    });
+
+    it('generates no extra runtimes by default', async () => {
+      const { generateClientMock } = await runCommand({
+        clientPackage: 'test123',
+      });
+
+      expect(generateClientMock).toHaveBeenCalledWith(
+        'test123',
+        undefined,
+        [],
+        expect.anything(),
+      );
+    });
+
+    it('exits with an error for an unknown runtime', async () => {
+      const { generateClientMock, exitSpy, logSpy } = await runCommand({
+        clientPackage: 'test123',
+        clientRuntimes: 'frontend,mobile',
+      });
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining("Unknown client runtime 'mobile'"),
+      );
+      expect(generateClientMock).not.toHaveBeenCalled();
+    });
+
+    it('exits with an error when used without a client package', async () => {
+      const { exitSpy, logSpy } = await runCommand({
+        server: true,
+        clientRuntimes: 'backend',
+      });
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining('requires --client-package'),
+      );
+    });
   });
 });

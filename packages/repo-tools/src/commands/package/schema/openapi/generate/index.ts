@@ -20,9 +20,11 @@ import { command as generateServer } from './server';
 import chokidar from 'chokidar';
 import {
   getPathToCurrentOpenApiSpec,
+  parseClientRuntimes,
   loadAndValidateOpenApiYaml,
 } from '../../../../../lib/openapi/helpers';
 import { debounce } from 'lodash';
+import { ClientRuntime } from '../../../../../lib/openapi/constants';
 import { block } from '../../../../../lib/runner';
 
 export async function command(opts: OptionValues) {
@@ -30,6 +32,18 @@ export async function command(opts: OptionValues) {
     console.log(
       chalk.red('Either --client-package or --server must be defined.'),
     );
+    process.exit(1);
+  }
+
+  let clientRuntimes: ClientRuntime[];
+  try {
+    clientRuntimes = parseClientRuntimes(opts.clientRuntimes);
+  } catch (err) {
+    console.log(chalk.red(err.message));
+    process.exit(1);
+  }
+  if (clientRuntimes.length > 0 && !opts.clientPackage) {
+    console.log(chalk.red('--client-runtimes requires --client-package.'));
     process.exit(1);
   }
 
@@ -46,6 +60,7 @@ export async function command(opts: OptionValues) {
         generateClient(
           opts.clientPackage,
           opts.clientAdditionalProperties,
+          clientRuntimes,
           options,
         ),
       );
