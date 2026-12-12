@@ -188,6 +188,10 @@ export class TaskStatePoller {
       .select({
         id: 'id',
         settingsJson: 'settings_json',
+        expired: this.#knex.raw(
+          'CASE WHEN current_run_expires_at <= ? THEN TRUE ELSE FALSE END',
+          [this.#knex.fn.now()],
+        ),
         ready: this.#knex.raw(
           `CASE
             WHEN next_run_start_at <= ? AND current_run_ticket IS NULL THEN TRUE
@@ -202,7 +206,7 @@ export class TaskStatePoller {
     for (const row of rows) {
       foundIds.add(row.id);
 
-      if (!row.ready) {
+      if (!row.ready && !row.expired) {
         continue;
       }
 
@@ -210,7 +214,9 @@ export class TaskStatePoller {
         const settings = taskSettingsV2Schema.parse(
           JSON.parse(row.settingsJson),
         );
-        this.#resolveAll(row.id, { result: 'ready', settings });
+        if (row.ready || settings.cadence === 'continuous') {
+          this.#resolveAll(row.id, { result: 'ready', settings });
+        }
       } catch (error) {
         this.#logger.info(
           `Task "${row.id}" is no longer able to parse task settings; aborting and assuming that a newer version of the task has been issued and is being handled by other workers, ${error}`,

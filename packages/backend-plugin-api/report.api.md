@@ -753,11 +753,11 @@ export interface SchedulerServiceTaskScheduleDefinition {
     | Duration
     | HumanDuration
     | {
-        trigger: 'manual';
+        trigger: 'manual' | 'continuous';
       };
   initialDelay?: Duration | HumanDuration;
   scope?: 'global' | 'local';
-  timeout: Duration | HumanDuration;
+  timeout?: Duration | HumanDuration;
 }
 
 // @public
@@ -769,15 +769,15 @@ export interface SchedulerServiceTaskScheduleDefinitionConfig {
     | string
     | HumanDuration
     /**
-     * This task will only run when manually triggered with the `triggerTask` method; no automatic
-     * scheduling. This is useful for locking of global tasks that should not be run concurrently.
+     * Use `manual` to run only when triggered with `triggerTask`, or `continuous`
+     * to repeatedly invoke the callback while retaining global ownership.
      */
     | {
-        trigger: 'manual';
+        trigger: 'manual' | 'continuous';
       };
   initialDelay?: string | HumanDuration;
   scope?: 'global' | 'local';
-  timeout: string | HumanDuration;
+  timeout?: string | HumanDuration;
 }
 
 // @public (undocumented)

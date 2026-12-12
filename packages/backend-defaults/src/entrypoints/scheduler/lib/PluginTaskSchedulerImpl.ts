@@ -131,13 +131,22 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
   ): Promise<void> {
     validateId(task.id);
     const scope = task.scope ?? 'global';
+    const cadence = parseDuration(task.frequency);
+    if (cadence === 'continuous' && scope !== 'global') {
+      throw new Error('Continuous tasks require global scope');
+    }
+    if (cadence !== 'continuous' && !task.timeout) {
+      throw new Error(
+        'Task timeout is required unless frequency is continuous',
+      );
+    }
 
     const settings: TaskSettingsV2 = {
       version: 2,
-      cadence: parseDuration(task.frequency),
+      cadence,
       initialDelayDuration:
         task.initialDelay && parseDuration(task.initialDelay),
-      timeoutAfterDuration: parseDuration(task.timeout),
+      timeoutAfterDuration: task.timeout ? parseDuration(task.timeout) : '',
     };
 
     // Delegated abort controller that will abort either when the provided

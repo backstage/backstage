@@ -70,6 +70,11 @@ export interface SchedulerServiceTaskScheduleDefinition {
    * invocation of this task will be delayed until after the previous one
    * finishes.
    *
+   * Use `{ trigger: 'continuous' }` to repeatedly invoke the callback on the
+   * same lease-owning backend instance, with a short cooldown between calls.
+   * Continuous tasks require global scope and cooperate with cancellation
+   * through the callback's abort signal.
+   *
    * This is a required field.
    */
   frequency:
@@ -96,14 +101,19 @@ export interface SchedulerServiceTaskScheduleDefinition {
       }
     | Duration
     | HumanDuration
-    | { trigger: 'manual' };
+    | { trigger: 'manual' | 'continuous' };
 
   /**
    * The maximum amount of time that a single task invocation can take, before
    * it's considered timed out and gets "released" such that a new invocation
    * is permitted to take place (possibly, then, on a different worker).
+   *
+   * Required except for continuous tasks. In continuous mode, this aborts one
+   * invocation without releasing ownership. The next invocation waits for the
+   * previous callback to settle, even after its timeout. Without a timeout,
+   * the callback may run until cancelled or ownership is lost.
    */
-  timeout: Duration | HumanDuration;
+  timeout?: Duration | HumanDuration;
 
   /**
    * The amount of time that should pass before the first invocation happens.
@@ -167,6 +177,11 @@ export interface SchedulerServiceTaskScheduleDefinitionConfig {
    * invocation of this task will be delayed until after the previous one
    * finishes.
    *
+   * Use `{ trigger: 'continuous' }` to repeatedly invoke the callback on the
+   * same lease-owning backend instance, with a short cooldown between calls.
+   * Continuous tasks require global scope and cooperate with cancellation
+   * through the callback's abort signal.
+   *
    * This is a required field.
    */
   frequency:
@@ -194,17 +209,22 @@ export interface SchedulerServiceTaskScheduleDefinitionConfig {
     | string
     | HumanDuration
     /**
-     * This task will only run when manually triggered with the `triggerTask` method; no automatic
-     * scheduling. This is useful for locking of global tasks that should not be run concurrently.
+     * Use `manual` to run only when triggered with `triggerTask`, or `continuous`
+     * to repeatedly invoke the callback while retaining global ownership.
      */
-    | { trigger: 'manual' };
+    | { trigger: 'manual' | 'continuous' };
 
   /**
    * The maximum amount of time that a single task invocation can take, before
    * it's considered timed out and gets "released" such that a new invocation
    * is permitted to take place (possibly, then, on a different worker).
+   *
+   * Required except for continuous tasks. In continuous mode, this aborts one
+   * invocation without releasing ownership. The next invocation waits for the
+   * previous callback to settle, even after its timeout. Without a timeout,
+   * the callback may run until cancelled or ownership is lost.
    */
-  timeout: string | HumanDuration;
+  timeout?: string | HumanDuration;
 
   /**
    * The amount of time that should pass before the first invocation happens.
@@ -365,16 +385,16 @@ export interface SchedulerService {
 function readFrequency(
   config: Config,
   key: string,
-): { cron: string } | HumanDuration | { trigger: 'manual' } {
+): { cron: string } | HumanDuration | { trigger: 'manual' | 'continuous' } {
   const value = config.get(key);
   if (typeof value === 'object' && (value as { cron?: string }).cron) {
     return value as { cron: string };
   }
   if (
     typeof value === 'object' &&
-    (value as { trigger?: string }).trigger === 'manual'
+    ['manual', 'continuous'].includes((value as { trigger: string }).trigger)
   ) {
-    return { trigger: 'manual' };
+    return value as { trigger: 'manual' | 'continuous' };
   }
 
   return readDurationFromConfig(config, { key });
@@ -391,7 +411,12 @@ export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
   config: Config,
 ): SchedulerServiceTaskScheduleDefinition {
   const frequency = readFrequency(config, 'frequency');
-  const timeout = readDurationFromConfig(config, { key: 'timeout' });
+  const continuous =
+    'trigger' in frequency && frequency.trigger === 'continuous';
+  const timeout =
+    continuous && !config.has('timeout')
+      ? undefined
+      : readDurationFromConfig(config, { key: 'timeout' });
 
   const initialDelay = config.has('initialDelay')
     ? readDurationFromConfig(config, { key: 'initialDelay' })
@@ -402,6 +427,10 @@ export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
     throw new Error(
       `Only "global" or "local" are allowed for TaskScheduleDefinition.scope, but got: ${scope}`,
     );
+  }
+
+  if (continuous && scope === 'local') {
+    throw new Error('Continuous tasks require global scope');
   }
 
   return {
