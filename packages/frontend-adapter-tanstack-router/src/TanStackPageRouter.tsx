@@ -18,13 +18,22 @@ import {
   createContext,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { useApi, useApiHolder, coreApis } from '@backstage/frontend-plugin-api';
+import {
+  useApi,
+  useApiHolder,
+  useRouteRef,
+  coreApis,
+  type AnyRouteRefParams,
+  type ExternalRouteRef,
+  type RouteFunc,
+  type RouteRef,
+  type SubRouteRef,
+} from '@backstage/frontend-plugin-api';
 import {
   useRouteMatches,
   isExternalTarget,
@@ -50,9 +59,24 @@ import {
 } from '@tanstack/react-router';
 import { createTanStackHistory } from './createTanStackHistory';
 
+/**
+ * Marks a target as an app path in a standalone route tree, where every other
+ * absolute target is a path within the page. Never reaches the browser: the
+ * mount rewrite turns it back into the app path.
+ */
+const APP_PATH_PREFIX = '/~app';
+
+/** Whether the surrounding page router mounts a standalone route tree. */
+const StandaloneMountContext = createContext(false);
+
+function withAppPathPrefix(path: string) {
+  return path.startsWith('/') ? `${APP_PATH_PREFIX}${path}` : path;
+}
+
 /** Resolves authored targets using the same route scope as a native TanStack Link. */
 function useAdapterNavigation(): RoutingIntegration {
   const history = useApi(coreApis.appHistory);
+  const standalone = useContext(StandaloneMountContext);
   const router = useRouter();
   const from = useMatch({
     strict: false,
@@ -66,13 +90,17 @@ function useAdapterNavigation(): RoutingIntegration {
     }
     // TanStack exposes search and hash as separate options, while this contract accepts string targets.
     const url = new URL(safeTo, 'http://backstage.local');
-    const pathname = safeTo.split(/[?#]/, 1)[0];
+    let pathname = safeTo.split(/[?#]/, 1)[0];
+    // The integration's absolute targets are app paths
+    if (standalone) {
+      pathname = withAppPathPrefix(pathname);
+    }
     return router.buildLocation({
       from,
       to: pathname || location.pathname,
       search: router.options.parseSearch!(url.search),
       hash: url.hash.slice(1),
-    }).href;
+    }).publicHref;
   };
   return {
     createHref: to => history.createHref(resolve(to)),
@@ -89,16 +117,15 @@ function useAdapterNavigation(): RoutingIntegration {
       }
     },
     pathname: new URL(
-      history.createHref(location.pathname),
+      history.createHref(
+        new URL(location.publicHref, 'http://backstage.local').pathname,
+      ),
       'http://backstage.local',
     ).pathname,
   };
 }
 
-/** SPIKE: Marks a target as an app path rather than a path within the page. */
-export const APP_PATH_PREFIX = '/~app';
-
-/** SPIKE: Matches the concrete mount at the start of an app path. */
+/** Matches the concrete mount, such as `/tools/abc`, at the start of an app path. */
 function createMountPattern(routePattern: string): RegExp {
   const source = routePattern
     .replace(/\/\*$/, '')
@@ -112,38 +139,66 @@ function createMountPattern(routePattern: string): RegExp {
       return optional ? `(?:/${part})?` : `/${part}`;
     })
     .join('');
-  const mountPattern = new RegExp(`^${source}(?=/|$)`);
-  return mountPattern;
+  return new RegExp(`^${source}(?=/|$)`);
 }
 
-/** SPIKE: Builds a rewrite between app paths and paths within the page mount. */
-function createMountRewrite(
-  routePattern: string,
-  appHistory: { getSnapshot(): { location: { pathname: string } } },
-): LocationRewrite {
-  const mountPattern = createMountPattern(routePattern);
-  const mountOf = (pathname: string) => pathname.match(mountPattern)?.[0];
+type RewriteFn = NonNullable<LocationRewrite['input']>;
+
+function applyRewrite(fn: RewriteFn | undefined, url: URL): URL {
+  const result = fn?.({ url });
+  if (typeof result === 'string') {
+    return new URL(result);
+  }
+  return result instanceof URL ? result : url;
+}
+
+/**
+ * Mounts a standalone route tree at the page's mount. Works like TanStack's
+ * basepath, including how it composes with the router's own rewrite, except
+ * that the mount can have parameters and that targets marked as app paths
+ * leave the page.
+ */
+function createMountRewrite(options: {
+  mountOf(pathname: string): string | undefined;
+  /** The concrete mount of the current location. */
+  currentMount(): string;
+  router: () => AnyRouter;
+  rewrite?: LocationRewrite;
+}): LocationRewrite {
+  const warned = new Set<string>();
   return {
     input: ({ url }) => {
-      const mount = mountOf(url.pathname);
-      if (mount !== undefined) {
-        url.pathname = url.pathname.slice(mount.length) || '/';
-      } else {
+      const mount = options.mountOf(url.pathname);
+      if (mount === undefined) {
+        // App paths bypass the router's own rewrite
         url.pathname = `${APP_PATH_PREFIX}${url.pathname}`;
-      }
-      return url;
-    },
-    output: ({ url }) => {
-      if (
-        url.pathname === APP_PATH_PREFIX ||
-        url.pathname.startsWith(`${APP_PATH_PREFIX}/`)
-      ) {
-        url.pathname = url.pathname.slice(APP_PATH_PREFIX.length) || '/';
         return url;
       }
-      const mount = mountOf(appHistory.getSnapshot().location.pathname) ?? '';
-      url.pathname =
-        `${mount}${url.pathname === '/' ? '' : url.pathname}` || '/';
+      url.pathname = url.pathname.slice(mount.length) || '/';
+      return applyRewrite(options.rewrite?.input, url);
+    },
+    output: ({ url: internal }) => {
+      if (
+        internal.pathname === APP_PATH_PREFIX ||
+        internal.pathname.startsWith(`${APP_PATH_PREFIX}/`)
+      ) {
+        internal.pathname =
+          internal.pathname.slice(APP_PATH_PREFIX.length) || '/';
+        return internal;
+      }
+      if (
+        process.env.NODE_ENV !== 'production' &&
+        !warned.has(internal.pathname) &&
+        !options.router().getMatchedRoutes(internal.pathname)[2]
+      ) {
+        warned.add(internal.pathname);
+        // eslint-disable-next-line no-console
+        console.warn(
+          `The target ${internal.pathname} matches no route of this page. Absolute targets are paths within the page; to link to a path elsewhere in the app, use useTanStackRouteRef.`,
+        );
+      }
+      const url = applyRewrite(options.rewrite?.output, internal);
+      url.pathname = `${options.currentMount()}${url.pathname}`;
       return url;
     },
   };
@@ -178,19 +233,18 @@ export interface CreateTanStackPageRouterOptions {
      * setting basepath. For `/`, attach the routes directly to the root route.
      */
     routePaths: readonly string[];
-    /**
-     * SPIKE: Mounts a route tree written from `/` at the page's mount, the way
-     * `basepath` mounts a standalone app. Pass it to `createRouter` and attach
-     * the routes to the root route instead of using `routePaths`. A target
-     * starting with {@link APP_PATH_PREFIX} is an app path that leaves the page.
-     */
-    rewrite: LocationRewrite;
   }): AnyRouter;
+
   /**
-   * SPIKE: Sets the router's basepath to the page's current mount, so a route
-   * tree written from `/` works without passing anything to `createRouter`.
+   * Whether the route tree is written from `/`, the same way as for a
+   * standalone app, instead of below `routePaths`. The adapter then mounts it
+   * at the page, the way `basepath` mounts a standalone app under a path.
+   * Absolute targets are paths within the page; use
+   * {@link useTanStackRouteRef} to link elsewhere in the app.
+   *
+   * @remarks SPIKE
    */
-  autoBasepath?: 'update' | 'remount';
+  standalone?: boolean;
 }
 
 /**
@@ -216,21 +270,35 @@ export function createTanStackPageRouter(
     const mount = useRouteMatches().at(-1);
     const routePattern = mount?.routePattern;
     const appHistory = useApiHolder().get(coreApis.appHistory);
-    // Re-evaluated on every navigation, since useRouteMatches subscribes to it
-    const basepath =
-      options.autoBasepath && routePattern && appHistory
-        ? appHistory
-            .getSnapshot()
-            .location.pathname.match(createMountPattern(routePattern))?.[0] ||
-          '/'
-        : undefined;
-    const remountKey =
-      options.autoBasepath === 'remount' ? basepath : undefined;
     const scoped = useMemo(() => {
       if (!routePattern || !appHistory) {
         return undefined;
       }
-      const history = createTanStackHistory(appHistory);
+      const mountPattern = options.standalone
+        ? createMountPattern(routePattern)
+        : undefined;
+      const mountOf = (pathname: string) =>
+        mountPattern ? pathname.match(mountPattern)?.[0] : undefined;
+      let currentMount =
+        mountOf(appHistory.getSnapshot().location.pathname) ?? '';
+      let standaloneRouter: AnyRouter | undefined;
+      const history = createTanStackHistory(
+        appHistory,
+        mountPattern
+          ? {
+              isInScope: pathname => mountOf(pathname) !== undefined,
+              onBeforeNotify: pathname => {
+                const nextMount = mountOf(pathname) ?? currentMount;
+                if (nextMount !== currentMount) {
+                  currentMount = nextMount;
+                  // Like a basepath change: drops the router's cached
+                  // locations, whose hrefs include the previous mount
+                  standaloneRouter?.update({ ...standaloneRouter.options });
+                }
+              },
+            }
+          : undefined,
+      );
       // TanStack supports optional parameters, but not optional static segments.
       // Expand only the latter so parameter changes keep the same route tree.
       const routePaths = routePattern
@@ -258,31 +326,26 @@ export function createTanStackPageRouter(
       const router = options.createRouter({
         history,
         routePaths: [...new Set(routePaths)],
-        rewrite: createMountRewrite(routePattern, appHistory),
       });
-      if (basepath) {
-        router.update({ ...router.options, basepath });
-      } else if (router.basepath !== '/') {
+      if (router.basepath !== '/') {
         throw new Error(
           'TanStack page routers must use the app root as basepath. Mount routes using routePaths instead.',
         );
       }
-      return { router, history };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [appHistory, routePattern, remountKey]);
-
-    useLayoutEffect(() => {
-      const router = scoped?.router;
-      if (
-        options.autoBasepath === 'update' &&
-        router &&
-        basepath &&
-        router.basepath !== basepath
-      ) {
-        router.update({ ...router.options, basepath });
-        void router.load();
+      if (options.standalone) {
+        standaloneRouter = router;
+        router.update({
+          ...router.options,
+          rewrite: createMountRewrite({
+            mountOf,
+            currentMount: () => currentMount,
+            router: () => router,
+            rewrite: router.options.rewrite,
+          }),
+        });
       }
-    }, [scoped, basepath]);
+      return { router, history };
+    }, [appHistory, routePattern]);
     const lifecycleRef = useRef<{
       generation: number;
       history?: RouterHistory;
@@ -319,9 +382,11 @@ export function createTanStackPageRouter(
 
     return (
       <PageContentContext.Provider value={props.children}>
-        <RoutingProvider useRoutingIntegration={useAdapterNavigation}>
-          <RouterProvider key={remountKey} router={scoped.router} />
-        </RoutingProvider>
+        <StandaloneMountContext.Provider value={!!options.standalone}>
+          <RoutingProvider useRoutingIntegration={useAdapterNavigation}>
+            <RouterProvider router={scoped.router} />
+          </RoutingProvider>
+        </StandaloneMountContext.Provider>
       </PageContentContext.Provider>
     );
   };
@@ -404,4 +469,29 @@ export function TanStackPageRouter(props: { children?: ReactNode }) {
   return (
     <DefaultTanStackPageRouter>{props.children}</DefaultTanStackPageRouter>
   );
+}
+
+/**
+ * Like `useRouteRef`, but returns targets for TanStack's `to` in a page router
+ * created with `standalone: true`, where absolute targets are paths within
+ * the page. Use the result only as a TanStack target, such as
+ * `<Link to={catalog()}>`. Elsewhere it is the same as `useRouteRef`.
+ *
+ * @remarks SPIKE
+ * @public
+ */
+export function useTanStackRouteRef<TParams extends AnyRouteRefParams>(
+  routeRef:
+    | RouteRef<TParams>
+    | SubRouteRef<TParams>
+    | ExternalRouteRef<TParams>,
+): RouteFunc<TParams> | undefined {
+  const routeFunc = useRouteRef(routeRef);
+  const standalone = useContext(StandaloneMountContext);
+  if (!routeFunc || !standalone) {
+    return routeFunc;
+  }
+  const call = routeFunc as unknown as (...args: unknown[]) => string;
+  return ((...args: unknown[]) =>
+    withAppPathPrefix(call(...args))) as unknown as RouteFunc<TParams>;
 }

@@ -14,10 +14,17 @@
  * limitations under the License.
  */
 
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState, type ReactNode } from 'react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
-import { PageBlueprint, coreApis } from '@backstage/frontend-plugin-api';
+import {
+  PageBlueprint,
+  RouterLink,
+  coreApis,
+  createRouteRef,
+  useRouteRef,
+} from '@backstage/frontend-plugin-api';
 import { createMemoryHistory } from '@tanstack/history';
 import {
   AnyRoute,
@@ -28,107 +35,94 @@ import {
   createRoute,
   createRouter,
   useNavigate,
+  type LocationRewrite,
 } from '@tanstack/react-router';
-import { createTanStackPageRouter } from './TanStackPageRouter';
+import {
+  createTanStackPageRouter,
+  useTanStackRouteRef,
+} from './TanStackPageRouter';
 
 /**
  * A small TanStack app, written the way it would be outside Backstage: a
- * layout route, nested routes with path params, a loader, validated search
- * params, router context, relative and absolute links, and imperative
- * navigation.
+ * layout, nested routes with path params, a loader, validated search params,
+ * router context, absolute and relative targets, and imperative navigation.
  *
- * The same route definitions run twice: standalone under `basepath: '/tools'`,
- * the way TanStack serves an app below a path prefix, and inside Backstage as
- * a page mounted at `/tools`. Everything asserted in both modes is something a
- * TanStack app keeps when it moves into Backstage. The differences, which are
- * what a migration guide has to cover, are:
- *
- * - The adapter requires `basepath` to stay at `/`, so the layout attaches at
- *   each of the page's mount paths instead of as a pathless route.
- * - Absolute targets resolve against the app root rather than the page.
- * - Going up to the layout gives `/tools` rather than the basepath's `/tools/`.
+ * The same route tree runs standalone under `basepath: '/tools'`, the way
+ * TanStack serves an app below a path prefix, and inside Backstage as a page
+ * mounted at `/tools` with `standalone: true`. Everything asserted for both is
+ * something the app keeps when it moves into Backstage.
  */
 
 type AppContext = { greeting: string };
 
-/**
- * Builds the route tree. Standalone, the layout is a pathless route below the
- * root. In Backstage, it is a route at each of the page's mount paths.
- */
-function createToolsRouteTree(layoutPaths: readonly (string | undefined)[]) {
-  const rootRoute = createRootRouteWithContext<AppContext>()({
-    component: Outlet,
-  });
-  return rootRoute.addChildren(
-    layoutPaths.map(layoutPath => createToolsRoutes(rootRoute, layoutPath)),
-  ) as AnyRoute;
-}
+/** Everything the app rendered or loaded, in order. */
+let log: string[] = [];
 
-function createToolsRoutes(rootRoute: AnyRoute, layoutPath?: string) {
-  const layoutRoute = createRoute({
-    getParentRoute: () => rootRoute,
-    ...(layoutPath ? { path: layoutPath } : { id: 'layout' }),
+function createToolsRouteTree(extra?: () => ReactNode) {
+  const rootRoute = createRootRouteWithContext<AppContext>()({
     component: function Layout() {
-      const { greeting } = layoutRoute.useRouteContext() as AppContext;
+      const { greeting } = rootRoute.useRouteContext();
+      const [count, setCount] = useState(0);
       return (
         <>
           <p>{greeting}</p>
+          <button onClick={() => setCount(c => c + 1)}>Count {count}</button>
           <Outlet />
         </>
       );
     },
-  });
-
-  const indexRoute = createRoute({
-    getParentRoute: () => layoutRoute,
-    path: '/',
-    component: function ItemList() {
-      return (
-        <>
-          <h1>Items</h1>
-          <Link
-            from={indexRoute.fullPath}
-            to="./items/$itemId"
-            params={{ itemId: '1' }}
-          >
-            Relative item
-          </Link>
-          <Link to="/items/$itemId" params={{ itemId: '2' }}>
-            Absolute item
-          </Link>
-        </>
-      );
+    notFoundComponent: () => {
+      log.push('render not-found');
+      return <p>Not found</p>;
     },
   });
 
+  const listRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/',
+    component: () => (
+      <>
+        <h1>Items</h1>
+        <Link to="/items/$itemId" params={{ itemId: '1' }}>
+          Absolute item
+        </Link>
+        <Link to="./items/$itemId" params={{ itemId: '2' }}>
+          Relative item
+        </Link>
+        {extra?.()}
+      </>
+    ),
+  });
+
   const itemRoute = createRoute({
-    getParentRoute: () => layoutRoute,
-    path: 'items/$itemId',
+    getParentRoute: () => rootRoute,
+    path: '/items/$itemId',
     validateSearch: (search: Record<string, unknown>) => ({
       tab: search.tab === 'history' ? 'history' : 'details',
     }),
-    loader: ({ params }) => ({ name: `Item ${params.itemId}` }),
+    loader: ({ params }) => {
+      log.push(`load item ${params.itemId}`);
+      return { name: `Item ${params.itemId}` };
+    },
     component: function Item() {
       const { name } = itemRoute.useLoaderData();
-      const { itemId } = itemRoute.useParams();
       const { tab } = itemRoute.useSearch();
       const navigate = useNavigate({ from: itemRoute.fullPath });
       return (
         <>
           <h1>{name}</h1>
-          <p>
-            Item {itemId}, tab {tab}
-          </p>
+          <p>Tab {tab}</p>
           <Link from={itemRoute.fullPath} to="." search={{ tab: 'history' }}>
             History tab
           </Link>
+          <Link to="/">Absolute list</Link>
           <Link from={itemRoute.fullPath} to="../..">
-            Back to list
+            Relative list
           </Link>
           <button
             onClick={() =>
               navigate({
-                to: '.',
+                to: '/items/$itemId',
                 params: { itemId: '3' },
                 search: { tab: 'details' },
               })
@@ -141,44 +135,90 @@ function createToolsRoutes(rootRoute: AnyRoute, layoutPath?: string) {
     },
   });
 
-  return layoutRoute.addChildren([indexRoute, itemRoute]);
+  return rootRoute.addChildren([listRoute, itemRoute]) as AnyRoute;
 }
 
 const context: AppContext = { greeting: 'Hello from context' };
 
-function renderStandalone(initialPath: string) {
+/** A plugin's own rewrite, here a language prefix in front of its paths. */
+const languageRewrite: LocationRewrite = {
+  input: ({ url }) => {
+    url.pathname = url.pathname.replace(/^\/en(?=\/|$)/, '') || '/';
+    return url;
+  },
+  output: ({ url }) => {
+    url.pathname = `/en${url.pathname === '/' ? '' : url.pathname}`;
+    return url;
+  },
+};
+
+type Options = { rewrite?: LocationRewrite };
+
+function renderStandalone(initialPath: string, options: Options = {}) {
   const history = createMemoryHistory({ initialEntries: [initialPath] });
   const router = createRouter({
-    routeTree: createToolsRouteTree([undefined]),
+    routeTree: createToolsRouteTree(),
     history,
     basepath: '/tools',
     context,
+    rewrite: options.rewrite,
   });
   render(<RouterProvider router={router} />);
   return {
     pathname: () => history.location.pathname + history.location.search,
+    navigate: (to: string) => history.push(to),
   };
 }
 
-const ToolsPageRouter = createTanStackPageRouter({
-  createRouter: ({ history, routePaths }) =>
-    createRouter({
-      routeTree: createToolsRouteTree(routePaths),
-      history,
-      context,
-    }),
-});
+const catalogRouteRef = createRouteRef();
 
-function renderInBackstage(initialPath: string) {
-  const page = PageBlueprint.make({
+/** Links out of the page, only rendered in Backstage. */
+function LeaveLinks() {
+  const catalog = useTanStackRouteRef(catalogRouteRef)!();
+  const plainCatalog = useRouteRef(catalogRouteRef)!();
+  const navigate = useNavigate();
+  return (
+    <>
+      <Link to={catalog}>TanStack link out</Link>
+      <button onClick={() => navigate({ to: catalog })}>Navigate out</button>
+      <Link to={plainCatalog}>TanStack link with plain ref</Link>
+      <RouterLink href={plainCatalog}>Router link out</RouterLink>
+    </>
+  );
+}
+
+function renderInBackstage(
+  initialPath: string,
+  options: Options & { mountPath?: string } = {},
+) {
+  const PageRouter = createTanStackPageRouter({
+    standalone: true,
+    // Exactly what the standalone app passes, without the basepath
+    createRouter: ({ history }) =>
+      createRouter({
+        routeTree: createToolsRouteTree(() => <LeaveLinks />),
+        history,
+        context,
+        rewrite: options.rewrite,
+      }),
+  });
+  const tools = PageBlueprint.make({
     name: 'tools',
     params: {
-      path: '/tools',
-      loader: async () => <ToolsPageRouter />,
+      path: options.mountPath ?? '/tools',
+      loader: async () => <PageRouter />,
+    },
+  });
+  const catalog = PageBlueprint.make({
+    name: 'catalog',
+    params: {
+      path: '/catalog',
+      routeRef: catalogRouteRef,
+      loader: async () => <h1>Catalog</h1>,
     },
   });
   const { apis } = renderTestApp({
-    extensions: [page],
+    extensions: [tools, catalog],
     initialRouteEntries: [initialPath],
   });
   const appHistory = apis.get(coreApis.appHistory)!;
@@ -187,48 +227,52 @@ function renderInBackstage(initialPath: string) {
       const { location } = appHistory.getSnapshot();
       return location.pathname + location.search;
     },
+    navigate: (to: string | number) => appHistory.navigate(to as string),
   };
 }
 
 const href = (name: string) =>
   screen.getByRole('link', { name }).getAttribute('href');
 
-describe.each([
-  // Standalone, going up to the layout keeps the basepath's trailing slash
-  ['standalone', renderStandalone, '/tools/'],
-  ['in Backstage', renderInBackstage, '/tools'],
-])('a TanStack app %s', (_mode, renderApp, listPath) => {
-  it('should render nested routes with context, params, loaders and search', async () => {
-    renderApp('/tools/items/7?tab=history');
+beforeEach(() => {
+  log = [];
+});
 
+describe.each([
+  ['standalone', renderStandalone],
+  ['in Backstage', renderInBackstage],
+])('a TanStack app %s', (_mode, renderApp) => {
+  it('should render routes with context, params, loaders and search', async () => {
+    renderApp('/tools/items/7?tab=history');
     expect(
       await screen.findByRole('heading', { name: 'Item 7' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Hello from context')).toBeInTheDocument();
-    expect(screen.getByText('Item 7, tab history')).toBeInTheDocument();
+    expect(screen.getByText('Tab history')).toBeInTheDocument();
   });
 
-  it('should resolve and follow relative links and imperative navigation', async () => {
+  it('should resolve and follow absolute and relative targets', async () => {
     const user = userEvent.setup();
     const app = renderApp('/tools');
 
     expect(
       await screen.findByRole('heading', { name: 'Items' }),
     ).toBeInTheDocument();
-    expect(href('Relative item')).toBe('/tools/items/1');
+    expect(href('Absolute item')).toBe('/tools/items/1');
+    expect(href('Relative item')).toBe('/tools/items/2');
 
-    await user.click(screen.getByRole('link', { name: 'Relative item' }));
+    await user.click(screen.getByRole('link', { name: 'Absolute item' }));
     expect(
       await screen.findByRole('heading', { name: 'Item 1' }),
     ).toBeInTheDocument();
     // TanStack writes the validated search defaults into the URL
     expect(app.pathname()).toBe('/tools/items/1?tab=details');
     expect(href('History tab')).toBe('/tools/items/1?tab=history');
-    expect(href('Back to list')).toBe(listPath);
+    expect(href('Absolute list')).toBe('/tools/');
+    expect(href('Relative list')).toBe('/tools/');
 
     await user.click(screen.getByRole('link', { name: 'History tab' }));
-    expect(await screen.findByText('Item 1, tab history')).toBeInTheDocument();
-    expect(app.pathname()).toBe('/tools/items/1?tab=history');
+    expect(await screen.findByText('Tab history')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Next item' }));
     expect(
@@ -236,30 +280,95 @@ describe.each([
     ).toBeInTheDocument();
     expect(app.pathname()).toBe('/tools/items/3?tab=details');
 
-    await user.click(screen.getByRole('link', { name: 'Back to list' }));
+    await user.click(screen.getByRole('link', { name: 'Relative list' }));
     expect(
       await screen.findByRole('heading', { name: 'Items' }),
     ).toBeInTheDocument();
-    expect(app.pathname()).toBe(listPath);
+    expect(log).not.toContain('render not-found');
+  });
+
+  it("should compose with the app's own rewrite", async () => {
+    renderApp('/tools/en', { rewrite: languageRewrite });
+    expect(
+      await screen.findByRole('heading', { name: 'Items' }),
+    ).toBeInTheDocument();
+    expect(href('Absolute item')).toBe('/tools/en/items/1');
   });
 });
 
-describe('differences between a standalone TanStack app and one in Backstage', () => {
-  it('should resolve absolute targets against the basepath standalone', async () => {
-    renderStandalone('/tools');
+describe('a TanStack app in Backstage', () => {
+  it('should leave the page with useTanStackRouteRef and the routing integration', async () => {
+    const user = userEvent.setup();
+    const app = renderInBackstage('/tools');
     expect(
       await screen.findByRole('heading', { name: 'Items' }),
     ).toBeInTheDocument();
-    expect(href('Absolute item')).toBe('/tools/items/2');
+
+    expect(href('TanStack link out')).toBe('/catalog');
+    expect(href('Router link out')).toBe('/catalog');
+
+    await user.click(screen.getByRole('link', { name: 'TanStack link out' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Catalog' }),
+    ).toBeInTheDocument();
+    expect(app.pathname()).toBe('/catalog');
+    // The page's router never handled the path outside its mount
+    expect(log).not.toContain('render not-found');
+
+    await act(async () => app.navigate(-1));
+    expect(
+      await screen.findByRole('heading', { name: 'Items' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Navigate out' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Catalog' }),
+    ).toBeInTheDocument();
   });
 
-  it('should resolve absolute targets against the app root in Backstage', async () => {
+  it('should warn about an absolute target that matches no route of the page', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     renderInBackstage('/tools');
     expect(
       await screen.findByRole('heading', { name: 'Items' }),
     ).toBeInTheDocument();
-    // There is no basepath, so an absolute target leaves the page. The app
-    // has to write `/tools/items/$itemId`, or use a relative target.
-    expect(href('Absolute item')).toBe('/items/2');
+
+    // A plain route ref is a path within the page, like any absolute target
+    expect(href('TanStack link with plain ref')).toBe('/tools/catalog');
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('The target /catalog matches no route'),
+    );
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('/items/'));
+    warn.mockRestore();
+  });
+
+  it('should follow a change of a mount parameter and keep page state', async () => {
+    const user = userEvent.setup();
+    const app = renderInBackstage('/tools/abc/items/1', {
+      mountPath: '/tools/:space',
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'Item 1' }),
+    ).toBeInTheDocument();
+    expect(href('Absolute list')).toBe('/tools/abc/');
+    await user.click(screen.getByRole('button', { name: 'Count 0' }));
+
+    log = [];
+    await act(async () => app.navigate('/tools/xyz/items/2'));
+    expect(
+      await screen.findByRole('heading', { name: 'Item 2' }),
+    ).toBeInTheDocument();
+    expect(href('Absolute list')).toBe('/tools/xyz/');
+    expect(screen.getByRole('button', { name: 'Count 1' })).toBeInTheDocument();
+    // Nothing is loaded or rendered against the previous mount
+    expect(log.filter(entry => !entry.startsWith('render'))).toEqual([
+      'load item 2',
+    ]);
+    expect(log).not.toContain('render not-found');
+
+    await act(async () => app.navigate(-1));
+    expect(
+      await screen.findByRole('heading', { name: 'Item 1' }),
+    ).toBeInTheDocument();
+    expect(href('Absolute list')).toBe('/tools/abc/');
   });
 });

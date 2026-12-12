@@ -67,6 +67,16 @@ function toTraversalAction(delta: number): HistoryNotifyAction {
  */
 export function createTanStackHistory(
   appHistory: AppHistoryApi,
+  options?: {
+    /**
+     * Whether a location belongs to the router. Locations outside it are not
+     * passed on, so the router never loads or renders a path it does not own,
+     * for example while the app navigates away from the page.
+     */
+    isInScope?(pathname: string): boolean;
+    /** Called with each location in scope, before the router is notified. */
+    onBeforeNotify?(pathname: string): void;
+  },
 ): RouterHistory {
   function toHistoryLocation(snapshot: AppHistorySnapshot): HistoryLocation {
     const { location: appLoc, entry } = snapshot;
@@ -151,8 +161,15 @@ export function createTanStackHistory(
         if (writing || snapshot === sourceSnapshot) {
           return;
         }
+        if (
+          options?.isInScope &&
+          !options.isInScope(snapshot.location.pathname)
+        ) {
+          return;
+        }
         const previousIndex = sourceSnapshot.entry?.index;
         commit(snapshot);
+        options?.onBeforeNotify?.(snapshot.location.pathname);
         if (snapshot.action === 'PUSH' || snapshot.action === 'REPLACE') {
           history.notify({ type: snapshot.action });
         } else {

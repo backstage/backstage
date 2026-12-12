@@ -4,10 +4,15 @@
 
 ```ts
 import { AnyRouter } from '@tanstack/react-router';
+import { AnyRouteRefParams } from '@backstage/frontend-plugin-api';
 import { ComponentType } from 'react';
+import { ExternalRouteRef } from '@backstage/frontend-plugin-api';
 import { JSX as JSX_2 } from 'react/jsx-runtime';
 import { ReactNode } from 'react';
+import { RouteFunc } from '@backstage/frontend-plugin-api';
+import { RouteRef } from '@backstage/frontend-plugin-api';
 import type { RouterHistory } from '@tanstack/history';
+import { SubRouteRef } from '@backstage/frontend-plugin-api';
 
 // @public
 export function createTanStackPageRouter(
@@ -22,6 +27,7 @@ export interface CreateTanStackPageRouterOptions {
     history: RouterHistory;
     routePaths: readonly string[];
   }): AnyRouter;
+  standalone?: boolean;
 }
 
 // @public
@@ -31,4 +37,12 @@ export function TanStackPageContent(): JSX_2.Element;
 export function TanStackPageRouter(props: {
   children?: ReactNode;
 }): JSX_2.Element;
+
+// @public
+export function useTanStackRouteRef<TParams extends AnyRouteRefParams>(
+  routeRef:
+    | RouteRef<TParams>
+    | SubRouteRef<TParams>
+    | ExternalRouteRef<TParams>,
+): RouteFunc<TParams> | undefined;
 ```

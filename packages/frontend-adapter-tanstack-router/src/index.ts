@@ -24,5 +24,6 @@ export {
   TanStackPageContent,
   TanStackPageRouter,
   createTanStackPageRouter,
+  useTanStackRouteRef,
   type CreateTanStackPageRouterOptions,
 } from './TanStackPageRouter';
