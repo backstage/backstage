@@ -18,6 +18,7 @@ import { coreServices } from '@backstage/backend-plugin-api';
 - [Auth Service](./auth.md) - Token authentication and credentials management.
 - [Cache Service](./cache.md) - Key-value store for caching data.
 - [Database Service](./database.md) - Database access and management via [knex](https://knexjs.org/).
+- [Diagnostics Service](./diagnostics.md) - Plugin-scoped deprecation and capability reporting (alpha).
 - [Discovery Service](./discovery.md) - Service discovery for inter-plugin communication.
 - [Http Auth Service](./http-auth.md) - Authentication of HTTP requests.
 - [Http Router Service](./http-router.md) - HTTP route registration for plugins.

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import type { FrontendDiagnosticReport } from '@backstage/frontend-plugin-api/alpha';
 import {
   AppTree,
   AppNode,
@@ -116,6 +117,7 @@ export function resolveAppTree(
   rootNodeId: string,
   specs: AppNodeSpec[],
   errorCollector: ErrorCollector,
+  report?: (finding: FrontendDiagnosticReport) => void,
 ): AppTree {
   const nodes = new Map<string, SerializableAppNode>();
 
@@ -165,12 +167,23 @@ export function resolveAppTree(
     if (spec.id === rootNodeId) {
       rootNode = node;
     } else if (Array.isArray(spec.attachTo)) {
-      // eslint-disable-next-line no-console
-      console.warn(
-        `Extension '${spec.id}' is using multiple attachment points which is deprecated and will be removed in a future release. ` +
-          `Use a Utility API instead to share functionality across multiple locations. ` +
-          `See https://backstage.io/docs/frontend-system/architecture/27-sharing-extensions for migration guidance.`,
-      );
+      report?.({
+        node,
+        source: 'frontend.framework.wiring',
+        code: 'multiple-attachment-points',
+        key: node.spec.id,
+        impact: 'none',
+        observedAt: new Date().toISOString(),
+        message: `Extension '${node.spec.id}' uses deprecated multiple attachment points.`,
+        remediation:
+          'Use a Utility API to share functionality across locations.',
+        links: [
+          {
+            label: 'Sharing extensions',
+            href: 'https://backstage.io/docs/frontend-system/architecture/27-sharing-extensions',
+          },
+        ],
+      });
       let foundFirstParent = false;
       for (const origAttachTo of spec.attachTo) {
         let attachTo = origAttachTo;
