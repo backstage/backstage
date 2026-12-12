@@ -56,7 +56,8 @@
     "@backstage/config": "workspace:^",
     "@backstage/plugin-catalog-node": "workspace:^",
     "@backstage/plugin-kubernetes-common": "workspace:^",
-    "@google-cloud/container": "^5.0.0"
+    "@google-cloud/container": "^5.0.0",
+    "@google-cloud/pubsub": "^6.3.2"
   },
   "devDependencies": {
     "@backstage/backend-test-utils": "workspace:^",

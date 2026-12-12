@@ -19,6 +19,33 @@ import { SchedulerServiceTaskScheduleDefinitionConfig } from '@backstage/backend
 export interface Config {
   catalog?: {
     /**
+     * Publishes catalog entity changes to a Google Pub/Sub topic, when the
+     * module from `@backstage/plugin-catalog-backend-module-gcp/alpha` is
+     * installed.
+     *
+     * @remarks
+     *
+     * Each message has the JSON payload `{ "entityRefs": [...] }`, listing
+     * the refs of entities that were created, updated or deleted.
+     */
+    changesConsumingGooglePubSubPublisher?: {
+      /**
+       * Whether to publish changes.
+       *
+       * @defaultValue true
+       */
+      enabled?: boolean;
+      /**
+       * The fully qualified name of the target topic, in the form
+       * `projects/<project>/topics/<topic>`.
+       */
+      targetTopicName: string;
+      /**
+       * Attributes to add to every message.
+       */
+      messageAttributes?: { [name: string]: string };
+    };
+    /**
      * List of provider-specific options and attributes
      */
     providers?: {

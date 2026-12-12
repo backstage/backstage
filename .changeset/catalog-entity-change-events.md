@@ -1,5 +1,6 @@
 ---
 '@backstage/plugin-catalog-backend': minor
+'@backstage/plugin-catalog-node': minor
 ---
 
-Added experimental publishing of entity changes to the events system. Set `catalog.experimentalEntityChangeEvents.enabled` to `true` to publish an event on the `experimental.catalog.entity.changes` topic each time an entity is created, updated, or deleted. See the [catalog configuration docs](https://backstage.io/docs/features/software-catalog/configuration#publishing-entity-changes-to-the-events-system) for details.
+Added an experimental way for backend modules to receive the refs of entities as they're created, updated, or deleted. Modules add a consumer through the new `catalogEntityChangesExtensionPoint` from `@backstage/plugin-catalog-node/alpha`, and receive changes in batches, with at-least-once delivery. See the [catalog configuration docs](https://backstage.io/docs/features/software-catalog/configuration#reacting-to-entity-changes) for details.

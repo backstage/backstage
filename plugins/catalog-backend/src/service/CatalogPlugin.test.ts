@@ -23,8 +23,37 @@ import {
 import { createCatalogPermissionRule } from '../permissions';
 import { catalogAnalysisExtensionPoint } from '@backstage/plugin-catalog-node';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import { catalogEntityChangesExtensionPoint } from '@backstage/plugin-catalog-node/alpha';
 
 describe('catalogPlugin', () => {
+  it('schedules a task for each entity changes consumer', async () => {
+    const scheduler = mockServices.scheduler.mock();
+    await startTestBackend({
+      features: [
+        scheduler.factory,
+        catalogPlugin,
+        createBackendModule({
+          pluginId: 'catalog',
+          moduleId: 'entity-changes-consumer',
+          register(reg) {
+            reg.registerInit({
+              deps: { entityChanges: catalogEntityChangesExtensionPoint },
+              async init({ entityChanges }) {
+                entityChanges.addConsumer({ id: 'test', consume: jest.fn() });
+              },
+            });
+          },
+        }),
+      ],
+    });
+
+    expect(scheduler.scheduleTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'catalog-entity-changes-consumer:test',
+      }),
+    );
+  });
+
   it('applies permissions to a custom location analyzer', async () => {
     const customLocationAnalyzer = {
       analyzeLocation: jest.fn().mockResolvedValue({

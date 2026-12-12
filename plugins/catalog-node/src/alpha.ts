@@ -28,8 +28,16 @@ export const catalogEntityPermissionResourceRef = createPermissionResourceRef<
   resourceType: RESOURCE_TYPE_CATALOG_ENTITY,
 });
 
-export type { CatalogModelExtensionPoint } from './extensions';
-export { catalogModelExtensionPoint } from './extensions';
+export type {
+  CatalogModelExtensionPoint,
+  CatalogEntityChangesBatch,
+  CatalogEntityChangesConsumer,
+  CatalogEntityChangesExtensionPoint,
+} from './extensions';
+export {
+  catalogModelExtensionPoint,
+  catalogEntityChangesExtensionPoint,
+} from './extensions';
 
 export * from './scmEvents';
 export { provideStaticCatalogModel } from './provideStaticCatalogModel';

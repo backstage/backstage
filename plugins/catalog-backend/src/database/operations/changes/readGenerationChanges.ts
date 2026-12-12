@@ -19,8 +19,6 @@ import { Knex } from 'knex';
 export type GenerationChange = {
   entityRef: string;
   generation: string;
-  /** True if the entity was deleted. */
-  deleted: boolean;
 };
 
 export type ReadGenerationChangesResult = {
@@ -88,19 +86,17 @@ export async function readGenerationChanges(
     knex('final_entities').select({
       entityRef: 'entity_ref',
       generation: generationAsText(knex, 'generation'),
-      deleted: knex.raw('CASE WHEN final_entity IS NULL THEN 1 ELSE 0 END'),
     });
 
   // Ordering is qualified, since the bare name would sort by the text alias.
   // Read one extra row. If it shares the last generation, read the rest of
   // that generation, since rows that share a generation commit together.
-  let rows: Array<{ entityRef: string; generation: string; deleted: unknown }> =
-    await select()
-      .where('final_entities.generation', '>', afterGeneration)
-      .where('final_entities.generation', '<=', upTo)
-      .orderBy('final_entities.generation', 'asc')
-      .orderBy('entity_ref', 'asc')
-      .limit(limit + 1);
+  let rows: Array<{ entityRef: string; generation: string }> = await select()
+    .where('final_entities.generation', '>', afterGeneration)
+    .where('final_entities.generation', '<=', upTo)
+    .orderBy('final_entities.generation', 'asc')
+    .orderBy('entity_ref', 'asc')
+    .limit(limit + 1);
 
   const full = rows.length > limit;
   if (full) {
@@ -123,7 +119,6 @@ export async function readGenerationChanges(
     changes: rows.map(row => ({
       entityRef: row.entityRef,
       generation: String(row.generation),
-      deleted: Number(row.deleted) === 1,
     })),
     nextGeneration: full ? String(rows[rows.length - 1].generation) : upTo,
     caughtUp: !full,

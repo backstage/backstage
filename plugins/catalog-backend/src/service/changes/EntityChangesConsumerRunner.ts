@@ -15,9 +15,8 @@
  */
 
 import { LoggerService } from '@backstage/backend-plugin-api';
-import { EventsService } from '@backstage/plugin-events-node';
+import { CatalogEntityChangesConsumer } from '@backstage/plugin-catalog-node/alpha';
 import { Knex } from 'knex';
-import { CATALOG_ENTITY_CHANGES_TOPIC } from '../../constants';
 import {
   generationAsText,
   readGenerationChanges,
@@ -25,62 +24,52 @@ import {
 } from '../../database/operations/changes/readGenerationChanges';
 import { DbCatalogGenerationCursorsRow } from '../../database/tables';
 
-const CURSOR_NAME = 'entity-change-events';
-
 /**
- * The payload of each event on the entity changes topic.
- */
-export type EntityChangeEventPayload = {
-  entityRef: string;
-  /**
-   * The publication generation of the change. Within one catalog it only
-   * grows, so receivers can use it to ignore duplicates and stale changes.
-   */
-  generation: string;
-  /** True if the entity was deleted. */
-  deleted: boolean;
-};
-
-/**
- * Publishes catalog entity changes to the events service.
+ * Hands out catalog entity changes to a consumer, in batches.
  *
  * @remarks
  *
- * The position is kept in an internal table that no API exposes. Each run
- * publishes batches until it has caught up, and moves the position after each
- * batch has been published, so delivery is at least once. The first run
- * starts from the current position of the catalog, without publishing the
- * existing entities.
+ * The consumer's position is kept in an internal table that no API exposes,
+ * under a name derived from its ID. Each run hands out batches until it has
+ * caught up, and moves the position after each batch has been consumed, so
+ * delivery is at least once. The first run starts from the latest change,
+ * without handing out existing entities.
  *
- * Runs are meant to be scheduled so that only one runs at a time. As a
- * safeguard, the position only moves if it hasn't moved since it was read,
- * and a run that finds that it has, stops.
+ * Runs are meant to be scheduled so that only one runs at a time for each
+ * consumer. As a safeguard, the position only moves if it hasn't moved since
+ * it was read, and a run that finds that it has, stops.
  */
-export class EntityChangeEventPublisher {
+export class EntityChangesConsumerRunner {
   readonly #knex: Knex;
-  readonly #events: EventsService;
   readonly #logger: LoggerService;
+  readonly #consumer: CatalogEntityChangesConsumer;
+  readonly #cursorName: string;
   readonly #batchSize: number;
   readonly #maxBatchesPerRun: number;
 
   constructor(options: {
     knex: Knex;
-    events: EventsService;
     logger: LoggerService;
+    consumer: CatalogEntityChangesConsumer;
     batchSize?: number;
     maxBatchesPerRun?: number;
   }) {
     this.#knex = options.knex;
-    this.#events = options.events;
     this.#logger = options.logger;
+    this.#consumer = options.consumer;
+    this.#cursorName = `consumer:${options.consumer.id}`;
     this.#batchSize = options.batchSize ?? 500;
     this.#maxBatchesPerRun = options.maxBatchesPerRun ?? 100;
   }
 
-  async run(): Promise<void> {
+  async run(signal: AbortSignal): Promise<void> {
     let position = await this.#readOrCreatePosition();
 
     for (let batch = 0; batch < this.#maxBatchesPerRun; ++batch) {
+      if (signal.aborted) {
+        return;
+      }
+
       const { changes, nextGeneration, caughtUp } = await readGenerationChanges(
         this.#knex,
         {
@@ -89,31 +78,27 @@ export class EntityChangeEventPublisher {
         },
       );
 
-      await Promise.all(
-        changes.map(change =>
-          this.#events.publish({
-            topic: CATALOG_ENTITY_CHANGES_TOPIC,
-            eventPayload: {
-              entityRef: change.entityRef,
-              generation: change.generation,
-              deleted: change.deleted,
-            } satisfies EntityChangeEventPayload,
-          }),
-        ),
-      );
+      if (changes.length > 0) {
+        await this.#consumer.consume(
+          { entityRefs: [...new Set(changes.map(c => c.entityRef))] },
+          { signal },
+        );
+      }
 
       if (nextGeneration !== position) {
         const updated = await this.#knex<DbCatalogGenerationCursorsRow>(
           'catalog_generation_cursors',
         )
-          .where({ name: CURSOR_NAME, generation: position })
+          .where({ name: this.#cursorName, generation: position })
           .update({
             generation: nextGeneration,
             updated_at: this.#knex.fn.now(),
           });
         if (updated !== 1) {
           this.#logger.warn(
-            'Stopped publishing entity changes, since another run moved the position',
+            `Stopped handing out entity changes to '${
+              this.#consumer.id
+            }', since another run moved its position`,
           );
           return;
         }
@@ -131,7 +116,7 @@ export class EntityChangeEventPublisher {
       const row = await this.#knex<DbCatalogGenerationCursorsRow>(
         'catalog_generation_cursors',
       )
-        .where('name', CURSOR_NAME)
+        .where('name', this.#cursorName)
         .select({ generation: generationAsText(this.#knex, 'generation') })
         .first();
       return row ? String(row.generation) : undefined;
@@ -146,7 +131,7 @@ export class EntityChangeEventPublisher {
       'catalog_generation_cursors',
     )
       .insert({
-        name: CURSOR_NAME,
+        name: this.#cursorName,
         generation: await readGenerationCounter(this.#knex),
       })
       .onConflict('name')
@@ -154,7 +139,11 @@ export class EntityChangeEventPublisher {
 
     const created = await read();
     if (created === undefined) {
-      throw new Error('Failed to create the entity change events position');
+      throw new Error(
+        `Failed to create the entity changes position for '${
+          this.#consumer.id
+        }'`,
+      );
     }
     return created;
   }

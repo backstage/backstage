@@ -28,7 +28,7 @@ const databases = TestDatabases.create();
  */
 async function setUpGenerations(
   knex: Knex,
-  rows: Array<{ ref: string; generation: string; deleted?: boolean }>,
+  rows: Array<{ ref: string; generation: string | null; deleted?: boolean }>,
   counter: string,
 ) {
   for (const row of rows) {
@@ -47,7 +47,7 @@ async function setUpGenerations(
 
 describe('readGenerationChanges', () => {
   it.each(databases.eachSupportedId())(
-    'reads changes in order without splitting generations, %p',
+    'reads changes in order without splitting generations, including deletions, %p',
     async databaseId => {
       const knex = await databases.init(databaseId);
       await applyDatabaseMigrations(knex);
@@ -58,7 +58,7 @@ describe('readGenerationChanges', () => {
           { ref: 'k:ns/b', generation: '9007199254740994', deleted: true },
           { ref: 'k:ns/c', generation: '9007199254740994' },
           { ref: 'k:ns/d', generation: '9007199254740995' },
-          { ref: 'k:ns/untracked', generation: null as unknown as string },
+          { ref: 'k:ns/untracked', generation: null },
         ],
         '9007199254740996',
       );
@@ -73,17 +73,14 @@ describe('readGenerationChanges', () => {
           {
             entityRef: 'k:ns/a',
             generation: '9007199254740993',
-            deleted: false,
           },
           {
             entityRef: 'k:ns/b',
             generation: '9007199254740994',
-            deleted: true,
           },
           {
             entityRef: 'k:ns/c',
             generation: '9007199254740994',
-            deleted: false,
           },
         ],
         nextGeneration: '9007199254740994',
@@ -100,7 +97,6 @@ describe('readGenerationChanges', () => {
           {
             entityRef: 'k:ns/d',
             generation: '9007199254740995',
-            deleted: false,
           },
         ],
         nextGeneration: '9007199254740996',

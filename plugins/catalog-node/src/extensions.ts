@@ -166,3 +166,67 @@ export const catalogModelExtensionPoint =
   createExtensionPoint<CatalogModelExtensionPoint>({
     id: 'catalog.model',
   });
+
+/**
+ * A batch of catalog entity changes.
+ *
+ * @alpha
+ */
+export interface CatalogEntityChangesBatch {
+  /**
+   * The refs of entities that were created, updated or deleted. Read the
+   * entities to find out their current state; an entity that isn't found was
+   * deleted.
+   */
+  entityRefs: string[];
+}
+
+/**
+ * Receives batches of catalog entity changes.
+ *
+ * @alpha
+ */
+export interface CatalogEntityChangesConsumer {
+  /**
+   * A unique ID for the consumer. The catalog keeps track of how far each
+   * consumer has read under this ID, so changing it makes the consumer start
+   * over from the latest change.
+   */
+  id: string;
+  /**
+   * Handles a batch of changes.
+   *
+   * @remarks
+   *
+   * Only one instance of the catalog calls a consumer at a time, and the next
+   * batch isn't handed out until the promise resolves. If the promise rejects,
+   * the same changes are handed out again later, so delivery is at least once,
+   * and a change can be delivered more than once. The first batch starts
+   * from the latest change at the time the consumer was first seen, so
+   * existing entities aren't delivered.
+   */
+  consume(
+    batch: CatalogEntityChangesBatch,
+    options: { signal: AbortSignal },
+  ): Promise<void>;
+}
+
+/**
+ * @alpha
+ */
+export interface CatalogEntityChangesExtensionPoint {
+  /**
+   * Adds a consumer of catalog entity changes.
+   */
+  addConsumer(consumer: CatalogEntityChangesConsumer): void;
+}
+
+/**
+ * Lets modules consume catalog entity changes.
+ *
+ * @alpha
+ */
+export const catalogEntityChangesExtensionPoint =
+  createExtensionPoint<CatalogEntityChangesExtensionPoint>({
+    id: 'catalog.entityChanges',
+  });

@@ -254,23 +254,6 @@ export interface Config {
     };
 
     /**
-     * Publishes catalog entity changes to the events service, on the
-     * `experimental.catalog.entity.changes` topic.
-     *
-     * @remarks
-     *
-     * This is experimental, and the event payload may change.
-     */
-    experimentalEntityChangeEvents?: {
-      /**
-       * Whether to publish entity changes.
-       *
-       * @defaultValue false
-       */
-      enabled?: boolean;
-    };
-
-    /**
      * Settings that control what to do when receiving messages from the SCM
      * events service.
      *

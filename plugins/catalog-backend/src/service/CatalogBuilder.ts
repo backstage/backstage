@@ -88,7 +88,7 @@ import {
 import { ConfigLocationEntityProvider } from '../providers/ConfigLocationEntityProvider';
 import { DefaultLocationStore } from '../providers/DefaultLocationStore';
 import { DefaultStitcher } from '../stitching/DefaultStitcher';
-import { EntityChangeEventPublisher } from './changes/EntityChangeEventPublisher';
+import { EntityChangesConsumerRunner } from './changes/EntityChangesConsumerRunner';
 import { defaultEntityDataParser } from '../util/parse';
 import { AuthorizedEntitiesCatalog } from './AuthorizedEntitiesCatalog';
 import { AuthorizedLocationAnalyzer } from './AuthorizedLocationAnalyzer';
@@ -100,6 +100,7 @@ import { DefaultLocationService } from './DefaultLocationService';
 import { DefaultRefreshService } from './DefaultRefreshService';
 import { entitiesResponseToObjects } from './response';
 import {
+  CatalogEntityChangesConsumer,
   catalogEntityPermissionResourceRef,
   CatalogScmEventsService,
 } from '@backstage/plugin-catalog-node/alpha';
@@ -170,6 +171,7 @@ export class CatalogBuilder {
   private processingInterval: ProcessingIntervalFunction;
   private locationAnalyzer: LocationAnalyzer | undefined = undefined;
   private allowedLocationType: string[];
+  private entityChangesConsumers: CatalogEntityChangesConsumer[] = [];
 
   /**
    * Creates a catalog builder.
@@ -552,23 +554,19 @@ export class CatalogBuilder {
 
     await connectEntityProviders(providerDatabase, enabledProviderEntries);
 
-    if (
-      config.getOptionalBoolean(
-        'catalog.experimentalEntityChangeEvents.enabled',
-      )
-    ) {
-      const entityChangeEventPublisher = new EntityChangeEventPublisher({
+    for (const consumer of this.entityChangesConsumers) {
+      const runner = new EntityChangesConsumerRunner({
         knex: dbClient,
-        events,
         logger,
+        consumer,
       });
       // Scheduled whether or not processing runs on this instance, since the
       // scheduler only runs it on one instance at a time
       await scheduler.scheduleTask({
-        id: 'catalog-entity-change-events',
+        id: `catalog-entity-changes-consumer:${consumer.id}`,
         frequency: { seconds: 5 },
         timeout: { minutes: 5 },
-        fn: () => entityChangeEventPublisher.run(),
+        fn: signal => runner.run(signal),
       });
     }
 
@@ -595,6 +593,23 @@ export class CatalogBuilder {
       },
       router,
     };
+  }
+
+  /**
+   * Adds consumers of entity changes.
+   */
+  addEntityChangesConsumer(
+    ...consumers: CatalogEntityChangesConsumer[]
+  ): CatalogBuilder {
+    for (const consumer of consumers) {
+      if (this.entityChangesConsumers.some(c => c.id === consumer.id)) {
+        throw new Error(
+          `An entity changes consumer with ID '${consumer.id}' has already been added`,
+        );
+      }
+      this.entityChangesConsumers.push(consumer);
+    }
+    return this;
   }
 
   subscribe(options: {

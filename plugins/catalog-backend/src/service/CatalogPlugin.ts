@@ -38,6 +38,8 @@ import {
   ScmLocationAnalyzer,
 } from '@backstage/plugin-catalog-node';
 import {
+  CatalogEntityChangesConsumer,
+  catalogEntityChangesExtensionPoint,
   CatalogModelExtensionPoint,
   catalogModelExtensionPoint,
   catalogScmEventsServiceRef,
@@ -178,6 +180,13 @@ export const catalogPlugin = createBackendPlugin({
       locationTypeExtensions,
     );
 
+    const entityChangesConsumers = new Array<CatalogEntityChangesConsumer>();
+    env.registerExtensionPoint(catalogEntityChangesExtensionPoint, {
+      addConsumer(consumer) {
+        entityChangesConsumers.push(consumer);
+      },
+    });
+
     env.registerInit({
       deps: {
         logger: coreServices.logger,
@@ -247,6 +256,7 @@ export const catalogPlugin = createBackendPlugin({
         }
         builder.addProcessor(...processors);
         builder.addEntityProvider(...entityProviders);
+        builder.addEntityChangesConsumer(...entityChangesConsumers);
 
         if (modelExtensions.entityDataParser) {
           builder.setEntityDataParser(modelExtensions.entityDataParser);

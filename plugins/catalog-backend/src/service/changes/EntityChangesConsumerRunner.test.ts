@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 The Backstage Authors
+ * Copyright 2026 The Backstage Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,10 +15,10 @@
  */
 
 import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
-import { EventParams, EventsService } from '@backstage/plugin-events-node';
+import { CatalogEntityChangesBatch } from '@backstage/plugin-catalog-node/alpha';
 import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../database/migrations';
-import { EntityChangeEventPublisher } from './EntityChangeEventPublisher';
+import { EntityChangesConsumerRunner } from './EntityChangesConsumerRunner';
 
 jest.setTimeout(60_000);
 const databases = TestDatabases.create();
@@ -46,9 +46,9 @@ async function setUpGenerations(
   await knex('catalog_generation_counter').update({ generation: counter });
 }
 
-describe('EntityChangeEventPublisher', () => {
+describe('EntityChangesConsumerRunner', () => {
   it.each(databases.eachSupportedId())(
-    'publishes changes after the starting position, %p',
+    'hands out changes after the starting position, %p',
     async databaseId => {
       const knex = await databases.init(databaseId);
       await applyDatabaseMigrations(knex);
@@ -58,30 +58,30 @@ describe('EntityChangeEventPublisher', () => {
         '9007199254740993',
       );
 
-      const published: EventParams[] = [];
+      const consumed: CatalogEntityChangesBatch[] = [];
       let fail = false;
-      const events = {
-        publish: jest.fn(async (params: EventParams) => {
-          if (fail) {
-            throw new Error('unavailable');
-          }
-          published.push(params);
-        }),
-      } as unknown as EventsService;
-      const publisher = new EntityChangeEventPublisher({
-        knex,
-        events,
-        logger: mockServices.logger.mock(),
-        batchSize: 1,
-      });
+      const createRunner = (id: string) =>
+        new EntityChangesConsumerRunner({
+          knex,
+          logger: mockServices.logger.mock(),
+          batchSize: 1,
+          consumer: {
+            id,
+            consume: async batch => {
+              if (fail) {
+                throw new Error('unavailable');
+              }
+              consumed.push(batch);
+            },
+          },
+        });
+      const runner = createRunner('test');
+      const signal = new AbortController().signal;
 
-      // The first run starts at the current position, without publishing
+      // The first run starts at the latest change, without handing out
       // existing entities
-      await publisher.run();
-      expect(published).toEqual([]);
-      expect(await knex('catalog_generation_cursors').select('name')).toEqual([
-        { name: 'entity-change-events' },
-      ]);
+      await runner.run(signal);
+      expect(consumed).toEqual([]);
 
       await setUpGenerations(
         knex,
@@ -92,34 +92,27 @@ describe('EntityChangeEventPublisher', () => {
         '9007199254740995',
       );
 
-      // A failed publish leaves the position, so the changes are published
+      // A failed batch leaves the position, so the changes are handed out
       // again by the next run
       fail = true;
-      await expect(publisher.run()).rejects.toThrow('unavailable');
+      await expect(runner.run(signal)).rejects.toThrow('unavailable');
       fail = false;
 
-      await publisher.run();
-      expect(published).toEqual([
-        {
-          topic: 'experimental.catalog.entity.changes',
-          eventPayload: {
-            entityRef: 'k:ns/a',
-            generation: '9007199254740994',
-            deleted: false,
-          },
-        },
-        {
-          topic: 'experimental.catalog.entity.changes',
-          eventPayload: {
-            entityRef: 'k:ns/b',
-            generation: '9007199254740995',
-            deleted: true,
-          },
-        },
+      await runner.run(signal);
+      expect(consumed).toEqual([
+        { entityRefs: ['k:ns/a'] },
+        { entityRefs: ['k:ns/b'] },
       ]);
 
-      await publisher.run();
-      expect(published).toHaveLength(2);
+      await runner.run(signal);
+      expect(consumed).toHaveLength(2);
+
+      // Each consumer has its own position, which starts at the latest change
+      await createRunner('other').run(signal);
+      expect(consumed).toHaveLength(2);
+      expect(
+        await knex('catalog_generation_cursors').select('name').orderBy('name'),
+      ).toEqual([{ name: 'consumer:other' }, { name: 'consumer:test' }]);
     },
   );
 });

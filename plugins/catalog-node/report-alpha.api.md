@@ -14,6 +14,30 @@ import { PermissionResourceRef } from '@backstage/plugin-permission-node';
 import { ServiceRef } from '@backstage/backend-plugin-api';
 import { Validators } from '@backstage/catalog-model';
 
+// @alpha
+export interface CatalogEntityChangesBatch {
+  entityRefs: string[];
+}
+
+// @alpha
+export interface CatalogEntityChangesConsumer {
+  consume(
+    batch: CatalogEntityChangesBatch,
+    options: {
+      signal: AbortSignal;
+    },
+  ): Promise<void>;
+  id: string;
+}
+
+// @alpha (undocumented)
+export interface CatalogEntityChangesExtensionPoint {
+  addConsumer(consumer: CatalogEntityChangesConsumer): void;
+}
+
+// @alpha
+export const catalogEntityChangesExtensionPoint: ExtensionPoint<CatalogEntityChangesExtensionPoint>;
+
 // @alpha (undocumented)
 export const catalogEntityPermissionResourceRef: PermissionResourceRef<
   Entity,

@@ -380,51 +380,85 @@ Now install your module.
 backend.add(eventsModuleCatalogErrors);
 ```
 
-## Publishing entity changes to the events system
+## Reacting to entity changes
 
 :::note
 
-This feature is experimental, and the event payload may change.
+This feature is experimental, and its API may change.
 
 :::
 
-The catalog can publish an event each time an entity is created, updated, or deleted. To turn it on, add the following to your `app-config.yaml`:
+Backend modules can receive the refs of entities as they're created, updated, or deleted. Changes are handed out in batches, each with the following shape:
+
+```json
+{ "entityRefs": ["component:default/a", "api:default/b"] }
+```
+
+A batch tells you which entities changed, not what changed. Read the entities from the catalog to get their current state. An entity that isn't found has been deleted. Keep the following in mind:
+
+- Delivery is at least once. A batch that fails is handed out again later, so an entity can be delivered more than once, and batches can overlap.
+- Rapid changes to the same entity can be combined into a single change.
+- A consumer starts from the latest change the first time it runs, so existing entities aren't delivered.
+- Changes are checked for every few seconds, so they arrive with a short delay.
+
+Because you always read the current state, the order in which batches arrive and any duplicates don't matter.
+
+### Publishing changes to Google Pub/Sub
+
+The `@backstage/plugin-catalog-backend-module-gcp` package can publish each batch as a message to a Google Pub/Sub topic. A batch only counts as handled once Pub/Sub has accepted its message, so no changes are lost if publishing fails.
+
+Install the module:
+
+```bash title="From your Backstage root directory"
+yarn --cwd packages/backend add @backstage/plugin-catalog-backend-module-gcp
+```
+
+```ts title="packages/backend/src/index.ts"
+backend.add(import('@backstage/plugin-catalog-backend-module-gcp/alpha'));
+```
+
+Then configure the target topic:
 
 ```yaml title="app-config.yaml"
 catalog:
-  experimentalEntityChangeEvents:
-    enabled: true
+  changesConsumingGooglePubSubPublisher:
+    targetTopicName: projects/my-project/topics/catalog-entity-changes
+    # Optional attributes to add to every message
+    messageAttributes:
+      source: backstage
 ```
 
-Events are published on the `experimental.catalog.entity.changes` topic. Each event has the following payload:
+### Writing your own consumer
 
-```json
-{
-  "entityRef": "component:default/my-component",
-  "generation": "123456",
-  "deleted": false
-}
+To handle changes yourself, add a consumer through the entity changes extension point:
+
+```ts title="packages/backend/src/index.ts"
+import { createBackendModule } from '@backstage/backend-plugin-api';
+import { catalogEntityChangesExtensionPoint } from '@backstage/plugin-catalog-node/alpha';
+
+const catalogModuleMyEntityChanges = createBackendModule({
+  pluginId: 'catalog',
+  moduleId: 'my-entity-changes',
+  register(reg) {
+    reg.registerInit({
+      deps: { entityChanges: catalogEntityChangesExtensionPoint },
+      async init({ entityChanges }) {
+        entityChanges.addConsumer({
+          id: 'my-entity-changes',
+          async consume({ entityRefs }) {
+            // Resolve only once the batch has been handled. If this throws,
+            // the batch is handed out again later.
+          },
+        });
+      },
+    });
+  },
+});
+
+backend.add(catalogModuleMyEntityChanges);
 ```
 
-The event tells you which entity changed, not what changed. Read the entity from the catalog to get its current state. Keep the following in mind:
-
-- Delivery is at least once, and events can arrive out of order. The `generation` only grows for each catalog, so you can use it to skip duplicates and changes that are older than one you've already handled.
-- Rapid changes to the same entity can be combined into a single event.
-- When you first turn this on, the catalog starts from its current state and doesn't publish events for existing entities.
-- Changes are checked for every few seconds, so events arrive with a short delay.
-
-To forward the events to an external system, use one of the events modules. For example, the [Google Pub/Sub module](https://github.com/backstage/backstage/tree/master/plugins/events-backend-module-google-pubsub) can publish them to a Pub/Sub topic:
-
-```yaml title="app-config.yaml"
-events:
-  modules:
-    googlePubSub:
-      eventConsumingGooglePubSubPublisher:
-        subscriptions:
-          catalogEntityChanges:
-            sourceTopic: 'experimental.catalog.entity.changes'
-            targetTopicName: 'projects/my-project/topics/catalog-entity-changes'
-```
+Only one instance of the catalog calls a consumer at a time. The catalog keeps track of how far each consumer has read under its `id`, so changing the ID makes the consumer start over from the latest change.
 
 ## OpenAPI and AsyncAPI Placeholder Support
 

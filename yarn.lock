@@ -4400,6 +4400,7 @@ __metadata:
     "@backstage/plugin-catalog-node": "workspace:^"
     "@backstage/plugin-kubernetes-common": "workspace:^"
     "@google-cloud/container": "npm:^5.0.0"
+    "@google-cloud/pubsub": "npm:^6.3.2"
   languageName: unknown
   linkType: soft
 
