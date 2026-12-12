@@ -227,4 +227,5 @@ export type DbCatalogGenerationCursorsRow = {
   name: string;
   generation: string | number;
   updated_at?: string | Date;
+  failure_count?: number;
 };

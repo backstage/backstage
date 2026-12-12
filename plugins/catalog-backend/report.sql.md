@@ -64,11 +64,12 @@ AS $function$
 
 ## Table `catalog_generation_cursors`
 
-| Column       | Type                       | Nullable | Max Length | Default             |
-| ------------ | -------------------------- | -------- | ---------- | ------------------- |
-| `generation` | `bigint`                   | false    | -          | -                   |
-| `name`       | `character varying`        | false    | 255        | -                   |
-| `updated_at` | `timestamp with time zone` | false    | -          | `CURRENT_TIMESTAMP` |
+| Column          | Type                       | Nullable | Max Length | Default             |
+| --------------- | -------------------------- | -------- | ---------- | ------------------- |
+| `failure_count` | `integer`                  | false    | -          | `0`                 |
+| `generation`    | `bigint`                   | false    | -          | -                   |
+| `name`          | `character varying`        | false    | 255        | -                   |
+| `updated_at`    | `timestamp with time zone` | false    | -          | `CURRENT_TIMESTAMP` |
 
 ### Indices
 

@@ -43,19 +43,59 @@ export async function ensureGenerationCursor(
 }
 
 /**
- * Reads the position of a reader, or undefined if it doesn't exist.
+ * Reads the position of a reader, and how many times in a row it has failed,
+ * or undefined if it doesn't exist.
  */
 export async function readGenerationCursor(
   knex: Knex,
   name: string,
-): Promise<string | undefined> {
+): Promise<{ generation: string; failureCount: number } | undefined> {
   const row = await knex<DbCatalogGenerationCursorsRow>(
     'catalog_generation_cursors',
   )
     .where('name', name)
-    .select({ generation: generationAsText(knex, 'generation') })
+    .select({
+      generation: generationAsText(knex, 'generation'),
+      failureCount: 'failure_count',
+    })
     .first();
-  return row?.generation;
+  return row
+    ? { generation: row.generation, failureCount: Number(row.failureCount) }
+    : undefined;
+}
+
+/**
+ * The highest failure count that is stored, so that it can't overflow.
+ */
+const MAX_FAILURE_COUNT = 1000;
+
+/**
+ * Records that a reader failed to handle changes.
+ */
+export async function recordGenerationCursorFailure(
+  knex: Knex,
+  name: string,
+): Promise<void> {
+  await knex<DbCatalogGenerationCursorsRow>('catalog_generation_cursors')
+    .where('name', name)
+    .update({
+      failure_count: knex.raw(
+        'CASE WHEN failure_count < ? THEN failure_count + 1 ELSE ? END',
+        [MAX_FAILURE_COUNT, MAX_FAILURE_COUNT],
+      ),
+    });
+}
+
+/**
+ * Records that a reader handled changes, after failures.
+ */
+export async function resetGenerationCursorFailures(
+  knex: Knex,
+  name: string,
+): Promise<void> {
+  await knex<DbCatalogGenerationCursorsRow>('catalog_generation_cursors')
+    .where('name', name)
+    .update({ failure_count: 0 });
 }
 
 /**

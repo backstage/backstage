@@ -16,6 +16,7 @@
 
 import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
 import { CatalogEntityChangesBatch } from '@backstage/plugin-catalog-node/alpha';
+import { HumanDuration } from '@backstage/types';
 import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../database/migrations';
 import * as readGenerationChangesModule from '../../database/operations/changes/readGenerationChanges';
@@ -192,6 +193,12 @@ describe('EntityChangesConsumerRunner', () => {
         'timed out',
       );
       expect(await readPosition()).toBe('1');
+      // Aborts aren't counted as failures
+      expect(
+        Number(
+          (await knex('catalog_generation_cursors').first()).failure_count,
+        ),
+      ).toBe(0);
 
       // When a call outlives its run's lock and another run moves the
       // position meanwhile, the first run stops without moving it back
@@ -231,6 +238,70 @@ describe('EntityChangesConsumerRunner', () => {
         { entityRefs: ['k:ns/c'] },
       ]);
       expect(await readPosition()).toBe('4');
+    },
+  );
+
+  it.each(databases.eachSupportedId())(
+    'backs off after failures, %p',
+    async databaseId => {
+      const knex = await databases.init(databaseId);
+      await applyDatabaseMigrations(knex);
+      await setUpGenerations(knex, [], '1');
+
+      const readCursor = async () => {
+        const row = await knex('catalog_generation_cursors').first();
+        return {
+          generation: String(row.generation),
+          failureCount: Number(row.failure_count),
+        };
+      };
+      const consume = jest.fn(async (): Promise<void> => {
+        throw new Error('unavailable');
+      });
+      const createRunner = (backoff: HumanDuration[]) =>
+        new EntityChangesConsumerRunner({
+          knex,
+          logger: mockServices.logger.mock(),
+          consumer: { id: 'test', consume },
+          backoff,
+        });
+      const quick = [{ milliseconds: 1 }];
+
+      await createRunner(quick).start();
+      await setUpGenerations(knex, [{ ref: 'k:ns/a', generation: '2' }], '2');
+
+      // Failures are counted, and the errors still reach the scheduler
+      const signal = new AbortController().signal;
+      await expect(createRunner(quick).run(signal)).rejects.toThrow(
+        'unavailable',
+      );
+      await expect(createRunner(quick).run(signal)).rejects.toThrow(
+        'unavailable',
+      );
+      expect(await readCursor()).toEqual({ generation: '1', failureCount: 2 });
+
+      // A run waits according to the failures before reading, and an abort
+      // while waiting ends the run without calling the consumer
+      const waiting = new AbortController();
+      const run = createRunner([{ milliseconds: 1 }, { minutes: 10 }]).run(
+        waiting.signal,
+      );
+      await new Promise(resolve => setTimeout(resolve, 50));
+      waiting.abort();
+      await expect(run).rejects.toThrow();
+      expect(consume).toHaveBeenCalledTimes(2);
+
+      // The count is capped
+      await knex('catalog_generation_cursors').update({ failure_count: 1000 });
+      await expect(createRunner(quick).run(signal)).rejects.toThrow(
+        'unavailable',
+      );
+      expect((await readCursor()).failureCount).toBe(1000);
+
+      // A success resets the count
+      consume.mockResolvedValueOnce(undefined);
+      await createRunner(quick).run(signal);
+      expect(await readCursor()).toEqual({ generation: '2', failureCount: 0 });
     },
   );
 });

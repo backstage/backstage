@@ -87,4 +87,32 @@ describe('catalog-backend-module-gcp', () => {
     });
     expect(addConsumer).not.toHaveBeenCalled();
   });
+
+  const gke = {
+    parents: ['projects/my-project/locations/-'],
+    schedule: { frequency: { minutes: 10 }, timeout: { minutes: 5 } },
+  };
+
+  it('only sets up the GKE provider when only that is configured', async () => {
+    const { addEntityProvider, addConsumer } = await start({
+      catalog: { providers: { gcp: { gke } } },
+    });
+    expect(addEntityProvider).toHaveBeenCalledTimes(1);
+    expect(addConsumer).not.toHaveBeenCalled();
+  });
+
+  it('sets up both when both are configured', async () => {
+    const { addEntityProvider, addConsumer } = await start({
+      catalog: {
+        providers: { gcp: { gke } },
+        changes: {
+          googlePubSubPublisher: {
+            targetTopicName: 'projects/my-project/topics/my-topic',
+          },
+        },
+      },
+    });
+    expect(addEntityProvider).toHaveBeenCalledTimes(1);
+    expect(addConsumer).toHaveBeenCalledTimes(1);
+  });
 });

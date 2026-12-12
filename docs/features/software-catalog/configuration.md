@@ -396,7 +396,7 @@ Backend modules can receive the refs of entities as they're created, updated, or
 
 A batch tells you which entities changed, not what changed. Read the entities from the catalog to get their current state. An entity that isn't found has been deleted. Keep the following in mind:
 
-- Delivery is at least once. A batch that fails is handed out again later, so an entity can be delivered more than once, and batches can overlap.
+- Delivery is at least once. A batch that fails is handed out again later, with increasing delays while it keeps failing, so an entity can be delivered more than once, and batches can overlap.
 - Rapid changes to the same entity can be combined into a single change.
 - A new consumer starts from the latest change when the catalog first starts with it, so existing entities aren't delivered.
 - Changes are checked for every couple of seconds, so they arrive with a short delay.

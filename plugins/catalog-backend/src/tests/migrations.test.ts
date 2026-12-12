@@ -2119,10 +2119,12 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
             : 'CAST(generation AS TEXT)',
         ),
         updatedAt: 'updated_at',
+        failureCount: 'failure_count',
       })
       .first();
     expect(row.generation).toBe('9007199254740993');
     expect(row.updatedAt).toBeTruthy();
+    expect(Number(row.failureCount)).toBe(0);
 
     await migrateDownOnce(knex);
     expect(await knex.schema.hasTable('catalog_generation_cursors')).toBe(

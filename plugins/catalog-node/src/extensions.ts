@@ -200,8 +200,8 @@ export interface CatalogEntityChangesConsumer {
    *
    * Batches are handed out one at a time, normally by one instance of the
    * catalog at a time, and the next batch isn't handed out until the promise resolves.
-   * If the promise rejects, the same changes are handed out again later, so
-   * delivery is at least once, and a change can be delivered more than once.
+   * If the promise rejects, the same changes are handed out again later, with
+   * increasing delays while it keeps rejecting, so delivery is at least once, and a change can be delivered more than once.
    * The first batch starts from the latest change at the time the consumer
    * was first seen, so existing entities aren't delivered.
    *

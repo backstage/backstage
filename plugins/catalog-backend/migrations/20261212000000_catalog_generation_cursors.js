@@ -37,6 +37,13 @@ exports.up = async function up(knex) {
         .notNullable()
         .defaultTo(knex.fn.now())
         .comment('When the position last moved');
+      table
+        .integer('failure_count')
+        .notNullable()
+        .defaultTo(0)
+        .comment(
+          'How many times in a row the reader failed to handle changes, used for backing off',
+        );
     });
   }
 };
