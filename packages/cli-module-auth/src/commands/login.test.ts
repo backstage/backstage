@@ -15,9 +15,27 @@
  */
 
 import type { CliCommandContext } from '@backstage/cli-node';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const mockUpsertInstance = jest.fn();
 const mockGetInstanceByName = jest.fn();
+const mockCliFlags: {
+  backendUrl: string | undefined;
+  noBrowser: boolean;
+  instance: string | undefined;
+} = {
+  backendUrl: 'https://backstage.example.com',
+  noBrowser: true,
+  instance: 'test-instance',
+};
 const mockWithMetadataLock = jest
   .fn()
   .mockImplementation((fn: Function) => fn());
@@ -40,13 +58,7 @@ jest.mock('@internal/cli', () => ({
 }));
 
 jest.mock('cleye', () => ({
-  cli: jest.fn().mockReturnValue({
-    flags: {
-      backendUrl: 'https://backstage.example.com',
-      noBrowser: true,
-      instance: 'test-instance',
-    },
-  }),
+  cli: jest.fn(() => ({ flags: mockCliFlags })),
 }));
 
 const mockWaitForCode = jest.fn().mockResolvedValue({
@@ -84,12 +96,13 @@ jest.mock('node:crypto', () => ({
 
 jest.mock('node:child_process', () => ({ spawn: jest.fn() }));
 jest.mock('fs-extra', () => ({ readFile: jest.fn() }));
-jest.mock('glob', () => ({ sync: jest.fn().mockReturnValue([]) }));
 jest.mock('yaml', () => ({ parse: jest.fn() }));
 jest.mock('inquirer', () => ({ prompt: jest.fn() }));
 
 import loginCommand from './login';
 import { httpJson } from '../lib/http';
+import fs from 'fs-extra';
+import YAML from 'yaml';
 
 // Mock global fetch for the metadata endpoint check
 const originalFetch = global.fetch;
@@ -114,6 +127,9 @@ describe('login command - metadata preservation', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockCliFlags.backendUrl = 'https://backstage.example.com';
+    mockCliFlags.noBrowser = true;
+    mockCliFlags.instance = 'test-instance';
     mockWithMetadataLock.mockImplementation((fn: Function) => fn());
     stdoutSpy = jest
       .spyOn(process.stdout, 'write')
@@ -193,5 +209,51 @@ describe('login command - metadata preservation', () => {
         metadata: undefined,
       }),
     );
+  });
+
+  it('discovers root and package app config files using globs', async () => {
+    const originalCwd = process.cwd();
+    const cwd = mkdtempSync(path.join(os.tmpdir(), 'backstage-login-'));
+    const resolvedCwd = realpathSync(cwd);
+    const files = [
+      'app-config.yaml',
+      'app-config.dev.yaml',
+      'packages/app/app-config.yaml',
+      'packages/app/app-config.dev.yaml',
+    ];
+
+    for (const file of files) {
+      const fullPath = path.join(cwd, file);
+      mkdirSync(path.dirname(fullPath), { recursive: true });
+      writeFileSync(fullPath, 'config');
+    }
+    mkdirSync(path.join(cwd, 'app-config.directory.yaml'));
+
+    mockCliFlags.backendUrl = undefined;
+    mockCliFlags.instance = undefined;
+    jest
+      .mocked(
+        fs.readFile as (file: string, encoding: 'utf8') => Promise<string>,
+      )
+      .mockResolvedValue('config');
+    jest.mocked(YAML.parse).mockReturnValue({
+      backend: { baseUrl: 'https://backstage.example.com' },
+    });
+
+    try {
+      process.chdir(cwd);
+      await loginCommand({ ...baseContext, args: [] });
+    } finally {
+      process.chdir(originalCwd);
+      rmSync(cwd, { recursive: true, force: true });
+    }
+
+    expect(fs.readFile).toHaveBeenCalledTimes(files.length);
+    for (const file of files) {
+      expect(fs.readFile).toHaveBeenCalledWith(
+        path.resolve(resolvedCwd, file),
+        'utf8',
+      );
+    }
   });
 });

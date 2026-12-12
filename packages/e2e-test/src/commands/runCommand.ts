@@ -15,6 +15,7 @@
  */
 
 import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import os from 'node:os';
 import fs from 'fs-extra';
 import handlebars from 'handlebars';
@@ -61,11 +62,7 @@ export async function runCommand(opts: OptionValues) {
   print('Creating a Backstage Backend Plugin');
   await createPlugin({ appDir, pluginId, select: 'backend-plugin' });
 
-  print(`Running 'yarn test:e2e' in newly created app with new plugin`);
-  await runOutput(['yarn', 'test:e2e'], {
-    cwd: appDir,
-    env: { ...process.env, CI: undefined },
-  });
+  await runCatalogFileReaderE2e(appDir);
 
   if (
     Boolean(process.env.POSTGRES_USER) ||
@@ -103,6 +100,64 @@ export async function runCommand(opts: OptionValues) {
 
   // Just in case some child process was left hanging
   process.exit(0);
+}
+
+export async function runCatalogFileReaderE2e(appDir: string) {
+  const backendEntry = resolvePath(appDir, 'packages/backend/src/index.ts');
+  const testModule = resolvePath(
+    appDir,
+    'packages/backend/src/catalogFileReaderE2e.ts',
+  );
+  const testFile = resolvePath(
+    appDir,
+    'packages/app/e2e-tests/catalogFileReader.test.ts',
+  );
+  const backendSource = await fs.readFile(backendEntry, 'utf8');
+  const startStatement = 'backend.start();';
+  if (
+    backendSource.split(startStatement).length !== 2 ||
+    (await fs.pathExists(testModule)) ||
+    (await fs.pathExists(testFile))
+  ) {
+    throw new Error('Unable to prepare catalog file location E2E tests');
+  }
+  try {
+    await fs.copyFile(
+      ownPaths.resolveRoot(
+        'packages/e2e-test/fixtures/catalogFileReaderModule.ts',
+      ),
+      testModule,
+    );
+    await fs.copyFile(
+      ownPaths.resolveRoot(
+        'packages/e2e-test/fixtures/catalogFileReader.test.ts',
+      ),
+      testFile,
+    );
+    await fs.writeFile(
+      backendEntry,
+      backendSource.replace(
+        startStatement,
+        `backend.add(import('./catalogFileReaderE2e'));\n${startStatement}`,
+      ),
+    );
+    print(`Running 'yarn test:e2e' in newly created app with new plugin`);
+    await runOutput(['yarn', 'test:e2e'], {
+      cwd: appDir,
+      env: {
+        ...process.env,
+        CI: undefined,
+        APP_CONFIG_backend_listen_host: '127.0.0.1',
+        CATALOG_FILE_E2E_BACKEND_DIR: resolvePath(appDir, 'packages/backend'),
+        CATALOG_FILE_E2E_URL: 'http://127.0.0.1:7007',
+        CATALOG_FILE_E2E_TOKEN: randomBytes(32).toString('hex'),
+      },
+    });
+  } finally {
+    await fs.writeFile(backendEntry, backendSource);
+    await fs.remove(testModule);
+    await fs.remove(testFile);
+  }
 }
 
 /**

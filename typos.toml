@@ -65,3 +65,12 @@ extend-exclude = [
     "plugins/scaffolder/src/components/RenderSchema/RenderSchema.test.tsx",
     "plugins/search-backend-node/src/engines/LunrSearchEngine.test.ts",
 ]
+
+[type.catalog-file-reader-tests]
+extend-glob = [
+    "FileReaderProcessor.test.ts",
+    "CatalogPlugin.test.ts",
+    "catalogFileReader.test.ts",
+]
+# Character classes intentionally split the word "component".
+extend-ignore-re = ['\[(?:c|!x)\]omponent\.yaml']
