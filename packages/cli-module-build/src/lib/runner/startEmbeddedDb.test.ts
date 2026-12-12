@@ -124,40 +124,6 @@ describe('embedded Postgres process lifecycle', () => {
     }
   }
 
-  it('drains on reload and graceful CLI shutdown while keeping the same database', async () => {
-    const reloadFile = resolvePath(dir, 'reload.cjs');
-    await fs.writeFile(reloadFile, 'module.exports = 0;\n');
-    const { exit } = await start(true, '', { TEST_RELOAD_FILE: reloadFile });
-    const eventsPath = resolvePath(dir, 'events');
-    const readEvents = () => fs.readFile(eventsPath, 'utf8').catch(() => '');
-    await waitFor(async () => (await readEvents()).includes('ready:'));
-    const databaseDir = (await readEvents()).match(/database:(.+)/)![1];
-    parent.stdin!.write('\n');
-    await waitFor(
-      async () => (await readEvents()).split('ready:').length === 3,
-    );
-    expect((await readEvents()).match(/drained/g)).toHaveLength(1);
-    expect((await readEvents()).match(/database:(.+)/g)).toEqual([
-      `database:${databaseDir}`,
-      `database:${databaseDir}`,
-    ]);
-    expect(await isAvailable()).toBe(true);
-    await fs.writeFile(reloadFile, 'module.exports = 1;\n');
-    await waitFor(
-      async () => (await readEvents()).split('ready:').length === 4,
-    );
-    expect((await readEvents()).match(/drained/g)).toHaveLength(2);
-    expect((await readEvents()).match(/database:(.+)/g)).toEqual(
-      Array(3).fill(`database:${databaseDir}`),
-    );
-    parent.send('terminate');
-    expect(await exit).toEqual([0, null]);
-    expect((await readEvents()).match(/drained/g)).toHaveLength(3);
-    await waitFor(async () => !(await fs.pathExists(databaseDir)));
-    expect(await isAvailable()).toBe(false);
-    expect(await fs.pathExists(databaseDir)).toBe(false);
-  }, 30_000);
-
   it('drains on Ctrl-C when an external client is configured, including per-plugin overrides', async () => {
     const entry = resolvePath(dir, 'backend.cjs');
     const events = resolvePath(dir, 'events');
@@ -165,9 +131,10 @@ describe('embedded Postgres process lifecycle', () => {
       entry,
       `
       const fs = require('node:fs');
+      const keepAlive = setInterval(() => {}, 1000);
       process.on('SIGINT', () => setTimeout(() => {
         fs.appendFileSync(process.env.TEST_EVENTS, 'drained');
-        process.exit(0);
+        clearInterval(keepAlive);
       }, 100));
       fs.writeFileSync(process.env.TEST_EVENTS, 'ready');
     `,
@@ -227,6 +194,56 @@ describe('embedded Postgres process lifecycle', () => {
     parent.send('interrupt');
     expect(await exit).toEqual([0, null]);
     expect(await fs.readFile(events, 'utf8')).toBe('ready\nready\ndrained\n');
+  }, 30_000);
+
+  it('reports a temporary directory creation error before starting PostgreSQL', async () => {
+    const file = resolvePath(dir, 'file');
+    await fs.writeFile(file, '');
+    const { exit } = await start(false, '', {
+      TMPDIR: file,
+      TMP: file,
+      TEMP: file,
+    });
+    expect((await exit)[0]).toBe(1);
+    expect(output).toContain(file);
+    expect(output).toMatch(/ENOTDIR|ENOENT/);
+  });
+
+  // initdb rejects root. The remaining cases launch a real server as the test user.
+  if (process.getuid?.() === 0) return;
+
+  it('drains on reload and graceful CLI shutdown while keeping the same database', async () => {
+    const reloadFile = resolvePath(dir, 'reload.cjs');
+    await fs.writeFile(reloadFile, 'module.exports = 0;\n');
+    const { exit } = await start(true, '', { TEST_RELOAD_FILE: reloadFile });
+    const eventsPath = resolvePath(dir, 'events');
+    const readEvents = () => fs.readFile(eventsPath, 'utf8').catch(() => '');
+    await waitFor(async () => (await readEvents()).includes('ready:'));
+    const databaseDir = (await readEvents()).match(/database:(.+)/)![1];
+    parent.stdin!.write('\n');
+    await waitFor(
+      async () => (await readEvents()).split('ready:').length === 3,
+    );
+    expect((await readEvents()).match(/drained/g)).toHaveLength(1);
+    expect((await readEvents()).match(/database:(.+)/g)).toEqual([
+      `database:${databaseDir}`,
+      `database:${databaseDir}`,
+    ]);
+    expect(await isAvailable()).toBe(true);
+    await fs.writeFile(reloadFile, 'module.exports = 1;\n');
+    await waitFor(
+      async () => (await readEvents()).split('ready:').length === 4,
+    );
+    expect((await readEvents()).match(/drained/g)).toHaveLength(2);
+    expect((await readEvents()).match(/database:(.+)/g)).toEqual(
+      Array(3).fill(`database:${databaseDir}`),
+    );
+    parent.send('terminate');
+    expect(await exit).toEqual([0, null]);
+    expect((await readEvents()).match(/drained/g)).toHaveLength(3);
+    await waitFor(async () => !(await fs.pathExists(databaseDir)));
+    expect(await isAvailable()).toBe(false);
+    expect(await fs.pathExists(databaseDir)).toBe(false);
   }, 30_000);
 
   describeUnix('terminal signals', () => {

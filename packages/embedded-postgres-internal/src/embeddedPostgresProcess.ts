@@ -19,7 +19,8 @@ import type { EmbeddedPostgresOptions } from './types';
 // Serialized entry point for a detached, IPC-connected Node supervisor. Send
 // EmbeddedPostgresOptions once and wait for ready/error; disconnect to clean up.
 // Keep all runtime dependencies and helpers inside its body.
-export function embeddedPostgresProcess(modulePath: string) {
+/* istanbul ignore next */
+function embeddedPostgresProcess(modulePath: string) {
   const { spawn } =
     require('node:child_process') as typeof import('node:child_process');
   const { once } = require('node:events') as typeof import('node:events');
@@ -39,10 +40,9 @@ export function embeddedPostgresProcess(modulePath: string) {
       const [options] = (await workerOnce(process, 'message')) as [
         EmbeddedPostgresOptions,
       ];
-      // Older CLIs sweep backstage-dev-db-* directories without ownership markers.
-      const databaseDir = await fs.mkdtemp(
-        join(tmpdir(), 'backstage-embedded-db-'),
-      );
+      let databaseDir: string | undefined;
+      // An explicit close keeps IPC open to report shutdown failures.
+      const closeRequested = workerOnce(process, 'message');
       // The library has no public process liveness check.
       type Database = Pick<
         import('embedded-postgres').default,
@@ -54,6 +54,10 @@ export function embeddedPostgresProcess(modulePath: string) {
       let startupLog = '';
       let started = false;
       try {
+        // Older CLIs sweep backstage-dev-db-* directories without ownership markers.
+        databaseDir = await fs.mkdtemp(
+          join(tmpdir(), 'backstage-embedded-db-'),
+        );
         const { default: EmbeddedPostgres } = (await import(
           pathToFileURL(entryPath).href
         )) as typeof import('embedded-postgres');
@@ -108,7 +112,7 @@ export function embeddedPostgresProcess(modulePath: string) {
             process.send?.({ ready: true }, undefined, undefined, () => {});
           }
         }
-        await stopped;
+        await Promise.race([stopped, closeRequested]);
       } catch (error) {
         if (process.connected) {
           await new Promise<void>(resolve => {
@@ -135,7 +139,7 @@ export function embeddedPostgresProcess(modulePath: string) {
         // The library has no public liveness check. Its stop() waits for an exit
         // event, which may have already fired for the underlying child.
         const child = pg?.process;
-        if (child && process.platform === 'win32') {
+        if (child && databaseDir && process.platform === 'win32') {
           // The library calls taskkill /f on Windows. Use the pg_ctl shipped
           // alongside this server and take over the library's exit-hook handle.
           pg!.process = undefined;
@@ -146,7 +150,7 @@ export function embeddedPostgresProcess(modulePath: string) {
             const { promisify } =
               require('node:util') as typeof import('node:util');
             const pgCtl = join(dirname(child.spawnfile), 'pg_ctl.exe');
-            let reported = false;
+            let attempts = 0;
             while (child.exitCode === null && child.signalCode === null) {
               try {
                 await promisify(execFile)(
@@ -156,13 +160,26 @@ export function embeddedPostgresProcess(modulePath: string) {
                 );
                 break;
               } catch (error) {
-                if (!reported) {
+                attempts++;
+                if (attempts === 1) {
                   console.error('Failed to request PostgreSQL shutdown', error);
-                  reported = true;
                 }
                 // During startup the postmaster may not accept signals yet.
-                if (typeof error.code !== 'number') break;
-                await new Promise(resolve => setTimeout(resolve, 1000));
+                if (
+                  (attempts === 1 && typeof error.code !== 'number') ||
+                  attempts === 5
+                ) {
+                  process.send?.(
+                    {
+                      shutdownError: `Failed to stop PostgreSQL in ${databaseDir}: ${error}. Retrying in the background.`,
+                    },
+                    undefined,
+                    undefined,
+                    () => {},
+                  );
+                }
+                const retryDelay = attempts < 5 ? 1000 : 10_000;
+                await new Promise(resolve => setTimeout(resolve, retryDelay));
               }
             }
             await exited;
@@ -173,11 +190,13 @@ export function embeddedPostgresProcess(modulePath: string) {
         ) {
           await pg.stop();
         }
-        await fs.rm(databaseDir, {
-          recursive: true,
-          force: true,
-          maxRetries: 3,
-        });
+        if (databaseDir) {
+          await fs.rm(databaseDir, {
+            recursive: true,
+            force: true,
+            maxRetries: 3,
+          });
+        }
       }
     }
     startPostgres().then(
@@ -211,6 +230,25 @@ export function embeddedPostgresProcess(modulePath: string) {
       return;
     }
     const [options] = message as [EmbeddedPostgresOptions];
+    if (process.platform === 'win32') {
+      // Verify that this installation can request a graceful shutdown before
+      // letting it start a postmaster.
+      const { dirname } = require('node:path') as typeof import('node:path');
+      const { pathToFileURL } =
+        require('node:url') as typeof import('node:url');
+      const { execFile } =
+        require('node:child_process') as typeof import('node:child_process');
+      const { promisify } = require('node:util') as typeof import('node:util');
+      const binaries = require.resolve(
+        `@embedded-postgres/windows-${process.arch}`,
+        {
+          paths: [dirname(modulePath)],
+        },
+      );
+      const { pg_ctl } = await import(pathToFileURL(binaries).href);
+      await promisify(execFile)(pg_ctl, ['--version'], { windowsHide: true });
+      if (stopping) return;
+    }
     const worker = spawn(
       process.execPath,
       ['--eval', `(${runPostgres.toString()})(${JSON.stringify(modulePath)})`],
@@ -225,6 +263,12 @@ export function embeddedPostgresProcess(modulePath: string) {
       if (process.connected) {
         process.send?.(response, undefined, undefined, () => {});
       }
+    });
+    // Explicit close is sent only after readiness. Keep the return channel
+    // open for diagnostics until the caller exits or disconnects.
+    process.once('message', () => {
+      stopping = true;
+      if (worker.connected) worker.send('stop', () => {});
     });
     worker.send(options);
     try {
@@ -260,3 +304,5 @@ export function embeddedPostgresProcess(modulePath: string) {
       }
     });
 }
+
+export { embeddedPostgresProcess };

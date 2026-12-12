@@ -78,9 +78,11 @@ it('waits for readiness and cleanup, forwards logs, and preserves caller spawn o
   await Promise.resolve();
   expect(closed).toBe(false);
   expect(child.ref).toHaveBeenCalledTimes(1);
-  expect(child.disconnect).toHaveBeenCalledTimes(1);
+  expect(child.send).toHaveBeenCalledWith('stop', expect.any(Function));
+  expect(child.disconnect).not.toHaveBeenCalled();
   child.emit('exit', 0, null);
   await closing;
+  expect(child.disconnect).toHaveBeenCalledTimes(1);
   await expect(database.exited).resolves.toBeUndefined();
   expect(child.listenerCount('message')).toBe(0);
 });

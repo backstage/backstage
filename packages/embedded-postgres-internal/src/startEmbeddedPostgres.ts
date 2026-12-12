@@ -59,8 +59,10 @@ export async function startEmbeddedPostgres(options: {
       gid: options.gid,
     },
   );
+  let rejectClose: ((error: Error) => void) | undefined;
   const log = (message: EmbeddedPostgresResponse) => {
     if (message.log) options.onLog?.(message.log);
+    if (message.shutdownError) rejectClose?.(new Error(message.shutdownError));
   };
   child.on('message', log);
   const disconnect = () => {
@@ -140,12 +142,21 @@ export async function startEmbeddedPostgres(options: {
     });
 
   if (options.unref) child.unref();
+  let closing: Promise<void> | undefined;
   return {
     exited,
-    async close() {
+    close() {
+      if (closing) return closing;
       child.ref();
-      if (child.connected) child.disconnect();
-      await exited;
+      if (!child.connected) return exited;
+      closing = new Promise<void>((resolve, reject) => {
+        rejectClose = reject;
+        exited.then(resolve, reject);
+        child.send('stop', error => {
+          if (error && child.connected) reject(error);
+        });
+      }).finally(disconnect);
+      return closing;
     },
   };
 }

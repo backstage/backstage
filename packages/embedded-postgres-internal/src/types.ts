@@ -28,6 +28,7 @@ export interface EmbeddedPostgresOptions {
 /** Messages forwarded from the database worker to its owner. */
 export interface EmbeddedPostgresResponse {
   ready?: boolean;
+  shutdownError?: string;
   error?: string;
   stack?: string;
   collision?: boolean;

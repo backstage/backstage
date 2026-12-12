@@ -27,7 +27,8 @@ import { OutputOptions, rollup } from 'rollup';
 import { makeRollupConfigs } from '../builder/config';
 import { Output } from '../builder/types';
 
-describe('embeddedPostgresProcess', () => {
+const describeNonRoot = process.getuid?.() === 0 ? describe.skip : describe;
+describeNonRoot('embeddedPostgresProcess', () => {
   const mockDir = createMockDirectory();
 
   async function compileSource(minify: boolean) {

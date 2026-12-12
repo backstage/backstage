@@ -47,8 +47,17 @@ if (immediateInterrupt) {
   process.on('SIGINT', interrupt);
 }
 process.once('disconnect', interrupt);
-process.on('message', message => {
+function shutdown(message) {
   if (message?.type === '@backstage/cli/channel/shutdown') {
+    // Release our IPC listeners, leaving application-owned IPC requests referenced.
+    process.removeListener('message', shutdown);
+    process.removeListener('disconnect', interrupt);
+    if (process.connected) {
+      // A stalled hook still needs to notice if its parent disappears.
+      setInterval(() => {
+        if (!process.connected) interrupt();
+      }, 1000).unref();
+    }
     const signal =
       message.signal === 'SIGINT' || process.platform === 'win32'
         ? 'SIGINT'
@@ -67,4 +76,5 @@ process.on('message', message => {
       }
     }
   }
-});
+}
+process.on('message', shutdown);

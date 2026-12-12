@@ -60,7 +60,7 @@ function terminateBackendGroup(pid: number) {
     process.kill(-pid, 'SIGKILL');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
-      throw error;
+      console.warn(`Failed to clean up backend process group ${pid}`, error);
     }
   }
 }
@@ -315,17 +315,7 @@ export async function runBackend(options: RunBackendOptions) {
     if (process.platform !== 'win32' && startedChild.pid) {
       // Collect once on exit; later requests must not signal a potentially reused ID.
       const processGroup = startedChild.pid;
-      startedChild.once('exit', () => {
-        try {
-          terminateBackendGroup(processGroup);
-        } catch (error) {
-          // macOS can return EPERM when the only remaining members are zombies.
-          console.warn(
-            `Failed to clean up backend process group ${processGroup}`,
-            error,
-          );
-        }
-      });
+      startedChild.once('exit', () => terminateBackendGroup(processGroup));
     }
     // This captures messages sent by @esbuild-kit/cjs-loader
     child.on('message', (data: { type?: string } | null) => {

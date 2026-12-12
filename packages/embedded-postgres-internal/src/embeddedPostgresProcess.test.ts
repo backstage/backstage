@@ -20,10 +20,11 @@ import { createMockDirectory } from '@backstage/backend-test-utils';
 import { transformFileSync } from '@swc/core';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readdir, readFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { delimiter, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import getPort from 'get-port';
+import { startEmbeddedPostgres } from './startEmbeddedPostgres';
 import { setTimeout as delay } from 'node:timers/promises';
 
 function compileSource() {
@@ -120,6 +121,10 @@ describeNonRoot('embedded Postgres helper', () => {
         stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
         env: {
           ...process.env,
+          // Temporary fixture modules resolve the same native package as the real server.
+          NODE_PATH: require.resolve
+            .paths('embedded-postgres')
+            ?.join(delimiter),
           TMPDIR: temp.path,
           TEMP: temp.path,
           TMP: temp.path,
@@ -202,4 +207,69 @@ describeNonRoot('embedded Postgres helper', () => {
         : []),
     ]);
   });
+});
+
+it('reports a missing Windows shutdown command and cleans up after it becomes available', async () => {
+  const temp = createMockDirectory();
+  temp.setContent({
+    node_modules: {
+      '@embedded-postgres': {
+        [`windows-${process.arch}`]: {
+          'index.js': 'exports.pg_ctl = process.execPath;',
+        },
+      },
+    },
+    'database.mjs': `
+      import childProcess from 'node:child_process';
+      import { existsSync, writeFileSync } from 'node:fs';
+      export default class {
+        constructor({ databaseDir }) { this.databaseDir = databaseDir; }
+        async initialise() {}
+        async start() {
+          this.process = childProcess.spawn(process.execPath, [
+            '--eval',
+            "setTimeout(() => process.exit(1), 4000); setInterval(() => { if (require('node:fs').existsSync(process.argv[1])) process.exit(); }, 25);",
+            ${JSON.stringify(temp.resolve('stop-requested'))},
+          ], { stdio: 'ignore' });
+          this.process.spawnfile = ${JSON.stringify(
+            temp.resolve('postgres.exe'),
+          )};
+          writeFileSync(${JSON.stringify(
+            temp.resolve('directory'),
+          )}, this.databaseDir);
+          const execFile = childProcess.execFile;
+          childProcess.execFile = (file, args, options, done) => {
+            if (existsSync(${JSON.stringify(temp.resolve('repair'))})) {
+              writeFileSync(${JSON.stringify(
+                temp.resolve('stop-requested'),
+              )}, '');
+              done(null, '', '');
+              return;
+            }
+            return execFile(file, args, options, done);
+          };
+          Object.defineProperty(process, 'platform', { value: 'win32' });
+        }
+      }
+    `,
+  });
+  const database = await startEmbeddedPostgres({
+    modulePath: temp.resolve('database.mjs'),
+    connection: { user: 'postgres', password: 'test', port: 5432 },
+  });
+  const dir = await readFile(temp.resolve('directory'), 'utf8');
+  try {
+    await expect(database.close()).rejects.toThrow(
+      /pg_ctl.*ENOENT|ENOENT.*pg_ctl/i,
+    );
+    await expect(readdir(dir)).resolves.toEqual([]);
+  } finally {
+    await writeFile(temp.resolve('repair'), '');
+    await database.exited;
+  }
+  await expect(readFile(temp.resolve('stop-requested'), 'utf8')).resolves.toBe(
+    '',
+  );
+  temp.clear();
+  await expect(readdir(dir)).rejects.toMatchObject({ code: 'ENOENT' });
 });

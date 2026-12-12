@@ -33,6 +33,8 @@ import { ServeOptions } from './types';
 import { createRuntimeSharedDependenciesEntryPoint } from './moduleFederation';
 
 export async function serveBundle(options: ServeOptions) {
+  const { signal } = options;
+  signal?.throwIfAborted();
   const paths = resolveBundlingPaths(options);
   const targetPkg = await fs.readJson(paths.targetPackageJson);
 
@@ -117,6 +119,7 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
     options.moduleFederationRemote,
   );
 
+  signal?.throwIfAborted();
   const detectedModulesEntryPoint = await createDetectedModulesEntryPoint({
     config: fullConfig,
     targetPath: paths.targetPath,
@@ -176,9 +179,21 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
       ),
     );
   }
-  const compiler = publicPaths
-    ? bundler([config, await createConfig(publicPaths, commonConfigOptions)])
+  const publicConfig =
+    publicPaths && (await createConfig(publicPaths, commonConfigOptions));
+  signal?.throwIfAborted();
+  const compiler = publicConfig
+    ? bundler([config, publicConfig])
     : bundler(config);
+
+  let stopping: Promise<void> | undefined;
+  const stop = () => (stopping ??= devServer!.stop());
+  const stopIfListening = () => {
+    if (devServer?.server?.listening) {
+      // The waiter below also observes stop failures.
+      stop().catch(() => {});
+    }
+  };
 
   devServer = new DevServer(
     {
@@ -225,7 +240,13 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
       // goes right before the dev middleware: after the host header checks,
       // and before the proxy entries, which could otherwise forward its
       // trigger requests.
-      setupMiddlewares: middlewares => {
+      setupMiddlewares: (middlewares, server) => {
+        signal?.throwIfAborted();
+        if (signal) {
+          server.server?.once('listening', () => {
+            if (signal.aborted) setImmediate(stopIfListening);
+          });
+        }
         if (webpack || !config.lazyCompilation) {
           return middlewares;
         }
@@ -265,33 +286,32 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
     compiler,
   );
 
-  await new Promise<void>(async (resolve, reject) => {
-    if (devServer) {
-      devServer.startCallback((err?: Error) => {
-        if (err) {
-          reject(err);
-          return;
-        }
-        resolve();
-      });
-    } else {
-      resolve();
+  signal?.addEventListener('abort', stopIfListening, { once: true });
+  try {
+    await devServer.start();
+  } catch (error) {
+    signal?.removeEventListener('abort', stopIfListening);
+    if (signal?.aborted) {
+      await stop();
+      await new Promise<void>((resolve, reject) =>
+        compiler.close(err => (err ? reject(err) : resolve())),
+      );
     }
-  });
+    throw error;
+  }
 
-  if (!options.skipOpenBrowser && !options.signal?.aborted) {
+  if (!options.skipOpenBrowser && !signal?.aborted) {
     openBrowser(url.href);
   }
 
   const waitForExit = async () => {
-    const signal = options.signal;
     if (signal) {
       if (!signal.aborted) {
         await new Promise<void>(resolve =>
           signal.addEventListener('abort', () => resolve(), { once: true }),
         );
       }
-      return devServer?.stop();
+      return stop();
     }
 
     for (const event of ['SIGINT', 'SIGTERM'] as const) {
