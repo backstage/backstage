@@ -42,6 +42,7 @@ jest.mock('../ipc', () => ({
 const mockStartEmbeddedDb = jest.fn();
 
 jest.mock('./startEmbeddedDb', () => ({
+  readDatabaseConfig: jest.fn().mockResolvedValue({ immediateInterrupt: true }),
   startEmbeddedDb: (...args: any[]) => mockStartEmbeddedDb(...args),
 }));
 
@@ -80,7 +81,7 @@ describe('runBackend', () => {
     jest.spyOn(process, 'once').mockReturnValue(process);
 
     mockStartEmbeddedDb.mockReset();
-    mockStartEmbeddedDb.mockResolvedValue(undefined);
+    mockStartEmbeddedDb.mockResolvedValue({ immediateInterrupt: true });
   });
 
   afterEach(() => {
@@ -161,6 +162,7 @@ describe('runBackend', () => {
     expect(kill).not.toHaveBeenCalled();
     children[0].exitCode = 0;
     children[0].emit('exit', 0, null);
+    children[0].emit('close', 0, null);
     await jest.advanceTimersByTimeAsync(100);
     expect(children).toHaveLength(2);
     expect(children[1].send).not.toHaveBeenCalled();
@@ -182,7 +184,10 @@ describe('runBackend', () => {
       });
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
       const close = jest.fn();
-      mockStartEmbeddedDb.mockResolvedValue({ configOverride: {}, close });
+      mockStartEmbeddedDb.mockResolvedValue({
+        immediateInterrupt: true,
+        embeddedDb: { configOverride: {}, close },
+      });
       const backend = Object.assign(new EventEmitter(), {
         pid: 12345,
         exitCode: null as number | null,
@@ -276,16 +281,19 @@ describe('runBackend', () => {
   describe('embedded-postgres support', () => {
     it('should inject config override from startEmbeddedDb when it returns a result', async () => {
       mockStartEmbeddedDb.mockResolvedValue({
-        configOverride: {
-          client: 'pg',
-          connection: {
-            host: 'localhost',
-            user: 'postgres',
-            password: 'password',
-            port: 5555,
+        immediateInterrupt: true,
+        embeddedDb: {
+          configOverride: {
+            client: 'pg',
+            connection: {
+              host: 'localhost',
+              user: 'postgres',
+              password: 'password',
+              port: 5555,
+            },
           },
+          close: jest.fn(),
         },
-        close: jest.fn(),
       });
 
       runBackend({ entry: 'src/index' });
@@ -321,6 +329,9 @@ describe('runBackend', () => {
       });
       await jest.advanceTimersByTimeAsync(100);
 
+      expect(mockSpawn.mock.calls[0][1]).toEqual(
+        expect.arrayContaining(['--config', '../../config/local.yaml']),
+      );
       expect(mockStartEmbeddedDb).toHaveBeenCalledWith({
         configPaths: ['../../config/local.yaml'],
         targetDir: '/root/packages/backend',
@@ -329,7 +340,7 @@ describe('runBackend', () => {
     });
 
     it('should not inject config override when startEmbeddedDb returns undefined', async () => {
-      mockStartEmbeddedDb.mockResolvedValue(undefined);
+      mockStartEmbeddedDb.mockResolvedValue({ immediateInterrupt: true });
 
       runBackend({ entry: 'src/index' });
       await jest.advanceTimersByTimeAsync(100);

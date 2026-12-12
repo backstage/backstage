@@ -18,6 +18,7 @@ import {
   BackstagePackage,
   PackageGraph,
   PackageRole,
+  PackageRoles,
 } from '@backstage/cli-node';
 import { relative as relativePath } from 'node:path';
 import { targetPaths } from '@backstage/cli-common';
@@ -120,21 +121,29 @@ export default async ({ args, info }: CliCommandContext) => {
   );
 
   const startup = new AbortController();
-  const interrupt = () => {
-    // Abort backend children synchronously before exiting the shared frontend
-    // process, including when a frontend has not installed signal handlers yet.
-    startup.abort();
-    process.exit(0);
-  };
+  const interrupted = new Promise<void>(resolve =>
+    startup.signal.addEventListener('abort', () => resolve(), { once: true }),
+  );
+  const interrupt = () => startup.abort('SIGINT');
+  const terminate = () => startup.abort('SIGTERM');
   process.once('SIGINT', interrupt);
+  process.once('SIGTERM', terminate);
   try {
     await Promise.all(
-      packageOptions.map(entry =>
-        startPackage({ ...entry.options, signal: startup.signal }),
-      ),
+      packageOptions.map(({ options }) => {
+        const started = startPackage({ ...options, signal: startup.signal });
+        // Frontend startup can still be compiling. Only backends need to drain.
+        return PackageRoles.getRoleInfo(options.role).platform === 'web'
+          ? Promise.race([started, interrupted])
+          : started;
+      }),
     );
+    if (startup.signal.aborted) {
+      process.exit(0);
+    }
   } finally {
     process.removeListener('SIGINT', interrupt);
+    process.removeListener('SIGTERM', terminate);
   }
 };
 

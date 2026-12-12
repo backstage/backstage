@@ -62,12 +62,10 @@ describe('embedded Postgres process lifecycle', () => {
     backend = false,
     connection = '',
     env: Record<string, string> = {},
+    config = `backend:\n  database:\n    client: embedded-postgres\n    connection:\n      port: ${port}\n${connection}`,
   ) {
     const configPath = resolvePath(dir, 'app-config.yaml');
-    await fs.writeFile(
-      configPath,
-      `backend:\n  database:\n    client: embedded-postgres\n    connection:\n      port: ${port}\n${connection}`,
-    );
+    await fs.writeFile(configPath, config);
     parent = fork(require.resolve('./__fixtures__/embeddedDbParent.cjs'), [], {
       detached: true,
       stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
@@ -157,6 +155,77 @@ describe('embedded Postgres process lifecycle', () => {
     expect((await readEvents()).match(/drained/g)).toHaveLength(3);
     expect(await isAvailable()).toBe(false);
     expect(await fs.pathExists(databaseDir)).toBe(false);
+  }, 30_000);
+
+  it('drains on Ctrl-C when an external client is configured, including per-plugin overrides', async () => {
+    const entry = resolvePath(dir, 'backend.cjs');
+    const events = resolvePath(dir, 'events');
+    await fs.writeFile(
+      entry,
+      `
+      const fs = require('node:fs');
+      process.on('SIGINT', () => setTimeout(() => {
+        fs.appendFileSync(process.env.TEST_EVENTS, 'drained');
+        process.exit(0);
+      }, 100));
+      fs.writeFileSync(process.env.TEST_EVENTS, 'ready');
+    `,
+    );
+    for (const [database, graceful] of [
+      [undefined, false],
+      [{ client: 'sqlite3' }, false],
+      [{ client: 'better-sqlite3', connection: 'local.sqlite' }, false],
+      [{ client: 'pg' }, true],
+      [{ client: 'mysql2' }, true],
+      [{ client: 'sqlite3', plugin: { catalog: { client: 'pg' } } }, true],
+    ] as const) {
+      const { exit } = await start(
+        true,
+        '',
+        { TEST_ENTRY: entry },
+        JSON.stringify({ backend: { database } }),
+      );
+      await waitFor(() => fs.pathExists(events));
+      parent.send('interrupt');
+      expect(await exit).toEqual([0, null]);
+      expect(await fs.readFile(events, 'utf8')).toBe(
+        graceful ? 'readydrained' : 'ready',
+      );
+      await fs.remove(events);
+    }
+  }, 30_000);
+
+  it('uses the replacement backend database configuration after a restart', async () => {
+    const entry = resolvePath(dir, 'backend.cjs');
+    const events = resolvePath(dir, 'events');
+    await fs.writeFile(
+      entry,
+      `
+      const fs = require('node:fs');
+      const record = msg => fs.appendFileSync(process.env.TEST_EVENTS, msg + '\\n');
+      process.on('SIGTERM', () => process.exit(0));
+      process.on('SIGINT', () => setTimeout(() => { record('drained'); process.exit(0); }, 100));
+      record('ready');
+    `,
+    );
+    const { exit } = await start(
+      true,
+      '',
+      { TEST_ENTRY: entry },
+      'backend: { database: { client: sqlite3 } }',
+    );
+    await waitFor(() => fs.pathExists(events));
+    await fs.writeFile(
+      resolvePath(dir, 'app-config.yaml'),
+      'backend: { database: { client: pg } }',
+    );
+    parent.stdin!.write('\n');
+    await waitFor(
+      async () => (await fs.readFile(events, 'utf8')) === 'ready\nready\n',
+    );
+    parent.send('interrupt');
+    expect(await exit).toEqual([0, null]);
+    expect(await fs.readFile(events, 'utf8')).toBe('ready\nready\ndrained\n');
   }, 30_000);
 
   describeUnix('terminal signals', () => {

@@ -23,7 +23,7 @@ import { isAbsolute as isAbsolutePath } from 'node:path';
 import { targetPaths } from '@backstage/cli-common';
 
 import spawn from 'cross-spawn';
-import { startEmbeddedDb } from './startEmbeddedDb';
+import { readDatabaseConfig, startEmbeddedDb } from './startEmbeddedDb';
 
 const loaderArgs = [
   '--enable-source-maps',
@@ -77,12 +77,12 @@ function terminateBackend(child: ChildProcess) {
   }
 }
 
-function requestShutdown(child: ChildProcess) {
+function requestShutdown(child: ChildProcess, signal?: NodeJS.Signals) {
   if (!child.connected) {
     terminateBackend(child);
     return;
   }
-  child.send({ type: '@backstage/cli/channel/shutdown' }, error => {
+  child.send({ type: '@backstage/cli/channel/shutdown', signal }, error => {
     if (error) {
       terminateBackend(child);
     }
@@ -103,14 +103,15 @@ export async function runBackend(options: RunBackendOptions) {
 
   let exiting = false;
   let firstStart = true;
+  let immediateInterrupt = false;
   let child: ChildProcess | undefined;
   let childClosed: Promise<void> | undefined;
   let watcher: FSWatcher | undefined = undefined;
-  let shutdownPromise: Promise<void> | undefined;
-  let embeddedDb: Awaited<ReturnType<typeof startEmbeddedDb>>;
+  let restarting = false;
+  let database: Awaited<ReturnType<typeof startEmbeddedDb>> | undefined;
   const restart = debounce(restartBackend, 100);
   const scheduleRestart = () => {
-    if (!exiting && !shutdownPromise) {
+    if (!exiting && !restarting) {
       restart();
     }
   };
@@ -128,17 +129,18 @@ export async function runBackend(options: RunBackendOptions) {
   });
 
   async function handleSignal(signal: NodeJS.Signals) {
-    if (exiting && signal !== 'SIGINT') {
+    const immediate = signal === 'SIGINT' && immediateInterrupt;
+    if (exiting && !immediate) {
       return;
     }
     exiting = true;
-    if (signal === 'SIGINT' || !embeddedDb) {
+    if (immediate || !database) {
       startup.abort();
     }
     restart.cancel();
     void watcher?.close();
 
-    if (signal === 'SIGINT') {
+    if (immediate) {
       // Do not wait for plugin hooks, including a drain already in progress.
       if (child) {
         terminateBackend(child);
@@ -148,12 +150,12 @@ export async function runBackend(options: RunBackendOptions) {
         child &&
         child.exitCode === null &&
         child.signalCode === null &&
-        !shutdownPromise
+        !restarting
       ) {
-        requestShutdown(child);
+        requestShutdown(child, signal);
       }
       await childClosed;
-      await embeddedDb?.close();
+      await database?.embeddedDb?.close();
     }
     resolveExitPromise();
   }
@@ -162,23 +164,25 @@ export async function runBackend(options: RunBackendOptions) {
     handleSignal(signal).catch(rejectExitPromise);
   };
   const interrupt = () => signalHandler('SIGINT');
+  const abort = () =>
+    signalHandler(options.signal?.reason === 'SIGTERM' ? 'SIGTERM' : 'SIGINT');
   const terminate = () => signalHandler('SIGTERM');
   process.once('SIGINT', interrupt);
   process.once('SIGTERM', terminate);
-  options.signal?.addEventListener('abort', interrupt, { once: true });
+  options.signal?.addEventListener('abort', abort, { once: true });
   if (options.signal?.aborted) {
-    interrupt();
+    abort();
   }
   const removeListeners = () => {
     process.removeListener('SIGINT', interrupt);
     process.removeListener('SIGTERM', terminate);
-    options.signal?.removeEventListener('abort', interrupt);
+    options.signal?.removeEventListener('abort', abort);
     process.stdin.removeListener('data', stdinListener);
   };
   exitPromise.then(removeListeners, removeListeners);
 
   try {
-    embeddedDb = await Promise.race([
+    database = await Promise.race([
       startEmbeddedDb({
         configPaths: options.configPaths,
         targetDir: options.targetDir,
@@ -195,9 +199,10 @@ export async function runBackend(options: RunBackendOptions) {
   if (exiting) {
     return () => exitPromise;
   }
-  if (embeddedDb) {
+  immediateInterrupt = database?.immediateInterrupt ?? false;
+  if (database?.embeddedDb) {
     extraEnv.APP_CONFIG_backend_database = JSON.stringify(
-      embeddedDb.configOverride,
+      database.embeddedDb.configOverride,
     );
   }
 
@@ -207,21 +212,37 @@ export async function runBackend(options: RunBackendOptions) {
     if (exiting) {
       return;
     }
-    if (firstStart) {
-      firstStart = false;
-    } else {
+    if (!firstStart) {
       console.log();
       console.log('Change detected, restarting the development server...');
       console.log();
-    }
 
-    if (child && child.exitCode === null && child.signalCode === null) {
-      // We always wait for the existing process to exit, to make sure we don't get IPC conflicts
-      shutdownPromise = new Promise(resolve => child!.once('exit', resolve));
-      requestShutdown(child);
-      await shutdownPromise;
-      shutdownPromise = undefined;
+      // Keep restart requests coalesced until the previous process has exited
+      // and the replacement's database settings have been read.
+      restarting = true;
+      try {
+        if (child && child.exitCode === null && child.signalCode === null) {
+          requestShutdown(child);
+          await childClosed;
+        }
+        if (!exiting) {
+          const config = await readDatabaseConfig(
+            options.configPaths,
+            options.targetDir,
+          );
+          immediateInterrupt = config.immediateInterrupt;
+        }
+      } catch (error) {
+        console.error(
+          'Failed to read the development database configuration',
+          error,
+        );
+        return;
+      } finally {
+        restarting = false;
+      }
     }
+    firstStart = false;
 
     // We've received a shutdown signal
     if (exiting) {
@@ -257,6 +278,15 @@ export async function runBackend(options: RunBackendOptions) {
       .slice(['node', 'backstage-cli', 'package', 'start'].length)
       .filter(arg => !optionArgs.includes(arg));
 
+    // repo start can supply config paths from the package's start script.
+    if (
+      !userArgs.some(arg => arg === '--config' || arg.startsWith('--config='))
+    ) {
+      userArgs.unshift(
+        ...(options.configPaths ?? []).flatMap(path => ['--config', path]),
+      );
+    }
+
     child = spawn(
       process.execPath,
       [...loaderArgs, ...optionArgs, options.entry, ...userArgs],
@@ -268,6 +298,9 @@ export async function runBackend(options: RunBackendOptions) {
           ...extraEnv,
           BACKSTAGE_CLI_LINKED_WORKSPACE: options.linkedWorkspace,
           BACKSTAGE_CLI_CHANNEL: '1',
+          BACKSTAGE_CLI_GRACEFUL_INTERRUPT: immediateInterrupt
+            ? undefined
+            : '1',
           ESBK_TSCONFIG_PATH: targetPaths.resolveRoot('tsconfig.json'),
         },
         serialization: 'advanced',

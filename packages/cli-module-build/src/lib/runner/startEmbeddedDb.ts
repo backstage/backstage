@@ -56,30 +56,21 @@ export interface StartEmbeddedDbOptions {
   signal?: AbortSignal;
 }
 
-/**
- * Reads the database configuration from the app config and, if the client is
- * `embedded-postgres`, starts an embedded Postgres instance. Returns the config
- * override to inject into the child process, or `undefined` if the database
- * client is not `embedded-postgres`.
- */
-export async function startEmbeddedDb(options: StartEmbeddedDbOptions): Promise<
-  | {
-      configOverride: Record<string, unknown>;
-      close(): Promise<void>;
-    }
-  | undefined
-> {
+/** Reads the development database settings and starts PostgreSQL when requested. */
+export async function startEmbeddedDb(options: StartEmbeddedDbOptions) {
   options.signal?.throwIfAborted();
   const dbConfig = await readDatabaseConfig(
     options.configPaths,
     options.targetDir,
   );
   options.signal?.throwIfAborted();
-  if (dbConfig?.client !== 'embedded-postgres') {
-    return undefined;
-  }
-
-  return startEmbeddedDbInternal(dbConfig.connection, options.signal);
+  return {
+    immediateInterrupt: dbConfig.immediateInterrupt,
+    embeddedDb:
+      dbConfig.client === 'embedded-postgres'
+        ? await startEmbeddedDbInternal(dbConfig.connection, options.signal)
+        : undefined,
+  };
 }
 
 async function startEmbeddedDbInternal(
@@ -141,16 +132,10 @@ async function startEmbeddedDbInternal(
   };
 }
 
-async function readDatabaseConfig(
+export async function readDatabaseConfig(
   configPaths?: string[],
   targetDir?: string,
-): Promise<
-  | {
-      client: string;
-      connection?: EmbeddedDbConnectionConfig;
-    }
-  | undefined
-> {
+) {
   const rootDir = targetPaths.rootDir;
   const configBaseDir = targetDir ?? rootDir;
   const source = ConfigSources.default({
@@ -164,10 +149,25 @@ async function readDatabaseConfig(
 
   const config = await ConfigSources.toConfig(source);
   try {
-    const client = config.getOptionalString('backend.database.client');
-    if (!client) {
-      return undefined;
-    }
+    const database = config.getOptionalConfig('backend.database');
+    // The default database service uses in-memory SQLite when no database is configured.
+    const client = database
+      ? database.getOptionalString('client')
+      : 'better-sqlite3';
+    const plugins = database?.getOptionalConfig('plugin');
+    const localClients = ['embedded-postgres', 'better-sqlite3', 'sqlite3'];
+    const immediateInterrupt =
+      localClients.includes(client ?? '') &&
+      (plugins?.keys() ?? []).every(id => {
+        const plugin = plugins!.getConfig(id);
+        const pluginClient = plugin.getOptionalString('client') ?? client;
+        // An embedded server uses pg in the backend. A plugin connection override
+        // can point that client at an independently operated database.
+        return (
+          localClients.includes(pluginClient ?? '') &&
+          !(pluginClient === 'embedded-postgres' && plugin.has('connection'))
+        );
+      });
 
     // Parse the raw connection value with zod rather than reading sub-keys
     // through the config reader, because the config reader's fallback chain
@@ -178,7 +178,7 @@ async function readDatabaseConfig(
       ? connectionResult.data
       : undefined;
 
-    return { client, connection };
+    return { client, connection, immediateInterrupt };
   } finally {
     config.close();
   }

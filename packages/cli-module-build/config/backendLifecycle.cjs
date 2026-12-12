@@ -15,7 +15,7 @@
  */
 
 // Loaded only for detached development backends, before application preloads.
-// Interrupts exit immediately; IPC restart requests run shutdown hooks.
+// IPC shutdown requests run application shutdown hooks.
 // fork() inherits execArgv, but only the backend should install these handlers.
 const preloadIndex = process.execArgv.findIndex(
   (arg, i, args) => arg === '--require' && args[i + 1] === __filename,
@@ -42,13 +42,19 @@ const interrupt = () => {
   }
   process.exit(130);
 };
-process.on('SIGINT', interrupt);
+const immediateInterrupt = !process.env.BACKSTAGE_CLI_GRACEFUL_INTERRUPT;
+if (immediateInterrupt) {
+  process.on('SIGINT', interrupt);
+}
 process.once('disconnect', interrupt);
 process.on('message', message => {
   if (message?.type === '@backstage/cli/channel/shutdown') {
-    const signal = process.platform === 'win32' ? 'SIGINT' : 'SIGTERM';
+    const signal =
+      message.signal === 'SIGINT' || process.platform === 'win32'
+        ? 'SIGINT'
+        : 'SIGTERM';
     // Windows restarts use SIGINT without invoking the CLI's immediate exit.
-    if (signal === 'SIGINT') {
+    if (signal === 'SIGINT' && immediateInterrupt) {
       process.removeListener('SIGINT', interrupt);
     }
     try {
@@ -56,7 +62,7 @@ process.on('message', message => {
         process.exit(0);
       }
     } finally {
-      if (signal === 'SIGINT') {
+      if (signal === 'SIGINT' && immediateInterrupt) {
         process.prependListener('SIGINT', interrupt);
       }
     }

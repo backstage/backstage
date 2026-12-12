@@ -182,6 +182,7 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
 
   devServer = new DevServer(
     {
+      setupExitSignals: !options.repoHandlesInterrupt,
       hot: !process.env.CI,
       devMiddleware: {
         publicPath: config.output?.publicPath as string,
@@ -283,12 +284,13 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
   }
 
   const waitForExit = async () => {
-    for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-      process.on(signal, () => {
-        devServer?.stop();
-        // exit instead of resolve. The process is shutting down and resolving a promise here logs an error
-        process.exit();
-      });
+    if (!options.repoHandlesInterrupt) {
+      for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+        process.on(signal, () => {
+          devServer?.stop();
+          process.exit();
+        });
+      }
     }
 
     // Block indefinitely and wait for the interrupt signal

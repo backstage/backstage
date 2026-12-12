@@ -361,7 +361,7 @@ describe('node preload flags', () => {
   });
 });
 
-it('cancels every backend before exiting while frontend startup is still pending', async () => {
+it('waits for backends to drain on interrupt even while frontend startup is pending', async () => {
   jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue(
     [mocks.app, mocks.backend].map(pkg => ({
       ...pkg,
@@ -384,16 +384,13 @@ it('cancels every backend before exiting while frontend startup is still pending
             'abort',
             () => {
               aborts.push(role);
-              resolve();
             },
             { once: true },
           );
         }
       }),
   );
-  const exit = jest.spyOn(process, 'exit').mockImplementation(() => {
-    throw new Error('test exit');
-  });
+  const exit = jest.spyOn(process, 'exit').mockReturnValue(undefined as never);
   const once = jest.spyOn(process, 'once').mockReturnValue(process);
   const starting = start({ args: [], info: { name: 'test', usage: 'test' } });
   try {
@@ -402,9 +399,13 @@ it('cancels every backend before exiting while frontend startup is still pending
     }
     expect(signals).toHaveLength(2);
     const interrupt = once.mock.calls.find(([event]) => event === 'SIGINT')![1];
-    expect(() => interrupt()).toThrow('test exit');
+    interrupt();
+    await Promise.resolve();
+    expect(exit).not.toHaveBeenCalled();
     expect(signals.map(signal => signal.aborted)).toEqual([true, true]);
     expect(aborts).toEqual(['backend']);
+    finish[1]();
+    await starting;
     expect(exit).toHaveBeenCalledWith(0);
   } finally {
     finish.forEach(resolve => resolve());

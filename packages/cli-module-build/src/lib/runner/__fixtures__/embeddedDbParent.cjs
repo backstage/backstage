@@ -29,7 +29,8 @@ process.on('message', message => {
 async function main() {
   if (process.env.TEST_BACKEND) {
     const waitForExit = await runBackend({
-      entry: require.resolve('./embeddedDbBackend.cjs'),
+      entry:
+        process.env.TEST_ENTRY ?? require.resolve('./embeddedDbBackend.cjs'),
       configPaths: [process.env.TEST_CONFIG],
       inspectBrkEnabled: process.env.TEST_INSPECT_BRK
         ? '127.0.0.1:0'
@@ -37,7 +38,7 @@ async function main() {
     });
     await waitForExit();
   } else {
-    const db = await startEmbeddedDb({
+    const { embeddedDb: db } = await startEmbeddedDb({
       configPaths: [process.env.TEST_CONFIG],
     });
     // eslint-disable-next-line @backstage/no-undeclared-imports -- Test fixture using a development dependency.
