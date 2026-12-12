@@ -70,7 +70,6 @@ function terminateBackend(child: ChildProcess) {
     return;
   }
   if (process.platform === 'win32') {
-    // The loader assigns itself to a kill-on-close Job before running user code.
     child.kill('SIGKILL');
   } else if (child.pid) {
     terminateBackendGroup(child.pid);
@@ -304,7 +303,7 @@ export async function runBackend(options: RunBackendOptions) {
           ESBK_TSCONFIG_PATH: targetPaths.resolveRoot('tsconfig.json'),
         },
         serialization: 'advanced',
-        detached: true,
+        detached: process.platform !== 'win32',
       },
     );
 

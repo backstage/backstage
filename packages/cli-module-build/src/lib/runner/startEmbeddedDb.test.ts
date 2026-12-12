@@ -124,6 +124,16 @@ describe('embedded Postgres process lifecycle', () => {
     }
   }
 
+  // These fixtures send an interrupt only to the CLI. Model the Windows console's
+  // separate delivery to the attached backend when the CLI releases its IPC listener.
+  const windowsConsole = `
+    if (process.platform === 'win32') {
+      process.once('message', message => {
+        if (message.signal === 'SIGINT') process.emit('SIGINT', 'SIGINT');
+      });
+    }
+  `;
+
   it('drains on Ctrl-C when an external client is configured, including per-plugin overrides', async () => {
     const entry = resolvePath(dir, 'backend.cjs');
     const events = resolvePath(dir, 'events');
@@ -131,6 +141,7 @@ describe('embedded Postgres process lifecycle', () => {
       entry,
       `
       const fs = require('node:fs');
+      ${windowsConsole}
       const keepAlive = setInterval(() => {}, 1000);
       process.on('SIGINT', () => setTimeout(() => {
         fs.appendFileSync(process.env.TEST_EVENTS, 'drained');
@@ -170,6 +181,7 @@ describe('embedded Postgres process lifecycle', () => {
       entry,
       `
       const fs = require('node:fs');
+      ${windowsConsole}
       const record = msg => fs.appendFileSync(process.env.TEST_EVENTS, msg + '\\n');
       process.on('SIGTERM', () => process.exit(0));
       process.on('SIGINT', () => setTimeout(() => { record('drained'); process.exit(0); }, 100));
@@ -188,12 +200,16 @@ describe('embedded Postgres process lifecycle', () => {
       'backend: { database: { client: pg } }',
     );
     parent.stdin!.write('\n');
+    const restarted =
+      process.platform === 'win32'
+        ? 'ready\ndrained\nready\n'
+        : 'ready\nready\n';
     await waitFor(
-      async () => (await fs.readFile(events, 'utf8')) === 'ready\nready\n',
+      async () => (await fs.readFile(events, 'utf8')) === restarted,
     );
     parent.send('interrupt');
     expect(await exit).toEqual([0, null]);
-    expect(await fs.readFile(events, 'utf8')).toBe('ready\nready\ndrained\n');
+    expect(await fs.readFile(events, 'utf8')).toBe(`${restarted}drained\n`);
   }, 30_000);
 
   it('reports a temporary directory creation error before starting PostgreSQL', async () => {
@@ -560,7 +576,7 @@ describe('embedded Postgres process lifecycle', () => {
     }, 30_000);
   });
 
-  it('kills backend descendants on a parent-only interrupt without touching unrelated processes', async () => {
+  it('interrupts the backend and collects its Unix process group without touching unrelated processes', async () => {
     const unrelated = spawn(
       process.execPath,
       ['--eval', 'setInterval(() => {}, 1000)'],
@@ -572,11 +588,16 @@ describe('embedded Postgres process lifecycle', () => {
     );
     const unrelatedExit = once(unrelated, 'exit');
     try {
-      const { exit } = await start(true, '', { TEST_CHILD: '1' });
+      const { exit } = await start(true, '', {
+        TEST_CHILD: process.platform === 'win32' ? '' : '1',
+      });
       const eventsPath = resolvePath(dir, 'events');
       const readEvents = () => fs.readFile(eventsPath, 'utf8').catch(() => '');
       await waitFor(async () => (await readEvents()).includes('ready:'));
-      const pid = Number((await readEvents()).match(/descendant:(\d+)/)![1]);
+      const events = await readEvents();
+      const target =
+        process.platform === 'win32' ? /ready:(\d+)/ : /descendant:(\d+)/;
+      const pid = Number(events.match(target)![1]);
       parent.send('interrupt');
       expect(
         await Promise.race([exit, delay(3000, 'timed out', { ref: false })]),

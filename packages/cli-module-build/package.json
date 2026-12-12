@@ -57,7 +57,6 @@
     "@rspack/core": "^2.3.2",
     "@rspack/dev-server": "^2.2.1",
     "@rspack/plugin-react-refresh": "^2.0.2",
-    "@seydx/win-job": "^0.1.0",
     "@swc/core": "^1.15.6",
     "@swc/helpers": "^0.5.23",
     "bfj": "^9.0.2",

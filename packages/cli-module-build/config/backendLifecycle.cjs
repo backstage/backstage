@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// Loaded only for detached development backends, before application preloads.
+// Loaded only for CLI-managed development backends, before application preloads.
 // IPC shutdown requests run application shutdown hooks.
 // fork() inherits execArgv, but only the backend should install these handlers.
 const preloadIndex = process.execArgv.findIndex(
@@ -24,12 +24,6 @@ if (preloadIndex !== -1) {
   process.execArgv.splice(preloadIndex, 2);
 }
 
-if (process.platform === 'win32') {
-  // The kernel retains the tree even if this process crashes or is killed.
-  const { Job } = require('@seydx/win-job');
-  const job = new Job();
-  job.assign(process.pid);
-}
 const interrupt = () => {
   if (process.platform !== 'win32') {
     try {
@@ -58,6 +52,8 @@ function shutdown(message) {
         if (!process.connected) interrupt();
       }, 1000).unref();
     }
+    // The Windows console also delivers Ctrl-C directly to an attached backend.
+    if (process.platform === 'win32' && message.signal === 'SIGINT') return;
     const signal =
       message.signal === 'SIGINT' || process.platform === 'win32'
         ? 'SIGINT'

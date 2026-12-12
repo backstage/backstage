@@ -2172,7 +2172,6 @@ __metadata:
     "@rspack/core": "npm:^2.3.2"
     "@rspack/dev-server": "npm:^2.2.1"
     "@rspack/plugin-react-refresh": "npm:^2.0.2"
-    "@seydx/win-job": "npm:^0.1.0"
     "@swc/core": "npm:^1.15.6"
     "@swc/helpers": "npm:^0.5.23"
     "@types/fs-extra": "npm:^11.0.0"
@@ -16398,35 +16397,6 @@ __metadata:
   version: 0.4.1
   resolution: "@sec-ant/readable-stream@npm:0.4.1"
   checksum: 10/aac89581652ac85debe7c5303451c2ebf8bf25ca25db680e4b9b73168f6940616d9a4bbe3348981827b1159b14e2f2e6af4b7bd5735cac898c12d5c51909c102
-  languageName: node
-  linkType: hard
-
-"@seydx/win-job-win32-arm64-msvc@npm:0.1.0":
-  version: 0.1.0
-  resolution: "@seydx/win-job-win32-arm64-msvc@npm:0.1.0"
-  conditions: os=win32 & cpu=arm64
-  languageName: node
-  linkType: hard
-
-"@seydx/win-job-win32-x64-msvc@npm:0.1.0":
-  version: 0.1.0
-  resolution: "@seydx/win-job-win32-x64-msvc@npm:0.1.0"
-  conditions: os=win32 & cpu=x64
-  languageName: node
-  linkType: hard
-
-"@seydx/win-job@npm:^0.1.0":
-  version: 0.1.0
-  resolution: "@seydx/win-job@npm:0.1.0"
-  dependencies:
-    "@seydx/win-job-win32-arm64-msvc": "npm:0.1.0"
-    "@seydx/win-job-win32-x64-msvc": "npm:0.1.0"
-  dependenciesMeta:
-    "@seydx/win-job-win32-arm64-msvc":
-      optional: true
-    "@seydx/win-job-win32-x64-msvc":
-      optional: true
-  checksum: 10/c946d4ecfe25367a31523ed973f06a3483ba095d8e801eaaa340a2c47a94324f4604c1a40355de38b3f3a507a94b37751d8d3ed6cc1c64bb4854efcaeb17751a
   languageName: node
   linkType: hard
 

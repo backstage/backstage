@@ -120,6 +120,19 @@ describe('runBackend', () => {
     expect(mockSpawn).not.toHaveBeenCalled();
   });
 
+  it('shares the Windows console and interrupts the backend directly', async () => {
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    const waitForExit = await runBackend({ entry: 'src/index' });
+    await jest.advanceTimersByTimeAsync(100);
+    expect(mockSpawn.mock.calls[0][2]?.detached).toBe(false);
+    const child = mockSpawn.mock.results[0].value;
+    (process.once as jest.Mock).mock.calls.find(
+      ([event]) => event === 'SIGINT',
+    )![1]();
+    await waitForExit();
+    expect(child.kill).toHaveBeenCalledWith('SIGKILL');
+  });
+
   it('coalesces Enter and file changes into one graceful restart', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux' });
     const kill = jest.spyOn(process, 'kill').mockReturnValue(true);
