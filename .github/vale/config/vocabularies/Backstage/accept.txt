@@ -25,6 +25,7 @@ asciidoc
 async
 Atlassian
 autocomplete
+autoincrement
 autofix
 autologout
 automations
@@ -32,6 +33,7 @@ autoscaling
 autoselect
 Avro
 backend's
+backfilled
 backoff
 backported
 backporting
@@ -102,6 +104,7 @@ cron
 cronjobs
 crontab
 css
+cutover
 cve
 CVEs
 daemonsets
@@ -115,9 +118,11 @@ debounces
 debouncing
 debuggability
 declaratively
+dedupe
 deduplicate
 deduplicated
 deduplication
+deletedness
 deliverables
 denormalized
 dependabot
@@ -414,6 +419,7 @@ pymdown
 pymdownx
 queryable
 rankdir
+readback
 readme
 readmes
 readonly
@@ -561,6 +567,7 @@ togglable
 tokenizer
 tolerations
 Tolerations
+tombstoned
 toolchain
 toolsets
 tooltip
