@@ -22,7 +22,7 @@ import {
   createVersionedValueMap,
   useVersionedContext,
 } from '@backstage/version-bridge';
-import { compact, isEqual } from 'lodash';
+import { compact, isEqual, omit } from 'lodash';
 import qs from 'qs';
 import {
   createContext,
@@ -109,7 +109,15 @@ export type EntityListContextProps<
   ) => void;
 
   /**
-   * Filter values from query parameters.
+   * Filter values from the query parameters of the current location.
+   *
+   * @remarks
+   *
+   * Filter updates aren't reflected here. Values of filters that have
+   * changed since the latest navigation are left out, since they are no
+   * longer current, so filter components should fall back to the current
+   * value in `filters` when a value is missing. A missing value doesn't mean
+   * that the filter should be reset.
    */
   queryParameters: Partial<Record<keyof EntityFilters, string | string[]>>;
 
@@ -180,6 +188,18 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
   // update of the URL or two catalog sidebar links with different catalog filters.
   const location = useLocation();
 
+  // Filter updates are written to the URL with replaceState below, which
+  // doesn't update the react-router location. Query parameters for filters
+  // that have changed since the latest navigation are therefore stale, and
+  // are left out. This makes sure that filter components that mount later,
+  // for example when switching filter layout, start from the current filters
+  // rather than outdated values. An external navigation makes all query
+  // parameters available again.
+  const [staleParameters, setStaleParameters] = useState<{
+    location: typeof location;
+    keys: string[];
+  }>({ location, keys: [] });
+
   let paginationMode: PaginationMode = 'none';
   if (props.pagination === true) {
     paginationMode = 'cursor';
@@ -190,7 +210,7 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
     typeof props.pagination === 'object' ? props.pagination.limit ?? 20 : 20;
 
   const {
-    queryParameters,
+    filterParameters,
     cursor: initialCursor,
     offset: initialOffset,
     limit: initialLimit,
@@ -214,7 +234,7 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
         : undefined;
 
     return {
-      queryParameters: (parsed.filters ?? {}) as Record<
+      filterParameters: (parsed.filters ?? {}) as Record<
         string,
         string | string[]
       >,
@@ -229,6 +249,16 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
       limit,
     };
   }, [paginationMode, location.search, paginationLimit]);
+
+  // Kept apart from the parsing above, so that values keep their identity
+  // when only the stale parameters change.
+  const queryParameters = useMemo(
+    () =>
+      staleParameters.location === location
+        ? omit(filterParameters, staleParameters.keys)
+        : filterParameters,
+    [filterParameters, staleParameters, location],
+  );
 
   const [cursor, setCursor] = useState(initialCursor);
   const [offset, setOffset] = useState<number | undefined>(initialOffset);
@@ -401,6 +431,50 @@ export const EntityListProvider = <EntityFilters extends DefaultEntityFilters>(
     const entityFilter = reduceEntityFilters(compacted);
     return backendState.backendEntities.filter(entityFilter);
   }, [adjustedFilters, backendState.backendEntities]);
+
+  // Track which query parameters have been made stale by filter changes. Only
+  // changes since the latest navigation count, and only changes away from the
+  // value in the URL. Filters that are still waiting to apply their query
+  // parameter, or that were set before the navigation, don't make it stale.
+  const trackedLocationRef = useRef(location);
+  const previousQueryValuesRef = useRef<Record<string, unknown>>({});
+  useEffect(() => {
+    const queryValues = Object.fromEntries(
+      Object.entries(requestedFilters).map(([key, filter]) => [
+        key,
+        (filter as EntityFilter | undefined)?.toQueryValue?.(),
+      ]),
+    );
+    const previousQueryValues = previousQueryValuesRef.current;
+    previousQueryValuesRef.current = queryValues;
+    if (trackedLocationRef.current !== location) {
+      trackedLocationRef.current = location;
+      setStaleParameters({ location, keys: [] });
+      return;
+    }
+
+    const parsed = qs.parse(location.search, {
+      ignoreQueryPrefix: true,
+      arrayLimit: 10000,
+    });
+    const locationFilters = (parsed.filters ?? {}) as Record<string, unknown>;
+    // A single value is written to the URL as a string, but filters can
+    // represent it as an array of one.
+    const normalize = (value: unknown) =>
+      value === undefined ? undefined : [value].flat();
+    const changedKeys = Object.keys(queryValues).filter(
+      key =>
+        !isEqual(previousQueryValues[key], queryValues[key]) &&
+        !isEqual(normalize(locationFilters[key]), normalize(queryValues[key])),
+    );
+    setStaleParameters(prev => {
+      // Once stale, a parameter stays left out until the next navigation
+      const newKeys = changedKeys.filter(key => !prev.keys.includes(key));
+      return newKeys.length
+        ? { location, keys: [...prev.keys, ...newKeys] }
+        : prev;
+    });
+  }, [location, requestedFilters]);
 
   // Sync filter state to URL query parameters. We use direct history
   // manipulation since useSearchParams and useNavigate in
