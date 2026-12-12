@@ -360,3 +360,60 @@ describe('node preload flags', () => {
     );
   });
 });
+
+it('waits for backends to drain on interrupt even while frontend startup is pending', async () => {
+  jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue(
+    [mocks.app, mocks.backend].map(pkg => ({
+      ...pkg,
+      packageJson: {
+        ...pkg.packageJson,
+        scripts: { start: 'backstage-cli package start' },
+      },
+    })),
+  );
+  const signals: AbortSignal[] = [];
+  const finish: Array<() => void> = [];
+  const aborts: string[] = [];
+  jest.mocked(startPackage).mockImplementation(
+    ({ signal, role }) =>
+      new Promise<void>(resolve => {
+        signals.push(signal!);
+        finish.push(resolve);
+        if (role === 'backend') {
+          signal!.addEventListener(
+            'abort',
+            () => {
+              aborts.push(role);
+            },
+            { once: true },
+          );
+        }
+      }),
+  );
+  const exit = jest.spyOn(process, 'exit').mockReturnValue(undefined as never);
+  const once = jest.spyOn(process, 'once').mockReturnValue(process);
+  const starting = start({ args: [], info: { name: 'test', usage: 'test' } });
+  try {
+    for (let i = 0; i < 20 && signals.length < 2; i++) {
+      await Promise.resolve();
+    }
+    expect(signals).toHaveLength(2);
+    const interrupt = once.mock.calls.find(([event]) => event === 'SIGINT')![1];
+    interrupt();
+    await Promise.resolve();
+    expect(exit).not.toHaveBeenCalled();
+    expect(signals.map(signal => signal.reason)).toEqual([
+      'terminal-interrupt',
+      'terminal-interrupt',
+    ]);
+    expect(aborts).toEqual(['backend']);
+    finish[1]();
+    await starting;
+    expect(exit).toHaveBeenCalledWith(0);
+  } finally {
+    finish.forEach(resolve => resolve());
+    await starting;
+    jest.mocked(startPackage).mockReset();
+    jest.restoreAllMocks();
+  }
+});

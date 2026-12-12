@@ -22,8 +22,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json",
-    "./alpha": "./src/alpha/index.ts",
-    "./embedded-postgres-helper": "./lib/embedded-postgres-helper.mjs"
+    "./alpha": "./src/alpha/index.ts"
   },
   "main": "src/index.ts",
   "types": "src/index.ts",
@@ -38,8 +37,7 @@
     }
   },
   "files": [
-    "dist",
-    "lib/embedded-postgres-helper.mjs"
+    "dist"
   ],
   "scripts": {
     "build": "backstage-cli package build",

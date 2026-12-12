@@ -498,9 +498,23 @@ Node.js process directly, with on-the-fly transpilation from TypeScript to
 JavaScript. The transpilation is done with a custom transform based on
 [SWC](https://swc.rs/).
 
-During development the backend Node.js process will restart whenever there is a
-change to the source code. This means that any in-memory data will be lost. In
-order to store data between restarts, the backend process has an IPC channel
+During development, changing a source file or pressing Enter in the terminal
+gracefully restarts the backend. Ctrl-C exits immediately with embedded PostgreSQL or SQLite.
+With an external database, including one configured for an individual plugin,
+Ctrl-C waits for backend shutdown hooks to finish. If a custom database service
+connects to external PostgreSQL, set `backend.database.client` to `pg` in your
+development config so the CLI waits for those hooks.
+
+Embedded PostgreSQL stops in the background and removes its temporary directory
+once shutdown finishes.
+
+On native Windows, the backend shares the terminal with the CLI. Ctrl-C also
+reaches console programs started by plugins. If the backend crashes or is
+forcibly stopped, those programs can keep running and may need to be stopped
+manually.
+
+Restarting the backend clears its in-memory data. To store data between
+restarts, the backend process has an IPC channel
 available to store and restore data from the parent CLI process. The primary
 purpose of this, which is already built-in, is to restore the contents of
 databases when using SQLite for development. You can also use it for your own
