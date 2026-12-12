@@ -470,6 +470,7 @@ export default {
                 'features/software-templates/writing-tests-for-actions',
                 'features/software-templates/writing-custom-field-extensions',
                 'features/software-templates/writing-custom-step-layouts',
+                'features/software-templates/task-status-presentation',
               ],
             ),
             sidebarElementWithIndex(
