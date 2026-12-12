@@ -35,6 +35,13 @@ describe('repoUrlFromRemote', () => {
       expect(repoUrlFromRemote('git@gitlab.com:group/sub/repo.git')).toBe(
         'https://gitlab.com/group/sub/repo',
       );
+      // keeps an HTTPS port, drops an SSH transport port
+      expect(
+        repoUrlFromRemote('https://gitlab.example.com:8443/group/repo.git'),
+      ).toBe('https://gitlab.example.com:8443/group/repo');
+      expect(
+        repoUrlFromRemote('ssh://git@gitlab.example.com:2222/group/repo.git'),
+      ).toBe('https://gitlab.example.com/group/repo');
     })();
 
     // rejects remotes that do not parse, pointing at --entity

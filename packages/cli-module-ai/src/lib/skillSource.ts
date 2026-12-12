@@ -86,8 +86,11 @@ export const nodeLocalSkillProbe: LocalSkillProbe = {
 /** Which kind of server a host is, as far as the tree URL form goes. */
 export type HostKind = 'github' | 'gitlab';
 
-/** Tells the kind of a host, or undefined when it is not known. */
-export type HostKindResolver = (hostname: string) => HostKind | undefined;
+/**
+ * Tells the kind of a host, or undefined when it is not known. The host
+ * includes its port, if it has one, the way integration hosts do.
+ */
+export type HostKindResolver = (host: string) => HostKind | undefined;
 
 /** The bare host name in `GH_HOST`, read the way `skills` reads it. */
 export function gitHubHostFromEnv(
@@ -134,8 +137,8 @@ export function createHostKindResolver(
     'gitlab.com',
     ...(options.gitLabHosts ?? []),
   ]);
-  return hostname => {
-    const host = hostname.toLowerCase();
+  return hostWithPort => {
+    const host = hostWithPort.toLowerCase();
     if (gitHub.has(host)) return 'github';
     const isGitHub = configuredGitHub.has(host);
     const isGitLab = configuredGitLab.has(host);
@@ -324,7 +327,7 @@ export function parseSkillSource(
   }
 
   const segments = url.pathname.split('/').filter(Boolean);
-  const kind = (options.hostKind ?? createHostKindResolver())(url.hostname);
+  const kind = (options.hostKind ?? createHostKindResolver())(url.host);
   const split = splitTreeUrlPath(segments, kind);
   if (split === 'ambiguous') {
     return fail(

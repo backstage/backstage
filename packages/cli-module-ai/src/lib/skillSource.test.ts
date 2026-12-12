@@ -135,6 +135,18 @@ describe('parseSkillSource', () => {
         },
       });
 
+      // An integration host that has a port is matched with its port.
+      expect(
+        parseSkillSource(
+          'url:https://git.acme.com:8443/o/r/tree/main/x/-/tree/y/z',
+          {
+            hostKind: createHostKindResolver({
+              gitLabHosts: ['git.acme.com:8443'],
+            }),
+          },
+        ),
+      ).toMatchObject({ ok: true, source: { ref: 'y' } });
+
       const reason = (value: string, options: ParseSkillSourceOptions = {}) => {
         const result = parseSkillSource(value, options);
         if (result.ok) throw new Error('expected failure');

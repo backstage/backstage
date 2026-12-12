@@ -44,7 +44,12 @@ export function repoUrlFromRemote(url: string): string {
       `Could not parse git remote "${url}": ${errorMessage(error)}. ${hint}`,
     );
   }
-  const host = parsed.resource;
+  // Only an HTTP(S) port is a web port; an SSH transport port is not.
+  const isWeb = parsed.protocol === 'https' || parsed.protocol === 'http';
+  const host =
+    isWeb && parsed.port
+      ? `${parsed.resource}:${parsed.port}`
+      : parsed.resource;
   const fullName = parsed.full_name;
   if (!host || !fullName || !fullName.includes('/')) {
     throw new Error(`Could not parse git remote "${url}". ${hint}`);
