@@ -87,21 +87,10 @@ export async function recordGenerationCursorFailure(
 }
 
 /**
- * Records that a reader handled changes, after failures.
- */
-export async function resetGenerationCursorFailures(
-  knex: Knex,
-  name: string,
-): Promise<void> {
-  await knex<DbCatalogGenerationCursorsRow>('catalog_generation_cursors')
-    .where('name', name)
-    .update({ failure_count: 0 });
-}
-
-/**
  * Moves the position of a reader forward, but only if it's still at the given
- * position. Returns false if it wasn't, for example because another run moved
- * it first.
+ * position, and clears its failures. Returns false if it wasn't, for example
+ * because another run moved it first, in which case its failures are left
+ * as they are.
  */
 export async function advanceGenerationCursor(
   knex: Knex,
@@ -113,6 +102,10 @@ export async function advanceGenerationCursor(
     .where('name', options.name)
     .where('generation', options.from)
     .where('generation', '<', options.to)
-    .update({ generation: options.to, updated_at: knex.fn.now() });
+    .update({
+      generation: options.to,
+      updated_at: knex.fn.now(),
+      failure_count: 0,
+    });
   return updated === 1;
 }

@@ -24,7 +24,6 @@ import {
   ensureGenerationCursor,
   readGenerationCursor,
   recordGenerationCursorFailure,
-  resetGenerationCursorFailures,
 } from '../../database/operations/changes/generationCursors';
 import { readGenerationChanges } from '../../database/operations/changes/readGenerationChanges';
 
@@ -62,7 +61,8 @@ const DEFAULT_BACKOFF: HumanDuration[] = [
  * throws, which the scheduler reports based on why it aborted.
  *
  * When a call to the consumer fails, the error is rethrown for the scheduler
- * to report, and the failure is counted on the position. Each run first waits
+ * to report, and the failure is counted on the position, until the position
+ * next moves. Each run first waits
  * according to how many times in a row the consumer has failed, so that a
  * consumer that keeps failing is retried less and less often. Aborts aren't
  * counted as failures.
@@ -120,9 +120,7 @@ export class EntityChangesConsumerRunner {
       );
     }
     let position = cursor.generation;
-    let failing = cursor.failureCount > 0;
-
-    if (failing) {
+    if (cursor.failureCount > 0) {
       const index = Math.min(cursor.failureCount, this.#backoffMs.length) - 1;
       // Rejects if the run is aborted while waiting
       await sleep(this.#backoffMs[index], undefined, { signal });
@@ -161,10 +159,6 @@ export class EntityChangesConsumerRunner {
             );
           }
           throw error;
-        }
-        if (failing) {
-          await resetGenerationCursorFailures(this.#knex, this.#cursorName);
-          failing = false;
         }
       }
 

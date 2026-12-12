@@ -258,12 +258,13 @@ describe('EntityChangesConsumerRunner', () => {
       const consume = jest.fn(async (): Promise<void> => {
         throw new Error('unavailable');
       });
-      const createRunner = (backoff: HumanDuration[]) =>
+      const createRunner = (backoff: HumanDuration[], batchSize?: number) =>
         new EntityChangesConsumerRunner({
           knex,
           logger: mockServices.logger.mock(),
           consumer: { id: 'test', consume },
           backoff,
+          batchSize,
         });
       const quick = [{ milliseconds: 1 }];
 
@@ -298,10 +299,35 @@ describe('EntityChangesConsumerRunner', () => {
       );
       expect((await readCursor()).failureCount).toBe(1000);
 
+      // A run whose position was moved by another run leaves the other run's
+      // failures alone
+      await knex('catalog_generation_cursors').update({ failure_count: 1 });
+      await setUpGenerations(knex, [{ ref: 'k:ns/b', generation: '3' }], '3');
+      let release: () => void = () => {};
+      consume
+        .mockImplementationOnce(
+          () => new Promise<void>(resolve => (release = resolve)),
+        )
+        .mockResolvedValueOnce(undefined);
+      const slow = createRunner(quick, 1).run(signal);
+      await new Promise<void>(resolve => {
+        const check = () =>
+          consume.mock.calls.length === 4 ? resolve() : setTimeout(check, 5);
+        check();
+      });
+      // The other run moves past 'a', and then fails on 'b'
+      await expect(createRunner(quick, 1).run(signal)).rejects.toThrow(
+        'unavailable',
+      );
+      expect(await readCursor()).toEqual({ generation: '2', failureCount: 1 });
+      release();
+      await slow;
+      expect(await readCursor()).toEqual({ generation: '2', failureCount: 1 });
+
       // A success resets the count
       consume.mockResolvedValueOnce(undefined);
       await createRunner(quick).run(signal);
-      expect(await readCursor()).toEqual({ generation: '2', failureCount: 0 });
+      expect(await readCursor()).toEqual({ generation: '3', failureCount: 0 });
     },
   );
 });
