@@ -145,6 +145,24 @@ html[data-theme='light'] {
 }
 /* #endregion */
 
+/* diff code blocks: tint whole lines like the add/remove magic comments. The prefix token (+/-) marks real changed lines; the empty "line" token also spills onto the following line. */
+
+.token-line:has(> .token.inserted.prefix) {
+  background-color: rgba(0, 255, 0, 0.125);
+  display: block;
+  margin: 0 calc(-1 * var(--ifm-pre-padding));
+  padding: 0 var(--ifm-pre-padding);
+  border-left: 3px solid rgba(0, 255, 0, 0.5);
+}
+
+.token-line:has(> .token.deleted.prefix) {
+  background-color: rgba(255, 0, 0, 0.125);
+  display: block;
+  margin: 0 calc(-1 * var(--ifm-pre-padding));
+  padding: 0 var(--ifm-pre-padding);
+  border-left: 3px solid rgba(255, 0, 0, 0.5);
+}
+
 /* prism magic comments https://docusaurus.io/docs/markdown-features/code-blocks#custom-magic-comments */
 
 .code-block-add-line {
