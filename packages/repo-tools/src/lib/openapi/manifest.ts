@@ -133,6 +133,10 @@ async function readGeneratorVersion(): Promise<string> {
   return config['generator-cli'].version;
 }
 
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
 export async function createManifest(options: {
   kind: 'server' | 'client';
   generatedDir: string;
@@ -156,14 +160,29 @@ export async function createManifest(options: {
   };
 }
 
-/** Writes the manifest. This must be the last step of generation. */
+/**
+ * Writes the manifest. This must be the last step of generation.
+ *
+ * Pass the spec hash computed before generation started as
+ * `expectedSpecSha256`, so that a spec edited while generating fails instead of
+ * being recorded as matching the output.
+ */
 export async function writeManifest(options: {
   kind: 'server' | 'client';
   generatedDir: string;
   specPath: string;
   additionalProperties?: string;
+  expectedSpecSha256?: string;
 }): Promise<void> {
   const manifest = await createManifest(options);
+  if (
+    options.expectedSpecSha256 &&
+    options.expectedSpecSha256 !== manifest.spec.sha256
+  ) {
+    throw new Error(
+      `The spec \`${manifest.spec.path}\` changed while the files were being generated. Run the generate command again.`,
+    );
+  }
   await fs.writeFile(
     join(options.generatedDir, OPENAPI_MANIFEST_FILE),
     `${JSON.stringify(manifest, null, 2)}\n`,
@@ -201,10 +220,15 @@ export async function verifyManifest(
   const specPackage = toPosix(
     relativePath(targetPaths.rootDir, specPackageDir),
   );
+  const additionalProps = manifest.additionalProperties
+    ? ` --${manifest.kind}-additional-properties ${shellQuote(
+        manifest.additionalProperties,
+      )}`
+    : '';
   const fix =
     manifest.kind === 'server'
-      ? `Fix: run \`yarn backstage-repo-tools package schema openapi generate --server\` from '${specPackage}'.`
-      : `Fix: run \`yarn backstage-repo-tools package schema openapi generate --client-package ${packageRelative}\` from '${specPackage}'.`;
+      ? `Fix: run \`yarn backstage-repo-tools package schema openapi generate --server${additionalProps}\` from '${specPackage}'.`
+      : `Fix: run \`yarn backstage-repo-tools package schema openapi generate --client-package ${packageRelative}${additionalProps}\` from '${specPackage}'.`;
 
   const problems: string[] = [];
   if (!(await fs.pathExists(specPath))) {
