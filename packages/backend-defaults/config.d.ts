@@ -303,6 +303,13 @@ export interface Config {
        */
       strictIssuerValidation?: boolean;
 
+      /**
+       * JWS "alg" (Algorithm) Header Parameter value used when minting
+       * plugin-to-plugin tokens with the database key store. Defaults to
+       * ES256. Set to ML-DSA-65 if the runtime supports it (Node 24+).
+       */
+      pluginTokenAlgorithm?: string;
+
       /** Controls how to store keys for plugin-to-plugin auth */
       pluginKeyStore?:
         | { type: 'database' }

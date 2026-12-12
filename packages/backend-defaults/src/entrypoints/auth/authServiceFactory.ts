@@ -86,6 +86,10 @@ export const authServiceFactory = createServiceFactory({
     const strictIssuerValidation =
       config.getOptionalBoolean('backend.auth.strictIssuerValidation') ?? false;
 
+    const algorithm = config.getOptionalString(
+      'backend.auth.pluginTokenAlgorithm',
+    );
+
     const keyDuration = { hours: 1 };
 
     const keySource = await createPluginKeySource({
@@ -93,6 +97,7 @@ export const authServiceFactory = createServiceFactory({
       database,
       logger,
       keyDuration,
+      algorithm,
     });
 
     const userTokens = UserTokenHandler.create({
@@ -108,6 +113,7 @@ export const authServiceFactory = createServiceFactory({
         keySource,
         keyDuration,
         discovery,
+        algorithm,
         strictIssuerValidation,
       }),
     );
