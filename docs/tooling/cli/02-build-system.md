@@ -454,9 +454,7 @@ intended to be served at, as well as `config` which is your regular frontend
 scoped configuration from `@backstage/config`.
 
 The Webpack configuration also includes a custom plugin for resolving packages
-correctly from linked in packages, the `ModuleScopePlugin` from
-[`react-dev-utils`](https://www.npmjs.com/package/react-dev-utils) which makes
-sure that imports don't reach outside the package, a few fallbacks for some
+correctly from linked in packages, a few fallbacks for some
 Node.js modules like `'buffer'` and `'events'`, a plugin that writes the
 frontend configuration to the bundle as `process.env.APP_CONFIG`, and lastly minification handled by
 [esbuild](https://esbuild.github.io/) using the

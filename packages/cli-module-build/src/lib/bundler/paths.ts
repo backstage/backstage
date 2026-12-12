@@ -67,8 +67,6 @@ export function resolveBundlingPaths(options: BundlingPathsOptions) {
     targetRunFile: runFileExists ? targetRunFile : undefined,
     targetDist: resolvePath(targetDir, options.dist ?? 'dist'),
     targetAssets: resolvePath(targetDir, 'assets'),
-    targetSrc: resolvePath(targetDir, 'src'),
-    targetDev: resolvePath(targetDir, 'dev'),
     targetEntry: resolveTargetModule(entry),
     targetTsConfig: targetPaths.resolveRoot('tsconfig.json'),
     targetPackageJson: resolvePath(targetDir, 'package.json'),
