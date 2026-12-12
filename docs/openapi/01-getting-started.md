@@ -60,6 +60,29 @@ yarn backstage-repo-tools package schema openapi validate
 
 This checks that the spec parses correctly and conforms to the OpenAPI specification. It is a good idea to run this before generating any code from the spec.
 
+### Checking generated code for drift
+
+Each time you run `yarn backstage-repo-tools package schema openapi generate`, a `.openapi-manifest.json` file is written to the `src/schema/openapi/generated` directory. The _manifest_ records a hash of the spec, a hash of all generated files, and the OpenAPI Generator version and templates that were used. Commit it together with the generated code.
+
+To check every package in the repository at once, run the following command from the repository root:
+
+```bash
+yarn backstage-repo-tools repo schema openapi validate
+```
+
+This compares each manifest against the current state of the repository:
+
+| Finding                                                                | Result  |
+| :--------------------------------------------------------------------- | :------ |
+| The spec changed since the code was generated                          | Error   |
+| A generated file was edited, added, or removed                         | Error   |
+| The code was generated with a different generator version or templates | Warning |
+| The generated directory has no `.openapi-manifest.json` file           | Warning |
+
+Errors fail the command. Warnings are printed, but the command still succeeds, unless you pass the `--strict` flag, which makes warnings fail the command as well. The Backstage CI pipeline runs the command with `--strict`, so generated code that was not regenerated after a spec or template change fails the build.
+
+Every finding includes the command that fixes it. In all cases, the fix is to rerun `yarn backstage-repo-tools package schema openapi generate` with the same options as before, from the package that contains the spec. For a generated client, add `--client-package <client-package-directory>`. This updates the generated files and rewrites the manifest. Do not edit the generated files by hand, because the next generation overwrites those changes.
+
 For style and best-practice linting, you can additionally run:
 
 ```bash
