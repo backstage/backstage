@@ -296,6 +296,18 @@ async function excludeFromGit(
     const separator = current === '' || current.endsWith('\n') ? '' : '\n';
     const entry = `/${relativeFile.split(path.sep).join('/')}`;
     fs.writeFileSync(excludeFile, `${current}${separator}${entry}\n`);
+    // A rule in a .gitignore, such as a negation, can take precedence over the
+    // exclude file, so check that the file is ignored now.
+    try {
+      await exec('git', ['-C', rootDir, 'check-ignore', '-q', file]);
+    } catch (error) {
+      if ((error as { code?: number }).code === 1) {
+        process.stderr.write(
+          `${file} is still not ignored by git after it was added to ${excludeFile}, ` +
+            `because of a rule in a .gitignore file. Do not commit it.\n`,
+        );
+      }
+    }
     return excludeFile;
   } catch (error) {
     process.stderr.write(
