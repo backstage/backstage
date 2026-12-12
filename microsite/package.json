@@ -4,7 +4,7 @@
   "private": true,
   "license": "Apache-2.0",
   "scripts": {
-    "build": "docusaurus build",
+    "build": "docusaurus build && node scripts/post-build-llms.mts",
     "clear": "docusaurus clear",
     "deploy": "docusaurus deploy",
     "docusaurus": "docusaurus",
@@ -38,6 +38,7 @@
     "@mdx-js/react": "^3.1.1",
     "@swc/core": "^1.15.47",
     "clsx": "^2.1.1",
+    "docusaurus-plugin-llms": "^0.7.0",
     "docusaurus-plugin-openapi-docs": "^5.0.0",
     "docusaurus-plugin-sass": "^0.2.6",
     "docusaurus-pushfeedback": "^1.0.9",

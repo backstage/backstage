@@ -16,6 +16,10 @@ The [MCP Actions Backend](./mcp-actions.md) plugin exposes actions registered wi
 
 The MCP server uses the Streamable HTTP transport and supports OAuth authentication through [Client ID Metadata Documents (CIMD)](./mcp-actions.md#client-id-metadata-documents). See the [well-known actions](./well-known-actions.md) page for a reference of the actions that ship with Backstage.
 
+## Agent discovery
+
+The documentation site publishes agent-facing entry points. [`/llms.txt`](https://backstage.io/llms.txt) indexes every documentation page. [`/llms-full.txt`](https://backstage.io/llms-full.txt) holds the full documentation in one document. Appending `.md` to any documentation page URL returns that page as markdown. Every HTML page carries a visually-hidden directive near the top of the body pointing agents at `/llms.txt`, so agents can start at `/llms.txt` and read the documentation without parsing the site's navigation markup.
+
 ## Published skills
 
 [Published skills](./skills.md) are self-contained guidance files that teach AI coding assistants how to perform common Backstage engineering tasks. Skills are published to a [well-known endpoint](https://backstage.io/.well-known/skills/) on `backstage.io` and can be installed into any repository with the [`skills.sh`](https://skills.sh/) tool.

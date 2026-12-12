@@ -241,6 +241,18 @@ const config: Config = {
         },
       },
     ],
+    [
+      'docusaurus-plugin-llms',
+      {
+        docsDir: [
+          { path: '../docs', routeBasePath: 'docs', label: 'Documentation' },
+        ],
+        generateMarkdownFiles: true,
+        title: 'Backstage',
+        description:
+          'Backstage is an open source framework for building developer portals.',
+      },
+    ],
     // Workaround: postcss-preset-env polyfills @layer by converting it to
     // :not(#\#) specificity hacks, which breaks useCssCascadeLayers.
     // Disable the cascade-layers polyfill so native @layer is preserved.
