@@ -389,11 +389,12 @@ Node.js process directly, with on-the-fly transpilation from TypeScript to
 JavaScript. The transpilation is done with a custom transform based on
 [SWC](https://swc.rs/).
 
-During development the backend Node.js process will restart whenever there is a
-change to the source code. You can also press Enter in the terminal to restart
-the backend, or press it again during shutdown to force the restart. This means
-that any in-memory data will be lost. In
-order to store data between restarts, the backend process has an IPC channel
+During development, changing a source file or pressing Enter in the terminal
+gracefully restarts the backend. Press Ctrl-C to exit immediately, even during
+a restart.
+
+Restarting the backend clears its in-memory data. To store data between
+restarts, the backend process has an IPC channel
 available to store and restore data from the parent CLI process. The primary
 purpose of this, which is already built-in, is to restore the contents of
 databases when using SQLite for development. You can also use it for your own

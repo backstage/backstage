@@ -69,7 +69,6 @@ describe('embedded Postgres process lifecycle', () => {
       `backend:\n  database:\n    client: embedded-postgres\n    connection:\n      port: ${port}\n${connection}`,
     );
     parent = fork(require.resolve('./__fixtures__/embeddedDbParent.cjs'), [], {
-      cwd: env.TEST_CWD,
       detached: true,
       stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
       execArgv: [
@@ -135,7 +134,6 @@ describe('embedded Postgres process lifecycle', () => {
     const readEvents = () => fs.readFile(eventsPath, 'utf8').catch(() => '');
     await waitFor(async () => (await readEvents()).includes('ready:'));
     const databaseDir = (await readEvents()).match(/database:(.+)/)![1];
-    await delay(2_100);
     parent.stdin!.write('\n');
     await waitFor(
       async () => (await readEvents()).split('ready:').length === 3,
@@ -175,7 +173,6 @@ describe('embedded Postgres process lifecycle', () => {
           await fs.readFile(resolvePath(databaseDir, 'postmaster.pid'), 'utf8')
         ).split('\n')[0],
       );
-      await delay(2_100);
       parent.stdin!.write('\n');
       await waitFor(
         async () => (await readEvents()).split('ready:').length === 3,
@@ -203,7 +200,6 @@ describe('embedded Postgres process lifecycle', () => {
         await waitFor(async () => (await readEvents()).includes('ready:'));
         const databaseDir = (await readEvents()).match(/database:(.+)/)![1];
         if (draining) {
-          await delay(2_100);
           parent.stdin!.write('\n');
           await waitFor(async () => (await readEvents()).includes('draining'));
         }
@@ -389,40 +385,17 @@ describe('embedded Postgres process lifecycle', () => {
     expect(output).toContain('Postgres init script failed');
     expect(await isAvailable()).toBe(false);
   }, 30_000);
-  it('restarts on Enter and file edits and shuts down before inspect-brk readiness', async () => {
-    const packagePath = resolvePath(dir, 'package.json');
-    await fs.writeJson(packagePath, { name: 'debugger-test', private: true });
-    const { exit } = await start(true, '', {
-      TEST_INSPECT_BRK: '1',
-      TEST_CWD: dir,
-    });
-    await waitFor(
-      async () => (output.match(/Debugger listening/g) ?? []).length === 1,
-    );
-    expect(await fs.pathExists(resolvePath(dir, 'events'))).toBe(false);
-    await fs.writeJson(packagePath, {
-      name: 'debugger-test',
-      private: true,
-      version: '1.0.0',
-    });
-    await waitFor(
-      async () => (output.match(/Debugger listening/g) ?? []).length === 2,
-    );
-    await delay(2_100);
+  it('interrupts a graceful restart while the debugger is paused', async () => {
+    const { exit } = await start(true, '', { TEST_INSPECT_BRK: '1' });
+    await waitFor(async () => output.includes('Debugger listening'));
     parent.stdin!.write('\n');
-    await waitFor(
-      async () => (output.match(/Debugger listening/g) ?? []).length === 3,
-    );
-    parent.send('terminate');
+    await waitFor(async () => output.includes('Change detected'));
+    parent.send('interrupt');
     expect(
       await Promise.race([exit, delay(5000, 'timed out', { ref: false })]),
     ).toEqual([0, null]);
-    expect(await isAvailable()).toBe(false);
-    expect(
-      (await fs.readdir(dir)).filter(name =>
-        name.startsWith('backstage-embedded-db-'),
-      ),
-    ).toEqual([]);
+    expect(output.match(/Debugger listening/g)).toHaveLength(1);
+    await waitFor(async () => !(await isAvailable()));
   }, 30_000);
 
   describeUnix('backend exit', () => {
@@ -449,7 +422,6 @@ describe('embedded Postgres process lifecycle', () => {
           if (crash) {
             process.kill(backendPid, 'SIGKILL');
           } else {
-            await delay(2_100);
             parent.stdin!.write('\n');
           }
           await waitFor(async () => {
@@ -464,7 +436,6 @@ describe('embedded Postgres process lifecycle', () => {
           expect(await isAvailable()).toBe(true);
           expect((await readEvents()).match(/drained/g)).toHaveLength(1);
           if (crash) {
-            await delay(2_100);
             parent.stdin!.write('\n');
           }
           await waitFor(

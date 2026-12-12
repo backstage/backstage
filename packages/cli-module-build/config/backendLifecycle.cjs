@@ -54,9 +54,3 @@ process.on('message', message => {
     }
   }
 });
-process.send?.(
-  { type: '@backstage/cli/channel/ready' },
-  undefined,
-  undefined,
-  () => {},
-);
