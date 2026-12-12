@@ -80,6 +80,7 @@ const LATER_DRAFT_KEYWORDS = [
   'dependentSchemas',
   'maxContains',
   'minContains',
+  'prefixItems',
   'unevaluatedItems',
   'unevaluatedProperties',
 ];
