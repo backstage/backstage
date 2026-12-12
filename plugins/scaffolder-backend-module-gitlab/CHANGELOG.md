@@ -1,5 +1,20 @@
 # @backstage/plugin-scaffolder-backend-module-gitlab
 
+## 0.12.5
+
+### Patch Changes
+
+- 82bab42: `gitlab:group:ensureExists`: allow owner to be an existing GitLab user namespace when no subgroups are requested (updating the `groupId` output description to clarify it can also hold the user namespace id), and fail with a descriptive error if subgroups are specified under a personal namespace.
+- 91f7410: Fixed `publish:gitlab:merge-request` failing with `The branch creation failed because the branch already exists at: ...` when a scaffolder task is retried with experimental task recovery enabled. A retried task now reuses the branch and the merge request that its first attempt created, instead of failing at a step that had already done its job, and it no longer tries to create a branch that was deleted in between. The step keeps the outputs of the original run, so the following steps still see the original merge request. A task that is not being retried is unaffected, including the error you get for a branch that the task did not create itself.
+- bd97c92: Added an optional `squash` input to the `publish:gitlab:merge-request` action to control whether commits are squashed when the merge request is merged. When omitted, the GitLab project's squash setting is respected.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/integration@2.4.0
+  - @backstage/plugin-scaffolder-node@2.0.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+
 ## 0.12.5-next.2
 
 ### Patch Changes

@@ -1,5 +1,24 @@
 # @backstage/plugin-notifications-backend
 
+## 0.6.12
+
+### Patch Changes
+
+- c5d9945: Fixed sending a scoped broadcast notification that replaces an existing one, so the response now returns the ID of the stored notification instead of an ID that does not exist.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- d4b57cb: The notifications backend now emits a `notification-create` audit event when a service sends a notification, recording the sending service, recipient type, requested entity references, and counts.
+- Updated dependencies
+  - @backstage/backend-openapi-utils@0.7.5
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-catalog-node@4.0.0
+  - @backstage/plugin-notifications-common@0.2.7
+  - @backstage/plugin-notifications-node@0.2.33
+  - @backstage/plugin-signals-node@0.2.8
+
 ## 0.6.12-next.1
 
 ### Patch Changes

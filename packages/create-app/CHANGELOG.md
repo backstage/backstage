@@ -1,5 +1,16 @@
 # @backstage/create-app
 
+## 0.9.5
+
+### Patch Changes
+
+- a3db6d2: Bumped create-app version.
+- a5076aa: Bumped create-app version.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- e1de555: The default Search Lifecycle filter now loads options from catalog facets instead of hardcoding `experimental` and `production`, so only lifecycle values that exist in the catalog are offered.
+- Updated dependencies
+  - @backstage/cli-common@0.4.0
+
 ## 0.9.5-next.2
 
 ### Patch Changes

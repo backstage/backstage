@@ -1,5 +1,20 @@
 # @backstage/plugin-catalog-node
 
+## 4.0.0
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-client@1.16.5
+  - @backstage/catalog-model@1.10.4
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/plugin-permission-node@0.11.7
+
 ## 4.0.0-next.1
 
 ### Patch Changes

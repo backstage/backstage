@@ -1,5 +1,22 @@
 # @backstage/plugin-catalog-backend-module-unprocessed
 
+## 0.6.19
+
+### Patch Changes
+
+- bc0e08e: Pending and failed entities are now listed correctly when an entity has been deleted and created again.
+- 0de89aa: Declared the peer dependencies that their dependencies require, so these packages work with package managers that don't hoist dependencies, such as pnpm.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- a8a15b3: Moved setup, configuration, and usage documentation to backstage.io and trimmed package README.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-auth-node@0.8.0
+  - @backstage/plugin-catalog-node@4.0.0
+  - @backstage/plugin-catalog-unprocessed-entities-common@0.0.20
+  - @backstage/plugin-permission-common@0.9.14
+
 ## 0.6.19-next.1
 
 ### Patch Changes

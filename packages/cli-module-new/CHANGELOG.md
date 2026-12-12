@@ -1,5 +1,15 @@
 # @backstage/cli-module-new
 
+## 0.1.10
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/cli-common@0.4.0
+  - @backstage/cli-node@0.4.0
+  - @backstage/errors@1.4.1
+
 ## 0.1.10-next.1
 
 ### Patch Changes

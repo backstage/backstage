@@ -1,5 +1,14 @@
 # @backstage/plugin-scaffolder-backend-module-workspace-database
 
+## 0.1.3
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/plugin-scaffolder-node@2.0.0
+  - @backstage/backend-plugin-api@1.12.1
+
 ## 0.1.3-next.1
 
 ### Patch Changes

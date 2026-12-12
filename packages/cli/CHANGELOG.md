@@ -1,5 +1,27 @@
 # @backstage/cli
 
+## 0.37.0
+
+### Minor Changes
+
+- 925e21f: **BREAKING**: Removed `@backstage/cli/config/nodeTransformHooks.mjs`. Load `@backstage/cli/config/nodeTransform.cjs` with `--require` instead of registering that file with `module.register()`.
+
+### Patch Changes
+
+- 593d627: The ESLint configuration created by `@backstage/cli/config/eslint-factory` now loads its shared configs and parser from the dependencies of `@backstage/cli`, and its plugins too when ESLint can't find them from the package being linted, so they no longer need to be hoisted to the root of the repository. ESLint can now load the configuration with strict `node_modules` layouts, such as pnpm without public hoisting, including when it runs outside of `backstage-cli`, for example in an editor.
+- aadb5af: The ESLint configuration created by `@backstage/cli/config/eslint-factory` no longer depends on `@spotify/eslint-config-base`, `@spotify/eslint-config-typescript` and `@spotify/eslint-config-react`, which are no longer maintained. Their rules are now part of `@backstage/cli`, with the same configuration. Six rules that no longer exist in ESLint 9, typescript-eslint 8 or eslint-plugin-react are left out; the resulting configuration already turned all of them off. If a config of your own extends one of these packages directly, add the package to your own dependencies.
+- 20dc8d3: Updated the ESLint plugins and configs used by the lint configuration to versions that also support ESLint 10: `eslint-plugin-jest` to `^29.17.1`, `eslint-plugin-react-hooks` to `^7.1.1`, and `eslint-config-prettier` to `^10.1.8`. The set of enabled rules is unchanged, and the React Compiler rules from `eslint-plugin-react-hooks` are not turned on, but the newer versions report a few more cases in existing rules, so you may see new lint errors after upgrading. For example, `react-hooks/rules-of-hooks` now reports `use` inside a `try`/`catch` block, and `jest/no-export` now also reports `export *`, `export =`, and files that only contain a `describe`.
+- 928c181: Added support for CLI modules that register package commands with an `if` condition through `addPackageCommand`.
+- 17c05fa: Updated dependency `eslint` to `^8.57.1`.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/cli-common@0.4.0
+  - @backstage/cli-module-build@0.2.0
+  - @backstage/cli-module-test-jest@0.1.9
+  - @backstage/cli-defaults@0.1.9
+  - @backstage/cli-node@0.4.0
+  - @backstage/eslint-plugin@0.4.0
+
 ## 0.37.0-next.1
 
 ### Minor Changes

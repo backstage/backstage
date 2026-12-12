@@ -1,5 +1,16 @@
 # @backstage/plugin-proxy-backend
 
+## 0.6.21
+
+### Patch Changes
+
+- 0de89aa: Declared the peer dependencies that their dependencies require, so these packages work with package managers that don't hoist dependencies, such as pnpm.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-proxy-node@0.1.22
+
 ## 0.6.21-next.1
 
 ### Patch Changes

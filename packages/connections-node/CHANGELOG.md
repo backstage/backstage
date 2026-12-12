@@ -1,5 +1,15 @@
 # @backstage/connections-node
 
+## 0.2.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/connections@0.5.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+
 ## 0.2.6-next.0
 
 ### Patch Changes

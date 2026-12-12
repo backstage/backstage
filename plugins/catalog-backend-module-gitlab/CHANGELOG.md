@@ -1,5 +1,25 @@
 # @backstage/plugin-catalog-backend-module-gitlab
 
+## 0.8.12
+
+### Patch Changes
+
+- 42d01b4: Added a `skipReposMarkedForDeletion` option to the GitLab discovery provider (and the legacy `GitLabDiscoveryProcessor`). When set to `true`, projects that GitLab has marked for deletion (i.e. that report a non-empty `marked_for_deletion_on` value) are skipped during discovery. Defaults to `false`, so existing catalogs are unaffected.
+
+  Enabling this option causes the discovery API call to omit `simple=true`, since the deletion marker is not returned in the simple GitLab project response.
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-defaults@0.20.0
+  - @backstage/integration@2.4.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/plugin-catalog-node@4.0.0
+  - @backstage/plugin-events-node@0.5.1
+
 ## 0.8.12-next.2
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @backstage/plugin-techdocs-common
 
+## 0.1.4
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- e1b3b7e: Added a `techdocs.entity.read` permission, available from the `/alpha` entry point as `techdocsEntityReadPermission` and included in `techdocsPermissions`, which allows access to documentation to be restricted further than access to the catalog entity it belongs to.
+
+  Also added a well-known `backstage.io/techdocs-visibility` annotation that can be used to mark an entity's documentation as restricted.
+
+- Updated dependencies
+  - @backstage/plugin-permission-common@0.9.14
+
 ## 0.1.3
 
 ### Patch Changes

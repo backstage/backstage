@@ -1,5 +1,15 @@
 # @internal/frontend
 
+## 0.0.27
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+
 ## 0.0.27-next.0
 
 ### Patch Changes

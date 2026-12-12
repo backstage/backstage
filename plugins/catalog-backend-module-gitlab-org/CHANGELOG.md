@@ -1,5 +1,16 @@
 # @backstage/plugin-catalog-backend-module-gitlab-org
 
+## 0.2.28
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/plugin-catalog-backend-module-gitlab@0.8.12
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/plugin-catalog-node@4.0.0
+  - @backstage/plugin-events-node@0.5.1
+
 ## 0.2.28-next.1
 
 ### Patch Changes

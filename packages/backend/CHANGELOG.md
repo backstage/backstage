@@ -1,5 +1,51 @@
 # example-backend
 
+## 0.0.57
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-auth-backend-module-github-provider@0.5.10
+  - @backstage/plugin-auth-backend-module-openshift-provider@0.1.14
+  - @backstage/backend-defaults@0.20.0
+  - @backstage/plugin-auth-backend@0.32.0
+  - @backstage/plugin-catalog-backend@4.1.0
+  - @backstage/plugin-catalog-backend-module-unprocessed@0.6.19
+  - @backstage/plugin-proxy-backend@0.6.21
+  - @backstage/plugin-notifications-backend@0.6.12
+  - @backstage/plugin-kubernetes-backend@0.22.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/plugin-app-backend@0.5.21
+  - @backstage/plugin-auth-backend-module-guest-provider@0.2.26
+  - @backstage/plugin-auth-node@0.8.0
+  - @backstage/plugin-catalog-backend-module-ai-model@0.1.7
+  - @backstage/plugin-catalog-backend-module-backstage-openapi@0.5.21
+  - @backstage/plugin-catalog-backend-module-logs@0.1.29
+  - @backstage/plugin-catalog-backend-module-openapi@0.2.29
+  - @backstage/plugin-catalog-backend-module-scaffolder-entity-model@0.2.27
+  - @backstage/plugin-devtools-backend@0.5.24
+  - @backstage/plugin-events-backend-module-google-pubsub@0.2.10
+  - @backstage/plugin-events-backend@0.6.9
+  - @backstage/plugin-mcp-actions-backend@0.2.5
+  - @backstage/plugin-permission-backend-module-allow-all-policy@0.2.26
+  - @backstage/plugin-permission-backend@0.7.19
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/plugin-permission-node@0.11.7
+  - @backstage/plugin-scaffolder-backend-module-github@0.10.5
+  - @backstage/plugin-scaffolder-backend-module-notifications@0.1.29
+  - @backstage/plugin-scaffolder-backend@4.3.2
+  - @backstage/plugin-search-backend-module-catalog@0.3.22
+  - @backstage/plugin-search-backend-module-elasticsearch@2.0.3
+  - @backstage/plugin-search-backend-module-explore@0.3.21
+  - @backstage/plugin-search-backend-module-techdocs@0.4.21
+  - @backstage/plugin-search-backend-node@1.4.11
+  - @backstage/plugin-search-backend@2.1.10
+  - @backstage/plugin-signals-backend@0.3.22
+  - @backstage/plugin-techdocs-backend-module-zensical@0.1.3
+  - @backstage/plugin-techdocs-backend@2.5.0
+  - @backstage/plugin-user-settings-backend@0.4.10
+
 ## 0.0.57-next.2
 
 ### Patch Changes

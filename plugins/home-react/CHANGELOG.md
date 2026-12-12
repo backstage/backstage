@@ -1,5 +1,17 @@
 # @backstage/plugin-home-react
 
+## 0.1.45
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/theme@0.7.5
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/core-compat-api@0.6.1
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.1.45-next.2
 
 ### Patch Changes

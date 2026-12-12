@@ -1,5 +1,16 @@
 # @backstage/plugin-org-react
 
+## 0.1.57
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/plugin-catalog-react@4.0.1
+  - @backstage/catalog-client@1.16.5
+  - @backstage/catalog-model@1.10.4
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.1.57-next.1
 
 ### Patch Changes

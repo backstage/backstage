@@ -1,5 +1,20 @@
 # @backstage/ui
 
+## 0.20.1
+
+### Patch Changes
+
+- 5ff6b8a: Fixed column titles in `Table` being truncated unnecessarily. The sort indicator of sortable columns now only takes up space while the column header is hovered, focused via keyboard, or actively sorted, so titles that fit the column stay fully visible.
+- 3e7b88d: Added support for resizing BUI table columns with a pointer or keyboard through the new `isResizable` column option.
+
+  When composing a table from primitives, wrap `TableRoot` in the exported `ResizableTableContainer` to use resizable columns.
+
+  **Affected components:** Table
+
+- e553e0b: Added `PreviewTrigger` for interactive popovers that open on hover, keyboard focus, or long press, with configurable opening and closing delays.
+
+  **Affected components:** Popover, PreviewTrigger
+
 ## 0.20.1-next.0
 
 ### Patch Changes

@@ -1,5 +1,36 @@
 # @backstage/cli-module-build
 
+## 0.2.0
+
+### Minor Changes
+
+- a6a72ab: **BREAKING**: Updated the frontend bundler to Rspack 2. The `LEGACY_WEBPACK_BUILD` fallback is unchanged. Production bundles are smaller, as Rspack 2 removes more unused code by default.
+
+  Production CSS is now minified for the browsers in the app's `browserslist` configuration, rather than for all browsers that fully support ES6, which usually means fewer vendor prefixes and fallbacks. Production builds now always use the `production` environment of that configuration, or the one that `BROWSERSLIST_ENV` names, instead of picking it by `NODE_ENV`. Apps without a `browserslist` configuration are unaffected.
+
+  The new Rspack dev server dropped the `path` and `logLevel` options of the `proxy` configuration in `package.json`. Rename `path` to `context`, and remove `logLevel`, which no longer has an effect. Both are still accepted for now and log a warning.
+
+  The `EXPERIMENTAL_LAZY_COMPILATION` environment variable now enables lazy compilation in the frontend dev server. With Rspack it had no effect before. It still has no effect on module federation remotes.
+
+  The error overlay of the frontend dev server is now rendered in an element with the ID `rspack-dev-server-client-overlay` instead of `webpack-dev-server-client-overlay`. Update any end-to-end tests that look for the overlay by its ID.
+
+### Patch Changes
+
+- 6cf146d: Added dependencies that these packages used without declaring them, so that they also work with package managers that don't hoist dependencies, such as pnpm: `esbuild` and `eslint` in `@backstage/cli-module-build`, `@typescript-eslint/parser` in `@backstage/cli-module-maintenance`, and `yaml` in `@backstage/cli-module-test-jest`.
+- 5ccf8f4: Fixed `backstage-cli package build` so it compiles TypeScript in `.mts` and `.cts` source files. Previously, TypeScript syntax in these files failed the build.
+- 69e66db: `repo build` no longer treats scripts such as `backstage-cli package build-something` as `package build` scripts. The word-boundary check lives in `@backstage/cli-node` and is shared with `repo lint`.
+- 2770fb1: When packing a package for publishing, packages that run on Node.js and don't declare an `engines` field now inherit it from the workspace root `package.json`, if the root has one. Frontend packages don't inherit it, and a package can opt out by setting `engines` to an empty object. If the range with the highest major version in the `node` engine is a caret range, it's widened to an open-ended range, so that published packages accept future Node.js releases while still enforcing the minimum version of each supported release line.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- 88ccd6c: Updated dependency `webpack` to `~5.113.0`.
+- cf9583d: Updated the `tar` dependency to version 8, which fixes a number of security issues in reading and extracting archives. The produced archives are unchanged.
+- Updated dependencies
+  - @backstage/cli-common@0.4.0
+  - @backstage/cli-node@0.4.0
+  - @backstage/module-federation-common@0.1.8
+  - @backstage/config-loader@1.11.6
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+
 ## 0.2.0-next.1
 
 ### Patch Changes

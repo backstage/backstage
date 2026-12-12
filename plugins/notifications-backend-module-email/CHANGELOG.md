@@ -1,5 +1,22 @@
 # @backstage/plugin-notifications-backend-module-email
 
+## 0.3.28
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- 9a54851: The default email template now HTML-escapes notification descriptions and links, so markup in a notification is shown as text instead of being rendered in the email body. Line breaks in descriptions are kept. Custom template renderers still receive the raw notification data and must escape values themselves.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-client@1.16.5
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/integration-aws-node@0.2.5
+  - @backstage/types@1.2.3
+  - @backstage/plugin-catalog-node@4.0.0
+  - @backstage/plugin-notifications-common@0.2.7
+  - @backstage/plugin-notifications-node@0.2.33
+
 ## 0.3.28-next.1
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @backstage/plugin-notifications
 
+## 0.6.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/theme@0.7.5
+  - @backstage/plugin-home-react@0.1.45
+  - @backstage/plugin-signals-react@0.0.29
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-notifications-common@0.2.7
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.6.3-next.2
 
 ### Patch Changes

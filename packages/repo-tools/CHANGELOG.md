@@ -1,5 +1,29 @@
 # @backstage/repo-tools
 
+## 0.19.4
+
+### Patch Changes
+
+- 8c817ed: OpenAPI generation no longer fails on duplicate or unused imports in generated server and client code. Imports in generated files are now organized with TypeScript before ESLint fixes are applied.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- cc9871a: `package schema openapi generate` now writes an `.openapi-manifest.json` file into each generated directory, and `repo schema openapi validate` uses it to report generated server and client code that is out of date with its `openapi.yaml` or has been edited by hand, along with the command that fixes it. Directories without a manifest, or generated with a different generator version, only produce a warning.
+- 65904a4: The type-deps check reported installed ESM-only dependencies as missing, because `require.resolve` cannot see packages whose exports expose no `require` or `default` condition. The check now falls back to TypeScript's own module resolution and accepts a dependency only when it resolves to type declarations inside the repository. Declarations are also collected through the TypeScript parser instead of line-based matching, so re-exports and `import()` type references are now checked; packages relying on those forms may see new errors for type dependencies that were previously missed. The `typescript` peer dependency range is now `>=5.0.0`.
+- 4eb8f95: Fixed `--exclude` package filtering so passing multiple exclude patterns (for example comma-separated or repeated `--exclude` flags in `api-reports`) excludes packages matching any of the patterns instead of none.
+- 371c194: Fixed the `--limit` and `--debug` options of `package schema openapi fuzz` failing with Schemathesis 4. The command requires Schemathesis 4 or newer; upgrade an older install with `python -m pip install "schemathesis>=4"`.
+- ee283d0: The `knip-reports` command no longer reports `@backstage/eslint-plugin`, `@typescript-eslint/eslint-plugin`, `eslint-plugin-import`, `eslint-plugin-jest`, `eslint-plugin-jsx-a11y`, `eslint-plugin-react`, `eslint-plugin-react-hooks` and `eslint-plugin-unused-imports` as unused dependencies. The ESLint configuration of `@backstage/cli` loads these plugins in a way that knip can't detect.
+- a694f64: Clarified the `repo schema openapi lint` error message for query parameters to state that `allowReserved: true` is required.
+- 33532db: The OpenAPI `generate` commands no longer run Prettier on generated code, so the output stays as emitted by the generator. Add `**/src/schema/openapi/generated/**` to your `.prettierignore` to keep your formatter from rewriting it.
+- 9c800c1: The OpenAPI schema commands now find their bundled templates and the OpenAPI generator when dependencies are not hoisted, for example when installed with pnpm without hoisting or with its global virtual store.
+- 63779d8: SQL reports now include the triggers of each table and the functions that the migrations create, and the check that each migration can be reverted now also covers them.
+- cf9583d: Updated the `tar` dependency to version 8, which fixes a number of security issues in reading and extracting archives. The produced archives are unchanged.
+- Updated dependencies
+  - @backstage/cli-common@0.4.0
+  - @backstage/cli-node@0.4.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config-loader@1.11.6
+  - @backstage/errors@1.4.1
+
 ## 0.19.4-next.2
 
 ### Patch Changes

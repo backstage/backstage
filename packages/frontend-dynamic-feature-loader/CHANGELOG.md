@@ -1,5 +1,14 @@
 # @backstage/frontend-dynamic-feature-loader
 
+## 0.1.19
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/module-federation-common@0.1.8
+  - @backstage/config@1.3.12
+
 ## 0.1.19-next.1
 
 ### Patch Changes

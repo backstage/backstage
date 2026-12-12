@@ -1,5 +1,16 @@
 # @backstage/backend-openapi-utils
 
+## 0.7.5
+
+### Patch Changes
+
+- aeee239: Updated dependency `mockttp` to `^4.7.0`. This removes `@graphql-tools/utils` 8.x from the dependency tree, which is affected by CVE-2026-104852.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+
 ## 0.7.5-next.1
 
 ### Patch Changes

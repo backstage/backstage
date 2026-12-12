@@ -1,5 +1,17 @@
 # @backstage/plugin-search-backend-module-elasticsearch
 
+## 2.0.3
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/config@1.3.12
+  - @backstage/integration-aws-node@0.2.5
+  - @backstage/plugin-search-backend-node@1.4.11
+  - @backstage/plugin-search-common@1.2.28
+
 ## 2.0.3-next.0
 
 ### Patch Changes

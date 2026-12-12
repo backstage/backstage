@@ -1,5 +1,23 @@
 # @backstage/plugin-user-settings
 
+## 0.9.10
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-app-api@1.20.9
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog-react@4.0.1
+  - @backstage/theme@0.7.5
+  - @backstage/plugin-signals-react@0.0.29
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/catalog-model@1.10.4
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-user-settings-common@0.1.1
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.9.10-next.2
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @backstage/filter-predicates
 
+## 0.2.2
+
+### Patch Changes
+
+- fe41687: Added options to `evaluateFilterPredicate` and `filterPredicateToFilterFunction` for strict comparisons. Set `case: 'strict'` to match strings exactly instead of ignoring letter case, and `coercion: 'strict'` to only match numbers with numbers. The defaults are unchanged.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+
 ## 0.2.1
 
 ### Patch Changes

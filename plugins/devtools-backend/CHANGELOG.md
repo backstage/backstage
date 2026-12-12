@@ -1,5 +1,21 @@
 # @backstage/plugin-devtools-backend
 
+## 0.5.24
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/cli-common@0.4.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/config-loader@1.11.6
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-devtools-common@0.1.29
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/plugin-permission-node@0.11.7
+
 ## 0.5.24-next.0
 
 ### Patch Changes

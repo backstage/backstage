@@ -1,5 +1,15 @@
 # @backstage/core-plugin-api
 
+## 1.13.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+
 ## 1.13.1-next.0
 
 ### Patch Changes
