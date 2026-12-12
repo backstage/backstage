@@ -15,6 +15,7 @@
  */
 
 import { ReactNode } from 'react';
+import lodash from 'lodash';
 import Accordion from '@material-ui/core/Accordion';
 import AccordionDetails from '@material-ui/core/AccordionDetails';
 import AccordionSummary from '@material-ui/core/AccordionSummary';
@@ -23,6 +24,7 @@ import Typography from '@material-ui/core/Typography';
 import {
   ClientPodStatus,
   ClusterObjects,
+  GroupedResponses,
   groupResponses,
 } from '@backstage/plugin-kubernetes-common';
 import ExpandMoreIcon from '@material-ui/icons/ExpandMore';
@@ -111,6 +113,257 @@ const ClusterSummary = ({
   );
 };
 
+// In the order used when resources are not grouped
+const sectionComponents = {
+  customResources: CustomResources,
+  deployments: DeploymentsAccordions,
+  daemonSets: DaemonSetsAccordions,
+  statefulsets: StatefulSetsAccordions,
+  ingresses: IngressesAccordions,
+  services: ServicesAccordions,
+  configMaps: ConfigmapsAccordions,
+  secrets: SecretsAccordions,
+  persistentVolumes: PersistentVolumesAccordions,
+  persistentVolumeClaims: PersistentVolumeClaimsAccordions,
+  cronJobs: CronJobsAccordions,
+};
+
+type ResourceSectionKey = keyof typeof sectionComponents;
+
+const defaultSections = Object.keys(sectionComponents) as ResourceSectionKey[];
+
+type ResourceTypeGroup =
+  | 'workloads'
+  | 'networking'
+  | 'configuration'
+  | 'storage';
+
+const resourceTypeGroups: Array<{
+  id: ResourceTypeGroup;
+  sections: ResourceSectionKey[];
+}> = [
+  {
+    id: 'workloads',
+    sections: [
+      'deployments',
+      'daemonSets',
+      'statefulsets',
+      'cronJobs',
+      'customResources',
+    ],
+  },
+  { id: 'networking', sections: ['ingresses', 'services'] },
+  { id: 'configuration', sections: ['configMaps', 'secrets'] },
+  {
+    id: 'storage',
+    sections: ['persistentVolumes', 'persistentVolumeClaims'],
+  },
+];
+
+const countResources = (
+  groupedResponses: GroupedResponses,
+  sections: ResourceSectionKey[],
+) => sections.reduce((total, key) => total + groupedResponses[key].length, 0);
+
+const ResourceResponses = ({
+  groupedResponses,
+  sections,
+}: {
+  groupedResponses: GroupedResponses;
+  sections: ResourceSectionKey[];
+}) => (
+  <Grid container direction="column" wrap="nowrap">
+    {sections
+      .filter(key => groupedResponses[key].length > 0)
+      .map(key => {
+        const Component = sectionComponents[key];
+        return (
+          <Grid item key={key}>
+            <Component />
+          </Grid>
+        );
+      })}
+  </Grid>
+);
+
+const ResourceGroupAccordion = ({
+  title,
+  subtitle,
+  summary,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  summary?: ReactNode;
+  children: ReactNode;
+}) => (
+  <Accordion TransitionProps={{ unmountOnExit: true }} variant="outlined">
+    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+      <Grid
+        container
+        direction="row"
+        justifyContent="space-between"
+        alignItems="flex-start"
+        spacing={0}
+      >
+        <Grid item xs={6}>
+          <Typography variant="body1">{title}</Typography>
+          {subtitle && (
+            <Typography color="textSecondary" variant="subtitle1">
+              {subtitle}
+            </Typography>
+          )}
+        </Grid>
+        <Grid item xs={3} container direction="column" alignItems="flex-end">
+          {summary}
+        </Grid>
+      </Grid>
+    </AccordionSummary>
+    <AccordionDetails>{children}</AccordionDetails>
+  </Accordion>
+);
+
+// Cluster-scoped resources have no namespace, are keyed by an empty string
+// and are sorted last
+const CLUSTER_SCOPED = '';
+
+const namespaceOf = (resource: { metadata?: { namespace?: string } }) =>
+  resource.metadata?.namespace ?? CLUSTER_SCOPED;
+
+const listNamespaces = (groupedResponses: GroupedResponses) =>
+  [
+    ...new Set(
+      Object.values(groupedResponses).flatMap((list: any[]) =>
+        list.map(namespaceOf),
+      ),
+    ),
+  ].sort((a, b) => {
+    if (a === CLUSTER_SCOPED) return 1;
+    if (b === CLUSTER_SCOPED) return -1;
+    return a.localeCompare(b);
+  });
+
+const filterByNamespace = (
+  groupedResponses: GroupedResponses,
+  namespace: string,
+): GroupedResponses =>
+  lodash.mapValues(groupedResponses, (list: any[]) =>
+    list.filter(resource => namespaceOf(resource) === namespace),
+  );
+
+const NamespaceGroups = ({
+  clusterResponses,
+  podsWithErrors,
+}: {
+  clusterResponses: GroupedResponses;
+  podsWithErrors: Set<string>;
+}) => {
+  const { t } = useTranslationRef(kubernetesReactTranslationRef);
+  const groups = listNamespaces(clusterResponses)
+    .map(namespace => ({
+      namespace,
+      groupedResponses: filterByNamespace(clusterResponses, namespace),
+    }))
+    .filter(
+      ({ groupedResponses }) =>
+        countResources(groupedResponses, defaultSections) > 0,
+    );
+
+  return (
+    <Grid container direction="column" wrap="nowrap">
+      {groups.map(({ namespace, groupedResponses }) => {
+        // Pods are always namespaced, so the cluster-scoped group has no pod
+        // summary. Pods with errors are tracked by name only, so pods with the
+        // same name in different namespaces are counted in each of them.
+        const podsInError = groupedResponses.pods.filter(pod =>
+          podsWithErrors.has(pod.metadata?.name ?? ''),
+        ).length;
+        return (
+          <Grid item key={namespace || 'cluster-scoped'}>
+            <GroupedResponsesContext.Provider value={groupedResponses}>
+              <ResourceGroupAccordion
+                title={namespace || t('cluster.clusterScoped')}
+                subtitle={namespace ? t('cluster.namespace') : undefined}
+                summary={
+                  namespace ? (
+                    <>
+                      <Grid item>
+                        <StatusOK>
+                          {t('cluster.pods', {
+                            count: groupedResponses.pods.length,
+                          })}
+                        </StatusOK>
+                      </Grid>
+                      {podsInError > 0 && (
+                        <Grid item>
+                          <StatusError>
+                            {t('cluster.podsWithErrors', {
+                              count: podsInError,
+                            })}
+                          </StatusError>
+                        </Grid>
+                      )}
+                    </>
+                  ) : undefined
+                }
+              >
+                <ResourceResponses
+                  groupedResponses={groupedResponses}
+                  sections={defaultSections}
+                />
+              </ResourceGroupAccordion>
+            </GroupedResponsesContext.Provider>
+          </Grid>
+        );
+      })}
+    </Grid>
+  );
+};
+
+const ResourceTypeGroups = ({
+  groupedResponses,
+}: {
+  groupedResponses: GroupedResponses;
+}) => {
+  const { t } = useTranslationRef(kubernetesReactTranslationRef);
+  const titles: Record<ResourceTypeGroup, string> = {
+    workloads: t('cluster.resourceTypeGroups.workloads'),
+    networking: t('cluster.resourceTypeGroups.networking'),
+    configuration: t('cluster.resourceTypeGroups.configuration'),
+    storage: t('cluster.resourceTypeGroups.storage'),
+  };
+
+  return (
+    <Grid container direction="column" wrap="nowrap">
+      {resourceTypeGroups.map(({ id, sections }) => {
+        const count = countResources(groupedResponses, sections);
+        if (count === 0) {
+          return null;
+        }
+        return (
+          <Grid item key={id}>
+            <ResourceGroupAccordion
+              title={titles[id]}
+              summary={
+                <Grid item>
+                  <Typography color="textSecondary" variant="body2">
+                    {t('cluster.resources', { count })}
+                  </Typography>
+                </Grid>
+              }
+            >
+              <ResourceResponses
+                groupedResponses={groupedResponses}
+                sections={sections}
+              />
+            </ResourceGroupAccordion>
+          </Grid>
+        );
+      })}
+    </Grid>
+  );
+};
+
 /**
  * Props for Cluster
  *
@@ -119,6 +372,13 @@ const ClusterSummary = ({
 export type ClusterProps = {
   clusterObjects: ClusterObjects;
   podsWithErrors: Set<string>;
+  /**
+   * How to group the cluster's resources. `namespace` shows one section per
+   * namespace, and `type` shows sections for workloads, networking,
+   * configuration and storage. When omitted, resources are listed without
+   * grouping.
+   */
+  groupBy?: 'namespace' | 'type';
   children?: ReactNode;
 };
 
@@ -127,11 +387,35 @@ export type ClusterProps = {
  *
  * @public
  */
-export const Cluster = ({ clusterObjects, podsWithErrors }: ClusterProps) => {
+export const Cluster = ({
+  clusterObjects,
+  podsWithErrors,
+  groupBy,
+}: ClusterProps) => {
   const groupedResponses = groupResponses(clusterObjects.resources);
 
   const podMetricsMap = new Map<string, ClientPodStatus[]>();
   podMetricsMap.set(clusterObjects.cluster.name, clusterObjects.podMetrics);
+
+  let resources: ReactNode;
+  if (groupBy === 'namespace') {
+    resources = (
+      <NamespaceGroups
+        clusterResponses={groupedResponses}
+        podsWithErrors={podsWithErrors}
+      />
+    );
+  } else if (groupBy === 'type') {
+    resources = <ResourceTypeGroups groupedResponses={groupedResponses} />;
+  } else {
+    resources = (
+      <ResourceResponses
+        groupedResponses={groupedResponses}
+        sections={defaultSections}
+      />
+    );
+  }
+
   return (
     <ClusterContext.Provider value={clusterObjects.cluster}>
       <GroupedResponsesContext.Provider value={groupedResponses}>
@@ -147,65 +431,7 @@ export const Cluster = ({ clusterObjects, podsWithErrors }: ClusterProps) => {
                   numberOfPodsWithErrors={podsWithErrors.size}
                 />
               </AccordionSummary>
-              <AccordionDetails>
-                <Grid container direction="column">
-                  {groupedResponses.customResources.length > 0 ? (
-                    <Grid item>
-                      <CustomResources />
-                    </Grid>
-                  ) : undefined}
-                  {groupedResponses.deployments.length > 0 ? (
-                    <Grid item>
-                      <DeploymentsAccordions />
-                    </Grid>
-                  ) : undefined}
-                  {groupedResponses.daemonSets.length > 0 ? (
-                    <Grid item>
-                      <DaemonSetsAccordions />
-                    </Grid>
-                  ) : undefined}
-                  {groupedResponses.statefulsets.length > 0 ? (
-                    <Grid item>
-                      <StatefulSetsAccordions />
-                    </Grid>
-                  ) : undefined}
-                  {groupedResponses.ingresses.length > 0 ? (
-                    <Grid item>
-                      <IngressesAccordions />
-                    </Grid>
-                  ) : undefined}
-                  {groupedResponses.services.length > 0 ? (
-                    <Grid item>
-                      <ServicesAccordions />
-                    </Grid>
-                  ) : undefined}
-                  {groupedResponses.configMaps.length > 0 ? (
-                    <Grid item>
-                      <ConfigmapsAccordions />
-                    </Grid>
-                  ) : undefined}
-                  {groupedResponses.secrets.length > 0 ? (
-                    <Grid item>
-                      <SecretsAccordions />
-                    </Grid>
-                  ) : undefined}
-                  {groupedResponses.persistentVolumes.length > 0 ? (
-                    <Grid item>
-                      <PersistentVolumesAccordions />
-                    </Grid>
-                  ) : undefined}
-                  {groupedResponses.persistentVolumeClaims.length > 0 ? (
-                    <Grid item>
-                      <PersistentVolumeClaimsAccordions />
-                    </Grid>
-                  ) : undefined}
-                  {groupedResponses.cronJobs.length > 0 ? (
-                    <Grid item>
-                      <CronJobsAccordions />
-                    </Grid>
-                  ) : undefined}
-                </Grid>
-              </AccordionDetails>
+              <AccordionDetails>{resources}</AccordionDetails>
             </Accordion>
           </PodNamesWithErrorsContext.Provider>
         </PodMetricsContext.Provider>
