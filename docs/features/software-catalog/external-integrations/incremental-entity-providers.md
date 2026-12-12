@@ -354,6 +354,33 @@ in a [permission policy](../../../permissions/overview.md). The catalog backend
 registers these permissions automatically. Backstage permits basic permissions
 by default, so you must configure a policy to restrict these operations.
 
+The read endpoints are also available as an **Incremental Ingestion** tab in
+[DevTools](https://github.com/backstage/backstage/tree/master/plugins/devtools)
+from
+[`@backstage/plugin-catalog-incremental-ingestion`](https://github.com/backstage/backstage/tree/master/plugins/catalog-incremental-ingestion).
+The tab lists providers, their status, and the marks for the current cycle. It
+does not call the management routes.
+
+Install the plugin from the Backstage root directory:
+
+```sh
+yarn --cwd packages/app add @backstage/plugin-catalog-incremental-ingestion
+```
+
+The tab appears under DevTools when
+[`@backstage/plugin-devtools`](https://github.com/backstage/backstage/tree/master/plugins/devtools)
+is also installed. In an app using the new frontend system with
+[feature discovery](../../../frontend-system/building-apps/05-installing-plugins.md#feature-discovery)
+enabled (for example, `app.packages: all`), adding the dependency is enough.
+Without discovery, register this plugin's default export in
+`createApp({ features: [...] })`. The subpage does not need an `app.extensions`
+entry. This plugin does not support the legacy frontend system.
+
+The backend needs
+[`@backstage/plugin-catalog-backend-module-incremental-ingestion`](https://github.com/backstage/backstage/tree/master/plugins/catalog-backend-module-incremental-ingestion)
+installed, and at least one incremental entity provider registered. Without
+that module, the tab's request returns a 404.
+
 :::caution
 The cleanup endpoint removes records for all providers. Use it with care —
 it can cause orphan entities if providers do not re-ingest promptly.
