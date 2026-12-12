@@ -297,4 +297,30 @@ describe('EntityContentBlueprint', () => {
       expect(screen.getByTestId('contents')).toHaveTextContent('im a mock');
     });
   });
+  it('contributes its title to the document title, except at the index route', async () => {
+    const renderContent = (path: string, title: string) =>
+      renderInTestApp(
+        createExtensionTester(
+          EntityContentBlueprint.make({
+            name: title.toLowerCase(),
+            params: {
+              path,
+              title,
+              loader: async () => <div>{title} content</div>,
+            },
+          }),
+        ).reactElement(),
+        { config: { app: { title: 'My Portal' } } },
+      );
+
+    const ci = renderContent('/ci', 'CI');
+    await screen.findByText('CI content');
+    await waitFor(() => expect(document.title).toBe('CI | My Portal'));
+    ci.unmount();
+
+    document.title = '';
+    renderContent('/', 'Overview');
+    await screen.findByText('Overview content');
+    await waitFor(() => expect(document.title).toBe('My Portal'));
+  });
 });

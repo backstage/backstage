@@ -20,36 +20,93 @@ import {
   createVersionedContext,
   createVersionedValueMap,
 } from '@backstage/version-bridge';
-import { BreadcrumbEntry, useBreadcrumbEntries } from './useBreadcrumbEntries';
-import type { BreadcrumbEntryData } from './types';
+import {
+  BreadcrumbEntry,
+  LegacyBreadcrumbEntry,
+  useBreadcrumbEntries,
+} from './useBreadcrumbEntries';
 
-interface Registration {
-  update(label: string, href: string): void;
-  unregister(): void;
-}
+type Crumb = { label: string; href: string };
+type TestRecord = { nesting: number; crumb?: Crumb };
 
-interface BreadcrumbsContextValue {
-  breadcrumbs: { items: BreadcrumbEntryData[] };
-  register: (entry: BreadcrumbEntryData) => Registration;
-}
+const PageTrailBreadcrumbsContext = createVersionedContext<{
+  1: { items: Array<Crumb & { depth: number }> };
+}>('page-trail-breadcrumbs');
 
-type ContextMap = { 1: BreadcrumbsContextValue };
+const PageTrailContext = createVersionedContext<{
+  1: {
+    register(entry: TestRecord): {
+      update(contribution: { crumb?: Crumb }): void;
+      unregister(): void;
+    };
+  };
+}>('page-trail-context');
 
-const BreadcrumbsContext = createVersionedContext<ContextMap>(
-  'breadcrumbs-context',
-);
-
-// Minimal copy of BreadcrumbsRegistryProvider from @backstage/plugin-app
-// for testing. Keep in sync with plugins/app/src/extensions/BreadcrumbsRegistryProvider.tsx.
+// Minimal copy of the page trail registry from @backstage/plugin-app, which
+// orders entries by nesting. Keep in sync with
+// plugins/app/src/extensions/pageTrailRegistry.tsx.
 function TestBreadcrumbsProvider(props: { children: ReactNode }) {
-  const [entries, setEntries] = useState<BreadcrumbEntryData[]>([]);
+  const [records, setRecords] = useState<TestRecord[]>([]);
 
-  const register = useCallback((entry: BreadcrumbEntryData) => {
+  const register = useCallback((entry: TestRecord) => {
+    const record = { ...entry };
+    setRecords(prev => [...prev, record]);
+    return {
+      update(contribution: { crumb?: Crumb }) {
+        record.crumb = contribution.crumb;
+        setRecords(prev => [...prev]);
+      },
+      unregister() {
+        setRecords(prev => prev.filter(r => r !== record));
+      },
+    };
+  }, []);
+
+  const breadcrumbs = useMemo(
+    () => ({
+      items: [...records]
+        .sort((a, b) => a.nesting - b.nesting)
+        .flatMap(({ crumb }, depth) => (crumb ? [{ ...crumb, depth }] : [])),
+    }),
+    [records],
+  );
+
+  const value = useMemo(
+    () => createVersionedValueMap({ 1: { register } }),
+    [register],
+  );
+  const breadcrumbsValue = useMemo(
+    () => createVersionedValueMap({ 1: breadcrumbs }),
+    [breadcrumbs],
+  );
+
+  return (
+    <PageTrailContext.Provider value={value}>
+      <PageTrailBreadcrumbsContext.Provider value={breadcrumbsValue}>
+        {props.children}
+      </PageTrailBreadcrumbsContext.Provider>
+    </PageTrailContext.Provider>
+  );
+}
+
+const LegacyBreadcrumbsContext = createVersionedContext<{
+  1: {
+    breadcrumbs: { items: Array<Crumb & { depth: number }> };
+    register(entry: Crumb & { depth: number }): {
+      update(label: string, href: string): void;
+      unregister(): void;
+    };
+  };
+}>('breadcrumbs-context');
+
+// The breadcrumbs registry of earlier versions of @backstage/plugin-app
+function LegacyBreadcrumbsProvider(props: { children: ReactNode }) {
+  const [entries, setEntries] = useState<Array<Crumb & { depth: number }>>([]);
+  const register = useCallback((entry: Crumb & { depth: number }) => {
     const record = { ...entry };
     setEntries(prev => [...prev, record].sort((a, b) => a.depth - b.depth));
     return {
       update(label: string, href: string) {
-        if (record.label === label && record.href === href) return;
         record.label = label;
         record.href = href;
         setEntries(prev => [...prev]);
@@ -59,23 +116,17 @@ function TestBreadcrumbsProvider(props: { children: ReactNode }) {
       },
     };
   }, []);
-
-  const breadcrumbs = useMemo(
-    () => ({
-      items: entries.map(({ label, href, depth }) => ({ label, href, depth })),
-    }),
-    [entries],
-  );
-
   const value = useMemo(
-    () => createVersionedValueMap({ 1: { breadcrumbs, register } }),
-    [breadcrumbs, register],
+    () =>
+      createVersionedValueMap({
+        1: { breadcrumbs: { items: entries }, register },
+      }),
+    [entries, register],
   );
-
   return (
-    <BreadcrumbsContext.Provider value={value}>
+    <LegacyBreadcrumbsContext.Provider value={value}>
       {props.children}
-    </BreadcrumbsContext.Provider>
+    </LegacyBreadcrumbsContext.Provider>
   );
 }
 
@@ -196,6 +247,48 @@ describe('useBreadcrumbEntries', () => {
     const items = screen.getByTestId('breadcrumbs').querySelectorAll('li');
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent('Published (/doc)');
+  });
+
+  it('should fall back to the breadcrumbs registry of earlier app versions', () => {
+    render(
+      <LegacyBreadcrumbsProvider>
+        <BreadcrumbEntry entry={{ label: 'Home', href: '/home' }}>
+          <BreadcrumbEntry
+            entry={{ label: 'Settings', href: '/home/settings' }}
+          >
+            <BreadcrumbDisplay />
+          </BreadcrumbEntry>
+        </BreadcrumbEntry>
+      </LegacyBreadcrumbsProvider>,
+    );
+
+    const items = screen.getByTestId('breadcrumbs').querySelectorAll('li');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Home (/home)');
+    expect(items[1]).toHaveTextContent('Settings (/home/settings)');
+  });
+
+  it('should keep the depth order of earlier app versions for framework entries', () => {
+    // As rendered for a sub-page by a page blueprint, below the page's own
+    // entry and above entries from the sub-page content
+    render(
+      <LegacyBreadcrumbsProvider>
+        <BreadcrumbEntry entry={{ label: 'Page', href: '/page' }}>
+          <LegacyBreadcrumbEntry entry={{ label: 'Sub', href: '/page/sub' }}>
+            <BreadcrumbEntry entry={{ label: 'Item', href: '/page/sub/1' }}>
+              <BreadcrumbDisplay />
+            </BreadcrumbEntry>
+          </LegacyBreadcrumbEntry>
+        </BreadcrumbEntry>
+      </LegacyBreadcrumbsProvider>,
+    );
+
+    const items = screen.getByTestId('breadcrumbs').querySelectorAll('li');
+    expect(Array.from(items, item => item.textContent)).toEqual([
+      'Page (/page)',
+      'Sub (/page/sub)',
+      'Item (/page/sub/1)',
+    ]);
   });
 
   it('should return empty items outside of a provider', () => {

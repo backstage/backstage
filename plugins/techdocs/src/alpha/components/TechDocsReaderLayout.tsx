@@ -16,6 +16,7 @@
 
 import { Container } from '@backstage/ui';
 import { TechDocsReaderHeader } from './TechDocsReaderHeader';
+import { TechDocsReaderDocumentTitle } from './TechDocsReaderDocumentTitle';
 import { TechDocsReaderEntityCard } from './TechDocsReaderEntityCard';
 import { TechDocsReaderPageSubheader } from '../../reader/components/TechDocsReaderPageSubheader';
 import { TechDocsReaderContent } from './TechDocsReaderContent';
@@ -30,6 +31,7 @@ export const TechDocsReaderLayout = (props: TechDocsReaderLayoutProps) => {
   const { withSearch, withHeader = true, withFeedbackLink } = props;
   return (
     <>
+      <TechDocsReaderDocumentTitle />
       {withHeader && <TechDocsReaderHeader withSearch={withSearch} />}
       <Container mt="6">
         <TechDocsReaderEntityCard withSearch={!withHeader && withSearch} />

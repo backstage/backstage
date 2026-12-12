@@ -35,6 +35,7 @@ import { configApiRef } from '@backstage/core-plugin-api';
 import { rootRouteRef } from '../../routes';
 
 import { TechDocsReaderHeader } from './TechDocsReaderHeader';
+import { TechDocsReaderDocumentTitle } from './TechDocsReaderDocumentTitle';
 
 const mockEntityMetadata = {
   locationMetadata: {
@@ -64,6 +65,15 @@ jest.mock('react-router-dom', () => {
     useParams: () => ({ '*': useParamsPath }),
   };
 });
+
+const mockUsePageTitle = jest.fn();
+const mockUseNestedPageTitle = jest.fn();
+jest.mock('@backstage/frontend-plugin-api', () => ({
+  ...jest.requireActual('@backstage/frontend-plugin-api'),
+  usePageTitle: (title: string | undefined) => mockUsePageTitle(title),
+  useNestedPageTitle: (title: string | undefined) =>
+    mockUseNestedPageTitle(title),
+}));
 
 const getEntityMetadata = jest.fn();
 const getTechDocsMetadata = jest.fn();
@@ -203,22 +213,21 @@ describe('<TechDocsReaderHeader withSearch={false} />', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('should set document title based on URL path segments', async () => {
+  it('should set the page title to the entity and the current documentation page', async () => {
     getEntityMetadata.mockResolvedValue(mockEntityMetadata);
     getTechDocsMetadata.mockResolvedValue(mockTechDocsMetadata);
 
     useParamsPath = 'foo/bar/baz/';
     await renderInTestApp(
       <Wrapper>
-        <TechDocsReaderHeader withSearch={false} />
+        <TechDocsReaderDocumentTitle />
       </Wrapper>,
       { mountedRoutes },
     );
 
     await waitFor(() => {
-      expect(document.title).toEqual(
-        'Test Entity | Foo | Bar | Baz | Backstage',
-      );
+      expect(mockUsePageTitle).toHaveBeenLastCalledWith('Test Entity');
+      expect(mockUseNestedPageTitle).toHaveBeenLastCalledWith('Baz');
     });
   });
 });

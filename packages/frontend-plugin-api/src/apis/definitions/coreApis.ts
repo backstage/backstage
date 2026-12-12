@@ -30,6 +30,7 @@ import { appTreeApiRef, type AppTreeApi } from './AppTreeApi';
 import { configApiRef, type ConfigApi } from './ConfigApi';
 import { dialogApiRef, type DialogApi } from './DialogApi';
 import { discoveryApiRef, type DiscoveryApi } from './DiscoveryApi';
+import { documentTitleApiRef, type DocumentTitleApi } from './DocumentTitleApi';
 import { errorApiRef, type ErrorApi } from './ErrorApi';
 import { featureFlagsApiRef, type FeatureFlagsApi } from './FeatureFlagsApi';
 import { fetchApiRef, type FetchApi } from './FetchApi';
@@ -66,6 +67,7 @@ export type {
   ConfigApi,
   DialogApi,
   DiscoveryApi,
+  DocumentTitleApi,
   ErrorApi,
   FeatureFlagsApi,
   FetchApi,
@@ -149,6 +151,13 @@ export interface CoreApis {
    * @public
    */
   readonly discovery: typeof discoveryApiRef;
+
+  /**
+   * The {@link ApiRef} of {@link DocumentTitleApi}.
+   *
+   * @public
+   */
+  readonly documentTitle: typeof documentTitleApiRef;
 
   /**
    * The {@link ApiRef} of {@link ErrorApi}.
@@ -303,6 +312,7 @@ export const coreApis: CoreApis = {
   config: configApiRef,
   dialog: dialogApiRef,
   discovery: discoveryApiRef,
+  documentTitle: documentTitleApiRef,
   error: errorApiRef,
   featureFlags: featureFlagsApiRef,
   fetch: fetchApiRef,
