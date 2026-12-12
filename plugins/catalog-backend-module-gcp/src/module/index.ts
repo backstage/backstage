@@ -26,20 +26,19 @@ import { catalogModuleGooglePubSubEntityChangesPublisher } from '../entityChange
  *
  * @remarks
  *
- * The GKE entity provider is installed when it's configured, or when nothing
- * else is, so that a missing configuration is still reported. Publishing
- * entity changes to Google Pub/Sub is installed when it's configured.
+ * Each feature is only installed when it's configured: the GKE entity
+ * provider with `catalog.providers.gcp.gke`, and publishing entity changes to
+ * Google Pub/Sub with `catalog.changesConsumingGooglePubSubPublisher`.
  *
  * @public
  */
 export default createBackendFeatureLoader({
   deps: { config: coreServices.rootConfig },
   *loader({ config }) {
-    const pubSub = config.has('catalog.changesConsumingGooglePubSubPublisher');
-    if (config.has('catalog.providers.gcp.gke') || !pubSub) {
+    if (config.has('catalog.providers.gcp.gke')) {
       yield catalogModuleGcpGkeEntityProvider;
     }
-    if (pubSub) {
+    if (config.has('catalog.changesConsumingGooglePubSubPublisher')) {
       yield catalogModuleGooglePubSubEntityChangesPublisher;
     }
   },

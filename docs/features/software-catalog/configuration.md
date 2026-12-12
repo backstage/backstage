@@ -417,7 +417,7 @@ yarn --cwd packages/backend add @backstage/plugin-catalog-backend-module-gcp
 backend.add(import('@backstage/plugin-catalog-backend-module-gcp'));
 ```
 
-Then configure the target topic. The module only publishes changes when this is configured. If you don't use its GKE entity provider, leave out `catalog.providers.gcp.gke`, and only publishing is set up.
+Then configure the target topic. The module only publishes changes when this is configured, and only sets up its GKE entity provider when `catalog.providers.gcp.gke` is configured.
 
 ```yaml title="app-config.yaml"
 catalog:

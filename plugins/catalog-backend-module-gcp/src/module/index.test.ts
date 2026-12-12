@@ -66,7 +66,9 @@ describe('catalog-backend-module-gcp', () => {
     );
   });
 
-  it('still reports missing GKE config when nothing is configured', async () => {
-    await expect(start({})).rejects.toThrow(/catalog\.providers\.gcp\.gke/);
+  it('sets up nothing when nothing is configured', async () => {
+    const { addEntityProvider, addConsumer } = await start({});
+    expect(addEntityProvider).not.toHaveBeenCalled();
+    expect(addConsumer).not.toHaveBeenCalled();
   });
 });
