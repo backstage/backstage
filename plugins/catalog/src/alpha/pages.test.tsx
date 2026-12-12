@@ -221,6 +221,14 @@ describe('Entity page', () => {
     async layout => {
       const groupRole = layout === 'legacy' ? 'tab' : 'button';
       const itemRole = layout === 'legacy' ? 'button' : 'menuitemradio';
+      // The legacy layout keeps writing the selected tab title through
+      // Helmet, so that core Header title templates keep including it
+      const expectTitle = (text: string) =>
+        waitFor(() =>
+          expect(
+            layout === 'legacy' ? Helmet.peek().title : document.title,
+          ).toContain(text),
+        );
       const menuItems = () =>
         screen
           .getAllByRole(itemRole)
@@ -450,7 +458,7 @@ describe('Entity page', () => {
         'AAA',
         'Övrigt',
       ]);
-      expect(Helmet.peek().title).toContain('AAA');
+      await expectTitle('AAA');
       await userEvent.keyboard('{Escape}');
       const subscriptions = observe.mock.calls.length;
       act(() => languageApi.setLanguage('de'));
@@ -501,7 +509,7 @@ describe('Entity page', () => {
       expect(
         await screen.findByRole(itemRole, { name: 'Zulu' }),
       ).toBeInTheDocument();
-      expect(Helmet.peek().title).toContain('Zulu');
+      await expectTitle('Zulu');
       expect(screen.getByLabelText('Entity page state')).toBe(input);
       expect(input).toHaveValue('initial preserved');
       expect(mount).toHaveBeenCalledTimes(1);
@@ -513,19 +521,19 @@ describe('Entity page', () => {
       await act(async () => languageApi.setLanguage('sv'));
       await act(async () => languageApi.setLanguage('fr'));
       expect(errorApi.post).not.toHaveBeenCalled();
-      expect(Helmet.peek().title).toContain('AAA');
+      await expectTitle('AAA');
       await userEvent.click(
         screen.getByRole('button', { name: 'Refresh entity' }),
       );
       expect(
         await screen.findByText('After failed load', { selector: 'output' }),
       ).toBeInTheDocument();
-      expect(Helmet.peek().title).toContain('AAA');
+      await expectTitle('AAA');
       await act(async () =>
         rejectFrench(new Error('Unavailable title resource')),
       );
       expect(errorApi.post).toHaveBeenCalledTimes(1);
-      expect(Helmet.peek().title).toContain('AAA');
+      await expectTitle('AAA');
       await userEvent.click(
         screen.getByRole('button', { name: 'Refresh entity' }),
       );
@@ -534,13 +542,13 @@ describe('Entity page', () => {
       ).toBeInTheDocument();
       expect(screen.getByText('New Swedish tab')).toBeInTheDocument();
       expect(screen.queryByText('New tab')).not.toBeInTheDocument();
-      expect(Helmet.peek().title).toContain('AAA');
+      await expectTitle('AAA');
       expect(screen.getByLabelText('Entity page state')).toBe(input);
       expect(input).toHaveValue('initial preserved');
       expect(mount).toHaveBeenCalledTimes(1);
       expect(unmount).not.toHaveBeenCalled();
       await act(async () => languageApi.setLanguage('en'));
-      expect(Helmet.peek().title).toContain('Zulu');
+      await expectTitle('Zulu');
     },
   );
 

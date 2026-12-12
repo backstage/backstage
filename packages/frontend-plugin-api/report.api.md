@@ -2527,6 +2527,14 @@ export function useBreadcrumbEntries(): {
 };
 
 // @public
+export function useNestedPageTitle(
+  segments: string | string[] | undefined,
+): void;
+
+// @public
+export function usePageTitle(title: string | undefined): void;
+
+// @public
 export function useRouteRef<TParams extends AnyRouteRefParams>(
   routeRef:
     | RouteRef<TParams>

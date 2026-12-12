@@ -339,6 +339,9 @@ it('updates page, tab, breadcrumb, and sorted custom nav titles without remounti
       .getAllByRole('link')
       .map(link => link.textContent),
   ).toEqual(['APIs', 'Configured plain page', 'Default page title', 'Zoo']);
+  await waitFor(() =>
+    expect(document.title).toBe('Overview | APIs | Backstage'),
+  );
   expect(screen.getByRole('tab', { name: 'untitled' })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Page state'), {
     target: { value: 'kept across languages' },
@@ -367,6 +370,10 @@ it('updates page, tab, breadcrumb, and sorted custom nav titles without remounti
     screen.getByRole('tab', { name: 'Translated tab' }),
   ).toBeInTheDocument();
   expect(screen.queryByText('Translated disabled')).not.toBeInTheDocument();
+  // The translated page and sub-page titles follow the language
+  await waitFor(() =>
+    expect(document.title).toBe('Översikt | API-dokumentation | Backstage'),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Failing language' }));
   await waitFor(() => expect(errorApi.post).toHaveBeenCalledTimes(1));
   expect(
@@ -380,12 +387,18 @@ it('updates page, tab, breadcrumb, and sorted custom nav titles without remounti
   expect(
     within(nav).getByRole('link', { name: 'API-dokumentation' }),
   ).toBeInTheDocument();
+  // A language that fails to load keeps the last translated titles
+  await waitFor(() =>
+    expect(document.title).toBe('Översikt | API-dokumentation | Backstage'),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Empty title' }));
   expect(await screen.findByRole('tab', { name: '' })).toBeInTheDocument();
   expect(
     within(nav).queryByRole('link', { name: 'API-dokumentation' }),
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText('Breadcrumb labels')).toBeEmptyDOMElement();
+  // Empty translations add no segments, like the breadcrumbs
+  await waitFor(() => expect(document.title).toBe('Backstage'));
   expect(screen.getByRole('tab', { name: 'untitled' })).toBeInTheDocument();
   expect(screen.getByLabelText('Page state')).toHaveValue(
     'kept across languages',
@@ -405,6 +418,9 @@ it('updates page, tab, breadcrumb, and sorted custom nav titles without remounti
   );
   expect(mount).toHaveBeenCalledTimes(1);
   expect(unmount).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(document.title).toBe('Overview | APIs | Backstage'),
+  );
   expect(disabledLoader).not.toHaveBeenCalled();
   expect(excludedLoad).not.toHaveBeenCalled();
   fireEvent.click(within(nav).getByRole('link', { name: 'Zoo' }));
@@ -417,6 +433,7 @@ it('updates page, tab, breadcrumb, and sorted custom nav titles without remounti
     await screen.findByRole('heading', { name: 'AAA' }),
   ).toBeInTheDocument();
   expect(screen.getByLabelText('Page state')).toHaveValue('loader page state');
+  await waitFor(() => expect(document.title).toBe('AAA | Backstage'));
   expect(mount).toHaveBeenCalledTimes(2);
   expect(unmount).toHaveBeenCalledTimes(1);
   fireEvent.click(within(nav).getByRole('link', { name: 'Translated page' }));
