@@ -421,11 +421,12 @@ Then configure the target topic. The module only publishes changes when this is 
 
 ```yaml title="app-config.yaml"
 catalog:
-  changesConsumingGooglePubSubPublisher:
-    targetTopicName: projects/my-project/topics/catalog-entity-changes
-    # Optional attributes to add to every message
-    messageAttributes:
-      source: backstage
+  changes:
+    googlePubSubPublisher:
+      targetTopicName: projects/my-project/topics/catalog-entity-changes
+      # Optional attributes to add to every message
+      messageAttributes:
+        source: backstage
 ```
 
 ### Writing your own consumer

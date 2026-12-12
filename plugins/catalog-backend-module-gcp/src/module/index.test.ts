@@ -55,8 +55,10 @@ describe('catalog-backend-module-gcp', () => {
   it('only sets up publishing when only publishing is configured', async () => {
     const { addEntityProvider, addConsumer } = await start({
       catalog: {
-        changesConsumingGooglePubSubPublisher: {
-          targetTopicName: 'projects/my-project/topics/my-topic',
+        changes: {
+          googlePubSubPublisher: {
+            targetTopicName: 'projects/my-project/topics/my-topic',
+          },
         },
       },
     });
@@ -69,6 +71,20 @@ describe('catalog-backend-module-gcp', () => {
   it('sets up nothing when nothing is configured', async () => {
     const { addEntityProvider, addConsumer } = await start({});
     expect(addEntityProvider).not.toHaveBeenCalled();
+    expect(addConsumer).not.toHaveBeenCalled();
+  });
+
+  it('sets up nothing when publishing is disabled', async () => {
+    const { addConsumer } = await start({
+      catalog: {
+        changes: {
+          googlePubSubPublisher: {
+            enabled: false,
+            targetTopicName: 'projects/my-project/topics/my-topic',
+          },
+        },
+      },
+    });
     expect(addConsumer).not.toHaveBeenCalled();
   });
 });

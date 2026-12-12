@@ -28,7 +28,7 @@ import { catalogModuleGooglePubSubEntityChangesPublisher } from '../entityChange
  *
  * Each feature is only installed when it's configured: the GKE entity
  * provider with `catalog.providers.gcp.gke`, and publishing entity changes to
- * Google Pub/Sub with `catalog.changesConsumingGooglePubSubPublisher`.
+ * Google Pub/Sub with `catalog.changes.googlePubSubPublisher`.
  *
  * @public
  */
@@ -38,7 +38,12 @@ export default createBackendFeatureLoader({
     if (config.has('catalog.providers.gcp.gke')) {
       yield catalogModuleGcpGkeEntityProvider;
     }
-    if (config.has('catalog.changesConsumingGooglePubSubPublisher')) {
+    if (
+      config.has('catalog.changes.googlePubSubPublisher') &&
+      config.getOptionalBoolean(
+        'catalog.changes.googlePubSubPublisher.enabled',
+      ) !== false
+    ) {
       yield catalogModuleGooglePubSubEntityChangesPublisher;
     }
   },

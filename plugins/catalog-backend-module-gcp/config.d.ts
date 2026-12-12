@@ -19,29 +19,34 @@ import { SchedulerServiceTaskScheduleDefinitionConfig } from '@backstage/backend
 export interface Config {
   catalog?: {
     /**
-     * Publishes catalog entity changes to a Google Pub/Sub topic.
-     *
-     * @remarks
-     *
-     * Each message has the JSON payload `{ "entityRefs": [...] }`, listing
-     * the refs of entities that were created, updated or deleted.
+     * Publishers of catalog entity changes.
      */
-    changesConsumingGooglePubSubPublisher?: {
+    changes?: {
       /**
-       * Whether to publish changes.
+       * Publishes catalog entity changes to a Google Pub/Sub topic.
        *
-       * @defaultValue true
+       * @remarks
+       *
+       * Each message has the JSON payload `{ "entityRefs": [...] }`, listing
+       * the refs of entities that were created, updated or deleted.
        */
-      enabled?: boolean;
-      /**
-       * The fully qualified name of the target topic, in the form
-       * `projects/<project>/topics/<topic>`.
-       */
-      targetTopicName: string;
-      /**
-       * Attributes to add to every message.
-       */
-      messageAttributes?: { [name: string]: string };
+      googlePubSubPublisher?: {
+        /**
+         * Whether to publish changes.
+         *
+         * @defaultValue true
+         */
+        enabled?: boolean;
+        /**
+         * The fully qualified name of the target topic, in the form
+         * `projects/<project>/topics/<topic>`.
+         */
+        targetTopicName: string;
+        /**
+         * Attributes to add to every message.
+         */
+        messageAttributes?: { [name: string]: string };
+      };
     };
     /**
      * List of provider-specific options and attributes

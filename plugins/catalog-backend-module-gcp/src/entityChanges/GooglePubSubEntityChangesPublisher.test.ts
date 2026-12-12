@@ -28,7 +28,7 @@ describe('GooglePubSubEntityChangesPublisher', () => {
   const create = (config: object) =>
     GooglePubSubEntityChangesPublisher.fromConfig({
       config: new ConfigReader({
-        catalog: { changesConsumingGooglePubSubPublisher: config },
+        catalog: { changes: { googlePubSubPublisher: config } },
       }),
       logger,
       pubSubFactory,

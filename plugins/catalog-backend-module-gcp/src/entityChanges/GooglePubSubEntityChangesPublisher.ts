@@ -22,7 +22,7 @@ import {
 } from '@backstage/plugin-catalog-node/alpha';
 import { PubSub } from '@google-cloud/pubsub';
 
-const CONFIG_KEY = 'catalog.changesConsumingGooglePubSubPublisher';
+const CONFIG_KEY = 'catalog.changes.googlePubSubPublisher';
 
 /**
  * Publishes catalog entity changes to a Google Pub/Sub topic.
