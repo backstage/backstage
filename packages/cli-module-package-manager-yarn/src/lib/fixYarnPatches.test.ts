@@ -650,19 +650,31 @@ if (process.argv.includes('--version')) {
       `if (process.argv.includes('--version')) {
   process.stdout.write('4.0.0');
 } else {
-  process.kill(process.pid, 'SIGTERM');
+  require('node:fs').appendFileSync('installs', 'x');
+  setTimeout(() => {}, 60_000);
 }`,
     );
 
-    await expect(
-      fixYarnPatches({
-        rootDir: mockDir.path,
-        fetch: fetchRelease,
-      }),
-    ).resolves.toMatchObject({
-      status: 'not-fixable',
-      message: expect.stringContaining('original project files were restored'),
+    const result = fixYarnPatches({
+      rootDir: mockDir.path,
+      fetch: fetchRelease,
     });
+    // Cancel once the install has started, as Ctrl-C would
+    while (!(await fs.stat(mockDir.resolve('installs')).catch(() => false))) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    process.emit('SIGINT', 'SIGINT');
+
+    await expect(result).resolves.toMatchObject({
+      status: 'not-fixable',
+      message: expect.stringMatching(
+        /Yarn install was cancelled.*original project files were restored/,
+      ),
+    });
+    // A cancelled install doesn't go on to check for released patches
+    await expect(
+      fs.readFile(mockDir.resolve('installs'), 'utf8'),
+    ).resolves.toBe('x');
     await expect(
       fs.readFile(mockDir.resolve('package.json'), 'utf8'),
     ).resolves.toBe(originalManifest);

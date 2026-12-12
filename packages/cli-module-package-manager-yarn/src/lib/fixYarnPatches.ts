@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ExitCodeError, run } from '@backstage/cli-common';
+import { ExitCodeError, run, SignalError } from '@backstage/cli-common';
 import { semverUtils, structUtils } from '@yarnpkg/core';
 import { parseSyml } from '@yarnpkg/parsers';
 import { patchUtils } from '@yarnpkg/plugin-patch';
@@ -316,14 +316,33 @@ async function defaultInstall(
   rootDir: string,
   env: NodeJS.ProcessEnv | undefined,
 ): Promise<void> {
-  const child = run(['yarn', 'install', '--mode=update-lockfile'], {
-    cwd: rootDir,
-    env: createYarnEnvironment(env),
-  });
-  await child.waitForExit();
-  // A signal-terminated process has no exit code, so waitForExit resolves.
-  if (child.signalCode) {
-    throw new Error(`Yarn install was terminated by ${child.signalCode}`);
+  // A Yarn launcher can exit with a code when it's cancelled, rather than by
+  // the signal, so cancellation is detected from this process's own signals
+  let cancelledBy: NodeJS.Signals | undefined;
+  const onSignal = (signal: NodeJS.Signals) => {
+    cancelledBy ??= signal;
+  };
+  process.on('SIGINT', onSignal);
+  process.on('SIGTERM', onSignal);
+  try {
+    const child = run(['yarn', 'install', '--mode=update-lockfile'], {
+      cwd: rootDir,
+      env: createYarnEnvironment(env),
+    });
+    try {
+      await child.waitForExit();
+    } catch (error) {
+      if (cancelledBy) {
+        throw new SignalError(cancelledBy, 'yarn install');
+      }
+      throw error;
+    }
+    if (cancelledBy || child.signalCode) {
+      throw new SignalError(cancelledBy ?? child.signalCode!, 'yarn install');
+    }
+  } finally {
+    process.off('SIGINT', onSignal);
+    process.off('SIGTERM', onSignal);
   }
 }
 
@@ -496,6 +515,11 @@ export async function fixYarnPatches(
     }
     return { status: 'fixed', message: target.transitions.join('; ') };
   } catch (error) {
+    // A cancelled install must not go on to the fallback, which would run
+    // another install and could delete patches
+    if (error instanceof SignalError) {
+      return restoreFailure(`Yarn install was cancelled: ${error.message}`);
+    }
     retargetFailure = `Yarn could not repair the patches: ${String(error)}`;
   }
 
