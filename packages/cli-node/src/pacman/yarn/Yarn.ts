@@ -134,20 +134,10 @@ export class Yarn implements PackageManager {
 
   /** {@inheritDoc PackageManager.run} */
   async run(args: string[], options?: RunOptions) {
-    const child = run(['yarn', ...args], {
+    await run(['yarn', ...args], {
       ...options,
       cwd: options?.cwd ?? this.workspaceRootDir,
-    });
-    await child.waitForExit();
-    // Waiting for the exit also succeeds when a signal ended the process
-    if (child.signalCode) {
-      throw Object.assign(
-        new Error(
-          `Command 'yarn ${args.join(' ')}' was ended by ${child.signalCode}`,
-        ),
-        { signal: child.signalCode },
-      );
-    }
+    }).waitForExit();
   }
 
   /** Runs `yarn run <script> [args]`. */

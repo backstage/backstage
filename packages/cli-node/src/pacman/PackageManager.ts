@@ -71,10 +71,10 @@ export type PackageManagerInstallOptions = {
  * the current working directory of the process.
  *
  * Methods that run a command reject when it fails. When a signal ends the
- * command, the error has a `signal` property with the name of the signal, like
- * the errors of `node:child_process`. A package manager that handles the
- * signal itself, as Yarn does while it runs a script, exits with an exit code
- * instead.
+ * command, the error is the `SignalError` of `@backstage/cli-common`, or
+ * wraps it, and has the name of the signal in its `signal` property. A package
+ * manager that handles the signal itself, as Yarn does while it runs a script,
+ * exits with an exit code instead.
  *
  * @alpha
  */

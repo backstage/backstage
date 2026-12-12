@@ -16,7 +16,7 @@
 
 import { resolve as resolvePath } from 'node:path';
 import { createMockDirectory } from '@backstage/backend-test-utils';
-import { run, runOutput } from '@backstage/cli-common';
+import { run, runOutput, SignalError } from '@backstage/cli-common';
 import { NotFoundError } from '@backstage/errors';
 import { hasBackstageYarnPlugin } from '../../yarn/yarnPlugin';
 import { Yarn } from './Yarn';
@@ -110,12 +110,13 @@ describe('Yarn', () => {
 
   it('should fail a command that a signal ended', async () => {
     mockRun.mockReturnValueOnce({
-      waitForExit: async () => {},
-      signalCode: 'SIGTERM',
+      waitForExit: async () => {
+        throw new SignalError('SIGTERM', 'yarn install');
+      },
     } as unknown as ReturnType<typeof run>);
     await expect(berry.install()).rejects.toThrow(
       expect.objectContaining({
-        message: "Command 'yarn install' was ended by SIGTERM",
+        message: "Command 'yarn install' was terminated by SIGTERM",
         signal: 'SIGTERM',
       }),
     );
@@ -123,9 +124,7 @@ describe('Yarn', () => {
     // Also when the signal ends the version check
     const yarn = await Yarn.create({ workspaceRootDir: '/interrupted' });
     mockRunOutput.mockRejectedValueOnce(
-      Object.assign(new Error("Command 'yarn --version' was ended by SIGINT"), {
-        signal: 'SIGINT',
-      }),
+      new SignalError('SIGINT', 'yarn --version'),
     );
     await expect(yarn.install({ immutable: true })).rejects.toThrow(
       expect.objectContaining({

@@ -298,10 +298,11 @@ describe('run', () => {
         } catch (err) {
           error = err;
         }
+        expect(error).toBeInstanceOf(SignalError);
         expect(error?.message).toMatch(
-          /^Command 'node .*' was ended by SIGTERM$/,
+          /^Command 'node .*' was terminated by SIGTERM$/,
         );
-        expect((error as Error & { signal?: string }).signal).toBe('SIGTERM');
+        expect((error as SignalError).signal).toBe('SIGTERM');
         expect((error as Error & { stdout?: string }).stdout).toContain(
           'partial',
         );
