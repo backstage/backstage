@@ -61,7 +61,10 @@ export class EventsBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getSubscriptionEvents(request, { token });
+        return this.client.getSubscriptionEvents(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -76,7 +79,10 @@ export class EventsBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.postEvent(request, { token });
+        return this.client.postEvent(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -91,7 +97,10 @@ export class EventsBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.putSubscription(request, { token });
+        return this.client.putSubscription(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
 }

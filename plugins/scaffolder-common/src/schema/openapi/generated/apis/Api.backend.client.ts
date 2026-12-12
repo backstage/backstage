@@ -70,7 +70,10 @@ export class ScaffolderBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.listActions(request, { token });
+        return this.client.listActions(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
 
@@ -86,7 +89,10 @@ export class ScaffolderBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.autocomplete(request, { token });
+        return this.client.autocomplete(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
 
@@ -102,7 +108,10 @@ export class ScaffolderBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.cancelTask(request, { token });
+        return this.client.cancelTask(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -117,7 +126,10 @@ export class ScaffolderBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getTask(request, { token });
+        return this.client.getTask(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -132,7 +144,10 @@ export class ScaffolderBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.listTasks(request, { token });
+        return this.client.listTasks(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -147,7 +162,10 @@ export class ScaffolderBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.retry(request, { token });
+        return this.client.retry(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -162,7 +180,10 @@ export class ScaffolderBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.scaffold(request, { token });
+        return this.client.scaffold(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -177,7 +198,10 @@ export class ScaffolderBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.streamLogsPolling(request, { token });
+        return this.client.streamLogsPolling(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
 
@@ -193,7 +217,10 @@ export class ScaffolderBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.dryRun(request, { token });
+        return this.client.dryRun(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -208,7 +235,10 @@ export class ScaffolderBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getTemplateParameterSchema(request, { token });
+        return this.client.getTemplateParameterSchema(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
 
@@ -224,7 +254,10 @@ export class ScaffolderBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.listTemplatingExtensions(request, { token });
+        return this.client.listTemplatingExtensions(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
 }

@@ -70,6 +70,7 @@ export class EventsClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -98,6 +99,7 @@ export class EventsClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -128,6 +130,7 @@ export class EventsClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'PUT',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
