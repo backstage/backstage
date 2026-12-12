@@ -92,4 +92,18 @@ describe('typescript-backstage-client templates', () => {
     expect(index).toMatch(/^export \* from '\.\/Api\.isomorphic\.client';$/m);
     expect(index).toMatch(/^export \* from '\.\/Api\.types';$/m);
   });
+
+  it('sends frontend client requests to plugin:// urls through the isomorphic client', () => {
+    const frontend = fs.readFileSync(
+      resolve(packageRoot, config.templateDir, 'apis/api-frontend.mustache'),
+      'utf8',
+    );
+    expect(frontend).toContain(
+      'getBaseUrl: async (pluginId: string) => `plugin://${pluginId}`',
+    );
+    expect(frontend).toContain('fetchApi: options.fetchApi');
+    expect(frontend).toContain(
+      'return this.client.{{nickname}}(request, options);',
+    );
+  });
 });
