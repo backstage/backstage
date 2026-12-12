@@ -180,6 +180,13 @@ describe('planSkillsInvocations', () => {
         expect(formatSkillsCommand(plain)).toBe(
           "DISABLE_TELEMETRY=1 skills add 'https://github.com/a/b/tree/main/my skill' -a codex -y --copy --json",
         );
+        // control characters from the catalog are printed as visible escapes
+        const [controls] = planSkillsInvocations(
+          [selected('one', 'https://github.com/a/b/tree/main/x\u001b[2Jy')],
+          { agents: ['codex'], global: false },
+        );
+        expect(formatSkillsCommand(controls)).toContain('x\\x1b[2Jy');
+        expect(formatSkillsCommand(controls)).not.toContain('\u001b');
         const [enterprise] = planSkillsInvocations(
           [selected('three', ghe, 'github.acme.com')],
           { agents: ['codex'], global: true },
