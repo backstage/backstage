@@ -16,6 +16,14 @@
 
 // Loaded only for detached development backends, before application preloads.
 // Interrupts exit immediately; IPC restart requests run shutdown hooks.
+// fork() inherits execArgv, but only the backend should install these handlers.
+const preloadIndex = process.execArgv.findIndex(
+  (arg, i, args) => arg === '--require' && args[i + 1] === __filename,
+);
+if (preloadIndex !== -1) {
+  process.execArgv.splice(preloadIndex, 2);
+}
+
 if (process.platform === 'win32') {
   // The kernel retains the tree even if this process crashes or is killed.
   const { Job } = require('@seydx/win-job');

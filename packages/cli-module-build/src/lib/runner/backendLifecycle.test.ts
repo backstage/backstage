@@ -18,6 +18,9 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 it('exits immediately only with the backend preload and preserves standalone signal handling', async () => {
   for (const [channel, lifecycle] of [
@@ -84,6 +87,44 @@ it('exits immediately only with the backend preload and preserves standalone sig
         lifecycle === '1' ? event !== 'SIGINT' : event !== 'restart',
       );
     }
+  }
+});
+
+it('lets a forked TypeScript worker finish after disconnecting IPC', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'backstage-fork-'));
+  try {
+    const worker = join(dir, 'worker.cts');
+    await writeFile(
+      worker,
+      `
+      enum Result { Finished = 'finished' }
+      process.once('disconnect', () => console.log(Result.Finished));
+      process.disconnect();
+    `,
+    );
+    const backend = spawnSync(
+      process.execPath,
+      [
+        '--require',
+        require.resolve(
+          '@backstage/cli-module-build/config/backendLifecycle.cjs',
+        ),
+        '--require',
+        require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
+        '--eval',
+        `
+        const child = require('node:child_process').fork(process.argv[1]);
+        child.once('exit', code => { process.exitCode = code ?? 1; });
+      `,
+        worker,
+      ],
+      { encoding: 'utf8', timeout: 10_000 },
+    );
+    expect(backend.error).toBeUndefined();
+    expect(backend.status).toBe(0);
+    expect(backend.stdout.trim()).toBe('finished');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });
 
