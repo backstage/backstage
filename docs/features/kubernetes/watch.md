@@ -5,7 +5,7 @@ sidebar_label: Watch
 description: Streaming real-time Kubernetes resource changes in Backstage plugins
 ---
 
-The Kubernetes backend plugin provides a `watchResource()` method on the
+The [Kubernetes backend plugin](../../references/glossary.md#kubernetes-backstage-plugin) provides a `watchResource()` method on the
 `KubernetesWatcher` interface that lets plugin authors stream resource changes
 from the Kubernetes API in real time. This is the watch counterpart to the
 existing `get` and `list` operations and follows the same error handling

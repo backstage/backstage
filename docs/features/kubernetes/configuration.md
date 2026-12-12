@@ -5,10 +5,11 @@ sidebar_label: Configuration
 description: Configuring the Kubernetes integration for Backstage to expose your entity's objects
 ---
 
-Configuring the Backstage Kubernetes integration involves two steps:
+Configuring the [Backstage Kubernetes integration](../../references/glossary.md#kubernetes-backstage-plugin)
+involves two steps:
 
 1. Enabling the backend to collect objects from your Kubernetes cluster(s).
-2. Surfacing your Kubernetes objects in catalog entities
+2. Surfacing your Kubernetes objects in catalog [entities](../../references/glossary.md#entity)
 
 ## Configuring Kubernetes Clusters
 

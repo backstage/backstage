@@ -7,7 +7,7 @@ description: Troubleshooting for Kubernetes
 
 ## Kubernetes is not showing up on Service Entities
 
-This can be debugged by checking whether your Kubernetes cluster are connected
+If resources are missing from a service [entity](../../references/glossary.md#entity), check whether your Kubernetes clusters are connected
 to Backstage as follows:
 
 ```curl
