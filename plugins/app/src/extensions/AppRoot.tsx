@@ -29,7 +29,7 @@ import {
   coreApis,
 } from '@backstage/frontend-plugin-api';
 import { useRoutingIntegration } from '@backstage/frontend-plugin-api/routing';
-import { BreadcrumbsRegistryProvider } from './BreadcrumbsRegistryProvider';
+import { PageRegistryProvider } from './PageRegistryProvider';
 import {
   AppRootWrapperBlueprint,
   SignInPageBlueprint,
@@ -304,7 +304,7 @@ export function AppRouter(props: AppRouterProps) {
           useAnalytics={useAnalytics}
           useNavigation={useRoutingIntegration}
         >
-          <BreadcrumbsRegistryProvider>
+          <PageRegistryProvider>
             <AppRootElements elements={extraElements} />
             <RouteTracker routeObjects={routeObjects} />
             <SignInPageWrapper
@@ -313,7 +313,7 @@ export function AppRouter(props: AppRouterProps) {
             >
               {children}
             </SignInPageWrapper>
-          </BreadcrumbsRegistryProvider>
+          </PageRegistryProvider>
         </BUIProvider>
       </LegacyBUIProvider>
     </RootHistoryRouter>

@@ -469,6 +469,7 @@ export interface CoreApis {
   readonly config: typeof configApiRef;
   readonly dialog: typeof dialogApiRef;
   readonly discovery: typeof discoveryApiRef;
+  readonly documentTitle: typeof documentTitleApiRef;
   readonly error: typeof errorApiRef;
   readonly featureFlags: typeof featureFlagsApiRef;
   readonly fetch: typeof fetchApiRef;
@@ -1039,6 +1040,19 @@ export const discoveryApiRef: ApiRef_2<DiscoveryApi, 'core.discovery'> & {
 };
 
 // @public
+export interface DocumentTitleApi {
+  setTitle(options: { segments: string[] }): void;
+}
+
+// @public
+export const documentTitleApiRef: ApiRef_2<
+  DocumentTitleApi,
+  'core.document-title'
+> & {
+  readonly $$type: '@backstage/ApiRef';
+};
+
+// @public
 export type ErrorApi = {
   post(error: ErrorApiError, context?: ErrorApiErrorContext): void;
   error$(): Observable<{
@@ -1248,6 +1262,10 @@ export namespace ExtensionBoundary {
   export function lazy(
     appNode: AppNode,
     loader: () => Promise<JSX.Element>,
+    options?: {
+      title?: string;
+      titleTranslation?: TranslationRefTuple<undefined>;
+    },
   ): JSX.Element;
   // (undocumented)
   export function lazyComponent<TProps extends {}>(
@@ -1264,6 +1282,8 @@ export interface ExtensionBoundaryProps {
   errorPresentation?: 'error-api' | 'error-display';
   // (undocumented)
   node: AppNode;
+  title?: string;
+  titleTranslation?: TranslationRefTuple<undefined>;
 }
 
 // @public (undocumented)
@@ -2525,6 +2545,14 @@ export function useAppSearchParams(
 export function useBreadcrumbEntries(): {
   items: BreadcrumbEntryData[];
 };
+
+// @public
+export function useNestedPageTitle(
+  segments: string | string[] | undefined,
+): void;
+
+// @public
+export function usePageTitle(title: string | undefined): void;
 
 // @public
 export function useRouteRef<TParams extends AnyRouteRefParams>(

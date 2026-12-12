@@ -26,6 +26,7 @@ import { Config } from '@backstage/config';
 import { ConfigApi } from '@backstage/frontend-plugin-api';
 import { DialogApi } from '@backstage/frontend-plugin-api';
 import { DiscoveryApi } from '@backstage/frontend-plugin-api';
+import { DocumentTitleApi } from '@backstage/frontend-plugin-api';
 import { ErrorApi } from '@backstage/frontend-plugin-api';
 import { ErrorApiError } from '@backstage/frontend-plugin-api';
 import { ErrorApiErrorContext } from '@backstage/frontend-plugin-api';
@@ -243,6 +244,11 @@ export namespace mockApis {
       mock: (
         partialImpl?: Partial<DiscoveryApi> | undefined,
       ) => ApiMock<DiscoveryApi>;
+  }
+  export namespace documentTitle {
+    const mock: (
+      partialImpl?: Partial<DocumentTitleApi> | undefined,
+    ) => ApiMock<DocumentTitleApi>;
   }
   export function error(options?: {
     collect?: boolean;

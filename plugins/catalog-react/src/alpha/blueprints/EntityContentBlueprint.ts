@@ -124,8 +124,16 @@ export const EntityContentBlueprint = createExtensionBlueprint({
     const icon = config.icon ?? params.icon;
     const group = config.group ?? params.group ?? params.defaultGroup;
 
+    // Content at the entity's index route, such as the overview, is what the
+    // entity page shows by default, so the entity name already describes it
+    // and it adds no segment of its own to the document title
+    const isIndex = path.replace(/^\/+|\/+$/g, '') === '';
     yield coreExtensionData.reactElement(
-      ExtensionBoundary.lazy(node, params.loader),
+      ExtensionBoundary.lazy(
+        node,
+        params.loader,
+        isIndex ? undefined : { title, titleTranslation: translation },
+      ),
     );
 
     yield coreExtensionData.routePath(path);

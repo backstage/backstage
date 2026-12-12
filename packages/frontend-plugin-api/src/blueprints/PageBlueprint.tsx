@@ -30,7 +30,8 @@ import {
   createExtensionInput,
 } from '../wiring';
 import { ExtensionBoundary, PageLayout, Progress } from '../components';
-import { BreadcrumbEntry } from '../breadcrumbs';
+import { usePageTrailEntry } from '../pageTitle';
+import { LegacyBreadcrumbEntry } from '../breadcrumbs/useBreadcrumbEntries';
 import { useApi, useApiHolder } from '../apis/system';
 import type { AppNode } from '../apis';
 import {
@@ -125,13 +126,43 @@ function PageContent(props: {
     }
   }, [matches, indexRedirectPath, pageMount, location, history]);
   return selected && selectedMatch ? (
-    <BreadcrumbEntry
-      entry={{ label: selected.label, href: selectedMatch.basePath }}
+    // The key makes sure that switching between sub-pages remounts the trail
+    // entry and sub-page content, rather than reusing them while the previous
+    // content is shown
+    <SubPageTrailEntry
+      key={selected.node.spec.id}
+      node={selected.node}
+      label={selected.label}
+      href={selectedMatch.basePath}
     >
       {selected.element}
-    </BreadcrumbEntry>
+    </SubPageTrailEntry>
   ) : (
     <>{children}</>
+  );
+}
+
+// The page owns the translated sub-page labels, so it also registers the
+// breadcrumb and document title segment of the selected sub-page
+function SubPageTrailEntry(props: {
+  node: AppNode;
+  label: string;
+  href: string;
+  children: ReactNode;
+}) {
+  const crumb = props.label
+    ? { label: props.label, href: props.href }
+    : undefined;
+  usePageTrailEntry(props.node, 0, {
+    crumb,
+    title: props.label ? [props.label] : undefined,
+    titleKind: 'default',
+  });
+  // Apps from before the page trail only know about breadcrumbs
+  return (
+    <LegacyBreadcrumbEntry entry={crumb}>
+      {props.children}
+    </LegacyBreadcrumbEntry>
   );
 }
 
@@ -204,6 +235,13 @@ function PluginPageShell(props: {
     ];
   const headerActionsApi = useApi(pluginHeaderActionsApiRef);
   const headerActions = headerActionsApi.getPluginHeaderActions(pluginId);
+  // The page's own breadcrumb is registered by the page layout, which can
+  // also be used on its own
+  const pageTitle = titles?.[0] ?? title;
+  usePageTrailEntry(node, 0, {
+    title: pageTitle ? [pageTitle] : undefined,
+    titleKind: 'default',
+  });
 
   if (!titles) {
     return <Progress />;
