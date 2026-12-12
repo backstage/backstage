@@ -664,6 +664,15 @@ async function findReleasedPatches(options: {
     if (patchStat.isSymbolicLink()) {
       continue;
     }
+    // Git only warns about a file mode that doesn't match, so the check below
+    // can't tell whether a mode change has been released
+    const patchContent = await fs.readFile(
+      holdback.declaration.paths[0].absolute,
+      'utf8',
+    );
+    if (/^(old|new) mode /m.test(patchContent)) {
+      continue;
+    }
     const packageDir = await options.extractPackage({
       rootDir: options.rootDir,
       packageName: holdback.packageName,

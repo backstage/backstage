@@ -938,6 +938,31 @@ ${content.slice(end)}`;
       expect(link.isSymbolicLink()).toBe(true);
     });
 
+    it('does not remove a patch that changes a file mode', async () => {
+      const { install, extractPackage } = setup('new\n');
+      const modePatch = releasablePatch.replace(
+        '--- a/index.js',
+        'old mode 100644\nnew mode 100755\n--- a/index.js',
+      );
+      await fs.writeFile(
+        mockDir.resolve('.yarn/patches/example.patch'),
+        modePatch,
+      );
+
+      await expect(
+        fixYarnPatches({
+          rootDir: mockDir.path,
+          fetch: fetchSingleUpdate,
+          install,
+          extractPackage,
+        }),
+      ).resolves.toMatchObject({ status: 'not-fixable' });
+      expect(extractPackage).not.toHaveBeenCalled();
+      await expect(
+        fs.readFile(mockDir.resolve('.yarn/patches/example.patch'), 'utf8'),
+      ).resolves.toBe(modePatch);
+    });
+
     it('removes released patches while retargeting the others', async () => {
       const content = repository();
       mockDir.setContent({
