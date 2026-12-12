@@ -41,7 +41,9 @@ const mockGitlabClient = {
           commit: { message: 'last change' },
         };
       }
-      throw new Error(`Unknown branch ${name}`);
+      throw new Error(`Unknown branch ${name}`, {
+        cause: { response: { status: 404 } },
+      });
     }),
   },
   Commits: {
@@ -1493,6 +1495,207 @@ describe('createGitLabMergeRequest', () => {
           description: 'MR description',
           removeSourceBranch: false,
         },
+      );
+    });
+
+    it('commitAction auto skips branch and MR creation when all files are unmodified and branch does not exist', async () => {
+      const input = {
+        repoUrl: 'gitlab.com?repo=repo&owner=owner',
+        title: 'Create my new MR',
+        branchName: 'new-mr',
+        description: 'MR description',
+        commitAction: 'auto',
+      };
+      mockDir.setContent({
+        [workspacePath]: {
+          source: { 'auto.txt': 'foo-bar-baz' },
+        },
+      });
+
+      const ctx = createMockActionContext({ input, workspacePath });
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.Branches.show).toHaveBeenCalledWith(
+        'owner/repo',
+        'new-mr',
+      );
+      expect(mockGitlabClient.Branches.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Commits.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.MergeRequests.create).not.toHaveBeenCalled();
+      expect(ctx.output).toHaveBeenCalledWith('projectid', 'owner/repo');
+      expect(ctx.output).toHaveBeenCalledWith('targetBranchName', 'main');
+      expect(ctx.output).toHaveBeenCalledWith('projectPath', 'owner/repo');
+      expect(ctx.output).not.toHaveBeenCalledWith(
+        'mergeRequestUrl',
+        expect.anything(),
+      );
+    });
+
+    it('omitted commitAction skips branch and MR creation when all files are unmodified and branch does not exist', async () => {
+      const input = {
+        repoUrl: 'gitlab.com?repo=repo&owner=owner',
+        title: 'Create my new MR',
+        branchName: 'new-mr',
+        description: 'MR description',
+        targetPath: 'source',
+      };
+      mockDir.setContent({
+        [workspacePath]: {
+          source: { 'auto.txt': 'foo-bar-baz' },
+        },
+      });
+
+      const ctx = createMockActionContext({ input, workspacePath });
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.Branches.show).toHaveBeenCalledWith(
+        'owner/repo',
+        'new-mr',
+      );
+      expect(mockGitlabClient.Branches.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Commits.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.MergeRequests.create).not.toHaveBeenCalled();
+      expect(ctx.output).not.toHaveBeenCalledWith(
+        'mergeRequestUrl',
+        expect.anything(),
+      );
+    });
+
+    it('commitAction auto reuses an existing branch when all files are unmodified', async () => {
+      const input = {
+        repoUrl: 'gitlab.com?repo=repo&owner=owner',
+        title: 'Create my new MR',
+        branchName: 'existing-branch',
+        description: 'MR description',
+        commitAction: 'auto',
+      };
+      mockDir.setContent({
+        [workspacePath]: {
+          source: { 'auto.txt': 'foo-bar-baz' },
+        },
+      });
+
+      const ctx = createMockActionContext({ input, workspacePath });
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.Branches.show).toHaveBeenCalledWith(
+        'owner/repo',
+        'existing-branch',
+      );
+      expect(mockGitlabClient.Branches.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Commits.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.MergeRequests.create).toHaveBeenCalledWith(
+        'owner/repo',
+        'existing-branch',
+        'main',
+        'Create my new MR',
+        {
+          description: 'MR description',
+          removeSourceBranch: false,
+        },
+      );
+    });
+
+    it('commitAction auto restores checkpointed MR output on recovery even when files now match target branch', async () => {
+      const input = {
+        repoUrl: 'gitlab.com?repo=repo&owner=owner',
+        title: 'Create my new MR',
+        branchName: 'new-mr',
+        description: 'MR description',
+        commitAction: 'auto',
+      };
+      mockDir.setContent({
+        [workspacePath]: {
+          source: { 'auto.txt': 'foo-bar-baz' },
+        },
+      });
+
+      const ctx = createMockActionContext({ input, workspacePath });
+      ctx.checkpoint = (async (opts: { key: string; fn: () => unknown }) => {
+        if (opts.key === 'ensure.branch.owner/repo.new-mr') {
+          return 'new-mr';
+        }
+        if (opts.key === 'create.mr.owner/repo.new-mr') {
+          return {
+            mrId: 4,
+            mrWebUrl: 'https://foo.bar.baz/owner/repo/-/merge_requests/4',
+          };
+        }
+        return opts.fn();
+      }) as typeof ctx.checkpoint;
+
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.Branches.show).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Branches.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Commits.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.MergeRequests.create).not.toHaveBeenCalled();
+      expect(ctx.output).toHaveBeenCalledWith(
+        'mergeRequestUrl',
+        'https://foo.bar.baz/owner/repo/-/merge_requests/4',
+      );
+    });
+
+    it('commitAction auto propagates non-404 branch lookup failures instead of skipping', async () => {
+      const input = {
+        repoUrl: 'gitlab.com?repo=repo&owner=owner',
+        title: 'Create my new MR',
+        branchName: 'new-mr',
+        description: 'MR description',
+        commitAction: 'auto',
+      };
+      mockDir.setContent({
+        [workspacePath]: {
+          source: { 'auto.txt': 'foo-bar-baz' },
+        },
+      });
+      mockGitlabClient.Branches.show.mockRejectedValueOnce(
+        new Error('Internal Server Error', {
+          cause: { response: { status: 500 } },
+        }),
+      );
+
+      const ctx = createMockActionContext({ input, workspacePath });
+      await expect(instance.handler(ctx)).rejects.toThrow(
+        "Failed to check status of branch 'new-mr'",
+      );
+
+      expect(mockGitlabClient.Branches.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Commits.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.MergeRequests.create).not.toHaveBeenCalled();
+    });
+
+    it('commitAction auto skips MR creation when recovering from a persisted no-op checkpoint', async () => {
+      const input = {
+        repoUrl: 'gitlab.com?repo=repo&owner=owner',
+        title: 'Create my new MR',
+        branchName: 'new-mr',
+        description: 'MR description',
+        commitAction: 'auto',
+      };
+      mockDir.setContent({
+        [workspacePath]: {
+          source: { 'auto.txt': 'foo-bar-baz' },
+        },
+      });
+
+      const ctx = createMockActionContext({ input, workspacePath });
+      ctx.checkpoint = (async (opts: { key: string; fn: () => unknown }) => {
+        if (opts.key === 'ensure.branch.owner/repo.new-mr') {
+          return { skipped: true };
+        }
+        return opts.fn();
+      }) as typeof ctx.checkpoint;
+
+      await instance.handler(ctx);
+
+      expect(mockGitlabClient.Branches.show).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Branches.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.Commits.create).not.toHaveBeenCalled();
+      expect(mockGitlabClient.MergeRequests.create).not.toHaveBeenCalled();
+      expect(ctx.output).not.toHaveBeenCalledWith(
+        'mergeRequestUrl',
+        expect.anything(),
       );
     });
 
