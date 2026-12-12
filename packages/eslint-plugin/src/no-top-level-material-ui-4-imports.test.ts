@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-import { RuleTester } from 'eslint';
 import rule from '../rules/no-top-level-material-ui-4-imports';
+import { RuleTester } from './__testUtils__/ruleTester';
 
 const ruleTester = new RuleTester({
-  parserOptions: {
+  languageOptions: {
     sourceType: 'module',
     ecmaVersion: 2021,
   },

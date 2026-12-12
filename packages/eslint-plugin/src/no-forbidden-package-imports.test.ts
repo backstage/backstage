@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-import { RuleTester } from 'eslint';
 import path from 'node:path';
 import rule from '../rules/no-forbidden-package-imports';
+import { RuleTester } from './__testUtils__/ruleTester';
 
 const RULE = 'no-forbidden-package-imports';
 const FIXTURE = path.resolve(__dirname, '__fixtures__/monorepo');
@@ -33,7 +33,7 @@ afterAll(() => {
 process.chdir(FIXTURE);
 
 const ruleTester = new RuleTester({
-  parserOptions: {
+  languageOptions: {
     sourceType: 'module',
     ecmaVersion: 2021,
   },
