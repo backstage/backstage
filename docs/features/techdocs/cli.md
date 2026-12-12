@@ -4,14 +4,14 @@ title: TechDocs CLI
 description: TechDocs CLI - a utility command line interface for managing TechDocs sites in Backstage.
 ---
 
-Utility command line interface for managing TechDocs sites in
+Utility command line interface for managing [TechDocs](../../references/glossary.md#techdocs) sites in
 [Backstage](https://github.com/backstage/backstage).
 
 <https://backstage.io/docs/features/techdocs/>
 
 ## Features
 
-- Supports local development/preview of a TechDocs site in a Backstage app.
+- Supports local development/preview of a TechDocs site in a [Backstage](../../references/glossary.md#backstage) [app](../../references/glossary.md#app).
 - Supports generation and publishing of a documentation site in a CI/CD
   workflow.
 - Supports every [documentation engine](./engines.md) TechDocs ships with:
@@ -79,7 +79,7 @@ documentation files are no longer detected, update the image with
 
 The command starts two local servers - the documentation engine's preview
 server on port 8000 (change it with `--engine-port`) and a Backstage app server
-on port 3000. The Backstage app has a custom TechDocs API implementation, which
+on port 3000. The Backstage app has a custom [TechDocs API](../../references/glossary.md#api) implementation, which
 uses the engine's preview server as a proxy to fetch the generated
 documentation files and assets.
 
@@ -92,7 +92,7 @@ without Docker.
 
 Backstage instances might differ from the provided preview app in appearance and
 behavior. To preview documentation with a different app, use
-`--preview-app-bundle-path` with a path to the bundle of the app to use instead.
+`--preview-app-bundle-path` with a path to the [bundle](../../references/glossary.md#bundle) of the app to use instead.
 Typically, a `dist` or `build` directory.
 
 NOTE: When using a custom Docker image, make sure its entry point is the
@@ -170,7 +170,7 @@ Alias: `techdocs-cli build`
 
 The generate command uses the
 [`@backstage/plugin-techdocs-node`](https://github.com/backstage/backstage/tree/master/plugins/techdocs-node)
-package from Backstage for consistency. A Backstage app can also generate and
+[package](../../references/glossary.md#package) from Backstage for consistency. A Backstage app can also generate and
 publish TechDocs sites if `techdocs.builder` is set to `'local'` in
 `app-config.yaml`. See
 [configuration reference](https://backstage.io/docs/features/techdocs/configuration).
@@ -242,9 +242,9 @@ After generating a TechDocs site using `techdocs-cli generate`, use the publish
 command to upload the static generated files on a cloud storage (AWS/GCS) bucket
 or (Azure) container which your Backstage app can read from.
 
-The value for `--entity` must be the Backstage entity which the generated
+The value for `--entity` must be the Backstage [entity](../../references/glossary.md#entity) which the generated
 TechDocs site belongs to. You can find the values in your Entity's
-`catalog-info.yaml` file. If namespace is missing in the `catalog-info.yaml`,
+`catalog-info.yaml` file. If [namespace](../../references/glossary.md#namespace-catalog-plugin) is missing in the `catalog-info.yaml`,
 use `default`. The directory structure used in the storage bucket is
 `namespace/kind/name/<files>`.
 
@@ -296,8 +296,8 @@ Prior to the beta version of TechDocs (`v[0.11.0]`), TechDocs were stored in
 object storage using a case-sensitive entity triplet (e.g.
 `default/API/name/index.html`). This resulted in a limitation where that exact
 case was required in the Backstage URL in order to read/render TechDocs content.
-As of `v[0.11.0]` of the TechDocs plugin, any case is allowed in the URL (e.g.
-`default/api/name`), matching the behavior of the Catalog plugin.
+As of `v[0.11.0]` of the TechDocs [plugin](../../references/glossary.md#plugin), any case is allowed in the URL (e.g.
+`default/api/name`), matching the behavior of the [Catalog](../../references/glossary.md#catalog) plugin.
 
 Backstage instances created with TechDocs `v[0.11.0]` or later do not need this
 command. However, when upgrading to this version from an older version of
@@ -335,7 +335,7 @@ target cloud provider. `techdocs-cli` uses the official Node.js clients provided
 by AWS (v3), Google Cloud and Azure. You can authenticate using environment
 variables and/or by other means (`~/.aws/credentials`, `~/.config/gcloud` etc.)
 
-Refer to the Authentication section of the following documentation depending
+Refer to the [Authentication](../../references/glossary.md#authentication) section of the following documentation depending
 upon your cloud storage provider -
 
 - [Google Cloud Storage](https://backstage.io/docs/features/techdocs/using-cloud-storage#configuring-google-gcs-bucket-with-techdocs)

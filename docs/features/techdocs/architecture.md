@@ -6,7 +6,7 @@ description: Documentation on TechDocs Architecture
 
 ## Basic (out-of-the-box)
 
-When you deploy Backstage (with TechDocs enabled by default), you get a basic
+When you deploy [Backstage](../../references/glossary.md#backstage) (with [TechDocs](../../references/glossary.md#techdocs) enabled by default), you get a basic
 out-of-the box experience.
 
 <!-- todo: Needs zoomable plugin -->
@@ -23,7 +23,7 @@ of stability, scalability and speed. Also look at the
 
 When you open a TechDocs site in Backstage, the
 [TechDocs Reader](./concepts.md#techdocs-reader) makes a request to
-`techdocs-backend` plugin with the entity ID and the path of the current page
+`techdocs-backend` [plugin](../../references/glossary.md#plugin) with the [entity](../../references/glossary.md#entity) ID and the path of the current page
 you are looking at. In response, it receives the static files (HTML, CSS, JSON,
 etc.) to render on the page in TechDocs/Backstage.
 
@@ -87,9 +87,9 @@ that is ready.
 
 In theory, you can directly enable TechDocs Reader to read from your storage.
 But, you will have to think about how to do it without the docs being public and
-how access to user groups is managed.
+how access to [user groups](../../references/glossary.md#user) is managed.
 
-For cloud storage access tokens, `techdocs-backend` only needs a token with Read
+For cloud storage [access tokens](../../references/glossary.md#access-token), `techdocs-backend` only needs a token with Read
 permissions. But in your CI/CD system, there needs to be a token with Write
 permissions to publish the generated docs site files.
 
@@ -97,7 +97,7 @@ permissions to publish the generated docs site files.
 
 **Q: Why do you have separate "basic" and "recommended" deployment approaches?**
 
-A: The basic or out-of-the-box setup is what you get when you create a new app
+A: The basic or out-of-the-box setup is what you get when you create a new [app](../../references/glossary.md#app)
 or do a `git clone` of the Backstage repository. We want the first experience to
 _just work magically_ so that you can have your first experience with TechDocs
 which is smooth. However, if you decide to deploy Backstage/TechDocs for
@@ -111,7 +111,7 @@ and we welcome such "Alternative" ideas from the community.
 files?**
 
 A: It makes scaling a Backstage instance harder. Think about the case where we
-have distributed Backstage deployments (e.g. multiple Kubernetes pods of your
+have distributed Backstage deployments (e.g. multiple [Kubernetes](../../references/glossary.md#kubernetes-cncf-project) pods of your
 Backstage app). Using a separate/central file storage system for TechDocs is
 necessary to make sure sites are persistent when the servers/pods are restarted
 and avoid duplicating sites per instance. By having an external storage, we are
@@ -129,12 +129,12 @@ we would have to build all docs for a entity on every request.
 **Q. Can you use the techdocs plugin without the techdocs-backend plugin?**
 
 A: `techdocs` and `techdocs-backend` plugins are designed to be used together,
-like any other Backstage plugin with a frontend and its backend (catalog,
-scaffolder, etc.). If you set your Backstage instance to generate docs on the
+like any other Backstage plugin with a frontend and its backend ([catalog](../../references/glossary.md#catalog),
+[scaffolder](../../references/glossary.md#scaffolder), etc.). If you set your Backstage instance to generate docs on the
 server, `techdocs-backend` will be responsible for managing the whole build
 process, making sure it's scalable. It is responsible for securely communicating
 with the cloud storage provider, for both fetching static generated sites and
-publishing the updates. It can also determine whether a user has permission to
+publishing the updates. It can also determine whether a user has [permission](../../references/glossary.md#permission) to
 view a particular docs site — see the
 [how-to guide on restricting access](./how-to-guides.md#how-to-restrict-access-to-techdocs-using-permissions)
 for details. There are a handful of features which are extremely hard

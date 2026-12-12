@@ -7,7 +7,7 @@ description: Troubleshooting for TechDocs
 
 ## Documentation not found when generating
 
-This may happen if you have TechDocs set up using the "out-of-the-box"
+This may happen if you have [TechDocs](../../references/glossary.md#techdocs) set up using the "out-of-the-box"
 configuration, wherein documentation is built dynamically by the TechDocs
 backend, and your TechDocs files are being pulled from a git-based source
 control management system (e.g. GitHub, BitBucket, etc).
@@ -46,7 +46,7 @@ INFO    -  Building documentation...
 Config file '/content/mkdocs.yml' does not exist.
 ```
 
-When it works, a local copy of both Backstage and your site will be launched
+When it works, a local copy of both [Backstage](../../references/glossary.md#backstage) and your site will be launched
 locally:
 
 ```log

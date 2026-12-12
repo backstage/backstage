@@ -7,11 +7,11 @@ description: How to use the built-in TechDocs extension points
 
 # TechDocs Backend Extensions
 
-The TechDocs backend plugin provides the following extension points:
+The [TechDocs](../../references/glossary.md#techdocs) backend [plugin](../../references/glossary.md#plugin) provides the following extension points:
 
 - `techdocsPreparerExtensionPoint`
   - Register a custom docs [PreparerBase extension](https://backstage.io/api/stable/types/_backstage_plugin-techdocs-node.PreparerBase.html)
-  - Ideal for when you want a custom type of docs created for a specific entity type
+  - Ideal for when you want a custom type of docs created for a specific [entity](../../references/glossary.md#entity) type
 - `techdocsBuildsExtensionPoint`
   - Allows overriding the build phase Winston log transport (by default does not log to console)
   - Allows overriding the [DocsBuildStrategy](https://backstage.io/api/stable/interfaces/_backstage_plugin-techdocs-node.DocsBuildStrategy.html)
