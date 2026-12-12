@@ -24,7 +24,6 @@ const SUMMARY_KEYWORDS = new Set([
   '$ref',
   'additionalItems',
   'allOf',
-  'dependencies',
   'dependentSchemas',
   'if',
   'items',
@@ -87,7 +86,10 @@ function convertErrors(errors: OutputUnit[]): SchemaValidationError[] {
       instancePath: decodeURIComponent(
         error.instanceLocation.replace(/^#/, ''),
       ),
-      keyword: error.keyword,
+      // The schema used `dependencies`, before it was translated
+      keyword: error.keyword.startsWith('depend')
+        ? 'dependencies'
+        : error.keyword,
       message: error.error,
     }));
 }
@@ -159,7 +161,7 @@ const SUBSCHEMA_LIST_KEYWORDS = new Set(['allOf', 'anyOf', 'oneOf']);
 const SUBSCHEMA_MAP_KEYWORDS = new Set([
   '$defs',
   'definitions',
-  'dependencies',
+  'dependentSchemas',
   'patternProperties',
   'properties',
 ]);
@@ -195,6 +197,18 @@ function translateKeywords(schema: unknown) {
   const node = schema as Record<string, unknown>;
   for (const keyword of LATER_DRAFT_KEYWORDS) {
     delete node[keyword];
+  }
+  // The engine reads draft-07 `dependencies` as a schema rather than a map,
+  // so it skips names like `type`. Use the later keywords, which it reads.
+  if (node.dependencies && typeof node.dependencies === 'object') {
+    const entries = Object.entries(node.dependencies);
+    node.dependentRequired = Object.fromEntries(
+      entries.filter(([, value]) => Array.isArray(value)),
+    );
+    node.dependentSchemas = Object.fromEntries(
+      entries.filter(([, value]) => !Array.isArray(value)),
+    );
+    delete node.dependencies;
   }
   // An empty reference points at the schema itself, like `#`, which is the
   // only form the engine resolves

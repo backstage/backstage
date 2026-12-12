@@ -29,7 +29,9 @@ describe('compileSchema', () => {
   };
 
   it('validates', () => {
-    const validate = compileSchema(schema, { disableCache: true });
+    const validate = compileSchema(dependencySchema, {
+      disableCache: true,
+    });
 
     expect(validate({ kind: 'Component', metadata: { name: 'a' } })).toBe(
       undefined,
@@ -301,6 +303,31 @@ describe('compileSchema', () => {
         keyword: 'type',
       }),
     ]);
+  });
+
+  it('resolves references in dependencies named like keywords', () => {
+    const dependencySchema = {
+      type: 'object',
+      definitions: { owner: { required: ['owner'] } },
+      dependencies: {
+        type: { $ref: '#/definitions/owner' },
+        default: ['owner'],
+      },
+    };
+    const validate = compileSchema(dependencySchema, {
+      disableCache: true,
+    });
+    expect(validate({ type: 'x', owner: 't' })).toBe(undefined);
+    expect(validate({ type: 'x', default: 'y' })).toEqual([
+      expect.objectContaining({ keyword: 'dependencies' }),
+      expect.objectContaining({ keyword: 'required' }),
+    ]);
+    expect(() =>
+      compileSchema(
+        { dependencies: { type: { $ref: '#/definitions/missing' } } },
+        { disableCache: true },
+      ),
+    ).toThrow();
   });
 
   it('supports nullable', () => {
