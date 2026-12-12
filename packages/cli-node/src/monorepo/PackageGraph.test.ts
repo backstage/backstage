@@ -18,6 +18,7 @@ import { getPackages } from '@manypkg/get-packages';
 import { PackageGraph } from './PackageGraph';
 import { Lockfile } from './Lockfile';
 import { GitUtils } from '../git';
+import { runGit } from '../git/GitUtils';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { createMockDirectory } from '@backstage/backend-test-utils';
 
@@ -338,6 +339,76 @@ c-dep@^2:
       'yarn.lock',
       'origin/master',
     );
+  });
+
+  it('lists changed packages of a workspace in a subdirectory of the git repository', async () => {
+    const mockDir = createMockDirectory();
+    const lockfile = (depChecksum: string) => `
+b@workspace:packages/b:
+  version: 0.0.0-use.local
+  resolution: "b@workspace:packages/b"
+  dependencies:
+    dep: ^1
+
+dep@^1:
+  version: "1.0.0"
+  checksum: ${depChecksum}
+`;
+    mockDir.setContent({
+      'apps/backstage': {
+        'package.json': JSON.stringify({
+          name: 'root',
+          workspaces: ['packages/*'],
+        }),
+        'yarn.lock': lockfile('abc'),
+        packages: {
+          'a/package.json': JSON.stringify({ name: 'a', version: '1.0.0' }),
+          'b/package.json': JSON.stringify({ name: 'b', version: '1.0.0' }),
+          'c/package.json': JSON.stringify({ name: 'c', version: '1.0.0' }),
+        },
+      },
+      // The same path as a package, but in the root of the repository
+      'packages/c/README.md': '',
+    });
+    const git = (...args: string[]) =>
+      runGit(
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        ...args,
+      );
+
+    try {
+      overrideTargetPaths(mockDir.path);
+      await git('init', '--quiet', '--initial-branch', 'main');
+      await git('add', '.');
+      await git('commit', '--quiet', '--message', 'initial');
+      mockDir.addContent({
+        'apps/backstage/packages/a/package.json': JSON.stringify({
+          name: 'a',
+          version: '1.0.1',
+        }),
+        'apps/backstage/yarn.lock': lockfile('def'),
+        'packages/c/README.md': 'changed',
+      });
+
+      overrideTargetPaths(mockDir.resolve('apps/backstage'));
+      const graph = PackageGraph.fromPackages(
+        await PackageGraph.listTargetPackages(),
+      );
+      const listChanged = async (analyzeLockfile: boolean) =>
+        (await graph.listChangedPackages({ ref: 'HEAD', analyzeLockfile }))
+          .map(pkg => pkg.name)
+          .sort();
+
+      await expect(listChanged(false)).resolves.toEqual(['a']);
+      await expect(listChanged(true)).resolves.toEqual(['a', 'b']);
+    } finally {
+      overrideTargetPaths('/');
+    }
   });
 
   it('detects packages affected by a removed dependency in the lockfile', async () => {
