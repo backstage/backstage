@@ -20,4 +20,4 @@
  * @packageDocumentation
  */
 
-export { catalogModuleGooglePubSubEntityChangesPublisher as default } from './entityChanges/module';
+export {};

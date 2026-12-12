@@ -19,9 +19,7 @@ import { SchedulerServiceTaskScheduleDefinitionConfig } from '@backstage/backend
 export interface Config {
   catalog?: {
     /**
-     * Publishes catalog entity changes to a Google Pub/Sub topic, when the
-     * module from `@backstage/plugin-catalog-backend-module-gcp/alpha` is
-     * installed.
+     * Publishes catalog entity changes to a Google Pub/Sub topic.
      *
      * @remarks
      *

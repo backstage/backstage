@@ -12,8 +12,8 @@ import { LoggerService } from '@backstage/backend-plugin-api';
 import { SchedulerService } from '@backstage/backend-plugin-api';
 
 // @public
-const catalogModuleGcpGkeEntityProvider: BackendFeature;
-export default catalogModuleGcpGkeEntityProvider;
+const _default: BackendFeature;
+export default _default;
 
 // @public
 export class GkeEntityProvider implements EntityProvider {

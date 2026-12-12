@@ -24,8 +24,6 @@ import { GooglePubSubEntityChangesPublisher } from './GooglePubSubEntityChangesP
 /**
  * Publishes catalog entity changes to a Google Pub/Sub topic, configured with
  * `catalog.changesConsumingGooglePubSubPublisher`.
- *
- * @alpha
  */
 export const catalogModuleGooglePubSubEntityChangesPublisher =
   createBackendModule({
