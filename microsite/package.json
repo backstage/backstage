@@ -24,8 +24,8 @@
   },
   "prettier": "@backstage/cli/config/prettier",
   "resolutions": {
-    "@swc/core": "1.16.22",
-    "@swc/html": "1.16.22",
+    "@swc/core": "1.16.30",
+    "@swc/html": "1.16.30",
     "node-polyfill-webpack-plugin": "^4.1.0"
   },
   "dependencies": {
