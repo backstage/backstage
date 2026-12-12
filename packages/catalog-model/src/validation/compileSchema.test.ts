@@ -29,9 +29,7 @@ describe('compileSchema', () => {
   };
 
   it('validates', () => {
-    const validate = compileSchema(dependencySchema, {
-      disableCache: true,
-    });
+    const validate = compileSchema(schema, { disableCache: true });
 
     expect(validate({ kind: 'Component', metadata: { name: 'a' } })).toBe(
       undefined,
