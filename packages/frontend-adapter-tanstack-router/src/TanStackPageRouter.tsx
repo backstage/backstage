@@ -18,6 +18,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   type ComponentType,
@@ -189,7 +190,7 @@ export interface CreateTanStackPageRouterOptions {
    * SPIKE: Sets the router's basepath to the page's current mount, so a route
    * tree written from `/` works without passing anything to `createRouter`.
    */
-  autoBasepath?: boolean;
+  autoBasepath?: 'update' | 'remount';
 }
 
 /**
@@ -215,6 +216,16 @@ export function createTanStackPageRouter(
     const mount = useRouteMatches().at(-1);
     const routePattern = mount?.routePattern;
     const appHistory = useApiHolder().get(coreApis.appHistory);
+    // Re-evaluated on every navigation, since useRouteMatches subscribes to it
+    const basepath =
+      options.autoBasepath && routePattern && appHistory
+        ? appHistory
+            .getSnapshot()
+            .location.pathname.match(createMountPattern(routePattern))?.[0] ||
+          '/'
+        : undefined;
+    const remountKey =
+      options.autoBasepath === 'remount' ? basepath : undefined;
     const scoped = useMemo(() => {
       if (!routePattern || !appHistory) {
         return undefined;
@@ -249,19 +260,29 @@ export function createTanStackPageRouter(
         routePaths: [...new Set(routePaths)],
         rewrite: createMountRewrite(routePattern, appHistory),
       });
-      if (options.autoBasepath) {
-        const mountPattern = createMountPattern(routePattern);
-        const currentMount = appHistory
-          .getSnapshot()
-          .location.pathname.match(mountPattern)?.[0];
-        router.update({ ...router.options, basepath: currentMount || '/' });
+      if (basepath) {
+        router.update({ ...router.options, basepath });
       } else if (router.basepath !== '/') {
         throw new Error(
           'TanStack page routers must use the app root as basepath. Mount routes using routePaths instead.',
         );
       }
       return { router, history };
-    }, [appHistory, routePattern]);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [appHistory, routePattern, remountKey]);
+
+    useLayoutEffect(() => {
+      const router = scoped?.router;
+      if (
+        options.autoBasepath === 'update' &&
+        router &&
+        basepath &&
+        router.basepath !== basepath
+      ) {
+        router.update({ ...router.options, basepath });
+        void router.load();
+      }
+    }, [scoped, basepath]);
     const lifecycleRef = useRef<{
       generation: number;
       history?: RouterHistory;
@@ -299,7 +320,7 @@ export function createTanStackPageRouter(
     return (
       <PageContentContext.Provider value={props.children}>
         <RoutingProvider useRoutingIntegration={useAdapterNavigation}>
-          <RouterProvider router={scoped.router} />
+          <RouterProvider key={remountKey} router={scoped.router} />
         </RoutingProvider>
       </PageContentContext.Provider>
     );

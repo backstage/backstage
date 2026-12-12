@@ -247,7 +247,7 @@ describe('a mount with a parameter', () => {
 
 describe('with the basepath set automatically', () => {
   const AutoBasepathPageRouter = createTanStackPageRouter({
-    autoBasepath: true,
+    autoBasepath: 'update',
     // Exactly what a standalone app passes, without a basepath
     createRouter: ({ history }) =>
       createRouter({
