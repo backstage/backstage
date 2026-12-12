@@ -35,9 +35,6 @@ export interface CustomValidatorOptionsType {
   /** Additional schemas registered for cross-schema `$ref` resolution. */
   additionalMetaSchemas?: readonly Schema[];
 
-  /** Custom format checkers installed in the engine's format registry. */
-  customFormats?: Record<string, string | RegExp | CFWorkerFormatChecker>;
-
   /** JSON Schema dialect used by the engine. Defaults to `7`, matching the draft that `@rjsf/validator-ajv8` uses. */
   draft?: SchemaDraft;
 
