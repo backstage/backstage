@@ -2803,13 +2803,11 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@types/react": "npm:^18.0.0"
-    "@types/use-sync-external-store": "npm:^1.7.0"
     lodash: "npm:^4.17.21"
     prop-types: "npm:^15.7.2"
     react: "npm:^18.0.2"
     react-dom: "npm:^18.0.2"
     react-router-dom: "npm:^6.30.2"
-    use-sync-external-store: "npm:^1.7.0"
   peerDependencies:
     "@types/react": ^17.0.0 || ^18.0.0
     react: ^17.0.0 || ^18.0.0
@@ -3090,7 +3088,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/frontend-adapter-react-router-v7@workspace:packages/frontend-adapter-react-router-v7":
+"@backstage/frontend-adapter-react-router-v7@workspace:^, @backstage/frontend-adapter-react-router-v7@workspace:packages/frontend-adapter-react-router-v7":
   version: 0.0.0-use.local
   resolution: "@backstage/frontend-adapter-react-router-v7@workspace:packages/frontend-adapter-react-router-v7"
   dependencies:
@@ -4233,6 +4231,7 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/dev-utils": "workspace:^"
     "@backstage/errors": "workspace:^"
+    "@backstage/frontend-adapter-react-router-v6": "workspace:^"
     "@backstage/frontend-defaults": "workspace:^"
     "@backstage/frontend-plugin-api": "workspace:^"
     "@backstage/test-utils": "workspace:^"
@@ -4903,6 +4902,7 @@ __metadata:
     "@backstage/core-plugin-api": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@backstage/filter-predicates": "workspace:^"
+    "@backstage/frontend-adapter-react-router-v6": "workspace:^"
     "@backstage/frontend-plugin-api": "workspace:^"
     "@backstage/frontend-test-utils": "workspace:^"
     "@backstage/integration-react": "workspace:^"
@@ -6688,6 +6688,7 @@ __metadata:
     "@backstage/dev-utils": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@backstage/filter-predicates": "workspace:^"
+    "@backstage/frontend-adapter-react-router-v6": "workspace:^"
     "@backstage/frontend-plugin-api": "workspace:^"
     "@backstage/frontend-test-utils": "workspace:^"
     "@backstage/integration": "workspace:^"
@@ -7339,7 +7340,9 @@ __metadata:
     "@backstage/dev-utils": "workspace:^"
     "@backstage/errors": "workspace:^"
     "@backstage/filter-predicates": "workspace:^"
+    "@backstage/frontend-adapter-react-router-v6": "workspace:^"
     "@backstage/frontend-plugin-api": "workspace:^"
+    "@backstage/frontend-test-utils": "workspace:^"
     "@backstage/integration": "workspace:^"
     "@backstage/integration-react": "workspace:^"
     "@backstage/plugin-auth-react": "workspace:^"
@@ -20536,13 +20539,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/use-sync-external-store@npm:^1.7.0":
-  version: 1.7.0
-  resolution: "@types/use-sync-external-store@npm:1.7.0"
-  checksum: 10/0085883064c1526c5e06a5ec4d259d88a9e15a615888eb22fb496285e6bbdc4077fdc47acd6f17c3f2f7803d3911faefbd317f34ed38de5a5867a2488e7c80e5
-  languageName: node
-  linkType: hard
-
 "@types/vinyl@npm:^2.0.7":
   version: 2.0.12
   resolution: "@types/vinyl@npm:2.0.12"
@@ -28031,9 +28027,15 @@ __metadata:
     "@backstage/core-compat-api": "workspace:^"
     "@backstage/core-components": "workspace:^"
     "@backstage/core-plugin-api": "workspace:^"
+    "@backstage/errors": "workspace:^"
+    "@backstage/filter-predicates": "workspace:^"
+    "@backstage/frontend-adapter-react-router-v6": "workspace:^"
+    "@backstage/frontend-adapter-react-router-v7": "workspace:^"
+    "@backstage/frontend-adapter-tanstack-router": "workspace:^"
     "@backstage/frontend-app-api": "workspace:^"
     "@backstage/frontend-defaults": "workspace:^"
     "@backstage/frontend-plugin-api": "workspace:^"
+    "@backstage/frontend-test-utils": "workspace:^"
     "@backstage/integration-react": "workspace:^"
     "@backstage/plugin-api-docs": "workspace:^"
     "@backstage/plugin-app": "workspace:^"
@@ -28068,12 +28070,16 @@ __metadata:
     "@backstage/plugin-user-settings": "workspace:^"
     "@backstage/test-utils": "workspace:^"
     "@backstage/theme": "workspace:^"
+    "@backstage/types": "workspace:^"
     "@backstage/ui": "workspace:^"
+    "@backstage/version-bridge": "workspace:^"
     "@material-ui/core": "npm:^4.12.2"
     "@material-ui/icons": "npm:^4.9.1"
     "@material-ui/lab": "npm:4.0.0-alpha.61"
     "@octokit/rest": "npm:^19.0.3"
     "@playwright/test": "npm:^1.58.2"
+    "@tanstack/history": "npm:1.131.2"
+    "@tanstack/react-router": "npm:1.131.2"
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
@@ -45632,7 +45638,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"use-sync-external-store@npm:^1.4.0, use-sync-external-store@npm:^1.5.0, use-sync-external-store@npm:^1.6.0, use-sync-external-store@npm:^1.7.0":
+"use-sync-external-store@npm:^1.4.0, use-sync-external-store@npm:^1.5.0, use-sync-external-store@npm:^1.6.0":
   version: 1.7.0
   resolution: "use-sync-external-store@npm:1.7.0"
   peerDependencies:

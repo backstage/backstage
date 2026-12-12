@@ -14,8 +14,23 @@
  * limitations under the License.
  */
 
-import { renderInTestApp } from '@backstage/test-utils';
-import { screen } from '@testing-library/react';
+import { coreApis } from '@backstage/frontend-plugin-api';
+
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { type ComponentProps, type PropsWithChildren } from 'react';
+import { useLocation, useNavigationType } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
+import {
+  mockApis,
+  renderInTestApp,
+  TestApiProvider,
+} from '@backstage/test-utils';
+import {
+  mockApis as ftuMockApis,
+  renderInTestApp as renderInFrontendTestApp,
+} from '@backstage/frontend-test-utils';
+import { routeResolutionApiRef } from '@backstage/frontend-plugin-api';
+import { analyticsApiRef } from '@backstage/core-plugin-api';
 import { entityRouteRef } from '../../routes';
 import { EntityRefLink } from './EntityRefLink';
 
@@ -195,4 +210,377 @@ describe('<EntityRefLink />', () => {
       '/catalog/tes%5Bt/compone%26nt/softw%23are',
     );
   });
+
+  it('navigates via the app history without a page router', () => {
+    const navigate = jest.fn();
+    const appHistory = ftuMockApis.appHistory({ navigate });
+
+    const entity = {
+      apiVersion: 'v1',
+      kind: 'Component',
+      metadata: {
+        name: 'software',
+        namespace: 'default',
+      },
+    };
+
+    render(
+      <TestApiProvider
+        apis={[
+          [
+            routeResolutionApiRef,
+            ftuMockApis.routeResolution({
+              routes: [[entityRouteRef, '/catalog/:namespace/:kind/:name']],
+            }),
+          ],
+          [coreApis.appHistory, appHistory],
+        ]}
+      >
+        <MemoryRouter>
+          <EntityRefLink entityRef={entity} />
+        </MemoryRouter>
+      </TestApiProvider>,
+    );
+
+    const link = screen.getByText('software').closest('a');
+    expect(link).toHaveAttribute('href', '/catalog/default/component/software');
+
+    fireEvent.click(screen.getByText('software'));
+    expect(navigate).toHaveBeenCalledWith(
+      '/catalog/default/component/software',
+    );
+  });
+
+  it('renders a basename-prefixed href and reports clicks to analytics', () => {
+    const analyticsApi = mockApis.analytics();
+    const appHistory = ftuMockApis.appHistory({ basename: '/backstage' });
+
+    const entity = {
+      apiVersion: 'v1',
+      kind: 'Component',
+      metadata: {
+        name: 'software',
+        namespace: 'default',
+      },
+    };
+
+    render(
+      <TestApiProvider
+        apis={[
+          [
+            routeResolutionApiRef,
+            ftuMockApis.routeResolution({
+              routes: [[entityRouteRef, '/catalog/:namespace/:kind/:name']],
+            }),
+          ],
+          [coreApis.appHistory, appHistory],
+          [analyticsApiRef, analyticsApi],
+        ]}
+      >
+        <MemoryRouter>
+          <EntityRefLink entityRef={entity} noTrack={false} />
+        </MemoryRouter>
+      </TestApiProvider>,
+    );
+
+    const link = screen.getByText('software').closest('a');
+    // Middle-click / "open in new tab" only ever see the href.
+    expect(link).toHaveAttribute(
+      'href',
+      '/backstage/catalog/default/component/software',
+    );
+    // `noTrack` is a Link concern and must not reach the DOM.
+    expect(link).not.toHaveAttribute('notrack');
+
+    fireEvent.click(screen.getByText('software'));
+    expect(analyticsApi.captureEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'click',
+        subject: '/catalog/default/component/software',
+        attributes: { to: '/catalog/default/component/software' },
+      }),
+    );
+  });
+
+  it('uses entityLink with framework navigate when route resolution returns undefined', () => {
+    const entity = {
+      apiVersion: 'v1',
+      kind: 'Component',
+      metadata: {
+        name: 'software',
+        namespace: 'default',
+      },
+    };
+
+    const { apis } = renderInFrontendTestApp(
+      <EntityRefLink entityRef={entity} />,
+      {
+        // Missing framework resolution falls back to the legacy route binding.
+        mountedRoutes: {
+          '/catalog/:namespace/:kind/:name/*': entityRouteRef,
+        },
+        apis: [[routeResolutionApiRef, { resolve: () => undefined }]],
+      },
+    );
+    const appHistory = apis.get(coreApis.appHistory)!;
+
+    const navigateSpy = jest.spyOn(appHistory, 'navigate');
+
+    const link = screen.getByText('software').closest('a');
+    expect(link).toHaveAttribute('href', '/catalog/default/component/software');
+
+    fireEvent.click(screen.getByText('software'));
+    expect(navigateSpy).toHaveBeenCalledWith(
+      '/catalog/default/component/software',
+    );
+  });
+
+  it('does not framework-navigate for modified clicks or target=_blank', () => {
+    const navigate = jest.fn();
+    const appHistory = ftuMockApis.appHistory({ navigate });
+
+    const entity = {
+      apiVersion: 'v1',
+      kind: 'Component',
+      metadata: {
+        name: 'software',
+        namespace: 'default',
+      },
+    };
+
+    const { rerender } = render(
+      <TestApiProvider
+        apis={[
+          [
+            routeResolutionApiRef,
+            ftuMockApis.routeResolution({
+              routes: [[entityRouteRef, '/catalog/:namespace/:kind/:name']],
+            }),
+          ],
+          [coreApis.appHistory, appHistory],
+        ]}
+      >
+        <MemoryRouter>
+          <EntityRefLink entityRef={entity} target="_blank" />
+        </MemoryRouter>
+      </TestApiProvider>,
+    );
+
+    fireEvent.click(screen.getByText('software'));
+    expect(navigate).not.toHaveBeenCalled();
+
+    rerender(
+      <TestApiProvider
+        apis={[
+          [
+            routeResolutionApiRef,
+            ftuMockApis.routeResolution({
+              routes: [[entityRouteRef, '/catalog/:namespace/:kind/:name']],
+            }),
+          ],
+          [coreApis.appHistory, appHistory],
+        ]}
+      >
+        <MemoryRouter>
+          <EntityRefLink entityRef={entity} />
+        </MemoryRouter>
+      </TestApiProvider>,
+    );
+
+    fireEvent.click(screen.getByText('software'), { ctrlKey: true });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('falls back to react-router Link when there is no app history (OFS)', async () => {
+    const entity = {
+      apiVersion: 'v1',
+      kind: 'Component',
+      metadata: {
+        name: 'software',
+        namespace: 'default',
+      },
+    };
+
+    await renderInTestApp(<EntityRefLink entityRef={entity} />, {
+      mountedRoutes: {
+        '/catalog/:namespace/:kind/:name/*': entityRouteRef,
+      },
+    });
+
+    expect(screen.getByText('software').closest('a')).toHaveAttribute(
+      'href',
+      '/catalog/default/component/software',
+    );
+  });
+
+  it('preserves native activation and forwards replace and state to the app history', () => {
+    const navigate = jest.fn();
+    const appHistory = ftuMockApis.appHistory({
+      navigate,
+      basename: '/backstage',
+    });
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <MemoryRouter>
+        <TestApiProvider
+          apis={[
+            [
+              routeResolutionApiRef,
+              ftuMockApis.routeResolution({
+                routes: [[entityRouteRef, '/catalog/:namespace/:kind/:name']],
+              }),
+            ],
+            [coreApis.appHistory, appHistory],
+          ]}
+        >
+          {children}
+        </TestApiProvider>
+      </MemoryRouter>
+    );
+    const entityLink = (
+      props: Partial<ComponentProps<typeof EntityRefLink>>,
+    ) => (
+      <EntityRefLink entityRef="component:default/software" {...props}>
+        Software
+      </EntityRefLink>
+    );
+    const { rerender } = render(entityLink({}), { wrapper });
+    for (const props of [
+      { target: '_blank' },
+      { target: '_parent' },
+      { target: '_top' },
+      { target: 'documentation' },
+      { download: '' },
+      { download: 'software.json' },
+      { reloadDocument: true },
+    ]) {
+      rerender(entityLink(props));
+      const link = screen.getByRole('link', { name: 'Software' });
+      const click = createEvent.click(link);
+      fireEvent(link, click);
+
+      expect(click.defaultPrevented).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(link).toHaveAttribute(
+        'href',
+        '/backstage/catalog/default/component/software',
+      );
+      expect(link).not.toHaveAttribute('reloaddocument');
+    }
+
+    const state = { from: 'search' };
+    rerender(entityLink({ target: '_self', replace: true, state }));
+    const link = screen.getByRole('link', { name: 'Software' });
+    const click = createEvent.click(link);
+    fireEvent(link, click);
+
+    expect(click.defaultPrevented).toBe(true);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(
+      '/catalog/default/component/software',
+      { replace: true, state },
+    );
+    expect(appHistory.getSnapshot().location.state).toEqual(state);
+    expect(link).not.toHaveAttribute('replace');
+    expect(link).not.toHaveAttribute('state');
+  });
+
+  it('preserves native activation and navigation options in the old frontend', async () => {
+    function LocationStatus() {
+      const location = useLocation();
+      const action = useNavigationType();
+      return (
+        <span role="status">
+          {location.pathname}:{action}:{location.state?.from}
+        </span>
+      );
+    }
+    await renderInTestApp(
+      <>
+        <EntityRefLink entityRef="component:default/software" download="">
+          Download
+        </EntityRefLink>
+        <EntityRefLink entityRef="component:default/software" reloadDocument>
+          Reload
+        </EntityRefLink>
+        <EntityRefLink
+          entityRef="component:default/software"
+          target="documentation"
+        >
+          Documentation
+        </EntityRefLink>
+        <EntityRefLink
+          entityRef="component:default/software"
+          replace
+          state={{ from: 'search' }}
+        >
+          Software
+        </EntityRefLink>
+        <LocationStatus />
+      </>,
+      {
+        routeEntries: ['/search'],
+        mountedRoutes: {
+          '/catalog/:namespace/:kind/:name/*': entityRouteRef,
+        },
+      },
+    );
+
+    for (const name of ['Download', 'Reload', 'Documentation']) {
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveAttribute(
+        'href',
+        '/catalog/default/component/software',
+      );
+      const click = createEvent.click(link);
+      fireEvent(link, click);
+      expect(click.defaultPrevented).toBe(false);
+      expect(screen.getByRole('status')).toHaveTextContent('/search:POP:');
+    }
+
+    const software = screen.getByRole('link', { name: 'Software' });
+    const click = createEvent.click(software);
+    fireEvent(software, click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '/catalog/default/component/software:REPLACE:search',
+    );
+  });
+
+  it.each([
+    ['https://catalog.example/software', 'https://catalog.example/software'],
+    // Unsafe input must render as an inert href.
+    // eslint-disable-next-line no-script-url
+    ['javascript:alert(1)', 'about:blank'],
+  ])(
+    'leaves the sanitized external entity route %s to the browser',
+    (to, href) => {
+      const navigate = jest.fn();
+      render(
+        <TestApiProvider
+          apis={[
+            [
+              routeResolutionApiRef,
+              ftuMockApis.routeResolution({
+                resolve: () => () => to,
+              }),
+            ],
+            [coreApis.appHistory, ftuMockApis.appHistory({ navigate })],
+          ]}
+        >
+          <MemoryRouter>
+            <EntityRefLink entityRef="component:default/software">
+              Software
+            </EntityRefLink>
+          </MemoryRouter>
+        </TestApiProvider>,
+      );
+
+      const link = screen.getByRole('link', { name: 'Software' });
+      expect(link).toHaveAttribute('href', href);
+      const click = createEvent.click(link);
+      fireEvent(link, click);
+      expect(click.defaultPrevented).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    },
+  );
 });
