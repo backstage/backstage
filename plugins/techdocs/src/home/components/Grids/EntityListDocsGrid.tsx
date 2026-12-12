@@ -81,7 +81,15 @@ const EntityListDocsGridGroup = (props: {
 
   const titleComponent: ReactNode = (() => {
     return typeof group.title === 'string' ? (
-      <ContentHeader title={group.title} />
+      // Pass the heading as a component: a plain ContentHeader title also sets
+      // the document title, so each group heading would take over the page title.
+      <ContentHeader
+        titleComponent={
+          <Typography variant="h4" component="h2">
+            {group.title}
+          </Typography>
+        }
+      />
     ) : (
       group.title
     );

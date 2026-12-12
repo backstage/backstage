@@ -25,6 +25,8 @@ import {
   createExtensionInput,
   createRouteRef,
   createTranslationRef,
+  useNestedPageTitle,
+  usePageTitle,
 } from '@backstage/frontend-plugin-api';
 import { Entity } from '@backstage/catalog-model';
 import { waitFor, screen } from '@testing-library/react';
@@ -296,5 +298,69 @@ describe('EntityContentBlueprint', () => {
       );
       expect(screen.getByTestId('contents')).toHaveTextContent('im a mock');
     });
+  });
+  it('contributes its title to the document title, except at the index route', async () => {
+    function InnerTitle(props: { replace?: boolean }) {
+      useNestedPageTitle('Run 42');
+      usePageTitle(props.replace ? 'Replaced' : undefined);
+      return null;
+    }
+    const renderContent = (path: string, title: string, replace?: boolean) =>
+      renderInTestApp(
+        createExtensionTester(
+          EntityContentBlueprint.make({
+            name: title.toLowerCase(),
+            params: {
+              path,
+              title,
+              loader: async () => (
+                <div>
+                  <InnerTitle replace={replace} />
+                  {title} content
+                </div>
+              ),
+            },
+          }),
+        ).reactElement(),
+        { config: { app: { title: 'My Portal' } } },
+      );
+
+    const ci = renderContent('/ci', 'CI');
+    await screen.findByText('CI content');
+    // Segments added by the content come after the content's own
+    await waitFor(() => expect(document.title).toBe('Run 42 | CI | My Portal'));
+    ci.unmount();
+
+    // The content can replace the default segment of its tab
+    document.title = '';
+    const replaced = renderContent('/ci', 'CI', true);
+    await screen.findByText('CI content');
+    await waitFor(() =>
+      expect(document.title).toBe('Run 42 | Replaced | My Portal'),
+    );
+    replaced.unmount();
+
+    // The tab title is shown while the content is still loading
+    document.title = '';
+    const pending = renderInTestApp(
+      createExtensionTester(
+        EntityContentBlueprint.make({
+          name: 'pending',
+          params: {
+            path: '/pending',
+            title: 'Pending',
+            loader: () => new Promise<JSX.Element>(() => {}),
+          },
+        }),
+      ).reactElement(),
+      { config: { app: { title: 'My Portal' } } },
+    );
+    await waitFor(() => expect(document.title).toBe('Pending | My Portal'));
+    pending.unmount();
+
+    document.title = '';
+    renderContent('/', 'Overview');
+    await screen.findByText('Overview content');
+    await waitFor(() => expect(document.title).toBe('Run 42 | My Portal'));
   });
 });

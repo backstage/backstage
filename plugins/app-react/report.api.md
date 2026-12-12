@@ -4,6 +4,7 @@
 
 ```ts
 import { AnalyticsEvent } from '@backstage/frontend-plugin-api';
+import { ApiRef } from '@backstage/frontend-plugin-api';
 import { AppNode } from '@backstage/frontend-plugin-api';
 import { AppTheme } from '@backstage/frontend-plugin-api';
 import { ComponentType } from 'react';
@@ -81,6 +82,19 @@ export const AppRootWrapperBlueprint: ExtensionBlueprint<{
     >;
   };
 }>;
+
+// @public
+export interface DocumentTitleApi {
+  setTitle(options: { segments: string[] }): void;
+}
+
+// @public
+export const documentTitleApiRef: ApiRef<
+  DocumentTitleApi,
+  'core.document-title'
+> & {
+  readonly $$type: '@backstage/ApiRef';
+};
 
 // @public
 export const IconBundleBlueprint: ExtensionBlueprint<{
