@@ -30,7 +30,9 @@ neither has to know about the other.</p>
 <p>Sub-pages attached to the <code>pages</code> input (e.g. via <code>SubPageBlueprint</code>) are
 ordinary route-bearing extensions. The page renders the child selected by
 the app's matched extension branch and redirects its index to the first
-sub-page. The app scopes each route-bearing extension's complete element
+sub-page, unless the page declares a <code>loader</code>, in which case the loader's
+content is shown at the index route and as the first tab alongside the
+sub-pages. The app scopes each route-bearing extension's complete element
 output to its matched ancestry, including its header. The page retains
 ownership of its shell and child rendering.
 The content has one extension boundary for plugin providers, analytics,
@@ -38,7 +40,7 @@ loading, and errors. The page header stays visible while content loads or
 displays an error.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/backstage/backstage/blob/4718c2aec27b4d63ca66bdb05e02f0741361b520/packages/frontend-plugin-api/src/blueprints/PageBlueprint.tsx#L254">packages/frontend-plugin-api/src/blueprints/PageBlueprint.tsx:254</a></li></ul></aside></div>
+<li>Defined in <a href="https://github.com/backstage/backstage/blob/7b88e1389f96a2aee74c01bc5719945cd0ac9ef5/packages/frontend-plugin-api/src/blueprints/PageBlueprint.tsx#L281">packages/frontend-plugin-api/src/blueprints/PageBlueprint.tsx:281</a></li></ul></aside></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
