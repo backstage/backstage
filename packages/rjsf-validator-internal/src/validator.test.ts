@@ -560,6 +560,26 @@ describe('validator', () => {
     ).toEqual([['.unevaluatedProperties', 'type']]);
   });
 
+  it('resolves references in dependencies named like keywords', () => {
+    const dependencySchema = {
+      type: 'object',
+      definitions: { owner: { required: ['owner'] } },
+      dependencies: {
+        type: { $ref: '#/definitions/owner' },
+        default: ['owner'],
+      },
+    } as RJSFSchema;
+    expect(
+      validator.validateFormData({ type: 'x', owner: 't' }, dependencySchema)
+        .errors,
+    ).toEqual([]);
+    expect(
+      validator
+        .validateFormData({ type: 'x', default: 'y' }, dependencySchema)
+        .errors.map(e => e.name),
+    ).toEqual(['dependencies', 'required']);
+  });
+
   it('supports nullable, like ajv did', () => {
     const nullableSchema = {
       type: 'object',

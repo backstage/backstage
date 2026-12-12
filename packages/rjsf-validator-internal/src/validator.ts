@@ -217,7 +217,19 @@ export default class CFWorkerValidator<
       const result = validator.validate(
         normalizeFormDataForValidation(formData),
       );
-      errors = result.valid ? undefined : result.errors;
+      // The schema used `dependencies`, before it was translated
+      errors = result.valid
+        ? undefined
+        : result.errors.map(error => ({
+            ...error,
+            keyword: error.keyword.startsWith('depend')
+              ? 'dependencies'
+              : error.keyword,
+            keywordLocation: error.keywordLocation.replace(
+              /\/dependent(Required|Schemas)(?=\/|$)/g,
+              '/dependencies',
+            ),
+          }));
       if (errors && this.options.errorMessage) {
         errors = applyErrorMessages(
           removeSummaryErrors(errors),

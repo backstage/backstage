@@ -101,7 +101,7 @@ const SUBSCHEMA_KEYWORDS = new Set([
 const SUBSCHEMA_MAP_KEYWORDS = new Set([
   '$defs',
   'definitions',
-  'dependencies',
+  'dependentSchemas',
   'patternProperties',
   'properties',
 ]);
@@ -123,6 +123,18 @@ function translateKeywords(schema: unknown) {
   const node = schema as Record<string, unknown>;
   for (const keyword of LATER_DRAFT_KEYWORDS) {
     delete node[keyword];
+  }
+  // The engine reads draft-07 `dependencies` as a schema rather than a map,
+  // so it skips names like `type`. Use the later keywords, which it reads.
+  if (node.dependencies && typeof node.dependencies === 'object') {
+    const entries = Object.entries(node.dependencies);
+    node.dependentRequired = Object.fromEntries(
+      entries.filter(([, value]) => Array.isArray(value)),
+    );
+    node.dependentSchemas = Object.fromEntries(
+      entries.filter(([, value]) => !Array.isArray(value)),
+    );
+    delete node.dependencies;
   }
   if (node.nullable === true) {
     // Like ajv, this only extends the type, while any `enum` or `const`
