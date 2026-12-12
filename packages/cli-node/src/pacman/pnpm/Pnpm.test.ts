@@ -16,7 +16,7 @@
 
 import { resolve as resolvePath } from 'node:path';
 import { createMockDirectory } from '@backstage/backend-test-utils';
-import { run, runOutput } from '@backstage/cli-common';
+import { run, runOutput, SignalError } from '@backstage/cli-common';
 import { NotFoundError } from '@backstage/errors';
 import { Pnpm } from './Pnpm';
 import { PnpmLockfile } from './PnpmLockfile';
@@ -177,12 +177,13 @@ describe('Pnpm', () => {
 
   it('should fail a command that a signal ended', async () => {
     mockRun.mockReturnValueOnce({
-      waitForExit: async () => {},
-      signalCode: 'SIGINT',
+      waitForExit: async () => {
+        throw new SignalError('SIGINT', 'pnpm install');
+      },
     } as unknown as ReturnType<typeof run>);
     await expect(pnpm.install()).rejects.toThrow(
       expect.objectContaining({
-        message: "Command 'pnpm install' was ended by SIGINT",
+        message: "Command 'pnpm install' was terminated by SIGINT",
         signal: 'SIGINT',
       }),
     );
@@ -190,9 +191,7 @@ describe('Pnpm', () => {
     // Also when the signal ends the version check that runs first
     const interrupted = await Pnpm.create({ workspaceRootDir: '/interrupted' });
     mockRunOutput.mockRejectedValueOnce(
-      Object.assign(new Error("Command 'pnpm --version' was ended by SIGINT"), {
-        signal: 'SIGINT',
-      }),
+      new SignalError('SIGINT', 'pnpm --version'),
     );
     await expect(interrupted.install()).rejects.toThrow(
       expect.objectContaining({

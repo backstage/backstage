@@ -134,20 +134,10 @@ export class Pnpm implements PackageManager {
   /** {@inheritDoc PackageManager.run} */
   async run(args: string[], options?: RunOptions) {
     await this.checkVersion();
-    const child = run(['pnpm', ...args], {
+    await run(['pnpm', ...args], {
       ...options,
       cwd: options?.cwd ?? this.workspaceRootDir,
-    });
-    await child.waitForExit();
-    // Waiting for the exit also succeeds when a signal ended the process
-    if (child.signalCode) {
-      throw Object.assign(
-        new Error(
-          `Command 'pnpm ${args.join(' ')}' was ended by ${child.signalCode}`,
-        ),
-        { signal: child.signalCode },
-      );
-    }
+    }).waitForExit();
   }
 
   /** Runs `pnpm run <script> [args]`. */
