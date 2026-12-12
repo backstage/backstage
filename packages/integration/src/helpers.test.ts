@@ -257,6 +257,27 @@ describe('defaultScmResolveUrl', () => {
         base: 'https://github.com/owner/repo/blob/main/caf%C3%A9/README.md',
       }),
     ).toBe('https://github.com/owner/repo/blob/main/catalog-info.yaml');
+
+    expect(
+      defaultScmResolveUrl({
+        url: '/catalog-info.yaml',
+        base: 'https://gitlab.com/owner/repo/-/blob/main/my%20folder/',
+      }),
+    ).toBe('https://gitlab.com/owner/repo/-/blob/main/catalog-info.yaml');
+
+    expect(
+      defaultScmResolveUrl({
+        url: '/catalog-info.yaml',
+        base: 'https://gitlab.com/my%20group/repo/-/blob/main',
+      }),
+    ).toBe('https://gitlab.com/my%20group/repo/-/blob/main/catalog-info.yaml');
+
+    expect(
+      defaultScmResolveUrl({
+        url: '/catalog-info.yaml',
+        base: 'https://github.com/owner/my%20repo/',
+      }),
+    ).toBe('https://github.com/owner/my%20repo/catalog-info.yaml');
   });
 
   it('works for absolute paths and retains query params', () => {
