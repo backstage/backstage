@@ -495,7 +495,7 @@ differences are run-to-run variation.
 On PostgreSQL, a long `$in` list on a field other than `kind`,
 `metadata.namespace`, `spec.type` and `spec.lifecycle` can be matched as a set
 of entity IDs computed once per query, instead of a per-row `= ANY(array)`
-probe. The rule, from `src/service/request/longInLists.ts`:
+probe. The rule, from `src/service/query/rules/longInLists.ts`:
 
 - A list that is a direct condition of the filter, reached from the root
   through `$all` only, is a set from 10 values. It is an IN set when a
@@ -899,3 +899,62 @@ The earlier candidate-ID `UNION` took about 0.7 ms and 0.4 ms, and its
 61-match prefix took 353 ms versus 357 ms for base. Those timings are from
 a separate run, not measurements of the wrapped query; the comparison
 above verifies the wrapper itself.
+
+## Document query engine (2026-12-02)
+
+`catalog.experimental.documentQueries`, scenario 25. Off is the same SQL as
+master.
+
+### Setup
+
+- Writable clone of the beta catalog: PostgreSQL 18.6, 778,518 entities.
+  Compare ratios and plan shapes rather than absolute timings.
+- `search_documents` filled by the background task: 25 min from empty, with a
+  batch query that joined both whole tables per batch. With the windowed scan,
+  97,473 missing and 48,869 stale documents were rewritten in 92 s
+  (1,585 per second). The table is 1.8 GB including indexes, of which the GIN
+  index is 277 MB.
+- A pass of the background task that finds nothing to write takes about 10 s,
+  after which the task waits ten minutes. The readiness check takes 0.5 s and
+  runs until the table is ready, at most once a minute.
+- Off and on in the same process, case by case: `EXPLAIN (ANALYZE)` medians of
+  three after a warm-up for scenarios 1-21, wall-clock medians of three for
+  long lists. All 89 parity cases and 44 pathological cases returned the same
+  entities, totals and facets in both modes, including walks of 30 pages. With
+  six entities missing their `kind` or `metadata.name` row, no query failed or
+  returned duplicates, and totals were never further off than off.
+
+### Faster
+
+| Query                                                           |        off |         on |
+| --------------------------------------------------------------- | ---------: | ---------: |
+| 12 ordered selective OR                                         |      2.0 s |     133 ms |
+| 12 with permissions, 3-40 claims                                |      2.6 s |  78-139 ms |
+| 13 deep dataset ID                                              |     490 ms |      69 ms |
+| 14 deep dataset name                                            |      1.3 s |     119 ms |
+| 14 with permissions, 3-40 claims                                | 8.6-12.0 s | 228-346 ms |
+| Selective `$any` of 500 values                                  |      6.0 s |      14 ms |
+| `metadata.namespace` `$in`                                      |      1.5 s |     143 ms |
+| `$not` namespace                                                |      5.9 s |      1.2 s |
+| 500 `relations.ownedBy` values under permissions, 40-120 claims |    26-28 s |  0.5-1.1 s |
+| Owned page, 40 claims                                           |      1.8 s |     595 ms |
+
+### Same
+
+Facets and counts with permissions (scenarios 15-18), scenario 19, scenario
+21, and filters on `kind` and `spec.type` alone are within noise in both
+modes, since their plans are bounded by the same `search` probes.
+
+### Slower
+
+| Query                                                   |    off |         on |
+| ------------------------------------------------------- | -----: | ---------: |
+| `$exists: false` on a common key                        | 495 ms |      1.1 s |
+| 1,000 owners of 361k entities, sorted by name, limit 20 | 800 ms |      1.8 s |
+| 1,000 owners of few entities, sorted by name, limit 20  | 190 ms | 240-290 ms |
+| `kind = component` count with a sort field              |  43 ms |     100 ms |
+
+For the long lists, master's set of matching entities is joined to the
+`metadata.name` rows of `search` read in name order, so its sort after
+matching gets presorted input. The engine reads `search_documents` in
+physical order and sorts the matches for real, about 0.8 s for 361k entities.

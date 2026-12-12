@@ -178,6 +178,27 @@ export interface Config {
     };
 
     /**
+     * Experimental settings, which may change or be removed without notice.
+     */
+    experimental?: {
+      /**
+       * Answer entity queries from the `search_documents` table, which holds the
+       * search index of each entity as one document with a GIN index, instead
+       * of from the search table. PostgreSQL only; other databases ignore it.
+       *
+       * When enabled, a background task first writes a document for every
+       * entity that does not have a current one, and queries keep using the
+       * search table until it is done. The default is false.
+       *
+       * Set the same value on every catalog instance that stitches entities.
+       * An instance that stitches with it off removes the documents of the
+       * entities it publishes without writing new ones, and those entities
+       * drop out of document queries until the background task rebuilds them.
+       */
+      documentQueries?: boolean;
+    };
+
+    /**
      * The strategy to use when there is a conflict with a location being registered.
      *
      * The default value is "reject".

@@ -16,7 +16,7 @@
 
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { Knex } from 'knex';
-import { applyPredicateEntityFilterToQuery } from './applyPredicateEntityFilterToQuery';
+import { applyPredicateEntityFilterToQuery } from './searchTable';
 
 export function applyEntityFilterToQuery(options: {
   filter?: FilterPredicate;
