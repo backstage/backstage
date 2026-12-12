@@ -20,8 +20,11 @@ import {
   BackstageSignInResult,
   TokenParams,
   tokenTypes,
+  collectTokenClaims,
+  TokenClaimsProvider,
 } from '@backstage/plugin-auth-node';
 import { omit } from 'lodash';
+import { JsonValue } from '@backstage/types';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { CryptoKey, GeneralSign, importJWK, JWK, SignJWT } from 'jose';
 import { BackstageTokenPayload } from './TokenFactory';
@@ -37,6 +40,7 @@ export async function issueUserToken({
   omitClaimsFromToken,
   params,
   includeIssuerInProof,
+  claimsProviders,
 }: {
   issuer: string;
   key: JWK;
@@ -45,6 +49,7 @@ export async function issueUserToken({
   omitClaimsFromToken?: string[];
   params: TokenParams & { claims: { ent: string[] } };
   includeIssuerInProof?: boolean;
+  claimsProviders?: TokenClaimsProvider[];
 }): Promise<BackstageSignInResult> {
   const { sub, ent, ...additionalClaims } = params.claims;
   const aud = tokenTypes.user.audClaim;
@@ -66,6 +71,22 @@ export async function issueUserToken({
 
   logger.info(`Issuing token for ${sub}, with entities ${ent}`);
 
+  const providedClaims = claimsProviders?.length
+    ? await collectTokenClaims(claimsProviders, {
+        type: 'user',
+        userEntityRef: sub,
+        ownershipEntityRefs: ent,
+      })
+    : {};
+
+  for (const name of Object.keys(providedClaims)) {
+    if (name in additionalClaims) {
+      throw new Error(
+        `Token claim '${name}' was provided by both the sign-in resolver and a token claims provider`,
+      );
+    }
+  }
+
   const signingKey = await importJWK(key);
 
   const { uip, uipc } = await createUserIdentityClaim({
@@ -75,13 +96,14 @@ export async function issueUserToken({
       kid: key.kid,
     },
     payload: includeIssuerInProof
-      ? { sub, iat, exp, iss: issuer }
-      : { sub, iat, exp },
+      ? { sub, iat, exp, iss: issuer, ...providedClaims }
+      : { sub, iat, exp, ...providedClaims },
     key: signingKey,
   });
 
   const claims: BackstageTokenPayload = {
     ...additionalClaims,
+    ...providedClaims,
     iss: issuer,
     sub,
     ent,
@@ -146,6 +168,11 @@ interface BackstageUserIdentityProofPayload {
    * The issuer of the token, only included if enabled through `auth.experimentalUserIdentityProofIssuer`
    */
   iss?: string;
+
+  /**
+   * Claims from token claims providers
+   */
+  [claim: string]: JsonValue | undefined;
 }
 
 /**
@@ -181,6 +208,7 @@ async function createUserIdentityClaim(options: {
     iat: options.payload.iat,
     exp: options.payload.exp,
     ...(options.payload.iss ? { iss: options.payload.iss } : {}),
+    ...omit(options.payload, ['sub', 'iat', 'exp', 'iss']),
   };
 
   const jws = await new GeneralSign(

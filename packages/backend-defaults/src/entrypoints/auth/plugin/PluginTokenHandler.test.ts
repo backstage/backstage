@@ -448,4 +448,46 @@ describe('PluginTokenHandler', () => {
       aud: 'other',
     });
   });
+
+  it('includes claims from token claims providers', async () => {
+    const getClaims = jest.fn(async () => ({ department: 'engineering' }));
+    const handler = DefaultPluginTokenHandler.create({
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async pluginId =>
+          `https://backstage.example.com/api/${pluginId}`,
+      }),
+      keyDuration: { seconds: 10 },
+      logger: mockServices.logger.mock(),
+      ownPluginId: 'test',
+      keySource: {
+        getPrivateSigningKey: async () => mockPrivateKey,
+        listKeys: jest.fn(),
+      },
+      claimsProviders: [{ getClaims }],
+    });
+    const limitedUserToken = await new SignJWT({ sub: 'user:default/mock' })
+      .setProtectedHeader({ alg: 'ES256' })
+      .sign(await importJWK(mockPrivateKey));
+
+    const { token } = await handler.issueToken({
+      pluginId: 'test',
+      targetPluginId: 'other',
+      onBehalfOf: {
+        limitedUserToken,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    expect(decodeJwt(token)).toMatchObject({
+      department: 'engineering',
+      sub: 'test',
+      aud: 'other',
+    });
+    expect(getClaims).toHaveBeenCalledWith({
+      type: 'plugin',
+      pluginId: 'test',
+      targetPluginId: 'other',
+      onBehalfOf: { userEntityRef: 'user:default/mock' },
+    });
+  });
 });

@@ -360,6 +360,45 @@ Each entry has one or more of the following fields:
         # action: create, read
   ```
 
+## Custom Token Claims
+
+You can add your own claims to user tokens and plugin-to-plugin tokens by installing a token claims provider. Each provider is called whenever a token is issued, and returns the claims to add to it.
+
+```ts
+import { createServiceFactory } from '@backstage/backend-plugin-api';
+import { tokenClaimsProviderServiceRef } from '@backstage/plugin-auth-node';
+
+const departmentClaimsProvider = createServiceFactory({
+  service: tokenClaimsProviderServiceRef,
+  deps: {},
+  async factory() {
+    return {
+      async getClaims(context) {
+        if (context.type === 'user') {
+          return { department: await lookUpDepartment(context.userEntityRef) };
+        }
+        return undefined;
+      },
+    };
+  },
+});
+
+backend.add(departmentClaimsProvider);
+```
+
+The `context` describes the token being issued:
+
+- For user tokens, `type` is `'user'`, along with the `userEntityRef` and `ownershipEntityRefs` of the user.
+- For plugin-to-plugin tokens, `type` is `'plugin'`, along with the `pluginId` of the issuing plugin, the `targetPluginId`, and `onBehalfOf.userEntityRef` when the request is made on behalf of a user.
+
+You can install any number of providers. Token issuing fails if a provider sets a built-in claim such as `sub`, `aud` or `ent`, or if more than one provider, or a provider and a sign-in resolver, set the same claim.
+
+User tokens are issued by the auth backend, so providers for user tokens only need to be installed there. Plugin-to-plugin tokens are issued by each backend, so install providers for plugin tokens in every backend that should add the claims.
+
+Custom user token claims are also included in the limited user tokens that backends send along with on-behalf-of requests. Backends running versions older than Backstage 1.58 can't create these limited user tokens, so only install a token claims provider once every backend in your deployment is running Backstage 1.58 or later. Otherwise, on-behalf-of requests from backends running older versions will fail.
+
+Providers are called every time a token is issued, so keep them fast, for example by caching any lookups.
+
 ## Adding custom or logic for validation and issuing of tokens
 
 The `pluginTokenHandlerDecoratorServiceRef` and `externalTokenHandlersServiceRef` can be used to extend the existing token handler without having to re-implement the entire `AuthService` implementation.

@@ -20,6 +20,7 @@
  * @packageDocumentation
  */
 
+export * from './claims';
 export * from './extensions';
 export * from './flow';
 export * from './identity';

@@ -30,6 +30,7 @@ import {
 } from './plugin/PluginTokenHandler';
 import { createPluginKeySource } from './plugin/keys/createPluginKeySource';
 import { UserTokenHandler } from './user/UserTokenHandler';
+import { tokenClaimsProviderServiceRef } from '@backstage/plugin-auth-node';
 
 /**
  * @public
@@ -68,6 +69,7 @@ export const authServiceFactory = createServiceFactory({
     database: coreServices.database,
     pluginTokenHandlerDecorator: pluginTokenHandlerDecoratorServiceRef,
     externalTokenHandlers: externalTokenHandlersServiceRef,
+    tokenClaimsProviders: tokenClaimsProviderServiceRef,
   },
   async factory({
     config,
@@ -77,6 +79,7 @@ export const authServiceFactory = createServiceFactory({
     database,
     pluginTokenHandlerDecorator,
     externalTokenHandlers,
+    tokenClaimsProviders,
   }) {
     const disableDefaultAuthPolicy =
       config.getOptionalBoolean(
@@ -109,6 +112,7 @@ export const authServiceFactory = createServiceFactory({
         keyDuration,
         discovery,
         strictIssuerValidation,
+        claimsProviders: tokenClaimsProviders,
       }),
     );
 

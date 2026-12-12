@@ -15,6 +15,7 @@ import { LoggerService } from '@backstage/backend-plugin-api';
 import { Profile } from 'passport';
 import { Request as Request_2 } from 'express';
 import { Response as Response_2 } from 'express';
+import { ServiceRef } from '@backstage/backend-plugin-api';
 import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { Strategy } from 'passport';
@@ -150,6 +151,12 @@ export type ClientAuthResponse<TProviderInfo> = {
   profile: ProfileInfo;
   backstageIdentity?: BackstageIdentityResponse;
 };
+
+// @public
+export function collectTokenClaims(
+  providers: TokenClaimsProvider[],
+  context: TokenClaimsContext,
+): Promise<Record<string, JsonValue>>;
 
 // @public
 export namespace commonSignInResolvers {
@@ -687,6 +694,32 @@ export interface SignInResolverFactoryOptions<
   ): SignInResolver<TAuthResult>;
   optionsSchema?: TSchema;
 }
+
+// @public
+export type TokenClaimsContext =
+  | BackstageUserIdentity
+  | {
+      type: 'plugin';
+      pluginId: string;
+      targetPluginId: string;
+      onBehalfOf?: {
+        userEntityRef: string;
+      };
+    };
+
+// @public
+export interface TokenClaimsProvider {
+  getClaims(
+    context: TokenClaimsContext,
+  ): Promise<Record<string, JsonValue> | undefined>;
+}
+
+// @public
+export const tokenClaimsProviderServiceRef: ServiceRef<
+  TokenClaimsProvider,
+  'plugin',
+  'multiton'
+>;
 
 // @public
 export type TokenParams = {
