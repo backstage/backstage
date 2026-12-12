@@ -1094,6 +1094,38 @@ describe('PlaceholderProcessor', () => {
       spec: { a: { passed: 'value', merged: 'value' } },
     });
   });
+
+  it('forwards the abort signal to URL reads', async () => {
+    reader.readUrl.mockResolvedValue({
+      buffer: jest.fn().mockResolvedValue(Buffer.from('TEXT', 'utf-8')),
+    });
+    const processor = new PlaceholderProcessor({
+      resolvers: { text: textPlaceholderResolver },
+      reader,
+      integrations,
+    });
+    const controller = new AbortController();
+
+    await expect(
+      processor.preProcessEntity(
+        {
+          apiVersion: 'a',
+          kind: 'k',
+          metadata: { name: 'n' },
+          spec: { data: { $text: 'http://example.com/file.txt' } },
+        },
+        { type: 'url', target: 'http://example.com/catalog-info.yaml' },
+        () => {},
+        { type: 'url', target: 'http://example.com/catalog-info.yaml' },
+        { get: async () => undefined, set: async () => {} },
+        controller.signal,
+      ),
+    ).resolves.toMatchObject({ spec: { data: 'TEXT' } });
+
+    expect(reader.readUrl).toHaveBeenCalledWith('http://example.com/file.txt', {
+      signal: controller.signal,
+    });
+  });
 });
 
 describe('yamlPlaceholderResolver', () => {

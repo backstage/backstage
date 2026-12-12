@@ -119,7 +119,9 @@ describe('DefaultCatalogProcessingEngine', () => {
           metadata: { name: 'test' },
         },
         state: [], // State is forwarded as is, even if it's a bad format
+        signal: expect.any(AbortSignal),
       });
+      expect(orchestrator.process.mock.calls[0][0].signal?.aborted).toBe(false);
       expect(db.updateProcessedEntity).toHaveBeenCalledWith(
         tx,
         expect.anything(),
@@ -196,6 +198,7 @@ describe('DefaultCatalogProcessingEngine', () => {
           metadata: { name: 'test' },
         },
         state: { cache: { myProcessor: { myKey: 'myValue' } } },
+        signal: expect.any(AbortSignal),
       });
     });
     await engine.stop();
@@ -1012,6 +1015,401 @@ describe('DefaultCatalogProcessingEngine', () => {
     });
     expect([...mockMarkForStitching.mock.calls[0][0].entityRefs!]).toEqual(
       expect.arrayContaining(['k:ns/me', 'k:ns/other2']),
+    );
+    await engine.stop();
+  });
+
+  it('fails clearly when the configured processing timeout is invalid', () => {
+    expect(
+      () =>
+        new DefaultCatalogProcessingEngine({
+          config: new ConfigReader({
+            catalog: { processingTimeout: 'not a duration' },
+          }),
+          logger: mockServices.logger.mock(),
+          processingDatabase: db,
+          knex: {} as any,
+          orchestrator,
+          createHash: () => hash,
+          scheduler: mockServices.scheduler(),
+          events: mockServices.events.mock(),
+          metrics: metricsServiceMock.mock(),
+        }),
+    ).toThrow(/Invalid duration/);
+  });
+
+  it('aborts on timeout while keeping the slot until the work actually settles', async () => {
+    const entity = {
+      apiVersion: '1',
+      kind: 'Location',
+      metadata: { name: 'test' },
+    };
+    let receivedSignal: AbortSignal | undefined;
+    let settle!: (result: any) => void;
+    orchestrator.process.mockImplementation(({ signal }) => {
+      receivedSignal = signal;
+      return new Promise(resolve => {
+        settle = resolve;
+      });
+    });
+
+    const logger = mockServices.logger.mock();
+    const metrics = metricsServiceMock.mock();
+    const engine = new DefaultCatalogProcessingEngine({
+      config: new ConfigReader({
+        catalog: { processingTimeout: { milliseconds: 20 } },
+      }),
+      logger,
+      processingDatabase: db,
+      knex: {} as any,
+      orchestrator,
+      createHash: () => hash,
+      scheduler: mockServices.scheduler(),
+      events: mockServices.events.mock(),
+      metrics,
+    });
+
+    const tx = (() => {}) as any;
+    db.transaction.mockImplementation(cb => cb(tx));
+    db.getProcessableEntities
+      .mockImplementation(async () => {
+        await engine.stop();
+        return { items: [] };
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            entityRef: 'location:default/test',
+            id: '1',
+            unprocessedEntity: entity,
+            resultHash: '',
+            state: {},
+            nextUpdateAt: DateTime.now(),
+          },
+        ],
+      });
+    db.listParents.mockResolvedValue({ entityRefs: [] });
+    db.updateProcessedEntity.mockResolvedValue({
+      relationsChange: { deleted: [], inserted: [] },
+    });
+    hash.digest.mockReturnValue('the new hash');
+
+    await engine.start();
+
+    await waitForExpect(() => expect(receivedSignal?.aborted).toBe(true));
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('timed out'),
+    );
+
+    const createCounter = metrics.createCounter as jest.Mock;
+    const counterIndex = createCounter.mock.calls.findIndex(
+      ([name]) => name === 'catalog.processing.timeouts.count',
+    );
+    expect(counterIndex).toBeGreaterThan(-1);
+    expect(
+      createCounter.mock.results[counterIndex].value.add,
+    ).toHaveBeenCalledWith(1);
+
+    // The promise is still pending: no slot release and no writes yet.
+    expect(db.updateProcessedEntity).not.toHaveBeenCalled();
+    expect(orchestrator.process).toHaveBeenCalledTimes(1);
+
+    settle({
+      ok: true,
+      completedEntity: entity,
+      relations: [],
+      errors: [],
+      deferredEntities: [],
+      state: {},
+      refreshKeys: [],
+    });
+
+    await waitForExpect(() =>
+      expect(db.updateProcessedEntity).toHaveBeenCalledTimes(1),
+    );
+    expect(orchestrator.process).toHaveBeenCalledTimes(1);
+    await engine.stop();
+  });
+
+  it('handles a late rejection after cancellation without an unhandled rejection', async () => {
+    const entity = {
+      apiVersion: '1',
+      kind: 'Location',
+      metadata: { name: 'test' },
+    };
+    let receivedSignal: AbortSignal | undefined;
+    let rejectProcess!: (error: Error) => void;
+    orchestrator.process.mockImplementation(({ signal }) => {
+      receivedSignal = signal;
+      return new Promise((_, reject) => {
+        rejectProcess = reject;
+      });
+    });
+
+    const logger = mockServices.logger.mock();
+    const engine = new DefaultCatalogProcessingEngine({
+      config: new ConfigReader({
+        catalog: { processingTimeout: { milliseconds: 20 } },
+      }),
+      logger,
+      processingDatabase: db,
+      knex: {} as any,
+      orchestrator,
+      createHash: () => hash,
+      scheduler: mockServices.scheduler(),
+      events: mockServices.events.mock(),
+      metrics: metricsServiceMock.mock(),
+    });
+
+    db.transaction.mockImplementation(cb => cb((() => {}) as any));
+    db.getProcessableEntities
+      .mockImplementation(async () => {
+        await engine.stop();
+        return { items: [] };
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            entityRef: 'location:default/test',
+            id: '1',
+            unprocessedEntity: entity,
+            resultHash: '',
+            state: {},
+            nextUpdateAt: DateTime.now(),
+          },
+        ],
+      });
+
+    const unhandledRejection = jest.fn();
+    process.on('unhandledRejection', unhandledRejection);
+    try {
+      await engine.start();
+      await waitForExpect(() => expect(receivedSignal?.aborted).toBe(true));
+      rejectProcess(new Error('late processor failure'));
+      await waitForExpect(() =>
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.stringContaining('failed'),
+          expect.any(Error),
+        ),
+      );
+      expect(db.updateProcessedEntity).not.toHaveBeenCalled();
+      expect(unhandledRejection).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandledRejection);
+      await engine.stop();
+    }
+  });
+
+  it('keeps handling rejections when no timeout is configured', async () => {
+    const entity = {
+      apiVersion: '1',
+      kind: 'Location',
+      metadata: { name: 'test' },
+    };
+    let receivedSignal: AbortSignal | undefined;
+    orchestrator.process.mockImplementation(({ signal }) => {
+      receivedSignal = signal;
+      return Promise.reject(new Error('processor failed'));
+    });
+
+    const logger = mockServices.logger.mock();
+    const engine = new DefaultCatalogProcessingEngine({
+      config: new ConfigReader({}),
+      logger,
+      processingDatabase: db,
+      knex: {} as any,
+      orchestrator,
+      createHash: () => hash,
+      scheduler: mockServices.scheduler(),
+      events: mockServices.events.mock(),
+      metrics: metricsServiceMock.mock(),
+    });
+
+    db.transaction.mockImplementation(cb => cb((() => {}) as any));
+    db.getProcessableEntities
+      .mockImplementation(async () => {
+        await engine.stop();
+        return { items: [] };
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            entityRef: 'location:default/test',
+            id: '1',
+            unprocessedEntity: entity,
+            resultHash: '',
+            state: {},
+            nextUpdateAt: DateTime.now(),
+          },
+        ],
+      });
+
+    await engine.start();
+    await waitForExpect(() =>
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('failed'),
+        expect.any(Error),
+      ),
+    );
+    expect(receivedSignal?.aborted).toBe(false);
+    expect(logger.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('timed out'),
+    );
+    await engine.stop();
+  });
+
+  it('clears the timeout timer once the work settles', async () => {
+    const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+    const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
+    const timeoutMs = 12345;
+
+    try {
+      orchestrator.process.mockResolvedValue({
+        ok: true,
+        completedEntity: {
+          apiVersion: '1',
+          kind: 'Location',
+          metadata: { name: 'test' },
+        },
+        relations: [],
+        errors: [],
+        deferredEntities: [],
+        state: {},
+        refreshKeys: [],
+      });
+
+      const engine = new DefaultCatalogProcessingEngine({
+        config: new ConfigReader({
+          catalog: { processingTimeout: { milliseconds: timeoutMs } },
+        }),
+        logger: mockServices.logger.mock(),
+        processingDatabase: db,
+        knex: {} as any,
+        orchestrator,
+        createHash: () => hash,
+        scheduler: mockServices.scheduler(),
+        events: mockServices.events.mock(),
+        metrics: metricsServiceMock.mock(),
+      });
+
+      db.transaction.mockImplementation(cb => cb((() => {}) as any));
+      db.getProcessableEntities
+        .mockImplementation(async () => {
+          await engine.stop();
+          return { items: [] };
+        })
+        .mockResolvedValueOnce({
+          items: [
+            {
+              entityRef: 'location:default/test',
+              id: '1',
+              unprocessedEntity: {
+                apiVersion: '1',
+                kind: 'Location',
+                metadata: { name: 'test' },
+              },
+              resultHash: '',
+              state: {},
+              nextUpdateAt: DateTime.now(),
+            },
+          ],
+        });
+      db.listParents.mockResolvedValue({ entityRefs: [] });
+      db.updateProcessedEntity.mockResolvedValue({
+        relationsChange: { deleted: [], inserted: [] },
+      });
+      hash.digest.mockReturnValue('the new hash');
+
+      await engine.start();
+      await waitForExpect(() =>
+        expect(db.updateProcessedEntity).toHaveBeenCalledTimes(1),
+      );
+
+      const timeoutCall = setTimeoutSpy.mock.calls.findIndex(
+        ([, delay]) => delay === timeoutMs,
+      );
+      expect(timeoutCall).toBeGreaterThan(-1);
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(
+        setTimeoutSpy.mock.results[timeoutCall].value,
+      );
+      await engine.stop();
+    } finally {
+      setTimeoutSpy.mockRestore();
+      clearTimeoutSpy.mockRestore();
+    }
+  });
+
+  it('keeps processing unrelated entities while one times out cooperatively', async () => {
+    let stalledSignal: AbortSignal | undefined;
+    orchestrator.process.mockImplementation(({ entity, signal }) => {
+      const result = {
+        ok: true,
+        completedEntity: entity,
+        relations: [],
+        errors: [],
+        deferredEntities: [],
+        state: {},
+        refreshKeys: [],
+      } as any;
+
+      if (entity.metadata.name === 'stalled') {
+        stalledSignal = signal;
+        return new Promise(resolve => {
+          signal?.addEventListener('abort', () => resolve(result));
+        });
+      }
+      return Promise.resolve(result);
+    });
+
+    const logger = mockServices.logger.mock();
+    const engine = new DefaultCatalogProcessingEngine({
+      config: new ConfigReader({
+        catalog: { processingTimeout: { milliseconds: 20 } },
+      }),
+      logger,
+      processingDatabase: db,
+      knex: {} as any,
+      orchestrator,
+      createHash: () => hash,
+      scheduler: mockServices.scheduler(),
+      events: mockServices.events.mock(),
+      metrics: metricsServiceMock.mock(),
+    });
+
+    const tx = (() => {}) as any;
+    db.transaction.mockImplementation(cb => cb(tx));
+    db.getProcessableEntities
+      .mockImplementation(async () => {
+        await engine.stop();
+        return { items: [] };
+      })
+      .mockResolvedValueOnce({
+        items: ['stalled', 'normal'].map(name => ({
+          entityRef: `location:default/${name}`,
+          id: name,
+          unprocessedEntity: {
+            apiVersion: '1',
+            kind: 'Location',
+            metadata: { name },
+          },
+          resultHash: '',
+          state: {},
+          nextUpdateAt: DateTime.now(),
+        })),
+      });
+    db.listParents.mockResolvedValue({ entityRefs: [] });
+    db.updateProcessedEntity.mockResolvedValue({
+      relationsChange: { deleted: [], inserted: [] },
+    });
+    hash.digest.mockReturnValue('the new hash');
+
+    await engine.start();
+    await waitForExpect(() =>
+      expect(db.updateProcessedEntity).toHaveBeenCalledTimes(2),
+    );
+    expect(stalledSignal?.aborted).toBe(true);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('timed out'),
     );
     await engine.stop();
   });

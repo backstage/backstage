@@ -279,6 +279,7 @@ export class GerritUrlReader implements UrlReaderService {
       response = await fetch(apiUrl, {
         method: 'GET',
         ...getGerritRequestOptions(this.integration.config),
+        ...(options?.signal && { signal: options.signal as any }),
       });
     } catch (e) {
       throw new Error(`Unable to read branch state ${url}, ${e}`);

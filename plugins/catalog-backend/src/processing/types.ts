@@ -28,6 +28,7 @@ import {
 export type EntityProcessingRequest = {
   entity: Entity;
   state?: JsonObject; // Versions for multiple deployments etc
+  signal?: AbortSignal; // Aborted when the processing deadline is reached
 };
 
 /**

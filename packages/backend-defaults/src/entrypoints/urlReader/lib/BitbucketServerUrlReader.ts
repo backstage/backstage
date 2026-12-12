@@ -129,7 +129,10 @@ export class BitbucketServerUrlReader implements UrlReaderService {
   ): Promise<UrlReaderServiceReadTreeResponse> {
     const { filepath } = parseGitUrlSafe(url);
 
-    const lastCommitShortHash = await this.getLastCommitShortHash(url);
+    const lastCommitShortHash = await this.getLastCommitShortHash(
+      url,
+      options?.signal,
+    );
     if (options?.etag && options.etag === lastCommitShortHash) {
       throw new NotModifiedError();
     }
@@ -224,7 +227,10 @@ export class BitbucketServerUrlReader implements UrlReaderService {
     return `bitbucketServer{host=${host},authed=${authed}}`;
   }
 
-  private async getLastCommitShortHash(url: string): Promise<string> {
+  private async getLastCommitShortHash(
+    url: string,
+    signal?: AbortSignal,
+  ): Promise<string> {
     const {
       name: repoName,
       owner: project,
@@ -239,10 +245,10 @@ export class BitbucketServerUrlReader implements UrlReaderService {
     // https://docs.atlassian.com/bitbucket-server/rest/7.9.0/bitbucket-rest.html#idp211 (branches docs)
     const branchListUrl = `${this.integration.config.apiBaseUrl}/projects/${project}/repos/${repoName}/branches${branchParameter}`;
 
-    const branchListResponse = await fetch(
-      branchListUrl,
-      getBitbucketServerRequestOptions(this.integration.config),
-    );
+    const branchListResponse = await fetch(branchListUrl, {
+      ...getBitbucketServerRequestOptions(this.integration.config),
+      ...(signal && { signal: signal as any }),
+    });
     if (!branchListResponse.ok) {
       const message = `Failed to retrieve branch list from ${branchListUrl}, ${branchListResponse.status} ${branchListResponse.statusText}`;
       if (branchListResponse.status === 404) {

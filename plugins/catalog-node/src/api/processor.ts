@@ -37,6 +37,7 @@ export type CatalogProcessor = {
    * @param parser - A parser, that is able to take the raw catalog descriptor
    *               data and turn it into the actual result pieces.
    * @param cache - A cache for storing values local to this processor and the current entity.
+   * @param signal - An optional signal that is aborted if processing exceeds its deadline.
    * @returns True if handled by this processor, false otherwise
    */
   readLocation?(
@@ -45,6 +46,7 @@ export type CatalogProcessor = {
     emit: CatalogProcessorEmit,
     parser: CatalogProcessorParser,
     cache: CatalogProcessorCache,
+    signal?: AbortSignal,
   ): Promise<boolean>;
 
   /**
@@ -62,6 +64,7 @@ export type CatalogProcessor = {
    *   While location resolves to the direct parent location, originLocation
    *   tells which location was used to start the ingestion loop.
    * @param cache - A cache for storing values local to this processor and the current entity.
+   * @param signal - An optional signal that is aborted if processing exceeds its deadline.
    * @returns The same entity or a modified version of it
    */
   preProcessEntity?(
@@ -70,6 +73,7 @@ export type CatalogProcessor = {
     emit: CatalogProcessorEmit,
     originLocation: LocationSpec,
     cache: CatalogProcessorCache,
+    signal?: AbortSignal,
   ): Promise<Entity>;
 
   /**
@@ -82,8 +86,9 @@ export type CatalogProcessor = {
    *   if the entity was not of a kind that was known by this processor.
    *   Rejects to an Error describing the problem, if the entity was of a kind
    *   that was known by this processor and was not valid.
+   * @param signal - An optional signal that is aborted if processing exceeds its deadline.
    */
-  validateEntityKind?(entity: Entity): Promise<boolean>;
+  validateEntityKind?(entity: Entity, signal?: AbortSignal): Promise<boolean>;
 
   /**
    * Post-processes an emitted entity, after it has been validated.
@@ -92,6 +97,7 @@ export type CatalogProcessor = {
    * @param location - The location that the entity came from
    * @param emit - A sink for auxiliary items resulting from the processing
    * @param cache - A cache for storing values local to this processor and the current entity.
+   * @param signal - An optional signal that is aborted if processing exceeds its deadline.
    * @returns The same entity or a modified version of it
    */
   postProcessEntity?(
@@ -99,6 +105,7 @@ export type CatalogProcessor = {
     location: LocationSpec,
     emit: CatalogProcessorEmit,
     cache: CatalogProcessorCache,
+    signal?: AbortSignal,
   ): Promise<Entity>;
 
   /**

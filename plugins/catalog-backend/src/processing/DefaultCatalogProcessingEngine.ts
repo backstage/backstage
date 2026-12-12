@@ -28,7 +28,8 @@ import { ProcessingDatabase, RefreshStateItem } from '../database/types';
 import { createCounterMetric, createSummaryMetric } from '../util/metrics';
 import { CatalogProcessingOrchestrator, EntityProcessingResult } from './types';
 import { startTaskPipeline } from './TaskPipeline';
-import { Config } from '@backstage/config';
+import { Config, readDurationFromConfig } from '@backstage/config';
+import { durationToMilliseconds } from '@backstage/types';
 import {
   addEntityAttributes,
   TRACER_ID,
@@ -70,6 +71,8 @@ export class DefaultCatalogProcessingEngine {
   private readonly createHash: () => Hash;
   private readonly pollingIntervalMs: number;
   private readonly orphanCleanupIntervalMs: number;
+  private readonly processingTimeoutMs: number | undefined;
+  private readonly processingTimeouts: ReturnType<MetricsService['createCounter']>;
   private readonly onProcessingError?: (event: {
     unprocessedEntity: Entity;
     errors: Error[];
@@ -106,6 +109,22 @@ export class DefaultCatalogProcessingEngine {
     this.createHash = options.createHash;
     this.pollingIntervalMs = options.pollingIntervalMs ?? 1_000;
     this.orphanCleanupIntervalMs = options.orphanCleanupIntervalMs ?? 30_000;
+    const processingTimeout = this.config.getOptional('catalog.processingTimeout');
+    this.processingTimeoutMs =
+      processingTimeout === undefined
+        ? undefined
+        : durationToMilliseconds(
+            readDurationFromConfig(this.config, {
+              key: 'catalog.processingTimeout',
+            }),
+          );
+    this.processingTimeouts = options.metrics.createCounter(
+      'catalog.processing.timeouts.count',
+      {
+        description:
+          'Number of processing runs that exceeded the configured timeout',
+      },
+    );
     this.onProcessingError = options.onProcessingError;
     this.tracker = options.tracker ?? progressTracker(options.metrics);
     this.events = options.events;
@@ -163,7 +182,20 @@ export class DefaultCatalogProcessingEngine {
         }
       },
       processTask: async item => {
-        await withActiveSpan(tracer, 'ProcessingRun', async span => {
+        const abortController = new AbortController();
+        let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+        if (this.processingTimeoutMs !== undefined) {
+          timeoutHandle = setTimeout(() => {
+            this.logger.warn(
+              `Processing of ${item.entityRef} timed out after ${this.processingTimeoutMs}ms; cancelling cooperatively. The processing slot is held until the work settles.`,
+            );
+            this.processingTimeouts.add(1);
+            abortController.abort();
+          }, this.processingTimeoutMs);
+        }
+
+        try {
+          await withActiveSpan(tracer, 'ProcessingRun', async span => {
           const track = this.tracker.processStart(item, this.logger);
           addEntityAttributes(span, item.unprocessedEntity);
 
@@ -179,6 +211,7 @@ export class DefaultCatalogProcessingEngine {
             const result = await this.orchestrator.process({
               entity: unprocessedEntity,
               state,
+              signal: abortController.signal,
             });
 
             track.markProcessorsCompleted(result);
@@ -356,7 +389,12 @@ export class DefaultCatalogProcessingEngine {
           } catch (error) {
             track.markFailed(toError(error));
           }
-        });
+          });
+        } finally {
+          if (timeoutHandle) {
+            clearTimeout(timeoutHandle);
+          }
+        }
       },
     });
   }
