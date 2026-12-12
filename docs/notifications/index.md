@@ -268,6 +268,41 @@ To change which audit events appear in backend logs, configure
 `backend.auditor.severityLogLevelMappings` as described in the
 [Auditor Service documentation](../backend-system/core-services/auditor.md#severity-levels-and-default-mappings).
 
+### Restricting notification link hosts
+
+By default, notification `link` values may be any string that resolves to an
+`http` or `https` URL against `app.baseUrl`. That includes absolute URLs,
+single-slash paths such as `/catalog/...`, and path-relative forms such as
+`catalog/default/component/x`.
+
+To restrict external absolute links, set `notifications.allowedLinkHosts` to an
+exact list of hostnames (case-insensitive). When this option is set, links must
+be either an absolute `http://` or `https://` URL, or a single-slash relative
+path. Protocol-relative and multi-slash forms (`//...`, `///...`, and so on),
+backslashes, whitespace or control characters, and slash-prefixed absolute URLs
+(`/https://...`) are rejected with HTTP 400. Links that resolve to the same
+origin as `app.baseUrl` (matching scheme, host, and port) are always allowed.
+Matching is host-only: allowing `example.com` also allows
+`http://example.com:6666`. Subdomains are not implied — allowing `example.com`
+does not allow `test.example.com`. An empty list rejects external absolute
+links while still allowing relative and same-origin links.
+
+Use bare ASCII hostnames only (`punycode` for internationalized domains), not
+full URLs:
+
+```yaml
+notifications:
+  allowedLinkHosts:
+    - localhost
+    - backstage.example.com
+```
+
+Validation runs at create time for service principals that call
+`POST /notifications` (for example a scaffolder `notification:send` step).
+Blocked links return HTTP 400 and fail the template run. Existing stored
+notifications are not re-checked. Only the notification `link` field is
+validated; URLs inside `description` are not covered.
+
 ## Scaffolder Action
 
 :::note

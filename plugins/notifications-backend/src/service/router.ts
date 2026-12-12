@@ -55,6 +55,7 @@ import { durationToMilliseconds, JsonObject } from '@backstage/types';
 import pThrottle from 'p-throttle';
 import { parseEntityRef } from '@backstage/catalog-model';
 import { DefaultNotificationRecipientResolver } from './DefaultNotificationRecipientResolver.ts';
+import { parseAllowedLinkHosts } from './parseAllowedLinkHosts.ts';
 
 /** @internal */
 export interface RouterOptions {
@@ -91,6 +92,11 @@ export async function createRouter(
 
   const WEB_NOTIFICATION_CHANNEL = 'Web';
   const frontendBaseUrl = config.getString('app.baseUrl');
+  const appOrigin = new URL(frontendBaseUrl).origin;
+  const allowedLinkHosts = parseAllowedLinkHosts(
+    config.getOptionalStringArray('notifications.allowedLinkHosts'),
+    logger,
+  );
   const concurrencyLimit =
     config.getOptionalNumber('notifications.concurrencyLimit') ?? 10;
   const throttleInterval = config.has('notifications.throttleInterval')
@@ -445,14 +451,52 @@ export async function createRouter(
   };
 
   const validateLink = (link: string) => {
-    const stripLeadingSlash = (s: string) => s.replace(/^\//, '');
     const ensureTrailingSlash = (s: string) => s.replace(/\/?$/, '/');
-    const url = new URL(
-      stripLeadingSlash(link),
-      ensureTrailingSlash(frontendBaseUrl),
-    );
+
+    // Default (allowlist unset): keep master-compatible resolution so existing
+    // callers can use path-relative links, query-only links, etc.
+    if (allowedLinkHosts === undefined) {
+      const stripLeadingSlash = (s: string) => s.replace(/^\//, '');
+      const url = new URL(
+        stripLeadingSlash(link),
+        ensureTrailingSlash(frontendBaseUrl),
+      );
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+        throw new Error('Only HTTP/HTTPS links are allowed');
+      }
+      return;
+    }
+
+    const hasControlOrWhitespace = Array.from(link).some(char => {
+      const code = char.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f || /\s/.test(char);
+    });
+    if (hasControlOrWhitespace || link.includes('\\')) {
+      throw new Error('Invalid link provided');
+    }
+
+    const isAbsoluteHttp = /^https?:\/\//i.test(link);
+    const isSafeRelative =
+      /^\/(?![/\\])/.test(link) && !/^\/https?:\/\//i.test(link);
+
+    if (!isAbsoluteHttp && !isSafeRelative) {
+      throw new Error('Invalid link provided');
+    }
+
+    const url = isAbsoluteHttp
+      ? new URL(link)
+      : new URL(link, ensureTrailingSlash(frontendBaseUrl));
+
     if (url.protocol !== 'https:' && url.protocol !== 'http:') {
       throw new Error('Only HTTP/HTTPS links are allowed');
+    }
+
+    if (url.origin === appOrigin) {
+      return;
+    }
+
+    if (!allowedLinkHosts.includes(url.hostname.toLowerCase())) {
+      throw new Error(`Link host '${url.hostname}' is not allowed`);
     }
   };
 
@@ -776,11 +820,26 @@ export async function createRouter(
 
     try {
       const origin = credentials.principal.subject;
+      const assertValidLink = (link: string | undefined) => {
+        if (!link) {
+          return;
+        }
+        try {
+          validateLink(link);
+        } catch (e) {
+          throw new InputError('Invalid link provided', e);
+        }
+      };
+
+      assertValidLink(req.body?.payload?.link);
+
       const opts = await processOptions(req.body, origin);
       const { recipients, payload } = opts;
       const { title, link } = payload;
       const notifications: Notification[] = [];
       let auditMeta: JsonObject;
+
+      assertValidLink(link);
 
       if (!recipients || !title) {
         const missing = [
@@ -791,14 +850,6 @@ export async function createRouter(
           ', ',
         )}`;
         throw new InputError(err);
-      }
-
-      if (link) {
-        try {
-          validateLink(link);
-        } catch (e) {
-          throw new InputError('Invalid link provided', e);
-        }
       }
 
       const baseNotification = {
