@@ -162,19 +162,37 @@ const SUBSCHEMA_MAP_KEYWORDS = new Set([
   'properties',
 ]);
 
+// Keywords that only exist in later drafts. Schemas are validated in 2019-09
+// mode, which would enforce these, while ajv ignored them in draft-07 schemas.
+const LATER_DRAFT_KEYWORDS = [
+  '$recursiveAnchor',
+  '$recursiveRef',
+  'dependentRequired',
+  'dependentSchemas',
+  'maxContains',
+  'minContains',
+  'unevaluatedItems',
+  'unevaluatedProperties',
+];
+
 /**
- * Replaces the `nullable` keyword, which ajv supports as an OpenAPI extension,
- * with the equivalent standard keywords. Modifies the schema in place.
+ * Makes a draft-07 schema validate in 2019-09 mode the way it did with ajv.
+ * It removes keywords that only exist in later drafts, and replaces the
+ * `nullable` keyword, which ajv supports as an OpenAPI extension, with the
+ * equivalent standard keywords. Modifies the schema in place.
  */
-function translateNullable(schema: unknown) {
+function translateKeywords(schema: unknown) {
   if (Array.isArray(schema)) {
-    schema.forEach(translateNullable);
+    schema.forEach(translateKeywords);
     return;
   }
   if (!schema || typeof schema !== 'object') {
     return;
   }
   const node = schema as Record<string, unknown>;
+  for (const keyword of LATER_DRAFT_KEYWORDS) {
+    delete node[keyword];
+  }
   if ('nullable' in node) {
     // Matches ajv, where `nullable` only extends the type, while any `enum`
     // or `const` still applies as written
@@ -201,7 +219,7 @@ function translateNullable(schema: unknown) {
       SUBSCHEMA_KEYWORDS.has(keyword) ||
       SUBSCHEMA_LIST_KEYWORDS.has(keyword)
     ) {
-      translateNullable(value);
+      translateKeywords(value);
     } else if (
       SUBSCHEMA_MAP_KEYWORDS.has(keyword) &&
       value &&
@@ -209,7 +227,7 @@ function translateNullable(schema: unknown) {
     ) {
       for (const subschema of Object.values(value)) {
         if (!Array.isArray(subschema)) {
-          translateNullable(subschema);
+          translateKeywords(subschema);
         }
       }
     }
@@ -270,11 +288,11 @@ export function compileJsonSchema(options: {
   // `$ref` in its draft-07 mode, while ajv applies them. Its 2019-09 mode
   // applies them, and otherwise validates draft-07 keywords the same way.
   // The engine also annotates the schemas, so it gets copies.
-  translateNullable(plainSchema);
+  translateKeywords(plainSchema);
   const validator = new Validator(plainSchema as Schema, '2019-09', !allErrors);
   for (const extraSchema of extraSchemas) {
     const clone = cloneJson(extraSchema) as Schema;
-    translateNullable(clone);
+    translateKeywords(clone);
     validator.addSchema(clone, clone.$id);
   }
   // The engine only resolves references when it reaches them, so check them

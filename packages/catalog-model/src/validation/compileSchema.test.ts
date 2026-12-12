@@ -257,6 +257,29 @@ describe('compileSchema', () => {
     ).not.toThrow();
   });
 
+  it('ignores keywords from later drafts, like ajv did', () => {
+    const validate = compileSchema(
+      {
+        type: 'object',
+        properties: {
+          list: { type: 'array', contains: { type: 'string' }, minContains: 2 },
+          unevaluatedProperties: { type: 'string' },
+        },
+        dependentRequired: { a: ['b'] },
+        unevaluatedProperties: false,
+      } as object,
+      { disableCache: true },
+    );
+    expect(validate({ list: ['x', 1], a: 1, extra: 1 })).toBe(undefined);
+    // properties that happen to share a keyword name still apply
+    expect(validate({ unevaluatedProperties: 1 })).toEqual([
+      expect.objectContaining({
+        instancePath: '/unevaluatedProperties',
+        keyword: 'type',
+      }),
+    ]);
+  });
+
   it('supports nullable', () => {
     const validate = compileSchema(
       {
