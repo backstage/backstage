@@ -88,7 +88,7 @@ describe('embeddedPostgresProcess', () => {
           '--eval',
           `(${source})(${JSON.stringify(
             require.resolve('embedded-postgres'),
-          )}, ${JSON.stringify(require.resolve('@seydx/win-job'))})`,
+          )})`,
         ],
         {
           env: {

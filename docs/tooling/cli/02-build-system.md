@@ -392,7 +392,8 @@ JavaScript. The transpilation is done with a custom transform based on
 During development, changing a source file or pressing Enter in the terminal
 gracefully restarts the backend. Ctrl-C exits immediately with embedded PostgreSQL or SQLite.
 With an external database, including one configured for an individual plugin,
-Ctrl-C waits for backend shutdown hooks to finish.
+Ctrl-C waits for backend shutdown hooks to finish. Embedded PostgreSQL stops in
+the background and removes its temporary directory once shutdown finishes.
 
 Restarting the backend clears its in-memory data. To store data between
 restarts, the backend process has an IPC channel

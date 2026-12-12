@@ -155,7 +155,7 @@ export async function runBackend(options: RunBackendOptions) {
         requestShutdown(child, signal);
       }
       await childClosed;
-      await database?.embeddedDb?.close();
+      startup.abort();
     }
     resolveExitPromise();
   }

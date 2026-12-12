@@ -219,10 +219,10 @@ describe('runBackend', () => {
         expect.stringContaining('12345'),
         error,
       );
-      expect(close).not.toHaveBeenCalled();
+      expect(mockStartEmbeddedDb.mock.calls[0][0].signal.aborted).toBe(false);
       backend.emit('close', 0, null);
       await waitForExit();
-      expect(close).toHaveBeenCalledTimes(1);
+      expect(mockStartEmbeddedDb.mock.calls[0][0].signal.aborted).toBe(true);
       expect(mockSpawn).toHaveBeenCalledTimes(1);
     },
   );

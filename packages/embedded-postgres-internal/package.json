@@ -29,8 +29,5 @@
     "embedded-postgres": "18.3.0-beta.17",
     "get-port": "^7.2.0"
   },
-  "description": "Shared embedded PostgreSQL process runner",
-  "dependencies": {
-    "@seydx/win-job": "^0.1.0"
-  }
+  "description": "Shared embedded PostgreSQL process runner"
 }

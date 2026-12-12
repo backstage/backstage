@@ -44,7 +44,7 @@ export async function startEmbeddedPostgres(options: {
       '--eval',
       `(${embeddedPostgresProcess.toString()})(${JSON.stringify(
         options.modulePath,
-      )}, ${JSON.stringify(require.resolve('@seydx/win-job'))})`,
+      )})`,
     ],
     {
       detached: true,

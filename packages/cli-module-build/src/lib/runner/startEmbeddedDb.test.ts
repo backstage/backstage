@@ -153,6 +153,7 @@ describe('embedded Postgres process lifecycle', () => {
     parent.send('terminate');
     expect(await exit).toEqual([0, null]);
     expect((await readEvents()).match(/drained/g)).toHaveLength(3);
+    await waitFor(async () => !(await fs.pathExists(databaseDir)));
     expect(await isAvailable()).toBe(false);
     expect(await fs.pathExists(databaseDir)).toBe(false);
   }, 30_000);
@@ -310,12 +311,11 @@ describe('embedded Postgres process lifecycle', () => {
           ]),
         ).toEqual([0, null]);
         expect(await exit).toEqual([0, null]);
+        // A slow shutdown keeps the database until PostgreSQL finishes.
+        await delay(2500);
+        expect(await fs.pathExists(databaseDir)).toBe(true);
       } finally {
-        try {
-          process.kill(pid, 'SIGCONT');
-        } catch {
-          // Forced cleanup can terminate PostgreSQL before the CLI closes.
-        }
+        process.kill(pid, 'SIGCONT');
       }
       await waitFor(async () => !(await fs.pathExists(databaseDir)));
     }, 30_000);
@@ -521,6 +521,7 @@ describe('embedded Postgres process lifecycle', () => {
         parent.send('terminate');
         expect(await exit).toEqual([0, null]);
         expect((await readEvents()).match(/drained/g)).toHaveLength(2);
+        await waitFor(async () => !(await fs.pathExists(databaseDir)));
         expect(await isAvailable()).toBe(false);
       } finally {
         // Also collect the intentionally orphaned groups if the regression fails.

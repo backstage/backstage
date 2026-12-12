@@ -19,83 +19,38 @@ import type { EmbeddedPostgresOptions } from './types';
 // Serialized entry point for a detached, IPC-connected Node supervisor. Send
 // EmbeddedPostgresOptions once and wait for ready/error; disconnect to clean up.
 // Keep all runtime dependencies and helpers inside its body.
-export function embeddedPostgresProcess(
-  modulePath: string,
-  jobModulePath: string,
-) {
-  const os = require('node:os') as typeof import('node:os');
-  const fs = require('node:fs/promises') as typeof import('node:fs/promises');
-  const { resolve: resolvePath } =
-    require('node:path') as typeof import('node:path');
+export function embeddedPostgresProcess(modulePath: string) {
   const { spawn } =
     require('node:child_process') as typeof import('node:child_process');
   const { once } = require('node:events') as typeof import('node:events');
 
-  function terminate(pid: number) {
-    try {
-      process.kill(-pid, 'SIGKILL');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
-        throw error;
-      }
-    }
-  }
-
-  async function closeJob(job: import('@seydx/win-job').Job) {
-    job.terminate();
-    for (let i = 0; i < 200 && job.pids().length > 0; i++) {
-      await new Promise(resolve => setTimeout(resolve, 10));
-    }
-    if (job.pids().length > 0) {
-      throw new Error('Embedded Postgres job did not terminate');
-    }
-    job.close();
-  }
-
-  // The library runs in its own group so its exit hooks cannot terminate the
-  // supervisor. Keep the worker alive until explicit shutdown, including after
-  // PostgreSQL exits on its own, so it cannot run beforeExit hooks unexpectedly.
-  function runPostgres(
-    entryPath: string,
-    databaseDir: string,
-    terminateWorker: (pid: number) => void,
-  ) {
+  // Run the library in a detached worker so its process exit hooks are isolated
+  // from the supervisor's signal handling. The worker owns its data directory.
+  function runPostgres(entryPath: string) {
+    const fs = require('node:fs/promises') as typeof import('node:fs/promises');
+    const { tmpdir } = require('node:os') as typeof import('node:os');
+    const { dirname, join } =
+      require('node:path') as typeof import('node:path');
     const { pathToFileURL } = require('node:url') as typeof import('node:url');
     const { once: workerOnce } =
       require('node:events') as typeof import('node:events');
-    let stopping = false;
-    let stop: () => void;
-    const stopped = new Promise<void>(resolve => {
-      stop = () => {
-        stopping = true;
-        resolve();
-      };
-    });
-    process.on('message', message => {
-      if (
-        message &&
-        typeof message === 'object' &&
-        'type' in message &&
-        message.type === 'shutdown'
-      ) {
-        stop!();
-      }
-    });
-    process.once('disconnect', () => {
-      setTimeout(
-        () =>
-          process.platform === 'win32'
-            ? process.exit(1)
-            : terminateWorker(process.pid),
-        2000,
-      ).unref();
-      stop!();
-    });
+    const stopped = workerOnce(process, 'disconnect');
     async function startPostgres() {
       const [options] = (await workerOnce(process, 'message')) as [
         EmbeddedPostgresOptions,
       ];
-      let pg: import('embedded-postgres').default | undefined;
+      // Older CLIs sweep backstage-dev-db-* directories without ownership markers.
+      const databaseDir = await fs.mkdtemp(
+        join(tmpdir(), 'backstage-embedded-db-'),
+      );
+      // The library has no public process liveness check.
+      type Database = Pick<
+        import('embedded-postgres').default,
+        'initialise' | 'start' | 'stop'
+      > & {
+        process?: import('node:child_process').ChildProcess;
+      };
+      let pg: Database | undefined;
       let startupLog = '';
       let started = false;
       try {
@@ -107,7 +62,7 @@ export function embeddedPostgresProcess(
           user: options.user,
           password: options.password,
           port: options.port,
-          persistent: false,
+          persistent: true,
           postgresFlags: options.flags?.postgres ?? [],
           initdbFlags: options.flags?.initdb ?? [],
           onError(messageOrError) {
@@ -123,12 +78,31 @@ export function embeddedPostgresProcess(
               startupLog = (startupLog + message).slice(-16_384);
             }
           },
-        });
+        }) as unknown as Database;
+        if (!process.connected) return;
         await pg.initialise();
-        if (!stopping) {
+        if (process.connected) {
           startupLog = '';
-          await Promise.race([pg.start(), stopped]);
-          if (!stopping) {
+          const starting = pg.start();
+          await Promise.race([starting, stopped]);
+          if (!process.connected && !pg.process) {
+            // start() spawns asynchronously and reports readiness via stderr.
+            // A disconnect can arrive before spawn, or readiness may never be logged.
+            let check: NodeJS.Timeout | undefined;
+            try {
+              await Promise.race([
+                starting,
+                new Promise<void>(resolve => {
+                  check = setInterval(() => {
+                    if (pg?.process) resolve();
+                  }, 25);
+                }),
+              ]);
+            } finally {
+              clearInterval(check);
+            }
+          }
+          if (process.connected) {
             started = true;
             startupLog = '';
             process.send?.({ ready: true }, undefined, undefined, () => {});
@@ -160,30 +134,59 @@ export function embeddedPostgresProcess(
       } finally {
         // The library has no public liveness check. Its stop() waits for an exit
         // event, which may have already fired for the underlying child.
-        const child = (
-          pg as unknown as
-            | { process?: import('node:child_process').ChildProcess }
-            | undefined
-        )?.process;
-        if (
+        const child = pg?.process;
+        if (child && process.platform === 'win32') {
+          // The library calls taskkill /f on Windows. Use the pg_ctl shipped
+          // alongside this server and take over the library's exit-hook handle.
+          pg!.process = undefined;
+          if (child.exitCode === null && child.signalCode === null) {
+            const exited = workerOnce(child, 'exit');
+            const { execFile } =
+              require('node:child_process') as typeof import('node:child_process');
+            const { promisify } =
+              require('node:util') as typeof import('node:util');
+            const pgCtl = join(dirname(child.spawnfile), 'pg_ctl.exe');
+            let reported = false;
+            while (child.exitCode === null && child.signalCode === null) {
+              try {
+                await promisify(execFile)(
+                  pgCtl,
+                  ['stop', '-D', databaseDir, '-m', 'fast', '-W'],
+                  { windowsHide: true },
+                );
+                break;
+              } catch (error) {
+                if (!reported) {
+                  console.error('Failed to request PostgreSQL shutdown', error);
+                  reported = true;
+                }
+                // During startup the postmaster may not accept signals yet.
+                if (typeof error.code !== 'number') break;
+                await new Promise(resolve => setTimeout(resolve, 1000));
+              }
+            }
+            await exited;
+          }
+        } else if (
           pg &&
           (!child || (child.exitCode === null && child.signalCode === null))
         ) {
           await pg.stop();
         }
+        await fs.rm(databaseDir, {
+          recursive: true,
+          force: true,
+          maxRetries: 3,
+        });
       }
     }
-    startPostgres()
-      .finally(() => {
-        // A dead supervisor cannot collect descendants after this worker exits.
-        if (!process.connected && process.platform !== 'win32') {
-          terminateWorker(process.pid);
-        }
-      })
-      .then(
-        () => process.exit(0),
-        () => process.exit(1),
-      );
+    startPostgres().then(
+      () => process.exit(0),
+      error => {
+        if (!process.connected && error) console.error(error);
+        process.exit(1);
+      },
+    );
   }
 
   let stopping = !process.connected;
@@ -208,92 +211,34 @@ export function embeddedPostgresProcess(
       return;
     }
     const [options] = message as [EmbeddedPostgresOptions];
-    // Older CLI versions sweep backstage-dev-db-* directories without PID markers.
-    const tmpDir = await fs.mkdtemp(
-      resolvePath(os.tmpdir(), 'backstage-embedded-db-'),
+    const worker = spawn(
+      process.execPath,
+      ['--eval', `(${runPostgres.toString()})(${JSON.stringify(modulePath)})`],
+      {
+        detached: true,
+        windowsHide: true,
+        stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+      },
     );
-    let job: import('@seydx/win-job').Job | undefined;
-    let worker: ReturnType<typeof spawn> | undefined;
-    let exited: Promise<unknown> | undefined;
+    const exited = once(worker, 'exit');
+    worker.on('message', response => {
+      if (process.connected) {
+        process.send?.(response, undefined, undefined, () => {});
+      }
+    });
+    worker.send(options);
     try {
-      if (stopping) {
-        return;
-      }
-      if (process.platform === 'win32') {
-        job = new (
-          require(jobModulePath) as typeof import('@seydx/win-job')
-        ).Job();
-      }
-      worker = spawn(
-        process.execPath,
-        [
-          '--eval',
-          `(${runPostgres.toString()})(${JSON.stringify(
-            modulePath,
-          )}, ${JSON.stringify(tmpDir)}, ${terminate.toString()})`,
-        ],
-        {
-          detached: true,
-          windowsHide: true,
-          stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
-        },
-      );
-      exited = once(worker, 'close');
-      if (worker.pid) {
-        // Assignment precedes configuration, so the worker cannot start Postgres outside the job.
-        try {
-          job?.assign(worker.pid);
-        } catch (error) {
-          worker.kill('SIGKILL');
-          throw error;
-        }
-      }
-      worker.on('message', response => {
-        if (response && typeof response === 'object' && 'error' in response) {
-          // Startup errors are reported over IPC; callers decide whether to retry.
-          requestStop!();
-        }
-        if (process.connected) {
-          process.send?.(response, undefined, undefined, () => {});
-        }
-      });
-      worker.send(options);
-      await Promise.race([
-        stopped,
-        exited.then(() => {
-          throw new Error(
-            `Embedded Postgres worker exited unexpectedly (code ${worker?.exitCode}, signal ${worker?.signalCode})`,
-          );
-        }),
-      ]);
+      await Promise.race([stopped, exited]);
     } finally {
-      // Give PostgreSQL a short chance to release OS resources. A separate
-      // supervisor can still terminate a blocked worker or a hanging stop().
-      let groupTerminated = false;
-      const timeout = setTimeout(() => {
-        if (job) {
-          job.terminate();
-        } else if (worker?.pid) {
-          terminate(worker.pid);
-          groupTerminated = true;
-        }
-      }, 2000);
-      try {
-        if (worker?.connected) {
-          worker.send({ type: 'shutdown' }, () => {});
-        }
-        await exited?.catch(() => {});
-      } finally {
-        clearTimeout(timeout);
-        // A Job remains valid after its original worker has exited.
-        if (job) {
-          await closeJob(job);
-        } else if (worker?.pid && !groupTerminated) {
-          terminate(worker.pid);
-        }
-      }
-      await fs.rm(tmpDir, { recursive: true, force: true, maxRetries: 3 });
+      if (worker.connected) worker.disconnect();
     }
+    const [code, signal] = await exited;
+    if (!stopping) {
+      throw new Error(
+        `Embedded Postgres worker exited (code ${code}, signal ${signal})`,
+      );
+    }
+    process.exitCode = code ?? 1;
   }
 
   main()
