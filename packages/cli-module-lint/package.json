@@ -1,7 +1,7 @@
 {
   "name": "@backstage/cli-module-lint",
   "version": "0.1.8-next.1",
-  "description": "CLI module for Backstage CLI",
+  "description": "CLI module that provides the repo run lint target for the Backstage CLI",
   "backstage": {
     "role": "cli-module"
   },
@@ -33,19 +33,9 @@
     "test": "backstage-cli package test"
   },
   "dependencies": {
-    "@backstage/cli-common": "workspace:^",
-    "@backstage/cli-node": "workspace:^",
-    "chalk": "^4.0.0",
-    "cleye": "^2.6.0",
-    "eslint": "^8.57.1",
-    "eslint-formatter-friendly": "^7.0.0",
-    "fs-extra": "^11.2.0",
-    "globby": "^11.1.0",
-    "shell-quote": "^1.9.0"
+    "@backstage/cli-node": "workspace:^"
   },
   "devDependencies": {
-    "@backstage/cli": "workspace:^",
-    "@types/fs-extra": "^11.0.0",
-    "@types/shell-quote": "^1.7.5"
+    "@backstage/cli": "workspace:^"
   }
 }

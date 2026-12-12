@@ -81,12 +81,12 @@ Synchronize package subpath export definitions
 
 Migrate all packages to use the ESLint configuration factory provided by the
 CLI. This replaces custom ESLint configurations with
-`@backstage/cli/config/eslint-factory`.
+`@backstage/cli-module-eslint/config/factory`.
 
 ```text
 Usage: backstage-cli migrate package-lint-configs
 
-Migrates all packages to use @backstage/cli/config/eslint-factory
+Migrates all packages to use @backstage/cli-module-eslint/config/factory
 ```
 
 ## migrate react-router-deps

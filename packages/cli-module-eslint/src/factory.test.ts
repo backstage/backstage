@@ -56,12 +56,12 @@ async function lint() {
 });
 `;
 
-describe('eslint-factory', () => {
+describe('factory', () => {
   // The mock directory is outside of this repository, so the package being
   // linted can't load anything from its own location, like in a repository
   // where the dependencies of the CLI aren't hoisted.
   const mockDir = createMockDirectory();
-  const factoryPath = require.resolve('../config/eslint-factory');
+  const factoryPath = require.resolve('../config/factory');
 
   // Lints the package with the given number of ESLint instances in turn, in one
   // process, and returns the messages of all of them

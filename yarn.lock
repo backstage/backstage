@@ -2090,6 +2090,7 @@ __metadata:
     "@backstage/cli-module-build": "workspace:^"
     "@backstage/cli-module-catalog": "workspace:^"
     "@backstage/cli-module-config": "workspace:^"
+    "@backstage/cli-module-eslint": "workspace:^"
     "@backstage/cli-module-github": "workspace:^"
     "@backstage/cli-module-info": "workspace:^"
     "@backstage/cli-module-lint": "workspace:^"
@@ -2276,6 +2277,38 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@backstage/cli-module-eslint@workspace:^, @backstage/cli-module-eslint@workspace:packages/cli-module-eslint":
+  version: 0.0.0-use.local
+  resolution: "@backstage/cli-module-eslint@workspace:packages/cli-module-eslint"
+  dependencies:
+    "@backstage/backend-test-utils": "workspace:^"
+    "@backstage/cli": "workspace:^"
+    "@backstage/cli-common": "workspace:^"
+    "@backstage/cli-node": "workspace:^"
+    "@backstage/eslint-plugin": "workspace:^"
+    "@types/fs-extra": "npm:^11.0.0"
+    "@types/shell-quote": "npm:^1.7.5"
+    "@typescript-eslint/eslint-plugin": "npm:^8.17.0"
+    "@typescript-eslint/parser": "npm:^8.16.0"
+    chalk: "npm:^4.0.0"
+    cleye: "npm:^2.6.0"
+    eslint: "npm:^8.57.1"
+    eslint-config-prettier: "npm:^10.1.8"
+    eslint-formatter-friendly: "npm:^7.0.0"
+    eslint-plugin-import: "npm:^2.31.0"
+    eslint-plugin-jest: "npm:^29.17.1"
+    eslint-plugin-jsx-a11y: "npm:^6.10.2"
+    eslint-plugin-react: "npm:^7.37.2"
+    eslint-plugin-react-hooks: "npm:^7.1.1"
+    eslint-plugin-unused-imports: "npm:^4.1.4"
+    fs-extra: "npm:^11.2.0"
+    globby: "npm:^11.1.0"
+    shell-quote: "npm:^1.9.0"
+  bin:
+    cli-module-eslint: bin/backstage-cli-module-eslint
+  languageName: unknown
+  linkType: soft
+
 "@backstage/cli-module-github@workspace:^, @backstage/cli-module-github@workspace:packages/cli-module-github":
   version: 0.0.0-use.local
   resolution: "@backstage/cli-module-github@workspace:packages/cli-module-github"
@@ -2319,17 +2352,7 @@ __metadata:
   resolution: "@backstage/cli-module-lint@workspace:packages/cli-module-lint"
   dependencies:
     "@backstage/cli": "workspace:^"
-    "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
-    "@types/fs-extra": "npm:^11.0.0"
-    "@types/shell-quote": "npm:^1.7.5"
-    chalk: "npm:^4.0.0"
-    cleye: "npm:^2.6.0"
-    eslint: "npm:^8.57.1"
-    eslint-formatter-friendly: "npm:^7.0.0"
-    fs-extra: "npm:^11.2.0"
-    globby: "npm:^11.1.0"
-    shell-quote: "npm:^1.9.0"
   bin:
     cli-module-lint: bin/backstage-cli-module-lint
   languageName: unknown
@@ -2605,6 +2628,7 @@ __metadata:
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-defaults": "workspace:^"
     "@backstage/cli-module-build": "workspace:^"
+    "@backstage/cli-module-eslint": "workspace:^"
     "@backstage/cli-module-test-jest": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@backstage/config": "workspace:^"
@@ -2612,7 +2636,6 @@ __metadata:
     "@backstage/core-components": "workspace:^"
     "@backstage/core-plugin-api": "workspace:^"
     "@backstage/dev-utils": "workspace:^"
-    "@backstage/eslint-plugin": "workspace:^"
     "@backstage/plugin-auth-backend": "workspace:^"
     "@backstage/plugin-auth-backend-module-guest-provider": "workspace:^"
     "@backstage/plugin-catalog-node": "workspace:^"
@@ -2628,18 +2651,8 @@ __metadata:
     "@types/jest": "npm:^30.0.0"
     "@types/node": "npm:^24.0.0"
     "@types/webpack-env": "npm:^1.15.2"
-    "@typescript-eslint/eslint-plugin": "npm:^8.17.0"
-    "@typescript-eslint/parser": "npm:^8.16.0"
     chalk: "npm:^4.0.0"
     cross-fetch: "npm:^4.0.0"
-    eslint: "npm:^8.57.1"
-    eslint-config-prettier: "npm:^10.1.8"
-    eslint-plugin-import: "npm:^2.31.0"
-    eslint-plugin-jest: "npm:^29.17.1"
-    eslint-plugin-jsx-a11y: "npm:^6.10.2"
-    eslint-plugin-react: "npm:^7.37.2"
-    eslint-plugin-react-hooks: "npm:^7.1.1"
-    eslint-plugin-unused-imports: "npm:^4.1.4"
     fs-extra: "npm:^11.2.0"
     glob: "npm:^14.0.0"
     jest: "npm:^30.5.0"
@@ -7631,6 +7644,7 @@ __metadata:
   resolution: "@backstage/ui@workspace:packages/ui"
   dependencies:
     "@backstage/cli": "workspace:^"
+    "@backstage/cli-module-eslint": "workspace:^"
     "@backstage/core-components": "workspace:^"
     "@backstage/frontend-plugin-api": "workspace:^"
     "@backstage/version-bridge": "workspace:^"

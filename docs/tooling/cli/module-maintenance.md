@@ -11,7 +11,9 @@ package issues and tracks deprecations across the project.
 
 Automatically fix packages in the project. This command scans all packages and
 applies automated fixes for common issues such as missing or incorrect
-configuration.
+configuration. Among other things it rewrites `.eslintrc.js` files that still
+load the ESLint config factory through the deprecated `@backstage/cli` path,
+moving them to `@backstage/cli-module-eslint/config/factory`.
 
 ```text
 Usage: backstage-cli repo fix [options]

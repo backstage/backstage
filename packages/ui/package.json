@@ -59,6 +59,7 @@
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
+    "@backstage/cli-module-eslint": "workspace:^",
     "@backstage/core-components": "workspace:^",
     "@backstage/frontend-plugin-api": "workspace:^",
     "@remix-run/router": "^1.23.4",
