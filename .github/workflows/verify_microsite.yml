@@ -279,7 +279,7 @@ jobs:
         working-directory: microsite
 
       - name: verify yarn dependency duplicates
-        run: node scripts/verify-lockfile-duplicates.js
+        run: node scripts/verify-lockfile-duplicates.ts
 
       - name: download stable OpenAPI API docs
         uses: actions/download-artifact@v8

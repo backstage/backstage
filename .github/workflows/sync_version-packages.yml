@@ -60,8 +60,11 @@ jobs:
         with:
           github-token: ${{ secrets.GH_SERVICE_ACCOUNT_TOKEN }}
           script: |
-            const fs = require('node:fs');
-            const { isNextReleaseVersion } = require('./scripts/create-release-changelog');
+            const fs = await import('node:fs');
+            const { pathToFileURL } = await import('node:url');
+            const { isNextReleaseVersion } = await import(
+              pathToFileURL(`${process.cwd()}/scripts/create-release-changelog.ts`).href,
+            );
             const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
             if (!isNextReleaseVersion(packageJson.version)) {
               core.info(`Keeping the generated pull request body for stable release ${packageJson.version}`);

@@ -85,7 +85,7 @@ The workflow will:
 
 Once the "Patch Release" PR has been approved and merged, the patch release will be automatically created. The patch files will be automatically removed from the master branch after the patch release is merged. From here the patch release process is the same as the usual release process, starting with the notification in the `#maintainers` channel on Discord.
 
-If the above process fails, you can fall back to the manual process documented below, or run the `./scripts/patch-release-for-pr.js <pr-number> <pr-number-2> ...` script to manually create a patch release PR.
+If the above process fails, you can fall back to the manual process documented below, or run the `./scripts/patch-release-for-pr.ts <pr-number> <pr-number-2> ...` script to manually create a patch release PR.
 
 ### Old Process
 

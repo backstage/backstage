@@ -41,13 +41,18 @@ jobs:
       - name: fetch head & base
         run: git fetch --depth 1 origin "$PR_HEAD_SHA" "$PR_BASE_SHA"
 
+      - name: use node.js 24.x
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.22.1
+
         # We avoid using the in-source script since this workflow has elevated permissions that we don't want to expose
       - name: Generate Message
         id: generate-message
         run: |
-          rm -f generate.js
-          wget -O generate.js https://raw.githubusercontent.com/backstage/backstage/master/scripts/generate-merge-message.js 1>&2
-          node generate.js "$PR_BASE_SHA" "$PR_HEAD_SHA" > message.txt
+          rm -f generate.ts
+          wget -O generate.ts https://raw.githubusercontent.com/backstage/backstage/master/scripts/generate-merge-message.ts 1>&2
+          node generate.ts "$PR_BASE_SHA" "$PR_HEAD_SHA" > message.txt
 
       - name: Post Message
         uses: actions/github-script@v9
@@ -57,7 +62,8 @@ jobs:
           script: |
             const owner = "backstage";
             const repo = "backstage";
-            const body = require('fs').readFileSync('message.txt', 'utf8').trim();
+            const { readFileSync } = await import('node:fs');
+            const body = readFileSync('message.txt', 'utf8').trim();
             const issue_number = Number(process.env.ISSUE_NUMBER);
 
             if (!body) {
