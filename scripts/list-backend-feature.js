@@ -16,13 +16,13 @@
  */
 
 const fs = require('fs-extra');
-const { getPackages } = require('@manypkg/get-packages');
+const { getPackagesChecked } = require('./getMonorepoPackages');
 const { resolve, join } = require('node:path');
 const arrayToTable = require('array-to-table');
 
 async function main(args) {
   const rootPath = resolve(__dirname, '..');
-  const { packages } = await getPackages(rootPath);
+  const { packages } = await getPackagesChecked(rootPath);
 
   const backendFeatureReports = [];
 
@@ -40,7 +40,7 @@ async function main(args) {
       backendFeatureReport.package = pkg.packageJson.name;
       backendFeatureReport.role = pkgRole;
       backendFeatureReport.readme = `[README](${pkg.packageJson.repository.url}/blob/master/${pkg.packageJson.repository.directory}/README.md)`;
-      const apiReportPath = join(pkg.dir, 'api-report.md');
+      const apiReportPath = join(pkg.dir, 'report.api.md');
       const apiReport = (await fs.readFile(apiReportPath)).toString();
       // console.log(apiReport)
       if (

@@ -16,7 +16,7 @@
  */
 
 const fs = require('fs-extra');
-const { getPackages } = require('@manypkg/get-packages');
+const { getPackagesChecked } = require('./getMonorepoPackages');
 const { resolve: resolvePath, join: joinPath } = require('node:path');
 
 /**
@@ -106,7 +106,7 @@ const roleRules = [
 async function main(args) {
   const shouldFix = args.includes('--fix');
   const rootPath = resolvePath(__dirname, '..');
-  const { packages } = await getPackages(rootPath);
+  const { packages } = await getPackagesChecked(rootPath);
 
   let hadVersionRangeErrors = false;
   let hadRoleErrors = false;

@@ -17,9 +17,59 @@
  */
 
 const fs = require('fs-extra');
-const semver = require('semver');
-const { getPackages } = require('@manypkg/get-packages');
 const path = require('node:path');
+const semver = require('semver');
+// NOTE: this file is copied into a temporary repository by prepare-release.test.js,
+// keep it self-contained and do not require sibling files from scripts/
+const { getPackages } = require('@manypkg/get-packages');
+
+/** Find the nearest ancestor of dir whose package.json declares workspaces. */
+function findAncestorWithWorkspaces(dir) {
+  let current = path.dirname(path.resolve(dir));
+  for (;;) {
+    try {
+      const packageJson = JSON.parse(
+        fs.readFileSync(path.join(current, 'package.json'), 'utf8'),
+      );
+      if (packageJson && packageJson.workspaces) {
+        return current;
+      }
+    } catch {
+      // No (readable) package.json at this level, keep walking up
+    }
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return undefined;
+    }
+    current = parent;
+  }
+}
+
+/** Fails clearly when the monorepo tool cannot be detected because of a missing lockfile. */
+async function getPackagesChecked(dir) {
+  const repo = await getPackages(dir);
+  // v3 exposes tool as an object with a type; be tolerant of the v1 string form
+  const toolType = typeof repo.tool === 'string' ? repo.tool : repo.tool?.type;
+  if (toolType === 'root') {
+    const workspacesNote =
+      'but no lockfile next to it, so the monorepo tool cannot be detected. ' +
+      'Make sure the lockfile (for example yarn.lock, package-lock.json or ' +
+      'pnpm-workspace.yaml) is copied along with the workspace.';
+    const workspaces = (repo.rootPackage ?? repo.root)?.packageJson?.workspaces;
+    if (workspaces) {
+      throw new Error(
+        `Detected a package.json with "workspaces" in ${repo.rootDir}, ${workspacesNote}`,
+      );
+    }
+    const ancestor = findAncestorWithWorkspaces(repo.rootDir);
+    if (ancestor) {
+      throw new Error(
+        `Detected a package.json with "workspaces" in ${ancestor}, ${workspacesNote}`,
+      );
+    }
+  }
+  return repo;
+}
 const { execFile: execFileCb } = require('node:child_process');
 const { promisify } = require('node:util');
 const { default: parseChangeset } = require('@changesets/parse');
@@ -46,7 +96,7 @@ const DEPENDENCY_TYPES = [
  * stable version is present.
  */
 async function findCurrentReleaseVersion(repo) {
-  const rootPkgPath = path.resolve(repo.root.dir, 'package.json');
+  const rootPkgPath = path.resolve(repo.rootPackage.dir, 'package.json');
   const pkg = await fs.readJson(rootPkgPath);
 
   if (!semver.prerelease(pkg.version)) {
@@ -91,12 +141,12 @@ async function findPatchBranches(repo) {
       'origin',
       `+refs/heads/${PATCH_BRANCH_PREFIX}*:${remotePrefix}*`,
     ],
-    { cwd: repo.root.dir },
+    { cwd: repo.rootPackage.dir },
   );
   const { stdout } = await execFile(
     'git',
     ['for-each-ref', '--format=%(refname)', `${remotePrefix}*`],
-    { cwd: repo.root.dir },
+    { cwd: repo.rootPackage.dir },
   );
 
   const branches = [];
@@ -121,7 +171,7 @@ async function detectPatchVersions(repo, release, ref) {
   const packagesByPath = new Map(
     repo.packages.map(pkg => [
       path.posix.join(
-        path.relative(repo.root.dir, pkg.dir).split(path.sep).join('/'),
+        path.relative(repo.rootPackage.dir, pkg.dir).split(path.sep).join('/'),
         'package.json',
       ),
       pkg,
@@ -141,18 +191,20 @@ async function detectPatchVersions(repo, release, ref) {
   const { stdout: diffStr } = await execFile(
     'git',
     ['diff', '--name-status', ...diffArgs],
-    { cwd: repo.root.dir },
+    { cwd: repo.rootPackage.dir },
   );
 
   // In a partial clone, each read below would otherwise fetch its blob from
   // the remote one by one. Diffing the contents fetches them all in one batch.
   await execFile('git', ['diff', '--numstat', ...diffArgs], {
-    cwd: repo.root.dir,
+    cwd: repo.rootPackage.dir,
   });
 
   const readPackageJson = async (rev, pkgJsonPath) => {
     const args = ['show', `${rev}:${pkgJsonPath}`];
-    const { stdout } = await execFile('git', args, { cwd: repo.root.dir });
+    const { stdout } = await execFile('git', args, {
+      cwd: repo.rootPackage.dir,
+    });
     return JSON.parse(stdout);
   };
 
@@ -245,7 +297,7 @@ async function applyPatchVersions(repo, patchVersions) {
     });
   }
 
-  for (const { dir, packageJson } of [repo.root, ...repo.packages]) {
+  for (const { dir, packageJson } of [repo.rootPackage, ...repo.packages]) {
     let hasChanges = false;
 
     if (pendingVersionBumps.has(packageJson.name)) {
@@ -339,7 +391,7 @@ async function updatePackageVersions(repo) {
  * in the .changeset/pre.json file
  */
 async function getPreInfo(repo) {
-  const pre = path.join(repo.root.dir, '.changeset', 'pre.json');
+  const pre = path.join(repo.rootPackage.dir, '.changeset', 'pre.json');
   if (!(await fs.pathExists(pre))) {
     return { mode: undefined, tag: undefined };
   }
@@ -355,7 +407,7 @@ async function getCurrentBranch(repo) {
   const { stdout } = await execFile(
     'git',
     ['rev-parse', '--abbrev-ref', 'HEAD'],
-    { cwd: repo.root.dir, shell: true },
+    { cwd: repo.rootPackage.dir, shell: true },
   );
   return stdout.trim();
 }
@@ -368,7 +420,7 @@ async function getCurrentBranch(repo) {
 async function updateBackstageReleaseVersion(repo, type) {
   const { mode: preMode, tag: preTag } = await getPreInfo(repo);
 
-  const { version: currentVersion } = repo.root.packageJson;
+  const { version: currentVersion } = repo.rootPackage.packageJson;
 
   let nextVersion;
   if (type === 'minor') {
@@ -391,9 +443,9 @@ async function updateBackstageReleaseVersion(repo, type) {
   }
 
   await fs.writeJson(
-    path.join(repo.root.dir, 'package.json'),
+    path.join(repo.rootPackage.dir, 'package.json'),
     {
-      ...repo.root.packageJson,
+      ...repo.rootPackage.packageJson,
       version: nextVersion,
     },
     { spaces: 2, encoding: 'utf8' },
@@ -453,7 +505,10 @@ Bumped create-app version.\n`;
 }
 
 async function main() {
-  const repo = await getPackages(__dirname);
+  const repo = await getPackagesChecked(__dirname);
+  if (!repo.rootPackage) {
+    throw new Error(`No root package.json found in repository: ${__dirname}`);
+  }
   const branchName = await getCurrentBranch(repo);
   const isMainBranch = MAIN_BRANCHES.includes(branchName);
 

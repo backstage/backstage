@@ -15,6 +15,7 @@
  */
 
 import { getPackages, Package, Packages } from '@manypkg/get-packages';
+import { assertMonorepoDetected } from '@backstage/cli-common';
 import os from 'node:os';
 import fs from 'fs-extra';
 import {
@@ -54,6 +55,8 @@ const GIT_ENV = {
 interface PatchContext {
   sourceRepo: Packages;
   targetRepo: Packages;
+  sourceRootPackage: Package;
+  targetRootPackage: Package;
   sourcePkg: Package;
   packageName: string;
   targetRoot: string;
@@ -71,28 +74,33 @@ export default async (
     skipInstall?: boolean;
   },
 ) => {
-  const sourceRepo = await getPackages(process.cwd());
-  const targetRepo = await getPackages(opts.target);
+  const sourceRepo = assertMonorepoDetected(await getPackages(process.cwd()));
+  const targetRepo = assertMonorepoDetected(await getPackages(opts.target));
   const registryUrl = opts.registryUrl || DEFAULT_REGISTRY_URL;
 
-  if (targetRepo.tool !== 'yarn') {
+  if (targetRepo.tool.type !== 'yarn') {
     throw new Error(
-      `Unable to generate patch for target repo, tool is not supported: ${targetRepo.tool}`,
+      `Unable to generate patch for target repo, tool is not supported: ${targetRepo.tool.type}`,
     );
   }
-  if (sourceRepo.root.dir === targetRepo.root.dir) {
+  const sourceRoot = sourceRepo.rootPackage;
+  const targetRoot = targetRepo.rootPackage;
+  if (!sourceRoot || !targetRoot) {
+    throw new Error('Both repositories must have a root package.json');
+  }
+  if (sourceRoot.dir === targetRoot.dir) {
     throw new Error(
-      `Unexpected workspace roots, source and target repo are the same: ${sourceRepo.root.dir}`,
+      `Unexpected workspace roots, source and target repo are the same: ${sourceRoot.dir}`,
     );
   }
 
-  await verifyYarnVersion(sourceRepo.root.dir);
-  await verifyYarnVersion(targetRepo.root.dir);
+  await verifyYarnVersion(sourceRoot.dir);
+  await verifyYarnVersion(targetRoot.dir);
 
   const sourcePkg = sourceRepo.packages.find(
     pkg =>
       pkg.packageJson.name === packageArg ||
-      relativePath(sourceRepo.root.dir, pkg.dir) === packageArg,
+      relativePath(sourceRoot.dir, pkg.dir) === packageArg,
   );
   if (!sourcePkg) {
     throw new Error(`Could not find package ${packageArg} in source repo`);
@@ -104,9 +112,11 @@ export default async (
   const ctx: PatchContext = {
     sourceRepo,
     targetRepo,
+    sourceRootPackage: sourceRoot,
+    targetRootPackage: targetRoot,
     sourcePkg,
     packageName: sourcePkg.packageJson.name,
-    targetRoot: targetRepo.root.dir,
+    targetRoot: targetRoot.dir,
     registryUrl,
     workDir: tmpDir,
   };
@@ -151,7 +161,7 @@ export default async (
 // patch entry by calling the returned function.
 async function loadTrimmedRootPkg(ctx: PatchContext, query?: string) {
   const newPkgJson = JSON.parse(
-    JSON.stringify(ctx.targetRepo.root.packageJson),
+    JSON.stringify(ctx.targetRootPackage.packageJson),
   );
   const resolutionsObj =
     newPkgJson.resolutions || (newPkgJson.resolutions = {});
@@ -244,13 +254,13 @@ async function generatePatch(
     'git',
     ['describe', '--always', '--dirty', "--exclude='*'"],
     {
-      cwd: ctx.sourceRepo.root.dir,
+      cwd: ctx.sourceRootPackage.dir,
       env: { ...process.env, ...GIT_ENV },
     },
   );
   const describe = describeResult.stdout.toString('utf8').trim();
   const name = `${cleanPackageName}-${version}-${describe}.patch`;
-  const patchDir = joinPath(ctx.targetRepo.root.dir, '.yarn', 'patches');
+  const patchDir = joinPath(ctx.targetRootPackage.dir, '.yarn', 'patches');
 
   await fs.ensureDir(patchDir);
   await fs.writeFile(joinPath(patchDir, name), patch, 'utf8');

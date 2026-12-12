@@ -16,6 +16,7 @@
 
 import { resolve as resolvePath } from 'node:path';
 import { getPackages, Package } from '@manypkg/get-packages';
+import { assertMonorepoDetected } from '@backstage/cli-common';
 import { writeFileSync } from 'node:fs';
 
 type ExtendedPackageJSON = Package['packageJson'] & {
@@ -118,7 +119,9 @@ export default async ({ fix }: { fix: boolean }) => {
       failed = true;
     }
   };
-  const { packages } = await getPackages(resolvePath('.'));
+  const { packages } = assertMonorepoDetected(
+    await getPackages(resolvePath('.')),
+  );
 
   const packagesWithRelevantDependencies = [];
 

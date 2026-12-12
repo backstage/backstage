@@ -25,8 +25,7 @@ import {
   PackageDependency,
 } from '@backstage/plugin-devtools-common';
 import { JsonObject } from '@backstage/types';
-import { findPaths } from '@backstage/cli-common';
-import { getPackages } from '@manypkg/get-packages';
+import { findPaths, getWorkspacePackageNames } from '@backstage/cli-common';
 import ping from 'ping';
 import os from 'node:os';
 import fs from 'fs-extra';
@@ -151,11 +150,11 @@ export class DevToolsBackendApi {
     /* eslint-disable-next-line no-restricted-syntax */
     const paths = findPaths(__dirname);
 
-    const { packages } = await getPackages(paths.targetDir);
+    // Throws when a lockfile-less workspace cannot be fully discovered,
+    // failing the request rather than returning a partial redaction schema.
+    const dependencies = getWorkspacePackageNames(paths.targetDir);
     const schemaFunc = async () => {
-      return await loadConfigSchema({
-        dependencies: packages.map(p => p.packageJson.name),
-      });
+      return await loadConfigSchema({ dependencies });
     };
 
     const schemaMemo = memoize(schemaFunc);

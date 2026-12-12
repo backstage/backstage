@@ -18,8 +18,60 @@
 
 const semver = require('semver');
 const fs = require('fs-extra');
+// NOTE: this file is downloaded onto release tags by the release-manifest
+// workflow (.github/workflows/sync_release-manifest.yml), where it may run
+// against an older @manypkg/get-packages (v1). Keep it self-contained and
+// do not require sibling files; make it tolerant of the v1 API.
 const { getPackages } = require('@manypkg/get-packages');
 const path = require('node:path');
+
+/** Find the nearest ancestor of dir whose package.json declares workspaces. */
+function findAncestorWithWorkspaces(dir) {
+  let current = path.dirname(path.resolve(dir));
+  for (;;) {
+    try {
+      const packageJson = JSON.parse(
+        fs.readFileSync(path.join(current, 'package.json'), 'utf8'),
+      );
+      if (packageJson && packageJson.workspaces) {
+        return current;
+      }
+    } catch {
+      // No (readable) package.json at this level, keep walking up
+    }
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return undefined;
+    }
+    current = parent;
+  }
+}
+
+/** Fails clearly when the monorepo tool cannot be detected because of a missing lockfile. */
+async function getPackagesChecked(dir) {
+  const repo = await getPackages(dir);
+  // v3 exposes tool as an object with a type; be tolerant of the v1 string form
+  const toolType = typeof repo.tool === 'string' ? repo.tool : repo.tool?.type;
+  if (toolType === 'root') {
+    const workspacesNote =
+      'but no lockfile next to it, so the monorepo tool cannot be detected. ' +
+      'Make sure the lockfile (for example yarn.lock, package-lock.json or ' +
+      'pnpm-workspace.yaml) is copied along with the workspace.';
+    const workspaces = (repo.rootPackage ?? repo.root)?.packageJson?.workspaces;
+    if (workspaces) {
+      throw new Error(
+        `Detected a package.json with "workspaces" in ${repo.rootDir}, ${workspacesNote}`,
+      );
+    }
+    const ancestor = findAncestorWithWorkspaces(repo.rootDir);
+    if (ancestor) {
+      throw new Error(
+        `Detected a package.json with "workspaces" in ${ancestor}, ${workspacesNote}`,
+      );
+    }
+  }
+  return repo;
+}
 
 async function main() {
   const [script, version] = process.argv.slice(1);
@@ -38,7 +90,7 @@ async function main() {
   }
 
   console.log(`Assembling packages for backstage release ${version}`);
-  const { packages } = await getPackages(path.resolve('.'));
+  const { packages } = await getPackagesChecked(path.resolve('.'));
   const { engines: requirements } = await fs.readJSON(
     path.resolve('package.json'),
   );

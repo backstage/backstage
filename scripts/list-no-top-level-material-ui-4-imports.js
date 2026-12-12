@@ -16,17 +16,17 @@
  */
 
 const fs = require('fs-extra');
-const { getPackages } = require('@manypkg/get-packages');
+const { getPackagesChecked } = require('./getMonorepoPackages');
 const { resolve, join } = require('node:path');
 
 async function main() {
   const rootPath = resolve(__dirname, '..');
-  const { packages } = await getPackages(rootPath);
+  const { packages } = await getPackagesChecked(rootPath);
 
   for (const pkg of packages) {
     pkgRole = pkg.packageJson.backstage?.role;
     if (pkgRole === 'frontend-plugin' || pkgRole === 'web-library') {
-      const depKeys = Object.keys(pkg.packageJson.dependencies);
+      const depKeys = Object.keys(pkg.packageJson.dependencies ?? {});
       if (depKeys.findIndex(d => d.includes('@material-ui')) !== -1) {
         const eslintrcPath = join(pkg.dir, '.eslintrc.js');
         const targetEslintrc = (await fs.readFile(eslintrcPath)).toString();

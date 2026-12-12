@@ -31,7 +31,11 @@ describe('migrate package-lint-configs', () => {
 
   it('migrates configs that extend the config files of the project CLI', async () => {
     mockDir.setContent({
-      'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
+      'yarn.lock': '',
+      'package.json': JSON.stringify({
+        name: 'root',
+        workspaces: ['packages/*'],
+      }),
       node_modules: {
         '@backstage': {
           cli: {
@@ -85,7 +89,11 @@ describe('migrate package-lint-configs', () => {
       },
     };
     mockDir.setContent({
-      'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
+      'yarn.lock': '',
+      'package.json': JSON.stringify({
+        name: 'root',
+        workspaces: ['packages/*'],
+      }),
       packages: {
         c: {
           'package.json': JSON.stringify({ name: 'c' }),
