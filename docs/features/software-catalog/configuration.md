@@ -257,8 +257,9 @@ catalog:
 ```
 
 The value is a duration object with the same fields as `processingInterval`, or
-a duration string such as `30s`. There is no default: when the setting is absent,
-processing has no deadline and behaves as before.
+a duration string such as `30s`. It must be greater than zero and no longer than
+2147483647 milliseconds (roughly 24.8 days). There is no default: when the
+setting is absent, processing has no deadline and behaves as before.
 
 When the deadline is reached, the catalog logs a warning, increments the
 `catalog.processing.timeouts.count` metric, and aborts a cancellation signal

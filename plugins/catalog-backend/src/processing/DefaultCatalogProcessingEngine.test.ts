@@ -1042,6 +1042,104 @@ describe('DefaultCatalogProcessingEngine', () => {
     ).toThrow(/Invalid duration/);
   });
 
+  it.each([
+    ['a zero duration object', { milliseconds: 0 }],
+    ['a zero duration string', '0ms'],
+    ['a duration beyond the maximum timer delay', { days: 30 }],
+  ])('rejects %s as a processing timeout', (_name, processingTimeout) => {
+    expect(
+      () =>
+        new DefaultCatalogProcessingEngine({
+          config: new ConfigReader({ catalog: { processingTimeout } }),
+          logger: mockServices.logger.mock(),
+          processingDatabase: db,
+          knex: {} as any,
+          orchestrator,
+          createHash: () => hash,
+          scheduler: mockServices.scheduler(),
+          events: mockServices.events.mock(),
+          metrics: metricsServiceMock.mock(),
+        }),
+    ).toThrow(/Invalid catalog.processingTimeout/);
+  });
+
+  it('does not time out while database writes are still running', async () => {
+    orchestrator.process.mockResolvedValue({
+      ok: true,
+      completedEntity: {
+        apiVersion: '1',
+        kind: 'Location',
+        metadata: { name: 'test' },
+      },
+      relations: [],
+      errors: [],
+      deferredEntities: [],
+      state: {},
+      refreshKeys: [],
+    });
+
+    const logger = mockServices.logger.mock();
+    const engine = new DefaultCatalogProcessingEngine({
+      config: new ConfigReader({
+        catalog: { processingTimeout: { milliseconds: 20 } },
+      }),
+      logger,
+      processingDatabase: db,
+      knex: {} as any,
+      orchestrator,
+      createHash: () => hash,
+      scheduler: mockServices.scheduler(),
+      events: mockServices.events.mock(),
+      metrics: metricsServiceMock.mock(),
+    });
+
+    let releaseWrite!: () => void;
+    const writeBlocked = new Promise<void>(resolve => {
+      releaseWrite = resolve;
+    });
+    const tx = (() => {}) as any;
+    db.transaction.mockImplementation(cb => cb(tx));
+    db.getProcessableEntities
+      .mockImplementation(async () => {
+        await engine.stop();
+        return { items: [] };
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            entityRef: 'location:default/test',
+            id: '1',
+            unprocessedEntity: {
+              apiVersion: '1',
+              kind: 'Location',
+              metadata: { name: 'test' },
+            },
+            resultHash: '',
+            state: {},
+            nextUpdateAt: DateTime.now(),
+          },
+        ],
+      });
+    db.listParents.mockResolvedValue({ entityRefs: [] });
+    db.updateProcessedEntity.mockImplementation(async () => {
+      await writeBlocked;
+      return { relationsChange: { deleted: [], inserted: [] } };
+    });
+    hash.digest.mockReturnValue('the new hash');
+
+    await engine.start();
+    await waitForExpect(() =>
+      expect(db.updateProcessedEntity).toHaveBeenCalledTimes(1),
+    );
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(logger.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('timed out'),
+    );
+
+    releaseWrite();
+    await engine.stop();
+  });
+
   it('aborts on timeout while keeping the slot until the work actually settles', async () => {
     const entity = {
       apiVersion: '1',
