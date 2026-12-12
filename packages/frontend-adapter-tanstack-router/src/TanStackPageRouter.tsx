@@ -97,11 +97,8 @@ function useAdapterNavigation(): RoutingIntegration {
 /** SPIKE: Marks a target as an app path rather than a path within the page. */
 export const APP_PATH_PREFIX = '/~app';
 
-/** SPIKE: Builds a rewrite between app paths and paths within the page mount. */
-function createMountRewrite(
-  routePattern: string,
-  appHistory: { getSnapshot(): { location: { pathname: string } } },
-): LocationRewrite {
+/** SPIKE: Matches the concrete mount at the start of an app path. */
+function createMountPattern(routePattern: string): RegExp {
   const source = routePattern
     .replace(/\/\*$/, '')
     .split('/')
@@ -115,6 +112,15 @@ function createMountRewrite(
     })
     .join('');
   const mountPattern = new RegExp(`^${source}(?=/|$)`);
+  return mountPattern;
+}
+
+/** SPIKE: Builds a rewrite between app paths and paths within the page mount. */
+function createMountRewrite(
+  routePattern: string,
+  appHistory: { getSnapshot(): { location: { pathname: string } } },
+): LocationRewrite {
+  const mountPattern = createMountPattern(routePattern);
   const mountOf = (pathname: string) => pathname.match(mountPattern)?.[0];
   return {
     input: ({ url }) => {
@@ -179,6 +185,11 @@ export interface CreateTanStackPageRouterOptions {
      */
     rewrite: LocationRewrite;
   }): AnyRouter;
+  /**
+   * SPIKE: Sets the router's basepath to the page's current mount, so a route
+   * tree written from `/` works without passing anything to `createRouter`.
+   */
+  autoBasepath?: boolean;
 }
 
 /**
@@ -238,7 +249,13 @@ export function createTanStackPageRouter(
         routePaths: [...new Set(routePaths)],
         rewrite: createMountRewrite(routePattern, appHistory),
       });
-      if (router.basepath !== '/') {
+      if (options.autoBasepath) {
+        const mountPattern = createMountPattern(routePattern);
+        const currentMount = appHistory
+          .getSnapshot()
+          .location.pathname.match(mountPattern)?.[0];
+        router.update({ ...router.options, basepath: currentMount || '/' });
+      } else if (router.basepath !== '/') {
         throw new Error(
           'TanStack page routers must use the app root as basepath. Mount routes using routePaths instead.',
         );

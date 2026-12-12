@@ -244,3 +244,72 @@ describe('a mount with a parameter', () => {
     expect(href('Route ref with prefix')).toBe('/catalog');
   });
 });
+
+describe('with the basepath set automatically', () => {
+  const AutoBasepathPageRouter = createTanStackPageRouter({
+    autoBasepath: true,
+    // Exactly what a standalone app passes, without a basepath
+    createRouter: ({ history }) =>
+      createRouter({
+        routeTree: createRouteTree(() => <LeaveLinks />),
+        history,
+      }),
+  });
+
+  function renderAuto(initialPath: string, mountPath = '/tools') {
+    const tools = PageBlueprint.make({
+      name: 'tools',
+      params: {
+        path: mountPath,
+        loader: async () => <AutoBasepathPageRouter />,
+      },
+    });
+    const catalog = PageBlueprint.make({
+      name: 'catalog',
+      params: {
+        path: '/catalog',
+        routeRef: catalogRouteRef,
+        loader: async () => <h1>Catalog</h1>,
+      },
+    });
+    const { apis } = renderTestApp({
+      extensions: [tools, catalog],
+      initialRouteEntries: [initialPath],
+    });
+    const appHistory = apis.get(coreApis.appHistory)!;
+    return { pathname: () => appHistory.getSnapshot().location.pathname };
+  }
+
+  it('should resolve targets within the page like the rewrite', async () => {
+    const user = userEvent.setup();
+    const app = renderAuto('/tools');
+    expect(
+      await screen.findByRole('heading', { name: 'Items' }),
+    ).toBeInTheDocument();
+    expect(href('Absolute item')).toBe('/tools/items/1');
+    expect(href('Relative item')).toBe('/tools/items/2');
+    await user.click(screen.getByRole('link', { name: 'Absolute item' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Item 1' }),
+    ).toBeInTheDocument();
+    expect(app.pathname()).toBe('/tools/items/1');
+  });
+
+  it('should take a route ref as a path within the page', async () => {
+    renderAuto('/tools');
+    expect(
+      await screen.findByRole('heading', { name: 'Items' }),
+    ).toBeInTheDocument();
+    expect(href('Route ref as is')).toBe('/tools/catalog');
+    // Without the spike's rewrite, the prefix means nothing to the basepath
+    expect(href('Route ref with prefix')).toBe('/tools/~app/catalog');
+  });
+
+  it('should use the current parameter value', async () => {
+    renderAuto('/tools/abc', '/tools/:space');
+    expect(
+      await screen.findByRole('heading', { name: 'Items' }),
+    ).toBeInTheDocument();
+    expect(href('Absolute item')).toBe('/tools/abc/items/1');
+  });
+});
