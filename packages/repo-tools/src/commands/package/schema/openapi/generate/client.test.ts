@@ -57,7 +57,7 @@ describe('generate client command', () => {
     );
 
     await expect(
-      command('test-package', undefined, { isWatch: true }),
+      command('test-package', undefined, [], { isWatch: true }),
     ).resolves.toBeUndefined();
     expect(console.log).toHaveBeenCalledWith(
       expect.stringContaining('Client generation failed:'),

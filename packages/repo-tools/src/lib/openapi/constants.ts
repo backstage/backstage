@@ -62,4 +62,15 @@ export const OPENAPI_IGNORE_FILES = [
   'tsconfig.json',
 ];
 
+/**
+ * The extra client runtimes that can be generated next to the isomorphic
+ * client, mapped to the file that holds each of them.
+ */
+export const CLIENT_RUNTIME_FILES = {
+  frontend: 'apis/Api.frontend.client.ts',
+  backend: 'apis/Api.backend.client.ts',
+} as const;
+
+export type ClientRuntime = keyof typeof CLIENT_RUNTIME_FILES;
+
 export const OPENAPI_MANIFEST_FILE = '.openapi-manifest.json';

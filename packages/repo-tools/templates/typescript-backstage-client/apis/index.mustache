@@ -1,6 +1,10 @@
 //
 
 export * from './Api.types';
+{{#generateFrontendClient}}
 export * from './Api.frontend.client';
+{{/generateFrontendClient}}
+{{#generateBackendClient}}
 export * from './Api.backend.client';
+{{/generateBackendClient}}
 export * from './Api.isomorphic.client';
