@@ -27,6 +27,14 @@ describe('validateMetaSchema', () => {
     expect(validateMetaSchema(simpleSchema)).toEqual(true);
     const complexSchema = require('../../schema/kinds/Component.v1alpha1.schema.json');
     expect(validateMetaSchema(complexSchema)).toEqual(true);
+    // schemas written in code may hold undefined values
+    expect(
+      validateMetaSchema({
+        type: 'object',
+        properties: {},
+        description: undefined,
+      }),
+    ).toEqual(true);
   });
 
   it('should throw an error for an invalid schema', () => {
@@ -37,6 +45,19 @@ describe('validateMetaSchema', () => {
       },
     };
     expect(() => validateMetaSchema(schema)).toThrow('Invalid JSON schema');
+  });
+
+  it('should only accept draft-07 schemas', () => {
+    expect(
+      validateMetaSchema({
+        $schema: 'http://json-schema.org/draft-07/schema#',
+      }),
+    ).toEqual(true);
+    expect(() =>
+      validateMetaSchema({
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+      }),
+    ).toThrow('unsupported $schema');
   });
 
   it('should gracefully handle completely wrong input', () => {
