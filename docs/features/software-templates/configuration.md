@@ -50,7 +50,7 @@ add the `repoVisibility` key within a software template:
 
 ### Default Environment
 
-The scaffolder supports a `defaultEnvironment` configuration that provides default parameters and secrets to all templates. This reduces template complexity and improves security by centralizing common values.
+The [scaffolder](../../references/glossary.md#scaffolder) supports a `defaultEnvironment` configuration that provides default parameters and secrets to all templates. This reduces template complexity and improves security by centralizing common values.
 
 ```yaml
 scaffolder:
@@ -340,14 +340,14 @@ export default createFrontendModule({
 });
 ```
 
-The hook can also query the catalog to implement organization-specific group
+The hook can also query the [catalog](../../references/glossary.md#software-catalog) to implement organization-specific group
 hierarchy rules. If both this extension and the `templateFilter` config field
 are present, a template must pass both filters. Only one
 `ScaffolderTemplateFilterBlueprint` extension can be attached to the templates
 page.
 
-This filter only changes which cards are displayed. Use the permission
-framework when templates or their actions need access control.
+This filter only changes which cards are displayed. Use the
+[permission framework](../../references/glossary.md#permission-permission-plugin) when templates or their actions need access control.
 
 ### Replacing the default `TemplateCard`
 
@@ -388,7 +388,7 @@ implementation you can use as a starting point.
 
 ## Featuring templates on the homepage (requires the new frontend system)
 
-The scaffolder plugin provides a homepage widget that promotes a curated set of templates.
+The scaffolder [plugin](../../references/glossary.md#plugin) provides a homepage widget that promotes a curated set of templates.
 It shows templates tagged with a configurable catalog tag (`featured` by default) as a row of template cards,
 and uses the same swappable `TemplateCard` as the templates page.
 

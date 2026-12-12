@@ -12,7 +12,7 @@ The input props that can be specified under `ui:options` for the `EntityPicker` 
 
 Whether to allow arbitrary user input. Defaults to true.
 
-`allowArbitraryValues` provides input validation when selecting an entity as the values you enter will correspond to a valid entity.
+`allowArbitraryValues` provides input validation when selecting an [entity](../../references/glossary.md#entity) as the values you enter will correspond to a valid entity.
 
 - Adding a valid entity with `allowArbitraryValues` as `false`
 
@@ -46,7 +46,7 @@ DEPRECATED: Use `catalogFilter` instead.
 
 `catalogFilter` supports filtering options by any field(s) of an entity.
 
-- Get all entities of kind `Group`
+- Get all entities of [kind](../../references/glossary.md#kind) `Group`
 
 ```yaml
 entity:
@@ -93,7 +93,7 @@ system:
 
 ### `defaultNamespace`
 
-The ID of a namespace that the entity belongs to. The default value is `default`.
+The ID of a [namespace](../../references/glossary.md#namespace-catalog-plugin) that the entity belongs to. The default value is `default`.
 
 - Listing all entities in the `default` namespace (default value)
 
@@ -551,7 +551,7 @@ repoUrl:
 
 The input props that can be specified under `ui:options` for the `RepoBranchPicker` field extension.
 
-GitLab branch autocompletion requires the GitLab Scaffolder backend module and
+GitLab branch autocompletion requires the GitLab [Scaffolder](../../references/glossary.md#scaffolder) backend module and
 `requestUserCredentials`. The repository must be selected in a field named
 `repoUrl`. Nested GitLab namespaces are supported. Manual branch entry remains
 available when autocompletion is unavailable.

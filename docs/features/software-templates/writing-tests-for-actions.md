@@ -57,7 +57,7 @@ describe('github:autolinks:create', async () => {
 
 ## Mocking a Config Core Service
 
-If your custom Action requires the Config Core Service within execution of the `handler(ctx)` such as the custom action below, mocking the context object can be done by building a `mockContext` with the `ConfigReader` function within the `@backstage/config` package.
+If your custom Action requires the Config Core Service within execution of the `handler(ctx)` such as the custom action below, mocking the context object can be done by building a `mockContext` with the `ConfigReader` function within the `@backstage/config` [package](../../references/glossary.md#package).
 
 ```typescript
 // custom-action.ts
