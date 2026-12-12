@@ -115,7 +115,9 @@ function differsFromJson(value: unknown, depth: number = 0): boolean {
     // Such as for circular references, which copying reports as an error
     return true;
   }
-  for (const item of Object.values(value)) {
+  // Array.from also visits holes in sparse arrays, as undefined
+  const items = Array.isArray(value) ? Array.from(value) : Object.values(value);
+  for (const item of items) {
     if (differsFromJson(item, depth + 1)) {
       return true;
     }
@@ -192,6 +194,11 @@ function translateKeywords(schema: unknown) {
   const node = schema as Record<string, unknown>;
   for (const keyword of LATER_DRAFT_KEYWORDS) {
     delete node[keyword];
+  }
+  // An empty reference points at the schema itself, like `#`, which is the
+  // only form the engine resolves
+  if (node.$ref === '') {
+    node.$ref = '#';
   }
   if ('nullable' in node) {
     // Matches ajv, where `nullable` only extends the type, while any `enum`

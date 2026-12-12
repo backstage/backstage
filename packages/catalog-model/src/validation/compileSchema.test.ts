@@ -190,6 +190,8 @@ describe('compileSchema', () => {
         expect.objectContaining({ instancePath: '/b', keyword: 'type' }),
       ]),
     );
+    // holes in sparse arrays are null too
+    expect(validate({ a: new Array(1) })).toBe(undefined);
     // non-finite numbers are null, as they are once stored
     const number = compileSchema(
       { type: 'object', properties: { n: { type: 'number' } } },
@@ -255,6 +257,20 @@ describe('compileSchema', () => {
         dependencies: { a: ['b'] },
       }),
     ).not.toThrow();
+  });
+
+  it('resolves empty references to the schema itself', () => {
+    const validate = compileSchema(
+      {
+        type: 'object',
+        properties: { name: { type: 'string' }, child: { $ref: '' } },
+      },
+      { disableCache: true },
+    );
+    expect(validate({ child: { child: {} } })).toBe(undefined);
+    expect(validate({ child: { name: 1 } })).toEqual([
+      expect.objectContaining({ instancePath: '/child/name', keyword: 'type' }),
+    ]);
   });
 
   it('ignores keywords from later drafts, like ajv did', () => {
