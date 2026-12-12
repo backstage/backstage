@@ -92,7 +92,7 @@ components:
     after:
       name: after
       in: query
-      description: Pointer to the previous page of results.
+      description: Pointer to the previous page of results (drift test).
       required: false
       allowReserved: true
       schema:
