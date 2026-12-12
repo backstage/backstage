@@ -1,5 +1,14 @@
 # @backstage/plugin-app-module-user-settings
 
+## 0.1.5-next.2
+
+### Patch Changes
+
+- 1dd1e39: Added peer dependencies on `react`, `react-dom` and `react-router-dom`, and an optional peer dependency on `@types/react`. The package's dependencies already required them from the app.
+- Updated dependencies
+  - @backstage/plugin-signals-react@0.0.29-next.1
+  - @backstage/plugin-user-settings@0.9.10-next.2
+
 ## 0.1.5-next.1
 
 ### Patch Changes

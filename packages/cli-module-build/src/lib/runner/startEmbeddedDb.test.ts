@@ -22,7 +22,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
-import { getPortPromise } from 'portfinder';
+import getPort from 'get-port';
 import { createConnection } from 'node:net';
 
 const describeUnix = process.platform === 'win32' ? describe.skip : describe;
@@ -36,7 +36,7 @@ describe('embedded Postgres process lifecycle', () => {
 
   beforeEach(async () => {
     dir = await fs.mkdtemp(resolvePath(os.tmpdir(), 'backstage-db-test-'));
-    port = await getPortPromise({ port: 25_000 });
+    port = await getPort({ port: getPort.makeRange(25_000, 26_000) });
     output = '';
     parents = [];
   });
@@ -64,9 +64,13 @@ describe('embedded Postgres process lifecycle', () => {
     env: Record<string, string> = {},
   ) {
     const configPath = resolvePath(dir, 'app-config.yaml');
+    const connectionConfig =
+      backend || connection
+        ? `    connection:\n      port: ${port}\n${connection}`
+        : '';
     await fs.writeFile(
       configPath,
-      `backend:\n  database:\n    client: embedded-postgres\n    connection:\n      port: ${port}\n${connection}`,
+      `backend:\n  database:\n    client: embedded-postgres\n${connectionConfig}`,
     );
     parent = fork(require.resolve('./__fixtures__/embeddedDbParent.cjs'), [], {
       detached: true,
@@ -95,11 +99,15 @@ describe('embedded Postgres process lifecycle', () => {
       output += data;
     });
     const ready = new Promise<void>(resolve => {
-      parent.on('message', (message: { client?: string }) => {
-        if (message.client === 'pg') {
-          resolve();
-        }
-      });
+      parent.on(
+        'message',
+        (message: { client?: string; connection?: { port?: number } }) => {
+          if (message.client === 'pg') {
+            port = message.connection?.port ?? port;
+            resolve();
+          }
+        },
+      );
     });
     return { exit: once(parent, 'exit'), ready };
   }
@@ -323,9 +331,10 @@ describe('embedded Postgres process lifecycle', () => {
       resolvePath(dir, 'database'),
       'utf8',
     );
-    port = await getPortPromise({ port: 25_000 });
+    const firstPort = port;
     const second = await start();
     await second.ready;
+    expect(port).not.toBe(firstPort);
     const secondDirectory = await fs.readFile(
       resolvePath(dir, 'database'),
       'utf8',

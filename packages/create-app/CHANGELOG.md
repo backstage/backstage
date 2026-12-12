@@ -1,5 +1,11 @@
 # @backstage/create-app
 
+## 0.9.5-next.2
+
+### Patch Changes
+
+- e1de555: The default Search Lifecycle filter now loads options from catalog facets instead of hardcoding `experimental` and `production`, so only lifecycle values that exist in the catalog are offered.
+
 ## 0.9.5-next.1
 
 ### Patch Changes

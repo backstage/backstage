@@ -26,11 +26,22 @@ export default createCliModule({
       execute: { loader: () => import('./commands/repo/test') },
     });
 
-    reg.addCommand({
-      path: ['package', 'test'],
+    reg.addPackageCommand({
+      path: ['test'],
       description:
         'Run tests, forwarding args to Jest, defaulting to watch mode',
       execute: { loader: () => import('./commands/package/test') },
+      repoRun: {
+        description: 'Run the tests of each package',
+        packageArgs: ['--no-watch'],
+        workerArgs: workers => [`--maxWorkers=${workers}`],
+        // These conflict with --maxWorkers, so Jest would reject both
+        workerFlags: ['-i', '--runInBand', '-w'],
+        // The Jest setup file referenced from the root Jest options affects
+        // every package, so it is part of the cache keys and the watcher
+        sharedFiles: ['scripts/jest-setup.js'],
+        env: ['BACKSTAGE_OLD_TESTS'],
+      },
     });
   },
 });

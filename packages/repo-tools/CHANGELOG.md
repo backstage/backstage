@@ -1,5 +1,18 @@
 # @backstage/repo-tools
 
+## 0.19.4-next.2
+
+### Patch Changes
+
+- 8c817ed: OpenAPI generation no longer fails on duplicate or unused imports in generated server and client code. Imports in generated files are now organized with TypeScript before ESLint fixes are applied.
+- ee283d0: The `knip-reports` command no longer reports `@backstage/eslint-plugin`, `eslint-plugin-import`, `eslint-plugin-jest` and `eslint-plugin-unused-imports` as unused dependencies. The ESLint configuration of `@backstage/cli` loads these plugins in a way that knip can't detect.
+- 9c800c1: The OpenAPI schema commands now find their bundled templates and the OpenAPI generator when dependencies are not hoisted, for example when installed with pnpm without hoisting or with its global virtual store.
+- 63779d8: SQL reports now include the triggers of each table and the functions that the migrations create, and the check that each migration can be reverted now also covers them.
+- cf9583d: Updated the `tar` dependency to version 8, which fixes a number of security issues in reading and extracting archives. The produced archives are unchanged.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 0.19.4-next.1
 
 ### Patch Changes

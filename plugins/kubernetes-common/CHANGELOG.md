@@ -1,5 +1,11 @@
 # @backstage/plugin-kubernetes-common
 
+## 0.10.0-next.0
+
+### Minor Changes
+
+- 98a1dda: Add Microsoft Entra ID auth provider supporting custom Enterprise App scope
+
 ## 0.9.15
 
 ### Patch Changes

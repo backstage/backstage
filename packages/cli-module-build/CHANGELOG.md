@@ -1,5 +1,16 @@
 # @backstage/cli-module-build
 
+## 0.2.0-next.1
+
+### Patch Changes
+
+- 6cf146d: Added dependencies that these packages used without declaring them, so that they also work with package managers that don't hoist dependencies, such as pnpm: `esbuild` and `eslint` in `@backstage/cli-module-build`, `@typescript-eslint/parser` in `@backstage/cli-module-maintenance`, and `yaml` in `@backstage/cli-module-test-jest`.
+- 5ccf8f4: Fixed `backstage-cli package build` so it compiles TypeScript in `.mts` and `.cts` source files. Previously, TypeScript syntax in these files failed the build.
+- cf9583d: Updated the `tar` dependency to version 8, which fixes a number of security issues in reading and extracting archives. The produced archives are unchanged.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+  - @backstage/module-federation-common@0.1.8-next.0
+
 ## 0.2.0-next.0
 
 ### Minor Changes

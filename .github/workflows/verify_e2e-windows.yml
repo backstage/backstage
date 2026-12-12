@@ -46,8 +46,8 @@ jobs:
       # we need to make sure we checkout files with LF line endings only
       - name: Set git to use LF
         run: |
-          git config --global core.autocrlf false
-          git config --global core.eol lf
+          git config --system core.autocrlf false
+          git config --system core.eol lf
 
       - uses: actions/checkout@v7
         with:
@@ -55,8 +55,8 @@ jobs:
 
       - name: Configure Git
         run: |
-          git config --global user.email noreply@backstage.io
-          git config --global user.name 'GitHub e2e user'
+          git config --system user.email noreply@backstage.io
+          git config --system user.name 'GitHub e2e user'
 
       - name: use node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v7
@@ -95,8 +95,46 @@ jobs:
 
       - run: yarn tsc
       - run: yarn backstage-cli repo build
-      - name: run E2E test
-        run: yarn e2e-test run
-        env:
-          DEBUG: zombie
-          CYPRESS_VERIFY_TIMEOUT: 600000
+      # PostgreSQL refuses to start under the hosted runner's administrator account.
+      - name: Run E2E tests as a standard user
+        shell: pwsh
+        run: |
+          $user = 'backstage-e2e'
+          $password = ConvertTo-SecureString ("Aa1!" + [guid]::NewGuid()) -AsPlainText -Force
+          New-LocalUser -Name $user -Password $password | Out-Null
+          Add-LocalGroupMember -Group Users -Member $user
+          # Yarn runs prepack scripts in the checkout when creating the test workspace.
+          icacls $env:GITHUB_WORKSPACE /grant "${user}:(OI)(CI)M"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $credential = [pscredential]::new(".\$user", $password)
+
+          # Use the new user's profile and the tools selected by the setup steps.
+          $script = Join-Path $env:GITHUB_WORKSPACE 'run-e2e.cmd'
+          @"
+          @echo off
+          set "PATH=$env:PATH"
+          set "CI=true"
+          set "GITHUB_ACTIONS=$env:GITHUB_ACTIONS"
+          set "GITHUB_EVENT_PATH=$env:GITHUB_EVENT_PATH"
+          set "RUNNER_TRACKING_ID=$env:RUNNER_TRACKING_ID"
+          set "NODE_OPTIONS=$env:NODE_OPTIONS"
+          set "GYP_MSVS_VERSION=$env:GYP_MSVS_VERSION"
+          set "GYP_MSVS_OVERRIDE_PATH=$env:GYP_MSVS_OVERRIDE_PATH"
+          set "DEBUG=zombie"
+          set "CYPRESS_VERIFY_TIMEOUT=600000"
+          git config --global --add safe.directory "%CD%"
+          call yarn.cmd e2e-test run
+          "@ | Set-Content $script
+
+          $stdout = Join-Path $env:RUNNER_TEMP 'e2e.stdout'
+          $stderr = Join-Path $env:RUNNER_TEMP 'e2e.stderr'
+          try {
+            $test = Start-Process $env:ComSpec -ArgumentList '/d /c run-e2e.cmd' `
+              -WorkingDirectory $env:GITHUB_WORKSPACE -Credential $credential `
+              -LoadUserProfile -UseNewEnvironment -Wait -PassThru `
+              -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+            Get-Content $stdout, $stderr
+            exit $test.ExitCode
+          } finally {
+            Remove-LocalUser -Name $user
+          }

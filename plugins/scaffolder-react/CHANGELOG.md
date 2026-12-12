@@ -1,5 +1,17 @@
 # @backstage/plugin-scaffolder-react
 
+## 3.1.0-next.2
+
+### Patch Changes
+
+- 60d4ce3: Fixed the BUI ObjectFieldTemplate so that a description defined on a Scaffolder parameter step is rendered, matching MUI theme behavior.
+- 1dd1e39: Removed the `react-router` peer dependency. The package now uses `react-router-dom` like the other Backstage plugins, so apps no longer need to provide `react-router` separately.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/theme@0.7.5-next.0
+  - @backstage/plugin-catalog-react@4.0.1-next.2
+  - @backstage/plugin-permission-react@0.5.8-next.1
+
 ## 3.1.0-next.1
 
 ### Minor Changes

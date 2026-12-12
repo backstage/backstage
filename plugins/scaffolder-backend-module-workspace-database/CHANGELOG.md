@@ -1,5 +1,13 @@
 # @backstage/plugin-scaffolder-backend-module-workspace-database
 
+## 0.1.3-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-scaffolder-node@2.0.0-next.2
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 0.1.3-next.0
 
 ### Patch Changes

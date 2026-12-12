@@ -21,6 +21,9 @@ import {
 } from '@internal/cli';
 import type { CliCommandRegistration } from '@internal/cli';
 import { CliCommand, CliModule, CliPackageCommand } from './types';
+import type { RunTargetOptions } from './repoCommand/types';
+import { InputError } from '@backstage/errors';
+import { validateTargetFlags } from './repoCommand/parseRepoArgs';
 
 /**
  * Creates a new CLI plugin that provides commands to the Backstage CLI.
@@ -60,13 +63,14 @@ export function createCliModule(options: {
     addCommand: (command: CliCommand) => void;
     /**
      * Registers a command under `package`, with an optional `if` condition
-     * that enables it only for matching packages.
+     * that enables it only for matching packages, and an optional `repoRun`
+     * setting that also makes it available as a `repo run` target.
      */
     addPackageCommand: (command: CliPackageCommand) => void;
   }) => Promise<void>;
 }): CliModule {
   if (!options.packageJson.name) {
-    throw new Error(
+    throw new InputError(
       'The packageJson provided to createCliModule must have a name',
     );
   }
@@ -75,9 +79,15 @@ export function createCliModule(options: {
   const addCommand = (command: CliCommand) => {
     commands.push(OpaqueCliCommand.createInstance('v1', { command }));
   };
+  const runTargets: Array<{
+    name: string;
+    options: RunTargetOptions;
+    if?: CliPackageCommand['if'];
+  }> = [];
   const addPackageCommand = ({
     path,
     if: condition,
+    repoRun,
     ...rest
   }: CliPackageCommand) => {
     commands.push(
@@ -86,13 +96,33 @@ export function createCliModule(options: {
         if: condition,
       }),
     );
+    if (repoRun) {
+      const name = path[path.length - 1];
+      validateTargetFlags(repoRun.flags, name, options.packageJson.name);
+      runTargets.push({
+        name,
+        options: {
+          ...repoRun,
+          description: repoRun.description ?? rest.description,
+          packageCommand: ['package', ...path],
+        },
+        if: condition,
+      });
+    }
   };
-  const commandsPromise = Promise.resolve()
-    .then(() => options.init({ addCommand, addPackageCommand }))
-    .then(() => commands);
+  const initPromise = Promise.resolve().then(() =>
+    options.init({ addCommand, addPackageCommand }),
+  );
+  const commandsPromise = initPromise.then(() => commands);
+  const runTargetsPromise = initPromise.then(() => runTargets);
+  // Failures are reported to whoever awaits each promise, this only prevents
+  // an unhandled rejection when just one of them is awaited.
+  commandsPromise.catch(() => {});
+  runTargetsPromise.catch(() => {});
 
   return OpaqueCliModule.createInstance('v1', {
     packageName: options.packageJson.name,
     commands: commandsPromise,
+    runTargets: runTargetsPromise,
   });
 }

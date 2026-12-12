@@ -79,7 +79,8 @@ async function applyOverrides(
   module: CliModule,
   overrides: Overrides,
 ): Promise<CliModule | undefined> {
-  const { packageName, commands } = OpaqueCliModule.toInternal(module);
+  const { packageName, commands, runTargets } =
+    OpaqueCliModule.toInternal(module);
   if (overrides.packageNames.has(packageName)) {
     return undefined;
   }
@@ -95,9 +96,22 @@ async function applyOverrides(
   if (kept.length === all.length) {
     return module;
   }
+  // The target metadata is attached to the commands that remain, and dropped
+  // with the commands that were removed by the override
+  const keptRegistrations = kept.map(unwrapCliCommand);
+  const filteredTargets = (await runTargets)?.filter(target =>
+    keptRegistrations.some(
+      ({ command, if: condition }) =>
+        command.path.join(' ') === target.options.packageCommand.join(' ') &&
+        condition === target.if,
+    ),
+  );
   return OpaqueCliModule.createInstance('v1', {
     packageName,
     commands: Promise.resolve(kept),
+    ...(runTargets
+      ? { runTargets: Promise.resolve(filteredTargets ?? []) }
+      : {}),
   });
 }
 

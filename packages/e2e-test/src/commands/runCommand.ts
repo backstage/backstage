@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { execFile } from 'node:child_process';
 import os from 'node:os';
 import fs from 'fs-extra';
 import handlebars from 'handlebars';
@@ -21,7 +22,7 @@ import killTree from 'tree-kill';
 import { resolve as resolvePath, join as joinPath } from 'node:path';
 import path from 'node:path';
 
-import { waitFor, print } from '../lib/helpers';
+import { waitFor, print, onlyExitedChildren } from '../lib/helpers';
 
 import mysql from 'mysql2/promise';
 import pgtools from 'pgtools';
@@ -569,7 +570,21 @@ async function testBackendStart(appDir: string, ...args: string[]) {
     print('Stopping the child process');
     // Kill entire process group, otherwise we'll end up with hanging serve processes
     await new Promise<void>((res, rej) => {
-      killTree(child.pid!, err => (err ? rej(err) : res()));
+      if (process.platform === 'win32') {
+        execFile(
+          'taskkill',
+          ['/pid', String(child.pid), '/T', '/F'],
+          (err, _, diagnostics) => {
+            if (err && !(err.code === 128 && onlyExitedChildren(diagnostics))) {
+              rej(err);
+            } else {
+              res();
+            }
+          },
+        );
+      } else {
+        killTree(child.pid!, err => (err ? rej(err) : res()));
+      }
     });
   }
 

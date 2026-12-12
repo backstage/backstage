@@ -1,5 +1,15 @@
 # @backstage/plugin-scaffolder-backend
 
+## 4.3.2-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-scaffolder-node@2.0.0-next.2
+  - @backstage/backend-openapi-utils@0.7.5-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+  - @backstage/plugin-catalog-node@4.0.0-next.1
+
 ## 4.3.2-next.1
 
 ### Patch Changes

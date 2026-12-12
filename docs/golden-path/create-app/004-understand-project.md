@@ -32,7 +32,7 @@ this final step, you will identify where each responsibility lives.
 
 Open `app-config.yaml`. A fresh app uses this
 [configuration file](../../conf/index.md) to set its title, organization name,
-local URLs, in-memory database, guest authentication, and
+local URLs, temporary PostgreSQL database, guest authentication, and
 [catalog locations](../../features/software-catalog/configuration.md).
 
 The catalog locations point to the files in `examples/`. That is why the portal

@@ -95,6 +95,10 @@ export function embeddedPostgresProcess(
       const [options] = (await workerOnce(process, 'message')) as [
         EmbeddedPostgresOptions,
       ];
+      // initdb's password file is temporary and must be private to this user.
+      if (process.platform !== 'win32') {
+        process.umask(0o077);
+      }
       let pg: import('embedded-postgres').default | undefined;
       let startupLog = '';
       let started = false;

@@ -17,6 +17,7 @@
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import { stripVTControlCharacters } from 'node:util';
 import { createCliModule } from './createCliModule';
+import type { CliRepoRunOptions } from './types';
 import { runCli } from './runCli';
 
 const originalArgv = process.argv;
@@ -703,5 +704,83 @@ describe('runCli', () => {
     });
 
     expect(process.listenerCount('unhandledRejection')).toBe(listenerCount);
+  });
+
+  it('registers repo run only when a module provides run targets', async () => {
+    const module = (
+      name: string,
+      repoRun: CliRepoRunOptions = {},
+      path = 'test',
+    ) =>
+      createCliModule({
+        packageJson: { name },
+        init: async reg =>
+          reg.addPackageCommand({
+            path: [path],
+            description: 'Run tests',
+            execute: async () => {},
+            // Only one registration of a command may omit `if`
+            if: name === '@example/two' ? () => true : undefined,
+            repoRun,
+          }),
+      });
+    const writes = new Array<string>();
+    jest.spyOn(process.stdout, 'write').mockImplementation(((
+      chunk: unknown,
+      cb?: () => void,
+    ) => {
+      writes.push(String(chunk));
+      cb?.();
+      return true;
+    }) as never);
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+
+    process.argv = ['node', 'cli', 'repo', 'run', '--help'];
+    await runCli({
+      modules: [module('@example/one'), module('@example/two', {}, 'lint')],
+      name: 'example-cli',
+    });
+    expect(writes.join('')).toContain('test  Run tests');
+
+    // Registrations of the same command merge into one target
+    writes.length = 0;
+    await runCli({
+      modules: [
+        module('@example/one', { packageArgs: ['--x'] }),
+        module('@example/two', { packageArgs: ['--y'], workerFlags: ['-i'] }),
+      ],
+      name: 'example-cli',
+    });
+    expect(writes.join('').match(/test {2}Run tests/g)).toHaveLength(1);
+
+    await expect(
+      runCli({
+        modules: [
+          module('@example/one', { flags: { mode: { type: String } } }),
+          module('@example/two', { flags: { mode: { type: Number } } }),
+        ],
+        name: 'example-cli',
+      }),
+    ).rejects.toThrow(
+      'Run target "test" declares the flag "mode" with different types in "@example/one" and "@example/two"',
+    );
+
+    writes.length = 0;
+    process.argv = ['node', 'cli', 'repo'];
+    await runCli({
+      modules: [
+        createCliModule({
+          packageJson: { name: '@example/none' },
+          init: async reg =>
+            reg.addCommand({
+              path: ['repo', 'build'],
+              description: 'Build',
+              execute: async () => {},
+            }),
+        }),
+      ],
+      name: 'example-cli',
+    });
+    expect(writes.join('')).not.toContain('run');
   });
 });
