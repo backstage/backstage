@@ -279,6 +279,11 @@ describe('compileSchema', () => {
         type: 'object',
         properties: {
           list: { type: 'array', contains: { type: 'string' }, minContains: 2 },
+          tuple: {
+            type: 'array',
+            items: { type: 'string' },
+            prefixItems: [{ type: 'number' }],
+          },
           unevaluatedProperties: { type: 'string' },
         },
         dependentRequired: { a: ['b'] },
@@ -286,7 +291,9 @@ describe('compileSchema', () => {
       } as object,
       { disableCache: true },
     );
-    expect(validate({ list: ['x', 1], a: 1, extra: 1 })).toBe(undefined);
+    expect(validate({ list: ['x', 1], tuple: ['a'], a: 1, extra: 1 })).toBe(
+      undefined,
+    );
     // properties that happen to share a keyword name still apply
     expect(validate({ unevaluatedProperties: 1 })).toEqual([
       expect.objectContaining({
