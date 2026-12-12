@@ -5579,6 +5579,7 @@ __metadata:
     "@types/express": "npm:^4.17.6"
     "@types/http-proxy-middleware": "npm:^1.0.0"
     "@types/split2": "npm:^4.2.0"
+    "@types/ws": "npm:^8.18.2"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
     fs-extra: "npm:^11.2.0"
