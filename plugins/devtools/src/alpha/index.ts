@@ -15,3 +15,4 @@
  */
 
 export { default } from './plugin';
+export { devToolsTranslationRef } from '../translation';

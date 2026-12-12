@@ -29,6 +29,7 @@ import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 export const apiDocsTranslationRef: TranslationRef<
   'api-docs',
   {
+    readonly 'page.title': 'APIs';
     readonly 'apiDefinitionCard.error.title': 'Could not fetch the API';
     readonly 'apiDefinitionCard.rawButtonTitle': 'Raw';
     readonly 'apiDefinitionDialog.closeButtonTitle': 'Close';

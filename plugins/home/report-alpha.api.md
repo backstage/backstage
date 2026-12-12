@@ -291,6 +291,7 @@ export default _default;
 export const homeTranslationRef: TranslationRef<
   'home',
   {
+    readonly 'page.title': 'Home';
     readonly 'starredEntities.noStarredEntitiesMessage': 'Click the star beside an entity name to add it to this list!';
     readonly 'addWidgetDialog.title': 'Add new widget to dashboard';
     readonly 'addWidgetDialog.noAvailableWidgets': 'All available widgets have been added to the dashboard.';

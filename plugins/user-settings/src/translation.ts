@@ -20,6 +20,9 @@ import { createTranslationRef } from '@backstage/core-plugin-api/alpha';
 export const userSettingsTranslationRef = createTranslationRef({
   id: 'user-settings',
   messages: {
+    page: {
+      title: 'Settings',
+    },
     languageToggle: {
       title: 'Language',
       description: 'Change the language',
@@ -82,12 +85,14 @@ export const userSettingsTranslationRef = createTranslationRef({
     authProviders: {
       title: 'Available Providers',
     },
-    defaultSettingsPage: {
-      tabsTitle: {
-        general: 'General',
-        authProviders: 'Authentication Providers',
-        featureFlags: 'Feature Flags',
-      },
+    generalTab: {
+      title: 'General',
+    },
+    authProvidersTab: {
+      title: 'Authentication Providers',
+    },
+    featureFlagsTab: {
+      title: 'Feature Flags',
     },
     featureFlags: {
       title: 'Feature Flags',

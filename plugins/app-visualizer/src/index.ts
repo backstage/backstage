@@ -15,3 +15,4 @@
  */
 
 export { visualizerPlugin as default } from './plugin';
+export { appVisualizerTranslationRef } from './translation';

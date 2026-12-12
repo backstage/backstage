@@ -34,6 +34,7 @@ import {
 } from '@backstage/plugin-catalog-react/alpha';
 import CategoryIcon from '@material-ui/icons/Category';
 import { rootRouteRef } from '../routes';
+import { catalogTranslationRef } from './translation';
 import { buildFilterFn } from './filter/FilterWrapper';
 import type { CatalogExportSettings } from '../components/CatalogExportButton';
 
@@ -97,7 +98,7 @@ export const catalogPage = PageBlueprint.makeWithOverrides({
       path: '/catalog',
       routeRef: rootRouteRef,
       icon: <CategoryIcon fontSize="inherit" />,
-      title: 'Catalog',
+      title: catalogTranslationRef('page.title'),
       loader: async () => {
         const { NfsDefaultCatalogPage } = await import(
           '../components/CatalogPage/DefaultCatalogPage'
