@@ -18,3 +18,11 @@
 export const CATALOG_CONFLICTS_TOPIC = 'experimental.catalog.conflict';
 /** @public */
 export const CATALOG_ERRORS_TOPIC = 'experimental.catalog.errors';
+/**
+ * The events topic that catalog entity changes are published to, when that is
+ * enabled with `catalog.experimentalEntityChangeEvents.enabled`.
+ *
+ * @public
+ */
+export const CATALOG_ENTITY_CHANGES_TOPIC =
+  'experimental.catalog.entity.changes';

@@ -222,3 +222,9 @@ export type DbSearchRow = {
   original_value: string | null;
   value: string | null;
 };
+
+export type DbCatalogGenerationCursorsRow = {
+  name: string;
+  generation: string | number;
+  updated_at?: string | Date;
+};

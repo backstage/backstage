@@ -88,6 +88,7 @@ import {
 import { ConfigLocationEntityProvider } from '../providers/ConfigLocationEntityProvider';
 import { DefaultLocationStore } from '../providers/DefaultLocationStore';
 import { DefaultStitcher } from '../stitching/DefaultStitcher';
+import { EntityChangeEventPublisher } from './changes/EntityChangeEventPublisher';
 import { defaultEntityDataParser } from '../util/parse';
 import { AuthorizedEntitiesCatalog } from './AuthorizedEntitiesCatalog';
 import { AuthorizedLocationAnalyzer } from './AuthorizedLocationAnalyzer';
@@ -550,6 +551,26 @@ export class CatalogBuilder {
     });
 
     await connectEntityProviders(providerDatabase, enabledProviderEntries);
+
+    if (
+      config.getOptionalBoolean(
+        'catalog.experimentalEntityChangeEvents.enabled',
+      )
+    ) {
+      const entityChangeEventPublisher = new EntityChangeEventPublisher({
+        knex: dbClient,
+        events,
+        logger,
+      });
+      // Scheduled whether or not processing runs on this instance, since the
+      // scheduler only runs it on one instance at a time
+      await scheduler.scheduleTask({
+        id: 'catalog-entity-change-events',
+        frequency: { seconds: 5 },
+        timeout: { minutes: 5 },
+        fn: () => entityChangeEventPublisher.run(),
+      });
+    }
 
     return {
       processingEngine: {

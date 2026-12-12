@@ -49,6 +49,10 @@ export class BuiltinKindsEntityProcessor implements CatalogProcessor {
 // @public (undocumented)
 export const CATALOG_CONFLICTS_TOPIC = 'experimental.catalog.conflict';
 
+// @public
+export const CATALOG_ENTITY_CHANGES_TOPIC =
+  'experimental.catalog.entity.changes';
+
 // @public (undocumented)
 export const CATALOG_ERRORS_TOPIC = 'experimental.catalog.errors';
 

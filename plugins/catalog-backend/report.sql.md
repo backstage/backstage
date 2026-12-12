@@ -62,6 +62,18 @@ AS $function$
 
 - `catalog_generation_counter_pkey` (`id`) unique primary
 
+## Table `catalog_generation_cursors`
+
+| Column       | Type                       | Nullable | Max Length | Default             |
+| ------------ | -------------------------- | -------- | ---------- | ------------------- |
+| `generation` | `bigint`                   | false    | -          | -                   |
+| `name`       | `character varying`        | false    | 255        | -                   |
+| `updated_at` | `timestamp with time zone` | false    | -          | `CURRENT_TIMESTAMP` |
+
+### Indices
+
+- `catalog_generation_cursors_pkey` (`name`) unique primary
+
 ## Table `final_entities`
 
 | Column                | Type                       | Nullable | Max Length | Default |

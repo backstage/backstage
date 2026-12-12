@@ -2098,4 +2098,35 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       { ...newRequest, failure_count: 0 },
     ]);
   });
+
+  it('20261212000000_catalog_generation_cursors.js', async () => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(
+      knex,
+      '20261212000000_catalog_generation_cursors.js',
+    );
+
+    await migrateUpOnce(knex);
+    await knex('catalog_generation_cursors').insert({
+      name: 'reader',
+      generation: '9007199254740993',
+    });
+    const row = await knex('catalog_generation_cursors')
+      .select({
+        generation: knex.raw(
+          databaseId.startsWith('MYSQL')
+            ? 'CAST(generation AS CHAR)'
+            : 'CAST(generation AS TEXT)',
+        ),
+        updatedAt: 'updated_at',
+      })
+      .first();
+    expect(row.generation).toBe('9007199254740993');
+    expect(row.updatedAt).toBeTruthy();
+
+    await migrateDownOnce(knex);
+    expect(await knex.schema.hasTable('catalog_generation_cursors')).toBe(
+      false,
+    );
+  });
 });

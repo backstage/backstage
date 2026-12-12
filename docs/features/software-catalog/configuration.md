@@ -380,6 +380,52 @@ Now install your module.
 backend.add(eventsModuleCatalogErrors);
 ```
 
+## Publishing entity changes to the events system
+
+:::note
+
+This feature is experimental, and the event payload may change.
+
+:::
+
+The catalog can publish an event each time an entity is created, updated, or deleted. To turn it on, add the following to your `app-config.yaml`:
+
+```yaml title="app-config.yaml"
+catalog:
+  experimentalEntityChangeEvents:
+    enabled: true
+```
+
+Events are published on the `experimental.catalog.entity.changes` topic. Each event has the following payload:
+
+```json
+{
+  "entityRef": "component:default/my-component",
+  "generation": "123456",
+  "deleted": false
+}
+```
+
+The event tells you which entity changed, not what changed. Read the entity from the catalog to get its current state. Keep the following in mind:
+
+- Delivery is at least once, and events can arrive out of order. The `generation` only grows for each catalog, so you can use it to skip duplicates and changes that are older than one you've already handled.
+- Rapid changes to the same entity can be combined into a single event.
+- When you first turn this on, the catalog starts from its current state and doesn't publish events for existing entities.
+- Changes are checked for every few seconds, so events arrive with a short delay.
+
+To forward the events to an external system, use one of the events modules. For example, the [Google Pub/Sub module](https://github.com/backstage/backstage/tree/master/plugins/events-backend-module-google-pubsub) can publish them to a Pub/Sub topic:
+
+```yaml title="app-config.yaml"
+events:
+  modules:
+    googlePubSub:
+      eventConsumingGooglePubSubPublisher:
+        subscriptions:
+          catalogEntityChanges:
+            sourceTopic: 'experimental.catalog.entity.changes'
+            targetTopicName: 'projects/my-project/topics/catalog-entity-changes'
+```
+
 ## OpenAPI and AsyncAPI Placeholder Support
 
 The **OpenAPI Catalog Backend Module** registers a JSON Schema placeholder resolver for the `openapi` (and `asyncapi`) placeholder keys. This enables you to use `$openapi` and `$asyncapi` references in your catalog entities, while having all underlying `$ref` pointers resolved and bundled as part of the schema processing.
