@@ -242,7 +242,7 @@ Show which of the applicable skills are installed in the project.
 Usage: backstage-cli ai skills status [options]
 
 Options:
-  --entity <string>    Component to resolve against (skips git remote detection)
+  --entity <string>    Component to resolve against (skips the catalog-info.yaml lookup)
   --agent <string>     Target agent, repeatable (default: detected)
   --instance <string>  Name of the instance to use
   --allow-file-sources Allow skills whose source location is a local directory (file:)

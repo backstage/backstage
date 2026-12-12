@@ -35,7 +35,7 @@ export default async ({ args, info }: CliCommandContext) => {
         entity: {
           type: String,
           description:
-            'Component to resolve against (skips git remote detection)',
+            'Component to resolve against (skips the catalog-info.yaml lookup)',
         },
         agent: {
           type: [String] as const,
