@@ -119,6 +119,21 @@ If your app has multiple managed identities, you may need to set the `AZURE_CLIE
 
 To grant the managed identity the same permissions as mentioned in _App Registration_ above, [please follow this guide](https://docs.microsoft.com/en-us/azure/app-service/tutorial-connect-app-access-microsoft-graph-as-app-javascript?tabs=azure-powershell)
 
+### Graph and authority endpoints
+
+By default the provider reads from the public Microsoft Graph service at `https://graph.microsoft.com/v1.0` and authenticates against `https://login.microsoftonline.com`. Override `target` to read from a different endpoint, and `authority` to authenticate against a different one.
+
+The most common reason to change both is a national cloud, such as Azure Government:
+
+```yaml
+microsoftGraphOrg:
+  default:
+    target: https://graph.microsoft.us/v1.0
+    authority: https://login.microsoftonline.us
+```
+
+Because `target` includes the API version, you can also use it to read from another version of the public service, for example `https://graph.microsoft.com/beta`. Specify `target` without a trailing slash.
+
 ## Filtering imported Users and Groups
 
 By default, the plugin will import all **enabled** users and all groups from your directory.
@@ -231,6 +246,22 @@ microsoftGraphOrg:
       filter: "displayName eq 'Backstage Users'"
       search: '"description:One" AND ("displayName:Video" OR "displayName:Drive")'
 ```
+
+### Query mode
+
+The Microsoft Graph API offers only its basic query capabilities by default. Some queries need [advanced query capabilities](https://docs.microsoft.com/en-us/graph/aad-advanced-queries), which you turn on with `queryMode`:
+
+```yaml
+microsoftGraphOrg:
+  providerId:
+    queryMode: advanced # basic | advanced
+```
+
+In advanced mode the provider sends the `ConsistencyLevel: eventual` header and adds `$count` to queries that use `filter` or `select`. Any query using `search` switches to advanced mode on its own, so the group search examples above work without setting `queryMode`.
+
+:::caution
+`expand` is not available with advanced query capabilities. If you rely on `user.expand`, leave `queryMode` at its default.
+:::
 
 ## Customizing Transformation
 
