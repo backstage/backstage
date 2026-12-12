@@ -226,9 +226,8 @@ describe('buildMiddleware', () => {
     jest.clearAllMocks();
   });
 
-  function getLogProvider(): Record<
-    'log' | 'debug' | 'info' | 'warn' | 'error',
-    (message: string) => void
+  function getLogProvider(): Required<
+    ReturnType<NonNullable<Options['logProvider']>>
   > {
     buildMiddleware(
       '/proxy',
@@ -243,7 +242,14 @@ describe('buildMiddleware', () => {
       unknown,
       Options,
     ];
-    return fullConfig.logProvider!({} as any);
+    const provider = fullConfig.logProvider!({} as any);
+    return {
+      log: provider.log,
+      debug: provider.debug!,
+      info: provider.info!,
+      warn: provider.warn!,
+      error: provider.error!,
+    };
   }
 
   it('redacts query strings from error URLs', () => {
