@@ -134,9 +134,6 @@ function setupFakeServer(
 
 function getConfig(): any {
   return {
-    backend: {
-      cache: { store: 'memory' },
-    },
     integrations: {
       gitlab: [
         {
@@ -159,6 +156,7 @@ function getProcessor({
   return GitLabDiscoveryProcessor.fromConfig(
     new ConfigReader(config || getConfig()),
     {
+      cache: mockServices.cache.mock(),
       logger: mockServices.logger.mock(),
       ...options,
     },
@@ -432,7 +430,13 @@ describe('GitlabDiscoveryProcessor', () => {
           },
         ],
       };
-      const processor = getProcessor();
+      const cache = mockServices.cache.mock();
+      const cachedValues = new Map<string, string>();
+      cache.get.mockImplementation(async key => cachedValues.get(key));
+      cache.set.mockImplementation(async (key, value) => {
+        cachedValues.set(key, String(value));
+      });
+      const processor = getProcessor({ options: { cache } });
 
       setupFakeServer(
         PROJECTS_URL,
@@ -459,6 +463,13 @@ describe('GitlabDiscoveryProcessor', () => {
         result.push(e);
       });
       expect(result).toHaveLength(2);
+      expect(cache.get).toHaveBeenCalledWith(
+        'processors/GitLabDiscoveryProcessor/last-activity',
+      );
+      expect(cache.set).toHaveBeenCalledWith(
+        'processors/GitLabDiscoveryProcessor/last-activity',
+        SERVER_TIME,
+      );
 
       // Second scan should have used the mocked Date to set the last scanned time to 2001
       // This should result in only the second repo being scanned, since that has a timestamp of 2002
