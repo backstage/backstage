@@ -61,7 +61,10 @@ export class BackstageDynamicFeaturesBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getRemotes(request, { token });
+        return this.client.getRemotes(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
 }

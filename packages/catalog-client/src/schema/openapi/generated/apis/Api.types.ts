@@ -46,6 +46,8 @@ export type TypedResponse<T> = Omit<Response, 'json'> & {
  */
 export interface RequestOptions {
   token?: string;
+  /** Cancels this request when aborted. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -60,6 +62,8 @@ export interface BackendRequestOptions {
    * made by the service itself.
    */
   credentials: BackstageCredentials;
+  /** Cancels this request when aborted. */
+  signal?: AbortSignal;
 }
 /**
   * @public

@@ -70,7 +70,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.deleteEntityByUid(request, { token });
+        return this.client.deleteEntityByUid(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -85,7 +88,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getEntities(request, { token });
+        return this.client.getEntities(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -100,7 +106,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getEntitiesByQuery(request, { token });
+        return this.client.getEntitiesByQuery(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -115,7 +124,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getEntitiesByRefs(request, { token });
+        return this.client.getEntitiesByRefs(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -130,7 +142,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getEntityAncestryByName(request, { token });
+        return this.client.getEntityAncestryByName(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -145,7 +160,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getEntityByName(request, { token });
+        return this.client.getEntityByName(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -160,7 +178,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getEntityByUid(request, { token });
+        return this.client.getEntityByUid(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -175,7 +196,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getEntityFacets(request, { token });
+        return this.client.getEntityFacets(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -190,7 +214,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.queryEntitiesByPredicate(request, { token });
+        return this.client.queryEntitiesByPredicate(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -205,7 +232,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.queryEntityFacetsByPredicate(request, { token });
+        return this.client.queryEntityFacetsByPredicate(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -220,7 +250,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.refreshEntity(request, { token });
+        return this.client.refreshEntity(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -235,7 +268,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.validateEntity(request, { token });
+        return this.client.validateEntity(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
 
@@ -251,7 +287,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.analyzeLocation(request, { token });
+        return this.client.analyzeLocation(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -266,7 +305,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.createLocation(request, { token });
+        return this.client.createLocation(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -281,7 +323,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.deleteLocation(request, { token });
+        return this.client.deleteLocation(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -296,7 +341,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getLocation(request, { token });
+        return this.client.getLocation(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -311,7 +359,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getLocationByEntity(request, { token });
+        return this.client.getLocationByEntity(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -326,7 +377,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getLocations(request, { token });
+        return this.client.getLocations(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -341,7 +395,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.getLocationsByQuery(request, { token });
+        return this.client.getLocationsByQuery(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     /**
@@ -356,7 +413,10 @@ export class CatalogBackendClient {
             targetPluginId: pluginId,
         });
 
-        return this.client.updateLocation(request, { token });
+        return this.client.updateLocation(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
 }

@@ -77,6 +77,7 @@ export class ScaffolderClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -110,6 +111,7 @@ export class ScaffolderClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -140,6 +142,7 @@ export class ScaffolderClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
             
         };
 
@@ -169,6 +172,7 @@ export class ScaffolderClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -202,6 +206,7 @@ export class ScaffolderClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -232,6 +237,7 @@ export class ScaffolderClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -260,6 +266,7 @@ export class ScaffolderClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -291,6 +298,7 @@ export class ScaffolderClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -320,6 +328,7 @@ export class ScaffolderClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -353,6 +362,7 @@ export class ScaffolderClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -381,6 +391,7 @@ export class ScaffolderClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 

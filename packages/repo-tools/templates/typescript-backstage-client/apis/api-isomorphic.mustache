@@ -64,6 +64,7 @@ export class {{#lambda.pascalcase}}{{appName}}{{/lambda.pascalcase}}Client {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: '{{httpMethod}}',
+            signal: options?.signal,
             {{#hasBodyParam}} body: JSON.stringify(request.body), {{/hasBodyParam}}
         };
 

@@ -68,6 +68,7 @@ export class BackstageDynamicFeaturesClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 

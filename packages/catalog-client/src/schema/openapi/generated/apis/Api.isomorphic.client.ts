@@ -79,6 +79,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'DELETE',
+            signal: options?.signal,
             
         };
 
@@ -113,6 +114,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -150,6 +152,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -180,6 +183,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -213,6 +217,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -246,6 +251,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -275,6 +281,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -305,6 +312,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -333,6 +341,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -361,6 +370,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -389,6 +399,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -417,6 +428,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -446,6 +458,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -477,6 +490,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -506,6 +520,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'DELETE',
+            signal: options?.signal,
             
         };
 
@@ -535,6 +550,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -568,6 +584,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -595,6 +612,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         };
 
@@ -623,6 +641,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 
@@ -653,6 +672,7 @@ export class CatalogClient {
                 ...(token && { Authorization: `Bearer ${token}` }),
             },
             method: 'PUT',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         };
 

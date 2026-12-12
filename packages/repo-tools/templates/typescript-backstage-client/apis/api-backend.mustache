@@ -50,7 +50,10 @@ export class {{#lambda.pascalcase}}{{appName}}{{/lambda.pascalcase}}BackendClien
             targetPluginId: pluginId,
         });
 
-        return this.client.{{nickname}}(request, { token });
+        return this.client.{{nickname}}(request, {
+            token,
+            signal: options.signal,
+        });
     }
 
     {{/operation}}
