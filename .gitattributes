@@ -1,1 +1,2 @@
 .github/workflows/*.lock.yml linguist-generated=true
+**/src/schema/openapi/generated/** linguist-generated=true
