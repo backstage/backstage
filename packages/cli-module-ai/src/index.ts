@@ -32,5 +32,11 @@ export default createCliModule({
         'Install the catalog AI skills that apply to this repository using skills.sh',
       execute: { loader: () => import('./commands/skillsSync') },
     });
+    reg.addCommand({
+      path: ['ai', 'skills', 'status'],
+      description:
+        'Show which of the catalog AI skills that apply to this repository are installed',
+      execute: { loader: () => import('./commands/skillsStatus') },
+    });
   },
 });
