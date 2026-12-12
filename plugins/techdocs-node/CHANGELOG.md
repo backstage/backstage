@@ -1,5 +1,26 @@
 # @backstage/plugin-techdocs-node
 
+## 2.4.0
+
+### Minor Changes
+
+- cbf2058: TechDocs now removes the source it downloads for `dir:` references once a build finishes. Previously these were left behind in `backend.workingDirectory` after every build of an entity registered from a URL location. Preparers can now return `shouldCleanPreparedDirectory` on `PreparerResponse` to decide this per build; when it is not set, `PreparerBase.shouldCleanPreparedDirectory()` is used as before.
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- f3efb83: Updated the default TechDocs container image to `spotify/techdocs:v1.3.0`, which includes `mkdocs-techdocs-core` v2.
+- 001fc63: TechDocs now keeps the `draft_docs` setting in `mkdocs.yml` instead of removing it during generation. Sites that already set `draft_docs` will stop publishing their draft pages, which matches how MkDocs and Zensical handle drafts. Drafts still show up when previewing locally with `techdocs-cli serve`.
+- Updated dependencies
+  - @backstage/integration@2.4.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/integration-aws-node@0.2.5
+  - @backstage/plugin-search-common@1.2.28
+  - @backstage/plugin-techdocs-common@0.1.4
+
 ## 2.3.1-next.2
 
 ### Patch Changes

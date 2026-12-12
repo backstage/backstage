@@ -1,5 +1,17 @@
 # @backstage/cli-module-migrate
 
+## 0.2.4
+
+### Patch Changes
+
+- 6cf146d: The `migrate package-lint-configs` command now looks up the legacy ESLint configs in the project's own `@backstage/cli`, so it no longer fails when the package manager doesn't hoist `@backstage/cli`, such as with pnpm.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/cli-common@0.4.0
+  - @backstage/cli-node@0.4.0
+  - @backstage/errors@1.4.1
+  - @backstage/release-manifests@0.0.17
+
 ## 0.2.4-next.1
 
 ### Patch Changes

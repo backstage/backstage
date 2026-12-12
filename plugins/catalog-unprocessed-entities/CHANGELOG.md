@@ -1,5 +1,19 @@
 # @backstage/plugin-catalog-unprocessed-entities
 
+## 0.2.38
+
+### Patch Changes
+
+- a8a15b3: Moved setup, configuration, and usage documentation to backstage.io and trimmed package README.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-catalog-unprocessed-entities-common@0.0.20
+  - @backstage/core-compat-api@0.6.1
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.2.38-next.1
 
 ### Patch Changes

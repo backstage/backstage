@@ -1,5 +1,24 @@
 # @backstage/plugin-catalog-import
 
+## 0.13.21
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog-react@4.0.1
+  - @backstage/integration-react@1.3.1
+  - @backstage/integration@2.4.0
+  - @backstage/plugin-permission-react@0.5.8
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/catalog-client@1.16.5
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.13.21-next.1
 
 ### Patch Changes

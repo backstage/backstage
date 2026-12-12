@@ -1,5 +1,17 @@
 # @backstage/plugin-scaffolder-backend-module-yeoman
 
+## 0.4.29
+
+### Patch Changes
+
+- 0de89aa: Declared the peer dependencies that their dependencies require, so these packages work with package managers that don't hoist dependencies, such as pnpm.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- 0de89aa: Moved `@backstage/plugin-scaffolder-node-test-utils` to the development dependencies, since only the tests use it.
+- Updated dependencies
+  - @backstage/plugin-scaffolder-node@2.0.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/types@1.2.3
+
 ## 0.4.29-next.1
 
 ### Patch Changes

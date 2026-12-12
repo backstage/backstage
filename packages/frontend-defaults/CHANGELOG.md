@@ -1,5 +1,17 @@
 # @backstage/frontend-defaults
 
+## 0.5.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/plugin-app@0.6.2
+  - @backstage/frontend-app-api@1.0.2
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+
 ## 0.5.9-next.1
 
 ### Patch Changes

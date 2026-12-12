@@ -1,5 +1,28 @@
 # @backstage/plugin-app
 
+## 0.6.2
+
+### Patch Changes
+
+- 96b9610: Declared runtime dependencies that were only available through hoisting, so these packages work with package managers that don't hoist dependencies, such as pnpm: `@remix-run/router` in `@backstage/plugin-app`, and `@babel/runtime`, `@codemirror/state` and `@codemirror/theme-one-dark` in `@backstage/plugin-scaffolder`, which `@uiw/react-codemirror` needs.
+- c046db6: The legacy React Aria router bridge now leaves absolute and protocol-relative link URLs to the browser instead of passing them to React Router's `navigate`. React Aria client-navigates same-origin absolute URLs, and since React Router 6.30.5 those resolved to broken in-app paths such as `/https:/example.com/page`.
+- 3ab90f0: The built-in default icons no longer trigger the warning about icons registered as `IconComponent`. The warning now only lists icons from icon bundles.
+- 093ceb5: Fixed the app remounting when it is finalized after sign-in. App root wrappers and everything below them mounted twice, so their effects, such as data fetching, ran twice during startup.
+- e2378df: Updated dependency `i18next` to `^26.0.0`.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/integration-react@1.3.1
+  - @backstage/theme@0.7.5
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/plugin-permission-react@0.5.8
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/core-plugin-api@1.13.1
+  - @backstage/plugin-app-react@0.3.1
+
 ## 0.6.2-next.2
 
 ### Patch Changes

@@ -1,5 +1,24 @@
 # @backstage/plugin-search-backend-module-techdocs
 
+## 0.4.21
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- e1b3b7e: TechDocs search results use `techdocs.entity.read` when `techdocs.experimentalTechdocsPermissions` is enabled.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-client@1.16.5
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/plugin-catalog-node@4.0.0
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/plugin-search-backend-node@1.4.11
+  - @backstage/plugin-search-common@1.2.28
+  - @backstage/plugin-techdocs-common@0.1.4
+  - @backstage/plugin-techdocs-node@2.4.0
+
 ## 0.4.21-next.1
 
 ### Patch Changes

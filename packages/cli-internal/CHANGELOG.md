@@ -1,5 +1,12 @@
 # @internal/cli
 
+## 0.0.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.4.0
+
 ## 0.0.8-next.1
 
 ### Patch Changes

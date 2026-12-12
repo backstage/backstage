@@ -1,5 +1,29 @@
 # @backstage/plugin-scaffolder-backend
 
+## 4.3.2
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- 5bf43af: Fixed matching of action input values in scaffolder permission policies, including identifiers that are provided as arrays of values, such as the path of the `gitlab:group:ensureExists` action. Conditional policies now apply to every identifier that the array denotes, including the parent groups that `gitlab:group:ensureExists` ensures along the way, so allow-list policies for that action need to allow those parent groups as well. Inputs that denote no identifiers at all, such as an empty array, are now rejected.
+- c85c174: Fixed a memory leak in the task event stream endpoint. If a client disconnected before the stream was opened, the backend kept polling the task events and writing them to the closed connection. For tasks that use `EXPERIMENTAL_recovery`, this continued for the lifetime of the process and memory grew until the backend ran out of memory.
+- 5b78dd2: Scaffolder template, fetch and rename actions no longer place their output inside a `.git` directory of the task workspace, matched case-insensitively, so repository metadata there is always provided by the scaffolder's own git operations.
+- bc1cc91: The `get-scaffolder-task-logs` action no longer fails its own output validation for a task that went through task recovery. The `recovered` event carries no `message`, so the field is now optional in the action's output schema.
+- Updated dependencies
+  - @backstage/integration@2.4.0
+  - @backstage/plugin-scaffolder-node@2.0.0
+  - @backstage/backend-openapi-utils@0.7.5
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-catalog-node@4.0.0
+  - @backstage/plugin-events-node@0.5.1
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/plugin-permission-node@0.11.7
+  - @backstage/plugin-scaffolder-common@2.4.1
+
 ## 4.3.2-next.2
 
 ### Patch Changes

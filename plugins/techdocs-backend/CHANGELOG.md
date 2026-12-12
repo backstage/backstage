@@ -1,5 +1,29 @@
 # @backstage/plugin-techdocs-backend
 
+## 2.5.0
+
+### Minor Changes
+
+- e1b3b7e: Added opt-in support for restricting documentation access with the new `techdocs.entity.read` permission, enabled by `techdocs.experimentalTechdocsPermissions`. When enabled, documentation requires both `catalog.entity.read` and `techdocs.entity.read`. See the [TechDocs permissions guide](https://backstage.io/docs/features/techdocs/how-to-guides#how-to-restrict-access-to-techdocs-using-permissions).
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- cbf2058: TechDocs now removes the source it downloads for `dir:` references once a build finishes. Previously these were left behind in `backend.workingDirectory` after every build of an entity registered from a URL location. Preparers can now return `shouldCleanPreparedDirectory` on `PreparerResponse` to decide this per build; when it is not set, `PreparerBase.shouldCleanPreparedDirectory()` is used as before.
+- e1b3b7e: Fixed the entity check on documentation asset requests being skipped for paths that do not contain a well-formed entity triplet, and for paths using encoded separators, either of which could let such a request reach another entity's documentation. Those requests are now rejected.
+- Updated dependencies
+  - @backstage/integration@2.4.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-client@1.16.5
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-catalog-node@4.0.0
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/plugin-techdocs-common@0.1.4
+  - @backstage/plugin-techdocs-node@2.4.0
+
 ## 2.4.4-next.2
 
 ### Patch Changes

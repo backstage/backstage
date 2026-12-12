@@ -1,5 +1,21 @@
 # @backstage/plugin-auth-backend-module-aws-alb-provider
 
+## 0.5.0
+
+### Minor Changes
+
+- 9a7a088: **BREAKING**: The `awsalb` auth provider now requires the `signer` option to be set to the ARN of the ALB that signs the tokens. Configurations that use the provider without a `signer` are rejected at startup, and sign-in attempts are rejected if the token's signer does not match it.
+
+### Patch Changes
+
+- This provider now requires Zod 4.2 or later for its sign-in resolver option schemas. Existing sign-in resolver configuration in `app-config.yaml` stays the same.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/plugin-auth-backend@0.32.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-auth-node@0.8.0
+
 ## 0.5.0-next.1
 
 ### Patch Changes

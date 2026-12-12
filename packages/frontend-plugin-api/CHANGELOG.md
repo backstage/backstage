@@ -1,5 +1,20 @@
 # @backstage/frontend-plugin-api
 
+## 1.1.0
+
+### Minor Changes
+
+- 8b7ece0: Added an optional `preserveLocation` option to `IdentityApi.signOut` that requests that the app navigates back to the current location after signing out.
+
+### Patch Changes
+
+- 1a0a67f: Pages that declare a `loader` now display sub-pages attached to their `pages` input instead of silently ignoring them. The loader's content is shown at the page's index route and as the first tab, ahead of the attached sub-pages, and the index route no longer redirects to the first sub-page.
+- Updated dependencies
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+
 ## 1.1.0-next.0
 
 ### Minor Changes

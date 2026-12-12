@@ -1,5 +1,17 @@
 # @backstage/plugin-techdocs-react
 
+## 1.5.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/plugin-techdocs-common@0.1.4
+  - @backstage/core-plugin-api@1.13.1
+
 ## 1.5.1-next.1
 
 ### Patch Changes

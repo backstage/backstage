@@ -1,5 +1,49 @@
 # example-app-legacy
 
+## 0.2.128
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-api-docs@0.14.10
+  - @backstage/plugin-auth-react@0.1.34
+  - @backstage/core-app-api@1.20.9
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog-graph@0.7.0
+  - @backstage/plugin-catalog@2.1.1
+  - @backstage/plugin-catalog-react@4.0.1
+  - @backstage/cli@0.37.0
+  - @backstage/plugin-scaffolder-react@3.1.0
+  - @backstage/plugin-scaffolder@1.41.1
+  - @backstage/integration-react@1.3.1
+  - @backstage/theme@0.7.5
+  - @backstage/plugin-home-react@0.1.45
+  - @backstage/plugin-kubernetes@0.12.26
+  - @backstage/plugin-kubernetes-cluster@0.0.44
+  - @backstage/plugin-org@0.8.2
+  - @backstage/plugin-devtools@0.1.46
+  - @backstage/frontend-app-api@1.0.2
+  - @backstage/plugin-permission-react@0.5.8
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/plugin-search-common@1.2.28
+  - @backstage/plugin-search@1.8.1
+  - @backstage/plugin-signals@0.0.38
+  - @backstage/plugin-catalog-unprocessed-entities@0.2.38
+  - @backstage/app-defaults@1.8.1
+  - @backstage/core-plugin-api@1.13.1
+  - @backstage/plugin-catalog-import@0.13.21
+  - @backstage/plugin-home@0.9.13
+  - @backstage/plugin-mui-to-bui@0.2.14
+  - @backstage/plugin-notifications@0.6.3
+  - @backstage/plugin-search-react@1.12.1
+  - @backstage/plugin-techdocs@1.20.1
+  - @backstage/plugin-techdocs-module-addons-contrib@1.2.1
+  - @backstage/plugin-techdocs-react@1.5.1
+  - @backstage/plugin-user-settings@0.9.10
+
 ## 0.2.128-next.2
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @techdocs/cli
 
+## 1.15.1
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- c5b3487: `techdocs-cli serve` and `serve:mkdocs` no longer exit with an error when the docs engine is stopped by a signal, such as Ctrl+C or a CI teardown.
+- Updated dependencies
+  - @backstage/backend-defaults@0.20.0
+  - @backstage/cli-common@0.4.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-techdocs-node@2.4.0
+
 ## 1.15.1-next.1
 
 ### Patch Changes

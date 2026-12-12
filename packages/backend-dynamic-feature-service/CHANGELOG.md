@@ -1,5 +1,40 @@
 # @backstage/backend-dynamic-feature-service
 
+## 0.9.0
+
+### Minor Changes
+
+- f2ceaeb: Dynamic plugin logging now uses the default backend logger without a direct Winston dependency. Custom Winston 3 formats and transports remain supported. The dynamic-plugin logger's default production JSON output now includes timestamps, matching the regular backend logger, which already included them. Development logs already included timestamps.
+
+  **BREAKING**: Printf-style interpolation using the logger's second argument is no longer supported, including when a custom `format.splat()` is supplied. Interpolate values into the message before logging, and pass structured metadata separately.
+
+  **BREAKING**: The `handleExceptions` and `handleRejections` flags on custom Winston transports no longer install process handlers. Backstage still logs these errors through its root logger. Attach transports there to receive those logs; configure any separate crash reporting, flushing, and process exit behavior explicitly.
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- c9dc2f4: Stopping the dynamic plugin scanner's change tracking now waits for its file watcher to close, and cancels a pending notification of root directory changes, so that subscribers are no longer called after tracking has stopped.
+- Updated dependencies
+  - @backstage/backend-defaults@0.20.0
+  - @backstage/plugin-catalog-backend@4.1.0
+  - @backstage/cli-common@0.4.0
+  - @backstage/cli-node@0.4.0
+  - @backstage/plugin-scaffolder-node@2.0.0
+  - @backstage/backend-openapi-utils@0.7.5
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/config-loader@1.11.6
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-app-node@0.1.52
+  - @backstage/plugin-auth-node@0.8.0
+  - @backstage/plugin-events-backend@0.6.9
+  - @backstage/plugin-events-node@0.5.1
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/plugin-permission-node@0.11.7
+  - @backstage/plugin-search-backend-node@1.4.11
+  - @backstage/plugin-search-common@1.2.28
+
 ## 0.9.0-next.2
 
 ### Patch Changes

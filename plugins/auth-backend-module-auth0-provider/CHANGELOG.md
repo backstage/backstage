@@ -1,5 +1,16 @@
 # @backstage/plugin-auth-backend-module-auth0-provider
 
+## 0.4.9
+
+### Patch Changes
+
+- 7637e40: The Auth0 provider now includes the configured domain in the cache key used for profiles fetched during token refresh, so that environments pointing at different Auth0 tenants no longer share cached profile entries.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-auth-node@0.8.0
+
 ## 0.4.9-next.2
 
 ### Patch Changes

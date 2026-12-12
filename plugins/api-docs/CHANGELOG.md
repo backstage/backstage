@@ -1,5 +1,23 @@
 # @backstage/plugin-api-docs
 
+## 0.14.10
+
+### Patch Changes
+
+- 6aa16db: The API definition card now shows its error message with Backstage UI, and the API type title no longer uses Material UI. The package no longer depends on `@material-ui/lab`.
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog@2.1.1
+  - @backstage/plugin-catalog-react@4.0.1
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/plugin-permission-react@0.5.8
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/catalog-model@1.10.4
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.14.10-next.2
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @backstage/dev-utils
 
+## 1.2.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-app-api@1.20.9
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog-react@4.0.1
+  - @backstage/integration-react@1.3.1
+  - @backstage/theme@0.7.5
+  - @backstage/catalog-model@1.10.4
+  - @backstage/app-defaults@1.8.1
+  - @backstage/core-plugin-api@1.13.1
+
 ## 1.2.1-next.2
 
 ### Patch Changes
