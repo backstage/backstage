@@ -23,6 +23,7 @@ jest.mock('@backstage/cli-common', () => ({
   targetPaths: { rootDir: '/workspace' },
 }));
 jest.mock('@backstage/cli-node', () => ({
+  ...jest.requireActual('@backstage/cli-node'),
   PackageGraph: { listTargetPackages: jest.fn() },
   SuccessCache: { create: jest.fn().mockReturnValue({}) },
   runWorkerQueueThreads: jest.fn(),
