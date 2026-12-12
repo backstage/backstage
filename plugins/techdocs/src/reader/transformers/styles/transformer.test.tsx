@@ -52,6 +52,29 @@ describe('Transformers > Styles', () => {
     );
   });
 
+  it('should keep CSS declarations inside rules so later rules are not dropped', () => {
+    const { result } = renderHook(() => useStylesTransformer());
+
+    const dom = document.createElement('html');
+    dom.innerHTML = '<head></head>';
+    result.current(dom);
+
+    const css = dom.querySelector('head > style')!.textContent!;
+
+    // Orphaned declarations between the last @media and Reset would make the
+    // browser swallow the following `body` rule (see backstage#35317).
+    expect(css).toMatch(
+      /--md-footer-bg-color:\s*var\(--md-default-bg-color\);/,
+    );
+    expect(css).toMatch(
+      /--md-typeset-kbd-accent-color:\s*var\(--md-code-bg-color\);/,
+    );
+    expect(css.indexOf('--md-footer-bg-color')).toBeLessThan(
+      css.indexOf('/*==================  Reset  ==================*/'),
+    );
+    expect(css).toMatch(/}\s*\/\*================== {2}Reset/);
+  });
+
   it('should use headers relative font-size value as the factor for the md-typeset variable', () => {
     const theme = createTheme({
       typography: {
