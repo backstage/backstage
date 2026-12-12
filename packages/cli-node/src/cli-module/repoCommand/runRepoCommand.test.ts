@@ -28,7 +28,7 @@ import {
 } from '@backstage/cli-common';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { PackageGraph } from '../../monorepo';
-import { YarnLockfile } from '../../pacman';
+import { detectPackageManager } from '../../pacman';
 import { GitUtils } from '../../git';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
@@ -42,6 +42,10 @@ jest.mock('@backstage/cli-common', () => ({
   ...jest.requireActual('@backstage/cli-common'),
   run: jest.fn(),
 }));
+jest.mock('../../pacman', () => ({
+  ...jest.requireActual('../../pacman'),
+  detectPackageManager: jest.fn(),
+}));
 jest.mock('./packageHash', () => ({ createPackageHasher: jest.fn() }));
 jest.mock('chokidar', () => ({ watch: jest.fn() }));
 jest.mock('node:child_process', () => ({
@@ -50,6 +54,17 @@ jest.mock('node:child_process', () => ({
 }));
 
 const runMock = run as jest.Mock;
+
+// A Yarn package manager, by default with a lockfile that can be read
+function mockPackageManager(
+  loadLockfile: () => Promise<unknown> = async () => ({}),
+  lockfileName: string = 'yarn.lock',
+) {
+  jest.mocked(detectPackageManager).mockResolvedValue({
+    lockfileName: () => lockfileName,
+    loadLockfile,
+  } as any);
+}
 
 function target(settings: CliRepoRunOptions = {}): RunRepoOptions {
   return {
@@ -86,6 +101,7 @@ describe('runRepoCommand', () => {
       .mockResolvedValue([pkg('a'), pkg('b')]);
     jest.spyOn(GitUtils, 'listChangedFiles').mockResolvedValue([]);
     jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    mockPackageManager();
     runMock.mockReset();
   });
 
@@ -792,7 +808,6 @@ describe('runRepoCommand', () => {
 
   it('includes worker arguments in the cache key', async () => {
     jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
-    jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
     const hashes: string[][] = [];
     jest
       .mocked(createPackageHasher)
@@ -825,7 +840,6 @@ describe('runRepoCommand', () => {
   it('includes the forwarded flag values in the cache key', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-cache-'));
     try {
-      jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
       const hashArgs = new Array<string[]>();
       jest
         .mocked(createPackageHasher)
@@ -866,7 +880,6 @@ describe('runRepoCommand', () => {
   it('skips packages that passed before, and only caches passes', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-cache-'));
     try {
-      jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
       // A hash that changes when the content version of a package changes
       const versions: Record<string, string> = { a: '1', b: '1' };
       jest
@@ -916,8 +929,39 @@ describe('runRepoCommand', () => {
     }
   });
 
+  it('runs without the success cache when the lockfile cannot be read', async () => {
+    mockPackageManager(async () => {
+      throw new Error('no lockfile');
+    });
+    const stderr = jest.spyOn(process.stderr, 'write').mockReturnValue(true);
+    jest.mocked(createPackageHasher).mockClear();
+    runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-cache-'));
+    const cached = {
+      ...context,
+      args: ['--success-cache', '--success-cache-dir', dir],
+    };
+    try {
+      await runRepoCommand(options, cached, new RunInterrupt(jest.fn()));
+      await runRepoCommand(options, cached, new RunInterrupt(jest.fn()));
+    } finally {
+      await fs.remove(dir);
+    }
+
+    // Nothing is hashed or skipped, and every run says why
+    expect(runMock).toHaveBeenCalledTimes(4);
+    expect(createPackageHasher).not.toHaveBeenCalled();
+    expect(stderr.mock.calls).toEqual([
+      [
+        'Failed to read yarn.lock, running without the success cache, Error: no lockfile\n',
+      ],
+      [
+        'Failed to read yarn.lock, running without the success cache, Error: no lockfile\n',
+      ],
+    ]);
+  });
+
   it('treats a hashing failure as a failure of that package only', async () => {
-    jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
     jest
       .mocked(createPackageHasher)
       .mockImplementation(() => async (item: any) => {
@@ -947,7 +991,6 @@ describe('runRepoCommand', () => {
   });
 
   it('keeps a package as passed and runs the others when the cache write fails', async () => {
-    jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
     jest
       .mocked(createPackageHasher)
       .mockImplementation(() => async (item: any) => item.pkg.packageJson.name);
@@ -1076,7 +1119,6 @@ describe('runRepoCommand', () => {
     it('watches declared shared files and excludes the success cache', async () => {
       const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-watch-'));
       try {
-        jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
         jest.mocked(createPackageHasher).mockClear();
         jest
           .mocked(createPackageHasher)
@@ -1169,13 +1211,15 @@ describe('runRepoCommand', () => {
         installationRootDir: path.resolve('/repo/apps/backstage'),
       });
       try {
+        // The lockfile is the one of the package manager
+        mockPackageManager(undefined, 'other.lock');
         startWatch([], target({ sharedFiles: ['scripts/jest-setup.js'] }));
         await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
         expect(jest.mocked(chokidar.watch).mock.calls[0][0]).toEqual([
           path.resolve('/repo/apps/backstage'),
           path.resolve('/repo/apps/backstage/package.json'),
           path.resolve('/repo/apps/backstage/scripts/jest-setup.js'),
-          path.resolve('/repo/yarn.lock'),
+          path.resolve('/repo/other.lock'),
         ]);
       } finally {
         overridden.restore();
@@ -1223,7 +1267,6 @@ describe('runRepoCommand', () => {
     it('hashes with the refreshed graph on each watch run', async () => {
       const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-watch-'));
       try {
-        jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
         const graphs: unknown[] = [];
         jest.mocked(createPackageHasher).mockImplementation((opts: any) => {
           graphs.push(opts.graph);

@@ -20,7 +20,8 @@ import { spawnSync } from 'node:child_process';
 import chokidar from 'chokidar';
 import { ExitCodeError, run, targetPaths } from '@backstage/cli-common';
 import { PackageGraph } from '../../monorepo';
-import { YarnLockfile } from '../../pacman';
+import { detectPackageManager } from '../../pacman';
+import type { PackageManagerLockfile } from '../../pacman';
 import type { BackstagePackage } from '../../monorepo';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
@@ -338,26 +339,37 @@ async function runPackages(
     isTTY: Boolean(process.stdout.isTTY),
     write: text => process.stdout.write(text),
   });
-  const cacheSettings = settings.successCache;
+  // The cache keys depend on the lockfile, so without one there is no cache.
+  // It is loaded for each run, so that a watch run sees lockfile changes.
+  let lockfile: PackageManagerLockfile | undefined;
+  if (settings.successCache) {
+    const packageManager = await detectPackageManager();
+    try {
+      lockfile = await packageManager.loadLockfile();
+    } catch (error) {
+      process.stderr.write(
+        `Failed to read ${packageManager.lockfileName()}, running without the success cache, ${error}\n`,
+      );
+    }
+  }
+  const cacheSettings = lockfile ? settings.successCache : undefined;
   const cacheEntries = cacheSettings
     ? await cacheSettings.cache.read()
     : undefined;
-  const hashPackage = cacheSettings
-    ? createPackageHasher({
-        graph: cacheSettings.graph,
-        // Loaded for each run, so that a watch run sees lockfile changes
-        lockfile: await YarnLockfile.load(
-          targetPaths.resolveWorkspaceRoot('yarn.lock'),
-        ),
-        sharedFiles: cacheSettings.sharedFiles,
-        excludeDirs: cacheSettings.cacheDir ? [cacheSettings.cacheDir] : [],
-        target: {
-          name: cacheSettings.targetName,
-          packageCommand: options.packageCommand,
-          scriptName: getScriptName(options),
-        },
-      })
-    : undefined;
+  const hashPackage =
+    cacheSettings && lockfile
+      ? createPackageHasher({
+          graph: cacheSettings.graph,
+          lockfile,
+          sharedFiles: cacheSettings.sharedFiles,
+          excludeDirs: cacheSettings.cacheDir ? [cacheSettings.cacheDir] : [],
+          target: {
+            name: cacheSettings.targetName,
+            packageCommand: options.packageCommand,
+            scriptName: getScriptName(options),
+          },
+        })
+      : undefined;
   // Packages run side by side, so each one only gets its share of the CPUs
   const packageWorkers = Math.max(
     1,
@@ -686,7 +698,9 @@ async function runRepoCommandInternal(
         packages: packages.map(pkg => ({ pkg })),
         sharedFiles: [
           ...sharedFiles,
-          targetPaths.resolveWorkspaceRoot('yarn.lock'),
+          targetPaths.resolveWorkspaceRoot(
+            (await detectPackageManager()).lockfileName(),
+          ),
         ],
         getScope: computeScope,
         target: options,
