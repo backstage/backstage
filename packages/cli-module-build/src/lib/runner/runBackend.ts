@@ -76,7 +76,9 @@ function terminateBackend(child: ChildProcess) {
   }
 }
 
-function requestShutdown(child: ChildProcess, signal?: NodeJS.Signals) {
+type ShutdownSignal = 'terminal-interrupt' | 'SIGINT' | 'SIGTERM';
+
+function requestShutdown(child: ChildProcess, signal?: ShutdownSignal) {
   if (!child.connected) {
     terminateBackend(child);
     return;
@@ -127,8 +129,8 @@ export async function runBackend(options: RunBackendOptions) {
     rejectExitPromise = reject;
   });
 
-  async function handleSignal(signal: NodeJS.Signals) {
-    const immediate = signal === 'SIGINT' && immediateInterrupt;
+  async function handleSignal(signal: ShutdownSignal) {
+    const immediate = signal !== 'SIGTERM' && immediateInterrupt;
     if (exiting && !immediate) {
       return;
     }
@@ -159,12 +161,18 @@ export async function runBackend(options: RunBackendOptions) {
     resolveExitPromise();
   }
 
-  const signalHandler = (signal: NodeJS.Signals) => {
+  const signalHandler = (signal: ShutdownSignal) => {
     handleSignal(signal).catch(rejectExitPromise);
   };
-  const interrupt = () => signalHandler('SIGINT');
-  const abort = () =>
-    signalHandler(options.signal?.reason === 'SIGTERM' ? 'SIGTERM' : 'SIGINT');
+  const interrupt = () => signalHandler('terminal-interrupt');
+  const abort = () => {
+    const reason = options.signal?.reason;
+    signalHandler(
+      reason === 'terminal-interrupt' || reason === 'SIGTERM'
+        ? reason
+        : 'SIGINT',
+    );
+  };
   const terminate = () => signalHandler('SIGTERM');
   process.once('SIGINT', interrupt);
   process.once('SIGTERM', terminate);

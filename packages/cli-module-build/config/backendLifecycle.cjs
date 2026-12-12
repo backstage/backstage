@@ -53,9 +53,12 @@ function shutdown(message) {
       }, 1000).unref();
     }
     // The Windows console also delivers Ctrl-C directly to an attached backend.
-    if (process.platform === 'win32' && message.signal === 'SIGINT') return;
+    const terminalInterrupt = message.signal === 'terminal-interrupt';
+    if (terminalInterrupt && process.platform === 'win32') return;
     const signal =
-      message.signal === 'SIGINT' || process.platform === 'win32'
+      terminalInterrupt ||
+      message.signal === 'SIGINT' ||
+      process.platform === 'win32'
         ? 'SIGINT'
         : 'SIGTERM';
     // Windows restarts use SIGINT without invoking the CLI's immediate exit.

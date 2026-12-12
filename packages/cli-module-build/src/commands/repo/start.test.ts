@@ -402,7 +402,10 @@ it('waits for backends to drain on interrupt even while frontend startup is pend
     interrupt();
     await Promise.resolve();
     expect(exit).not.toHaveBeenCalled();
-    expect(signals.map(signal => signal.aborted)).toEqual([true, true]);
+    expect(signals.map(signal => signal.reason)).toEqual([
+      'terminal-interrupt',
+      'terminal-interrupt',
+    ]);
     expect(aborts).toEqual(['backend']);
     finish[1]();
     await starting;

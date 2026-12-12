@@ -128,6 +128,44 @@ it('lets a forked TypeScript worker finish after disconnecting IPC', async () =>
   }
 });
 
+it.each(['console first', 'IPC first', 'explicit cancellation'])(
+  'runs one Windows shutdown hook for %s',
+  delivery => {
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--require',
+        require.resolve(
+          '@backstage/cli-module-build/config/backendLifecycle.cjs',
+        ),
+        '--eval',
+        `
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        process.on('SIGINT', () => console.log('shutdown'));
+        if (${JSON.stringify(
+          delivery,
+        )} === 'console first') process.emit('SIGINT');
+        process.emit('message', {
+          type: '@backstage/cli/channel/shutdown',
+          signal: ${JSON.stringify(
+            delivery === 'explicit cancellation'
+              ? 'SIGINT'
+              : 'terminal-interrupt',
+          )},
+        });
+        if (${JSON.stringify(delivery)} === 'IPC first') process.emit('SIGINT');
+      `,
+      ],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, BACKSTAGE_CLI_GRACEFUL_INTERRUPT: '1' },
+      },
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).toBe('shutdown');
+  },
+);
+
 it('uses the platform restart signal and can still interrupt an asynchronous drain', () => {
   for (const platform of ['win32', 'linux']) {
     const restartSignal = platform === 'win32' ? 'SIGINT' : 'SIGTERM';

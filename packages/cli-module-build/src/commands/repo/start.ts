@@ -124,7 +124,7 @@ export default async ({ args, info }: CliCommandContext) => {
   const interrupted = new Promise<void>(resolve =>
     startup.signal.addEventListener('abort', () => resolve(), { once: true }),
   );
-  const interrupt = () => startup.abort('SIGINT');
+  const interrupt = () => startup.abort('terminal-interrupt');
   const terminate = () => startup.abort('SIGTERM');
   process.once('SIGINT', interrupt);
   process.once('SIGTERM', terminate);

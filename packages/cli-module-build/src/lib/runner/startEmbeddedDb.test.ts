@@ -129,7 +129,7 @@ describe('embedded Postgres process lifecycle', () => {
   const windowsConsole = `
     if (process.platform === 'win32') {
       process.once('message', message => {
-        if (message.signal === 'SIGINT') process.emit('SIGINT', 'SIGINT');
+        if (message.signal === 'terminal-interrupt') process.emit('SIGINT', 'SIGINT');
       });
     }
   `;
@@ -207,7 +207,7 @@ describe('embedded Postgres process lifecycle', () => {
     await waitFor(
       async () => (await fs.readFile(events, 'utf8')) === restarted,
     );
-    parent.send('interrupt');
+    parent.send('cancel');
     expect(await exit).toEqual([0, null]);
     expect(await fs.readFile(events, 'utf8')).toBe(`${restarted}drained\n`);
   }, 30_000);

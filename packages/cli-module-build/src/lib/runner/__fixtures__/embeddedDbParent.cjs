@@ -17,7 +17,9 @@
 const { runBackend } = require('../runBackend');
 const { startEmbeddedDb } = require('../startEmbeddedDb');
 
+const cancellation = new AbortController();
 process.on('message', message => {
+  if (message === 'cancel') cancellation.abort();
   if (message === 'interrupt') {
     process.emit('SIGINT', 'SIGINT');
   }
@@ -29,6 +31,7 @@ process.on('message', message => {
 async function main() {
   if (process.env.TEST_BACKEND) {
     const waitForExit = await runBackend({
+      signal: cancellation.signal,
       entry:
         process.env.TEST_ENTRY ?? require.resolve('./embeddedDbBackend.cjs'),
       configPaths: [process.env.TEST_CONFIG],
