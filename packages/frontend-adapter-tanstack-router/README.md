@@ -17,17 +17,17 @@ TanStack Router is a peer dependency, so install it alongside the adapter:
 
 ```sh
 cd <package-dir> # if within a monorepo
-yarn add @backstage/frontend-adapter-tanstack-router @tanstack/react-router@1.131.2 @tanstack/history@1.131.2
+yarn add @backstage/frontend-adapter-tanstack-router @tanstack/react-router@1.170.46 @tanstack/history@1.162.5
 ```
 
-The adapter pins `@tanstack/react-router` to `1.131.2`, the latest release
-verified to pass strict dependency type checking with React 18 without a
-package patch. Newer releases through `1.170.36` have declaration errors
-in TanStack Router or its router-core dependency.
+The adapter pins `@tanstack/react-router` to `1.170.46`, the latest release
+verified with the adapter. With React 18 types and `skipLibCheck` turned off,
+its `CatchBoundary` declaration fails to type check. Backstage's default
+TypeScript configuration skips library checks, so this only affects projects
+that turn them on.
 
-This issue may already be fixed in a newer TanStack Router release when you read
-this. Check the [latest releases](https://github.com/TanStack/router/releases)
-and the adapter's current peer dependency range before choosing a version.
+Check the [latest releases](https://github.com/TanStack/router/releases) and
+the adapter's current peer dependency range before choosing a version.
 
 ## Usage
 
@@ -79,6 +79,17 @@ another page already renders inside the adapter that page declared, one
 route match deeper. A second adapter there re-scopes to the page's own mount and
 drops the tab's match, so relative targets in that content resolve from the page
 instead of from the tab.
+
+### Relative links in page content
+
+`TanStackPageRouter` renders the content through a catch-all route, `<mount>/$`,
+and TanStack resolves relative targets from the matched route rather than from
+the current URL. In that content, a target below the page such as `./edit`
+resolves to the current location, while `..` goes to the page root. BUI links
+and other controls that use the routing integration follow the same rules.
+
+To link between pages of your own with relative targets, declare them as routes
+with `createTanStackPageRouter`. Otherwise, use app-absolute paths or route refs.
 
 ### Where there is nothing to scope to
 

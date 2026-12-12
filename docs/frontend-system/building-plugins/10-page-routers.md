@@ -169,9 +169,9 @@ against the page rather than against the app root.
 yarn --cwd plugins/<plugin-name> add @backstage/frontend-adapter-tanstack-router
 ```
 
-Install `@tanstack/react-router@1.131.2` and `@tanstack/history@1.131.2` alongside
-the adapter. The router peer dependency is pinned to a release that supports
-React 18 type checking without a package patch.
+Install `@tanstack/react-router@1.170.46` and `@tanstack/history@1.162.5` alongside
+the adapter. The router peer dependency is pinned to the release verified with
+the adapter.
 
 How you use it depends on whether your page has a route tree of its own.
 
@@ -203,6 +203,17 @@ export function ToolsPage() {
   );
 }
 ```
+
+### Relative links in page content
+
+`TanStackPageRouter` renders the content through a catch-all route, `<mount>/$`,
+and TanStack resolves relative targets from the matched route rather than from
+the current URL. In that content, a target below the page such as `./edit`
+resolves to the current location, while `..` goes to the page root. BUI links
+and other controls that use the routing integration follow the same rules.
+
+To link between pages of your own with relative targets, declare them as routes
+with `createTanStackPageRouter`. Otherwise, use app-absolute paths or route refs.
 
 ### Bind a nested route tree
 

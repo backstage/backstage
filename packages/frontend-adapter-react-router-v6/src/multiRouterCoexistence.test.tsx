@@ -30,6 +30,10 @@ import {
 } from '@backstage/frontend-plugin-api';
 import {
   Link as TanStackLink,
+  Outlet as TanStackOutlet,
+  createRootRoute,
+  createRoute,
+  createRouter,
   useLocation as useTanStackLocation,
 } from '@tanstack/react-router';
 import {
@@ -37,7 +41,11 @@ import {
   useParams as useV6Params,
   useResolvedPath as useV6ResolvedPath,
 } from 'react-router-dom';
-import { TanStackPageRouter } from '@backstage/frontend-adapter-tanstack-router';
+import {
+  TanStackPageContent,
+  TanStackPageRouter,
+  createTanStackPageRouter,
+} from '@backstage/frontend-adapter-tanstack-router';
 import { ReactRouterV6PageRouter } from './ReactRouterV6PageRouter';
 
 /**
@@ -494,6 +502,43 @@ describe('TanStack + RR v6 coexistence', () => {
     const TANSTACK_BELOW = './edit';
 
     /**
+     * How a TanStack plugin declares its own pages: a route at the mount with
+     * the page content, and a child route for the items below it. Relative
+     * targets in the content resolve from the mount route, and the item
+     * route links back up with a target relative to itself.
+     */
+    const PluginTanStackRouter = createTanStackPageRouter({
+      createRouter: ({ history, routePaths }) => {
+        const rootRoute = createRootRoute({ component: TanStackOutlet });
+        const routeTree = rootRoute.addChildren(
+          routePaths.map(routePath => {
+            const pageRoute = createRoute({
+              getParentRoute: () => rootRoute,
+              path: routePath,
+              component: () => (
+                <>
+                  <TanStackPageContent />
+                  <TanStackOutlet />
+                </>
+              ),
+            });
+            const itemRoute = createRoute({
+              getParentRoute: () => pageRoute,
+              path: '$item',
+              component: () => (
+                <TanStackLink to=".." data-testid="tanstack-item-up">
+                  Back
+                </TanStackLink>
+              ),
+            });
+            return pageRoute.addChildren([itemRoute]);
+          }),
+        );
+        return createRouter({ routeTree, history });
+      },
+    });
+
+    /**
      * A TanStack consumer's own answers: the location it is given, and the
      * app-absolute href its `<Link>` produces.
      *
@@ -565,9 +610,9 @@ describe('TanStack + RR v6 coexistence', () => {
           path: 'overview',
           title: 'Overview',
           loader: async () => (
-            <TanStackPageRouter>
+            <PluginTanStackRouter>
               <TanStackTargetProbe selfSegment="catalog-mix" />
-            </TanStackPageRouter>
+            </PluginTanStackRouter>
           ),
         },
       });
@@ -594,9 +639,9 @@ describe('TanStack + RR v6 coexistence', () => {
         params: {
           path: '/tools-mix',
           loader: async () => (
-            <TanStackPageRouter>
+            <PluginTanStackRouter>
               <TanStackTargetProbe selfSegment="tools-mix" />
-            </TanStackPageRouter>
+            </PluginTanStackRouter>
           ),
         },
       });
@@ -667,14 +712,23 @@ describe('TanStack + RR v6 coexistence', () => {
           '/catalog-mix/overview/edit',
         );
       });
-      // Native links and BUI keep using the matched page scope.
       expect(screen.getByTestId('tanstack-pathname').textContent).toBe(
         '/catalog-mix/overview/edit',
       );
-      expect(screen.getByTestId('tanstack-below')).toHaveAttribute(
+      // The item route's own relative target goes back up to the sub-page,
+      // with the page's segment still in front of it.
+      expect(screen.getByTestId('tanstack-item-up')).toHaveAttribute(
         'href',
-        '/catalog-mix/overview/edit',
+        '/catalog-mix/overview',
       );
+      await act(async () => {
+        screen.getByTestId('tanstack-item-up').click();
+      });
+      await waitFor(() => {
+        expect(appHistory.getSnapshot().location.pathname).toBe(
+          '/catalog-mix/overview',
+        );
+      });
     });
 
     it('should resolve a v6 sub-page target against the page and the sub-page, beside a TanStack tab', async () => {

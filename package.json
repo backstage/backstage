@@ -108,6 +108,7 @@
     "@remixicon/react": ">=4.6.0 <4.9.0",
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
+    "@tanstack/react-router@npm:1.170.46": "patch:@tanstack/react-router@npm%3A1.170.46#./.yarn/patches/@tanstack-react-router-npm-1.170.46-3b5f3ae304.patch",
     "@yarnpkg/plugin-npm@npm:^3.1.0": "patch:@yarnpkg/plugin-npm@npm%3A3.7.1#~/.yarn/patches/@yarnpkg-plugin-npm-npm-3.7.1-ab2f1a850e.patch",
     "GendocuPublicApis": "npm:gendocu-public-apis@^1.0.0",
     "ast-types@npm:^0.13.4": "0.16.3",
