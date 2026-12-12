@@ -24,8 +24,21 @@ import {
   Engine,
   TestDatabaseId,
   TestDatabaseProperties,
+  TestDatabaseSelector,
   allDatabases,
+  supportedPostgresIds,
 } from './types';
+
+/**
+ * Expands the `POSTGRES` pseudo-ID to the concrete IDs it stands for, keeping
+ * the order and dropping duplicates.
+ */
+function expandIds(ids: TestDatabaseSelector[]): TestDatabaseId[] {
+  const expanded = ids.flatMap(id =>
+    id === 'POSTGRES' ? supportedPostgresIds : [id],
+  );
+  return [...new Set(expanded)];
+}
 
 function resolveEmbeddedPostgres(
   major: string,
@@ -74,7 +87,7 @@ export class TestDatabases {
   };
   private readonly engineByTestDatabaseId: Map<string, Promise<Engine>>;
   private readonly databases: Map<TestDatabaseId, TestDatabaseProperties>;
-  private static defaultIds?: TestDatabaseId[];
+  private static defaultIds?: TestDatabaseSelector[];
 
   /**
    * Creates an empty `TestDatabases` instance, and sets up Jest to clean up
@@ -90,12 +103,18 @@ export class TestDatabases {
    *
    * PostgreSQL IDs use a configured connection string, a matching installed
    * embedded PostgreSQL version, or a Docker container, in that order.
+   *
+   * The `POSTGRES` pseudo-ID stands for the newest and the oldest PostgreSQL
+   * versions that Backstage supports, currently `POSTGRES_18` and
+   * `POSTGRES_14`. It moves along with the supported range when you upgrade
+   * Backstage.
    */
   static create(options?: {
-    ids?: TestDatabaseId[];
+    ids?: TestDatabaseSelector[];
     disableDocker?: boolean;
   }): TestDatabases {
-    const ids = options?.ids ?? TestDatabases.defaultIds;
+    const requestedIds = options?.ids ?? TestDatabases.defaultIds;
+    const ids = requestedIds && expandIds(requestedIds);
     const disableDocker = options?.disableDocker ?? isDockerDisabledForTests();
 
     const supported = new Map<TestDatabaseId, TestDatabaseProperties>();
@@ -139,7 +158,12 @@ export class TestDatabases {
     return databases;
   }
 
-  static setDefaults(options: { ids?: TestDatabaseId[] }) {
+  /**
+   * Sets the IDs to use when none are passed to {@link TestDatabases.create},
+   * for example in a `setupTests.ts` file. Accepts the `POSTGRES` pseudo-ID,
+   * see {@link TestDatabases.create}.
+   */
+  static setDefaults(options: { ids?: TestDatabaseSelector[] }) {
     TestDatabases.defaultIds = options.ids;
   }
 

@@ -25,7 +25,7 @@ import { WrapperProviders } from './WrapperProviders';
 jest.setTimeout(60_000);
 
 const databases = TestDatabases.create({
-  ids: ['POSTGRES_18', 'POSTGRES_14', 'SQLITE_3', 'MYSQL_8'],
+  ids: ['POSTGRES', 'SQLITE_3', 'MYSQL_8'],
 });
 
 describe.each(databases.eachSupportedId())(
