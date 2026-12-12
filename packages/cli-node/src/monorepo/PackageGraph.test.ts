@@ -96,6 +96,87 @@ describe('PackageGraph', () => {
       // At the root of the pnpm workspace, the packages of pnpm-workspace.yaml are listed
       overrideTargetPaths(mockDir.path);
       await expect(listNames()).resolves.toEqual(['app', 'backstage', 'other']);
+
+      // pnpm doesn't read a workspaces field that was left behind, so its
+      // patterns don't count in a pnpm workspace
+      mockDir.addContent({
+        'package.json': JSON.stringify({
+          name: 'monorepo',
+          workspaces: ['legacy/*'],
+        }),
+        'legacy/old/package.json': JSON.stringify({ name: 'old' }),
+        'apps/backstage/packages/app/node_modules/dep/package.json':
+          JSON.stringify({ name: 'dep' }),
+        'libs/empty/README.md': '',
+      });
+      await expect(listNames()).resolves.toEqual(['app', 'backstage', 'other']);
+      overrideTargetPaths({
+        dir: mockDir.resolve('apps/backstage'),
+        workspaceRootDir: mockDir.path,
+        installationRootDir: mockDir.resolve('apps/backstage'),
+      });
+      await expect(listNames()).resolves.toEqual(['app']);
+
+      // In a Yarn project they do, and pnpm-workspace.yaml isn't read
+      overrideTargetPaths(mockDir.path);
+      mockDir.addContent({ 'yarn.lock': '' });
+      await expect(listNames()).resolves.toEqual(['old']);
+
+      // Nor is it read in a Yarn project of a single package, whether or not
+      // it can be parsed
+      for (const pnpmWorkspace of [
+        'packages:\n  - libs/*\n',
+        'packages: [\n',
+      ]) {
+        mockDir.addContent({
+          'package.json': JSON.stringify({ name: 'monorepo' }),
+          'pnpm-workspace.yaml': pnpmWorkspace,
+        });
+        await expect(listNames()).resolves.toEqual(['monorepo']);
+      }
+
+      // A Yarn project inside a pnpm workspace is a package of its own, also
+      // when a command runs in a directory inside it
+      mockDir.setContent({
+        'package.json': JSON.stringify({ name: 'monorepo' }),
+        'pnpm-workspace.yaml': 'packages:\n  - libs/*\n',
+        'libs/other/package.json': JSON.stringify({ name: 'other' }),
+        'tools/plugin/package.json': JSON.stringify({
+          name: 'plugin',
+          packageManager: 'yarn@4.18.1',
+        }),
+        'tools/plugin/src/index.ts': '',
+      });
+      overrideTargetPaths(mockDir.resolve('tools/plugin'));
+      await expect(listNames()).resolves.toEqual(['plugin']);
+      overrideTargetPaths(mockDir.resolve('tools/plugin/src'));
+      await expect(listNames()).resolves.toEqual(['plugin']);
+    } finally {
+      overrideTargetPaths('/');
+    }
+  });
+
+  it('fails to list the packages of a pnpm workspace that it cannot read', async () => {
+    const mockDir = createMockDirectory();
+    try {
+      overrideTargetPaths(mockDir.path);
+      mockDir.setContent({
+        'package.json': JSON.stringify({ name: 'monorepo' }),
+        'pnpm-workspace.yaml': 'packages: [\n',
+      });
+      await expect(PackageGraph.listTargetPackages()).rejects.toThrow(
+        /^Failed to parse pnpm-workspace\.yaml in /,
+      );
+
+      mockDir.setContent({
+        'package.json': JSON.stringify({ name: 'monorepo' }),
+        'pnpm-workspace.yaml': 'packages:\n  - libs/*\n',
+        'libs/a/package.json': JSON.stringify({ name: 'a' }),
+        'libs/b/package.json': '{}',
+      });
+      await expect(PackageGraph.listTargetPackages()).rejects.toThrow(
+        /^The following package\.jsons are missing the "name" field:\nlibs.b.package\.json$/,
+      );
     } finally {
       overrideTargetPaths('/');
     }

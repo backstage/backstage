@@ -198,7 +198,6 @@ export default async ({ args, info }: CliCommandContext) => {
       shouldCache: Boolean(cacheContext),
       maxWarnings: maxWarnings ?? '-1',
       successCache: cacheContext?.entries,
-      rootDir: targetPaths.installationRootDir,
       workspaceRootDir: targetPaths.workspaceRootDir,
       // The eval'd worker resolves modules relative to the current working
       // directory rather than this package, which breaks with strict
@@ -212,7 +211,6 @@ export default async ({ args, info }: CliCommandContext) => {
       format: workerFormat,
       shouldCache,
       successCache,
-      rootDir,
       workspaceRootDir,
       eslintPath,
       globbyPath,
@@ -224,6 +222,10 @@ export default async ({ args, info }: CliCommandContext) => {
       const { readFile } =
         require('node:fs/promises') as typeof import('fs/promises');
       const workerPath = require('node:path') as typeof import('path');
+
+      // The .gitignore files are read once per worker, from the workspace
+      // root, so that the ones above the installation apply too
+      let isGitIgnored: ((path: string) => boolean) | undefined;
 
       return async ({
         fullDir,
@@ -248,18 +250,22 @@ export default async ({ args, info }: CliCommandContext) => {
 
         let sha: string | undefined = undefined;
         if (shouldCache) {
-          const result = await globby(relativeDir, {
-            gitignore: true,
-            onlyFiles: true,
-            cwd: rootDir,
-          });
+          isGitIgnored ??= await globby.gitignore({ cwd: workspaceRootDir });
+          const files = await globby(
+            workerPath.relative(workspaceRootDir, fullDir),
+            {
+              onlyFiles: true,
+              cwd: workspaceRootDir,
+            },
+          );
+          const result = files.filter(file => !isGitIgnored!(file));
 
           const hash = crypto.createHash('sha1');
           hash.update(parentHash!);
           hash.update('\0');
 
           for (const path of result.sort()) {
-            const absPath = workerPath.resolve(rootDir, path);
+            const absPath = workerPath.resolve(workspaceRootDir, path);
             const pathInPackage = workerPath.relative(fullDir, absPath);
 
             if (await eslint.isPathIgnored(pathInPackage)) {

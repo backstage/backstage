@@ -37,8 +37,14 @@ async function validateManifest(directoryPath: string) {
   if (!result) {
     return;
   }
+  // The runner passes absolute paths, and the warnings name the package by
+  // its path in the installation
+  const relativeDir = relativePath(
+    targetPaths.installationRootDir,
+    directoryPath,
+  );
   for (const warning of result.warnings) {
-    console.warn(chalk.yellow(`${directoryPath}: ${warning}`));
+    console.warn(chalk.yellow(`${relativeDir}: ${warning}`));
   }
   if (result.errors.length > 0) {
     throw new Error(result.errors.join('\n'));

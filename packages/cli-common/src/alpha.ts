@@ -16,5 +16,7 @@
 
 export {
   detectProjectPackageManager,
+  detectProjectWorkspace,
   type ProjectPackageManager,
+  type ProjectWorkspace,
 } from './projectPackageManager';

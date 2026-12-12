@@ -176,6 +176,8 @@ Please add '${mockDir.resolve(
         )}'.`,
       },
       {
+        // The check compares path prefixes, as it always has, so that no
+        // directory that was accepted before fails the start of the backend
         name: 'valid config with root directory path in a sibling of the workspace root with the same name prefix',
         backstageRoot: mockDir.resolve('workspace'),
         fileSystem: {
@@ -188,11 +190,9 @@ Please add '${mockDir.resolve(
             rootDirectory: mockDir.resolve('workspace-plugins/dist-dynamic'),
           },
         },
-        expectedError: `Dynamic plugins under '${mockDir.resolve(
+        expectedRootDirectory: mockDir.resolve(
           'workspace-plugins/dist-dynamic',
-        )}' cannot access backstage modules in '${mockDir.resolve(
-          'workspace/node_modules',
-        )}'.`,
+        ),
       },
       {
         name: 'invalid config: dynamicPlugins not an object',

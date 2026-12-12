@@ -25,7 +25,7 @@ import {
   PackageDependency,
 } from '@backstage/plugin-devtools-common';
 import { JsonObject } from '@backstage/types';
-import { findPaths } from '@backstage/cli-common';
+import { targetPaths } from '@backstage/cli-common';
 import { getPackages } from '@manypkg/get-packages';
 import ping from 'ping';
 import os from 'node:os';
@@ -148,10 +148,7 @@ export class DevToolsBackendApi {
   }
 
   public async listConfig(): Promise<ConfigInfo> {
-    /* eslint-disable-next-line no-restricted-syntax */
-    const paths = findPaths(__dirname);
-
-    const { packages } = await getPackages(paths.targetDir);
+    const { packages } = await getPackages(targetPaths.dir);
     const schemaFunc = async () => {
       return await loadConfigSchema({
         dependencies: packages.map(p => p.packageJson.name),
@@ -217,16 +214,14 @@ export class DevToolsBackendApi {
       .join('/')}`;
     const nodeJsVersion = process.version;
 
-    /* eslint-disable-next-line no-restricted-syntax */
-    const paths = findPaths(__dirname);
-    const backstageFile = paths.resolveTargetRoot('backstage.json');
+    const backstageFile = targetPaths.backstageJsonPath;
     let backstageJson = undefined;
     if (fs.existsSync(backstageFile)) {
       const buffer = await fs.promises.readFile(backstageFile);
       backstageJson = JSON.parse(buffer.toString());
     }
 
-    const lockfilePath = paths.resolveTargetRoot('yarn.lock');
+    const lockfilePath = targetPaths.resolveWorkspaceRoot('yarn.lock');
     const lockfile = await Lockfile.load(lockfilePath);
 
     const prefixes = ['@backstage', '@internal'].concat(

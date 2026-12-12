@@ -18,6 +18,7 @@ import { Yarn } from './yarn';
 import { Lockfile } from './Lockfile';
 import { targetPaths } from '@backstage/cli-common';
 import { RunOptions } from '@backstage/cli-common';
+import { detectProjectPackageManager } from '@backstage/cli-common/alpha';
 import fs from 'fs-extra';
 
 /**
@@ -81,38 +82,47 @@ export interface PackageManager {
  * detection methods are intended to be ordered roughly from fastest to slowest
  * in order to make this method as fast as possible.
  *
+ * @remarks
+ *
+ * The `package.json` file and the lockfiles in the workspace root decide in
+ * the same way as for the lookup of the workspace root in
+ * `@backstage/cli-common`: the `packageManager` field, then
+ * `devEngines.packageManager`, then a `pnpm-lock.yaml` file, then a
+ * `yarn.lock` file. Yarn is the only supported package manager, so it is
+ * also used when they decide on another one.
+ *
  * @public
  */
 export async function detectPackageManager(): Promise<PackageManager> {
-  const hasYarnLockfile = await fileExists(
-    targetPaths.resolveWorkspaceRoot('yarn.lock'),
+  let packageJson: Record<string, unknown> | undefined;
+  let readError: unknown;
+  try {
+    packageJson = await fs.readJson(
+      targetPaths.resolveWorkspaceRoot('package.json'),
+    );
+  } catch (error) {
+    readError = error;
+  }
+
+  const project = detectProjectPackageManager(
+    targetPaths.workspaceRootDir,
+    packageJson,
   );
-  if (hasYarnLockfile) {
+  if (project.name === 'yarn') {
+    return await Yarn.create();
+  }
+  if (project.name === undefined && packageJson?.workspaces) {
+    // technically this could be NPM as well
     return await Yarn.create();
   }
 
-  try {
-    const packageJson = await fs.readJson(
-      targetPaths.resolveWorkspaceRoot('package.json'),
-    );
-    if (packageJson.workspaces) {
-      // technically this could be NPM as well
-      return await Yarn.create();
-    }
-
-    const declaredPacman = packageJson.packageManager;
-    if (declaredPacman) {
-      const [name, _version] = declaredPacman.split('@');
-      switch (name) {
-        case 'yarn':
-          return await Yarn.create();
-        default:
-          console.log(`Detected unsupported package manager: ${name}.`);
-          return await Yarn.create();
-      }
-    }
-  } catch (error) {
-    console.log(`Error during package manager detection: ${error}`);
+  const unsupported = project.name ?? project.declared?.name;
+  if (unsupported !== undefined) {
+    console.log(`Detected unsupported package manager: ${unsupported}.`);
+    return await Yarn.create();
+  }
+  if (readError !== undefined) {
+    console.log(`Error during package manager detection: ${readError}`);
   }
 
   // currently yarn is the only package manager supported so just log an error and use it anyway
@@ -120,13 +130,4 @@ export async function detectPackageManager(): Promise<PackageManager> {
     'Yarn was not detected, but is the only supported package manager.',
   );
   return await Yarn.create();
-}
-
-async function fileExists(filePath: string): Promise<boolean> {
-  try {
-    await fs.access(filePath);
-    return true;
-  } catch (error) {
-    return false;
-  }
 }

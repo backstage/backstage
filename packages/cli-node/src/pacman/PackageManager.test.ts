@@ -90,6 +90,61 @@ describe('PackageManager', () => {
         expect(log).toHaveLength(1);
       });
 
+      it('should decide like the lookup of the workspace root', async () => {
+        const detect = async (content: Record<string, string>) => {
+          mockDir.setContent(content);
+          mockYarnCreate.mockClear();
+          const { log } = await withLogCollector(async () => {
+            await detectPackageManager();
+          });
+          expect(mockYarnCreate).toHaveBeenCalledTimes(1);
+          return log;
+        };
+
+        // The declared package manager wins over a lockfile that another one
+        // left behind
+        await expect(
+          detect({
+            'package.json': JSON.stringify({ packageManager: 'yarn@4.18.1' }),
+            'pnpm-lock.yaml': '',
+          }),
+        ).resolves.toEqual([]);
+        await expect(
+          detect({
+            'package.json': JSON.stringify({
+              devEngines: { packageManager: { name: 'yarn' } },
+            }),
+            'pnpm-lock.yaml': '',
+          }),
+        ).resolves.toEqual([]);
+        await expect(
+          detect({
+            'package.json': JSON.stringify({
+              workspaces: ['packages/*'],
+              packageManager: 'pnpm@12.14.0',
+            }),
+            'yarn.lock': '',
+          }),
+        ).resolves.toEqual(['Detected unsupported package manager: pnpm.']);
+
+        // pnpm-lock.yaml wins over yarn.lock
+        await expect(
+          detect({
+            'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
+            'pnpm-lock.yaml': '',
+            'yarn.lock': '',
+          }),
+        ).resolves.toEqual(['Detected unsupported package manager: pnpm.']);
+
+        // A package manager that isn't supported leaves it to the lockfiles
+        await expect(
+          detect({
+            'package.json': JSON.stringify({ packageManager: 'npm@11.0.0' }),
+            'yarn.lock': '',
+          }),
+        ).resolves.toEqual([]);
+      });
+
       it('should fall back to yarn with available detection methods', async () => {
         mockDir.setContent({
           'package.json': JSON.stringify({

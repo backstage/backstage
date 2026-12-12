@@ -40,6 +40,17 @@ describe('resolveLinkedWorkspace', () => {
         'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
         'pnpm-workspace.yaml': 'packages: [\n',
       },
+      // Yarn projects of a single package, with a pnpm-workspace.yaml that was
+      // left behind
+      'yarn-single-field': {
+        'package.json': JSON.stringify({ packageManager: 'yarn@4.18.1' }),
+        'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+      },
+      'yarn-single-lockfile': {
+        'package.json': JSON.stringify({ name: 'single' }),
+        'yarn.lock': '',
+        'pnpm-workspace.yaml': 'packages: [\n',
+      },
     });
 
     await expect(resolveLinkedWorkspace(undefined)).resolves.toBeUndefined();
@@ -64,6 +75,16 @@ describe('resolveLinkedWorkspace', () => {
     await expect(
       resolveLinkedWorkspace(mockDir.resolve('pnpm-broken')),
     ).rejects.toThrow('Failed to read pnpm-workspace.yaml in linked workspace');
+    // The pnpm-workspace.yaml file of a Yarn project isn't read
+    for (const name of ['yarn-single-field', 'yarn-single-lockfile']) {
+      await expect(
+        resolveLinkedWorkspace(mockDir.resolve(name)),
+      ).rejects.toThrow(
+        `Invalid workspace link, directory is not a workspace: ${mockDir.resolve(
+          name,
+        )}`,
+      );
+    }
     await expect(
       resolveLinkedWorkspace(mockDir.resolve('missing')),
     ).rejects.toThrow('Invalid workspace link, directory does not exist');

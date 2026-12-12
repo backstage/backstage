@@ -10,6 +10,12 @@ export function detectProjectPackageManager(
 ): ProjectPackageManager;
 
 // @alpha
+export function detectProjectWorkspace(
+  dir: string,
+  packageJson: Record<string, unknown> | undefined,
+): ProjectWorkspace | undefined;
+
+// @alpha
 export type ProjectPackageManager = {
   name?: 'yarn' | 'pnpm';
   declared?: {
@@ -19,6 +25,13 @@ export type ProjectPackageManager = {
   overriddenDevEngine?: string;
   hasPnpmLockfile: boolean;
   hasYarnLockfile: boolean;
+};
+
+// @alpha
+export type ProjectWorkspace = {
+  type: 'pnpm' | 'workspaces';
+  patterns?: string[];
+  parseError?: unknown;
 };
 
 // (No @packageDocumentation comment for this package)

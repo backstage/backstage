@@ -102,11 +102,16 @@ describe('isMonoRepo', () => {
     mockDir.setContent({
       'package.json': JSON.stringify({ name: 'foo' }),
       'pnpm-workspace.yaml': 'packages: [\n',
+      'packages/a/package.json': JSON.stringify({ name: 'a' }),
     });
 
-    // Also when the roots come from the lookup rather than from an override
+    // Also when the roots come from the lookup rather than from an override.
+    // The lookup starts in a package, where it would fall back to a directory
+    // that is no monorepo if it didn't find the root.
     overrideTargetPaths(mockDir.path).restore();
-    const cwd = jest.spyOn(process, 'cwd').mockReturnValue(mockDir.path);
+    const cwd = jest
+      .spyOn(process, 'cwd')
+      .mockReturnValue(mockDir.resolve('packages/a'));
     try {
       await expect(isMonoRepo()).resolves.toBe(true);
     } finally {

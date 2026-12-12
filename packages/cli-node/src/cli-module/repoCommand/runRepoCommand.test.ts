@@ -26,6 +26,7 @@ import {
   SignalError,
   targetPaths,
 } from '@backstage/cli-common';
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { Lockfile, PackageGraph } from '../../monorepo';
 import { GitUtils } from '../../git';
 import { SuccessCache } from '../../cache';
@@ -151,6 +152,46 @@ describe('runRepoCommand', () => {
       expect(runMock.mock.calls[0][1].cwd).toBe('/repo/a');
     },
   );
+
+  it('reads shared files from the installation and matches changed files from the workspace root', async () => {
+    const sharedTarget = target({
+      ...noWatch,
+      sharedFiles: ['scripts/jest-setup.js'],
+    });
+    const sinceContext = { ...context, args: ['--since', 'main'] };
+    const overridden = overrideTargetPaths({
+      dir: path.resolve('/repo/apps/backstage'),
+      workspaceRootDir: path.resolve('/repo'),
+      installationRootDir: path.resolve('/repo/apps/backstage'),
+    });
+    try {
+      jest
+        .spyOn(PackageGraph.prototype, 'listChangedPackages')
+        .mockResolvedValue([]);
+      runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+
+      // Git lists the changed files relative to the workspace root
+      for (const changedFile of [
+        'apps/backstage/package.json',
+        'apps/backstage/scripts/jest-setup.js',
+      ]) {
+        runMock.mockClear();
+        jest.mocked(GitUtils.listChangedFiles).mockResolvedValue([changedFile]);
+        await runRepoCommand(sharedTarget, sinceContext);
+        expect(runMock).toHaveBeenCalledTimes(2);
+      }
+
+      // The same paths in the workspace root are no shared files
+      runMock.mockClear();
+      jest
+        .mocked(GitUtils.listChangedFiles)
+        .mockResolvedValue(['package.json', 'scripts/jest-setup.js']);
+      await runRepoCommand(sharedTarget, sinceContext);
+      expect(runMock).not.toHaveBeenCalled();
+    } finally {
+      overridden.restore();
+    }
+  });
 
   it('includes dependents by default unless overridden', async () => {
     jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue([
@@ -984,7 +1025,7 @@ describe('runRepoCommand', () => {
       const watcher = startWatch();
       await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
       expect(jest.mocked(chokidar.watch).mock.calls[0][0]).toContain(
-        targetPaths.resolveRoot(),
+        targetPaths.installationRootDir,
       );
       jest.mocked(PackageGraph.listTargetPackages).mockResolvedValue([
         {
@@ -1046,7 +1087,7 @@ describe('runRepoCommand', () => {
         await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
         const [paths, settings] = jest.mocked(chokidar.watch).mock.calls[0];
         expect(paths).toContain(
-          targetPaths.resolveRoot('scripts/jest-setup.js'),
+          targetPaths.resolveInstallationRoot('scripts/jest-setup.js'),
         );
         expect(
           (settings!.ignored as (file: string) => boolean)(
@@ -1056,7 +1097,7 @@ describe('runRepoCommand', () => {
         watcher.emit(
           'all',
           'change',
-          targetPaths.resolveRoot('scripts/jest-setup.js'),
+          targetPaths.resolveInstallationRoot('scripts/jest-setup.js'),
         );
         await waitFor(() =>
           expect(createPackageHasher).toHaveBeenCalledTimes(2),
@@ -1120,11 +1161,35 @@ describe('runRepoCommand', () => {
       expect(exit).toHaveBeenCalledWith(1);
     });
 
+    it('watches the installation, its shared files, and the lockfile of the workspace', async () => {
+      const overridden = overrideTargetPaths({
+        dir: path.resolve('/repo/apps/backstage'),
+        workspaceRootDir: path.resolve('/repo'),
+        installationRootDir: path.resolve('/repo/apps/backstage'),
+      });
+      try {
+        startWatch([], target({ sharedFiles: ['scripts/jest-setup.js'] }));
+        await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
+        expect(jest.mocked(chokidar.watch).mock.calls[0][0]).toEqual([
+          path.resolve('/repo/apps/backstage'),
+          path.resolve('/repo/apps/backstage/package.json'),
+          path.resolve('/repo/apps/backstage/scripts/jest-setup.js'),
+          path.resolve('/repo/yarn.lock'),
+        ]);
+      } finally {
+        overridden.restore();
+      }
+    });
+
     it('re-runs every package when only a shared file changes', async () => {
       const watcher = startWatch();
       await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
 
-      watcher.emit('all', 'change', targetPaths.resolveRoot('package.json'));
+      watcher.emit(
+        'all',
+        'change',
+        targetPaths.resolveInstallationRoot('package.json'),
+      );
       await waitFor(() => expect(runMock).toHaveBeenCalledTimes(4));
     });
 
@@ -1144,7 +1209,11 @@ describe('runRepoCommand', () => {
       ).catch(() => {});
       await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
 
-      watcher.emit('all', 'change', targetPaths.resolveRoot('yarn.lock'));
+      watcher.emit(
+        'all',
+        'change',
+        targetPaths.resolveWorkspaceRoot('yarn.lock'),
+      );
       runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
       finishInitial();
       await waitFor(() => expect(runMock).toHaveBeenCalledTimes(4));
@@ -1167,7 +1236,11 @@ describe('runRepoCommand', () => {
         ]);
         await waitFor(() => expect(graphs).toHaveLength(1));
 
-        watcher.emit('all', 'change', targetPaths.resolveRoot('package.json'));
+        watcher.emit(
+          'all',
+          'change',
+          targetPaths.resolveInstallationRoot('package.json'),
+        );
         await waitFor(() => expect(graphs).toHaveLength(2));
         expect(graphs[1]).not.toBe(graphs[0]);
       } finally {

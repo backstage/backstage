@@ -16,6 +16,7 @@
 
 import fs from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
+import yaml from 'yaml';
 
 const SUPPORTED_PACKAGE_MANAGERS = ['yarn', 'pnpm'];
 
@@ -127,4 +128,91 @@ export function detectProjectPackageManager(
     hasPnpmLockfile,
     hasYarnLockfile,
   };
+}
+
+/**
+ * The workspace that a project directory is the root of.
+ *
+ * @alpha
+ */
+export type ProjectWorkspace = {
+  /**
+   * Where the workspace declares its packages: `pnpm` for the `packages`
+   * field of a `pnpm-workspace.yaml` file, and `workspaces` for the
+   * `workspaces` field of the `package.json` file.
+   */
+  type: 'pnpm' | 'workspaces';
+
+  /**
+   * The patterns that select the packages of the workspace. Undefined when
+   * the declaration holds no list of patterns, which includes a
+   * `pnpm-workspace.yaml` file that can't be parsed.
+   */
+  patterns?: string[];
+
+  /** The error from a `pnpm-workspace.yaml` file that can't be parsed. */
+  parseError?: unknown;
+};
+
+/**
+ * Decides which kind of workspace a project directory is the root of, if any,
+ * from its files. The lookup of the workspace root uses this rule, so tools
+ * that read the packages of a workspace can use it to agree with that lookup.
+ *
+ * In a Yarn project, only the `workspaces` field of the `package.json` file
+ * counts, and a `pnpm-workspace.yaml` file isn't read. A Yarn project is a
+ * directory with a `package.json` file for which
+ * {@link detectProjectPackageManager} decides on Yarn. Anywhere else, a
+ * `pnpm-workspace.yaml` file with a `packages` field makes the directory the
+ * root of a pnpm workspace, also when the `package.json` file has a
+ * `workspaces` field, which pnpm doesn't read. A file that can't be parsed
+ * counts as one with a `packages` field, and a file with only settings
+ * belongs to a single package. Without such a file, the `workspaces` field
+ * counts.
+ *
+ * @param dir - The project directory.
+ * @param packageJson - The contents of the `package.json` file in the
+ * directory, or undefined when there is none.
+ * @alpha
+ */
+export function detectProjectWorkspace(
+  dir: string,
+  packageJson: Record<string, unknown> | undefined,
+): ProjectWorkspace | undefined {
+  const fromWorkspacesField = (): ProjectWorkspace | undefined => {
+    const workspaces = packageJson?.workspaces;
+    if (!workspaces) {
+      return undefined;
+    }
+    const patterns = Array.isArray(workspaces)
+      ? workspaces
+      : (workspaces as { packages?: unknown }).packages;
+    return {
+      type: 'workspaces',
+      patterns: Array.isArray(patterns) ? patterns : undefined,
+    };
+  };
+
+  // A lockfile alone makes no Yarn project, so that a stray yarn.lock in a
+  // directory without a package.json file doesn't hide a pnpm workspace
+  if (
+    packageJson !== undefined &&
+    detectProjectPackageManager(dir, packageJson).name === 'yarn'
+  ) {
+    return fromWorkspacesField();
+  }
+
+  const pnpmWorkspacePath = resolvePath(dir, 'pnpm-workspace.yaml');
+  if (fs.existsSync(pnpmWorkspacePath)) {
+    try {
+      const data = yaml.parse(fs.readFileSync(pnpmWorkspacePath, 'utf8'));
+      if (Array.isArray(data?.packages)) {
+        return { type: 'pnpm', patterns: data.packages };
+      }
+    } catch (error) {
+      return { type: 'pnpm', parseError: error };
+    }
+  }
+
+  return fromWorkspacesField();
 }

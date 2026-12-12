@@ -20,7 +20,10 @@ import lint from './lint';
 
 jest.mock('cleye', () => ({ cli: jest.fn() }));
 jest.mock('@backstage/cli-common', () => ({
-  targetPaths: { rootDir: '/workspace' },
+  targetPaths: {
+    workspaceRootDir: '/workspace',
+    installationRootDir: '/workspace/apps/backstage',
+  },
 }));
 jest.mock('@backstage/cli-node', () => ({
   ...jest.requireActual('@backstage/cli-node'),
@@ -39,7 +42,8 @@ describe('repo lint formatter resolution', () => {
   const friendly = require.resolve('eslint-formatter-friendly');
 
   it.each([
-    ['eslint-formatter-friendly', friendly, [['/workspace']]],
+    // The formatter prints paths relative to the installation
+    ['eslint-formatter-friendly', friendly, [['/workspace/apps/backstage']]],
     ['friendly', friendly, []],
     ['json', 'json', []],
     ['./custom-formatter.js', './custom-formatter.js', []],

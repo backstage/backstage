@@ -162,6 +162,13 @@ describe('targetPaths', () => {
       }),
       'pnpm/unlisted/packages/a/package.json': '{}',
       'pnpm/libs/other/package.json': '{}',
+      // A pnpm-workspace.yaml with settings only is passed by, also on the
+      // way from a workspaces field up to the root of the pnpm workspace
+      'pnpm/tools/pnpm-workspace.yaml': 'nodeLinker: hoisted\n',
+      'pnpm/tools/package.json': '{}',
+      'pnpm/tools/generator/package.json': JSON.stringify({
+        workspaces: ['packages/*'],
+      }),
       // A pnpm-workspace.yaml with settings only, which includes no packages
       'settings-only/pnpm-workspace.yaml': 'nodeLinker: hoisted\n',
       'settings-only/yarn/package.json': JSON.stringify({
@@ -232,6 +239,16 @@ describe('targetPaths', () => {
       'pnpm-all/both-lockfiles/yarn.lock': '',
       'pnpm-all/both-lockfiles/pnpm-lock.yaml': '',
       'pnpm-all/both-lockfiles/packages/a/package.json': '{}',
+      // A Yarn project without a workspaces field makes the workspaces field
+      // of the directory above it count, as before pnpm support. That
+      // directory is still a pnpm workspace, with installations inside it.
+      'pnpm-stale/package.json': JSON.stringify({ workspaces: ['apps/*'] }),
+      'pnpm-stale/pnpm-workspace.yaml': 'packages:\n  - apps/*\n',
+      'pnpm-stale/apps/legacy/package.json': '{}',
+      'pnpm-stale/apps/legacy/yarn.lock': '',
+      'pnpm-stale/apps/legacy/backstage.json': '{}',
+      'pnpm-stale/apps/web/package.json': '{}',
+      'pnpm-stale/apps/web/backstage.json': '{}',
       // A pnpm-workspace.yaml in a Yarn project isn't read, even when it is
       // broken or has packages
       'yarn-leftover/package.json': JSON.stringify({
@@ -257,10 +274,12 @@ describe('targetPaths', () => {
         workspaces: ['packages/*'],
       }),
       'yarn-nested/nested/packages/a/package.json': '{}',
-      // A pnpm-workspace.yaml that can't be parsed counts as a workspace that
-      // includes everything inside it, and pnpm reports the error
+      // A pnpm-workspace.yaml that can't be parsed counts as a workspace, and
+      // pnpm reports the error
       'pnpm-broken/package.json': '{}',
       'pnpm-broken/pnpm-workspace.yaml': 'packages: [\n',
+      'pnpm-broken/libs/a/package.json': '{}',
+      // But not for a directory with a workspaces field below it
       'pnpm-broken/apps/backstage/package.json': JSON.stringify({
         workspaces: ['packages/*'],
       }),
@@ -272,6 +291,31 @@ describe('targetPaths', () => {
       }),
       'broken-pnpm/yarn/yarn.lock': '',
       'broken-pnpm/yarn/packages/a/package.json': '{}',
+      // A package.json above a workspaces field that can't be parsed or read
+      // declares nothing, as nothing up there was read before pnpm support
+      'broken-parent/package.json': '{',
+      'broken-parent/npm/package.json': JSON.stringify({
+        workspaces: ['packages/*'],
+      }),
+      'broken-parent/npm/packages/a/package.json': '{}',
+      'unreadable-parent/package.json/is-a-directory': '',
+      'unreadable-parent/npm/package.json': JSON.stringify({
+        workspaces: ['packages/*'],
+      }),
+      // Next to a yarn.lock it is still a Yarn project, whose
+      // pnpm-workspace.yaml is not read
+      'broken-yarn-parent/package.json': '{',
+      'broken-yarn-parent/yarn.lock': '',
+      'broken-yarn-parent/pnpm-workspace.yaml': 'packages:\n  - npm\n',
+      'broken-yarn-parent/npm/package.json': JSON.stringify({
+        workspaces: ['packages/*'],
+      }),
+      // And in the root of a pnpm workspace, the workspace still counts
+      'broken-pnpm-parent/package.json': '{',
+      'broken-pnpm-parent/pnpm-workspace.yaml': 'packages:\n  - npm\n',
+      'broken-pnpm-parent/npm/package.json': JSON.stringify({
+        workspaces: ['packages/*'],
+      }),
     };
     for (const [path, content] of Object.entries(files)) {
       fs.mkdirSync(dirname(resolvePath(tmpDir, path)), { recursive: true });
@@ -340,6 +384,9 @@ describe('targetPaths', () => {
       'settings-only/yarn',
       'settings-only/yarn',
     );
+    // Unless that file is inside a pnpm workspace, which it doesn't end
+    expectRoots('pnpm/tools', 'pnpm', 'pnpm');
+    expectRoots('pnpm/tools/generator', 'pnpm', 'pnpm');
 
     expectRoots('pnpm-app/packages/backend', 'pnpm-app', 'pnpm-app');
     // A Yarn workspace is a single installation
@@ -384,6 +431,12 @@ describe('targetPaths', () => {
       'pnpm-all/npm-field',
     );
     expectRoots('pnpm-all/both-lockfiles/packages/a', 'pnpm-all', 'pnpm-all');
+    expectRoots(
+      'pnpm-stale/apps/legacy',
+      'pnpm-stale',
+      'pnpm-stale/apps/legacy',
+    );
+    expectRoots('pnpm-stale/apps/web', 'pnpm-stale', 'pnpm-stale/apps/web');
     expectRoots('yarn-leftover/packages/a', 'yarn-leftover', 'yarn-leftover');
     expectRoots(
       'yarn-single-leftover/src',
@@ -395,9 +448,10 @@ describe('targetPaths', () => {
       'yarn-nested/nested',
       'yarn-nested/nested',
     );
+    expectRoots('pnpm-broken/libs/a', 'pnpm-broken', 'pnpm-broken');
     expectRoots(
       'pnpm-broken/apps/backstage',
-      'pnpm-broken',
+      'pnpm-broken/apps/backstage',
       'pnpm-broken/apps/backstage',
     );
     expectRoots(
@@ -408,6 +462,33 @@ describe('targetPaths', () => {
 
     // Without a backstage.json, the path points into the installation root
     expectRoots('standalone', 'standalone', 'standalone');
+
+    // Nothing above a directory with a workspaces field fails the lookup
+    expectRoots(
+      'broken-parent/npm/packages/a',
+      'broken-parent/npm',
+      'broken-parent/npm',
+    );
+    expectRoots(
+      'unreadable-parent/npm',
+      'unreadable-parent/npm',
+      'unreadable-parent/npm',
+    );
+    expectRoots(
+      'broken-yarn-parent/npm',
+      'broken-yarn-parent/npm',
+      'broken-yarn-parent/npm',
+    );
+    expectRoots(
+      'broken-pnpm-parent/npm',
+      'broken-pnpm-parent',
+      'broken-pnpm-parent',
+    );
+    // Below one, it still does
+    cwd.mockReturnValue(resolvePath(tmpDir, 'broken-parent'));
+    expect(() => targetPaths.workspaceRootDir).toThrow(
+      /Failed to parse '.*broken-parent.package\.json' while searching for root/,
+    );
   });
 
   it('can be overridden with separate roots', () => {
@@ -421,13 +502,14 @@ describe('targetPaths', () => {
       expect(targetPaths.workspaceRootDir).toBe('/ws');
       expect(targetPaths.installationRootDir).toBe('/ws/apps/backstage');
       expect(targetPaths.rootDir).toBe('/ws');
-      expect(targetPaths.resolveWorkspaceRoot('a')).toBe('/ws/a');
+      // Resolved paths have a drive letter on Windows
+      expect(targetPaths.resolveWorkspaceRoot('a')).toBe(resolvePath('/ws/a'));
       expect(targetPaths.resolveInstallationRoot('a')).toBe(
-        '/ws/apps/backstage/a',
+        resolvePath('/ws/apps/backstage/a'),
       );
-      expect(targetPaths.resolveRoot('a')).toBe('/ws/a');
+      expect(targetPaths.resolveRoot('a')).toBe(resolvePath('/ws/a'));
       expect(targetPaths.backstageJsonPath).toBe(
-        '/ws/apps/backstage/backstage.json',
+        resolvePath('/ws/apps/backstage/backstage.json'),
       );
     } finally {
       override.restore();

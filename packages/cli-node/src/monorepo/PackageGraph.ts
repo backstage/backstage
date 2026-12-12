@@ -15,11 +15,12 @@
  */
 
 import path from 'node:path';
-import { getPackages, Package } from '@manypkg/get-packages';
+import { Package } from '@manypkg/get-packages';
 import { isChildPath, targetPaths } from '@backstage/cli-common';
 import { PackageRole } from '../roles';
 import { GitUtils } from '../git';
 import { Lockfile } from './Lockfile';
+import { listWorkspacePackages } from './listWorkspacePackages';
 import { JsonValue } from '@backstage/types';
 
 /**
@@ -199,10 +200,13 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
    * packages. For an installation in a subdirectory of a pnpm workspace, they
    * are the workspace packages inside that directory, apart from the package
    * of the installation itself.
+   *
+   * The packages of a pnpm workspace are read from its `pnpm-workspace.yaml`
+   * file, also when the root `package.json` has a `workspaces` field.
    */
   static async listTargetPackages(): Promise<BackstagePackage[]> {
     const { workspaceRootDir, installationRootDir } = targetPaths;
-    const { packages } = await getPackages(workspaceRootDir);
+    const packages = await listWorkspacePackages(workspaceRootDir);
     if (installationRootDir === workspaceRootDir) {
       return packages as BackstagePackage[];
     }

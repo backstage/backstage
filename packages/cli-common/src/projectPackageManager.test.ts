@@ -17,7 +17,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { resolve as resolvePath } from 'node:path';
-import { detectProjectPackageManager } from './projectPackageManager';
+import {
+  detectProjectPackageManager,
+  detectProjectWorkspace,
+} from './projectPackageManager';
 
 describe('detectProjectPackageManager', () => {
   let tmpDir: string;
@@ -112,5 +115,94 @@ describe('detectProjectPackageManager', () => {
       hasPnpmLockfile: true,
       hasYarnLockfile: true,
     });
+  });
+});
+
+describe('detectProjectWorkspace', () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(resolvePath(os.tmpdir(), 'cli-common-ws-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const withFiles = (files: Record<string, string>) => {
+    for (const [name, content] of Object.entries(files)) {
+      fs.writeFileSync(resolvePath(tmpDir, name), content);
+    }
+  };
+
+  it('reads the packages of a pnpm workspace, also next to a workspaces field', () => {
+    expect(detectProjectWorkspace(tmpDir, undefined)).toBeUndefined();
+    expect(detectProjectWorkspace(tmpDir, {})).toBeUndefined();
+    expect(
+      detectProjectWorkspace(tmpDir, { workspaces: ['packages/*'] }),
+    ).toEqual({ type: 'workspaces', patterns: ['packages/*'] });
+    expect(
+      detectProjectWorkspace(tmpDir, {
+        workspaces: { packages: ['packages/*', 'plugins/*'] },
+      }),
+    ).toEqual({ type: 'workspaces', patterns: ['packages/*', 'plugins/*'] });
+    // A workspaces field without a list is still a workspace
+    expect(detectProjectWorkspace(tmpDir, { workspaces: {} })).toEqual({
+      type: 'workspaces',
+      patterns: undefined,
+    });
+
+    // A file with only settings belongs to a single package
+    withFiles({ 'pnpm-workspace.yaml': 'nodeLinker: hoisted\n' });
+    expect(detectProjectWorkspace(tmpDir, {})).toBeUndefined();
+    expect(
+      detectProjectWorkspace(tmpDir, { workspaces: ['packages/*'] }),
+    ).toEqual({ type: 'workspaces', patterns: ['packages/*'] });
+
+    // pnpm doesn't read the workspaces field, so its own list wins
+    withFiles({
+      'pnpm-workspace.yaml': "packages:\n  - apps/*\n  - '!apps/x'\n",
+    });
+    const pnpmWorkspace = { type: 'pnpm', patterns: ['apps/*', '!apps/x'] };
+    expect(detectProjectWorkspace(tmpDir, undefined)).toEqual(pnpmWorkspace);
+    expect(detectProjectWorkspace(tmpDir, {})).toEqual(pnpmWorkspace);
+    expect(
+      detectProjectWorkspace(tmpDir, { workspaces: ['legacy/*'] }),
+    ).toEqual(pnpmWorkspace);
+    expect(
+      detectProjectWorkspace(tmpDir, {
+        workspaces: ['legacy/*'],
+        packageManager: 'pnpm@12.14.0',
+      }),
+    ).toEqual(pnpmWorkspace);
+    // A yarn.lock without a package.json makes no Yarn project
+    withFiles({ 'yarn.lock': '' });
+    expect(detectProjectWorkspace(tmpDir, undefined)).toEqual(pnpmWorkspace);
+
+    // A file that can't be parsed counts as a workspace
+    withFiles({ 'pnpm-workspace.yaml': 'packages: [\n' });
+    expect(
+      detectProjectWorkspace(tmpDir, { packageManager: 'pnpm@12.14.0' }),
+    ).toEqual({ type: 'pnpm', parseError: expect.any(Error) });
+  });
+
+  it('does not read pnpm-workspace.yaml in a Yarn project', () => {
+    withFiles({ 'pnpm-workspace.yaml': 'packages:\n  - apps/*\n' });
+
+    expect(
+      detectProjectWorkspace(tmpDir, {
+        workspaces: ['packages/*'],
+        packageManager: 'yarn@4.18.1',
+      }),
+    ).toEqual({ type: 'workspaces', patterns: ['packages/*'] });
+    expect(
+      detectProjectWorkspace(tmpDir, { packageManager: 'yarn@4.18.1' }),
+    ).toBeUndefined();
+
+    withFiles({ 'yarn.lock': '', 'pnpm-workspace.yaml': 'packages: [\n' });
+    expect(detectProjectWorkspace(tmpDir, {})).toBeUndefined();
+    expect(
+      detectProjectWorkspace(tmpDir, { workspaces: ['packages/*'] }),
+    ).toEqual({ type: 'workspaces', patterns: ['packages/*'] });
   });
 });

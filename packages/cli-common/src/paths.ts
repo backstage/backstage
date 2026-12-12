@@ -16,8 +16,10 @@
 
 import fs from 'node:fs';
 import { dirname, resolve as resolvePath } from 'node:path';
-import yaml from 'yaml';
-import { detectProjectPackageManager } from './projectPackageManager';
+import {
+  detectProjectPackageManager,
+  detectProjectWorkspace,
+} from './projectPackageManager';
 
 /**
  * The name of the backstage's config file
@@ -292,7 +294,15 @@ export function setTargetPathsOverride(override: TargetPaths | undefined) {
   targetPathsOverride = override;
 }
 
-function readPackageJson(dir: string): Record<string, unknown> | undefined {
+/**
+ * Reads the `package.json` file in `dir`, or returns undefined when there is
+ * none. A file that can't be read or parsed is an error, unless `lenient` is
+ * set, where it counts as a file that declares nothing.
+ */
+function readPackageJson(
+  dir: string,
+  options?: { lenient?: boolean },
+): Record<string, unknown> | undefined {
   const pkgJsonPath = resolvePath(dir, 'package.json');
   if (!fs.existsSync(pkgJsonPath)) {
     return undefined;
@@ -301,14 +311,13 @@ function readPackageJson(dir: string): Record<string, unknown> | undefined {
     const content = fs.readFileSync(pkgJsonPath, 'utf8');
     return JSON.parse(content);
   } catch (error) {
+    if (options?.lenient) {
+      return {};
+    }
     throw new Error(
       `Failed to parse '${pkgJsonPath}' while searching for root, ${error}`,
     );
   }
-}
-
-function hasWorkspacesField(dir: string): boolean {
-  return Boolean(readPackageJson(dir)?.workspaces);
 }
 
 /**
@@ -316,63 +325,50 @@ function hasWorkspacesField(dir: string): boolean {
  * `package.json` file. The alpha entry point exports the rule, so that other
  * tools can agree with this lookup.
  */
-function isYarnProject(dir: string): boolean {
-  const data = readPackageJson(dir);
-  if (!data) {
-    return false;
-  }
-  return detectProjectPackageManager(dir, data).name === 'yarn';
-}
-
-function hasPnpmWorkspaceFile(dir: string): boolean {
-  return fs.existsSync(resolvePath(dir, 'pnpm-workspace.yaml'));
-}
-
-/**
- * Returns true if `dir` has a `pnpm-workspace.yaml` file with a `packages`
- * field. A file with only settings is the configuration of a single package
- * rather than of a workspace. A file that can't be parsed counts as a
- * workspace, like `isMonoRepo` of `@backstage/cli-node` treats it, and pnpm
- * reports the error when it runs.
- */
-function isPnpmWorkspaceRoot(dir: string): boolean {
-  if (!hasPnpmWorkspaceFile(dir)) {
-    return false;
-  }
-  try {
-    const data = yaml.parse(
-      fs.readFileSync(resolvePath(dir, 'pnpm-workspace.yaml'), 'utf8'),
-    );
-    return Array.isArray(data?.packages);
-  } catch {
-    return true;
-  }
+function isYarnProject(
+  dir: string,
+  packageJson: Record<string, unknown> | undefined,
+): boolean {
+  return (
+    packageJson !== undefined &&
+    detectProjectPackageManager(dir, packageJson).name === 'yarn'
+  );
 }
 
 /**
- * Returns true if the nearest `pnpm-workspace.yaml` file above `dir` has a
- * `packages` field. pnpm reads its workspace packages from that file and
- * treats the directories below it as part of the workspace. The search stops
- * at a Yarn project, whose `pnpm-workspace.yaml` file is not read.
+ * Returns true if `dir` is below the root of a pnpm workspace, which is a
+ * directory with a `pnpm-workspace.yaml` file that has a `packages` field.
+ * pnpm reads its workspace packages from that file and treats the directories
+ * below it as part of the workspace. A file with only settings belongs to a
+ * single package and is passed by, as in the lookup of the root itself. The
+ * search stops at a Yarn project, whose `pnpm-workspace.yaml` file is not
+ * read.
+ *
+ * Before pnpm was supported, nothing above a directory with a `workspaces`
+ * field was read. A file up there that can't be read or parsed therefore
+ * never fails the lookup and never moves the root: such a `package.json`
+ * file declares nothing, and such a `pnpm-workspace.yaml` file starts no
+ * workspace for the directories below it.
  */
 function isInPnpmWorkspace(dir: string): boolean {
   const parentDir = dirname(dir);
   if (parentDir === dir) {
     return false;
   }
-  let reachedYarnProject = false;
-  const pnpmRootDir = findAncestorDir(parentDir, path => {
-    if (isYarnProject(path)) {
-      reachedYarnProject = true;
+  let inPnpmWorkspace = false;
+  findAncestorDir(parentDir, path => {
+    const packageJson = readPackageJson(path, { lenient: true });
+    if (isYarnProject(path, packageJson)) {
       return true;
     }
-    return hasPnpmWorkspaceFile(path);
+    const workspace = detectProjectWorkspace(path, packageJson);
+    if (workspace?.type !== 'pnpm') {
+      return false;
+    }
+    inPnpmWorkspace = workspace.parseError === undefined;
+    return true;
   });
-  return (
-    pnpmRootDir !== undefined &&
-    !reachedYarnProject &&
-    isPnpmWorkspaceRoot(pnpmRootDir)
-  );
+  return inPnpmWorkspace;
 }
 
 /**
@@ -400,10 +396,12 @@ function findAncestorDir(
 
 /**
  * Finds the root of the Yarn, npm, or pnpm workspace that contains `dir`, and
- * whether it is a pnpm workspace. pnpm reads its workspace packages from the
- * `packages` field of `pnpm-workspace.yaml`, so below such a file the
- * `workspaces` field doesn't start a workspace. A `pnpm-workspace.yaml` file
- * with only settings belongs to a single package and starts no workspace.
+ * whether it is a pnpm workspace. Each directory is judged by the rule that
+ * the alpha entry point exports as `detectProjectWorkspace`. pnpm reads its
+ * workspace packages from the `packages` field of `pnpm-workspace.yaml`, so
+ * below such a file the `workspaces` field doesn't start a workspace. A
+ * `pnpm-workspace.yaml` file with only settings belongs to a single package
+ * and starts no workspace.
  *
  * A Yarn project is never part of a pnpm workspace, and a
  * `pnpm-workspace.yaml` file in a Yarn project is not read. One with a
@@ -415,19 +413,33 @@ function findWorkspaceRoot(
   dir: string,
 ): { dir: string; isPnpm: boolean } | undefined {
   let inYarnProject = false;
+  // The kind of workspace that the root is, by the shared rule, also when a
+  // Yarn project below it made its workspaces field count
   let isPnpm = false;
+  // Set once the search has passed a directory with a workspaces field, where
+  // it ended before pnpm was supported. See isInPnpmWorkspace.
+  let lenient = false;
   const rootDir = findAncestorDir(dir, path => {
-    if (!inYarnProject && isYarnProject(path)) {
+    const packageJson = readPackageJson(path, { lenient });
+    const workspace = detectProjectWorkspace(path, packageJson);
+    isPnpm = workspace?.type === 'pnpm';
+    if (!inYarnProject && isYarnProject(path, packageJson)) {
       inYarnProject = true;
     }
     if (inYarnProject) {
-      return hasWorkspacesField(path);
+      return Boolean(packageJson?.workspaces);
     }
-    if (isPnpmWorkspaceRoot(path)) {
-      isPnpm = true;
+    if (isPnpm) {
       return true;
     }
-    return hasWorkspacesField(path) && !isInPnpmWorkspace(path);
+    if (workspace === undefined) {
+      return false;
+    }
+    if (!isInPnpmWorkspace(path)) {
+      return true;
+    }
+    lenient = true;
+    return false;
   });
   return rootDir === undefined ? undefined : { dir: rootDir, isPnpm };
 }

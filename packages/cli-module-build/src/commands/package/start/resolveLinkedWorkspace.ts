@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
+import { detectProjectWorkspace } from '@backstage/cli-common/alpha';
 import { ForwardedError } from '@backstage/errors';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path/posix';
-import yaml from 'yaml';
 
 export async function resolveLinkedWorkspace(
   linkPath: string | undefined,
@@ -38,23 +38,17 @@ export async function resolveLinkedWorkspace(
       );
     });
 
-  // pnpm declares workspace packages in pnpm-workspace.yaml rather than
-  // package.json. Without a packages field the file only holds settings. A
-  // workspaces field is enough, so a file that Yarn ignores isn't read.
-  let isPnpmWorkspace = false;
-  const pnpmWorkspacePath = resolvePath(dir, 'pnpm-workspace.yaml');
-  if (!pkgJson.workspaces && (await fs.pathExists(pnpmWorkspacePath))) {
-    try {
-      const data = yaml.parse(await fs.readFile(pnpmWorkspacePath, 'utf8'));
-      isPnpmWorkspace = Array.isArray(data?.packages);
-    } catch (error) {
-      throw new ForwardedError(
-        'Failed to read pnpm-workspace.yaml in linked workspace',
-        error,
-      );
-    }
+  // The rule that the lookup of the workspace root uses, so that a
+  // pnpm-workspace.yaml file in a Yarn project isn't read. A workspaces field
+  // is enough for a workspace, also next to a file that can't be parsed.
+  const workspace = detectProjectWorkspace(dir, pkgJson);
+  if (workspace?.parseError !== undefined && !pkgJson.workspaces) {
+    throw new ForwardedError(
+      'Failed to read pnpm-workspace.yaml in linked workspace',
+      workspace.parseError,
+    );
   }
-  if (!pkgJson.workspaces && !isPnpmWorkspace) {
+  if (!workspace) {
     throw new Error(
       `Invalid workspace link, directory is not a workspace: ${dir}`,
     );
