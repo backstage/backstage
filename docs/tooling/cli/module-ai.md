@@ -153,13 +153,12 @@ integrations or to set `GH_HOST`. A source location on a known GitLab host must
 use the `/-/tree/` form.
 
 `skills` reads any URL that contains `github.com/<owner>/<repo>` as a GitHub
-URL, so a source location on a host other than github.com that contains it, in its host name or in its
-path, is skipped.
+URL, so a source location on a host other than github.com that contains it is
+skipped. On a GitHub Enterprise host, only a match in the host name or in the
+repository counts.
 
 ## Limitations
 
-- Syncs are not locked. Two syncs that run at the same time in a project, for example a session start hook and `ai skills sync`, can install into the same folders and write `skills-lock.json` at the same time, and one of them can fail or leave a skill half installed. Run `ai skills sync` again to repair it.
-- The check fetches a skill separately from `skills add`, which fetches it again, so a source that changes between the two is installed without having been checked.
 - Rules are not handled. Only skills are installed.
 - Source locations must use `https:`. Skills with a plain `http:` source location are skipped, so that they cannot be changed in transit.
 - Skills with a ref that contains `/`, GitHub Enterprise hosts with a port, and refs or paths that contain `#`, `?`, or `\` are skipped.

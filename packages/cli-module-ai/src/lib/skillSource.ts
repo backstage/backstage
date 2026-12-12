@@ -357,7 +357,7 @@ export function parseSkillSource(
       'source location points at the repository root; it must point at a skill directory',
     );
   }
-  const last = pathSegments[pathSegments.length - 1];
+  const last = safeDecode(pathSegments[pathSegments.length - 1]);
   if (/\.md$/i.test(last)) {
     return fail(
       `source location points at a file ("${last}"); it must point at the directory containing SKILL.md`,
@@ -425,10 +425,14 @@ export function parseSkillSource(
   const installUrl = `${repoUrl}${dashed ? '/-' : ''}/tree/${ref}/${skillPath}`;
   // skills looks for "github.com/<owner>/<repo>" anywhere in a URL before it
   // tries any other form, so on a host that is not exactly github.com, such a
-  // URL would install from GitHub.
+  // URL would install from GitHub. It handles URLs on the GH_HOST host first,
+  // so for a GitHub Enterprise host only the host and repository count.
+  const readAsGitHub = isEnterprise
+    ? `${url.hostname}/${repoSegments.join('/')}`
+    : installUrl;
   if (
     url.hostname !== 'github.com' &&
-    /github\.com\/[^/]+\/[^/]+/i.test(installUrl)
+    /github\.com\/[^/]+\/[^/]+/i.test(readAsGitHub)
   ) {
     return fail(
       'the URL contains "github.com/<owner>/<repo>", which skills would read as a GitHub repository instead of the repository on this host',
