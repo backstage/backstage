@@ -49,6 +49,8 @@ import type {
   CustomValidatorOptionsType,
 } from './types';
 
+const MAX_CACHED_VALIDATORS = 100;
+
 /** Cached schema-bound validator and the schemas used to construct it. */
 interface CachedValidator {
   /** The schema-bound validator instance. */
@@ -184,6 +186,12 @@ export default class CFWorkerValidator<
       rootSchema as Schema | undefined,
       this.rootSchemaId,
     );
+    // Schemas change on every edit in the template editor, so keep the cache
+    // from growing without bound by dropping the oldest entries
+    this.validators.delete(id);
+    if (this.validators.size >= MAX_CACHED_VALIDATORS) {
+      this.validators.delete(this.validators.keys().next().value!);
+    }
     this.validators.set(id, { validator, schema, rootSchema });
     return validator;
   }

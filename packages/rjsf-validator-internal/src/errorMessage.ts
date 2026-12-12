@@ -222,10 +222,16 @@ function interpolate(message: string, data: unknown): string {
   return message.replace(TEMPLATE, (_, pointer: string) => {
     let value = data;
     for (const segment of pointer.split('/').slice(1)) {
-      if (!value) {
+      const key = unescape(segment);
+      if (
+        value === null ||
+        typeof value !== 'object' ||
+        !Object.hasOwn(value, key)
+      ) {
+        value = undefined;
         break;
       }
-      value = (value as any)[unescape(segment)];
+      value = (value as Record<string, unknown>)[key];
     }
     return String(JSON.stringify(value));
   });

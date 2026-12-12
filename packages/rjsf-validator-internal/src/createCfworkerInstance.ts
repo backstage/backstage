@@ -41,30 +41,14 @@ interface FormatRegistryModule {
   format?: Record<string, CFWorkerFormatChecker>;
 }
 
-/** Converts a supported custom-format declaration into a format checker.
- *
- * @param spec - The custom-format function, regular expression, or regular-expression source
- * @returns - A function that checks whether a string satisfies the format
- */
-function asFormatChecker(
-  spec: string | RegExp | CFWorkerFormatChecker,
-): CFWorkerFormatChecker {
-  if (typeof spec === 'function') {
-    return spec;
-  }
-  const regex = spec instanceof RegExp ? spec : new RegExp(spec);
-  return (value: string) => regex.test(value);
-}
-
 let hasWarnedMissingRegistry = false;
 
-/** Installs the built-in RJSF formats and any user-provided formats into the engine registry.
+/** Installs the built-in RJSF formats into the engine registry, which is
+ * shared by all validators.
  *
- * @param customFormats - The custom formats to add after the built-in `color` and `data-url` formats
  * @param [targetRegistry] - The format registry to update; defaults to the `@cfworker/json-schema` module registry
  */
 export function installFormats(
-  customFormats: CustomValidatorOptionsType['customFormats'],
   targetRegistry = (CFWorkerJsonSchema as unknown as FormatRegistryModule)
     .format,
 ): void {
@@ -78,17 +62,78 @@ export function installFormats(
       hasWarnedMissingRegistry = true;
       // eslint-disable-next-line no-console
       console.warn(
-        '@cfworker/json-schema did not expose its format registry, custom formats will not be validated',
+        '@cfworker/json-schema did not expose its format registry, the color and data-url formats will not be validated',
       );
     }
     return;
   }
+  targetRegistry.color = value => COLOR_FORMAT_REGEX.test(value);
+  targetRegistry['data-url'] = value => DATA_URL_FORMAT_REGEX.test(value);
+}
 
-  const registry = targetRegistry;
-  registry.color = asFormatChecker(COLOR_FORMAT_REGEX);
-  registry['data-url'] = asFormatChecker(DATA_URL_FORMAT_REGEX);
-  for (const [name, spec] of Object.entries(customFormats ?? {})) {
-    registry[name] = asFormatChecker(spec);
+// Keywords that only exist in later drafts. Draft 7 schemas are validated in
+// 2019-09 mode, which would enforce these, while ajv ignored them.
+const LATER_DRAFT_KEYWORDS = [
+  '$recursiveAnchor',
+  '$recursiveRef',
+  'dependentRequired',
+  'dependentSchemas',
+  'maxContains',
+  'minContains',
+  'unevaluatedItems',
+  'unevaluatedProperties',
+];
+const SUBSCHEMA_KEYWORDS = new Set([
+  'additionalItems',
+  'additionalProperties',
+  'allOf',
+  'anyOf',
+  'contains',
+  'else',
+  'if',
+  'items',
+  'not',
+  'oneOf',
+  'propertyNames',
+  'then',
+]);
+const SUBSCHEMA_MAP_KEYWORDS = new Set([
+  '$defs',
+  'definitions',
+  'dependencies',
+  'patternProperties',
+  'properties',
+]);
+
+/** Removes keywords that only exist in later drafts from a draft 7 schema,
+ * leaving properties that share their names alone. Modifies the schema in place.
+ */
+function removeLaterDraftKeywords(schema: unknown) {
+  if (Array.isArray(schema)) {
+    schema.forEach(removeLaterDraftKeywords);
+    return;
+  }
+  if (!schema || typeof schema !== 'object') {
+    return;
+  }
+  const node = schema as Record<string, unknown>;
+  for (const keyword of LATER_DRAFT_KEYWORDS) {
+    delete node[keyword];
+  }
+  for (const [keyword, value] of Object.entries(node)) {
+    if (SUBSCHEMA_KEYWORDS.has(keyword)) {
+      removeLaterDraftKeywords(value);
+    } else if (
+      SUBSCHEMA_MAP_KEYWORDS.has(keyword) &&
+      value &&
+      typeof value === 'object'
+    ) {
+      for (const subschema of Object.values(value)) {
+        if (!Array.isArray(subschema)) {
+          removeLaterDraftKeywords(subschema);
+        }
+      }
+    }
   }
 }
 
@@ -158,7 +203,7 @@ function aliasRootSchema(validator: Validator, rootSchemaId: string) {
 /** Builds a schema-bound `@cfworker/json-schema` validator.
  *
  * @param schema - The schema the validator will use
- * @param [options={}] - The options used to configure formats, schemas, draft behavior, and engine extension
+ * @param [options={}] - The options used to configure schemas, draft behavior, and engine extension
  * @param [rootSchema] - The root schema to register for cross-schema `$ref` resolution
  * @param [rootSchemaId] - The root schema's own `$id`, which it is also registered under
  * @returns - The configured schema-bound validator
@@ -171,34 +216,34 @@ export default function createCfworkerInstance(
 ): Validator {
   const {
     additionalMetaSchemas,
-    customFormats,
     draft = '7',
     extenderFn,
     shortCircuit = false,
   } = options;
 
+  installFormats();
+
   // The engine annotates schemas during dereferencing. Clone every user-owned
   // schema so frozen RJSF fixtures and application schemas remain untouched.
   // Under draft 7 the engine ignores every keyword next to a `$ref`, while ajv
   // applies them. Its only other draft 7 specific behavior is shared with
-  // 2019-09, so use that to get the same results as ajv.
-  installFormats(customFormats);
-
+  // 2019-09, so use that, without the keywords 2019-09 adds, to get the same
+  // results as ajv.
+  const copy = <V>(value: V): V => {
+    const cloned = structuredClone(value);
+    if (draft === '7') {
+      removeLaterDraftKeywords(cloned);
+    }
+    return cloned;
+  };
   const engineDraft = draft === '7' ? '2019-09' : draft;
-  let validator = new Validator(
-    structuredClone(schema),
-    engineDraft,
-    shortCircuit,
-  );
+  let validator = new Validator(copy(schema), engineDraft, shortCircuit);
 
   for (const additionalSchema of additionalMetaSchemas ?? []) {
-    validator.addSchema(
-      structuredClone(additionalSchema),
-      additionalSchema.$id,
-    );
+    validator.addSchema(copy(additionalSchema), additionalSchema.$id);
   }
   if (rootSchema && rootSchema !== schema) {
-    const root = structuredClone(rootSchema);
+    const root = copy(rootSchema);
     // The schema is often a part of the root schema. Any IDs declared within
     // it are already registered, and registering them again would fail.
     if (removeSchemaIds(root, schema)) {

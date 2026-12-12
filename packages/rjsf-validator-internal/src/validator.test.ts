@@ -98,13 +98,11 @@ describe('validator', () => {
     expect(validator.isValid(numberOption, 1, root)).toBe(true);
   });
 
-  it('supports custom formats and toErrorList', () => {
-    const custom = customizeValidator({
-      customFormats: { 'entity-ref': /^[a-z]+:[a-z]+$/ },
-    });
-    const refSchema: RJSFSchema = { type: 'string', format: 'entity-ref' };
-    expect(custom.validateFormData('user:me', refSchema).errors).toEqual([]);
-    expect(custom.validateFormData('me', refSchema).errors).toHaveLength(1);
+  it('supports the RJSF formats and toErrorList', () => {
+    const custom = customizeValidator();
+    const colorSchema: RJSFSchema = { type: 'string', format: 'color' };
+    expect(custom.validateFormData('#ffffff', colorSchema).errors).toEqual([]);
+    expect(custom.validateFormData('nope', colorSchema).errors).toHaveLength(1);
 
     const errorSchema = new ErrorSchemaBuilder()
       .addErrors('root')
@@ -484,17 +482,19 @@ describe('validator', () => {
   it('fills in message templates with values from the form data', () => {
     const custom = customizeValidator({ errorMessage: true });
     const result = custom.validateFormData(
-      { name: 'a', 'a%20b': 1, price$: 2, list: [{ v: 'x' }] },
+      { name: 'a', 'a%20b': 1, price$: 2, count: 0, list: [{ v: 'x' }] },
       {
         type: 'object',
         properties: {
           name: {
             type: 'string',
             minLength: 3,
-            errorMessage: 'Name ${/name} is too short, ${/missing/deeper}',
+            errorMessage:
+              'Name ${/name} is too short, ${/missing/deeper}, ${/count/x}, ${/constructor/name}',
           },
           'a%20b': { type: 'string', errorMessage: 'A ${/a%20b}' },
           price$: { type: 'string', errorMessage: 'Price ${/price$}' },
+          count: { type: 'number' },
           list: {
             type: 'array',
             items: {
@@ -507,12 +507,48 @@ describe('validator', () => {
       } as RJSFSchema,
     );
 
-    // relative templates such as ${0} are left as they are
+    // relative templates such as ${0} are left as they are, and missing
+    // values, including inherited ones, are undefined
     expect(result.errors.map(e => [e.property, e.message])).toEqual([
-      ['.name', 'Name "a" is too short, undefined'],
+      ['.name', 'Name "a" is too short, undefined, undefined, undefined'],
       ['.a%20b', 'A 1'],
       ['.price$', 'Price 2'],
       ['.list.0.v', 'Got "x", ${0}'],
     ]);
+  });
+
+  it('ignores keywords from later drafts in draft 7 schemas, like ajv did', () => {
+    const laterDraftSchema = {
+      type: 'object',
+      properties: {
+        list: { type: 'array', contains: { type: 'string' }, minContains: 2 },
+        unevaluatedProperties: { type: 'string' },
+      },
+      dependentRequired: { a: ['b'] },
+      unevaluatedProperties: false,
+    } as RJSFSchema;
+    expect(
+      validator.validateFormData(
+        { list: ['x', 1], a: 1, extra: 1 },
+        laterDraftSchema,
+      ).errors,
+    ).toEqual([]);
+    // properties that happen to share a keyword name still apply
+    expect(
+      validator
+        .validateFormData({ unevaluatedProperties: 1 }, laterDraftSchema)
+        .errors.map(e => [e.property, e.name]),
+    ).toEqual([['.unevaluatedProperties', 'type']]);
+  });
+
+  it('keeps a bounded number of cached validators', () => {
+    const custom = customizeValidator();
+    for (let i = 0; i < 150; i++) {
+      custom.isValid({ type: 'string', minLength: i }, 'x', {});
+    }
+    expect((custom as any).validators.size).toBe(100);
+    expect(custom.isValid({ type: 'string', minLength: 2 }, 'x', {})).toBe(
+      false,
+    );
   });
 });
