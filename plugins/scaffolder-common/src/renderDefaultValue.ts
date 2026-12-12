@@ -17,6 +17,7 @@ import { parseEntityRef } from '@backstage/catalog-model';
 import { JsonObject, JsonValue } from '@backstage/types';
 import {
   createTemplateRenderer,
+  TemplateRenderError,
   type TemplateContext,
   type TemplateValue,
 } from 'nunjitsu';
@@ -157,7 +158,13 @@ export function renderDefaultValue(
       parameters: formState as TemplateContext,
     });
     return toJsonValue(result);
-  } catch {
+  } catch (error) {
+    if (error instanceof TemplateRenderError && error.code === 'syntax_error') {
+      // eslint-disable-next-line no-console
+      console.warn(
+        `Invalid ui:backstage.default expression "${expression}": ${error.message}`,
+      );
+    }
     return undefined;
   }
 }

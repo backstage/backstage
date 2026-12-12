@@ -22,7 +22,7 @@ import { useTemplateSecrets } from '@backstage/plugin-scaffolder-react';
 import Box from '@material-ui/core/Box';
 import Divider from '@material-ui/core/Divider';
 import Typography from '@material-ui/core/Typography';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useDebounce from 'react-use/esm/useDebounce';
 import { AzureRepoPicker } from './AzureRepoPicker';
 import { BitbucketRepoPicker } from './BitbucketRepoPicker';
@@ -52,9 +52,26 @@ export const RepoUrlPicker = (
 ) => {
   const scaffolderTheme = useScaffolderTheme();
   const { uiSchema, onChange, rawErrors, formData, schema } = props;
-  const [state, setState] = useState<RepoUrlPickerState>(
+  const [state, setState] = useState<RepoUrlPickerState>(() =>
     parseRepoPickerUrl(formData),
   );
+  const [prevFormData, setPrevFormData] = useState(formData);
+  const serializedUrl = serializeRepoPickerUrl(state);
+
+  if (formData !== prevFormData) {
+    setPrevFormData(formData);
+    if (serializedUrl !== formData) {
+      const parsed = parseRepoPickerUrl(formData);
+      setState(prevState => ({
+        ...parsed,
+        ...(prevState.host === parsed.host &&
+        prevState.owner === parsed.owner &&
+        prevState.availableRepos
+          ? { availableRepos: prevState.availableRepos }
+          : {}),
+      }));
+    }
+  }
   const [credentialsHost, setCredentialsHost] = useState<string | undefined>(
     undefined,
   );
@@ -94,9 +111,19 @@ export const RepoUrlPicker = (
 
   const { owner, organization, project, repoName } = state;
 
+  const prevSyncedFormDataRef = useRef<string | undefined>(formData);
+  const lastEmittedUrlRef = useRef<string | undefined>(formData);
+
   useEffect(() => {
-    onChange(serializeRepoPickerUrl(state));
-  }, [state, onChange]);
+    if (formData !== prevSyncedFormDataRef.current) {
+      prevSyncedFormDataRef.current = formData;
+      lastEmittedUrlRef.current = formData;
+    }
+    if (serializedUrl !== lastEmittedUrlRef.current) {
+      lastEmittedUrlRef.current = serializedUrl;
+      onChange(serializedUrl);
+    }
+  }, [formData, serializedUrl, onChange]);
 
   /* we deal with calling the repo setting here instead of in each components for ease */
   useEffect(() => {

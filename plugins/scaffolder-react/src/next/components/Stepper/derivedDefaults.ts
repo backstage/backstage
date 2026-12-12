@@ -19,12 +19,13 @@ import {
   resolveParameterSteps,
 } from '@backstage/plugin-scaffolder-common/alpha';
 import { JsonObject, JsonValue } from '@backstage/types';
+import { type UiSchema } from '@rjsf/utils';
 import { cloneDeep, isEqual } from 'lodash';
-import { type ParsedTemplateSchema } from '../../hooks/useTemplateSchema';
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import {
+  type ParsedTemplateSchema,
+  type TemplateDefaultExpression,
+} from '../../hooks/useTemplateSchema';
+import { findSchemaNodeAtPath, isJsonObject } from '../../lib/schema';
 
 export function serializeFieldPath(path: readonly string[]): string {
   return JSON.stringify(path);
@@ -101,50 +102,6 @@ export function deleteValueAtPath(
   }
 }
 
-function findSchemaNodeAtPath(
-  schema: JsonObject | undefined,
-  path: readonly string[],
-): JsonObject | undefined {
-  if (!schema || path.length === 0) {
-    return schema;
-  }
-  const [head, ...rest] = path;
-  if (
-    isJsonObject(schema.properties) &&
-    isJsonObject(schema.properties[head])
-  ) {
-    return findSchemaNodeAtPath(schema.properties[head] as JsonObject, rest);
-  }
-  for (const keyword of ['allOf', 'oneOf', 'anyOf']) {
-    const branches = schema[keyword];
-    if (Array.isArray(branches)) {
-      for (const branch of branches) {
-        if (isJsonObject(branch)) {
-          const found = findSchemaNodeAtPath(branch, path);
-          if (found) {
-            return found;
-          }
-        }
-      }
-    }
-  }
-  for (const branch of [
-    schema.then,
-    schema.else,
-    ...Object.values(
-      isJsonObject(schema.dependencies) ? schema.dependencies : {},
-    ),
-  ]) {
-    if (isJsonObject(branch)) {
-      const found = findSchemaNodeAtPath(branch, path);
-      if (found) {
-        return found;
-      }
-    }
-  }
-  return undefined;
-}
-
 export function getSchemaDefaultAtPath(
   schema: JsonObject | undefined,
   path: readonly string[],
@@ -154,6 +111,28 @@ export function getSchemaDefaultAtPath(
     return undefined;
   }
   return node.default;
+}
+
+export function hasCustomFieldAtPath(
+  uiSchema: UiSchema | undefined,
+  path: readonly string[],
+  customFieldNames: ReadonlySet<string>,
+): boolean {
+  let current: unknown = uiSchema;
+  for (const segment of path) {
+    if (!isJsonObject(current) || !Object.hasOwn(current, segment)) {
+      return false;
+    }
+    current = current[segment];
+  }
+  if (!isJsonObject(current)) {
+    return false;
+  }
+  const uiField = current['ui:field'];
+  return (
+    typeof uiField === 'function' ||
+    (typeof uiField === 'string' && customFieldNames.has(uiField))
+  );
 }
 
 export function collectInitialEditedFields(
@@ -177,7 +156,16 @@ export function collectChangedDefaultFields(
   nextState: Record<string, JsonValue>,
   activeStepSchema: JsonObject | undefined,
   editedFields: ReadonlySet<string>,
+  options?: {
+    activeStepUiSchema?: UiSchema;
+    customFieldNames?: ReadonlySet<string>;
+    interactedFieldIds?: ReadonlySet<string>;
+    idPrefix?: string;
+    idSeparator?: string;
+  },
 ): Set<string> {
+  const idPrefix = options?.idPrefix ?? 'root';
+  const idSeparator = options?.idSeparator ?? '_';
   let updated: Set<string> | undefined;
   for (const step of steps) {
     for (const { path } of step.defaultExpressions ?? []) {
@@ -189,6 +177,20 @@ export function collectChangedDefaultFields(
       const nextValue = getValueAtPath(nextState, path);
       if (isEqual(prevValue, nextValue)) {
         continue;
+      }
+      if (
+        options?.customFieldNames &&
+        options.interactedFieldIds &&
+        hasCustomFieldAtPath(
+          options.activeStepUiSchema,
+          path,
+          options.customFieldNames,
+        )
+      ) {
+        const fieldId = [idPrefix, ...path].join(idSeparator);
+        if (!options.interactedFieldIds.has(fieldId)) {
+          continue;
+        }
       }
       if (prevValue === undefined) {
         const staticDefault = getSchemaDefaultAtPath(activeStepSchema, path);
@@ -205,6 +207,51 @@ export function collectChangedDefaultFields(
   return updated ?? new Set(editedFields);
 }
 
+export function mergeFormDataIntoStepsState(
+  current: Record<string, JsonValue>,
+  incoming: Record<string, JsonValue>,
+  steps: readonly ParsedTemplateSchema[],
+  activeStepExpressions: readonly TemplateDefaultExpression[],
+  editedFields: ReadonlySet<string>,
+  derivedValues: ReadonlyMap<string, JsonValue>,
+): Record<string, JsonValue> {
+  const merged: Record<string, JsonValue> = cloneDeep({
+    ...current,
+    ...incoming,
+  });
+
+  for (const { path } of activeStepExpressions) {
+    const key = serializeFieldPath(path);
+    if (
+      editedFields.has(key) &&
+      getValueAtPath(incoming, path) === undefined &&
+      getValueAtPath(merged, path) !== undefined
+    ) {
+      deleteValueAtPath(merged, path);
+    }
+  }
+
+  for (const step of steps) {
+    for (const { path } of step.defaultExpressions ?? []) {
+      const key = serializeFieldPath(path);
+      if (editedFields.has(key) || !derivedValues.has(key)) {
+        continue;
+      }
+      const incomingValue = getValueAtPath(incoming, path);
+      if (isEqual(incomingValue, derivedValues.get(key))) {
+        const previousFallback = getValueAtPath(current, path);
+        if (previousFallback !== undefined) {
+          setValueAtPath(merged, path, cloneDeep(previousFallback));
+        } else {
+          deleteValueAtPath(merged, path);
+        }
+      }
+    }
+  }
+
+  return merged;
+}
+
 export function resolveStepsWithDefaults(
   steps: readonly ParsedTemplateSchema[],
   stepsState: Record<string, JsonValue>,
@@ -214,7 +261,9 @@ export function resolveStepsWithDefaults(
   visibleSteps: ParsedTemplateSchema[];
   formState: Record<string, JsonValue>;
   filteredFormState: Record<string, JsonValue>;
+  derivedValues: Map<string, JsonValue>;
 } {
+  const derivedValues = new Map<string, JsonValue>();
   const hasDerivedDefaults = steps.some(
     step => step.defaultExpressions && step.defaultExpressions.length > 0,
   );
@@ -228,6 +277,7 @@ export function resolveStepsWithDefaults(
       visibleSteps: steps.filter((_, index) => resolved.visible[index]),
       formState: stepsState,
       filteredFormState: resolved.values,
+      derivedValues,
     };
   }
 
@@ -251,26 +301,59 @@ export function resolveStepsWithDefaults(
       step.defaultExpressions &&
       step.defaultExpressions.length > 0
     ) {
-      for (const { path } of step.defaultExpressions) {
-        if (!editedFields.has(serializeFieldPath(path))) {
-          deleteValueAtPath(workingState, path);
+      const unedited = step.defaultExpressions.filter(
+        ({ path }) => !editedFields.has(serializeFieldPath(path)),
+      );
+      const fallbacks = new Map<string, JsonValue>();
+
+      for (const { path } of unedited) {
+        const key = serializeFieldPath(path);
+        const existing = getValueAtPath(workingState, path);
+        if (existing !== undefined) {
+          fallbacks.set(key, existing);
         }
+        deleteValueAtPath(workingState, path);
       }
 
       const evalContext: Record<string, JsonValue> = anyHidden
         ? filterHiddenStepValues(workingState, resolvedSteps)
         : workingState;
 
-      for (const { path, expression } of step.defaultExpressions) {
-        if (editedFields.has(serializeFieldPath(path))) {
-          continue;
-        }
-        const rendered = renderDefaultValue(expression, evalContext);
-        if (rendered !== undefined) {
-          setValueAtPath(workingState, path, rendered);
-          if (evalContext !== workingState) {
-            setValueAtPath(evalContext, path, rendered);
+      // Resolve chained defaults regardless of declaration order within a step,
+      // capped at unedited.length passes so cyclic expressions terminate.
+      for (let pass = 0; pass < unedited.length; pass++) {
+        let changed = false;
+        for (const { path, expression } of unedited) {
+          const rendered = renderDefaultValue(expression, evalContext);
+          const current = getValueAtPath(workingState, path);
+          if (rendered !== undefined) {
+            if (!isEqual(current, rendered)) {
+              setValueAtPath(workingState, path, rendered);
+              if (evalContext !== workingState) {
+                setValueAtPath(evalContext, path, rendered);
+              }
+              changed = true;
+            }
+          } else if (current !== undefined) {
+            deleteValueAtPath(workingState, path);
+            if (evalContext !== workingState) {
+              deleteValueAtPath(evalContext, path);
+            }
+            changed = true;
           }
+        }
+        if (!changed) {
+          break;
+        }
+      }
+
+      for (const { path } of unedited) {
+        const key = serializeFieldPath(path);
+        const resolvedValue = getValueAtPath(workingState, path);
+        if (resolvedValue !== undefined) {
+          derivedValues.set(key, cloneDeep(resolvedValue));
+        } else if (fallbacks.has(key)) {
+          setValueAtPath(workingState, path, fallbacks.get(key)!);
         }
       }
     }
@@ -288,5 +371,6 @@ export function resolveStepsWithDefaults(
     visibleSteps: steps.filter((_, index) => resolvedSteps[index].visible),
     formState: workingState,
     filteredFormState,
+    derivedValues,
   };
 }

@@ -114,32 +114,55 @@ describe('renderDefaultValue', () => {
     ).toBeUndefined();
   });
 
-  it('returns undefined on evaluation errors, backend-only filters, and unsafe access without mutating inputs', () => {
+  it('warns on syntax errors and reserved identifier access and returns undefined', () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      for (const expression of [
+        '${{ invalid...syntax }}',
+        '${{ parameters.constructor }}',
+        '${{ parameters.__proto__ }}',
+      ]) {
+        expect(renderDefaultValue(expression, {})).toBeUndefined();
+      }
+      expect(warnSpy).toHaveBeenCalledTimes(3);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Invalid ui:backstage.default expression'),
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('returns undefined silently on evaluation errors and backend-only filters without mutating inputs', () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const state = {
       items: ['original'],
       repoUrl: 'github.com?owner=backstage&repo=backstage',
     };
 
-    for (const expression of [
-      '${{ invalid...syntax }}',
-      "${{ parameters.sourceUrl.split('/') | last }}",
-      '${{ parameters.repoUrl | parseRepoUrl }}',
-      '${{ parameters.repoUrl | projectSlug }}',
-      '${{ parameters.repoUrl | unknownFilter }}',
-      '${{ parameters.constructor }}',
-      '${{ parameters.__proto__ }}',
-      '${{ unknownFunction() }}',
-      '${{ 1 / 0 }}',
-    ]) {
-      expect(renderDefaultValue(expression, state)).toBeUndefined();
-      expect(renderDefaultValue('${{ parameters.items | first }}', state)).toBe(
-        'original',
-      );
-    }
+    try {
+      for (const expression of [
+        "${{ parameters.sourceUrl.split('/') | last }}",
+        '${{ parameters.repoUrl | parseRepoUrl }}',
+        '${{ parameters.repoUrl | projectSlug }}',
+        '${{ parameters.repoUrl | unknownFilter }}',
+        '${{ unknownFunction() }}',
+        '${{ 1 / 0 }}',
+      ]) {
+        expect(renderDefaultValue(expression, state)).toBeUndefined();
+        expect(
+          renderDefaultValue('${{ parameters.items | first }}', state),
+        ).toBe('original');
+      }
 
-    expect(
-      renderDefaultValue('${{ parameters.items.push("temp") }}', state),
-    ).toBe(2);
-    expect(state.items).toEqual(['original']);
+      expect(warnSpy).not.toHaveBeenCalled();
+
+      expect(
+        renderDefaultValue('${{ parameters.items.push("temp") }}', state),
+      ).toBe(2);
+      expect(state.items).toEqual(['original']);
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });

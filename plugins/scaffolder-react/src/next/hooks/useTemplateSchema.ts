@@ -19,6 +19,7 @@ import { JsonObject } from '@backstage/types';
 import { UiSchema } from '@rjsf/utils';
 import { TemplateParameterSchema } from '@backstage/plugin-scaffolder-react';
 import { extractSchemaFromStep } from '../lib';
+import { findSchemaNodeAtPath, isJsonObject } from '../lib/schema';
 
 /**
  * A derived default expression extracted from a field's `ui:backstage.default`
@@ -42,50 +43,6 @@ export interface ParsedTemplateSchema {
   description?: string;
   when?: string | boolean;
   defaultExpressions?: TemplateDefaultExpression[];
-}
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function findPropertySchema(
-  schema: JsonObject | undefined,
-  key: string,
-): JsonObject | undefined {
-  if (!schema) {
-    return undefined;
-  }
-  if (isJsonObject(schema.properties) && isJsonObject(schema.properties[key])) {
-    return schema.properties[key] as JsonObject;
-  }
-  for (const keyword of ['allOf', 'oneOf', 'anyOf']) {
-    const branches = schema[keyword];
-    if (Array.isArray(branches)) {
-      for (const branch of branches) {
-        if (isJsonObject(branch)) {
-          const found = findPropertySchema(branch, key);
-          if (found) {
-            return found;
-          }
-        }
-      }
-    }
-  }
-  for (const branch of [
-    schema.then,
-    schema.else,
-    ...Object.values(
-      isJsonObject(schema.dependencies) ? schema.dependencies : {},
-    ),
-  ]) {
-    if (isJsonObject(branch)) {
-      const found = findPropertySchema(branch, key);
-      if (found) {
-        return found;
-      }
-    }
-  }
-  return undefined;
 }
 
 function extractDefaultExpressions(
@@ -118,7 +75,7 @@ function extractDefaultExpressions(
     if (key === 'items' && isArraySchema) {
       continue;
     }
-    const childSchema = findPropertySchema(schemaNode, key);
+    const childSchema = findSchemaNodeAtPath(schemaNode, [key]);
     result.push(
       ...extractDefaultExpressions(
         value as UiSchema,

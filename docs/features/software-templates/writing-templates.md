@@ -547,7 +547,7 @@ Derived defaults update automatically as earlier or same-step fields change, unt
 
 If the expression fails to evaluate (for example, while a referenced parameter is still empty), the derived default resolves to `undefined` and falls back to any static JSON Schema `default` on the field.
 
-Expressions in `ui:backstage.default` are evaluated in the browser and support Nunjitsu's built-in filters as well as `parseEntityRef` and `pick`. Backend-only filters that depend on server configuration (such as `parseRepoUrl` and `projectSlug`) and custom backend templating extensions are not available in form default expressions.
+Expressions in `ui:backstage.default` are evaluated in the browser and support Nunjitsu's built-in filters as well as `parseEntityRef` and `pick`. Backend-only filters that depend on server configuration (such as `parseRepoUrl` and `projectSlug`) and custom backend templating extensions are not available in form default expressions. `ui:backstage.default` is supported on top-level and nested object properties; array `items` are not supported.
 
 ### The Repository Picker
 
