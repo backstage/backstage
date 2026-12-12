@@ -18,9 +18,8 @@ import Box from '@material-ui/core/Box';
 import { TextFieldProps } from '@material-ui/core/TextField';
 import { makeStyles } from '@material-ui/core/styles';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
-import { useApi } from '@backstage/core-plugin-api';
 import useAsync from 'react-use/esm/useAsync';
-import { catalogApiRef } from '../../api';
+import { useEntityFacetLoader } from '../../hooks/useEntityFacet/useEntityFacetLoader';
 import { EntityAutocompletePickerOption } from './EntityAutocompletePickerOption';
 import {
   DefaultEntityFilters,
@@ -102,22 +101,19 @@ export function EntityAutocompletePicker<
     queryParameters: { [name]: queryParameter },
   } = useEntityList<T>();
 
-  const catalogApi = useApi(catalogApiRef);
+  const facetLoader = useEntityFacetLoader();
   const availableValuesFilters = filtersForAvailableValues.map(
     f => filters[f] as EntityFilter | undefined,
   );
   const { value: availableValues } = useAsync(async () => {
-    const facet = path;
-    const { facets } = await catalogApi.getEntityFacets({
-      facets: [facet],
+    const values = await facetLoader.getFacet({
+      facet: path,
       ...reduceBackendCatalogFilters(
         availableValuesFilters.filter(Boolean) as EntityFilter[],
       ),
     });
 
-    return Object.fromEntries(
-      facets[facet].map(({ value, count }) => [value, count]),
-    );
+    return Object.fromEntries(values.map(({ value, count }) => [value, count]));
   }, [...availableValuesFilters]);
 
   const queryParameters = useMemo(

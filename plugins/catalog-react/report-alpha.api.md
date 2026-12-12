@@ -13,6 +13,7 @@ import { ExtensionBlueprint } from '@backstage/frontend-plugin-api';
 import { ExtensionDataRef } from '@backstage/frontend-plugin-api';
 import { ExtensionDefinition } from '@backstage/frontend-plugin-api';
 import { FilterPredicate } from '@backstage/filter-predicates';
+import { GetEntityFacetsRequest } from '@backstage/catalog-client';
 import { IconElement } from '@backstage/frontend-plugin-api';
 import { IconLinkVerticalProps } from '@backstage/core-components';
 import { JSX as JSX_2 } from 'react';
@@ -788,6 +789,28 @@ export type EntityTableColumnTitleProps = {
 
 // @alpha
 export function isOwnerOf(owner: Entity, entity: Entity): boolean;
+
+// @alpha
+export function useEntityFacet(
+  facet: string,
+  options?: Omit<GetEntityFacetsRequest, 'facets'>,
+): UseEntityFacetResult;
+
+// @alpha
+export type UseEntityFacetResult =
+  | {
+      loading: true;
+      values?: undefined;
+      error?: undefined;
+    }
+  | {
+      loading: false;
+      values: Array<{
+        value: string;
+        count: number;
+      }>;
+      error?: Error;
+    };
 
 // @alpha
 export function useEntityPermission(

@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useApi } from '@backstage/core-plugin-api';
 import useAsyncFn from 'react-use/esm/useAsyncFn';
-import { catalogApiRef } from '../../api';
+import { useEntityFacetLoader } from '../../hooks/useEntityFacet/useEntityFacetLoader';
 import { useState } from 'react';
 import { Entity, parseEntityRef } from '@backstage/catalog-model';
 
@@ -42,7 +41,7 @@ type FacetsInitialRequest = {
  * In this mode, the EntityOwnerPicker won't show detailed information of the owners.
  */
 export function useFacetsEntities({ enabled }: { enabled: boolean }) {
-  const catalogApi = useApi(catalogApiRef);
+  const facetLoader = useEntityFacetLoader();
 
   const [facetsPromise] = useState(async () => {
     if (!enabled) {
@@ -50,10 +49,10 @@ export function useFacetsEntities({ enabled }: { enabled: boolean }) {
     }
     const facet = 'relations.ownedBy';
 
-    return catalogApi
-      .getEntityFacets({ facets: [facet] })
-      .then(response =>
-        response.facets[facet]
+    return facetLoader
+      .getFacet({ facet })
+      .then(values =>
+        values
           .map(e => e.value)
           .map(ref => {
             const { kind, name, namespace } = parseEntityRef(ref);
