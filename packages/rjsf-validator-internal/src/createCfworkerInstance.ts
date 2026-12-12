@@ -105,12 +105,15 @@ const SUBSCHEMA_MAP_KEYWORDS = new Set([
   'properties',
 ]);
 
-/** Removes keywords that only exist in later drafts from a draft 7 schema,
- * leaving properties that share their names alone. Modifies the schema in place.
+/** Makes a draft 7 schema validate in 2019-09 mode the way it did with ajv.
+ * It removes keywords that only exist in later drafts, and replaces the
+ * `nullable` keyword, which ajv supports as an OpenAPI extension, with the
+ * equivalent `type`. Properties that share these names are left alone.
+ * Modifies the schema in place.
  */
-function removeLaterDraftKeywords(schema: unknown) {
+function translateKeywords(schema: unknown) {
   if (Array.isArray(schema)) {
-    schema.forEach(removeLaterDraftKeywords);
+    schema.forEach(translateKeywords);
     return;
   }
   if (!schema || typeof schema !== 'object') {
@@ -120,9 +123,17 @@ function removeLaterDraftKeywords(schema: unknown) {
   for (const keyword of LATER_DRAFT_KEYWORDS) {
     delete node[keyword];
   }
+  if (node.nullable === true) {
+    // Like ajv, this only extends the type, while any `enum` or `const`
+    // still applies as written
+    const types = typeof node.type === 'string' ? [node.type] : node.type;
+    if (Array.isArray(types) && !types.includes('null')) {
+      node.type = [...types, 'null'];
+    }
+  }
   for (const [keyword, value] of Object.entries(node)) {
     if (SUBSCHEMA_KEYWORDS.has(keyword)) {
-      removeLaterDraftKeywords(value);
+      translateKeywords(value);
     } else if (
       SUBSCHEMA_MAP_KEYWORDS.has(keyword) &&
       value &&
@@ -130,7 +141,7 @@ function removeLaterDraftKeywords(schema: unknown) {
     ) {
       for (const subschema of Object.values(value)) {
         if (!Array.isArray(subschema)) {
-          removeLaterDraftKeywords(subschema);
+          translateKeywords(subschema);
         }
       }
     }
@@ -227,12 +238,12 @@ export default function createCfworkerInstance(
   // schema so frozen RJSF fixtures and application schemas remain untouched.
   // Under draft 7 the engine ignores every keyword next to a `$ref`, while ajv
   // applies them. Its only other draft 7 specific behavior is shared with
-  // 2019-09, so use that, without the keywords 2019-09 adds, to get the same
+  // 2019-09, so use that, with the keywords translated, to get the same
   // results as ajv.
   const copy = <V>(value: V): V => {
     const cloned = structuredClone(value);
     if (draft === '7') {
-      removeLaterDraftKeywords(cloned);
+      translateKeywords(cloned);
     }
     return cloned;
   };

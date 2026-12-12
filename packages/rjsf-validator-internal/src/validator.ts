@@ -177,6 +177,9 @@ export default class CFWorkerValidator<
       ((cached.rootSchema === undefined && rootSchema === undefined) ||
         deepEquals(cached.rootSchema, rootSchema))
     ) {
+      // Move it last, so that the least recently used ones are dropped first
+      this.validators.delete(id);
+      this.validators.set(id, cached);
       return cached.validator;
     }
 
@@ -187,7 +190,7 @@ export default class CFWorkerValidator<
       this.rootSchemaId,
     );
     // Schemas change on every edit in the template editor, so keep the cache
-    // from growing without bound by dropping the oldest entries
+    // from growing without bound by dropping the least recently used entries
     this.validators.delete(id);
     if (this.validators.size >= MAX_CACHED_VALIDATORS) {
       this.validators.delete(this.validators.keys().next().value!);

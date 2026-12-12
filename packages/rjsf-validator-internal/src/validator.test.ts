@@ -555,14 +555,42 @@ describe('validator', () => {
     ).toEqual([['.unevaluatedProperties', 'type']]);
   });
 
+  it('supports nullable, like ajv did', () => {
+    const nullableSchema = {
+      type: 'object',
+      properties: {
+        name: { type: 'string', nullable: true },
+        color: { type: 'string', enum: ['red'], nullable: true },
+        nullable: { type: 'string' },
+      },
+    } as RJSFSchema;
+    expect(
+      validator.validateFormData({ name: null }, nullableSchema).errors,
+    ).toEqual([]);
+    // enum still applies as written, and properties named nullable are untouched
+    expect(
+      validator
+        .validateFormData({ color: null, nullable: null }, nullableSchema)
+        .errors.map(e => [e.property, e.name]),
+    ).toEqual([
+      ['.color', 'enum'],
+      ['.nullable', 'type'],
+    ]);
+  });
+
   it('keeps a bounded number of cached validators', () => {
     const custom = customizeValidator();
+    const cached = () => [...(custom as any).validators.values()];
+    const used = { type: 'string', minLength: 1000 } as RJSFSchema;
+    custom.validateFormData('x', used);
+    const [{ validator: usedValidator }] = cached();
     for (let i = 0; i < 150; i++) {
-      custom.isValid({ type: 'string', minLength: i }, 'x', {});
+      custom.validateFormData('x', used);
+      custom.validateFormData('x', { type: 'string', minLength: i });
     }
-    expect((custom as any).validators.size).toBe(100);
-    expect(custom.isValid({ type: 'string', minLength: 2 }, 'x', {})).toBe(
-      false,
-    );
+    expect(cached()).toHaveLength(100);
+    // the least recently used ones are dropped, so one in use stays cached
+    expect(cached().map(entry => entry.validator)).toContain(usedValidator);
+    expect(custom.validateFormData('x', used).errors).toHaveLength(1);
   });
 });
