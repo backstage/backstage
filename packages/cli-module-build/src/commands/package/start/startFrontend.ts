@@ -26,6 +26,7 @@ import { BackstagePackageJson } from '@backstage/cli-node';
 import { hasReactDomClient } from '../../../lib/bundler/hasReactDomClient';
 
 interface StartAppOptions {
+  signal?: AbortSignal;
   verifyVersions?: boolean;
   entry: string;
   targetDir?: string;
@@ -50,6 +51,7 @@ export async function startFrontend(options: StartAppOptions) {
 
   const waitForExit = await serveBundle({
     entry: options.entry,
+    signal: options.signal,
     targetDir: options.targetDir,
     checksEnabled: options.checksEnabled,
     configPaths: options.configPaths,
