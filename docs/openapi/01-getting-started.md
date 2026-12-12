@@ -92,7 +92,7 @@ export async function createRouter(
 
 From your current backend plugin directory, run `yarn backstage-repo-tools package schema openapi generate --client-package <plugin-client-directory>`. `<plugin-client-directory>` is a new directory and npm package that you should create. The general pattern is to add a new entry point to your plugin's common package, `plugins/<plugin-name>-common/client`. You should add this command to your `package.json` for future use.
 
-The generated client will have a directory `src/schema/openapi/generated` that exports the `<PluginId>FrontendClient`, `<PluginId>BackendClient` and `<PluginId>Client` classes, named after your plugin ID (for example `CatalogFrontendClient`, `CatalogBackendClient` and `CatalogClient`), and all generated types. See [the client generation docs](./generate-client.md#choosing-a-client) for which one to use. You can use the client like so,
+The generated client will have a directory `src/schema/openapi/generated` that exports the `<PluginId>Client` class, named after your plugin ID (for example `CatalogClient`), and all generated types. The frontend and backend clients (`CatalogFrontendClient` and `CatalogBackendClient`) are generated only when you pass `--client-runtimes frontend` or `--client-runtimes backend`. See [the client generation docs](./generate-client.md#choosing-a-client) for which one to use. You can use the client like so,
 
 ```diff
 + import { CatalogClient as GeneratedCatalogClient } from '../schema/openapi/generated';

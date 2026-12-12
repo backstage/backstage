@@ -176,7 +176,7 @@ Only do this if the user explicitly asked for it.
    ```json
    "generate": "backstage-repo-tools package schema openapi generate --server --client-package <client-pkg-dir>"
    ```
-3. Re-run `yarn --cwd <plugin-dir> generate`. The client package's `src/schema/openapi/generated/` will be emptied and rewritten with `apis/` (the `<PluginId>Client`, `<PluginId>FrontendClient` and `<PluginId>BackendClient` classes plus shared request types), `models/`, and `pluginId.ts`.
+3. Re-run `yarn --cwd <plugin-dir> generate`. The client package's `src/schema/openapi/generated/` will be emptied and rewritten with `apis/` (the `<PluginId>Client` class plus shared request types; `<PluginId>FrontendClient` and `<PluginId>BackendClient` are added only when the generate script passes `--client-runtimes frontend` or `--client-runtimes backend`), `models/`, and `pluginId.ts`.
 4. Run `yarn build:api-reports` from the repo root, since the client package's public surface changed.
 5. `yarn tsc` again from the repo root.
 6. Lint the client package: `yarn lint --fix <client-pkg-dir>`.
