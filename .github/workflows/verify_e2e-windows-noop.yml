@@ -14,14 +14,24 @@ on:
 permissions: {}
 
 jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: matrix
+        uses: ./.github/actions/node-matrix
+
   noop:
     runs-on: windows-2025
 
-    strategy:
-      matrix:
-        node-version: [24.x, 26.x]
+    needs: config
 
-    name: E2E Windows ${{ matrix.node-version }}
+    strategy:
+      matrix: ${{ fromJson(needs.config.outputs.matrix) }}
+
+    name: E2E Windows ${{ matrix.label }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@v2

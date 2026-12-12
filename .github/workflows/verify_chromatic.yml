@@ -6,6 +6,8 @@ on:
     branches:
       - master
     paths:
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_chromatic.yml'
       - '.storybook/**'
       - 'packages/ui/src/**'
@@ -13,6 +15,8 @@ on:
       - '**/*.stories.tsx'
   pull_request:
     paths:
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_chromatic.yml'
       - '.storybook/**'
       - 'packages/ui/src/**'
@@ -21,12 +25,7 @@ on:
 
 jobs:
   chromatic:
-    runs-on: ${{ matrix.os }}
-
-    strategy:
-      matrix:
-        os: [ubuntu-latest]
-        node-version: [24.x]
+    runs-on: ubuntu-latest
 
     name: Chromatic
     steps:
@@ -41,16 +40,19 @@ jobs:
           fetch-depth: 0 # Required to retrieve git history
           filter: blob:none
 
-      - name: Use node.js ${{ matrix.node-version }}
+      - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
+          node-version-file: .node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
+      - name: Read node pin
+        id: node-pin
+        uses: ./.github/actions/node-matrix
       - name: Install dependencies
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
 
       - name: Build Storybook
         run: yarn build-storybook:chromatic

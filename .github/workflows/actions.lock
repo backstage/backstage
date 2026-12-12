@@ -38,6 +38,7 @@ workflows:
         - 'simek/yarn-lock-changes@v0.14.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/ci-noop.yml':
+        - 'actions/checkout@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/ci.yml':
         - 'actions/cache@v6'
@@ -194,6 +195,7 @@ workflows:
         - 'actions/checkout@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_e2e-linux-noop.yml':
+        - 'actions/checkout@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_e2e-linux.yml':
         - 'actions/checkout@v7'
@@ -208,6 +210,7 @@ workflows:
         - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_e2e-windows-noop.yml':
+        - 'actions/checkout@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_e2e-windows.yml':
         - 'actions/checkout@v7'
