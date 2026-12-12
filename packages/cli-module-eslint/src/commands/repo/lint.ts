@@ -106,8 +106,10 @@ export default async ({ args, info }: CliCommandContext) => {
     args,
   );
 
+  // ESLint accepts both the full package name and the `friendly` shorthand, and
+  // resolves either from the linted directory, so resolve them from here instead.
   const resolvedFormat =
-    format === 'eslint-formatter-friendly'
+    format === 'eslint-formatter-friendly' || format === 'friendly'
       ? require.resolve('eslint-formatter-friendly')
       : format;
 
