@@ -8,7 +8,7 @@ Audience: Admins
 
 ## Summary
 
-This guide walks through how to set up a PostgreSQL database to host your Backstage data. It assumes you've already have a scaffolded Backstage app from following the [Creating your Backstage App](../index.md) guide.
+This guide walks through how to set up a PostgreSQL database to host your Backstage data. It assumes you've already have a scaffolded [Backstage app](../../references/glossary.md#app) from following the [Creating your Backstage App](../index.md) guide.
 
 By the end of this tutorial, you will have a working PostgreSQL database hooked up to your Backstage install.
 
@@ -110,7 +110,7 @@ If you opt for the second option of replacing the entire string, take care to no
 
 ## Passwordless PostgreSQL in the Cloud
 
-If you want to host your PostgreSQL server in the cloud with passwordless authentication, you can use Azure Database for PostgreSQL with Microsoft Entra authentication, Google Cloud SQL for PostgreSQL with Cloud IAM, or Amazon RDS for PostgreSQL with AWS IAM authentication.
+If you want to host your PostgreSQL server in the cloud with passwordless [authentication](../../references/glossary.md#authentication), you can use Azure Database for PostgreSQL with Microsoft Entra authentication, Google Cloud SQL for PostgreSQL with Cloud IAM, or Amazon RDS for PostgreSQL with AWS IAM authentication.
 
 ### Azure with Entra authentication
 
@@ -131,7 +131,7 @@ The credential type is automatically inferred based on the fields you provide:
 
 #### Token Renewal
 
-Set `tokenRenewalOffsetTime` to control how early OAuth tokens should be refreshed.
+Set `tokenRenewalOffsetTime` to control how early [OAuth](../../references/glossary.md#oauth) tokens should be refreshed.
 
 The value may be:
 

@@ -19,7 +19,7 @@ starting point that's meant to be evolved.
 
 ## Updating Backstage versions with backstage-cli
 
-The Backstage CLI has a command to bump all `@backstage` packages and
+The Backstage CLI has a command to bump all `@backstage` [packages](../references/glossary.md#package) and
 dependencies you're using to the latest versions:
 [versions:bump](../tooling/cli/module-migrate.md#versionsbump).
 
@@ -43,7 +43,7 @@ By default the bump command will upgrade `@backstage` packages to the latest `ma
 yarn backstage-cli versions:bump --release next
 ```
 
-You can also use the `--release` option to target a specific version. This is useful if you need to pin your app to a specific release or if you need to downgrade to a previous version (e.g. moving from `1.45.0` back to `1.43.0`).
+You can also use the `--release` option to target a specific version. This is useful if you need to pin your [app](../references/glossary.md#app) to a specific release or if you need to downgrade to a previous version (e.g. moving from `1.45.0` back to `1.43.0`).
 
 :::warning
 Note that downgrading across significant version gaps (e.g. 2-3 releases) may result in package mismatches or errors due to the way Backstage manages dependencies. This method is best suited for small adjustments.
@@ -152,7 +152,7 @@ packages like `@backstage/core-plugin-api`, `@backstage/core-components`,
 acceptable.
 
 While package duplication might be acceptable in many cases, you might want to
-deduplicate packages for the purpose of optimizing bundle size and installation
+deduplicate packages for the purpose of optimizing [bundle](../references/glossary.md#bundle) size and installation
 speed. We recommend using deduplication utilities such as `yarn dedupe` to trim
 down the number of duplicate packages.
 

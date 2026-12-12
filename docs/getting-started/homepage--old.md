@@ -5,7 +5,7 @@ description: Documentation on setting up and customizing Backstage homepage
 ---
 
 ::::info
-This documentation is for Backstage apps that still use the old frontend
+This documentation is for [Backstage apps](../references/glossary.md#app) that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current homepage guide](./homepage.md) instead.
 ::::
@@ -21,7 +21,7 @@ relevant info and provide convenient shortcuts for common tasks. It's designed
 with composability in mind with an open ecosystem that allows anyone to
 contribute with any component, to be included in any homepage.
 
-For App Integrators, the system is designed to be composable to give total
+For [App Integrators](../references/glossary.md#integrator), the system is designed to be composable to give total
 freedom in designing a Homepage that suits the needs of the organization. From
 the perspective of a Component Developer who wishes to contribute with building
 blocks to be included in Homepages, there's a convenient interface for bundling
@@ -30,7 +30,7 @@ loading handled under the surface.
 
 At the end of this tutorial, you can expect:
 
-- Your Backstage app to have a dedicated homepage instead of Software Catalog.
+- Your Backstage app to have a dedicated homepage instead of [Software Catalog](../references/glossary.md#software-catalog).
 - Understand the composability of homepage and how to start customizing it for
   your own organization.
 

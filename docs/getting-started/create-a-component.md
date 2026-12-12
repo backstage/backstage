@@ -8,9 +8,9 @@ Audience: Developers
 
 ## Overview
 
-Components can be created in the Software Catalog using software templates. Templates load skeletons of code, which can include some variables, and incorporate your company's best practices. The templates are published to a location, such as GitHub or GitLab.
+[Components](../references/glossary.md#component-catalog-plugin) can be created in the [Software Catalog](../references/glossary.md#software-catalog) using [software templates](../references/glossary.md#software-templates). Templates load skeletons of code, which can include some variables, and incorporate your company's best practices. The templates are published to a location, such as GitHub or GitLab.
 
-The standalone Backstage application includes the `Example Node.js Template`, which is an example template for the scaffolder that creates and registers a simple Node.js service. You can also [create your own templates](../features/software-templates/adding-templates.md).
+The standalone [Backstage application](../references/glossary.md#app) includes the `Example Node.js Template`, which is an example template for the [scaffolder](../references/glossary.md#scaffolder) that creates and registers a simple Node.js service. You can also [create your own templates](../features/software-templates/adding-templates.md).
 
 ## Prerequisites
 
@@ -20,7 +20,7 @@ For this example, the default Node.js template will be used. The template create
 
 - Register the [GitHub Scaffolder Action module](../features/software-templates/builtin-actions.md#installing-action-modules).
 
-- [Set up a GitHub Integration](../getting-started/config/authentication.md#setting-up-a-github-integration) with Backstage, using a GitHub Personal Access Token.
+- [Set up a GitHub Integration](../getting-started/config/authentication.md#setting-up-a-github-integration) with Backstage, using a GitHub [Personal Access Token](../references/glossary.md#access-token).
 
 ## Creating the component
 
@@ -56,7 +56,7 @@ you can take a look at your new service in either the repository or the Catalog.
 
 Selecting `REPOSITORY` displays the `catalog-info.yaml`file and other project setup files that were created for the new component in the main branch of the `tutorial` repository.
 
-The `catalog-info.yaml` file describes the entity for the Software Catalog. [Descriptor Format of Catalog Entities](../features/software-catalog/descriptor-format.md) provides additional information.
+The `catalog-info.yaml` file describes the [entity](../references/glossary.md#entity) for the Software Catalog. [Descriptor Format of Catalog Entities](../features/software-catalog/descriptor-format.md) provides additional information.
 
 ```yaml
 apiVersion: backstage.io/v1alpha1
