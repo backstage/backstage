@@ -205,6 +205,20 @@ describe('parseSkillSource', () => {
       ]) {
         expect(parseSkillSource(location).ok).toBe(false);
       }
+      // skills reads URLs on a GitHub Enterprise host before that rule.
+      expect(
+        parseSkillSource(
+          'url:https://ghe.acme.com/acme/skills/tree/main/skills/github.com/other/repo',
+          {
+            hostKind: createHostKindResolver({ gitHubHosts: ['ghe.acme.com'] }),
+          },
+        ),
+      ).toMatchObject({ ok: true, source: { ghHost: 'ghe.acme.com' } });
+      // An encoded SKILL.md file name is a file as well.
+      expect(
+        parseSkillSource('url:https://github.com/a/b/tree/main/s/SKILL%2Emd')
+          .ok,
+      ).toBe(false);
       expect(
         parseSkillSource('url:https://github.com.evil/o/r/tree/main/skills/x')
           .ok,
