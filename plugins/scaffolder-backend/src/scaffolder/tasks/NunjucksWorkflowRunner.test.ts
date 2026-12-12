@@ -57,6 +57,7 @@ describe('NunjucksWorkflowRunner', () => {
   let fakeTaskLog: jest.Mock;
   let stripAnsi: typeof import('strip-ansi').default;
   let metrics: ReturnType<typeof metricsServiceMock.mock>;
+  let actionsRegistryService: ReturnType<typeof actionsRegistryServiceMock>;
 
   const logger = mockServices.logger.mock();
   const mockDir = createMockDirectory();
@@ -128,8 +129,9 @@ describe('NunjucksWorkflowRunner', () => {
     // This one is ESM-only
     stripAnsi = await import('strip-ansi').then(m => m.default);
 
+    actionsRegistryService = actionsRegistryServiceMock();
     actionRegistry = new DefaultTemplateActionRegistry(
-      actionsRegistryServiceMock(),
+      actionsRegistryService,
       mockServices.logger.mock(),
     );
     fakeActionHandler = jest.fn();
@@ -3062,6 +3064,45 @@ describe('NunjucksWorkflowRunner', () => {
       const handlerCall = dryRunHandler.mock.calls[0][0];
       expect(handlerCall.input.envSecret).toBeUndefined();
       expect(handlerCall.input.taskSecret).toEqual('task-secret-value');
+    });
+
+    it('should use example output of a skipped actions registry action', async () => {
+      const handler = jest.fn(async () => ({ output: { id: 'real-id' } }));
+      actionsRegistryService.register({
+        name: 'create-thing',
+        title: 'Create Thing',
+        description: 'Creates a thing',
+        attributes: { readOnly: false },
+        schema: {
+          input: z => z.object({}),
+          output: z => z.object({ id: z.string() }),
+        },
+        examples: [
+          { title: 'Create', input: {}, output: { id: 'example-id' } },
+        ],
+        action: handler,
+      });
+
+      const task = createMockTaskWithSpec(
+        {
+          steps: [
+            {
+              id: 'create',
+              name: 'name',
+              action: 'test:create-thing',
+              input: {},
+            },
+          ],
+          output: { id: '${{ steps.create.output.id }}' },
+        },
+        { backstageToken: token },
+        true,
+      );
+
+      const { output } = await runner.execute(task);
+
+      expect(handler).not.toHaveBeenCalled();
+      expect(output.id).toEqual('example-id');
     });
   });
 
