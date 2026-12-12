@@ -15,6 +15,7 @@
  */
 
 import { Knex } from 'knex';
+import { DbCatalogGenerationCursorsRow } from '../../tables';
 import { generationAsText } from './readGenerationChanges';
 
 /**
@@ -48,7 +49,9 @@ export async function readGenerationCursor(
   knex: Knex,
   name: string,
 ): Promise<string | undefined> {
-  const row = await knex('catalog_generation_cursors')
+  const row = await knex<DbCatalogGenerationCursorsRow>(
+    'catalog_generation_cursors',
+  )
     .where('name', name)
     .select({ generation: generationAsText(knex, 'generation') })
     .first();
@@ -64,7 +67,9 @@ export async function advanceGenerationCursor(
   knex: Knex,
   options: { name: string; from: string; to: string },
 ): Promise<boolean> {
-  const updated = await knex('catalog_generation_cursors')
+  const updated = await knex<DbCatalogGenerationCursorsRow>(
+    'catalog_generation_cursors',
+  )
     .where('name', options.name)
     .where('generation', options.from)
     .where('generation', '<', options.to)

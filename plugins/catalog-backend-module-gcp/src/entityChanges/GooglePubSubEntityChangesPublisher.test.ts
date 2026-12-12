@@ -34,6 +34,8 @@ describe('GooglePubSubEntityChangesPublisher', () => {
       pubSubFactory,
     });
 
+  const signal = new AbortController().signal;
+
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -44,7 +46,7 @@ describe('GooglePubSubEntityChangesPublisher', () => {
       messageAttributes: { source: 'backstage' },
     });
 
-    await publisher!.consume({ entityRefs: ['k:ns/a', 'k:ns/b'] });
+    await publisher!.consume({ entityRefs: ['k:ns/a', 'k:ns/b'] }, { signal });
     expect(pubSubFactory).toHaveBeenCalledWith('my-project');
     expect(pubSub.topic).toHaveBeenCalledWith('my-topic');
     expect(topic.publishMessage).toHaveBeenCalledWith({
@@ -54,7 +56,7 @@ describe('GooglePubSubEntityChangesPublisher', () => {
 
     topic.publishMessage.mockRejectedValueOnce(new Error('unavailable'));
     await expect(
-      publisher!.consume({ entityRefs: ['k:ns/c'] }),
+      publisher!.consume({ entityRefs: ['k:ns/c'] }, { signal }),
     ).rejects.toThrow('unavailable');
 
     await publisher!.close();

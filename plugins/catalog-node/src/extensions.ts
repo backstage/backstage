@@ -198,12 +198,19 @@ export interface CatalogEntityChangesConsumer {
    *
    * @remarks
    *
-   * Only one instance of the catalog calls a consumer at a time, and the next
-   * batch isn't handed out until the promise resolves. If the promise rejects,
-   * the same changes are handed out again later, so delivery is at least once,
-   * and a change can be delivered more than once. The first batch starts
-   * from the latest change at the time the consumer was first seen, so
-   * existing entities aren't delivered.
+   * Batches are handed out one at a time, normally by one instance of the
+   * catalog at a time, and the next batch isn't handed out until the promise resolves.
+   * If the promise rejects, the same changes are handed out again later, so
+   * delivery is at least once, and a change can be delivered more than once.
+   * The first batch starts from the latest change at the time the consumer
+   * was first seen, so existing entities aren't delivered.
+   *
+   * The signal is only for unusual circumstances: it aborts when the catalog
+   * shuts down, or when the call has taken so long that another instance may
+   * take over. It's safe to just call `signal.throwIfAborted()`. When it
+   * aborts, the catalog gives up on the call and hands out the same changes
+   * again later, so a call that keeps going after that can overlap with later
+   * calls.
    */
   consume(
     batch: CatalogEntityChangesBatch,

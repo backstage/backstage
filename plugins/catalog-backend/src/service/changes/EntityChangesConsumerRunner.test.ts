@@ -18,7 +18,18 @@ import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
 import { CatalogEntityChangesBatch } from '@backstage/plugin-catalog-node/alpha';
 import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../database/migrations';
+import * as readGenerationChangesModule from '../../database/operations/changes/readGenerationChanges';
 import { EntityChangesConsumerRunner } from './EntityChangesConsumerRunner';
+
+jest.mock('../../database/operations/changes/readGenerationChanges', () => {
+  const actual = jest.requireActual(
+    '../../database/operations/changes/readGenerationChanges',
+  );
+  return {
+    ...actual,
+    readGenerationChanges: jest.fn(actual.readGenerationChanges),
+  };
+});
 
 jest.setTimeout(60_000);
 const databases = TestDatabases.create();
@@ -119,6 +130,107 @@ describe('EntityChangesConsumerRunner', () => {
       expect(
         await knex('catalog_generation_cursors').select('name').orderBy('name'),
       ).toEqual([{ name: 'consumer:other' }, { name: 'consumer:test' }]);
+    },
+  );
+
+  it.each(databases.eachSupportedId())(
+    'stops in time, and keeps the position safe when runs overlap, %p',
+    async databaseId => {
+      const knex = await databases.init(databaseId);
+      await applyDatabaseMigrations(knex);
+      await setUpGenerations(knex, [], '1');
+
+      const readPosition = async () =>
+        String((await knex('catalog_generation_cursors').first()).generation);
+      const logger = mockServices.logger.mock();
+      const consume = jest.fn();
+      const createRunner = (options?: {
+        runBudget?: { milliseconds: number };
+      }) =>
+        new EntityChangesConsumerRunner({
+          knex,
+          logger,
+          batchSize: 1,
+          consumer: { id: 'test', consume },
+          ...options,
+        });
+
+      await createRunner().start();
+      await setUpGenerations(
+        knex,
+        [
+          { ref: 'k:ns/a', generation: '2' },
+          { ref: 'k:ns/b', generation: '3' },
+        ],
+        '3',
+      );
+
+      // A run that is aborted while reading doesn't call the consumer
+      const cancelled = new AbortController();
+      jest
+        .mocked(readGenerationChangesModule.readGenerationChanges)
+        .mockImplementationOnce(async (...args) => {
+          cancelled.abort();
+          return jest
+            .requireActual(
+              '../../database/operations/changes/readGenerationChanges',
+            )
+            .readGenerationChanges(...args);
+        });
+      await expect(createRunner().run(cancelled.signal)).rejects.toThrow();
+      expect(consume).not.toHaveBeenCalled();
+      expect(await readPosition()).toBe('1');
+
+      // When the run's signal aborts, the run gives up on the call even if
+      // the consumer ignores the signal, and the position stays
+      const aborted = new AbortController();
+      consume.mockImplementationOnce(async () => {
+        aborted.abort(new Error('timed out'));
+        await new Promise(() => {});
+      });
+      await expect(createRunner().run(aborted.signal)).rejects.toThrow(
+        'timed out',
+      );
+      expect(await readPosition()).toBe('1');
+
+      // When a call outlives its run's lock and another run moves the
+      // position meanwhile, the first run stops without moving it back
+      let release: () => void = () => {};
+      consume.mockImplementationOnce(
+        () => new Promise<void>(resolve => (release = resolve)),
+      );
+      const slow = createRunner().run(new AbortController().signal);
+      await new Promise<void>(resolve => {
+        const check = () =>
+          consume.mock.calls.length === 2 ? resolve() : setTimeout(check, 5);
+        check();
+      });
+      await createRunner().run(new AbortController().signal);
+      expect(await readPosition()).toBe('3');
+      release();
+      await slow;
+      expect(logger.warn).toHaveBeenCalledWith(
+        "Stopped handing out entity changes to 'test', since another run moved its position",
+      );
+      expect(await readPosition()).toBe('3');
+
+      // A run stops starting batches once its time budget is spent
+      consume.mockClear();
+      await setUpGenerations(
+        knex,
+        [
+          { ref: 'k:ns/c', generation: '4' },
+          { ref: 'k:ns/d', generation: '5' },
+        ],
+        '5',
+      );
+      await createRunner({ runBudget: { milliseconds: 0 } }).run(
+        new AbortController().signal,
+      );
+      expect(consume.mock.calls.map(call => call[0])).toEqual([
+        { entityRefs: ['k:ns/c'] },
+      ]);
+      expect(await readPosition()).toBe('4');
     },
   );
 });

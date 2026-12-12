@@ -92,7 +92,11 @@ export class GooglePubSubEntityChangesPublisher
     this.#logger = options.logger;
   }
 
-  async consume(batch: CatalogEntityChangesBatch): Promise<void> {
+  async consume(
+    batch: CatalogEntityChangesBatch,
+    options: { signal: AbortSignal },
+  ): Promise<void> {
+    options.signal.throwIfAborted();
     await this.#pubSub.topic(this.#topicName).publishMessage({
       json: { entityRefs: batch.entityRefs },
       attributes: this.#attributes,

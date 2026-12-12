@@ -398,8 +398,8 @@ A batch tells you which entities changed, not what changed. Read the entities fr
 
 - Delivery is at least once. A batch that fails is handed out again later, so an entity can be delivered more than once, and batches can overlap.
 - Rapid changes to the same entity can be combined into a single change.
-- A consumer starts from the latest change the first time it runs, so existing entities aren't delivered.
-- Changes are checked for every few seconds, so they arrive with a short delay.
+- A new consumer starts from the latest change when the catalog first starts with it, so existing entities aren't delivered.
+- Changes are checked for every couple of seconds, so they arrive with a short delay.
 
 Because you always read the current state, the order in which batches arrive and any duplicates don't matter.
 
@@ -446,9 +446,10 @@ const catalogModuleMyEntityChanges = createBackendModule({
       async init({ entityChanges }) {
         entityChanges.addConsumer({
           id: 'my-entity-changes',
-          async consume({ entityRefs }) {
+          async consume({ entityRefs }, { signal }) {
             // Resolve only once the batch has been handled. If this throws,
             // the batch is handed out again later.
+            signal.throwIfAborted();
           },
         });
       },
@@ -459,7 +460,9 @@ const catalogModuleMyEntityChanges = createBackendModule({
 backend.add(catalogModuleMyEntityChanges);
 ```
 
-Only one instance of the catalog calls a consumer at a time. The catalog keeps track of how far each consumer has read under its `id`, so changing the ID makes the consumer start over from the latest change.
+Batches are handed out one at a time, normally by one instance of the catalog at a time. The catalog keeps track of how far each consumer has read under its `id`, so changing the ID makes the consumer start over from the latest change.
+
+The `signal` passed to `consume` is only for unusual circumstances: it aborts when the backend shuts down, or when a call has taken so long that another instance may take over. It's safe to just call `signal.throwIfAborted()`. When it aborts, the catalog gives up on the call and hands out the same changes again later, so a call that keeps going after that can overlap with later calls.
 
 ## OpenAPI and AsyncAPI Placeholder Support
 

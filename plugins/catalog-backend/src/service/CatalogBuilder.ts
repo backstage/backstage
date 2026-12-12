@@ -565,7 +565,9 @@ export class CatalogBuilder {
       // scheduler only runs it on one instance at a time
       await scheduler.scheduleTask({
         id: `catalog-entity-changes-consumer:${consumer.id}`,
-        frequency: { seconds: 5 },
+        // Runs are short and frequent, and end well before the timeout, after
+        // which another instance could start a run
+        frequency: { seconds: 2 },
         timeout: { minutes: 5 },
         fn: signal => runner.run(signal),
       });
