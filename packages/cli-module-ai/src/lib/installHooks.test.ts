@@ -301,10 +301,11 @@ describe('installHooks', () => {
     // adds the file to the git exclude list unless it is already ignored
     await (async () => {
       const exclude = path.join(root, '.git', 'info', 'exclude');
-      const fake = (ignored: boolean) =>
+      const fake = (ignored: boolean, overridden = false) =>
         jest.fn(async (_file: string, args: string[]) => {
           if (args.includes('check-ignore')) {
-            if (ignored) return { stdout: '' };
+            const excluded = fs.readFileSync(exclude, 'utf8').includes('/.');
+            if (ignored || (excluded && !overridden)) return { stdout: '' };
             throw Object.assign(new Error('not ignored'), { code: 1 });
           }
           if (args.includes('--git-path')) return { stdout: `${exclude}\n` };
@@ -339,6 +340,22 @@ describe('installHooks', () => {
         '-q',
         path.join(root, '.claude', 'settings.local.json'),
       ]);
+      expect(
+        exec.mock.calls.filter(c => c[1].includes('check-ignore')),
+      ).toHaveLength(2);
+
+      // A .gitignore rule that overrides the exclude file is reported.
+      fs.writeFileSync(exclude, '# existing');
+      const stderr = jest.spyOn(process.stderr, 'write').mockReturnValue(true);
+      await installHooks({
+        ...base(),
+        agents: ['claude-code'],
+        exec: fake(false, true),
+      });
+      expect(stderr).toHaveBeenCalledWith(
+        expect.stringContaining('is still not ignored by git'),
+      );
+      stderr.mockRestore();
 
       // Not inside a git repository: nothing is excluded and nothing fails.
       const notRepo = jest.fn(async () => {
