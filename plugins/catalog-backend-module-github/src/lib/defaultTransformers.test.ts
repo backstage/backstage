@@ -95,6 +95,29 @@ describe('defaultUserTransformer', () => {
 
     expect(result.spec.profile!.email).toBeUndefined();
   });
+
+  it('adds the location annotation when the user has a location', async () => {
+    const result = (await defaultUserTransformer(
+      makeUser({ location: ' Stockholm, Sweden ' }),
+      ctx,
+    )) as UserEntity;
+
+    expect(result.metadata.annotations).toEqual({
+      'github.com/user-login': 'testuser',
+      'github.com/user-location': 'Stockholm, Sweden',
+    });
+  });
+
+  it('skips the location annotation when the location is blank', async () => {
+    const result = (await defaultUserTransformer(
+      makeUser({ location: '  ' }),
+      ctx,
+    )) as UserEntity;
+
+    expect(result.metadata.annotations).toEqual({
+      'github.com/user-login': 'testuser',
+    });
+  });
 });
 
 describe('buildDefaultUserTransformer', () => {
