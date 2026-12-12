@@ -20,6 +20,8 @@ import MuiTextField from '@material-ui/core/TextField';
 
 import { BaseRepoBranchPickerProps } from './types';
 import { useScaffolderTheme } from '@backstage/plugin-scaffolder-react/alpha';
+import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
+import { scaffolderTranslationRef } from '../../../translation';
 import { TextField as BuiTextField } from '@backstage/ui';
 
 /**
@@ -37,13 +39,14 @@ export const DefaultRepoBranchPicker = ({
   required,
 }: BaseRepoBranchPickerProps) => {
   const theme = useScaffolderTheme();
+  const { t } = useTranslationRef(scaffolderTranslationRef);
   const { branch } = state;
 
   if (theme === 'bui') {
     return (
       <BuiTextField
-        label="Branch"
-        description="The branch of the repository"
+        label={t('fields.repoBranchPicker.title')}
+        description={t('fields.repoBranchPicker.description')}
         isDisabled={isDisabled}
         onChange={value => onChange({ branch: value })}
         value={branch ?? ''}
@@ -61,12 +64,14 @@ export const DefaultRepoBranchPicker = ({
     >
       <MuiTextField
         id="branchInput"
-        label="Branch"
+        label={t('fields.repoBranchPicker.title')}
         disabled={isDisabled}
         onChange={e => onChange({ branch: e.target.value })}
         value={branch}
       />
-      <FormHelperText>The branch of the repository</FormHelperText>
+      <FormHelperText>
+        {t('fields.repoBranchPicker.description')}
+      </FormHelperText>
     </FormControl>
   );
 };
