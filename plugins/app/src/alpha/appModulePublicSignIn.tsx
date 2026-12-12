@@ -18,6 +18,7 @@ import appPlugin from '@backstage/plugin-app';
 import { useAsync, useMountEffect } from '@react-hookz/web';
 import {
   coreExtensionData,
+  createExtension,
   createFrontendModule,
   identityApiRef,
   useApi,
@@ -65,6 +66,16 @@ export function InternalCookieAuthRedirect() {
   return null;
 }
 
+// Provides the sign-in redirect in place of the regular routed content.
+const PublicSignInContent = createExtension({
+  name: 'public-sign-in-content',
+  attachTo: { id: 'app/layout', input: 'content' },
+  output: [coreExtensionData.reactElement],
+  factory: () => [
+    coreExtensionData.reactElement(<InternalCookieAuthRedirect />),
+  ],
+});
+
 /**
  * This module is intended for use in public sign-in page apps, in the
  * `index-public-experimental.tsx` file.
@@ -79,7 +90,8 @@ export function InternalCookieAuthRedirect() {
  * extension typically installed in an app will be ignored. However, you can
  * still for example install API and root element extensions.
  *
- * A typical setup of this app will only install a custom sign-in page.
+ * A typical setup of this app will only install a custom sign-in page. Route
+ * bindings for plugins that are only installed in the protected app are ignored.
  *
  * @example
  *
@@ -118,9 +130,13 @@ export const appModulePublicSignIn = createFrontendModule({
   pluginId: 'app',
   extensions: [
     appPlugin.getExtension('app/layout').override({
-      factory: () => [
-        coreExtensionData.reactElement(<InternalCookieAuthRedirect />),
+      factory: (_originalFactory, { inputs }) => [
+        coreExtensionData.reactElement(
+          inputs.content.get(coreExtensionData.reactElement),
+        ),
       ],
     }),
+    appPlugin.getExtension('app/routes').override({ disabled: true }),
+    PublicSignInContent,
   ],
 });
