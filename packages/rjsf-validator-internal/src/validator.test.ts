@@ -517,6 +517,20 @@ describe('validator', () => {
     ]);
   });
 
+  it('applies errorMessage to property name schemas', () => {
+    const custom = customizeValidator({ errorMessage: true });
+    const errors = custom.validateFormData({ UPPER: 1 }, {
+      type: 'object',
+      propertyNames: {
+        pattern: '^[a-z]+$',
+        errorMessage: 'Only lowercase property names',
+      },
+    } as RJSFSchema).errors;
+    expect(errors.map(e => e.message)).toContain(
+      'Only lowercase property names',
+    );
+  });
+
   it('ignores keywords from later drafts in draft 7 schemas, like ajv did', () => {
     const laterDraftSchema = {
       type: 'object',

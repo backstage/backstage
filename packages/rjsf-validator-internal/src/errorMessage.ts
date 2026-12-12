@@ -41,6 +41,7 @@ const CHILD_KEYWORDS: Record<string, number> = {
   contains: 1,
   patternProperties: 2,
   prefixItems: 2,
+  propertyNames: 1,
   properties: 2,
 };
 
