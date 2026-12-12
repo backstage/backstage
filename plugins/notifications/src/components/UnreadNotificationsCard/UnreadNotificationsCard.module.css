@@ -15,24 +15,44 @@
  */
 
 @layer components {
-  .content {
-    min-height: 9rem;
+  .cardContent {
     display: flex;
     flex-direction: column;
+  }
+
+  .content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
   }
 
   .columnHeader {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background-color: var(--bui-color-bg-surface-hover, rgba(0, 0, 0, 0.04));
-    border-radius: var(--bui-radius-2, 4px);
     padding: var(--bui-space-2, 8px) var(--bui-space-5, 24px)
       var(--bui-space-2, 8px) var(--bui-space-7, 36px);
     margin-bottom: var(--bui-space-2, 8px);
-    color: var(--bui-color-fg-secondary, rgba(0, 0, 0, 0.54));
-    font-size: 0.75rem;
+    color: var(--bui-fg-secondary);
     text-transform: uppercase;
+  }
+
+  .columnSortButton {
+    text-transform: uppercase;
+    color: var(--bui-fg-secondary);
+  }
+
+  .visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .columnHeaderActions {
@@ -117,7 +137,7 @@
   }
 
   .emptyStateIcon {
-    color: var(--bui-color-fg-disabled, rgba(0, 0, 0, 0.38));
+    color: var(--bui-fg-secondary);
   }
 
   .resultsCount {
