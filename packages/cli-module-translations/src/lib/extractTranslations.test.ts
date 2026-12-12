@@ -18,6 +18,8 @@ import { resolve as resolvePath } from 'node:path';
 import {
   createTranslationProject,
   extractTranslationRefsFromSourceFile,
+  selectPreferredTranslationRefs,
+  TranslationRefInfo,
 } from './extractTranslations';
 
 describe('extractTranslations', () => {
@@ -120,5 +122,62 @@ describe('extractTranslations', () => {
         orange: 'orange',
       },
     });
+  });
+});
+
+describe('selectPreferredTranslationRefs', () => {
+  const ref = (
+    id: string,
+    exportPath: string,
+    packageName = `@backstage/plugin-${id}`,
+  ): TranslationRefInfo => ({
+    id,
+    packageName,
+    exportPath,
+    exportName: `${id}TranslationRef`,
+    messages: { title: `${id} title` },
+  });
+
+  it('keeps one ref per id and prefers the stable export over alpha', () => {
+    const selected = selectPreferredTranslationRefs([
+      // Exported from both entry points, stable first
+      ref('org', '.'),
+      ref('org', './alpha'),
+      // Exported from both entry points, alpha first
+      ref('search', './alpha'),
+      ref('search', '.'),
+      // Only available from alpha
+      ref('catalog', './alpha'),
+      // Any other subpath is preferred over alpha, but not over the main entry
+      ref('scaffolder', './alpha'),
+      ref('scaffolder', './beta'),
+      ref('techdocs', './beta'),
+      ref('techdocs', '.'),
+      ref('techdocs', './alpha'),
+    ]);
+
+    expect(selected.map(r => ({ id: r.id, exportPath: r.exportPath }))).toEqual(
+      [
+        { id: 'org', exportPath: '.' },
+        { id: 'search', exportPath: '.' },
+        { id: 'catalog', exportPath: './alpha' },
+        { id: 'scaffolder', exportPath: './beta' },
+        { id: 'techdocs', exportPath: '.' },
+      ],
+    );
+    expect(selected[0]).toEqual(ref('org', '.'));
+
+    expect(selectPreferredTranslationRefs([])).toEqual([]);
+  });
+
+  it('keeps the last ref when the same id has equally preferred exports', () => {
+    expect(
+      selectPreferredTranslationRefs([
+        ref('shared', './alpha', '@backstage/plugin-a'),
+        ref('shared', './alpha', '@backstage/plugin-b'),
+        ref('other', '.', '@backstage/plugin-a'),
+        ref('other', '.', '@backstage/plugin-b'),
+      ]).map(r => r.packageName),
+    ).toEqual(['@backstage/plugin-b', '@backstage/plugin-b']);
   });
 });
