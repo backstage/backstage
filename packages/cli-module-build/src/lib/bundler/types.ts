@@ -52,7 +52,7 @@ export type BundlingOptions = {
 };
 
 export type ServeOptions = BundlingPathsOptions & {
-  repoHandlesInterrupt?: boolean;
+  signal?: AbortSignal;
   targetDir?: string;
   checksEnabled: boolean;
   configPaths: string[];

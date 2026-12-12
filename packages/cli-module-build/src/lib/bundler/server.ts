@@ -182,7 +182,7 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
 
   devServer = new DevServer(
     {
-      setupExitSignals: !options.repoHandlesInterrupt,
+      setupExitSignals: !options.signal,
       hot: !process.env.CI,
       devMiddleware: {
         publicPath: config.output?.publicPath as string,
@@ -279,18 +279,26 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
     }
   });
 
-  if (!options.skipOpenBrowser) {
+  if (!options.skipOpenBrowser && !options.signal?.aborted) {
     openBrowser(url.href);
   }
 
   const waitForExit = async () => {
-    if (!options.repoHandlesInterrupt) {
-      for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-        process.on(signal, () => {
-          devServer?.stop();
-          process.exit();
-        });
+    const signal = options.signal;
+    if (signal) {
+      if (!signal.aborted) {
+        await new Promise<void>(resolve =>
+          signal.addEventListener('abort', () => resolve(), { once: true }),
+        );
       }
+      return devServer?.stop();
+    }
+
+    for (const event of ['SIGINT', 'SIGTERM'] as const) {
+      process.on(event, () => {
+        devServer?.stop();
+        process.exit();
+      });
     }
 
     // Block indefinitely and wait for the interrupt signal

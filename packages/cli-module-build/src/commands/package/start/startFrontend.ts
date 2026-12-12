@@ -51,7 +51,7 @@ export async function startFrontend(options: StartAppOptions) {
 
   const waitForExit = await serveBundle({
     entry: options.entry,
-    repoHandlesInterrupt: Boolean(options.signal),
+    signal: options.signal,
     targetDir: options.targetDir,
     checksEnabled: options.checksEnabled,
     configPaths: options.configPaths,
