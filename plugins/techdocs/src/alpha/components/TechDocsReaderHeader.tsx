@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import Helmet from 'react-helmet';
 import { Header, ButtonLink } from '@backstage/ui';
 import { RiCodeLine } from '@remixicon/react';
 import { TechDocsAddonLocations as locations } from '@backstage/plugin-techdocs-react';
@@ -27,23 +26,13 @@ export type TechDocsReaderHeaderProps = {
 
 export const TechDocsReaderHeader = (props: TechDocsReaderHeaderProps) => {
   const { withSearch = true } = props;
-  const {
-    title,
-    entityRef,
-    tabTitle,
-    hidden,
-    showSourceLink,
-    sourceLink,
-    addons,
-  } = useTechDocsReaderHeaderData();
+  const { title, entityRef, hidden, showSourceLink, sourceLink, addons } =
+    useTechDocsReaderHeaderData();
 
   if (hidden) return null;
 
   return (
     <>
-      <Helmet titleTemplate="%s">
-        <title>{tabTitle}</title>
-      </Helmet>
       <Header
         title={title || ''}
         customActions={
