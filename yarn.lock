@@ -16393,15 +16393,15 @@ __metadata:
   linkType: hard
 
 "@rspack/plugin-react-refresh@npm:^2.0.2":
-  version: 2.0.3
-  resolution: "@rspack/plugin-react-refresh@npm:2.0.3"
+  version: 2.0.4
+  resolution: "@rspack/plugin-react-refresh@npm:2.0.4"
   peerDependencies:
     "@rspack/core": ^2.0.0
     react-refresh: ">=0.10.0 <1.0.0"
   peerDependenciesMeta:
     "@rspack/core":
       optional: true
-  checksum: 10/af3f8b978a885b7fe0c05ad04ccf43d8169931f6daa3732e17298d80c75337551680e8b4dd56305d6428ad561f84f66312f861ad56cbc88e57cf5997c67798b6
+  checksum: 10/ddc11a838e77906fd8c7805602cf08933ca696fe6bcc6b0bb7bfb7ffebf7922a0c418384ce7b19fe272b695ca2b6f0edf62c3d5d4ab8217c84c9e8bae5b2337b
   languageName: node
   linkType: hard
 
