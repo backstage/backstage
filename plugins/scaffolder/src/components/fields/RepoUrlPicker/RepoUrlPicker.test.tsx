@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import { RepoUrlPicker } from './RepoUrlPicker';
-import { Form } from '@backstage/plugin-scaffolder-react/alpha';
+import { Form, Stepper } from '@backstage/plugin-scaffolder-react/alpha';
 import validator from '@rjsf/validator-ajv8';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import {
@@ -31,8 +31,9 @@ import {
   useTemplateSecrets,
   ScaffolderRJSFField,
   ScaffolderRJSFFormProps as FormProps,
+  TemplateParameterSchema,
 } from '@backstage/plugin-scaffolder-react';
-import { act, fireEvent } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ComponentType, PropsWithChildren, ReactNode } from 'react';
 
@@ -560,6 +561,270 @@ describe('RepoUrlPicker', () => {
       ).toHaveLength(1);
       expect(queryByText(description.fromSchema)).toBe(null);
       expect(getByText(description.fromUiSchema)).toBeInTheDocument();
+    });
+  });
+
+  describe('with Stepper and ui:backstage.default', () => {
+    const docsExampleManifest: TemplateParameterSchema = {
+      title: 'Derived Repo URL',
+      steps: [
+        {
+          title: 'Source',
+          schema: {
+            properties: {
+              sourceUrl: {
+                title: 'Source URL',
+                type: 'string',
+              },
+            },
+          },
+        },
+        {
+          title: 'Destination',
+          schema: {
+            properties: {
+              repoUrl: {
+                title: 'Repository Location',
+                type: 'string',
+                'ui:field': 'RepoUrlPicker',
+                'ui:options': {
+                  allowedOwners: ['example-org'],
+                },
+                'ui:backstage': {
+                  default:
+                    "github.com?owner=example-org&repo=${{ parameters.sourceUrl.split('/') | last }}",
+                },
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const renderStepper = async (
+      manifest: TemplateParameterSchema,
+      onCreate = jest.fn(),
+    ) => {
+      await renderInTestApp(
+        <TestApiProvider
+          apis={[
+            [scmIntegrationsApiRef, mockIntegrationsApi],
+            [scmAuthApiRef, mockScmAuthApi],
+            [scaffolderApiRef, mockScaffolderApi],
+          ]}
+        >
+          <SecretsContextProvider>
+            <Stepper
+              manifest={manifest}
+              extensions={[
+                {
+                  name: 'RepoUrlPicker',
+                  component: RepoUrlPicker,
+                },
+              ]}
+              onCreate={onCreate}
+            />
+          </SecretsContextProvider>
+        </TestApiProvider>,
+      );
+      return { onCreate };
+    };
+
+    it('derives and updates the repo name across steps in the docs example', async () => {
+      await renderStepper(docsExampleManifest);
+
+      await act(async () => {
+        fireEvent.change(screen.getByRole('textbox', { name: 'Source URL' }), {
+          target: { value: 'https://github.com/acme/service-one' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Repository/i)).toHaveValue('service-one');
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      });
+      await act(async () => {
+        fireEvent.change(screen.getByRole('textbox', { name: 'Source URL' }), {
+          target: { value: 'https://github.com/acme/service-two' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Repository/i)).toHaveValue('service-two');
+      });
+    });
+
+    it('still applies the derived default when the source field was empty on first visit', async () => {
+      await renderStepper(docsExampleManifest);
+
+      // Visit the destination step while sourceUrl is still empty so RepoUrlPicker
+      // auto-populates host and allowedOwners on mount.
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Repository/i)).toHaveValue('');
+      });
+
+      // Go back, fill sourceUrl, and return: derived default should still populate.
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      });
+      await act(async () => {
+        fireEvent.change(screen.getByRole('textbox', { name: 'Source URL' }), {
+          target: { value: 'https://github.com/acme/late-service' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Repository/i)).toHaveValue(
+          'late-service',
+        );
+      });
+    });
+
+    it('preserves user edits made in RepoUrlPicker when the source field changes later', async () => {
+      const { onCreate } = await renderStepper(docsExampleManifest);
+
+      await act(async () => {
+        fireEvent.change(screen.getByRole('textbox', { name: 'Source URL' }), {
+          target: { value: 'https://github.com/acme/service-one' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      const repoInput = await waitFor(() =>
+        screen.getByLabelText(/Repository/i),
+      );
+      expect(repoInput).toHaveValue('service-one');
+
+      await act(async () => {
+        repoInput.focus();
+        fireEvent.change(repoInput, { target: { value: 'custom-repo' } });
+        repoInput.blur();
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      });
+      await act(async () => {
+        fireEvent.change(screen.getByRole('textbox', { name: 'Source URL' }), {
+          target: { value: 'https://github.com/acme/service-two' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      });
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Repository/i)).toHaveValue('custom-repo');
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+      });
+
+      expect(onCreate).toHaveBeenCalledWith({
+        sourceUrl: 'https://github.com/acme/service-two',
+        repoUrl: 'github.com?owner=example-org&repo=custom-repo',
+      });
+    });
+
+    it('updates RepoUrlPicker live when the source field is in the same step until edited', async () => {
+      const sameStepManifest: TemplateParameterSchema = {
+        title: 'Same-Step Repo URL',
+        steps: [
+          {
+            title: 'Details',
+            schema: {
+              properties: {
+                sourceUrl: {
+                  title: 'Source URL',
+                  type: 'string',
+                },
+                repoUrl: {
+                  title: 'Repository Location',
+                  type: 'string',
+                  'ui:field': 'RepoUrlPicker',
+                  'ui:options': {
+                    allowedOwners: ['example-org'],
+                  },
+                  'ui:backstage': {
+                    default:
+                      "github.com?owner=example-org&repo=${{ parameters.sourceUrl.split('/') | last }}",
+                  },
+                },
+              },
+            },
+          },
+        ],
+      };
+
+      const { onCreate } = await renderStepper(sameStepManifest);
+
+      const repoInput = await waitFor(() =>
+        screen.getByLabelText(/Repository/i),
+      );
+      expect(repoInput).toHaveValue('');
+
+      await act(async () => {
+        fireEvent.change(screen.getByRole('textbox', { name: 'Source URL' }), {
+          target: { value: 'https://github.com/acme/same-step-one' },
+        });
+      });
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Repository/i)).toHaveValue(
+          'same-step-one',
+        );
+      });
+
+      await act(async () => {
+        fireEvent.change(screen.getByRole('textbox', { name: 'Source URL' }), {
+          target: { value: 'https://github.com/acme/same-step-two' },
+        });
+      });
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Repository/i)).toHaveValue(
+          'same-step-two',
+        );
+      });
+
+      // Manually edit the repository input; subsequent sourceUrl edits must not overwrite it.
+      await act(async () => {
+        const input = screen.getByLabelText(/Repository/i);
+        input.focus();
+        fireEvent.change(input, { target: { value: 'manual-override' } });
+        input.blur();
+      });
+      await act(async () => {
+        fireEvent.change(screen.getByRole('textbox', { name: 'Source URL' }), {
+          target: { value: 'https://github.com/acme/same-step-three' },
+        });
+      });
+
+      expect(screen.getByLabelText(/Repository/i)).toHaveValue(
+        'manual-override',
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+      });
+
+      expect(onCreate).toHaveBeenCalledWith({
+        sourceUrl: 'https://github.com/acme/same-step-three',
+        repoUrl: 'github.com?owner=example-org&repo=manual-override',
+      });
     });
   });
 });

@@ -17,12 +17,56 @@ import { JsonObject } from '@backstage/types';
 import { stringify, parse } from 'flatted';
 import { FieldValidation, UiSchema } from '@rjsf/utils';
 
-function isObject(value: unknown): value is JsonObject {
+export function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+export function findSchemaNodeAtPath(
+  schema: JsonObject | undefined,
+  path: readonly string[],
+): JsonObject | undefined {
+  if (!schema || path.length === 0) {
+    return schema;
+  }
+  const [head, ...rest] = path;
+  if (
+    isJsonObject(schema.properties) &&
+    isJsonObject(schema.properties[head])
+  ) {
+    return findSchemaNodeAtPath(schema.properties[head] as JsonObject, rest);
+  }
+  for (const keyword of ['allOf', 'oneOf', 'anyOf']) {
+    const branches = schema[keyword];
+    if (Array.isArray(branches)) {
+      for (const branch of branches) {
+        if (isJsonObject(branch)) {
+          const found = findSchemaNodeAtPath(branch, path);
+          if (found) {
+            return found;
+          }
+        }
+      }
+    }
+  }
+  for (const branch of [
+    schema.then,
+    schema.else,
+    ...Object.values(
+      isJsonObject(schema.dependencies) ? schema.dependencies : {},
+    ),
+  ]) {
+    if (isJsonObject(branch)) {
+      const found = findSchemaNodeAtPath(branch, path);
+      if (found) {
+        return found;
+      }
+    }
+  }
+  return undefined;
+}
+
 function extractUiSchema(schema: JsonObject, uiSchema: JsonObject) {
-  if (!isObject(schema)) {
+  if (!isJsonObject(schema)) {
     return;
   }
 
@@ -48,18 +92,18 @@ function extractUiSchema(schema: JsonObject, uiSchema: JsonObject) {
     }
   }
 
-  if (isObject(properties)) {
+  if (isJsonObject(properties)) {
     for (const propName in properties) {
       if (!properties.hasOwnProperty(propName)) {
         continue;
       }
 
       const schemaNode = properties[propName];
-      if (!isObject(schemaNode)) {
+      if (!isJsonObject(schemaNode)) {
         continue;
       }
 
-      if (!isObject(uiSchema[propName])) {
+      if (!isJsonObject(uiSchema[propName])) {
         const innerUiSchema = {};
         uiSchema[propName] = innerUiSchema;
       }
@@ -68,7 +112,7 @@ function extractUiSchema(schema: JsonObject, uiSchema: JsonObject) {
     }
   }
 
-  if (isObject(items)) {
+  if (isJsonObject(items)) {
     const innerUiSchema = {};
     uiSchema.items = innerUiSchema;
     extractUiSchema(items, innerUiSchema);
@@ -76,7 +120,7 @@ function extractUiSchema(schema: JsonObject, uiSchema: JsonObject) {
 
   if (Array.isArray(anyOf)) {
     for (const schemaNode of anyOf) {
-      if (!isObject(schemaNode)) {
+      if (!isJsonObject(schemaNode)) {
         continue;
       }
       extractUiSchema(schemaNode, uiSchema);
@@ -85,7 +129,7 @@ function extractUiSchema(schema: JsonObject, uiSchema: JsonObject) {
 
   if (Array.isArray(oneOf)) {
     for (const schemaNode of oneOf) {
-      if (!isObject(schemaNode)) {
+      if (!isJsonObject(schemaNode)) {
         continue;
       }
       extractUiSchema(schemaNode, uiSchema);
@@ -94,28 +138,28 @@ function extractUiSchema(schema: JsonObject, uiSchema: JsonObject) {
 
   if (Array.isArray(allOf)) {
     for (const schemaNode of allOf) {
-      if (!isObject(schemaNode)) {
+      if (!isJsonObject(schemaNode)) {
         continue;
       }
       extractUiSchema(schemaNode, uiSchema);
     }
   }
 
-  if (isObject(dependencies)) {
+  if (isJsonObject(dependencies)) {
     for (const depName of Object.keys(dependencies)) {
       const schemaNode = dependencies[depName];
-      if (!isObject(schemaNode)) {
+      if (!isJsonObject(schemaNode)) {
         continue;
       }
       extractUiSchema(schemaNode, uiSchema);
     }
   }
 
-  if (isObject(then)) {
+  if (isJsonObject(then)) {
     extractUiSchema(then, uiSchema);
   }
 
-  if (isObject(_else)) {
+  if (isJsonObject(_else)) {
     extractUiSchema(_else, uiSchema);
   }
 }

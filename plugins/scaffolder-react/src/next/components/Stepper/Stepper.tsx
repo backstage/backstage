@@ -16,13 +16,13 @@
 import { useAnalytics, useApiHolder } from '@backstage/core-plugin-api';
 import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import {
+  FieldExtensionComponentProps,
   FieldExtensionOptions,
   FormProps,
   LayoutOptions,
   ReviewStepProps,
   TemplateParameterSchema,
 } from '@backstage/plugin-scaffolder-react';
-import { resolveParameterSteps } from '@backstage/plugin-scaffolder-common/alpha';
 import { JsonValue } from '@backstage/types';
 import { Button } from '@backstage/ui';
 import LinearProgress from '@material-ui/core/LinearProgress';
@@ -42,6 +42,8 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from 'react';
 
@@ -55,9 +57,50 @@ import {
   createAsyncValidators,
   type FormValidation,
 } from './createAsyncValidators';
+import {
+  collectChangedDefaultFields,
+  collectInitialEditedFields,
+  mergeFormDataIntoStepsState,
+  resolveStepsWithDefaults,
+} from './derivedDefaults';
 import { ErrorListTemplate } from './ErrorListTemplate';
 import * as FieldOverrides from './FieldOverrides';
 import { hasErrors } from './utils';
+
+const NON_EDIT_KEYS = new Set([
+  'Tab',
+  'Shift',
+  'Control',
+  'Alt',
+  'Meta',
+  'Escape',
+  'CapsLock',
+]);
+
+const TEXT_INPUT_TYPES = new Set([
+  '',
+  'text',
+  'search',
+  'url',
+  'email',
+  'password',
+  'tel',
+  'number',
+]);
+
+function isTextFocusClick(event: MouseEvent): boolean {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  if (target instanceof HTMLTextAreaElement) {
+    return true;
+  }
+  return (
+    target instanceof HTMLInputElement &&
+    TEXT_INPUT_TYPES.has((target.type ?? '').toLowerCase())
+  );
+}
 
 const validator = customizeValidator();
 ajvErrors(validator.ajv);
@@ -136,17 +179,14 @@ export const Stepper = (stepperProps: StepperProps) => {
   const [initialState] = useFormDataFromQuery(props.initialState);
   const [stepsState, setStepsState] =
     useState<Record<string, JsonValue>>(initialState);
+  const [editedDefaultFields, setEditedDefaultFields] = useState<Set<string>>(
+    () => collectInitialEditedFields(steps, initialState),
+  );
 
-  const { visibleSteps, filteredFormState } = useMemo(() => {
-    const resolved = resolveParameterSteps(
-      stepsState,
-      steps.map(step => ({ schema: step.mergedSchema, when: step.when })),
-    );
-    return {
-      visibleSteps: steps.filter((_, index) => resolved.visible[index]),
-      filteredFormState: resolved.values,
-    };
-  }, [steps, stepsState]);
+  const { visibleSteps, formState, filteredFormState, derivedValues } = useMemo(
+    () => resolveStepsWithDefaults(steps, stepsState, editedDefaultFields),
+    [steps, stepsState, editedDefaultFields],
+  );
 
   // If the active step is hidden, move on to the next visible step.
   const nextVisibleStep = visibleSteps.findIndex(
@@ -154,6 +194,26 @@ export const Stepper = (stepperProps: StepperProps) => {
   );
   const activeStep =
     nextVisibleStep === -1 ? visibleSteps.length : nextVisibleStep;
+
+  const activeStepRef = useRef(activeStep);
+  activeStepRef.current = activeStep;
+  const interactedFieldsRef = useRef<{
+    step: number;
+    ids: Set<string>;
+  }>({ step: activeStep, ids: new Set() });
+
+  const markFieldInteracted = useCallback((fieldId: string | undefined) => {
+    if (!fieldId) {
+      return;
+    }
+    if (interactedFieldsRef.current.step !== activeStepRef.current) {
+      interactedFieldsRef.current = {
+        step: activeStepRef.current,
+        ids: new Set(),
+      };
+    }
+    interactedFieldsRef.current.ids.add(fieldId);
+  }, []);
 
   const setActiveStep = useCallback(
     (step: number) =>
@@ -176,11 +236,52 @@ export const Stepper = (stepperProps: StepperProps) => {
   const reviewLabel =
     presentation?.buttonLabels?.reviewButtonText ?? reviewButtonText;
 
+  const customFieldNames = useMemo(
+    () => new Set(props.extensions.map(({ name }) => name)),
+    [props.extensions],
+  );
+
   const extensions = useMemo(() => {
     return Object.fromEntries(
-      props.extensions.map(({ name, component }) => [name, component]),
+      props.extensions.map(({ name, component: Component }) => {
+        const WrappedField = (
+          fieldProps: FieldExtensionComponentProps<any, any>,
+        ) => {
+          const hasDerivedDefault =
+            typeof fieldProps.uiSchema?.['ui:backstage']?.default === 'string';
+          if (!hasDerivedDefault) {
+            return <Component {...fieldProps} />;
+          }
+          const fieldId = fieldProps.idSchema?.$id;
+          const handleInteraction = () => markFieldInteracted(fieldId);
+          const handleKeyDown = (event: KeyboardEvent) => {
+            if (!NON_EDIT_KEYS.has(event.key)) {
+              markFieldInteracted(fieldId);
+            }
+          };
+          const handleClick = (event: MouseEvent) => {
+            if (!isTextFocusClick(event)) {
+              markFieldInteracted(fieldId);
+            }
+          };
+          return (
+            <div
+              style={{ display: 'contents' }}
+              onInputCapture={handleInteraction}
+              onChangeCapture={handleInteraction}
+              onPasteCapture={handleInteraction}
+              onCutCapture={handleInteraction}
+              onKeyDownCapture={handleKeyDown}
+              onClickCapture={handleClick}
+            >
+              <Component {...fieldProps} />
+            </div>
+          );
+        };
+        return [name, WrappedField];
+      }),
     );
-  }, [props.extensions]);
+  }, [markFieldInteracted, props.extensions]);
 
   const fields = useMemo(
     () => ({ ...FieldOverrides, ...extensions }),
@@ -219,11 +320,47 @@ export const Stepper = (stepperProps: StepperProps) => {
 
   const handleChange = useCallback(
     (e: IChangeEvent) => {
-      setStepsState(current => {
-        return { ...current, ...e.formData };
-      });
+      const nextFormData = (e.formData ?? {}) as Record<string, JsonValue>;
+      const activeStepData = visibleSteps[activeStep];
+      const interactedFieldIds =
+        interactedFieldsRef.current.step === activeStep
+          ? interactedFieldsRef.current.ids
+          : new Set<string>();
+      const nextEditedFields = collectChangedDefaultFields(
+        steps,
+        formState,
+        nextFormData,
+        activeStepData?.schema,
+        editedDefaultFields,
+        {
+          activeStepUiSchema: activeStepData?.uiSchema,
+          customFieldNames,
+          interactedFieldIds,
+        },
+      );
+      if (nextEditedFields.size > editedDefaultFields.size) {
+        setEditedDefaultFields(nextEditedFields);
+      }
+      setStepsState(current =>
+        mergeFormDataIntoStepsState(
+          current,
+          nextFormData,
+          steps,
+          activeStepData?.defaultExpressions ?? [],
+          nextEditedFields,
+          derivedValues,
+        ),
+      );
     },
-    [setStepsState],
+    [
+      activeStep,
+      customFieldNames,
+      derivedValues,
+      editedDefaultFields,
+      formState,
+      steps,
+      visibleSteps,
+    ],
   );
 
   const handleNext = useCallback(
@@ -235,10 +372,15 @@ export const Stepper = (stepperProps: StepperProps) => {
 
       const returnedValidation = await validation(formData);
 
-      setStepsState(current => ({
-        ...current,
-        ...formData,
-      }));
+      const nextStepsState = mergeFormDataIntoStepsState(
+        stepsState,
+        formData,
+        steps,
+        visibleSteps[activeStep]?.defaultExpressions ?? [],
+        editedDefaultFields,
+        derivedValues,
+      );
+      setStepsState(nextStepsState);
 
       setIsValidating(false);
 
@@ -250,9 +392,10 @@ export const Stepper = (stepperProps: StepperProps) => {
         analytics.captureEvent('click', `Next Step (${stepNum})`);
         // Move to the next step that is visible with the submitted values.
         const current = steps.indexOf(visibleSteps[activeStep]);
-        const { visible } = resolveParameterSteps(
-          { ...stepsState, ...formData },
-          steps.map(step => ({ schema: step.mergedSchema, when: step.when })),
+        const { visible } = resolveStepsWithDefaults(
+          steps,
+          nextStepsState,
+          editedDefaultFields,
         );
         const next = visible.findIndex(
           (isVisible, index) => isVisible && index > current,
@@ -260,7 +403,16 @@ export const Stepper = (stepperProps: StepperProps) => {
         setActiveStepIndex(next === -1 ? steps.length : next);
       }
     },
-    [validation, analytics, activeStep, steps, visibleSteps, stepsState],
+    [
+      validation,
+      analytics,
+      activeStep,
+      derivedValues,
+      steps,
+      visibleSteps,
+      stepsState,
+      editedDefaultFields,
+    ],
   );
 
   useEffect(() => {
@@ -335,8 +487,8 @@ export const Stepper = (stepperProps: StepperProps) => {
             key={steps.indexOf(visibleSteps[activeStep])}
             validator={validator}
             extraErrors={errors as unknown as ErrorSchema}
-            formData={stepsState}
-            formContext={{ ...propFormContext, formData: stepsState }}
+            formData={formState}
+            formContext={{ ...propFormContext, formData: formState }}
             schema={currentStep.schema}
             uiSchema={mergedUiSchema}
             onSubmit={handleNext}
@@ -371,7 +523,7 @@ export const Stepper = (stepperProps: StepperProps) => {
           <ReviewStepComponent
             disableButtons={isValidating}
             formData={filteredFormState}
-            schemaFormState={stepsState}
+            schemaFormState={formState}
             handleBack={handleBack}
             handleReset={() => {}}
             steps={visibleSteps}
@@ -382,7 +534,7 @@ export const Stepper = (stepperProps: StepperProps) => {
           <>
             <ReviewStateComponent
               formState={filteredFormState}
-              schemaFormState={stepsState}
+              schemaFormState={formState}
               schemas={visibleSteps}
               maskSchemas={steps}
             />
