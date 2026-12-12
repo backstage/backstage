@@ -93,6 +93,41 @@ describe('GithubUrlReader', () => {
         'Incorrect URL: https://not.github.com/apa, Error: Invalid GitHub URL or file path',
       );
     });
+
+    it('passes the abort signal to repository metadata requests', async () => {
+      const controller = new AbortController();
+      const fetchJson = jest
+        .spyOn(githubProcessor as any, 'fetchJson')
+        .mockImplementation(async (url: unknown) => {
+          if (String(url).includes('/commits/')) {
+            return {
+              sha: 'the-sha',
+              repository: {
+                archive_url:
+                  'https://api.github.com/repos/a/b/{archive_format}{/ref}',
+                trees_url: 'https://api.github.com/repos/a/b/git/trees/{sha}',
+              },
+            };
+          }
+          return { default_branch: 'main' };
+        });
+
+      try {
+        await (githubProcessor as any).getRepoDetails(
+          'https://github.com/a/b/catalog-info.yaml',
+          { signal: controller.signal },
+        );
+
+        expect(fetchJson).toHaveBeenCalledTimes(2);
+        for (const [, init] of fetchJson.mock.calls) {
+          expect((init as { signal?: AbortSignal }).signal).toBe(
+            controller.signal,
+          );
+        }
+      } finally {
+        fetchJson.mockRestore();
+      }
+    });
   });
 
   /*

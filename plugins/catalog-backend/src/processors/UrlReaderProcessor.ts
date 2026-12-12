@@ -66,6 +66,7 @@ export class UrlReaderProcessor implements CatalogProcessor {
     emit: CatalogProcessorEmit,
     parser: CatalogProcessorParser,
     cache: CatalogProcessorCache,
+    signal?: AbortSignal,
   ): Promise<boolean> {
     if (location.type !== 'url') {
       return false;
@@ -77,6 +78,7 @@ export class UrlReaderProcessor implements CatalogProcessor {
       const { response, etag: newEtag } = await this.doRead(
         location.target,
         cacheItem?.etag,
+        signal,
       );
 
       if (response.length === 0 && !optional) {
@@ -133,8 +135,14 @@ export class UrlReaderProcessor implements CatalogProcessor {
   private async doRead(
     location: string,
     etag?: string,
+    signal?: AbortSignal,
   ): Promise<{ response: { data: Buffer; url: string }[]; etag?: string }> {
-    const response = await this.options.reader.search(location, { etag });
+    // Keep the old call shape when there is no signal, so existing readers and
+    // tests that do not know about cancellation are unaffected.
+    const response = await this.options.reader.search(
+      location,
+      signal ? { etag, signal } : { etag },
+    );
 
     const output = response.files.map(async file => ({
       url: file.url,

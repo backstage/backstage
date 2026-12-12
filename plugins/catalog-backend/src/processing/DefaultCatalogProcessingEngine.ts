@@ -28,7 +28,8 @@ import { ProcessingDatabase, RefreshStateItem } from '../database/types';
 import { createCounterMetric, createSummaryMetric } from '../util/metrics';
 import { CatalogProcessingOrchestrator, EntityProcessingResult } from './types';
 import { startTaskPipeline } from './TaskPipeline';
-import { Config } from '@backstage/config';
+import { Config, readDurationFromConfig } from '@backstage/config';
+import { durationToMilliseconds } from '@backstage/types';
 import {
   addEntityAttributes,
   TRACER_ID,
@@ -70,6 +71,10 @@ export class DefaultCatalogProcessingEngine {
   private readonly createHash: () => Hash;
   private readonly pollingIntervalMs: number;
   private readonly orphanCleanupIntervalMs: number;
+  private readonly processingTimeoutMs: number | undefined;
+  private readonly processingTimeouts: ReturnType<
+    MetricsService['createCounter']
+  >;
   private readonly onProcessingError?: (event: {
     unprocessedEntity: Entity;
     errors: Error[];
@@ -106,6 +111,26 @@ export class DefaultCatalogProcessingEngine {
     this.createHash = options.createHash;
     this.pollingIntervalMs = options.pollingIntervalMs ?? 1_000;
     this.orphanCleanupIntervalMs = options.orphanCleanupIntervalMs ?? 30_000;
+
+    const processingTimeout = this.config.getOptional(
+      'catalog.processingTimeout',
+    );
+    this.processingTimeoutMs =
+      processingTimeout === undefined
+        ? undefined
+        : durationToMilliseconds(
+            readDurationFromConfig(this.config, {
+              key: 'catalog.processingTimeout',
+            }),
+          );
+    this.processingTimeouts = options.metrics.createCounter(
+      'catalog.processing.timeouts.count',
+      {
+        description:
+          'Number of processing runs that exceeded the configured timeout',
+      },
+    );
+
     this.onProcessingError = options.onProcessingError;
     this.tracker = options.tracker ?? progressTracker(options.metrics);
     this.events = options.events;
@@ -163,190 +188,211 @@ export class DefaultCatalogProcessingEngine {
         }
       },
       processTask: async item => {
-        await withActiveSpan(tracer, 'ProcessingRun', async span => {
-          const track = this.tracker.processStart(item, this.logger);
-          addEntityAttributes(span, item.unprocessedEntity);
+        const abortController = new AbortController();
+        let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+        if (this.processingTimeoutMs !== undefined) {
+          timeoutHandle = setTimeout(() => {
+            this.logger.warn(
+              `Processing of ${item.entityRef} timed out after ${this.processingTimeoutMs}ms; cancelling cooperatively. The processing slot is held until the work settles.`,
+            );
+            this.processingTimeouts.add(1);
+            abortController.abort();
+          }, this.processingTimeoutMs);
+        }
 
-          try {
-            const {
-              id,
-              state,
-              unprocessedEntity,
-              entityRef,
-              locationKey,
-              resultHash: previousResultHash,
-            } = item;
-            const result = await this.orchestrator.process({
-              entity: unprocessedEntity,
-              state,
-            });
+        try {
+          await withActiveSpan(tracer, 'ProcessingRun', async span => {
+            const track = this.tracker.processStart(item, this.logger);
+            addEntityAttributes(span, item.unprocessedEntity);
 
-            track.markProcessorsCompleted(result);
+            try {
+              const {
+                id,
+                state,
+                unprocessedEntity,
+                entityRef,
+                locationKey,
+                resultHash: previousResultHash,
+              } = item;
+              const result = await this.orchestrator.process({
+                entity: unprocessedEntity,
+                state,
+                signal: abortController.signal,
+              });
 
-            if (result.ok) {
-              const { ttl: _, ...stateWithoutTtl } = state ?? {};
-              if (
-                stableStringify(stateWithoutTtl) !==
-                stableStringify(result.state)
-              ) {
+              track.markProcessorsCompleted(result);
+
+              if (result.ok) {
+                const { ttl: _, ...stateWithoutTtl } = state ?? {};
+                if (
+                  stableStringify(stateWithoutTtl) !==
+                  stableStringify(result.state)
+                ) {
+                  await this.processingDatabase.transaction(async tx => {
+                    await this.processingDatabase.updateEntityCache(tx, {
+                      id,
+                      state: {
+                        ttl: CACHE_TTL,
+                        ...result.state,
+                      },
+                    });
+                  });
+                }
+              } else {
+                const maybeTtl = state?.ttl;
+                const ttl = Number.isInteger(maybeTtl)
+                  ? (maybeTtl as number)
+                  : 0;
                 await this.processingDatabase.transaction(async tx => {
                   await this.processingDatabase.updateEntityCache(tx, {
                     id,
-                    state: {
-                      ttl: CACHE_TTL,
-                      ...result.state,
-                    },
+                    state: ttl > 0 ? { ...state, ttl: ttl - 1 } : {},
                   });
                 });
               }
-            } else {
-              const maybeTtl = state?.ttl;
-              const ttl = Number.isInteger(maybeTtl) ? (maybeTtl as number) : 0;
-              await this.processingDatabase.transaction(async tx => {
-                await this.processingDatabase.updateEntityCache(tx, {
-                  id,
-                  state: ttl > 0 ? { ...state, ttl: ttl - 1 } : {},
+
+              const location =
+                unprocessedEntity?.metadata?.annotations?.[ANNOTATION_LOCATION];
+              if (result.errors.length) {
+                this.events.publish({
+                  topic: CATALOG_ERRORS_TOPIC,
+                  eventPayload: {
+                    entity: entityRef,
+                    location,
+                    errors: result.errors,
+                  },
                 });
-              });
-            }
+              }
+              const errorsString = JSON.stringify(
+                result.errors.map(e => serializeError(e)),
+              );
 
-            const location =
-              unprocessedEntity?.metadata?.annotations?.[ANNOTATION_LOCATION];
-            if (result.errors.length) {
-              this.events.publish({
-                topic: CATALOG_ERRORS_TOPIC,
-                eventPayload: {
-                  entity: entityRef,
-                  location,
-                  errors: result.errors,
-                },
-              });
-            }
-            const errorsString = JSON.stringify(
-              result.errors.map(e => serializeError(e)),
-            );
+              let hashBuilder = this.createHash().update(errorsString);
 
-            let hashBuilder = this.createHash().update(errorsString);
+              if (result.ok) {
+                const { entityRefs: parents } =
+                  await this.processingDatabase.transaction(tx =>
+                    this.processingDatabase.listParents(tx, {
+                      entityRefs: [
+                        entityRef,
+                        ...result.deferredEntities.map(e =>
+                          stringifyEntityRef(e.entity),
+                        ),
+                      ],
+                    }),
+                  );
 
-            if (result.ok) {
-              const { entityRefs: parents } =
-                await this.processingDatabase.transaction(tx =>
-                  this.processingDatabase.listParents(tx, {
-                    entityRefs: [
-                      entityRef,
-                      ...result.deferredEntities.map(e =>
-                        stringifyEntityRef(e.entity),
-                      ),
-                    ],
-                  }),
+                hashBuilder = hashBuilder
+                  .update(stableStringify({ ...result.completedEntity }))
+                  .update(stableStringifyArray([...result.deferredEntities]))
+                  .update(stableStringifyArray([...result.relations]))
+                  .update(stableStringifyArray([...result.refreshKeys]))
+                  .update(stableStringifyArray([...parents]));
+              }
+
+              const resultHash = hashBuilder.digest('hex');
+              if (resultHash === previousResultHash) {
+                // If nothing changed in our produced outputs, we cannot have any
+                // significant effect on our surroundings; therefore, we just abort
+                // without any updates / stitching.
+                track.markSuccessfulWithNoChanges();
+                return;
+              }
+
+              // If the result was marked as not OK, it signals that some part of the
+              // processing pipeline threw an exception. This can happen both as part of
+              // non-catastrophic things such as due to validation errors, as well as if
+              // something fatal happens inside the processing for other reasons. In any
+              // case, this means we can't trust that anything in the output is okay. So
+              // just store the errors and trigger a stitch so that they become visible to
+              // the outside.
+              if (!result.ok) {
+                // notify the error listener if the entity can not be processed.
+                Promise.resolve(undefined)
+                  .then(() =>
+                    this.onProcessingError?.({
+                      unprocessedEntity,
+                      errors: result.errors,
+                    }),
+                  )
+                  .catch(error => {
+                    this.logger.debug(
+                      `Processing error listener threw an exception, ${stringifyError(
+                        error,
+                      )}`,
+                    );
+                  });
+
+                await retryOnDeadlock(
+                  () =>
+                    this.processingDatabase.transaction(async tx => {
+                      await this.processingDatabase.updateProcessedEntityErrors(
+                        tx,
+                        {
+                          id,
+                          errors: errorsString,
+                          resultHash,
+                        },
+                      );
+                      await markForStitching({
+                        knex: tx as Knex.Transaction,
+                        entityRefs: [stringifyEntityRef(unprocessedEntity)],
+                      });
+                    }),
+                  this.knex,
                 );
 
-              hashBuilder = hashBuilder
-                .update(stableStringify({ ...result.completedEntity }))
-                .update(stableStringifyArray([...result.deferredEntities]))
-                .update(stableStringifyArray([...result.relations]))
-                .update(stableStringifyArray([...result.refreshKeys]))
-                .update(stableStringifyArray([...parents]));
-            }
+                track.markSuccessfulWithErrors();
+                return;
+              }
 
-            const resultHash = hashBuilder.digest('hex');
-            if (resultHash === previousResultHash) {
-              // If nothing changed in our produced outputs, we cannot have any
-              // significant effect on our surroundings; therefore, we just abort
-              // without any updates / stitching.
-              track.markSuccessfulWithNoChanges();
-              return;
-            }
-
-            // If the result was marked as not OK, it signals that some part of the
-            // processing pipeline threw an exception. This can happen both as part of
-            // non-catastrophic things such as due to validation errors, as well as if
-            // something fatal happens inside the processing for other reasons. In any
-            // case, this means we can't trust that anything in the output is okay. So
-            // just store the errors and trigger a stitch so that they become visible to
-            // the outside.
-            if (!result.ok) {
-              // notify the error listener if the entity can not be processed.
-              Promise.resolve(undefined)
-                .then(() =>
-                  this.onProcessingError?.({
-                    unprocessedEntity,
-                    errors: result.errors,
-                  }),
-                )
-                .catch(error => {
-                  this.logger.debug(
-                    `Processing error listener threw an exception, ${stringifyError(
-                      error,
-                    )}`,
-                  );
-                });
-
+              result.completedEntity.metadata.uid = id;
               await retryOnDeadlock(
                 () =>
                   this.processingDatabase.transaction(async tx => {
-                    await this.processingDatabase.updateProcessedEntityErrors(
-                      tx,
-                      {
+                    const { relationsChange } =
+                      await this.processingDatabase.updateProcessedEntity(tx, {
                         id,
-                        errors: errorsString,
+                        processedEntity: result.completedEntity,
                         resultHash,
-                      },
-                    );
+                        errors: errorsString,
+                        relations: result.relations,
+                        deferredEntities: result.deferredEntities,
+                        locationKey,
+                        refreshKeys: result.refreshKeys,
+                      });
+
+                    // Only stitch entities whose relations actually changed.
+                    // In steady state (no relation changes), this is just the
+                    // entity itself — no unnecessary stitching of neighbors.
+                    const setOfThingsToStitch = new Set<string>([
+                      stringifyEntityRef(result.completedEntity),
+                    ]);
+                    for (const r of relationsChange.deleted) {
+                      setOfThingsToStitch.add(r.source_entity_ref);
+                    }
+                    for (const r of relationsChange.inserted) {
+                      setOfThingsToStitch.add(r.source_entity_ref);
+                    }
+
                     await markForStitching({
                       knex: tx as Knex.Transaction,
-                      entityRefs: [stringifyEntityRef(unprocessedEntity)],
+                      entityRefs: setOfThingsToStitch,
                     });
                   }),
                 this.knex,
               );
 
-              track.markSuccessfulWithErrors();
-              return;
+              track.markSuccessfulWithChanges();
+            } catch (error) {
+              track.markFailed(toError(error));
             }
-
-            result.completedEntity.metadata.uid = id;
-            await retryOnDeadlock(
-              () =>
-                this.processingDatabase.transaction(async tx => {
-                  const { relationsChange } =
-                    await this.processingDatabase.updateProcessedEntity(tx, {
-                      id,
-                      processedEntity: result.completedEntity,
-                      resultHash,
-                      errors: errorsString,
-                      relations: result.relations,
-                      deferredEntities: result.deferredEntities,
-                      locationKey,
-                      refreshKeys: result.refreshKeys,
-                    });
-
-                  // Only stitch entities whose relations actually changed.
-                  // In steady state (no relation changes), this is just the
-                  // entity itself — no unnecessary stitching of neighbors.
-                  const setOfThingsToStitch = new Set<string>([
-                    stringifyEntityRef(result.completedEntity),
-                  ]);
-                  for (const r of relationsChange.deleted) {
-                    setOfThingsToStitch.add(r.source_entity_ref);
-                  }
-                  for (const r of relationsChange.inserted) {
-                    setOfThingsToStitch.add(r.source_entity_ref);
-                  }
-
-                  await markForStitching({
-                    knex: tx as Knex.Transaction,
-                    entityRefs: setOfThingsToStitch,
-                  });
-                }),
-              this.knex,
-            );
-
-            track.markSuccessfulWithChanges();
-          } catch (error) {
-            track.markFailed(toError(error));
+          });
+        } finally {
+          if (timeoutHandle) {
+            clearTimeout(timeoutHandle);
           }
-        });
+        }
       },
     });
   }

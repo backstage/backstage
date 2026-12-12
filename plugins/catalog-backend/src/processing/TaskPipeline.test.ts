@@ -118,6 +118,49 @@ describe('startTaskPipeline', () => {
       });
     }).toThrow('must be lower');
   });
+
+  it('keeps a slot for a task that never settles and frees it once when it settles', async () => {
+    const loadCounts: number[] = [];
+    let loadCalls = 0;
+    let resolveStalled!: () => void;
+    const stalled = new Promise<void>(resolve => {
+      resolveStalled = resolve;
+    });
+    const processed: number[] = [];
+
+    // A low watermark of zero isolates slot accounting from the normal refill
+    // polling: with one task still in flight the pipeline must not load more
+    // work, and it must resume only after that task actually settles.
+    const stop = startTaskPipeline<number>({
+      loadTasks: async count => {
+        loadCalls += 1;
+        loadCounts.push(count);
+        return loadCalls === 1 ? [0] : [];
+      },
+      processTask: async item => {
+        processed.push(item);
+        if (item === 0) {
+          await stalled;
+        }
+      },
+      lowWatermark: 0,
+      highWatermark: 3,
+      pollingIntervalMs: 5,
+    });
+
+    try {
+      await new Promise(resolve => setTimeout(resolve, 40));
+      expect(processed).toEqual([0]);
+      expect(loadCounts).toEqual([3]);
+
+      resolveStalled();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      expect(loadCounts.length).toBeGreaterThan(1);
+      expect(loadCounts.length).toBeLessThan(20);
+    } finally {
+      stop();
+    }
+  });
 });
 
 describe('createBarrier', () => {

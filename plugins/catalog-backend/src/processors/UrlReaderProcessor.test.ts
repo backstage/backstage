@@ -206,14 +206,20 @@ describe('UrlReaderProcessor', () => {
 
     const emit = jest.fn();
 
+    const controller = new AbortController();
     await processor.readLocation(
       { type: 'url', target: 'https://github.com/a/b/blob/x/b.yaml' },
       false,
       emit,
       defaultEntityDataParser,
       mockCache,
+      controller.signal,
     );
 
     expect(reader.search).toHaveBeenCalledTimes(1);
+    expect(reader.search).toHaveBeenCalledWith(expect.any(String), {
+      etag: undefined,
+      signal: controller.signal,
+    });
   });
 });
