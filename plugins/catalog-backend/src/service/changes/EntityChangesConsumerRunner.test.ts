@@ -78,8 +78,9 @@ describe('EntityChangesConsumerRunner', () => {
       const runner = createRunner('test');
       const signal = new AbortController().signal;
 
-      // The first run starts at the latest change, without handing out
-      // existing entities
+      // The position starts at the latest change, so existing entities
+      // aren't handed out
+      await runner.start();
       await runner.run(signal);
       expect(consumed).toEqual([]);
 
@@ -91,6 +92,9 @@ describe('EntityChangesConsumerRunner', () => {
         ],
         '9007199254740995',
       );
+
+      // Starting again, as another instance would, doesn't move the position
+      await runner.start();
 
       // A failed batch leaves the position, so the changes are handed out
       // again by the next run
@@ -108,7 +112,9 @@ describe('EntityChangesConsumerRunner', () => {
       expect(consumed).toHaveLength(2);
 
       // Each consumer has its own position, which starts at the latest change
-      await createRunner('other').run(signal);
+      const other = createRunner('other');
+      await other.start();
+      await other.run(signal);
       expect(consumed).toHaveLength(2);
       expect(
         await knex('catalog_generation_cursors').select('name').orderBy('name'),

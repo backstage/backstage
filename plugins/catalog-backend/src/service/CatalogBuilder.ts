@@ -560,6 +560,7 @@ export class CatalogBuilder {
         logger,
         consumer,
       });
+      await runner.start();
       // Scheduled whether or not processing runs on this instance, since the
       // scheduler only runs it on one instance at a time
       await scheduler.scheduleTask({

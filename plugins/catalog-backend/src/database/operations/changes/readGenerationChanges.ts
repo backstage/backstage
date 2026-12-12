@@ -76,11 +76,9 @@ export async function readGenerationChanges(
   const { afterGeneration, limit } = options;
 
   // Capturing the counter first bounds the scan: everything at or below it
-  // has committed, so a short read can move the position all the way to it
+  // has committed, so a short read can move the position all the way to it.
+  // When there's nothing new, the range is empty and that is the result.
   const upTo = await readGenerationCounter(knex);
-  if (BigInt(upTo) <= BigInt(afterGeneration)) {
-    return { changes: [], nextGeneration: afterGeneration, caughtUp: true };
-  }
 
   const select = () =>
     knex('final_entities').select({

@@ -18,11 +18,11 @@ import { LoggerService } from '@backstage/backend-plugin-api';
 import { CatalogEntityChangesConsumer } from '@backstage/plugin-catalog-node/alpha';
 import { Knex } from 'knex';
 import {
-  generationAsText,
-  readGenerationChanges,
-  readGenerationCounter,
-} from '../../database/operations/changes/readGenerationChanges';
-import { DbCatalogGenerationCursorsRow } from '../../database/tables';
+  advanceGenerationCursor,
+  ensureGenerationCursor,
+  readGenerationCursor,
+} from '../../database/operations/changes/generationCursors';
+import { readGenerationChanges } from '../../database/operations/changes/readGenerationChanges';
 
 /**
  * Hands out catalog entity changes to a consumer, in batches.
@@ -32,8 +32,8 @@ import { DbCatalogGenerationCursorsRow } from '../../database/tables';
  * The consumer's position is kept in an internal table that no API exposes,
  * under a name derived from its ID. Each run hands out batches until it has
  * caught up, and moves the position after each batch has been consumed, so
- * delivery is at least once. The first run starts from the latest change,
- * without handing out existing entities.
+ * delivery is at least once. The position is created at startup, at the
+ * latest change, so existing entities aren't handed out.
  *
  * Runs are meant to be scheduled so that only one runs at a time for each
  * consumer. As a safeguard, the position only moves if it hasn't moved since
@@ -62,8 +62,21 @@ export class EntityChangesConsumerRunner {
     this.#maxBatchesPerRun = options.maxBatchesPerRun ?? 100;
   }
 
+  /**
+   * Creates the consumer's position if it doesn't exist yet. Call before the
+   * first run.
+   */
+  async start(): Promise<void> {
+    await ensureGenerationCursor(this.#knex, this.#cursorName);
+  }
+
   async run(signal: AbortSignal): Promise<void> {
-    let position = await this.#readOrCreatePosition();
+    let position = await readGenerationCursor(this.#knex, this.#cursorName);
+    if (position === undefined) {
+      throw new Error(
+        `The entity changes position for '${this.#consumer.id}' is missing`,
+      );
+    }
 
     for (let batch = 0; batch < this.#maxBatchesPerRun; ++batch) {
       if (signal.aborted) {
@@ -86,15 +99,12 @@ export class EntityChangesConsumerRunner {
       }
 
       if (nextGeneration !== position) {
-        const updated = await this.#knex<DbCatalogGenerationCursorsRow>(
-          'catalog_generation_cursors',
-        )
-          .where({ name: this.#cursorName, generation: position })
-          .update({
-            generation: nextGeneration,
-            updated_at: this.#knex.fn.now(),
-          });
-        if (updated !== 1) {
+        const advanced = await advanceGenerationCursor(this.#knex, {
+          name: this.#cursorName,
+          from: position,
+          to: nextGeneration,
+        });
+        if (!advanced) {
           this.#logger.warn(
             `Stopped handing out entity changes to '${
               this.#consumer.id
@@ -109,42 +119,5 @@ export class EntityChangesConsumerRunner {
         return;
       }
     }
-  }
-
-  async #readOrCreatePosition(): Promise<string> {
-    const read = async () => {
-      const row = await this.#knex<DbCatalogGenerationCursorsRow>(
-        'catalog_generation_cursors',
-      )
-        .where('name', this.#cursorName)
-        .select({ generation: generationAsText(this.#knex, 'generation') })
-        .first();
-      return row ? String(row.generation) : undefined;
-    };
-
-    const existing = await read();
-    if (existing !== undefined) {
-      return existing;
-    }
-
-    await this.#knex<DbCatalogGenerationCursorsRow>(
-      'catalog_generation_cursors',
-    )
-      .insert({
-        name: this.#cursorName,
-        generation: await readGenerationCounter(this.#knex),
-      })
-      .onConflict('name')
-      .ignore();
-
-    const created = await read();
-    if (created === undefined) {
-      throw new Error(
-        `Failed to create the entity changes position for '${
-          this.#consumer.id
-        }'`,
-      );
-    }
-    return created;
   }
 }
