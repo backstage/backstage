@@ -160,3 +160,13 @@ contract only requires a writable stream in object mode.
 
 `WinstonLoggerLevelOverride` and `WinstonLoggerLevelOverrideMatchers` remain
 deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
+
+### Migrating custom formats and transports
+
+The second argument to the logger methods, such as `logger.info(message, meta)`, is structured metadata. It is not used for printf-style interpolation, including when you supply a custom `format.splat()`. Interpolate values into the message before logging, and pass structured metadata separately:
+
+```ts
+logger.info(`Processed ${count} entities`, { plugin: 'catalog' });
+```
+
+Process-level errors are handled by the backend rather than by transports. The backend logs uncaught exceptions and unhandled rejections through the root logger. The `handleExceptions` and `handleRejections` flags on a transport do not install process handlers. To receive these logs, attach your transport to the root logger. Configure any separate crash reporting, flushing, and process exit behavior explicitly.
