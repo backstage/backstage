@@ -141,10 +141,10 @@ export class BitbucketServerUrlReader implements UrlReaderService {
       url,
       this.integration.config,
     );
-    const archiveResponse = await fetch(
-      downloadUrl,
-      getBitbucketServerRequestOptions(this.integration.config),
-    );
+    const archiveResponse = await fetch(downloadUrl, {
+      ...getBitbucketServerRequestOptions(this.integration.config),
+      ...(options?.signal && { signal: options.signal as any }),
+    });
     if (!archiveResponse.ok) {
       const message = `Failed to read tree from ${url}, ${archiveResponse.status} ${archiveResponse.statusText}`;
       if (archiveResponse.status === 404) {
@@ -205,6 +205,7 @@ export class BitbucketServerUrlReader implements UrlReaderService {
     const tree = await this.readTree(treeUrl, {
       etag: options?.etag,
       filter: path => matcher.match(path),
+      signal: options?.signal,
     });
     const files = await tree.files();
 

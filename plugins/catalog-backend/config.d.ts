@@ -227,7 +227,9 @@ export interface Config {
      * underlying work actually settles, so a processor that ignores the signal
      * can still delay processing of other entities.
      *
-     * When unset, processing has no deadline and behaves as before.
+     * The duration must be greater than zero and no longer than 2147483647
+     * milliseconds (roughly 24.8 days). When unset, processing has no deadline
+     * and behaves as before.
      *
      * Example:
      *

@@ -19,7 +19,12 @@ import {
   Entity,
   stringifyEntityRef,
 } from '@backstage/catalog-model';
-import { serializeError, stringifyError, toError } from '@backstage/errors';
+import {
+  InputError,
+  serializeError,
+  stringifyError,
+  toError,
+} from '@backstage/errors';
 import { Hash } from 'node:crypto';
 import stableStringify from 'fast-json-stable-stringify';
 import { Knex } from 'knex';
@@ -109,8 +114,10 @@ export class DefaultCatalogProcessingEngine {
     this.createHash = options.createHash;
     this.pollingIntervalMs = options.pollingIntervalMs ?? 1_000;
     this.orphanCleanupIntervalMs = options.orphanCleanupIntervalMs ?? 30_000;
-    const processingTimeout = this.config.getOptional('catalog.processingTimeout');
-    this.processingTimeoutMs =
+    const processingTimeout = this.config.getOptional(
+      'catalog.processingTimeout',
+    );
+    const configuredTimeoutMs =
       processingTimeout === undefined
         ? undefined
         : durationToMilliseconds(
@@ -118,6 +125,15 @@ export class DefaultCatalogProcessingEngine {
               key: 'catalog.processingTimeout',
             }),
           );
+    if (
+      configuredTimeoutMs !== undefined &&
+      (configuredTimeoutMs <= 0 || configuredTimeoutMs > 2_147_483_647)
+    ) {
+      throw new InputError(
+        `Invalid catalog.processingTimeout: must be between 1 millisecond and 2147483647 milliseconds`,
+      );
+    }
+    this.processingTimeoutMs = configuredTimeoutMs;
     this.processingTimeouts = options.metrics.createCounter(
       'catalog.processing.timeouts.count',
       {
@@ -199,20 +215,31 @@ export class DefaultCatalogProcessingEngine {
           const track = this.tracker.processStart(item, this.logger);
           addEntityAttributes(span, item.unprocessedEntity);
 
-          try {
-            const {
-              id,
-              state,
-              unprocessedEntity,
-              entityRef,
-              locationKey,
-              resultHash: previousResultHash,
-            } = item;
-            const result = await this.orchestrator.process({
-              entity: unprocessedEntity,
-              state,
-              signal: abortController.signal,
-            });
+            try {
+              const {
+                id,
+                state,
+                unprocessedEntity,
+                entityRef,
+                locationKey,
+                resultHash: previousResultHash,
+              } = item;
+              let result: EntityProcessingResult;
+              try {
+                result = await this.orchestrator.process({
+                  entity: unprocessedEntity,
+                  state,
+                  signal: abortController.signal,
+                });
+              } finally {
+                // The deadline applies to processor work only. Clear it as
+                // soon as that work settles so that slower database writes do
+                // not get reported as processing timeouts.
+                if (timeoutHandle) {
+                  clearTimeout(timeoutHandle);
+                  timeoutHandle = undefined;
+                }
+              }
 
             track.markProcessorsCompleted(result);
 
