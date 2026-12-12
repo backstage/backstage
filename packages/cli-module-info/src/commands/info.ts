@@ -25,7 +25,40 @@ import {
 } from '@backstage/cli-node';
 import { minimatch } from 'minimatch';
 import fs from 'fs-extra';
+import { env } from 'node:process';
+import {
+  getManifestByVersion,
+  type ReleaseManifest,
+} from '@backstage/release-manifests';
 import type { CliCommandContext } from '@backstage/cli-node';
+import {
+  addUncomparedPackages,
+  applyProvenance,
+  buildReleaseMap,
+  countEarliestReleases,
+  countStatuses,
+  formatCounts,
+  formatDependencyTable,
+  formatProvenance,
+  type ReleaseMap,
+} from '../lib/releaseMap';
+import { fetchReleaseWindow, findEarliestReleases } from '../lib/releaseWindow';
+import type { ReleaseWindow } from '../lib/releaseWindow';
+
+/**
+ * The release manifest to compare against. A manifest file takes precedence over
+ * the network, which keeps the command usable without registry access and lets
+ * the tests run offline.
+ */
+async function loadReleaseManifest(version: string): Promise<ReleaseManifest> {
+  if (env.BACKSTAGE_MANIFEST_FILE) {
+    return fs.readJson(env.BACKSTAGE_MANIFEST_FILE);
+  }
+  return getManifestByVersion({
+    version,
+    versionsBaseUrl: env.BACKSTAGE_VERSIONS_BASE_URL,
+  });
+}
 
 /**
  * Attempts to read package.json from node_modules for a given package name.
@@ -54,7 +87,7 @@ function hasBackstageField(packageName: string, targetPath: string): boolean {
 
 export default async ({ args, info }: CliCommandContext) => {
   const {
-    flags: { include, format },
+    flags: { include, format, releaseMap: releaseMapFlag },
   } = cli(
     {
       name: info.usage,
@@ -70,13 +103,22 @@ export default async ({ args, info }: CliCommandContext) => {
           description: 'Output format (text or json)',
           default: 'text',
         },
+        releaseMap: {
+          type: Boolean,
+          description:
+            'Compare installed package versions against the release in backstage.json, fetching release manifests from the network',
+        },
       },
     },
     undefined,
     args,
   );
 
-  const options = { include, format: format as 'text' | 'json' };
+  const options = {
+    include,
+    format: format as 'text' | 'json',
+    releaseMap: Boolean(releaseMapFlag),
+  };
 
   await new Promise(async () => {
     const yarnVersion = await runOutput(['yarn', '--version']);
@@ -200,12 +242,153 @@ export default async ({ args, info }: CliCommandContext) => {
     const sortedInstalled = [...installedDeps].sort();
     const sortedLocal = [...localDeps].sort();
 
+    // With --release-map, compare the installed @backstage packages against the
+    // release named in backstage.json, then against every release up to the
+    // newest one to see where the drifted versions came from. The anchor fetch
+    // is one request and the window is several, so every failure has to leave
+    // the rest of the output intact: people run `info` when something is already
+    // wrong, sometimes without registry access.
+    const allInstalledVersions = new Map<string, string[]>(
+      sortedInstalled.map(name => [
+        name,
+        (lockfile.get(name) ?? []).map(entry => entry.version),
+      ]),
+    );
+    // A manifest only describes @backstage packages, so the comparison and the
+    // window scan take that subset; the table still has to list every installed
+    // package the plain output lists, including `--include` matches.
+    const installedVersions = new Map(
+      [...allInstalledVersions].filter(([name]) =>
+        name.startsWith('@backstage/'),
+      ),
+    );
+
+    let releaseMap: ReleaseMap | undefined;
+    let releaseWindow: ReleaseWindow | undefined;
+    let releaseMapNote: string | undefined;
+    if (options.releaseMap) {
+      if (backstageVersion === 'N/A') {
+        releaseMapNote = 'skipped, backstage.json does not name a release';
+      } else {
+        let anchor: ReleaseManifest | undefined;
+        try {
+          anchor = await loadReleaseManifest(backstageVersion);
+          releaseMap = addUncomparedPackages(
+            buildReleaseMap({
+              releaseVersion: anchor.releaseVersion,
+              manifest: anchor,
+              installed: installedVersions,
+            }),
+            allInstalledVersions,
+          );
+        } catch (error) {
+          releaseMapNote = `unavailable, ${
+            error instanceof Error ? error.message : String(error)
+          }`;
+          console.warn(`Could not build the release map: ${releaseMapNote}`);
+        }
+
+        if (anchor && releaseMap) {
+          // Only a version ahead of the anchor can gain a release from the scan:
+          // applyProvenance answers the rest from the comparison. Seeding the
+          // scan with those as well would keep it probing lines for a version no
+          // manifest will ever contain, such as a duplicate that is behind or a
+          // prerelease, so the early exit would rarely fire.
+          const unresolvedVersions = new Set<string>();
+          for (const entry of releaseMap.entries) {
+            for (const item of entry.versions) {
+              if (item.status === 'ahead') {
+                unresolvedVersions.add(`${entry.name}@${item.version}`);
+              }
+            }
+          }
+
+          if (env.BACKSTAGE_MANIFEST_FILE) {
+            // The variable exists to keep the command off the network, so a
+            // window fetch would defeat its purpose.
+            releaseWindow = {
+              manifests: [anchor],
+              missing: [],
+              complete: false,
+              truncated: false,
+            };
+          } else {
+            try {
+              const window = await fetchReleaseWindow({
+                anchor,
+                versionsBaseUrl: env.BACKSTAGE_VERSIONS_BASE_URL,
+                onProgress: message => console.warn(message),
+              });
+              const { earliest, unavailable } = await findEarliestReleases(
+                window,
+                unresolvedVersions,
+                { versionsBaseUrl: env.BACKSTAGE_VERSIONS_BASE_URL },
+              );
+              releaseMap = applyProvenance(releaseMap, earliest);
+              // A probe that failed is not the end of a release line, so the
+              // window has to say the scan stopped rather than reporting a
+              // complete scan that simply could not place some versions.
+              releaseWindow =
+                unavailable.length > 0
+                  ? {
+                      ...window,
+                      missing: [...window.missing, ...unavailable],
+                      complete: false,
+                    }
+                  : window;
+            } catch (error) {
+              // The comparison against the anchor stands on its own, so a scan
+              // that fails only costs the provenance.
+              console.warn(
+                `Could not scan release manifests: ${
+                  error instanceof Error ? error.message : String(error)
+                }`,
+              );
+              releaseWindow = {
+                manifests: [anchor],
+                missing: [],
+                complete: false,
+                truncated: false,
+              };
+            }
+          }
+        }
+      }
+    }
+
     // If format is json, output JSON to stdout
     if (options.format === 'json') {
+      const compared = new Map(
+        (releaseMap?.entries ?? []).flatMap(entry =>
+          entry.versions.map(item => [
+            `${entry.name}@${item.version}`,
+            { ...item, releasePackageVersion: entry.releasePackageVersion },
+          ]),
+        ),
+      );
+
       const output = {
         system: systemInfo,
         dependencies: Object.fromEntries(
-          sortedInstalled.map(dep => [dep, getVersions(dep)]),
+          sortedInstalled.map(dep => [
+            dep,
+            getVersions(dep).map(({ version }) => {
+              const entry = compared.get(`${dep}@${version}`);
+              if (!entry) {
+                return { version };
+              }
+              return {
+                version,
+                releaseStatus: entry.status,
+                ...(entry.releasePackageVersion
+                  ? { releasePackageVersion: entry.releasePackageVersion }
+                  : undefined),
+                ...(entry.fromRelease
+                  ? { fromRelease: entry.fromRelease }
+                  : undefined),
+              };
+            }),
+          ]),
         ),
         local: Object.fromEntries(
           sortedLocal.map(dep => [
@@ -213,6 +396,30 @@ export default async ({ args, info }: CliCommandContext) => {
             [{ version: workspacePackages.get(dep) ?? 'unknown' }],
           ]),
         ),
+        ...(releaseMap
+          ? {
+              releaseMap: {
+                releaseVersion: releaseMap.releaseVersion,
+                ...(releaseWindow
+                  ? {
+                      window: {
+                        from: releaseWindow.manifests[0]?.releaseVersion,
+                        ...(releaseWindow.newest
+                          ? { to: releaseWindow.newest }
+                          : undefined),
+                        manifestCount: releaseWindow.manifests.length,
+                        complete: releaseWindow.complete,
+                        ...(releaseWindow.missing.length > 0
+                          ? { missing: releaseWindow.missing }
+                          : undefined),
+                      },
+                    }
+                  : undefined),
+                counts: countStatuses(releaseMap),
+                earliestReleases: countEarliestReleases(releaseMap),
+              },
+            }
+          : undefined),
       };
 
       process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
@@ -230,9 +437,40 @@ export default async ({ args, info }: CliCommandContext) => {
     console.log(`backstage:   ${backstageVersion}`);
     console.log();
 
-    // Print installed dependencies
-    console.log('Dependencies:');
-    if (sortedInstalled.length > 0) {
+    // Print installed dependencies. With --release-map the same table gains the
+    // version the release ships and, for each installed version, a symbol saying
+    // how it compares with that release. The comparison is read in place rather
+    // than in a section of its own.
+    console.log(
+      releaseMap
+        ? `Dependencies (compared with ${releaseMap.releaseVersion}):`
+        : 'Dependencies:',
+    );
+    if (!releaseMap && options.releaseMap) {
+      console.log(`  (release comparison ${releaseMapNote})`);
+    }
+
+    if (releaseMap) {
+      const rows = formatDependencyTable(releaseMap);
+      if (rows.length === 0) {
+        console.log('  (no installed Backstage packages found)');
+      } else {
+        for (const row of rows) {
+          console.log(row);
+        }
+        console.log(
+          `  (${formatCounts(
+            countStatuses(releaseMap),
+            releaseMap.entries.length,
+          )})`,
+        );
+        if (releaseWindow) {
+          for (const line of formatProvenance(releaseMap, releaseWindow)) {
+            console.log(line);
+          }
+        }
+      }
+    } else if (sortedInstalled.length > 0) {
       const maxLength = Math.max(...sortedInstalled.map(d => d.length));
       for (const dep of sortedInstalled) {
         const versions = getVersions(dep)
