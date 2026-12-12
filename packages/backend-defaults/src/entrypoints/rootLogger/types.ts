@@ -60,8 +60,13 @@ export type LoggerLevelOverride = {
   level: string;
 };
 
+export const rootLoggerFormats = ['json', 'console'] as const;
+
+export type RootLoggerFormat = (typeof rootLoggerFormats)[number];
+
 export type RootLoggerConfig = {
   level?: string;
+  format?: RootLoggerFormat;
   meta?: JsonObject;
   overrides?: LoggerLevelOverride[];
   redactAllowlist?: string[];
