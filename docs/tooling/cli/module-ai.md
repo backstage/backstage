@@ -195,8 +195,8 @@ yarn backstage-cli ai skills sync --entity component:default/my-service
 
 ### Hook mode
 
-`--hook` is meant to be run by an agent hook, which `ai hooks install` sets up
-for you. In this mode the command:
+`--hook` is meant to be run by an agent session start hook, which you
+configure to run `backstage-cli ai skills sync --hook`. In this mode the command:
 
 - Always exits successfully. Any error, such as a missing login or an unreachable backend, is reported as short messages on standard error.
 - Never starts a login. If you are not signed in, it asks you on standard error to run `backstage-cli auth login`.
@@ -204,9 +204,8 @@ for you. In this mode the command:
 - Always installs into the project, and cannot be combined with `--global`.
 - Discards the output of `skills` and writes at most one line to standard output, such as `Backstage: installed 2 skill(s) (api-error-handling, payments-code-shape), 1 up to date.`, because agents add the output of session start hooks to the session context. It prints nothing when no skill was installed.
 
-Claude Code stops a hook after 120 seconds, which is the timeout that
-`ai hooks install` sets. A large first install can take longer, so run
-`ai skills sync` manually once before you rely on the hook.
+Agents stop a hook that runs for too long. A large first install can take
+longer, so run `ai skills sync` manually once before you rely on the hook.
 
 ## Local skill sources
 

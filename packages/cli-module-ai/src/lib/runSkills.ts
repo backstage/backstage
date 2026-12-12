@@ -18,6 +18,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { errorMessage } from './errorMessage';
+import { escapeControl } from './format';
 import { shellQuote as quote } from './shellQuote';
 import type { SkillDecision } from './selectSkills';
 
@@ -255,14 +256,18 @@ export function formatSkillsCommand(invocation: SkillsInvocation): string {
       : {}),
     ...invocation.env,
   }).map(([name, value]) => `${name}=${quote(value)}`);
-  return [
-    ...(unset.length > 0
-      ? ['env', ...unset.flatMap(name => ['-u', name])]
-      : []),
-    ...assignments,
-    'skills',
-    ...buildSkillsArgs(invocation).map(quote),
-  ].join(' ');
+  // Control characters in values from the catalog are made visible, so that
+  // printing the command cannot send escape sequences to the terminal.
+  return escapeControl(
+    [
+      ...(unset.length > 0
+        ? ['env', ...unset.flatMap(name => ['-u', name])]
+        : []),
+      ...assignments,
+      'skills',
+      ...buildSkillsArgs(invocation).map(quote),
+    ].join(' '),
+  );
 }
 
 /**
