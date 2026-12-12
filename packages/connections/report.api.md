@@ -54,10 +54,15 @@ export type ConnectionAuth<
 > = Connection<T, TAuthMethod>['auth'];
 
 // @public
-export type ConnectionLookupIdentity = {
-  key: 'host';
-  value: string;
-};
+export type ConnectionLookupIdentity =
+  | {
+      key: 'host';
+      value: string;
+    }
+  | {
+      key: 'baseUrl';
+      value: string;
+    };
 
 // @public (undocumented)
 export interface ConnectionsService {

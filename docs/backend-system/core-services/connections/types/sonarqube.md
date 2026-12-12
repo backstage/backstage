@@ -51,11 +51,11 @@ Use HTTPS over untrusted networks. Installation paths and encoded characters
 are preserved, and a trailing slash lets callers append API routes without
 losing `/sonar/`.
 
-Lookup matches the host and non-default port from `baseUrl`; the internal API
-host cannot select the connection. Two installations on different paths of one
-host cannot have separate connections. Use
-[plugin scoping](../01-concepts.md#plugin-scoping) when plugins need different
-tokens for an instance or Cloud organizations sharing a host.
+Use the instance's `baseUrl` for [lookup](../01-concepts.md#lookup-strategies).
+Separate installations can use distinct paths on one host; an internal API
+address is not a lookup alias. For Cloud organizations sharing one instance
+root, use [plugin scoping](../01-concepts.md#plugin-scoping) when plugins need
+different tokens.
 
 ## Consuming
 
