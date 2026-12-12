@@ -16,12 +16,87 @@
 
 import Box from '@material-ui/core/Box';
 import { useTheme } from '@material-ui/core/styles';
+import { useEffect, useState } from 'react';
 import type {} from 'react-syntax-highlighter';
 import LightAsync from 'react-syntax-highlighter/dist/esm/light-async';
 import dark from 'react-syntax-highlighter/dist/esm/styles/hljs/dark';
 import docco from 'react-syntax-highlighter/dist/esm/styles/hljs/docco';
 
 import { CopyTextButton } from '../CopyTextButton';
+
+// The six live-confirmed grammars and their highlight.js aliases, plus the
+// grammars that hand their content to one of them as a sub-language: shell
+// and dockerfile (bash), mojolicious (perl), pgsql (bash and perl) and http
+// (auto-detected body).
+const REDOS_LANGUAGES = new Set([
+  'bash',
+  'sh',
+  'zsh',
+  'livescript',
+  'ls',
+  'scilab',
+  'sci',
+  'stan',
+  'stanfuncs',
+  'csharp',
+  'cs',
+  'c#',
+  'perl',
+  'pl',
+  'pm',
+  'shell',
+  'console',
+  'dockerfile',
+  'docker',
+  'mojolicious',
+  'pgsql',
+  'postgres',
+  'postgresql',
+  'http',
+  'https',
+]);
+const MAX_HIGHLIGHT_LENGTH = 4096;
+
+// The subset of the LightAsync statics used here. They are not part of the
+// published react-syntax-highlighter types.
+type AsyncHighlighterStatics = {
+  isRegistered?: (language: string) => boolean;
+  isSupportedLanguage?: (language: string) => boolean;
+  loadLanguage?: (language: string) => Promise<void>;
+  preload?: () => Promise<void>;
+};
+
+const asyncHighlighter = LightAsync as unknown as AsyncHighlighterStatics;
+
+// Until a language is registered, react-syntax-highlighter falls back to
+// highlight.js auto-detection, which runs every registered grammar, including
+// the guarded ones.
+function isLanguageRegistered(language: string): boolean {
+  try {
+    return asyncHighlighter.isRegistered?.(language) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+// Languages without a loader, such as `text`, are rendered as plain text by
+// react-syntax-highlighter and never reach the auto-detection fallback.
+function hasLanguageLoader(language: string): boolean {
+  try {
+    return asyncHighlighter.isSupportedLanguage?.(language) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+// Loads the highlight.js core and the grammar of the language, the same way
+// LightAsync does when it renders.
+async function loadLanguage(language: string): Promise<void> {
+  await asyncHighlighter.preload?.();
+  if (!isLanguageRegistered(language)) {
+    await asyncHighlighter.loadLanguage?.(language);
+  }
+}
 
 /**
  * Properties for {@link CodeSnippet}
@@ -94,29 +169,74 @@ export function CodeSnippet(props: CodeSnippetProps) {
   const theme = useTheme();
   const mode = theme.palette.type === 'dark' ? dark : docco;
   const highlightColor = theme.palette.type === 'dark' ? '#256bf3' : '#e6ffed';
+  const isLong = text.length > MAX_HIGHLIGHT_LENGTH;
+  const isGuardedLanguage = REDOS_LANGUAGES.has(language.toLowerCase());
+  const [registeredLanguage, setRegisteredLanguage] = useState<
+    string | undefined
+  >(() => (isLanguageRegistered(language) ? language : undefined));
+  const isRegistered =
+    registeredLanguage === language || isLanguageRegistered(language);
+  const waitForRegistration =
+    isLong &&
+    !isGuardedLanguage &&
+    !isRegistered &&
+    hasLanguageLoader(language);
+
+  useEffect(() => {
+    if (!waitForRegistration) {
+      return undefined;
+    }
+    let cancelled = false;
+    loadLanguage(language).then(
+      () => {
+        if (!cancelled && isLanguageRegistered(language)) {
+          setRegisteredLanguage(language);
+        }
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [language, waitForRegistration]);
+
+  const skipHighlighting = isLong && (isGuardedLanguage || waitForRegistration);
 
   return (
     <Box position="relative">
-      <LightAsync
-        customStyle={customStyle}
-        language={language}
-        style={mode}
-        showLineNumbers={showLineNumbers}
-        wrapLines
-        wrapLongLines={wrapLongLines}
-        lineNumberStyle={{ color: theme.palette.textVerySubtle }}
-        lineProps={(lineNumber: number) =>
-          highlightedNumbers?.includes(lineNumber)
-            ? {
-                style: {
-                  backgroundColor: highlightColor,
-                },
-              }
-            : {}
-        }
-      >
-        {text}
-      </LightAsync>
+      {skipHighlighting ? (
+        <pre
+          style={{
+            ...mode.hljs,
+            overflowX: 'auto',
+            whiteSpace: wrapLongLines ? 'pre-wrap' : 'pre',
+            ...customStyle,
+          }}
+        >
+          <code>{text}</code>
+        </pre>
+      ) : (
+        <LightAsync
+          customStyle={customStyle}
+          language={language}
+          style={mode}
+          showLineNumbers={showLineNumbers}
+          wrapLines
+          wrapLongLines={wrapLongLines}
+          lineNumberStyle={{ color: theme.palette.textVerySubtle }}
+          lineProps={(lineNumber: number) =>
+            highlightedNumbers?.includes(lineNumber)
+              ? {
+                  style: {
+                    backgroundColor: highlightColor,
+                  },
+                }
+              : {}
+          }
+        >
+          {text}
+        </LightAsync>
+      )}
       {showCopyCodeButton && (
         <Box position="absolute" top={0} right={0}>
           <CopyTextButton text={text} />
