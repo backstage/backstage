@@ -241,6 +241,12 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
         - 'step-security/harden-runner@v2'
+    '.github/workflows/verify_openapi-generated.yml':
+        - 'actions/checkout@v7'
+        - 'actions/setup-java@v5.7.0'
+        - 'actions/setup-node@v7'
+        - 'backstage/actions@v0.8.1'
+        - 'step-security/harden-runner@v2'
     '.github/workflows/verify_windows.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
@@ -288,6 +294,11 @@ dependencies:
         commit: 'sha1-bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13'
         owner_id: 44036562
         repo_id: 177139928
+    'actions/setup-java@v5.7.0':
+        ref: 'v5.7.0'
+        commit: 'sha1-b6effb05e454b25005698d916606bdc6ffcbf961'
+        owner_id: 44036562
+        repo_id: 196057608
     'actions/setup-node@v7':
         ref: 'v7'
         commit: 'sha1-949feb2413d6458794dcd2491c4babbbce0c15c1'
