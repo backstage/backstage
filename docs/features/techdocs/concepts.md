@@ -5,26 +5,26 @@ description: Documentation on concepts that are introduced with Spotify's docs-l
 ---
 
 This page describes concepts that are introduced with Spotify's docs-like-code
-solution in Backstage.
+solution in [Backstage](../../references/glossary.md#backstage).
 
 ## Generating TechDocs Steps
 
 ### TechDocs Preparer
 
-Preparing is the first step of generating documentation for an entity. It
+Preparing is the first step of generating documentation for an [entity](../../references/glossary.md#entity). It
 fetches the source markdown files from the source code hosting provider (GitHub,
 GitLab, etc.) and passes the files to the generator for next steps.
 
 There are two kinds of preparers available -
 
 1. Common Git Preparer - Uses `git clone` on any repository URL.
-2. URL Reader - Uses source code hosting provider's API to download files.
+2. URL Reader - Uses source code hosting provider's [API](../../references/glossary.md#api) to download files.
    (Faster and recommended)
 
 ### TechDocs Generator
 
 Generating is the second step after preparing the markdown source files. This
-step either runs the TechDocs container (defined below) or runs `mkdocs` CLI to
+step either runs the [TechDocs](../../references/glossary.md#techdocs) container (defined below) or runs `mkdocs` CLI to
 generate static HTML files and its assets.
 
 ### TechDocs Publisher
@@ -32,8 +32,8 @@ generate static HTML files and its assets.
 Publishing is the third and final step after preparing and generating docs.
 TechDocs Publisher uploads the generated files to a storage.
 
-The `techdocs-backend` plugin currently comes with two publishers - Google Cloud
-Storage and Local Filesystem. You can configure them in your Backstage app.
+The `techdocs-backend` [plugin](../../references/glossary.md#plugin) currently comes with two publishers - Google Cloud
+Storage and Local Filesystem. You can configure them in your Backstage [app](../../references/glossary.md#app).
 [See here](./configuration.md).
 
 A TechDocs publisher is responsible for two things (two-way communication

@@ -4,7 +4,7 @@ title: Documentation Engines
 description: How TechDocs chooses the documentation engine that builds each site, and which engines are available
 ---
 
-TechDocs turns Markdown into a documentation site with a _documentation
+[TechDocs](../../references/glossary.md#techdocs) turns Markdown into a documentation site with a _documentation
 engine_. Every engine reads the same `mkdocs.yml` and `docs/` folder, so
 switching engines does not require restructuring your documentation.
 
@@ -26,7 +26,7 @@ Material for MkDocs. To set it up, see [Zensical Engine](./engines-zensical.md).
 
 ### In the TechDocs backend
 
-For each entity, the backend uses:
+For each [entity](../../references/glossary.md#entity), the backend uses:
 
 1. The `backstage.io/techdocs-engine` annotation on the entity, if set.
 2. Otherwise, `techdocs.generator.defaultEngine` from `app-config.yaml`.
@@ -82,7 +82,7 @@ work the same way for both:
 - `mkdocs.yml` is sanitized with the same allowlist. The
   `techdocs.generator.mkdocs.dangerouslyAllow*` options apply to both, so
   loosening the allowlist for one loosens it for the other.
-- Sites are published to the configured storage, with a search index in the
-  format the TechDocs search collator reads.
+- Sites are published to the configured storage, with a [search](../../references/glossary.md#search) [index](../../references/glossary.md#index-search-plugin) in the
+  format the TechDocs search [collator](../../references/glossary.md#collator-search-plugin) reads.
 - The `techdocs.generator.runIn`, `pullImage` and `pullOptions` settings apply
   to both. Each engine has its own Docker image setting.

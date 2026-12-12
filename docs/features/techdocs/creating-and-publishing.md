@@ -15,12 +15,12 @@ This section will guide you through how to:
 
 ## Prerequisites
 
-- A working Backstage instance with TechDocs installed (see
+- A working [Backstage](../../references/glossary.md#backstage) instance with [TechDocs](../../references/glossary.md#techdocs) installed (see
   [TechDocs getting started](getting-started.md))
 
 ## Create a basic documentation setup
 
-TechDocs uses the following artifacts to generate the documentation for a component:
+TechDocs uses the following artifacts to generate the documentation for a [component](../../references/glossary.md#component-catalog-plugin):
 
 - `mkdocs.yml` - A file created at the root of your component repository that provides the name of your documentation site, as well as the navigation for the documentation.
 - `docs` - A folder at the root of your component repository that holds your documentation markdown files. You can call this folder anything you want, but `docs` will be used for the examples that follow. At a minimum, it should include an `index.md` file.
@@ -43,7 +43,7 @@ extensions can include files from anywhere in the repository.
 If you have an existing repository that you'd like to add documentation to, skip
 to the
 [Enable documentation for an already existing entity setup](#enable-documentation-for-an-already-existing-entity)
-section below. Otherwise, continue reading to create a new software entity
+section below. Otherwise, continue reading to create a new software [entity](../../references/glossary.md#entity)
 including documentation from scratch.
 
 ### Use any software template
@@ -52,7 +52,7 @@ TechDocs is built on top of the
 [docs like code approach](https://www.docslikecode.com/about/). This, in short,
 means that you should keep documentation close to the code.
 
-Your Backstage app has a set of software templates added by default. All of
+Your Backstage [app](../../references/glossary.md#app) has a set of [software templates](../../references/glossary.md#software-templates) added by default. All of
 these software templates include everything you need to get your TechDocs site
 up and running and to start writing your documentation.
 
@@ -171,7 +171,7 @@ published as a standalone part of TechDocs.
      mkdocs.yml
    ```
 
-4. Register your component in the software catalog using
+4. Register your component in the [software catalog](../../references/glossary.md#software-catalog) using
    [one of several options](../software-catalog/index.md#adding-components-to-the-catalog).
 
 ## Writing and previewing your documentation

@@ -13,7 +13,7 @@ the default engine.
 
 [Zensical](https://zensical.org) is a documentation engine from the team
 behind Material for MkDocs. It reads the same `mkdocs.yml` and `docs/` folder
-as MkDocs, so existing TechDocs projects can switch engines without
+as MkDocs, so existing [TechDocs](../../references/glossary.md#techdocs) projects can switch engines without
 restructuring. See [Documentation Engines](./engines.md) for how TechDocs
 picks an engine.
 
@@ -33,7 +33,7 @@ backend.add(import('@backstage/plugin-techdocs-backend-module-zensical'));
 
 ## Use Zensical for an entity
 
-Annotate the entity:
+Annotate the [entity](../../references/glossary.md#entity):
 
 ```yaml title="catalog-info.yaml"
 metadata:
@@ -127,8 +127,8 @@ copy of `mkdocs.yml` for each build and removes it afterwards.
   can control light and dark mode. It keeps your `theme.features` and adds
   `navigation.footer`.
 - TechDocs removes `techdocs-core` from `plugins` and keeps the rest.
-- TechDocs converts Zensical's search output to the format the TechDocs
-  search collator reads, so search works without changes.
+- TechDocs converts Zensical's [search](../../references/glossary.md#search) output to the format the TechDocs
+  search [collator](../../references/glossary.md#collator-search-plugin) reads, so search works without changes.
 - The "Edit this page" button doesn't work yet, because TechDocs doesn't set
   `repo_url` or `edit_uri` for Zensical builds.
 
