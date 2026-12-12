@@ -13,12 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useMemo } from 'react';
-import { StructuredMetadataTable } from '@backstage/core-components';
+import { Suspense, useMemo } from 'react';
+import { Progress } from '@backstage/core-components';
 import { JsonObject, JsonValue } from '@backstage/types';
 import { Draft07 as JSONSchema, JsonSchema } from 'json-schema-library';
 import { ParsedTemplateSchema } from '../../hooks/useTemplateSchema';
-import { isJsonObject, formatKey, findSchemaForKey } from './util';
+import { ReviewStateContent, ReviewItem } from './ReviewStateContent';
+import {
+  isJsonObject,
+  formatKey,
+  findSchemaForKey,
+  escapePointerSegment,
+  unescapePointerSegment,
+} from './util';
 
 /**
  * The props for the {@link ReviewState} component.
@@ -136,17 +143,28 @@ function maskNestedValue(
     return value;
   }
 
-  const result: JsonObject = {};
+  const entries: [string, JsonValue | undefined][] = [];
   for (const [nestedKey, nestedValue] of Object.entries(value)) {
-    if (nestedValue === undefined) {
+    const pointer = `${key}/${escapePointerSegment(nestedKey)}`;
+    const override = findOverride(pointer, ownStep, steps, formState);
+    if (override?.kind === 'hide') {
       continue;
     }
-    const masked = maskChild(`${key}/${nestedKey}`, nestedValue);
-    if (masked !== undefined) {
-      result[nestedKey] = masked;
+    let displayValue: JsonValue | undefined;
+    if (override?.kind === 'mask') {
+      displayValue = override.value;
+    } else if (nestedValue !== undefined) {
+      displayValue = maskNestedValue(
+        pointer,
+        nestedValue,
+        ownStep,
+        steps,
+        formState,
+      );
     }
+    entries.push([nestedKey, displayValue]);
   }
-  return result;
+  return Object.fromEntries(entries);
 }
 
 function processSchema(
@@ -155,7 +173,7 @@ function processSchema(
   ownStep: CompiledStep,
   steps: CompiledStep[],
   formState: JsonObject,
-): [string, JsonValue | undefined][] {
+): ReviewItem[] {
   const definitionInSchema = ownStep.parsed.getSchema({
     pointer: `#/${key}`,
     data: formState,
@@ -164,11 +182,22 @@ function processSchema(
   const name =
     definitionInSchema?.['ui:backstage']?.review?.name ??
     definitionInSchema?.title ??
-    formatKey(key);
+    formatKey(unescapePointerSegment(key));
+
+  const item = (
+    displayValue: JsonValue | undefined,
+    masked = false,
+  ): ReviewItem => ({
+    path: `/${key}`,
+    label: name,
+    displayValue,
+    presentation: masked ? 'masked' : 'value',
+    fieldType: masked ? undefined : definitionInSchema?.['ui:field'],
+  });
 
   const override = findOverride(key, ownStep, steps, formState);
   if (override?.kind === 'mask') {
-    return [[name, override.value]];
+    return [item(override.value, true)];
   }
   if (override?.kind === 'hide') {
     return [];
@@ -179,12 +208,11 @@ function processSchema(
 
     if (definitionInSchema.enum && definitionInSchema.enumNames) {
       return [
-        [
-          name,
+        item(
           definitionInSchema.enumNames[
             definitionInSchema.enum.indexOf(value)
           ] || value,
-        ],
+        ),
       ];
     }
 
@@ -192,7 +220,7 @@ function processSchema(
       // Recurse nested objects
       return Object.entries(value).flatMap(([nestedKey, nestedValue]) =>
         processSchema(
-          `${key}/${nestedKey}`,
+          `${key}/${escapePointerSegment(nestedKey)}`,
           nestedValue,
           ownStep,
           steps,
@@ -203,10 +231,10 @@ function processSchema(
   }
 
   if (Array.isArray(value) || isJsonObject(value)) {
-    return [[name, maskNestedValue(key, value, ownStep, steps, formState)]];
+    return [item(maskNestedValue(key, value, ownStep, steps, formState))];
   }
 
-  return [[name, value]];
+  return [item(value)];
 }
 
 /**
@@ -224,36 +252,51 @@ export const ReviewState = (props: ReviewStateProps) => {
       })),
     [maskSchemas],
   );
-  const reviewData = Object.fromEntries(
-    Object.entries(props.formState)
-      .flatMap(([key, value]): [string, JsonValue | undefined][] => {
-        const schema = findSchemaForKey(key, props.schemas, schemaFormState);
+  const { formState, schemas } = props;
+  const items = useMemo<ReviewItem[]>(
+    () =>
+      Object.entries(formState).flatMap(([key, value]) => {
+        const pointer = escapePointerSegment(key);
+        const schema = findSchemaForKey(key, schemas, schemaFormState);
         if (schema) {
           const ownStep = steps.find(step => step.source === schema) ?? {
             source: schema,
             parsed: new JSONSchema(schema.mergedSchema),
           };
-          return processSchema(key, value, ownStep, steps, schemaFormState);
+          return processSchema(pointer, value, ownStep, steps, schemaFormState);
         }
-        const override = findOverride(key, undefined, steps, schemaFormState);
+        const override = findOverride(
+          pointer,
+          undefined,
+          steps,
+          schemaFormState,
+        );
+        let displayValue: JsonValue | undefined;
         if (override?.kind === 'mask') {
-          return [[formatKey(key), override.value]];
+          displayValue = override.value;
+        } else if (value !== undefined) {
+          displayValue = maskNestedValue(
+            pointer,
+            value,
+            undefined,
+            steps,
+            schemaFormState,
+          );
         }
         return [
-          [
-            formatKey(key),
-            value === undefined
-              ? value
-              : maskNestedValue(key, value, undefined, steps, schemaFormState),
-          ],
+          {
+            path: `/${pointer}`,
+            label: formatKey(key),
+            displayValue,
+            presentation: override?.kind === 'mask' ? 'masked' : 'value',
+          },
         ];
-      })
-      .filter(prop => prop.length > 0),
+      }),
+    [formState, schemas, schemaFormState, steps],
   );
   return (
-    <StructuredMetadataTable
-      metadata={reviewData}
-      options={{ titleFormat: key => key }}
-    />
+    <Suspense fallback={<Progress />}>
+      <ReviewStateContent items={items} />
+    </Suspense>
   );
 };
