@@ -662,6 +662,65 @@ describe('scaffolder router', () => {
       expect(response.status).toEqual(400);
     });
 
+    it('validates required secret fields using task secrets', async () => {
+      const template = generateMockTemplate({
+        parameters: [
+          {
+            type: 'object',
+            required: ['plainValue', 'apiToken'],
+            properties: {
+              plainValue: { type: 'string' },
+              apiToken: { type: 'string', 'ui:field': 'Secret' },
+            },
+          },
+        ],
+      });
+      const { router, taskBroker } = await createTestRouter({
+        entities: [template, mockUser],
+      });
+      const broker = taskBroker.dispatch as jest.Mocked<TaskBroker>['dispatch'];
+      broker.mockResolvedValue({ taskId: 'a-random-id' });
+
+      const templateRef = stringifyEntityRef(template);
+      const values = { plainValue: 'example' };
+      const secrets = { apiToken: 'dummy-token' };
+      const response = await request(router)
+        .post('/v2/tasks')
+        .send({ templateRef, values, secrets });
+
+      expect(response.status).toEqual(201);
+      expect(response.body.id).toEqual('a-random-id');
+      expect(broker).toHaveBeenCalledWith(
+        expect.objectContaining({
+          spec: expect.objectContaining({ parameters: values }),
+          secrets: expect.objectContaining(secrets),
+        }),
+      );
+
+      const browserValues = { ...values, apiToken: '***********' };
+      const browserResponse = await request(router)
+        .post('/v2/tasks')
+        .send({ templateRef, values: browserValues, secrets });
+      expect(browserResponse.status).toEqual(201);
+
+      const missingSecret = await request(router)
+        .post('/v2/tasks')
+        .send({ templateRef, values: browserValues });
+      expect(missingSecret.status).toEqual(400);
+      expect(missingSecret.body.errors).toEqual([
+        expect.objectContaining({ message: 'secrets.apiToken is required' }),
+      ]);
+
+      const missingValue = await request(router)
+        .post('/v2/tasks')
+        .send({ templateRef, values: {}, secrets });
+      expect(missingValue.status).toEqual(400);
+      expect(missingValue.body.errors).toEqual([
+        expect.objectContaining({ argument: 'plainValue' }),
+      ]);
+      expect(broker).toHaveBeenCalledTimes(2);
+    });
+
     it('rejects when required secrets are missing', async () => {
       const templateWithSecrets = generateMockTemplate({
         secrets: {
@@ -2247,6 +2306,45 @@ data: {"id":1,"taskId":"a-random-id","type":"completion","createdAt":"","body":{
   });
 
   describe('POST /v2/dry-run', () => {
+    it('validates required secrets for visible parameter steps in dry runs', async () => {
+      const { router } = await createTestRouter();
+      const template = generateMockTemplate({
+        parameters: [
+          {
+            required: ['apiToken'],
+            properties: {
+              apiToken: { type: 'string', 'ui:field': 'Secret' },
+            },
+          },
+          {
+            when: false,
+            required: ['hiddenToken'],
+            properties: {
+              hiddenToken: { type: 'string', 'ui:field': 'Secret' },
+            },
+          },
+        ],
+      });
+
+      const response = await request(router)
+        .post('/v2/dry-run')
+        .send({
+          template,
+          values: {},
+          secrets: { apiToken: 'dummy-token' },
+          directoryContents: [],
+        });
+      expect(response.status).toEqual(200);
+
+      const missingSecret = await request(router)
+        .post('/v2/dry-run')
+        .send({ template, values: {}, directoryContents: [] });
+      expect(missingSecret.status).toEqual(400);
+      expect(missingSecret.body.errors).toEqual([
+        expect.objectContaining({ message: 'secrets.apiToken is required' }),
+      ]);
+    });
+
     it('rejects dry runs without dry-run permission', async () => {
       const { unwrappedRouter, permissions } = await createTestRouter();
       const mockToken = mockCredentials.user.token();
