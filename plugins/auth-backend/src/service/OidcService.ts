@@ -140,6 +140,7 @@ type StaticClient = {
   clientName: string;
   clientSecret?: string;
   redirectUris: string[];
+  requirePkce: boolean;
 };
 
 function readStaticClients(
@@ -181,10 +182,19 @@ function readStaticClients(
       }
     }
 
+    const clientSecret = clientConfig.getOptionalString('clientSecret');
+    const requirePkce = clientConfig.getOptionalBoolean('requirePkce') ?? true;
+    if (!requirePkce && !clientSecret) {
+      throw new Error(
+        `Client '${clientId}' in auth.staticClients can only set requirePkce to false when it has a clientSecret`,
+      );
+    }
+
     clients.set(clientId, {
       clientName: clientConfig.getOptionalString('clientName') ?? clientId,
-      clientSecret: clientConfig.getOptionalString('clientSecret'),
+      clientSecret,
       redirectUris,
+      requirePkce,
     });
   }
 
@@ -381,12 +391,12 @@ export class OidcService {
     const client = await this.resolveClient({ clientId, redirectUri });
 
     if (!codeChallenge) {
-      throw new InputError(
-        'PKCE is required for all clients. Provide a code_challenge parameter.',
-      );
-    }
-
-    if (codeChallengeMethod !== 'S256') {
+      if (client.requirePkce) {
+        throw new InputError(
+          'PKCE is required for this client. Provide a code_challenge parameter.',
+        );
+      }
+    } else if (codeChallengeMethod !== 'S256') {
       throw new InputError('Invalid code_challenge_method');
     }
 
@@ -460,6 +470,7 @@ export class OidcService {
   }): Promise<{
     clientName: string;
     redirectUris: string[];
+    requirePkce: boolean;
   }> {
     const staticClient = this.staticClients.get(opts.clientId);
     if (staticClient) {
@@ -472,11 +483,13 @@ export class OidcService {
       return {
         clientName: staticClient.clientName,
         redirectUris: staticClient.redirectUris,
+        requirePkce: staticClient.requirePkce,
       };
     }
 
     const cimdUrl = validateCimdUrl(opts.clientId);
-    return this.resolveCimdClient({ ...opts, cimdUrl });
+    const cimdClient = await this.resolveCimdClient({ ...opts, cimdUrl });
+    return { ...cimdClient, requirePkce: true };
   }
 
   private async resolveCimdClient(opts: {
@@ -685,19 +698,25 @@ export class OidcService {
       throw new AuthenticationError('No user associated with authorization');
     }
 
-    if (!codeVerifier) {
-      throw new AuthenticationError('Code verifier required for PKCE');
-    }
-
-    if (
-      !session.codeChallenge ||
-      !this.verifyPkce({
-        codeChallenge: session.codeChallenge,
-        codeVerifier,
-        method: session.codeChallengeMethod,
-      })
+    if (session.codeChallenge) {
+      if (!codeVerifier) {
+        throw new AuthenticationError('Code verifier required for PKCE');
+      }
+      if (
+        !this.verifyPkce({
+          codeChallenge: session.codeChallenge,
+          codeVerifier,
+          method: session.codeChallengeMethod,
+        })
+      ) {
+        throw new AuthenticationError('Invalid code verifier');
+      }
+    } else if (
+      authenticatedClientId !== session.clientId ||
+      this.staticClients.get(session.clientId)?.requirePkce !== false
     ) {
-      throw new AuthenticationError('Invalid code verifier');
+      // Only authenticated confidential clients configured without PKCE may skip it
+      throw new AuthenticationError('Code verifier required for PKCE');
     }
 
     if (!clientId) {
