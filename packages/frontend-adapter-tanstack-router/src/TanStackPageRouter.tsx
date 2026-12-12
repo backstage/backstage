@@ -45,6 +45,7 @@ import {
   createRoute,
   createRouter,
   type AnyRouter,
+  type LocationRewrite,
 } from '@tanstack/react-router';
 import { createTanStackHistory } from './createTanStackHistory';
 
@@ -93,6 +94,54 @@ function useAdapterNavigation(): RoutingIntegration {
   };
 }
 
+/** SPIKE: Marks a target as an app path rather than a path within the page. */
+export const APP_PATH_PREFIX = '/~app';
+
+/** SPIKE: Builds a rewrite between app paths and paths within the page mount. */
+function createMountRewrite(
+  routePattern: string,
+  appHistory: { getSnapshot(): { location: { pathname: string } } },
+): LocationRewrite {
+  const source = routePattern
+    .replace(/\/\*$/, '')
+    .split('/')
+    .filter(Boolean)
+    .map(segment => {
+      const optional = segment.endsWith('?');
+      const part = segment.startsWith(':')
+        ? '[^/]+'
+        : segment.replace(/\?$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return optional ? `(?:/${part})?` : `/${part}`;
+    })
+    .join('');
+  const mountPattern = new RegExp(`^${source}(?=/|$)`);
+  const mountOf = (pathname: string) => pathname.match(mountPattern)?.[0];
+  return {
+    input: ({ url }) => {
+      const mount = mountOf(url.pathname);
+      if (mount !== undefined) {
+        url.pathname = url.pathname.slice(mount.length) || '/';
+      } else {
+        url.pathname = `${APP_PATH_PREFIX}${url.pathname}`;
+      }
+      return url;
+    },
+    output: ({ url }) => {
+      if (
+        url.pathname === APP_PATH_PREFIX ||
+        url.pathname.startsWith(`${APP_PATH_PREFIX}/`)
+      ) {
+        url.pathname = url.pathname.slice(APP_PATH_PREFIX.length) || '/';
+        return url;
+      }
+      const mount = mountOf(appHistory.getSnapshot().location.pathname) ?? '';
+      url.pathname =
+        `${mount}${url.pathname === '/' ? '' : url.pathname}` || '/';
+      return url;
+    },
+  };
+}
+
 // Content changes without rebuilding the route tree or losing router state.
 const PageContentContext = createContext<ReactNode>(undefined);
 
@@ -122,6 +171,13 @@ export interface CreateTanStackPageRouterOptions {
      * setting basepath. For `/`, attach the routes directly to the root route.
      */
     routePaths: readonly string[];
+    /**
+     * SPIKE: Mounts a route tree written from `/` at the page's mount, the way
+     * `basepath` mounts a standalone app. Pass it to `createRouter` and attach
+     * the routes to the root route instead of using `routePaths`. A target
+     * starting with {@link APP_PATH_PREFIX} is an app path that leaves the page.
+     */
+    rewrite: LocationRewrite;
   }): AnyRouter;
 }
 
@@ -180,6 +236,7 @@ export function createTanStackPageRouter(
       const router = options.createRouter({
         history,
         routePaths: [...new Set(routePaths)],
+        rewrite: createMountRewrite(routePattern, appHistory),
       });
       if (router.basepath !== '/') {
         throw new Error(
