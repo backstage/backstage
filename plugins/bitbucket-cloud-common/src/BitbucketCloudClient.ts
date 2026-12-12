@@ -81,7 +81,15 @@ export class BitbucketCloudClient {
 
   private constructor(
     private readonly config: BitbucketCloudIntegrationConfig,
+    private readonly signal?: AbortSignal,
   ) {}
+
+  /**
+   * Returns a client that aborts its requests when the signal is aborted.
+   */
+  withSignal(signal: AbortSignal | undefined): BitbucketCloudClient {
+    return new BitbucketCloudClient(this.config, signal);
+  }
 
   /**
    * @deprecated Bitbucket Cloud removes the endpoint
@@ -367,21 +375,23 @@ export class BitbucketCloudClient {
       headers[key] = value;
     });
     Object.assign(headers, await this.getAuthHeaders());
-    return fetch(req, { headers }).then((response: Response) => {
-      if (
-        !response.ok &&
-        !options?.allowedStatuses?.includes(response.status)
-      ) {
-        throw new BitbucketCloudApiError(
-          req.method,
-          req.url,
-          response.status,
-          response.statusText,
-        );
-      }
+    return fetch(req, { headers, signal: this.signal }).then(
+      (response: Response) => {
+        if (
+          !response.ok &&
+          !options?.allowedStatuses?.includes(response.status)
+        ) {
+          throw new BitbucketCloudApiError(
+            req.method,
+            req.url,
+            response.status,
+            response.statusText,
+          );
+        }
 
-      return response;
-    });
+        return response;
+      },
+    );
   }
 
   private async getAuthHeaders(): Promise<Record<string, string>> {
