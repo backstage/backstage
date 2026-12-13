@@ -180,6 +180,82 @@ describe.each(databases.eachSupportedId())(
       await owner.tryReleaseTask('replacement', leaseSettings);
     });
 
+    it('yields unreadable settings without changing the new schedule or releasing a newer ticket', async () => {
+      const owner = worker();
+      for (const settingsJson of ['{', JSON.stringify({ version: 3 })]) {
+        await owner.persistTask(settings);
+        await owner.tryClaimTask(
+          'replacement',
+          settings,
+          JSON.stringify(settings),
+        );
+        await knex<DbTasksRow>(DB_TASKS_TABLE)
+          .where('id', 'continuous')
+          .update({
+            settings_json: settingsJson,
+            next_run_start_at: nowPlus(Duration.fromObject({ hours: 2 }), knex),
+            last_run_error_json: JSON.stringify({
+              message: 'previous invocation',
+            }),
+            last_run_ended_at: knex.fn.now(),
+          });
+        const before = (await row())!;
+        await expect(owner.tryRenewTask('replacement', settings)).resolves.toBe(
+          false,
+        );
+        await expect(
+          owner.tryReleaseTask('replacement', settings),
+        ).resolves.toBe(true);
+        expect(await row()).toEqual({
+          ...before,
+          current_run_ticket: null,
+          current_run_started_at: null,
+          current_run_expires_at: null,
+        });
+      }
+
+      await knex<DbTasksRow>(DB_TASKS_TABLE)
+        .where('id', 'continuous')
+        .update({
+          current_run_ticket: 'old',
+          current_run_started_at: knex.fn.now(),
+          current_run_expires_at: nowPlus(
+            Duration.fromObject({ hours: 1 }),
+            knex,
+          ),
+        });
+      const before = (await row())!;
+      const originalQuery = knex.client.query.bind(knex.client);
+      let replaced = false;
+      const query = jest
+        .spyOn(knex.client, 'query')
+        .mockImplementation(async (connection, statement: any) => {
+          if (!replaced && /^update /i.test(statement.sql)) {
+            replaced = true;
+            await originalQuery(
+              connection,
+              knex<DbTasksRow>(DB_TASKS_TABLE)
+                .where('id', 'continuous')
+                .update({ current_run_ticket: 'replacement' })
+                .toSQL(),
+            );
+          }
+          return originalQuery(connection, statement);
+        });
+      try {
+        await expect(owner.tryReleaseTask('old', settings)).resolves.toBe(
+          false,
+        );
+        expect(replaced).toBe(true);
+        expect(await row()).toEqual({
+          ...before,
+          current_run_ticket: 'replacement',
+        });
+      } finally {
+        query.mockRestore();
+      }
+    });
+
     it('rejects a continuous claim if its settings change after readiness', async () => {
       const fn = jest
         .fn<Promise<void>, [AbortSignal]>()

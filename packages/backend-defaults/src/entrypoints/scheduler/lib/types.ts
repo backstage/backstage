@@ -91,6 +91,17 @@ export const taskSettingsV2Schema = z
  */
 export type TaskSettingsV2 = z.infer<typeof taskSettingsV2Schema>;
 
+/** Returns undefined for invalid or unsupported task settings. */
+export function tryParseTaskSettings(
+  settingsJson: string,
+): TaskSettingsV2 | undefined {
+  try {
+    return taskSettingsV2Schema.parse(JSON.parse(settingsJson));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The shape of a task definition as returned by the service's REST API.
  */

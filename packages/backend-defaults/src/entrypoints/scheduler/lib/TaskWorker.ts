@@ -25,6 +25,7 @@ import { DB_TASKS_TABLE, DbTasksRow } from '../database/tables';
 import {
   TaskSettingsV2,
   taskSettingsV2Schema,
+  tryParseTaskSettings,
   TaskApiTasksResponse,
 } from './types';
 import {
@@ -557,9 +558,13 @@ export class TaskWorker {
     if (!row) {
       return false;
     }
-    const storedSettings = taskSettingsV2Schema.parse(
-      JSON.parse(row.settings_json),
-    );
+    const storedSettings = tryParseTaskSettings(row.settings_json);
+    if (!storedSettings) {
+      this.logger.info(
+        `Task settings for "${this.taskId}" are no longer understood; aborting execution`,
+      );
+      return false;
+    }
     if (
       storedSettings.cadence !== settings.cadence ||
       storedSettings.timeoutAfterDuration !== settings.timeoutAfterDuration ||
@@ -801,7 +806,7 @@ export class TaskWorker {
     // A continuous lease may outlive a deployment that changes its schedule.
     // Release according to the current settings, guarded against another change.
     let settingsJson: string | undefined;
-    let releaseSettings = settings;
+    let releaseSettings: TaskSettingsV2 | undefined = settings;
     if (settings.cadence === 'continuous') {
       const row = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
         .where('id', this.taskId)
@@ -811,23 +816,23 @@ export class TaskWorker {
         return false;
       }
       settingsJson = row.settings_json;
-      releaseSettings = taskSettingsV2Schema.parse(JSON.parse(settingsJson));
+      releaseSettings = tryParseTaskSettings(settingsJson);
     }
-    const nextRun = TaskWorker.computeNextRunStartAt(
-      this.knex,
-      releaseSettings,
-    );
+    const nextRun = releaseSettings
+      ? TaskWorker.computeNextRunStartAt(this.knex, releaseSettings)
+      : undefined;
 
     const rows = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
       .where('id', '=', this.taskId)
       .where('current_run_ticket', '=', ticket)
       .modify(builder => {
-        if (settingsJson !== undefined) {
+        if (settingsJson !== undefined && releaseSettings) {
           builder.where('settings_json', settingsJson);
         }
       })
       .update({
-        next_run_start_at: nextRun,
+        // Preserve the stored schedule if its settings cannot be parsed.
+        ...(nextRun ? { next_run_start_at: nextRun } : {}),
         current_run_ticket: this.knex.raw('null'),
         current_run_started_at: this.knex.raw('null'),
         current_run_expires_at: this.knex.raw('null'),
