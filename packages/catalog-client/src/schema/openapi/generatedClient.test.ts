@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-import { DefaultApiClient } from './generated';
+import { CatalogClient } from './generated';
 
 describe('generated client', () => {
   it('forwards the abort signal to fetch', async () => {
     const fetch = jest.fn().mockResolvedValue(new Response('[]'));
-    const client = new DefaultApiClient({
+    const client = new CatalogClient({
       discoveryApi: { getBaseUrl: async () => 'http://localhost/api/catalog' },
       fetchApi: { fetch },
     });
