@@ -90,6 +90,10 @@ export const httpRouterServiceFactory = createServiceFactory({
 
     // Listeners from both `use` and `handle`, in registration order
     const listeners = new Array<HttpRequestListener>();
+    // Consecutive `use` registrations share one router, so that an error
+    // handler registered with `use` still handles errors from the handlers
+    // registered before it, as it did before `handle` existed.
+    let lastUseRouter: ReturnType<typeof PromiseRouter> | undefined;
     router.use((req, res, next) => {
       dispatchListeners(req, res, listeners, next, logger);
     });
@@ -102,11 +106,14 @@ export const httpRouterServiceFactory = createServiceFactory({
         // Wrapping keeps the previous Express semantics, such as error
         // handlers with four parameters and promise rejection handling. The
         // request already carries Express's helpers from the root router.
-        const wrapper = PromiseRouter();
-        wrapper.use(handler);
-        listeners.push(wrapper as unknown as HttpRequestListener);
+        if (!lastUseRouter) {
+          lastUseRouter = PromiseRouter();
+          listeners.push(lastUseRouter as unknown as HttpRequestListener);
+        }
+        lastUseRouter.use(handler);
       },
       handle(listener: HttpRequestListener): void {
+        lastUseRouter = undefined;
         listeners.push(listener);
       },
       addWebSocketHandler: createWebSocketRouter({

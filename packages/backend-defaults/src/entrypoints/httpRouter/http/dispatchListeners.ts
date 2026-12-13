@@ -60,7 +60,8 @@ export function dispatchListeners(
       return;
     }
 
-    const listener = listeners[index++];
+    const position = index++;
+    const listener = listeners[position];
     if (!listener) {
       done();
       return;
@@ -70,9 +71,7 @@ export function dispatchListeners(
     const next = (nextArg?: unknown) => {
       if (settled) {
         logger.warn(
-          `HTTP request listener at index ${
-            index - 1
-          } called next() more than once for ${req.method} ${req.url}`,
+          `HTTP request listener at index ${position} called next() more than once for ${req.method} ${req.url}`,
         );
         return;
       }
@@ -83,9 +82,7 @@ export function dispatchListeners(
     const onError = (error: unknown) => {
       if (settled) {
         logger.error(
-          `HTTP request listener at index ${
-            index - 1
-          } failed after passing on ${req.method} ${req.url}`,
+          `HTTP request listener at index ${position} failed after passing on ${req.method} ${req.url}`,
           error instanceof Error ? error : new Error(String(error)),
         );
         return;

@@ -1,0 +1,107 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { HttpRequestListener } from '@backstage/backend-plugin-api';
+import { mockServices } from '@backstage/backend-test-utils';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { dispatchListeners } from './dispatchListeners';
+
+describe('dispatchListeners', () => {
+  const req = { method: 'GET', url: '/x' } as IncomingMessage;
+  const res = {} as ServerResponse;
+
+  function run(listeners: HttpRequestListener[]) {
+    const logger = mockServices.logger.mock();
+    return new Promise<{ error: unknown; logger: typeof logger }>(resolve => {
+      dispatchListeners(
+        req,
+        res,
+        listeners,
+        error => resolve({ error, logger }),
+        logger,
+      );
+    });
+  }
+
+  it('passes the request along and treats route signals as fall-through', async () => {
+    const calls = new Array<string>();
+    const { error } = await run([
+      (_q, _s, next) => {
+        calls.push('a');
+        next();
+      },
+      (_q, _s, next) => {
+        calls.push('b');
+        next('route');
+      },
+      async (_q, _s, next) => {
+        calls.push('c');
+        await Promise.resolve();
+        next('router');
+      },
+    ]);
+    expect(calls).toEqual(['a', 'b', 'c']);
+    expect(error).toBeUndefined();
+  });
+
+  it('stops at the first failure, whether thrown, rejected or passed to next', async () => {
+    const boom = new Error('boom');
+    const never = jest.fn();
+    for (const failing of [
+      () => {
+        throw boom;
+      },
+      () => Promise.reject(boom),
+      (_q: unknown, _s: unknown, next: (e?: unknown) => void) => next(boom),
+    ] as HttpRequestListener[]) {
+      const { error } = await run([failing, never]);
+      expect(error).toBe(boom);
+    }
+    expect(never).not.toHaveBeenCalled();
+
+    const { error: fallback } = await run([() => Promise.reject(undefined)]);
+    expect(fallback).toEqual(new Error('Request listener failed'));
+  });
+
+  it('ignores and logs misuse after a listener has passed the request on', async () => {
+    const second = jest.fn<void, Parameters<HttpRequestListener>>(
+      (_q, _s, next) => next(),
+    );
+    let lateReject!: (e: Error) => void;
+    const { error, logger } = await run([
+      (_q, _s, next) => {
+        next();
+        next();
+        return new Promise<void>((_resolve, reject) => {
+          lateReject = reject;
+        });
+      },
+      second,
+    ]);
+    expect(error).toBeUndefined();
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'HTTP request listener at index 0 called next() more than once for GET /x',
+    );
+
+    lateReject(new Error('late'));
+    await new Promise(resolve => setImmediate(resolve));
+    expect(logger.error).toHaveBeenCalledWith(
+      'HTTP request listener at index 0 failed after passing on GET /x',
+      new Error('late'),
+    );
+  });
+});
