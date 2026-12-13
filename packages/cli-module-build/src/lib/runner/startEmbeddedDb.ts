@@ -22,7 +22,6 @@ import { z } from 'zod';
 import { getPortPromise } from 'portfinder';
 import { ConfigSources } from '@backstage/config-loader';
 import { targetPaths } from '@backstage/cli-common';
-import { randomUUID } from 'node:crypto';
 import { ForwardedError } from '@backstage/errors';
 import { startEmbeddedPostgres } from '@internal/embedded-postgres';
 
@@ -79,7 +78,7 @@ async function startEmbeddedDbInternal(
 ) {
   const host = userConfig?.host ?? 'localhost';
   const user = userConfig?.user ?? 'postgres';
-  const password = userConfig?.password ?? randomUUID();
+  const password = userConfig?.password ?? 'postgres';
   const port = userConfig?.port ?? (await getPortPromise());
   let embeddedPostgresPath: string;
   try {
