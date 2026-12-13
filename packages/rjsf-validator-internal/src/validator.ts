@@ -222,11 +222,12 @@ export default class CFWorkerValidator<
         ? undefined
         : result.errors.map(error => ({
             ...error,
-            keyword: error.keyword.startsWith('depend')
-              ? 'dependencies'
-              : error.keyword,
+            keyword:
+              error.keyword === 'dependentSchemas'
+                ? 'dependencies'
+                : error.keyword,
             keywordLocation: error.keywordLocation.replace(
-              /\/dependent(Required|Schemas)(?=\/|$)/g,
+              /\/dependentSchemas(?=\/|$)/g,
               '/dependencies',
             ),
           }));

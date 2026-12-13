@@ -19,7 +19,11 @@
 
 import * as CFWorkerJsonSchema from '@cfworker/json-schema';
 import type { Schema } from '@cfworker/json-schema';
-import { initialBaseURI, Validator } from '@cfworker/json-schema';
+import {
+  ignoredKeyword,
+  initialBaseURI,
+  Validator,
+} from '@cfworker/json-schema';
 import { ROOT_SCHEMA_PREFIX } from '@rjsf/utils';
 
 import type {
@@ -101,6 +105,7 @@ const SUBSCHEMA_KEYWORDS = new Set([
 const SUBSCHEMA_MAP_KEYWORDS = new Set([
   '$defs',
   'definitions',
+  'dependencies',
   'dependentSchemas',
   'patternProperties',
   'properties',
@@ -125,16 +130,19 @@ function translateKeywords(schema: unknown) {
     delete node[keyword];
   }
   // The engine reads draft-07 `dependencies` as a schema rather than a map,
-  // so it skips names like `type`. Use the later keywords, which it reads.
-  if (node.dependencies && typeof node.dependencies === 'object') {
-    const entries = Object.entries(node.dependencies);
-    node.dependentRequired = Object.fromEntries(
-      entries.filter(([, value]) => Array.isArray(value)),
+  // so it misses references under names that it ignores as keywords, like
+  // `type`. Move those to the later keyword, which it reads as a map.
+  const dependencies = node.dependencies as Record<string, unknown>;
+  if (dependencies && typeof dependencies === 'object') {
+    const moved = Object.keys(dependencies).filter(
+      name => ignoredKeyword[name] && !Array.isArray(dependencies[name]),
     );
-    node.dependentSchemas = Object.fromEntries(
-      entries.filter(([, value]) => !Array.isArray(value)),
-    );
-    delete node.dependencies;
+    if (moved.length) {
+      node.dependentSchemas = Object.fromEntries(
+        moved.map(name => [name, dependencies[name]]),
+      );
+      moved.forEach(name => delete dependencies[name]);
+    }
   }
   if (node.nullable === true) {
     // Like ajv, this only extends the type, while any `enum` or `const`
