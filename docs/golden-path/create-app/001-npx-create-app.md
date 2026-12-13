@@ -18,7 +18,7 @@ This guide walks through how to create your own customizable
 evaluating, developing on, or demonstrating Backstage.
 
 By the end of this guide, you will have a standalone Backstage installation
-running locally with a SQLite database and demo catalog content.
+running locally with a temporary PostgreSQL database and demo catalog content.
 
 :::caution[Organization customization]
 

@@ -15,7 +15,7 @@ It is not required, although recommended to have a basic understanding of [Yarn]
 
 This guide walks through how to create your own Backstage customizable app. This is the first step in evaluating, developing on, or demoing Backstage.
 
-By the end of this guide, you will have a standalone Backstage installation running locally with an in-memory `SQLite` database and demo content. To be clear, this is not a production-ready installation, and it does not contain information specific to your organization until you set up integrations with your specific data sources!
+By the end of this guide, you will have a standalone Backstage installation running locally with a temporary PostgreSQL database and demo content. To be clear, this is not a production-ready installation, and it does not contain information specific to your organization until you set up integrations with your specific data sources!
 
 :::note[Contributors]
 
@@ -74,7 +74,7 @@ This guide also assumes a basic understanding of working on a Linux based operat
 - A GNU-like build environment available at the command line.
   For example, on Debian/Ubuntu you will want to have the `make` and `build-essential` packages installed.
   On macOS, you will want to run `xcode-select --install` to get the XCode command line build tooling in place.
-- An account with elevated rights to install the dependencies
+- An account with elevated rights to install the dependencies. Run `yarn start` as a non-root user for the [temporary PostgreSQL database](./config/database.md#temporary-postgresql-for-local-development).
 - `curl` or `wget` installed
 - A [supported Node.js release](../overview/versioning-policy.md#nodejs-releases) installed using one of these
   methods:
