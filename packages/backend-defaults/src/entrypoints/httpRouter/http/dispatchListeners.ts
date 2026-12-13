@@ -29,9 +29,12 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
 }
 
 // Express routers resolve next('route') and next('router') internally, but a
-// bare Express middleware may pass them through. Both mean "not mine".
+// bare Express middleware may pass them through, and routers complete with
+// null after next('router'). All of these mean "not mine".
 function isFallThroughSignal(arg: unknown): boolean {
-  return arg === undefined || arg === 'route' || arg === 'router';
+  return (
+    arg === undefined || arg === null || arg === 'route' || arg === 'router'
+  );
 }
 
 /**
@@ -87,7 +90,13 @@ export function dispatchListeners(
         );
         return;
       }
-      next(error ?? new Error('Request listener failed'));
+      // A thrown or rejected value is always a failure, even if it happens
+      // to look like a fall-through signal
+      next(
+        isFallThroughSignal(error)
+          ? new Error(`Request listener failed with ${String(error)}`)
+          : error,
+      );
     };
 
     try {

@@ -640,6 +640,9 @@ describe('httpRouterFactory request listeners', () => {
                 router.get('/legacy', (_req, res) => {
                   res.json({ from: 'use' });
                 });
+                // Leaving the router completes it with null, which must
+                // still pass the request on to the following listeners
+                router.get('/native', (_req, _res, next) => next('router'));
                 http.use(router);
                 http.handle((req, res, next) => {
                   if (req.url === '/native') {
