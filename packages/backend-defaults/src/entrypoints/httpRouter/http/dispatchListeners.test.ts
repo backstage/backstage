@@ -122,11 +122,25 @@ describe('dispatchListeners', () => {
       'HTTP request listener at index 0 called next() more than once for GET /x',
     );
 
-    lateReject(new Error('late'));
+    const late = Object.assign(new TypeError('late'), {
+      body: 'x'.repeat(10000),
+      cause: new Error('cause'),
+    });
+    lateReject(late);
     await new Promise(resolve => setImmediate(resolve));
-    expect(logger.error).toHaveBeenCalledWith(
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    const [message, logged] = logger.error.mock.calls[0];
+    expect(message).toBe(
       'HTTP request listener at index 0 failed after passing on GET /x',
-      new Error('late'),
     );
+    expect(logged).toBeInstanceOf(Error);
+    // Only the name is an own property, which is what the logger spreads
+    expect({ ...(logged as object) }).toEqual({ name: 'TypeError' });
+    expect(logged).toMatchObject({
+      name: 'TypeError',
+      message: 'late',
+      stack: late.stack,
+    });
+    expect((logged as Error).cause).toBeUndefined();
   });
 });
