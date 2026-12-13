@@ -22,7 +22,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
-import getPort from 'get-port';
+import { getPortPromise } from 'portfinder';
 import { createConnection } from 'node:net';
 
 const describeUnix = process.platform === 'win32' ? describe.skip : describe;
@@ -36,7 +36,7 @@ describe('embedded Postgres process lifecycle', () => {
 
   beforeEach(async () => {
     dir = await fs.mkdtemp(resolvePath(os.tmpdir(), 'backstage-db-test-'));
-    port = await getPort({ port: getPort.makeRange(25_000, 26_000) });
+    port = await getPortPromise({ port: 25_000 });
     output = '';
     parents = [];
   });
@@ -62,18 +62,10 @@ describe('embedded Postgres process lifecycle', () => {
     backend = false,
     connection = '',
     env: Record<string, string> = {},
-    config?: string,
+    config = `backend:\n  database:\n    client: embedded-postgres\n    connection:\n      port: ${port}\n${connection}`,
   ) {
     const configPath = resolvePath(dir, 'app-config.yaml');
-    const connectionConfig =
-      backend || connection
-        ? `    connection:\n      port: ${port}\n${connection}`
-        : '';
-    await fs.writeFile(
-      configPath,
-      config ??
-        `backend:\n  database:\n    client: embedded-postgres\n${connectionConfig}`,
-    );
+    await fs.writeFile(configPath, config);
     parent = fork(require.resolve('./__fixtures__/embeddedDbParent.cjs'), [], {
       detached: true,
       stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
@@ -101,15 +93,11 @@ describe('embedded Postgres process lifecycle', () => {
       output += data;
     });
     const ready = new Promise<void>(resolve => {
-      parent.on(
-        'message',
-        (message: { client?: string; connection?: { port?: number } }) => {
-          if (message.client === 'pg') {
-            port = message.connection?.port ?? port;
-            resolve();
-          }
-        },
-      );
+      parent.on('message', (message: { client?: string }) => {
+        if (message.client === 'pg') {
+          resolve();
+        }
+      });
     });
     return { exit: once(parent, 'exit'), ready };
   }
@@ -224,9 +212,6 @@ describe('embedded Postgres process lifecycle', () => {
     expect(await fs.readFile(events, 'utf8')).toBe(`${restarted}drained\n`);
   }, 30_000);
 
-  // The CLI rejects root before creating the embedded database directory.
-  if (process.getuid?.() === 0) return;
-
   it('reports a temporary directory creation error before starting PostgreSQL', async () => {
     const file = resolvePath(dir, 'file');
     await fs.writeFile(file, '');
@@ -239,6 +224,9 @@ describe('embedded Postgres process lifecycle', () => {
     expect(output).toContain(file);
     expect(output).toMatch(/ENOTDIR|ENOENT/);
   });
+
+  // initdb rejects root. The remaining cases launch a real server as the test user.
+  if (process.getuid?.() === 0) return;
 
   it('drains on reload and graceful CLI shutdown while keeping the same database', async () => {
     const reloadFile = resolvePath(dir, 'reload.cjs');
@@ -437,10 +425,9 @@ describe('embedded Postgres process lifecycle', () => {
       resolvePath(dir, 'database'),
       'utf8',
     );
-    const firstPort = port;
+    port = await getPortPromise({ port: 25_000 });
     const second = await start();
     await second.ready;
-    expect(port).not.toBe(firstPort);
     const secondDirectory = await fs.readFile(
       resolvePath(dir, 'database'),
       'utf8',

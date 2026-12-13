@@ -2,4 +2,4 @@
 '@backstage/cli-module-build': patch
 ---
 
-Embedded PostgreSQL is supported for temporary local development. The CLI generates a password when none is configured, preserves backend settings supplied through environment variables, and reports invalid connection options before starting PostgreSQL.
+Embedded PostgreSQL is now supported for local development. The CLI generates a password for each session unless you set `backend.database.connection.password` in your app configuration file.

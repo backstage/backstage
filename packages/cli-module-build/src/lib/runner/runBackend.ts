@@ -18,7 +18,6 @@ import { FSWatcher, watch } from 'chokidar';
 import type { ChildProcess } from 'node:child_process';
 import { IpcServer, ServerDataStore } from '../ipc';
 import debounce from 'lodash/debounce';
-import set from 'lodash/set';
 import { fileURLToPath } from 'node:url';
 import { isAbsolute as isAbsolutePath } from 'node:path';
 import { targetPaths } from '@backstage/cli-common';
@@ -101,7 +100,7 @@ export async function runBackend(options: RunBackendOptions) {
   const server = new IpcServer();
   ServerDataStore.bind(server);
 
-  const childEnv = { ...process.env };
+  const extraEnv: Record<string, string> = {};
 
   let exiting = false;
   let firstStart = true;
@@ -209,47 +208,9 @@ export async function runBackend(options: RunBackendOptions) {
   }
   immediateInterrupt = database?.immediateInterrupt ?? false;
   if (database?.embeddedDb) {
-    const databaseKey = 'APP_CONFIG_backend_database';
-    if (
-      !childEnv.APP_CONFIG_backend &&
-      !Object.keys(childEnv).some(
-        key => key === databaseKey || key.startsWith(`${databaseKey}_`),
-      )
-    ) {
-      childEnv[databaseKey] = JSON.stringify(
-        database.embeddedDb.configOverride,
-      );
-    } else {
-      // Update the most specific existing variable for each override. Adding a
-      // second variable for the same config path is rejected by the loader.
-      const { client, connection } = database.embeddedDb.configOverride;
-      const overrides: Array<[string[], unknown]> = [
-        [['backend', 'database', 'client'], client],
-        ...Object.entries(connection ?? {}).map(
-          ([name, value]): [string[], unknown] => [
-            ['backend', 'database', 'connection', name],
-            value,
-          ],
-        ),
-      ];
-      for (const [path, value] of overrides) {
-        const keys = path.map(
-          (_, i) => `APP_CONFIG_${path.slice(0, i + 1).join('_')}`,
-        );
-        const index = keys.findLastIndex(key => Boolean(childEnv[key]));
-        if (index < 0 || index === path.length - 1) {
-          childEnv[keys[path.length - 1]] = JSON.stringify(value);
-        } else {
-          const key = keys[index];
-          const raw = childEnv[key]!;
-          // A string connection inherited from SQLite is replaced by an object.
-          const object = raw.trimStart().startsWith('{') ? JSON.parse(raw) : {};
-          childEnv[key] = JSON.stringify(
-            set(object, path.slice(index + 1), value),
-          );
-        }
-      }
-    }
+    extraEnv.APP_CONFIG_backend_database = JSON.stringify(
+      database.embeddedDb.configOverride,
+    );
   }
 
   const watchedPaths = new Set<string>();
@@ -340,7 +301,8 @@ export async function runBackend(options: RunBackendOptions) {
         stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
         cwd: options.targetDir,
         env: {
-          ...childEnv,
+          ...process.env,
+          ...extraEnv,
           BACKSTAGE_CLI_LINKED_WORKSPACE: options.linkedWorkspace,
           BACKSTAGE_CLI_CHANNEL: '1',
           BACKSTAGE_CLI_GRACEFUL_INTERRUPT: immediateInterrupt

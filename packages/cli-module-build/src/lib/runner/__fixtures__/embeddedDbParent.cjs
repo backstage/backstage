@@ -49,8 +49,8 @@ async function main() {
     const fs = require('node:fs');
     const { resolve: resolvePath } = require('node:path');
     const client = new Client({
-      port: Number(process.env.TEST_PORT),
       ...db.configOverride.connection,
+      port: Number(process.env.TEST_PORT),
       database: 'postgres',
     });
     await client.connect();
