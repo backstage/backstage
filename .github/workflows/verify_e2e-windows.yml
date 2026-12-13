@@ -127,6 +127,13 @@ jobs:
           "@ | Set-Content $script
 
           try {
+            $probe = Start-Process $env:ComSpec -ArgumentList '/d /c exit 7' `
+              -WorkingDirectory $env:GITHUB_WORKSPACE -Credential $credential `
+              -LoadUserProfile -UseNewEnvironment -PassThru
+            $probe.WaitForExit()
+            if ($probe.ExitCode -ne 7) { throw "Expected exit code 7, got '$($probe.ExitCode)'" }
+            Write-Host 'Verified standard-user exit code 7'
+
             $test = Start-Process $env:ComSpec -ArgumentList '/d /c run-e2e.cmd' `
               -WorkingDirectory $env:GITHUB_WORKSPACE -Credential $credential `
               -LoadUserProfile -UseNewEnvironment -PassThru
