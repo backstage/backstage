@@ -439,8 +439,7 @@ export type HttpRequestListener = ((
   res: ServerResponse,
   next: (error?: unknown) => void,
 ) => void | Promise<void>) & {
-  use?: never;
-  handle?: never;
+  locals?: never;
 };
 
 // @public

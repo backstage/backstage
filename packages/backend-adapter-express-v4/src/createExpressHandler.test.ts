@@ -26,6 +26,7 @@ import {
 } from '@backstage/backend-test-utils';
 import express from 'express';
 import Router from 'express-promise-router';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import request from 'supertest';
 import { createExpressHandler } from './createExpressHandler';
 
@@ -226,7 +227,7 @@ describe('createExpressHandler', () => {
     expect(res.body).toEqual({ sameApp: true, sameRes: true });
   });
 
-  it('is required for Express apps and routers at the type level', () => {
+  it('is required for Express apps and routers, but not other listeners, at the type level', () => {
     const accepts = (_listener: HttpRequestListener) => {};
 
     accepts((_req, res) => {
@@ -235,6 +236,18 @@ describe('createExpressHandler', () => {
     accepts(async (_req, _res, next) => next());
     accepts(express.json());
     accepts(createExpressHandler(Router()));
+    // Shaped like connect and the standalone router package, which work as
+    // request listeners without an adapter
+    accepts(
+      Object.assign(
+        (
+          _req: IncomingMessage,
+          _res: ServerResponse,
+          next: (error?: unknown) => void,
+        ) => next(),
+        { use() {}, handle() {} },
+      ),
+    );
     // @ts-expect-error
     accepts(express());
     // @ts-expect-error
