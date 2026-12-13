@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-import { OutputUnit, Schema, Validator } from '@cfworker/json-schema';
+import {
+  ignoredKeyword,
+  OutputUnit,
+  Schema,
+  Validator,
+} from '@cfworker/json-schema';
 import draft07MetaSchema from '../../schema/meta/json-schema-draft-07.json';
 import { CompiledSchema, SchemaValidationError } from './types';
 
@@ -87,9 +92,8 @@ function convertErrors(errors: OutputUnit[]): SchemaValidationError[] {
         error.instanceLocation.replace(/^#/, ''),
       ),
       // The schema used `dependencies`, before it was translated
-      keyword: error.keyword.startsWith('depend')
-        ? 'dependencies'
-        : error.keyword,
+      keyword:
+        error.keyword === 'dependentSchemas' ? 'dependencies' : error.keyword,
       message: error.error,
     }));
 }
@@ -161,6 +165,7 @@ const SUBSCHEMA_LIST_KEYWORDS = new Set(['allOf', 'anyOf', 'oneOf']);
 const SUBSCHEMA_MAP_KEYWORDS = new Set([
   '$defs',
   'definitions',
+  'dependencies',
   'dependentSchemas',
   'patternProperties',
   'properties',
@@ -199,16 +204,19 @@ function translateKeywords(schema: unknown) {
     delete node[keyword];
   }
   // The engine reads draft-07 `dependencies` as a schema rather than a map,
-  // so it skips names like `type`. Use the later keywords, which it reads.
-  if (node.dependencies && typeof node.dependencies === 'object') {
-    const entries = Object.entries(node.dependencies);
-    node.dependentRequired = Object.fromEntries(
-      entries.filter(([, value]) => Array.isArray(value)),
+  // so it misses references under names that it ignores as keywords, like
+  // `type`. Move those to the later keyword, which it reads as a map.
+  const dependencies = node.dependencies as Record<string, unknown>;
+  if (dependencies && typeof dependencies === 'object') {
+    const moved = Object.keys(dependencies).filter(
+      name => ignoredKeyword[name] && !Array.isArray(dependencies[name]),
     );
-    node.dependentSchemas = Object.fromEntries(
-      entries.filter(([, value]) => !Array.isArray(value)),
-    );
-    delete node.dependencies;
+    if (moved.length) {
+      node.dependentSchemas = Object.fromEntries(
+        moved.map(name => [name, dependencies[name]]),
+      );
+      moved.forEach(name => delete dependencies[name]);
+    }
   }
   // An empty reference points at the schema itself, like `#`, which is the
   // only form the engine resolves

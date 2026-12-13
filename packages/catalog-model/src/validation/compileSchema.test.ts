@@ -310,16 +310,20 @@ describe('compileSchema', () => {
       dependencies: {
         type: { $ref: '#/definitions/owner' },
         default: ['owner'],
+        kind: { required: ['owner'] },
       },
+      // references to dependencies still resolve
+      properties: { spec: { $ref: '#/dependencies/kind' } },
     };
     const validate = compileSchema(dependencySchema, {
       disableCache: true,
     });
     expect(validate({ type: 'x', owner: 't' })).toBe(undefined);
-    expect(validate({ type: 'x', default: 'y' })).toEqual([
-      expect.objectContaining({ keyword: 'dependencies' }),
-      expect.objectContaining({ keyword: 'required' }),
-    ]);
+    expect(
+      validate({ type: 'x', default: 'y' })
+        ?.map(e => e.keyword)
+        .sort(),
+    ).toEqual(['dependencies', 'required']);
     expect(() =>
       compileSchema(
         { dependencies: { type: { $ref: '#/definitions/missing' } } },
