@@ -42,10 +42,12 @@ export type HttpRequestListener = ((
   res: ServerResponse,
   next: (error?: unknown) => void,
 ) => void | Promise<void>) & {
-  // Excludes Express applications and routers, which match the call
-  // signature but need the adapter to work correctly
-  use?: never;
-  handle?: never;
+  // Excludes Express applications, which match the call signature but take
+  // their settings and helpers from a parent app, and therefore need the
+  // adapter to work correctly. Express routers are already excluded by their
+  // Express-specific request type. Other frameworks built on node:http, such
+  // as connect, are deliberately allowed.
+  locals?: never;
 };
 
 /**
