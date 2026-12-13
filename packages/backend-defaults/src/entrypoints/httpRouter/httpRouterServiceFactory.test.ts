@@ -29,6 +29,7 @@ import {
 } from '@backstage/backend-plugin-api';
 import Router from 'express-promise-router';
 import type express from 'express';
+import PlainExpress from 'express';
 import { request as httpRequest, IncomingMessage, Server } from 'node:http';
 import { Duplex, PassThrough } from 'node:stream';
 import { once } from 'node:events';
@@ -743,5 +744,35 @@ describe('httpRouterFactory request listeners', () => {
     const res = await request(server).get('/api/test/fail');
     expect(res.status).toBe(418);
     expect(res.body).toEqual({ handled: 'boom' });
+  });
+
+  it('dispatches to plugins when the root routes are mounted under a prefix', async () => {
+    const rootHttpRouter = mockServices.rootHttpRouter.mock();
+    const lifecycle = mockServices.lifecycle.mock();
+    const tester = ServiceFactoryTester.from(httpRouterServiceFactory, {
+      dependencies: [rootHttpRouter.factory, lifecycle.factory],
+    });
+    const http = await tester.getSubject('test');
+    http.handle((req, res) => {
+      res.end(`handled ${req.url}`);
+    });
+    for (const [hook] of lifecycle.addStartupHook.mock.calls) {
+      await hook();
+    }
+
+    // Mirrors a root router whose routes are mounted under a prefix by a
+    // custom configure callback
+    const [path, handler] = rootHttpRouter.use.mock.calls[0];
+    const routes = Router();
+    routes.use(path, handler);
+    const app = PlainExpress();
+    app.use('/backstage', routes);
+
+    const res = await request(app).get('/backstage/api/test/thing');
+    expect(res.status).toBe(200);
+    expect(res.text).toBe('handled /thing');
+
+    const wrongCase = await request(app).get('/backstage/api/TEST/thing');
+    expect(wrongCase.status).toBe(404);
   });
 });

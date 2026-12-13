@@ -16,6 +16,7 @@
 
 import type { HttpRequestListener } from '@backstage/backend-plugin-api';
 import express from 'express';
+import PromiseRouter from 'express-promise-router';
 import type { Application, ErrorRequestHandler, RequestHandler } from 'express';
 
 // Settings that every Express app sets on itself at creation, which would
@@ -62,7 +63,11 @@ export function createExpressHandler(
 
   const app = express();
   app.disable('x-powered-by');
-  app.use(...handlers);
+  // A promise router forwards rejections from async handlers as errors, which
+  // a plain Express v4 app would leave unhandled.
+  const router = PromiseRouter();
+  router.use(...handlers);
+  app.use(router);
 
   let mounted = false;
 
@@ -75,6 +80,9 @@ export function createExpressHandler(
     if (!mounted && isExpressApp(parent) && parent !== app) {
       mounted = true;
       app.emit('mount', parent);
+      // Express doesn't share locals with mounted apps, but handlers that
+      // were previously registered directly could read the root app's locals
+      Object.setPrototypeOf(app.locals, parent.locals);
       for (const key of OWN_DEFAULT_SETTINGS) {
         app.set(key, parent.get(key));
       }
