@@ -160,3 +160,14 @@ contract only requires a writable stream in object mode.
 
 `WinstonLoggerLevelOverride` and `WinstonLoggerLevelOverrideMatchers` remain
 deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
+
+### Interpolation and process error logging
+
+The logger does not interpolate values into messages with printf-style placeholders such as `%s`, even when you supply a format that includes `format.splat()`. Placeholders stay in the message as written. Build the message string yourself and pass structured values as metadata:
+
+```ts
+// Before: logger.info('Fetched %s entities', count);
+logger.info(`Fetched ${count} entities`, { count });
+```
+
+The backend logs uncaught exceptions and unhandled rejections through the root logger. To receive these logs in a custom destination, add a transport to the root logger. Configure any separate crash reporting, flushing, or process exit behavior yourself.
