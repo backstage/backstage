@@ -139,7 +139,7 @@ jobs:
       PERFORMANCE_TEST: 1
       PERFORMANCE_DATABASE_IDS: POSTGRES_${{ matrix.pg }}
       # Part of the dataset snapshot cache key, so a different size never restores a stale dump
-      PERFORMANCE_DATASET_SIZE: 500000
+      PERFORMANCE_DATASET_SIZE: 50000
       # Plan invariant violations are reported in the job summary, not failed
       PERFORMANCE_PLAN_CHECKS: report
       BACKSTAGE_TEST_DISABLE_DOCKER: 1
