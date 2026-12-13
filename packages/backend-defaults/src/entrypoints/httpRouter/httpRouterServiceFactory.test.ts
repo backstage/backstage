@@ -28,6 +28,7 @@ import {
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
 import Router from 'express-promise-router';
+import type express from 'express';
 import { request as httpRequest, IncomingMessage, Server } from 'node:http';
 import { Duplex, PassThrough } from 'node:stream';
 import { once } from 'node:events';
@@ -701,5 +702,46 @@ describe('httpRouterFactory request listeners', () => {
       request(server).get('/API/test/native'),
     ).resolves.toMatchObject({ status: 404 });
     expect(calls).toEqual([]);
+  });
+
+  it('lets an error handler registered with use handle errors from earlier use handlers', async () => {
+    const { server } = await startTestBackend({
+      features: [
+        mockServices.rootConfig.factory({
+          data: {
+            backend: { auth: { dangerouslyDisableDefaultAuthPolicy: true } },
+          },
+        }),
+        createBackendPlugin({
+          pluginId: 'test',
+          register(reg) {
+            reg.registerInit({
+              deps: { http: coreServices.httpRouter },
+              async init({ http }) {
+                const router = Router();
+                router.get('/fail', () => {
+                  throw new Error('boom');
+                });
+                http.use(router);
+                // The Handler type does not admit error handlers, but JavaScript
+                // callers and casts register them anyway
+                http.use(((
+                  err: Error,
+                  _req: express.Request,
+                  res: express.Response,
+                  _next: express.NextFunction,
+                ) => {
+                  res.status(418).json({ handled: err.message });
+                }) as unknown as express.Handler);
+              },
+            });
+          },
+        }),
+      ],
+    });
+
+    const res = await request(server).get('/api/test/fail');
+    expect(res.status).toBe(418);
+    expect(res.body).toEqual({ handled: 'boom' });
   });
 });

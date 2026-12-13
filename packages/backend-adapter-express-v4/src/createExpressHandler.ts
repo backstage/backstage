@@ -80,6 +80,15 @@ export function createExpressHandler(
       }
     }
 
-    (app as unknown as HttpRequestListener)(req, res, next);
+    // Express swaps the prototypes of the request and response for those of
+    // the app, and only restores them when the app is mounted with use().
+    // Restore them here, so that later listeners see the request as it was.
+    const reqProto = Object.getPrototypeOf(req);
+    const resProto = Object.getPrototypeOf(res);
+    (app as unknown as HttpRequestListener)(req, res, (error?: unknown) => {
+      Object.setPrototypeOf(req, reqProto);
+      Object.setPrototypeOf(res, resProto);
+      next(error);
+    });
   };
 }

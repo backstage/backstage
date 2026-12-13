@@ -18,7 +18,11 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
-import { mockServices, startTestBackend } from '@backstage/backend-test-utils';
+import {
+  mockCredentials,
+  mockServices,
+  startTestBackend,
+} from '@backstage/backend-test-utils';
 import express from 'express';
 import Router from 'express-promise-router';
 import request from 'supertest';
@@ -81,6 +85,73 @@ describe('createExpressHandler', () => {
     expect(unmatched.status).toBe(404);
   });
 
+  it('works with auth policies, httpAuth and body parsing, as a migrated plugin would', async () => {
+    const { server } = await startTestBackend({
+      features: [
+        mockServices.httpAuth.factory({
+          defaultCredentials: mockCredentials.none(),
+        }),
+        createBackendPlugin({
+          pluginId: 'test',
+          register(reg) {
+            reg.registerInit({
+              deps: {
+                http: coreServices.httpRouter,
+                httpAuth: coreServices.httpAuth,
+              },
+              async init({ http, httpAuth }) {
+                const router = Router();
+                router.use(express.json());
+                router.post('/echo', async (req, res) => {
+                  const credentials = await httpAuth.credentials(req, {
+                    allow: ['user'],
+                  });
+                  res.json({
+                    user: credentials.principal.userEntityRef,
+                    body: req.body,
+                  });
+                });
+                router.get('/public/health', (_req, res) => {
+                  res.json({ ok: true });
+                });
+                http.addAuthPolicy({
+                  path: '/public',
+                  allow: 'unauthenticated',
+                });
+                http.handle(createExpressHandler(router));
+              },
+            });
+          },
+        }),
+      ],
+    });
+
+    const echoed = await request(server)
+      .post('/api/test/echo')
+      .set('Authorization', mockCredentials.user.header())
+      .send({ hello: 'world' });
+    expect(echoed.status).toBe(200);
+    expect(echoed.body).toEqual({
+      user: mockCredentials.user().principal.userEntityRef,
+      body: { hello: 'world' },
+    });
+
+    const anonymous = await request(server)
+      .post('/api/test/echo')
+      .send({ hello: 'world' });
+    expect(anonymous.status).toBe(401);
+
+    const service = await request(server)
+      .post('/api/test/echo')
+      .set('Authorization', mockCredentials.service.header())
+      .send({});
+    expect(service.status).toBe(403);
+
+    const health = await request(server).get('/api/test/public/health');
+    expect(health.status).toBe(200);
+    expect(health.body).toEqual({ ok: true });
+  });
+
   it('inherits settings from an Express app that the request came through', async () => {
     const router = express.Router();
     router.get('/', (req, res) => {
@@ -99,6 +170,19 @@ describe('createExpressHandler', () => {
 
     expect(res.body).toEqual({ ip: '203.0.113.7', protocol: 'https' });
     expect(res.header['x-powered-by']).toBeUndefined();
+  });
+
+  it('restores the request and response when passing a request on', async () => {
+    const outer = express();
+    const listener = createExpressHandler(express.Router());
+    outer.use((req, res) => {
+      listener(req, res, () => {
+        res.json({ sameApp: req.app === outer, sameRes: res.app === outer });
+      });
+    });
+
+    const res = await request(outer).get('/anything');
+    expect(res.body).toEqual({ sameApp: true, sameRes: true });
   });
 
   it('requires at least one handler', () => {
