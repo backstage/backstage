@@ -48,16 +48,9 @@ jobs:
         with:
           cache-prefix: ${{ runner.os }}-v24.x
 
-      # TODO: scaffolder-backend is skipped until its generation is fixed.
-      # That also skips its client, scaffolder-common.
       - name: regenerate OpenAPI server and client code
         run: |
-          skip="plugins/scaffolder-backend"
           for pkg in $(grep -l 'schema openapi generate' packages/*/package.json plugins/*/package.json | xargs -n1 dirname); do
-            if [[ " $skip " == *" $pkg "* ]]; then
-              echo "Skipping $pkg"
-              continue
-            fi
             echo "::group::Generating $pkg"
             yarn --cwd "$pkg" generate
             echo "::endgroup::"
