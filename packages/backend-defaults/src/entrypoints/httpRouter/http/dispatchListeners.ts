@@ -90,10 +90,10 @@ export function dispatchListeners(
         );
         return;
       }
-      // A thrown or rejected value is always a failure, even if it happens
-      // to look like a fall-through signal
+      // A thrown or rejected value is always a failure, even if it is falsy or
+      // happens to look like a fall-through signal
       next(
-        isFallThroughSignal(error)
+        !error || isFallThroughSignal(error)
           ? new Error(`Request listener failed with ${String(error)}`)
           : error,
       );

@@ -80,7 +80,7 @@ describe('dispatchListeners', () => {
     }
     expect(never).not.toHaveBeenCalled();
 
-    for (const value of [undefined, null, 'route', 'router']) {
+    for (const value of [undefined, null, false, 0, '', 'route', 'router']) {
       const { error: wrapped } = await run([
         () => Promise.reject(value),
         never,

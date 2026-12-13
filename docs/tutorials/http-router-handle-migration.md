@@ -89,8 +89,15 @@ implementation. Requests that a listener passes on with `next()` should
 continue to the next registered listener.
 
 The `httpAuth` and `auditor` services now accept `node:http` requests and
-responses. Existing code that passes Express requests and responses, and
-custom implementations of these services, keep working without changes.
+responses. Code that calls these services with Express requests and responses
+keeps working without changes.
+
+If you implement either of these services yourself, your implementation may
+now receive plain `node:http` requests and responses from plugins that don't
+use Express. Rely only on their standard properties, such as `req.headers`,
+`req.url` and `res.setHeader`, instead of Express helpers like `req.get`,
+`req.originalUrl` or `res.cookie`. Code that reads Express-only properties from
+the `request` option of the `auditor` service no longer compiles.
 
 ## Without Express
 
