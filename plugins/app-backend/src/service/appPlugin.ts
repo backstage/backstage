@@ -19,6 +19,7 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { createRouter } from './router';
 import {
   configSchemaExtensionPoint,
@@ -81,7 +82,7 @@ export const appPlugin = createBackendPlugin({
           staticFallbackHandler,
           schema,
         });
-        httpRouter.use(router);
+        httpRouter.handle(createExpressHandler(router));
 
         // Access control is handled within the router
         httpRouter.addAuthPolicy({

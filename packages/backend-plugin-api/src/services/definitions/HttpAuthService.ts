@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import type { Request, Response } from 'express';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BackstageCredentials, BackstagePrincipalTypes } from './AuthService';
 
 /**
@@ -42,9 +42,9 @@ export interface HttpAuthService {
    */
   credentials<TAllowed extends keyof BackstagePrincipalTypes = 'unknown'>(
     /**
-     * An Express request object.
+     * The incoming request.
      */
-    req: Request<any, any, any, any, any>,
+    req: IncomingMessage,
     /**
      * Optional further restrictions.
      */
@@ -78,9 +78,9 @@ export interface HttpAuthService {
    */
   issueUserCookie(
     /**
-     * An Express response object.
+     * The response to the request.
      */
-    res: Response,
+    res: ServerResponse,
     /**
      * Optional further settings.
      */

@@ -1,0 +1,10 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: backstage-backend-adapter-express-v4
+  title: '@backstage/backend-adapter-express-v4'
+  description: Express v4 adapter for the Backstage backend HTTP router
+spec:
+  lifecycle: experimental
+  type: backstage-node-library
+  owner: framework-maintainers

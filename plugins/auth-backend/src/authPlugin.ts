@@ -18,6 +18,7 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import {
   authOwnershipResolutionExtensionPoint,
   AuthOwnershipResolver,
@@ -144,7 +145,7 @@ export const authPlugin = createBackendPlugin({
           path: '/',
           allow: 'unauthenticated',
         });
-        httpRouter.use(router);
+        httpRouter.handle(createExpressHandler(router));
 
         createAuthActions({ auth, catalog, userInfo, actionsRegistry });
       },
