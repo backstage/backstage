@@ -22,6 +22,7 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { Router } from 'express';
 
 createBackendPlugin({
@@ -49,7 +50,7 @@ createBackendPlugin({
           });
         });
 
-        http.use(router);
+        http.handle(createExpressHandler(router));
       },
     });
   },

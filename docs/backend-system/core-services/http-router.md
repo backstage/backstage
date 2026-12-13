@@ -55,7 +55,8 @@ createBackendPlugin({
 
 The `use` method, which takes an Express handler directly, is deprecated. To
 migrate, replace `http.use(router)` with
-`http.handle(createExpressHandler(router))`.
+`http.handle(createExpressHandler(router))`. See the
+[migration guide](../../tutorials/http-router-handle-migration.md) for details.
 
 ### Without a routing library
 

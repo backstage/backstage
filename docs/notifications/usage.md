@@ -61,11 +61,13 @@ export const myPlugin = createBackendPlugin({
         // ...
         notificationService,
       }) {
-        httpRouter.use(
-          await createRouter({
-            // ...
-            notificationService,
-          }),
+        httpRouter.handle(
+          createExpressHandler(
+            await createRouter({
+              // ...
+              notificationService,
+            }),
+          ),
         );
       },
     });
@@ -189,10 +191,12 @@ export const myPlugin = createBackendPlugin({
         signals: signalsServiceRef,
       },
       async init({ httpRouter, signals }) {
-        httpRouter.use(
-          await createRouter({
-            signals,
-          }),
+        httpRouter.handle(
+          createExpressHandler(
+            await createRouter({
+              signals,
+            }),
+          ),
         );
       },
     });
