@@ -52,8 +52,16 @@ describe('dispatchListeners', () => {
         await Promise.resolve();
         next('router');
       },
+      (_q, _s, next) => {
+        calls.push('d');
+        next(null);
+      },
+      (_q, _s, next) => {
+        calls.push('e');
+        next();
+      },
     ]);
-    expect(calls).toEqual(['a', 'b', 'c']);
+    expect(calls).toEqual(['a', 'b', 'c', 'd', 'e']);
     expect(error).toBeUndefined();
   });
 
@@ -72,8 +80,25 @@ describe('dispatchListeners', () => {
     }
     expect(never).not.toHaveBeenCalled();
 
-    const { error: fallback } = await run([() => Promise.reject(undefined)]);
-    expect(fallback).toEqual(new Error('Request listener failed'));
+    for (const value of [undefined, null, 'route', 'router']) {
+      const { error: wrapped } = await run([
+        () => Promise.reject(value),
+        never,
+      ]);
+      expect(wrapped).toEqual(
+        new Error(`Request listener failed with ${String(value)}`),
+      );
+      const { error: thrown } = await run([
+        () => {
+          throw value;
+        },
+        never,
+      ]);
+      expect(thrown).toEqual(
+        new Error(`Request listener failed with ${String(value)}`),
+      );
+    }
+    expect(never).not.toHaveBeenCalled();
   });
 
   it('ignores and logs misuse after a listener has passed the request on', async () => {
