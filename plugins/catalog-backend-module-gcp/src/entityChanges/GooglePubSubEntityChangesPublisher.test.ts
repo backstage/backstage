@@ -43,7 +43,7 @@ describe('GooglePubSubEntityChangesPublisher', () => {
   it('publishes each batch as one message, and fails the batch if publishing fails', async () => {
     const publisher = create({
       targetTopicName: 'projects/my-project/topics/my-topic',
-      messageAttributes: { source: 'backstage' },
+      messageAttributes: { source: 'backstage', 'source.system': 'catalog' },
     });
 
     await publisher!.consume({ entityRefs: ['k:ns/a', 'k:ns/b'] }, { signal });
@@ -51,7 +51,7 @@ describe('GooglePubSubEntityChangesPublisher', () => {
     expect(pubSub.topic).toHaveBeenCalledWith('my-topic');
     expect(topic.publishMessage).toHaveBeenCalledWith({
       json: { entityRefs: ['k:ns/a', 'k:ns/b'] },
-      attributes: { source: 'backstage' },
+      attributes: { source: 'backstage', 'source.system': 'catalog' },
     });
 
     topic.publishMessage.mockRejectedValueOnce(new Error('unavailable'));
@@ -77,6 +77,12 @@ describe('GooglePubSubEntityChangesPublisher', () => {
         targetTopicName: 'projects/my-project/topics/my-topic',
       }),
     ).toBeUndefined();
+    expect(() =>
+      create({
+        targetTopicName: 'projects/my-project/topics/my-topic',
+        messageAttributes: { count: 1 },
+      }),
+    ).toThrow(/expected an object with string values/);
     expect(() => create({ targetTopicName: 'my-topic' })).toThrow(
       /expected projects\/<project>\/topics\/<topic>/,
     );

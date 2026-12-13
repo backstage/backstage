@@ -146,10 +146,10 @@ export class EntityChangesConsumerRunner {
         } catch (error) {
           if (!signal.aborted) {
             // Keeps the consumer's error, if the failure can't be recorded
-            await recordGenerationCursorFailure(
-              this.#knex,
-              this.#cursorName,
-            ).catch(recordError =>
+            await recordGenerationCursorFailure(this.#knex, {
+              name: this.#cursorName,
+              at: position,
+            }).catch(recordError =>
               this.#logger.warn(
                 `Failed to record a failure of entity changes consumer '${
                   this.#consumer.id

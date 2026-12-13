@@ -70,14 +70,17 @@ export async function readGenerationCursor(
 const MAX_FAILURE_COUNT = 1000;
 
 /**
- * Records that a reader failed to handle changes.
+ * Records that a reader failed to handle the changes after the given
+ * position. Does nothing if the position has moved since, so that a late
+ * failure doesn't count against later changes.
  */
 export async function recordGenerationCursorFailure(
   knex: Knex,
-  name: string,
+  options: { name: string; at: string },
 ): Promise<void> {
   await knex<DbCatalogGenerationCursorsRow>('catalog_generation_cursors')
-    .where('name', name)
+    .where('name', options.name)
+    .where('generation', options.at)
     .update({
       failure_count: knex.raw(
         'CASE WHEN failure_count < ? THEN failure_count + 1 ELSE ? END',

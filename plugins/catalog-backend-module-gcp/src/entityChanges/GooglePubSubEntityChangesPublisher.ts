@@ -63,10 +63,16 @@ export class GooglePubSubEntityChangesPublisher
       );
     }
 
-    const attributesConfig = config.getOptionalConfig('messageAttributes');
-    const attributes: Record<string, string> = {};
-    for (const key of attributesConfig?.keys() ?? []) {
-      attributes[key] = attributesConfig!.getString(key);
+    // Read as a whole, since attribute names can contain dots
+    const attributes = config.getOptional('messageAttributes') ?? {};
+    if (
+      typeof attributes !== 'object' ||
+      Array.isArray(attributes) ||
+      Object.values(attributes).some(value => typeof value !== 'string')
+    ) {
+      throw new Error(
+        `Invalid ${CONFIG_KEY}.messageAttributes, expected an object with string values`,
+      );
     }
 
     const pubSubFactory =
@@ -75,7 +81,7 @@ export class GooglePubSubEntityChangesPublisher
     return new GooglePubSubEntityChangesPublisher({
       pubSub: pubSubFactory(match[1]),
       topicName: match[2],
-      attributes,
+      attributes: attributes as Record<string, string>,
       logger: options.logger,
     });
   }

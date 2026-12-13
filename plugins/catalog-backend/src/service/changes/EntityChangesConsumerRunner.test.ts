@@ -324,10 +324,32 @@ describe('EntityChangesConsumerRunner', () => {
       await slow;
       expect(await readCursor()).toEqual({ generation: '2', failureCount: 1 });
 
-      // A success resets the count
+      // A failure that is recorded after another run moved the position
+      // doesn't count against the newer position
+      let fail: (error: Error) => void = () => {};
+      consume.mockImplementationOnce(
+        () => new Promise<void>((_, reject) => (fail = reject)),
+      );
+      await knex('catalog_generation_cursors').update({ failure_count: 0 });
+      const late = createRunner(quick).run(signal);
+      await new Promise<void>(resolve => {
+        const check = () =>
+          consume.mock.calls.length === 7 ? resolve() : setTimeout(check, 5);
+        check();
+      });
       consume.mockResolvedValueOnce(undefined);
       await createRunner(quick).run(signal);
       expect(await readCursor()).toEqual({ generation: '3', failureCount: 0 });
+      fail(new Error('unavailable'));
+      await expect(late).rejects.toThrow('unavailable');
+      expect(await readCursor()).toEqual({ generation: '3', failureCount: 0 });
+
+      // A success resets the count
+      await setUpGenerations(knex, [{ ref: 'k:ns/c', generation: '4' }], '4');
+      await knex('catalog_generation_cursors').update({ failure_count: 2 });
+      consume.mockResolvedValueOnce(undefined);
+      await createRunner(quick).run(signal);
+      expect(await readCursor()).toEqual({ generation: '4', failureCount: 0 });
     },
   );
 });
