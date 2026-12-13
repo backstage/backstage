@@ -37,6 +37,18 @@ function isFallThroughSignal(arg: unknown): boolean {
   );
 }
 
+// Errors can carry large or sensitive properties, such as response bodies or
+// query parameters, which the logger would otherwise include in full
+function summarizeError(error: unknown): Error {
+  if (!(error instanceof Error)) {
+    return new Error(String(error));
+  }
+  const summary = new Error(error.message);
+  summary.name = error.name;
+  summary.stack = error.stack;
+  return summary;
+}
+
 /**
  * Runs a request through a chain of listeners, in order, until one of them
  * responds. Each listener either responds or calls `next()`. A thrown error or
@@ -86,7 +98,7 @@ export function dispatchListeners(
       if (settled) {
         logger.error(
           `HTTP request listener at index ${position} failed after passing on ${req.method} ${req.url}`,
-          error instanceof Error ? error : new Error(String(error)),
+          summarizeError(error),
         );
         return;
       }
