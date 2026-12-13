@@ -770,6 +770,7 @@ export const mockServices: MockServices = Object.freeze({
     factory: () => httpRouterServiceFactory,
     mock: createServiceMock(coreServices.httpRouter, () => ({
       use: jest.fn(),
+      handle: jest.fn(),
       addAuthPolicy: jest.fn(),
       addWebSocketHandler: jest.fn(),
     })),

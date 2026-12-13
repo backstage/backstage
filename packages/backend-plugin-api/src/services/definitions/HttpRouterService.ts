@@ -15,9 +15,32 @@
  */
 
 import type { Handler } from 'express';
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { BackstageCredentials } from './AuthService';
+
+/**
+ * A request listener in the style of the `node:http` module, extended with a
+ * `next` callback that passes the request on to the next listener.
+ *
+ * @remarks
+ *
+ * A listener must either respond to the request, or call `next()` to decline
+ * it. Calling `next(error)` or throwing an error, synchronously or through a
+ * rejected promise, makes the framework respond with an error. A resolved
+ * promise has no meaning on its own, and does not decline the request.
+ *
+ * An Express application created with `express()` satisfies this type, but a
+ * bare Express router does not. Use an Express adapter package to register
+ * Express routers.
+ *
+ * @public
+ */
+export type HttpRequestListener = (
+  req: IncomingMessage,
+  res: ServerResponse,
+  next: (error?: unknown) => void,
+) => void | Promise<void>;
 
 /**
  * Request, transport, and credentials available to a WebSocket upgrade handler.
@@ -78,8 +101,26 @@ export interface HttpRouterService {
   /**
    * Registers an Express request handler under the plugin's base router. This
    * typically makes its base path `/api/<plugin-id>`.
+   *
+   * @deprecated Use {@link HttpRouterService.handle} instead. Express routers
+   * can be registered through `createExpressHandler` from
+   * `@backstage/backend-adapter-express-v4`.
    */
   use(handler: Handler): void;
+
+  /**
+   * Registers a request listener under the plugin's base path, which is
+   * typically `/api/<plugin-id>`.
+   *
+   * @remarks
+   *
+   * The listener receives requests with the base path stripped from
+   * `req.url`. Listeners registered with this method and with the deprecated
+   * `use` method form a single chain, called in registration order, where each
+   * listener either responds or calls `next()` to pass the request on.
+   * Requests that no listener responds to receive a 404 response.
+   */
+  handle(listener: HttpRequestListener): void;
 
   /**
    * Registers a WebSocket upgrade handler at an exact plugin-relative path.

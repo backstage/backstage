@@ -1,0 +1,85 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import type { HttpRequestListener } from '@backstage/backend-plugin-api';
+import express from 'express';
+import type { Application, ErrorRequestHandler, RequestHandler } from 'express';
+
+// Settings that every Express app sets on itself at creation, which would
+// otherwise hide the values of the app that the request came through.
+const OWN_DEFAULT_SETTINGS = ['etag', 'query parser', 'subdomain offset'];
+
+function isExpressApp(value: unknown): value is Application {
+  return (
+    typeof value === 'function' &&
+    typeof (value as Partial<Application>).set === 'function' &&
+    typeof (value as Partial<Application>).settings === 'object'
+  );
+}
+
+/**
+ * Creates an HTTP request listener from Express request handlers, such as
+ * routers created with `express.Router()` or `express-promise-router`.
+ *
+ * @remarks
+ *
+ * The handlers run inside an Express v4 application, which provides them with
+ * the request and response helpers that Express handlers rely on, such as
+ * `req.query`, `req.ip` and `res.json`. Requests that no handler responds to
+ * are passed on, and errors are forwarded to the framework.
+ *
+ * @example
+ *
+ * ```ts
+ * const router = Router();
+ * router.get('/hello', (_req, res) => {
+ *   res.json({ message: 'hello' });
+ * });
+ * httpRouter.handle(createExpressHandler(router));
+ * ```
+ *
+ * @public
+ */
+export function createExpressHandler(
+  ...handlers: Array<RequestHandler | ErrorRequestHandler>
+): HttpRequestListener {
+  if (handlers.length === 0) {
+    throw new TypeError('createExpressHandler requires at least one handler');
+  }
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(...handlers);
+
+  let mounted = false;
+
+  return (req, res, next) => {
+    // A request that has already passed through an Express app carries that
+    // app as req.app. Mounting below it gives the handlers the same settings,
+    // such as `trust proxy` and `json spaces`, as if they were registered
+    // directly on that app.
+    const parent = (req as { app?: unknown }).app;
+    if (!mounted && isExpressApp(parent) && parent !== app) {
+      mounted = true;
+      app.emit('mount', parent);
+      for (const key of OWN_DEFAULT_SETTINGS) {
+        app.set(key, parent.get(key));
+      }
+    }
+
+    (app as unknown as HttpRequestListener)(req, res, next);
+  };
+}

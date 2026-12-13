@@ -613,3 +613,93 @@ async function upgrade(
     req.end(head);
   });
 }
+
+describe('httpRouterFactory request listeners', () => {
+  it('dispatches use and handle registrations as one case-sensitive chain', async () => {
+    const calls = new Array<string>();
+    const { server } = await startTestBackend({
+      features: [
+        mockServices.rootConfig.factory({
+          data: {
+            backend: { auth: { dangerouslyDisableDefaultAuthPolicy: true } },
+          },
+        }),
+        createBackendPlugin({
+          pluginId: 'test',
+          register(reg) {
+            reg.registerInit({
+              deps: { http: coreServices.httpRouter },
+              async init({ http }) {
+                http.handle((req, _res, next) => {
+                  calls.push(`first ${req.url}`);
+                  next();
+                });
+                const router = Router();
+                router.get('/legacy', (_req, res) => {
+                  res.json({ from: 'use' });
+                });
+                http.use(router);
+                http.handle((req, res, next) => {
+                  if (req.url === '/native') {
+                    res.setHeader('content-type', 'application/json');
+                    res.end(JSON.stringify({ from: 'handle' }));
+                    return;
+                  }
+                  next();
+                });
+                http.handle((req, _res, next) => {
+                  if (req.url === '/throw') {
+                    throw new NotAllowedError('thrown');
+                  }
+                  if (req.url === '/reject') {
+                    return Promise.reject(new NotAllowedError('rejected'));
+                  }
+                  if (req.url === '/next-error') {
+                    next(new NotAllowedError('passed'));
+                    return undefined;
+                  }
+                  next();
+                  return undefined;
+                });
+              },
+            });
+          },
+        }),
+      ],
+    });
+
+    await expect(
+      request(server).get('/api/test/legacy'),
+    ).resolves.toMatchObject({ status: 200, body: { from: 'use' } });
+    await expect(
+      request(server).get('/api/test/native'),
+    ).resolves.toMatchObject({ status: 200, body: { from: 'handle' } });
+    expect(calls).toEqual(['first /legacy', 'first /native']);
+
+    for (const [path, message] of [
+      ['/throw', 'thrown'],
+      ['/reject', 'rejected'],
+      ['/next-error', 'passed'],
+    ]) {
+      const res = await request(server).get(`/api/test${path}`);
+      expect(res.status).toBe(403);
+      expect(res.body.error).toMatchObject({
+        name: 'NotAllowedError',
+        message,
+      });
+    }
+
+    await expect(
+      request(server).get('/api/test/missing'),
+    ).resolves.toMatchObject({ status: 404 });
+
+    calls.length = 0;
+    await expect(
+      request(server).get('/api/TEST/native'),
+    ).resolves.toMatchObject({ status: 404 });
+    await expect(
+      request(server).get('/API/test/native'),
+    ).resolves.toMatchObject({ status: 404 });
+    expect(calls).toEqual([]);
+  });
+});

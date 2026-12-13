@@ -19,8 +19,10 @@ import PromiseRouter from 'express-promise-router';
 import {
   coreServices,
   createServiceFactory,
+  HttpRequestListener,
   HttpRouterServiceAuthPolicy,
 } from '@backstage/backend-plugin-api';
+import { dispatchListeners } from './http/dispatchListeners';
 import {
   createAuthIntegrationRouter,
   createCookieAuthRefreshMiddleware,
@@ -61,11 +63,20 @@ export const httpRouterServiceFactory = createServiceFactory({
     lifecycle,
     logger,
   }) {
+    const basePath = `/api/${plugin.getId()}`;
     const router = PromiseRouter();
+
+    // The root router matches the base path without regard to case, but
+    // plugin dispatch is case-sensitive. The root router may also mount the
+    // plugin at the root as its index fallback, with an empty base URL.
+    router.use((req, _res, next) => {
+      const matches = req.baseUrl === basePath || req.baseUrl === '';
+      next(matches ? undefined : 'router');
+    });
 
     router.use(createRateLimitMiddleware({ pluginId: plugin.getId(), config }));
 
-    rootHttpRouter.use(`/api/${plugin.getId()}`, router);
+    rootHttpRouter.use(basePath, router);
 
     const credentialsBarrier = createCredentialsBarrier({
       httpAuth,
@@ -77,15 +88,26 @@ export const httpRouterServiceFactory = createServiceFactory({
     router.use(credentialsBarrier.middleware);
     router.use(createCookieAuthRefreshMiddleware({ auth, httpAuth }));
 
-    const pluginRoutes = PromiseRouter();
-    router.use(pluginRoutes);
+    // Listeners from both `use` and `handle`, in registration order
+    const listeners = new Array<HttpRequestListener>();
+    router.use((req, res, next) => {
+      dispatchListeners(req, res, listeners, next, logger);
+    });
 
     const middleware = MiddlewareFactory.create({ config, logger });
     router.use(middleware.error());
 
     return {
       use(handler: Handler): void {
-        pluginRoutes.use(handler);
+        // Wrapping keeps the previous Express semantics, such as error
+        // handlers with four parameters and promise rejection handling. The
+        // request already carries Express's helpers from the root router.
+        const wrapper = PromiseRouter();
+        wrapper.use(handler);
+        listeners.push(wrapper as unknown as HttpRequestListener);
+      },
+      handle(listener: HttpRequestListener): void {
+        listeners.push(listener);
       },
       addWebSocketHandler: createWebSocketRouter({
         auth,

@@ -1,0 +1,107 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import {
+  HttpRequestListener,
+  LoggerService,
+} from '@backstage/backend-plugin-api';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as PromiseLike<unknown>).then === 'function'
+  );
+}
+
+// Express routers resolve next('route') and next('router') internally, but a
+// bare Express middleware may pass them through. Both mean "not mine".
+function isFallThroughSignal(arg: unknown): boolean {
+  return arg === undefined || arg === 'route' || arg === 'router';
+}
+
+/**
+ * Runs a request through a chain of listeners, in order, until one of them
+ * responds. Each listener either responds or calls `next()`. A thrown error or
+ * a rejected promise is treated as `next(error)`. A resolved promise carries no
+ * meaning, since many handlers resolve before they have finished responding.
+ *
+ * Calls `done()` when every listener declined the request, and `done(error)`
+ * as soon as one of them fails.
+ *
+ * @internal
+ */
+export function dispatchListeners(
+  req: IncomingMessage,
+  res: ServerResponse,
+  listeners: readonly HttpRequestListener[],
+  done: (error?: unknown) => void,
+  logger: LoggerService,
+): void {
+  let index = 0;
+
+  const step = (arg?: unknown) => {
+    if (!isFallThroughSignal(arg)) {
+      done(arg);
+      return;
+    }
+
+    const listener = listeners[index++];
+    if (!listener) {
+      done();
+      return;
+    }
+
+    let settled = false;
+    const next = (nextArg?: unknown) => {
+      if (settled) {
+        logger.warn(
+          `HTTP request listener at index ${
+            index - 1
+          } called next() more than once for ${req.method} ${req.url}`,
+        );
+        return;
+      }
+      settled = true;
+      step(nextArg);
+    };
+
+    const onError = (error: unknown) => {
+      if (settled) {
+        logger.error(
+          `HTTP request listener at index ${
+            index - 1
+          } failed after passing on ${req.method} ${req.url}`,
+          error instanceof Error ? error : new Error(String(error)),
+        );
+        return;
+      }
+      next(error ?? new Error('Request listener failed'));
+    };
+
+    try {
+      const result = listener(req, res, next);
+      if (isPromiseLike(result)) {
+        result.then(undefined, onError);
+      }
+    } catch (error) {
+      onError(error);
+    }
+  };
+
+  step();
+}
