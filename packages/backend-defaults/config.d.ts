@@ -598,7 +598,11 @@ export interface Config {
       >;
     };
 
-    /** Database connection configuration, select base database type using the `client` field */
+    /**
+     * Database connection configuration, select base database type using the `client` field.
+     * @if { "properties": { "client": { "const": "embedded-postgres" } } }
+     * @else { "required": ["connection"], "properties": { "connection": { "visibility": "secret" } } }
+     */
     database: {
       /** Default database client to use */
       client: 'better-sqlite3' | 'sqlite3' | 'pg' | 'embedded-postgres';
@@ -606,7 +610,7 @@ export interface Config {
        * Base database connection string, or object with individual connection properties
        * @visibility secret
        */
-      connection:
+      connection?:
         | string
         | {
             /**

@@ -90,7 +90,6 @@ backend:
   database:
     # highlight-remove-start
     client: embedded-postgres
-    connection: {}
     # highlight-remove-end
     # highlight-add-start
     # config options: https://node-postgres.com/apis/client
