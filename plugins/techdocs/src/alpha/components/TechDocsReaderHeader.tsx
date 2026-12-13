@@ -15,11 +15,10 @@
  */
 
 import Helmet from 'react-helmet';
-import { Header, ButtonLink } from '@backstage/ui';
-import { RiCodeLine } from '@remixicon/react';
+import { Header } from '@backstage/ui';
 import { TechDocsAddonLocations as locations } from '@backstage/plugin-techdocs-react';
-import { TechDocsReaderSearch } from './TechDocsReaderSearch';
 import { useTechDocsReaderHeaderData } from '../../hooks/useTechDocsReaderHeaderData';
+import { TechDocsReaderHeaderActions } from './TechDocsReaderHeaderActions';
 
 export type TechDocsReaderHeaderProps = {
   withSearch?: boolean;
@@ -47,21 +46,13 @@ export const TechDocsReaderHeader = (props: TechDocsReaderHeaderProps) => {
       <Header
         title={title || ''}
         customActions={
-          <>
-            {withSearch && <TechDocsReaderSearch entityId={entityRef} />}
-            {showSourceLink && (
-              <ButtonLink
-                href={sourceLink!}
-                target="_blank"
-                rel="noopener noreferrer"
-                variant="secondary"
-                size="small"
-                iconStart={<RiCodeLine />}
-                aria-label="View source"
-              />
-            )}
-            {addons.renderComponentsByLocation(locations.Header)}
-          </>
+          <TechDocsReaderHeaderActions
+            entityRef={entityRef}
+            withSearch={withSearch}
+            showSourceLink={showSourceLink}
+            sourceLink={sourceLink}
+            headerAddons={addons.renderComponentsByLocation(locations.Header)}
+          />
         }
       />
     </>

@@ -1,0 +1,13 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--bui-space-2);
+  margin-bottom: var(--bui-space-4);
+}
+
+.searchWrapper {
+  flex: 1 1 200px;
+  max-width: 240px;
+}

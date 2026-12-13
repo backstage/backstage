@@ -15,12 +15,28 @@
  */
 
 import { ReactElement, Suspense } from 'react';
+import { useRoutes } from 'react-router-dom';
+import { getCompoundEntityRef, parseEntityRef } from '@backstage/catalog-model';
 import {
+  MissingAnnotationEmptyState,
+  useEntity,
+} from '@backstage/plugin-catalog-react';
+import {
+  TECHDOCS_ANNOTATION,
+  TECHDOCS_EXTERNAL_ANNOTATION,
+} from '@backstage/plugin-techdocs-common';
+import {
+  getEntityRootTechDocsPath,
   TechDocsAddons,
   type TechDocsAddonOptions,
 } from '@backstage/plugin-techdocs-react';
 import { attachTechDocsAddonComponentData } from '@backstage/plugin-techdocs-react/alpha';
-import { EmbeddedDocsRouter, TechDocsReaderRouter } from '../../Router';
+import { TechDocsReaderRouter } from '../../Router';
+import { TechDocsReaderPage as LegacyTechDocsReaderPage } from '../../reader/components/TechDocsReaderPage';
+import { TechDocsReaderPageSubheader } from '../../reader/components/TechDocsReaderPageSubheader';
+import { useEntityPageTechDocsRedirect } from '../../search/hooks/useTechDocsLocation';
+import { TechDocsEntityToolbar } from './TechDocsEntityToolbar';
+import { TechDocsReaderContent } from './TechDocsReaderContent';
 import { TechDocsReaderLayout } from './TechDocsReaderLayout';
 
 // Deliberately a function call rather than a component. Addons are discovered
@@ -41,6 +57,27 @@ function renderAddons(addonOptions: TechDocsAddonOptions[]) {
         );
       })}
     </TechDocsAddons>
+  );
+}
+
+function TechDocsEntityLayout(props: {
+  withSearch: boolean;
+  withFeedbackLink: boolean;
+  searchResultUrlMapper: (url: string) => string;
+  defaultPath?: string;
+}) {
+  return (
+    <>
+      <TechDocsEntityToolbar
+        withSearch={props.withSearch}
+        searchResultUrlMapper={props.searchResultUrlMapper}
+      />
+      <TechDocsReaderPageSubheader />
+      <TechDocsReaderContent
+        defaultPath={props.defaultPath}
+        withFeedbackLink={props.withFeedbackLink}
+      />
+    </>
   );
 }
 
@@ -65,14 +102,60 @@ export function TechDocsReaderPage(props: {
 export function TechDocsEntityContent(props: {
   addonOptions: TechDocsAddonOptions[];
   emptyState?: ReactElement;
+  withSearch?: boolean;
   withFeedbackLink: boolean;
 }) {
-  return (
-    <EmbeddedDocsRouter
-      emptyState={props.emptyState}
-      withFeedbackLink={props.withFeedbackLink}
-    >
-      {renderAddons(props.addonOptions)}
-    </EmbeddedDocsRouter>
-  );
+  const { entity } = useEntity();
+
+  let entityRef = getCompoundEntityRef(entity);
+  if (entity.metadata.annotations?.[TECHDOCS_EXTERNAL_ANNOTATION]) {
+    try {
+      entityRef = parseEntityRef(
+        entity.metadata.annotations?.[TECHDOCS_EXTERNAL_ANNOTATION],
+      );
+    } catch {
+      // not a fan of this but we don't care if the parseEntityRef fails
+    }
+  }
+
+  const searchResultUrlMapper = useEntityPageTechDocsRedirect(entityRef);
+  const defaultPath = getEntityRootTechDocsPath(entity);
+
+  // Using objects instead of <Route> elements, otherwise "outlet" will be null on sub-pages and add-ons won't render
+  const element = useRoutes([
+    {
+      path: '/*',
+      element: <LegacyTechDocsReaderPage entityRef={entityRef} />,
+      children: [
+        {
+          path: '*',
+          element: (
+            <>
+              <TechDocsEntityLayout
+                withSearch={props.withSearch ?? true}
+                withFeedbackLink={props.withFeedbackLink}
+                searchResultUrlMapper={searchResultUrlMapper}
+                defaultPath={defaultPath}
+              />
+              {renderAddons(props.addonOptions)}
+            </>
+          ),
+        },
+      ],
+    },
+  ]);
+
+  const projectId =
+    entity.metadata.annotations?.[TECHDOCS_ANNOTATION] ||
+    entity.metadata.annotations?.[TECHDOCS_EXTERNAL_ANNOTATION];
+
+  if (!projectId) {
+    return (
+      props.emptyState ?? (
+        <MissingAnnotationEmptyState annotation={[TECHDOCS_ANNOTATION]} />
+      )
+    );
+  }
+
+  return element;
 }

@@ -15,6 +15,7 @@
  */
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes, useLocation } from 'react-router-dom';
 
 import { searchApiRef, MockSearchApi } from '@backstage/plugin-search-react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
@@ -69,5 +70,42 @@ describe('<TechDocsReaderSearch />', () => {
     expect(
       screen.getByText('This guide helps you get started.'),
     ).toBeInTheDocument();
+  });
+
+  it('should map result url when searchResultUrlMapper is provided', async () => {
+    const user = userEvent.setup();
+    const LocationProbe = () => {
+      const location = useLocation();
+      return <div data-testid="location">{location.pathname}</div>;
+    };
+
+    await renderInTestApp(
+      <TestApiProvider apis={[[searchApiRef, mockSearchApi]]}>
+        <LocationProbe />
+        <TechDocsReaderSearch
+          entityId={entityId}
+          searchResultUrlMapper={url =>
+            url.replace(
+              '/docs/default/component/test-component',
+              '/catalog/default/component/test-component/docs',
+            )
+          }
+        />
+        <Routes>
+          <Route
+            path="/catalog/default/component/test-component/docs/*"
+            element={null}
+          />
+        </Routes>
+      </TestApiProvider>,
+    );
+
+    const input = screen.getByRole('searchbox', { name: 'Search docs' });
+    await user.type(input, 'getting');
+    await user.click(await screen.findByText('Getting Started'));
+
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/catalog/default/component/test-component/docs/getting-started',
+    );
   });
 });

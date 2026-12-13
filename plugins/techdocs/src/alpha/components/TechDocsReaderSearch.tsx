@@ -28,10 +28,11 @@ import { useTechDocsSearch } from '../../hooks/useTechDocsSearch';
 
 type TechDocsReaderSearchBarProps = {
   entityId: CompoundEntityRef;
+  searchResultUrlMapper?: (url: string) => string;
 };
 
 const TechDocsReaderSearchBar = (props: TechDocsReaderSearchBarProps) => {
-  const { entityId } = props;
+  const { entityId, searchResultUrlMapper } = props;
   const navigate = useNavigate();
   const { results, term, setTerm, deferredLoading } =
     useTechDocsSearch(entityId);
@@ -54,7 +55,12 @@ const TechDocsReaderSearchBar = (props: TechDocsReaderSearchBarProps) => {
           textValue={result.document.title}
           onAction={() => {
             setTerm('');
-            navigate(result.document.location);
+            const { location } = result.document;
+            navigate(
+              searchResultUrlMapper
+                ? searchResultUrlMapper(location)
+                : location,
+            );
             requestAnimationFrame(() => {
               (document.activeElement as HTMLElement)?.blur();
             });
@@ -103,6 +109,7 @@ const TechDocsReaderSearchBar = (props: TechDocsReaderSearchBarProps) => {
 
 export type TechDocsReaderSearchProps = {
   entityId: CompoundEntityRef;
+  searchResultUrlMapper?: (url: string) => string;
 };
 
 export const TechDocsReaderSearch = (props: TechDocsReaderSearchProps) => {

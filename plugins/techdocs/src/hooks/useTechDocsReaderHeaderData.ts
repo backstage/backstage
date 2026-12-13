@@ -26,15 +26,12 @@ import { entityPresentationApiRef } from '@backstage/plugin-catalog-react';
 import capitalize from 'lodash/capitalize';
 
 /**
- * Shared hook for TechDocs reader header data.
- * Encapsulates title/subtitle sync, tab title computation,
- * 404 detection, and source link visibility.
+ * Shared hook for TechDocs reader header/toolbar actions data.
+ * Encapsulates title/subtitle sync, 404 detection, source link visibility,
+ * and header addons access without requiring page-level title APIs.
  */
-export function useTechDocsReaderHeaderData() {
+export function useTechDocsReaderActionsData() {
   const addons = useTechDocsAddons();
-  const configApi = useApi(configApiRef);
-  const entityPresentationApi = useApi(entityPresentationApiRef);
-  const { '*': path = '' } = useParams();
 
   const {
     title,
@@ -58,7 +55,6 @@ export function useTechDocsReaderHeaderData() {
     });
   }, [metadata, setTitle, setSubtitle]);
 
-  const appTitle = configApi.getOptionalString('app.title') || 'Backstage';
   const locationMetadata = entityMetadata?.locationMetadata;
   const showSourceLink =
     !!locationMetadata &&
@@ -68,6 +64,33 @@ export function useTechDocsReaderHeaderData() {
   const noEntMetadata = !entityMetadataLoading && entityMetadata === undefined;
   const noTdMetadata = !metadataLoading && metadata === undefined;
   const hidden = noEntMetadata || noTdMetadata;
+
+  return {
+    title,
+    subtitle,
+    entityRef,
+    entityMetadata,
+    hidden,
+    showSourceLink,
+    sourceLink: locationMetadata?.target,
+    addons,
+  };
+}
+
+/**
+ * Shared hook for TechDocs reader header data.
+ * Encapsulates title/subtitle sync, tab title computation,
+ * 404 detection, and source link visibility.
+ */
+export function useTechDocsReaderHeaderData() {
+  const configApi = useApi(configApiRef);
+  const entityPresentationApi = useApi(entityPresentationApiRef);
+  const { '*': path = '' } = useParams();
+
+  const actionsData = useTechDocsReaderActionsData();
+  const { entityRef, hidden } = actionsData;
+
+  const appTitle = configApi.getOptionalString('app.title') || 'Backstage';
 
   const removeTrailingSlash = (str: string) => str.replace(/\/$/, '');
   const normalizeAndSpace = (str: string) =>
@@ -94,14 +117,7 @@ export function useTechDocsReaderHeaderData() {
   }
 
   return {
-    title,
-    subtitle,
-    entityRef,
-    entityMetadata,
+    ...actionsData,
     tabTitle,
-    hidden,
-    showSourceLink,
-    sourceLink: locationMetadata?.target,
-    addons,
   };
 }

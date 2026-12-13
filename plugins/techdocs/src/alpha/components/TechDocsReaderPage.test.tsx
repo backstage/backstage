@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Entity } from '@backstage/catalog-model';
 import {
   catalogApiRef,
   entityRouteRef,
   EntityProvider,
 } from '@backstage/plugin-catalog-react';
 import { FlatRoutes } from '@backstage/core-app-api';
-import { Route } from 'react-router-dom';
+import { Route, useLocation } from 'react-router-dom';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
 import { MockSearchApi, searchApiRef } from '@backstage/plugin-search-react';
 import {
@@ -38,6 +40,10 @@ import {
   discoveryApiRef,
   fetchApiRef,
 } from '@backstage/core-plugin-api';
+import {
+  TECHDOCS_EXTERNAL_ANNOTATION,
+  TECHDOCS_EXTERNAL_PATH_ANNOTATION,
+} from '@backstage/plugin-techdocs-common';
 
 const useTechDocsReaderDom = jest.fn();
 jest.mock('../../reader/components/TechDocsReaderPageContent/dom', () => ({
@@ -63,7 +69,7 @@ import {
   TechDocsReaderPage,
 } from './TechDocsReaderPage';
 
-const entity = {
+const entity: Entity = {
   apiVersion: 'backstage.io/v1alpha1',
   kind: 'Component',
   metadata: {
@@ -83,6 +89,11 @@ const addonOptions: TechDocsAddonOptions[] = [
     location: TechDocsAddonLocations.Subheader,
     component: () => <div>ADDON_RENDERED</div>,
   },
+  {
+    name: 'HeaderAddon',
+    location: TechDocsAddonLocations.Header,
+    component: () => <div>HEADER_ADDON_RENDERED</div>,
+  },
 ];
 
 const mountedRoutes = {
@@ -92,18 +103,38 @@ const mountedRoutes = {
   '/docs-tab': rootCatalogDocsRouteRef,
 };
 
+const mockSearchApi = new MockSearchApi({
+  results: [
+    {
+      type: 'techdocs',
+      document: {
+        location: '/docs/test-namespace/Component/test-name/getting-started',
+        title: 'Getting Started',
+        text: 'This guide helps you get started.',
+      },
+    },
+  ],
+});
+
+const LocationDisplay = () => {
+  const location = useLocation();
+  return <div data-testid="current-location">{location.pathname}</div>;
+};
+
 const renderPage = (options: {
   routePath: string;
   routeEntry: string;
   element: JSX.Element;
-}) =>
-  renderInTestApp(
+  entityOverride?: Entity;
+}) => {
+  const activeEntity = options.entityOverride ?? entity;
+  return renderInTestApp(
     <TestApiProvider
       apis={[
         [techdocsApiRef, { getEntityMetadata, getTechDocsMetadata }],
-        [catalogApiRef, catalogApiMock({ entities: [entity] })],
+        [catalogApiRef, catalogApiMock({ entities: [activeEntity] })],
         [discoveryApiRef, mockApis.discovery()],
-        [searchApiRef, new MockSearchApi()],
+        [searchApiRef, mockSearchApi],
         [
           fetchApiRef,
           {
@@ -126,14 +157,17 @@ const renderPage = (options: {
         ],
       ]}
     >
-      <EntityProvider entity={entity}>
+      <EntityProvider entity={activeEntity}>
+        <LocationDisplay />
         <FlatRoutes>
           <Route path={options.routePath} element={options.element} />
+          <Route path="/docs-tab/*" element={<div>DOCS_TAB_ROUTE</div>} />
         </FlatRoutes>
       </EntityProvider>
     </TestApiProvider>,
     { mountedRoutes, routeEntries: [options.routeEntry] },
   );
+};
 
 beforeEach(() => {
   getEntityMetadata.mockResolvedValue({
@@ -175,7 +209,9 @@ describe('<TechDocsReaderPage />', () => {
 });
 
 describe('<TechDocsEntityContent />', () => {
-  it('renders addons alongside the documentation', async () => {
+  it('renders BUI search, source link, and header and subheader addons alongside documentation', async () => {
+    const user = userEvent.setup();
+
     await renderPage({
       routePath: '/catalog/:namespace/:kind/:name/docs/*',
       routeEntry: '/catalog/test-namespace/Component/test-name/docs',
@@ -189,7 +225,162 @@ describe('<TechDocsEntityContent />', () => {
 
     expect(await screen.findByText('ADDON_RENDERED')).toBeInTheDocument();
     expect(
+      await screen.findByText('HEADER_ADDON_RENDERED'),
+    ).toBeInTheDocument();
+    expect(
       await screen.findByTestId('techdocs-native-shadowroot'),
     ).toBeInTheDocument();
+
+    const sourceLink = await screen.findByRole('link', {
+      name: 'View source',
+    });
+    expect(sourceLink).toHaveAttribute('href', 'https://example.com/');
+    expect(sourceLink).toHaveAttribute('target', '_blank');
+
+    const searchInput = screen.getByRole('searchbox', { name: 'Search docs' });
+    await user.type(searchInput, 'getting');
+    const resultOption = await screen.findByText('Getting Started');
+    await user.click(resultOption);
+
+    expect(await screen.findByText('DOCS_TAB_ROUTE')).toBeInTheDocument();
+    expect(screen.getByTestId('current-location')).toHaveTextContent(
+      '/docs-tab/getting-started',
+    );
+  });
+
+  it('hides source link for local docs and supports empty state', async () => {
+    getEntityMetadata.mockResolvedValue({
+      ...entity,
+      locationMetadata: { type: 'dir', target: '/local/path' },
+    });
+
+    await renderPage({
+      routePath: '/catalog/:namespace/:kind/:name/docs/*',
+      routeEntry: '/catalog/test-namespace/Component/test-name/docs',
+      element: (
+        <TechDocsEntityContent
+          addonOptions={addonOptions}
+          withFeedbackLink={false}
+        />
+      ),
+    });
+
+    expect(
+      await screen.findByText('HEADER_ADDON_RENDERED'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'View source' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders custom emptyState when entity has no techdocs annotations', async () => {
+    await renderPage({
+      routePath: '/catalog/:namespace/:kind/:name/docs/*',
+      routeEntry: '/catalog/test-namespace/Component/test-name/docs',
+      entityOverride: {
+        ...entity,
+        metadata: {
+          name: 'test-name',
+          namespace: 'test-namespace',
+        },
+      },
+      element: (
+        <TechDocsEntityContent
+          addonOptions={addonOptions}
+          emptyState={<div>NO_TECHDOCS_ANNOTATION</div>}
+          withFeedbackLink={false}
+        />
+      ),
+    });
+
+    expect(
+      await screen.findByText('NO_TECHDOCS_ANNOTATION'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('searchbox', { name: 'Search docs' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('forwards external entityRef and defaultPath annotations', async () => {
+    await renderPage({
+      routePath: '/catalog/:namespace/:kind/:name/docs/*',
+      routeEntry: '/catalog/test-namespace/Component/test-name/docs',
+      entityOverride: {
+        ...entity,
+        metadata: {
+          name: 'test-name',
+          namespace: 'test-namespace',
+          annotations: {
+            [TECHDOCS_EXTERNAL_ANNOTATION]: 'component:other-ns/external-docs',
+            [TECHDOCS_EXTERNAL_PATH_ANNOTATION]: '/sub-path',
+          },
+        },
+      },
+      element: (
+        <TechDocsEntityContent
+          addonOptions={addonOptions}
+          withFeedbackLink={false}
+        />
+      ),
+    });
+
+    expect(
+      await screen.findByTestId('techdocs-native-shadowroot'),
+    ).toBeInTheDocument();
+    expect(useTechDocsReaderDom).toHaveBeenCalledWith(
+      {
+        kind: 'component',
+        namespace: 'other-ns',
+        name: 'external-docs',
+      },
+      {
+        defaultPath: '/sub-path',
+        withFeedbackLink: false,
+      },
+    );
+  });
+
+  it('hides toolbar when techdocs metadata is missing', async () => {
+    getTechDocsMetadata.mockRejectedValue(new Error('Not found'));
+
+    await renderPage({
+      routePath: '/catalog/:namespace/:kind/:name/docs/*',
+      routeEntry: '/catalog/test-namespace/Component/test-name/docs',
+      element: (
+        <TechDocsEntityContent
+          addonOptions={addonOptions}
+          withFeedbackLink={false}
+        />
+      ),
+    });
+
+    expect(
+      await screen.findByTestId('techdocs-native-shadowroot'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('searchbox', { name: 'Search docs' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('HEADER_ADDON_RENDERED')).not.toBeInTheDocument();
+  });
+
+  it('omits search when withSearch is false', async () => {
+    await renderPage({
+      routePath: '/catalog/:namespace/:kind/:name/docs/*',
+      routeEntry: '/catalog/test-namespace/Component/test-name/docs',
+      element: (
+        <TechDocsEntityContent
+          addonOptions={addonOptions}
+          withSearch={false}
+          withFeedbackLink={false}
+        />
+      ),
+    });
+
+    expect(
+      await screen.findByText('HEADER_ADDON_RENDERED'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('searchbox', { name: 'Search docs' }),
+    ).not.toBeInTheDocument();
   });
 });
