@@ -29,6 +29,8 @@ import {
 } from './types';
 import {
   abortTask,
+  continuousTaskTiming,
+  continuousTaskExpiresAt,
   createTaskTimeoutError,
   getTaskAbortCause,
   nowPlus,
@@ -41,12 +43,7 @@ import { SchedulerServiceTaskFunction } from '@backstage/backend-plugin-api';
 import { TaskStatePoller } from './TaskStatePoller';
 
 const DEFAULT_WORK_CHECK_FREQUENCY = Duration.fromObject({ seconds: 5 });
-const CONTINUOUS_LEASE_DURATION = Duration.fromObject({ seconds: 15 });
-const CONTINUOUS_HEARTBEAT_INTERVAL = Duration.fromObject({ seconds: 5 });
 const CONTINUOUS_COOLDOWN = Duration.fromObject({ seconds: 1 });
-// SQLite and MySQL timestamps have second precision. Start the local deadline
-// before issuing SQL, and leave one second for timestamp truncation.
-const CONTINUOUS_LEASE_SAFETY_MS = 14_000;
 
 /**
  * Implements tasks that run across worker hosts, with collaborative locking.
@@ -389,7 +386,7 @@ export class TaskWorker {
 
   /**
    * Retains a ticket across sequential invocations. Renewal is independent of
-   * callback completion, including while a timed-out callback is settling.
+   * callback completion; the configured timeout controls lease expiration.
    */
   private async runContinuous(
     ticket: string,
@@ -397,12 +394,14 @@ export class TaskWorker {
     signal: AbortSignal,
     claimStartedAt: number,
   ): Promise<void> {
+    const timing = continuousTaskTiming(settings.timeoutAfterDuration);
     const ownership = new AbortController();
     let invocation: AbortController | undefined;
-    let deadline = claimStartedAt + CONTINUOUS_LEASE_SAFETY_MS;
-    let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+    let deadline = claimStartedAt + timing.safetyMs;
+    let deadlineWait: AbortController | undefined;
     const onStopped = () => abortTask(ownership, 'shutdown');
     const onOwnershipLost = () => {
+      deadlineWait?.abort();
       if (invocation) {
         abortTask(
           invocation,
@@ -425,23 +424,34 @@ export class TaskWorker {
       }
     };
     const armDeadline = () => {
-      clearTimeout(deadlineTimer);
+      deadlineWait?.abort();
+      const stop = new AbortController();
+      deadlineWait = stop;
       checkDeadline();
       if (!ownership.signal.aborted) {
-        deadlineTimer = setTimeout(() => {
-          checkDeadline();
-          if (!ownership.signal.aborted) {
-            armDeadline();
+        // sleep supports durations beyond the native timer's 32-bit limit.
+        sleep(
+          Duration.fromMillis(Math.max(1, deadline - performance.now())),
+          stop.signal,
+        ).then(() => {
+          if (!stop.signal.aborted) {
+            checkDeadline();
+            if (!ownership.signal.aborted) {
+              armDeadline();
+            }
           }
-        }, Math.max(1, deadline - performance.now()));
+        });
       }
     };
     armDeadline();
 
     const heartbeat = async () => {
-      let interval = CONTINUOUS_HEARTBEAT_INTERVAL;
+      let nextHeartbeatAt = claimStartedAt + timing.heartbeatMs;
       while (!ownership.signal.aborted) {
-        await sleep(interval, ownership.signal);
+        await sleep(
+          Duration.fromMillis(Math.max(0, nextHeartbeatAt - performance.now())),
+          ownership.signal,
+        );
         checkDeadline();
         if (ownership.signal.aborted) {
           return;
@@ -461,16 +471,17 @@ export class TaskWorker {
             abortTask(ownership, 'ticket-lost');
             return;
           }
-          deadline = startedAt + CONTINUOUS_LEASE_SAFETY_MS;
+          deadline = startedAt + timing.safetyMs;
           armDeadline();
-          interval = CONTINUOUS_HEARTBEAT_INTERVAL;
+          nextHeartbeatAt = startedAt + timing.heartbeatMs;
         } catch (error) {
           this.logger.warn(
             `Failed to renew lease for task "${this.taskId}", ${error}`,
           );
           // Transient failures may recover while the last confirmed lease is
           // valid. The independent deadline also covers a stalled DB request.
-          interval = CONTINUOUS_COOLDOWN;
+          nextHeartbeatAt =
+            performance.now() + CONTINUOUS_COOLDOWN.as('milliseconds');
         }
       }
     };
@@ -488,12 +499,6 @@ export class TaskWorker {
           break;
         }
         invocation = new AbortController();
-        const stopTimeout = settings.timeoutAfterDuration
-          ? startTaskTimeout(
-              invocation,
-              Duration.fromISO(settings.timeoutAfterDuration),
-            )
-          : () => {};
         let thrown: Error | undefined;
         this.#workerState = { status: 'running' };
         try {
@@ -501,11 +506,9 @@ export class TaskWorker {
         } catch (error) {
           thrown = error as Error;
         } finally {
-          stopTimeout();
           this.#workerState = { status: 'idle' };
         }
 
-        const abortCause = getTaskAbortCause(invocation.signal);
         invocation.abort();
         invocation = undefined;
         if (ownership.signal.aborted) {
@@ -516,14 +519,7 @@ export class TaskWorker {
           }
           break;
         }
-        if (abortCause === 'timeout') {
-          thrown = createTaskTimeoutError(
-            this.taskId,
-            settings.timeoutAfterDuration,
-            thrown,
-          );
-          this.logger.warn(thrown.message);
-        } else if (thrown) {
+        if (thrown) {
           this.logger.error(`Task "${this.taskId}" failed`, thrown);
         }
         const updated = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
@@ -543,7 +539,7 @@ export class TaskWorker {
       }
     } finally {
       ownership.abort();
-      clearTimeout(deadlineTimer);
+      deadlineWait?.abort();
       signal.removeEventListener('abort', onStopped);
       ownership.signal.removeEventListener('abort', onOwnershipLost);
       await this.tryReleaseTask(ticket, settings);
@@ -577,7 +573,10 @@ export class TaskWorker {
       .where('current_run_expires_at', '>', this.knex.fn.now())
       .where('settings_json', row.settings_json)
       .update({
-        current_run_expires_at: nowPlus(CONTINUOUS_LEASE_DURATION, this.knex),
+        current_run_expires_at: continuousTaskExpiresAt(
+          continuousTaskTiming(settings.timeoutAfterDuration).lease,
+          this.knex,
+        ),
       });
     return rows === 1;
   }
@@ -715,13 +714,18 @@ export class TaskWorker {
     if (continuous && settingsJson === undefined) {
       return false;
     }
-    const timeout = continuous
-      ? CONTINUOUS_LEASE_DURATION
-      : Duration.fromISO(settings.timeoutAfterDuration);
-    const expiresAt =
-      continuous || settings.timeoutAfterDuration
-        ? nowPlus(timeout, this.knex)
-        : this.knex.raw('null');
+    let expiresAt = this.knex.raw('null');
+    if (continuous) {
+      expiresAt = continuousTaskExpiresAt(
+        continuousTaskTiming(settings.timeoutAfterDuration).lease,
+        this.knex,
+      );
+    } else if (settings.timeoutAfterDuration) {
+      expiresAt = nowPlus(
+        Duration.fromISO(settings.timeoutAfterDuration),
+        this.knex,
+      );
+    }
 
     const rows = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
       .where('id', '=', this.taskId)

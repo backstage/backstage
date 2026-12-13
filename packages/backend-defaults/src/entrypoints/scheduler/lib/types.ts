@@ -18,6 +18,7 @@ import { JsonObject } from '@backstage/types';
 import { CronTime } from 'cron';
 import { Duration } from 'luxon';
 import { z } from 'zod/v4';
+import { continuousTaskTiming } from './util';
 
 function isValidOptionalDurationString(d: string | undefined): boolean {
   try {
@@ -45,31 +46,45 @@ function isValidTrigger(t: string): boolean {
   return t === 'manual' || t === 'continuous';
 }
 
-export const taskSettingsV2Schema = z.object({
-  version: z.literal(2),
-  cadence: z
-    .string()
-    .refine(isValidCronFormat, { message: 'Invalid cron' })
-    .or(
-      z.string().refine(isValidTrigger, {
-        message: "Invalid trigger, expecting 'manual' or 'continuous'",
-      }),
-    )
-    .or(
-      z.string().refine(isValidOptionalDurationString, {
-        message: 'Invalid duration, expecting ISO Period',
-      }),
-    ),
-  timeoutAfterDuration: z.string().refine(isValidOptionalDurationString, {
-    message: 'Invalid duration, expecting ISO Period',
-  }),
-  initialDelayDuration: z
-    .string()
-    .optional()
-    .refine(isValidOptionalDurationString, {
+export const taskSettingsV2Schema = z
+  .object({
+    version: z.literal(2),
+    cadence: z
+      .string()
+      .refine(isValidCronFormat, { message: 'Invalid cron' })
+      .or(
+        z.string().refine(isValidTrigger, {
+          message: "Invalid trigger, expecting 'manual' or 'continuous'",
+        }),
+      )
+      .or(
+        z.string().refine(isValidOptionalDurationString, {
+          message: 'Invalid duration, expecting ISO Period',
+        }),
+      ),
+    timeoutAfterDuration: z.string().refine(isValidOptionalDurationString, {
       message: 'Invalid duration, expecting ISO Period',
     }),
-});
+    initialDelayDuration: z
+      .string()
+      .optional()
+      .refine(isValidOptionalDurationString, {
+        message: 'Invalid duration, expecting ISO Period',
+      }),
+  })
+  .superRefine((settings, ctx) => {
+    if (settings.cadence === 'continuous') {
+      try {
+        continuousTaskTiming(settings.timeoutAfterDuration);
+      } catch (error) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['timeoutAfterDuration'],
+          message: (error as Error).message,
+        });
+      }
+    }
+  });
 
 /**
  * The properties that control a scheduled task (version 2).

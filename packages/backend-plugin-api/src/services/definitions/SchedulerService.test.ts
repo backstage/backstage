@@ -16,6 +16,7 @@
 
 import { ConfigReader } from '@backstage/config';
 import { HumanDuration } from '@backstage/types';
+import { Duration } from 'luxon';
 import { readSchedulerServiceTaskScheduleDefinitionFromConfig } from './SchedulerService';
 
 describe('readSchedulerServiceTaskScheduleDefinitionFromConfig', () => {
@@ -33,8 +34,19 @@ describe('readSchedulerServiceTaskScheduleDefinitionFromConfig', () => {
 
     const result = readSchedulerServiceTaskScheduleDefinitionFromConfig(config);
 
-    expect((result.frequency as { cron: string }).cron).toBe('0 30 * * * *');
-    expect(result.timeout).toEqual({ minutes: 3 });
+    const legacy: {
+      frequency:
+        | { cron: string }
+        | HumanDuration
+        | Duration
+        | { trigger: 'manual' };
+      timeout: HumanDuration | Duration;
+    } = result;
+    const reflected: typeof legacy = result as ReturnType<
+      typeof readSchedulerServiceTaskScheduleDefinitionFromConfig
+    >;
+    expect((reflected.frequency as { cron: string }).cron).toBe('0 30 * * * *');
+    expect(legacy.timeout).toEqual({ minutes: 3 });
     expect((result.initialDelay as HumanDuration).minutes).toEqual(20);
     expect(result.scope).toBe('global');
   });
@@ -55,23 +67,34 @@ describe('readSchedulerServiceTaskScheduleDefinitionFromConfig', () => {
     expect(result.scope).toBeUndefined();
   });
 
-  it('reads continuous schedules with an optional timeout and requires global scope', () => {
-    for (const timeout of [undefined, 'PT30S']) {
-      const result = readSchedulerServiceTaskScheduleDefinitionFromConfig(
-        new ConfigReader({
-          frequency: { trigger: 'continuous' },
-          ...(timeout && { timeout }),
-        }),
-      );
-      expect(result.frequency).toEqual({ trigger: 'continuous' });
-      expect(result.timeout).toEqual(timeout ? { seconds: 30 } : undefined);
-    }
+  it('requires explicit continuous parsing, a lease timeout, and global scope', () => {
+    const config = new ConfigReader({
+      frequency: { trigger: 'continuous' },
+      timeout: 'PT15S',
+    });
+    expect(() =>
+      readSchedulerServiceTaskScheduleDefinitionFromConfig(config),
+    ).toThrow('Continuous schedules require allowContinuous: true');
+    const result = readSchedulerServiceTaskScheduleDefinitionFromConfig(
+      config,
+      { allowContinuous: true },
+    );
+    expect(result.frequency).toEqual({ trigger: 'continuous' });
+    expect(result.timeout).toEqual({ seconds: 15 });
+    expect(() =>
+      readSchedulerServiceTaskScheduleDefinitionFromConfig(
+        new ConfigReader({ frequency: { trigger: 'continuous' } }),
+        { allowContinuous: true },
+      ),
+    ).toThrow("Missing required config value at 'timeout'");
     expect(() =>
       readSchedulerServiceTaskScheduleDefinitionFromConfig(
         new ConfigReader({
           frequency: { trigger: 'continuous' },
+          timeout: 'PT15S',
           scope: 'local',
         }),
+        { allowContinuous: true },
       ),
     ).toThrow('Continuous tasks require global scope');
   });

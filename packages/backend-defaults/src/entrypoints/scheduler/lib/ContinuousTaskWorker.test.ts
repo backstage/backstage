@@ -18,6 +18,7 @@ import { TestDatabases, mockServices } from '@backstage/backend-test-utils';
 import { createDeferred } from '@backstage/types';
 import { Knex } from 'knex';
 import { Duration } from 'luxon';
+import { performance } from 'node:perf_hooks';
 import waitForExpect from 'wait-for-expect';
 import { migrateBackendTasks } from '../database/migrateBackendTasks';
 import { DB_TASKS_TABLE, DbTasksRow } from '../database/tables';
@@ -34,7 +35,7 @@ const databases = TestDatabases.create({
 const settings: TaskSettingsV2 = {
   version: 2,
   cadence: 'continuous',
-  timeoutAfterDuration: '',
+  timeoutAfterDuration: 'PT5S',
 };
 
 describe.each(databases.eachSupportedId())(
@@ -88,6 +89,15 @@ describe.each(databases.eachSupportedId())(
       return knex<DbTasksRow>(DB_TASKS_TABLE).where('id', 'continuous').first();
     }
 
+    it('rejects continuous leases shorter than five seconds', async () => {
+      for (const timeoutAfterDuration of ['', 'PT0S', 'PT4.999S', 'invalid']) {
+        await expect(
+          worker().persistTask({ ...settings, timeoutAfterDuration }),
+        ).rejects.toThrow();
+      }
+      await expect(worker().persistTask(settings)).resolves.toBeUndefined();
+    });
+
     it('claims and renews atomically using database expiration, fencing stale owners', async () => {
       const first = worker();
       const second = worker();
@@ -108,7 +118,7 @@ describe.each(databases.eachSupportedId())(
         dbTime(lease.current_run_expires_at!)
           .diff(dbTime(lease.current_run_started_at!))
           .as('seconds'),
-      ).toBeGreaterThanOrEqual(14);
+      ).toBeGreaterThanOrEqual(5);
 
       await knex<DbTasksRow>(DB_TASKS_TABLE).update({
         current_run_expires_at: nowPlus(
@@ -124,6 +134,50 @@ describe.each(databases.eachSupportedId())(
       await expect(first.tryRenewTask(ticket, settings)).resolves.toBe(false);
       await expect(first.tryReleaseTask(ticket, settings)).resolves.toBe(false);
       expect((await row())!.current_run_ticket).toBe('replacement');
+    });
+
+    it('keeps fractional lease expiration beyond the configured duration on every store', async () => {
+      const owner = worker();
+      const leaseSettings = { ...settings, timeoutAfterDuration: 'PT5.5S' };
+      await owner.persistTask(leaseSettings);
+      const client = knex.client.config.client;
+      let nowSql = 'clock_timestamp()';
+      if (client.includes('sqlite3')) {
+        nowSql = "strftime('%Y-%m-%d %H:%M:%f', 'now')";
+      } else if (client.includes('mysql')) {
+        nowSql = 'now(6)';
+      }
+      const databaseNow = knex.raw(nowSql);
+      // Exercise the phase where truncating a whole-second expiration is unsafe.
+      await waitForExpect(
+        async () => {
+          const [clock] = await knex.select({ databaseNow });
+          expect(dbTime(clock.databaseNow).millisecond).toBeGreaterThanOrEqual(
+            750,
+          );
+        },
+        3_000,
+        20,
+      );
+      const startedAt = performance.now();
+      await expect(
+        owner.tryClaimTask(
+          'replacement',
+          leaseSettings,
+          JSON.stringify(leaseSettings),
+        ),
+      ).resolves.toBe(true);
+      const stored = await knex<DbTasksRow>(DB_TASKS_TABLE)
+        .where('id', 'continuous')
+        .select('current_run_expires_at', { databaseNow })
+        .first();
+      const elapsedMs = performance.now() - startedAt;
+      const remainingMs = dbTime(stored!.current_run_expires_at!)
+        .diff(dbTime(stored!.databaseNow))
+        .as('milliseconds');
+      expect(remainingMs).toBeGreaterThanOrEqual(5_500 - elapsedMs - 2);
+      expect(remainingMs).toBeLessThanOrEqual(6_502);
+      await owner.tryReleaseTask('replacement', leaseSettings);
     });
 
     it('rejects a continuous claim if its settings change after readiness', async () => {
@@ -183,63 +237,48 @@ describe.each(databases.eachSupportedId())(
     });
 
     it('preserves failed invocation history when shutdown releases ownership during the pause', async () => {
-      for (const outcome of ['failure', 'timeout']) {
-        stop = new AbortController();
-        const fn = jest.fn(async (signal: AbortSignal) => {
-          if (outcome === 'timeout') {
-            await sleep(Duration.fromObject({ minutes: 1 }), signal);
-            signal.throwIfAborted();
-          }
-          throw new Error('callback failed');
+      const fn = jest
+        .fn<Promise<void>, [AbortSignal]>()
+        .mockRejectedValue(new Error('callback failed'));
+      const owner = worker(fn);
+      const release = owner.tryReleaseTask.bind(owner);
+      const releasing = createDeferred<void>();
+      const allowRelease = createDeferred<void>();
+      jest
+        .spyOn(owner, 'tryReleaseTask')
+        .mockImplementationOnce(async (...args) => {
+          releasing.resolve();
+          await allowRelease;
+          return release(...args);
         });
-        const owner = worker(fn);
-        const release = owner.tryReleaseTask.bind(owner);
-        const releasing = createDeferred<void>();
-        const allowRelease = createDeferred<void>();
-        jest
-          .spyOn(owner, 'tryReleaseTask')
-          .mockImplementationOnce(async (...args) => {
-            releasing.resolve();
-            await allowRelease;
-            return release(...args);
-          });
-        try {
-          await owner.start(
-            {
-              ...settings,
-              timeoutAfterDuration: outcome === 'timeout' ? 'PT0.1S' : '',
-            },
-            { signal: stop.signal },
+      try {
+        await owner.start(settings, { signal: stop.signal });
+        let completed: DbTasksRow | undefined;
+        await waitForExpect(async () => {
+          completed = await row();
+          expect(completed!.last_run_error_json).toContain('callback failed');
+        });
+        stop.abort();
+        await releasing;
+        // Make an incorrect timestamp update observable on second-precision stores.
+        await sleep(Duration.fromMillis(1_100));
+        allowRelease.resolve();
+        await waitForExpect(async () => {
+          const released = (await row())!;
+          expect(released.current_run_ticket).toBeNull();
+          expect(released.current_run_started_at).toBeNull();
+          expect(released.current_run_expires_at).toBeNull();
+          expect(released.last_run_error_json).toBe(
+            completed!.last_run_error_json,
           );
-          let completed: DbTasksRow | undefined;
-          await waitForExpect(async () => {
-            completed = await row();
-            expect(completed!.last_run_error_json).toContain(
-              outcome === 'timeout' ? 'timed out' : 'callback failed',
-            );
-          });
-          stop.abort();
-          await releasing;
-          // Make an incorrect timestamp update observable on second-precision stores.
-          await sleep(Duration.fromMillis(1_100));
-          allowRelease.resolve();
-          await waitForExpect(async () => {
-            const released = (await row())!;
-            expect(released.current_run_ticket).toBeNull();
-            expect(released.current_run_started_at).toBeNull();
-            expect(released.current_run_expires_at).toBeNull();
-            expect(released.last_run_error_json).toBe(
-              completed!.last_run_error_json,
-            );
-            expect(released.last_run_ended_at).toEqual(
-              completed!.last_run_ended_at,
-            );
-          });
-          expect(fn).toHaveBeenCalledTimes(1);
-        } finally {
-          stop.abort();
-          allowRelease.resolve();
-        }
+          expect(released.last_run_ended_at).toEqual(
+            completed!.last_run_ended_at,
+          );
+        });
+        expect(fn).toHaveBeenCalledTimes(1);
+      } finally {
+        stop.abort();
+        allowRelease.resolve();
       }
     });
 
@@ -266,47 +305,13 @@ describe.each(databases.eachSupportedId())(
       await waitForExpect(async () => {
         expect(
           dbTime((await row())!.current_run_expires_at!).toMillis(),
-        ).toBeGreaterThanOrEqual(
-          dbTime(originalExpiration).toMillis() + 15_000,
-        );
-      }, 20_000);
+        ).toBeGreaterThanOrEqual(dbTime(originalExpiration).toMillis() + 5_000);
+      }, 12_000);
       expect(new Set(tickets).size).toBe(1);
       expect(standby).not.toHaveBeenCalled();
       expect(fn.mock.calls[2][0].aborted).toBe(false);
       stop.abort();
       await waitForExpect(() => expect(fn.mock.calls[2][0].aborted).toBe(true));
-    });
-
-    it('aborts one timed-out invocation and waits for completion before retrying', async () => {
-      const finish = createDeferred<void>();
-      const started = createDeferred<AbortSignal>();
-      const fn = jest.fn(async (signal: AbortSignal) => {
-        if (fn.mock.calls.length === 1) {
-          started.resolve(signal);
-          await finish;
-        }
-      });
-      await worker(fn).start(
-        { ...settings, timeoutAfterDuration: 'PT0.1S' },
-        { signal: stop.signal },
-      );
-      const signal = await started;
-      const ticket = (await row())!.current_run_ticket;
-      try {
-        await sleep(Duration.fromMillis(1_200));
-        expect(signal.aborted).toBe(true);
-        expect(fn).toHaveBeenCalledTimes(1);
-        expect((await row())!.current_run_ticket).toBe(ticket);
-      } finally {
-        finish.resolve();
-      }
-      await waitForExpect(() =>
-        expect(fn.mock.calls.length).toBeGreaterThanOrEqual(2),
-      );
-      expect((await row())!.current_run_ticket).toBe(ticket);
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('timed out'),
-      );
     });
 
     it('recovers a transient heartbeat error within the confirmed lease', async () => {
@@ -345,7 +350,7 @@ describe.each(databases.eachSupportedId())(
       await owner.start(settings, { signal: stop.signal });
       const signal = await started;
       try {
-        await waitForExpect(() => expect(signal.aborted).toBe(true), 18_000);
+        await waitForExpect(() => expect(signal.aborted).toBe(true), 8_000);
         stop.abort();
         expect(renew).toHaveBeenCalledTimes(1);
         // A late successful response cannot revive this worker.

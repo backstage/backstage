@@ -16,7 +16,7 @@
 
 import {
   createServiceFactory,
-  SchedulerServiceTaskScheduleDefinition,
+  SchedulerService,
 } from '@backstage/backend-plugin-api';
 import { mockServices, startTestBackend } from '@backstage/backend-test-utils';
 import { GitlabOrgDiscoveryEntityProvider } from '@backstage/plugin-catalog-backend-module-gitlab';
@@ -37,7 +37,9 @@ describe('catalogModuleGitlabOrgDiscoveryEntityProvider', () => {
       },
     });
     let addedProviders: Array<GitlabOrgDiscoveryEntityProvider> | undefined;
-    let usedSchedule: SchedulerServiceTaskScheduleDefinition | undefined;
+    let usedSchedule:
+      | Parameters<SchedulerService['createScheduledTaskRunner']>[0]
+      | undefined;
 
     const extensionPoint = {
       addEntityProvider: (providers: any) => {

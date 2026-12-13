@@ -50,35 +50,63 @@ Continuous tasks use the default `global` scope; `local` scope is not supported.
 await scheduler.scheduleTask({
   id: 'consume-events',
   frequency: { trigger: 'continuous' },
+  timeout: { seconds: 15 }, // Renewable lease duration
   fn: async signal => {
     await consumeNextBatch({ signal });
   },
 });
 ```
 
-`timeout` is optional for continuous tasks. When supplied, it aborts each invocation
-individually. The scheduler waits for that callback to settle before invoking it
-again, and continues renewing ownership while it waits. Without a timeout, a
-callback may keep running until cancellation, shutdown, or loss of ownership.
-Callbacks must observe their abort signal and stop promptly.
+`timeout` is required and must be at least five seconds. For continuous tasks it
+controls the renewable lease duration, rather than callback duration. Ownership
+can continue indefinitely while renewals succeed. There is no invocation deadline:
+callbacks may run until completion, cancellation, shutdown, or loss of ownership.
+Each invocation waits for the previous callback to settle. Callbacks must observe
+their abort signal and stop promptly.
 
-Ownership is renewed in the background, independently of callback duration, with
-heartbeats normally five seconds apart and a 15-second database lease. A transient
-database error is retried after one second while the last confirmed lease remains
-valid. A rejected renewal due to lost or expired ownership aborts the callback
-immediately. A local safety deadline also aborts it if no renewal succeeds within
-14 seconds of the start of the last successful claim or renewal request. Backend
-shutdown or the task's `signal` stops renewal, aborts the callback and pending
-waits, and releases ownership after the callback settles.
+Heartbeats run independently of callbacks. Their interval is 30% of the usable
+lease duration (the configured duration minus 500 ms), bounded between one second
+and one hour:
+`min(1 hour, max(1 second, (timeout - 500 ms) * 0.3))`. With a 15-second lease,
+heartbeats are nominally 4.35 seconds apart and the local safety deadline is
+14.5 seconds after the start of the last successful claim or renewal request.
+Scheduling from request starts prevents ordinary database latency from accumulating
+between heartbeats. Only one renewal request runs at a time.
 
-A healthy standby normally discovers expired ownership within five seconds, so
-crash failover typically takes roughly 10–20 seconds after the owner disappears.
-Database latency, event loop delays, and availability can extend this; it is not a
-strict latency guarantee. Database time determines expiration. Paused instances
-and callbacks that ignore cancellation may keep doing work after another instance
-takes over. Continuous execution does not guarantee exactly-once processing or
-strict global non-overlap; use idempotent operations or resource-level fencing
-where needed.
+A transient renewal error is retried after one second while the last confirmed
+lease remains valid. Definite ownership loss aborts the callback immediately when
+detected. The local safety deadline also aborts it if renewal fails or stalls.
+Backend shutdown or the task's `signal` stops renewal, aborts the callback and
+pending waits, and releases ownership after the callback settles.
+
+Database time determines expiration. On second-precision databases, expiration is
+rounded upward by less than a second to preserve the local safety margin. A healthy
+standby normally discovers expired ownership within five seconds. With the
+15-second example lease, crash failover typically takes roughly 10–21 seconds;
+longer leases increase failover time. Remote cancellation is detected on renewal
+or callback completion; settings changes are detected on renewal. Long heartbeat
+intervals can delay that detection by up to an hour. Database latency, event loop delays, and availability
+can extend these timings; they are not strict latency guarantees.
+
+Paused instances and callbacks that ignore cancellation may keep doing work after
+another instance takes over. Continuous execution does not guarantee exactly-once
+processing or strict global non-overlap; use idempotent operations or resource-level
+fencing where needed.
+
+To read continuous schedules from configuration, explicitly enable them:
+
+```ts
+const schedule = readSchedulerServiceTaskScheduleDefinitionFromConfig(
+  config.getConfig('schedule'),
+  { allowContinuous: true },
+);
+await scheduler.createScheduledTaskRunner(schedule).run({ id: 'consumer', fn });
+```
+
+The one-argument config reader and `SchedulerServiceTaskScheduleDefinition` retain
+their duration, cron, and manual schedule contracts. Use
+`SchedulerServiceContinuousTaskScheduleDefinition` and its `Config` counterpart to
+annotate continuous definitions.
 
 The cancellation REST endpoint invalidates current ownership. Continuous execution
 can then resume on any instance; cancellation does not permanently disable a task.
@@ -142,7 +170,7 @@ Each task has the following properties:
 | `settings.version`              | string               | Internal identifier of the format of the settings object. The format of this object can change completely for each version. This document describes version 2 specifically     |
 | `settings.cadence`              | string; ISO duration | How often the task runs. Either `continuous`, `manual` (only runs when manually triggered), or an ISO duration string starting with the letter P, or a `cron` format string    |
 | `settings.initialDelayDuration` | string; ISO duration | How long workers wait at service startup before starting to look for work, to give the service some time to stabilize, as an ISO duration string (if configured)               |
-| `settings.timeoutAfterDuration` | string; ISO duration | Invocation timeout; an empty value means no invocation timeout for continuous tasks                                                                                            |
+| `settings.timeoutAfterDuration` | string; ISO duration | Invocation timeout for scheduled tasks, or renewable lease duration for continuous tasks                                                                                       |
 | `taskState`                     | object               | The current state of the task (see below for details)                                                                                                                          |
 | `workerState`                   | object               | The status of the worker responsible for task                                                                                                                                  |
 
@@ -225,8 +253,9 @@ that the task is cancelled. This can take up to a few seconds. Note also that it
 is up to the task implementation to properly react to the abort signal that was
 passed into it.
 
-The scheduler aborts the signal passed to a task when the task is cancelled, when
-it exceeds its timeout, or when the backend shuts down. Tasks should stop their
+The scheduler aborts the signal passed to a task when the task is cancelled or the
+backend shuts down. Scheduled invocations also abort when they exceed their timeout;
+continuous invocations abort when ownership is lost. Tasks should stop their
 work when that happens, for example by calling `signal.throwIfAborted()` between
 steps. Errors that a task throws after the signal is aborted are reported based
 on why it was aborted:

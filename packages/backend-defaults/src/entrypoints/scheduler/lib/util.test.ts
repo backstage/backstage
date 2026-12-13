@@ -18,6 +18,7 @@ import knexFactory, { Knex } from 'knex';
 import { Duration } from 'luxon';
 import {
   abortTask,
+  continuousTaskTiming,
   delegateAbortController,
   getTaskAbortCause,
   nowPlus,
@@ -33,6 +34,26 @@ class KnexBuilder {
 }
 
 describe('util', () => {
+  it('derives continuous lease safety and bounded heartbeat intervals', () => {
+    expect(continuousTaskTiming('PT5S')).toMatchObject({
+      safetyMs: 4_500,
+      heartbeatMs: 1_350,
+    });
+    expect(continuousTaskTiming('PT15S')).toMatchObject({
+      safetyMs: 14_500,
+      heartbeatMs: 4_350,
+    });
+    expect(continuousTaskTiming('PT60S')).toMatchObject({
+      safetyMs: 59_500,
+      heartbeatMs: 17_850,
+    });
+    expect(continuousTaskTiming('PT4H').heartbeatMs).toBe(3_600_000);
+    expect(continuousTaskTiming('P30D').heartbeatMs).toBe(3_600_000);
+    for (const duration of ['', 'PT0S', 'PT4.999S', 'invalid']) {
+      expect(() => continuousTaskTiming(duration)).toThrow();
+    }
+  });
+
   it('supports task timeouts longer than a single timer can wait', async () => {
     jest.useFakeTimers();
     try {

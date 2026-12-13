@@ -23,6 +23,7 @@ import {
   SchedulerServiceTaskInvocationDefinition,
   SchedulerServiceTaskRunner,
   SchedulerServiceTaskScheduleDefinition,
+  SchedulerServiceContinuousTaskScheduleDefinition,
 } from '@backstage/backend-plugin-api';
 import { trace } from '@opentelemetry/api';
 import {
@@ -126,7 +127,10 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
   }
 
   async scheduleTask(
-    task: SchedulerServiceTaskScheduleDefinition &
+    task: (
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition
+    ) &
       SchedulerServiceTaskInvocationDefinition,
   ): Promise<void> {
     validateId(task.id);
@@ -135,10 +139,8 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
     if (cadence === 'continuous' && scope !== 'global') {
       throw new Error('Continuous tasks require global scope');
     }
-    if (cadence !== 'continuous' && !task.timeout) {
-      throw new Error(
-        'Task timeout is required unless frequency is continuous',
-      );
+    if (!task.timeout) {
+      throw new Error('Task timeout is required');
     }
 
     const settings: TaskSettingsV2 = {
@@ -146,7 +148,7 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
       cadence,
       initialDelayDuration:
         task.initialDelay && parseDuration(task.initialDelay),
-      timeoutAfterDuration: task.timeout ? parseDuration(task.timeout) : '',
+      timeoutAfterDuration: parseDuration(task.timeout),
     };
 
     // Delegated abort controller that will abort either when the provided
@@ -191,7 +193,9 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
   }
 
   createScheduledTaskRunner(
-    schedule: SchedulerServiceTaskScheduleDefinition,
+    schedule:
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition,
   ): SchedulerServiceTaskRunner {
     return {
       run: async task => {
@@ -318,7 +322,9 @@ export class PluginTaskSchedulerImpl implements SchedulerService {
 }
 
 export function parseDuration(
-  frequency: SchedulerServiceTaskScheduleDefinition['frequency'],
+  frequency:
+    | SchedulerServiceTaskScheduleDefinition['frequency']
+    | SchedulerServiceContinuousTaskScheduleDefinition['frequency'],
 ): string {
   if (typeof frequency === 'object' && 'cron' in frequency) {
     return frequency.cron;

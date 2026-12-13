@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { SchedulerServiceTaskScheduleDefinition } from '@backstage/backend-plugin-api';
+import { SchedulerService } from '@backstage/backend-plugin-api';
 import { mockServices, startTestBackend } from '@backstage/backend-test-utils';
 import { catalogProcessingExtensionPoint } from '@backstage/plugin-catalog-node';
 import { catalogModuleAzureEntityProvider } from './catalogModuleAzureDevOpsEntityProvider';
@@ -26,7 +26,9 @@ import {
 describe('catalogModuleAzureDevOpsEntityProvider', () => {
   it('should register provider at the catalog extension point', async () => {
     let addedProviders: Array<AzureDevOpsEntityProvider> | undefined;
-    let usedSchedule: SchedulerServiceTaskScheduleDefinition | undefined;
+    let usedSchedule:
+      | Parameters<SchedulerService['createScheduledTaskRunner']>[0]
+      | undefined;
 
     const extensionPoint = {
       addEntityProvider: (providers: any) => {
@@ -79,7 +81,9 @@ describe('catalogModuleAzureDevOpsEntityProvider', () => {
 
   it('should register azure blob storage provider at the catalog extension point', async () => {
     let addedProviders: Array<AzureBlobStorageEntityProvider> | undefined;
-    let usedSchedule: SchedulerServiceTaskScheduleDefinition | undefined;
+    let usedSchedule:
+      | Parameters<SchedulerService['createScheduledTaskRunner']>[0]
+      | undefined;
 
     const extensionPoint = {
       addEntityProvider: (providers: any) => {

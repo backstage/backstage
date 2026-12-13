@@ -603,6 +603,16 @@ export interface PluginServiceFactoryOptions<
 // @public
 export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
   config: Config,
+  options: {
+    allowContinuous: boolean;
+  },
+):
+  | SchedulerServiceTaskScheduleDefinition
+  | SchedulerServiceContinuousTaskScheduleDefinition;
+
+// @public
+export function readSchedulerServiceTaskScheduleDefinitionFromConfig(
+  config: Config,
 ): SchedulerServiceTaskScheduleDefinition;
 
 // @public
@@ -708,14 +718,42 @@ export interface RootSystemMetadataServicePluginInfo {
 export interface SchedulerService {
   cancelTask(id: string): Promise<void>;
   createScheduledTaskRunner(
-    schedule: SchedulerServiceTaskScheduleDefinition,
+    schedule:
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition,
   ): SchedulerServiceTaskRunner;
   getScheduledTasks(): Promise<SchedulerServiceTaskDescriptor[]>;
   scheduleTask(
-    task: SchedulerServiceTaskScheduleDefinition &
+    task: (
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition
+    ) &
       SchedulerServiceTaskInvocationDefinition,
   ): Promise<void>;
   triggerTask(id: string): Promise<void>;
+}
+
+// @public
+export interface SchedulerServiceContinuousTaskScheduleDefinition
+  extends Omit<SchedulerServiceTaskScheduleDefinition, 'frequency' | 'scope'> {
+  frequency: {
+    trigger: 'continuous';
+  };
+  scope?: 'global';
+  timeout: Duration | HumanDuration;
+}
+
+// @public
+export interface SchedulerServiceContinuousTaskScheduleDefinitionConfig
+  extends Omit<
+    SchedulerServiceTaskScheduleDefinitionConfig,
+    'frequency' | 'scope'
+  > {
+  frequency: {
+    trigger: 'continuous';
+  };
+  scope?: 'global';
+  timeout: string | HumanDuration;
 }
 
 // @public
@@ -753,11 +791,11 @@ export interface SchedulerServiceTaskScheduleDefinition {
     | Duration
     | HumanDuration
     | {
-        trigger: 'manual' | 'continuous';
+        trigger: 'manual';
       };
   initialDelay?: Duration | HumanDuration;
   scope?: 'global' | 'local';
-  timeout?: Duration | HumanDuration;
+  timeout: Duration | HumanDuration;
 }
 
 // @public
@@ -769,15 +807,15 @@ export interface SchedulerServiceTaskScheduleDefinitionConfig {
     | string
     | HumanDuration
     /**
-     * Use `manual` to run only when triggered with `triggerTask`, or `continuous`
-     * to repeatedly invoke the callback while retaining global ownership.
+     * This task will only run when manually triggered with the `triggerTask` method; no automatic
+     * scheduling. This is useful for locking of global tasks that should not be run concurrently.
      */
     | {
-        trigger: 'manual' | 'continuous';
+        trigger: 'manual';
       };
   initialDelay?: string | HumanDuration;
   scope?: 'global' | 'local';
-  timeout?: string | HumanDuration;
+  timeout: string | HumanDuration;
 }
 
 // @public (undocumented)

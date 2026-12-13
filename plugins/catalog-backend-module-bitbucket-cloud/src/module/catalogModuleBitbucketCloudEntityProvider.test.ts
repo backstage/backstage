@@ -16,7 +16,7 @@
 
 import {
   createServiceFactory,
-  SchedulerServiceTaskScheduleDefinition,
+  SchedulerService,
 } from '@backstage/backend-plugin-api';
 import { startTestBackend, mockServices } from '@backstage/backend-test-utils';
 import { EntityProviderConnection } from '@backstage/plugin-catalog-node';
@@ -37,7 +37,9 @@ describe('catalogModuleBitbucketCloudEntityProvider', () => {
       },
     });
     let addedProviders: Array<BitbucketCloudEntityProvider> | undefined;
-    let usedSchedule: SchedulerServiceTaskScheduleDefinition | undefined;
+    let usedSchedule:
+      | Parameters<SchedulerService['createScheduledTaskRunner']>[0]
+      | undefined;
 
     const catalogExtensionPointImpl = {
       addEntityProvider: (providers: any) => {

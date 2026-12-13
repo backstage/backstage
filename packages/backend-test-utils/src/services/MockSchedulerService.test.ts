@@ -45,6 +45,17 @@ describe('MockSchedulerService', () => {
     await scheduler.triggerTask('test');
 
     expect(taskFn).toHaveBeenCalled();
+
+    const continuousFn = jest.fn();
+    await scheduler
+      .createScheduledTaskRunner({
+        frequency: { trigger: 'continuous' },
+        timeout: { seconds: 15 },
+      })
+      .run({ id: 'continuous', fn: continuousFn });
+    expect(continuousFn).not.toHaveBeenCalled();
+    await scheduler.triggerTask('continuous');
+    expect(continuousFn).toHaveBeenCalledTimes(1);
   });
 
   it('should run tasks on startup', async () => {

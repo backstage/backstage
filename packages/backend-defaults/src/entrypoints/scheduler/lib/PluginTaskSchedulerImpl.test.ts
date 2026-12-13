@@ -76,13 +76,14 @@ describe.each(databases.eachSupportedId())(
   databaseId => {
     setup(databaseId);
 
-    it('runs continuous tasks without a timeout and aborts them on root shutdown', async () => {
+    it('runs continuous tasks with a lease timeout and aborts them on root shutdown', async () => {
       const { manager } = await init(databaseId);
       const started = createDeferred<AbortSignal>();
       const finished = createDeferred<void>();
       await manager
         .createScheduledTaskRunner({
           frequency: { trigger: 'continuous' },
+          timeout: { seconds: 15 },
         })
         .run({
           id: 'continuous',
@@ -114,15 +115,16 @@ describe.each(databases.eachSupportedId())(
           id: 'scheduled',
           frequency: { seconds: 1 },
           fn: jest.fn(),
-        }),
+        } as any),
       ).rejects.toThrow('Task timeout is required');
       await expect(
         manager.scheduleTask({
           id: 'continuous',
           frequency: { trigger: 'continuous' },
+          timeout: { seconds: 15 },
           scope: 'local',
           fn: jest.fn(),
-        }),
+        } as any),
       ).rejects.toThrow('Continuous tasks require global scope');
     });
 
