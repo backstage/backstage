@@ -16,6 +16,7 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { NotAllowedError } from '@backstage/errors';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import Router from 'express-promise-router';
@@ -51,7 +52,7 @@ export default createBackendPlugin({
           // TODO: Actual code goes here
         });
 
-        httpRouter.use(endpoints);
+        httpRouter.handle(createExpressHandler(endpoints));
       },
     });
   },

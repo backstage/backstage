@@ -166,6 +166,7 @@ createBackendPlugin,
 
 + resolvePackagePath,
   } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 
 // ...
 
@@ -196,11 +197,13 @@ createBackendPlugin,
 +          });
 +        }
 
-        httpRouter.use(
-          await createRouter({
-            httpAuth,
-            todoList,
-          }),
+        httpRouter.handle(
+          createExpressHandler(
+            await createRouter({
+              httpAuth,
+              todoList,
+            }),
+          ),
         );
 
 ```

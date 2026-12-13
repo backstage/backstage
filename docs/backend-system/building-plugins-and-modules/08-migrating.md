@@ -38,6 +38,7 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { Router } from 'express';
 import { KubernetesBuilder } from './KubernetesBuilder';
@@ -63,7 +64,7 @@ export const kubernetesPlugin = createBackendPlugin({
         }).build();
 
         // We register the router with the http service.
-        http.use(router);
+        http.handle(createExpressHandler(router));
       },
     });
   },
@@ -110,7 +111,7 @@ const kubernetesPlugin = createBackendPlugin({
         })
           .setClusterSupplier(configuredClusterSupplier)
           .build();
-        http.use(router);
+        http.handle(createExpressHandler(router));
       },
     });
   },
@@ -176,7 +177,7 @@ export const kubernetesPlugin = createBackendPlugin({
         })
           .setClusterSupplier(clusterSupplier)
           .build();
-        http.use(router);
+        http.handle(createExpressHandler(router));
       },
     });
   },
