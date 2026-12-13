@@ -2,6 +2,8 @@
 '@backstage/backend-plugin-api': minor
 ---
 
+**BREAKING PRODUCERS**: Custom implementations of `HttpRouterService` must implement the new `handle` method.
+
 Added `handle` to the `httpRouter` service, which registers a request listener built on the `node:http` request and response types instead of Express. The new `HttpRequestListener` type describes these listeners: each one either responds to a request or calls `next()` to pass it on. The `use` method is now deprecated, and Express routers can be registered with `createExpressHandler` from `@backstage/backend-adapter-express-v4`:
 
 ```ts
