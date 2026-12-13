@@ -74,7 +74,7 @@ This guide also assumes a basic understanding of working on a Linux based operat
 - A GNU-like build environment available at the command line.
   For example, on Debian/Ubuntu you will want to have the `make` and `build-essential` packages installed.
   On macOS, you will want to run `xcode-select --install` to get the XCode command line build tooling in place.
-- An account with elevated rights to install the dependencies. Run `yarn start` as a non-root user for the [temporary PostgreSQL database](./config/database.md#temporary-postgresql-for-local-development).
+- An account with elevated rights to install the dependencies.
 - `curl` or `wget` installed
 - A [supported Node.js release](../overview/versioning-policy.md#nodejs-releases) installed using one of these
   methods:
@@ -151,7 +151,7 @@ To run the application:
    cd my-backstage-app
    ```
 
-2. Start the Backstage application.
+2. Start Backstage as a non-root user. The temporary PostgreSQL database needs a native binary compatible with your system. If your environment requires root or cannot run the binary, [configure an external PostgreSQL server](./config/database.md) before starting the app.
 
    ```bash
    yarn start

@@ -132,8 +132,11 @@ jobs:
               -LoadUserProfile -UseNewEnvironment -PassThru
             # Start-Process -Wait also waits for detached descendants.
             $test.WaitForExit()
-            Get-Content (Join-Path $env:GITHUB_WORKSPACE 'e2e-test.log')
-            exit $test.ExitCode
+            $exitCode = $test.ExitCode
+            if ($null -eq $exitCode) { throw 'Could not read the E2E process exit code' }
+            exit $exitCode
           } finally {
+            $log = Join-Path $env:GITHUB_WORKSPACE 'e2e-test.log'
+            if (Test-Path $log) { Get-Content $log }
             Remove-LocalUser -Name $user
           }
