@@ -575,7 +575,13 @@ async function testBackendStart(appDir: string, ...args: string[]) {
           'taskkill',
           ['/pid', String(child.pid), '/T', '/F'],
           (err, _, diagnostics) => {
-            if (err && !(err.code === 128 && onlyExitedChildren(diagnostics))) {
+            if (
+              err &&
+              !(
+                [128, 255].includes(Number(err.code)) &&
+                onlyExitedChildren(diagnostics)
+              )
+            ) {
               rej(err);
             } else {
               res();
