@@ -65,6 +65,9 @@ jobs:
 
       - name: verify generated code is up to date
         run: |
+          # Mark untracked files as intent-to-add so newly generated files are
+          # included in the diff.
+          git add -N .
           if ! git diff --exit-code; then
             echo "::error::Generated OpenAPI code is out of date. Run 'yarn generate' in the affected package and commit the result."
             exit 1
