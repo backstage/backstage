@@ -93,8 +93,8 @@ describe.each(databases.eachSupportedId())(
       const second = worker();
       await first.persistTask(settings);
       const claims = await Promise.all([
-        first.tryClaimTask('first', settings),
-        second.tryClaimTask('second', settings),
+        first.tryClaimTask('first', settings, JSON.stringify(settings)),
+        second.tryClaimTask('second', settings, JSON.stringify(settings)),
       ]);
       expect(claims.filter(Boolean)).toHaveLength(1);
       const ticket = (await row())!.current_run_ticket!;
@@ -118,15 +118,134 @@ describe.each(databases.eachSupportedId())(
       });
       await expect(first.tryRenewTask(ticket, settings)).resolves.toBe(false);
       // Expiration alone permits takeover, without waiting for the minute janitor.
-      await expect(second.tryClaimTask('replacement', settings)).resolves.toBe(
-        true,
-      );
+      await expect(
+        second.tryClaimTask('replacement', settings, JSON.stringify(settings)),
+      ).resolves.toBe(true);
       await expect(first.tryRenewTask(ticket, settings)).resolves.toBe(false);
       await expect(first.tryReleaseTask(ticket, settings)).resolves.toBe(false);
       expect((await row())!.current_run_ticket).toBe('replacement');
     });
 
+    it('rejects a continuous claim if its settings change after readiness', async () => {
+      const fn = jest
+        .fn<Promise<void>, [AbortSignal]>()
+        .mockResolvedValue(undefined);
+      const owner = worker(fn);
+      await owner.persistTask(settings);
+      await owner.tryClaimTask(
+        'replacement',
+        settings,
+        JSON.stringify(settings),
+      );
+      await knex<DbTasksRow>(DB_TASKS_TABLE).update({
+        current_run_expires_at: nowPlus(
+          Duration.fromObject({ seconds: -1 }),
+          knex,
+        ),
+      });
+      const claim = owner.tryClaimTask.bind(owner);
+      const attempted = createDeferred<{
+        claimed: boolean;
+        before: DbTasksRow;
+        after: DbTasksRow;
+      }>();
+      jest
+        .spyOn(owner, 'tryClaimTask')
+        .mockImplementationOnce(
+          async (ticket, polledSettings, settingsJson) => {
+            try {
+              const observed = (await row())!;
+              expect(settingsJson).toBe(observed.settings_json);
+              await worker().persistTask({
+                ...settings,
+                cadence: 'manual',
+                timeoutAfterDuration: 'PT30S',
+              });
+              const before = (await row())!;
+              const claimed = await claim(ticket, polledSettings, settingsJson);
+              attempted.resolve({ claimed, before, after: (await row())! });
+              return claimed;
+            } catch (error) {
+              attempted.reject(error);
+              throw error;
+            } finally {
+              stop.abort();
+            }
+          },
+        );
+      await owner.start(settings, { signal: stop.signal });
+      const { claimed, before, after } = await attempted;
+      expect(claimed).toBe(false);
+      expect(after).toEqual(before);
+      expect(after.current_run_ticket).toBe('replacement');
+      expect(JSON.parse(after.settings_json).cadence).toBe('manual');
+      expect(fn).not.toHaveBeenCalled();
+    });
+
+    it('preserves failed invocation history when shutdown releases ownership during the pause', async () => {
+      for (const outcome of ['failure', 'timeout']) {
+        stop = new AbortController();
+        const fn = jest.fn(async (signal: AbortSignal) => {
+          if (outcome === 'timeout') {
+            await sleep(Duration.fromObject({ minutes: 1 }), signal);
+            signal.throwIfAborted();
+          }
+          throw new Error('callback failed');
+        });
+        const owner = worker(fn);
+        const release = owner.tryReleaseTask.bind(owner);
+        const releasing = createDeferred<void>();
+        const allowRelease = createDeferred<void>();
+        jest
+          .spyOn(owner, 'tryReleaseTask')
+          .mockImplementationOnce(async (...args) => {
+            releasing.resolve();
+            await allowRelease;
+            return release(...args);
+          });
+        try {
+          await owner.start(
+            {
+              ...settings,
+              timeoutAfterDuration: outcome === 'timeout' ? 'PT0.1S' : '',
+            },
+            { signal: stop.signal },
+          );
+          let completed: DbTasksRow | undefined;
+          await waitForExpect(async () => {
+            completed = await row();
+            expect(completed!.last_run_error_json).toContain(
+              outcome === 'timeout' ? 'timed out' : 'callback failed',
+            );
+          });
+          stop.abort();
+          await releasing;
+          // Make an incorrect timestamp update observable on second-precision stores.
+          await sleep(Duration.fromMillis(1_100));
+          allowRelease.resolve();
+          await waitForExpect(async () => {
+            const released = (await row())!;
+            expect(released.current_run_ticket).toBeNull();
+            expect(released.current_run_started_at).toBeNull();
+            expect(released.current_run_expires_at).toBeNull();
+            expect(released.last_run_error_json).toBe(
+              completed!.last_run_error_json,
+            );
+            expect(released.last_run_ended_at).toEqual(
+              completed!.last_run_ended_at,
+            );
+          });
+          expect(fn).toHaveBeenCalledTimes(1);
+        } finally {
+          stop.abort();
+          allowRelease.resolve();
+        }
+      }
+    });
+
     it('retains the ticket across invocations and renews beyond the original lease expiry', async () => {
+      // Keep the stored key order different from the parsed settings order.
+      const delayedSettings = { initialDelayDuration: 'PT0S', ...settings };
       const tickets: string[] = [];
       const running = createDeferred<void>();
       const fn = jest.fn(async (signal: AbortSignal) => {
@@ -137,12 +256,12 @@ describe.each(databases.eachSupportedId())(
         }
       });
       const owner = worker(fn);
-      await owner.start(settings, { signal: stop.signal });
+      await owner.start(delayedSettings, { signal: stop.signal });
       await running;
       const standby = jest
         .fn<Promise<void>, [AbortSignal]>()
         .mockResolvedValue(undefined);
-      await worker(standby).start(settings, { signal: stop.signal });
+      await worker(standby).start(delayedSettings, { signal: stop.signal });
       const originalExpiration = (await row())!.current_run_expires_at!;
       await waitForExpect(async () => {
         expect(
@@ -251,7 +370,11 @@ describe.each(databases.eachSupportedId())(
       const signal = await started;
       await TaskWorker.cancel(knex, 'continuous');
       await expect(
-        worker().tryClaimTask('replacement', settings),
+        worker().tryClaimTask(
+          'replacement',
+          settings,
+          JSON.stringify(settings),
+        ),
       ).resolves.toBe(true);
       await waitForExpect(() => expect(signal.aborted).toBe(true), 8_000);
       await sleep(Duration.fromMillis(1_100));
@@ -284,7 +407,11 @@ describe.each(databases.eachSupportedId())(
     it('takes over an expired ticket through the readiness poller and backs off callback failures', async () => {
       const owner = worker();
       await owner.persistTask(settings);
-      await owner.tryClaimTask('disappeared', settings);
+      await owner.tryClaimTask(
+        'disappeared',
+        settings,
+        JSON.stringify(settings),
+      );
       await knex<DbTasksRow>(DB_TASKS_TABLE).update({
         current_run_expires_at: nowPlus(
           Duration.fromObject({ seconds: -1 }),

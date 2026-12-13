@@ -23,7 +23,7 @@ import { TaskSettingsV2, taskSettingsV2Schema } from './types';
 
 type TaskPollResult =
   | { result: 'abort' }
-  | { result: 'ready'; settings: TaskSettingsV2 };
+  | { result: 'ready'; settings: TaskSettingsV2; settingsJson: string };
 
 interface PendingWaiter {
   taskId: string;
@@ -215,7 +215,11 @@ export class TaskStatePoller {
           JSON.parse(row.settingsJson),
         );
         if (row.ready || settings.cadence === 'continuous') {
-          this.#resolveAll(row.id, { result: 'ready', settings });
+          this.#resolveAll(row.id, {
+            result: 'ready',
+            settings,
+            settingsJson: row.settingsJson,
+          });
         }
       } catch (error) {
         this.#logger.info(

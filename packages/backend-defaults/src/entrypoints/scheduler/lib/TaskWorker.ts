@@ -268,11 +268,16 @@ export class TaskWorker {
     if (findResult.result === 'abort') {
       return findResult;
     }
-    return this.claimAndRun(findResult.settings, signal);
+    return this.claimAndRun(
+      findResult.settings,
+      findResult.settingsJson,
+      signal,
+    );
   }
 
   private async claimAndRun(
     taskSettings: TaskSettingsV2,
+    settingsJson: string,
     signal: AbortSignal,
   ): Promise<
     | { result: 'claim-lost' }
@@ -283,7 +288,7 @@ export class TaskWorker {
     const ticket = uuid();
 
     const claimStartedAt = performance.now();
-    const claimed = await this.tryClaimTask(ticket, taskSettings);
+    const claimed = await this.tryClaimTask(ticket, taskSettings, settingsJson);
     if (!claimed) {
       return { result: 'claim-lost' };
     }
@@ -697,14 +702,19 @@ export class TaskWorker {
    *
    * @param ticket - A globally unique string that changes for each invocation
    * @param settings - The settings of the task to claim
+   * @param settingsJson - The stored settings snapshot, required for continuous claims
    * @returns True if it was successfully claimed
    */
   async tryClaimTask(
     ticket: string,
     settings: TaskSettingsV2,
+    settingsJson?: string,
   ): Promise<boolean> {
     const startedAt = this.knex.fn.now();
     const continuous = settings.cadence === 'continuous';
+    if (continuous && settingsJson === undefined) {
+      return false;
+    }
     const timeout = continuous
       ? CONTINUOUS_LEASE_DURATION
       : Duration.fromISO(settings.timeoutAfterDuration);
@@ -724,6 +734,9 @@ export class TaskWorker {
       .modify(builder => {
         if (continuous) {
           builder.where('next_run_start_at', '<=', this.knex.fn.now());
+          if (settingsJson !== undefined) {
+            builder.where('settings_json', settingsJson);
+          }
         }
       })
       .update({
@@ -814,10 +827,14 @@ export class TaskWorker {
         current_run_ticket: this.knex.raw('null'),
         current_run_started_at: this.knex.raw('null'),
         current_run_expires_at: this.knex.raw('null'),
-        last_run_ended_at: this.knex.fn.now(),
-        last_run_error_json: error
-          ? serializeError(error)
-          : this.knex.raw('null'),
+        ...(settings.cadence === 'continuous'
+          ? {}
+          : {
+              last_run_ended_at: this.knex.fn.now(),
+              last_run_error_json: error
+                ? serializeError(error)
+                : this.knex.raw('null'),
+            }),
       });
 
     return rows === 1;
