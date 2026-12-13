@@ -21,8 +21,8 @@ import {
   BackstageUserPrincipal,
   HttpAuthService,
 } from '@backstage/backend-plugin-api';
-import { Request, Response } from 'express';
 import { parse as parseCookie } from 'cookie';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { MockAuthService } from './MockAuthService';
 import { AuthenticationError, NotAllowedError } from '@backstage/errors';
 import {
@@ -44,7 +44,7 @@ export class MockHttpAuthService implements HttpAuthService {
     this.#defaultCredentials = defaultCredentials;
   }
 
-  async #getCredentials(req: Request, allowLimitedAccess: boolean) {
+  async #getCredentials(req: IncomingMessage, allowLimitedAccess: boolean) {
     const header = req.headers.authorization;
     const token =
       typeof header === 'string'
@@ -80,7 +80,7 @@ export class MockHttpAuthService implements HttpAuthService {
   }
 
   async credentials<TAllowed extends keyof BackstagePrincipalTypes = 'unknown'>(
-    req: Request,
+    req: IncomingMessage,
     options?: {
       allow?: Array<TAllowed>;
       allowLimitedAccess?: boolean;
@@ -126,7 +126,7 @@ export class MockHttpAuthService implements HttpAuthService {
   }
 
   async issueUserCookie(
-    res: Response,
+    res: ServerResponse,
     options?: { credentials?: BackstageCredentials<BackstageUserPrincipal> },
   ): Promise<{ expiresAt: Date }> {
     const credentials =
