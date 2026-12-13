@@ -123,17 +123,16 @@ jobs:
           set "DEBUG=zombie"
           set "CYPRESS_VERIFY_TIMEOUT=600000"
           git config --global --add safe.directory "%CD%"
-          call yarn.cmd e2e-test run
+          call yarn.cmd e2e-test run > e2e-test.log 2>&1
           "@ | Set-Content $script
 
-          $stdout = Join-Path $env:RUNNER_TEMP 'e2e.stdout'
-          $stderr = Join-Path $env:RUNNER_TEMP 'e2e.stderr'
           try {
             $test = Start-Process $env:ComSpec -ArgumentList '/d /c run-e2e.cmd' `
               -WorkingDirectory $env:GITHUB_WORKSPACE -Credential $credential `
-              -LoadUserProfile -UseNewEnvironment -Wait -PassThru `
-              -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-            Get-Content $stdout, $stderr
+              -LoadUserProfile -UseNewEnvironment -PassThru
+            # Start-Process -Wait also waits for detached descendants.
+            $test.WaitForExit()
+            Get-Content (Join-Path $env:GITHUB_WORKSPACE 'e2e-test.log')
             exit $test.ExitCode
           } finally {
             Remove-LocalUser -Name $user
