@@ -17,6 +17,7 @@
 import {
   coreServices,
   createBackendPlugin,
+  HttpRequestListener,
 } from '@backstage/backend-plugin-api';
 import {
   mockCredentials,
@@ -172,6 +173,46 @@ describe('createExpressHandler', () => {
     expect(res.header['x-powered-by']).toBeUndefined();
   });
 
+  it('shares the outer app locals and handles rejections from plain async middleware', async () => {
+    const outer = express();
+    outer.locals.greeting = 'hello';
+    outer.use(
+      createExpressHandler(
+        async (
+          req: express.Request,
+          res: express.Response,
+          next: express.NextFunction,
+        ) => {
+          if (req.path === '/locals') {
+            res.json({ greeting: req.app.locals.greeting });
+            return;
+          }
+          next();
+        },
+        async () => {
+          throw new Error('rejected');
+        },
+      ) as express.RequestHandler,
+    );
+    outer.use(
+      (
+        err: Error,
+        _req: express.Request,
+        res: express.Response,
+        _next: express.NextFunction,
+      ) => {
+        res.status(500).json({ caught: err.message });
+      },
+    );
+
+    const locals = await request(outer).get('/locals');
+    expect(locals.body).toEqual({ greeting: 'hello' });
+
+    const rejected = await request(outer).get('/fail');
+    expect(rejected.status).toBe(500);
+    expect(rejected.body).toEqual({ caught: 'rejected' });
+  });
+
   it('restores the request and response when passing a request on', async () => {
     const outer = express();
     const listener = createExpressHandler(express.Router());
@@ -183,6 +224,23 @@ describe('createExpressHandler', () => {
 
     const res = await request(outer).get('/anything');
     expect(res.body).toEqual({ sameApp: true, sameRes: true });
+  });
+
+  it('is required for Express apps and routers at the type level', () => {
+    const accepts = (_listener: HttpRequestListener) => {};
+
+    accepts((_req, res) => {
+      res.end();
+    });
+    accepts(async (_req, _res, next) => next());
+    accepts(express.json());
+    accepts(createExpressHandler(Router()));
+    // @ts-expect-error
+    accepts(express());
+    // @ts-expect-error
+    accepts(express.Router());
+    // @ts-expect-error
+    accepts(Router());
   });
 
   it('requires at least one handler', () => {

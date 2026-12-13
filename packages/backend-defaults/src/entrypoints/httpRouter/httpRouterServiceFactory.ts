@@ -67,11 +67,14 @@ export const httpRouterServiceFactory = createServiceFactory({
     const router = PromiseRouter();
 
     // The root router matches the base path without regard to case, but
-    // plugin dispatch is case-sensitive. The root router may also mount the
-    // plugin at the root as its index fallback, with an empty base URL.
+    // plugin dispatch is case-sensitive. The base URL ends with the matched
+    // base path, after any prefix that the routes were mounted under. When the
+    // root router mounts the plugin as its index fallback, the base URL does
+    // not end with the base path at all.
     router.use((req, _res, next) => {
-      const matches = req.baseUrl === basePath || req.baseUrl === '';
-      next(matches ? undefined : 'router');
+      const matched = req.baseUrl.slice(-basePath.length);
+      const isOwnMount = matched.toLowerCase() === basePath.toLowerCase();
+      next(isOwnMount && matched !== basePath ? 'router' : undefined);
     });
 
     router.use(createRateLimitMiddleware({ pluginId: plugin.getId(), config }));

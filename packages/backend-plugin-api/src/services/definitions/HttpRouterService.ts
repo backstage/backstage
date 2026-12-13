@@ -30,17 +30,23 @@ import type { BackstageCredentials } from './AuthService';
  * rejected promise, makes the framework respond with an error. A resolved
  * promise has no meaning on its own, and does not decline the request.
  *
- * An Express application created with `express()` satisfies this type, but a
- * bare Express router does not. Use an Express adapter package to register
- * Express routers.
+ * Express applications and routers are not request listeners, and are
+ * rejected by this type. Register them with `createExpressHandler` from
+ * `@backstage/backend-adapter-express-v4`, which runs them with the request
+ * and response helpers and settings that Express handlers expect.
  *
  * @public
  */
-export type HttpRequestListener = (
+export type HttpRequestListener = ((
   req: IncomingMessage,
   res: ServerResponse,
   next: (error?: unknown) => void,
-) => void | Promise<void>;
+) => void | Promise<void>) & {
+  // Excludes Express applications and routers, which match the call
+  // signature but need the adapter to work correctly
+  use?: never;
+  handle?: never;
+};
 
 /**
  * Request, transport, and credentials available to a WebSocket upgrade handler.
@@ -119,6 +125,9 @@ export interface HttpRouterService {
    * `use` method form a single chain, called in registration order, where each
    * listener either responds or calls `next()` to pass the request on.
    * Requests that no listener responds to receive a 404 response.
+   *
+   * Express applications and routers must be wrapped with
+   * `createExpressHandler` from `@backstage/backend-adapter-express-v4`.
    */
   handle(listener: HttpRequestListener): void;
 

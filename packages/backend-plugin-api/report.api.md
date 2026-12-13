@@ -434,11 +434,14 @@ export interface HttpAuthService {
 }
 
 // @public
-export type HttpRequestListener = (
+export type HttpRequestListener = ((
   req: IncomingMessage,
   res: ServerResponse,
   next: (error?: unknown) => void,
-) => void | Promise<void>;
+) => void | Promise<void>) & {
+  use?: never;
+  handle?: never;
+};
 
 // @public
 export interface HttpRouterService {
