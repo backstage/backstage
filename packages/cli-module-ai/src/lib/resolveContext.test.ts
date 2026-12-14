@@ -14,20 +14,12 @@
  * limitations under the License.
  */
 
-import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import type { Entity } from '@backstage/catalog-model';
-import {
-  findComponent,
-  resolveSelection,
-  type ResolveSelectionDeps,
-} from './resolveContext';
+import { resolveSelection, type ResolveSelectionDeps } from './resolveContext';
 import { queryAllEntities, type CatalogReader } from './catalogClient';
-
-const execFileAsync = promisify(execFile);
 
 const mockClient: jest.Mocked<CatalogReader> = {
   queryEntities: jest.fn(),
@@ -107,43 +99,6 @@ describe('queryAllEntities', () => {
   });
 });
 
-describe('findComponent', () => {
-  it('fetches an explicit --entity, defaulting kind and namespace, and rejects entities that are not Components', async () => {
-    mockClient.getEntityByRef.mockResolvedValue(component('svc'));
-    await findComponent({
-      client: mockClient,
-      entity: 'svc',
-      cwd: '/work',
-      repoRoot: undefined,
-    });
-    expect(mockClient.getEntityByRef).toHaveBeenCalledWith(
-      'component:default/svc',
-    );
-
-    mockClient.getEntityByRef.mockResolvedValue(undefined);
-    await expect(
-      findComponent({
-        client: mockClient,
-        entity: 'svc',
-        cwd: '/work',
-        repoRoot: undefined,
-      }),
-    ).rejects.toThrow(/component:default\/svc.*not found/);
-
-    mockClient.getEntityByRef.mockResolvedValue(group('payments'));
-    await expect(
-      findComponent({
-        client: mockClient,
-        entity: 'group:default/payments',
-        cwd: '/work',
-        repoRoot: undefined,
-      }),
-    ).rejects.toThrow(
-      /group:default\/payments is not a Component, but a Group/,
-    );
-  });
-});
-
 describe('resolveSelection', () => {
   let cwd: string;
   let root: string;
@@ -161,6 +116,7 @@ describe('resolveSelection', () => {
     }),
     createCatalog: () => mockClient,
     cwd: () => cwd,
+    repoRoot: jest.fn().mockResolvedValue(undefined),
     loadHostKindResolver: jest
       .fn()
       .mockResolvedValue({ hostKind: () => undefined }),
@@ -187,7 +143,11 @@ describe('resolveSelection', () => {
     mockClient.queryEntities.mockImplementation(async request => {
       skillQuery = request;
       return page([
-        skill('mine', 'group:default/org-x', ['airesource:default/base']),
+        skill('mine', 'group:default/org-x', [
+          'airesource:default/base',
+          'airesource:default/shared',
+        ]),
+        skill('shared', 'group:default/elsewhere'),
         skill('theirs', 'group:default/elsewhere', [
           'airesource:default/never-fetched',
         ]),
@@ -222,6 +182,12 @@ describe('resolveSelection', () => {
       status: 'selected',
       via: 'dependency',
     });
+    // A dependency that is itself an out-of-scope candidate is not fetched
+    // again: it is already among the candidates.
+    expect(byName.shared).toMatchObject({
+      status: 'selected',
+      via: 'dependency',
+    });
     expect(byName.theirs).toMatchObject({
       status: 'skipped',
       via: 'scope',
@@ -231,12 +197,14 @@ describe('resolveSelection', () => {
     expect(JSON.stringify(skillQuery)).toContain('"kind":"AiResource"');
     expect(JSON.stringify(skillQuery)).toContain('"spec.type":"skill"');
     expect(JSON.stringify(skillQuery)).not.toContain('$any');
-    // Dependencies of out-of-scope candidates are never fetched.
+    // Dependencies of out-of-scope candidates are never fetched, and
+    // candidate dependencies are not re-fetched.
     const requested = mockClient.getEntitiesByRefs.mock.calls.flatMap(
       ([request]) => request.entityRefs,
     );
     expect(requested).toContain('airesource:default/base');
     expect(requested).not.toContain('airesource:default/never-fetched');
+    expect(requested).not.toContain('airesource:default/shared');
   });
 
   it('includes the signed-in user in the scope even when the ownership claims omit it, and fetches no dependencies of skills for other agents', async () => {
@@ -318,8 +286,10 @@ describe('resolveSelection', () => {
     );
     mockClient.getEntitiesByRefs.mockImplementation(
       lookup({
-        // The entity name has uppercase letters, so a lowercased ref would
-        // miss it.
+        // The catalog keeps the raw case of the refs. The real catalog
+        // backend lowercases refs itself, so a lowercased ref would work
+        // there too; case is preserved for display and for catalogs that
+        // compare refs case-sensitively.
         'group:default/Team-A': group('Team-A', ['group:default/Org-X']),
         'group:default/Org-X': group('Org-X'),
       }),
@@ -376,6 +346,37 @@ describe('resolveSelection', () => {
     );
   });
 
+  it('fetches an explicit --entity with defaulted kind and namespace, and rejects entities that are not found or not Components', async () => {
+    mockClient.getEntityByRef.mockResolvedValue(undefined);
+    mockClient.queryEntities.mockResolvedValue(page([]));
+    await expect(
+      resolveSelection({ entity: 'svc', agents: ['codex'] }, makeDeps()),
+    ).rejects.toThrow(/component:default\/svc.*not found in the catalog/);
+    expect(mockClient.getEntityByRef).toHaveBeenCalledWith(
+      'component:default/svc',
+    );
+
+    mockClient.getEntityByRef.mockResolvedValue(group('payments'));
+    mockClient.getEntitiesByRefs.mockResolvedValue({ items: [] });
+    await expect(
+      resolveSelection(
+        { entity: 'group:default/payments', agents: ['codex'] },
+        makeDeps(),
+      ),
+    ).rejects.toThrow(
+      /group:default\/payments is not a Component, but a Group/,
+    );
+
+    // The kind check is case-insensitive, like the ref parsing.
+    const lowercase = { ...component('svc'), kind: 'component' as const };
+    mockClient.getEntityByRef.mockResolvedValue(lowercase);
+    const result = await resolveSelection(
+      { entity: 'svc', agents: ['codex'] },
+      makeDeps(),
+    );
+    expect(result.context.componentRef).toBe('component:default/svc');
+  });
+
   it('reads hosts from the repository root, or the current directory outside one', async () => {
     const loadHostKindResolver = jest
       .fn()
@@ -385,12 +386,14 @@ describe('resolveSelection', () => {
     mockClient.getEntitiesByRefs.mockResolvedValue({ items: [] });
 
     // Inside a repository the app-config of the repository root is read.
-    await execFileAsync('git', ['init', '-q', root]);
     await resolveSelection(
       { entity: 'svc', agents: ['codex'] },
-      makeDeps({ loadHostKindResolver }),
+      makeDeps({
+        repoRoot: jest.fn().mockResolvedValue('/work/repo'),
+        loadHostKindResolver,
+      }),
     );
-    expect(loadHostKindResolver).toHaveBeenCalledWith(root);
+    expect(loadHostKindResolver).toHaveBeenCalledWith('/work/repo');
 
     // Outside one, the current directory is used.
     loadHostKindResolver.mockClear();
@@ -400,7 +403,10 @@ describe('resolveSelection', () => {
     cwd = outside;
     await resolveSelection(
       { entity: 'svc', agents: ['codex'] },
-      makeDeps({ loadHostKindResolver }),
+      makeDeps({
+        repoRoot: jest.fn().mockResolvedValue(undefined),
+        loadHostKindResolver,
+      }),
     );
     expect(loadHostKindResolver).toHaveBeenCalledWith(outside);
     fs.rmSync(outside, { recursive: true, force: true });

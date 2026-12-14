@@ -19,7 +19,7 @@ import path from 'node:path';
 import { parseAllDocuments } from 'yaml';
 import { stringifyEntityRef, type Entity } from '@backstage/catalog-model';
 import type { CatalogReader } from './catalogClient';
-import { escapeControl } from './format';
+import { escapeControl } from './escape';
 import { getDefaultBranch, getOriginUrl, repoUrlFromRemote } from './gitRemote';
 
 const CATALOG_FILE = 'catalog-info.yaml';
@@ -80,7 +80,9 @@ export async function findComponentInCatalogFile(options: {
   const file = findCatalogFile(cwd, repoRoot);
   if (!file) {
     throw new Error(
-      `No ${CATALOG_FILE} found between ${cwd} and the repository root. Use --entity to select the component.`,
+      `No ${CATALOG_FILE} found between ${escapeControl(
+        cwd,
+      )} and the repository root. Use --entity to select the component.`,
     );
   }
 
@@ -88,7 +90,9 @@ export async function findComponentInCatalogFile(options: {
   const invalid = documents.find(doc => doc.errors.length > 0);
   if (invalid) {
     throw new Error(
-      `${file} is not valid YAML: ${escapeControl(invalid.errors[0].message)}`,
+      `${escapeControl(file)} is not valid YAML: ${escapeControl(
+        invalid.errors[0].message,
+      )}`,
     );
   }
   const components = documents
@@ -99,7 +103,9 @@ export async function findComponentInCatalogFile(options: {
     );
   if (components.length !== 1) {
     throw new Error(
-      `${file} declares ${components.length} Components, expected exactly one. Use --entity to select the component.`,
+      `${escapeControl(file)} declares ${
+        components.length
+      } Components, expected exactly one. Use --entity to select the component.`,
     );
   }
   const ref = stringifyEntityRef({
@@ -110,9 +116,9 @@ export async function findComponentInCatalogFile(options: {
   const entity = await catalog.getEntityByRef(ref);
   if (!entity) {
     throw new Error(
-      `${escapeControl(
-        ref,
-      )} from ${file} was not found in the catalog. Use --entity to select the component.`,
+      `${escapeControl(ref)} from ${escapeControl(
+        file,
+      )} was not found in the catalog. Use --entity to select the component.`,
     );
   }
 
@@ -131,11 +137,15 @@ export async function findComponentInCatalogFile(options: {
   // literal names from the checkout.
   if (!actual || !expected.includes(decodeLocation(actual))) {
     throw new Error(
-      `${escapeControl(
-        ref,
-      )} was not registered from ${relativePath} on the ${branch} branch of ${repoUrl}: its ${MANAGED_BY_LOCATION} is ${
+      `${escapeControl(ref)} was not registered from ${escapeControl(
+        relativePath,
+      )} on the ${escapeControl(branch)} branch of ${escapeControl(
+        repoUrl,
+      )}: its ${MANAGED_BY_LOCATION} is ${
         actual ? `"${escapeControl(actual)}"` : 'missing'
-      }, expected "${expected[0]}". Use --entity to select the component.`,
+      }, expected "${escapeControl(
+        expected[0],
+      )}". Use --entity to select the component.`,
     );
   }
   return entity;

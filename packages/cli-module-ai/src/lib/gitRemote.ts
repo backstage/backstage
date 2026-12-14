@@ -18,8 +18,8 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import parseGitUrl from 'git-url-parse';
+import { escapeControl } from './escape';
 import { errorMessage } from './errorMessage';
-import { escapeControl } from './format';
 
 export type ExecFn = (
   file: string,

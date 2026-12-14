@@ -43,10 +43,16 @@ export function createCatalogClient(
       fetch: (input, init) => {
         const headers = new Headers(init?.headers);
         headers.set('Authorization', `Bearer ${token}`);
+        // The caller's signal, if any, is combined with the timeout, so that
+        // it is not silently discarded.
+        const timeout = AbortSignal.timeout(30_000);
+        const signal = init?.signal
+          ? AbortSignal.any([init.signal, timeout])
+          : timeout;
         return fetch(input, {
           ...init,
           headers,
-          signal: AbortSignal.timeout(30_000),
+          signal,
         });
       },
     },

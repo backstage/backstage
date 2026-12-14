@@ -15,25 +15,7 @@
  */
 
 import type { ResolveSelectionResult } from './resolveContext';
-import { escapeControl, escapeJson, formatSelectionHuman } from './format';
-
-describe('escapeControl', () => {
-  it('escapes control characters and keeps other text', () => {
-    expect(escapeControl('plain ✔ text')).toBe('plain ✔ text');
-    expect(escapeControl('a\u001b[31mred\u0007\nb\u007f\u009bc')).toBe(
-      'a\\x1b[31mred\\x07\\x0ab\\x7f\\x9bc',
-    );
-  });
-});
-
-describe('escapeJson', () => {
-  it('escapes DEL, C1 controls and line separators, and leaves valid JSON', () => {
-    const value = { a: 'x\u007fy\u009bz\u2028\u2029 ✔\u001b' };
-    const out = escapeJson(JSON.stringify(value));
-    expect(out).toBe('{"a":"x\\u007fy\\u009bz\\u2028\\u2029 ✔\\u001b"}');
-    expect(JSON.parse(out)).toEqual(value);
-  });
-});
+import { formatSelectionHuman } from './format';
 
 describe('formatSelectionHuman', () => {
   it('formats the sections in ref order and escapes control characters in every field', () => {
