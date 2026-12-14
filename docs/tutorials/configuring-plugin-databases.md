@@ -166,8 +166,8 @@ The example below uses MySQL (`mysql2`) as the database client for all plugins.
 If you connect to MySQL 8 or later without TLS, and the database user
 authenticates with `caching_sha2_password`, `mysql2` 3.26 and later require
 you to set `allowPublicKeyRetrieval` so that the client can fetch the server's
-public key. Prefer TLS where you can, because over an unencrypted connection a
-malicious server or proxy can supply its own key.
+public key. Prefer TLS where you can, because without it a malicious server or
+proxy can supply its own key.
 
 ```yaml
 backend:
