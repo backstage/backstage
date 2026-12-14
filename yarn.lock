@@ -31125,15 +31125,15 @@ __metadata:
   linkType: hard
 
 "infinispan@npm:^0.16.0":
-  version: 0.16.3
-  resolution: "infinispan@npm:0.16.3"
+  version: 0.16.5
+  resolution: "infinispan@npm:0.16.5"
   dependencies:
     buffer-xor: "npm:^2.0.2"
     log4js: "npm:^6.4.6"
     protobufjs: "npm:^7.0.0"
     underscore: "npm:^1.13.3"
     urllib: "npm:^4.9.0"
-  checksum: 10/897a003e229884f684e8224b1132abdcbe2bd1ebf64aab595e8e99c23191fdc9877fbf02bddef4c665469e21beae18df57258bb03719fb7de9ddcefff88ecdd7
+  checksum: 10/98a50da78b4248214137feb267b10c1e82a15197e06a9448624bf75aebf86bfdd8b1995e09396892fbb5368037362d12810a7494ad3bb7ccd77c65ce5d42a7e3
   languageName: node
   linkType: hard
 
