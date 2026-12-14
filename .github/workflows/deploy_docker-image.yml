@@ -106,7 +106,10 @@ jobs:
         with:
           retries: 3
           script: |
-            const { findLatestStableRelease } = require(`${process.env.GITHUB_WORKSPACE}/backstage/scripts/find-latest-stable-release`);
+            const { pathToFileURL } = await import('node:url');
+            const { findLatestStableRelease } = await import(
+              pathToFileURL(`${process.env.GITHUB_WORKSPACE}/backstage/scripts/find-latest-stable-release.ts`).href,
+            );
             const tags = await github.paginate(github.rest.repos.listTags, {
               ...context.repo,
               per_page: 100,

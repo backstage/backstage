@@ -1,6 +1,16 @@
 {
-  "extends": "../tsconfig.json",
+  "extends": "@backstage/cli/config/tsconfig.json",
   "compilerOptions": {
-    "module": "CommonJS"
-  }
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "declaration": false,
+    "emitDeclarationOnly": false,
+    "incremental": false,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "useUnknownInCatchVariables": true,
+    "types": ["node"]
+  },
+  "include": ["**/*.ts"]
 }

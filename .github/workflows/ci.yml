@@ -102,13 +102,13 @@ jobs:
         run: yarn backstage-cli pm verify-patches
 
       - name: verify yarn dependency duplicates
-        run: node scripts/verify-lockfile-duplicates.js
+        run: node scripts/verify-lockfile-duplicates.ts
 
       - name: verify changesets
-        run: node scripts/verify-changesets.js
+        run: node scripts/verify-changesets.ts
 
       - name: verify local dependency ranges
-        run: node scripts/verify-local-dependencies.js
+        run: node scripts/verify-local-dependencies.ts
 
       - name: verify peer dependency ranges
         run: yarn lint:peer-deps
@@ -130,7 +130,7 @@ jobs:
         run: yarn build:api-reports:only --ci --docs
 
       - name: verify api reference
-        run: node scripts/verify-api-reference.js
+        run: node scripts/verify-api-reference.ts
 
       - name: verify catalog-info.yaml consistency
         run: yarn backstage-repo-tools generate-catalog-info --ci
@@ -142,13 +142,16 @@ jobs:
         run: yarn backstage-repo-tools repo schema openapi validate
 
       - name: verify plugin directory
-        run: node scripts/verify-plugin-directory.js
+        run: node scripts/verify-plugin-directory.ts
 
       - name: verify agent skills
-        run: node scripts/verify-skills.js
+        run: node scripts/verify-skills.ts
 
       - name: test release scripts
-        run: yarn node --test scripts/*.test.js
+        run: yarn node --test scripts/*.test.ts
+
+      - name: typecheck scripts
+        run: yarn tsc --project scripts/tsconfig.json
 
       - name: build all packages
         run: yarn backstage-cli repo build --all
@@ -171,11 +174,11 @@ jobs:
 
       - name: verify doc links
         if: ${{ !startsWith(github.base_ref, 'patch/') }}
-        run: node scripts/verify-links.js
+        run: node scripts/verify-links.ts
 
       - name: verify doc links against master release docs
         if: startsWith(github.base_ref, 'patch/')
-        run: node scripts/verify-links.js --release-docs-ref=FETCH_HEAD
+        run: node scripts/verify-links.ts --release-docs-ref=FETCH_HEAD
 
       - name: ensure clean working directory
         run: |
@@ -299,7 +302,7 @@ jobs:
 
       # This check is done here since it needs git history
       - name: verify release
-        run: node scripts/verify-release.js
+        run: node scripts/verify-release.ts
 
       # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
       - name: restore backstage-cli cache

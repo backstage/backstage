@@ -129,7 +129,7 @@ The workflow is defined in `.github/workflows/mui-migration-tracker.yml` and:
 
 ```
 scripts/mui-to-bui/
-├── backstage-migration-analytics.js    # AST-powered migration analytics
+├── backstage-migration-analytics.ts    # AST-powered migration analytics
 └── README.md                          # This documentation
 
 .github/workflows/

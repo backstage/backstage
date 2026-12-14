@@ -198,7 +198,7 @@ jobs:
           # The script will handle finding the release version, creating the patch branch,
           # and deleting patch files. Run the patch script with --from-dir flag to read from .patches/ directory
           # The script will write the patch branch to GITHUB_OUTPUT
-          node scripts/patch-release-for-pr.js --from-dir
+          node scripts/patch-release-for-pr.ts --from-dir
 
       - name: Create or update PR
         if: steps.check-patches.outputs.has_patches == 'true'

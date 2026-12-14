@@ -29,6 +29,7 @@ workflows:
     '.github/workflows/automate_merge_message.yml':
         - 'actions/checkout@v7'
         - 'actions/github-script@v9'
+        - 'actions/setup-node@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/automate_stale.yml':
         - 'actions/stale@v11'
@@ -192,6 +193,7 @@ workflows:
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_docs-quality.yml':
         - 'actions/checkout@v7'
+        - 'actions/setup-node@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_e2e-linux-noop.yml':
         - 'step-security/harden-runner@v2'
@@ -219,6 +221,7 @@ workflows:
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_fossa.yml':
         - 'actions/checkout@v7'
+        - 'actions/setup-node@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_lockfile.yml':
         - 'actions/checkout@v7'

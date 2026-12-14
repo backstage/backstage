@@ -326,7 +326,7 @@ Edit the files with the edit tool. Write for adopters in plain language, in the 
 
 - Run `yarn prettier --check <edited files>`. A setup step has already run `yarn install --immutable`, so the repository Prettier configuration loads. Fix any formatting problem it reports.
 - Re-check every source reference: run `sed -n '<line>p' <path>` for each one and confirm that the line supports the claim. Fix the reference, or remove the claim and move it to "Needs human review".
-- If `vale` is available on the path, run `node scripts/check-docs-quality.js <edited files>` and fix what it reports. Otherwise, write "Vale: not run" in the pull request body.
+- If `vale` is available on the path, run `node scripts/check-docs-quality.ts <edited files>` and fix what it reports. Otherwise, write "Vale: not run" in the pull request body.
 - If the self-check fails and you cannot fix it, do not open the pull request. Call `noop` with the reason.
 
 ## Step 7. Open one pull request
