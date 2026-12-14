@@ -51,7 +51,12 @@ export interface Config {
           }
         | {
             /**
-             * Base64-encoded API key to be used to connect to the cluster.
+             * API key token to be used to connect to the cluster, sent as an
+             * `ApiKey` authorization header. This is the plain-text token
+             * returned once when the key is created on the cluster. API keys
+             * require OpenSearch 3.7 or later with API tokens enabled in the
+             * security configuration, and are not available on 2.x or earlier
+             * 3.x releases.
              *
              * @visibility secret
              */

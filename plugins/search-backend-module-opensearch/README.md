@@ -30,7 +30,8 @@ search:
       password: changeme
 ```
 
-The `default` provider supports basic authentication and API keys. The `aws`
+The `default` provider supports basic authentication and, on OpenSearch 3.7
+or later clusters with API tokens enabled, API keys. The `aws`
 provider signs requests with AWS SigV4. Custom connection and authentication
 logic can be added with the `opensearchProviderExtensionPoint` extension point.
 

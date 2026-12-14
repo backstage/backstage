@@ -366,15 +366,21 @@ clusters and Amazon OpenSearch Service. It uses the
 
 ### Supported versions
 
-| Search Engine | Supported Versions |
-| ------------- | ------------------ |
-| OpenSearch    | 1.x, 2.x           |
+| Search Engine | Supported Versions | Integration-tested Versions |
+| ------------- | ------------------ | --------------------------- |
+| OpenSearch    | 2.x, 3.x           | 2.19.2, 3.3.2               |
 
 :::note
 
-OpenSearch 3.x has not been validated by this module or its test suite, so no
-compatibility with 3.x is claimed. The module uses the OpenSearch client from
-the same version line that is used by the Elasticsearch module.
+The versions in the third column are the ones covered by the opt-in
+real-server integration suite
+(`OpenSearchRealServer.integration.test.ts`), which runs the same full set of
+tests — indexing with custom document IDs, filtered search, pagination, alias
+rotation, and alias-update error recovery — against both OpenSearch 2.x and
+3.x servers. Other 2.x and 3.x minor releases are supported but have not been
+individually tested. OpenSearch 1.x is not supported and is not tested: no
+test in this module runs against a 1.x server. The module connects using the
+`@opensearch-project/opensearch` 2.x client.
 
 :::
 
@@ -418,15 +424,33 @@ search:
       password: changeme
 ```
 
-An API key can be used instead of a username and password. It is sent as an
-`ApiKey` authorization header.
+An API key can be used instead of a username and password on clusters that
+support them. It is sent as an `ApiKey` authorization header.
+
+:::caution[API keys require OpenSearch 3.7 or later]
+
+OpenSearch API keys were introduced in OpenSearch 3.7, so `auth.apiKey` is
+not available on 2.x or on earlier 3.x releases, and it was not tested
+against 2.x. API keys must also be enabled explicitly in the cluster's
+security configuration (`config.dynamic.api_tokens.enabled`) before keys can
+be created or used. The value is the plain-text token returned once when the
+key is created (prefixed with `os_`), not a base64-encoded credential. The
+key's permissions must allow the operations Backstage performs, such as
+creating and deleting indices, updating aliases, bulk indexing and searching,
+including resolving search aliases. Verify with a test index and search query
+that the key can both write and read back documents before relying on it, as
+API key permissions are scoped separately from user roles. On clusters
+without API key support, use a username and password or a custom
+authentication provider instead.
+
+:::
 
 ```yaml
 search:
   opensearch:
     node: http://localhost:9200
     auth:
-      apiKey: base64EncodedKey
+      apiKey: os_exampleTokenReturnedWhenTheKeyWasCreated
 ```
 
 Server certificates are verified by default. For a cluster whose certificate
