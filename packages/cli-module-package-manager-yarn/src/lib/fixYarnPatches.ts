@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-import { ExitCodeError, run, SignalError } from '@backstage/cli-common';
+import {
+  ExitCodeError,
+  isChildPath,
+  run,
+  SignalError,
+} from '@backstage/cli-common';
 import { semverUtils, structUtils } from '@yarnpkg/core';
 import { parseSyml } from '@yarnpkg/parsers';
 import { patchUtils } from '@yarnpkg/plugin-patch';
@@ -617,13 +622,12 @@ async function findOutdatedDroppedPackages(
       h => h.packageName === structUtils.stringifyIdent(locator),
     );
     const version = semverUtils.clean(String(entry.version ?? ''));
+    // Compared with strict SemVer ordering, because satisfiesWithPrereleases
+    // ignores prerelease identifiers and would accept 1.0.1-next.0 for 1.0.1
     if (
       holdback &&
       (!version ||
-        !semverUtils.satisfiesWithPrereleases(
-          version,
-          `>=${holdback.targetVersion}`,
-        ))
+        new semverUtils.SemVer(version).compare(holdback.targetVersion) < 0)
     ) {
       outdated.push(
         `'${holdback.packageName}' resolved to '${entry.version}', which is older than '${holdback.targetVersion}'`,
@@ -671,6 +675,12 @@ async function findReleasedPatches(options: {
     // symbolic link into a regular file, so linked patches are never dropped
     const patchStat = await fs.lstat(holdback.declaration.paths[0].absolute);
     if (patchStat.isSymbolicLink()) {
+      continue;
+    }
+    // Only patches inside the project are ever deleted. A patch referenced
+    // from elsewhere, directly or through a linked directory, is left for
+    // manual repair.
+    if (!isChildPath(options.rootDir, holdback.declaration.paths[0].absolute)) {
       continue;
     }
     // Git only warns about a file mode that doesn't match, so the check below
