@@ -23,6 +23,11 @@ export function createPackageConfig(
 ): OxlintConfig;
 
 // @public
+export function mergeNoRestrictedImports(
+  ...settings: (OxlintRuleSetting | undefined)[]
+): OxlintRuleSetting;
+
+// @public
 export interface OxlintConfig {
   // (undocumented)
   [key: string]: unknown;

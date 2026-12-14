@@ -102,9 +102,74 @@ arguments and `_` prefixed variables are allowed in these files. Package-level
 `rules` keep precedence over these generated-file fixes, so set them in
 top-level `rules`. Pass native Oxlint options such as `plugins`, `rules`,
 `overrides`, `ignorePatterns`, `categories`, and `options` to customize the
-returned config; explicit `rules` override factory defaults. Unknown preset
+returned config; explicit `rules` override factory defaults, except for
+`no-restricted-imports`, which is merged as described below. Unknown preset
 names are rejected; `preset` is consumed by the factory and is not passed to
 Oxlint.
+
+### Merging `no-restricted-imports`
+
+A package `no-restricted-imports` setting extends the preset restrictions
+instead of replacing them, in both the `backstage` and `strict` presets. The
+role's built-in restrictions come first, then the strict preset's additions,
+then the package's own entries. The `paths` and `patterns` lists are merged
+entry by entry: when a later entry has the same identity as an earlier one,
+it replaces that entry in place, so changing one restriction does not
+require restating the others, and non-conflicting entries keep their order.
+Unrelated rule options are carried over, and the merged rule takes the
+severity of the package setting. Setting the rule to `off` still disables it
+entirely in the `backstage` preset; the `strict` preset continues to reject
+attempts to disable it, in overrides as well.
+
+Restriction identity follows the Oxlint schema. A path restriction is
+identified by its module name plus its `importNames`, so `'lodash'` and
+`{ name: 'lodash' }` are the same restriction, while
+`{ name: 'lodash', importNames: ['map'] }` is a different one. A pattern
+restriction is identified by its glob group or regex plus its
+`importNames`/`importNamePattern`. The remaining fields (`message`,
+`allowImportNames`, `allowTypeImports`) belong to the replacing entry.
+
+Oxlint overrides replace a rule setting wholesale rather than merging it, so
+an override that only changes one restriction would lose the rest. The
+factory exports `mergeNoRestrictedImports`, which merges settings with
+exactly the semantics above, for building an override on top of a top-level
+setting:
+
+```javascript
+const factory = require('@backstage/cli-module-oxlint/oxlint-factory');
+
+const restrictedImports = [
+  'error',
+  { paths: [{ name: 'lodash', message: 'Use native methods' }] },
+];
+
+module.exports = factory(__dirname, {
+  rules: { 'no-restricted-imports': restrictedImports },
+  overrides: [
+    {
+      files: ['**/*.test.*'],
+      rules: {
+        // Keep every other restriction; only the lodash entry changes.
+        'no-restricted-imports': factory.mergeNoRestrictedImports(
+          restrictedImports,
+          [
+            'error',
+            {
+              paths: [
+                {
+                  name: 'lodash',
+                  allowImportNames: ['default'],
+                  message: 'lodash default import allowed in tests',
+                },
+              ],
+            },
+          ],
+        ),
+      },
+    },
+  ],
+});
+```
 
 The Backstage rules come from `@backstage/eslint-plugin`, loaded as an Oxlint
 JavaScript plugin under the `backstage` namespace, so the module never

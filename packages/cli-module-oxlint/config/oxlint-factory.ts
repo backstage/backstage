@@ -295,6 +295,235 @@ function uniqueRestrictions(restrictions: OxlintRuleValue[]): Restriction[] {
   return result;
 }
 
+function stringValues(value: OxlintRuleValue | undefined): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter((item): item is string => typeof item === 'string');
+}
+
+/**
+ * Identity of a `paths` restriction, following the Oxlint schema: a string
+ * bans the whole module, which is the same restriction as a `{ name }`
+ * object without `importNames`. Two entries for the same module therefore
+ * only conflict when they also name the same imports; the remaining fields
+ * (`message`, `allowImportNames`, `allowTypeImports`) belong to the entry
+ * that replaces them.
+ */
+function pathRestrictionId(entry: OxlintRuleValue): string {
+  if (typeof entry === 'string') {
+    return `path:${entry}:`;
+  }
+  if (isRecord(entry) && typeof entry.name === 'string') {
+    return `path:${entry.name}:${stringValues(entry.importNames).join(
+      '\u0000',
+    )}`;
+  }
+  return `json:${JSON.stringify(entry)}`;
+}
+
+/**
+ * Identity of a `patterns` restriction: the glob group (or regex) together
+ * with the imports it applies to. A string pattern is the same restriction
+ * as a one-element `group`. Fields that relax or describe the restriction
+ * (`message`, `allowImportNames`, `allowImportNamePattern`,
+ * `allowTypeImports`, `caseSensitive`) belong to the replacing entry.
+ */
+function patternRestrictionId(entry: OxlintRuleValue): string {
+  if (typeof entry === 'string') {
+    return `pattern:group:${entry}::`;
+  }
+  if (isRecord(entry)) {
+    let specifier: string | undefined;
+    if (
+      Array.isArray(entry.group) &&
+      entry.group.every(item => typeof item === 'string')
+    ) {
+      specifier = `group:${stringValues(entry.group).join('\u0000')}`;
+    } else if (typeof entry.regex === 'string') {
+      specifier = `regex:${entry.regex}`;
+    }
+    if (specifier !== undefined) {
+      return `pattern:${specifier}:${stringValues(entry.importNames).join(
+        '\u0000',
+      )}:${
+        typeof entry.importNamePattern === 'string'
+          ? entry.importNamePattern
+          : ''
+      }`;
+    }
+  }
+  return `json:${JSON.stringify(entry)}`;
+}
+
+/**
+ * Merges two restriction lists without mutating either: an entry from the
+ * later list replaces the earlier entry with the same identity in place, so
+ * non-conflicting entries keep their order and duplicates never survive.
+ */
+function mergeRestrictionLists(
+  base: OxlintRuleValue[],
+  extra: OxlintRuleValue[],
+  identify: (entry: OxlintRuleValue) => string,
+): OxlintRuleValue[] {
+  const merged = [...base];
+  const indexById = new Map<string, number>();
+  merged.forEach((entry, index) => {
+    const id = identify(entry);
+    if (!indexById.has(id)) {
+      indexById.set(id, index);
+    }
+  });
+  for (const entry of extra) {
+    const id = identify(entry);
+    const existingIndex = indexById.get(id);
+    if (existingIndex !== undefined) {
+      merged[existingIndex] = entry;
+    } else {
+      indexById.set(id, merged.length);
+      merged.push(entry);
+    }
+  }
+  return merged;
+}
+
+/**
+ * Merges `no-restricted-imports` settings from left to right, so later
+ * settings build on earlier ones instead of replacing them. The `paths` and
+ * `patterns` lists are merged entry by entry: an entry with the same
+ * identity as an earlier one (see below) replaces it, other entries keep
+ * their order. Unrelated option keys are carried over, with later values
+ * winning. The result severity is that of the last setting; a disabled
+ * setting discards everything merged before it. Inputs are not mutated.
+ *
+ * Path restrictions are identified by module name plus `importNames`, so
+ * `{ name: 'lodash' }` and `'lodash'` are the same restriction, while
+ * `{ name: 'lodash', importNames: ['map'] }` is a different one. Pattern
+ * restrictions are identified by their glob group or regex plus
+ * `importNames`/`importNamePattern`.
+ *
+ * This is the merging the factory itself applies to package
+ * `no-restricted-imports` settings, exported so overrides can extend a
+ * top-level setting without restating every restriction:
+ *
+ * ```javascript
+ * const factory = require('@backstage/cli-module-oxlint/oxlint-factory');
+ * const restrictedImports = [
+ *   'error',
+ *   { paths: [{ name: 'lodash', message: 'Use native methods' }] },
+ * ];
+ *
+ * module.exports = factory(__dirname, {
+ *   rules: { 'no-restricted-imports': restrictedImports },
+ *   overrides: [
+ *     {
+ *       files: ['src/*.test.ts'],
+ *       rules: {
+ *         'no-restricted-imports': factory.mergeNoRestrictedImports(
+ *           restrictedImports,
+ *           [
+ *             'error',
+ *             {
+ *               paths: [
+ *                 {
+ *                   name: 'lodash',
+ *                   allowImportNames: ['chunk'],
+ *                   message: 'Use native methods in non-test code',
+ *                 },
+ *               ],
+ *             },
+ *           ],
+ *         ),
+ *       },
+ *     },
+ *   ],
+ * });
+ * ```
+ *
+ * @param settings - Settings to merge in order; `undefined` entries are
+ *   skipped.
+ * @returns The merged setting. With no enabled settings, a disabled
+ *   severity (`'off'`).
+ * @public
+ */
+function mergeNoRestrictedImportsSettings(
+  ...settings: (OxlintRuleSetting | undefined)[]
+): OxlintRuleSetting {
+  let severity: OxlintSeverity = 'off';
+  let disabledSetting: OxlintRuleSetting | undefined;
+  let paths: OxlintRuleValue[] = [];
+  let patterns: OxlintRuleValue[] = [];
+  let otherOptions: Record<string, OxlintRuleValue> = {};
+  let hasOptions = false;
+  for (const setting of settings) {
+    if (setting === undefined) {
+      continue;
+    }
+    if (isDisabled(setting)) {
+      disabledSetting = setting;
+      paths = [];
+      patterns = [];
+      otherOptions = {};
+      hasOptions = false;
+      continue;
+    }
+    disabledSetting = undefined;
+    const tuple: [OxlintSeverity, ...OxlintRuleValue[]] = Array.isArray(setting)
+      ? setting
+      : [setting];
+    severity = tuple[0];
+    for (const option of tuple.slice(1)) {
+      hasOptions = true;
+      if (typeof option === 'string') {
+        paths = mergeRestrictionLists(paths, [option], pathRestrictionId);
+        continue;
+      }
+      if (!isRecord(option)) {
+        continue;
+      }
+      if (
+        typeof option.name === 'string' &&
+        !('paths' in option) &&
+        !('patterns' in option)
+      ) {
+        paths = mergeRestrictionLists(paths, [option], pathRestrictionId);
+        continue;
+      }
+      if (Array.isArray(option.paths)) {
+        paths = mergeRestrictionLists(paths, option.paths, pathRestrictionId);
+      }
+      if (Array.isArray(option.patterns)) {
+        patterns = mergeRestrictionLists(
+          patterns,
+          option.patterns,
+          patternRestrictionId,
+        );
+      }
+      for (const [key, value] of Object.entries(option)) {
+        if (key !== 'paths' && key !== 'patterns') {
+          otherOptions[key] = value;
+        } else if (!Array.isArray(value)) {
+          otherOptions[key] = value;
+        }
+      }
+    }
+  }
+  if (disabledSetting) {
+    return disabledSetting;
+  }
+  if (!hasOptions) {
+    return severity;
+  }
+  const options: Record<string, OxlintRuleValue> = { ...otherOptions };
+  if (paths.length > 0) {
+    options.paths = paths;
+  }
+  if (patterns.length > 0) {
+    options.patterns = patterns;
+  }
+  return [severity, options];
+}
+
 /**
  * Merges a user rule setting with a strict preset setting, keeping both sets
  * of restrictions. Rules that take a single options object are merged key by
@@ -422,6 +651,20 @@ function buildRoleConfig(
     ...strictExtraRules,
     ...extraRules,
   };
+  // Package `no-restricted-imports` settings extend the preset restrictions
+  // instead of replacing them, in both presets: the role defaults come
+  // first, then the strict additions, then the package's own entries, with
+  // later entries replacing earlier ones for the same restriction. An
+  // explicit disabling setting is left untouched here; the strict preset
+  // rejects it below.
+  const userRestrictedImports = extraRules['no-restricted-imports'];
+  if (!isDisabled(userRestrictedImports)) {
+    rules['no-restricted-imports'] = mergeNoRestrictedImportsSettings(
+      baseRules['no-restricted-imports'],
+      preset === 'strict' ? STRICT_RULES['no-restricted-imports'] : undefined,
+      userRestrictedImports,
+    );
+  }
   const overrides = createOverrides(
     rolePlugins,
     extraOverrides,
@@ -446,9 +689,14 @@ function buildRoleConfig(
       }
     }
     for (const [name, setting] of Object.entries(STRICT_RULES)) {
-      // Merge on top of the base preset's setting as well, so the strict
-      // restrictions extend the role's restrictions instead of replacing
-      // them.
+      // `no-restricted-imports` was already merged above (role defaults,
+      // strict additions, then package entries) by the same merging both
+      // presets use; merge the remaining strict rules on top of the base
+      // preset's setting as well, so their restrictions extend the role's
+      // restrictions instead of replacing them.
+      if (name === 'no-restricted-imports') {
+        continue;
+      }
       const currentSetting = extraRules[name] ?? baseRules[name];
       rules[name] = Array.isArray(currentSetting)
         ? mergeStrictRuleSetting(currentSetting, setting)
@@ -571,10 +819,23 @@ export declare function createPackageConfig(
   extraConfig?: OxlintExtraConfig,
 ): OxlintConfig;
 
+/**
+ * Merges `no-restricted-imports` settings from left to right; see
+ * `mergeNoRestrictedImportsSettings` for the full semantics. Exported so
+ * overrides can extend a top-level setting without restating every
+ * restriction.
+ *
+ * @public
+ */
+export declare function mergeNoRestrictedImports(
+  ...settings: (OxlintRuleSetting | undefined)[]
+): OxlintRuleSetting;
+
 exports.createConfig = (
   _dir: string,
   extraConfig: OxlintExtraConfig = {},
 ): OxlintConfig => buildCommonConfig(extraConfig);
+exports.mergeNoRestrictedImports = mergeNoRestrictedImportsSettings;
 exports.createConfigForRole = (
   _dir: string,
   role: string,
@@ -586,4 +847,5 @@ module.exports = Object.assign(buildPackageConfig, {
   createConfig: exports.createConfig,
   createConfigForRole: exports.createConfigForRole,
   createPackageConfig: buildPackageConfig,
+  mergeNoRestrictedImports: mergeNoRestrictedImportsSettings,
 });

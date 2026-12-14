@@ -56,6 +56,9 @@ interface OxlintFactory {
     dir: string,
     extraConfig?: Record<string, unknown>,
   ): OxlintConfig;
+  mergeNoRestrictedImports(
+    ...settings: unknown[]
+  ): [string, Record<string, unknown>];
 }
 interface OxlintReport {
   diagnostics: { code: string; filename: string }[];
@@ -150,6 +153,24 @@ function codesFor(report: OxlintReport, basename: string): string[] {
   return report.diagnostics
     .filter(item => path.basename(item.filename) === basename)
     .map(item => item.code);
+}
+
+function restrictedImportOptions(config: OxlintConfig) {
+  const setting = config.rules['no-restricted-imports'] as [
+    string,
+    { paths?: unknown[]; patterns?: unknown[] },
+  ];
+  return setting[1];
+}
+
+function pathIdentity(entry: unknown): string {
+  if (typeof entry === 'string') {
+    return `${entry}:`;
+  }
+  const record = entry as { name?: unknown; importNames?: unknown };
+  return `${String(record.name)}:${
+    Array.isArray(record.importNames) ? record.importNames.join(',') : ''
+  }`;
 }
 
 describe('Oxlint configuration factory', () => {
@@ -385,19 +406,29 @@ describe('Oxlint configuration factory', () => {
     expect(config.rules).toMatchObject({
       'custom/rule': 'error',
     });
+    // The strict restrictions are merged onto the role defaults (including
+    // their patterns), and the package's own entries come last.
     expect(config.rules['no-restricted-imports']).toEqual([
       'error',
       {
         paths: [
-          'lodash',
           expect.objectContaining({
             importNames: ['default'],
+            message: 'Use named imports from React instead',
             name: 'react',
           }),
           expect.objectContaining({
             importNames: ['default'],
+            message: 'Use named imports from winston instead',
             name: 'winston',
           }),
+          'lodash',
+        ],
+        patterns: [
+          '*.stories*',
+          '*.test*',
+          '**/__testUtils__/**',
+          '**/__mocks__/**',
         ],
       },
     ]);
@@ -777,6 +808,396 @@ describe('Oxlint configuration factory', () => {
       expect(codesFor(report, 'handwritten.ts')).toEqual([]);
     } finally {
       rmSync(packageDir, { force: true, recursive: true });
+    }
+  });
+
+  it('merges custom no-restricted-imports with role defaults in both presets', () => {
+    const rules = {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { message: 'Use native methods', name: 'lodash' },
+            'left-pad',
+            { importNames: ['map'], name: 'lodash' },
+          ],
+          patterns: [
+            '**/internal/**',
+            { group: ['**/secret/**'], message: 'No secret imports' },
+          ],
+        },
+      ],
+    };
+
+    const presetPaths = ['backstage', 'strict'].map(preset => {
+      const frontend = factory.createConfigForRole(
+        PACKAGE_DIR,
+        'frontend-plugin',
+        { preset, rules },
+      );
+      const frontendOptions = restrictedImportOptions(frontend);
+      // The frontend role restrictions survive the custom setting: the
+      // Material UI packages, the React default import ban, the builtin
+      // modules, and the role patterns.
+      expect(frontendOptions.paths).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ name: '@material-ui/icons' }),
+          expect.objectContaining({ name: '@mui/material' }),
+          expect.objectContaining({
+            importNames: ['default'],
+            name: 'react',
+          }),
+          'fs',
+          { message: 'Use native methods', name: 'lodash' },
+          'left-pad',
+          // A named-import restriction for the same module is a different
+          // restriction and is kept alongside the whole-module one.
+          { importNames: ['map'], name: 'lodash' },
+        ]),
+      );
+      expect(frontendOptions.patterns).toEqual(
+        expect.arrayContaining([
+          '@mui/*/*/*',
+          '*.test*',
+          '**/internal/**',
+          expect.objectContaining({ group: ['**/secret/**'] }),
+        ]),
+      );
+      // Role entries come first, custom entries are appended.
+      const paths = frontendOptions.paths!;
+      expect(
+        paths.findIndex(entry => pathIdentity(entry) === '@mui/material:'),
+      ).toBeLessThan(paths.indexOf('left-pad'));
+
+      const backend = factory.createConfigForRole(
+        PACKAGE_DIR,
+        'backend-plugin',
+        { preset, rules },
+      );
+      expect(restrictedImportOptions(backend).paths).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            importNames: ['default'],
+            name: 'winston',
+          }),
+          { message: 'Use native methods', name: 'lodash' },
+        ]),
+      );
+      return frontendOptions.paths!.map(pathIdentity);
+    });
+    // The same custom entries land in both presets; the strict preset only
+    // adds its own on top (here: the winston default-import ban).
+    for (const identity of presetPaths[0]) {
+      expect(presetPaths[1]).toContain(identity);
+    }
+    const strictFrontend = restrictedImportOptions(
+      factory.createConfigForRole(PACKAGE_DIR, 'frontend-plugin', {
+        preset: 'strict',
+        rules,
+      }),
+    );
+    // The strict preset's React restriction replaces the role's entry for
+    // the same import, including its message.
+    expect(
+      strictFrontend.paths!.filter(
+        entry => pathIdentity(entry) === 'react:default',
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        message: 'Use named imports from React instead',
+        name: 'react',
+      }),
+    ]);
+    expect(strictFrontend.paths).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          importNames: ['default'],
+          message: 'Use named imports from winston instead',
+          name: 'winston',
+        }),
+      ]),
+    );
+  });
+
+  it('replaces later entries for the same restriction in place', () => {
+    const baseOptions = restrictedImportOptions(
+      factory.createConfigForRole(PACKAGE_DIR, 'frontend-plugin'),
+    );
+    const muiIndex = baseOptions.paths!.findIndex(
+      entry => pathIdentity(entry) === '@mui/material:',
+    );
+    const config = factory.createConfigForRole(PACKAGE_DIR, 'frontend-plugin', {
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            paths: [{ message: 'custom mui ban', name: '@mui/material' }],
+            patterns: [
+              { group: ['@mui/*/*/*'], message: 'custom mui pattern' },
+            ],
+          },
+        ],
+      },
+    });
+    const options = restrictedImportOptions(config);
+    expect(
+      options.paths!.filter(entry => pathIdentity(entry) === '@mui/material:'),
+    ).toEqual([expect.objectContaining({ message: 'custom mui ban' })]);
+    expect(options.paths![muiIndex]).toEqual(
+      expect.objectContaining({ message: 'custom mui ban' }),
+    );
+    expect(options.patterns).not.toContain('@mui/*/*/*');
+    expect(options.patterns).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          group: ['@mui/*/*/*'],
+          message: 'custom mui pattern',
+        }),
+      ]),
+    );
+  });
+
+  it('keeps custom severity and explicit disabling in the backstage preset', () => {
+    const warn = factory.createConfigForRole(PACKAGE_DIR, 'frontend-plugin', {
+      rules: {
+        'no-restricted-imports': ['warn', { paths: ['lodash'] }],
+      },
+    });
+    expect(warn.rules['no-restricted-imports']).toEqual([
+      'warn',
+      expect.objectContaining({
+        paths: expect.arrayContaining([
+          expect.objectContaining({ name: '@mui/material' }),
+          'lodash',
+        ]),
+      }),
+    ]);
+
+    const bareSeverity = factory.createConfigForRole(
+      PACKAGE_DIR,
+      'frontend-plugin',
+      { rules: { 'no-restricted-imports': 'warn' } },
+    );
+    expect(bareSeverity.rules['no-restricted-imports']).toEqual([
+      'warn',
+      expect.objectContaining({
+        paths: expect.arrayContaining([
+          expect.objectContaining({ name: '@mui/material' }),
+        ]),
+      }),
+    ]);
+
+    const disabled = factory.createConfigForRole(
+      PACKAGE_DIR,
+      'frontend-plugin',
+      { rules: { 'no-restricted-imports': 'off' } },
+    );
+    expect(disabled.rules['no-restricted-imports']).toBe('off');
+  });
+
+  it('mergeNoRestrictedImports extends a top-level setting for overrides', () => {
+    const topLevel = [
+      'error',
+      {
+        paths: [
+          { message: 'Use native methods', name: 'lodash' },
+          { name: 'moment' },
+        ],
+        patterns: ['**/internal/**'],
+      },
+    ];
+    const merged = factory.mergeNoRestrictedImports(topLevel, [
+      'error',
+      {
+        paths: [
+          {
+            allowImportNames: ['default'],
+            message: 'lodash default import allowed in tests',
+            name: 'lodash',
+          },
+        ],
+      },
+    ]);
+    expect(merged).toEqual([
+      'error',
+      {
+        paths: [
+          {
+            allowImportNames: ['default'],
+            message: 'lodash default import allowed in tests',
+            name: 'lodash',
+          },
+          { name: 'moment' },
+        ],
+        patterns: ['**/internal/**'],
+      },
+    ]);
+
+    const config = factory.createConfigForRole(PACKAGE_DIR, 'frontend-plugin', {
+      overrides: [
+        {
+          files: ['src/*.test.js'],
+          rules: { 'no-restricted-imports': merged },
+        },
+      ],
+      rules: { 'no-restricted-imports': topLevel },
+    });
+    expect(config.overrides[0]?.rules?.['no-restricted-imports']).toEqual(
+      merged,
+    );
+    // The strict preset still refuses to disable the rule, even when the
+    // disabling setting is built with the helper.
+    expect(() =>
+      factory.createConfigForRole(PACKAGE_DIR, 'frontend-plugin', {
+        overrides: [
+          {
+            files: ['src/*.test.js'],
+            rules: {
+              'no-restricted-imports': factory.mergeNoRestrictedImports(
+                topLevel,
+                'off',
+              ),
+            },
+          },
+        ],
+        preset: 'strict',
+        rules: { 'no-restricted-imports': topLevel },
+      }),
+    ).toThrow(
+      'The strict preset cannot disable no-restricted-imports in an override',
+    );
+  });
+
+  it('mergeNoRestrictedImports follows Oxlint restriction identity and does not mutate inputs', () => {
+    // A string path and a nameless-imports object are the same restriction.
+    expect(
+      factory.mergeNoRestrictedImports(
+        ['error', { paths: ['lodash'] }],
+        ['error', { paths: [{ message: 'm', name: 'lodash' }] }],
+      ),
+    ).toEqual(['error', { paths: [{ message: 'm', name: 'lodash' }] }]);
+    // Named-import entries for the same module are distinct restrictions.
+    expect(
+      factory.mergeNoRestrictedImports(
+        ['error', { paths: [{ name: 'lodash' }] }],
+        ['error', { paths: [{ importNames: ['map'], name: 'lodash' }] }],
+      ),
+    ).toEqual([
+      'error',
+      {
+        paths: [{ name: 'lodash' }, { importNames: ['map'], name: 'lodash' }],
+      },
+    ]);
+    // A string pattern and a one-element group are the same restriction.
+    expect(
+      factory.mergeNoRestrictedImports(
+        ['error', { patterns: ['**/x/**'] }],
+        ['error', { patterns: [{ group: ['**/x/**'], message: 'm' }] }],
+      ),
+    ).toEqual(['error', { patterns: [{ group: ['**/x/**'], message: 'm' }] }]);
+    // Unrelated option keys survive, later values win, severity is the
+    // last setting's.
+    expect(
+      factory.mergeNoRestrictedImports(
+        ['error', { custom: 'first', paths: ['a'] }],
+        ['warn', { other: 2, paths: ['b'] }],
+      ),
+    ).toEqual(['warn', { custom: 'first', other: 2, paths: ['a', 'b'] }]);
+    // A disabled setting discards everything before it, and the reverse
+    // order re-enables with only the later entries.
+    expect(
+      factory.mergeNoRestrictedImports(['error', { paths: ['a'] }], 'off'),
+    ).toBe('off');
+    expect(
+      factory.mergeNoRestrictedImports('off', ['warn', { paths: ['b'] }]),
+    ).toEqual(['warn', { paths: ['b'] }]);
+    expect(factory.mergeNoRestrictedImports(undefined, undefined)).toBe('off');
+
+    const frozenBase = Object.freeze({
+      paths: Object.freeze([Object.freeze({ message: 'old', name: 'lodash' })]),
+      patterns: Object.freeze(['**/x/**']),
+    });
+    const frozenExtra = Object.freeze({
+      paths: Object.freeze([Object.freeze({ name: 'moment' })]),
+    });
+    const mergedFrozen = factory.mergeNoRestrictedImports(
+      ['error', frozenBase],
+      ['error', frozenExtra],
+    );
+    expect(mergedFrozen).toEqual([
+      'error',
+      {
+        paths: [{ message: 'old', name: 'lodash' }, { name: 'moment' }],
+        patterns: ['**/x/**'],
+      },
+    ]);
+    expect(frozenBase.paths).toEqual([{ message: 'old', name: 'lodash' }]);
+    expect(frozenExtra.paths).toEqual([{ name: 'moment' }]);
+  });
+
+  it('enforces merged and helper-extended restrictions with native Oxlint', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'oxlint-merged-imports-'));
+    try {
+      const topLevel = [
+        'error',
+        { paths: [{ message: 'Use native methods', name: 'lodash' }] },
+      ];
+      const config = factory.createConfigForRole(
+        PACKAGE_DIR,
+        'frontend-plugin',
+        {
+          overrides: [
+            {
+              files: ['**/*.test.js'],
+              rules: {
+                'no-restricted-imports': factory.mergeNoRestrictedImports(
+                  topLevel,
+                  [
+                    'error',
+                    {
+                      paths: [
+                        {
+                          allowImportNames: ['default'],
+                          message: 'lodash default import allowed in tests',
+                          name: 'lodash',
+                        },
+                      ],
+                    },
+                  ],
+                ),
+              },
+            },
+          ],
+          rules: { 'no-restricted-imports': topLevel },
+        },
+      );
+      const configFile = path.join(dir, 'oxlintrc.json');
+      writeFileSync(configFile, JSON.stringify(config));
+
+      const mainSource = path.join(dir, 'main.js');
+      writeFileSync(
+        mainSource,
+        "import _ from 'lodash'; import { Button } from '@mui/material'; import React from 'react'; void _; void Button; void React;\n",
+      );
+      const testSource = path.join(dir, 'main.test.js');
+      writeFileSync(
+        testSource,
+        "import _ from 'lodash'; import { map } from 'lodash'; void _; void map;\n",
+      );
+
+      const { report } = runOxlint(configFile, dir, [mainSource, testSource]);
+      const restricted = (file: string) =>
+        codesFor(report, file).filter(
+          code => code === 'eslint(no-restricted-imports)',
+        );
+      // Custom, role, and React restrictions all fire in regular files.
+      expect(restricted('main.js')).toHaveLength(3);
+      // In tests the helper-extended entry permits the lodash default
+      // import while the named import stays banned, and nothing else is
+      // restated.
+      expect(restricted('main.test.js')).toHaveLength(1);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
     }
   });
 });
