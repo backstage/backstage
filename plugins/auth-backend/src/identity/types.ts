@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 
-import {
-  BackstageUserIdentity,
-  TokenParams,
-} from '@backstage/plugin-auth-node';
+import { BackstageUserIdentity } from '@backstage/plugin-auth-node';
+import { JsonValue } from '@backstage/types';
 
 /** Represents any form of serializable JWK */
 export interface AnyJWK extends Record<string, string> {
@@ -34,13 +32,31 @@ export type IdTokenParams = {
   nonce?: string;
 };
 
+/** Identifies the user for a Backstage user token, along with its claims. */
+export type UserTokenParams = {
+  /** The entity ref of the user */
+  sub: string;
+  /** The entity refs that the user claims ownership through */
+  ent?: string[];
+  /**
+   * Claims that are carried over to every token issued for the user. They're
+   * signed into the user identity proof and listed in the `atc` claim.
+   */
+  tokenClaims?: Record<string, JsonValue>;
+  /**
+   * Claims that are only included in this specific token, such as the
+   * additional claims passed through the deprecated `claims` of `TokenParams`.
+   */
+  tokenOnlyClaims?: Record<string, JsonValue>;
+};
+
 /** Issues Backstage user tokens and OpenID Connect ID tokens. */
 export type TokenIssuer = {
   /**
    * Issues a Backstage user token.
    */
   issueToken(
-    params: TokenParams,
+    params: UserTokenParams,
   ): Promise<{ token: string; identity?: BackstageUserIdentity }>;
 
   /** Issues an ID token for the client that requested authentication. */

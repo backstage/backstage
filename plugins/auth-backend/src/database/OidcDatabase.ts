@@ -15,6 +15,7 @@
  */
 import { Knex } from 'knex';
 import { AuthDatabase } from './AuthDatabase';
+import { JsonValue } from '@backstage/types';
 
 function toDate(value?: Date | string | number): Date | undefined {
   if (!value) {
@@ -36,6 +37,7 @@ type OAuthAuthorizationSessionRow = {
   code_challenge: string | null;
   code_challenge_method: string | null;
   nonce: string | null;
+  token_claims: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'expired';
   expires_at: Date | string;
 };
@@ -58,6 +60,7 @@ export type AuthorizationSession = {
   codeChallenge?: string;
   codeChallengeMethod?: string;
   nonce?: string;
+  tokenClaims?: Record<string, JsonValue>;
   status: 'pending' | 'approved' | 'rejected' | 'expired';
   expiresAt: Date;
 };
@@ -283,6 +286,7 @@ export class OidcDatabase {
       code_challenge: session.codeChallenge,
       code_challenge_method: session.codeChallengeMethod,
       nonce: session.nonce,
+      token_claims: session.tokenClaims && JSON.stringify(session.tokenClaims),
       status: session.status,
       expires_at: toDate(session.expiresAt),
     };
@@ -302,6 +306,7 @@ export class OidcDatabase {
       codeChallenge: row.code_challenge ?? undefined,
       codeChallengeMethod: row.code_challenge_method ?? undefined,
       nonce: row.nonce ?? undefined,
+      tokenClaims: row.token_claims ? JSON.parse(row.token_claims) : undefined,
       status: row.status,
       expiresAt: toDate(row.expires_at),
     };

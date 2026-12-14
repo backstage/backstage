@@ -14,14 +14,11 @@
  * limitations under the License.
  */
 
-import { AnyJWK, IdTokenParams, TokenIssuer } from './types';
+import { AnyJWK, IdTokenParams, TokenIssuer, UserTokenParams } from './types';
 import { JWK } from 'jose';
 import { DiscoveryService, LoggerService } from '@backstage/backend-plugin-api';
 import { StaticKeyStore } from './StaticKeyStore';
-import {
-  BackstageSignInResult,
-  TokenParams,
-} from '@backstage/plugin-auth-node';
+import { BackstageSignInResult } from '@backstage/plugin-auth-node';
 import { issueIdToken } from './issueIdToken';
 import { issueUserToken } from './issueUserToken';
 
@@ -70,7 +67,7 @@ export class StaticTokenIssuer implements TokenIssuer {
   }
 
   public async issueToken(
-    params: TokenParams & { claims: { ent: string[] } },
+    params: UserTokenParams & { ent: string[] },
   ): Promise<BackstageSignInResult> {
     const key = await this.getSigningKey();
 

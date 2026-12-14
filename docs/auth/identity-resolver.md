@@ -67,6 +67,42 @@ When a sign-in resolver calls `ctx.issueToken`, the entity references in the
 are removed. If you leave out the `ent` claim, it defaults to a list containing
 only the canonical `sub`.
 
+Sign-in resolvers can also pass additional information about the user to
+`ctx.issueToken`:
+
+- `tokenClaims` are claims included in every token issued for the user. This
+  includes the limited user tokens that backends send along with on-behalf-of
+  requests, and tokens issued to OpenID Connect clients, both initially and when
+  refreshed through [offline access](./offline-access.md). Claims that Backstage
+  sets itself, such as `iss`, `aud` and `exp`, can't be used.
+- `userInfo` is information about the user that is available through the user
+  info endpoint of the auth backend, but not included in tokens.
+
+```ts
+return ctx.issueToken({
+  sub: stringifyEntityRef(entity),
+  ent: ownershipEntityRefs,
+  tokenClaims: { department: 'engineering' },
+  userInfo: { email: 'jane@example.com' },
+});
+```
+
+Tokens issued to OpenID Connect clients carry the `tokenClaims` that the user
+had when they approved the client. The claims stay the same for the lifetime of
+any offline access session, which is up to a year by default, so prefer claims
+that don't change often.
+
+Before you add `tokenClaims`, upgrade every backend in your deployment to
+Backstage 1.58 or later. Otherwise, on-behalf-of requests from backends running
+older versions will fail.
+
+The previous form of `ctx.issueToken`, which takes a `claims` object with
+`sub`, `ent` and any additional claims, is deprecated. Additional claims passed
+that way are included in the issued token and the user info, but not in other
+tokens issued for the user. You can still pass `tokenClaims` and `userInfo` alongside
+`claims`, for example to add token claims to every token issued for a provider
+whose sign-in resolver uses the previous form.
+
 ## Sign-in Resolvers
 
 :::warning
@@ -340,10 +376,8 @@ async signInResolver({ profile: { email } }, ctx) {
   // The last step is to issue the token, where we might provide more options in the
   // future.
   return ctx.issueToken({
-    claims: {
-      sub: stringifyEntityRef(entity),
-      ent: ownershipEntityRefs,
-    },
+    sub: stringifyEntityRef(entity),
+    ent: ownershipEntityRefs,
   });
 }
 ```
@@ -406,10 +440,8 @@ async signInResolver({ profile }, ctx) {
     namespace: DEFAULT_NAMESPACE,
   });
   return ctx.issueToken({
-    claims: {
-      sub: userEntity,
-      ent: [userEntity],
-    },
+    sub: userEntity,
+    ent: [userEntity],
   });
 }
 ```

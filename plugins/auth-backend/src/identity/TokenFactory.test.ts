@@ -24,6 +24,7 @@ import {
 } from 'jose';
 import { MemoryKeyStore } from './MemoryKeyStore';
 import { TokenFactory } from './TokenFactory';
+import { readAdditionalTokenClaims } from './issueUserToken';
 import { tokenTypes } from '@backstage/plugin-auth-node';
 import { mockServices } from '@backstage/backend-test-utils';
 
@@ -58,9 +59,9 @@ describe('TokenFactory', () => {
 
     await expect(factory.listPublicKeys()).resolves.toEqual({ keys: [] });
     const { token, identity } = await factory.issueToken({
-      claims: {
-        sub: entityRef,
-        ent: [entityRef],
+      sub: entityRef,
+      ent: [entityRef],
+      tokenOnlyClaims: {
         'x-fancy-claim': 'my special claim',
         client_id: 'test-client',
         aud: 'this value will be overridden',
@@ -136,7 +137,8 @@ describe('TokenFactory', () => {
     });
 
     const { token } = await factory.issueToken({
-      claims: { sub: entityRef, ent: [entityRef] },
+      sub: entityRef,
+      ent: [entityRef],
     });
     const keyStore = createLocalJWKSet(await factory.listPublicKeys());
     const { payload, protectedHeader } = await jwtVerify(token, keyStore);
@@ -170,6 +172,98 @@ describe('TokenFactory', () => {
     });
   });
 
+  it('should carry additional token claims over to limited user tokens', async () => {
+    const factory = new TokenFactory({
+      discovery,
+      keyStore: new MemoryKeyStore(),
+      keyDurationSeconds: 5,
+      logger,
+    });
+
+    const { token } = await factory.issueToken({
+      sub: entityRef,
+      ent: [entityRef],
+      tokenClaims: { department: 'engineering', team: { name: 'a' } },
+      tokenOnlyClaims: { client_id: 'test-client' },
+    });
+    const keyStore = createLocalJWKSet(await factory.listPublicKeys());
+    const { payload, protectedHeader } = await jwtVerify(token, keyStore);
+    expect(payload).toMatchObject({
+      department: 'engineering',
+      team: { name: 'a' },
+      client_id: 'test-client',
+      atc: ['department', 'team'],
+      uipc: ['sub', 'iat', 'exp', 'department', 'team'],
+    });
+    expect(readAdditionalTokenClaims(token)).toEqual({
+      department: 'engineering',
+      team: { name: 'a' },
+    });
+
+    // Emulate the reconstruction of a limited user token
+    const limitedUserToken = [
+      base64url.encode(
+        JSON.stringify({
+          typ: tokenTypes.limitedUser.typParam,
+          alg: protectedHeader.alg,
+          kid: protectedHeader.kid!,
+        }),
+      ),
+      base64url.encode(
+        JSON.stringify(
+          Object.fromEntries(
+            (payload.uipc as string[]).map(claim => [claim, payload[claim]]),
+          ),
+        ),
+      ),
+      payload.uip,
+    ].join('.');
+    const verifyProofResult = await jwtVerify(limitedUserToken, keyStore);
+    expect(verifyProofResult.payload).toEqual({
+      sub: entityRef,
+      iat: expect.any(Number),
+      exp: expect.any(Number),
+      department: 'engineering',
+      team: { name: 'a' },
+    });
+  });
+
+  it('should reject invalid additional token claims', async () => {
+    const factory = new TokenFactory({
+      discovery,
+      keyStore: new MemoryKeyStore(),
+      keyDurationSeconds: 5,
+      logger,
+    });
+
+    await expect(
+      factory.issueToken({
+        sub: entityRef,
+        ent: [entityRef],
+        tokenClaims: { aud: 'other-audience' },
+      }),
+    ).rejects.toThrow("The 'aud' claim can't be used as a token claim");
+    await expect(
+      factory.issueToken({
+        sub: entityRef,
+        ent: [entityRef],
+        tokenClaims: { department: 'engineering' },
+        tokenOnlyClaims: { department: 'sales' },
+      }),
+    ).rejects.toThrow(
+      "The 'department' claim can't be both a token claim and a token-only claim",
+    );
+
+    // A token-only atc claim can't make other claims appear as token claims
+    const { token } = await factory.issueToken({
+      sub: entityRef,
+      ent: [entityRef],
+      tokenOnlyClaims: { atc: ['custom'], custom: 'value' },
+    });
+    expect(decodeJwt(token)).not.toHaveProperty('atc');
+    expect(readAdditionalTokenClaims(token)).toEqual({});
+  });
+
   it('should look up the issuer for each issued token', async () => {
     let issuer = 'first-issuer';
     const factory = new TokenFactory({
@@ -182,11 +276,13 @@ describe('TokenFactory', () => {
     });
 
     const first = await factory.issueToken({
-      claims: { sub: entityRef, ent: [entityRef] },
+      sub: entityRef,
+      ent: [entityRef],
     });
     issuer = 'second-issuer';
     const second = await factory.issueToken({
-      claims: { sub: entityRef, ent: [entityRef] },
+      sub: entityRef,
+      ent: [entityRef],
     });
     const idToken = await factory.issueIdToken({
       clientId: 'my-client',
@@ -214,10 +310,12 @@ describe('TokenFactory', () => {
     });
 
     const { token: token1 } = await factory.issueToken({
-      claims: { sub: entityRef, ent: [entityRef] },
+      sub: entityRef,
+      ent: [entityRef],
     });
     const { token: token2 } = await factory.issueToken({
-      claims: { sub: entityRef, ent: [entityRef] },
+      sub: entityRef,
+      ent: [entityRef],
     });
     expect(jwtKid(token1)).toBe(jwtKid(token2));
 
@@ -236,7 +334,8 @@ describe('TokenFactory', () => {
     });
 
     const { token: token3 } = await factory.issueToken({
-      claims: { sub: entityRef, ent: [entityRef] },
+      sub: entityRef,
+      ent: [entityRef],
     });
     expect(jwtKid(token3)).not.toBe(jwtKid(token2));
 
@@ -259,9 +358,7 @@ describe('TokenFactory', () => {
     });
 
     await expect(() => {
-      return factory.issueToken({
-        claims: { sub: 'UserId', ent: [entityRef] },
-      });
+      return factory.issueToken({ sub: 'UserId', ent: [entityRef] });
     }).rejects.toThrow();
   });
 
@@ -276,9 +373,7 @@ describe('TokenFactory', () => {
     });
 
     await expect(() => {
-      return factory.issueToken({
-        claims: { sub: 'UserId', ent: [entityRef] },
-      });
+      return factory.issueToken({ sub: 'UserId', ent: [entityRef] });
     }).rejects.toThrow();
   });
 
@@ -292,7 +387,8 @@ describe('TokenFactory', () => {
 
     await expect(() => {
       return factory.issueToken({
-        claims: { sub: 'user:ns/n', ent: Array(10000).fill('group:ns/n') },
+        sub: 'user:ns/n',
+        ent: Array(10000).fill('group:ns/n'),
       });
     }).rejects.toThrow(
       /^Failed to issue a new user token. The resulting token is excessively large, with either too many ownership claims or too large custom claims./,
@@ -309,7 +405,8 @@ describe('TokenFactory', () => {
     });
 
     const { token } = await factory.issueToken({
-      claims: { sub: entityRef, ent: [entityRef] },
+      sub: entityRef,
+      ent: [entityRef],
     });
 
     const { keys } = await factory.listPublicKeys();
@@ -329,7 +426,8 @@ describe('TokenFactory', () => {
     });
 
     const { token } = await factory.issueToken({
-      claims: { sub: entityRef, ent: [entityRef] },
+      sub: entityRef,
+      ent: [entityRef],
     });
 
     const { keys } = await factory.listPublicKeys();

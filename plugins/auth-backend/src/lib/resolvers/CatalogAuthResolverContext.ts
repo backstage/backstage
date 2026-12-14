@@ -56,6 +56,29 @@ function canonicalizeEntityRef(ref: string): string {
   }
 }
 
+// Converts the deprecated shape of the token parameters, where additional
+// claims are only included in the issued token and the user info
+function normalizeTokenParams(params: TokenParams) {
+  const { tokenClaims = {}, userInfo = {} } = params;
+  if ('claims' in params) {
+    if ('sub' in params || 'ent' in params) {
+      throw new InputError(
+        'The sub and ent claims must either be passed through the deprecated claims parameter, or directly, but not both',
+      );
+    }
+    const { sub, ent, ...legacyTokenOnlyClaims } = params.claims;
+    return {
+      sub,
+      ent,
+      tokenClaims,
+      userInfo: { ...legacyTokenOnlyClaims, ...userInfo },
+      legacyTokenOnlyClaims,
+    };
+  }
+  const { sub, ent } = params;
+  return { sub, ent, tokenClaims, userInfo, legacyTokenOnlyClaims: {} };
+}
+
 export class CatalogAuthResolverContext implements AuthResolverContext {
   static create(options: {
     logger: LoggerService;
@@ -108,25 +131,29 @@ export class CatalogAuthResolverContext implements AuthResolverContext {
   }
 
   async issueToken(params: TokenParams) {
-    const { sub: rawSub, ent: rawEnt, ...additionalClaims } = params.claims;
+    const {
+      sub: rawSub,
+      ent: rawEnt,
+      tokenClaims,
+      userInfo,
+      legacyTokenOnlyClaims,
+    } = normalizeTokenParams(params);
     const sub = canonicalizeEntityRef(rawSub);
     const ent = rawEnt
       ? Array.from(new Set(rawEnt.map(canonicalizeEntityRef)))
       : [sub];
-    const claims = {
-      sub,
-      ent,
-      ...additionalClaims,
-    };
 
     const issuedToken = await this.tokenIssuer.issueToken({
-      claims,
+      sub,
+      ent,
+      tokenClaims,
+      tokenOnlyClaims: legacyTokenOnlyClaims,
     });
 
     // Store the user info in the database upon successful token
     // issuance so that it can be retrieved later by limited user tokens
     await this.userInfo.addUserInfo({
-      claims,
+      claims: { ...userInfo, sub, ent },
     });
 
     return issuedToken;
@@ -209,10 +236,8 @@ export class CatalogAuthResolverContext implements AuthResolverContext {
       );
 
       return await this.issueToken({
-        claims: {
-          sub: stringifyEntityRef(entity),
-          ent: ownershipEntityRefs,
-        },
+        sub: stringifyEntityRef(entity),
+        ent: ownershipEntityRefs,
       });
     } catch (error) {
       if (
@@ -229,10 +254,8 @@ export class CatalogAuthResolverContext implements AuthResolverContext {
       );
 
       return await this.issueToken({
-        claims: {
-          sub: userEntityRef,
-          ent: [userEntityRef],
-        },
+        sub: userEntityRef,
+        ent: [userEntityRef],
       });
     }
   }

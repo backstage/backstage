@@ -72,6 +72,26 @@ describe('OfflineSessionDatabase', () => {
         expect(session.lastUsedAt).toBeInstanceOf(Date);
       });
 
+      it('should store the token claims of the session', async () => {
+        await db.createSession({
+          id: 'session-claims',
+          userEntityRef: 'user:default/test',
+          tokenHash: 'hash-claims',
+          tokenClaims: { department: 'engineering', teams: ['a'] },
+        });
+
+        await expect(
+          db.getSessionById('session-claims'),
+        ).resolves.toMatchObject({
+          tokenClaims: { department: 'engineering', teams: ['a'] },
+        });
+        await expect(
+          db.getAndRotateToken('session-claims', 'hash-claims', 'hash-new'),
+        ).resolves.toMatchObject({
+          tokenClaims: { department: 'engineering', teams: ['a'] },
+        });
+      });
+
       it('should create session without oidcClientId', async () => {
         const session = await db.createSession({
           id: 'session-2',

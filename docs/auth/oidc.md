@@ -157,10 +157,8 @@ const myAuthProviderModule = createBackendModule({
                 namespace: DEFAULT_NAMESPACE,
               });
               return ctx.issueToken({
-                claims: {
-                  sub: userRef,
-                  ent: [userRef],
-                },
+                sub: userRef,
+                ent: [userRef],
               });
             },
           }),

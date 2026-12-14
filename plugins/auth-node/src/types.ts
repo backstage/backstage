@@ -123,20 +123,46 @@ export type AuthResolverCatalogUserQuery =
  */
 export type TokenParams = {
   /**
-   * The claims that will be embedded within the token. At a minimum, this should include
-   * the subject claim, `sub`. It is common to also list entity ownership relations in the
-   * `ent` list. Additional claims may also be added at the developer's discretion except
-   * for the following list, which will be overwritten by the TokenIssuer: `iss`, `aud`,
-   * `iat`, and `exp`. The Backstage team also maintains the right add new claims in the future
-   * without listing the change as a "breaking change".
+   * Additional claims to include in every token issued for the user, including
+   * limited user tokens, and tokens issued to OpenID Connect clients and through
+   * offline access. Claims that Backstage sets itself can't be used.
    */
-  claims: {
-    /** The token subject, i.e. User ID */
-    sub: string;
-    /** A list of entity references that the user claims ownership through */
-    ent?: string[];
-  } & Record<string, JsonValue>;
-};
+  tokenClaims?: Record<string, JsonValue>;
+  /**
+   * Additional information about the user, available through the user info
+   * endpoint of the auth backend. These are not included in tokens.
+   */
+  userInfo?: Record<string, JsonValue>;
+} & (
+  | {
+      /** The token subject, i.e. the entity ref of the user */
+      sub: string;
+      /** A list of entity references that the user claims ownership through */
+      ent?: string[];
+    }
+  | {
+      /**
+       * The claims that will be embedded within the token. At a minimum, this should include
+       * the subject claim, `sub`. It is common to also list entity ownership relations in the
+       * `ent` list. Additional claims may also be added at the developer's discretion except
+       * for the following list, which will be overwritten by the TokenIssuer: `iss`, `aud`,
+       * `iat`, and `exp`. The Backstage team also maintains the right add new claims in the future
+       * without listing the change as a "breaking change".
+       *
+       * @deprecated Pass `sub` and `ent` directly instead, along with `tokenClaims` for
+       * claims to include in tokens, and `userInfo` for other user information.
+       * Additional claims passed here are only included in the issued token and
+       * the user info, but not in limited user tokens or tokens issued to
+       * OpenID Connect clients and through offline access.
+       */
+      claims: {
+        /** The token subject, i.e. User ID */
+        sub: string;
+        /** A list of entity references that the user claims ownership through */
+        ent?: string[];
+      } & Record<string, JsonValue>;
+    }
+);
 
 /**
  * The context that is used for auth processing.

@@ -18,12 +18,14 @@ import { exportJWK, generateKeyPair, JWK } from 'jose';
 import { DateTime } from 'luxon';
 import { randomUUID as uuid } from 'node:crypto';
 import { DiscoveryService, LoggerService } from '@backstage/backend-plugin-api';
+import { BackstageSignInResult, tokenTypes } from '@backstage/plugin-auth-node';
 import {
-  BackstageSignInResult,
-  TokenParams,
-  tokenTypes,
-} from '@backstage/plugin-auth-node';
-import { AnyJWK, IdTokenParams, KeyStore, TokenIssuer } from './types';
+  AnyJWK,
+  IdTokenParams,
+  KeyStore,
+  TokenIssuer,
+  UserTokenParams,
+} from './types';
 import { JsonValue } from '@backstage/types';
 import { issueIdToken } from './issueIdToken';
 import { issueUserToken } from './issueUserToken';
@@ -141,7 +143,7 @@ export class TokenFactory implements TokenIssuer {
   }
 
   async issueToken(
-    params: TokenParams & { claims: { ent: string[] } },
+    params: UserTokenParams & { ent: string[] },
   ): Promise<BackstageSignInResult> {
     const key = await this.getKey();
 

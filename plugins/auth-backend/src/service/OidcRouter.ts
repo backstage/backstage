@@ -27,10 +27,11 @@ import { TokenIssuer } from '../identity/types';
 import { UserInfoDatabase } from '../database/UserInfoDatabase';
 import { OidcDatabase } from '../database/OidcDatabase';
 import { OfflineAccessService } from './OfflineAccessService';
-import { json } from 'express';
+import { json, Request } from 'express';
 import { z } from 'zod/v4';
 import { fromZodError } from 'zod-validation-error/v4';
 import { OidcError } from './OidcError';
+import { readAdditionalTokenClaims } from '../identity/issueUserToken';
 
 function ensureTrailingSlash(url: string): string {
   return url.endsWith('/') ? url : `${url}/`;
@@ -106,6 +107,10 @@ function parseClientCredentials(opts: {
   }
 
   return { clientId: bodyClientId, clientSecret: bodyClientSecret };
+}
+
+function getBearerToken(req: Request): string | undefined {
+  return req.headers.authorization?.match(/^Bearer[ ]+(\S+)$/i)?.[1];
 }
 
 export class OidcRouter {
@@ -204,8 +209,7 @@ export class OidcRouter {
     // https://openid.net/specs/openid-connect-core-1_0.html#UserInfo
     // Returns claims about the authenticated user using an access token
     router.get('/v1/userinfo', async (req, res) => {
-      const matches = req.headers.authorization?.match(/^Bearer[ ]+(\S+)$/i);
-      const token = matches?.[1];
+      const token = getBearerToken(req);
       if (!token) {
         throw new AuthenticationError('No token provided');
       }
@@ -318,9 +322,17 @@ export class OidcRouter {
 
           const { userEntityRef } = httpCredentials.principal;
 
+          // The approving user's token has already been verified, and carries
+          // the additional claims to include in the tokens issued to the client
+          const token = getBearerToken(req);
+          const tokenClaims = token
+            ? readAdditionalTokenClaims(token)
+            : undefined;
+
           const result = await this.oidc.approveAuthorizationSession({
             sessionId,
             userEntityRef,
+            tokenClaims,
           });
 
           return res.json({

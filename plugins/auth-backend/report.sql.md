@@ -17,6 +17,7 @@
 | `scope`                 | `text`                     | true     | -          | -                 |
 | `state`                 | `text`                     | true     | -          | -                 |
 | `status`                | `text`                     | true     | -          | `'pending'::text` |
+| `token_claims`          | `text`                     | true     | -          | -                 |
 | `user_entity_ref`       | `character varying`        | true     | 255        | -                 |
 
 ### Indices
@@ -33,6 +34,7 @@
 | `id`              | `character varying`        | false    | 255        | -                   |
 | `last_used_at`    | `timestamp with time zone` | false    | -          | `CURRENT_TIMESTAMP` |
 | `oidc_client_id`  | `character varying`        | true     | 255        | -                   |
+| `token_claims`    | `text`                     | true     | -          | -                   |
 | `token_hash`      | `text`                     | false    | -          | -                   |
 | `user_entity_ref` | `character varying`        | false    | 255        | -                   |
 

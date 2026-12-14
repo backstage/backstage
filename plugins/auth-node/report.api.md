@@ -690,11 +690,20 @@ export interface SignInResolverFactoryOptions<
 
 // @public
 export type TokenParams = {
-  claims: {
-    sub: string;
-    ent?: string[];
-  } & Record<string, JsonValue>;
-};
+  tokenClaims?: Record<string, JsonValue>;
+  userInfo?: Record<string, JsonValue>;
+} & (
+  | {
+      sub: string;
+      ent?: string[];
+    }
+  | {
+      claims: {
+        sub: string;
+        ent?: string[];
+      } & Record<string, JsonValue>;
+    }
+);
 
 // @public
 export const tokenTypes: Readonly<{

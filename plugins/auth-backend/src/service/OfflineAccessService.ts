@@ -23,7 +23,7 @@ import {
 } from '@backstage/backend-plugin-api';
 import { AuthenticationError } from '@backstage/errors';
 import { readDurationFromConfig } from '@backstage/config';
-import { durationToMilliseconds } from '@backstage/types';
+import { durationToMilliseconds, JsonValue } from '@backstage/types';
 import { CatalogService } from '@backstage/plugin-catalog-node';
 import { randomUUID as uuid } from 'node:crypto';
 import { OfflineSessionDatabase } from '../database/OfflineSessionDatabase';
@@ -178,8 +178,9 @@ export class OfflineAccessService {
   async issueRefreshToken(options: {
     userEntityRef: string;
     oidcClientId?: string;
+    tokenClaims?: Record<string, JsonValue>;
   }): Promise<string> {
-    const { userEntityRef, oidcClientId } = options;
+    const { userEntityRef, oidcClientId, tokenClaims } = options;
 
     const sessionId = uuid();
     const { token, hash } = await generateRefreshToken(sessionId);
@@ -189,6 +190,7 @@ export class OfflineAccessService {
       userEntityRef,
       oidcClientId,
       tokenHash: hash,
+      tokenClaims,
     });
 
     this.#logger.debug(
@@ -297,12 +299,11 @@ export class OfflineAccessService {
     }
 
     const { token: accessToken } = await tokenIssuer.issueToken({
-      claims: {
-        sub: rotatedSession.userEntityRef,
-        ...(rotatedSession.oidcClientId && {
-          client_id: rotatedSession.oidcClientId,
-        }),
-      },
+      sub: rotatedSession.userEntityRef,
+      tokenClaims: rotatedSession.tokenClaims,
+      tokenOnlyClaims: rotatedSession.oidcClientId
+        ? { client_id: rotatedSession.oidcClientId }
+        : undefined,
     });
 
     this.#logger.debug(

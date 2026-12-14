@@ -16,6 +16,7 @@
 
 import { Knex } from 'knex';
 import { DateTime } from 'luxon';
+import { JsonValue } from '@backstage/types';
 
 const TABLE_NAME = 'offline_sessions';
 
@@ -24,6 +25,7 @@ type DbOfflineSessionRow = {
   user_entity_ref: string;
   oidc_client_id: string | null;
   token_hash: string;
+  token_claims: string | null;
   created_at: Date;
   last_used_at: Date;
 };
@@ -37,6 +39,7 @@ export type OfflineSession = {
   userEntityRef: string;
   oidcClientId: string | null;
   tokenHash: string;
+  tokenClaims?: Record<string, JsonValue>;
   createdAt: Date;
   lastUsedAt: Date;
 };
@@ -50,6 +53,7 @@ export type CreateOfflineSessionOptions = {
   userEntityRef: string;
   oidcClientId?: string;
   tokenHash: string;
+  tokenClaims?: Record<string, JsonValue>;
 };
 
 /**
@@ -95,7 +99,7 @@ export class OfflineSessionDatabase {
   async createSession(
     options: CreateOfflineSessionOptions,
   ): Promise<OfflineSession> {
-    const { id, userEntityRef, oidcClientId, tokenHash } = options;
+    const { id, userEntityRef, oidcClientId, tokenHash, tokenClaims } = options;
 
     await this.#knex.transaction(async trx => {
       // Delete existing session for same user and OIDC client
@@ -129,6 +133,7 @@ export class OfflineSessionDatabase {
         user_entity_ref: userEntityRef,
         oidc_client_id: oidcClientId ?? null,
         token_hash: tokenHash,
+        token_claims: tokenClaims ? JSON.stringify(tokenClaims) : null,
         created_at: trx.fn.now(),
         last_used_at: trx.fn.now(),
       });
@@ -257,6 +262,7 @@ export class OfflineSessionDatabase {
       userEntityRef: row.user_entity_ref,
       oidcClientId: row.oidc_client_id,
       tokenHash: row.token_hash,
+      tokenClaims: row.token_claims ? JSON.parse(row.token_claims) : undefined,
       createdAt: new Date(row.created_at),
       lastUsedAt: new Date(row.last_used_at),
     };

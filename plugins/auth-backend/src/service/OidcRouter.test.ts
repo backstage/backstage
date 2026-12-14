@@ -1027,10 +1027,9 @@ describe('OidcRouter', () => {
         });
 
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
-          claims: {
-            sub: MOCK_USER_ENTITY_REF,
-            client_id: client.clientId,
-          },
+          sub: MOCK_USER_ENTITY_REF,
+          tokenClaims: {},
+          tokenOnlyClaims: { client_id: client.clientId },
         });
         const replayResponse = await request(server)
           .post('/api/auth/v1/token')
@@ -1165,10 +1164,9 @@ describe('OidcRouter', () => {
         });
 
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
-          claims: {
-            sub: 'user:default/test-user-pkce',
-            client_id: client.clientId,
-          },
+          sub: 'user:default/test-user-pkce',
+          tokenClaims: {},
+          tokenOnlyClaims: { client_id: client.clientId },
         });
       });
 
@@ -1303,10 +1301,9 @@ describe('OidcRouter', () => {
         });
 
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
-          claims: {
-            sub: 'user:default/test-user-s256',
-            client_id: client.clientId,
-          },
+          sub: 'user:default/test-user-s256',
+          tokenClaims: {},
+          tokenOnlyClaims: { client_id: client.clientId },
         });
       });
     });
@@ -1423,10 +1420,9 @@ describe('OidcRouter', () => {
           .expect(200);
 
         expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
-          claims: {
-            sub: MOCK_USER_ENTITY_REF,
-            client_id: client.clientId,
-          },
+          sub: MOCK_USER_ENTITY_REF,
+          tokenClaims: {},
+          tokenOnlyClaims: { client_id: client.clientId },
         });
         expect(refreshResponse.body).toEqual({
           access_token: 'mock-refreshed-token',

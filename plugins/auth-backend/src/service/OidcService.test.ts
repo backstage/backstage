@@ -956,6 +956,54 @@ describe('OidcService', () => {
         ).rejects.toThrow('Invalid code verifier');
       });
 
+      it('should carry the token claims of the approving user over to the issued tokens', async () => {
+        const mockOfflineAccess = {
+          issueRefreshToken: jest.fn().mockResolvedValue('mock-refresh-token'),
+        } as unknown as OfflineAccessService;
+        const { service, mocks } = await createOidcService({
+          databaseId,
+          offlineAccess: mockOfflineAccess,
+        });
+        mocks.tokenIssuer.issueToken.mockResolvedValue({ token: 'mock-token' });
+
+        const client = createCimdClient({
+          clientName: 'Test Client',
+          redirectUris: ['http://localhost:8080/callback'],
+        });
+        const authSession = await service.createAuthorizationSession({
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
+          clientId: client.clientId,
+          redirectUri: 'http://localhost:8080/callback',
+          responseType: 'code',
+          scope: 'openid offline_access',
+        });
+        const authResult = await service.approveAuthorizationSession({
+          sessionId: authSession.id,
+          userEntityRef: 'user:default/test',
+          tokenClaims: { department: 'engineering' },
+        });
+
+        await service.exchangeCodeForToken({
+          clientId: client.clientId,
+          codeVerifier: 'test-code-verifier',
+          code: new URL(authResult.redirectUrl).searchParams.get('code')!,
+          redirectUri: 'http://localhost:8080/callback',
+          grantType: 'authorization_code',
+        });
+
+        expect(mocks.tokenIssuer.issueToken).toHaveBeenCalledWith({
+          sub: 'user:default/test',
+          tokenClaims: { department: 'engineering' },
+          tokenOnlyClaims: { client_id: client.clientId },
+        });
+        expect(mockOfflineAccess.issueRefreshToken).toHaveBeenCalledWith({
+          userEntityRef: 'user:default/test',
+          oidcClientId: client.clientId,
+          tokenClaims: { department: 'engineering' },
+        });
+      });
+
       it('should still return access token when refresh token issuance fails', async () => {
         const mockOfflineAccess = {
           issueRefreshToken: jest

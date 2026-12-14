@@ -16,15 +16,21 @@
 
 import { parseEntityRef } from '@backstage/catalog-model';
 import { AuthenticationError } from '@backstage/errors';
-import {
-  BackstageSignInResult,
-  TokenParams,
-  tokenTypes,
-} from '@backstage/plugin-auth-node';
+import { BackstageSignInResult, tokenTypes } from '@backstage/plugin-auth-node';
+import { JsonValue } from '@backstage/types';
 import { omit } from 'lodash';
 import { LoggerService } from '@backstage/backend-plugin-api';
-import { CryptoKey, GeneralSign, importJWK, JWK, SignJWT } from 'jose';
+import {
+  CryptoKey,
+  decodeJwt,
+  GeneralSign,
+  importJWK,
+  JWK,
+  JWTPayload,
+  SignJWT,
+} from 'jose';
 import { BackstageTokenPayload } from './TokenFactory';
+import { UserTokenParams } from './types';
 
 const MS_IN_S = 1000;
 const MAX_TOKEN_LENGTH = 32768; // At 64 bytes per entity ref this still leaves room for about 500 entities
@@ -43,10 +49,15 @@ export async function issueUserToken({
   keyDurationSeconds: number;
   logger: LoggerService;
   omitClaimsFromToken?: string[];
-  params: TokenParams & { claims: { ent: string[] } };
+  params: UserTokenParams & { ent: string[] };
   includeIssuerInProof?: boolean;
 }): Promise<BackstageSignInResult> {
-  const { sub, ent, ...additionalClaims } = params.claims;
+  const {
+    sub,
+    ent,
+    tokenClaims: additionalTokenClaims = {},
+    tokenOnlyClaims = {},
+  } = params;
   const aud = tokenTypes.user.audClaim;
   const iat = Math.floor(Date.now() / MS_IN_S);
   const exp = iat + keyDurationSeconds;
@@ -66,6 +77,14 @@ export async function issueUserToken({
 
   logger.info(`Issuing token for ${sub}, with entities ${ent}`);
 
+  for (const claim of Object.keys(additionalTokenClaims)) {
+    if (claim in tokenOnlyClaims) {
+      throw new Error(
+        `The '${claim}' claim can't be both a token claim and a token-only claim`,
+      );
+    }
+  }
+
   const signingKey = await importJWK(key);
 
   const { uip, uipc } = await createUserIdentityClaim({
@@ -74,14 +93,21 @@ export async function issueUserToken({
       alg: key.alg,
       kid: key.kid,
     },
-    payload: includeIssuerInProof
-      ? { sub, iat, exp, iss: issuer }
-      : { sub, iat, exp },
+    payload: {
+      sub,
+      iat,
+      exp,
+      ...(includeIssuerInProof ? { iss: issuer } : {}),
+      ...additionalTokenClaims,
+    },
     key: signingKey,
   });
 
+  const atcNames = Object.keys(additionalTokenClaims);
   const claims: BackstageTokenPayload = {
-    ...additionalClaims,
+    // The atc claim lists the additional token claims, so it can't be supplied
+    ...omit(tokenOnlyClaims, 'atc'),
+    ...additionalTokenClaims,
     iss: issuer,
     sub,
     ent,
@@ -90,11 +116,21 @@ export async function issueUserToken({
     exp,
     uip,
     uipc,
+    ...(atcNames.length > 0 ? { atc: atcNames } : {}),
   };
 
   const tokenClaims = omitClaimsFromToken
     ? omit(claims, omitClaimsFromToken)
     : claims;
+
+  // Additional token claims are carried over to other tokens from the claims
+  // of this one, so they must be included as is. This rejects claims that are
+  // set or omitted by the token issuer itself.
+  for (const [claim, value] of Object.entries(additionalTokenClaims)) {
+    if (claims[claim] !== value || !(claim in tokenClaims)) {
+      throw new Error(`The '${claim}' claim can't be used as a token claim`);
+    }
+  }
   const token = await new SignJWT(tokenClaims)
     .setProtectedHeader({
       typ: tokenTypes.user.typParam,
@@ -146,6 +182,11 @@ interface BackstageUserIdentityProofPayload {
    * The issuer of the token, only included if enabled through `auth.experimentalUserIdentityProofIssuer`
    */
   iss?: string;
+
+  /**
+   * Additional token claims, which are carried over to limited user tokens
+   */
+  [claim: string]: JsonValue | undefined;
 }
 
 /**
@@ -181,6 +222,7 @@ async function createUserIdentityClaim(options: {
     iat: options.payload.iat,
     exp: options.payload.exp,
     ...(options.payload.iss ? { iss: options.payload.iss } : {}),
+    ...omit(options.payload, ['sub', 'iat', 'exp', 'iss']),
   };
 
   const jws = await new GeneralSign(
@@ -192,4 +234,29 @@ async function createUserIdentityClaim(options: {
     .sign();
 
   return { uip: jws.signatures[0].signature, uipc: Object.keys(payload) };
+}
+
+/**
+ * Reads the additional token claims of a verified user token, which are listed
+ * in its `atc` claim.
+ */
+export function readAdditionalTokenClaims(
+  token: string,
+): Record<string, JsonValue> {
+  let payload: JWTPayload;
+  try {
+    payload = decodeJwt(token);
+  } catch {
+    return {};
+  }
+  const { atc } = payload;
+  if (!Array.isArray(atc)) {
+    return {};
+  }
+  return Object.fromEntries(
+    atc
+      .filter((claim): claim is string => typeof claim === 'string')
+      .filter(claim => payload[claim] !== undefined)
+      .map(claim => [claim, payload[claim] as JsonValue]),
+  );
 }

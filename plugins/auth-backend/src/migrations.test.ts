@@ -479,4 +479,43 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     await migrateUpOnce(knex);
     await expect(knex.schema.hasTable('oidc_clients')).resolves.toBe(false);
   });
+
+  it('20261215120000_token_claims.js', async () => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(knex, '20261215120000_token_claims.js');
+
+    await knex('offline_sessions').insert({
+      id: 'existing',
+      user_entity_ref: 'user:default/test',
+      token_hash: 'hash',
+    });
+
+    await migrateUpOnce(knex);
+
+    await expect(
+      knex('offline_sessions').select('id', 'token_claims'),
+    ).resolves.toEqual([{ id: 'existing', token_claims: null }]);
+    await knex('offline_sessions')
+      .where('id', 'existing')
+      .update({ token_claims: '{"department":"engineering"}' });
+    await knex('oauth_authorization_sessions').insert({
+      id: 'session',
+      client_id: 'https://example.com/client.json',
+      redirect_uri: 'https://example.com/callback',
+      response_type: 'code',
+      token_claims: '{"department":"engineering"}',
+      expires_at: new Date(Date.now() + 60_000),
+    });
+
+    await migrateDownOnce(knex);
+    await expect(
+      knex.schema.hasColumn('offline_sessions', 'token_claims'),
+    ).resolves.toBe(false);
+    await expect(
+      knex.schema.hasColumn('oauth_authorization_sessions', 'token_claims'),
+    ).resolves.toBe(false);
+    await expect(knex('offline_sessions').select('id')).resolves.toEqual([
+      { id: 'existing' },
+    ]);
+  });
 });

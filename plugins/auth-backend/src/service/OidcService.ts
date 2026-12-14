@@ -20,6 +20,7 @@ import {
   RootConfigService,
 } from '@backstage/backend-plugin-api';
 import { tokenTypes } from '@backstage/plugin-auth-node';
+import { JsonValue } from '@backstage/types';
 import { TokenIssuer } from '../identity/types';
 import { UserInfoDatabase } from '../database/UserInfoDatabase';
 import {
@@ -544,13 +545,15 @@ export class OidcService {
   public async approveAuthorizationSession(opts: {
     sessionId: string;
     userEntityRef: string;
+    tokenClaims?: Record<string, JsonValue>;
   }) {
-    const { sessionId, userEntityRef } = opts;
+    const { sessionId, userEntityRef, tokenClaims } = opts;
     const session = await this.getValidPendingSession(sessionId);
 
     await this.oidc.updateAuthorizationSession({
       id: session.id,
       userEntityRef,
+      tokenClaims,
       status: 'approved',
     });
 
@@ -712,10 +715,9 @@ export class OidcService {
     });
 
     const { token } = await this.tokenIssuer.issueToken({
-      claims: {
-        sub: session.userEntityRef,
-        client_id: session.clientId,
-      },
+      sub: session.userEntityRef,
+      tokenClaims: session.tokenClaims,
+      tokenOnlyClaims: { client_id: session.clientId },
     });
 
     const scope = session.scope || 'openid';
@@ -734,6 +736,7 @@ export class OidcService {
         refreshToken = await this.offlineAccess.issueRefreshToken({
           userEntityRef: session.userEntityRef,
           oidcClientId: session.clientId,
+          tokenClaims: session.tokenClaims,
         });
       } catch (err) {
         // Don't fail the entire token exchange if refresh token issuance fails.

@@ -86,9 +86,9 @@ describe('StaticTokenIssuer', () => {
       staticKeyStore as unknown as StaticKeyStore,
     );
     const { token } = await issuer.issueToken({
-      claims: {
-        sub: entityRef,
-        ent: [entityRef],
+      sub: entityRef,
+      ent: [entityRef],
+      tokenOnlyClaims: {
         'x-fancy-claim': 'my special claim',
         aud: 'this value will be overridden',
       },
@@ -155,9 +155,9 @@ describe('StaticTokenIssuer', () => {
       staticKeyStore as unknown as StaticKeyStore,
     );
     const { token } = await issuer.issueToken({
-      claims: {
-        sub: entityRef,
-        ent: [entityRef],
+      sub: entityRef,
+      ent: [entityRef],
+      tokenOnlyClaims: {
         'x-fancy-claim': 'my special claim',
         aud: 'this value will be overridden',
       },
