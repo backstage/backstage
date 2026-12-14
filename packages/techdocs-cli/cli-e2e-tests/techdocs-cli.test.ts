@@ -121,7 +121,7 @@ describe('end-to-end', () => {
         /Removed unsupported MkDocs plugins from mkdocs.yml: unapproved-plugin\./,
       );
       expect(proc.stdout + proc.stderr).toMatch(
-        /Config value: 'plugins' = .*'monorepo'/,
+        /Config value:? 'plugins' = .*'monorepo'/,
       );
       expect(proc.stdout).toContain('Successfully generated docs');
       expect(proc.exit).toEqual(0);
