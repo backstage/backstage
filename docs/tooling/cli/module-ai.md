@@ -1,13 +1,13 @@
 ---
 id: module-ai
 title: AI Module
-description: CLI commands for installing the AI skills from your Backstage catalog.
+description: Experimental CLI module that installs the AI skills from your Backstage catalog that apply to your repository.
 ---
 
-The AI module (`@backstage/cli-module-ai`) is planned to resolve which
-`AiResource` skills apply to the repository you are working in and install them
-into your coding agents using [`skills.sh`](https://github.com/vercel-labs/skills).
-The module does not register any commands yet.
+The AI module (`@backstage/cli-module-ai`) is an experimental CLI module. It
+resolves which `AiResource` skills apply to the repository you are working in
+and installs them into your coding agents using [`skills.sh`](https://skills.sh/).
+The module does not register any commands.
 
 ## Installation
 
@@ -23,7 +23,9 @@ yarn add --dev @backstage/cli-defaults @backstage/cli-module-ai
 
 ## Prerequisites
 
-Before using the AI commands you need:
+The module requires:
 
-- A signed-in session on your Backstage instance, created with [`auth login`](./module-auth.md#auth-login).
-- A catalog backend that has the AI model module installed and supports `$contains` predicate queries on entity relations. See [AI in the Catalog](../../ai/ai-in-the-catalog.md).
+- A signed-in session on your Backstage instance, created with
+  [`auth login`](./module-auth.md#auth-login).
+- A catalog backend with the AI model module installed, supporting `$contains`
+  predicate queries on entity relations.
