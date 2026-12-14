@@ -15,7 +15,7 @@
  */
 
 import { Link as BuiLink } from '@backstage/ui';
-import { ReactNode, useSyncExternalStore } from 'react';
+import { ComponentType, ReactNode, useSyncExternalStore } from 'react';
 import { act, screen, waitFor } from '@testing-library/react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import {
@@ -29,6 +29,9 @@ import {
   coreApis,
 } from '@backstage/frontend-plugin-api';
 import {
+  createRootRoute,
+  createRoute,
+  createRouter,
   Link as TanStackLink,
   useLocation as useTanStackLocation,
 } from '@tanstack/react-router';
@@ -37,8 +40,30 @@ import {
   useParams as useV6Params,
   useResolvedPath as useV6ResolvedPath,
 } from 'react-router-dom';
-import { TanStackPageRouter } from '@backstage/frontend-adapter-tanstack-router';
+import {
+  createTanStackPageRouter,
+  TanStackPageContent,
+} from '@backstage/frontend-adapter-tanstack-router';
 import { ReactRouterV6PageRouter } from './ReactRouterV6PageRouter';
+
+const TanStackPageRouter = createTanStackPageRouter({
+  createRouter: ({ history, routePaths }) => {
+    const rootRoute = createRootRoute();
+    const routeTree = rootRoute.addChildren(
+      routePaths.map(path => {
+        const page = createRoute({
+          getParentRoute: () => rootRoute,
+          path,
+          component: TanStackPageContent,
+        });
+        return page.addChildren([
+          createRoute({ getParentRoute: () => page, path: 'edit' }),
+        ]);
+      }),
+    );
+    return createRouter({ routeTree, history });
+  },
+});
 
 /**
  * Subscribes to the app-absolute location, without going through either
@@ -396,8 +421,8 @@ describe('TanStack + RR v6 coexistence', () => {
     };
 
     const outerFirst = (
-      Outer: (props: { children?: ReactNode }) => JSX.Element,
-      Inner: (props: { children?: ReactNode }) => JSX.Element,
+      Outer: ComponentType<{ children?: ReactNode }>,
+      Inner: ComponentType<{ children?: ReactNode }>,
       order: string,
     ) => (
       <Outer>

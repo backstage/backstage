@@ -42,63 +42,58 @@ import {
 } from '@tanstack/react-router';
 import {
   TanStackPageContent,
-  TanStackPageRouter,
   createTanStackPageRouter,
   type CreateTanStackPageRouterOptions,
 } from './TanStackPageRouter';
+import { TestPageRouter } from './__testUtils__/TestPageRouter';
 
 describe('createTanStackPageRouter', () => {
-  it.each([false, true])(
-    'deduplicates repeated optional static segments with a custom router %s',
-    async custom => {
-      function Probe() {
-        return <p>Path: {useLocation().pathname}</p>;
-      }
-      const routerFactory = jest.fn(
-        ({
-          history,
-          routePaths,
-        }: Parameters<CreateTanStackPageRouterOptions['createRouter']>[0]) => {
-          const rootRoute = createRootRoute();
-          const routeTree = rootRoute.addChildren(
-            routePaths.map(path =>
-              createRoute({
-                getParentRoute: () => rootRoute,
-                path: `${path === '/' ? '' : path}/$`,
-                component: TanStackPageContent,
-              }),
-            ),
-          );
-          return createRouter({ routeTree, history });
-        },
-      );
-      const PageRouter = custom
-        ? createTanStackPageRouter({ createRouter: routerFactory })
-        : TanStackPageRouter;
-      const { apis } = renderInTestApp(
-        <PageRouter>
-          <Probe />
-        </PageRouter>,
-        {
-          mountPath: '/foo?/foo?',
-          initialRouteEntries: ['/foo/foo/details'],
-        },
-      );
-      const appHistory = apis.get(coreApis.appHistory)!;
-      expect(
-        await screen.findByText('Path: /foo/foo/details'),
-      ).toBeInTheDocument();
-      expect(
-        routerFactory.mock.calls.map(([{ routePaths }]) => routePaths),
-      ).toEqual(custom ? [['/foo/foo', '/foo', '/']] : []);
-      for (const pathname of ['/foo/details', '/details']) {
-        await act(async () => appHistory.navigate(pathname));
-        expect(
-          await screen.findByText(`Path: ${pathname}`),
-        ).toBeInTheDocument();
-      }
-    },
-  );
+  it('deduplicates repeated optional static segments', async () => {
+    function Probe() {
+      return <p>Path: {useLocation().pathname}</p>;
+    }
+    const routerFactory = jest.fn(
+      ({
+        history,
+        routePaths,
+      }: Parameters<CreateTanStackPageRouterOptions['createRouter']>[0]) => {
+        const rootRoute = createRootRoute();
+        const routeTree = rootRoute.addChildren(
+          routePaths.map(path =>
+            createRoute({
+              getParentRoute: () => rootRoute,
+              path: `${path === '/' ? '' : path}/details`,
+              component: TanStackPageContent,
+            }),
+          ),
+        );
+        return createRouter({ routeTree, history });
+      },
+    );
+    const PageRouter = createTanStackPageRouter({
+      createRouter: routerFactory,
+    });
+    const { apis } = renderInTestApp(
+      <PageRouter>
+        <Probe />
+      </PageRouter>,
+      {
+        mountPath: '/foo?/foo?',
+        initialRouteEntries: ['/foo/foo/details'],
+      },
+    );
+    const appHistory = apis.get(coreApis.appHistory)!;
+    expect(
+      await screen.findByText('Path: /foo/foo/details'),
+    ).toBeInTheDocument();
+    expect(
+      routerFactory.mock.calls.map(([{ routePaths }]) => routePaths),
+    ).toEqual([['/foo/foo', '/foo', '/']]);
+    for (const pathname of ['/foo/details', '/details']) {
+      await act(async () => appHistory.navigate(pathname));
+      expect(await screen.findByText(`Path: ${pathname}`)).toBeInTheDocument();
+    }
+  });
 
   it('keeps an optional parent scope outside a matched child during navigation', async () => {
     function ParentProbe() {
@@ -125,10 +120,10 @@ describe('createTanStackPageRouter', () => {
           coreExtensionData.routePath('/catalog/:id?'),
           coreExtensionData.reactElement(
             <ExtensionBoundary node={node}>
-              <TanStackPageRouter>
+              <TestPageRouter>
                 <ParentProbe />
                 {inputs.children[0].get(coreExtensionData.reactElement)}
-              </TanStackPageRouter>
+              </TestPageRouter>
             </ExtensionBoundary>,
           ),
         ];
@@ -185,9 +180,9 @@ describe('createTanStackPageRouter', () => {
         return <p>Path: {location.pathname}</p>;
       }
       renderInTestApp(
-        <TanStackPageRouter>
+        <TestPageRouter>
           <Probe />
-        </TanStackPageRouter>,
+        </TestPageRouter>,
         {
           mountPath,
           initialRouteEntries: [initialRoute],
@@ -341,9 +336,9 @@ describe('createTanStackPageRouter', () => {
     }
     renderInTestApp(
       <TestApiProvider apis={[[coreApis.appHistory, appHistory]]}>
-        <TanStackPageRouter>
+        <TestPageRouter>
           <Probe />
-        </TanStackPageRouter>
+        </TestPageRouter>
       </TestApiProvider>,
       {
         mountPath: '/tools',

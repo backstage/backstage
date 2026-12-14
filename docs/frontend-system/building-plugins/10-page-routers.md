@@ -173,44 +173,16 @@ Install `@tanstack/react-router@1.131.2` and `@tanstack/history@1.131.2` alongsi
 the adapter. The router peer dependency is pinned to a release that supports
 React 18 type checking without a package patch.
 
-How you use it depends on whether your page has a route tree of its own.
+The only supported way to integrate TanStack Router is to use
+`createTanStackPageRouter` with your plugin's own route tree. A generic
+catch-all route is incompatible with how TanStack Router resolves relative
+and absolute paths in Backstage.
 
-### Render page content as-is
+Create the router once at module scope in the lazily loaded page component
+module. Render `TanStackPageContent` where the router's children belong in
+the tree:
 
-`TanStackPageRouter` renders whatever it is given through a catch-all route. Use
-it when you want TanStack to own the page's routing context but the page content
-itself does not declare TanStack routes:
-
-```tsx title="plugins/tools/src/alpha.tsx"
-const toolsPage = PageBlueprint.make({
-  params: {
-    path: '/tools',
-    loader: () => import('./components/ToolsPage').then(m => <m.ToolsPage />),
-  },
-});
-```
-
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
-
-```tsx title="./components/ToolsPage.tsx"
-import { TanStackPageRouter } from '@backstage/frontend-adapter-tanstack-router';
-
-export function ToolsPage() {
-  return (
-    <TanStackPageRouter>
-      {/* Existing page JSX and local routes go here. */}
-    </TanStackPageRouter>
-  );
-}
-```
-
-### Bind a nested route tree
-
-When your plugin owns a TanStack route tree, build an adapter with
-`createTanStackPageRouter` instead. Render `TanStackPageContent` at the point in
-the tree where the page's own content belongs:
-
-```tsx title="plugins/tools/src/router.tsx"
+```tsx title="plugins/tools/src/components/ToolsPage.tsx"
 import {
   TanStackPageContent,
   createTanStackPageRouter,
@@ -221,8 +193,9 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
+import { ToolDetails } from './ToolDetails';
 
-export const ToolsPageRouter = createTanStackPageRouter({
+const ToolsPageRouter = createTanStackPageRouter({
   createRouter: ({ history, routePaths }) => {
     const rootRoute = createRootRoute({ component: Outlet });
     const routeTree = rootRoute.addChildren(
@@ -248,6 +221,14 @@ export const ToolsPageRouter = createTanStackPageRouter({
     return createRouter({ routeTree, history });
   },
 });
+
+export function ToolsPage() {
+  return (
+    <ToolsPageRouter>
+      <h1>Tools</h1>
+    </ToolsPageRouter>
+  );
+}
 ```
 
 The `history` uses app-absolute paths and shares the app's browser timeline.
@@ -258,7 +239,7 @@ the plugin's routes at each one. For a `/` mount, attach the plugin's routes
 directly to the root route. Keep TanStack's
 `basepath` at `/`; the adapter applies the deployment basename when producing
 browser hrefs. A target such as `/catalog` can then leave the plugin through
-TanStack's own `Link` or `navigate`, including when generated from a route ref. Render `ToolsPageRouter` in the lazy page component the same way as above.
+TanStack's own `Link` or `navigate`, including when generated from a route ref.
 TanStack types stay inside the adapter package and your plugin, so nothing leaks
 into the framework's public contract.
 

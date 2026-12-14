@@ -31,8 +31,12 @@ and the adapter's current peer dependency range before choosing a version.
 
 ## Usage
 
-Render `TanStackPageRouter` inside the lazily loaded component of the page whose
-content should get the context:
+The only supported way to integrate TanStack Router is to use
+`createTanStackPageRouter` with your plugin's own route tree. A generic
+catch-all route is incompatible with how TanStack Router resolves relative
+and absolute paths in Backstage.
+
+Load the page component lazily:
 
 ```tsx
 import { PageBlueprint } from '@backstage/frontend-plugin-api';
@@ -45,60 +49,10 @@ const toolsPage = PageBlueprint.make({
 });
 ```
 
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
-
-```tsx title="./components/ToolsPage.tsx"
-import { TanStackPageRouter } from '@backstage/frontend-adapter-tanstack-router';
-
-export function ToolsPage() {
-  return (
-    <TanStackPageRouter>
-      {/* Existing page JSX and local routes go here. */}
-    </TanStackPageRouter>
-  );
-}
-```
-
-`TanStackPageRouter` renders the content it is given through a catch-all route.
-That covers pages that render the content they are handed without routing inside
-it.
-
-The adapter is scoped where the page component renders it. TanStack Router publishes
-its own React context, so it can nest with adapters from other libraries.
-The app also retains a root React Router v6 projection for shared components;
-page content using v6 retains implicit page-relative compatibility. An explicit
-adapter migrates that content away from the fallback.
-
-Rendering it in a sub-page's component scopes it to that sub-page, because the
-sub-page's app node determines its routing scope. Sibling tabs may declare
-different libraries, or none at all.
-
-Declare it in the component that owns the page or sub-page route mount. An
-`EntityContentBlueprint` tab, a card, or anything else filling a region of
-another page already renders inside the adapter that page declared, one
-route match deeper. A second adapter there re-scopes to the page's own mount and
-drops the tab's match, so relative targets in that content resolve from the page
-instead of from the tab.
-
-### Where there is nothing to scope to
-
-Scoping needs two things: a page mount, saying which part of the URL belongs to
-the page, and a registered `AppHistoryApi` to project a history from. With
-either missing, this adapter renders its children untouched and asks nothing of
-the surrounding app — no API provider, no framework context. No route tree is
-built, and `createRouter` is never called.
-
-That passthrough is what lets a plugin shipping for both frontend systems wrap a
-shared component in the adapter. The old frontend system supplies neither half,
-so the wrap is invisible there rather than a crash. The same holds in a plugin's
-own `render()` unit tests, which stand up no app at all. A router built with
-`createTanStackPageRouter` behaves the same way.
-
-### Using a plugin-owned route tree
-
-To route with a nested TanStack tree of your own, build the page router from
-that tree with `createTanStackPageRouter`. Render `TanStackPageContent`
-wherever in the tree the Backstage page element belongs:
+Call `createTanStackPageRouter` once at module scope in the lazy component
+module. Mount your routes at each supplied `routePaths` entry and keep
+`basepath` at `/`. Render `TanStackPageContent` where the router's children
+belong in the tree:
 
 ```tsx title="plugins/tools/src/components/ToolsPage.tsx"
 import {
@@ -149,8 +103,35 @@ export function ToolsPage() {
 }
 ```
 
-Going through the factory keeps TanStack types out of the framework's public
-contract, so they stay inside this package and your own plugin.
+The adapter is scoped where the page component renders it. TanStack Router publishes
+its own React context, so it can nest with adapters from other libraries.
+The app also retains a root React Router v6 projection for shared components;
+page content using v6 retains implicit page-relative compatibility. An explicit
+adapter migrates that content away from the fallback.
+
+Rendering it in a sub-page's component scopes it to that sub-page, because the
+sub-page's app node determines its routing scope. Sibling tabs may declare
+different libraries, or none at all.
+
+Declare it in the component that owns the page or sub-page route mount. An
+`EntityContentBlueprint` tab, a card, or anything else filling a region of
+another page already renders inside the adapter that page declared, one
+route match deeper. A second adapter there re-scopes to the page's own mount and
+drops the tab's match, so relative targets in that content resolve from the page
+instead of from the tab.
+
+### Where there is nothing to scope to
+
+Scoping needs two things: a page mount, saying which part of the URL belongs to
+the page, and a registered `AppHistoryApi` to project a history from. With
+either missing, this adapter renders its children untouched and asks nothing of
+the surrounding app — no API provider, no framework context. No route tree is
+built, and `createRouter` is never called.
+
+That passthrough is what lets a plugin shipping for both frontend systems wrap a
+shared component in the adapter. The old frontend system supplies neither half,
+so the wrap is invisible there rather than a crash. The same holds in a plugin's
+own `render()` unit tests, which stand up no app at all.
 
 ## Navigation targets
 
