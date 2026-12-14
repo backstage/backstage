@@ -492,6 +492,44 @@ export function fixPeerModules(pkg: FixablePackage) {
 
 type PackageFixer = (pkg: FixablePackage, packages: FixablePackage[]) => void;
 
+/**
+ * The path that the ESLint config factory moved away from in `@backstage/cli`.
+ * Detected with a plain string match, so that the fix covers every shape the
+ * old require path appears in.
+ */
+const DEPRECATED_ESLINT_FACTORY_PATH = '@backstage/cli/config/eslint-factory';
+const ESLINT_FACTORY_PATH = '@backstage/cli-module-eslint/config/factory';
+
+/**
+ * Rewrites the `.eslintrc.js` files of the packages if they still load the
+ * ESLint config factory from the deprecated `@backstage/cli` path. Runs
+ * outside of the package fixers since it rewrites a file rather than the
+ * manifest, but marks the package as changed so that `--check` and the fix
+ * hint stay accurate.
+ */
+export async function fixEslintrcFactoryPath(
+  packages: FixablePackage[],
+  { check }: { check: boolean },
+): Promise<void> {
+  for (const pkg of packages) {
+    const configPath = resolvePath(pkg.dir, '.eslintrc.js');
+    if (!(await fs.pathExists(configPath))) {
+      continue;
+    }
+    const content = await fs.readFile(configPath, 'utf8');
+    if (!content.includes(DEPRECATED_ESLINT_FACTORY_PATH)) {
+      continue;
+    }
+    pkg.changed = true;
+    if (!check) {
+      await fs.writeFile(
+        configPath,
+        content.replaceAll(DEPRECATED_ESLINT_FACTORY_PATH, ESLINT_FACTORY_PATH),
+      );
+    }
+  }
+}
+
 export default async ({
   args,
   info,
@@ -538,6 +576,8 @@ export default async ({
       fixer(pkg, packages);
     }
   }
+
+  await fixEslintrcFactoryPath(packages, { check: Boolean(check) });
 
   if (check) {
     if (printPackageFixHint(packages)) {
