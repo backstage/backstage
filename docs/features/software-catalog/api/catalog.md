@@ -8,7 +8,6 @@ import ApiLogo from "@theme/ApiLogo";
 import Heading from "@theme/Heading";
 import SchemaTabs from "@theme/SchemaTabs";
 import TabItem from "@theme/TabItem";
-import Export from "@theme/ApiExplorer/Export";
 
 The API surface consists of a few distinct groups of functionality. Each has a
 dedicated section below.

@@ -8,7 +8,6 @@ import ApiLogo from "@theme/ApiLogo";
 import Heading from "@theme/Heading";
 import SchemaTabs from "@theme/SchemaTabs";
 import TabItem from "@theme/TabItem";
-import Export from "@theme/ApiExplorer/Export";
 
 The Software Templates API lets you inspect templates and installed actions,
 run templates, and monitor tasks. Endpoints are grouped by functionality below.

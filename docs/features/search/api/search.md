@@ -8,7 +8,6 @@ import ApiLogo from "@theme/ApiLogo";
 import Heading from "@theme/Heading";
 import SchemaTabs from "@theme/SchemaTabs";
 import TabItem from "@theme/TabItem";
-import Export from "@theme/ApiExplorer/Export";
 
 **HTTP: Bearer Auth**
 
