@@ -13,7 +13,7 @@ It is a reference, not a procedure. Read only the reference that matches the tas
 
 | Read                                               | When                                                                                                                                     |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [Plugin packaging](references/plugin-packaging.md) | Creating or changing a plugin's entry point, `package.json`, exports, extension names, or feature flags                                  |
+| [Plugin packaging](references/plugin-packaging.md) | Creating or changing a plugin's entry point, `package.json`, exports, extension names, feature flags, or `if` conditions                 |
 | [App integration](references/app-integration.md)   | Installing a plugin in an app, removing legacy wiring for it, moving redirects, or enabling and disabling its extensions in `app-config` |
 | [Entity content](references/entity-content.md)     | Adding or changing a tab on the catalog entity page with `EntityContentBlueprint`                                                        |
 | [Dev app](references/dev-app.md)                   | Setting up or fixing `dev/index.tsx` with `@backstage/frontend-dev-utils`, or providing APIs the plugin needs when it runs on its own    |

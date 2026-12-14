@@ -753,7 +753,7 @@ app:
 
 - Install `@backstage/plugin-app-visualizer` to inspect the extension tree at `/visualizer`
 - Duplicate entity cards: remove legacy card JSX from entity pages — plugins auto-provide them
-- `Invalid element inside FlatRoutes`: push `FeatureFlagged`/`RequirePermissions` wrappers into plugin code instead of the route table
+- `Invalid element inside FlatRoutes`: replace `FeatureFlagged`/`RequirePermission` wrappers in the route table with `if` on the plugin's page extension. See "Install extensions only for some users or apps" in `references/plugin-packaging.md` of the `frontend-plugin-development` skill
 - Check the browser console for an `App startup encountered warnings:` block. Warnings such as `EXTENSION_IGNORED` and `FEATURE_FLAG_INVALID` do not stop the app, so something can be missing with no visible error. See `references/troubleshooting.md` in the `frontend-plugin-development` skill for these and other startup messages.
 
 ## Reference
