@@ -267,6 +267,14 @@ describe('skills lock', () => {
         expect(readSkillsLock(dir)).toBeUndefined();
         fs.writeFileSync(path.join(dir, 'skills-lock.json'), '{"version":1}');
         expect(readSkillsLock(dir)).toBeUndefined();
+        // A lock without a version, or from before version 1, is empty.
+        for (const version of ['', '"version":0,', '"version":"1",']) {
+          fs.writeFileSync(
+            path.join(dir, 'skills-lock.json'),
+            `{${version}"skills":{"a":{"source":"x"}}}`,
+          );
+          expect(readSkillsLock(dir)).toBeUndefined();
+        }
         fs.writeFileSync(
           path.join(dir, 'skills-lock.json'),
           JSON.stringify(lock),

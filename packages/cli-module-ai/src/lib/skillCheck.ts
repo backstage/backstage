@@ -31,27 +31,38 @@ export interface CheckedSkill {
   folder: string;
 }
 
-/** Runs git with the given arguments in a directory, rejecting on failure. */
+/**
+ * Runs git, or the GitHub CLI when `command` is `gh`, with the given arguments
+ * in a directory, rejecting on failure. Resolves with the output of the
+ * command.
+ */
 export type GitRunner = (
   args: string[],
   env: NodeJS.ProcessEnv,
   cwd: string,
-) => Promise<void>;
+  options?: { command?: 'git' | 'gh'; timeoutMs?: number },
+) => Promise<string | void>;
 
 /** The git command in the arguments, after any `-c` options. */
 function gitCommand(args: string[]): string {
   return args.find((arg, i) => arg !== '-c' && args[i - 1] !== '-c') ?? '';
 }
 
-export const runGit: GitRunner = (args, env, cwd) =>
+export const runGit: GitRunner = (args, env, cwd, options) =>
   new Promise((resolve, reject) => {
-    const child = spawn('git', args, {
+    const command = options?.command ?? 'git';
+    const child = spawn(command, args, {
       cwd,
       env,
-      stdio: ['ignore', 'ignore', 'pipe'],
-      timeout: 120_000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: options?.timeoutMs ?? 120_000,
     });
     let stderr = '';
+    let stdout = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', chunk => {
+      stdout += chunk;
+    });
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', chunk => {
       stderr += chunk;
@@ -59,16 +70,16 @@ export const runGit: GitRunner = (args, env, cwd) =>
     child.on('error', error =>
       reject(
         (error as NodeJS.ErrnoException).code === 'ENOENT'
-          ? new Error('git is not installed or not on the PATH')
+          ? new Error(`${command} is not installed or not on the PATH`)
           : error,
       ),
     );
     child.on('close', code =>
       code === 0
-        ? resolve()
+        ? resolve(`${stdout}${stderr}`)
         : reject(
             new Error(
-              `git ${gitCommand(
+              `${command} ${gitCommand(
                 args,
               )} failed with exit code ${code}: ${stderr.trim()}`,
             ),
@@ -169,9 +180,10 @@ function readSkillName(skillDir: string): string {
     .match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1];
   let name: unknown;
   let description: unknown;
+  let metadata: unknown;
   if (frontMatter) {
     try {
-      ({ name, description } = parseYaml(frontMatter) ?? {});
+      ({ name, description, metadata } = parseYaml(frontMatter) ?? {});
     } catch (error) {
       throw new Error(
         `${file} has invalid YAML in its front matter: ${errorMessage(error)}`,
@@ -183,6 +195,17 @@ function readSkillName(skillDir: string): string {
   }
   if (typeof description !== 'string' || !description.trim()) {
     throw new Error(`${file} has no description in its front matter`);
+  }
+  // skills leaves out internal skills unless INSTALL_INTERNAL_SKILLS is set.
+  if (
+    typeof metadata === 'object' &&
+    metadata !== null &&
+    (metadata as { internal?: unknown }).internal === true &&
+    !['1', 'true'].includes(process.env.INSTALL_INTERNAL_SKILLS ?? '')
+  ) {
+    throw new Error(
+      `${file} is marked metadata.internal, which skills does not install`,
+    );
   }
   const trimmed = name.trim();
   // skills sanitizes names before it matches --skill, so a name with line
@@ -290,6 +313,49 @@ const NO_LFS = [
   'filter.lfs.process=',
 ];
 
+function resetDir(dir: string) {
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+/**
+ * Clones a repository with the GitHub CLI into `tmp`, the way `skills` does
+ * when HTTPS is refused: only when `gh` is logged in to the host, over SSH if
+ * that is the protocol that `gh` is set up with. The environment has the same
+ * token policy as for git. Returns whether it cloned.
+ */
+async function ghClone(options: {
+  git: GitRunner;
+  env: NodeJS.ProcessEnv;
+  tmp: string;
+  slug: string;
+  sshUrl: string;
+  ref: string;
+}): Promise<boolean> {
+  const { git, env, tmp, slug, sshUrl, ref } = options;
+  let target = slug;
+  try {
+    const host = sshUrl.match(/^git@([^:]+):/)?.[1] ?? 'github.com';
+    const status = await git(['auth', 'status', '-h', host], env, tmp, {
+      command: 'gh',
+      timeoutMs: 5_000,
+    });
+    if (/Git operations protocol:\s+ssh/i.test(String(status ?? ''))) {
+      target = sshUrl;
+    }
+    resetDir(tmp);
+    await git(
+      ['repo', 'clone', target, tmp, '--', '--depth=1', '--branch', ref],
+      { ...env, GIT_LFS_SKIP_SMUDGE: '1' },
+      tmp,
+      { command: 'gh' },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Fetches one skill directory at a ref into a new temporary directory. */
 async function fetchSkill(
   invocation: SkillsInvocation,
@@ -304,39 +370,56 @@ async function fetchSkill(
   const env = gitEnv(invocation);
   const fetch = (url: string, fetchEnv: NodeJS.ProcessEnv) =>
     git(['fetch', '-q', '--depth', '1', '--', url, ref], fetchEnv, tmp);
+  let cloned = false;
   try {
     await git(['init', '-q'], env, tmp);
     try {
       await fetch(repoUrl, env);
     } catch (error) {
-      // Like `skills`, try SSH when HTTPS is refused for a GitHub repository.
+      // Like `skills`, try the GitHub CLI and then SSH when HTTPS is refused
+      // for a GitHub repository.
       const sshUrl = gitHubSshUrl(invocation, host, repoSegments);
       if (!sshUrl || !isAuthFailure(errorMessage(error))) {
         throw error;
       }
-      try {
-        await fetch(sshUrl, {
-          ...env,
-          GIT_SSH_COMMAND: env.GIT_SSH_COMMAND ?? 'ssh -o BatchMode=yes',
-        });
-      } catch (sshError) {
-        throw new Error(
-          `${errorMessage(error)}, and over SSH: ${errorMessage(sshError)}`,
-        );
+      cloned = await ghClone({
+        git,
+        env,
+        tmp,
+        slug: repoSegments.join('/').replace(/\.git$/, ''),
+        sshUrl,
+        ref,
+      });
+      if (!cloned) {
+        // The clone may have left files behind.
+        resetDir(tmp);
+        await git(['init', '-q'], env, tmp);
+        try {
+          await fetch(sshUrl, {
+            ...env,
+            GIT_SSH_COMMAND: env.GIT_SSH_COMMAND ?? 'ssh -o BatchMode=yes',
+          });
+        } catch (sshError) {
+          throw new Error(
+            `${errorMessage(error)}, and over SSH: ${errorMessage(sshError)}`,
+          );
+        }
       }
     }
-    await git(
-      [
-        ...NO_LFS,
-        'checkout',
-        '-q',
-        'FETCH_HEAD',
-        '--',
-        `:(literal)${skillDir}`,
-      ],
-      env,
-      tmp,
-    );
+    if (!cloned) {
+      await git(
+        [
+          ...NO_LFS,
+          'checkout',
+          '-q',
+          'FETCH_HEAD',
+          '--',
+          `:(literal)${skillDir}`,
+        ],
+        env,
+        tmp,
+      );
+    }
   } catch (error) {
     throw new Error(
       `Could not fetch ${repoUrl} at ${ref} to check it before installing. Check your network connection and your access to the repository: ${errorMessage(
