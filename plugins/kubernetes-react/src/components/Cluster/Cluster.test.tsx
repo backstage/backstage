@@ -163,6 +163,24 @@ describe('Cluster', () => {
     expect(screen.queryByText('Workloads')).not.toBeInTheDocument();
   });
 
+  it('counts pods with errors by name when no detected errors are provided', async () => {
+    await renderInTestApp(
+      <Cluster
+        {...({
+          clusterObjects: multiNamespaceObjects,
+          podsWithErrors: new Set<string>(['migrate-1']),
+          groupBy: 'namespace',
+        } as any)}
+      />,
+    );
+
+    fireEvent.click(screen.getByText('cluster-1'));
+    expect(await screen.findByText('batch')).toBeInTheDocument();
+
+    // Once for the cluster and once for batch
+    expect(screen.getAllByText('1 pod with errors')).toHaveLength(2);
+  });
+
   it('groups resources by type', async () => {
     await renderInTestApp(
       <Cluster

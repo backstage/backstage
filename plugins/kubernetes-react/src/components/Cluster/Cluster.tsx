@@ -260,12 +260,13 @@ const NamespaceGroups = ({
   podsWithErrors: Set<string>;
 }) => {
   const { t } = useTranslationRef(kubernetesReactTranslationRef);
-  const detectedErrors = useContext(DetectedErrorsContext);
+  const podErrorRefs = useContext(DetectedErrorsContext)
+    .filter(e => e.sourceRef.kind === 'Pod')
+    .map(e => e.sourceRef);
   const podErrorKeys = new Set(
-    detectedErrors
-      .filter(e => e.sourceRef.kind === 'Pod')
-      .map(e => `${e.sourceRef.namespace}/${e.sourceRef.name}`),
+    podErrorRefs.map(ref => `${ref.namespace}/${ref.name}`),
   );
+  const podErrorNames = new Set(podErrorRefs.map(ref => ref.name));
   const groups = listNamespaces(clusterResponses)
     .map(namespace => ({
       namespace,
@@ -284,11 +285,15 @@ const NamespaceGroups = ({
       {groups.map(({ namespace, groupedResponses }) => {
         // Pods are always namespaced, so the cluster-scoped group has no pod
         // summary. Detected errors carry the pod's namespace but not its
-        // cluster, so also check this cluster's pods with errors.
+        // cluster, so also check this cluster's pods with errors. Without a
+        // detected error for the pod's name, for example when no errors are
+        // provided, fall back to matching on the name alone.
         const podsInError = groupedResponses.pods.filter(pod => {
           const name = pod.metadata?.name ?? '';
           return (
-            podsWithErrors.has(name) && podErrorKeys.has(`${namespace}/${name}`)
+            podsWithErrors.has(name) &&
+            (podErrorKeys.has(`${namespace}/${name}`) ||
+              !podErrorNames.has(name))
           );
         }).length;
         return (
