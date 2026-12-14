@@ -56,7 +56,6 @@
     "chalk": "^4.0.0",
     "cross-fetch": "^4.0.0",
     "fs-extra": "^11.2.0",
-    "glob": "^14.0.0",
     "jest-css-modules": "^2.1.0",
     "pirates": "^4.0.6",
     "postcss": "^8.1.0",
