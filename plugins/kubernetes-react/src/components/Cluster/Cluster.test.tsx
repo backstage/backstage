@@ -17,6 +17,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { renderInTestApp } from '@backstage/test-utils';
 import { Cluster } from './Cluster';
+import { DetectedErrorsContext } from '../../hooks/useMatchingErrors';
 
 jest.mock('../../hooks');
 import * as oneDeployment from '../../__fixtures__/1-deployments.json';
@@ -95,6 +96,10 @@ describe('Cluster', () => {
           { metadata: { name: 'api-1', namespace: 'team-b' } },
           { metadata: { name: 'api-2', namespace: 'team-b' } },
           { metadata: { name: 'web-1', namespace: 'team-a' } },
+          // Same name as the failing pod in team-b, but healthy
+          { metadata: { name: 'api-2', namespace: 'team-a' } },
+          // A namespace with nothing but a pod
+          { metadata: { name: 'migrate-1', namespace: 'batch' } },
         ],
       },
       {
@@ -111,33 +116,48 @@ describe('Cluster', () => {
   };
 
   it('groups resources by namespace', async () => {
+    const podError = (name: string, namespace: string) => ({
+      type: 'containers-not-ready',
+      severity: 6,
+      message: 'container not ready',
+      sourceRef: { name, namespace, kind: 'Pod', apiGroup: 'v1' },
+      occurrenceCount: 1,
+    });
     await renderInTestApp(
-      <Cluster
-        {...({
-          clusterObjects: multiNamespaceObjects,
-          podsWithErrors: new Set<string>(['api-2']),
-          groupBy: 'namespace',
-        } as any)}
-      />,
+      <DetectedErrorsContext.Provider
+        value={
+          [podError('api-2', 'team-b'), podError('migrate-1', 'batch')] as any
+        }
+      >
+        <Cluster
+          {...({
+            clusterObjects: multiNamespaceObjects,
+            podsWithErrors: new Set<string>(['api-2', 'migrate-1']),
+            groupBy: 'namespace',
+          } as any)}
+        />
+      </DetectedErrorsContext.Provider>,
     );
 
     // The cluster accordion only mounts its content once expanded
     fireEvent.click(screen.getByText('cluster-1'));
     expect(await screen.findByText('team-a')).toBeInTheDocument();
 
-    // Namespaces are sorted, with cluster-scoped resources last
+    // Namespaces are sorted, with cluster-scoped resources last. batch only
+    // has a pod, but still gets a section.
     const namespaces = screen
-      .getAllByText(/^(team-a|team-b|Cluster-scoped)$/)
+      .getAllByText(/^(batch|team-a|team-b|Cluster-scoped)$/)
       .map(e => e.textContent);
-    expect(namespaces).toEqual(['team-a', 'team-b', 'Cluster-scoped']);
-    expect(screen.getAllByText('Namespace')).toHaveLength(2);
+    expect(namespaces).toEqual(['batch', 'team-a', 'team-b', 'Cluster-scoped']);
+    expect(screen.getAllByText('Namespace')).toHaveLength(3);
 
     // Cluster summary
-    expect(screen.getByText('3 pods')).toBeInTheDocument();
-    // Namespace summaries
+    expect(screen.getByText('5 pods')).toBeInTheDocument();
+    expect(screen.getByText('2 pods with errors')).toBeInTheDocument();
+    // Namespace summaries: batch, then team-a and team-b
     expect(screen.getByText('1 pod')).toBeInTheDocument();
-    expect(screen.getByText('2 pods')).toBeInTheDocument();
-    // Once for the cluster and once for team-b
+    expect(screen.getAllByText('2 pods')).toHaveLength(2);
+    // batch and team-b only: the healthy api-2 in team-a is not counted
     expect(screen.getAllByText('1 pod with errors')).toHaveLength(2);
 
     expect(screen.queryByText('Workloads')).not.toBeInTheDocument();

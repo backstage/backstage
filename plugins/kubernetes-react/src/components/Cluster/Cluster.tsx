@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { ReactNode } from 'react';
+import { ReactNode, useContext } from 'react';
 import lodash from 'lodash';
 import Accordion from '@material-ui/core/Accordion';
 import AccordionDetails from '@material-ui/core/AccordionDetails';
@@ -46,6 +46,7 @@ import {
 
 import { StatusError, StatusOK } from '@backstage/core-components';
 import { PodMetricsContext } from '../../hooks/usePodMetrics';
+import { DetectedErrorsContext } from '../../hooks/useMatchingErrors';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 import { kubernetesReactTranslationRef } from '../../translation';
 import { SecretsAccordions } from '../SecretsAccordions';
@@ -259,13 +260,22 @@ const NamespaceGroups = ({
   podsWithErrors: Set<string>;
 }) => {
   const { t } = useTranslationRef(kubernetesReactTranslationRef);
+  const detectedErrors = useContext(DetectedErrorsContext);
+  const podErrorKeys = new Set(
+    detectedErrors
+      .filter(e => e.sourceRef.kind === 'Pod')
+      .map(e => `${e.sourceRef.namespace}/${e.sourceRef.name}`),
+  );
   const groups = listNamespaces(clusterResponses)
     .map(namespace => ({
       namespace,
       groupedResponses: filterByNamespace(clusterResponses, namespace),
     }))
+    // Keep namespaces that only have pods, so the sections add up to the
+    // cluster summary
     .filter(
       ({ groupedResponses }) =>
+        groupedResponses.pods.length > 0 ||
         countResources(groupedResponses, defaultSections) > 0,
     );
 
@@ -273,11 +283,14 @@ const NamespaceGroups = ({
     <Grid container direction="column" wrap="nowrap">
       {groups.map(({ namespace, groupedResponses }) => {
         // Pods are always namespaced, so the cluster-scoped group has no pod
-        // summary. Pods with errors are tracked by name only, so pods with the
-        // same name in different namespaces are counted in each of them.
-        const podsInError = groupedResponses.pods.filter(pod =>
-          podsWithErrors.has(pod.metadata?.name ?? ''),
-        ).length;
+        // summary. Detected errors carry the pod's namespace but not its
+        // cluster, so also check this cluster's pods with errors.
+        const podsInError = groupedResponses.pods.filter(pod => {
+          const name = pod.metadata?.name ?? '';
+          return (
+            podsWithErrors.has(name) && podErrorKeys.has(`${namespace}/${name}`)
+          );
+        }).length;
         return (
           <Grid item key={namespace || 'cluster-scoped'}>
             <GroupedResponsesContext.Provider value={groupedResponses}>
