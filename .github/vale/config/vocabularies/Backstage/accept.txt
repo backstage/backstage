@@ -26,6 +26,7 @@ async
 Atlassian
 autocomplete
 autofix
+autofixed
 autologout
 automations
 autoscaling
@@ -457,6 +458,7 @@ rsync
 ruleset
 rulesets
 runbook
+runbooks
 sam
 sandbox
 sandboxing
@@ -530,6 +532,7 @@ substring
 subtree
 superfences
 Superfences
+suppressions
 superset
 supertype
 SVGs
@@ -616,6 +619,7 @@ varchar
 viewport
 virtualized
 vite
+Vitest
 VMware
 Vodafone
 VPCs
