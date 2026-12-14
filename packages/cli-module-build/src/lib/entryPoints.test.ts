@@ -63,6 +63,28 @@ describe('readEntryPoints', () => {
     },
   );
 
+  it.each(['backend', 'cli'] as const)(
+    'uses the conventional source for %s unless exports or the build role override it',
+    role => {
+      const manifest = {
+        ...pkg,
+        backstage: { role },
+        main: 'dist/index.cjs.js',
+        module: 'dist/index.esm.js',
+      };
+      expect(readEntryPoints(manifest)).toEqual([defaultEntry]);
+      expect(
+        readEntryPoints({ ...manifest, exports: { '.': './src/start.ts' } }),
+      ).toEqual([{ ...defaultEntry, path: './src/start.ts' }]);
+      expect(
+        readEntryPoints(
+          { ...manifest, module: 'src/plugin.tsx' },
+          'frontend-plugin',
+        ),
+      ).toEqual([{ ...defaultEntry, path: 'src/plugin.tsx', ext: '.tsx' }]);
+    },
+  );
+
   it('should use the conventional source entry point when module and main are absent', () => {
     expect(readEntryPoints(pkg)).toEqual([defaultEntry]);
   });

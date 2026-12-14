@@ -16,6 +16,7 @@
 
 import { ExternalOption, OutputOptions, rollup } from 'rollup';
 import { createMockDirectory } from '@backstage/backend-test-utils';
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { makeRollupConfigs } from './config';
 import { Output } from './types';
 
@@ -57,6 +58,33 @@ describe('makeRollupConfigs', () => {
         ]);
       } finally {
         await bundle.close();
+      }
+    },
+  );
+
+  it.each(['js', 'jsx', 'ts', 'tsx'])(
+    'should bundle declarations for src/plugin.%s',
+    async ext => {
+      const mockDir = createMockDirectory();
+      mockDir.setContent({
+        'dist-types/src/plugin.d.ts': 'export declare const value: number;',
+      });
+      const paths = overrideTargetPaths(mockDir.path);
+      try {
+        const [config] = await makeRollupConfigs({
+          outputs: new Set([Output.types]),
+          packageJson: {
+            name: 'test-package',
+            version: '1.0.0',
+            main: `src/plugin.${ext}`,
+          },
+          workspacePackages: [],
+        });
+        expect(config.input).toEqual({
+          index: mockDir.resolve('dist-types/src/plugin.d.ts'),
+        });
+      } finally {
+        paths.restore();
       }
     },
   );

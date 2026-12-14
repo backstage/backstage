@@ -16,11 +16,7 @@
 
 import fs from 'fs-extra';
 import { createMockDirectory } from '@backstage/backend-test-utils';
-import {
-  buildPackage,
-  formatErrorMessage,
-  getEntryPointsForRole,
-} from './packager';
+import { buildPackage, formatErrorMessage } from './packager';
 import { Output } from './types';
 
 describe('formatErrorMessage with esbuild plugin error', () => {
@@ -56,7 +52,6 @@ describe('CLI build entry points', () => {
       const packageJson = {
         name: 'test-cli',
         version: '1.0.0',
-        backstage: { role: 'cli' as const },
         main: 'dist/index.cjs.js',
         module: 'dist/index.esm.js',
         exports,
@@ -69,7 +64,7 @@ describe('CLI build entry points', () => {
       await buildPackage({
         targetDir: mockDir.path,
         packageJson,
-        entryPoints: getEntryPointsForRole('cli', packageJson),
+        role: 'cli',
         outputs: new Set([Output.cjs]),
         workspacePackages: [],
       });
@@ -82,28 +77,4 @@ describe('CLI build entry points', () => {
       );
     },
   );
-
-  it('should leave library entry points and explicit exports to the package resolver', () => {
-    const pkg = {
-      name: 'test-package',
-      version: '1.0.0',
-      main: 'source/plugin.tsx',
-    };
-    for (const role of [
-      'cli-module',
-      'node-library',
-      'frontend-plugin',
-      'backend-plugin',
-    ]) {
-      expect(getEntryPointsForRole(role, pkg)).toBeUndefined();
-    }
-    for (const role of ['cli', 'backend']) {
-      expect(
-        getEntryPointsForRole(role, { ...pkg, exports: {} }),
-      ).toBeUndefined();
-      expect(
-        getEntryPointsForRole(role, { ...pkg, exports: './dist/index.js' }),
-      ).toBeUndefined();
-    }
-  });
 });

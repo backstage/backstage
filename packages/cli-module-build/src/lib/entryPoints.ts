@@ -53,17 +53,15 @@ function parseEntryPoint(mount: string, path: string): EntryPoint {
   return { mount, path, name, ext };
 }
 
-export function readEntryPoints(pkg: BackstagePackageJson): Array<EntryPoint> {
+export function readEntryPoints(
+  pkg: BackstagePackageJson,
+  role = pkg.backstage?.role,
+): Array<EntryPoint> {
   const exp = pkg.exports;
   if (typeof exp === 'string') {
     return [defaultIndex];
   } else if (exp && typeof exp === 'object' && !Array.isArray(exp)) {
-    const entryPoints = new Array<{
-      mount: string;
-      path: string;
-      name: string;
-      ext: string;
-    }>();
+    const entryPoints = new Array<EntryPoint>();
 
     for (const mount of Object.keys(exp)) {
       const path = exp[mount];
@@ -82,6 +80,11 @@ export function readEntryPoints(pkg: BackstagePackageJson): Array<EntryPoint> {
     }
 
     return entryPoints;
+  }
+
+  // Backend and CLI manifests can point to runtime files in dist.
+  if (role === 'backend' || role === 'cli') {
+    return [defaultIndex];
   }
 
   const entry = pkg.module || pkg.main;
