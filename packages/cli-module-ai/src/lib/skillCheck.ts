@@ -332,10 +332,13 @@ async function ghClone(options: {
   sshUrl: string;
   ref: string;
 }): Promise<boolean> {
-  const { git, env, tmp, slug, sshUrl, ref } = options;
-  let target = slug;
+  const { git, tmp, slug, sshUrl, ref } = options;
+  const host = sshUrl.match(/^git@([^:]+):/)?.[1] ?? 'github.com';
+  // The host is given both ways, so that `gh` never resolves the repository
+  // against another host than the one that `skills` installs from.
+  const env = { ...options.env, GH_HOST: host };
+  let target = `${host}/${slug}`;
   try {
-    const host = sshUrl.match(/^git@([^:]+):/)?.[1] ?? 'github.com';
     const status = await git(['auth', 'status', '-h', host], env, tmp, {
       command: 'gh',
       timeoutMs: 5_000,
