@@ -29,8 +29,12 @@ The module requires:
   [`auth login`](./module-auth.md#auth-login).
 - A catalog backend with the AI model module installed, supporting `$contains`
   predicate queries on entity relations.
-- Node.js 22.20 or later for `ai skills sync`, because `skills` requires it. The command fails before installing anything on an older version, and `--dry-run` works on any version.
-- A git `origin` remote and a catalog component for the current folder, or the `--entity` option. See [How the component is found](#how-the-component-is-found).
+- Node.js 22.20 or later for `ai skills sync`, because `skills` requires it.
+  The command fails before installing anything on an older version, and
+  `--dry-run` works on any version.
+- A git `origin` remote and a catalog component for the current folder, or the
+  `--entity` option. See
+  [How the component is found](#how-the-component-is-found).
 
 ## How the component is found
 
@@ -111,7 +115,7 @@ Options:
   --entity <string>    Component to resolve against (skips the catalog-info.yaml lookup)
   --agent <string>     Target agent, repeatable (default: detected)
   --global             Install into the user-level skills directories instead of the project
-  --dry-run            Print the skills commands without running them
+  --dry-run            Print the pending skills commands without running them
   --instance <string>  Name of the instance to use
   --allow-file-sources Allow skills whose source location is a local directory (file:)
   --verbose            Show the full output of skills while installing
@@ -151,8 +155,9 @@ installed. Skills that are up to date are not fetched. This needs `git` and
 network access to the repository, and skills that cannot be fetched are skipped
 with an error while other valid skills are installed. The module does not pass
 a token to `git`, so a private repository is fetched with your own git
-credentials for the host, such as a credential helper. When a GitHub repository refuses the fetch over HTTPS, the module tries
-to clone it with your `gh` login, and then over SSH with your SSH keys, like
+credentials for the host, such as a credential helper. When a GitHub
+repository refuses the fetch over HTTPS, the module tries to clone it with
+your `gh` login, and then over SSH with your SSH keys, like
 `skills` does. The same token rules as for the installation apply to `gh`. A
 skill that is marked `metadata.internal` in its `SKILL.md` is skipped with an
 error, because `skills` only installs it when `INSTALL_INTERNAL_SKILLS` is set
@@ -185,10 +190,12 @@ command continues installing valid skills and exits with an error if any check o
 installation failed. If no skills apply, it exits successfully without running
 `skills`.
 
-A dry run lists only skills that need installation. The displayed `--skill`
-value is a placeholder; the name is resolved after fetching the source during
-installation. Global dry runs list all applicable skills because the global lock
-file is not read.
+A **project** dry run lists only skills that need installation; a global dry
+run lists all applicable skills, because the global lock file is not read.
+The displayed `--skill` value is a placeholder; the name is resolved after
+fetching the source during installation, and the placeholder note goes to
+standard error. When a project dry run finds nothing to do, it says that
+everything is up to date.
 
 ### Examples
 
@@ -208,11 +215,21 @@ yarn backstage-cli ai skills sync --entity component:default/my-service
 `--hook` is meant to be run by an agent session start hook, which you
 configure to run `backstage-cli ai skills sync --hook`. In this mode the command:
 
-- Always exits successfully. Any error, such as a missing login or an unreachable backend, is reported as short messages on standard error.
-- Never starts a login. If you are not signed in, it asks you on standard error to run `backstage-cli auth login`.
-- Only installs skills that are not up to date, the same way as `ai skills sync` without `--global`. The skills that it installs are fetched and checked like in `ai skills sync`, also against the folders of the installed skills, and a skill that fails the check is skipped with a message on standard error.
+- Always exits successfully. Any error, such as a missing login or an
+  unreachable backend, is reported as short messages on standard error.
+- Never starts a login. If you are not signed in, it asks you on standard error
+  to run `backstage-cli auth login`.
+- Only installs skills that are not up to date, the same way as
+  `ai skills sync` without `--global`. The skills that it installs are fetched
+  and checked like in `ai skills sync`, also against the folders of the
+  installed skills, and a skill that fails the check is skipped with a message
+  on standard error.
 - Always installs into the project, and cannot be combined with `--global`.
-- Discards the output of `skills` and writes at most one line to standard output, such as `Backstage: installed 2 skill(s) (api-error-handling, payments-code-shape), 1 up to date.`, because agents add the output of session start hooks to the session context. It prints nothing when no skill was installed.
+- Discards the output of `skills` and writes at most one line to standard
+  output, such as
+  `Backstage: installed 2 skill(s) (api-error-handling, payments-code-shape), 1 up to date.`,
+  because agents add the output of session start hooks to the session context.
+  It prints nothing when no skill was installed.
 
 Agents stop a hook that runs for too long. A large first install can take
 longer, so run `ai skills sync` manually once before you rely on the hook.
@@ -239,7 +256,8 @@ flag, `ai resolve` reports these skills as skipped with the reason
 With the flag, the path must be absolute, exist, be a directory, and contain
 `SKILL.md` directly. A trailing slash and the `file:///absolute/path` form are
 accepted, percent-encoded characters such as `%20` are decoded in both forms,
-and symlinks are resolved to the real path, which is what `skills add` receives. Skills that share a directory are installed once. A local skill is
+and symlinks are resolved to the real path, which is what `skills add`
+receives. Skills that share a directory are installed once. A local skill is
 skipped when `skills-lock.json` records it from the same directory and its
 folder is present, so edits to the skill are not picked up. Run `skills remove`
 for it and sync again with `--allow-file-sources` to install it again.

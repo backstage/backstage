@@ -25,38 +25,38 @@ import {
   skillPresence,
 } from './skillsLock';
 
-it('matches the pinned installer when truncation leaves punctuation', () => {
-  const prefix = 'a'.repeat(254);
-  expect(sanitizeSkillName(`${prefix}-tail`)).toBe(`${prefix}-`);
-  expect(sanitizeSkillName(`${prefix}.tail`)).toBe(`${prefix}.`);
-});
-
-const lock = {
-  version: 1,
-  skills: {
-    a: {
-      source: 'anthropics/skills',
-      ref: 'main',
-      sourceType: 'github',
-      skillPath: 'skills/a/SKILL.md',
-    },
-    b: {
-      source: 'https://ghe.example.com/acme/skills',
-      ref: 'v1',
-      sourceType: 'github',
-      skillPath: 'x/b/SKILL.md',
-    },
-    c: {
-      source: 'https://gitlab.com/g/s/r',
-      sourceUrl: 'https://gitlab.com/g/s/r.git',
-      ref: 'main',
-      sourceType: 'gitlab',
-      skillPath: 'skills/c/SKILL.md',
-    },
-  },
-};
-
 describe('skills lock', () => {
+  it('matches the pinned installer when truncation leaves punctuation', () => {
+    const prefix = 'a'.repeat(254);
+    expect(sanitizeSkillName(`${prefix}-tail`)).toBe(`${prefix}-`);
+    expect(sanitizeSkillName(`${prefix}.tail`)).toBe(`${prefix}.`);
+  });
+
+  const lock = {
+    version: 1,
+    skills: {
+      a: {
+        source: 'anthropics/skills',
+        ref: 'main',
+        sourceType: 'github',
+        skillPath: 'skills/a/SKILL.md',
+      },
+      b: {
+        source: 'https://ghe.example.com/acme/skills',
+        ref: 'v1',
+        sourceType: 'github',
+        skillPath: 'x/b/SKILL.md',
+      },
+      c: {
+        source: 'https://gitlab.com/g/s/r',
+        sourceUrl: 'https://gitlab.com/g/s/r.git',
+        ref: 'main',
+        sourceType: 'gitlab',
+        skillPath: 'skills/c/SKILL.md',
+      },
+    },
+  };
+
   it('matches install URLs against the recorded source, ref and skill path, also on Enterprise hosts', async () => {
     // matches install URLs against recorded source, ref and skill path
     await (async () => {
@@ -84,6 +84,11 @@ describe('skills lock', () => {
         false,
       );
       expect(url('not a url')).toBe(false);
+      // A dot segment moves the URL to another directory, which the lock
+      // never records, so the skill is installed again.
+      expect(
+        url('https://github.com/anthropics/skills/tree/main/skills/../a'),
+      ).toBe(false);
       expect(
         isSkillInstalled(
           undefined,
@@ -226,21 +231,27 @@ describe('skills lock', () => {
     })();
   });
 
-  it('warns about corrupt locks but not missing locks', () => {
+  it('reports corrupt locks but not missing locks', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-lock-warning-'));
-    const stderr = jest
-      .spyOn(process.stderr, 'write')
-      .mockImplementation(() => true);
     try {
-      expect(readSkillsLock(dir)).toBeUndefined();
-      expect(stderr).not.toHaveBeenCalled();
+      // A missing lock file is normal, such as after a fresh clone.
+      expect(readSkillsLock(dir)).toEqual({});
+      // A file that is not valid JSON.
       fs.writeFileSync(path.join(dir, 'skills-lock.json'), '{bad');
-      expect(readSkillsLock(dir)).toBeUndefined();
-      expect(stderr.mock.calls.map(call => call[0]).join('')).toContain(
-        'treating all skills as not installed',
+      expect(readSkillsLock(dir)).toEqual({
+        warning:
+          'Invalid skills-lock.json; treating all skills as not installed.',
+      });
+      // Valid JSON that is not a lock file.
+      fs.writeFileSync(
+        path.join(dir, 'skills-lock.json'),
+        JSON.stringify({ version: 1, skills: 42 }),
       );
+      expect(readSkillsLock(dir)).toEqual({
+        warning:
+          'Invalid skills-lock.json; treating all skills as not installed.',
+      });
     } finally {
-      stderr.mockRestore();
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
@@ -266,19 +277,24 @@ describe('skills lock', () => {
         });
         const read = readSkillsLock(dir);
         expect(read).toEqual({
-          version: 1,
-          skills: { c: { source: 'acme/skills' }, d: lock.skills.a },
+          lock: {
+            version: 1,
+            skills: { c: { source: 'acme/skills' }, d: lock.skills.a },
+          },
         });
         expect(
           isSkillInstalled(
-            read,
+            read.lock,
             'https://github.com/acme/skills/tree/main/skills/c',
             () => true,
             dir,
           ),
         ).toBe(false);
         write({ version: 1, skills: [] });
-        expect(readSkillsLock(dir)).toBeUndefined();
+        expect(readSkillsLock(dir)).toEqual({
+          warning:
+            'Invalid skills-lock.json; treating all skills as not installed.',
+        });
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }
@@ -288,24 +304,30 @@ describe('skills lock', () => {
     await (async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-lock-'));
       try {
-        expect(readSkillsLock(dir)).toBeUndefined();
+        expect(readSkillsLock(dir)).toEqual({});
         fs.writeFileSync(path.join(dir, 'skills-lock.json'), '{oops');
-        expect(readSkillsLock(dir)).toBeUndefined();
+        expect(readSkillsLock(dir)).toEqual({
+          warning:
+            'Invalid skills-lock.json; treating all skills as not installed.',
+        });
         fs.writeFileSync(path.join(dir, 'skills-lock.json'), '{"version":1}');
-        expect(readSkillsLock(dir)).toBeUndefined();
+        expect(readSkillsLock(dir)).toEqual({
+          warning:
+            'Invalid skills-lock.json; treating all skills as not installed.',
+        });
         // A lock without a version, or from before version 1, is empty.
         for (const version of ['', '"version":0,', '"version":"1",']) {
           fs.writeFileSync(
             path.join(dir, 'skills-lock.json'),
             `{${version}"skills":{"a":{"source":"x"}}}`,
           );
-          expect(readSkillsLock(dir)).toBeUndefined();
+          expect(readSkillsLock(dir)).toEqual({});
         }
         fs.writeFileSync(
           path.join(dir, 'skills-lock.json'),
           JSON.stringify(lock),
         );
-        expect(readSkillsLock(dir)).toEqual(lock);
+        expect(readSkillsLock(dir)).toEqual({ lock });
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }

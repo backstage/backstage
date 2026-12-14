@@ -21,6 +21,7 @@ import { errorMessage } from './errorMessage';
 import { escapeControl } from './format';
 import { childEnv } from './skillsEnv';
 import { formatSkillsJson } from './skillsFormat';
+import { absentSkillFiles, sanitizeSkillName } from './skillsLock';
 import { buildSkillsArgs, type SkillsInvocation } from './skillsPlan';
 
 /**
@@ -95,6 +96,38 @@ export async function runSkills(
   return { failed };
 }
 
+/**
+ * Runs the installation of the pending skills. For a project install, the
+ * SKILL.md that a failed installation created is removed again, so that the
+ * folder is not taken for an installed skill by the next sync, which would
+ * not repair the missing files.
+ */
+export async function runPending(
+  pending: SkillsInvocation[],
+  root: string | undefined,
+  run: (pending: SkillsInvocation[]) => Promise<{ failed: string[] }>,
+): Promise<{ failed: string[] }> {
+  const absentBefore = new Map(
+    pending.map(invocation => [
+      invocation.ref,
+      root && invocation.skill
+        ? absentSkillFiles(
+            root,
+            invocation.agents,
+            sanitizeSkillName(invocation.skill),
+          )
+        : [],
+    ]),
+  );
+  const result = await run(pending);
+  for (const ref of result.failed) {
+    for (const file of absentBefore.get(ref) ?? []) {
+      fs.rmSync(file, { force: true });
+    }
+  }
+  return result;
+}
+
 /** Finds the `skills` CLI entry point inside this module's own dependencies. */
 export function resolveSkillsBin(): string {
   const packageJsonPath = require.resolve('skills/package.json');
@@ -139,9 +172,13 @@ export function createSkillsRunner(
       child.on('error', reject);
       child.on('close', code => {
         if (output.trim()) {
-          process.stdout.write(
-            `${escapeControl(formatSkillsJson(output.trim()))}\n`,
-          );
+          // One line per skill: the newlines that formatSkillsJson keeps are
+          // real line breaks, only the other control characters are escaped.
+          const formatted = formatSkillsJson(output.trim())
+            .split('\n')
+            .map(escapeControl)
+            .join('\n');
+          process.stdout.write(`${formatted}\n`);
         }
         resolve(code ?? 1);
       });

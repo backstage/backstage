@@ -20,15 +20,16 @@ import path from 'node:path';
 import type { SkillDecision } from './selectSkills';
 import {
   assertDistinctInstallFolders,
-  assertSkillsNodeVersion,
   buildSkillsArgs,
-  createSkillsRunner,
-  formatSkillsJson,
-  formatSkillsCommand,
   planSkillsInvocations,
+} from './skillsPlan';
+import {
+  assertSkillsNodeVersion,
+  createSkillsRunner,
   resolveSkillsBin,
   runSkills,
-} from './runSkills';
+} from './skillsRunner';
+import { formatSkillsCommand, formatSkillsJson } from './skillsFormat';
 
 const selected = (
   name: string,
@@ -449,27 +450,37 @@ describe('createSkillsRunner', () => {
       );
     })();
   });
-});
+  it('escapes control characters from installer output before printing, one line per skill', async () => {
+    const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-output-'));
+    const stdout = jest
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+    try {
+      const fakeBin = path.join(outputDir, 'fake.js');
+      const run = (script: string) => {
+        fs.writeFileSync(fakeBin, script);
+        return createSkillsRunner(fakeBin)([], {});
+      };
 
-it('escapes control characters from installer output before printing', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-output-'));
-  const stdout = jest
-    .spyOn(process.stdout, 'write')
-    .mockImplementation(() => true);
-  try {
-    const bin = path.join(dir, 'fake.js');
-    fs.writeFileSync(
-      bin,
-      `console.log(JSON.stringify([{name: "x", status: "failed", error: "\\x1b[2J"}]));`,
-    );
-    await createSkillsRunner(bin)([], {});
-    expect(stdout.mock.calls.map(call => call[0]).join('')).toContain(
-      '\\x1b[2J',
-    );
-  } finally {
-    stdout.mockRestore();
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+      // One line per skill of a JSON result, with control characters escaped.
+      await run(
+        `console.log(JSON.stringify([{name: "x", status: "failed", error: "\\x1b[2J"}, {name: "y", status: "installed"}]));`,
+      );
+      expect(stdout.mock.calls.map(call => call[0]).join('')).toBe(
+        'x: failed (\\x1b[2J)\nInstalled y\n',
+      );
+
+      // Output that is not the expected JSON passes through line by line.
+      stdout.mockClear();
+      await run(`console.log("first \\x1b[2J line");console.log("second");`);
+      expect(stdout.mock.calls.map(call => call[0]).join('')).toBe(
+        'first \\x1b[2J line\nsecond\n',
+      );
+    } finally {
+      stdout.mockRestore();
+      fs.rmSync(outputDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('formatSkillsJson', () => {

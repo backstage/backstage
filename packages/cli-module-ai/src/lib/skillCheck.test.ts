@@ -19,37 +19,44 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkSkill, runGit, type GitRunner } from './skillCheck';
-import type { SkillsInvocation } from './runSkills';
+import type { SkillsInvocation } from './skillsPlan';
 
 const write = (file: string, content: string) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content);
 };
 
-it('reports git timeouts distinctly from normal failures', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-git-timeout-'));
-  try {
-    const git = path.join(dir, 'git');
-    fs.writeFileSync(git, '#!/bin/sh\nexec sleep 10\n', { mode: 0o755 });
-    await expect(
-      runGit(
-        ['fetch'],
-        { ...process.env, PATH: `${dir}:${process.env.PATH}` },
-        dir,
-        { timeoutMs: 100 },
-      ),
-    ).rejects.toThrow('timed out after 0.1s');
-    fs.writeFileSync(git, '#!/bin/sh\nexit 3\n', { mode: 0o755 });
-    await expect(
-      runGit(
-        ['fetch'],
-        { ...process.env, PATH: `${dir}:${process.env.PATH}` },
-        dir,
-      ),
-    ).rejects.toThrow('exit code 3');
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+describe('runGit', () => {
+  it('reports git timeouts distinctly from normal failures', async () => {
+    // Windows cannot execute the extensionless shell script that stands in
+    // for git here.
+    if (process.platform === 'win32') {
+      return;
+    }
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-git-timeout-'));
+    try {
+      const git = path.join(dir, 'git');
+      fs.writeFileSync(git, '#!/bin/sh\nexec sleep 10\n', { mode: 0o755 });
+      await expect(
+        runGit(
+          ['fetch'],
+          { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+          dir,
+          { timeoutMs: 100 },
+        ),
+      ).rejects.toThrow('timed out after 0.1s');
+      fs.writeFileSync(git, '#!/bin/sh\nexit 3\n', { mode: 0o755 });
+      await expect(
+        runGit(
+          ['fetch'],
+          { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+          dir,
+        ),
+      ).rejects.toThrow('exit code 3');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('checkSkill', () => {

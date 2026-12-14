@@ -67,6 +67,37 @@ export function planSkillsInvocations(
 }
 
 /**
+ * Determines, for each invocation, which of its target agents the skill is
+ * missing for, from one installed-folder lookup. The `installed` name is
+ * reused to keep installed skills apart from each other. For a global
+ * install every agent is pending, because the global lock file is not read.
+ */
+export function planInstall(
+  invocations: SkillsInvocation[],
+  installedFolder: (
+    invocation: SkillsInvocation,
+    agents: string[],
+  ) => string | undefined,
+) {
+  return invocations.map(invocation => {
+    const present = invocation.global
+      ? []
+      : invocation.agents.map(agent => ({
+          agent,
+          name: installedFolder(invocation, [agent]),
+        }));
+    const stale = invocation.global
+      ? invocation.agents
+      : present.filter(item => item.name === undefined).map(item => item.agent);
+    return {
+      invocation,
+      stale,
+      installed: present.find(item => item.name !== undefined)?.name,
+    };
+  });
+}
+
+/**
  * Throws when two skills have the same name, so that the second would replace
  * the first. The folder of each skill comes from the name in its SKILL.md.
  * `skills` records skills by name, in `skills-lock.json` for a project and in

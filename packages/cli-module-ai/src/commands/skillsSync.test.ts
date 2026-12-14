@@ -35,8 +35,8 @@ jest.mock('../lib/gitRemote', () => ({
 jest.mock('../lib/skillCheck', () => ({
   checkSkill: (...args: unknown[]) => mockCheck(...args),
 }));
-jest.mock('../lib/runSkills', () => ({
-  ...jest.requireActual('../lib/runSkills'),
+jest.mock('../lib/skillsRunner', () => ({
+  ...jest.requireActual('../lib/skillsRunner'),
   createSkillsRunner: (...args: unknown[]) => {
     mockCreateRunner(...args);
     return mockRunner;
@@ -418,7 +418,7 @@ describe('ai skills sync', () => {
     })();
 
     resetCase();
-    // fails without installing when a skill cannot be fetched for the comparison
+    // skips a skill that cannot be fetched, without installing it, and fails at the end naming it
     await (async () => {
       (mockCli as jest.Mock).mockReturnValue({ flags: { agent: ['codex'] } });
       mockResolveSelection.mockResolvedValue(
@@ -536,12 +536,34 @@ describe('ai skills sync', () => {
       expect(out()).toContain(url('two', 'b'));
       expect(out()).toContain('--skill');
       expect(out()).toContain('<name from SKILL.md>');
-      expect(out()).toContain('resolved after fetching');
+      expect(err()).toContain('resolved after fetching');
       expect(mockCheck).not.toHaveBeenCalled();
 
+      resetCase();
+      // says so when a dry run finds nothing to do
+      mockGetRepoRoot.mockResolvedValue(root);
+      mockResolveSelection.mockResolvedValue(
+        selection([decision('a', 'one', 'selected')]),
+      );
+      (mockCli as jest.Mock).mockReturnValue({
+        flags: { agent: ['claude-code'], 'dry-run': true },
+      });
+      await skillsSync(ctx([]));
+      expect(out()).toContain('Everything is up to date.');
+      expect(out()).not.toContain('skills add');
+
+      resetCase();
       (mockCli as jest.Mock).mockReturnValue({
         flags: { agent: ['claude-code'] },
       });
+      mockGetRepoRoot.mockResolvedValue(root);
+      mockResolveSelection.mockResolvedValue(
+        selection([
+          decision('a', 'one', 'selected'),
+          decision('b', 'two', 'selected'),
+          decision('c', 'three', 'selected'),
+        ]),
+      );
       mockCheck.mockImplementation(async (inv: { ref: string }) => {
         if (inv.ref.endsWith('/b')) throw new Error('bad skill');
         return { name: 'c', folder: 'c' };
@@ -716,6 +738,9 @@ describe('ai skills sync', () => {
 
         expect(mockRunner).not.toHaveBeenCalled();
         expect(out()).toContain(url('one', 'b'));
+        // The same placeholder as an interactive dry run, so that a copy-paste
+        // does not install every skill under the source.
+        expect(out()).toContain("--skill '<name from SKILL.md>'");
         expect(err()).toBe('');
 
         // the dry run does not need a supported Node.js version
