@@ -1041,6 +1041,10 @@ describe('DefaultCatalogProcessingEngine', () => {
   it.each([
     ['a zero duration object', { milliseconds: 0 }],
     ['a zero duration string', '0ms'],
+    ['a negative duration', { milliseconds: -5 }],
+    ['a NaN duration', { milliseconds: NaN }],
+    ['an infinite duration', { milliseconds: Infinity }],
+    ['a negative infinite duration', { milliseconds: -Infinity }],
     ['a duration beyond the maximum timer delay', { days: 30 }],
   ])('rejects %s as a processing timeout', (_name, processingTimeout) => {
     expect(
@@ -1198,6 +1202,10 @@ describe('DefaultCatalogProcessingEngine', () => {
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('timed out'),
     );
+    expect(receivedSignal?.reason).toBeInstanceOf(Error);
+    expect((receivedSignal?.reason as Error).message).toBe(
+      'Processing timed out after 20ms',
+    );
 
     const createCounter = metrics.createCounter as jest.Mock;
     const counterIndex = createCounter.mock.calls.findIndex(
@@ -1222,8 +1230,18 @@ describe('DefaultCatalogProcessingEngine', () => {
       refreshKeys: [],
     });
 
+    // Although the aborted run settled with ok: true, its output must not be
+    // persisted as a success; the timeout is recorded through the errors
+    // path instead.
     await waitForExpect(() =>
-      expect(db.updateProcessedEntity).toHaveBeenCalledTimes(1),
+      expect(db.updateProcessedEntityErrors).toHaveBeenCalledTimes(1),
+    );
+    expect(db.updateProcessedEntity).not.toHaveBeenCalled();
+    expect(db.updateProcessedEntityErrors).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        errors: expect.stringContaining('Processing timed out after 20ms'),
+      }),
     );
     expect(orchestrator.process).toHaveBeenCalledTimes(1);
     await engine.stop();
@@ -1502,13 +1520,136 @@ describe('DefaultCatalogProcessingEngine', () => {
     hash.digest.mockReturnValue('the new hash');
 
     await engine.start();
-    await waitForExpect(() =>
-      expect(db.updateProcessedEntity).toHaveBeenCalledTimes(2),
+    // The stalled entity resolves ok: true on abort, which is treated as a
+    // failure; only the unrelated entity is persisted as a success, and the
+    // pipeline keeps processing it despite the other entity timing out.
+    await waitForExpect(() => {
+      expect(db.updateProcessedEntity).toHaveBeenCalledTimes(1);
+      expect(db.updateProcessedEntityErrors).toHaveBeenCalledTimes(1);
+    });
+    expect(db.updateProcessedEntity).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: 'normal' }),
+    );
+    expect(db.updateProcessedEntityErrors).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        id: 'stalled',
+        errors: expect.stringContaining('Processing timed out after 20ms'),
+      }),
     );
     expect(stalledSignal?.aborted).toBe(true);
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('timed out'),
     );
+    await engine.stop();
+  });
+
+  it('does not persist partial output from a run that settles ok after abort', async () => {
+    const entity = {
+      apiVersion: '1',
+      kind: 'Location',
+      metadata: { name: 'test' },
+    };
+    // Simulate a processor that observes the aborted signal and returns
+    // early with incomplete output instead of throwing.
+    orchestrator.process.mockImplementation(({ signal }) => {
+      return new Promise(resolve => {
+        signal?.addEventListener('abort', () => {
+          resolve({
+            ok: true,
+            completedEntity: entity,
+            relations: [
+              {
+                type: 'partial',
+                source: {
+                  kind: 'Location',
+                  namespace: 'default',
+                  name: 'test',
+                },
+                target: {
+                  kind: 'Component',
+                  namespace: 'default',
+                  name: 'only-one-child',
+                },
+              },
+            ],
+            errors: [],
+            deferredEntities: [
+              {
+                entity: {
+                  apiVersion: '1',
+                  kind: 'Component',
+                  metadata: { name: 'only-one-child' },
+                },
+                locationKey: 'location-key',
+              },
+            ],
+            state: {},
+            refreshKeys: [{ key: 'partial-key' }],
+          } as any);
+        });
+      });
+    });
+
+    const onProcessingError = jest.fn();
+    const engine = new DefaultCatalogProcessingEngine({
+      config: new ConfigReader({
+        catalog: { processingTimeout: { milliseconds: 20 } },
+      }),
+      logger: mockServices.logger.mock(),
+      processingDatabase: db,
+      knex: { client: { config: { client: 'pg' } } } as any,
+      orchestrator,
+      createHash: () => hash,
+      scheduler: mockServices.scheduler(),
+      events: mockServices.events.mock(),
+      metrics: metricsServiceMock.mock(),
+      onProcessingError,
+    });
+
+    db.transaction.mockImplementation(cb => cb((() => {}) as any));
+    db.getProcessableEntities
+      .mockImplementation(async () => {
+        await engine.stop();
+        return { items: [] };
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            entityRef: 'location:default/test',
+            id: '1',
+            unprocessedEntity: entity,
+            resultHash: '',
+            state: {},
+            nextUpdateAt: DateTime.now(),
+          },
+        ],
+      });
+    hash.digest.mockReturnValue('the new hash');
+
+    await engine.start();
+    await waitForExpect(() =>
+      expect(db.updateProcessedEntityErrors).toHaveBeenCalledTimes(1),
+    );
+
+    // The partial output is never persisted as a successful result.
+    expect(db.updateProcessedEntity).not.toHaveBeenCalled();
+    expect(db.updateProcessedEntityErrors).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        id: '1',
+        errors: expect.stringContaining('Processing timed out after 20ms'),
+      }),
+    );
+    await waitForExpect(() =>
+      expect(onProcessingError).toHaveBeenCalledTimes(1),
+    );
+    expect(onProcessingError.mock.calls[0][0].errors).toEqual([
+      expect.objectContaining({
+        message: 'Processing timed out after 20ms',
+      }),
+    ]);
     await engine.stop();
   });
 });

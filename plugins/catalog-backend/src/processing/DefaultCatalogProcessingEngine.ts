@@ -127,7 +127,9 @@ export class DefaultCatalogProcessingEngine {
           );
     if (
       configuredTimeoutMs !== undefined &&
-      (configuredTimeoutMs <= 0 || configuredTimeoutMs > 2_147_483_647)
+      (!Number.isFinite(configuredTimeoutMs) ||
+        configuredTimeoutMs <= 0 ||
+        configuredTimeoutMs > 2_147_483_647)
     ) {
       throw new InputError(
         `Invalid catalog.processingTimeout: must be between 1 millisecond and 2147483647 milliseconds`,
@@ -200,13 +202,17 @@ export class DefaultCatalogProcessingEngine {
       processTask: async item => {
         const abortController = new AbortController();
         let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+        let timeoutError: Error | undefined;
         if (this.processingTimeoutMs !== undefined) {
           timeoutHandle = setTimeout(() => {
+            timeoutError = new Error(
+              `Processing timed out after ${this.processingTimeoutMs}ms`,
+            );
             this.logger.warn(
               `Processing of ${item.entityRef} timed out after ${this.processingTimeoutMs}ms; cancelling cooperatively. The processing slot is held until the work settles.`,
             );
             this.processingTimeouts.add(1);
-            abortController.abort();
+            abortController.abort(timeoutError);
           }, this.processingTimeoutMs);
         }
 
@@ -241,7 +247,27 @@ export class DefaultCatalogProcessingEngine {
                 }
               }
 
-            track.markProcessorsCompleted(result);
+              // A processor that observes the abort and returns early instead
+              // of throwing can settle with an incomplete, apparently
+              // successful result. Never persist such partial output: treat
+              // any run whose signal was aborted as failed, so that the
+              // timeout error is recorded through the usual errors path and
+              // previously persisted entities and relations stay untouched.
+              if (abortController.signal.aborted) {
+                const reason =
+                  timeoutError ?? toError(abortController.signal.reason);
+                const alreadyRecorded = result.errors.some(
+                  error => error === reason || error.message === reason.message,
+                );
+                result = {
+                  ok: false,
+                  errors: alreadyRecorded
+                    ? result.errors
+                    : [...result.errors, reason],
+                };
+              }
+
+              track.markProcessorsCompleted(result);
 
             if (result.ok) {
               const { ttl: _, ...stateWithoutTtl } = state ?? {};
