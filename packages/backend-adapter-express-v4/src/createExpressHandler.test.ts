@@ -26,7 +26,14 @@ import {
 } from '@backstage/backend-test-utils';
 import express from 'express';
 import Router from 'express-promise-router';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import {
+  createServer,
+  get as httpGet,
+  type IncomingMessage,
+  type RequestListener,
+  type ServerResponse,
+} from 'node:http';
+import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { createExpressHandler } from './createExpressHandler';
 
@@ -225,6 +232,40 @@ describe('createExpressHandler', () => {
 
     const res = await request(outer).get('/anything');
     expect(res.body).toEqual({ sameApp: true, sameRes: true });
+  });
+
+  it('streams SSE-style responses in order on a raw node:http server', async () => {
+    const frames = ['data: one\n\n', 'data: two\n\n', 'data: three\n\n'];
+    const router = Router();
+    router.get('/stream', (_req, res) => {
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.writeHead(200);
+      for (const frame of frames) {
+        res.write(frame);
+      }
+      res.end();
+    });
+
+    const server = createServer(
+      createExpressHandler(router) as unknown as RequestListener,
+    );
+    await new Promise<void>(resolve => server.listen(0, 'localhost', resolve));
+    const port = (server.address() as AddressInfo).port;
+
+    const chunks: string[] = [];
+    await new Promise<void>((resolve, reject) => {
+      httpGet(`http://localhost:${port}/stream`, res => {
+        expect(res.statusCode).toBe(200);
+        expect(res.headers['content-type']).toBe('text/event-stream');
+        res.setEncoding('utf8');
+        res.on('data', (chunk: string) => chunks.push(chunk));
+        res.on('end', () => resolve());
+        res.on('error', reject);
+      }).on('error', reject);
+    });
+    await new Promise(resolve => server.close(resolve));
+
+    expect(chunks.join('')).toBe(frames.join(''));
   });
 
   it('is required for Express apps and routers, but not other listeners, at the type level', () => {
