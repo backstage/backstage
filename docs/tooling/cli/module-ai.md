@@ -145,13 +145,13 @@ Before it installs a skill, the command fetches that skill from its repository
 at the ref in the catalog and checks that its source is a single skill: a
 directory with a `SKILL.md` directly in it, whose front matter has a `name` and a
 `description`. Without both, `skills` would install the skills it finds in the
-folders below instead, so the command fails. It then installs the skill by that
-name, so that nothing else from the source is installed. Skills that are up to
-date are not fetched. This needs `git` and network access to the repository,
-and the command fails without installing anything when a repository cannot be
-fetched. The module does not pass a token to `git`, so a private repository is
-fetched with your own git credentials for the host, such as a credential
-helper. When a GitHub repository refuses the fetch over HTTPS, the module tries
+folders below instead, so the command skips it with an error. It then installs
+each valid skill by that name, so that nothing else from the source is
+installed. Skills that are up to date are not fetched. This needs `git` and
+network access to the repository, and skills that cannot be fetched are skipped
+with an error while other valid skills are installed. The module does not pass
+a token to `git`, so a private repository is fetched with your own git
+credentials for the host, such as a credential helper. When a GitHub repository refuses the fetch over HTTPS, the module tries
 to clone it with your `gh` login, and then over SSH with your SSH keys, like
 `skills` does. The same token rules as for the installation apply to `gh`. A
 skill that is marked `metadata.internal` in its `SKILL.md` is skipped with an
@@ -180,14 +180,20 @@ Syncing 2 skill(s) for component:default/payments-service into claude-code
 ✔ Installed 2 skill(s) into claude-code, 0 up to date. Start a new agent session to use them.
 ```
 
-Skills that cannot be installed are reported on standard error with the reason.
-If no skill can be installed, the command prints a message and exits
-successfully without running `skills`.
+Skills that fail their checks or installation are reported on standard error. The
+command continues installing valid skills and exits with an error if any check or
+installation failed. If no skills apply, it exits successfully without running
+`skills`.
+
+A dry run lists only skills that need installation. The displayed `--skill`
+value is a placeholder; the name is resolved after fetching the source during
+installation. Global dry runs list all applicable skills because the global lock
+file is not read.
 
 ### Examples
 
 ```bash
-# Print the skills commands without running them
+# Print pending skills commands without fetching or installing them
 yarn backstage-cli ai skills sync --dry-run
 
 # Install for specific agents into your user-level directories

@@ -18,7 +18,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkSkill, type GitRunner } from './skillCheck';
+import { checkSkill, runGit, type GitRunner } from './skillCheck';
 import type { SkillsInvocation } from './runSkills';
 
 const write = (file: string, content: string) => {
@@ -26,19 +26,49 @@ const write = (file: string, content: string) => {
   fs.writeFileSync(file, content);
 };
 
+it('reports git timeouts distinctly from normal failures', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-git-timeout-'));
+  try {
+    const git = path.join(dir, 'git');
+    fs.writeFileSync(git, '#!/bin/sh\nexec sleep 10\n', { mode: 0o755 });
+    await expect(
+      runGit(
+        ['fetch'],
+        { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+        dir,
+        { timeoutMs: 100 },
+      ),
+    ).rejects.toThrow('timed out after 0.1s');
+    fs.writeFileSync(git, '#!/bin/sh\nexit 3\n', { mode: 0o755 });
+    await expect(
+      runGit(
+        ['fetch'],
+        { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+        dir,
+      ),
+    ).rejects.toThrow('exit code 3');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 describe('checkSkill', () => {
   let root: string;
   const savedEnv = { ...process.env };
 
-  const beforeEachHook1 = () => {
+  const setUp = () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-content-'));
   };
-  beforeEach(beforeEachHook1);
-  const afterEachHook2 = () => {
+  beforeEach(setUp);
+  const tearDown = () => {
     fs.rmSync(root, { recursive: true, force: true });
     process.env = { ...savedEnv };
   };
-  afterEach(afterEachHook2);
+  afterEach(tearDown);
+  const resetCase = () => {
+    tearDown();
+    setUp();
+  };
 
   const invocation = (
     overrides: Partial<SkillsInvocation> = {},
@@ -114,8 +144,7 @@ describe('checkSkill', () => {
       expect(calls[0].env.GIT_TERMINAL_PROMPT).toBe('0');
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // reads a local source in place without fetching
     await (async () => {
       const local = path.join(root, 'local-skill');
@@ -131,8 +160,7 @@ describe('checkSkill', () => {
       expect(git).not.toHaveBeenCalled();
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // fails clearly when the source cannot be fetched, and cleans up
     await (async () => {
       const created: string[] = [];
@@ -157,8 +185,7 @@ describe('checkSkill', () => {
       ).rejects.toThrow('is not a skill tree URL');
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // fetches a GitHub repository over SSH when HTTPS is refused, like skills
     await (async () => {
       delete process.env.GIT_SSH_COMMAND;
@@ -206,8 +233,7 @@ describe('checkSkill', () => {
       ).rejects.toThrow('Repository not found');
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // clones with the GitHub CLI before SSH when HTTPS is refused, without tokens for a host from the catalog
     await (async () => {
       process.env.GH_TOKEN = 'secret';
@@ -326,8 +352,7 @@ describe('checkSkill', () => {
       );
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // rejects a skill directory that links outside the fetched repository
     await (async () => {
       const outside = path.join(root, 'outside');
@@ -347,8 +372,7 @@ describe('checkSkill', () => {
       );
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // rejects files that are not regular files, without reading them
     await (async () => {
       // Windows has no named pipes in the file system.
@@ -430,8 +454,7 @@ describe('checkSkill', () => {
       ).rejects.toThrow('line breaks or control characters');
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // passes no token to git, and keeps tokens from a host that came from the catalog
     await (async () => {
       process.env.GH_TOKEN = 'secret';

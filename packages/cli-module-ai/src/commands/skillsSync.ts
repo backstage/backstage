@@ -38,7 +38,6 @@ import {
   readSkillsLock,
   sanitizeSkillName,
   skillPresence,
-  type SkillsLock,
 } from '../lib/skillsLock';
 
 interface SyncFlags {
@@ -49,29 +48,7 @@ interface SyncFlags {
   instance?: string;
   'allow-file-sources'?: boolean;
   verbose?: boolean;
-}
-
-/**
- * The agents that skills-lock.json does not record the skill for, from the
- * same repository, ref, and directory, or whose skills directory does not
- * have the skill folder. The lock file is trusted, so the skills themselves
- * are not fetched and compared.
- */
-function staleAgents(
-  invocation: SkillsInvocation,
-  lock: SkillsLock | undefined,
-  root: string,
-): string[] {
-  return invocation.agents.filter(
-    agent =>
-      installedSkillName(
-        lock,
-        invocation.source,
-        skillPresence(root, [agent]),
-        root,
-        invocation.env.GH_HOST,
-      ) === undefined,
-  );
+  hook?: boolean;
 }
 
 /**
@@ -106,120 +83,178 @@ async function runPending(
   return result;
 }
 
+/** Determine pending agents from one installed-folder lookup. */
+function planInstall(
+  invocations: SkillsInvocation[],
+  mode: 'project' | 'global',
+  installedFolder: (
+    invocation: SkillsInvocation,
+    agents: string[],
+  ) => string | undefined,
+) {
+  return invocations.map(invocation => {
+    const present =
+      mode === 'global'
+        ? []
+        : invocation.agents.map(agent => ({
+            agent,
+            name: installedFolder(invocation, [agent]),
+          }));
+    const stale =
+      mode === 'global'
+        ? invocation.agents
+        : present
+            .filter(item => item.name === undefined)
+            .map(item => item.agent);
+    return {
+      invocation,
+      stale,
+      installed: present.find(item => item.name !== undefined)?.name,
+    };
+  });
+}
+
 /**
- * Picks the skills to install, each for the agents given by `stale`, and
- * checks only those. A skill that is installed is not fetched, and its folder
- * comes from the lock file. Every skill that is installed is passed to
- * `skills add --skill` by the name in its SKILL.md, so that nothing else from
- * its source is installed, and no two skills may share a folder, so that they
- * do not replace each other. A skill that fails its check is reported to
- * `onInvalid` and skipped, or throws without it.
+ * Plan and run both sync modes with a shared lock snapshot.
  */
-async function planInstall(options: {
-  invocations: SkillsInvocation[];
-  stale: (invocation: SkillsInvocation) => string[];
-  lock: SkillsLock | undefined;
-  root: string;
-  onInvalid?: (invocation: SkillsInvocation, error: unknown) => void;
-}): Promise<SkillsInvocation[]> {
-  const { invocations, stale, lock, root, onInvalid } = options;
-  const resolved: { invocation: SkillsInvocation; folder: string }[] = [];
-  const pending: SkillsInvocation[] = [];
-  for (const invocation of invocations) {
-    const agents = stale(invocation);
-    if (agents.length === 0) {
-      const installed = installedSkillName(
+async function syncSkills(
+  flags: SyncFlags,
+  policy: {
+    onInvalid: 'throw' | 'warn';
+    output: 'human' | 'hook-json';
+    runnerQuiet: boolean;
+  },
+) {
+  const hook = policy.output === 'hook-json';
+  const warn = (message: string) =>
+    process.stderr.write(
+      hook
+        ? `Backstage: ${escapeControl(
+            message.replace(/\s*\n\s*/g, ' ').trim(),
+          )}\n`
+        : `${escapeControl(message)}\n`,
+    );
+  if (hook && flags.global)
+    throw new Error('--hook cannot be combined with --global');
+  if (hook && !flags['dry-run']) assertSkillsNodeVersion();
+  const agents = resolveTargetAgents(flags.agent);
+  const selection = await resolveSelection({
+    entity: flags.entity,
+    instance: flags.instance,
+    agents,
+    allowFileSources: Boolean(flags['allow-file-sources']),
+  });
+  if (!hook) {
+    for (const decision of selection.decisions) {
+      if (decision.status === 'skipped') {
+        warn(`Skipped ${decision.ref}: ${decision.reason}`);
+      }
+    }
+  }
+  const invocations = planSkillsInvocations(selection.decisions, {
+    agents,
+    global: Boolean(flags.global),
+  });
+  if (!hook && invocations.length === 0) {
+    process.stdout.write('No applicable skills to install.\n');
+    return;
+  }
+  if (!hook && !flags['dry-run']) assertSkillsNodeVersion();
+  const cwd = flags.global
+    ? undefined
+    : (await getRepoRoot()) ?? (hook ? process.cwd() : undefined);
+  const root = cwd ?? process.cwd();
+  const lock = flags.global ? undefined : readSkillsLock(root);
+  const plans = planInstall(
+    invocations,
+    flags.global ? 'global' : 'project',
+    (invocation, targets) =>
+      installedSkillName(
         lock,
         invocation.source,
-        skillPresence(root, invocation.agents),
+        skillPresence(root, targets),
         root,
         invocation.env.GH_HOST,
-      );
-      if (installed !== undefined) {
-        resolved.push({ invocation, folder: sanitizeSkillName(installed) });
+      ),
+  );
+  if (flags['dry-run']) {
+    for (const { invocation, stale } of plans) {
+      if (stale.length) {
+        const skill = hook ? undefined : '<name from SKILL.md>';
+        process.stdout.write(
+          `${formatSkillsCommand({ ...invocation, agents: stale, skill })}\n`,
+        );
       }
+    }
+    if (!hook && plans.some(plan => plan.stale.length)) {
+      process.stdout.write(
+        'The skill name is resolved after fetching its source.\n',
+      );
+    }
+    return;
+  }
+  const out = (line: string) => process.stdout.write(`${line}\n`);
+  if (!hook) {
+    const { context } = selection;
+    out(
+      `${style.heading(`Syncing ${invocations.length} skill(s)`)}${style.muted(
+        `${
+          context.componentRef
+            ? ` for ${escapeControl(context.componentRef)}`
+            : ''
+        } into ${agents.join(', ')}`,
+      )}`,
+    );
+  }
+
+  const pending: SkillsInvocation[] = [];
+  const resolved: { invocation: SkillsInvocation; folder: string }[] = [];
+  const invalid: string[] = [];
+  for (const { invocation, stale, installed } of plans) {
+    if (!stale.length) {
+      if (installed !== undefined)
+        resolved.push({ invocation, folder: sanitizeSkillName(installed) });
+      if (!hook)
+        out(
+          `  ${symbols.ok} ${style.ref(
+            escapeControl(shortName(invocation.ref)),
+          )} ${style.muted('up to date')}`,
+        );
       continue;
     }
     try {
       const { name, folder } = await checkSkill(invocation);
       resolved.push({ invocation, folder });
-      pending.push({ ...invocation, agents, skill: name });
+      pending.push({ ...invocation, agents: stale, skill: name });
     } catch (error) {
-      // The message is printed as is by the CLI, and may contain a catalog ref.
-      if (!onInvalid) throw new Error(escapeControl(errorMessage(error)));
-      onInvalid(invocation, error);
+      if (policy.onInvalid === 'throw')
+        throw new Error(escapeControl(errorMessage(error)));
+      invalid.push(invocation.ref);
+      warn(`skipped ${invocation.ref}: ${errorMessage(error)}`);
     }
   }
   assertDistinctInstallFolders(resolved);
-  return pending;
-}
-
-/**
- * Runs from an agent session start hook. It never fails, never prompts, only
- * installs skills that are not recorded in the lock file yet, and keeps
- * standard output to a single summary line, because agents add the output of
- * session start hooks to the session context.
- */
-async function syncInHook(flags: SyncFlags) {
-  const warn = (message: string) =>
-    process.stderr.write(
-      `Backstage: ${escapeControl(message.replace(/\s*\n\s*/g, ' ').trim())}\n`,
-    );
-  try {
-    if (flags.global) {
-      throw new Error('--hook cannot be combined with --global');
-    }
-    // A dry run prints the commands without running an installer.
-    if (!flags['dry-run']) {
-      assertSkillsNodeVersion();
-    }
-    const agents = resolveTargetAgents(flags.agent);
-    const { decisions } = await resolveSelection({
-      entity: flags.entity,
-      instance: flags.instance,
-      agents,
-      allowFileSources: Boolean(flags['allow-file-sources']),
-    });
-    const invocations = planSkillsInvocations(decisions, {
-      agents,
-      global: false,
-    });
-
-    const cwd = (await getRepoRoot()) ?? process.cwd();
-    if (flags['dry-run']) {
-      const lock = readSkillsLock(cwd);
-      for (const invocation of invocations) {
-        const stale = staleAgents(invocation, lock, cwd);
-        if (stale.length > 0) {
-          process.stdout.write(
-            `${formatSkillsCommand({ ...invocation, agents: stale })}\n`,
-          );
-        }
-      }
-      return;
-    }
-    const lock = readSkillsLock(cwd);
-    // Counted before installing, as installing recreates missing folders.
-    const upToDate = invocations.filter(
-      invocation => staleAgents(invocation, lock, cwd).length === 0,
-    ).length;
-    const pending = await planInstall({
-      invocations,
-      stale: invocation => staleAgents(invocation, lock, cwd),
-      lock,
-      root: cwd,
-      onInvalid: (invocation, error) =>
-        warn(`skipped ${invocation.ref}: ${errorMessage(error)}`),
-    });
-    const { failed } = await runPending(pending, cwd, toRun =>
+  const { failed } = await runPending(
+    pending,
+    flags.global ? undefined : root,
+    toRun =>
       runSkills(
         toRun,
-        createSkillsRunner(undefined, { quiet: true }),
+        createSkillsRunner(undefined, { quiet: policy.runnerQuiet }),
         warn,
         cwd,
+        hook
+          ? undefined
+          : (invocation, ok) =>
+              out(
+                `  ${ok ? symbols.ok : symbols.fail} ${style.ref(
+                  escapeControl(shortName(invocation.ref)),
+                )}`,
+              ),
       ),
-    );
-
+  );
+  const upToDate = plans.filter(plan => plan.stale.length === 0).length;
+  if (hook) {
     const installed = pending.length - failed.length;
     if (installed > 0) {
       const names = pending
@@ -228,9 +263,6 @@ async function syncInHook(flags: SyncFlags) {
         .join(', ');
       const summary = `Backstage: installed ${installed} skill(s) (${names}), ${upToDate} up to date.`;
       if (agents.length === 1 && agents[0] === 'claude-code') {
-        // Claude Code finds skills before session start hooks finish, unless
-        // the hook asks for them to be loaded again.
-        // https://code.claude.com/docs/en/hooks#reload-skills-that-a-hook-installs
         process.stdout.write(
           `${JSON.stringify({
             hookSpecificOutput: {
@@ -244,9 +276,24 @@ async function syncInHook(flags: SyncFlags) {
         process.stdout.write(`${summary}\n`);
       }
     }
-  } catch (error) {
-    warn(`skills sync skipped: ${errorMessage(error)}`);
+    return;
   }
+  if (failed.length || invalid.length) {
+    throw new Error(
+      `skills sync failed for: ${escapeControl(
+        [...invalid, ...failed].join(', '),
+      )} (run again with --verbose for details)`,
+    );
+  }
+  out(
+    pending.length === 0
+      ? `\n${symbols.ok} All ${invocations.length} skill(s) are up to date.`
+      : `\n${symbols.ok} Installed ${
+          pending.length
+        } skill(s) into ${agents.join(
+          ', ',
+        )}, ${upToDate} up to date. Start a new agent session to use them.`,
+  );
 }
 
 export default async ({ args, info }: CliCommandContext) => {
@@ -297,122 +344,28 @@ export default async ({ args, info }: CliCommandContext) => {
     args,
   );
 
-  if (flags.hook) {
-    await syncInHook(flags);
-    return;
-  }
-
-  const agents = resolveTargetAgents(flags.agent);
-  const selection = await resolveSelection({
-    entity: flags.entity,
-    instance: flags.instance,
-    agents,
-    allowFileSources: Boolean(flags['allow-file-sources']),
-  });
-  const { decisions } = selection;
-
-  for (const decision of decisions) {
-    if (decision.status === 'skipped') {
+  const syncFlags: SyncFlags = flags;
+  if (syncFlags.hook) {
+    try {
+      await syncSkills(syncFlags, {
+        onInvalid: 'warn',
+        output: 'hook-json',
+        runnerQuiet: true,
+      });
+    } catch (error) {
       process.stderr.write(
-        `Skipped ${escapeControl(decision.ref)}: ${escapeControl(
-          decision.reason,
+        `Backstage: ${escapeControl(
+          `skills sync skipped: ${errorMessage(error)}`
+            .replace(/\s*\n\s*/g, ' ')
+            .trim(),
         )}\n`,
       );
     }
+    return;
   }
-
-  const invocations = planSkillsInvocations(decisions, {
-    agents,
-    global: Boolean(flags.global),
+  await syncSkills(syncFlags, {
+    onInvalid: 'warn',
+    output: 'human',
+    runnerQuiet: !syncFlags.verbose,
   });
-  if (invocations.length === 0) {
-    process.stdout.write('No applicable skills to install.\n');
-    return;
-  }
-
-  if (flags['dry-run']) {
-    for (const invocation of invocations) {
-      process.stdout.write(`${formatSkillsCommand(invocation)}\n`);
-    }
-    return;
-  }
-
-  assertSkillsNodeVersion();
-
-  const { context } = selection;
-  const out = (line: string) => process.stdout.write(`${line}\n`);
-  out(
-    `${style.heading(`Syncing ${invocations.length} skill(s)`)}${style.muted(
-      `${
-        context.componentRef
-          ? ` for ${escapeControl(context.componentRef)}`
-          : ''
-      } into ${agents.join(', ')}`,
-    )}`,
-  );
-
-  // skills installs project skills into its working directory, so run it from
-  // the repository root rather than wherever the command was started.
-  const cwd = flags.global ? undefined : await getRepoRoot();
-
-  const install = async () => {
-    // Project installs trust skills-lock.json: a skill that it records from
-    // this source, with its folder present for an agent, is not installed
-    // again for that agent. Global installs are always installed again,
-    // because the global lock file is not read.
-    const root = cwd ?? process.cwd();
-    const lock = flags.global ? undefined : readSkillsLock(root);
-    const pending = await planInstall({
-      invocations,
-      stale: invocation =>
-        flags.global ? invocation.agents : staleAgents(invocation, lock, root),
-      lock,
-      root,
-    });
-    for (const invocation of invocations) {
-      if (!pending.some(({ source }) => source === invocation.source)) {
-        out(
-          `  ${symbols.ok} ${style.ref(
-            escapeControl(shortName(invocation.ref)),
-          )} ${style.muted('up to date')}`,
-        );
-      }
-    }
-
-    const { failed } = await runPending(
-      pending,
-      flags.global ? undefined : root,
-      toRun =>
-        runSkills(
-          toRun,
-          createSkillsRunner(undefined, { quiet: !flags.verbose }),
-          undefined,
-          cwd,
-          (invocation, ok) =>
-            out(
-              `  ${ok ? symbols.ok : symbols.fail} ${style.ref(
-                escapeControl(shortName(invocation.ref)),
-              )}`,
-            ),
-        ),
-    );
-    if (failed.length > 0) {
-      throw new Error(
-        `skills add failed for: ${escapeControl(
-          failed.join(', '),
-        )} (run again with --verbose for details)`,
-      );
-    }
-    out(
-      pending.length === 0
-        ? `\n${symbols.ok} All ${invocations.length} skill(s) are up to date.`
-        : `\n${symbols.ok} Installed ${
-            pending.length
-          } skill(s) into ${agents.join(', ')}, ${
-            invocations.length - pending.length
-          } up to date. Start a new agent session to use them.`,
-    );
-  };
-
-  await install();
 };

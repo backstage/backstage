@@ -385,7 +385,7 @@ describe('parseSkillSource with file: locations', () => {
     return result.reason;
   };
 
-  const beforeEachHook1 = () => {
+  const setUp = () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-file-source-'));
     real = fs.realpathSync(dir);
     fs.mkdirSync(path.join(dir, 'skill'));
@@ -394,11 +394,15 @@ describe('parseSkillSource with file: locations', () => {
     fs.writeFileSync(path.join(dir, 'file.txt'), 'x');
     fs.symlinkSync(path.join(dir, 'skill'), path.join(dir, 'link'));
   };
-  beforeEach(beforeEachHook1);
-  const afterEachHook2 = () => {
+  beforeEach(setUp);
+  const tearDown = () => {
     fs.rmSync(dir, { recursive: true, force: true });
   };
-  afterEach(afterEachHook2);
+  afterEach(tearDown);
+  const resetCase = () => {
+    tearDown();
+    setUp();
+  };
 
   it('is skipped unless file sources are allowed; accepts absolute directories with SKILL.md, resolving symlinks to the real path; decodes percent-encoded paths the same way in both forms; reports unreadable and unstat-able paths without throwing; explains why a local source cannot be used', async () => {
     // is skipped unless file sources are allowed
@@ -412,8 +416,7 @@ describe('parseSkillSource with file: locations', () => {
       );
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // accepts absolute directories with SKILL.md, resolving symlinks to the real path
     await (async () => {
       const expected = {
@@ -431,8 +434,7 @@ describe('parseSkillSource with file: locations', () => {
       expect(parseSkillSource(`file:${dir}/link`, allow)).toEqual(expected);
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // decodes percent-encoded paths the same way in both forms
     await (async () => {
       fs.mkdirSync(path.join(dir, 'a b'));
@@ -447,8 +449,7 @@ describe('parseSkillSource with file: locations', () => {
       expect(reason(`file:${dir}/a%ZZb`)).toMatch(/not a valid/);
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // reports unreadable and unstat-able paths without throwing
     await (async () => {
       const probe = {
@@ -474,8 +475,7 @@ describe('parseSkillSource with file: locations', () => {
       ).toBe('/x is not a directory');
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // explains why a local source cannot be used
     await (async () => {
       expect(reason('file:skills/a')).toBe(

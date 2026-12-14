@@ -91,7 +91,7 @@ describe('ai skills sync', () => {
   let stdoutSpy: jest.SpiedFunction<typeof process.stdout.write>;
   let stderrSpy: jest.SpiedFunction<typeof process.stderr.write>;
 
-  const beforeEachHook1 = () => {
+  const setUp = () => {
     jest.clearAllMocks();
     mockCheck.mockImplementation(async (invocation: { ref: string }) => ({
       name: invocation.ref.split('/').pop(),
@@ -104,12 +104,16 @@ describe('ai skills sync', () => {
       .spyOn(process.stderr, 'write')
       .mockImplementation(() => true);
   };
-  beforeEach(beforeEachHook1);
-  const afterEachHook2 = () => {
+  beforeEach(setUp);
+  const tearDown = () => {
     stdoutSpy.mockRestore();
     stderrSpy.mockRestore();
   };
-  afterEach(afterEachHook2);
+  afterEach(tearDown);
+  const resetCase = () => {
+    tearDown();
+    setUp();
+  };
   const out = () => stdoutSpy.mock.calls.map(c => c[0]).join('');
   const err = () => stderrSpy.mock.calls.map(c => c[0]).join('');
 
@@ -185,8 +189,7 @@ describe('ai skills sync', () => {
       );
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // prints commands without running them for --dry-run
     await (async () => {
       (mockCli as jest.Mock).mockReturnValue({
@@ -198,12 +201,14 @@ describe('ai skills sync', () => {
       await skillsSync(ctx([]));
       expect(mockRunner).not.toHaveBeenCalled();
       expect(out()).toContain(
-        `skills add ${url('one', 'a')} -a codex -y --copy --json`,
+        `skills add ${url(
+          'one',
+          'a',
+        )} -a codex --skill '<name from SKILL.md>' -y --copy --json`,
       );
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // passes --allow-file-sources to the selection and prints local paths in a dry run
     await (async () => {
       (mockCli as jest.Mock).mockReturnValue({
@@ -230,11 +235,12 @@ describe('ai skills sync', () => {
       expect(mockResolveSelection).toHaveBeenCalledWith(
         expect.objectContaining({ allowFileSources: true }),
       );
-      expect(out()).toContain('skills add /skills/a -a codex -y --copy --json');
+      expect(out()).toContain(
+        "skills add /skills/a -a codex --skill '<name from SKILL.md>' -y --copy --json",
+      );
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // does nothing and succeeds when no skill is installable
     await (async () => {
       (mockCli as jest.Mock).mockReturnValue({ flags: { agent: ['codex'] } });
@@ -248,7 +254,7 @@ describe('ai skills sync', () => {
     })();
   });
 
-  it('trusts the lock file per agent, checks only the skills it installs, and fails without installing for same-named or unfetchable skills', async () => {
+  it('trusts the lock file per agent, checks only pending skills, and rejects collisions or failed checks', async () => {
     // continues after a failing skill and fails at the end naming it
     await (async () => {
       (mockCli as jest.Mock).mockReturnValue({ flags: { agent: ['codex'] } });
@@ -265,8 +271,7 @@ describe('ai skills sync', () => {
       expect(mockRunner).toHaveBeenCalledTimes(2);
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // trusts the lock file, installing only into the agents that miss a skill, and does not fetch skills that are up to date
     await (async () => {
       (mockCli as jest.Mock).mockReturnValue({
@@ -338,8 +343,7 @@ describe('ai skills sync', () => {
       fs.rmSync(root, { recursive: true, force: true });
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // installs nothing when two skills have the same name
     await (async () => {
       // Both skills are named "shared" in their SKILL.md.
@@ -364,8 +368,7 @@ describe('ai skills sync', () => {
       expect(mockRunner).not.toHaveBeenCalled();
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // installs a skill again when the lock file does not record it from its source
     await (async () => {
       const root = fs.mkdtempSync(
@@ -414,8 +417,7 @@ describe('ai skills sync', () => {
       }
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // fails without installing when a skill cannot be fetched for the comparison
     await (async () => {
       (mockCli as jest.Mock).mockReturnValue({ flags: { agent: ['codex'] } });
@@ -424,14 +426,12 @@ describe('ai skills sync', () => {
       );
       mockCheck.mockRejectedValue(new Error('Could not fetch the repository'));
 
-      await expect(skillsSync(ctx([]))).rejects.toThrow(
-        'Could not fetch the repository',
-      );
+      await expect(skillsSync(ctx([]))).rejects.toThrow('airesource:default/a');
+      expect(err()).toContain('Could not fetch the repository');
       expect(mockRunner).not.toHaveBeenCalled();
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // escapes control characters in the error of a skill that cannot be fetched
     await (async () => {
       (mockCli as jest.Mock).mockReturnValue({ flags: { agent: ['codex'] } });
@@ -440,9 +440,8 @@ describe('ai skills sync', () => {
       );
       mockCheck.mockRejectedValue(new Error('Could not fetch \u001b[2Jref'));
 
-      await expect(skillsSync(ctx([]))).rejects.toThrow(
-        'Could not fetch \\x1b[2Jref',
-      );
+      await expect(skillsSync(ctx([]))).rejects.toThrow('airesource:default/a');
+      expect(err()).toContain('Could not fetch \\x1b[2Jref');
     })();
   });
 
@@ -474,8 +473,7 @@ describe('ai skills sync', () => {
       );
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // fails before running skills on an unsupported Node.js version, but still allows --dry-run
     await (async () => {
       mockResolveSelection.mockResolvedValue(
@@ -504,6 +502,61 @@ describe('ai skills sync', () => {
     })();
   });
 
+  it('filters a dry run using the lock and continues after failed checks', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-sync-review-'));
+    try {
+      fs.mkdirSync(path.join(root, '.claude/skills/a'), { recursive: true });
+      fs.writeFileSync(path.join(root, '.claude/skills/a/SKILL.md'), '');
+      fs.writeFileSync(
+        path.join(root, 'skills-lock.json'),
+        JSON.stringify({
+          version: 1,
+          skills: {
+            a: {
+              source: 'acme/one',
+              ref: 'main',
+              skillPath: 'skills/a/SKILL.md',
+            },
+          },
+        }),
+      );
+      mockGetRepoRoot.mockResolvedValue(root);
+      mockResolveSelection.mockResolvedValue(
+        selection([
+          decision('a', 'one', 'selected'),
+          decision('b', 'two', 'selected'),
+          decision('c', 'three', 'selected'),
+        ]),
+      );
+      (mockCli as jest.Mock).mockReturnValue({
+        flags: { agent: ['claude-code'], 'dry-run': true },
+      });
+      await skillsSync(ctx([]));
+      expect(out()).not.toContain(url('one', 'a'));
+      expect(out()).toContain(url('two', 'b'));
+      expect(out()).toContain('--skill');
+      expect(out()).toContain('<name from SKILL.md>');
+      expect(out()).toContain('resolved after fetching');
+      expect(mockCheck).not.toHaveBeenCalled();
+
+      (mockCli as jest.Mock).mockReturnValue({
+        flags: { agent: ['claude-code'] },
+      });
+      mockCheck.mockImplementation(async (inv: { ref: string }) => {
+        if (inv.ref.endsWith('/b')) throw new Error('bad skill');
+        return { name: 'c', folder: 'c' };
+      });
+      mockRunner.mockResolvedValue(0);
+      await expect(skillsSync(ctx([]))).rejects.toThrow('airesource:default/b');
+      expect(err()).toContain('skipped airesource:default/b: bad skill');
+      expect(mockRunner).toHaveBeenCalledTimes(1);
+      expect(mockRunner.mock.calls[0][0]).toContain(url('three', 'c'));
+      expect(out()).not.toContain('b up to date');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   describe('--hook', () => {
     let repoRoot: string;
     const lockEntry = (name: string, repo: string) => ({
@@ -519,18 +572,24 @@ describe('ai skills sync', () => {
       fs.writeFileSync(path.join(dir, 'SKILL.md'), `---\nname: ${name}\n---\n`);
     };
 
-    const beforeEachHook3 = () => {
+    const setUpHook = () => {
       repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-sync-hook-'));
       mockGetRepoRoot.mockResolvedValue(repoRoot);
       (mockCli as jest.Mock).mockReturnValue({
         flags: { agent: ['claude-code'], hook: true },
       });
     };
-    beforeEach(beforeEachHook3);
-    const afterEachHook4 = () => {
+    beforeEach(setUpHook);
+    const tearDownHook = () => {
       fs.rmSync(repoRoot, { recursive: true, force: true });
     };
-    afterEach(afterEachHook4);
+    afterEach(tearDownHook);
+    const resetHookCase = () => {
+      tearDownHook();
+      tearDown();
+      setUp();
+      setUpHook();
+    };
 
     it('installs only the missing skills quietly with a single summary line, skips invalid and installed local skills, and prints pending commands for --dry-run', async () => {
       // installs only skills missing from the lock file, quietly, and prints a single summary line
@@ -587,10 +646,7 @@ describe('ai skills sync', () => {
         ]);
       })();
 
-      await afterEachHook4();
-      await afterEachHook2();
-      await beforeEachHook1();
-      await beforeEachHook3();
+      resetHookCase();
       // checks new skills before installing them, also against installed ones
       await (async () => {
         installDir('a');
@@ -646,10 +702,7 @@ describe('ai skills sync', () => {
         });
       })();
 
-      await afterEachHook4();
-      await afterEachHook2();
-      await beforeEachHook1();
-      await beforeEachHook3();
+      resetHookCase();
       // only prints the pending commands with --dry-run
       await (async () => {
         (mockCli as jest.Mock).mockReturnValue({
@@ -682,10 +735,7 @@ describe('ai skills sync', () => {
         expect(err()).toBe('');
       })();
 
-      await afterEachHook4();
-      await afterEachHook2();
-      await beforeEachHook1();
-      await beforeEachHook3();
+      resetHookCase();
       // skips an already installed local source
       await (async () => {
         const skillDir = fs.mkdtempSync(
@@ -733,10 +783,7 @@ describe('ai skills sync', () => {
         fs.rmSync(skillDir, { recursive: true, force: true });
       })();
 
-      await afterEachHook4();
-      await afterEachHook2();
-      await beforeEachHook1();
-      await beforeEachHook3();
+      resetHookCase();
       // prints nothing when every skill is already installed, but reinstalls skills whose folder is missing
       await (async () => {
         installDir('a');
