@@ -973,9 +973,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@next/mdx@npm:16.4.4":
-  version: 16.4.4
-  resolution: "@next/mdx@npm:16.4.4"
+"@next/mdx@npm:16.5.1":
+  version: 16.5.1
+  resolution: "@next/mdx@npm:16.5.1"
   dependencies:
     source-map: "npm:^0.7.0"
   peerDependencies:
@@ -986,7 +986,7 @@ __metadata:
       optional: true
     "@mdx-js/react":
       optional: true
-  checksum: 10/1dff200da148bdfd9fcfa6c0f5c96adb36314621e3e1b462675c1cc9db9e6c498e5415ef82340dd5e11b13c4c541421b77bdbdb2276021a21fcc77148b689528
+  checksum: 10/ba1f2aae614b3e30b43ca66b8b0608eb8bd004448e2ee3018de07021ca4061db57713d326cf98c1c76d1e129098bb5068f8b75550574efacfe9554f7a6ff3e30
   languageName: node
   linkType: hard
 
@@ -2372,7 +2372,7 @@ __metadata:
     "@lezer/highlight": "npm:^1.2.1"
     "@mdx-js/loader": "npm:^3.1.0"
     "@mdx-js/react": "npm:^3.1.0"
-    "@next/mdx": "npm:16.4.4"
+    "@next/mdx": "npm:16.5.1"
     "@octokit/rest": "npm:^22.0.1"
     "@remixicon/react": "npm:>=4.6.0 <4.9.0"
     "@shikijs/transformers": "npm:^3.13.0"

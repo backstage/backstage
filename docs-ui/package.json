@@ -22,7 +22,7 @@
     "@lezer/highlight": "^1.2.1",
     "@mdx-js/loader": "^3.1.0",
     "@mdx-js/react": "^3.1.0",
-    "@next/mdx": "16.4.4",
+    "@next/mdx": "16.5.1",
     "@remixicon/react": ">=4.6.0 <4.9.0",
     "@uiw/codemirror-themes": "^4.23.7",
     "@uiw/react-codemirror": "^4.23.7",
