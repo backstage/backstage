@@ -29,6 +29,7 @@ interface PendingWaiter {
   taskId: string;
   deferred: DeferredPromise<TaskPollResult>;
   pollIntervalMs: number;
+  continuous: boolean;
   signal: AbortSignal;
   abortHandler: () => void;
 }
@@ -54,7 +55,11 @@ export class TaskStatePoller {
 
   waitForTask(
     taskId: string,
-    options: { signal: AbortSignal; pollInterval: Duration },
+    options: {
+      signal: AbortSignal;
+      pollInterval: Duration;
+      continuous?: boolean;
+    },
   ): Promise<TaskPollResult> {
     if (options.signal.aborted) {
       return Promise.resolve({ result: 'abort' });
@@ -77,6 +82,7 @@ export class TaskStatePoller {
       taskId,
       deferred,
       pollIntervalMs,
+      continuous: options.continuous ?? false,
       signal: options.signal,
       abortHandler: () => {
         this.#removeWaiter(waiter);
@@ -188,8 +194,8 @@ export class TaskStatePoller {
       .select({
         id: 'id',
         settingsJson: 'settings_json',
-        expired: this.#knex.raw(
-          'CASE WHEN current_run_expires_at <= ? THEN TRUE ELSE FALSE END',
+        available: this.#knex.raw(
+          'CASE WHEN current_run_ticket IS NULL OR current_run_expires_at <= ? THEN TRUE ELSE FALSE END',
           [this.#knex.fn.now()],
         ),
         ready: this.#knex.raw(
@@ -206,8 +212,17 @@ export class TaskStatePoller {
     for (const row of rows) {
       foundIds.add(row.id);
 
-      if (!row.ready && !row.expired) {
+      if (!row.available) {
         continue;
+      }
+
+      // Continuous workers already waited their initial delay. A previous
+      // schedule may have left a null or distant next run time on release.
+      if (!row.ready) {
+        const waiters = this.#waiters.get(row.id);
+        if (!waiters || !Array.from(waiters).some(w => w.continuous)) {
+          continue;
+        }
       }
 
       try {

@@ -92,6 +92,35 @@ describe('continuous task heartbeat timing', () => {
     }
   });
 
+  it('backs off consecutive failures up to a minute while renewing and resets after success', async () => {
+    const task = setup('PT15S');
+    const renew = jest
+      .spyOn(task.owner, 'tryRenewTask')
+      .mockResolvedValue(true);
+    // Only the invocation history update reaches Knex.
+    jest
+      .spyOn(task.knex.client, 'runner')
+      .mockReturnValue({ run: async () => 1 });
+    const starts: number[] = [];
+    task.fn.mockImplementation(async () => {
+      starts.push(Date.now() / 1000);
+      if (starts.length !== 9) {
+        throw new Error('Unavailable');
+      }
+    });
+    try {
+      await task.owner.start(task.settings, { signal: task.stop.signal });
+      await jest.advanceTimersByTimeAsync(185_000);
+      expect(starts).toEqual([0, 1, 3, 7, 15, 31, 63, 123, 183, 184, 185]);
+      expect(renew).toHaveBeenCalledTimes(42);
+      expect(task.owner.tryClaimTask).toHaveBeenCalledTimes(1);
+    } finally {
+      task.stop.abort();
+      await task.released;
+      await task.knex.destroy();
+    }
+  });
+
   it('caps heartbeats at an hour and enforces a long lease deadline despite a stalled renewal', async () => {
     const task = setup('P30D');
     const pending = createDeferred<boolean>();

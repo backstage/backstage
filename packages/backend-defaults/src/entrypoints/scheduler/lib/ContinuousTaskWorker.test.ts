@@ -463,6 +463,63 @@ describe.each(databases.eachSupportedId())(
       expect((await row())!.current_run_ticket).toBe('replacement');
     });
 
+    it('takes over when a finishing manual run clears the next run time', async () => {
+      const manual = {
+        ...settings,
+        cadence: 'manual',
+        timeoutAfterDuration: 'PT30S',
+      };
+      const previous = worker();
+      await previous.persistTask(manual);
+      await TaskWorker.trigger(knex, 'continuous');
+      expect(await previous.tryClaimTask('manual', manual)).toBe(true);
+      const fn = jest
+        .fn<Promise<void>, [AbortSignal]>()
+        .mockResolvedValue(undefined);
+      await worker(fn).start(settings, { signal: stop.signal });
+      expect(await previous.tryReleaseTask('manual', manual)).toBe(true);
+      await waitForExpect(() => expect(fn).toHaveBeenCalledTimes(1));
+
+      // Switching back must not trigger the manual task.
+      stop.abort();
+      await waitForExpect(async () =>
+        expect((await row())!.current_run_ticket).toBeNull(),
+      );
+      await previous.persistTask(manual);
+      expect((await row())!.next_run_start_at).toBeNull();
+    });
+
+    it('steps aside when a runnable continuous schedule replaces its registration', async () => {
+      const started = createDeferred<AbortSignal>();
+      const fn = jest.fn(async (signal: AbortSignal) => {
+        started.resolve(signal);
+        await sleep(Duration.fromObject({ minutes: 1 }), signal);
+      });
+      const old = worker(fn);
+      const claim = jest.spyOn(old, 'tryClaimTask');
+      await old.start(settings, { signal: stop.signal });
+      const signal = await started;
+      const replacement = worker();
+      const updated = { ...settings, timeoutAfterDuration: 'PT6S' };
+      await replacement.persistTask(updated);
+
+      await waitForExpect(() => {
+        expect(signal.aborted).toBe(true);
+        expect(logger.info).toHaveBeenCalledWith(
+          'Task worker finished: continuous',
+        );
+      }, 8_000);
+      expect(claim).toHaveBeenCalledTimes(1);
+      expect(fn).toHaveBeenCalledTimes(1);
+      await expect(
+        replacement.tryClaimTask(
+          'replacement',
+          updated,
+          JSON.stringify(updated),
+        ),
+      ).resolves.toBe(true);
+    });
+
     it('observes a changed schedule before renewing continuous ownership', async () => {
       const started = createDeferred<AbortSignal>();
       const fn = jest.fn(async (signal: AbortSignal) => {

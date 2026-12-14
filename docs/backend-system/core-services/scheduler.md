@@ -42,8 +42,10 @@ createBackendPlugin({
 ## Continuous execution
 
 Use continuous execution for a consumer or worker that should keep processing on
-one backend instance. Ownership stays on that instance across callback invocations,
-with a one-second pause after each callback settles, including after errors.
+one backend instance. The owner runs callbacks sequentially and waits one second
+after each success. After a failure, the retry delay starts at one second and
+doubles up to one minute. A success resets the delay. Lease renewal continues
+during these waits.
 Continuous tasks use the default `global` scope; `local` scope is not supported.
 
 ```ts
@@ -56,6 +58,10 @@ await scheduler.scheduleTask({
   },
 });
 ```
+
+Have the callback wait for work when the queue is empty. The scheduler records
+each completed invocation in the database, so returning immediately when idle
+causes about one database write per second per task in addition to heartbeats.
 
 `timeout` is required and must be at least five seconds. For continuous tasks it
 controls the renewable lease duration, rather than callback duration. Ownership
@@ -248,10 +254,9 @@ A working example would be:
 curl -X POST "https://demo.backstage.io/api/catalog/.backstage/scheduler/v1/tasks/InternalOpenApiDocumentationProvider%3Arefresh/cancel"
 ```
 
-Note that there can still be an additional small delay before a worker discovers
-that the task is cancelled. This can take up to a few seconds. Note also that it
-is up to the task implementation to properly react to the abort signal that was
-passed into it.
+Scheduled workers can take a few seconds to detect cancellation. For continuous
+tasks, see [Continuous execution](#continuous-execution) for how the heartbeat
+interval affects cancellation.
 
 The scheduler aborts the signal passed to a task when the task is cancelled or the
 backend shuts down. Scheduled invocations also abort when they exceed their timeout;
@@ -277,7 +282,7 @@ Responds with
 
 ## Testing
 
-The `@backstage/backend-test-utils` package provides `mockServices.scheduler`, which provides a mocked implementation of the scheduler service that can be used in tests. This mocked implementation is used by default in `startTestBackend`, and it will immediately run any registered tasks on startup as long as they're not configured to run manually or with an initial delay.
+The `@backstage/backend-test-utils` package provides `mockServices.scheduler`, which provides a mocked implementation of the scheduler service that can be used in tests. By default, `startTestBackend` uses this mock and runs registered tasks on startup, except for manual tasks, continuous tasks, and tasks with an initial delay. Use `triggerTask` to run a continuous callback once.
 
 A dedicated instance can be used for more control during testing:
 

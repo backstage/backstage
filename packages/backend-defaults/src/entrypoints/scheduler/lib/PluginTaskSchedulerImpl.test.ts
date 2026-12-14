@@ -534,6 +534,7 @@ describe('parseDuration', () => {
     expect(parseDuration({ cron: '1 * * * *' })).toEqual('1 * * * *');
     expect(parseDuration({ trigger: 'manual' })).toEqual('manual');
     expect(parseDuration({ trigger: 'continuous' })).toEqual('continuous');
+    expect(() => parseDuration({ cron: 'continuous' })).toThrow(/Invalid cron/);
   });
 });
 

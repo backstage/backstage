@@ -327,6 +327,11 @@ export function parseDuration(
     | SchedulerServiceContinuousTaskScheduleDefinition['frequency'],
 ): string {
   if (typeof frequency === 'object' && 'cron' in frequency) {
+    if (frequency.cron === 'continuous') {
+      throw new Error(
+        "Invalid cron expression 'continuous', use { trigger: 'continuous' }",
+      );
+    }
     return frequency.cron;
   }
   if (typeof frequency === 'object' && 'trigger' in frequency) {

@@ -158,10 +158,10 @@ export class MockSchedulerService implements SchedulerService {
       if (task.initialDelay && !includeInitialDelayedTasks) {
         continue;
       }
+      // A continuous consumer may wait for shutdown, blocking startup forever.
       if (
         'trigger' in task.frequency &&
-        task.frequency.trigger === 'manual' &&
-        !includeManualTasks
+        (task.frequency.trigger === 'continuous' || !includeManualTasks)
       ) {
         continue;
       }

@@ -46,6 +46,14 @@ import { TaskStatePoller } from './TaskStatePoller';
 const DEFAULT_WORK_CHECK_FREQUENCY = Duration.fromObject({ seconds: 5 });
 const CONTINUOUS_COOLDOWN = Duration.fromObject({ seconds: 1 });
 
+function sameSettings(a: TaskSettingsV2, b: TaskSettingsV2): boolean {
+  return (
+    a.cadence === b.cadence &&
+    a.timeoutAfterDuration === b.timeoutAfterDuration &&
+    a.initialDelayDuration === b.initialDelayDuration
+  );
+}
+
 /**
  * Implements tasks that run across worker hosts, with collaborative locking.
  *
@@ -106,6 +114,7 @@ export class TaskWorker {
 
           while (!options.signal.aborted) {
             const runResult = await this.runOnce(
+              settings,
               options.signal,
               workCheckFrequency,
             );
@@ -250,6 +259,7 @@ export class TaskWorker {
    * the database directly.
    */
   private async runOnce(
+    registeredSettings: TaskSettingsV2,
     signal: AbortSignal,
     workCheckFrequency: Duration,
   ): Promise<
@@ -262,9 +272,19 @@ export class TaskWorker {
     const findResult = await this.poller.waitForTask(this.taskId, {
       signal,
       pollInterval: workCheckFrequency,
+      continuous: registeredSettings.cadence === 'continuous',
     });
     if (findResult.result === 'abort') {
       return findResult;
+    }
+    // A previous deployment's callback could otherwise reclaim the new
+    // schedule and keep renewing its lease indefinitely.
+    if (
+      (registeredSettings.cadence === 'continuous' ||
+        findResult.settings.cadence === 'continuous') &&
+      !sameSettings(registeredSettings, findResult.settings)
+    ) {
+      return { result: 'abort' };
     }
     return this.claimAndRun(
       findResult.settings,
@@ -493,6 +513,7 @@ export class TaskWorker {
       abortTask(ownership, 'ticket-lost');
     });
 
+    let retrySeconds = 1;
     try {
       while (!ownership.signal.aborted) {
         checkDeadline();
@@ -505,7 +526,7 @@ export class TaskWorker {
         try {
           await this.fn(invocation.signal);
         } catch (error) {
-          thrown = error as Error;
+          thrown = error instanceof Error ? error : new Error(String(error));
         } finally {
           this.#workerState = { status: 'idle' };
         }
@@ -536,7 +557,13 @@ export class TaskWorker {
         if (updated !== 1) {
           abortTask(ownership, 'ticket-lost');
         }
-        await sleep(CONTINUOUS_COOLDOWN, ownership.signal);
+        await sleep(
+          thrown
+            ? Duration.fromObject({ seconds: retrySeconds })
+            : CONTINUOUS_COOLDOWN,
+          ownership.signal,
+        );
+        retrySeconds = thrown ? Math.min(60, retrySeconds * 2) : 1;
       }
     } finally {
       ownership.abort();
@@ -565,11 +592,7 @@ export class TaskWorker {
       );
       return false;
     }
-    if (
-      storedSettings.cadence !== settings.cadence ||
-      storedSettings.timeoutAfterDuration !== settings.timeoutAfterDuration ||
-      storedSettings.initialDelayDuration !== settings.initialDelayDuration
-    ) {
+    if (!sameSettings(storedSettings, settings)) {
       return false;
     }
     const rows = await this.knex<DbTasksRow>(DB_TASKS_TABLE)
@@ -594,10 +617,24 @@ export class TaskWorker {
     // read it back again.
     taskSettingsV2Schema.parse(settings);
 
+    const settingsJson = JSON.stringify(settings);
+    if (settings.cadence === 'continuous') {
+      // Continuous readiness depends on the lease. A due time here could
+      // become an unintended trigger if a later deployment switches to manual.
+      await this.knex<DbTasksRow>(DB_TASKS_TABLE)
+        .insert({
+          id: this.taskId,
+          settings_json: settingsJson,
+          next_run_start_at: this.knex.raw('null'),
+        })
+        .onConflict('id')
+        .merge(['settings_json', 'next_run_start_at']);
+      return;
+    }
+
     const isManual = settings?.cadence === 'manual';
-    const isContinuous = settings.cadence === 'continuous';
     const isDuration = settings?.cadence.startsWith('P');
-    const isCron = !isManual && !isContinuous && !isDuration;
+    const isCron = !isManual && !isDuration;
 
     let startAt: Knex.Raw | undefined;
     let nextStartAt: Knex.Raw | undefined;
@@ -621,9 +658,6 @@ export class TaskWorker {
     } else if (isManual) {
       nextStartAt = this.knex.raw('null');
       startAt ||= nextStartAt;
-    } else if (isContinuous) {
-      startAt ||= this.knex.fn.now();
-      nextStartAt = this.knex.fn.now();
     } else {
       startAt ||= this.knex.fn.now();
       nextStartAt = nowPlus(Duration.fromISO(settings.cadence), this.knex);
@@ -633,7 +667,6 @@ export class TaskWorker {
 
     // It's OK if the task already exists; if it does, just replace its
     // settings with the new value and start the loop as usual.
-    const settingsJson = JSON.stringify(settings);
     await this.knex<DbTasksRow>(DB_TASKS_TABLE)
       .insert({
         id: this.taskId,
@@ -741,11 +774,8 @@ export class TaskWorker {
         }
       })
       .modify(builder => {
-        if (continuous) {
-          builder.where('next_run_start_at', '<=', this.knex.fn.now());
-          if (settingsJson !== undefined) {
-            builder.where('settings_json', settingsJson);
-          }
+        if (continuous && settingsJson !== undefined) {
+          builder.where('settings_json', settingsJson);
         }
       })
       .update({
@@ -772,11 +802,8 @@ export class TaskWorker {
       return TaskWorker.nextRunAtRaw(knex, timeConverted);
     }
 
-    if (isManual) {
+    if (isManual || isContinuous) {
       return knex.raw('null');
-    }
-    if (isContinuous) {
-      return knex.fn.now();
     }
 
     const dt = Duration.fromISO(settings.cadence).as('seconds');

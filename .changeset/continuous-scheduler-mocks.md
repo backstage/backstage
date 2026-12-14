@@ -2,4 +2,4 @@
 '@backstage/backend-test-utils': minor
 ---
 
-Scheduler mocks now accept continuous task definitions, using the same manual trigger controls as other scheduled tasks.
+Scheduler mocks now accept continuous task definitions. Use `triggerTask` to run a continuous callback once. Test backend startup skips continuous tasks because they may wait indefinitely for work.
