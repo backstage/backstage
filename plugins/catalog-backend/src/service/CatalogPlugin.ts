@@ -273,7 +273,12 @@ export const catalogPlugin = createBackendPlugin({
           );
         }
 
-        const { processingEngine, router } = await builder.build();
+        const { processingEngine, entityChangeListener, router } =
+          await builder.build();
+
+        // Change subscriptions are served by every instance, including those
+        // that don't run processing, so the listener is always stopped
+        lifecycle.addShutdownHook(() => entityChangeListener.stop());
 
         if (config.getOptional('catalog.processingInterval') ?? true) {
           lifecycle.addStartupHook(async () => {

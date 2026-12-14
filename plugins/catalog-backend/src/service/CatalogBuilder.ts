@@ -380,6 +380,7 @@ export class CatalogBuilder {
    */
   async build(): Promise<{
     processingEngine: CatalogProcessingEngine;
+    entityChangeListener: { stop(): void };
     router: Router;
   }> {
     const {
@@ -599,9 +600,9 @@ export class CatalogBuilder {
         async stop() {
           await processingEngine.stop();
           await stitcher.stop();
-          entityChangeListener.stop();
         },
       },
+      entityChangeListener,
       router,
     };
   }
