@@ -810,6 +810,63 @@ describe('OidcService', () => {
         },
       );
 
+      it('should issue tokens with the claims stored when the user signed in', async () => {
+        const { service, mocks } = await createOidcService({ databaseId });
+        mocks.tokenIssuer.issueToken.mockResolvedValue({ token: 'mock-token' });
+        mocks.userInfo.getUserInfo.mockImplementation(async userEntityRef =>
+          userEntityRef === 'user:default/test'
+            ? {
+                claims: {
+                  sub: 'user:default/test',
+                  ent: ['group:default/team'],
+                  department: 'engineering',
+                },
+              }
+            : undefined,
+        );
+
+        const client = createCimdClient({
+          clientName: 'Test Client',
+          redirectUris: ['http://localhost:8080/callback'],
+        });
+        const issueForUser = async (userEntityRef: string) => {
+          const authSession = await service.createAuthorizationSession({
+            codeChallenge: TEST_CODE_CHALLENGE,
+            codeChallengeMethod: 'S256',
+            clientId: client.clientId,
+            redirectUri: 'http://localhost:8080/callback',
+            responseType: 'code',
+          });
+          const authResult = await service.approveAuthorizationSession({
+            sessionId: authSession.id,
+            userEntityRef,
+          });
+          await service.exchangeCodeForToken({
+            clientId: client.clientId,
+            codeVerifier: 'test-code-verifier',
+            code: new URL(authResult.redirectUrl).searchParams.get('code')!,
+            redirectUri: 'http://localhost:8080/callback',
+            grantType: 'authorization_code',
+          });
+        };
+
+        await issueForUser('user:default/test');
+        expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+          claims: {
+            sub: 'user:default/test',
+            ent: ['group:default/team'],
+            department: 'engineering',
+            client_id: client.clientId,
+          },
+        });
+
+        // Users without stored claims only get the claims of the request
+        await issueForUser('user:default/other');
+        expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+          claims: { sub: 'user:default/other', client_id: client.clientId },
+        });
+      });
+
       it('should use non-default backstageTokenExpiration when exchanging code for tokens', async () => {
         const { service, mocks } = await createOidcService({
           databaseId,
@@ -1033,6 +1090,50 @@ describe('OidcService', () => {
           tokenType: 'Bearer',
           expiresIn: 7200,
           refreshToken: 'new-mock-refresh-token',
+        });
+      });
+
+      it('should issue refreshed tokens with the claims stored when the user signed in', async () => {
+        const mockOfflineAccess = {
+          refreshAccessToken: jest.fn(async ({ tokenIssuer }) => {
+            const { token } = await tokenIssuer.issueToken({
+              claims: { sub: 'user:default/test' },
+            });
+            return { accessToken: token, refreshToken: 'new-refresh-token' };
+          }),
+        } as unknown as OfflineAccessService;
+        const { service, mocks } = await createOidcService({
+          databaseId,
+          offlineAccess: mockOfflineAccess,
+        });
+        mocks.tokenIssuer.issueToken.mockResolvedValue({ token: 'new-token' });
+        mocks.userInfo.getUserInfo.mockResolvedValue({
+          claims: { sub: 'user:default/test', department: 'engineering' },
+        });
+
+        await expect(
+          service.refreshAccessToken({ refreshToken: 'mock-refresh-token' }),
+        ).resolves.toMatchObject({ accessToken: 'new-token' });
+        expect(mocks.userInfo.getUserInfo).toHaveBeenCalledWith(
+          'user:default/test',
+        );
+        expect(mocks.tokenIssuer.issueToken).toHaveBeenCalledWith({
+          claims: { sub: 'user:default/test', department: 'engineering' },
+        });
+
+        // The stored subject is ignored, and invalid ownership refs are dropped
+        mocks.userInfo.getUserInfo.mockResolvedValue({
+          claims: {
+            sub: 'user:default/other',
+            ent: 'group:default/team',
+            department: 'engineering',
+          },
+        });
+        await service.refreshAccessToken({
+          refreshToken: 'mock-refresh-token',
+        });
+        expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+          claims: { sub: 'user:default/test', department: 'engineering' },
         });
       });
     });

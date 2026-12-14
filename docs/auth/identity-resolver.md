@@ -67,6 +67,20 @@ When a sign-in resolver calls `ctx.issueToken`, the entity references in the
 are removed. If you leave out the `ent` claim, it defaults to a list containing
 only the canonical `sub`.
 
+Sign-in resolvers can also pass custom claims to `ctx.issueToken`, which are
+included in the issued token. Some tokens are issued without running a sign-in
+resolver, such as access tokens issued to OpenID Connect clients and access
+tokens refreshed through [offline access](./offline-access.md). These tokens
+reuse the claims from the last time the user signed in or refreshed their
+session through a sign-in resolver.
+
+Since offline access sessions can last a long time, the claims in these tokens
+can be out of date. For example, a user who only uses a command line tool might
+not sign in through a sign-in resolver for the full lifetime of their offline
+access session, which is up to a year by default. If your sign-in resolver adds
+claims that change over time, consider shortening the
+[session lifetimes](./offline-access.md#configuring-session-lifetimes).
+
 ## Sign-in Resolvers
 
 :::warning

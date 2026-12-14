@@ -170,6 +170,43 @@ describe('TokenFactory', () => {
     });
   });
 
+  it('should not let custom claims override the standard claims', async () => {
+    const factory = new TokenFactory({
+      discovery,
+      keyStore: new MemoryKeyStore(),
+      keyDurationSeconds: 5,
+      logger,
+    });
+
+    // For example claims stored at sign-in that are reused when issuing
+    // tokens to OpenID Connect clients
+    const { token } = await factory.issueToken({
+      claims: {
+        sub: entityRef,
+        ent: [entityRef],
+        iss: 'other-issuer',
+        aud: 'other-audience',
+        iat: 0,
+        exp: 9999999999,
+        uip: 'other-proof',
+        uipc: ['sub'],
+        custom: 'value',
+      },
+    });
+
+    const keyStore = createLocalJWKSet(await factory.listPublicKeys());
+    const { payload } = await jwtVerify(token, keyStore);
+    expect(payload).toMatchObject({
+      iss: 'my-issuer',
+      aud: tokenTypes.user.audClaim,
+      uipc: ['sub', 'iat', 'exp'],
+      custom: 'value',
+    });
+    expect(payload.exp).toBe(payload.iat! + 5);
+    expect(payload.iat).toBeGreaterThan(0);
+    expect(payload.uip).not.toBe('other-proof');
+  });
+
   it('should look up the issuer for each issued token', async () => {
     let issuer = 'first-issuer';
     const factory = new TokenFactory({

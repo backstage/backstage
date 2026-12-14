@@ -19,7 +19,8 @@ import {
   LoggerService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
-import { tokenTypes } from '@backstage/plugin-auth-node';
+import { TokenParams, tokenTypes } from '@backstage/plugin-auth-node';
+import { JsonObject, JsonValue } from '@backstage/types';
 import { TokenIssuer } from '../identity/types';
 import { UserInfoDatabase } from '../database/UserInfoDatabase';
 import {
@@ -210,6 +211,29 @@ export type OidcClientCredentials = {
   clientSecret?: string;
 };
 
+/**
+ * Reads the claims stored for a user at sign-in, leaving out the subject since
+ * it's always provided by the caller.
+ */
+function readStoredClaims(
+  claims: JsonObject = {},
+): Omit<TokenParams['claims'], 'sub'> {
+  const { ent } = claims;
+  const stored = Object.fromEntries(
+    Object.entries(claims).filter(
+      (entry): entry is [string, JsonValue] =>
+        entry[0] !== 'sub' && entry[0] !== 'ent' && entry[1] !== undefined,
+    ),
+  );
+  if (
+    Array.isArray(ent) &&
+    ent.every((ref): ref is string => typeof ref === 'string')
+  ) {
+    return { ...stored, ent };
+  }
+  return stored;
+}
+
 export class OidcService {
   private readonly auth: AuthService;
   private readonly tokenIssuer: TokenIssuer;
@@ -233,7 +257,18 @@ export class OidcService {
     offlineAccess?: OfflineAccessService,
   ) {
     this.auth = auth;
-    this.tokenIssuer = tokenIssuer;
+    // Tokens issued here don't run a sign-in resolver, so reuse the claims
+    // stored when the user last signed in
+    this.tokenIssuer = {
+      issueToken: async params => {
+        const info = await userInfo.getUserInfo(params.claims.sub);
+        return tokenIssuer.issueToken({
+          claims: { ...readStoredClaims(info?.claims), ...params.claims },
+        });
+      },
+      issueIdToken: params => tokenIssuer.issueIdToken(params),
+      listPublicKeys: () => tokenIssuer.listPublicKeys(),
+    };
     this.discovery = discovery;
     this.userInfo = userInfo;
     this.oidc = oidc;
