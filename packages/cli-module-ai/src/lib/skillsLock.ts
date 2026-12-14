@@ -62,6 +62,11 @@ export function readSkillsLock(dir: string): SkillsLock | undefined {
   if (!isRecord(parsed) || !isRecord(parsed.skills)) {
     return undefined;
   }
+  // Like `skills`, take a lock without a version, or from before version 1,
+  // for an empty one.
+  if (typeof parsed.version !== 'number' || parsed.version < 1) {
+    return undefined;
+  }
   // Entries and fields that are not in the expected format are left out, so
   // that the skills they describe are treated as not installed.
   const skills: Record<string, SkillsLockEntry> = {};
@@ -75,7 +80,7 @@ export function readSkillsLock(dir: string): SkillsLock | undefined {
     skills[name] = kept;
   }
   return {
-    version: typeof parsed.version === 'number' ? parsed.version : 0,
+    version: parsed.version,
     skills,
   };
 }

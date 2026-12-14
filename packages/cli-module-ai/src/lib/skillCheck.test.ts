@@ -165,7 +165,10 @@ describe('checkSkill', () => {
       const files = { 'SKILL.md': '---\nname: a\ndescription: d\n---\n' };
       const fetched = (source: string, sshFails = false) => {
         const { git, calls } = fakeGit(files);
-        const failing: GitRunner = async (args, env, cwd) => {
+        const failing: GitRunner = async (args, env, cwd, options) => {
+          if (options?.command === 'gh') {
+            throw new Error('gh is not logged in');
+          }
           const url = args[args.length - 2];
           if (args[0] === 'fetch' && url.startsWith('https:')) {
             throw new Error('remote: Repository not found.');
@@ -173,7 +176,7 @@ describe('checkSkill', () => {
           if (args[0] === 'fetch' && sshFails) {
             throw new Error('Permission denied (publickey).');
           }
-          await git(args, env, cwd);
+          await git(args, env, cwd, options);
         };
         return {
           calls,
@@ -201,6 +204,91 @@ describe('checkSkill', () => {
       await expect(
         fetched('https://gitlab.com/acme/one/-/tree/v1/skills/a').result,
       ).rejects.toThrow('Repository not found');
+    })();
+
+    await afterEachHook2();
+    await beforeEachHook1();
+    // clones with the GitHub CLI before SSH when HTTPS is refused, without tokens for a host from the catalog
+    await (async () => {
+      process.env.GH_TOKEN = 'secret';
+      delete process.env.GH_HOST;
+      const calls: { args: string[]; env: NodeJS.ProcessEnv; gh: boolean }[] =
+        [];
+      const runner = (protocol: string, ghWorks = true): GitRunner => {
+        return async (args, env, cwd, options) => {
+          const gh = options?.command === 'gh';
+          calls.push({ args, env, gh });
+          if (
+            !gh &&
+            args[0] === 'fetch' &&
+            args[args.length - 2].startsWith('https:')
+          ) {
+            throw new Error('remote: Repository not found.');
+          }
+          if (gh && args[0] === 'auth') {
+            return `Git operations protocol: ${protocol}`;
+          }
+          if (gh && !ghWorks) throw new Error('clone failed');
+          if (gh && args[0] === 'repo') {
+            write(
+              path.join(args[3], 'skills/a/SKILL.md'),
+              '---\nname: a\ndescription: d\n---\n',
+            );
+          }
+          if (args.includes('checkout')) {
+            write(
+              path.join(cwd, 'skills/a/SKILL.md'),
+              '---\nname: a\ndescription: d\n---\n',
+            );
+          }
+          return '';
+        };
+      };
+      const source = 'https://ghe.acme.com/acme/one/tree/v1/skills/a';
+
+      await expect(
+        checkSkill(
+          invocation({ source, env: { GH_HOST: 'ghe.acme.com' } }),
+          runner('https'),
+        ),
+      ).resolves.toEqual({ name: 'a', folder: 'a' });
+      const clone = calls.find(c => c.args[0] === 'repo');
+      expect(clone?.args.slice(0, 3)).toEqual(['repo', 'clone', 'acme/one']);
+      expect(clone?.args.slice(4)).toEqual([
+        '--',
+        '--depth=1',
+        '--branch',
+        'v1',
+      ]);
+      expect(clone?.env.GH_TOKEN).toBeUndefined();
+      expect(clone?.env.GH_HOST).toBe('ghe.acme.com');
+      expect(
+        calls.some(c => c.args.includes('git@ghe.acme.com:acme/one.git')),
+      ).toBe(false);
+
+      // Over SSH when that is the protocol of gh.
+      calls.length = 0;
+      await checkSkill(
+        invocation({ source, env: { GH_HOST: 'ghe.acme.com' } }),
+        runner('ssh'),
+      );
+      expect(calls.find(c => c.args[0] === 'repo')?.args[2]).toBe(
+        'git@ghe.acme.com:acme/one.git',
+      );
+
+      // SSH is tried when the clone fails.
+      calls.length = 0;
+      await expect(
+        checkSkill(
+          invocation({ source, env: { GH_HOST: 'ghe.acme.com' } }),
+          runner('https', false),
+        ),
+      ).resolves.toEqual({ name: 'a', folder: 'a' });
+      expect(
+        calls.some(
+          c => c.args.includes('git@ghe.acme.com:acme/one.git') && !c.gh,
+        ),
+      ).toBe(true);
     })();
   });
 
@@ -290,6 +378,19 @@ describe('checkSkill', () => {
         compare('---\ndescription: "name: other"\nname: plain\n---\n'),
       ).resolves.toMatchObject({ folder: 'plain' });
 
+      // Internal skills are left out by skills unless it is told otherwise.
+      await expect(
+        compare(
+          '---\nname: a\ndescription: d\nmetadata:\n  internal: true\n---\n',
+        ),
+      ).rejects.toThrow(/metadata\.internal/);
+      process.env.INSTALL_INTERNAL_SKILLS = '1';
+      await expect(
+        compare(
+          '---\nname: a\ndescription: d\nmetadata:\n  internal: true\n---\n',
+        ),
+      ).resolves.toMatchObject({ folder: 'a' });
+      delete process.env.INSTALL_INTERNAL_SKILLS;
       await expect(compare('---\ndescription: x\n---\n')).rejects.toThrow(
         'has no name in its front matter',
       );

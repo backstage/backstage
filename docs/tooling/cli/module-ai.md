@@ -152,7 +152,11 @@ and the command fails without installing anything when a repository cannot be
 fetched. The module does not pass a token to `git`, so a private repository is
 fetched with your own git credentials for the host, such as a credential
 helper. When a GitHub repository refuses the fetch over HTTPS, the module tries
-again over SSH with your SSH keys, like `skills` does. The check follows
+to clone it with your `gh` login, and then over SSH with your SSH keys, like
+`skills` does. The same token rules as for the installation apply to `gh`. A
+skill that is marked `metadata.internal` in its `SKILL.md` is skipped with an
+error, because `skills` only installs it when `INSTALL_INTERNAL_SKILLS` is set
+to `1` or `true`. The check follows
 symlinks in the skill like `skills` does, and fails for a symlink that leads
 outside the skill directory, or for a file that is not a regular file, such as a
 device or a named pipe. It also runs with `--global` and `--hook`, for the
