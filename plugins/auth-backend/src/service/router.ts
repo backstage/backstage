@@ -34,10 +34,10 @@ import { KeyStores } from '../identity/KeyStores';
 import { TokenFactory } from '../identity/TokenFactory';
 import { UserInfoDatabase } from '../database/UserInfoDatabase';
 import session from 'express-session';
-import connectSessionKnex from 'connect-session-knex';
 import passport from 'passport';
 import { AuthDatabase } from '../database/AuthDatabase';
 import { readBackstageTokenExpiration } from './readTokenExpiration';
+import { KnexSessionStore } from './KnexSessionStore';
 import { TokenIssuer } from '../identity/types';
 import { StaticTokenIssuer } from '../identity/StaticTokenIssuer';
 import { StaticKeyStore } from '../identity/StaticKeyStore';
@@ -154,7 +154,6 @@ export async function createRouter(
   if (secret) {
     router.use(cookieParser(secret));
     const enforceCookieSSL = authUrl.startsWith('https');
-    const KnexSessionStore = connectSessionKnex(session);
     router.use(
       session({
         secret,
@@ -162,8 +161,8 @@ export async function createRouter(
         resave: false,
         cookie: { secure: enforceCookieSSL ? 'auto' : false },
         store: new KnexSessionStore({
-          createtable: false,
           knex: await database.get(),
+          logger,
         }),
       }),
     );
