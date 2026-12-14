@@ -133,6 +133,7 @@ describePerformanceTest('orphan cleanup', () => {
 
     it('deletes orphaned entities', async () => {
       const before = await count(knex, 'refresh_state');
+      const finalEntitiesBefore = await count(knex, 'final_entities');
       const stitchesBefore = await count(knex, 'stitch_queue');
 
       const deleted = await measure(expect.getState().currentTestName!, () =>
@@ -141,9 +142,14 @@ describePerformanceTest('orphan cleanup', () => {
 
       expect(deleted).toBe(ORPHAN_COUNT);
       expect(await count(knex, 'refresh_state')).toBe(before - ORPHAN_COUNT);
-      expect(await count(knex, 'final_entities')).toBe(before - ORPHAN_COUNT);
-      // The entities related to the orphans must be restitched
-      expect(await count(knex, 'stitch_queue')).toBeGreaterThan(stitchesBefore);
+      // Deleting a refresh_state row no longer cascades to final_entities.
+      // A trigger queues the deleted ref for stitching instead, and the
+      // stitcher later tombstones the final entity. The rows are therefore
+      // still present, and every deleted orphan must be queued.
+      expect(await count(knex, 'final_entities')).toBe(finalEntitiesBefore);
+      expect(await count(knex, 'stitch_queue')).toBeGreaterThanOrEqual(
+        stitchesBefore + ORPHAN_COUNT,
+      );
     });
 
     // Known issue: the recursive steps of this query join against full Seq
