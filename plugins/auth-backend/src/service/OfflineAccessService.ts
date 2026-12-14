@@ -299,6 +299,9 @@ export class OfflineAccessService {
     const { token: accessToken } = await tokenIssuer.issueToken({
       claims: {
         sub: rotatedSession.userEntityRef,
+        ...(rotatedSession.oidcClientId && {
+          client_id: rotatedSession.oidcClientId,
+        }),
       },
     });
 
