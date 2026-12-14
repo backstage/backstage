@@ -45,6 +45,42 @@ interface FormatRegistryModule {
   format?: Record<string, CFWorkerFormatChecker>;
 }
 
+// The `time` and `date-time` formats as ajv-formats checked them, where the
+// time zone is optional. Browsers' time inputs, used by the RJSF widgets,
+// produce values without one.
+const TIME_FORMAT_REGEX =
+  /^(\d\d):(\d\d):(\d\d)(\.\d+)?(z|[+-]\d\d(?::?\d\d)?)?$/i;
+
+function isTime(value: string): boolean {
+  const match = TIME_FORMAT_REGEX.exec(value);
+  if (!match) {
+    return false;
+  }
+  const [hour, minute, second] = match.slice(1, 4).map(Number);
+  return (
+    (hour <= 23 && minute <= 59 && second <= 59) ||
+    (hour === 23 && minute === 59 && second === 60)
+  );
+}
+
+function isDateTime(value: string): boolean {
+  const parts = value.split(/t|\s/i);
+  const date = /^(\d{4})-(\d\d)-(\d\d)$/.exec(parts[0]);
+  if (parts.length !== 2 || !date) {
+    return false;
+  }
+  const [year, month, day] = date.slice(1).map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return (
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= days[month - 1] &&
+    isTime(parts[1])
+  );
+}
+
 let hasWarnedMissingRegistry = false;
 
 /** Installs the built-in RJSF formats into the engine registry, which is
@@ -66,13 +102,15 @@ export function installFormats(
       hasWarnedMissingRegistry = true;
       // eslint-disable-next-line no-console
       console.warn(
-        '@cfworker/json-schema did not expose its format registry, the color and data-url formats will not be validated',
+        '@cfworker/json-schema did not expose its format registry, the color, data-url, time and date-time formats will not be validated as expected',
       );
     }
     return;
   }
   targetRegistry.color = value => COLOR_FORMAT_REGEX.test(value);
   targetRegistry['data-url'] = value => DATA_URL_FORMAT_REGEX.test(value);
+  targetRegistry.time = isTime;
+  targetRegistry['date-time'] = isDateTime;
 }
 
 // Keywords that only exist in later drafts. Draft 7 schemas are validated in

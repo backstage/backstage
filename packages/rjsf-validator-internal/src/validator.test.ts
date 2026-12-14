@@ -103,6 +103,23 @@ describe('validator', () => {
     const colorSchema: RJSFSchema = { type: 'string', format: 'color' };
     expect(custom.validateFormData('#ffffff', colorSchema).errors).toEqual([]);
     expect(custom.validateFormData('nope', colorSchema).errors).toHaveLength(1);
+    // like ajv-formats, the time zone is optional
+    const timeSchema: RJSFSchema = { type: 'string', format: 'time' };
+    const dateTimeSchema: RJSFSchema = { type: 'string', format: 'date-time' };
+    for (const value of ['10:30:00', '23:59:60', '10:30:00.5+01:00']) {
+      expect(custom.validateFormData(value, timeSchema).errors).toEqual([]);
+    }
+    for (const value of ['10:30', '24:00:00', '10:30:00x']) {
+      expect(custom.validateFormData(value, timeSchema).errors).toHaveLength(1);
+    }
+    for (const value of ['2026-01-01T09:00:00', '2024-02-29 09:00:00Z']) {
+      expect(custom.validateFormData(value, dateTimeSchema).errors).toEqual([]);
+    }
+    for (const value of ['2026-01-01T09:00', '2026-02-29T09:00:00']) {
+      expect(
+        custom.validateFormData(value, dateTimeSchema).errors,
+      ).toHaveLength(1);
+    }
 
     const errorSchema = new ErrorSchemaBuilder()
       .addErrors('root')
