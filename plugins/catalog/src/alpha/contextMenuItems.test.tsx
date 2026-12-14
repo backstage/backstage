@@ -35,6 +35,7 @@ import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
 import useCopyToClipboardUnmocked from 'react-use/esm/useCopyToClipboard';
 import { SWRConfig } from 'swr';
 import { convertLegacyRouteRef } from '@backstage/core-compat-api';
@@ -91,13 +92,22 @@ function renderMenuItem(
   };
 
   return renderInTestApp(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <EntityProvider entity={entity}>
-        <EntityContextMenu contextMenuItems={[item]} />
-        <RouterProbe />
-      </EntityProvider>
-    </SWRConfig>,
-    { initialRouteEntries: ['/entity'], ...options },
+    <ReactRouterV6PageRouter>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <EntityProvider entity={entity}>
+          <EntityContextMenu contextMenuItems={[item]} />
+          <RouterProbe />
+        </EntityProvider>
+      </SWRConfig>
+    </ReactRouterV6PageRouter>,
+    {
+      // The menu items themselves route with React Router v6 — `useLocation`
+      // for the entity URL, `useSearchParams` for the inspector — and so does
+      // `RouterProbe` above, which is how this test observes them. Mirrors the
+      // adapter the catalog entity page declares in its loader.
+      initialRouteEntries: ['/entity'],
+      ...options,
+    },
   );
 }
 
@@ -252,10 +262,12 @@ describe('context menu items', () => {
     } satisfies DialogApiDialog;
     unmount();
     await renderInTestApp(
-      <>
-        {renderDialog({ dialog })}
-        <RouterProbe />
-      </>,
+      <ReactRouterV6PageRouter>
+        <>
+          {renderDialog({ dialog })}
+          <RouterProbe />
+        </>
+      </ReactRouterV6PageRouter>,
       { initialRouteEntries: ['/entity'] },
     );
     expect(close).not.toHaveBeenCalled();

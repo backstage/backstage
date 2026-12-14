@@ -27,6 +27,7 @@ import {
 import { screen } from '@testing-library/react';
 import { convertLegacyEntityContentExtension } from './convertLegacyEntityContentExtension';
 import { convertLegacyRouteRef } from '@backstage/core-compat-api';
+import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
 import { EntityContentBlueprint } from '../blueprints';
 
 const routeRef = createLegacyRouteRef({ id: 'test' });
@@ -53,11 +54,16 @@ describe('convertLegacyEntityContentExtension', () => {
 
     expect(tester.query(converted).node.spec.id).toBe('entity-content:example');
 
-    await renderInTestApp(tester.reactElement(), {
-      mountedRoutes: {
-        '/': convertLegacyRouteRef(routeRef),
+    await renderInTestApp(
+      <ReactRouterV6PageRouter>
+        {tester.reactElement()}
+      </ReactRouterV6PageRouter>,
+      {
+        mountedRoutes: {
+          '/': convertLegacyRouteRef(routeRef),
+        },
       },
-    });
+    );
 
     await expect(screen.findByText('Hello')).resolves.toBeInTheDocument();
 
@@ -91,11 +97,16 @@ describe('convertLegacyEntityContentExtension', () => {
 
     expect(tester.query(converted).node.spec.id).toBe('entity-content:other');
 
-    await renderInTestApp(tester.reactElement(), {
-      mountedRoutes: {
-        '/': convertLegacyRouteRef(routeRef),
+    await renderInTestApp(
+      <ReactRouterV6PageRouter>
+        {tester.reactElement()}
+      </ReactRouterV6PageRouter>,
+      {
+        mountedRoutes: {
+          '/': convertLegacyRouteRef(routeRef),
+        },
       },
-    });
+    );
 
     await expect(screen.findByText('Hello')).resolves.toBeInTheDocument();
 

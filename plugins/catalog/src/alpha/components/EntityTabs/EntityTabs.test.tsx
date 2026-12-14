@@ -20,6 +20,7 @@ import { EntityTabsList } from './EntityTabsList';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { render } from '@testing-library/react';
 import { renderInTestApp } from '@backstage/frontend-test-utils';
+import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
 
 function TestSubRouteHook(props: {
   subRoutes: Array<{
@@ -64,12 +65,16 @@ describe('EntityTabsList', () => {
     };
 
     renderInTestApp(
-      <EntityTabsList
-        tabs={tabs}
-        groupDefinitions={groupDefinitions}
-        selectedIndex={0}
-      />,
+      <ReactRouterV6PageRouter>
+        <EntityTabsList
+          tabs={tabs}
+          groupDefinitions={groupDefinitions}
+          selectedIndex={0}
+        />
+      </ReactRouterV6PageRouter>,
     );
+    // The tabs are React Router `<Link>`s with page-relative targets, so
+    // the element is wrapped in the adapter the entity page declares.
 
     const tabElements = screen.getAllByRole('tab');
     expect(tabElements).toHaveLength(3);
@@ -101,12 +106,16 @@ describe('EntityTabsList', () => {
     };
 
     renderInTestApp(
-      <EntityTabsList
-        tabs={tabs}
-        groupDefinitions={groupDefinitions}
-        selectedIndex={0}
-      />,
+      <ReactRouterV6PageRouter>
+        <EntityTabsList
+          tabs={tabs}
+          groupDefinitions={groupDefinitions}
+          selectedIndex={0}
+        />
+      </ReactRouterV6PageRouter>,
     );
+    // The tabs are React Router `<Link>`s with page-relative targets, so
+    // the element is wrapped in the adapter the entity page declares.
 
     const tabElements = screen.getAllByRole('tab');
     expect(tabElements).toHaveLength(3);
@@ -409,18 +418,22 @@ describe('EntityTabs', () => {
 
     it('renders the matched route content and no not-found page', async () => {
       await renderInTestApp(
-        <Routes>
-          <Route
-            path="/*"
-            element={
-              <EntityTabs
-                routes={tabRoutes}
-                groupDefinitions={{ overview: { title: 'Overview' } }}
-              />
-            }
-          />
-        </Routes>,
-        { initialRouteEntries: ['/details'] },
+        <ReactRouterV6PageRouter>
+          <Routes>
+            <Route
+              path="/*"
+              element={
+                <EntityTabs
+                  routes={tabRoutes}
+                  groupDefinitions={{ overview: { title: 'Overview' } }}
+                />
+              }
+            />
+          </Routes>
+        </ReactRouterV6PageRouter>,
+        {
+          initialRouteEntries: ['/details'],
+        },
       );
 
       expect(await screen.findByText('Details Content')).toBeInTheDocument();
@@ -429,18 +442,22 @@ describe('EntityTabs', () => {
 
     it('renders the not-found page for unknown sub-paths', async () => {
       await renderInTestApp(
-        <Routes>
-          <Route
-            path="/*"
-            element={
-              <EntityTabs
-                routes={tabRoutes}
-                groupDefinitions={{ overview: { title: 'Overview' } }}
-              />
-            }
-          />
-        </Routes>,
-        { initialRouteEntries: ['/blob'] },
+        <ReactRouterV6PageRouter>
+          <Routes>
+            <Route
+              path="/*"
+              element={
+                <EntityTabs
+                  routes={tabRoutes}
+                  groupDefinitions={{ overview: { title: 'Overview' } }}
+                />
+              }
+            />
+          </Routes>
+        </ReactRouterV6PageRouter>,
+        {
+          initialRouteEntries: ['/blob'],
+        },
       );
 
       expect(await screen.findByTestId('error')).toBeInTheDocument();
@@ -465,18 +482,22 @@ describe('EntityTabs', () => {
       ];
 
       await renderInTestApp(
-        <Routes>
-          <Route
-            path="/*"
-            element={
-              <EntityTabs
-                routes={nestedRoutes}
-                groupDefinitions={{ overview: { title: 'Overview' } }}
-              />
-            }
-          />
-        </Routes>,
-        { initialRouteEntries: ['/docs/api/v1'] },
+        <ReactRouterV6PageRouter>
+          <Routes>
+            <Route
+              path="/*"
+              element={
+                <EntityTabs
+                  routes={nestedRoutes}
+                  groupDefinitions={{ overview: { title: 'Overview' } }}
+                />
+              }
+            />
+          </Routes>
+        </ReactRouterV6PageRouter>,
+        {
+          initialRouteEntries: ['/docs/api/v1'],
+        },
       );
 
       expect(await screen.findByText('Docs Content')).toBeInTheDocument();

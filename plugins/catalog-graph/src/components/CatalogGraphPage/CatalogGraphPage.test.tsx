@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import {
   Entity,
   RELATION_HAS_PART,
@@ -32,12 +34,9 @@ import userEvent from '@testing-library/user-event';
 import { CatalogGraphPage } from './CatalogGraphPage';
 import { GetEntitiesByRefsRequest } from '@backstage/catalog-client';
 
-const navigate = jest.fn();
+import { mockApis as ftuMockApis } from '@backstage/frontend-test-utils';
 
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
-  useNavigate: () => navigate,
-}));
+const navigate = jest.fn();
 
 /*
   The tests in this file have been disabled for the following error:
@@ -124,7 +123,12 @@ describe.skip('<CatalogGraphPage/>', () => {
 
   beforeEach(() => {
     wrapper = (
-      <TestApiProvider apis={[[catalogApiRef, catalog]]}>
+      <TestApiProvider
+        apis={[
+          [catalogApiRef, catalog],
+          [coreApis.appHistory, ftuMockApis.appHistory({ navigate })],
+        ]}
+      >
         <CatalogGraphPage
           initialState={{
             showFilters: false,
@@ -216,7 +220,7 @@ describe.skip('<CatalogGraphPage/>', () => {
     const user = userEvent.setup();
     await user.keyboard('{Shift>}');
     await user.click(screen.getByText('b:d/e'));
-    expect(navigate).toHaveBeenCalledWith('/entity/b/d/e');
+    expect(navigate).toHaveBeenCalledWith('/entity/b/d/e', undefined);
   });
 
   test('should capture analytics event when selecting other entity', async () => {

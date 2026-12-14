@@ -14,38 +14,46 @@
  * limitations under the License.
  */
 
+import { coreApis } from '@backstage/frontend-plugin-api';
+
 import { renderHook, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { useExternalRedirect } from './useExternalRedirect';
 import { TestApiProvider } from '@backstage/test-utils';
+import { routeResolutionApiRef } from '@backstage/frontend-plugin-api';
+import { mockApis } from '@backstage/frontend-test-utils';
+import { rootDocsRouteRef } from '../../../routes';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { TECHDOCS_EXTERNAL_ANNOTATION } from '@backstage/plugin-techdocs-common';
 
 const mockNavigate = jest.fn();
-const mockViewTechdocLink = jest.fn(() => '/docs');
-
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
-  useNavigate: () => mockNavigate,
-}));
-
-jest.mock('@backstage/core-plugin-api', () => ({
-  ...jest.requireActual('@backstage/core-plugin-api'),
-  useRouteRef: () => mockViewTechdocLink,
-}));
-
 describe('useExternalRedirect', () => {
   const mockCatalogApi = {
     getEntityByRef: jest.fn(),
   };
 
+  let appHistory: ReturnType<typeof mockApis.appHistory>;
+  const routes = mockApis.routeResolution({
+    routes: [[rootDocsRouteRef, '/docs/:namespace/:kind/:name']],
+  });
+
   const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <TestApiProvider apis={[[catalogApiRef, mockCatalogApi]]}>
-      {children}
-    </TestApiProvider>
+    <MemoryRouter>
+      <TestApiProvider
+        apis={[
+          [catalogApiRef, mockCatalogApi],
+          [coreApis.appHistory, appHistory],
+          [routeResolutionApiRef, routes],
+        ]}
+      >
+        {children}
+      </TestApiProvider>
+    </MemoryRouter>
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
+    appHistory = mockApis.appHistory({ navigate: mockNavigate });
   });
 
   it('should not show progress when entity has no external annotation', async () => {
@@ -104,7 +112,7 @@ describe('useExternalRedirect', () => {
     });
 
     expect(result.current.shouldShowProgress).toBe(true);
-    expect(mockNavigate).toHaveBeenCalledWith(expect.any(String), {
+    expect(mockNavigate).toHaveBeenCalledWith('/docs/external/component/docs', {
       replace: true,
     });
   });
@@ -190,10 +198,13 @@ describe('useExternalRedirect', () => {
       expect(result.current.loading).toBe(false);
     });
 
-    // Should navigate with the path appended (handled by buildTechDocsURL)
-    expect(mockNavigate).toHaveBeenCalledWith(expect.any(String), {
-      replace: true,
-    });
+    // Preserve the document path from the target entity annotation.
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/docs/external/component/docs/inner-component-docs',
+      {
+        replace: true,
+      },
+    );
     expect(result.current.shouldShowProgress).toBe(true);
   });
 
