@@ -20,9 +20,11 @@ import path from 'node:path';
 import { errorMessage } from './errorMessage';
 import { defaultExec, type ExecFn } from './gitRemote';
 import { shellQuote } from './shellQuote';
+import { validateInstance } from './validateInstance';
 
-/** Marks the hook entry that this module owns, so that it can be replaced. */
-const HOOK_MARKER = 'ai skills sync --hook';
+/** Matches the command tokens written by this module. */
+const HOOK_MARKER =
+  /(?:^|\s)ai skills sync --hook --agent (?:claude-code|codex)(?=\s|$)/;
 const SESSION_START_MATCHER = 'startup|resume';
 const HOOK_TIMEOUT_SECONDS = 120;
 
@@ -43,16 +45,22 @@ const HOOK_TIMEOUT_SECONDS = 120;
  * https://cursor.com/docs/agent/hooks) are meant to be committed and shared
  * within a team, and it expects JSON on stdout.
  */
-const HOOK_FILES: Record<string, string> = {
+type HookAgent = 'claude-code' | 'codex';
+
+const HOOK_FILES: Record<HookAgent, string> = {
   'claude-code': path.join('.claude', 'settings.local.json'),
   codex: path.join('.codex', 'hooks.json'),
 };
 
 /** Extra instructions to show after an agent's hook was written. */
-const HOOK_NOTICES: Record<string, string> = {
+const HOOK_NOTICES: Partial<Record<HookAgent, string>> = {
   codex:
     'Codex only runs new project hooks after you review and trust them: run /hooks in Codex.',
 };
+
+function isHookAgent(agent: string): agent is HookAgent {
+  return Object.hasOwn(HOOK_FILES, agent);
+}
 
 export interface HookCommandOptions {
   /** The Node.js binary that runs the CLI. */
@@ -66,10 +74,11 @@ export interface HookCommandOptions {
 }
 
 /** Builds the shell command that the agent hook runs. */
-export function buildHookCommand(options: HookCommandOptions): string {
-  return [
-    options.execPath,
-    options.scriptPath,
+export function buildHookCommand(options: HookCommandOptions): {
+  command: string;
+  displayCommand: string;
+} {
+  const args = [
     'ai',
     'skills',
     'sync',
@@ -81,6 +90,12 @@ export function buildHookCommand(options: HookCommandOptions): string {
   ]
     .map(shellQuote)
     .join(' ');
+  return {
+    command: `${shellQuote(options.execPath)} ${shellQuote(
+      options.scriptPath,
+    )} ${args}`,
+    displayCommand: `backstage-cli ${args}`,
+  };
 }
 
 type JsonObject = Record<string, unknown>;
@@ -114,10 +129,10 @@ function mergeHook(existing: unknown, command: string, file: string) {
         !(
           isObject(hook) &&
           typeof hook.command === 'string' &&
-          hook.command.includes(HOOK_MARKER)
+          HOOK_MARKER.test(hook.command)
         ),
     );
-    if (remaining.length > 0) {
+    if (remaining.length > 0 || group.hooks.length === 0) {
       kept.push({ ...group, hooks: remaining });
     }
   }
@@ -132,6 +147,8 @@ export interface InstallHooksOptions {
   agents: string[];
   /** The project root that the hook files are written under. */
   rootDir: string;
+  /** Agent-specific roots override rootDir. */
+  agentRootDirs?: Partial<Record<HookAgent, string>>;
   execPath: string;
   scriptPath: string;
   instance?: string;
@@ -141,40 +158,49 @@ export interface InstallHooksOptions {
   exec?: ExecFn;
 }
 
-const INSTANCE_PATTERN = /^[A-Za-z0-9_.][A-Za-z0-9_.-]*$/;
-
-export interface InstallHooksResult {
+interface InstallHooksResultBase {
   agent: string;
   file: string;
-  written: boolean;
-  /** Something the user still has to do for the hook to run. */
-  notice?: string;
-  /** Set to the git exclude file that the hook file was added to. */
-  excludedFrom?: string;
-  /** The resulting file content, set on a dry run. */
-  json?: string;
   /** The session start command that was added. */
   command: string;
+  displayCommand: string;
   /** Number of top-level settings in the file that were left as they were. */
   preservedSettings: number;
 }
 
+export type InstallHooksResult = InstallHooksResultBase &
+  (
+    | {
+        written: false;
+        json: string;
+        notice?: never;
+        excludedFrom?: never;
+        warnings?: never;
+      }
+    | {
+        written: true;
+        json?: never;
+        notice?: string;
+        excludedFrom?: string;
+        warnings: string[];
+      }
+  );
+
 /**
- * Adds or replaces the session start hook for each agent. Everything is
- * validated and merged before the first file is written.
+ * Adds or replaces the session start hook for each agent. Validation and merge
+ * finish before writing; a later I/O failure can leave earlier agents installed.
  */
 export async function installHooks(
   options: InstallHooksOptions,
 ): Promise<InstallHooksResult[]> {
-  if (
-    options.instance !== undefined &&
-    !INSTANCE_PATTERN.test(options.instance)
-  ) {
+  if (process.platform === 'win32') {
     throw new Error(
-      `Invalid --instance "${options.instance}": use letters, digits, ".", "_" and "-", and do not start with "-"`,
+      'Installing hooks is only supported on POSIX platforms, not Windows.',
     );
   }
-  const unsupported = options.agents.filter(agent => !HOOK_FILES[agent]);
+  validateInstance(options.instance);
+  const agents = [...new Set(options.agents)];
+  const unsupported = agents.filter(agent => !isHookAgent(agent));
   if (unsupported.length > 0) {
     throw new Error(
       `${unsupported
@@ -185,14 +211,18 @@ export async function installHooks(
 
   const exec = options.exec ?? defaultExec;
   const planned: Array<{
-    agent: string;
+    agent: HookAgent;
+    rootDir: string;
     file: string;
     json: string;
     command: string;
+    displayCommand: string;
     preservedSettings: number;
   }> = [];
-  for (const agent of new Set(options.agents)) {
-    const file = path.join(options.rootDir, HOOK_FILES[agent]);
+  for (const agent of agents) {
+    if (!isHookAgent(agent)) throw new Error(`Unsupported agent: ${agent}`);
+    const rootDir = options.agentRootDirs?.[agent] ?? options.rootDir;
+    const file = path.join(rootDir, HOOK_FILES[agent]);
     const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
     let existing: unknown = {};
     if (text.trim()) {
@@ -202,18 +232,34 @@ export async function installHooks(
         throw new Error(`Cannot update ${file}: it is not valid JSON`);
       }
     }
-    const command = buildHookCommand({ ...options, agent });
+    const { command, displayCommand } = buildHookCommand({ ...options, agent });
     const merged = mergeHook(existing, command, file);
     const json = `${JSON.stringify(merged, null, 2)}\n`;
-    await ensureNotTracked(options.rootDir, file, exec);
+    await ensureNotTracked(rootDir, file, exec);
     const preservedSettings = Object.keys(merged).filter(
       key => key !== 'hooks',
     ).length;
-    planned.push({ agent, file, json, command, preservedSettings });
+    planned.push({
+      agent,
+      rootDir,
+      file,
+      json,
+      command,
+      displayCommand,
+      preservedSettings,
+    });
   }
 
   const results: InstallHooksResult[] = [];
-  for (const { agent, file, json, command, preservedSettings } of planned) {
+  for (const {
+    agent,
+    rootDir,
+    file,
+    json,
+    command,
+    displayCommand,
+    preservedSettings,
+  } of planned) {
     if (options.dryRun) {
       results.push({
         agent,
@@ -221,40 +267,61 @@ export async function installHooks(
         written: false,
         json,
         command,
+        displayCommand,
         preservedSettings,
       });
       continue;
     }
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    // Write next to the target and rename, so that a crash cannot leave a
-    // partly written settings file behind. Settings can hold secrets, so the
-    // replacement keeps the permissions of the existing file.
-    // The name is unpredictable and the file is created exclusively, so that a
-    // file or symlink that is already there is never written through.
-    const temp = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
-    const mode = fs.existsSync(file) ? fs.statSync(file).mode : undefined;
     try {
-      fs.writeFileSync(temp, json, { mode, flag: 'wx' });
-      fs.renameSync(temp, file);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      // Write next to the target and rename, so that a crash cannot leave a
+      // partly written settings file behind. Settings can hold secrets, so the
+      // replacement keeps the permissions of the existing file.
+      // The name is unpredictable and the file is created exclusively, so that a
+      // file or symlink that is already there is never written through.
+      const temp = `${file}.${process.pid}.${randomBytes(6).toString(
+        'hex',
+      )}.tmp`;
+      const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o600;
+      try {
+        fs.writeFileSync(temp, json, { mode, flag: 'wx' });
+        fs.renameSync(temp, file);
+      } catch (error) {
+        fs.rmSync(temp, { force: true });
+        throw error;
+      }
+      const warnings: string[] = [];
+      const excludedFrom = await excludeFromGit(
+        rootDir,
+        HOOK_FILES[agent],
+        file,
+        exec,
+        warnings,
+      );
+      results.push({
+        agent,
+        file,
+        written: true,
+        excludedFrom,
+        notice: HOOK_NOTICES[agent],
+        warnings,
+        command,
+        displayCommand,
+        preservedSettings,
+      });
     } catch (error) {
-      fs.rmSync(temp, { force: true });
+      const completed = results
+        .filter(result => result.written)
+        .map(result => result.agent);
+      if (completed.length) {
+        throw new Error(
+          `Failed to install ${agent} hook: ${errorMessage(
+            error,
+          )}. Already installed: ${completed.join(', ')}.`,
+        );
+      }
       throw error;
     }
-    const excludedFrom = await excludeFromGit(
-      options.rootDir,
-      HOOK_FILES[agent],
-      file,
-      exec,
-    );
-    results.push({
-      agent,
-      file,
-      written: true,
-      excludedFrom,
-      notice: HOOK_NOTICES[agent],
-      command,
-      preservedSettings,
-    });
   }
   return results;
 }
@@ -269,14 +336,20 @@ async function excludeFromGit(
   relativeFile: string,
   file: string,
   exec: ExecFn,
+  warnings: string[],
 ): Promise<string | undefined> {
   try {
     await exec('git', ['-C', rootDir, 'check-ignore', '-q', file]);
     return undefined;
   } catch (error) {
-    // Exit code 1 means "not ignored"; anything else, such as 128 outside
-    // a git repository, means there is nothing to exclude from.
-    if ((error as { code?: number }).code !== 1) {
+    const code = (error as { code?: number }).code;
+    if (code === 128) return undefined;
+    if (code !== 1) {
+      warnings.push(
+        `Could not check whether ${file} is ignored by git: ${errorMessage(
+          error,
+        )}`,
+      );
       return undefined;
     }
   }
@@ -295,23 +368,31 @@ async function excludeFromGit(
       : '';
     const separator = current === '' || current.endsWith('\n') ? '' : '\n';
     const entry = `/${relativeFile.split(path.sep).join('/')}`;
-    fs.writeFileSync(excludeFile, `${current}${separator}${entry}\n`);
+    const added = !current.split(/\r?\n/).includes(entry);
+    if (added)
+      fs.writeFileSync(excludeFile, `${current}${separator}${entry}\n`);
     // A rule in a .gitignore, such as a negation, can take precedence over the
     // exclude file, so check that the file is ignored now.
     try {
       await exec('git', ['-C', rootDir, 'check-ignore', '-q', file]);
     } catch (error) {
       if ((error as { code?: number }).code === 1) {
-        process.stderr.write(
-          `${file} is still not ignored by git after it was added to ${excludeFile}, ` +
-            `because of a rule in a .gitignore file. Do not commit it.\n`,
+        warnings.push(
+          `${file} is still not ignored by git despite its entry in ${excludeFile}, ` +
+            `because of a rule in a .gitignore file. Do not commit it.`,
+        );
+      } else {
+        warnings.push(
+          `Could not check whether ${file} is ignored by git: ${errorMessage(
+            error,
+          )}`,
         );
       }
     }
-    return excludeFile;
+    return added ? excludeFile : undefined;
   } catch (error) {
-    process.stderr.write(
-      `Could not add ${file} to the git exclude list: ${errorMessage(error)}\n`,
+    warnings.push(
+      `Could not add ${file} to the git exclude list: ${errorMessage(error)}`,
     );
     return undefined;
   }
@@ -332,9 +413,14 @@ async function ensureNotTracked(
       '--',
       file,
     ]);
-  } catch {
-    // Not tracked, or not in a git repository.
-    return;
+  } catch (error) {
+    const code = (error as { code?: number }).code;
+    if (code === 1 || code === 128) return;
+    throw new Error(
+      `Could not check whether ${file} is tracked by git: ${errorMessage(
+        error,
+      )}`,
+    );
   }
   throw new Error(
     `${file} is tracked by git. The hook contains paths that are specific to your machine, so it is not added to a shared file. Remove the file from git or install the hook yourself.`,

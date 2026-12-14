@@ -300,7 +300,8 @@ Skill status for component:default/payments-service (claude-code)
 ## ai hooks install
 
 Install a session start hook that runs `ai skills sync --hook` whenever you
-start or resume a session with your coding agent.
+start or resume a session with your coding agent. This command supports POSIX
+platforms only; it does not install hooks on Windows.
 
 ```text
 Usage: backstage-cli ai hooks install [options]
@@ -310,22 +311,22 @@ Options:
   --instance <string>  Name of the instance the hook uses
   --allow-file-sources Let the hook install skills whose source location is a local directory (file:)
   --dry-run            Print the resulting hook files without writing them
-  --verbose            Print the full resulting hook files on a dry run
+  --verbose            Print the full resulting hook files (dry run only)
 ```
 
 A dry run prints the file it would write, the one command it would add, and how
-many other settings in the file stay as they are. Pass `--verbose` to also print
+many top-level settings in the file stay as they are. Pass `--verbose` to also print
 the whole resulting file.
 
 ```text
-Would write /path/to/repo/.claude/settings.local.json (claude-code, 4 other setting(s) kept as they were)
+Would write /path/to/repo/.claude/settings.local.json (claude-code, 4 top-level settings kept)
   SessionStart ✔ backstage-cli ai skills sync --hook --agent claude-code
 ```
 
-The hook is written to a file in the root of the git repository that contains
-your current directory, or in the current directory outside a git repository.
-In a linked checkout made with `git worktree`, it is in the root of the main
-checkout, because that is where Claude Code reads it from.
+The hook is written to the repository root, or the current directory outside a
+repository. In a linked `git worktree`, Claude Code reads personal settings
+from the main checkout, so its hook is written there. Codex's hook is written
+to the worktree's own repository root.
 
 | Agent         | File                          | Notes                                                                     |
 | ------------- | ----------------------------- | ------------------------------------------------------------------------- |
@@ -352,12 +353,14 @@ The hook entry runs the same Node.js and CLI binary that ran
 the paths are specific to your machine, do not commit these files, and run
 `ai hooks install` again if you move the project's `node_modules`, switch
 Node.js versions, or change the CLI location. The command replaces its own entry
-when you run it again and keeps all other settings and hooks. It fails without
+when you run it again and keeps all other settings and hooks. It rewrites the
+settings file as two-space-indented JSON. It fails without
 writing if an existing file is not valid JSON or does not have the expected
 shape.
 
 To remove the hook, delete the entry whose command contains
-`ai skills sync --hook` from the file.
+`ai skills sync --hook --agent <agent>` from the file, with `claude-code` or
+`codex` as the agent.
 
 ### Examples
 

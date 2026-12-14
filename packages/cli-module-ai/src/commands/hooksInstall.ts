@@ -20,12 +20,7 @@ import type { CliCommandContext } from '@backstage/cli-node';
 import { getMainCheckoutRoot, getRepoRoot } from '../lib/gitRemote';
 import { style, symbols } from '../lib/format';
 import { installHooks } from '../lib/installHooks';
-
-/** Drops the machine specific node and CLI paths, they only add noise. */
-function shortCommand(command: string): string {
-  const index = command.indexOf(' ai skills sync');
-  return index < 0 ? command : `backstage-cli${command.slice(index)}`;
-}
+import { errorMessage } from '../lib/errorMessage';
 
 export default async ({ args, info }: CliCommandContext) => {
   const { flags } = cli(
@@ -65,20 +60,34 @@ export default async ({ args, info }: CliCommandContext) => {
       'Pass --agent <id> at least once (for example claude-code or codex).',
     );
   }
+  if (flags.verbose && !flags['dry-run']) {
+    throw new Error('--verbose can only be used with --dry-run');
+  }
   // The hook runs the CLI that is running this command, by absolute path.
   const entryPoint = process.argv[1];
   if (!entryPoint) {
     throw new Error('Could not determine the path of the running CLI');
   }
 
+  let scriptPath: string;
+  try {
+    scriptPath = fs.realpathSync(entryPoint);
+  } catch (error) {
+    throw new Error(
+      `Could not determine the path of the running CLI: ${errorMessage(error)}`,
+    );
+  }
+  const repoRoot = (await getRepoRoot()) ?? process.cwd();
+  // Claude Code reads personal settings from the main checkout in a worktree.
+  const mainRoot = flags.agent.includes('claude-code')
+    ? (await getMainCheckoutRoot()) ?? repoRoot
+    : repoRoot;
   const results = await installHooks({
     agents: flags.agent,
-    // Claude Code reads settings.local.json from the main checkout's root, also
-    // when it runs in a worktree.
-    rootDir:
-      (await getMainCheckoutRoot()) ?? (await getRepoRoot()) ?? process.cwd(),
+    rootDir: repoRoot,
+    agentRootDirs: { 'claude-code': mainRoot },
     execPath: process.execPath,
-    scriptPath: fs.realpathSync(entryPoint),
+    scriptPath,
     instance: flags.instance,
     allowFileSources: Boolean(flags['allow-file-sources']),
     dryRun: Boolean(flags['dry-run']),
@@ -87,17 +96,22 @@ export default async ({ args, info }: CliCommandContext) => {
   for (const result of results) {
     const preserved =
       result.preservedSettings > 0
-        ? `, ${result.preservedSettings} other setting(s) kept as they were`
+        ? `, ${result.preservedSettings} top-level ${
+            result.preservedSettings === 1 ? 'setting' : 'settings'
+          } kept`
         : '';
     if (result.written) {
       process.stdout.write(
         `${symbols.ok} Installed the ${result.agent} hook in ${result.file}\n`,
       );
       process.stdout.write(
-        `  ${style.muted(`runs: ${shortCommand(result.command)}`)}\n`,
+        `  ${style.muted(`runs: ${result.displayCommand}`)}\n`,
       );
       if (result.notice) {
         process.stdout.write(`  ${result.notice}\n`);
+      }
+      for (const warning of result.warnings) {
+        process.stderr.write(`${warning}\n`);
       }
       if (result.excludedFrom) {
         process.stdout.write(
@@ -109,9 +123,7 @@ export default async ({ args, info }: CliCommandContext) => {
         `Would write ${result.file} (${result.agent}${preserved})\n`,
       );
       process.stdout.write(
-        `  SessionStart ${symbols.ok} ${style.muted(
-          shortCommand(result.command),
-        )}\n`,
+        `  SessionStart ${symbols.ok} ${style.muted(result.displayCommand)}\n`,
       );
       if (flags.verbose) {
         process.stdout.write(`\n${result.json}`);
