@@ -19,7 +19,6 @@ import { UrlReaderPredicateMux } from './UrlReaderPredicateMux';
 describe('UrlReaderPredicateMux', () => {
   it('forwards methods based on predicate', async () => {
     const fooReader = {
-      supportsRequestHook: () => true,
       read: jest.fn(),
       readUrl: jest.fn(),
       readTree: jest.fn(),
@@ -41,9 +40,6 @@ describe('UrlReaderPredicateMux', () => {
       predicate: url => url.hostname === 'bar',
       reader: barReader,
     });
-
-    expect(mux.supportsRequestHook('http://foo/1')).toBe(true);
-    expect(mux.supportsRequestHook('http://bar/1')).toBe(false);
 
     await mux.readUrl('http://foo/1');
     expect(fooReader.readUrl).toHaveBeenCalledWith('http://foo/1', undefined);

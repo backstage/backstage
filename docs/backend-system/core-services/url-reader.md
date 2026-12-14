@@ -46,15 +46,35 @@ createBackendPlugin({
 });
 ```
 
-### Pacing resource requests
+### Customizing GitHub requests
 
-One reader operation can issue several requests. For example, a GitHub glob
-fetches repository metadata and a tree, and reading the contents of a matching
-file can fetch a blob later. To pace these requests, check
-`reader.supportsRequestHook?.(url)` and pass an asynchronous `beforeRequest`
-callback in the operation options. The GitHub reader waits for the callback
-before each resource fetch, including deferred reads. Other callers continue to
-use the same reader independently.
+To customize how a GitHub reader fetches resources, pass a Fetch API
+implementation to `GithubUrlReader.createFactory`. For example, you can log
+requests made by a glob search, including requests for individual blobs when
+you read matching files later.
+
+```ts
+import {
+  GithubUrlReader,
+  UrlReaders,
+} from '@backstage/backend-defaults/urlReader';
+
+const reader = UrlReaders.create({
+  config,
+  logger,
+  factories: [
+    GithubUrlReader.createFactory({
+      fetch: (input, init) => {
+        logger.debug('Fetching a GitHub resource');
+        return fetch(input, init);
+      },
+    }),
+  ],
+});
+```
+
+This reader handles only GitHub URLs. Other readers keep their own fetch
+implementation. The credentials provider makes its requests separately.
 
 ## Providing custom URL readers
 
