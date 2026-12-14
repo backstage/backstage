@@ -19,5 +19,7 @@ import packageJson from '../package.json';
 
 export default createCliModule({
   packageJson,
-  init: async () => {},
+  init: async () => {
+    /* No commands yet; the first command lands in the follow-up stack PR. */
+  },
 });
