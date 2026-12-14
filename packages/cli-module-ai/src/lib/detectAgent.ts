@@ -29,10 +29,9 @@ const AGENT_ENV: ReadonlyArray<readonly [envVar: string, agentId: string]> = [
 export function detectAgents(
   env: Record<string, string | undefined> = process.env,
 ): string[] {
-  return AGENT_ENV.filter(([name]) => {
-    const value = env[name];
-    return Boolean(value) && value !== '0';
-  }).map(([, agentId]) => agentId);
+  return AGENT_ENV.filter(([name]) => env[name] === '1').map(
+    ([, agentId]) => agentId,
+  );
 }
 
 export function resolveTargetAgents(

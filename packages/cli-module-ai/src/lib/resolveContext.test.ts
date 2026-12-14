@@ -14,44 +14,26 @@
  * limitations under the License.
  */
 
-const mockResolveAuth = jest.fn();
-const mockFetchIdentity = jest.fn();
-const mockGetRepoRoot = jest.fn();
-const mockLoadHostKind = jest.fn();
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import type { Entity } from '@backstage/catalog-model';
+import {
+  findComponent,
+  resolveSelection,
+  type ResolveSelectionDeps,
+} from './resolveContext';
+import { queryAllEntities, type CatalogReader } from './catalogClient';
+
+const execFileAsync = promisify(execFile);
+
 const mockClient: jest.Mocked<CatalogReader> = {
   queryEntities: jest.fn(),
   getEntitiesByRefs: jest.fn(),
   getEntityByRef: jest.fn(),
 };
-jest.mock('./resolveAuth', () => ({
-  resolveAuth: (...args: unknown[]) => mockResolveAuth(...args),
-}));
-jest.mock('./identity', () => ({
-  fetchIdentity: (...args: unknown[]) => mockFetchIdentity(...args),
-}));
-jest.mock('./catalogClient', () => ({
-  ...jest.requireActual('./catalogClient'),
-  createCatalogClient: () => mockClient,
-}));
-jest.mock('./integrationHosts', () => ({
-  loadHostKindResolver: (...args: unknown[]) => mockLoadHostKind(...args),
-}));
-jest.mock('./gitRemote', () => ({
-  ...jest.requireActual('./gitRemote'),
-  getRepoRoot: (...args: unknown[]) => mockGetRepoRoot(...args),
-}));
-
-import type { Entity } from '@backstage/catalog-model';
-import {
-  buildSkillQuery,
-  collectAncestorGroups,
-  fetchDependencies,
-  findComponent,
-  MAX_GROUP_DEPTH,
-  readOwnerAndSystem,
-  resolveSelection,
-} from './resolveContext';
-import { queryAllEntities, type CatalogReader } from './catalogClient';
 
 const rel = (type: string, targetRef: string) => ({ type, targetRef });
 const component = (
@@ -106,10 +88,9 @@ const lookup =
     items: entityRefs.map(r => entities[r]),
   });
 
-const beforeEachHook1 = () => {
+beforeEach(() => {
   jest.resetAllMocks();
-};
-beforeEach(beforeEachHook1);
+});
 
 describe('queryAllEntities', () => {
   it('follows cursors until the last page', async () => {
@@ -127,308 +108,337 @@ describe('queryAllEntities', () => {
 });
 
 describe('findComponent', () => {
-  it('fetches an explicit --entity, defaulting kind and namespace', async () => {
+  it('fetches an explicit --entity, defaulting kind and namespace, and rejects entities that are not Components', async () => {
     mockClient.getEntityByRef.mockResolvedValue(component('svc'));
-    await findComponent({ client: mockClient, entity: 'svc' });
+    await findComponent({
+      client: mockClient,
+      entity: 'svc',
+      cwd: '/work',
+      repoRoot: undefined,
+    });
     expect(mockClient.getEntityByRef).toHaveBeenCalledWith(
       'component:default/svc',
     );
+
     mockClient.getEntityByRef.mockResolvedValue(undefined);
     await expect(
-      findComponent({ client: mockClient, entity: 'svc' }),
+      findComponent({
+        client: mockClient,
+        entity: 'svc',
+        cwd: '/work',
+        repoRoot: undefined,
+      }),
     ).rejects.toThrow(/component:default\/svc.*not found/);
-  });
-});
 
-describe('readOwnerAndSystem', () => {
-  it('uses ownedBy and only partOf targets of kind system', () => {
-    expect(
-      readOwnerAndSystem(
-        component('svc', [
-          rel('ownedBy', 'group:default/team-a'),
-          rel('partOf', 'component:default/parent'),
-          rel('partOf', 'system:default/payments'),
-        ]),
-      ),
-    ).toEqual({
-      owner: 'group:default/team-a',
-      system: 'system:default/payments',
-    });
-    expect(readOwnerAndSystem(component('bare'))).toEqual({
-      owner: undefined,
-      system: undefined,
-    });
-  });
-});
-
-describe('collectAncestorGroups', () => {
-  it('walks childOf to the root in batches, skips users, and stops on cycles; stops after the maximum group depth and returns the ancestors found so far', async () => {
-    // walks childOf to the root in batches, skips users, and stops on cycles
-    await (async () => {
-      mockClient.getEntitiesByRefs.mockImplementation(
-        lookup({
-          'group:default/team-a': group('team-a', ['group:default/org-x']),
-          'group:default/org-x': group('org-x', ['group:default/root']),
-          'group:default/root': group('root', ['group:default/team-a']),
-        }),
-      );
-      const result = await collectAncestorGroups(mockClient, [
-        'user:default/jane',
-        'group:default/team-a',
-      ]);
-      expect(result).toEqual(['group:default/org-x', 'group:default/root']);
-      // user refs are never fetched
-      const requested = mockClient.getEntitiesByRefs.mock.calls.flatMap(
-        ([request]) => request.entityRefs,
-      );
-      expect(requested).not.toContain('user:default/jane');
-      expect(mockClient.getEntitiesByRefs).toHaveBeenCalledTimes(3);
-    })();
-
-    await beforeEachHook1();
-    // stops after the maximum group depth and returns the ancestors found so far
-    await (async () => {
-      const ref = (i: number) => `group:default/g${i}`;
-      const chain = Object.fromEntries(
-        Array.from({ length: MAX_GROUP_DEPTH + 10 }, (_, i) => [
-          ref(i),
-          group(`g${i}`, [ref(i + 1)]),
-        ]),
-      );
-      mockClient.getEntitiesByRefs.mockImplementation(lookup(chain));
-      const result = await collectAncestorGroups(mockClient, [ref(0)]);
-      expect(result).toEqual(
-        Array.from({ length: MAX_GROUP_DEPTH }, (_, i) => ref(i + 1)),
-      );
-      expect(mockClient.getEntitiesByRefs).toHaveBeenCalledTimes(
-        MAX_GROUP_DEPTH,
-      );
-    })();
-  });
-});
-
-describe('buildSkillQuery', () => {
-  it('matches system or owners, omits empty parts, and returns undefined without scope', () => {
-    expect(
-      buildSkillQuery({
-        system: 'system:default/payments',
-        owners: ['group:default/a', 'user:default/jane'],
+    mockClient.getEntityByRef.mockResolvedValue(group('payments'));
+    await expect(
+      findComponent({
+        client: mockClient,
+        entity: 'group:default/payments',
+        cwd: '/work',
+        repoRoot: undefined,
       }),
-    ).toEqual({
-      $all: [
-        { kind: 'AiResource' },
-        { 'spec.type': 'skill' },
-        {
-          $any: [
-            {
-              relations: {
-                $contains: {
-                  type: 'partOf',
-                  targetRef: 'system:default/payments',
-                },
-              },
-            },
-            {
-              relations: {
-                $contains: {
-                  type: 'ownedBy',
-                  targetRef: { $in: ['group:default/a', 'user:default/jane'] },
-                },
-              },
-            },
-          ],
-        },
-      ],
-    });
-    const noOwners = JSON.stringify(
-      buildSkillQuery({ system: 'system:default/payments', owners: [] }),
+    ).rejects.toThrow(
+      /group:default\/payments is not a Component, but a Group/,
     );
-    expect(noOwners).not.toContain('$in');
-    const noSystem = JSON.stringify(
-      buildSkillQuery({ owners: ['group:default/a'] }),
-    );
-    expect(noSystem).not.toContain('partOf');
-    expect(buildSkillQuery({ owners: [] })).toBeUndefined();
-  });
-});
-
-describe('fetchDependencies', () => {
-  it('follows dependsOn only from skills, not from other entities', async () => {
-    const dependsOnComponent: Entity = {
-      ...component('lib', [rel('dependsOn', 'airesource:default/hidden')]),
-    };
-    mockClient.getEntitiesByRefs.mockImplementation(
-      lookup({
-        'airesource:default/base': skill('base', 'group:default/a', [
-          'airesource:default/nested',
-          'component:default/lib',
-        ]),
-        'airesource:default/nested': skill('nested', 'group:default/a'),
-        'component:default/lib': dependsOnComponent,
-        'airesource:default/hidden': skill('hidden', 'group:default/a'),
-      }),
-    );
-    const fetched = await fetchDependencies(mockClient, [
-      skill('mine', 'group:default/a', ['airesource:default/base']),
-    ]);
-    expect(fetched.map(e => e.metadata.name)).toEqual([
-      'base',
-      'nested',
-      'lib',
-    ]);
   });
 });
 
 describe('resolveSelection', () => {
-  const beforeEachHook3 = () => {
-    mockLoadHostKind.mockResolvedValue({ hostKind: () => undefined });
-  };
-  beforeEach(beforeEachHook3);
+  let cwd: string;
+  let root: string;
 
-  it('resolves identity, component, ancestors, candidates and dependencies end to end; reads source locations with what is known about their hosts; skips the candidate query when there is no scope at all', async () => {
-    // resolves identity, component, ancestors, candidates and dependencies end to end
-    await (async () => {
-      mockResolveAuth.mockResolvedValue({
-        baseUrl: 'https://b.example.com',
-        accessToken: 'tok',
-      });
-      mockFetchIdentity.mockResolvedValue({
-        sub: 'user:default/jane',
-        ent: ['user:default/jane', 'group:default/team-a'],
-      });
-      mockGetRepoRoot.mockResolvedValue(undefined);
-      const comp = {
-        ...component('svc', [
-          rel('ownedBy', 'group:default/team-a'),
-          rel('partOf', 'system:default/payments'),
+  const makeDeps = (
+    overrides: Partial<ResolveSelectionDeps> = {},
+  ): ResolveSelectionDeps => ({
+    auth: jest.fn().mockResolvedValue({
+      baseUrl: 'https://b.example.com',
+      accessToken: 'tok',
+    }),
+    fetchIdentity: jest.fn().mockResolvedValue({
+      sub: 'user:default/jane',
+      ent: ['user:default/jane', 'group:default/team-a'],
+    }),
+    createCatalog: () => mockClient,
+    cwd: () => cwd,
+    loadHostKindResolver: jest
+      .fn()
+      .mockResolvedValue({ hostKind: () => undefined }),
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    root = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'cli-module-ai-')),
+    );
+    cwd = root;
+  });
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('queries every skill, classifies the scope client-side, and fetches dependencies only of in-scope candidates', async () => {
+    const comp = component('svc', [
+      rel('ownedBy', 'group:default/team-a'),
+      rel('partOf', 'system:default/payments'),
+    ]);
+    let skillQuery: unknown;
+    mockClient.getEntityByRef.mockResolvedValue(comp);
+    mockClient.queryEntities.mockImplementation(async request => {
+      skillQuery = request;
+      return page([
+        skill('mine', 'group:default/org-x', ['airesource:default/base']),
+        skill('theirs', 'group:default/elsewhere', [
+          'airesource:default/never-fetched',
         ]),
-        metadata: {
-          name: 'svc',
-          namespace: 'default',
-          annotations: {
-            'backstage.io/source-location':
-              'url:https://github.com/acme/svc/tree/main/',
-            'backstage.io/managed-by-location':
-              'url:https://github.com/acme/svc/blob/main/catalog-info.yaml',
-          },
-        },
-      };
-      const dep = skill('base', 'group:default/elsewhere');
-      let skillQuery: unknown;
-      mockClient.getEntityByRef.mockResolvedValue(comp);
-      mockClient.queryEntities.mockImplementation(async request => {
-        skillQuery = request;
-        return page([
-          skill('mine', 'group:default/org-x', ['airesource:default/base']),
-        ]);
-      });
-      mockClient.getEntitiesByRefs.mockImplementation(
-        lookup({
-          'group:default/team-a': group('team-a', ['group:default/org-x']),
-          'group:default/org-x': group('org-x'),
-          'airesource:default/base': dep,
-        }),
-      );
-
-      const result = await resolveSelection({
-        entity: 'svc',
-        agents: ['claude-code'],
-      });
-
-      expect(result.context).toMatchObject({
-        user: 'user:default/jane',
-        componentRef: 'component:default/svc',
-        owner: 'group:default/team-a',
-        system: 'system:default/payments',
-        groupRefs: ['group:default/team-a'],
-        ancestorGroupRefs: ['group:default/org-x'],
-      });
-      expect(result.decisions.map(d => [d.name, d.status, d.via])).toEqual([
-        ['base', 'selected', 'dependency'],
-        ['mine', 'selected', 'scope'],
       ]);
-      // The skill query includes the ancestor group, not just the user's own groups.
-      expect(JSON.stringify(skillQuery)).toContain('group:default/org-x');
-      // Only skills are requested; selectSkills does not reject other AiResources.
-      expect(JSON.stringify(skillQuery)).toContain('"spec.type":"skill"');
-      // Hosts are known from the config in the repository, or the current
-      // directory outside one.
-      expect(mockLoadHostKind).toHaveBeenCalledWith(process.cwd());
-    })();
+    });
+    mockClient.getEntitiesByRefs.mockImplementation(
+      lookup({
+        'group:default/team-a': group('team-a', ['group:default/org-x']),
+        'group:default/org-x': group('org-x'),
+        'airesource:default/base': skill('base', 'group:default/elsewhere'),
+      }),
+    );
 
-    await beforeEachHook1();
-    await beforeEachHook3();
-    // reads source locations with what is known about their hosts
-    await (async () => {
-      mockResolveAuth.mockResolvedValue({
-        baseUrl: 'https://b.example.com',
-        accessToken: 'tok',
-      });
-      mockFetchIdentity.mockResolvedValue({
-        sub: 'user:default/jane',
-        ent: ['group:default/team-a'],
-      });
-      mockGetRepoRoot.mockResolvedValue('/work/repo');
-      mockClient.getEntityByRef.mockResolvedValue(
-        component('svc', [rel('ownedBy', 'group:default/team-a')]),
-      );
-      mockClient.getEntitiesByRefs.mockImplementation(lookup({}));
-      const location = 'url:https://git.acme.com/o/r/tree/main/x/-/tree/y/z';
-      const ambiguous = {
-        ...skill('mine', 'group:default/team-a'),
-        metadata: {
-          name: 'mine',
-          namespace: 'default',
-          annotations: { 'backstage.io/source-location': location },
-        },
-      };
-      mockClient.queryEntities.mockResolvedValue(page([ambiguous]));
+    const result = await resolveSelection(
+      { entity: 'svc', agents: ['claude-code'] },
+      makeDeps(),
+    );
 
-      mockLoadHostKind.mockResolvedValue({
+    expect(result.context).toMatchObject({
+      user: 'user:default/jane',
+      componentRef: 'component:default/svc',
+      owner: 'group:default/team-a',
+      system: 'system:default/payments',
+      groupRefs: ['group:default/team-a'],
+      ancestorGroupRefs: ['group:default/org-x'],
+    });
+    const byName = Object.fromEntries(
+      result.decisions.map(d => [d.name, d]),
+    ) as Record<string, (typeof result.decisions)[number]>;
+    expect(byName.mine).toMatchObject({ status: 'selected', via: 'scope' });
+    expect(byName.base).toMatchObject({
+      status: 'selected',
+      via: 'dependency',
+    });
+    expect(byName.theirs).toMatchObject({
+      status: 'skipped',
+      via: 'scope',
+      reason: 'outside the component scope',
+    });
+    // The query returns every skill, so that selectSkills can explain misses.
+    expect(JSON.stringify(skillQuery)).toContain('"kind":"AiResource"');
+    expect(JSON.stringify(skillQuery)).toContain('"spec.type":"skill"');
+    expect(JSON.stringify(skillQuery)).not.toContain('$any');
+    // Dependencies of out-of-scope candidates are never fetched.
+    const requested = mockClient.getEntitiesByRefs.mock.calls.flatMap(
+      ([request]) => request.entityRefs,
+    );
+    expect(requested).toContain('airesource:default/base');
+    expect(requested).not.toContain('airesource:default/never-fetched');
+  });
+
+  it('unions all component owners into the scope and expands ancestors of each', async () => {
+    mockClient.getEntityByRef.mockResolvedValue(
+      component('svc', [
+        rel('ownedBy', 'group:default/team-a'),
+        rel('ownedBy', 'group:default/team-b'),
+      ]),
+    );
+    mockClient.queryEntities.mockResolvedValue(
+      page([skill('b-skill', 'group:default/team-b')]),
+    );
+    mockClient.getEntitiesByRefs.mockImplementation(
+      lookup({
+        'group:default/team-a': group('team-a', ['group:default/org-x']),
+        'group:default/team-b': group('team-b', ['group:default/org-y']),
+        'group:default/org-x': group('org-x'),
+        'group:default/org-y': group('org-y'),
+      }),
+    );
+
+    const result = await resolveSelection(
+      { entity: 'svc', agents: ['codex'] },
+      makeDeps(),
+    );
+
+    expect(result.context.owner).toBe('group:default/team-a');
+    expect(result.context.ancestorGroupRefs).toEqual(
+      expect.arrayContaining(['group:default/org-x', 'group:default/org-y']),
+    );
+    expect(result.decisions).toHaveLength(1);
+    expect(result.decisions[0]).toMatchObject({
+      name: 'b-skill',
+      status: 'selected',
+      reason: 'owned by group:default/team-b',
+    });
+  });
+
+  it('keeps refs case-preserving through the catalog fetches', async () => {
+    mockClient.getEntityByRef.mockResolvedValue(
+      component('svc', [rel('ownedBy', 'group:default/Team-A')]),
+    );
+    mockClient.queryEntities.mockResolvedValue(
+      page([skill('mine', 'group:default/team-a')]),
+    );
+    mockClient.getEntitiesByRefs.mockImplementation(
+      lookup({
+        // The entity name has uppercase letters, so a lowercased ref would
+        // miss it.
+        'group:default/Team-A': group('Team-A', ['group:default/Org-X']),
+        'group:default/Org-X': group('Org-X'),
+      }),
+    );
+
+    const result = await resolveSelection(
+      { entity: 'svc', agents: ['codex'] },
+      makeDeps({
+        fetchIdentity: jest
+          .fn()
+          .mockResolvedValue({ sub: 'user:default/jane', ent: [] }),
+      }),
+    );
+
+    expect(result.context.ancestorGroupRefs).toEqual(['group:default/Org-X']);
+    expect(result.decisions[0]).toMatchObject({
+      name: 'mine',
+      status: 'selected',
+      reason: 'owned by group:default/team-a',
+    });
+    const requested = mockClient.getEntitiesByRefs.mock.calls.flatMap(
+      ([request]) => request.entityRefs,
+    );
+    expect(requested).toContain('group:default/Team-A');
+    expect(requested).not.toContain('group:default/team-a');
+  });
+
+  it('stops the ancestor walk after the maximum group depth', async () => {
+    const ref = (i: number) => `group:default/g${i}`;
+    const chain = Object.fromEntries(
+      Array.from({ length: 40 }, (_, i) => [
+        ref(i),
+        group(`g${i}`, [ref(i + 1)]),
+      ]),
+    );
+    mockClient.getEntityByRef.mockResolvedValue(
+      component('svc', [rel('ownedBy', ref(0))]),
+    );
+    mockClient.queryEntities.mockResolvedValue(page([]));
+    mockClient.getEntitiesByRefs.mockImplementation(lookup(chain));
+
+    const result = await resolveSelection(
+      { entity: 'svc', agents: ['codex'] },
+      makeDeps({
+        fetchIdentity: jest
+          .fn()
+          .mockResolvedValue({ sub: 'user:default/jane', ent: [] }),
+      }),
+    );
+
+    // MAX_GROUP_DEPTH levels are followed, starting at the owner's parent.
+    expect(result.context.ancestorGroupRefs).toEqual(
+      Array.from({ length: 20 }, (_, i) => ref(i + 1)),
+    );
+  });
+
+  it('reads hosts from the repository root, or the current directory outside one', async () => {
+    const loadHostKindResolver = jest
+      .fn()
+      .mockResolvedValue({ hostKind: () => undefined });
+    mockClient.getEntityByRef.mockResolvedValue(component('svc'));
+    mockClient.queryEntities.mockResolvedValue(page([]));
+    mockClient.getEntitiesByRefs.mockResolvedValue({ items: [] });
+
+    // Inside a repository the app-config of the repository root is read.
+    await execFileAsync('git', ['init', '-q', root]);
+    await resolveSelection(
+      { entity: 'svc', agents: ['codex'] },
+      makeDeps({ loadHostKindResolver }),
+    );
+    expect(loadHostKindResolver).toHaveBeenCalledWith(root);
+
+    // Outside one, the current directory is used.
+    loadHostKindResolver.mockClear();
+    const outside = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'cli-module-ai-')),
+    );
+    cwd = outside;
+    await resolveSelection(
+      { entity: 'svc', agents: ['codex'] },
+      makeDeps({ loadHostKindResolver }),
+    );
+    expect(loadHostKindResolver).toHaveBeenCalledWith(outside);
+    fs.rmSync(outside, { recursive: true, force: true });
+  });
+
+  it('reads source locations with what is known about their hosts', async () => {
+    mockClient.getEntityByRef.mockResolvedValue(
+      component('svc', [rel('ownedBy', 'group:default/team-a')]),
+    );
+    mockClient.getEntitiesByRefs.mockImplementation(lookup({}));
+    const location = 'url:https://git.acme.com/o/r/tree/main/x/-/tree/y/z';
+    const ambiguous = {
+      ...skill('mine', 'group:default/team-a'),
+      metadata: {
+        name: 'mine',
+        namespace: 'default',
+        annotations: { 'backstage.io/source-location': location },
+      },
+    };
+    mockClient.queryEntities.mockResolvedValue(page([ambiguous]));
+
+    const withNote = makeDeps({
+      loadHostKindResolver: jest.fn().mockResolvedValue({
         hostKind: () => undefined,
         note: 'the config could not be read',
-      });
-      const unknown = await resolveSelection({
-        entity: 'svc',
-        agents: ['codex'],
-      });
-      expect(mockLoadHostKind).toHaveBeenLastCalledWith('/work/repo');
-      expect(unknown.decisions[0]).toMatchObject({
-        status: 'skipped',
-        reason: expect.stringMatching(/is not known.*config could not be read/),
-      });
+      }),
+    });
+    const unknown = await resolveSelection(
+      { entity: 'svc', agents: ['codex'] },
+      withNote,
+    );
+    expect(unknown.decisions[0]).toMatchObject({
+      status: 'skipped',
+      reason: expect.stringMatching(/is not known.*config could not be read/),
+    });
 
-      mockLoadHostKind.mockResolvedValue({ hostKind: () => 'github' });
-      const known = await resolveSelection({
-        entity: 'svc',
-        agents: ['codex'],
-      });
-      expect(known.decisions[0]).toMatchObject({
-        status: 'selected',
-        source: { repoUrl: 'https://git.acme.com/o/r', ghHost: 'git.acme.com' },
-      });
-    })();
+    const known = makeDeps({
+      loadHostKindResolver: jest
+        .fn()
+        .mockResolvedValue({ hostKind: () => 'github' }),
+    });
+    const selected = await resolveSelection(
+      { entity: 'svc', agents: ['codex'] },
+      known,
+    );
+    expect(selected.decisions[0]).toMatchObject({
+      status: 'selected',
+      source: { repoUrl: 'https://git.acme.com/o/r', ghHost: 'git.acme.com' },
+    });
+  });
 
-    await beforeEachHook1();
-    await beforeEachHook3();
-    // skips the candidate query when there is no scope at all
-    await (async () => {
-      mockResolveAuth.mockResolvedValue({
-        baseUrl: 'https://b.example.com',
-        accessToken: 'tok',
-      });
-      mockFetchIdentity.mockResolvedValue({
-        sub: 'user:default/jane',
-        ent: [],
-      });
-      mockClient.getEntityByRef.mockResolvedValue(component('bare'));
-      const result = await resolveSelection({
-        entity: 'bare',
-        agents: ['codex'],
-      });
-      expect(result.decisions).toEqual([]);
-      expect(result.context.owner).toBeUndefined();
-      expect(mockClient.queryEntities).not.toHaveBeenCalled();
-    })();
+  it('still queries every skill when there is no scope at all, reporting each as outside the scope', async () => {
+    mockClient.getEntityByRef.mockResolvedValue(component('bare'));
+    mockClient.queryEntities.mockResolvedValue(
+      page([skill('theirs', 'group:default/elsewhere')]),
+    );
+
+    const result = await resolveSelection(
+      { entity: 'bare', agents: ['codex'] },
+      makeDeps({
+        fetchIdentity: jest
+          .fn()
+          .mockResolvedValue({ sub: 'user:default/jane', ent: [] }),
+      }),
+    );
+
+    expect(mockClient.queryEntities).toHaveBeenCalledTimes(1);
+    expect(result.context.owner).toBeUndefined();
+    expect(result.decisions).toHaveLength(1);
+    expect(result.decisions[0]).toMatchObject({
+      status: 'skipped',
+      reason: 'outside the component scope',
+    });
   });
 });

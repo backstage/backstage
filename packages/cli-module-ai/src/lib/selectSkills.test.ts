@@ -81,6 +81,8 @@ describe('selectSkills', () => {
           skill('owner-skill', { owner: 'group:default/team-a' }),
           skill('user-skill', { owner: 'user:default/jane' }),
           skill('ancestor-skill', { owner: 'group:default/platform' }),
+          skill('case-skill', { owner: 'group:default/TEAM-A' }),
+          skill('rule-scope', { owner: 'group:default/team-a', type: 'rule' }),
           skill('other-skill', {
             owner: 'group:default/other',
             system: 'system:default/billing',
@@ -92,8 +94,10 @@ describe('selectSkills', () => {
       });
       expect(result.map(d => [d.ref, d.status])).toEqual([
         [ref('ancestor-skill'), 'selected'],
+        [ref('case-skill'), 'selected'],
         [ref('other-skill'), 'skipped'],
         [ref('owner-skill'), 'selected'],
+        [ref('rule-scope'), 'skipped'],
         [ref('sys-skill'), 'selected'],
         [ref('user-skill'), 'selected'],
       ]);
@@ -104,6 +108,10 @@ describe('selectSkills', () => {
       expect(d[ref('owner-skill')].reason).toBe(
         'owned by group:default/team-a',
       );
+      // Scope matching is case-insensitive, and non-skill candidates get the
+      // same rejection as dependency targets.
+      expect(d[ref('case-skill')].reason).toBe('owned by group:default/TEAM-A');
+      expect(d[ref('rule-scope')].reason).toBe('not a skill');
       expect(d[ref('other-skill')].reason).toMatch(
         /outside the component scope/,
       );
@@ -161,7 +169,7 @@ describe('selectSkills', () => {
       const result = byRef(
         selectSkills({
           candidates: [
-            skill('a', { owner, dependsOn: [ref('b')] }),
+            skill('a', { owner, dependsOn: [ref('b'), ref('U')] }),
             // Also a query candidate, but outside scope: reached as a dependency of a.
             skill('b', { owner: outside, dependsOn: [ref('c')] }),
             skill('d', { owner, dependsOn: [ref('ghost'), ref('rule-r')] }),
@@ -169,6 +177,8 @@ describe('selectSkills', () => {
           ],
           dependencies: [
             skill('c', { owner: outside, dependsOn: [ref('a')] }),
+            // The uppercase name must match the dependsOn targetRef as-is.
+            skill('U', { owner: outside }),
             skill('rule-r', { owner: outside, type: 'rule' }),
             skill('g', { owner: outside, agents: ['cursor'] }),
           ],
@@ -179,6 +189,13 @@ describe('selectSkills', () => {
       expect(result[ref('a')]).toMatchObject({
         status: 'selected',
         via: 'scope',
+      });
+      // The decision is keyed by the canonical lowercase ref, but the
+      // dependsOn target kept the raw uppercase name.
+      expect(result['airesource:default/u']).toMatchObject({
+        status: 'selected',
+        via: 'dependency',
+        reason: `dependency of ${ref('a')}`,
       });
       expect(result[ref('b')]).toMatchObject({
         status: 'selected',
@@ -201,7 +218,7 @@ describe('selectSkills', () => {
         status: 'skipped',
         reason: expect.stringMatching(/cursor/),
       });
-      expect(Object.keys(result)).toHaveLength(8);
+      expect(Object.keys(result)).toHaveLength(9);
     })();
 
     // skips skills without an installable source and installs a skill whose directory name differs from its entity name

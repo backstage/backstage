@@ -48,6 +48,10 @@ describe('repoUrlFromRemote', () => {
     await (async () => {
       expect(() => repoUrlFromRemote('')).toThrow(/--entity/);
       expect(() => repoUrlFromRemote('nonsense')).toThrow(/--entity/);
+      // A control character in the remote is escaped, not printed raw.
+      expect(() => repoUrlFromRemote('\u001bnonsense')).toThrow(
+        /\\x1bnonsense/,
+      );
     })();
   });
 });
@@ -76,6 +80,13 @@ describe('getOriginUrl', () => {
       const exec = jest.fn().mockRejectedValue(new Error('No such remote'));
       await expect(getOriginUrl('/work', exec)).rejects.toThrow(
         /Could not read the "origin" git remote \(No such remote\).*--entity/,
+      );
+      // Git output embedded in the error is escaped.
+      const noisy = jest
+        .fn()
+        .mockRejectedValue(new Error('fatal: \u0007 not a git repository'));
+      await expect(getOriginUrl('/work', noisy)).rejects.toThrow(
+        /\\x07 not a git repository/,
       );
       const empty = jest.fn().mockResolvedValue({ stdout: '  \n' });
       await expect(getOriginUrl('/work', empty)).rejects.toThrow(/--entity/);

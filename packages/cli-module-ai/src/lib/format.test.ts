@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { escapeControl, escapeJson } from './format';
+import type { ResolveSelectionResult } from './resolveContext';
+import { escapeControl, escapeJson, formatSelectionHuman } from './format';
 
 describe('escapeControl', () => {
   it('escapes control characters and keeps other text', () => {
@@ -31,5 +32,51 @@ describe('escapeJson', () => {
     const out = escapeJson(JSON.stringify(value));
     expect(out).toBe('{"a":"x\\u007fy\\u009bz\\u2028\\u2029 ✔\\u001b"}');
     expect(JSON.parse(out)).toEqual(value);
+  });
+});
+
+describe('formatSelectionHuman', () => {
+  it('formats the sections in ref order and escapes control characters in every field', () => {
+    const result: ResolveSelectionResult = {
+      context: {
+        user: 'user:default/ja\u001bne',
+        ownershipRefs: [],
+        componentRef: 'component:default/svc\u0007',
+        owner: 'group:default/a',
+        system: undefined,
+        groupRefs: ['group:default/x\u0007'],
+        ancestorGroupRefs: [],
+      },
+      agents: ['claude-code'],
+      decisions: [
+        {
+          ref: 'airesource:default/mine',
+          name: 'mine',
+          status: 'selected',
+          via: 'scope',
+          reason: 'owned by group:default/a',
+        },
+        {
+          ref: 'airesource:default/oth\u001ber',
+          name: 'oth',
+          status: 'skipped',
+          via: 'scope',
+          reason: 'outside\u0007',
+        },
+      ],
+    };
+    const text = formatSelectionHuman(result);
+    expect(text).toContain('Component:       component:default/svc\\x07');
+    expect(text).toContain('User:            user:default/ja\\x1bne');
+    expect(text).toContain('User groups:     group:default/x\\x07');
+    expect(text).toMatch(
+      /Selected \(1\)\n\s+✔ airesource:default\/mine\s+owned by/,
+    );
+    expect(text).toMatch(
+      /Skipped \(1\)\n\s+○ airesource:default\/oth\\x1ber\s+outside\\x07/,
+    );
+    expect(text).toContain('1 selected, 1 skipped');
+    expect(text).not.toContain('\u001b');
+    expect(text).not.toContain('\u0007');
   });
 });

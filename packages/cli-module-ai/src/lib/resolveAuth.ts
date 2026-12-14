@@ -15,7 +15,22 @@
  */
 
 import { CliAuth } from '@backstage/cli-node';
+import { isError, ResponseError } from '@backstage/errors';
 import { errorMessage } from './errorMessage';
+
+/**
+ * Errors that mean the instance or the network is broken, not that the login
+ * is missing: server responses and failed or timed-out requests.
+ */
+function isTransportError(error: unknown): boolean {
+  return (
+    error instanceof ResponseError ||
+    (isError(error) &&
+      (error instanceof TypeError ||
+        error.name === 'TimeoutError' ||
+        error.name === 'AbortError'))
+  );
+}
 
 export async function resolveAuth(instanceFlag?: string): Promise<{
   baseUrl: string;
@@ -26,6 +41,9 @@ export async function resolveAuth(instanceFlag?: string): Promise<{
     const accessToken = await auth.getAccessToken();
     return { baseUrl: auth.getBaseUrl(), accessToken };
   } catch (error) {
+    if (isTransportError(error)) {
+      throw error;
+    }
     throw new Error(
       `Not logged in to Backstage: ${errorMessage(
         error,

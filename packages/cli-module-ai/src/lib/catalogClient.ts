@@ -43,7 +43,11 @@ export function createCatalogClient(
       fetch: (input, init) => {
         const headers = new Headers(init?.headers);
         headers.set('Authorization', `Bearer ${token}`);
-        return fetch(input, { ...init, headers });
+        return fetch(input, {
+          ...init,
+          headers,
+          signal: AbortSignal.timeout(30_000),
+        });
       },
     },
     discoveryApi: {

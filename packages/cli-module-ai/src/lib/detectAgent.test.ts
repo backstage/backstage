@@ -26,7 +26,10 @@ describe('detectAgent', () => {
         'claude-code',
         'cursor',
       ]);
+      // Only the value "1" that the vendors document counts as present.
       expect(detectAgents({ CLAUDECODE: '0' })).toEqual([]);
+      expect(detectAgents({ CLAUDECODE: 'false' })).toEqual([]);
+      expect(detectAgents({ CURSOR_AGENT: 'true' })).toEqual([]);
       // Codex has no documented variable; CODEX_SANDBOX is only set in the macOS sandbox.
       expect(detectAgents({ CODEX_SANDBOX: 'seatbelt' })).toEqual([]);
       expect(detectAgents({})).toEqual([]);

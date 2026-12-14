@@ -15,6 +15,7 @@
  */
 
 import chalk from 'chalk';
+import type { ResolveSelectionResult } from './resolveContext';
 
 // chalk 4 does not read NO_COLOR itself, and plain output is the safe default
 // for pipes, which chalk already detects.
@@ -23,9 +24,16 @@ if (process.env.NO_COLOR) {
 }
 
 export const symbols = {
-  ok: chalk.green('✔'),
-  fail: chalk.red('✖'),
-  skip: chalk.dim('○'),
+  // Lazy getters, so that NO_COLOR toggled after import is honored, like style.
+  get ok() {
+    return chalk.green('✔');
+  },
+  get fail() {
+    return chalk.red('✖');
+  },
+  get skip() {
+    return chalk.dim('○');
+  },
 };
 
 export const style = {
@@ -63,4 +71,52 @@ export function escapeJson(json: string): string {
     /[\u007f-\u009f\u2028\u2029]/g,
     char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
+}
+
+/**
+ * Formats a {@link ResolveSelectionResult} for the terminal. Every value is
+ * passed through {@link escapeControl} by the line builders, so that a new
+ * field cannot be added unescaped.
+ */
+export function formatSelectionHuman(result: ResolveSelectionResult): string {
+  const { context, decisions, agents } = result;
+  const lines: string[] = [];
+  const field = (
+    label: string,
+    value: string,
+    styler: (text: string) => string = text => text,
+  ) =>
+    lines.push(
+      `${style.label(`${label}:`.padEnd(17))}${styler(escapeControl(value))}`,
+    );
+  const list = (refs: string[]) => (refs.length > 0 ? refs.join(', ') : '-');
+  field('Component', context.componentRef, style.heading);
+  field('Owner', context.owner ?? '-');
+  field('System', context.system ?? '-');
+  field('User', context.user);
+  field('User groups', list(context.groupRefs));
+  field('Ancestor groups', list(context.ancestorGroupRefs));
+  field('Target agents', list(agents));
+
+  const selected = decisions.filter(d => d.status === 'selected');
+  const skipped = decisions.filter(d => d.status !== 'selected');
+  const width = Math.max(0, ...decisions.map(d => escapeControl(d.ref).length));
+  const section = (title: string, items: typeof decisions, symbol: string) => {
+    if (items.length === 0) return;
+    lines.push('', style.heading(`${title} (${items.length})`));
+    for (const item of items) {
+      lines.push(
+        `  ${symbol} ${style.ref(
+          escapeControl(item.ref).padEnd(width),
+        )}  ${style.muted(escapeControl(item.reason))}`,
+      );
+    }
+  };
+  if (decisions.length === 0) {
+    lines.push('', '(no candidate skills)');
+  }
+  section('Selected', selected, symbols.ok);
+  section('Skipped', skipped, symbols.skip);
+  lines.push('', `${selected.length} selected, ${skipped.length} skipped`);
+  return `${lines.join('\n')}\n`;
 }

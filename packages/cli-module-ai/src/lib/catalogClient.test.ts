@@ -23,7 +23,7 @@ describe('createCatalogClient', () => {
   };
   afterEach(afterEachHook1);
 
-  it('keeps the base path of the instance and sends the token', async () => {
+  it('keeps the base path of the instance, sends the token and times requests out', async () => {
     const fetchMock = jest
       .fn()
       .mockImplementation(async () => new Response('{}', { status: 200 }));
@@ -42,6 +42,7 @@ describe('createCatalogClient', () => {
         /^https:\/\/example\.com\/backstage\/api\/catalog\/entities\/by-name\//,
       );
       expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok');
+      expect(init.signal).toBeInstanceOf(AbortSignal);
     }
   });
 });
