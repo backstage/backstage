@@ -2017,7 +2017,7 @@ __metadata:
     keyv: "npm:^5.2.1"
     knex: "npm:^3.0.0"
     lodash: "npm:^4.17.21"
-    mysql2: "npm:^3.0.0"
+    mysql2: "npm:^3.26.0"
     pg: "npm:^8.11.3"
     pg-connection-string: "npm:^2.3.0"
     supertest: "npm:^7.0.0"
@@ -35905,7 +35905,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mysql2@npm:^3.0.0":
+"mysql2@npm:^3.0.0, mysql2@npm:^3.26.0":
   version: 3.26.6
   resolution: "mysql2@npm:3.26.6"
   dependencies:
