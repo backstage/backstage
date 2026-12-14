@@ -15,9 +15,9 @@
  */
 
 import { relative as relativePath } from 'node:path';
-import { getPackages } from '@manypkg/get-packages';
 import { rspack } from '@rspack/core';
-import { targetPaths } from '@backstage/cli-common';
+import { getPackages } from '@manypkg/get-packages';
+import { assertMonorepoDetected, targetPaths } from '@backstage/cli-common';
 
 /**
  * This returns of collection of plugins that links a separate workspace into
@@ -29,9 +29,13 @@ export async function createWorkspaceLinkingPlugins(
   bundler: typeof rspack,
   workspace: string,
 ) {
-  const { packages: linkedPackages, root: linkedRoot } = await getPackages(
-    workspace,
-  );
+  const { packages: linkedPackages, rootPackage: linkedRoot } =
+    assertMonorepoDetected(await getPackages(workspace));
+  if (!linkedRoot) {
+    throw new Error(
+      `No root package.json found in linked workspace: ${workspace}`,
+    );
+  }
 
   // Matches all packages in the linked workspaces, as well as sub-path exports from them
   const replacementRegex = new RegExp(

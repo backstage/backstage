@@ -8,6 +8,12 @@ import { CustomErrorBase } from '@backstage/errors';
 import { SpawnOptions } from 'node:child_process';
 
 // @public
+export function assertMonorepoDetected<T extends MonorepoInfo>(
+  repo: T,
+  onUndetected?: (message: string) => void,
+): T;
+
+// @public
 export const BACKSTAGE_JSON = 'backstage.json';
 
 // @public
@@ -23,7 +29,21 @@ export function findOwnPaths(searchDir: string): OwnPaths;
 export function findPaths(searchDir: string): Paths;
 
 // @public
+export function getWorkspacePackageNames(dir: string): string[];
+
+// @public
 export function isChildPath(base: string, path: string): boolean;
+
+// @public
+export interface MonorepoInfo {
+  readonly rootDir: string;
+  readonly rootPackage?: {
+    readonly packageJson: unknown;
+  };
+  readonly tool: {
+    readonly type: string;
+  };
+}
 
 // @public
 export type OwnPaths = {

@@ -20,6 +20,9 @@
  * @packageDocumentation
  */
 
+export { assertMonorepoDetected } from './monorepo';
+export type { MonorepoInfo } from './monorepo';
+export { getWorkspacePackageNames } from './workspacePackages';
 export { findPaths, findOwnPaths, targetPaths, BACKSTAGE_JSON } from './paths';
 export { isChildPath } from './isChildPath';
 export type { Paths, TargetPaths, OwnPaths, ResolveFunc } from './paths';

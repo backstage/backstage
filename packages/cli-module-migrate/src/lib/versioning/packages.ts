@@ -15,9 +15,9 @@
  */
 
 import { minimatch } from 'minimatch';
-import { getPackages } from '@manypkg/get-packages';
 import { detectYarnVersion } from './yarn';
-import { runOutput } from '@backstage/cli-common';
+import { getPackages } from '@manypkg/get-packages';
+import { assertMonorepoDetected, runOutput } from '@backstage/cli-common';
 import { NotFoundError } from '@backstage/errors';
 
 const DEP_TYPES = [
@@ -97,10 +97,17 @@ export async function mapDependencies(
   targetDir: string,
   pattern: string,
 ): Promise<Map<string, PkgVersionInfo[]>> {
-  const { packages, root } = await getPackages(targetDir);
+  const { packages, rootPackage } = assertMonorepoDetected(
+    await getPackages(targetDir),
+  );
 
   // Include root package.json too
-  packages.push(root);
+  if (!rootPackage) {
+    throw new Error(
+      `No root package.json found in this repository: ${targetDir}`,
+    );
+  }
+  packages.push(rootPackage);
 
   const dependencyMap = new Map<string, PkgVersionInfo[]>();
   for (const pkg of packages) {

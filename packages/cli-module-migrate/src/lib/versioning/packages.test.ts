@@ -103,7 +103,9 @@ describe('mapDependencies', () => {
 
   it('should read dependencies', async () => {
     mockDir.setContent({
+      'yarn.lock': '',
       'package.json': JSON.stringify({
+        name: 'root',
         workspaces: ['pkgs/*'],
       }),
       pkgs: {

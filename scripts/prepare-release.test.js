@@ -54,6 +54,8 @@ function createRepo(t) {
   git('remote', 'add', 'origin', remoteDir);
   fs.mkdirSync(path.join(repoDir, '.changeset'));
   fs.writeFileSync(path.join(repoDir, '.changeset/README.md'), '');
+  // v3 of @manypkg/get-packages detects the yarn tool by the presence of a yarn.lock
+  fs.writeFileSync(path.join(repoDir, 'yarn.lock'), '');
 
   const packagePath = (name, file) =>
     path.join(repoDir, 'packages', name, file);

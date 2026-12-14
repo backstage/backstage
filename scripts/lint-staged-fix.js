@@ -17,6 +17,36 @@
 const { spawnSync } = require('node:child_process');
 const { readFileSync, realpathSync } = require('node:fs');
 const { join, relative, resolve, sep } = require('node:path');
+const fs = require('node:fs');
+const { dirname } = require('node:path');
+// @manypkg/get-packages requires a lockfile to detect the monorepo
+// tool; in a lockfile-free copy it falls back to the single "root" tool
+function findAncestorWithWorkspaces(dir) {
+  let current = dirname(resolve(dir));
+  for (;;) {
+    try {
+      if (
+        hasWorkspaces(
+          JSON.parse(fs.readFileSync(join(current, 'package.json'), 'utf8')),
+        )
+      ) {
+        return current;
+      }
+    } catch {
+      // ignore unreadable package.jsons, keep walking up
+    }
+    const parent = dirname(current);
+    if (parent === current) return undefined;
+    current = parent;
+  }
+}
+function hasWorkspaces(pkgJson) {
+  const raw = pkgJson && pkgJson.workspaces;
+  if (Array.isArray(raw)) return raw.length > 0;
+  if (raw && typeof raw === 'object')
+    return Array.isArray(raw.packages) && raw.packages.length > 0;
+  return false;
+}
 const { getPackagesSync } = require('@manypkg/get-packages');
 
 // Manypkg reports real paths; staged file paths may still go through
@@ -66,8 +96,25 @@ function main(files) {
     return;
   }
 
-  const { root, packages } = getPackagesSync(process.cwd());
-  const rootDir = real(root.dir);
+  const repo = getPackagesSync(process.cwd());
+  const { rootPackage, packages } = repo;
+  const rootWorkspaces = rootPackage && hasWorkspaces(rootPackage.packageJson);
+  const toolRoot = repo.tool && repo.tool.type === 'root';
+  const ancestor =
+    !rootWorkspaces && toolRoot
+      ? findAncestorWithWorkspaces(repo.rootDir)
+      : undefined;
+  if (!rootPackage || (toolRoot && rootWorkspaces)) {
+    throw new Error(
+      `Detected a package.json with "workspaces" in ${repo.rootDir}, but no lockfile next to it, so the monorepo tool cannot be detected. Make sure the lockfile (for example yarn.lock, package-lock.json or pnpm-workspace.yaml) is copied along with the workspace.`,
+    );
+  }
+  if (ancestor) {
+    throw new Error(
+      `Detected a package.json with "workspaces" in ${ancestor}, but no lockfile next to it, so the monorepo tool cannot be detected. Make sure the lockfile (for example yarn.lock, package-lock.json or pnpm-workspace.yaml) is copied along with the workspace.`,
+    );
+  }
+  const rootDir = real(rootPackage.dir);
   const bin = backstageCli(rootDir);
   const all = [
     ...packages.map(p => ({ ...p, dir: real(p.dir) })),

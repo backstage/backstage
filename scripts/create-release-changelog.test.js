@@ -53,6 +53,8 @@ test('creates a sorted aggregate changelog for changed packages', t => {
     version: '1.2.2',
     workspaces: ['packages/*'],
   });
+  // v3 of @manypkg/get-packages detects the yarn tool by the presence of a yarn.lock
+  fs.writeFileSync(path.join(repoDir, 'yarn.lock'), '');
   writePackage(
     repoDir,
     'packages/minor',
