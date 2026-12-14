@@ -67,16 +67,20 @@ const result = {
 describe('ai resolve', () => {
   let stdoutSpy: jest.SpiedFunction<typeof process.stdout.write>;
 
-  const beforeEachHook1 = () => {
+  const setUp = () => {
     jest.clearAllMocks();
     mockResolveSelection.mockResolvedValue(result);
     stdoutSpy = jest
       .spyOn(process.stdout, 'write')
       .mockImplementation(() => true);
   };
-  beforeEach(beforeEachHook1);
-  const afterEachHook2 = () => stdoutSpy.mockRestore();
-  afterEach(afterEachHook2);
+  beforeEach(setUp);
+  const tearDown = () => stdoutSpy.mockRestore();
+  afterEach(tearDown);
+  const resetCase = () => {
+    tearDown();
+    setUp();
+  };
   const out = () => stdoutSpy.mock.calls.map(c => c[0]).join('');
 
   it('passes flags through and prints a human summary by default; prints JSON with --output json and rejects unknown formats; requires an agent when none can be detected', async () => {
@@ -105,8 +109,7 @@ describe('ai resolve', () => {
       expect(text).toContain('1 selected, 1 skipped');
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // prints JSON with --output json and rejects unknown formats
     await (async () => {
       (mockCli as jest.Mock).mockReturnValue({
@@ -121,8 +124,7 @@ describe('ai resolve', () => {
       await expect(resolve(ctx([]))).rejects.toThrow(/--output/);
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // requires an agent when none can be detected
     await (async () => {
       (mockCli as jest.Mock).mockReturnValue({ flags: { agent: [] } });

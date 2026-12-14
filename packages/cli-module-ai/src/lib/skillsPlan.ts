@@ -1,0 +1,117 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import type { SkillDecision } from './selectSkills';
+
+export interface SkillsInvocation {
+  /** Entity ref of the skill, for reporting. */
+  ref: string;
+  /** Source argument for `skills add`: the skill's own tree URL. */
+  source: string;
+  agents: string[];
+  global: boolean;
+  /** Extra environment variables, `GH_HOST` for GitHub Enterprise sources. */
+  env: Record<string, string>;
+  /**
+   * The name in the SKILL.md at the source, once it has been checked. It is
+   * passed to `skills add --skill`, so that only that skill is installed and
+   * never other skills in folders below it.
+   */
+  skill?: string;
+}
+
+/** Plans one `skills add` per distinct skill source. */
+export function planSkillsInvocations(
+  decisions: SkillDecision[],
+  options: { agents: string[]; global: boolean },
+): SkillsInvocation[] {
+  const bySource = new Map<string, SkillsInvocation>();
+  const ordered = [...decisions].sort((a, b) => a.ref.localeCompare(b.ref));
+  for (const decision of ordered) {
+    if (decision.status !== 'selected' || !decision.source) continue;
+    const { installUrl, ghHost } = decision.source;
+    const agents = decision.agents ?? options.agents;
+    const existing = bySource.get(installUrl);
+    if (existing) {
+      // A shared source is installed once, into every agent that any of its
+      // skills targets.
+      existing.agents = options.agents.filter(
+        agent => existing.agents.includes(agent) || agents.includes(agent),
+      );
+      continue;
+    }
+    bySource.set(installUrl, {
+      ref: decision.ref,
+      source: installUrl,
+      agents,
+      global: options.global,
+      env: ghHost ? { GH_HOST: ghHost } : {},
+    });
+  }
+  return [...bySource.values()].sort((a, b) =>
+    a.source.localeCompare(b.source),
+  );
+}
+
+/**
+ * Throws when two skills have the same name, so that the second would replace
+ * the first. The folder of each skill comes from the name in its SKILL.md.
+ * `skills` records skills by name, in `skills-lock.json` for a project and in
+ * its global lock file, so two skills with the same name replace each other
+ * in the lock file even when they target agents with separate skills
+ * directories. Agents can also share a skills directory, such as Codex and
+ * Cursor in `.agents/skills`.
+ */
+export function assertDistinctInstallFolders(
+  resolved: { invocation: SkillsInvocation; folder: string }[],
+): void {
+  const owners = new Map<string, SkillsInvocation>();
+  const conflicts: string[] = [];
+  for (const { invocation, folder } of resolved) {
+    const owner = owners.get(folder);
+    if (!owner) {
+      owners.set(folder, invocation);
+    } else if (owner !== invocation) {
+      conflicts.push(
+        `${owner.ref} and ${invocation.ref} are both installed as "${folder}"`,
+      );
+    }
+  }
+  if (conflicts.length > 0) {
+    throw new Error(
+      `Some skills have the same name and would replace each other, so nothing was installed: ${conflicts.join(
+        '; ',
+      )}. Give each skill a distinct name in its SKILL.md.`,
+    );
+  }
+}
+
+export function buildSkillsArgs(invocation: SkillsInvocation): string[] {
+  return [
+    'add',
+    invocation.source,
+    ...invocation.agents.flatMap(agent => ['-a', agent]),
+    ...(invocation.skill ? ['--skill', invocation.skill] : []),
+    '-y',
+    // Copy into each agent's own skills directory. By default skills copies
+    // into the shared .agents/skills and symlinks from there, which would
+    // also expose the skill to agents that it does not target.
+    '--copy',
+    // Makes a failed installation exit with a failing status.
+    '--json',
+    ...(invocation.global ? ['-g'] : []),
+  ];
+}

@@ -352,7 +352,7 @@ describe('createSkillsRunner', () => {
   let bin: string;
   let out: string;
 
-  const beforeEachHook1 = () => {
+  const setUp = () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-module-ai-'));
     out = path.join(dir, 'out.json');
     bin = path.join(dir, 'fake-skills.js');
@@ -377,12 +377,16 @@ describe('createSkillsRunner', () => {
     );
     process.env.TEST_OUT = out;
   };
-  beforeEach(beforeEachHook1);
-  const afterEachHook2 = () => {
+  beforeEach(setUp);
+  const tearDown = () => {
     fs.rmSync(dir, { recursive: true, force: true });
     process.env = { ...originalEnv };
   };
-  afterEach(afterEachHook2);
+  afterEach(tearDown);
+  const resetCase = () => {
+    tearDown();
+    setUp();
+  };
   const read = () => JSON.parse(fs.readFileSync(out, 'utf8'));
 
   it('disables skills telemetry unless the user set it, merges the invocation env, and runs in the given directory; discards both output streams in quiet mode; keeps GitHub tokens away from a GH_HOST that the user did not set; propagates the exit code and rejects when the process cannot be spawned', async () => {
@@ -408,16 +412,14 @@ describe('createSkillsRunner', () => {
       expect(read().cwd).toBe(fs.realpathSync(process.cwd()));
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // discards both output streams in quiet mode
     await (async () => {
       await createSkillsRunner(bin, { quiet: true })(['add', 'x'], {});
       expect(read().discarded).toEqual([true, true]);
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // keeps GitHub tokens away from a GH_HOST that the user did not set
     await (async () => {
       process.env.GH_TOKEN = 'gh-token';
@@ -436,8 +438,7 @@ describe('createSkillsRunner', () => {
       expect(read().tokens).toEqual(['gh-token', 'ghe-token']);
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // propagates the exit code and rejects when the process cannot be spawned
     await (async () => {
       const run = createSkillsRunner(bin);
@@ -448,6 +449,27 @@ describe('createSkillsRunner', () => {
       );
     })();
   });
+});
+
+it('escapes control characters from installer output before printing', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-output-'));
+  const stdout = jest
+    .spyOn(process.stdout, 'write')
+    .mockImplementation(() => true);
+  try {
+    const bin = path.join(dir, 'fake.js');
+    fs.writeFileSync(
+      bin,
+      `console.log(JSON.stringify([{name: "x", status: "failed", error: "\\x1b[2J"}]));`,
+    );
+    await createSkillsRunner(bin)([], {});
+    expect(stdout.mock.calls.map(call => call[0]).join('')).toContain(
+      '\\x1b[2J',
+    );
+  } finally {
+    stdout.mockRestore();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 describe('formatSkillsJson', () => {

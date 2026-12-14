@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { AGENT_SKILLS_DIRS } from './agentSkillsDirs';
-import { splitPlannedTreeUrlPath } from './skillSource';
+import { splitInstallUrl } from './skillSource';
 
 /** The parts of an entry in `skills-lock.json` that we compare against. */
 interface SkillsLockEntry {
@@ -55,11 +55,18 @@ export function readSkillsLock(dir: string): SkillsLock | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(fs.readFileSync(path.join(dir, LOCK_FILE), 'utf8'));
-  } catch {
-    // Missing or unreadable lock files mean that nothing is installed.
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      process.stderr.write(
+        'Could not read skills-lock.json; treating all skills as not installed.\n',
+      );
+    }
     return undefined;
   }
   if (!isRecord(parsed) || !isRecord(parsed.skills)) {
+    process.stderr.write(
+      'Invalid skills-lock.json; treating all skills as not installed.\n',
+    );
     return undefined;
   }
   // Like `skills`, take a lock without a version, or from before version 1,
@@ -212,30 +219,10 @@ export function installedSkillName(
         isPresent(sanitizeSkillName(name)),
     )?.[0];
   }
-  // The path is taken from the original string rather than from `URL`, which
-  // would percent-encode it differently than `skills` records it in the lock.
-  let origin: string;
-  let hostname: string;
-  let segments: string[];
-  try {
-    const url = new URL(installUrl);
-    origin = url.origin;
-    hostname = url.hostname;
-    const prefix = installUrl.match(/^https?:\/\/[^/?#]+/)?.[0] ?? '';
-    segments = installUrl
-      .slice(prefix.length)
-      .split(/[?#]/)[0]
-      .split('/')
-      .filter(Boolean);
-  } catch {
-    return undefined;
-  }
-  const split = splitPlannedTreeUrlPath(hostname, segments, ghHost);
+  const split = splitInstallUrl(installUrl, ghHost);
   if (!split) return undefined;
-  const [ref, ...skillSegments] = split.afterTree;
-  if (!ref || skillSegments.length === 0) return undefined;
-  const skillDir = skillSegments.join('/');
-  const repo = normalizeRepo(`${origin}/${split.repoSegments.join('/')}`);
+  const { ref, skillDir } = split;
+  const repo = normalizeRepo(`${split.origin}/${split.segments.join('/')}`);
 
   return Object.entries(lock.skills).find(([name, entry]) => {
     if (entry.ref !== ref) return false;

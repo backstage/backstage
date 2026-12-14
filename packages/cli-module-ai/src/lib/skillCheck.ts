@@ -20,9 +20,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { errorMessage } from './errorMessage';
-import { childEnv, type SkillsInvocation } from './runSkills';
+import { childEnv } from './skillsEnv';
+import type { SkillsInvocation } from './skillsPlan';
 import { sanitizeSkillName } from './skillsLock';
-import { splitPlannedTreeUrlPath } from './skillSource';
+import { splitInstallUrl } from './skillSource';
 
 export interface CheckedSkill {
   /** The name in the SKILL.md of the skill, which `skills add` selects it by. */
@@ -79,9 +80,11 @@ export const runGit: GitRunner = (args, env, cwd, options) =>
         ? resolve(`${stdout}${stderr}`)
         : reject(
             new Error(
-              `${command} ${gitCommand(
-                args,
-              )} failed with exit code ${code}: ${stderr.trim()}`,
+              `${command} ${gitCommand(args)} ${
+                child.killed && code === null
+                  ? `timed out after ${(options?.timeoutMs ?? 120_000) / 1000}s`
+                  : `failed with exit code ${code}: ${stderr.trim()}`
+              }`,
             ),
           ),
     );
@@ -226,34 +229,14 @@ function readSkillName(skillDir: string): string {
 
 /** Splits the tree URL that is passed to `skills add` into what git needs. */
 function parseInstallUrl(invocation: SkillsInvocation) {
-  const installUrl = invocation.source;
-  const url = new URL(installUrl);
-  const prefix = installUrl.match(/^https?:\/\/[^/?#]+/)?.[0] ?? '';
-  const segments = installUrl
-    .slice(prefix.length)
-    .split(/[?#]/)[0]
-    .split('/')
-    .filter(Boolean);
-  const split = splitPlannedTreeUrlPath(
-    url.hostname,
-    segments,
-    invocation.env.GH_HOST,
-  );
-  const [ref, ...skillSegments] = split?.afterTree ?? [];
-  if (
-    !split ||
-    !ref ||
-    skillSegments.length === 0 ||
-    skillSegments.some(segment => segment === '.' || segment === '..')
-  ) {
-    throw new Error(`${installUrl} is not a skill tree URL`);
-  }
+  const split = splitInstallUrl(invocation.source, invocation.env.GH_HOST);
+  if (!split) throw new Error(`${invocation.source} is not a skill tree URL`);
   return {
-    host: url.hostname,
-    repoSegments: split.repoSegments,
-    repoUrl: `${url.origin}/${split.repoSegments.join('/')}`,
-    ref,
-    skillDir: skillSegments.join('/'),
+    host: split.hostname,
+    repoSegments: split.segments,
+    repoUrl: `${split.origin}/${split.segments.join('/')}`,
+    ref: split.ref,
+    skillDir: split.skillDir,
   };
 }
 

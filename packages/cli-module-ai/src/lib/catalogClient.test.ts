@@ -18,10 +18,9 @@ import { createCatalogClient } from './catalogClient';
 
 describe('createCatalogClient', () => {
   const originalFetch = global.fetch;
-  const afterEachHook1 = () => {
+  afterEach(() => {
     global.fetch = originalFetch;
-  };
-  afterEach(afterEachHook1);
+  });
 
   it('keeps the base path of the instance, sends the token and times requests out', async () => {
     const fetchMock = jest

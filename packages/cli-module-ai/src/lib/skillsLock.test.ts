@@ -21,8 +21,15 @@ import {
   installedSkillName,
   isSkillInstalled,
   readSkillsLock,
+  sanitizeSkillName,
   skillPresence,
 } from './skillsLock';
+
+it('matches the pinned installer when truncation leaves punctuation', () => {
+  const prefix = 'a'.repeat(254);
+  expect(sanitizeSkillName(`${prefix}-tail`)).toBe(`${prefix}-`);
+  expect(sanitizeSkillName(`${prefix}.tail`)).toBe(`${prefix}.`);
+});
 
 const lock = {
   version: 1,
@@ -217,6 +224,25 @@ describe('skills lock', () => {
       expect(url(`${base}/a b`)).toBe(false);
       expect(url(`${base}/my skills/s/?x=1#y`)).toBe(true);
     })();
+  });
+
+  it('warns about corrupt locks but not missing locks', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-lock-warning-'));
+    const stderr = jest
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true);
+    try {
+      expect(readSkillsLock(dir)).toBeUndefined();
+      expect(stderr).not.toHaveBeenCalled();
+      fs.writeFileSync(path.join(dir, 'skills-lock.json'), '{bad');
+      expect(readSkillsLock(dir)).toBeUndefined();
+      expect(stderr.mock.calls.map(call => call[0]).join('')).toContain(
+        'treating all skills as not installed',
+      );
+    } finally {
+      stderr.mockRestore();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('reads the lock file, leaving out malformed entries and files', async () => {

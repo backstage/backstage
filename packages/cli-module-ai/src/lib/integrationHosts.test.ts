@@ -23,17 +23,21 @@ describe('loadHostKindResolver', () => {
   let dir: string;
   const originalGhHost = process.env.GH_HOST;
 
-  const beforeEachHook1 = () => {
+  const setUp = () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-integrations-'));
     delete process.env.GH_HOST;
   };
-  beforeEach(beforeEachHook1);
-  const afterEachHook2 = () => {
+  beforeEach(setUp);
+  const tearDown = () => {
     fs.rmSync(dir, { recursive: true, force: true });
     if (originalGhHost === undefined) delete process.env.GH_HOST;
     else process.env.GH_HOST = originalGhHost;
   };
-  afterEach(afterEachHook2);
+  afterEach(tearDown);
+  const resetCase = () => {
+    tearDown();
+    setUp();
+  };
 
   it('knows the hosts of the GitHub and GitLab integrations, GH_HOST and the public hosts; works without config files, and says why when they cannot be read', async () => {
     // knows the hosts of the GitHub and GitLab integrations, GH_HOST and the public hosts
@@ -70,8 +74,7 @@ describe('loadHostKindResolver', () => {
       expect(hostKind('other.acme.com')).toBeUndefined();
     })();
 
-    await afterEachHook2();
-    await beforeEachHook1();
+    resetCase();
     // works without config files, and says why when they cannot be read
     await (async () => {
       const empty = await loadHostKindResolver(dir);
