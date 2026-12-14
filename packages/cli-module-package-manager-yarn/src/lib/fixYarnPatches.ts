@@ -459,7 +459,10 @@ export async function fixYarnPatches(
     ((filePath: string, content: string) => fs.writeFile(filePath, content));
   const install =
     options.install ?? ((dir: string) => defaultInstall(dir, options.env));
-  const removedPatchFiles = new Map<string, Buffer>();
+  const removedPatchFiles = new Map<
+    string,
+    { content: Buffer; mode: number }
+  >();
   const restoreFailure = async (
     reason: string,
   ): Promise<FixYarnPatchesResult> => {
@@ -470,9 +473,11 @@ export async function fixYarnPatches(
       originalLockfile,
       writeFile,
     });
-    for (const [filePath, content] of removedPatchFiles) {
+    for (const [filePath, { content, mode }] of removedPatchFiles) {
       try {
         await fs.writeFile(filePath, content);
+        // The mode given to writeFile is subject to the umask
+        await fs.chmod(filePath, mode);
       } catch {
         restored = false;
       }
@@ -560,7 +565,11 @@ export async function fixYarnPatches(
     );
     for (const holdback of dropped) {
       const patchPath = holdback.declaration.paths[0].absolute;
-      removedPatchFiles.set(patchPath, await fs.readFile(patchPath));
+      const { mode } = await fs.stat(patchPath);
+      removedPatchFiles.set(patchPath, {
+        content: await fs.readFile(patchPath),
+        mode: mode & 0o7777,
+      });
       await fs.rm(patchPath);
     }
     const failure =
@@ -665,12 +674,17 @@ async function findReleasedPatches(options: {
       continue;
     }
     // Git only warns about a file mode that doesn't match, so the check below
-    // can't tell whether a mode change has been released
+    // can't tell whether a mode change, or an added or deleted file with a
+    // mode other than the default, has been released
     const patchContent = await fs.readFile(
       holdback.declaration.paths[0].absolute,
       'utf8',
     );
-    if (/^(old|new) mode /m.test(patchContent)) {
+    if (
+      /^(?:old mode|new mode|(?:new|deleted) file mode (?!100644$))/m.test(
+        patchContent,
+      )
+    ) {
       continue;
     }
     const packageDir = await options.extractPackage({

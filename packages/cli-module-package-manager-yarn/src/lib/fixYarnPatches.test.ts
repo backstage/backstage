@@ -811,6 +811,7 @@ ${content.slice(end)}`;
         mockDir.resolve('.yarn/patches/example.patch'),
         patchBytes,
       );
+      await fs.chmod(mockDir.resolve('.yarn/patches/example.patch'), 0o600);
       await fs.writeFile(
         mockDir.resolve('extracted/index.js'),
         Buffer.from('n\xe9w\n', 'latin1'),
@@ -840,6 +841,10 @@ ${content.slice(end)}`;
       await expect(
         fs.readFile(mockDir.resolve('.yarn/patches/example.patch')),
       ).resolves.toEqual(patchBytes);
+      const { mode } = await fs.stat(
+        mockDir.resolve('.yarn/patches/example.patch'),
+      );
+      expect(mode & 0o777).toBe(0o600);
     });
 
     it('fails the check instead of keeping patches when git cannot run', async () => {
@@ -938,11 +943,14 @@ ${content.slice(end)}`;
       expect(link.isSymbolicLink()).toBe(true);
     });
 
-    it('does not remove a patch that changes a file mode', async () => {
+    it.each([
+      ['changes a file mode', 'old mode 100644\nnew mode 100755\n'],
+      ['adds an executable file', 'new file mode 100755\n'],
+    ])('does not remove a patch that %s', async (_, modeLines) => {
       const { install, extractPackage } = setup('new\n');
       const modePatch = releasablePatch.replace(
         '--- a/index.js',
-        'old mode 100644\nnew mode 100755\n--- a/index.js',
+        `${modeLines}--- a/index.js`,
       );
       await fs.writeFile(
         mockDir.resolve('.yarn/patches/example.patch'),
