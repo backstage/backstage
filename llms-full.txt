@@ -637551,18 +637551,23 @@ that is determined based on the package role, but it can be customized to fit th
 A minimal `.eslintrc.js` configuration now looks like this:
 
 ```js
-module.exports = require('@backstage/cli/config/eslint-factory')(__dirname);
+module.exports = require('@backstage/cli-module-eslint/config/factory')(
+  __dirname,
+);
 ```
 
 But you can provide custom overrides for each package using the optional second argument:
 
 ```js
-module.exports = require('@backstage/cli/config/eslint-factory')(__dirname, {
-  ignorePatterns: ['templates/'],
-  rules: {
-    'jest/expect-expect': 'off',
+module.exports = require('@backstage/cli-module-eslint/config/factory')(
+  __dirname,
+  {
+    ignorePatterns: ['templates/'],
+    rules: {
+      'jest/expect-expect': 'off',
+    },
   },
-});
+);
 ```
 
 The configuration factory also provides utilities for extending the configuration in ways that are otherwise very cumbersome to do with plain ESLint, particularly for rules like `no-restricted-syntax`. These are the extra keys that are available:
@@ -638427,7 +638432,7 @@ help [command]                                 display help for command
 | `migrate package-roles`        | Add package role field to packages                     |
 | `migrate package-scripts`      | Set package scripts according to each package role     |
 | `migrate package-exports`      | Synchronize package subpath export definitions         |
-| `migrate package-lint-configs` | Migrate to @backstage/cli/config/eslint-factory        |
+| `migrate package-lint-configs` | Migrate to @backstage/cli-module-eslint/config/factory |
 | `migrate react-router-deps`    | Migrate react-router dependencies to peer dependencies |
 
 #### [New Module](https://backstage.io/docs/tooling/cli/module-new.md)
@@ -638669,25 +638674,25 @@ Out of the box the CLI ships with
 [`@backstage/cli-defaults`](https://www.npmjs.com/package/@backstage/cli-defaults),
 which bundles the following modules:
 
-| Module                                                   | Package                                      | Commands                                                                                                                                                                        |
-| -------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Auth](https://backstage.io/docs/tooling/cli/module-auth.md)                                 | `@backstage/cli-module-auth`                 | `auth login`, `auth logout`, `auth show`, `auth list`, `auth print-token`, `auth select`                                                                                        |
-| [Actions](https://backstage.io/docs/tooling/cli/module-actions.md)                           | `@backstage/cli-module-actions`              | `actions list`, `actions execute`, `actions sources add`, `actions sources list`, `actions sources remove`                                                                      |
-| [Catalog](https://backstage.io/docs/tooling/cli/module-catalog.md)                           | `@backstage/cli-module-catalog`              | `catalog list`, `catalog get`, `catalog validate`, `catalog register`, `catalog unregister`                                                                                     |
-| [Scaffolder](https://backstage.io/docs/tooling/cli/module-scaffolder.md)                     | `@backstage/cli-module-scaffolder`           | `template list`, `template execute`, `template dry-run`                                                                                                                         |
-| [Search](https://backstage.io/docs/tooling/cli/module-search.md)                             | `@backstage/cli-module-search`               | `search`, `docs search`                                                                                                                                                         |
-| [Build](https://backstage.io/docs/tooling/cli/module-build.md)                               | `@backstage/cli-module-build`                | `package build`, `package start`, `package bundle`, `package clean`, `package prepack`, `package postpack`, `repo build`, `repo start`, `repo clean`, `build-workspace`         |
-| [Config](https://backstage.io/docs/tooling/cli/module-config.md)                             | `@backstage/cli-module-config`               | `config:docs`, `config:print`, `config:check`, `config:schema`                                                                                                                  |
-| [GitHub](https://backstage.io/docs/tooling/cli/module-github.md)                             | `@backstage/cli-module-github`               | `create-github-app`                                                                                                                                                             |
-| [Info](https://backstage.io/docs/tooling/cli/module-info.md)                                 | `@backstage/cli-module-info`                 | `info`                                                                                                                                                                          |
-| [Lint](https://backstage.io/docs/tooling/cli/module-lint.md)                                 | `@backstage/cli-module-lint`                 | `package lint`, `repo lint`, `repo run lint` (experimental)                                                                                                                     |
-| [Oxlint](https://backstage.io/docs/next/tooling/cli/module-oxlint.md)                             | `@backstage/cli-module-oxlint`               | `package lint` (opt-in engine)                                                                                                                                                  |
-| [Maintenance](https://backstage.io/docs/tooling/cli/module-maintenance.md)                   | `@backstage/cli-module-maintenance`          | `repo fix`, `repo list-deprecations`                                                                                                                                            |
-| [Migrate](https://backstage.io/docs/tooling/cli/module-migrate.md)                           | `@backstage/cli-module-migrate`              | `versions:bump`, `versions:migrate`, `migrate package-roles`, `migrate package-scripts`, `migrate package-exports`, `migrate package-lint-configs`, `migrate react-router-deps` |
-| [New](https://backstage.io/docs/tooling/cli/module-new.md)                                   | `@backstage/cli-module-new`                  | `new`                                                                                                                                                                           |
-| [Test](https://backstage.io/docs/tooling/cli/module-test.md)                                 | `@backstage/cli-module-test-jest`            | `repo test`, `repo run test`, `package test`                                                                                                                                    |
-| [Translations](https://backstage.io/docs/tooling/cli/module-translations.md)                 | `@backstage/cli-module-translations`         | `translations export`, `translations import`                                                                                                                                    |
-| [Yarn Package Manager](https://backstage.io/docs/tooling/cli/module-package-manager-yarn.md) | `@backstage/cli-module-package-manager-yarn` | `pm verify-patches`                                                                                                                                                             |
+| Module                                                   | Package                                                      | Commands                                                                                                                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Auth](https://backstage.io/docs/tooling/cli/module-auth.md)                                 | `@backstage/cli-module-auth`                                 | `auth login`, `auth logout`, `auth show`, `auth list`, `auth print-token`, `auth select`                                                                                        |
+| [Actions](https://backstage.io/docs/tooling/cli/module-actions.md)                           | `@backstage/cli-module-actions`                              | `actions list`, `actions execute`, `actions sources add`, `actions sources list`, `actions sources remove`                                                                      |
+| [Catalog](https://backstage.io/docs/tooling/cli/module-catalog.md)                           | `@backstage/cli-module-catalog`                              | `catalog list`, `catalog get`, `catalog validate`, `catalog register`, `catalog unregister`                                                                                     |
+| [Scaffolder](https://backstage.io/docs/tooling/cli/module-scaffolder.md)                     | `@backstage/cli-module-scaffolder`                           | `template list`, `template execute`, `template dry-run`                                                                                                                         |
+| [Search](https://backstage.io/docs/tooling/cli/module-search.md)                             | `@backstage/cli-module-search`                               | `search`, `docs search`                                                                                                                                                         |
+| [Build](https://backstage.io/docs/tooling/cli/module-build.md)                               | `@backstage/cli-module-build`                                | `package build`, `package start`, `package bundle`, `package clean`, `package prepack`, `package postpack`, `repo build`, `repo start`, `repo clean`, `build-workspace`         |
+| [Config](https://backstage.io/docs/tooling/cli/module-config.md)                             | `@backstage/cli-module-config`                               | `config:docs`, `config:print`, `config:check`, `config:schema`                                                                                                                  |
+| [GitHub](https://backstage.io/docs/tooling/cli/module-github.md)                             | `@backstage/cli-module-github`                               | `create-github-app`                                                                                                                                                             |
+| [Info](https://backstage.io/docs/tooling/cli/module-info.md)                                 | `@backstage/cli-module-info`                                 | `info`                                                                                                                                                                          |
+| [Lint](https://backstage.io/docs/tooling/cli/module-lint.md)                                 | `@backstage/cli-module-eslint`, `@backstage/cli-module-lint` | `package lint`, `repo lint`, `repo run lint` (experimental)                                                                                                                     |
+| [Oxlint](https://backstage.io/docs/next/tooling/cli/module-oxlint.md)                             | `@backstage/cli-module-oxlint`                               | `package lint` (opt-in engine)                                                                                                                                                  |
+| [Maintenance](https://backstage.io/docs/tooling/cli/module-maintenance.md)                   | `@backstage/cli-module-maintenance`                          | `repo fix`, `repo list-deprecations`                                                                                                                                            |
+| [Migrate](https://backstage.io/docs/tooling/cli/module-migrate.md)                           | `@backstage/cli-module-migrate`                              | `versions:bump`, `versions:migrate`, `migrate package-roles`, `migrate package-scripts`, `migrate package-exports`, `migrate package-lint-configs`, `migrate react-router-deps` |
+| [New](https://backstage.io/docs/tooling/cli/module-new.md)                                   | `@backstage/cli-module-new`                                  | `new`                                                                                                                                                                           |
+| [Test](https://backstage.io/docs/tooling/cli/module-test.md)                                 | `@backstage/cli-module-test-jest`                            | `repo test`, `repo run test`, `package test`                                                                                                                                    |
+| [Translations](https://backstage.io/docs/tooling/cli/module-translations.md)                 | `@backstage/cli-module-translations`                         | `translations export`, `translations import`                                                                                                                                    |
+| [Yarn Package Manager](https://backstage.io/docs/tooling/cli/module-package-manager-yarn.md) | `@backstage/cli-module-package-manager-yarn`                 | `pm verify-patches`                                                                                                                                                             |
 
 Each module name links to its dedicated page with full command documentation
 including options and examples. See the [commands](https://backstage.io/docs/tooling/cli/commands.md) page for a
@@ -638741,13 +638746,16 @@ dependency scanning mechanism:
   "devDependencies": {
     "@backstage/cli": "...",
     "@backstage/cli-module-build": "...",
+    "@backstage/cli-module-eslint": "...",
     "@backstage/cli-module-lint": "...",
     "@backstage/cli-module-test-jest": "..."
   }
 }
 ```
 
-In this example only the build, lint, and test commands would be available.
+In this example the build, lint, and test commands would be available. Note
+that the lint commands live in `@backstage/cli-module-eslint`, while
+`@backstage/cli-module-lint` only adds the `repo run lint` target.
 
 #### Adding custom modules
 
@@ -640297,9 +640305,15 @@ When using `--format json`, the output is structured as follows:
 
 ## Lint Module
 
-The lint module (`@backstage/cli-module-lint`) runs linting on individual
-packages or across the entire repository. For more on the linting setup, see
-the build system [linting](https://backstage.io/docs/tooling/cli/build-system.md#linting) section.
+The lint module (`@backstage/cli-module-lint`) owns the shared `repo run lint`
+target. The ESLint module (`@backstage/cli-module-eslint`) registers the
+`package lint` and `repo lint` commands, and the Oxlint module
+(`@backstage/cli-module-oxlint`) can take over `package lint` per package.
+Defining the run target separately from the commands keeps the engines from
+having to keep target definitions in sync, and keeps room for a different
+default engine in the future without changing the module wiring for adopters.
+For more on the linting setup, see the build system
+[linting](https://backstage.io/docs/tooling/cli/build-system.md#linting) section.
 
 ### package lint
 
@@ -640373,7 +640387,9 @@ package issues and tracks deprecations across the project.
 
 Automatically fix packages in the project. This command scans all packages and
 applies automated fixes for common issues such as missing or incorrect
-configuration.
+configuration. Among other things it rewrites `.eslintrc.js` files that still
+load the ESLint config factory through the deprecated `@backstage/cli` path,
+moving them to `@backstage/cli-module-eslint/config/factory`.
 
 ```text
 Usage: backstage-cli repo fix [options]
@@ -640473,12 +640489,12 @@ Synchronize package subpath export definitions
 
 Migrate all packages to use the ESLint configuration factory provided by the
 CLI. This replaces custom ESLint configurations with
-`@backstage/cli/config/eslint-factory`.
+`@backstage/cli-module-eslint/config/factory`.
 
 ```text
 Usage: backstage-cli migrate package-lint-configs
 
-Migrates all packages to use @backstage/cli/config/eslint-factory
+Migrates all packages to use @backstage/cli-module-eslint/config/factory
 ```
 
 ### migrate react-router-deps
