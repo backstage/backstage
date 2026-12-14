@@ -714,6 +714,7 @@ export class OidcService {
     const { token } = await this.tokenIssuer.issueToken({
       claims: {
         sub: session.userEntityRef,
+        client_id: session.clientId,
       },
     });
 

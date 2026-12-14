@@ -62,6 +62,7 @@ describe('TokenFactory', () => {
         sub: entityRef,
         ent: [entityRef],
         'x-fancy-claim': 'my special claim',
+        client_id: 'test-client',
         aud: 'this value will be overridden',
       },
     });
@@ -82,6 +83,7 @@ describe('TokenFactory', () => {
       sub: entityRef,
       ent: [entityRef],
       'x-fancy-claim': 'my special claim',
+      client_id: 'test-client',
       iat: expect.any(Number),
       exp: expect.any(Number),
       uip: expect.any(String),
