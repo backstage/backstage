@@ -405,11 +405,30 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
         }
       }
 
+      // An added or removed range that resolves to a version present in both
+      // lockfiles brings in or drops no code, for example a new `^1.2.0` range
+      // that dedupes onto the existing 1.2.3. Skip those.
+      const resolvesInBoth = (name: string, range: string, from: Lockfile) => {
+        const version = from.get(name)?.find(q => q.range === range)?.version;
+        return (
+          version !== undefined &&
+          [thisLockfile, otherLockfile].every(lockfile =>
+            lockfile.get(name)?.some(q => q.version === version),
+          )
+        );
+      };
+
       // The check is simplified by only considering the package names rather
       // than the exact version range queries that were changed.
       // TODO(Rugvip): Use a more exact check
       const changedPackages = new Set(
-        [...diff.added, ...diff.changed, ...diff.removed].map(e => e.name),
+        [
+          ...diff.added.filter(e => !resolvesInBoth(e.name, e.range, thisLockfile)),
+          ...diff.changed,
+          ...diff.removed.filter(
+            e => !resolvesInBoth(e.name, e.range, otherLockfile),
+          ),
+        ].map(e => e.name),
       );
 
       // Starting with our set of changed packages from the diff, we loop through
