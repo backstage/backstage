@@ -309,6 +309,7 @@ describe('compileSchema', () => {
       definitions: { owner: { required: ['owner'] } },
       dependencies: {
         type: { $ref: '#/definitions/owner' },
+        properties: { $ref: '#/definitions/owner' },
         default: ['owner'],
         kind: { required: ['owner'] },
       },
@@ -318,7 +319,10 @@ describe('compileSchema', () => {
     const validate = compileSchema(dependencySchema, {
       disableCache: true,
     });
-    expect(validate({ type: 'x', owner: 't' })).toBe(undefined);
+    expect(validate({ type: 'x', properties: 1, owner: 't' })).toBe(undefined);
+    expect(validate({ properties: 1 })).toEqual([
+      expect.objectContaining({ keyword: 'required' }),
+    ]);
     expect(
       validate({ type: 'x', default: 'y' })
         ?.map(e => e.keyword)
