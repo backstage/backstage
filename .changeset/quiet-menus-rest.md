@@ -2,6 +2,6 @@
 '@backstage/ui': patch
 ---
 
-Disabled menu items now use the disabled text color and the default cursor.
+Disabled menu and list box items now use the disabled text color and show a `not-allowed` cursor. Checkmarks on disabled items match the text color.
 
-**Affected components:** MenuItem
+**Affected components:** MenuItem, MenuListBoxItem
