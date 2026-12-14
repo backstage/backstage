@@ -263,6 +263,54 @@ describe('IncrementalIngestionContent', () => {
     expect(api.getMarks).toHaveBeenCalledTimes(2);
   });
 
+  it('searches the provider text shown in the table', async () => {
+    const nextActionAt = '2026-12-08T13:22:22.000Z';
+    const formatted = DateTime.fromISO(nextActionAt, { setZone: true })
+      .setZone(DateTime.local().zoneName)
+      .toFormat('yyyy-MM-dd HH:mm:ss ZZZZ');
+    const missing = await responseError(404, 'Not Found');
+    const api = createApi({
+      listProviders: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['listProviders']>,
+        []
+      >(async () => ['local-pages', 'local-gone']),
+      getProvider: jest.fn<
+        ReturnType<CatalogIncrementalIngestionApi['getProvider']>,
+        [string]
+      >(async name => {
+        if (name === 'local-gone') {
+          throw missing;
+        }
+        return {
+          success: true,
+          status: {
+            current_action: 'resting',
+            next_action_at: nextActionAt,
+          },
+          last_error: null,
+        };
+      }),
+    });
+
+    renderContent(api);
+
+    expect(await screen.findByText('local-pages')).toBeInTheDocument();
+    expect(screen.getByText('Provider not found')).toBeInTheDocument();
+
+    const search = screen.getByRole('searchbox', { name: 'Search providers' });
+    await userEvent.type(search, formatted);
+
+    expect(screen.getByText('local-pages')).toBeInTheDocument();
+    expect(screen.queryByText('local-gone')).not.toBeInTheDocument();
+
+    await userEvent.clear(search);
+    await userEvent.type(search, 'not found');
+
+    expect(screen.getByText('local-gone')).toBeInTheDocument();
+    expect(screen.getByText('Provider not found')).toBeInTheDocument();
+    expect(screen.queryByText('local-pages')).not.toBeInTheDocument();
+  });
+
   it('leaves the next action empty while a provider is bursting', async () => {
     const nextActionAt = '2026-11-29T15:30:00.000Z';
     const formatted = DateTime.fromISO(nextActionAt, { setZone: true })

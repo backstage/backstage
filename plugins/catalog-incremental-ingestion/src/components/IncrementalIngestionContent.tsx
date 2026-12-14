@@ -258,8 +258,10 @@ export const IncrementalIngestionContent = () => {
         matchesQuery(
           [
             item.name,
-            item.current_action,
-            item.next_action_at,
+            item.unavailable ? 'Provider not found' : item.current_action,
+            item.next_action_at
+              ? convertTimeToLocalTimezone(item.next_action_at)
+              : '',
             item.last_error,
           ],
           query,
