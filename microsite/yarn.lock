@@ -6742,13 +6742,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"crypto-js@npm:^4.2.0":
-  version: 4.2.0
-  resolution: "crypto-js@npm:4.2.0"
-  checksum: 10/c7bcc56a6e01c3c397e95aa4a74e4241321f04677f9a618a8f48a63b5781617248afb9adb0629824792e7ec20ca0d4241a49b6b2938ae6f973ec4efc5c53c924
-  languageName: node
-  linkType: hard
-
 "crypto-random-string@npm:^4.0.0":
   version: 4.0.0
   resolution: "crypto-random-string@npm:4.0.0"
@@ -7700,8 +7693,8 @@ __metadata:
   linkType: hard
 
 "docusaurus-theme-openapi-docs@npm:^5.0.0":
-  version: 5.2.0
-  resolution: "docusaurus-theme-openapi-docs@npm:5.2.0"
+  version: 5.3.0
+  resolution: "docusaurus-theme-openapi-docs@npm:5.3.0"
   dependencies:
     "@hookform/error-message": "npm:^2.0.1"
     "@reduxjs/toolkit": "npm:^2.8.2"
@@ -7709,9 +7702,8 @@ __metadata:
     buffer: "npm:^6.0.3"
     clsx: "npm:^2.1.1"
     copy-text-to-clipboard: "npm:^3.2.0"
-    crypto-js: "npm:^4.2.0"
     file-saver: "npm:^2.0.5"
-    lodash: "npm:^4.17.21"
+    lodash: "npm:^4.18.1"
     pako: "npm:^3.0.1"
     path-browserify: "npm:^1.0.1"
     postman-code-generators: "npm:^2.0.0"
@@ -7719,7 +7711,7 @@ __metadata:
     prism-react-renderer: "npm:^2.4.1"
     process: "npm:^0.11.10"
     react-hook-form: "npm:^7.59.0"
-    react-live: "npm:^4.1.8"
+    react-live: "npm:^5.0.1"
     react-magic-dropzone: "npm:^1.0.1"
     react-markdown: "npm:^10.1.0"
     react-modal: "npm:^3.16.3"
@@ -7737,7 +7729,7 @@ __metadata:
     docusaurus-plugin-sass: ^0.2.3
     react: ^16.8.4 || ^17.0.0 || ^18.0.0 || ^19.0.0
     react-dom: ^16.8.4 || ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10/6154b01cb8f75af0b771ec0c3dbfe8cec44b57891ef33fccc01769daa2aa87f1f2a35d026953bbb5577c696a09bfc2fe995dc901c0dd0387061dd91f35deb0a1
+  checksum: 10/986e2d03e134199ae953c1a0ca5506854b371214bbd744b5279ca373d684888c4782ede838b202394062160f3751f1ae38f014bfd783e5511f1674eeaebadbd5
   languageName: node
   linkType: hard
 
@@ -13105,7 +13097,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prism-react-renderer@npm:^2.3.0, prism-react-renderer@npm:^2.4.0, prism-react-renderer@npm:^2.4.1":
+"prism-react-renderer@npm:^2.3.0, prism-react-renderer@npm:^2.4.1":
   version: 2.4.1
   resolution: "prism-react-renderer@npm:2.4.1"
   dependencies:
@@ -13375,17 +13367,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-live@npm:^4.1.8":
-  version: 4.1.8
-  resolution: "react-live@npm:4.1.8"
+"react-live@npm:^5.0.1":
+  version: 5.0.1
+  resolution: "react-live@npm:5.0.1"
   dependencies:
-    prism-react-renderer: "npm:^2.4.0"
-    sucrase: "npm:^3.35.0"
+    prism-react-renderer: "npm:^2.4.1"
+    sucrase: "npm:^3.35.1"
     use-editable: "npm:^2.3.3"
   peerDependencies:
     react: ">=18.0.0"
     react-dom: ">=18.0.0"
-  checksum: 10/594aa527940819d7c756f92d541d08a4ba476201594694bedd4327ed20e31c54c16b896404bcb8aa56ae137d489859a3e81004050cf5a8b8e7fb3fd8c9807a16
+  checksum: 10/9a40922432cfc2c18230d5619e9df07f45fd2fd15c479f007193a946ec19dbdae1dbd4365d74b4dd8017225b15a8e0835dab10882a7cb8f9ec2152221561a5fb
   languageName: node
   linkType: hard
 
@@ -14818,7 +14810,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sucrase@npm:^3.35.0":
+"sucrase@npm:^3.35.1":
   version: 3.35.1
   resolution: "sucrase@npm:3.35.1"
   dependencies:
