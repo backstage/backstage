@@ -119,6 +119,8 @@ describe('ai skills status', () => {
   it('reports installed and missing skills with their missing agents, and fails with --check naming the missing skills', async () => {
     writeLock(root, ['a']);
     installSkill(root, '.claude', 'a');
+    // Without --check, the command only reports, so it resolves even when a
+    // skill is missing.
     setFlags({ agent: ['claude-code'] });
 
     await run();
@@ -143,14 +145,16 @@ describe('ai skills status', () => {
       decisions: [decision('a'), decision('b')],
     });
 
-    // Without --check, the command only reports, so it resolves even when a
-    // skill is missing.
-    setFlags({ agent: ['claude-code'], check: true });
-    await expect(run()).rejects.toThrow('1 skill(s) are not installed: b');
-
     // The skill is missing for one of the agents, which counts as missing.
+    setFlags({ agent: ['claude-code'], check: true });
+    await expect(run()).rejects.toThrow(
+      '1 skill(s) are not installed: b (claude-code)',
+    );
+
     setFlags({ agent: ['claude-code', 'codex'], check: true });
-    await expect(run()).rejects.toThrow('2 skill(s) are not installed: a, b');
+    await expect(run()).rejects.toThrow(
+      '2 skill(s) are not installed: a (codex), b (claude-code, codex)',
+    );
     expect(out()).toMatch(/✖ a\s+missing \(codex\)/);
     expect(out()).toMatch(/✖ b\s+missing \(claude-code, codex\)/);
 
@@ -201,7 +205,9 @@ describe('ai skills status', () => {
     });
     setFlags({ agent: ['claude-code'], check: true });
 
-    await expect(run()).rejects.toThrow('1 skill(s) are not installed: a');
+    await expect(run()).rejects.toThrow(
+      '1 skill(s) are not installed: a (claude-code)',
+    );
     expect(out()).toMatch(/✖ a\s+missing/);
     expect(out()).not.toContain('a-again');
     expect(out()).toContain('0 installed, 1 missing');
@@ -233,12 +239,16 @@ describe('ai skills status', () => {
   it('reports every skill as missing when skills-lock.json is missing or corrupt', async () => {
     setFlags({ agent: ['claude-code'], check: true });
 
-    await expect(run()).rejects.toThrow('2 skill(s) are not installed: a, b');
+    await expect(run()).rejects.toThrow(
+      '2 skill(s) are not installed: a (claude-code), b (claude-code)',
+    );
     expect(out()).toMatch(/✖ a\s+missing \(claude-code\)/);
     expect(out()).toMatch(/✖ b\s+missing \(claude-code\)/);
 
     fs.writeFileSync(path.join(root, 'skills-lock.json'), '{oops');
-    await expect(run()).rejects.toThrow('2 skill(s) are not installed: a, b');
+    await expect(run()).rejects.toThrow(
+      '2 skill(s) are not installed: a (claude-code), b (claude-code)',
+    );
   });
 
   it('matches local file: sources against the lock file when --allow-file-sources is passed', async () => {

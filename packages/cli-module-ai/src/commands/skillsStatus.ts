@@ -16,11 +16,10 @@
 
 import { cli } from 'cleye';
 import type { CliCommandContext } from '@backstage/cli-node';
-import { AGENT_SKILLS_DIRS } from '../lib/agentSkillsDirs';
 import { getRepoRoot } from '../lib/gitRemote';
 import { resolveTargetAgents } from '../lib/detectAgent';
 import { escapeControl } from '../lib/escape';
-import { shortName, style, symbols } from '../lib/format';
+import { reportSkipped, shortName, style, symbols } from '../lib/format';
 import { selectionFlags } from '../lib/flags';
 import { resolveSelection } from '../lib/resolveContext';
 import { planSkillsInvocations } from '../lib/runSkills';
@@ -44,18 +43,6 @@ export default async ({ args, info }: CliCommandContext) => {
   );
 
   const agents = resolveTargetAgents(flags.agent);
-  const unknown = agents.filter(
-    agent => !Object.hasOwn(AGENT_SKILLS_DIRS, agent),
-  );
-  if (unknown.length > 0) {
-    throw new Error(
-      `Unknown agent ${unknown
-        .map(agent => `"${escapeControl(agent)}"`)
-        .join(
-          ', ',
-        )}. Pass a known agent id, such as claude-code, codex or cursor.`,
-    );
-  }
 
   const { context, decisions } = await resolveSelection({
     entity: flags.entity,
@@ -63,15 +50,7 @@ export default async ({ args, info }: CliCommandContext) => {
     agents,
     allowFileSources: Boolean(flags['allow-file-sources']),
   });
-  for (const decision of decisions) {
-    if (decision.status === 'skipped') {
-      process.stderr.write(
-        `Skipped ${escapeControl(decision.ref)}: ${escapeControl(
-          decision.reason,
-        )}\n`,
-      );
-    }
-  }
+  reportSkipped(decisions);
   // Planned per decision, so that each skill is checked against its own
   // target agents rather than the union for a source they share.
   const invocations = planSkillsInvocations(decisions, {
@@ -96,7 +75,7 @@ export default async ({ args, info }: CliCommandContext) => {
       } (${escapeControl(agents.join(', '))})`,
     )}`,
   ];
-  const missing: string[] = [];
+  const missing: { ref: string; agents: string[] }[] = [];
   const width = Math.max(
     0,
     ...invocations.map(i => escapeControl(shortName(i.ref)).length),
@@ -104,7 +83,8 @@ export default async ({ args, info }: CliCommandContext) => {
   for (const invocation of invocations) {
     // Checked per agent, as the skill folder can differ between agents.
     const missingFor = missingAgents(invocation, lock, cwd);
-    if (missingFor.length > 0) missing.push(shortName(invocation.ref));
+    if (missingFor.length > 0)
+      missing.push({ ref: shortName(invocation.ref), agents: missingFor });
     lines.push(
       `  ${missingFor.length === 0 ? symbols.ok : symbols.fail} ${style.ref(
         escapeControl(shortName(invocation.ref)).padEnd(width),
@@ -128,7 +108,10 @@ export default async ({ args, info }: CliCommandContext) => {
   if (flags.check && missing.length > 0) {
     throw new Error(
       `${missing.length} skill(s) are not installed: ${missing
-        .map(ref => escapeControl(ref))
+        .map(
+          ({ ref, agents: missingFor }) =>
+            `${escapeControl(ref)} (${escapeControl(missingFor.join(', '))})`,
+        )
         .join(', ')}`,
     );
   }

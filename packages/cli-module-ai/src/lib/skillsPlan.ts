@@ -91,6 +91,11 @@ export function planSkillsInvocations(
      * which installs them together into the union of their agents. The
      * default. Without it, every decision is planned on its own, so that each
      * skill is checked against its own target agents.
+     *
+     * Either way, duplicates are keyed by source (and, without merging, by
+     * the agent set regardless of its order), so a skill behind more than
+     * one identical decision is planned only once and later duplicates are
+     * dropped.
      */
     mergeBySource?: boolean;
   },
@@ -107,7 +112,7 @@ export function planSkillsInvocations(
     // one decision is still planned only once.
     const key = mergeBySource
       ? installUrl
-      : `${installUrl}\u0000${agents.join('\u0000')}`;
+      : `${installUrl}\u0000${[...agents].sort().join('\u0000')}`;
     const existing = planned.get(key);
     if (existing) {
       if (mergeBySource) {

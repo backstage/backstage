@@ -56,9 +56,9 @@ Usage: backstage-cli ai resolve [options]
 Options:
   --entity <string>    Component to resolve against (skips the catalog-info.yaml lookup)
   --agent <string>     Target agent, repeatable (default: detected)
-  --output <string>    Output format: human (default), json
   --instance <string>  Name of the instance to use
   --allow-file-sources Allow skills whose source location is a local directory (file:)
+  --output <string>    Output format: human (default), json
 ```
 
 Prints the resolved component, its owner and system, your groups and their
@@ -277,7 +277,9 @@ scope. Skills that are not applicable are reported on standard error with the
 reason, like `ai skills sync`.
 
 With `--check`, the command fails when any skill is not installed for every
-target agent, and names the skills that are missing. Use `--check` in a
+target agent, and names the skills that are missing. When no skills apply, or
+when all of them are skipped, `--check` passes; the reason is printed to
+standard error. Use `--check` in a
 script or CI, where no coding agent can be detected and `--agent` must be
 passed explicitly:
 
