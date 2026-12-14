@@ -423,7 +423,9 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
       // TODO(Rugvip): Use a more exact check
       const changedPackages = new Set(
         [
-          ...diff.added.filter(e => !resolvesInBoth(e.name, e.range, thisLockfile)),
+          ...diff.added.filter(
+            e => !resolvesInBoth(e.name, e.range, thisLockfile),
+          ),
           ...diff.changed,
           ...diff.removed.filter(
             e => !resolvesInBoth(e.name, e.range, otherLockfile),
