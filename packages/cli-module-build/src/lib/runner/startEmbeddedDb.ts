@@ -22,7 +22,6 @@ import { z } from 'zod';
 import { getPortPromise } from 'portfinder';
 import { ConfigSources } from '@backstage/config-loader';
 import { targetPaths } from '@backstage/cli-common';
-import chalk from 'chalk';
 import { ForwardedError } from '@backstage/errors';
 import { startEmbeddedPostgres } from '@internal/embedded-postgres';
 
@@ -77,12 +76,6 @@ async function startEmbeddedDbInternal(
   userConfig?: EmbeddedDbConnectionConfig,
   signal?: AbortSignal,
 ) {
-  console.warn(
-    chalk.yellow(
-      'WARNING: Using embedded-postgres for local development is experimental and subject to change',
-    ),
-  );
-
   const host = userConfig?.host ?? 'localhost';
   const user = userConfig?.user ?? 'postgres';
   const password = userConfig?.password ?? 'postgres';
