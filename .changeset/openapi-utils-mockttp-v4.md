@@ -1,5 +1,4 @@
 ---
-'@backstage/backend-openapi-utils': patch
 '@backstage/backend-openapi-test-utils': patch
 ---
 
