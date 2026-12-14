@@ -4148,7 +4148,7 @@ __metadata:
     "@types/express": "npm:^4.17.6"
     "@types/express-session": "npm:^1.17.2"
     "@types/passport": "npm:^1.0.3"
-    connect-session-knex: "npm:^4.0.0"
+    connect-session-knex: "npm:^5.0.0"
     cookie-parser: "npm:^1.4.5"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
@@ -23471,13 +23471,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"bluebird@npm:^3.7.2":
-  version: 3.7.2
-  resolution: "bluebird@npm:3.7.2"
-  checksum: 10/007c7bad22c5d799c8dd49c85b47d012a1fe3045be57447721e6afbd1d5be43237af1db62e26cb9b0d9ba812d2e4ca3bac82f6d7e016b6b88de06ee25ceb96e7
-  languageName: node
-  linkType: hard
-
 "bn.js@npm:^4.0.0, bn.js@npm:^4.1.0, bn.js@npm:^4.11.8, bn.js@npm:^4.11.9":
   version: 4.12.5
   resolution: "bn.js@npm:4.12.5"
@@ -24949,13 +24942,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"connect-session-knex@npm:^4.0.0":
-  version: 4.0.0
-  resolution: "connect-session-knex@npm:4.0.0"
+"connect-session-knex@npm:^5.0.0":
+  version: 5.0.0
+  resolution: "connect-session-knex@npm:5.0.0"
   dependencies:
-    bluebird: "npm:^3.7.2"
     knex: "npm:3"
-  checksum: 10/edee2824abcfaef542bb15b81ddd519620ea47276ea136d9aec782be54c5a4ce296c03cc492f37273bac614b1cc3b9f9602b4dd2f663547cde07367e87239d09
+  checksum: 10/5e4330534da8478e189b7595cba20cef643b785100e23006ba10443671d2924f2b14b67dc57398c8e56a9b2869ad992db8736a98e760bdc8e9a47fb9312a44d0
   languageName: node
   linkType: hard
 

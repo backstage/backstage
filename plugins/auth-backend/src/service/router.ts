@@ -34,7 +34,7 @@ import { KeyStores } from '../identity/KeyStores';
 import { TokenFactory } from '../identity/TokenFactory';
 import { UserInfoDatabase } from '../database/UserInfoDatabase';
 import session from 'express-session';
-import connectSessionKnex from 'connect-session-knex';
+import { ConnectSessionKnexStore } from 'connect-session-knex';
 import passport from 'passport';
 import { AuthDatabase } from '../database/AuthDatabase';
 import { readBackstageTokenExpiration } from './readTokenExpiration';
@@ -154,15 +154,14 @@ export async function createRouter(
   if (secret) {
     router.use(cookieParser(secret));
     const enforceCookieSSL = authUrl.startsWith('https');
-    const KnexSessionStore = connectSessionKnex(session);
     router.use(
       session({
         secret,
         saveUninitialized: false,
         resave: false,
         cookie: { secure: enforceCookieSSL ? 'auto' : false },
-        store: new KnexSessionStore({
-          createtable: false,
+        store: new ConnectSessionKnexStore({
+          createTable: false,
           knex: await database.get(),
         }),
       }),
