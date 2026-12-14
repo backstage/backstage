@@ -1,13 +1,13 @@
 ---
 id: module-ai
 title: AI Module
-description: Experimental CLI module that installs the AI skills from your Backstage catalog that apply to your repository.
+description: Experimental CLI module that resolves which AI skills from your Backstage catalog apply to your repository.
 ---
 
 The AI module (`@backstage/cli-module-ai`) is an experimental CLI module. It
-resolves which `AiResource` skills apply to the repository you are working in
-and installs them into your coding agents using [`skills.sh`](https://skills.sh/).
-The module does not register any commands.
+resolves which `AiResource` skills from your Backstage catalog apply to the
+repository you are working in. Use `backstage-cli ai resolve` to see which
+skills apply, and why.
 
 ## Installation
 
@@ -43,7 +43,8 @@ the git `origin` remote:
 If any step fails, the command fails with an error that says which one, and
 suggests `--entity`.
 
-Pass `--entity` to skip this lookup and choose the component yourself.
+Pass `--entity` to skip this lookup and choose the component yourself. The
+entity must be a Component.
 
 ## ai resolve
 
@@ -62,7 +63,7 @@ Options:
 
 Prints the resolved component, its owner and system, your groups and their
 ancestor groups, and every candidate skill with whether it was selected and
-why. Use it to debug skill selection and as the dry run for `ai skills sync`.
+why. Use it to debug skill selection.
 
 Skills are grouped into selected and skipped, each with the reason, and a
 summary line ends the output. Output is colored on a terminal. Set `NO_COLOR`
@@ -78,9 +79,9 @@ Ancestor groups: group:default/engineering
 Target agents:   claude-code
 
 Selected (3)
+  ✔ airesource:default/api-error-handling    dependency of airesource:default/payments-code-shape
   ✔ airesource:default/commenting-standards  owned by group:default/engineering
   ✔ airesource:default/payments-code-shape   owned by group:default/payments
-  ✔ airesource:default/api-error-handling    dependency of airesource:default/payments-gateway-integration
 
 Skipped (1)
   ○ airesource:default/growth-testing        outside the component scope
@@ -102,7 +103,7 @@ yarn backstage-cli ai resolve --output json
 
 A skill is selected when all of the following are true:
 
-1. **Scope:** the skill is `partOf` the component's system, or it is `ownedBy` the component's owner, one of your groups, or an ancestor group of either.
+1. **Scope:** the skill is `partOf` the component's system, or it is `ownedBy` the component's owner, one of your groups, an ancestor group of either, or by you.
 2. **Agent:** the skill's `spec.agents` is absent or empty, or it contains at least one target agent.
 3. **Installable:** the skill has a `backstage.io/source-location` annotation of the form `url:<git tree URL>`, or `file:<absolute path>` with `--allow-file-sources`, whose URL is well formed. For `file:` sources the directory must contain `SKILL.md`; `url:` sources are not fetched or checked remotely.
 
@@ -119,13 +120,13 @@ The module uses `skills` agent IDs, such as `claude-code`, `codex`, and
 `cursor`, both for `--agent` and as the values of `spec.agents` in `AiResource`
 entities.
 
-Each skill is copied into the skills directory of every agent that it applies to. Agents that share a skills directory, such as `codex` and `cursor`, which both use `.agents/skills`, cannot be separated, so a skill installed for one of them is available to the others as well.
-
 When you do not pass `--agent`, the module detects the current agent from
 environment variables that the agent vendors document:
 
 - `CLAUDECODE` for Claude Code
 - `CURSOR_AGENT` for Cursor
+
+A variable only counts as present when it is set to `1`.
 
 Codex does not set a documented variable, so pass `--agent codex`. If no agent
 is detected, the command fails and asks you to pass `--agent`.
@@ -159,7 +160,7 @@ repository counts.
 
 ## Limitations
 
-- Rules are not handled. Only skills are installed.
+- Rules are not handled; only skills are resolved.
 - Source locations must use `https:`. Skills with a plain `http:` source location are skipped, so that they cannot be changed in transit.
 - Skills with a ref that contains `/`, GitHub Enterprise hosts with a port, and refs or paths that contain `#`, `?`, or `\` are skipped.
 - Source locations without the GitLab `/-/` form must have exactly an `owner/repo` path before `/tree/`. GitLab sources in nested groups need the `/-/tree/` form. See [GitHub Enterprise and GitLab hosts](#github-enterprise-and-gitlab-hosts) for URLs that could be read in both forms.

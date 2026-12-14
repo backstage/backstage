@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
-const mockGetRepoRoot = jest.fn();
 const mockGetOriginUrl = jest.fn();
 const mockGetDefaultBranch = jest.fn();
 jest.mock('./gitRemote', () => ({
   ...jest.requireActual('./gitRemote'),
-  getRepoRoot: (...args: unknown[]) => mockGetRepoRoot(...args),
   getOriginUrl: (...args: unknown[]) => mockGetOriginUrl(...args),
   getDefaultBranch: (...args: unknown[]) => mockGetDefaultBranch(...args),
 }));
@@ -68,7 +66,6 @@ describe('findComponentInCatalogFile', () => {
     root = fs.realpathSync(
       fs.mkdtempSync(path.join(os.tmpdir(), 'cli-module-ai-')),
     );
-    mockGetRepoRoot.mockResolvedValue(root);
     mockGetOriginUrl.mockResolvedValue('git@github.acme.com:acme/mono.git');
     mockGetDefaultBranch.mockResolvedValue('main');
   });
@@ -93,6 +90,7 @@ describe('findComponentInCatalogFile', () => {
     await expect(
       findComponentInCatalogFile({
         cwd: path.join(root, 'svc/src/deep'),
+        repoRoot: root,
         catalog,
       }),
     ).resolves.toMatchObject({ metadata: { name: 'svc' } });
@@ -103,7 +101,7 @@ describe('findComponentInCatalogFile', () => {
       entity('root', `url:${repoUrl}/tree/main/catalog-info.yaml`),
     );
     await expect(
-      findComponentInCatalogFile({ cwd: root, catalog }),
+      findComponentInCatalogFile({ cwd: root, repoRoot: root, catalog }),
     ).resolves.toMatchObject({ metadata: { name: 'root' } });
     expect(getEntityByRef).toHaveBeenLastCalledWith('component:default/root');
 
@@ -119,6 +117,7 @@ describe('findComponentInCatalogFile', () => {
       await expect(
         findComponentInCatalogFile({
           cwd: path.join(root, 'my service'),
+          repoRoot: root,
           catalog,
         }),
       ).resolves.toMatchObject({ metadata: { name: 'spaced' } });
@@ -134,6 +133,7 @@ describe('findComponentInCatalogFile', () => {
     await expect(
       findComponentInCatalogFile({
         cwd: path.join(root, 'service%20one'),
+        repoRoot: root,
         catalog,
       }),
     ).resolves.toMatchObject({ metadata: { name: 'literal' } });
@@ -146,6 +146,7 @@ describe('findComponentInCatalogFile', () => {
     await expect(
       findComponentInCatalogFile({
         cwd: path.join(root, 'service%20one'),
+        repoRoot: root,
         catalog,
       }),
     ).rejects.toThrow(/was not registered from/);
@@ -155,26 +156,56 @@ describe('findComponentInCatalogFile', () => {
     fs.mkdirSync(path.join(root, 'empty'));
     fs.rmSync(path.join(root, 'catalog-info.yaml'));
     await expect(
-      findComponentInCatalogFile({ cwd: path.join(root, 'empty'), catalog }),
+      findComponentInCatalogFile({
+        cwd: path.join(root, 'empty'),
+        repoRoot: root,
+        catalog,
+      }),
     ).rejects.toThrow(/No catalog-info.yaml found.*--entity/);
     write('many/catalog-info.yaml', catalogFile('a', 'b'));
     await expect(
-      findComponentInCatalogFile({ cwd: path.join(root, 'many'), catalog }),
+      findComponentInCatalogFile({
+        cwd: path.join(root, 'many'),
+        repoRoot: root,
+        catalog,
+      }),
     ).rejects.toThrow(/declares 2 Components.*--entity/);
     write('none/catalog-info.yaml', 'kind: System\nmetadata:\n  name: s\n');
     await expect(
-      findComponentInCatalogFile({ cwd: path.join(root, 'none'), catalog }),
+      findComponentInCatalogFile({
+        cwd: path.join(root, 'none'),
+        repoRoot: root,
+        catalog,
+      }),
     ).rejects.toThrow(/declares 0 Components.*--entity/);
-    mockGetRepoRoot.mockResolvedValue(undefined);
+    write(
+      'bad/catalog-info.yaml',
+      'apiVersion: backstage.io/v1alpha1\nkind: Component\nmetadata:\n  name: [unclosed\n',
+    );
+    const yamlError = await findComponentInCatalogFile({
+      cwd: path.join(root, 'bad'),
+      repoRoot: root,
+      catalog,
+    }).catch(error => error);
+    expect(yamlError.message).toContain(
+      `${path.join(root, 'bad', 'catalog-info.yaml')} is not valid YAML`,
+    );
+    expect(yamlError.message.length).toBeGreaterThan(
+      `${path.join(root, 'bad', 'catalog-info.yaml')} is not valid YAML: `
+        .length,
+    );
     await expect(
-      findComponentInCatalogFile({ cwd: root, catalog }),
+      findComponentInCatalogFile({ cwd: root, repoRoot: undefined, catalog }),
     ).rejects.toThrow(/Not inside a git repository.*--entity/);
-    mockGetRepoRoot.mockResolvedValue(root);
 
     // fails when the catalog does not have the component
     getEntityByRef.mockResolvedValue(undefined);
     await expect(
-      findComponentInCatalogFile({ cwd: path.join(root, 'svc'), catalog }),
+      findComponentInCatalogFile({
+        cwd: path.join(root, 'svc'),
+        repoRoot: root,
+        catalog,
+      }),
     ).rejects.toThrow(/component:default\/svc.*not found in the catalog/);
 
     // fails unless the catalog read the component from this file on the default branch of this repo
@@ -189,7 +220,11 @@ describe('findComponentInCatalogFile', () => {
     for (const location of wrong) {
       getEntityByRef.mockResolvedValue(entity('svc', location));
       await expect(
-        findComponentInCatalogFile({ cwd: path.join(root, 'svc'), catalog }),
+        findComponentInCatalogFile({
+          cwd: path.join(root, 'svc'),
+          repoRoot: root,
+          catalog,
+        }),
       ).rejects.toThrow(
         new RegExp(
           `was not registered from svc/catalog-info.yaml on the main branch of ${repoUrl.replace(

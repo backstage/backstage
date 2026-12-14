@@ -33,6 +33,7 @@ import { fetchIdentity } from './identity';
 import { loadHostKindResolver } from './integrationHosts';
 import { resolveAuth } from './resolveAuth';
 import {
+  isInScope,
   relationTargets,
   selectSkills,
   type SelectionScope,
@@ -43,32 +44,41 @@ export interface ResolvedContext {
   user: string;
   ownershipRefs: string[];
   componentRef: string;
+  /** The first owner of the component, for display; all owners are in scope. */
   owner?: string;
   system?: string;
   /** Group refs from the user's ownership claim. */
   groupRefs: string[];
-  /** Ancestor groups of the user's groups and the component owner. */
+  /** Ancestor groups of the user's groups and the component owners. */
   ancestorGroupRefs: string[];
 }
 
 /** Group hierarchy levels followed before the ancestor lookup stops. */
-export const MAX_GROUP_DEPTH = 20;
+const MAX_GROUP_DEPTH = 20;
+
+/** Every skill entity in the catalog; `selectSkills` classifies the scope. */
+const SKILL_QUERY: FilterPredicate = {
+  $all: [{ kind: 'AiResource' }, { 'spec.type': 'skill' }],
+};
 
 const isKind = (ref: string, kind: string) =>
   parseEntityRef(ref).kind.toLocaleLowerCase('en-US') === kind;
 
 /**
  * Finds the component to resolve against. With an explicit entity, that
- * entity is fetched. Otherwise the component is found from the nearest
- * `catalog-info.yaml`, see {@link findComponentInCatalogFile}.
+ * entity is fetched and must be a Component. Otherwise the component is found
+ * from the nearest `catalog-info.yaml`, see
+ * {@link findComponentInCatalogFile}.
  */
 export async function findComponent(options: {
   client: CatalogReader;
   entity?: string;
+  cwd: string;
+  repoRoot: string | undefined;
 }): Promise<Entity> {
-  const { client } = options;
+  const { client, cwd, repoRoot } = options;
   if (!options.entity) {
-    return findComponentInCatalogFile({ cwd: process.cwd(), catalog: client });
+    return findComponentInCatalogFile({ cwd, repoRoot, catalog: client });
   }
   const refString = stringifyEntityRef(
     parseEntityRef(options.entity, {
@@ -80,28 +90,39 @@ export async function findComponent(options: {
   if (!entity) {
     throw new Error(`Entity ${refString} was not found in the catalog`);
   }
+  if (entity.kind !== 'Component') {
+    throw new Error(
+      `Entity ${refString} is not a Component, but a ${entity.kind}. Pass the ref of a Component with --entity.`,
+    );
+  }
   return entity;
 }
 
-export function readOwnerAndSystem(component: Entity): {
-  owner?: string;
+function readOwnerAndSystem(component: Entity): {
+  owners: string[];
   system?: string;
 } {
   return {
-    owner: relationTargets(component, 'ownedBy')[0],
+    owners: relationTargets(component, 'ownedBy'),
     system: relationTargets(component, 'partOf').find(ref =>
       isKind(ref, 'system'),
     ),
   };
 }
 
-export async function collectAncestorGroups(
+async function collectAncestorGroups(
   client: CatalogReader,
   startRefs: string[],
 ): Promise<string[]> {
-  const visited = new Set(startRefs.map(r => r.toLocaleLowerCase('en-US')));
+  const lower = (ref: string) => ref.toLocaleLowerCase('en-US');
+  const visited = new Set<string>();
   const ancestors: string[] = [];
-  let frontier = [...visited].filter(ref => isKind(ref, 'group'));
+  let frontier: string[] = [];
+  for (const ref of startRefs) {
+    if (visited.has(lower(ref))) continue;
+    visited.add(lower(ref));
+    if (isKind(ref, 'group')) frontier.push(ref);
+  }
   for (let depth = 0; depth < MAX_GROUP_DEPTH && frontier.length > 0; depth++) {
     const entities = await getEntitiesInBatches(client, frontier, [
       'kind',
@@ -113,8 +134,8 @@ export async function collectAncestorGroups(
     for (const entity of entities) {
       if (!entity) continue;
       for (const parent of relationTargets(entity, 'childOf')) {
-        if (!visited.has(parent)) {
-          visited.add(parent);
+        if (!visited.has(lower(parent))) {
+          visited.add(lower(parent));
           ancestors.push(parent);
           next.push(parent);
         }
@@ -125,65 +146,39 @@ export async function collectAncestorGroups(
   return ancestors;
 }
 
-export function buildSkillQuery(
-  scope: SelectionScope,
-): FilterPredicate | undefined {
-  const matchers: FilterPredicate[] = [];
-  if (scope.system) {
-    matchers.push({
-      relations: { $contains: { type: 'partOf', targetRef: scope.system } },
-    });
-  }
-  // The catalog rejects an empty "$in" array, so only add owners when present.
-  if (scope.owners.length > 0) {
-    matchers.push({
-      relations: {
-        $contains: { type: 'ownedBy', targetRef: { $in: scope.owners } },
-      },
-    });
-  }
-  if (matchers.length === 0) {
-    return undefined;
-  }
-  return {
-    $all: [
-      { kind: 'AiResource' },
-      { 'spec.type': 'skill' },
-      { $any: matchers },
-    ],
-  };
-}
-
-export async function fetchDependencies(
+async function fetchDependencies(
   client: CatalogReader,
   candidates: Entity[],
 ): Promise<Entity[]> {
-  const known = new Set(candidates.map(stringifyEntityRef));
+  const lower = (ref: string) => ref.toLocaleLowerCase('en-US');
+  const known = new Set(
+    candidates.map(entity => lower(stringifyEntityRef(entity))),
+  );
   const fetched: Entity[] = [];
-  const initial = new Set<string>();
+  let pending = new Set<string>();
   for (const candidate of candidates) {
     if (!isSkillAiResourceEntity(candidate)) continue;
     for (const ref of relationTargets(candidate, 'dependsOn')) {
-      if (!known.has(ref)) initial.add(ref);
+      if (!known.has(lower(ref))) {
+        known.add(lower(ref));
+        pending.add(ref);
+      }
     }
   }
-  let pending = [...initial];
-  pending.forEach(ref => known.add(ref));
-  while (pending.length > 0) {
-    const items = await getEntitiesInBatches(client, pending);
-    const next: string[] = [];
+  while (pending.size > 0) {
+    const items = await getEntitiesInBatches(client, [...pending]);
+    pending = new Set();
     for (const item of items) {
       if (!item) continue;
       fetched.push(item);
       if (!isSkillAiResourceEntity(item)) continue;
       for (const ref of relationTargets(item, 'dependsOn')) {
-        if (!known.has(ref)) {
-          known.add(ref);
-          next.push(ref);
+        if (!known.has(lower(ref))) {
+          known.add(lower(ref));
+          pending.add(ref);
         }
       }
     }
-    pending = next;
   }
   return fetched;
 }
@@ -195,6 +190,23 @@ export interface ResolveSelectionOptions {
   allowFileSources?: boolean;
 }
 
+/** The collaborators of {@link resolveSelection}, injectable for tests. */
+export interface ResolveSelectionDeps {
+  auth: typeof resolveAuth;
+  fetchIdentity: typeof fetchIdentity;
+  createCatalog: (baseUrl: string, accessToken: string) => CatalogReader;
+  cwd: () => string;
+  loadHostKindResolver: typeof loadHostKindResolver;
+}
+
+const defaultDeps: ResolveSelectionDeps = {
+  auth: resolveAuth,
+  fetchIdentity,
+  createCatalog: createCatalogClient,
+  cwd: () => process.cwd(),
+  loadHostKindResolver,
+};
+
 export interface ResolveSelectionResult {
   context: ResolvedContext;
   agents: string[];
@@ -204,38 +216,41 @@ export interface ResolveSelectionResult {
 /** The shared flow behind `ai resolve` and `ai skills sync`. */
 export async function resolveSelection(
   options: ResolveSelectionOptions,
+  deps: ResolveSelectionDeps = defaultDeps,
 ): Promise<ResolveSelectionResult> {
-  const { baseUrl, accessToken } = await resolveAuth(options.instance);
-  const client = createCatalogClient(baseUrl, accessToken);
-  const identity = await fetchIdentity(baseUrl, accessToken);
+  const { baseUrl, accessToken } = await deps.auth(options.instance);
+  const client = deps.createCatalog(baseUrl, accessToken);
+  const identity = await deps.fetchIdentity(baseUrl, accessToken);
 
+  const cwd = deps.cwd();
+  const repoRoot = await getRepoRoot(cwd);
   const component = await findComponent({
     client,
     entity: options.entity,
+    cwd,
+    repoRoot,
   });
-  const { owner, system } = readOwnerAndSystem(component);
+  const { owners: componentOwners, system } = readOwnerAndSystem(component);
 
-  const ownershipRefs = identity.ent.map(r => r.toLocaleLowerCase('en-US'));
+  const ownershipRefs = identity.ent;
   const groupRefs = ownershipRefs.filter(ref => isKind(ref, 'group'));
   const ancestorGroupRefs = await collectAncestorGroups(client, [
     ...groupRefs,
-    ...(owner ? [owner] : []),
+    ...componentOwners,
   ]);
 
   const owners = [
-    ...new Set([
-      ...(owner ? [owner] : []),
-      ...ownershipRefs,
-      ...ancestorGroupRefs,
-    ]),
+    ...new Set([...componentOwners, ...ownershipRefs, ...ancestorGroupRefs]),
   ];
   const scope: SelectionScope = { system, owners };
 
-  const query = buildSkillQuery(scope);
-  const candidates = query ? await queryAllEntities(client, { query }) : [];
-  const dependencies = await fetchDependencies(client, candidates);
-  const { hostKind, note: hostKindNote } = await loadHostKindResolver(
-    (await getRepoRoot()) ?? process.cwd(),
+  const candidates = await queryAllEntities(client, { query: SKILL_QUERY });
+  // Only in-scope candidates can end up selected, so only their dependencies
+  // are fetched.
+  const inScope = candidates.filter(entity => isInScope(entity, scope));
+  const dependencies = await fetchDependencies(client, inScope);
+  const { hostKind, note: hostKindNote } = await deps.loadHostKindResolver(
+    repoRoot ?? cwd,
   );
 
   const decisions = selectSkills({
@@ -253,7 +268,7 @@ export async function resolveSelection(
       user: identity.sub,
       ownershipRefs,
       componentRef: stringifyEntityRef(component),
-      owner,
+      owner: componentOwners[0],
       system,
       groupRefs,
       ancestorGroupRefs,

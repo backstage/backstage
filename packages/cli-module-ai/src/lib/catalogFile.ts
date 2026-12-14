@@ -20,12 +20,7 @@ import { parseAllDocuments } from 'yaml';
 import { stringifyEntityRef, type Entity } from '@backstage/catalog-model';
 import type { CatalogReader } from './catalogClient';
 import { escapeControl } from './format';
-import {
-  getDefaultBranch,
-  getOriginUrl,
-  getRepoRoot,
-  repoUrlFromRemote,
-} from './gitRemote';
+import { getDefaultBranch, getOriginUrl, repoUrlFromRemote } from './gitRemote';
 
 const CATALOG_FILE = 'catalog-info.yaml';
 const MANAGED_BY_LOCATION = 'backstage.io/managed-by-location';
@@ -73,10 +68,10 @@ function findCatalogFile(cwd: string, repoRoot: string): string | undefined {
  */
 export async function findComponentInCatalogFile(options: {
   cwd: string;
+  repoRoot: string | undefined;
   catalog: CatalogReader;
 }): Promise<Entity> {
-  const { cwd, catalog } = options;
-  const repoRoot = await getRepoRoot(cwd);
+  const { cwd, repoRoot, catalog } = options;
   if (!repoRoot) {
     throw new Error(
       'Not inside a git repository. Run from inside one, or use --entity to select the component.',
@@ -89,7 +84,14 @@ export async function findComponentInCatalogFile(options: {
     );
   }
 
-  const components = parseAllDocuments(fs.readFileSync(file, 'utf8'))
+  const documents = parseAllDocuments(fs.readFileSync(file, 'utf8'));
+  const invalid = documents.find(doc => doc.errors.length > 0);
+  if (invalid) {
+    throw new Error(
+      `${file} is not valid YAML: ${escapeControl(invalid.errors[0].message)}`,
+    );
+  }
+  const components = documents
     .map(doc => doc.toJS() as Entity | null)
     .filter(
       (doc): doc is Entity =>

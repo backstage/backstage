@@ -273,6 +273,13 @@ describe('parseSkillSource', () => {
         ok: true,
         source: { installUrl: 'https://github.com/a/b/tree/v1/my skills/s' },
       });
+      // Invalid percent encodings fail closed in the URL form too, like file:.
+      expect(
+        reason('url:https://github.com/a/b/tree/main/skills/a%ZZb/s'),
+      ).toBe('source location is not a valid URL encoding');
+      expect(reason('url:https://github.com/a/b/tree/v%ZZ1/skills/s')).toBe(
+        'source location is not a valid URL encoding',
+      );
     })();
 
     // decodes an encoded path because skills does not decode it

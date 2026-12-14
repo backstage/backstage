@@ -19,6 +19,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import parseGitUrl from 'git-url-parse';
 import { errorMessage } from './errorMessage';
+import { escapeControl } from './format';
 
 export type ExecFn = (
   file: string,
@@ -41,7 +42,9 @@ export function repoUrlFromRemote(url: string): string {
     parsed = parseGitUrl(url.trim());
   } catch (error) {
     throw new Error(
-      `Could not parse git remote "${url}": ${errorMessage(error)}. ${hint}`,
+      `Could not parse git remote "${escapeControl(url)}": ${errorMessage(
+        error,
+      )}. ${hint}`,
     );
   }
   // Only an HTTP(S) port is a web port; an SSH transport port is not.
@@ -52,7 +55,9 @@ export function repoUrlFromRemote(url: string): string {
       : parsed.resource;
   const fullName = parsed.full_name;
   if (!host || !fullName || !fullName.includes('/')) {
-    throw new Error(`Could not parse git remote "${url}". ${hint}`);
+    throw new Error(
+      `Could not parse git remote "${escapeControl(url)}". ${hint}`,
+    );
   }
   return `https://${host}/${fullName}`;
 }
@@ -68,8 +73,8 @@ export async function getOriginUrl(
     ({ stdout } = await exec('git', ['remote', 'get-url', 'origin'], { cwd }));
   } catch (error) {
     throw new Error(
-      `Could not read the "origin" git remote (${errorMessage(
-        error,
+      `Could not read the "origin" git remote (${escapeControl(
+        errorMessage(error),
       )}). ${hint}`,
     );
   }
@@ -138,8 +143,8 @@ export async function getDefaultBranch(
     ));
   } catch (error) {
     throw new Error(
-      `Could not find the default branch of the "origin" git remote (${errorMessage(
-        error,
+      `Could not find the default branch of the "origin" git remote (${escapeControl(
+        errorMessage(error),
       )}). Run "git remote set-head origin --auto", or pass --entity.`,
     );
   }

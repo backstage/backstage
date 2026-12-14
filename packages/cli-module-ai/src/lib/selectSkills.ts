@@ -29,7 +29,7 @@ const SOURCE_LOCATION_ANNOTATION = 'backstage.io/source-location';
 export interface SelectionScope {
   /** Normalized ref of the component's system, if any. */
   system?: string;
-  /** Component owner, the user's ownership refs, and all ancestor groups. */
+  /** All component owners, the user's ownership refs, and all ancestor groups. */
   owners: string[];
 }
 
@@ -70,7 +70,7 @@ export interface SelectSkillsInput {
 export function relationTargets(entity: Entity, type: string): string[] {
   return (entity.relations ?? [])
     .filter(relation => relation.type === type)
-    .map(relation => relation.targetRef.toLocaleLowerCase('en-US'));
+    .map(relation => relation.targetRef);
 }
 
 function scopeReason(
@@ -78,12 +78,24 @@ function scopeReason(
   scope: SelectionScope,
 ): string | undefined {
   const system = scope.system?.toLocaleLowerCase('en-US');
-  if (system && relationTargets(entity, 'partOf').includes(system)) {
+  if (
+    system &&
+    relationTargets(entity, 'partOf')
+      .map(ref => ref.toLocaleLowerCase('en-US'))
+      .includes(system)
+  ) {
     return `part of ${system}`;
   }
   const owners = new Set(scope.owners.map(o => o.toLocaleLowerCase('en-US')));
-  const owner = relationTargets(entity, 'ownedBy').find(o => owners.has(o));
+  const owner = relationTargets(entity, 'ownedBy').find(o =>
+    owners.has(o.toLocaleLowerCase('en-US')),
+  );
   return owner ? `owned by ${owner}` : undefined;
+}
+
+/** Whether an entity is inside the scope, case-insensitively. */
+export function isInScope(entity: Entity, scope: SelectionScope): boolean {
+  return scopeReason(entity, scope) !== undefined;
 }
 
 /**
@@ -100,8 +112,11 @@ export function selectSkills(input: SelectSkillsInput): SkillDecision[] {
   const enqueued = new Set<string>();
 
   const enqueueDependencies = (entity: Entity) => {
+    // Refs are lowercased for pool membership, which is how
+    // stringifyEntityRef keys them; catalog fetches keep the raw case.
     const parent = stringifyEntityRef(entity);
-    for (const ref of relationTargets(entity, 'dependsOn')) {
+    for (const target of relationTargets(entity, 'dependsOn')) {
+      const ref = target.toLocaleLowerCase('en-US');
       if (!enqueued.has(ref)) {
         enqueued.add(ref);
         queue.push({ ref, parent });
@@ -163,6 +178,16 @@ export function selectSkills(input: SelectSkillsInput): SkillDecision[] {
 
   for (const entity of input.candidates) {
     const ref = stringifyEntityRef(entity);
+    if (!isSkillAiResourceEntity(entity)) {
+      decisions.set(ref, {
+        ref,
+        name: entity.metadata.name,
+        status: 'skipped',
+        via: 'scope',
+        reason: 'not a skill',
+      });
+      continue;
+    }
     const reason = scopeReason(entity, input.scope);
     if (!reason) {
       decisions.set(ref, {

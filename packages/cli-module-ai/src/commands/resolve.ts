@@ -16,51 +16,9 @@
 
 import { cli } from 'cleye';
 import type { CliCommandContext } from '@backstage/cli-node';
-import { escapeControl, escapeJson, style, symbols } from '../lib/format';
+import { escapeJson, formatSelectionHuman } from '../lib/format';
 import { resolveTargetAgents } from '../lib/detectAgent';
-import {
-  resolveSelection,
-  type ResolveSelectionResult,
-} from '../lib/resolveContext';
-
-function formatResolveHuman(result: ResolveSelectionResult): string {
-  const { context, decisions, agents } = result;
-  const list = (refs: string[]) =>
-    refs.length > 0 ? escapeControl(refs.join(', ')) : '-';
-  const field = (label: string, value: string) =>
-    `${style.label(`${label}:`.padEnd(17))}${value}`;
-  const lines = [
-    field('Component', style.heading(escapeControl(context.componentRef))),
-    field('Owner', escapeControl(context.owner ?? '-')),
-    field('System', escapeControl(context.system ?? '-')),
-    field('User', escapeControl(context.user)),
-    field('User groups', list(context.groupRefs)),
-    field('Ancestor groups', list(context.ancestorGroupRefs)),
-    field('Target agents', list(agents)),
-  ];
-
-  const selected = decisions.filter(d => d.status === 'selected');
-  const skipped = decisions.filter(d => d.status !== 'selected');
-  const width = Math.max(0, ...decisions.map(d => escapeControl(d.ref).length));
-  const section = (title: string, items: typeof decisions, symbol: string) => {
-    if (items.length === 0) return;
-    lines.push('', style.heading(`${title} (${items.length})`));
-    for (const item of items) {
-      lines.push(
-        `  ${symbol} ${style.ref(
-          escapeControl(item.ref).padEnd(width),
-        )}  ${style.muted(escapeControl(item.reason))}`,
-      );
-    }
-  };
-  if (decisions.length === 0) {
-    lines.push('', '(no candidate skills)');
-  }
-  section('Selected', selected, symbols.ok);
-  section('Skipped', skipped, symbols.skip);
-  lines.push('', `${selected.length} selected, ${skipped.length} skipped`);
-  return `${lines.join('\n')}\n`;
-}
+import { resolveSelection } from '../lib/resolveContext';
 
 export default async ({ args, info }: CliCommandContext) => {
   const { flags } = cli(
@@ -112,6 +70,6 @@ export default async ({ args, info }: CliCommandContext) => {
   if (flags.output === 'json') {
     process.stdout.write(`${escapeJson(JSON.stringify(result, null, 2))}\n`);
   } else {
-    process.stdout.write(formatResolveHuman(result));
+    process.stdout.write(formatSelectionHuman(result));
   }
 };

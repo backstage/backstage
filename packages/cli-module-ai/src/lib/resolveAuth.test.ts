@@ -42,6 +42,30 @@ describe('resolveAuth', () => {
       await expect(resolveAuth()).rejects.toThrow(
         /No instances found.*backstage-cli auth login/,
       );
+      mockCreate.mockResolvedValue({
+        getBaseUrl: () => 'https://backstage.example.com',
+        getAccessToken: async () => {
+          throw new Error(
+            'No access token found. Run "auth login" to authenticate.',
+          );
+        },
+      });
+      await expect(resolveAuth()).rejects.toThrow(
+        /No access token found.*backstage-cli auth login/,
+      );
+    })();
+
+    // surfaces transport errors with their own message, without the login hint
+    await (async () => {
+      mockCreate.mockResolvedValue({
+        getBaseUrl: () => 'https://backstage.example.com',
+        getAccessToken: async () => {
+          throw new TypeError('fetch failed');
+        },
+      });
+      const error = await resolveAuth().catch(e => e);
+      expect(error).toBeInstanceOf(TypeError);
+      expect(error.message).toBe('fetch failed');
     })();
   });
 });

@@ -240,11 +240,11 @@ export function splitPlannedTreeUrlPath(
   return gitLab === 'ambiguous' ? undefined : gitLab;
 }
 
-function safeDecode(value: string): string {
+function safeDecode(value: string): string | undefined {
   try {
     return decodeURIComponent(value);
   } catch {
-    return value;
+    return undefined;
   }
 }
 
@@ -357,13 +357,20 @@ export function parseSkillSource(
       'source location points at the repository root; it must point at a skill directory',
     );
   }
-  const last = safeDecode(pathSegments[pathSegments.length - 1]);
+  const [decodedRef, ...decodedPath] = [rawRef, ...pathSegments].map(
+    safeDecode,
+  );
+  if (decodedPath.includes(undefined) || decodedRef === undefined) {
+    return fail('source location is not a valid URL encoding');
+  }
+  const ref = decodedRef;
+  const pathParts = decodedPath as string[];
+  const last = pathParts[pathParts.length - 1];
   if (/\.md$/i.test(last)) {
     return fail(
       `source location points at a file ("${last}"); it must point at the directory containing SKILL.md`,
     );
   }
-  const ref = safeDecode(rawRef);
   if (ref.includes('/')) {
     return fail(
       `the ref "${ref}" contains "/", which skills cannot parse from a tree URL`,
@@ -371,7 +378,6 @@ export function parseSkillSource(
   }
   // Each segment is checked on its own once decoded, so that an encoded
   // separator or dot segment cannot move the path to another directory.
-  const pathParts = pathSegments.map(safeDecode);
   const badSegment = [ref, ...pathParts].find(
     part =>
       part === '' ||
