@@ -163,7 +163,7 @@ function isReadableFile(file: string): boolean {
  * Agents without a known skills directory are treated as not installed, so
  * that their skills are installed again, which is safe.
  */
-export function skillPresence(
+function skillPresence(
   rootDir: string,
   agents: string[],
 ): (skillName: string) => boolean {
@@ -218,8 +218,8 @@ export function installedSkillName(options: {
   ghHost?: string;
 }): string | undefined {
   const { lock, installUrl, rootDir, agents, ghHost } = options;
-  const isPresent = skillPresence(rootDir, agents);
   if (!lock) return undefined;
+  const isPresent = skillPresence(rootDir, agents);
   if (path.isAbsolute(installUrl)) {
     // Local sources are recorded relative to the directory of the lock file.
     return Object.entries(lock.skills).find(

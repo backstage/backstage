@@ -27,7 +27,7 @@ export const selectionFlags = {
   agent: {
     type: [String] as const,
     description: 'Target agent, repeatable (default: detected)',
-    default: [] as string[],
+    default: () => [] as string[],
   },
   instance: {
     type: String,
