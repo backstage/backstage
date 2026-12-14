@@ -18,16 +18,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { buildHookCommand, installHooks } from './installHooks';
-import { shellQuote } from './shellQuote';
 
 describe('buildHookCommand', () => {
   it('quotes the node and script paths and passes the agent and instance', () => {
     expect(
       buildHookCommand({
+        execPath: '/dir ai skills sync/node',
+        scriptPath: '/bin/cli',
+        agent: 'codex',
+      }).displayCommand,
+    ).toBe('backstage-cli ai skills sync --hook --agent codex');
+    expect(
+      buildHookCommand({
         execPath: '/usr/local/bin/node',
         scriptPath: '/repo/node_modules/@backstage/cli/bin/backstage-cli',
         agent: 'claude-code',
-      }),
+      }).command,
     ).toBe(
       '/usr/local/bin/node /repo/node_modules/@backstage/cli/bin/backstage-cli ai skills sync --hook --agent claude-code',
     );
@@ -37,7 +43,7 @@ describe('buildHookCommand', () => {
         scriptPath: "/Users/Jane Doe/it's/bin/backstage-cli",
         agent: 'claude-code',
         instance: 'my instance',
-      }),
+      }).command,
     ).toBe(
       "'/Users/Jane Doe/n ode' '/Users/Jane Doe/it'\\''s/bin/backstage-cli' ai skills sync --hook --agent claude-code --instance 'my instance'",
     );
@@ -47,18 +53,10 @@ describe('buildHookCommand', () => {
         scriptPath: '/bin/backstage-cli',
         agent: 'claude-code',
         allowFileSources: true,
-      }),
+      }).command,
     ).toBe(
       '/bin/node /bin/backstage-cli ai skills sync --hook --agent claude-code --allow-file-sources',
     );
-  });
-});
-
-describe('shellQuote', () => {
-  it('quotes arguments that a shell would expand', () => {
-    expect(shellQuote('~root')).toBe("'~root'");
-    expect(shellQuote('=x')).toBe("'=x'");
-    expect(shellQuote('a=b')).toBe('a=b');
   });
 });
 
@@ -78,19 +76,17 @@ describe('installHooks', () => {
       scriptPath: '/bin/backstage-cli',
       agent,
       instance,
-    });
+    }).command;
   const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 
-  const beforeEachHook1 = () => {
+  beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-hooks-'));
-  };
-  beforeEach(beforeEachHook1);
-  const afterEachHook2 = () => {
+  });
+  afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
-  };
-  afterEach(afterEachHook2);
+  });
 
-  it('creates, merges into, and replaces the hook file without writing through symlinks or leaving temporary files', async () => {
+  it('creates the settings file and directory with private permissions', async () => {
     // creates the settings file and directory when missing
     await (async () => {
       const results = await installHooks({
@@ -107,6 +103,10 @@ describe('installHooks', () => {
           preservedSettings: 0,
         }),
       ]);
+      expect(
+        fs.statSync(path.join(root, '.claude/settings.local.json')).mode &
+          0o777,
+      ).toBe(0o600);
       const text = read('.claude/settings.local.json');
       expect(text.endsWith('}\n')).toBe(true);
       expect(text).toContain('\n  "hooks": {');
@@ -127,10 +127,8 @@ describe('installHooks', () => {
         },
       });
     })();
-
-    await afterEachHook2();
-    await beforeEachHook1();
-    // does not write through a symlink at the old temporary file name and leaves no temporary files
+  });
+  it('leaves a symlink at an old temporary name untouched', async () => {
     await (async () => {
       const victim = path.join(root, 'victim.txt');
       fs.writeFileSync(victim, 'untouched');
@@ -150,10 +148,8 @@ describe('installHooks', () => {
           .filter(name => name.endsWith('.tmp') && name.includes('.')),
       ).toEqual([`settings.local.json.${process.pid}.tmp`]);
     })();
-
-    await afterEachHook2();
-    await beforeEachHook1();
-    // merges into an empty file and keeps other settings and hooks
+  });
+  it('merges into an empty file and keeps other settings and hooks', async () => {
     await (async () => {
       fs.mkdirSync(path.join(root, '.claude'));
       fs.writeFileSync(path.join(root, '.claude/settings.local.json'), '  \n');
@@ -177,7 +173,7 @@ describe('installHooks', () => {
                   other,
                   {
                     type: 'command',
-                    command: 'old ai skills sync --hook --agent x',
+                    command: 'old ai skills sync --hook --agent claude-code',
                   },
                 ],
               },
@@ -218,10 +214,8 @@ describe('installHooks', () => {
         },
       });
     })();
-
-    await afterEachHook2();
-    await beforeEachHook1();
-    // is idempotent
+  });
+  it('is idempotent', async () => {
     await (async () => {
       await installHooks({ ...base(), agents: ['claude-code'] });
       const first = read('.claude/settings.local.json');
@@ -235,7 +229,7 @@ describe('installHooks', () => {
     })();
   });
 
-  it('fails without writing for invalid files and unsupported agents, and does not write on a dry run', async () => {
+  it('fails without writing for invalid files and unsupported agents', async () => {
     // fails without writing for invalid JSON, unexpected shapes and unsupported agents
     await (async () => {
       fs.mkdirSync(path.join(root, '.claude'));
@@ -262,6 +256,13 @@ describe('installHooks', () => {
       }
 
       fs.rmSync(file);
+      for (const agent of ['constructor', '__proto__', 'toString', 'cursor']) {
+        await expect(
+          installHooks({ ...base(), agents: [agent, agent] }),
+        ).rejects.toThrow(
+          `hooks are not supported for ${agent} yet. Supported agents:`,
+        );
+      }
       await expect(
         installHooks({ ...base(), agents: ['claude-code', 'cursor'] }),
       ).rejects.toThrow('hooks are not supported for cursor yet');
@@ -279,10 +280,8 @@ describe('installHooks', () => {
       }
       expect(fs.existsSync(file)).toBe(false);
     })();
-
-    await afterEachHook2();
-    await beforeEachHook1();
-    // does not write anything on a dry run but reports the result
+  });
+  it('does not write on a dry run but reports the result', async () => {
     await (async () => {
       const results = await installHooks({
         ...base(),
@@ -292,12 +291,13 @@ describe('installHooks', () => {
 
       expect(results).toHaveLength(1);
       expect(results[0]).toMatchObject({ written: false });
+      if (results[0].written) throw new Error('expected preview');
       expect(results[0].json).toContain(command('claude-code'));
       expect(fs.existsSync(path.join(root, '.claude'))).toBe(false);
     })();
   });
 
-  it('excludes the file from git unless ignored, installs the Codex hook, and refuses tracked files', async () => {
+  it('excludes the file from git unless ignored', async () => {
     // adds the file to the git exclude list unless it is already ignored
     await (async () => {
       const exclude = path.join(root, '.git', 'info', 'exclude');
@@ -309,7 +309,7 @@ describe('installHooks', () => {
             throw Object.assign(new Error('not ignored'), { code: 1 });
           }
           if (args.includes('--git-path')) return { stdout: `${exclude}\n` };
-          throw new Error(`unexpected ${args.join(' ')}`);
+          throw Object.assign(new Error('not tracked'), { code: 1 });
         });
       fs.mkdirSync(path.dirname(exclude), { recursive: true });
       fs.writeFileSync(exclude, '# existing');
@@ -346,16 +346,23 @@ describe('installHooks', () => {
 
       // A .gitignore rule that overrides the exclude file is reported.
       fs.writeFileSync(exclude, '# existing');
-      const stderr = jest.spyOn(process.stderr, 'write').mockReturnValue(true);
-      await installHooks({
+      const [overridden] = await installHooks({
         ...base(),
         agents: ['claude-code'],
         exec: fake(false, true),
       });
-      expect(stderr).toHaveBeenCalledWith(
+      expect(overridden.warnings).toEqual([
         expect.stringContaining('is still not ignored by git'),
+      ]);
+      const [again] = await installHooks({
+        ...base(),
+        agents: ['claude-code'],
+        exec: fake(false, true),
+      });
+      expect(again.warnings).toEqual(overridden.warnings);
+      expect(fs.readFileSync(exclude, 'utf8')).toBe(
+        '# existing\n/.claude/settings.local.json\n',
       );
-      stderr.mockRestore();
 
       // Not inside a git repository: nothing is excluded and nothing fails.
       const notRepo = jest.fn(async () => {
@@ -382,10 +389,8 @@ describe('installHooks', () => {
         expect.arrayContaining(['check-ignore']),
       );
     })();
-
-    await afterEachHook2();
-    await beforeEachHook1();
-    // installs the Codex hook next to the Claude Code hook, with a trust reminder and the same replace-in-place behavior
+  });
+  it('installs Codex with a trust reminder and replaces its hook', async () => {
     await (async () => {
       const results = await installHooks({
         ...base(),
@@ -433,10 +438,8 @@ describe('installHooks', () => {
         installHooks({ ...base(), agents: ['claude-code', 'codex'] }),
       ).rejects.toThrow('.codex/hooks.json');
     })();
-
-    await afterEachHook2();
-    await beforeEachHook1();
-    // refuses to modify a hook file that git tracks, before writing anything
+  });
+  it('refuses tracked files before writing anything', async () => {
     await (async () => {
       const tracked = path.join(root, '.codex', 'hooks.json');
       const exec = jest.fn(async (_file: string, args: string[]) => {
@@ -462,10 +465,94 @@ describe('installHooks', () => {
     })();
   });
 
+  it('fails closed on git errors and reports exclude failures and partial writes', async () => {
+    const broken = async () => {
+      throw Object.assign(new Error('git missing'), { code: 'ENOENT' });
+    };
+    await expect(
+      installHooks({ ...base(), agents: ['claude-code'], exec: broken }),
+    ).rejects.toThrow('Could not check whether');
+    expect(fs.existsSync(path.join(root, '.claude'))).toBe(false);
+    const checkBroken = async (_file: string, args: string[]) => {
+      if (args.includes('ls-files'))
+        throw Object.assign(new Error('not tracked'), { code: 1 });
+      throw Object.assign(new Error('git disappeared'), { code: 'ENOENT' });
+    };
+    const [result] = await installHooks({
+      ...base(),
+      agents: ['claude-code'],
+      exec: checkBroken,
+    });
+    expect(result.warnings).toEqual([
+      expect.stringContaining('git disappeared'),
+    ]);
+    const original = fs.renameSync;
+    const rename = jest.spyOn(fs, 'renameSync');
+    rename.mockImplementation((from, to) => {
+      if (String(to).includes('.codex')) throw new Error('disk full');
+      return original(from, to);
+    });
+    try {
+      await expect(
+        installHooks({ ...base(), agents: ['claude-code', 'codex'] }),
+      ).rejects.toThrow('disk full. Already installed: claude-code');
+      expect(
+        fs.existsSync(path.join(root, '.claude/settings.local.json')),
+      ).toBe(true);
+    } finally {
+      rename.mockRestore();
+    }
+  });
+
+  it('preserves unrelated commands and empty groups while replacing generated hooks', async () => {
+    fs.mkdirSync(path.join(root, '.claude'));
+    const file = path.join(root, '.claude/settings.local.json');
+    const unrelated = { command: 'echo ai skills sync --hook --agent cursor' };
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        hooks: {
+          SessionStart: [
+            { matcher: 'empty', hooks: [] },
+            { hooks: [unrelated, { command: command('claude-code') }] },
+          ],
+        },
+      }),
+    );
+    await installHooks({ ...base(), agents: ['claude-code'] });
+    const groups = JSON.parse(fs.readFileSync(file, 'utf8')).hooks.SessionStart;
+    expect(groups).toHaveLength(3);
+    expect(groups[0]).toEqual({ matcher: 'empty', hooks: [] });
+    expect(groups[1].hooks).toEqual([unrelated]);
+    expect(groups[2].hooks[0].command).toBe(command('claude-code'));
+  });
+
+  it('refuses Windows before writing', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    try {
+      await expect(
+        installHooks({ ...base(), agents: ['codex'] }),
+      ).rejects.toThrow('POSIX platforms, not Windows');
+      expect(fs.existsSync(path.join(root, '.codex'))).toBe(false);
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+    }
+  });
+
   it('adds the Codex hook file to the git exclude list', async () => {
     const exclude = path.join(root, '.git', 'info', 'exclude');
     const exec = jest.fn(async (_file: string, args: string[]) => {
       if (args.includes('--git-path')) return { stdout: `${exclude}\n` };
+      if (
+        args.includes('check-ignore') &&
+        fs.existsSync(exclude) &&
+        fs
+          .readFileSync(exclude, 'utf8')
+          .split('\n')
+          .includes('/.codex/hooks.json')
+      )
+        return { stdout: '' };
       throw Object.assign(new Error('no'), { code: 1 });
     });
     const [result] = await installHooks({ ...base(), agents: ['codex'], exec });
