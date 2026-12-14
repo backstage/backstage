@@ -21,7 +21,11 @@ import { jwtVerify } from 'jose';
 import { tokenTypes } from '@backstage/plugin-auth-node';
 import { JwksClient } from '../JwksClient';
 import { getTokenVerificationErrorLogMetadata } from '../helpers';
-import { HumanDuration, durationToMilliseconds } from '@backstage/types';
+import {
+  HumanDuration,
+  JsonValue,
+  durationToMilliseconds,
+} from '@backstage/types';
 import { PluginKeySource } from './keys/types';
 
 const SECONDS_IN_MS = 1000;
@@ -65,6 +69,11 @@ export interface PluginTokenHandler {
     pluginId: string;
     targetPluginId: string;
     onBehalfOf?: { limitedUserToken: string; expiresAt: Date };
+    /**
+     * Additional claims to include in the issued token. These can't override
+     * any of the standard claims of the token.
+     */
+    additionalClaims?: Record<string, JsonValue>;
   }): Promise<{ token: string }>;
 }
 
@@ -167,8 +176,9 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     pluginId: string;
     targetPluginId: string;
     onBehalfOf?: { limitedUserToken: string; expiresAt: Date };
+    additionalClaims?: Record<string, JsonValue>;
   }): Promise<{ token: string }> {
-    const { pluginId, targetPluginId, onBehalfOf } = options;
+    const { pluginId, targetPluginId, onBehalfOf, additionalClaims } = options;
     const key = await this.keySource.getPrivateSigningKey();
 
     const sub = pluginId;
@@ -184,6 +194,8 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
 
     const iss = await this.discovery.getExternalBaseUrl(pluginId);
 
+    // The obo claim is always present here, even when undefined, so that it
+    // can't be supplied as an additional claim either
     const claims = {
       iss,
       sub,
@@ -192,7 +204,15 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
       exp,
       obo: onBehalfOf?.limitedUserToken,
     };
-    const token = await new SignJWT(claims)
+    for (const claim of Object.keys(additionalClaims ?? {})) {
+      if (claim in claims) {
+        throw new Error(
+          `Failed to issue plugin token, the '${claim}' claim can't be overridden`,
+        );
+      }
+    }
+
+    const token = await new SignJWT({ ...additionalClaims, ...claims })
       .setProtectedHeader({
         typ: tokenTypes.plugin.typParam,
         alg: this.algorithm,
