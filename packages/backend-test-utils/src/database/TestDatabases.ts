@@ -122,9 +122,9 @@ export class TestDatabases {
         continue;
       }
 
-      let mismatchedVersions = new Array<string>();
+      const major = id.slice('POSTGRES_'.length);
+      let mismatchedVersions: string[] = [];
       if (properties.driver === 'pg') {
-        const major = id.slice('POSTGRES_'.length);
         const embedded = resolveEmbeddedPostgres(
           major,
           expect.getState().testPath!,
@@ -146,7 +146,6 @@ export class TestDatabases {
         // mistake when this ID was requested explicitly, for example after the
         // requested IDs were bumped, so say so rather than silently testing
         // against fewer databases.
-        const major = id.slice('POSTGRES_'.length);
         const installed = mismatchedVersions.join(', ');
         console.warn(
           `TestDatabases: Skipping ${id}, because the installed embedded-postgres ` +
