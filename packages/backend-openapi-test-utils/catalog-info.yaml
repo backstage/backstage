@@ -1,0 +1,10 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: backstage-backend-openapi-test-utils
+  title: '@backstage/backend-openapi-test-utils'
+  description: Test utilities for validating Backstage backend routers against their OpenAPI specs.
+spec:
+  lifecycle: experimental
+  type: backstage-node-library
+  owner: openapi-tooling-maintainers
