@@ -112,6 +112,11 @@
       color: var(--bui-fg-danger);
     }
 
+    &[data-disabled] {
+      color: var(--bui-fg-disabled);
+      cursor: default;
+    }
+
     &[data-has-submenu] {
       & > .bui-MenuItemArrow {
         display: block;
