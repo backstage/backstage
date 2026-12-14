@@ -405,9 +405,10 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
         }
       }
 
-      // An added or removed range that resolves to a version present in both
-      // lockfiles brings in or drops no code, for example a new `^1.2.0` range
-      // that dedupes onto the existing 1.2.3. Skip those.
+      // Skip an added or removed range if the version it resolves to is
+      // installed both before and after the change. The resolved version stays
+      // the same, so no code is added or dropped. For example, a new `^1.2.0`
+      // range that resolves to the already installed 1.2.3.
       const resolvesInBoth = (name: string, range: string, from: Lockfile) => {
         const version = from.get(name)?.find(q => q.range === range)?.version;
         return (
