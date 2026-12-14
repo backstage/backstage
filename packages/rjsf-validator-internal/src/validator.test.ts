@@ -583,6 +583,7 @@ describe('validator', () => {
       definitions: { owner: { required: ['owner'] } },
       dependencies: {
         type: { $ref: '#/definitions/owner' },
+        properties: { $ref: '#/definitions/owner' },
         default: ['owner'],
         kind: { required: ['owner'] },
       },
@@ -590,9 +591,16 @@ describe('validator', () => {
       properties: { spec: { $ref: '#/dependencies/kind' } },
     } as RJSFSchema;
     expect(
-      validator.validateFormData({ type: 'x', owner: 't' }, dependencySchema)
-        .errors,
+      validator.validateFormData(
+        { type: 'x', properties: 1, owner: 't' },
+        dependencySchema,
+      ).errors,
     ).toEqual([]);
+    expect(
+      validator
+        .validateFormData({ properties: 1 }, dependencySchema)
+        .errors.map(e => e.name),
+    ).toEqual(['required']);
     expect(
       validator
         .validateFormData({ type: 'x', default: 'y' }, dependencySchema)

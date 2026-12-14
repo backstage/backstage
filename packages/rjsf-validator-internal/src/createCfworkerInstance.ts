@@ -22,6 +22,7 @@ import type { Schema } from '@cfworker/json-schema';
 import {
   ignoredKeyword,
   initialBaseURI,
+  schemaMapKeyword,
   Validator,
 } from '@cfworker/json-schema';
 import { ROOT_SCHEMA_PREFIX } from '@rjsf/utils';
@@ -168,12 +169,15 @@ function translateKeywords(schema: unknown) {
     delete node[keyword];
   }
   // The engine reads draft-07 `dependencies` as a schema rather than a map,
-  // so it misses references under names that it ignores as keywords, like
-  // `type`. Move those to the later keyword, which it reads as a map.
+  // so it misses references under names that it treats as keywords, like
+  // `type` or `properties`. Move those to the later keyword, which it reads
+  // as a map.
   const dependencies = node.dependencies as Record<string, unknown>;
   if (dependencies && typeof dependencies === 'object') {
     const moved = Object.keys(dependencies).filter(
-      name => ignoredKeyword[name] && !Array.isArray(dependencies[name]),
+      name =>
+        (ignoredKeyword[name] || schemaMapKeyword[name]) &&
+        !Array.isArray(dependencies[name]),
     );
     if (moved.length) {
       node.dependentSchemas = Object.fromEntries(
