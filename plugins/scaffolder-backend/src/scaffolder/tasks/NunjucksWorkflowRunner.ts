@@ -447,19 +447,26 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
   /**
    * Renders the user-facing `onError` message of a step. Returns undefined if
    * the step has no message, or if it cannot be rendered or renders to an
-   * empty string, so that the original error is used instead.
+   * empty string, so that the original error is used instead. A message that
+   * cannot be rendered is reported as a warning in the step log.
    */
   private renderOnErrorMessage(
     step: TaskStep,
     context: PreparedTemplateContext,
     templateRenderer: TemplateRenderer,
+    logger: LoggerService,
   ): string | undefined {
     if (typeof step.onError !== 'string') {
       return undefined;
     }
     try {
       return templateRenderer.render(step.onError, context).trim() || undefined;
-    } catch {
+    } catch (renderError) {
+      logger.warn(
+        `Failed to render the onError message of step ${
+          step.id
+        }, showing the original error instead: ${stringifyError(renderError)}`,
+      );
       return undefined;
     }
   }
@@ -491,6 +498,10 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
         `Step ${step.id} (${step.name}) of task ${task.taskId} has been cancelled.`,
       );
     }
+
+    // Context for rendering the onError message. While an `each` iteration
+    // runs, it includes that iteration's `each` value.
+    let onErrorContext = preparedContext;
 
     try {
       if (
@@ -670,6 +681,14 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           ...i,
           preparedContext: preparedFullContext,
           preparedContextNoSecrets,
+          // Like the step's if condition, onError has no access to secrets
+          onErrorContext:
+            'each' in i
+              ? preparedContext.withValue(
+                  ['each'],
+                  i.each as NunjitsuTemplateValue,
+                )
+              : preparedContext,
           shouldRun,
           // Secrets are only passed when templating the input to actions for security reasons
           input: step.input
@@ -690,6 +709,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           // No need to check schema or authorization for iterations that will not run
           continue;
         }
+        onErrorContext = iteration.onErrorContext;
 
         // Redact any rendered values that were influenced by secrets.
         // Re-render the input without secrets and diff against the real render
@@ -733,6 +753,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           );
         }
       }
+      onErrorContext = preparedContext;
       const tmpDirs = new Array<string>();
       const stepOutput: { [outputName: string]: JsonValue } = {};
       const prevTaskState = await task.getTaskState?.();
@@ -758,6 +779,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           );
         }
 
+        onErrorContext = iteration.onErrorContext;
         await action.handler({
           input: iteration.input,
           task: {
@@ -842,6 +864,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           },
         });
       }
+      onErrorContext = preparedContext;
 
       // Remove all temporary directories that were created when executing the action
       for (const tmpDir of tmpDirs) {
@@ -882,15 +905,21 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
       await stepTrack.markFailed();
       const message = task.cancelSignal.aborted
         ? undefined
-        : this.renderOnErrorMessage(step, preparedContext, templateRenderer);
+        : this.renderOnErrorMessage(
+            step,
+            onErrorContext,
+            templateRenderer,
+            taskLogger,
+          );
       if (!message) {
         throw err;
       }
-      // Redaction creates a new error, so the (already redacted) original
-      // error is attached as cause afterwards
-      throw Object.assign(taskLogger.redactError(new Error(message)), {
-        cause: err,
-      });
+      // Keep the name of the original error (e.g. InputError), so checks on
+      // the error type still work. Redaction creates a new error, so the
+      // (already redacted) original error is attached as cause afterwards.
+      const stepError = new Error(message);
+      stepError.name = err.name;
+      throw Object.assign(taskLogger.redactError(stepError), { cause: err });
     } finally {
       if (!workspaceSerializationAttempted) {
         await task.serializeWorkspace?.({ path: workspacePath });

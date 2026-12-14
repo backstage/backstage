@@ -22,6 +22,7 @@ import {
 import { ScmIntegrations } from '@backstage/integration';
 import { JsonArray, JsonObject } from '@backstage/types';
 import { ConfigReader } from '@backstage/config';
+import { InputError } from '@backstage/errors';
 import { TaskSpec } from '@backstage/plugin-scaffolder-common';
 import {
   createTemplateAction,
@@ -4688,6 +4689,65 @@ describe('NunjucksWorkflowRunner', () => {
       await expect(runner.execute(task)).rejects.toThrow(
         'Command git failed, exit code: 1',
       );
+      expect(
+        loggedMessages().some(m =>
+          m.includes(
+            'Failed to render the onError message of step push, showing the original error instead',
+          ),
+        ),
+      ).toBe(true);
+    });
+
+    it('should keep the name of the original error', async () => {
+      failingHandler.mockRejectedValue(new InputError('Invalid branch name'));
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'failing-action',
+            onError: 'Could not push.',
+          },
+        ],
+      });
+
+      const error = await runner.execute(task).catch(e => e);
+
+      expect(error.message).toBe('Could not push.');
+      expect(error.name).toBe('InputError');
+      expect(error.cause.message).toBe('Invalid branch name');
+    });
+
+    it('should have access to the each value of the failing iteration', async () => {
+      const iterationHandler = jest.fn(async ctx => {
+        if (ctx.input.repo === 'second') {
+          throw new Error('Command git failed, exit code: 1');
+        }
+      });
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'iteration-action',
+          description: 'Action that fails for one iteration',
+          handler: iterationHandler,
+        }),
+      );
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'iteration-action',
+            each: ['first', 'second', 'third'],
+            input: { repo: '${{ each.value }}' },
+            onError: 'Could not push to ${{ each.value }} (#${{ each.key }}).',
+          },
+        ],
+      });
+
+      await expect(runner.execute(task)).rejects.toThrow(
+        'Could not push to second (#1).',
+      );
+      expect(iterationHandler).toHaveBeenCalledTimes(2);
     });
 
     it('should not replace the error when the task was cancelled', async () => {

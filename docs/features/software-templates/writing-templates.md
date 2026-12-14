@@ -917,8 +917,14 @@ The original error is still written to the step log, so the technical details
 remain available for debugging. `onError` only changes the message, not the
 control flow: the task still fails, and subsequent steps are skipped unless they
 use a [status check function](#status-check-functions---always-and-failure).
-If the message cannot be rendered or renders to an empty string, or if the task
-was cancelled, the original error is shown instead.
+
+In steps that use `each`, the message can refer to `each.key` and `each.value`
+of the iteration that failed. Like `if`, `onError` has no access to secrets.
+
+If the message renders to an empty string, or if the task was cancelled, the
+original error is shown instead. If the message cannot be rendered, for example
+because of a syntax error, the original error is shown as well and a warning is
+written to the step log.
 
 ## Outputs
 

@@ -406,6 +406,7 @@ export interface TemplateEntityStepV1beta3 extends JsonObject {
   input?: JsonObject;
   // (undocumented)
   name?: string;
+  onError?: string;
 }
 
 // @public
