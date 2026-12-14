@@ -164,20 +164,32 @@ describe('createExpressHandler', () => {
   it('inherits settings from an Express app that the request came through', async () => {
     const router = express.Router();
     router.get('/', (req, res) => {
-      res.json({ ip: req.ip, protocol: req.protocol });
+      res.json({
+        ip: req.ip,
+        protocol: req.protocol,
+        query: req.query,
+        views: req.app.get('views'),
+      });
     });
 
     const outer = express();
     outer.set('trust proxy', true);
+    outer.set('query parser', 'simple');
+    outer.set('views', '/custom/views');
     outer.disable('x-powered-by');
     outer.use(createExpressHandler(router) as express.RequestHandler);
 
     const res = await request(outer)
-      .get('/')
+      .get('/?y[a]=b')
       .set('X-Forwarded-For', '203.0.113.7')
       .set('X-Forwarded-Proto', 'https');
 
-    expect(res.body).toEqual({ ip: '203.0.113.7', protocol: 'https' });
+    expect(res.body).toEqual({
+      ip: '203.0.113.7',
+      protocol: 'https',
+      query: { 'y[a]': 'b' },
+      views: '/custom/views',
+    });
     expect(res.header['x-powered-by']).toBeUndefined();
   });
 
