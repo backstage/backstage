@@ -474,6 +474,51 @@ describe('PluginTokenHandler', () => {
     });
   });
 
+  it('prefers the signing key alg over the handler default algorithm', async () => {
+    // Simulates a static key store where each key carries its own algorithm,
+    // while the handler still defaults to ES256 (or a mismatched global option).
+    const algorithm = 'ML-DSA-65';
+    const pair = await generateKeyPair(algorithm, { extractable: true });
+    const privateKey = await exportJWK(pair.privateKey);
+    const publicKey = await exportJWK(pair.publicKey);
+    const kid = uuid();
+    privateKey.kid = publicKey.kid = kid;
+    privateKey.alg = publicKey.alg = algorithm;
+
+    const handler = DefaultPluginTokenHandler.create({
+      discovery: mockServices.discovery.mock({
+        getBaseUrl: async pluginId => `http://localhost:7007/api/${pluginId}`,
+        getExternalBaseUrl: async pluginId =>
+          `http://localhost:7007/api/${pluginId}`,
+      }),
+      keyDuration: { hours: 1 },
+      logger: mockServices.logger.mock(),
+      ownPluginId: 'test',
+      // Intentionally leave algorithm at the ES256 default
+      keySource: {
+        getPrivateSigningKey: async () => privateKey,
+        listKeys: jest.fn(),
+      },
+    });
+
+    server.use(
+      http.get(
+        'http://localhost:7007/api/source/.backstage/auth/v1/jwks.json',
+        () => HttpResponse.json({ keys: [publicKey] }),
+      ),
+    );
+
+    const { token } = await handler.issueToken({
+      pluginId: 'source',
+      targetPluginId: 'test',
+    });
+
+    expect(decodeProtectedHeader(token).alg).toBe(algorithm);
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
+    });
+  });
+
   it('includes the issuer in issued tokens', async () => {
     const handler = DefaultPluginTokenHandler.create({
       discovery: mockServices.discovery.mock({

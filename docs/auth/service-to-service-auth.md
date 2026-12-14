@@ -58,10 +58,11 @@ accept a `credentials` argument directly instead of a token. For those, just
 pass in the credentials as acquired above, instead of making a token. The client
 code will know what to do with those credentials internally.
 
-By default, plugin-to-plugin tokens are signed with the ES256 algorithm. You can
-choose a different algorithm with `backend.auth.pluginTokenAlgorithm`. For
-example, set it to `ML-DSA-65` if your runtime supports that algorithm (Node
-24 or newer with a compatible OpenSSL build):
+By default, plugin-to-plugin tokens are signed with the ES256 algorithm. With
+the database key store you can choose a different algorithm with
+`backend.auth.pluginTokenAlgorithm`. For example, set it to `ML-DSA-65` if your
+runtime supports that algorithm (Node 24 or newer with a compatible OpenSSL
+build):
 
 ```yaml
 backend:
@@ -70,7 +71,9 @@ backend:
 ```
 
 Leave the option unset to keep the ES256 default. All backends in a deployment
-should use the same algorithm so they can verify each other's tokens.
+should use the same algorithm so they can verify each other's tokens. This
+option applies to the database key store; with a static `pluginKeyStore`, set
+`algorithm` on each key entry instead (see below).
 
 This flow also has `backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can
 be set to `true` if you for some reason need to completely disable both the

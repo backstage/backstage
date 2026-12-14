@@ -236,6 +236,28 @@ describe('authServiceFactory', () => {
     );
   });
 
+  it('rejects an invalid pluginTokenAlgorithm at startup', async () => {
+    const tester = ServiceFactoryTester.from(authServiceFactory, {
+      dependencies: [
+        discoveryServiceFactory,
+        mockServices.rootConfig.factory({
+          data: {
+            backend: {
+              baseUrl: 'http://localhost',
+              auth: {
+                pluginTokenAlgorithm: 'es256',
+              },
+            },
+          },
+        }),
+      ],
+    });
+
+    await expect(tester.getSubject('search')).rejects.toThrow(
+      /Invalid backend\.auth\.pluginTokenAlgorithm 'es256'/,
+    );
+  });
+
   it('should issue a service token for the new system even if the target plugin does not support it', async () => {
     server.use(
       http.get(

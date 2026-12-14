@@ -307,8 +307,23 @@ export interface Config {
        * JWS "alg" (Algorithm) Header Parameter value used when minting
        * plugin-to-plugin tokens with the database key store. Defaults to
        * ES256. Set to ML-DSA-65 if the runtime supports it (Node 24+).
+       * The runtime must support the chosen algorithm.
        */
-      pluginTokenAlgorithm?: string;
+      pluginTokenAlgorithm?:
+        | 'ES256'
+        | 'ES384'
+        | 'ES512'
+        | 'RS256'
+        | 'RS384'
+        | 'RS512'
+        | 'PS256'
+        | 'PS384'
+        | 'PS512'
+        | 'EdDSA'
+        | 'Ed25519'
+        | 'ML-DSA-44'
+        | 'ML-DSA-65'
+        | 'ML-DSA-87';
 
       /** Controls how to store keys for plugin-to-plugin auth */
       pluginKeyStore?:
@@ -336,9 +351,24 @@ export interface Config {
                 keyId: string;
                 /**
                  * JWS "alg" (Algorithm) Header Parameter value. Defaults to ES256.
-                 * Must match the algorithm used to generate the keys in the provided files
+                 * Must match the algorithm used to generate the keys in the provided files.
+                 * The runtime must support the chosen algorithm.
                  */
-                algorithm?: string;
+                algorithm?:
+                  | 'ES256'
+                  | 'ES384'
+                  | 'ES512'
+                  | 'RS256'
+                  | 'RS384'
+                  | 'RS512'
+                  | 'PS256'
+                  | 'PS384'
+                  | 'PS512'
+                  | 'EdDSA'
+                  | 'Ed25519'
+                  | 'ML-DSA-44'
+                  | 'ML-DSA-65'
+                  | 'ML-DSA-87';
               }>;
             };
           };

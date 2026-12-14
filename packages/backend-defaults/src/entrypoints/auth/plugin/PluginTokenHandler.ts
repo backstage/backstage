@@ -23,6 +23,7 @@ import { JwksClient } from '../JwksClient';
 import { getTokenVerificationErrorLogMetadata } from '../helpers';
 import { HumanDuration, durationToMilliseconds } from '@backstage/types';
 import { PluginKeySource } from './keys/types';
+import { PluginTokenAlgorithm } from './pluginTokenAlgorithms';
 
 const SECONDS_IN_MS = 1000;
 
@@ -50,7 +51,7 @@ type Options = {
    * If not, add a knex migration file in the migrations folder.
    * More info on supported algorithms: https://github.com/panva/jose
    */
-  algorithm?: string;
+  algorithm?: PluginTokenAlgorithm;
 };
 
 /**
@@ -90,7 +91,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
   private readonly logger: LoggerService;
   private readonly ownPluginId: string;
   private readonly keySource: PluginKeySource;
-  private readonly algorithm: string;
+  private readonly algorithm: PluginTokenAlgorithm;
   private readonly keyDurationSeconds: number;
   private readonly discovery: DiscoveryService;
   private readonly strictIssuerValidation: boolean;
@@ -99,7 +100,7 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     logger: LoggerService,
     ownPluginId: string,
     keySource: PluginKeySource,
-    algorithm: string,
+    algorithm: PluginTokenAlgorithm,
     keyDurationSeconds: number,
     discovery: DiscoveryService,
     strictIssuerValidation: boolean,
@@ -195,7 +196,9 @@ export class DefaultPluginTokenHandler implements PluginTokenHandler {
     const token = await new SignJWT(claims)
       .setProtectedHeader({
         typ: tokenTypes.plugin.typParam,
-        alg: this.algorithm,
+        // Prefer the signing key's alg so static key stores stay consistent
+        // with each key's own algorithm setting.
+        alg: key.alg ?? this.algorithm,
         kid: key.kid,
       })
       .setAudience(aud)

@@ -16,8 +16,20 @@
 
 import { StaticConfigPluginKeySource } from './StaticConfigPluginKeySource';
 import { ConfigReader } from '@backstage/config';
-import { createMockDirectory } from '@backstage/backend-test-utils';
-import { exportPKCS8, exportSPKI, generateKeyPair } from 'jose';
+import {
+  createMockDirectory,
+  mockServices,
+  registerMswTestHooks,
+} from '@backstage/backend-test-utils';
+import {
+  decodeProtectedHeader,
+  exportPKCS8,
+  exportSPKI,
+  generateKeyPair,
+} from 'jose';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { DefaultPluginTokenHandler } from '../PluginTokenHandler';
 
 const privateKey = `
 -----BEGIN PRIVATE KEY-----
@@ -35,6 +47,9 @@ ZoUEY72HTvjIP9xSbLOhWhMREk84T0q91/m3v3sWq5EzHIWw1zRHQisKZw==
 `.trim();
 
 describe('StaticConfigPluginKeySource', () => {
+  const server = setupServer();
+  registerMswTestHooks(server);
+
   const mockDir = createMockDirectory({
     content: {
       'public.pem': publicKey,
@@ -126,6 +141,66 @@ describe('StaticConfigPluginKeySource', () => {
     expect(pk).toMatchObject({
       kid: 'mldsa-1',
       alg: algorithm,
+    });
+  });
+
+  it('issues and verifies tokens with a static ML-DSA-65 key without pluginTokenAlgorithm', async () => {
+    const algorithm = 'ML-DSA-65';
+    const pair = await generateKeyPair(algorithm, { extractable: true });
+    const privatePem = await exportPKCS8(pair.privateKey);
+    const publicPem = await exportSPKI(pair.publicKey);
+
+    mockDir.addContent({
+      'mldsa-roundtrip-public.pem': publicPem,
+      'mldsa-roundtrip-private.pem': privatePem,
+    });
+
+    const staticKeyStore = await StaticConfigPluginKeySource.create({
+      sourceConfig: new ConfigReader({
+        type: 'static',
+        static: {
+          keys: [
+            {
+              publicKeyFile: mockDir.resolve('mldsa-roundtrip-public.pem'),
+              privateKeyFile: mockDir.resolve('mldsa-roundtrip-private.pem'),
+              keyId: 'mldsa-roundtrip',
+              algorithm,
+            },
+          ],
+        },
+      }),
+      keyDuration: { hours: 1 },
+    });
+
+    const handler = DefaultPluginTokenHandler.create({
+      discovery: mockServices.discovery.mock({
+        getBaseUrl: async pluginId => `http://localhost:7007/api/${pluginId}`,
+        getExternalBaseUrl: async pluginId =>
+          `http://localhost:7007/api/${pluginId}`,
+      }),
+      keyDuration: { hours: 1 },
+      logger: mockServices.logger.mock(),
+      ownPluginId: 'test',
+      // Leave algorithm unset (ES256 default) to ensure the key's alg wins
+      keySource: staticKeyStore,
+    });
+
+    const { keys } = await staticKeyStore.listKeys();
+    server.use(
+      http.get(
+        'http://localhost:7007/api/source/.backstage/auth/v1/jwks.json',
+        () => HttpResponse.json({ keys: keys.map(k => k.key) }),
+      ),
+    );
+
+    const { token } = await handler.issueToken({
+      pluginId: 'source',
+      targetPluginId: 'test',
+    });
+
+    expect(decodeProtectedHeader(token).alg).toBe(algorithm);
+    await expect(handler.verifyToken(token)).resolves.toEqual({
+      subject: 'plugin:source',
     });
   });
 
