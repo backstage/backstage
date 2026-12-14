@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - '**/src/schema/openapi.yaml'
-      - '**/src/schema/openapi/generated/**'
+      - '**/src/schema/openapi/**'
       - 'packages/repo-tools/**'
       - '.github/workflows/verify_openapi-generated.yml'
 
@@ -61,7 +61,7 @@ jobs:
           # Mark untracked files as intent-to-add so newly generated files are
           # included in the diff.
           git add -N .
-          if ! git diff --exit-code; then
+          if ! git diff HEAD --exit-code; then
             echo "::error::Generated OpenAPI code is out of date. Run 'yarn generate' in the affected package and commit the result."
             exit 1
           fi
