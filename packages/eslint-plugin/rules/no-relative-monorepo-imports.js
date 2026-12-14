@@ -53,11 +53,12 @@ module.exports = {
       }
 
       const target = path.resolve(path.dirname(filePath), imp.path);
-      if (!path.relative(localPkg.dir, target).startsWith('..')) {
+      // Imports within the package are fine, but not those that reach into
+      // a package nested inside this package's directory
+      const targetPkg = packages.byPath(target);
+      if (targetPkg === localPkg) {
         return;
       }
-
-      const targetPkg = packages.byPath(target);
       if (!targetPkg) {
         context.report({
           node: node,
