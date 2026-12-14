@@ -14,17 +14,17 @@
  * limitations under the License.
  */
 
+import { createContext, useContext, type ReactNode } from 'react';
 import {
   createRootRoute,
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import {
-  createTanStackPageRouter,
-  TanStackPageContent,
-} from '../TanStackPageRouter';
+import { createTanStackPageRouter } from '../TanStackPageRouter';
 
-export const TestPageRouter = createTanStackPageRouter({
+const TestContent = createContext<ReactNode>(null);
+
+const Router = createTanStackPageRouter({
   createRouter: ({ history, routePaths }) => {
     const rootRoute = createRootRoute();
     const routeTree = rootRoute.addChildren(
@@ -32,7 +32,9 @@ export const TestPageRouter = createTanStackPageRouter({
         const page = createRoute({
           getParentRoute: () => rootRoute,
           path,
-          component: TanStackPageContent,
+          component: function Content() {
+            return <>{useContext(TestContent)}</>;
+          },
         });
         return page.addChildren([
           createRoute({ getParentRoute: () => page, path: '$' }),
@@ -42,3 +44,11 @@ export const TestPageRouter = createTanStackPageRouter({
     return createRouter({ routeTree, history });
   },
 });
+
+export function TestPageRouter({ children }: { children?: ReactNode }) {
+  return (
+    <TestContent.Provider value={children}>
+      <Router />
+    </TestContent.Provider>
+  );
+}

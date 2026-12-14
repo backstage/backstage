@@ -21,7 +21,6 @@
  */
 
 export {
-  TanStackPageContent,
   createTanStackPageRouter,
   type CreateTanStackPageRouterOptions,
 } from './TanStackPageRouter';

@@ -15,7 +15,7 @@
  */
 
 import { Link as BuiLink } from '@backstage/ui';
-import { ComponentType, ReactNode, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { act, screen, waitFor } from '@testing-library/react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import {
@@ -40,30 +40,31 @@ import {
   useParams as useV6Params,
   useResolvedPath as useV6ResolvedPath,
 } from 'react-router-dom';
-import {
-  createTanStackPageRouter,
-  TanStackPageContent,
-} from '@backstage/frontend-adapter-tanstack-router';
+import { createTanStackPageRouter } from '@backstage/frontend-adapter-tanstack-router';
 import { ReactRouterV6PageRouter } from './ReactRouterV6PageRouter';
 
-const TanStackPageRouter = createTanStackPageRouter({
-  createRouter: ({ history, routePaths }) => {
-    const rootRoute = createRootRoute();
-    const routeTree = rootRoute.addChildren(
-      routePaths.map(path => {
-        const page = createRoute({
-          getParentRoute: () => rootRoute,
-          path,
-          component: TanStackPageContent,
-        });
-        return page.addChildren([
-          createRoute({ getParentRoute: () => page, path: 'edit' }),
-        ]);
-      }),
-    );
-    return createRouter({ routeTree, history });
-  },
-});
+function tanStackPage(content: JSX.Element) {
+  const Router = createTanStackPageRouter({
+    createRouter: ({ history, routePaths }) => {
+      const rootRoute = createRootRoute();
+      const routeTree = rootRoute.addChildren(
+        routePaths.map(path => {
+          const page = createRoute({
+            getParentRoute: () => rootRoute,
+            path,
+            component: () => content,
+          });
+          return page.addChildren([
+            createRoute({ getParentRoute: () => page, path: 'edit' }),
+          ]);
+        }),
+      );
+      return createRouter({ routeTree, history });
+    },
+  });
+
+  return <Router />;
+}
 
 /**
  * Subscribes to the app-absolute location, without going through either
@@ -164,11 +165,7 @@ describe('TanStack + RR v6 coexistence', () => {
           params: {
             path: '/tools-pudding-ts',
             routeRef: toolsRouteRef,
-            loader: async () => (
-              <TanStackPageRouter>
-                <ToolsPage />
-              </TanStackPageRouter>
-            ),
+            loader: async () => tanStackPage(<ToolsPage />),
           },
         }),
       ],
@@ -318,11 +315,7 @@ describe('TanStack + RR v6 coexistence', () => {
       params: {
         path: 'tree',
         title: 'Tree',
-        loader: async () => (
-          <TanStackPageRouter>
-            <TreeTanStackSubPage />
-          </TanStackPageRouter>
-        ),
+        loader: async () => tanStackPage(<TreeTanStackSubPage />),
       },
     });
 
@@ -420,28 +413,15 @@ describe('TanStack + RR v6 coexistence', () => {
       );
     };
 
-    const outerFirst = (
-      Outer: ComponentType<{ children?: ReactNode }>,
-      Inner: ComponentType<{ children?: ReactNode }>,
-      order: string,
-    ) => (
-      <Outer>
-        <Inner>
-          <Both order={order} />
-        </Inner>
-      </Outer>
-    );
-
     const v6OuterPage = PageBlueprint.make({
       name: 'v6-outer',
       params: {
         path: '/v6-outer/:id',
-        loader: async () =>
-          outerFirst(
-            ReactRouterV6PageRouter,
-            TanStackPageRouter,
-            'v6>tanstack',
-          ),
+        loader: async () => (
+          <ReactRouterV6PageRouter>
+            {tanStackPage(<Both order="v6>tanstack" />)}
+          </ReactRouterV6PageRouter>
+        ),
       },
     });
     const tanStackOuterPage = PageBlueprint.make({
@@ -449,10 +429,10 @@ describe('TanStack + RR v6 coexistence', () => {
       params: {
         path: '/tanstack-outer/:id',
         loader: async () =>
-          outerFirst(
-            TanStackPageRouter,
-            ReactRouterV6PageRouter,
-            'tanstack>v6',
+          tanStackPage(
+            <ReactRouterV6PageRouter>
+              <Both order="tanstack>v6" />
+            </ReactRouterV6PageRouter>,
           ),
       },
     });
@@ -589,11 +569,8 @@ describe('TanStack + RR v6 coexistence', () => {
         params: {
           path: 'overview',
           title: 'Overview',
-          loader: async () => (
-            <TanStackPageRouter>
-              <TanStackTargetProbe selfSegment="catalog-mix" />
-            </TanStackPageRouter>
-          ),
+          loader: async () =>
+            tanStackPage(<TanStackTargetProbe selfSegment="catalog-mix" />),
         },
       });
 
@@ -618,11 +595,8 @@ describe('TanStack + RR v6 coexistence', () => {
         name: 'tools-mix',
         params: {
           path: '/tools-mix',
-          loader: async () => (
-            <TanStackPageRouter>
-              <TanStackTargetProbe selfSegment="tools-mix" />
-            </TanStackPageRouter>
-          ),
+          loader: async () =>
+            tanStackPage(<TanStackTargetProbe selfSegment="tools-mix" />),
         },
       });
 
