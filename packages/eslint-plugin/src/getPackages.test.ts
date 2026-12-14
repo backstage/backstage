@@ -127,6 +127,8 @@ describe('getPackages', () => {
   });
 
   it('reloads packages after the cache is cleared', () => {
+    // Keep the cache from expiring during the test
+    jest.spyOn(Date, 'now').mockReturnValue(1000);
     const packages = getPackages(root)!;
     const file = path.join(root, 'packages/new/src/index.ts');
     expect(packages.byPath(file)).toBeUndefined();

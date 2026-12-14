@@ -33,6 +33,12 @@ import { FooCard } from '../../foo';
 import { FooCard } from '../../foo/src/components/FooCard';
 ```
 
+A package nested inside another package's directory counts as a separate package, so relative imports between the two fail in both directions. For example, if `plugins/bar/modules/baz` is also a workspace package:
+
+```ts
+import { BazCard } from '../modules/baz/src/components/BazCard';
+```
+
 ### Pass
 
 ```ts
