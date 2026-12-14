@@ -230,7 +230,7 @@ These all live in [`backstage/backstage`](https://github.com/backstage/backstage
 | Test using `wrapServer`            | [`plugins/scaffolder-backend/src/service/router.test.ts`](https://github.com/backstage/backstage/blob/master/plugins/scaffolder-backend/src/service/router.test.ts)                        |
 | Generate command source            | [`packages/repo-tools/src/commands/package/schema/openapi/generate/`](https://github.com/backstage/backstage/tree/master/packages/repo-tools/src/commands/package/schema/openapi/generate) |
 | Spec lint command source           | [`packages/repo-tools/src/commands/repo/schema/openapi/lint.ts`](https://github.com/backstage/backstage/blob/master/packages/repo-tools/src/commands/repo/schema/openapi/lint.ts)          |
-| `wrapServer` implementation        | [`packages/backend-openapi-utils/src/testUtils.ts`](https://github.com/backstage/backstage/blob/master/packages/backend-openapi-utils/src/testUtils.ts)                                    |
+| `wrapServer` implementation        | [`packages/backend-openapi-test-utils/src/index.ts`](https://github.com/backstage/backstage/blob/master/packages/backend-openapi-test-utils/src/index.ts)                                  |
 | Client output reference            | [`plugins/events-node/src/generated/`](https://github.com/backstage/backstage/tree/master/plugins/events-node/src/generated)                                                               |
 
 ## Things to refuse / hand back to the user
