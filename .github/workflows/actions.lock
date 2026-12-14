@@ -45,7 +45,7 @@ workflows:
         - 'actions/setup-node@v7'
         - 'actions/upload-artifact@v7'
         - 'backstage/actions@v0.8.1'
-        - 'crate-ci/typos@v1.52.2'
+        - 'crate-ci/typos@v1.53.0'
         - 'step-security/harden-runner@v2'
     '.github/workflows/cron.yml':
         - 'actions/create-github-app-token@v3'
@@ -84,7 +84,7 @@ workflows:
         - 'actions/setup-node@v7'
         - 'actions/upload-artifact@v7'
         - 'backstage/actions@v0.8.1'
-        - 'github/gh-aw-actions@v1.4.0'
+        - 'github/gh-aw-actions@v1.4.12'
     '.github/workflows/issue.yaml':
         - 'actions/checkout@v7'
         - 'github/issue-labeler@v3.5'
@@ -241,6 +241,12 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
         - 'step-security/harden-runner@v2'
+    '.github/workflows/verify_openapi-generated.yml':
+        - 'actions/checkout@v7'
+        - 'actions/setup-java@v5.7.0'
+        - 'actions/setup-node@v7'
+        - 'backstage/actions@v0.8.1'
+        - 'step-security/harden-runner@v2'
     '.github/workflows/verify_windows.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
@@ -288,6 +294,11 @@ dependencies:
         commit: 'sha1-bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13'
         owner_id: 44036562
         repo_id: 177139928
+    'actions/setup-java@v5.7.0':
+        ref: 'v5.7.0'
+        commit: 'sha1-b6effb05e454b25005698d916606bdc6ffcbf961'
+        owner_id: 44036562
+        repo_id: 196057608
     'actions/setup-node@v7':
         ref: 'v7'
         commit: 'sha1-949feb2413d6458794dcd2491c4babbbce0c15c1'
@@ -330,9 +341,9 @@ dependencies:
         commit: 'sha1-5d18868345f53a8f61258ad393396c7e169100fd'
         owner_id: 24584319
         repo_id: 213995974
-    'crate-ci/typos@v1.52.2':
-        ref: 'v1.52.2'
-        commit: 'sha1-276087d9a4f06398b3e04825487805e2d7375888'
+    'crate-ci/typos@v1.53.0':
+        ref: 'v1.53.0'
+        commit: 'sha1-530a344fe896d73d3051f14d9985d10463c95fba'
         owner_id: 36412122
         repo_id: 181782286
     'creyd/prettier_action@v4.6':
@@ -360,9 +371,9 @@ dependencies:
         commit: 'sha1-33d7b85da1a04171e211befe2c739303b9a4c066'
         owner_id: 9919
         repo_id: 259445878
-    'github/gh-aw-actions@v1.4.0':
-        ref: 'v1.4.0'
-        commit: 'sha1-b907753c079ddd7d6829a0d8c24e02e818b4b45f'
+    'github/gh-aw-actions@v1.4.12':
+        ref: 'v1.4.12'
+        commit: 'sha1-a5fbd5748c0b601934c93f552f0290a7ce16c494'
         owner_id: 9919
         repo_id: 1156386970
     'github/issue-labeler@v3.5':

@@ -45,3 +45,11 @@ export const ANNOTATION_GITHUB_TEAM_SLUG = 'github.com/team-slug';
  * @public
  */
 export const ANNOTATION_GITHUB_USER_ID = 'github.com/user-id';
+
+/**
+ * The value of this annotation is the location a user has set on their
+ * [GitHub](https://github.com) profile. It is free text, as entered by the user.
+ *
+ * @public
+ */
+export const ANNOTATION_GITHUB_USER_LOCATION = 'github.com/user-location';

@@ -14,51 +14,47 @@
  * limitations under the License.
  */
 
-import Ajv, { Schema, ValidateFunction } from 'ajv';
 import entitySchema from '../schema/Entity.schema.json';
 import entityEnvelopeSchema from '../schema/EntityEnvelope.schema.json';
 import entityMetaSchema from '../schema/EntityMeta.schema.json';
 import commonSchema from '../schema/shared/common.schema.json';
+import { compileJsonSchema } from './engine/cfworkerSchemaEngine';
+import { CompiledSchema, SchemaValidationError } from './engine/types';
 
-// A local cache of compiled schemas, to avoid duplicate work.
-// The keys are JSON stringified versions of the schema
-const compiledSchemaCache = new Map<string, ValidateFunction<unknown>>();
+type Schema = object;
+
+// A local cache of compiled schemas, to avoid duplicate work. The keys are
+// JSON stringified versions of the schema
+const compiledSchemaCache = new Map<string, CompiledSchema>();
 
 // The core schemas that others can depend on
-const refDependencyCandidates = [
+const refDependencyCandidates: Schema[] = [
   entityEnvelopeSchema,
   entitySchema,
   entityMetaSchema,
   commonSchema,
 ];
 
-export function throwAjvError(
-  errors: ValidateFunction<unknown>['errors'],
+export function throwSchemaError(
+  errors: SchemaValidationError[] | undefined,
 ): never {
   if (!errors?.length) {
     throw new TypeError('Unknown error');
   }
 
   const error = errors[0];
-  throw new TypeError(
-    `${error.instancePath || '<root>'} ${error.message}${
-      error.params
-        ? ` - ${Object.entries(error.params)
-            .map(([key, val]) => `${key}: ${val}`)
-            .join(', ')}`
-        : ''
-    }`,
-  );
+  throw new TypeError(`${error.instancePath || '<root>'} ${error.message}`);
 }
 
-// Compiles the given schema, and makes sure to also grab any core dependencies
-// that it depends on
-export function compileAjvSchema(
+// Compiles the given schema, and makes sure to also grab any core
+// dependencies that it depends on
+export function compileSchema(
   schema: Schema,
-  options: { disableCache?: boolean } = {},
-): ValidateFunction<unknown> {
-  const disableCache = options?.disableCache ?? false;
-  const cacheKey = disableCache ? '' : JSON.stringify(schema);
+  options: { disableCache?: boolean; allErrors?: boolean } = {},
+): CompiledSchema {
+  const disableCache = options.disableCache ?? false;
+  const allErrors = options.allErrors ?? true;
+  const cacheKey = disableCache ? '' : `${allErrors}:${JSON.stringify(schema)}`;
 
   if (!disableCache) {
     const cached = compiledSchemaCache.get(cacheKey);
@@ -67,16 +63,11 @@ export function compileAjvSchema(
     }
   }
 
-  const extraSchemas = getExtraSchemas(schema);
-  const ajv = new Ajv({
-    allowUnionTypes: true,
-    allErrors: true,
-    validateSchema: true,
+  const compiled = compileJsonSchema({
+    schema,
+    extraSchemas: getExtraSchemas(schema),
+    allErrors,
   });
-  if (extraSchemas.length) {
-    ajv.addSchema(extraSchemas, undefined, undefined, true);
-  }
-  const compiled = ajv.compile(schema);
 
   if (!disableCache) {
     compiledSchemaCache.set(cacheKey, compiled);
@@ -93,8 +84,9 @@ function getExtraSchemas(schema: Schema): Schema[] {
   }
 
   const seen = new Set<string>();
-  if (schema.$id) {
-    seen.add(schema.$id);
+  const id = (schema as { $id?: unknown }).$id;
+  if (typeof id === 'string') {
+    seen.add(id);
   }
 
   const selected = new Array<Schema>();
@@ -107,7 +99,9 @@ function getExtraSchemas(schema: Schema): Schema[] {
       if (!seen.has(ref)) {
         seen.add(ref);
 
-        const match = refDependencyCandidates.find(c => c.$id === ref);
+        const match = refDependencyCandidates.find(
+          c => (c as { $id?: string }).$id === ref,
+        );
         if (match) {
           selected.push(match);
           todo.push(match);

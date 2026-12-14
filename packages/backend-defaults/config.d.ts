@@ -606,7 +606,7 @@ export interface Config {
        * Base database connection string, or object with individual connection properties
        * @visibility secret
        */
-      connection:
+      connection?:
         | string
         | {
             /**

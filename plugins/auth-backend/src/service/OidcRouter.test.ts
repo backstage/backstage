@@ -1029,6 +1029,7 @@ describe('OidcRouter', () => {
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
           claims: {
             sub: MOCK_USER_ENTITY_REF,
+            client_id: client.clientId,
           },
         });
         const replayResponse = await request(server)
@@ -1166,6 +1167,7 @@ describe('OidcRouter', () => {
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
           claims: {
             sub: 'user:default/test-user-pkce',
+            client_id: client.clientId,
           },
         });
       });
@@ -1303,6 +1305,7 @@ describe('OidcRouter', () => {
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
           claims: {
             sub: 'user:default/test-user-s256',
+            client_id: client.clientId,
           },
         });
       });
@@ -1404,7 +1407,7 @@ describe('OidcRouter', () => {
       });
 
       it('should refresh a token without client credentials', async () => {
-        const { server, tokenResponse, mocks } =
+        const { server, tokenResponse, mocks, client } =
           await doAuthFlowWithOfflineAccess(databaseId);
 
         mocks.tokenIssuer.issueToken.mockResolvedValue({
@@ -1419,6 +1422,12 @@ describe('OidcRouter', () => {
           })
           .expect(200);
 
+        expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+          claims: {
+            sub: MOCK_USER_ENTITY_REF,
+            client_id: client.clientId,
+          },
+        });
         expect(refreshResponse.body).toEqual({
           access_token: 'mock-refreshed-token',
           token_type: 'Bearer',

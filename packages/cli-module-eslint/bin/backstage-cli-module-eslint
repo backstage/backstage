@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /*
  * Copyright 2026 The Backstage Authors
  *
@@ -14,24 +15,18 @@
  * limitations under the License.
  */
 
-import Ajv from 'ajv';
-import ajvErrors from 'ajv-errors';
+const path = require('node:path');
 
-/**
- * Gets a singleton instance of Ajv.
- */
-export const getAjv = (() => {
-  let instance: Ajv | undefined = undefined;
+/* eslint-disable-next-line no-restricted-syntax */
+const isLocal = require('node:fs').existsSync(
+  path.resolve(__dirname, '../src'),
+);
 
-  return () => {
-    if (!instance) {
-      instance = new Ajv({
-        allowUnionTypes: true,
-        allErrors: true,
-        validateSchema: true,
-      });
-      ajvErrors(instance);
-    }
-    return instance;
-  };
-})();
+if (isLocal) {
+  require('@backstage/cli-node/config/nodeTransform.cjs');
+}
+
+const { runCli } = require('@backstage/cli-node');
+const cliModule = require(isLocal ? '../src/index' : '..').default;
+const pkg = require('../package.json');
+runCli({ modules: [cliModule], name: pkg.name, version: pkg.version });

@@ -94,10 +94,15 @@ describeNonRoot('embedded Postgres helper', () => {
         `,
       'initializing.mjs': `
         import { once } from 'node:events';
+        import { stat, writeFile } from 'node:fs/promises';
+        import { join } from 'node:path';
         export default class {
+          constructor({ databaseDir }) { this.passwordFile = join(databaseDir, 'password'); }
           async initialise() {
+            await writeFile(this.passwordFile, 'test');
             const disconnected = once(process, 'disconnect');
-            process.send({ initializing: true });
+            const mode = process.platform === 'win32' ? undefined : (await stat(this.passwordFile)).mode & 0o777;
+            process.send({ initializing: true, mode });
             await disconnected;
           }
           async start() { throw new Error('Worker already disconnected'); }
@@ -106,11 +111,18 @@ describeNonRoot('embedded Postgres helper', () => {
       `,
     });
     const port = await getPort({ host: '127.0.0.1' });
+    // Start the initialization fixture with a known umask in the supervisor.
+    const checkPermissions =
+      phase === 'initializing' && process.platform !== 'win32';
+    const setup = checkPermissions
+      ? `process.umask(0o022);
+         process.on('exit', () => require('node:assert/strict').equal(process.umask(), 0o022));`
+      : '';
     const child = spawn(
       process.execPath,
       [
         '--eval',
-        `(${source})(${JSON.stringify(
+        `${setup}(${source})(${JSON.stringify(
           ['ready', 'exited', 'supervisor exit'].includes(phase)
             ? require.resolve('embedded-postgres')
             : temp.resolve(`${phase}.mjs`),
@@ -143,6 +155,7 @@ describeNonRoot('embedded Postgres helper', () => {
       const [result] = await Promise.race([message, exited]);
       expect(result).toEqual({
         [['exited', 'supervisor exit'].includes(phase) ? 'ready' : phase]: true,
+        ...(checkPermissions && { mode: 0o600 }),
       });
       const dir = (await readdir(temp.path)).find(entry =>
         entry.startsWith('backstage-embedded-db-'),

@@ -52,6 +52,10 @@ function embeddedPostgresProcess(modulePath: string) {
         process?: import('node:child_process').ChildProcess;
       };
       let pg: Database | undefined;
+      // initdb's password file is temporary and must be private to this user.
+      if (process.platform !== 'win32') {
+        process.umask(0o077);
+      }
       let startupLog = '';
       try {
         // Older CLIs sweep backstage-dev-db-* directories without ownership markers.
