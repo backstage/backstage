@@ -429,6 +429,21 @@ describe('ai skills sync', () => {
       );
       expect(mockRunner).not.toHaveBeenCalled();
     })();
+
+    await afterEachHook2();
+    await beforeEachHook1();
+    // escapes control characters in the error of a skill that cannot be fetched
+    await (async () => {
+      (mockCli as jest.Mock).mockReturnValue({ flags: { agent: ['codex'] } });
+      mockResolveSelection.mockResolvedValue(
+        selection([decision('a', 'one', 'selected')]),
+      );
+      mockCheck.mockRejectedValue(new Error('Could not fetch \u001b[2Jref'));
+
+      await expect(skillsSync(ctx([]))).rejects.toThrow(
+        'Could not fetch \\x1b[2Jref',
+      );
+    })();
   });
 
   it('runs from the repository root and requires a supported Node.js version', async () => {

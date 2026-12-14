@@ -145,7 +145,8 @@ async function planInstall(options: {
       resolved.push({ invocation, folder });
       pending.push({ ...invocation, agents, skill: name });
     } catch (error) {
-      if (!onInvalid) throw error;
+      // The message is printed as is by the CLI, and may contain a catalog ref.
+      if (!onInvalid) throw new Error(escapeControl(errorMessage(error)));
       onInvalid(invocation, error);
     }
   }
