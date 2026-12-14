@@ -57727,6 +57727,18 @@ This guide walks through how to set up a PostgreSQL database to host your Backst
 
 By the end of this tutorial, you will have a working PostgreSQL database hooked up to your Backstage install.
 
+### Temporary PostgreSQL for local development
+
+Run `yarn start` as a non-root user (on Windows, use a non-elevated terminal).
+The generated app starts PostgreSQL for you. Backend reloads keep your data,
+and each new `yarn start` session starts with an empty database.
+
+The embedded server requires a native binary for your operating system and CPU,
+its system libraries, and an installation that allows optional dependencies and
+the binary package's `postinstall` script. To keep data between sessions, deploy
+the app, or develop on a system that cannot run the binary, configure a
+PostgreSQL server using the steps below.
+
 ### Prerequisites
 
 This guide assumes a basic understanding of working on a Linux based operating system and have some experience with the terminal, specifically, these commands: `apt-get`, `psql`, `yarn`.
@@ -57785,14 +57797,14 @@ to install and configure the client.
 
 ### 2. Configuring Backstage `pg` Client
 
-Use your favorite editor to open `app-config.yaml` and add your PostgreSQL configuration in the root directory of your Backstage app using the credentials from the previous steps.
+In the root of your Backstage app, edit `app-config.yaml` to connect to the
+PostgreSQL server.
 
 ```yaml title="app-config.yaml"
 backend:
   database:
     # highlight-remove-start
-    client: better-sqlite3
-    connection: ':memory:'
+    client: embedded-postgres
     # highlight-remove-end
     # highlight-add-start
     # config options: https://node-postgres.com/apis/client
@@ -59020,7 +59032,7 @@ It is not required, although recommended to have a basic understanding of [Yarn]
 
 This guide walks through how to create your own Backstage customizable app. This is the first step in evaluating, developing on, or demoing Backstage.
 
-By the end of this guide, you will have a standalone Backstage installation running locally with an in-memory `SQLite` database and demo content. To be clear, this is not a production-ready installation, and it does not contain information specific to your organization until you set up integrations with your specific data sources!
+By the end of this guide, you will have a standalone Backstage installation running locally with a temporary PostgreSQL database and demo content. To be clear, this is not a production-ready installation, and it does not contain information specific to your organization until you set up integrations with your specific data sources!
 
 :::note[Contributors]
 
@@ -59079,7 +59091,7 @@ This guide also assumes a basic understanding of working on a Linux based operat
 - A GNU-like build environment available at the command line.
   For example, on Debian/Ubuntu you will want to have the `make` and `build-essential` packages installed.
   On macOS, you will want to run `xcode-select --install` to get the XCode command line build tooling in place.
-- An account with elevated rights to install the dependencies
+- An account with elevated rights to install the dependencies.
 - `curl` or `wget` installed
 - A [supported Node.js release](https://backstage.io/docs/overview/versioning-policy.md#nodejs-releases) installed using one of these
   methods:
@@ -59156,7 +59168,7 @@ To run the application:
    cd my-backstage-app
    ```
 
-2. Start the Backstage application.
+2. Start Backstage as a non-root user. The temporary PostgreSQL database needs a native binary compatible with your system. If your environment requires root or cannot run the binary, [configure an external PostgreSQL server](https://backstage.io/docs/getting-started/config/database.md) before starting the app.
 
    ```bash
    yarn start
@@ -60721,7 +60733,7 @@ This guide walks through how to create your own customizable
 evaluating, developing on, or demonstrating Backstage.
 
 By the end of this guide, you will have a standalone Backstage installation
-running locally with a SQLite database and demo catalog content.
+running locally with a temporary PostgreSQL database and demo catalog content.
 
 :::caution[Organization customization]
 
@@ -60898,8 +60910,8 @@ the Backstage CLI compiles it again when frontend files change.
 
 The backend is a Node.js application in `packages/backend`, built with the
 [Backstage backend system](https://backstage.io/docs/backend-system.md). The development
-process restarts it when backend files change. It uses an in-memory SQLite
-database by default, so its data does not persist after you stop the app.
+process restarts it when backend files change. The temporary PostgreSQL database
+keeps its data across backend reloads. A new `yarn start` starts with an empty database.
 
 Keep `yarn start` running for the next step. When you are finished with the
 tutorial, press **Control+C** in the terminal to stop both processes.
@@ -61017,7 +61029,7 @@ this final step, you will identify where each responsibility lives.
 
 Open `app-config.yaml`. A fresh app uses this
 [configuration file](https://backstage.io/docs/conf.md) to set its title, organization name,
-local URLs, in-memory database, guest authentication, and
+local URLs, temporary PostgreSQL database, guest authentication, and
 [catalog locations](https://backstage.io/docs/features/software-catalog/configuration.md).
 
 The catalog locations point to the files in `examples/`. That is why the portal
@@ -61254,9 +61266,8 @@ Audience: Admins
 
 ### Summary
 
-During local development, Backstage uses SQLite as a fast in-memory database.
-SQLite does not persist data across restarts and is not designed for
-multi-instance deployments, so you need a dedicated database for production.
+A generated app uses a temporary PostgreSQL database during local development.
+For production, configure a dedicated server so your data persists across deployments.
 
 By the end of this page, you will have PostgreSQL configured as your Backstage
 database.
@@ -61997,9 +62008,7 @@ curl http://localhost:7007/api/todo/todos
 
 You may have noticed that your list of TODOs disappears after you restart your Backstage backend. The general flow to restart your backend without having to rerun `yarn start` is to press ENTER on the terminal running `yarn start`. This will force the Backstage backend to restart completely, wiping out any in memory data and starting everything from scratch -- everything except your database.
 
-#### Quick intro to SQLite
-
-SQLite is the default database for local development. It runs in memory (and can also run from a file on disk). It supports quick iteration cycles and can be easily deleted if anything goes wrong.
+The generated app uses a temporary PostgreSQL database for local development. Once your plugin saves TODOs to this database, they will survive backend reloads within the same `yarn start` session. Starting a new session gives you an empty database.
 
 #### What does our data look like at rest?
 
@@ -643514,12 +643523,8 @@ The following metrics are available:
 
 ## Switching Backstage from SQLite to PostgreSQL
 
-The default `@backstage/create-app` database is SQLite, an in-memory database
-that's perfect for initial experimentation as it requires no environment setup.
-
-Once you're ready to deploy Backstage in production, or to have a more
-persistent development setup, you can switch the Backstage database to
-PostgreSQL.
+If your Backstage app uses SQLite, follow this guide to configure a PostgreSQL
+server for production or persistent local development.
 
 Backstage uses the [Knex](https://knexjs.org/) library, making it fairly easy to
 switch between database backends.

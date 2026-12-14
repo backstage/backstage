@@ -31,7 +31,7 @@ this final step, you will identify where each responsibility lives.
 
 Open `app-config.yaml`. A fresh app uses this
 [configuration file](https://backstage.io/docs/conf.md) to set its title, organization name,
-local URLs, in-memory database, guest authentication, and
+local URLs, temporary PostgreSQL database, guest authentication, and
 [catalog locations](https://backstage.io/docs/features/software-catalog/configuration.md).
 
 The catalog locations point to the files in `examples/`. That is why the portal

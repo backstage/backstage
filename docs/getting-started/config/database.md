@@ -12,6 +12,18 @@ This guide walks through how to set up a PostgreSQL database to host your Backst
 
 By the end of this tutorial, you will have a working PostgreSQL database hooked up to your Backstage install.
 
+## Temporary PostgreSQL for local development
+
+Run `yarn start` as a non-root user (on Windows, use a non-elevated terminal).
+The generated app starts PostgreSQL for you. Backend reloads keep your data,
+and each new `yarn start` session starts with an empty database.
+
+The embedded server requires a native binary for your operating system and CPU,
+its system libraries, and an installation that allows optional dependencies and
+the binary package's `postinstall` script. To keep data between sessions, deploy
+the app, or develop on a system that cannot run the binary, configure a
+PostgreSQL server using the steps below.
+
 ## Prerequisites
 
 This guide assumes a basic understanding of working on a Linux based operating system and have some experience with the terminal, specifically, these commands: `apt-get`, `psql`, `yarn`.
@@ -70,14 +82,14 @@ to install and configure the client.
 
 ## 2. Configuring Backstage `pg` Client
 
-Use your favorite editor to open `app-config.yaml` and add your PostgreSQL configuration in the root directory of your Backstage app using the credentials from the previous steps.
+In the root of your Backstage app, edit `app-config.yaml` to connect to the
+PostgreSQL server.
 
 ```yaml title="app-config.yaml"
 backend:
   database:
     # highlight-remove-start
-    client: better-sqlite3
-    connection: ':memory:'
+    client: embedded-postgres
     # highlight-remove-end
     # highlight-add-start
     # config options: https://node-postgres.com/apis/client
