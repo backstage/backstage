@@ -25,7 +25,6 @@ import { Header, Breadcrumbs } from '@backstage/core-components';
 import {
   IconComponent,
   useApi,
-  useApiHolder,
   useRouteRefParams,
 } from '@backstage/core-plugin-api';
 
@@ -43,9 +42,7 @@ import {
   InspectEntityDialog,
   EntityDisplayName,
   FavoriteEntity,
-  type EntityPresentationApi,
-  entityPresentationApiRef,
-  entityPresentationSnapshot,
+  useEntityPresentation,
 } from '@backstage/plugin-catalog-react';
 
 import { EntityLabels } from '../EntityLabels';
@@ -57,24 +54,19 @@ import {
 function headerProps(
   paramKind: string | undefined,
   paramNamespace: string | undefined,
-  paramName: string | undefined,
   entity: Entity | undefined,
-  presentationApi?: EntityPresentationApi,
+  primaryTitle: string,
 ): { headerTitle: string; headerType: string } {
   const kind = paramKind ?? entity?.kind ?? '';
   const namespace = paramNamespace ?? entity?.metadata.namespace ?? '';
-  const name = entity
-    ? entityPresentationSnapshot(entity, undefined, presentationApi)
-        .primaryTitle
-    : paramName ?? '';
 
   const showNamespace =
     Boolean(namespace) &&
     namespace !== DEFAULT_NAMESPACE &&
-    !name.startsWith(`${namespace}/`);
+    !primaryTitle.startsWith(`${namespace}/`);
 
   return {
-    headerTitle: `${name}${showNamespace ? ` in ${namespace}` : ''}`,
+    headerTitle: `${primaryTitle}${showNamespace ? ` in ${namespace}` : ''}`,
     headerType: (() => {
       let t = kind.toLowerCase();
       if (entity && entity.spec && 'type' in entity.spec) {
@@ -119,13 +111,14 @@ const useStyles = makeStyles(theme => ({
 function EntityHeaderTitle() {
   const { entity } = useAsyncEntity();
   const { kind, namespace, name } = useRouteRefParams(entityRouteRef);
-  const presentationApi = useApiHolder().get(entityPresentationApiRef);
+  const { primaryTitle } = useEntityPresentation(
+    entity ?? { kind, namespace, name },
+  );
   const { headerTitle: title } = headerProps(
     kind,
     namespace,
-    name,
     entity,
-    presentationApi,
+    primaryTitle,
   );
   return (
     <Box display="inline-flex" alignItems="center" height="1em" maxWidth="100%">
@@ -208,13 +201,14 @@ export function EntityHeader(props: {
   } = props;
   const { entity } = useAsyncEntity();
   const { kind, namespace, name } = useRouteRefParams(entityRouteRef);
-  const presentationApi = useApiHolder().get(entityPresentationApiRef);
+  const { primaryTitle } = useEntityPresentation(
+    entity ?? { kind, namespace, name },
+  );
   const { headerTitle: entityFallbackText, headerType: type } = headerProps(
     kind,
     namespace,
-    name,
     entity,
-    presentationApi,
+    primaryTitle,
   );
 
   const [searchParams, setSearchParams] = useSearchParams();

@@ -15,6 +15,7 @@
  */
 
 import { screen, waitFor } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
 import { renderInTestApp } from '@backstage/test-utils';
 import { mockApis, TestApiProvider } from '@backstage/frontend-test-utils';
 import {
@@ -33,6 +34,7 @@ import {
   starredEntitiesApiRef,
 } from '@backstage/plugin-catalog-react';
 import { catalogApiMock } from '@backstage/plugin-catalog-react/testUtils';
+import { DefaultEntityPresentationApi } from '../../../apis';
 import { EntityHeader } from './EntityHeader';
 
 const mockEntity: Entity = {
@@ -142,6 +144,43 @@ describe('EntityHeader', () => {
     );
 
     expect(screen.getByRole('banner')).toBeInTheDocument();
+  });
+
+  it('reactively updates title using route params while entity is loading', async () => {
+    const catalogApi = catalogApiMock({ entities: [mockEntity] });
+
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          catalogApi,
+          mockApis.alert(),
+          [starredEntitiesApiRef, new MockStarredEntitiesApi()],
+          mockApis.permission(),
+          [
+            entityPresentationApiRef,
+            DefaultEntityPresentationApi.create({ catalogApi }),
+          ],
+        ]}
+      >
+        <AsyncEntityProvider loading entity={undefined}>
+          <Routes>
+            <Route
+              path="/catalog/:namespace/:kind/:name"
+              element={<EntityHeader />}
+            />
+          </Routes>
+        </AsyncEntityProvider>
+      </TestApiProvider>,
+      {
+        routeEntries: ['/catalog/default/component/my-entity'],
+        mountedRoutes: {
+          '/catalog/:namespace/:kind/:name': entityRouteRef,
+        },
+      },
+    );
+
+    expect(await screen.findByText('My Entity Title')).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toContain('My Entity Title'));
   });
 
   it('does not duplicate namespace in title when namespaced entity has no title', async () => {
