@@ -219,20 +219,20 @@ export async function verifyManifest(
       `Generated files in \`${OUTPUT_PATH}\` changed: a file was edited, added or removed.`,
     );
   }
-  if (problems.length > 0) {
-    errors.push(`${problems.join('\n')}\n${fix}`);
-  }
-
-  // Templates live in this repo, so output generated from an older version of
-  // them is stale and fails the check. A generator version difference may just
-  // be a locally cached jar, so it only warns.
+  // The templates come from the installed version of this package, so output
+  // generated from older templates is stale and fails the check until it is
+  // regenerated. A generator version difference may just be a locally cached
+  // jar, so it only warns.
   if (
     manifest.generator.templateSha256 !==
     (await computeTemplateHash(manifest.kind))
   ) {
-    errors.push(
-      `\`${OUTPUT_PATH}\` was generated from out-of-date templates. ${fix}`,
+    problems.push(
+      `\`${OUTPUT_PATH}\` was generated from out-of-date templates.`,
     );
+  }
+  if (problems.length > 0) {
+    errors.push(`${problems.join('\n')}\n${fix}`);
   }
   if (manifest.generator.openapiGenerator !== (await readGeneratorVersion())) {
     warnings.push(
