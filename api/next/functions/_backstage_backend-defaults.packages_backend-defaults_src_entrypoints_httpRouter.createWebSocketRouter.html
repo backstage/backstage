@@ -38,8 +38,10 @@ The framework waits for plugin startup and authenticates before invoking the
 handler, rejecting upgrades during shutdown. The handler owns the handshake
 or forwarding, including protocol selection. HTTP middleware, including
 rate limiting and request logging, and path-based auth policies do not apply,
-even when the route uses <code>authPolicy: 'unauthenticated'</code>. Existing upgrade
-handlers that rely on Express routing must migrate to registered routes.
+even when the route uses <code>authPolicy: 'unauthenticated'</code>. Upgrade requests
+that match no registered route are left to other server <code>upgrade</code> listeners
+if there are any, and otherwise go through the regular Express routes. New
+upgrade handlers should use this method instead of Express routes.
 The framework destroys upgraded sockets when the backend shuts down.</p>
 </div>
 <div class="tsd-parameters">
@@ -48,7 +50,7 @@ The framework destroys upgraded sockets when the backend shuts down.</p>
 <li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/_backstage_backend-plugin-api.index.HttpRouterServiceWebSocketHandler.html" class="tsd-signature-type tsd-kind-interface">HttpRouterServiceWebSocketHandler</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4></li></ul></li></ul><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/backstage/backstage/blob/43f08b0b6b3655da7ff456d3bd351ab68b826492/packages/backend-defaults/src/entrypoints/httpRouter/http/createWebSocketRouter.ts#L35">packages/backend-defaults/src/entrypoints/httpRouter/http/createWebSocketRouter.ts:35</a></li></ul></aside></div></li></ul></section></div>
+<li>Defined in <a href="https://github.com/backstage/backstage/blob/b1cef02b291a111951117e2fe0d896bec7be414a/packages/backend-defaults/src/entrypoints/httpRouter/http/createWebSocketRouter.ts#L35">packages/backend-defaults/src/entrypoints/httpRouter/http/createWebSocketRouter.ts:35</a></li></ul></aside></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

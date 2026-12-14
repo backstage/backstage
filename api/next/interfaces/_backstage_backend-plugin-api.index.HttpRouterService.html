@@ -18,7 +18,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">HttpRouterService</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-call-signature" href="#addauthpolicy-1">addAuthPolicy</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">policy</span><span class="tsd-signature-symbol">:</span> <a href="_backstage_backend-plugin-api.index.HttpRouterServiceAuthPolicy.html" class="tsd-signature-type tsd-kind-interface">HttpRouterServiceAuthPolicy</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#addwebsockethandler-1">addWebSocketHandler</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">:</span> <a href="_backstage_backend-plugin-api.index.HttpRouterServiceWebSocketHandler.html" class="tsd-signature-type tsd-kind-interface">HttpRouterServiceWebSocketHandler</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#use-1">use</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">handler</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Handler</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/backstage/backstage/blob/43f08b0b6b3655da7ff456d3bd351ab68b826492/packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts#L77">packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts:77</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/backstage/backstage/blob/b1cef02b291a111951117e2fe0d896bec7be414a/packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts#L77">packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts:77</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -61,7 +61,7 @@ contain placeholders.</p>
 <code>/api/&lt;plugin-id&gt;/static/*</code> paths, but not unauthenticated access.</p>
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/backstage/backstage/blob/43f08b0b6b3655da7ff456d3bd351ab68b826492/packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts#L122">packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts:122</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/backstage/backstage/blob/b1cef02b291a111951117e2fe0d896bec7be414a/packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts#L124">packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts:124</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="addwebsockethandler"><span>add<wbr/>Web<wbr/>Socket<wbr/>Handler</span><a href="#addwebsockethandler" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -76,8 +76,10 @@ The framework waits for plugin startup and authenticates before invoking the
 handler, rejecting upgrades during shutdown. The handler owns the handshake
 or forwarding, including protocol selection. HTTP middleware, including
 rate limiting and request logging, and path-based auth policies do not apply,
-even when the route uses <code>authPolicy: 'unauthenticated'</code>. Existing upgrade
-handlers that rely on Express routing must migrate to registered routes.
+even when the route uses <code>authPolicy: 'unauthenticated'</code>. Upgrade requests
+that match no registered route are left to other server <code>upgrade</code> listeners
+if there are any, and otherwise go through the regular Express routes. New
+upgrade handlers should use this method instead of Express routes.
 The framework destroys upgraded sockets when the backend shuts down.</p>
 </div>
 <div class="tsd-parameters">
@@ -86,7 +88,7 @@ The framework destroys upgraded sockets when the backend shuts down.</p>
 <li><span><span class="tsd-kind-parameter">options</span>: <a href="_backstage_backend-plugin-api.index.HttpRouterServiceWebSocketHandler.html" class="tsd-signature-type tsd-kind-interface">HttpRouterServiceWebSocketHandler</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/backstage/backstage/blob/43f08b0b6b3655da7ff456d3bd351ab68b826492/packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts#L98">packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts:98</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/backstage/backstage/blob/b1cef02b291a111951117e2fe0d896bec7be414a/packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts#L100">packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts:100</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="use"><span>use</span><a href="#use" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -102,7 +104,7 @@ typically makes its base path <code>/api/&lt;plugin-id&gt;</code>.</p>
 <li><span><span class="tsd-kind-parameter">handler</span>: <span class="tsd-signature-type">Handler</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/backstage/backstage/blob/43f08b0b6b3655da7ff456d3bd351ab68b826492/packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts#L82">packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts:82</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/backstage/backstage/blob/b1cef02b291a111951117e2fe0d896bec7be414a/packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts#L82">packages/backend-plugin-api/src/services/definitions/HttpRouterService.ts:82</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
