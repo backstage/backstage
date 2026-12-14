@@ -253,7 +253,13 @@ describe('checkSkill', () => {
         ),
       ).resolves.toEqual({ name: 'a', folder: 'a' });
       const clone = calls.find(c => c.args[0] === 'repo');
-      expect(clone?.args.slice(0, 3)).toEqual(['repo', 'clone', 'acme/one']);
+      expect(clone?.args.slice(0, 3)).toEqual([
+        'repo',
+        'clone',
+        'ghe.acme.com/acme/one',
+      ]);
+      const status = calls.find(c => c.args[0] === 'auth');
+      expect(status?.args).toEqual(['auth', 'status', '-h', 'ghe.acme.com']);
       expect(clone?.args.slice(4)).toEqual([
         '--',
         '--depth=1',
