@@ -335,6 +335,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
             
         });
     }
@@ -390,6 +391,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'DELETE',
+            signal: options?.signal,
             
         });
     }
@@ -611,6 +613,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         });
     }
@@ -669,6 +672,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
             
         });
     }
@@ -753,6 +757,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'GET',
+            signal: options?.signal,
             
         });
     }
@@ -806,6 +811,7 @@ export class DefaultApiClient {
                 ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
             },
             method: 'POST',
+            signal: options?.signal,
              body: JSON.stringify(request.body), 
         });
     }
