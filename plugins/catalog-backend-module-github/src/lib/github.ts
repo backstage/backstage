@@ -124,6 +124,7 @@ export type GithubUser = {
   avatarUrl?: string;
   email?: string;
   name?: string;
+  location?: string;
   organizationVerifiedDomainEmails?: string[];
   suspendedAt?: string;
 };
@@ -216,6 +217,7 @@ export async function getOrganizationUsers(
             bio,
             email @include(if: $email),
             id,
+            location,
             login,
             name,
             ${suspendedAtField}
