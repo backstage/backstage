@@ -49,30 +49,38 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * Reads the project lock file that `skills` maintains in the install root.
- * Returns undefined when it is missing or not in the expected format.
+ * Returns `{}` when the file is missing, such as after a fresh clone. A lock
+ * that cannot be read or parsed returns undefined with a `warning` that the
+ * caller reports, and all of its skills are treated as not installed.
  */
-export function readSkillsLock(dir: string): SkillsLock | undefined {
+export function readSkillsLock(dir: string): {
+  lock?: SkillsLock;
+  warning?: string;
+} {
   let parsed: unknown;
   try {
     parsed = JSON.parse(fs.readFileSync(path.join(dir, LOCK_FILE), 'utf8'));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      process.stderr.write(
-        'Could not read skills-lock.json; treating all skills as not installed.\n',
-      );
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return {};
     }
-    return undefined;
+    return {
+      warning:
+        error instanceof SyntaxError
+          ? 'Invalid skills-lock.json; treating all skills as not installed.'
+          : 'Could not read skills-lock.json; treating all skills as not installed.',
+    };
   }
   if (!isRecord(parsed) || !isRecord(parsed.skills)) {
-    process.stderr.write(
-      'Invalid skills-lock.json; treating all skills as not installed.\n',
-    );
-    return undefined;
+    return {
+      warning:
+        'Invalid skills-lock.json; treating all skills as not installed.',
+    };
   }
   // Like `skills`, take a lock without a version, or from before version 1,
   // for an empty one.
   if (typeof parsed.version !== 'number' || parsed.version < 1) {
-    return undefined;
+    return {};
   }
   // Entries and fields that are not in the expected format are left out, so
   // that the skills they describe are treated as not installed.
@@ -87,8 +95,7 @@ export function readSkillsLock(dir: string): SkillsLock | undefined {
     skills[name] = kept;
   }
   return {
-    version: parsed.version,
-    skills,
+    lock: { version: parsed.version, skills },
   };
 }
 

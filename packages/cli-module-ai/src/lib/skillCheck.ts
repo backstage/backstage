@@ -75,19 +75,23 @@ export const runGit: GitRunner = (args, env, cwd, options) =>
           : error,
       ),
     );
-    child.on('close', code =>
-      code === 0
-        ? resolve(`${stdout}${stderr}`)
-        : reject(
-            new Error(
-              `${command} ${gitCommand(args)} ${
-                child.killed && code === null
-                  ? `timed out after ${(options?.timeoutMs ?? 120_000) / 1000}s`
-                  : `failed with exit code ${code}: ${stderr.trim()}`
-              }`,
-            ),
-          ),
-    );
+    child.on('close', (code, signal) => {
+      if (code === 0) {
+        resolve(`${stdout}${stderr}`);
+        return;
+      }
+      // A spawn timeout stops the process with SIGTERM; any other signal
+      // is an external kill, such as the OOM killer.
+      let reason: string;
+      if (code !== null) {
+        reason = `failed with exit code ${code}: ${stderr.trim()}`;
+      } else if (signal && signal !== 'SIGTERM') {
+        reason = `was killed by ${signal}`;
+      } else {
+        reason = `timed out after ${(options?.timeoutMs ?? 120_000) / 1000}s`;
+      }
+      reject(new Error(`${command} ${gitCommand(args)} ${reason}`));
+    });
   });
 
 interface Exclusions {

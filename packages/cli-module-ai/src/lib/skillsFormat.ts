@@ -22,7 +22,9 @@ import { buildSkillsArgs, type SkillsInvocation } from './skillsPlan';
 /**
  * Formats the command that the runner would run, for the user to run
  * themselves, with the same environment policy as the runner. Only the names
- * of inherited tokens are printed, never their values.
+ * of inherited tokens are printed, never their values. In a dry run the
+ * `--skill` value is the display-only placeholder `<name from SKILL.md>`,
+ * which the runner replaces with the name from the fetched source.
  */
 export function formatSkillsCommand(invocation: SkillsInvocation): string {
   const unset = keepsTokensFromHost(invocation.env)

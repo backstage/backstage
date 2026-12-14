@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
-// Compatibility facade for stack PRs 4-5.
+// Compatibility facade for stack PRs 4-5, which import these helpers from
+// this module. TODO: remove it once those PRs import the split modules
+// directly.
 export * from './skillsEnv';
 export * from './skillsPlan';
 export * from './skillsRunner';
