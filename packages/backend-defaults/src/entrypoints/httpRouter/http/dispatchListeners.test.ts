@@ -58,10 +58,22 @@ describe('dispatchListeners', () => {
       },
       (_q, _s, next) => {
         calls.push('e');
+        next(false);
+      },
+      (_q, _s, next) => {
+        calls.push('f');
+        next(0);
+      },
+      (_q, _s, next) => {
+        calls.push('g');
+        next('');
+      },
+      (_q, _s, next) => {
+        calls.push('h');
         next();
       },
     ]);
-    expect(calls).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(calls).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
     expect(error).toBeUndefined();
   });
 

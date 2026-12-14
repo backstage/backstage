@@ -19,9 +19,9 @@ import express from 'express';
 import PromiseRouter from 'express-promise-router';
 import type { Application, ErrorRequestHandler, RequestHandler } from 'express';
 
-// Settings that every Express app sets on itself at creation, which would
-// otherwise hide the values of the app that the request came through.
-const OWN_DEFAULT_SETTINGS = ['etag', 'query parser', 'subdomain offset'];
+// Settings that the adapter deliberately keeps for itself, rather than
+// inheriting them from the app that the request came through.
+const OWN_SETTINGS = new Set(['x-powered-by']);
 
 function isExpressApp(value: unknown): value is Application {
   return (
@@ -83,8 +83,12 @@ export function createExpressHandler(
       // Express doesn't share locals with mounted apps, but handlers that
       // were previously registered directly could read the root app's locals
       Object.setPrototypeOf(app.locals, parent.locals);
-      for (const key of OWN_DEFAULT_SETTINGS) {
-        app.set(key, parent.get(key));
+      // Every Express app sets its own defaults at creation, such as `etag`,
+      // `query parser` and `views`, which would hide the parent's values
+      for (const key of Object.keys(app.settings)) {
+        if (!OWN_SETTINGS.has(key)) {
+          delete app.settings[key];
+        }
       }
     }
 
