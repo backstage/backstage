@@ -282,6 +282,9 @@ export class GerritUrlReader implements UrlReaderService {
         ...(options?.signal && { signal: options.signal as any }),
       });
     } catch (e) {
+      if (toError(e).name === 'AbortError') {
+        throw e;
+      }
       throw new Error(`Unable to read branch state ${url}, ${e}`);
     }
 
