@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import type { JsonObject, JsonValue } from '@backstage/types';
-import type { FieldValidation } from '@rjsf/utils';
+import { findSchemaDefinition, type FieldValidation } from '@rjsf/utils';
 import { FormValidation } from './createAsyncValidators';
 
 function isFieldValidation(error: any): error is FieldValidation {
@@ -47,33 +47,6 @@ export function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function resolveLocalRef(
-  ref: string,
-  root: JsonObject,
-): JsonObject | undefined {
-  if (!ref.startsWith('#')) {
-    return undefined;
-  }
-  let pointer: string;
-  try {
-    pointer = decodeURIComponent(ref.slice(1));
-  } catch {
-    return undefined;
-  }
-  if (pointer && !pointer.startsWith('/')) {
-    return undefined;
-  }
-  let target: unknown = root;
-  for (const segment of pointer ? pointer.slice(1).split('/') : []) {
-    const key = segment.replace(/~1/g, '/').replace(/~0/g, '~');
-    target =
-      target && typeof target === 'object' && Object.hasOwn(target, key)
-        ? (target as JsonObject)[key]
-        : undefined;
-  }
-  return isObject(target) ? target : undefined;
-}
-
 function collectTopLevelKeys(
   schema: JsonObject,
   root = schema,
@@ -86,9 +59,13 @@ function collectTopLevelKeys(
   visited.add(schema);
 
   if (typeof schema.$ref === 'string') {
-    const target = resolveLocalRef(schema.$ref, root);
-    if (target) {
-      collectTopLevelKeys(target, root, visited, keys);
+    try {
+      const target = findSchemaDefinition(schema.$ref, root);
+      if (isObject(target)) {
+        collectTopLevelKeys(target, root, visited, keys);
+      }
+    } catch {
+      // Unresolvable references do not declare additional keys.
     }
   }
 

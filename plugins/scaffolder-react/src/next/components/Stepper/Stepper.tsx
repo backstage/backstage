@@ -137,8 +137,6 @@ export const Stepper = (stepperProps: StepperProps) => {
   const [initialState] = useFormDataFromQuery(props.initialState);
   const [stepsState, setStepsState] =
     useState<Record<string, JsonValue>>(initialState);
-  const stepsStateRef = useRef(stepsState);
-  stepsStateRef.current = stepsState;
 
   const { visibleSteps, filteredFormState } = useMemo(() => {
     const resolved = resolveParameterSteps(
@@ -254,15 +252,13 @@ export const Stepper = (stepperProps: StepperProps) => {
       if (isValidatingRef.current) {
         return;
       }
-      setStepsState(current => {
-        const next = mergeStepFormData(
+      setStepsState(current =>
+        mergeStepFormData(
           current,
           e.formData,
           shouldOmitExtraData && shouldLiveOmit,
-        );
-        stepsStateRef.current = next;
-        return next;
-      });
+        ),
+      );
     },
     [mergeStepFormData, shouldOmitExtraData, shouldLiveOmit],
   );
@@ -272,21 +268,19 @@ export const Stepper = (stepperProps: StepperProps) => {
       if (isValidatingRef.current) {
         return;
       }
-      // The validation should never throw, as the validators are wrapped in a try/catch.
-      // This makes it fine to set and unset state without try/catch.
       isValidatingRef.current = true;
       setErrors(undefined);
       setIsValidating(true);
 
       const merged = mergeStepFormData(
-        stepsStateRef.current,
+        stepsState,
         formData,
         shouldOmitExtraData,
       );
       let returnedValidation: FormValidation;
+      // Always release the validation lock, even if validation unexpectedly throws.
       try {
         returnedValidation = await validation(merged);
-        stepsStateRef.current = merged;
         setStepsState(merged);
       } finally {
         isValidatingRef.current = false;
@@ -314,6 +308,7 @@ export const Stepper = (stepperProps: StepperProps) => {
     [
       validation,
       mergeStepFormData,
+      stepsState,
       shouldOmitExtraData,
       analytics,
       activeStep,

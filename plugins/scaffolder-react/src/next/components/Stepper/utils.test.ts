@@ -205,6 +205,54 @@ describe('mergeOmittedStepFormData', () => {
     });
   });
 
+  it('resolves chained and escaped references when collecting omitted fields', () => {
+    const stepSchema = {
+      definitions: {
+        Alias: { $ref: '#/definitions/Branch' },
+        Branch: { properties: { branchField: { type: 'string' } } },
+        'a/b~c d': { properties: { escapedField: { type: 'string' } } },
+      },
+      allOf: [
+        { $ref: '#/definitions/Alias' },
+        { $ref: '#/definitions/a~1b~0c%20d' },
+        { $ref: '#' },
+      ],
+    };
+
+    expect(
+      mergeOmittedStepFormData(
+        { branchField: 'drop', escapedField: 'drop', otherStep: 'keep' },
+        {},
+        stepSchema,
+        [],
+      ),
+    ).toEqual({ otherStep: 'keep' });
+  });
+
+  it('ignores unresolvable references while still collecting declared fields', () => {
+    const stepSchema = {
+      definitions: {
+        Loop: { $ref: '#/definitions/Loop' },
+      },
+      properties: { field: { type: 'string' } },
+      allOf: [
+        { $ref: '#/definitions/Missing' },
+        { $ref: 'https://example.com/schema.json' },
+        { $ref: '#/definitions/%invalid' },
+        { $ref: '#/definitions/Loop' },
+      ],
+    };
+
+    expect(
+      mergeOmittedStepFormData(
+        { field: 'drop', otherStep: 'keep' },
+        {},
+        stepSchema,
+        [],
+      ),
+    ).toEqual({ otherStep: 'keep' });
+  });
+
   it('handles recursive schemas without infinite recursion', () => {
     const recursiveSchema = {
       definitions: {
