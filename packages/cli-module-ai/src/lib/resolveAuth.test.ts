@@ -22,6 +22,14 @@ jest.mock('@backstage/cli-node', () => ({
 import { ResponseError } from '@backstage/errors';
 import { resolveAuth } from './resolveAuth';
 
+const responseError = async (status: number, statusText: string) =>
+  ResponseError.fromResponse(
+    new Response('failed', {
+      status,
+      statusText,
+    }),
+  );
+
 describe('resolveAuth', () => {
   it('returns the base URL and token for the selected instance; points at auth login when there is no usable login', async () => {
     // returns the base URL and token for the selected instance
@@ -74,17 +82,52 @@ describe('resolveAuth', () => {
       );
     })();
 
-    // surfaces transport errors with their own message, without the login hint
+    // points at auth login when the token endpoint rejected the token, the
+    // expired or revoked refresh token case
     await (async () => {
+      for (const [status, statusText] of [
+        [400, 'Bad Request'],
+        [401, 'Unauthorized'],
+        [403, 'Forbidden'],
+      ] as const) {
+        mockCreate.mockResolvedValue({
+          getBaseUrl: () => 'https://backstage.example.com',
+          getAccessToken: async () => {
+            throw await responseError(status, statusText);
+          },
+        });
+        await expect(resolveAuth()).rejects.toThrow(
+          new RegExp(
+            `Request failed with ${status} ${statusText}.*backstage-cli auth login`,
+          ),
+        );
+      }
+    })();
+
+    // surfaces server and network errors with their own message, without the
+    // login hint
+    await (async () => {
+      mockCreate.mockResolvedValue({
+        getBaseUrl: () => 'https://backstage.example.com',
+        getAccessToken: async () => {
+          throw await responseError(500, 'Internal Server Error');
+        },
+      });
+      const serverError = await resolveAuth().catch(e => e);
+      expect(serverError).toBeInstanceOf(ResponseError);
+      expect(serverError.message).toBe(
+        'Request failed with 500 Internal Server Error',
+      );
+
       mockCreate.mockResolvedValue({
         getBaseUrl: () => 'https://backstage.example.com',
         getAccessToken: async () => {
           throw new TypeError('fetch failed');
         },
       });
-      const error = await resolveAuth().catch(e => e);
-      expect(error).toBeInstanceOf(TypeError);
-      expect(error.message).toBe('fetch failed');
+      const networkError = await resolveAuth().catch(e => e);
+      expect(networkError).toBeInstanceOf(TypeError);
+      expect(networkError.message).toBe('fetch failed');
     })();
   });
 });

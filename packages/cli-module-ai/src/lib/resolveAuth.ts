@@ -20,13 +20,13 @@ import { errorMessage } from './errorMessage';
 
 /**
  * Errors that mean the instance or the network is broken, not that the login
- * is missing: server responses and failed or timed-out requests. A refused
- * refresh token, such as an expired or revoked one, is a missing login.
+ * is missing: server responses and failed or timed-out requests. A rejected
+ * token (400/401/403 from the token endpoint, such as an expired or revoked
+ * refresh token) is not in this class: logging in again can fix it.
  */
 function isTransportError(error: unknown): boolean {
   if (error instanceof ResponseError) {
-    const { status } = error.response;
-    return status !== 400 && status !== 401;
+    return ![400, 401, 403].includes(error.response.status);
   }
   return (
     isError(error) &&

@@ -16,8 +16,9 @@
 
 import { cli } from 'cleye';
 import type { CliCommandContext } from '@backstage/cli-node';
-import { escapeJson, formatSelectionHuman } from '../lib/format';
 import { resolveTargetAgents } from '../lib/detectAgent';
+import { escapeJson } from '../lib/escape';
+import { formatSelectionHuman } from '../lib/format';
 import { resolveSelection } from '../lib/resolveContext';
 
 export default async ({ args, info }: CliCommandContext) => {

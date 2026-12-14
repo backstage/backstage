@@ -143,6 +143,13 @@ describe('getDefaultBranch', () => {
     await expect(getDefaultBranch('/work', unset)).rejects.toThrow(
       /not a symbolic ref.*set-head origin --auto/,
     );
+    // Git output embedded in the error is escaped.
+    const noisy = jest
+      .fn()
+      .mockRejectedValue(new Error('fatal: \u0007 no such ref'));
+    await expect(getDefaultBranch('/work', noisy)).rejects.toThrow(
+      /\\x07 no such ref/,
+    );
     const empty = jest.fn().mockResolvedValue({ stdout: '\n' });
     await expect(getDefaultBranch('/work', empty)).rejects.toThrow(
       /set-head origin --auto/,
