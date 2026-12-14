@@ -54,11 +54,38 @@ const decision = (name: string) => ({
   },
 });
 
+const writeLock = (root: string, names: string[]) =>
+  fs.writeFileSync(
+    path.join(root, 'skills-lock.json'),
+    JSON.stringify({
+      version: 1,
+      skills: Object.fromEntries(
+        names.map(name => [
+          name,
+          {
+            source: 'acme/one',
+            ref: 'main',
+            sourceType: 'github',
+            skillPath: `skills/${name}/SKILL.md`,
+          },
+        ]),
+      ),
+    }),
+  );
+
+const installSkill = (root: string, agentDir: string, name: string) => {
+  const dir = path.join(root, agentDir, 'skills', name);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'SKILL.md'), '---\nname: a\n---\n');
+};
+
 describe('ai skills status', () => {
   let root: string;
   let stdoutSpy: jest.SpiedFunction<typeof process.stdout.write>;
+  let stderrSpy: jest.SpiedFunction<typeof process.stderr.write>;
 
-  const beforeEachHook1 = () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-status-'));
     mockGetRepoRoot.mockResolvedValue(root);
     mockResolveSelection.mockResolvedValue({
@@ -69,100 +96,68 @@ describe('ai skills status', () => {
     stdoutSpy = jest
       .spyOn(process.stdout, 'write')
       .mockImplementation(() => true);
-  };
-  beforeEach(beforeEachHook1);
-  const afterEachHook2 = () => {
+    stderrSpy = jest
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true);
+  });
+  afterEach(() => {
     stdoutSpy.mockRestore();
+    stderrSpy.mockRestore();
     fs.rmSync(root, { recursive: true, force: true });
-  };
-  afterEach(afterEachHook2);
+  });
+
   const out = () => stdoutSpy.mock.calls.map(c => c[0]).join('');
+  const err = () => stderrSpy.mock.calls.map(c => c[0]).join('');
+  const setFlags = (flags: Record<string, unknown>) =>
+    (cli as jest.Mock).mockReturnValue({ flags });
+  const run = () => {
+    stdoutSpy.mockClear();
+    stderrSpy.mockClear();
+    return skillsStatus(ctx);
+  };
 
-  it('reports installed and missing skills from the lock file, and fails with --check only when one is missing', async () => {
-    fs.writeFileSync(
-      path.join(root, 'skills-lock.json'),
-      JSON.stringify({
-        version: 1,
-        skills: {
-          a: {
-            source: 'acme/one',
-            ref: 'main',
-            sourceType: 'github',
-            skillPath: 'skills/a/SKILL.md',
-          },
-        },
-      }),
-    );
-    fs.mkdirSync(path.join(root, '.claude', 'skills', 'a'), {
-      recursive: true,
-    });
-    fs.writeFileSync(
-      path.join(root, '.claude', 'skills', 'a', 'SKILL.md'),
-      '---\nname: a\n---\n',
-    );
-    (cli as jest.Mock).mockReturnValue({
-      flags: { agent: ['claude-code'] },
-    });
+  it('reports installed and missing skills with their missing agents, and fails with --check naming the missing skills', async () => {
+    writeLock(root, ['a']);
+    installSkill(root, '.claude', 'a');
+    setFlags({ agent: ['claude-code'] });
 
-    await skillsStatus(ctx);
+    await run();
     expect(out()).toContain('component:default/svc');
-    // control characters from the catalog are escaped before they are printed
-    mockResolveSelection.mockResolvedValueOnce({
-      context: { componentRef: 'component:default/s\u001b[2Jvc' },
-      agents: ['claude-code'],
-      decisions: [],
-    });
-    await skillsStatus(ctx);
-    expect(out()).not.toContain('\u001b');
+    expect(out()).toContain('(claude-code)');
     expect(out()).toMatch(/✔ a\s+installed/);
-    expect(out()).toMatch(/✖ b\s+missing/);
+    expect(out()).toMatch(/✖ b\s+missing \(claude-code\)/);
     expect(out()).toContain('1 installed, 1 missing');
 
-    // Without --check, the command only reports.
-    (cli as jest.Mock).mockReturnValue({
-      flags: { agent: ['claude-code'], check: true },
+    // control characters from the catalog are escaped before they are printed
+    mockResolveSelection.mockResolvedValue({
+      context: { componentRef: 'component:default/s\u001b[2Jvc' },
+      agents: ['claude-code'],
+      decisions: [decision('a')],
     });
-    await expect(skillsStatus(ctx)).rejects.toThrow(
-      '1 skill(s) are not installed',
-    );
-    expect(out()).toMatch(/✖ b\s+missing/);
+    await run();
+    expect(out()).toContain('component:default/s\\x1b[2Jvc');
+    expect(out()).not.toContain('\u001b');
+    mockResolveSelection.mockResolvedValue({
+      context: { componentRef: 'component:default/svc' },
+      agents: ['claude-code'],
+      decisions: [decision('a'), decision('b')],
+    });
+
+    // Without --check, the command only reports, so it resolves even when a
+    // skill is missing.
+    setFlags({ agent: ['claude-code'], check: true });
+    await expect(run()).rejects.toThrow('1 skill(s) are not installed: b');
 
     // The skill is missing for one of the agents, which counts as missing.
-    (cli as jest.Mock).mockReturnValue({
-      flags: { agent: ['claude-code', 'codex'], check: true },
-    });
-    await expect(skillsStatus(ctx)).rejects.toThrow(
-      '2 skill(s) are not installed',
-    );
+    setFlags({ agent: ['claude-code', 'codex'], check: true });
+    await expect(run()).rejects.toThrow('2 skill(s) are not installed: a, b');
+    expect(out()).toMatch(/✖ a\s+missing \(codex\)/);
+    expect(out()).toMatch(/✖ b\s+missing \(claude-code, codex\)/);
 
-    fs.mkdirSync(path.join(root, '.claude', 'skills', 'b'), {
-      recursive: true,
-    });
-    fs.writeFileSync(
-      path.join(root, '.claude', 'skills', 'b', 'SKILL.md'),
-      '---\nname: b\n---\n',
-    );
-    fs.writeFileSync(
-      path.join(root, 'skills-lock.json'),
-      JSON.stringify({
-        version: 1,
-        skills: Object.fromEntries(
-          ['a', 'b'].map(name => [
-            name,
-            {
-              source: 'acme/one',
-              ref: 'main',
-              sourceType: 'github',
-              skillPath: `skills/${name}/SKILL.md`,
-            },
-          ]),
-        ),
-      }),
-    );
-    (cli as jest.Mock).mockReturnValue({
-      flags: { agent: ['claude-code'], check: true },
-    });
-    await expect(skillsStatus(ctx)).resolves.toBeUndefined();
+    writeLock(root, ['a', 'b']);
+    installSkill(root, '.claude', 'b');
+    setFlags({ agent: ['claude-code'], check: true });
+    await expect(run()).resolves.toBeUndefined();
     expect(out()).toContain('2 installed, 0 missing');
   });
 
@@ -180,34 +175,120 @@ describe('ai skills status', () => {
         { ...decision('b'), source: shared, agents: ['codex'] },
       ],
     });
+    writeLock(root, ['shared']);
+    installSkill(root, '.claude', 'shared');
+    setFlags({ agent: ['claude-code', 'codex'] });
+
+    await run();
+    expect(out()).toMatch(/✔ a\s+installed/);
+    expect(out()).toMatch(/✖ b\s+missing \(codex\)/);
+    expect(out()).toContain('1 installed, 1 missing');
+  });
+
+  it('renders one row for a skill that is selected behind two decisions with the same source and agents', async () => {
+    const shared = {
+      repoUrl: 'https://github.com/acme/one',
+      ref: 'main',
+      installUrl: 'https://github.com/acme/one/tree/main/skills/shared',
+    };
+    mockResolveSelection.mockResolvedValue({
+      context: { componentRef: 'component:default/svc' },
+      agents: ['claude-code'],
+      decisions: [
+        { ...decision('a'), source: shared },
+        { ...decision('a-again'), source: shared },
+      ],
+    });
+    setFlags({ agent: ['claude-code'], check: true });
+
+    await expect(run()).rejects.toThrow('1 skill(s) are not installed: a');
+    expect(out()).toMatch(/✖ a\s+missing/);
+    expect(out()).not.toContain('a-again');
+    expect(out()).toContain('0 installed, 1 missing');
+  });
+
+  it('prints one message and passes --check when no skill applies, and reports skipped skills on standard error', async () => {
+    mockResolveSelection.mockResolvedValue({
+      context: { componentRef: 'component:default/svc' },
+      agents: ['claude-code'],
+      decisions: [
+        {
+          ref: 'airesource:default/local',
+          name: 'local',
+          status: 'skipped',
+          via: 'scope',
+          reason: 'file sources are disabled; pass --allow-file-sources',
+        },
+      ],
+    });
+    setFlags({ agent: ['claude-code'], check: true });
+
+    await expect(run()).resolves.toBeUndefined();
+    expect(out()).toBe('No applicable skills.\n');
+    expect(err()).toContain(
+      'Skipped airesource:default/local: file sources are disabled; pass --allow-file-sources',
+    );
+  });
+
+  it('reports every skill as missing when skills-lock.json is missing or corrupt', async () => {
+    setFlags({ agent: ['claude-code'], check: true });
+
+    await expect(run()).rejects.toThrow('2 skill(s) are not installed: a, b');
+    expect(out()).toMatch(/✖ a\s+missing \(claude-code\)/);
+    expect(out()).toMatch(/✖ b\s+missing \(claude-code\)/);
+
+    fs.writeFileSync(path.join(root, 'skills-lock.json'), '{oops');
+    await expect(run()).rejects.toThrow('2 skill(s) are not installed: a, b');
+  });
+
+  it('matches local file: sources against the lock file when --allow-file-sources is passed', async () => {
+    const localDir = path.join(root, 'local-skill');
+    fs.mkdirSync(localDir);
+    fs.writeFileSync(
+      path.join(localDir, 'SKILL.md'),
+      '---\nname: local-skill\n---\n',
+    );
+    // The real path is what the resolver passes on, and what `skills add`
+    // receives.
+    const dir = fs.realpathSync(localDir);
+    mockResolveSelection.mockResolvedValue({
+      context: { componentRef: 'component:default/svc' },
+      agents: ['claude-code'],
+      decisions: [
+        {
+          ...decision('local-skill'),
+          source: { repoUrl: dir, ref: '', installUrl: dir },
+        },
+      ],
+    });
     fs.writeFileSync(
       path.join(root, 'skills-lock.json'),
       JSON.stringify({
         version: 1,
         skills: {
-          shared: {
-            source: 'acme/one',
-            ref: 'main',
-            sourceType: 'github',
-            skillPath: 'skills/shared/SKILL.md',
-          },
+          'local-skill': { source: 'local-skill', sourceType: 'local' },
         },
       }),
     );
-    fs.mkdirSync(path.join(root, '.claude', 'skills', 'shared'), {
-      recursive: true,
-    });
-    fs.writeFileSync(
-      path.join(root, '.claude', 'skills', 'shared', 'SKILL.md'),
-      '---\nname: shared\n---\n',
-    );
-    (cli as jest.Mock).mockReturnValue({
-      flags: { agent: ['claude-code', 'codex'] },
+    installSkill(root, '.claude', 'local-skill');
+    setFlags({
+      agent: ['claude-code'],
+      'allow-file-sources': true,
+      check: true,
     });
 
-    await skillsStatus(ctx);
-    expect(out()).toMatch(/✔ a\s+installed/);
-    expect(out()).toMatch(/✖ b\s+missing/);
-    expect(out()).toContain('1 installed, 1 missing');
+    await expect(run()).resolves.toBeUndefined();
+    expect(mockResolveSelection).toHaveBeenCalledWith(
+      expect.objectContaining({ allowFileSources: true }),
+    );
+    expect(out()).toMatch(/✔ local-skill\s+installed/);
+    expect(out()).toContain('1 installed, 0 missing');
+  });
+
+  it('rejects an unknown agent id', async () => {
+    setFlags({ agent: ['claudecode'] });
+
+    await expect(run()).rejects.toThrow('Unknown agent "claudecode"');
+    expect(mockResolveSelection).not.toHaveBeenCalled();
   });
 });

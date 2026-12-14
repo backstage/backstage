@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { AGENT_SKILLS_DIRS } from './agentSkillsDirs';
+import type { SkillsInvocation } from './runSkills';
 import { splitInstallUrl } from './skillSource';
 
 /** The parts of an entry in `skills-lock.json` that we compare against. */
@@ -204,17 +205,20 @@ export function absentSkillFiles(
 /**
  * Finds the skill at a tree URL, as passed to `skills add`, in the lock: the
  * entry with the same repository, ref and directory that is present on disk
- * according to `isPresent`. Returns the name it is recorded under, which
- * names its installed folder, or undefined when it is not installed.
+ * for every one of the given agents. Returns the name it is recorded under,
+ * which names its installed folder, or undefined when it is not installed.
  * `ghHost` is the `GH_HOST` that the skill is installed with, if any.
  */
-export function installedSkillName(
-  lock: SkillsLock | undefined,
-  installUrl: string,
-  isPresent: (skillName: string) => boolean,
-  lockDir: string,
-  ghHost?: string,
-): string | undefined {
+export function installedSkillName(options: {
+  lock: SkillsLock | undefined;
+  installUrl: string;
+  /** Directory of the lock file, and of the agents' skills directories. */
+  rootDir: string;
+  agents: string[];
+  ghHost?: string;
+}): string | undefined {
+  const { lock, installUrl, rootDir, agents, ghHost } = options;
+  const isPresent = skillPresence(rootDir, agents);
   if (!lock) return undefined;
   if (path.isAbsolute(installUrl)) {
     // Local sources are recorded relative to the directory of the lock file.
@@ -222,7 +226,7 @@ export function installedSkillName(
       ([name, entry]) =>
         entry.sourceType === 'local' &&
         entry.source !== undefined &&
-        realOrResolved(path.resolve(lockDir, entry.source)) === installUrl &&
+        realOrResolved(path.resolve(rootDir, entry.source)) === installUrl &&
         isPresent(sanitizeSkillName(name)),
     )?.[0];
   }
@@ -243,16 +247,25 @@ export function installedSkillName(
   })?.[0];
 }
 
-/** Whether the skill at a tree URL is installed, see {@link installedSkillName}. */
-export function isSkillInstalled(
+/**
+ * The agents that a planned skill installation is missing for: those for
+ * which the lock file does not record the skill from the same repository,
+ * ref, and directory, or whose skills directory does not have its folder. The
+ * lock file is trusted, so the skill itself is not fetched and compared.
+ */
+export function missingAgents(
+  invocation: SkillsInvocation,
   lock: SkillsLock | undefined,
-  installUrl: string,
-  isPresent: (skillName: string) => boolean,
-  lockDir: string,
-  ghHost?: string,
-): boolean {
-  return (
-    installedSkillName(lock, installUrl, isPresent, lockDir, ghHost) !==
-    undefined
+  root: string,
+): string[] {
+  return invocation.agents.filter(
+    agent =>
+      installedSkillName({
+        lock,
+        installUrl: invocation.source,
+        rootDir: root,
+        agents: [agent],
+        ghHost: invocation.env.GH_HOST,
+      }) === undefined,
   );
 }

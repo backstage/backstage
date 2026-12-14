@@ -16,6 +16,7 @@
 
 import { cli } from 'cleye';
 import type { CliCommandContext } from '@backstage/cli-node';
+import { selectionFlags } from '../lib/flags';
 import { resolveTargetAgents } from '../lib/detectAgent';
 import { escapeJson } from '../lib/escape';
 import { formatSelectionHuman } from '../lib/format';
@@ -26,28 +27,10 @@ export default async ({ args, info }: CliCommandContext) => {
     {
       name: info.usage,
       flags: {
-        entity: {
-          type: String,
-          description:
-            'Component to resolve against (skips the catalog-info.yaml lookup)',
-        },
-        agent: {
-          type: [String] as const,
-          description: 'Target agent, repeatable (default: detected)',
-          default: [] as string[],
-        },
+        ...selectionFlags,
         output: {
           type: String,
           description: 'Output format: human (default), json',
-        },
-        instance: {
-          type: String,
-          description: 'Name of the instance to use',
-        },
-        'allow-file-sources': {
-          type: Boolean,
-          description:
-            'Allow skills whose source location is a local directory (file:)',
         },
       },
     },
