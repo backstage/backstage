@@ -41,7 +41,6 @@ import {
   readSkillsLock,
   restoreLockRef,
   sanitizeSkillName,
-  skillPresence,
   type SkillsLock,
 } from '../lib/skillsLock';
 import { splitInstallUrl } from '../lib/skillSource';
@@ -150,13 +149,13 @@ async function syncSkills(flags: SyncFlags, mode: 'hook' | 'interactive') {
     if (read.warning) warn(read.warning);
   }
   const plans = planInstall(invocations, (invocation, targets) =>
-    installedSkillName(
+    installedSkillName({
       lock,
-      invocation.source,
-      skillPresence(root, targets),
-      root,
-      invocation.env.GH_HOST,
-    ),
+      installUrl: invocation.source,
+      rootDir: root,
+      agents: targets,
+      ghHost: invocation.env.GH_HOST,
+    }),
   );
   if (flags['dry-run']) {
     for (const { invocation, stale } of plans) {

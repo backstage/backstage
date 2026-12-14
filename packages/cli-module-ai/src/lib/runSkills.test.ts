@@ -185,6 +185,36 @@ describe('planSkillsInvocations', () => {
       ]);
     })();
 
+    // plans every decision on its own without merging, one row per skill and
+    // its own agents, in ref order
+    await (async () => {
+      const only = (decision: SkillDecision, agents: string[]) => ({
+        ...decision,
+        agents,
+      });
+      const plan = planSkillsInvocations(
+        [
+          only(selected('two', two), ['codex']),
+          only(selected('one', one), ['claude-code']),
+          // The same skill behind a second decision, planned once.
+          only(selected('one', one), ['claude-code']),
+          // Shares its source with `one`, but keeps its own agents.
+          only(selected('one-again', one), ['cursor']),
+          skipped,
+        ],
+        {
+          agents: ['claude-code', 'cursor', 'codex'],
+          global: false,
+          mergeBySource: false,
+        },
+      );
+      expect(plan.map(i => [i.ref, i.agents])).toEqual([
+        ['airesource:default/one', ['claude-code']],
+        ['airesource:default/one-again', ['cursor']],
+        ['airesource:default/two', ['codex']],
+      ]);
+    })();
+
     // formats a copy-pasteable command with the same environment policy as the runner
     await (async () => {
       const originalEnv = { ...process.env };
