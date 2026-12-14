@@ -250,15 +250,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@apidevtools/json-schema-ref-parser@npm:^15.3.3":
-  version: 15.5.1
-  resolution: "@apidevtools/json-schema-ref-parser@npm:15.5.1"
+"@apidevtools/json-schema-ref-parser@npm:^16.0.5":
+  version: 16.1.1
+  resolution: "@apidevtools/json-schema-ref-parser@npm:16.1.1"
   dependencies:
-    js-yaml: "npm:^5.2.2"
-    undici: "npm:^6.28.0"
+    js-yaml: "npm:^5.5.0"
   peerDependencies:
     "@types/json-schema": ^7.0.15
-  checksum: 10/34e23798566cfba2bd623e24bbd09a144ed961cd424c08ff27b88cd53b25614cdfa53e89e00d946d9d7ca970f307d27ee213ddf5ae043abd3fb09ae36d2006f4
+  checksum: 10/09b63f7ba29c1089ba79f1d0fca2d875f8c9ab3506f4649f7d1bebdabf7a48bedd0a745667e681816bb8aa51d0282df35f7d52ef550fe417b81e635b72025aa6
   languageName: node
   linkType: hard
 
@@ -7649,10 +7648,10 @@ __metadata:
   linkType: hard
 
 "docusaurus-plugin-openapi-docs@npm:^5.0.0":
-  version: 5.2.0
-  resolution: "docusaurus-plugin-openapi-docs@npm:5.2.0"
+  version: 5.3.0
+  resolution: "docusaurus-plugin-openapi-docs@npm:5.3.0"
   dependencies:
-    "@apidevtools/json-schema-ref-parser": "npm:^15.3.3"
+    "@apidevtools/json-schema-ref-parser": "npm:^16.0.5"
     "@redocly/openapi-core": "npm:^2.25.2"
     allof-merge: "npm:^0.6.6"
     chalk: "npm:^5.6.2"
@@ -7660,9 +7659,12 @@ __metadata:
     fs-extra: "npm:^11.3.0"
     json-pointer: "npm:^0.6.2"
     json5: "npm:^2.2.3"
-    lodash: "npm:^4.17.21"
+    lodash: "npm:^4.18.1"
+    mdast-util-from-markdown: "npm:^2.0.0"
+    mdast-util-gfm: "npm:^3.0.0"
+    micromark-extension-gfm: "npm:^3.0.0"
     mustache: "npm:^4.2.0"
-    openapi-to-postmanv2: "npm:^6.0.0"
+    openapi-to-postmanv2: "npm:^6.4.0"
     postman-collection: "npm:^5.0.2"
     slugify: "npm:^1.6.6"
     swagger2openapi: "npm:^7.0.8"
@@ -7672,7 +7674,7 @@ __metadata:
     "@docusaurus/utils": ^3.10.0
     "@docusaurus/utils-validation": ^3.10.0
     react: ^16.8.4 || ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10/5f54ee067d258cf64da5dfc28b6d9a69e6fa171a8979a21ddaa53f4740dc97f07e5d221eb89d714f316ae9b4b17877ae57c581b992880a0e6dd9fe2d12dbdc5b
+  checksum: 10/76f138f210e941a34efb2aa9ae3d58103d0fdc5a6053d85e29190dfbe9ccea6b555e23c341589d01e5a0accdefda5c3d63fb5990b73be0c7fa73d3ef8b6e8fd5
   languageName: node
   linkType: hard
 
@@ -9872,7 +9874,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"js-yaml@npm:^5.0.0, js-yaml@npm:^5.2.2":
+"js-yaml@npm:^5.0.0, js-yaml@npm:^5.2.2, js-yaml@npm:^5.5.0":
   version: 5.6.0
   resolution: "js-yaml@npm:5.6.0"
   dependencies:
@@ -10259,7 +10261,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lodash@npm:4.18.1, lodash@npm:^4.17.15, lodash@npm:^4.17.20, lodash@npm:^4.17.21, lodash@npm:^4.17.4":
+"lodash@npm:4.18.1, lodash@npm:^4.17.15, lodash@npm:^4.17.20, lodash@npm:^4.17.21, lodash@npm:^4.17.4, lodash@npm:^4.18.1":
   version: 4.18.1
   resolution: "lodash@npm:4.18.1"
   checksum: 10/306fea53dfd39dad1f03d45ba654a2405aebd35797b673077f401edb7df2543623dc44b9effbb98f69b32152295fff725a4cec99c684098947430600c6af0c3f
@@ -11827,9 +11829,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"openapi-to-postmanv2@npm:^6.0.0":
-  version: 6.3.2
-  resolution: "openapi-to-postmanv2@npm:6.3.2"
+"openapi-to-postmanv2@npm:^6.4.0":
+  version: 6.4.6
+  resolution: "openapi-to-postmanv2@npm:6.4.6"
   dependencies:
     ajv: "npm:^8.11.0"
     ajv-draft-04: "npm:1.0.0"
@@ -11851,7 +11853,7 @@ __metadata:
     yaml: "npm:1.10.2"
   bin:
     openapi2postmanv2: bin/openapi2postmanv2.js
-  checksum: 10/a0d81723e7f85458679dfb9a7ab630430bac0ba1f91df8483f42c44f196fa564294f5dc59c44f22e0d51e40a4fb7f493379c5ad8d15993596a68ca0875c1d8a4
+  checksum: 10/121816742ae0d371d7ade09ca973de956643497ca792bc9c295d2665ac27b710efe7b61cb5c05e63ff13e5570fbbea2eb3c3d1e9439f10a1f02b9ed26e0c5839
   languageName: node
   linkType: hard
 
@@ -15217,13 +15219,6 @@ __metadata:
   version: 8.3.0
   resolution: "undici-types@npm:8.3.0"
   checksum: 10/6681d2837ac75a75ac1cc46090aa2b8ddc7c6b8ecc295a6cdb06838752a730da3d8afeecf05e5ab7903160eafad3a8b6ffa1927e5ded260590f4d4fef18646d5
-  languageName: node
-  linkType: hard
-
-"undici@npm:^6.28.0":
-  version: 6.29.1
-  resolution: "undici@npm:6.29.1"
-  checksum: 10/92acb64ec190fe3499dec69830fdfc48e28f6f19627bad7563cfd57c37b4e95379c12b8ac15a2e6a8739eaac358f17503a229c160d3dc8774141b1e270d8aa57
   languageName: node
   linkType: hard
 
