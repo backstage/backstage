@@ -1,13 +1,17 @@
 ---
 id: module-ai
 title: AI Module
-description: Experimental CLI module that installs the AI skills from your Backstage catalog that apply to your repository.
+description: Experimental CLI module that is the home of the Backstage CLI's AI skills commands. It does not register any commands in this release.
 ---
 
-The AI module (`@backstage/cli-module-ai`) is an experimental CLI module. It
-resolves which `AiResource` skills apply to the repository you are working in
-and installs them into your coding agents using [`skills.sh`](https://skills.sh/).
-The module does not register any commands.
+The AI module (`@backstage/cli-module-ai`) is an experimental CLI module. It is
+the home of the Backstage CLI's AI skills commands, which resolve which
+`AiResource` skills apply to the repository you are working in and install them
+into your coding agents using [`skills.sh`](https://skills.sh/).
+
+:::caution[Experimental]
+This module registers no commands in this release.
+:::
 
 ## Installation
 
@@ -20,12 +24,3 @@ declared in your root `package.json`:
 ```bash title="From your root directory"
 yarn add --dev @backstage/cli-defaults @backstage/cli-module-ai
 ```
-
-## Prerequisites
-
-The module requires:
-
-- A signed-in session on your Backstage instance, created with
-  [`auth login`](./module-auth.md#auth-login).
-- A catalog backend with the AI model module installed, supporting `$contains`
-  predicate queries on entity relations.

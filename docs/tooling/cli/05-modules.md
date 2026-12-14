@@ -44,7 +44,7 @@ These modules are not part of `@backstage/cli-defaults`. Install them in your pr
 
 | Module               | Package                    | Commands |
 | -------------------- | -------------------------- | -------- |
-| [AI](./module-ai.md) | `@backstage/cli-module-ai` | None yet |
+| [AI](./module-ai.md) | `@backstage/cli-module-ai` | None     |
 
 ## How module discovery works
 
