@@ -26268,9 +26268,10 @@ You can also install additional search result list item extensions using the
 
 #### Search filters
 
-Similarly, search filter extensions are automatically discovered. You can add
-custom filters using the `SearchFilterBlueprint` or
-`SearchFilterResultTypeBlueprint` from `@backstage/plugin-search-react/alpha`.
+To register a result type in the Search page selector, use
+`SearchFilterResultTypeBlueprint` from `@backstage/plugin-search-react`.
+To add a custom filter control, use `SearchFilterBlueprint` from
+`@backstage/plugin-search-react/alpha`.
 
 ### Adding Search to the Backend
 
@@ -42276,8 +42277,24 @@ catalogFilter:
 
 #### Custom validation messages
 
-You may specify custom JSON Schema validation messages as supported by the
-[ajv-errors](https://github.com/ajv-validator/ajv-errors) plugin library to [ajv](https://github.com/ajv-validator/ajv).
+You can set custom validation messages with the `errorMessage` keyword, using the same format as the
+[ajv-errors](https://github.com/ajv-validator/ajv-errors) library. All of its message forms are supported. Messages can insert the value of a field with a JSON pointer from the root of the form data, such as `${/name}`, while relative pointers such as `${0}` are not supported.
+
+```yaml
+parameters:
+  - title: Fill in some steps
+    required:
+      - name
+    properties:
+      name:
+        type: string
+        pattern: '^[a-z0-9-]+$'
+    errorMessage:
+      required:
+        name: 'Please enter a name'
+      properties:
+        name: 'Use only lowercase letters, digits and dashes'
+```
 
 ### `spec.steps` - `Action[]`
 
