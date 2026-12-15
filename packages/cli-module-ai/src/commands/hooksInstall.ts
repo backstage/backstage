@@ -88,7 +88,12 @@ export default async ({ args, info }: CliCommandContext) => {
       `Could not determine the path of the running CLI: ${errorMessage(error)}`,
     );
   }
-  const repoRoot = (await getRepoRoot()) ?? process.cwd();
+  const repoRoot = await getRepoRoot();
+  if (!repoRoot) {
+    throw new Error(
+      'Installing hooks requires a Git repository, but the current directory is not inside one.',
+    );
+  }
   // Claude Code reads personal settings from the main checkout in a worktree.
   const agentRootDirs = flags.agent.includes('claude-code')
     ? { 'claude-code': (await getMainCheckoutRoot()) ?? repoRoot }
