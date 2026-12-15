@@ -41,12 +41,11 @@ const NESTED_CONFIG_NAMES = new Set([
 ]);
 
 /** The script arguments that a batch maps to root-level process flags */
-const SUPPORTED_SCRIPT_ARGS = new Set(['--type-aware', '--type-check']);
+const SUPPORTED_SCRIPT_ARGS = new Set(['--type-aware']);
 
 /** The flags of a root-level process, shared by the packages of a group */
 export interface LintGroupFlags {
   typeAware: boolean;
-  typeCheck: boolean;
 }
 
 /** Loads a JavaScript or TypeScript config module, for its default export */
@@ -154,6 +153,16 @@ export async function checkNestedConfig(options: {
 export function groupFlagsOf(
   scriptArgs: string[],
 ): LintGroupFlags | { reason: string } {
+  // Type checking reports the TypeScript diagnostics of the program that a
+  // file is part of, and a root process can build a different program for
+  // a file than a package process, for example with global declarations
+  // from other packages, so its diagnostics can differ
+  if (scriptArgs.includes('--type-check')) {
+    return {
+      reason:
+        'its script passes --type-check, whose TypeScript diagnostics can differ in a root process',
+    };
+  }
   const unsupported = scriptArgs.filter(arg => !SUPPORTED_SCRIPT_ARGS.has(arg));
   if (unsupported.length > 0) {
     return {
@@ -162,10 +171,7 @@ export function groupFlagsOf(
       )}, which a batch does not support`,
     };
   }
-  const typeCheck = scriptArgs.includes('--type-check');
-  // Type checking runs through the type-aware linter
-  const typeAware = typeCheck || scriptArgs.includes('--type-aware');
-  return { typeAware, typeCheck };
+  return { typeAware: scriptArgs.includes('--type-aware') };
 }
 
 const runOxlintProcess: OxlintRunner = async ({ args, cwd, signal }) =>
@@ -222,7 +228,6 @@ async function lintGroup(options: {
     '--no-error-on-unmatched-pattern',
     ...(options.fix ? ['--fix'] : []),
     ...(flags.typeAware ? ['--type-aware'] : []),
-    ...(flags.typeCheck ? ['--type-check'] : []),
     ...dirs,
   ];
   let result: OxlintProcessResult;
@@ -263,7 +268,7 @@ async function lintGroup(options: {
 
 /**
  * Lints the given packages from the repository root, with one Oxlint
- * process per combination of type-aware script flags, and reports a
+ * process with and one without the `--type-aware` script flag, and reports a
  * result for each package. Packages whose config or script cannot be
  * honoured by a root-level process, and the packages of a group whose
  * process failed, are declined, so that they are linted per package.
@@ -321,7 +326,7 @@ export async function runLintBatch(options: {
       report({ dir, reason: flags.reason, status: 'decline' });
       continue;
     }
-    const key = `${flags.typeAware}:${flags.typeCheck}`;
+    const key = String(flags.typeAware);
     let group = groups.get(key);
     if (!group) {
       group = { dirs: [], flags };

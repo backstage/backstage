@@ -165,8 +165,9 @@ describe('runLintBatch', () => {
         'packages/mts',
         'packages/inherits',
       ],
-      loadModule: async () =>
-        Promise.resolve({ options: { typeCheck: true, maxWarnings: 0 } }),
+      loadModule: jest
+        .fn()
+        .mockResolvedValue({ options: { maxWarnings: 0, typeCheck: true } }),
       runner,
     });
 
@@ -182,7 +183,7 @@ describe('runLintBatch', () => {
       'config sets root-only option typeAware',
     );
     expect(byDir['packages/mts'].reason).toBe(
-      'config sets root-only option typeCheck, maxWarnings',
+      'config sets root-only option maxWarnings, typeCheck',
     );
     expect(byDir['packages/inherits'].reason).toBe(
       `its Oxlint config is not in the package directory, but ${join(
@@ -205,7 +206,7 @@ describe('runLintBatch', () => {
     expect(calls).toEqual([]);
   });
 
-  it('groups packages by their type-aware script flags and declines other script arguments', async () => {
+  it('groups packages by --type-aware and declines --type-check and other script arguments', async () => {
     for (const dir of ['a', 'b', 'c', 'd']) {
       addPackage(`packages/${dir}`, '.oxlintrc.json');
     }
@@ -225,8 +226,12 @@ describe('runLintBatch', () => {
     expect(calls.map(args => args.slice(3))).toEqual([
       ['packages/a'],
       ['--type-aware', 'packages/b'],
-      ['--type-aware', '--type-check', 'packages/c'],
     ]);
+    expect(byDir['packages/c']).toMatchObject({
+      reason:
+        'its script passes --type-check, whose TypeScript diagnostics can differ in a root process',
+      status: 'decline',
+    });
     expect(byDir['packages/d']).toMatchObject({
       reason:
         'its script passes --max-warnings 0, which a batch does not support',
@@ -263,11 +268,11 @@ describe('runLintBatch', () => {
 
 describe('groupFlagsOf', () => {
   it('maps the type-aware flags and rejects anything else', () => {
-    expect(groupFlagsOf([])).toEqual({ typeAware: false, typeCheck: false });
-    expect(groupFlagsOf(['--type-check'])).toEqual({
-      typeAware: true,
-      typeCheck: true,
-    });
+    expect(groupFlagsOf([])).toEqual({ typeAware: false });
+    expect(groupFlagsOf(['--type-aware'])).toEqual({ typeAware: true });
+    expect(groupFlagsOf(['--type-aware', '--type-check'])).toHaveProperty(
+      'reason',
+    );
     expect(groupFlagsOf(['--fix'])).toEqual({
       reason: 'its script passes --fix, which a batch does not support',
     });

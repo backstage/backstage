@@ -195,12 +195,12 @@ instead of in the `options` of its config.
 ### Batched `repo run lint`
 
 `repo run lint` lints the selected packages from the repository root, in one
-Oxlint process per combination of `--type-aware` and `--type-check` in their
-scripts, when their configs allow it. Each package still gets its own result,
-summary, and output, and `--max-warnings` applies to each package on its own,
-as in a per-package run. Every other package is linted per package as before;
-run with `--verbose` to see why a package was not batched. A package is
-batched when:
+Oxlint process for the packages whose scripts pass `--type-aware` and one for
+the rest, when their configs allow it. Each package still gets its own
+result, summary, and output, and `--max-warnings` applies to each package on
+its own, as in a per-package run. Every other package is linted per package as
+before; run with `--verbose` to see why a package was not batched. A package
+is batched when:
 
 - its config is in the package directory itself, and is a
   `.oxlintrc.json`, `.oxlintrc.jsonc` or `oxlint.config.mts`, which Oxlint
@@ -209,10 +209,12 @@ batched when:
 - its config sets no `options`. Oxlint only accepts `options`, such as
   `typeAware`, in the root config. Configs returned by the factory set
   `typeAware` and `typeCheck`, so an `oxlint.config.mts` that uses the factory
-  needs to leave out `options` and pass the flags from the package script
-  instead, for example `backstage-cli package lint --type-aware --type-check`.
-- its script passes no arguments other than `--type-aware` and
-  `--type-check`, and sets no environment variables.
+  needs to leave out `options` and pass the flag from the package script
+  instead, for example `backstage-cli package lint --type-aware`.
+- its script passes no arguments other than `--type-aware`, and sets no
+  environment variables. Packages that pass `--type-check` are linted per
+  package, since the TypeScript diagnostics of a file can differ when it is
+  checked from the repository root.
 - the repository root has no Oxlint config of its own, which a root process
   would apply to every package.
 

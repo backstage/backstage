@@ -31,7 +31,7 @@ function moduleExports(
 /**
  * The batch implementation of the `repo run lint` target. Packages with a
  * nested-safe config are linted by one root-level Oxlint process per
- * combination of type-aware script flags, with a result for each package,
+ * value of the `--type-aware` script flag, with a result for each package,
  * and the other packages are declined to be linted per package.
  */
 export const lintBatch: NonNullable<CliRepoRunOptions['batch']> = async ({
