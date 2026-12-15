@@ -110,9 +110,10 @@ help [command]                                 display help for command
 
 ### [AI Module](./module-ai.md)
 
-| Command      | Description                                                   |
-| ------------ | ------------------------------------------------------------- |
-| `ai resolve` | Show which catalog AI skills apply to this repository and why |
+| Command          | Description                                                                 |
+| ---------------- | --------------------------------------------------------------------------- |
+| `ai resolve`     | Show which catalog AI skills apply to this repository and why               |
+| `ai skills sync` | Install the catalog AI skills that apply to this repository using skills.sh |
 
 ### [GitHub Module](./module-github.md)
 

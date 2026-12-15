@@ -240,6 +240,41 @@ export function splitPlannedTreeUrlPath(
   return gitLab === 'ambiguous' ? undefined : gitLab;
 }
 
+/** Splits a planned install URL without URL-encoding its path. */
+export function splitInstallUrl(installUrl: string, ghHost?: string) {
+  let url: URL;
+  try {
+    url = new URL(installUrl);
+  } catch {
+    return undefined;
+  }
+  const prefix = installUrl.match(/^https?:\/\/[^/?#]+/)?.[0] ?? '';
+  const segments = installUrl
+    .slice(prefix.length)
+    .split(/[?#]/)[0]
+    .split('/')
+    .filter(Boolean);
+  const split = splitPlannedTreeUrlPath(url.hostname, segments, ghHost);
+  const [ref, ...skillSegments] = split?.afterTree ?? [];
+  if (
+    !split ||
+    !ref ||
+    !skillSegments.length ||
+    skillSegments.some(segment => segment === '.' || segment === '..')
+  ) {
+    return undefined;
+  }
+  return {
+    origin: url.origin,
+    hostname: url.hostname,
+    segments: split.repoSegments,
+    /** Whether the URL has the GitLab `/-/tree/` form. */
+    dashed: split.dashed,
+    ref,
+    skillDir: skillSegments.join('/'),
+  };
+}
+
 function safeDecode(value: string): string | undefined {
   try {
     return decodeURIComponent(value);
