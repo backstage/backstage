@@ -44,7 +44,7 @@ import {
   makeCreatePermissionRule,
 } from '@backstage/plugin-permission-node';
 import { z as zod } from 'zod/v3';
-import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
+import { wrapServer } from '@backstage/backend-openapi-test-utils';
 import {
   mockCredentials,
   mockErrorHandler,

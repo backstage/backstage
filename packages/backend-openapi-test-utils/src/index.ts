@@ -13,6 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/**
+ * Test utilities for validating Backstage backend routers against their OpenAPI specs.
+ *
+ * @packageDocumentation
+ */
+
 import { Express } from 'express';
 import { Server } from 'node:http';
 import { Proxy } from './proxy/setup';
