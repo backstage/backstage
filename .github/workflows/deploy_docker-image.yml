@@ -23,17 +23,18 @@ jobs:
         with:
           egress-policy: audit
 
-      - name: Checkout node version pin
-        uses: actions/checkout@v7
-        with:
-          path: .node-pin
-          persist-credentials: false
       - name: checkout
         uses: actions/checkout@v7
         with:
           path: backstage
           persist-credentials: false
           ref: ${{ github.event.client_payload.version && env.RELEASE_VERSION || github.ref }}
+
+      - name: Checkout node version pin
+        uses: actions/checkout@v7
+        with:
+          path: .node-pin
+          persist-credentials: false
 
       - name: use node.js
         uses: actions/setup-node@v7

@@ -111,9 +111,9 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v1-package-docs-stable-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-v1-package-docs-stable-
+            ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-
 
       - name: build API reference
         run: yarn backstage-repo-tools package-docs
@@ -132,7 +132,7 @@ jobs:
         if: always()
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v1-package-docs-stable-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-${{ github.run_id }}
 
       - name: microsite yarn install
         run: yarn install --immutable
@@ -187,9 +187,9 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v1-package-docs-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-v1-package-docs-
+            ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-
 
       - name: build API reference
         run: yarn backstage-repo-tools package-docs
@@ -208,7 +208,7 @@ jobs:
         if: always()
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v1-package-docs-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-${{ github.run_id }}
 
       - name: Build Storybook
         run: yarn build-storybook
