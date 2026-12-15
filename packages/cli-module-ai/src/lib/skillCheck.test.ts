@@ -111,6 +111,32 @@ describe('checkSkill', () => {
     return { git, calls };
   };
 
+  it('pins the fetched commit when checking out only the skill directory', async () => {
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+    git('init', '-q');
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@example.com');
+    write(
+      path.join(root, 'skills/a/SKILL.md'),
+      '---\nname: a\ndescription: d\n---\n',
+    );
+    git('add', 'skills/a/SKILL.md');
+    git('-c', 'commit.gpgSign=false', 'commit', '-qm', 'Add skill');
+    git('tag', '-a', 'v1', '-m', 'Release');
+
+    // Keep the fetch local but run the same Git commands as a remote install.
+    const localGit: GitRunner = (args, env, cwd) =>
+      runGit(
+        args.map(arg => (arg === 'https://github.com/acme/one' ? root : arg)),
+        env,
+        cwd,
+      );
+    await expect(checkSkill(invocation(), localGit)).resolves.toMatchObject({
+      commit: git('rev-parse', 'HEAD'),
+    });
+  });
+
   it('fetches the skill at its ref, reads local sources in place, and fails clearly when the source cannot be fetched, also over SSH', async () => {
     // fetches the skill at its ref and returns the name and folder it is installed into
     await (async () => {
@@ -152,7 +178,7 @@ describe('checkSkill', () => {
           '--',
           ':(literal)skills/a',
         ],
-        ['rev-parse', '--verify', '--end-of-options', 'HEAD'],
+        ['rev-parse', '--verify', '--end-of-options', 'FETCH_HEAD^{commit}'],
       ]);
       expect(calls[0].env.GIT_TERMINAL_PROMPT).toBe('0');
     })();
@@ -313,6 +339,12 @@ describe('checkSkill', () => {
         '--depth=1',
         '--branch',
         'v1',
+      ]);
+      expect(calls.map(call => call.args)).toContainEqual([
+        'rev-parse',
+        '--verify',
+        '--end-of-options',
+        'HEAD',
       ]);
       expect(clone?.env.GH_TOKEN).toBeUndefined();
       expect(clone?.env.GH_HOST).toBe('ghe.acme.com');

@@ -428,9 +428,11 @@ async function fetchSkill(
         tmp,
       );
     }
+    // Checking out a path leaves HEAD unset in the freshly initialized repository.
+    const revision = cloned ? 'HEAD' : 'FETCH_HEAD^{commit}';
     commit = parseCommit(
       await git(
-        ['rev-parse', '--verify', '--end-of-options', 'HEAD'],
+        ['rev-parse', '--verify', '--end-of-options', revision],
         env,
         tmp,
       ),
