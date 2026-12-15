@@ -88,4 +88,20 @@ describe('parseAllowedLinkHosts', () => {
       "Ignoring invalid notifications.allowedLinkHosts entry '://bad'",
     );
   });
+
+  it('should ignore wildcard host entries with a warning', () => {
+    expect(
+      parseAllowedLinkHosts(
+        ['*.example.com', 'example.com', '*.localhost'],
+        logger,
+      ),
+    ).toEqual(['example.com']);
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Ignoring notifications.allowedLinkHosts entry '*.example.com': wildcards are not supported",
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Ignoring notifications.allowedLinkHosts entry '*.localhost': wildcards are not supported",
+    );
+  });
 });
