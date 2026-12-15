@@ -184,12 +184,11 @@ Team: @backstage/techdocs-maintainers — [Review board](https://github.com/orgs
 
 Scope: The TechDocs plugin and related tooling
 
-| Name           | Organization | Team    | GitHub                                        | Discord         |
-| -------------- | ------------ | ------- | --------------------------------------------- | --------------- |
-| Alex Lorenzi   | Spotify      | ProTean | [AlexLorenzi](https://github.com/AlexLorenzi) | `alexlorenzi`   |
-| Bond Yan       | Spotify      | ProTean | [byan1197](https://github.com/byan1197)       | `bondify`       |
-| Jackson Chen   | Spotify      | ProTean | [PeaWarrior](https://github.com/PeaWarrior)   | `jacksonc#3322` |
-| Missy Wimberly | Spotify      | ProTean | -                                             | -               |
+| Name         | Organization | Team    | GitHub                                        | Discord         |
+| ------------ | ------------ | ------- | --------------------------------------------- | --------------- |
+| Alex Lorenzi | Spotify      | ProTean | [AlexLorenzi](https://github.com/AlexLorenzi) | `alexlorenzi`   |
+| Bond Yan     | Spotify      | ProTean | [byan1197](https://github.com/byan1197)       | `bondify`       |
+| Jackson Chen | Spotify      | ProTean | [PeaWarrior](https://github.com/PeaWarrior)   | `jacksonc#3322` |
 
 ### Tooling
 
