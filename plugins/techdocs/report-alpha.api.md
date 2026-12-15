@@ -561,7 +561,7 @@ export const techDocsSearchResultListItemExtension: OverridableExtensionDefiniti
   params: SearchResultListItemBlueprintParams;
 }>;
 
-// @alpha (undocumented)
+// @alpha @deprecated (undocumented)
 export const techdocsTranslationRef: TranslationRef<
   'techdocs',
   {
