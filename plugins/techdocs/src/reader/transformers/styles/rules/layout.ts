@@ -101,7 +101,6 @@ export default ({ theme, sidebar }: RuleOptions) => `
 .md-content {
   max-width: calc(100% - ${TECHDOCS_SIDEBAR_WIDTH} * 2);
   margin-left: ${TECHDOCS_SIDEBAR_WIDTH};
-  margin-bottom: 50px;
 }
 
 .md-content > .md-sidebar {
@@ -109,7 +108,7 @@ export default ({ theme, sidebar }: RuleOptions) => `
 }
 
 .md-footer {
-  position: fixed;
+  position: sticky;
   bottom: 0px;
   pointer-events: none;
 }
