@@ -87,12 +87,9 @@ describe('Jenkins connections', () => {
     }
   });
 
-  it('matches only the URL host including port, ignoring scheme and path', async () => {
+  it('matches the controller origin and installation path', async () => {
     const connections = createService().forPlugin('jenkins');
-    for (const url of [
-      `${controllerBaseUrl}/job/example`,
-      'http://ci.example.com:8443/other-controller/job/example',
-    ]) {
+    for (const url of [`${controllerBaseUrl}/job/example`, controllerBaseUrl]) {
       const connection = await connections.find({
         type: 'jenkins',
         query: { url },
@@ -103,6 +100,9 @@ describe('Jenkins connections', () => {
     }
     for (const url of [
       'https://ci.example.com/jenkins',
+      'http://ci.example.com:8443/jenkins/job/example',
+      'https://ci.example.com:8443/other-controller/job/example',
+      'https://ci.example.com:8443/jenkins-other/job/example',
       'https://other.example.com:8443/jenkins',
     ]) {
       await expect(

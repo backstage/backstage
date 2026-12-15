@@ -61,13 +61,13 @@ const createService = (
   });
 
 describe('SonarQube connections', () => {
-  it('matches only the URL host, including the port, and selects the first visible auth entry', async () => {
+  it('matches the installation root and selects the first visible auth entry', async () => {
     const service = createService();
     const dashboard = service.forPlugin('sonarqube');
     const options = {
       type: 'sonarqube' as const,
       query: {
-        url: 'https://quality.example.com:8443/other/dashboard?id=example',
+        url: 'https://quality.example.com:8443/sonar/dashboard?id=example',
       },
       authMethods: ['token'] as const,
     };
@@ -88,6 +88,8 @@ describe('SonarQube connections', () => {
     for (const url of [
       'http://sonarqube.example.com/sonar',
       'https://quality.example.com/sonar',
+      'https://quality.example.com:8443/other/dashboard',
+      'http://quality.example.com:8443/sonar/dashboard',
     ]) {
       await expect(
         dashboard.find({ ...options, query: { url } }),

@@ -5,7 +5,7 @@ description: Configure and consume Azure DevOps connections
 ---
 
 The `azure` connection type represents an Azure DevOps host. It has
-[multiton cardinality](../01-concepts.md#cardinality) and uses the `host`
+[multiton cardinality](../01-concepts.md#cardinality) and uses the `baseUrl`
 [lookup strategy](../01-concepts.md#lookup-strategies).
 
 ## Configure Azure DevOps
@@ -23,9 +23,9 @@ connections:
 
 ## Connection fields
 
-| Field     | Type     | Required | Description                                                    |
-| --------- | -------- | -------- | -------------------------------------------------------------- |
-| `baseUrl` | `string` | Yes      | HTTP(S) base URL of the instance. Its host is used for lookup. |
+| Field     | Type     | Required | Description                                                 |
+| --------- | -------- | -------- | ----------------------------------------------------------- |
+| `baseUrl` | `string` | Yes      | HTTP(S) base URL of the instance. Used for base URL lookup. |
 
 ## Authentication methods
 
@@ -54,8 +54,7 @@ authentication.
 ## Lookup and selection
 
 The consumer supplies a [lookup query](../01-concepts.md#lookup-queries) containing
-an Azure DevOps URL. The service selects the connection whose `baseUrl` host matches
-the parsed URL host exactly.
+an Azure DevOps URL. The service uses [base URL matching](../01-concepts.md#lookup-strategies) to select the connection.
 
 When more than one authentication entry is visible to the calling plugin, the
 first visible entry is selected. Use

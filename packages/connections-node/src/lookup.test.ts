@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 import { connectionTypes } from '@backstage/connections';
-import { getConnectionType, isConnectionType } from './lookup';
+import {
+  getConnectionType,
+  isConnectionType,
+  matchesLookupIdentity,
+} from './lookup';
 
 describe('lookup', () => {
   describe('getConnectionType', () => {
@@ -39,5 +43,52 @@ describe('lookup', () => {
     it('returns false for undefined', () => {
       expect(isConnectionType(undefined)).toBe(false);
     });
+  });
+});
+
+describe('base URL identity matching', () => {
+  it('requires the same origin and a complete path segment, preserving encoded paths', () => {
+    const identity = {
+      key: 'baseUrl' as const,
+      value: 'https://example.com/e/env-a/',
+    };
+    for (const url of [
+      'https://EXAMPLE.COM:443/e/env-a',
+      'https://example.com/e/env-a/',
+      'https://example.com/e/env-a/api/problems?state=open#top',
+    ]) {
+      expect(matchesLookupIdentity(identity, { url })).toBe(true);
+    }
+    for (const url of [
+      'https://example.com/e/env-b/api/problems',
+      'https://example.com/e/env-ab/api/problems',
+      'https://example.com/e/env-a%2Fapi/problems',
+      'https://example.com/e/ENV-A/api/problems',
+      'https://example.com/other',
+      'http://example.com/e/env-a/api/problems',
+      'https://example.com:8443/e/env-a/api/problems',
+    ]) {
+      expect(matchesLookupIdentity(identity, { url })).toBe(false);
+    }
+    expect(
+      matchesLookupIdentity(
+        { key: 'baseUrl', value: 'http://[::1]:8080/a%2Fb/' },
+        { url: 'http://[0:0:0:0:0:0:0:1]:8080/a%2Fb/items' },
+      ),
+    ).toBe(true);
+    expect(
+      matchesLookupIdentity(
+        { key: 'baseUrl', value: 'https://example.com/' },
+        { url: 'https://example.com/anything' },
+      ),
+    ).toBe(true);
+    for (const key of ['host', 'baseUrl'] as const) {
+      expect(() =>
+        matchesLookupIdentity(
+          { key, value: identity.value },
+          { url: 'invalid' },
+        ),
+      ).toThrow('Invalid url "invalid" passed to ConnectionsService.find');
+    }
   });
 });

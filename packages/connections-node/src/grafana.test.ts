@@ -62,7 +62,7 @@ function createService(
 }
 
 describe('Grafana connections', () => {
-  it('looks up exact hosts and ports without selecting by path or organization query', async () => {
+  it('matches the installation root without selecting by organization query', async () => {
     const service = createService(
       undefined,
       'http://grafana.internal:3000/grafana/api',
@@ -85,7 +85,7 @@ describe('Grafana connections', () => {
     expect(connection.auth.token).toBe('dummy-default-token');
     expect(
       await find(
-        'https://monitoring.example.com:8443/another-instance?orgId=99',
+        'https://monitoring.example.com:8443/grafana/d/another?orgId=99',
       ),
     ).toEqual(connection);
     expect(
@@ -93,6 +93,12 @@ describe('Grafana connections', () => {
     ).toBe('dummy-cloud-token');
     await expect(
       find('https://monitoring.example.com/grafana'),
+    ).rejects.toThrow(/Connection not found/);
+    await expect(
+      find('https://monitoring.example.com:8443/another-instance'),
+    ).rejects.toThrow(/Connection not found/);
+    await expect(
+      find('http://monitoring.example.com:8443/grafana'),
     ).rejects.toThrow(/Connection not found/);
     await expect(find('https://other.grafana.net')).rejects.toThrow(
       /Connection not found/,
@@ -222,20 +228,39 @@ describe('Grafana connections', () => {
     },
   );
 
-  it('rejects two instances sharing a host even when their base paths differ', () => {
-    expect(() =>
-      DefaultConnectionsService.create({
-        logger: mockServices.logger.mock(),
-        config: mockServices.rootConfig({
-          data: {
-            connections: ['first', 'second'].map(path => ({
-              type: 'grafana',
-              baseUrl: `https://monitoring.example.com/${path}`,
-              auth: [{ method: 'token', token: 'dummy-token' }],
-            })),
-          },
-        }),
+  it('selects separate credentials and request roots for sibling installations on one host', async () => {
+    const service = DefaultConnectionsService.create({
+      logger: mockServices.logger.mock(),
+      config: mockServices.rootConfig({
+        data: {
+          connections: ['first', 'second'].map(path => ({
+            type: 'grafana',
+            baseUrl: `https://monitoring.example.com/${path}`,
+            auth: [{ method: 'token', token: `${path}-token` }],
+          })),
+        },
       }),
-    ).toThrow(/Duplicate/);
+    }).forPlugin('grafana');
+    for (const path of ['first', 'second']) {
+      const connection = await service.find({
+        type: 'grafana',
+        query: { url: `https://monitoring.example.com/${path}/d/example` },
+        authMethods: ['token'],
+      });
+      expect(connection.auth.token).toBe(`${path}-token`);
+      expect(new URL('api/search', connection.baseUrl).href).toBe(
+        `https://monitoring.example.com/${path}/api/search`,
+      );
+      expect(connection.title).toBe(
+        `Grafana (https://monitoring.example.com/${path}/)`,
+      );
+    }
+    await expect(
+      service.find({
+        type: 'grafana',
+        query: { url: 'https://monitoring.example.com/third/d/example' },
+        authMethods: ['token'],
+      }),
+    ).rejects.toThrow('Connection not found');
   });
 });

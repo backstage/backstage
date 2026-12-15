@@ -37,25 +37,39 @@ export function isConnectionType(
   return connectionTypesMap.has(value);
 }
 
-// The identity key selects how the caller's query is compared with a connection.
-export function lookupIdentityFromQuery(
-  key: ConnectionLookupIdentity['key'],
+// A base URL identifies an instance root, including its context path.
+export function matchesLookupIdentity(
+  identity: ConnectionLookupIdentity,
   query: unknown,
-): string {
-  switch (key) {
-    case 'host': {
-      const { url } = query as { url: string };
-      try {
-        return new URL(url).host;
-      } catch {
-        throw new InputError(
-          `Invalid url "${url}" passed to ConnectionsService.find`,
-        );
-      }
+): boolean {
+  const { url } = query as { url: string };
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new InputError(
+      `Invalid url "${url}" passed to ConnectionsService.find`,
+    );
+  }
+  switch (identity.key) {
+    case 'host':
+      return identity.value === parsed.host;
+    case 'baseUrl': {
+      const base = new URL(identity.value);
+      const path = base.pathname.endsWith('/')
+        ? base.pathname
+        : `${base.pathname}/`;
+      return (
+        base.origin === parsed.origin &&
+        (parsed.pathname === path.slice(0, -1) ||
+          parsed.pathname.startsWith(path))
+      );
     }
     default:
       throw new InputError(
-        `Unsupported connection lookup identity key "${key}"`,
+        `Unsupported connection lookup identity key "${
+          (identity as ConnectionLookupIdentity).key
+        }"`,
       );
   }
 }

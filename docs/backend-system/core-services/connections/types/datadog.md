@@ -46,11 +46,10 @@ HTTPS across untrusted networks to protect the keys. Installation
 paths and encoded characters are preserved, with a trailing slash for joining
 relative routes.
 
-Lookup uses the host and non-default port from `baseUrl`. The proxy address and
-URL paths do not select another connection or organization. Connections on the
-same host would be duplicates, so use
-[plugin-scoped key pairs](../01-concepts.md#plugin-scoping) when different plugins
-need access to different organizations sharing an API host.
+Use the regional API root for [lookup](../01-concepts.md#lookup-strategies).
+Organizations sharing that root share a connection identity; use
+[plugin-scoped key pairs](../01-concepts.md#plugin-scoping) for different plugins.
+An API override changes the request destination, not the lookup identity.
 
 ## Consuming
 

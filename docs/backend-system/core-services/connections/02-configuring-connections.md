@@ -60,9 +60,8 @@ authentication.
 
 ## Configure multiple endpoints of one type
 
-Connection types that use the host
-[lookup strategy](./01-concepts.md#lookup-strategies) allow multiple entries when
-each entry has a different host:
+URL-based connection types allow multiple entries with distinct, non-overlapping
+instance roots:
 
 ```yaml title="app-config.yaml"
 connections:
@@ -83,19 +82,35 @@ connections:
         token: ${GITHUB_ENTERPRISE_TOKEN}
 ```
 
-For host-based types, `ConnectionsService.find` parses the consumer's URL and
-matches its host against the host parsed from `baseUrl`. Include the HTTP(S)
-scheme and any instance path in `baseUrl`. The parsed value has a trailing slash
-so relative paths preserve that instance path. Queries, fragments and embedded
-credentials are rejected. Instances on the same host with different paths
-cannot be distinguished and are rejected as duplicates.
+`ConnectionsService.find` selects the connection whose origin and installation
+path contain the resource URL. See [base URL matching](./01-concepts.md#lookup-strategies)
+for normalization and path boundaries. Separate installations under distinct paths
+on one host can have separate connections:
+
+```yaml title="app-config.yaml"
+connections:
+  - type: grafana
+    baseUrl: https://monitoring.example.com/production/
+    auth:
+      - method: token
+        token: ${GRAFANA_PRODUCTION_TOKEN}
+  - type: grafana
+    baseUrl: https://monitoring.example.com/staging/
+    auth:
+      - method: token
+        token: ${GRAFANA_STAGING_TOKEN}
+```
+
+A dashboard URL under `/production/` selects the production token; one under
+`/staging/` selects the staging token. Other paths do not select either connection.
+Do not also configure the same type at the host root: overlapping roots are rejected.
 
 The default connection title is the connection type's title. When more than
-one connection has the same type, the default includes the host, such as
-`GitHub (github.example.com)`. Set `title` when an environment-specific name is
-clearer.
+one connection has the same type, the default includes its identity, such as
+`GitHub (https://github.example.com/)`. Set `title` when an environment-specific
+name is clearer.
 
-Duplicate multiton connections with the same type and host are rejected.
+Duplicate or overlapping base URL identities of the same type are rejected.
 Singleton types, such as `aws`, reject a second entry of the same type.
 
 ## Configure multiple authentication entries
@@ -188,7 +203,7 @@ The selected method must also appear in the consumer's `authMethods` list.
 
 ## Configure AWS accounts
 
-The `aws` type is different from host-based types. One singleton connection
+The `aws` type is different from URL-based types. One singleton connection
 contains an `account` authentication entry for each AWS account:
 
 ```yaml title="app-config.yaml"
@@ -254,7 +269,11 @@ are unchanged.
 
 Legacy `integrations` entries are converted to URL-based connections automatically.
 Configured base URLs and endpoint URLs are preserved; host-only entries receive
-an HTTPS base URL. Lookup uses the host from the resulting base URL.
+an HTTPS base URL. Lookup uses the origin and installation path from the resulting
+base URL. Queries must use the same scheme and stay within that path.
+
+Duplicate or overlapping legacy roots keep the first entry and produce a warning.
+Disjoint paths on one host become separate connections.
 
 At backend startup, the default connection service automatically reads both
 explicit `connections` configuration and supported legacy `integrations`
@@ -343,7 +362,7 @@ causes include:
 - An unknown connection type or authentication method.
 - A missing required field.
 - An empty or missing `auth` array.
-- Two connections with the same type and host.
+- Two connections with the same type and duplicate or overlapping base URLs.
 - More than one singleton connection.
 - A whole-connection validation failure, such as duplicate AWS account IDs.
 

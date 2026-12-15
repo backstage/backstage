@@ -54,8 +54,8 @@ describe('DatadogConnectionType', () => {
     expect(parse()[0]).not.toHaveProperty('host');
     const config = DatadogConnectionType.configSchema.parse(fixtureConfig());
     expect(DatadogConnectionType.getLookupIdentity(config)).toEqual({
-      key: 'host',
-      value: new URL(fixture.baseUrl).host,
+      key: 'baseUrl',
+      value: fixture.baseUrl,
     });
     const json = DatadogConnectionType.configSchema.schema().schema;
     expect(json).toMatchObject({
@@ -111,7 +111,7 @@ describe('DatadogConnectionType', () => {
     }
   });
 
-  it('rejects malformed roots, obsolete host fields and duplicate instance hosts', () => {
+  it('rejects malformed roots, obsolete host fields and overlapping instance roots', () => {
     for (const baseUrl of [
       undefined,
       '',
@@ -147,7 +147,7 @@ describe('DatadogConnectionType', () => {
           ],
         }),
       }),
-    ).toThrow(/Duplicate connection/);
+    ).toThrow(/Overlapping base URL identities/);
   });
 
   it('requires supported, complete provider credentials', () => {
@@ -199,8 +199,8 @@ describe('DatadogConnectionType', () => {
       );
       expect(parse(input)[0]).toMatchObject(parsed);
       expect(DatadogConnectionType.getLookupIdentity(parsed)).toEqual({
-        key: 'host',
-        value: new URL(baseUrl).host,
+        key: 'baseUrl',
+        value: new URL(baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`).href,
       });
       expect(new URL('resource', parsed.baseUrl).href).toBe(
         `${baseUrl}/resource`,

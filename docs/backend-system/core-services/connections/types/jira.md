@@ -52,11 +52,9 @@ choose the address for your token's scopes; the connection cannot determine
 them from the site URL. For non-scoped Cloud tokens or Data Center, you can
 leave it out when the backend uses the same address as the site.
 
-Lookup uses the site's host and non-default port from `baseUrl`. The gateway
-address does not identify the site, and different installation paths on one host
-cannot have separate connections. Use
-[plugin scoping](../01-concepts.md#plugin-scoping) if plugins need different
-credentials for the same site.
+Use the site's `baseUrl` for [lookup](../01-concepts.md#lookup-strategies).
+Separate installations can use distinct paths on one host. The API gateway
+address does not identify the site.
 
 ## Consuming
 

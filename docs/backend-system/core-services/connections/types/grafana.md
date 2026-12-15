@@ -44,13 +44,12 @@ connections:
 
 | Field        | Type     | Required | Description                                                                         |
 | ------------ | -------- | -------- | ----------------------------------------------------------------------------------- |
-| `baseUrl`    | `string` | Yes      | Grafana instance root whose host identifies the connection during lookup.           |
+| `baseUrl`    | `string` | Yes      | Grafana instance root used for base URL lookup.                                     |
 | `apiBaseUrl` | `string` | No       | Separate API root, including the API prefix, when requests use a different address. |
 
 Set `baseUrl` to the instance root in the resource URLs your plugins use, such as
-dashboard links. Its parsed host, including a non-default port, identifies the
-connection. There is no separate `host` field. See the shared
-[host lookup rules](../01-concepts.md#lookup-strategies).
+dashboard links. Include the installation path for self-hosted instances. See
+[base URL matching](../01-concepts.md#lookup-strategies).
 
 Set `apiBaseUrl` when the backend reaches the API through a different address.
 For example, `https://monitoring.example.com:8443/grafana/` identifies the
@@ -70,11 +69,10 @@ queries or fragments. They preserve installation paths and encoded characters,
 and gain a trailing slash when one is missing. Use HTTPS over untrusted networks
 to protect credentials sent with requests.
 
-Each instance needs a different lookup host. Two installations under different
-subpaths on the same host cannot have separate connections because lookup cannot
-tell them apart. A URL's `orgId` query also cannot select another organization's
-credentials. Use [plugin scoping](../01-concepts.md#plugin-scoping) when different
-plugins need credentials for different organizations on the same instance.
+Separate installations can use distinct paths on one host. A URL's `orgId`
+query cannot select another organization's credentials. Use
+[plugin scoping](../01-concepts.md#plugin-scoping) when different plugins need
+credentials for organizations sharing one instance root.
 
 ### Choose authentication
 

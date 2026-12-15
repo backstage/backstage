@@ -6,8 +6,8 @@ description: Configure and consume AWS CodeCommit connections
 
 The `aws-codecommit` connection type represents an AWS CodeCommit endpoint and
 region. It has [multiton cardinality](../01-concepts.md#cardinality) and uses the
-`host` [lookup strategy](../01-concepts.md#lookup-strategies), so each configured
-entry must have a unique host.
+`baseUrl` [lookup strategy](../01-concepts.md#lookup-strategies), so each configured
+entry must have a distinct, non-overlapping instance root.
 
 ## Configure AWS CodeCommit
 
@@ -24,10 +24,10 @@ connections:
 
 ## Connection fields
 
-| Field     | Type     | Required | Description                                                    |
-| --------- | -------- | -------- | -------------------------------------------------------------- |
-| `baseUrl` | `string` | Yes      | HTTP(S) base URL of the instance. Its host is used for lookup. |
-| `region`  | `string` | Yes      | AWS region containing the CodeCommit repositories.             |
+| Field     | Type     | Required | Description                                                 |
+| --------- | -------- | -------- | ----------------------------------------------------------- |
+| `baseUrl` | `string` | Yes      | HTTP(S) base URL of the instance. Used for base URL lookup. |
+| `region`  | `string` | Yes      | AWS region containing the CodeCommit repositories.          |
 
 ## Authentication methods
 

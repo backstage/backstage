@@ -44,10 +44,9 @@ A proxy root may include a context path. The connection preserves that path and
 encoded characters and adds a trailing slash, so appending `services/...` keeps
 requests under the configured API root.
 
-Lookup matches the account host and non-default port in `baseUrl`. Several
-accounts can therefore share `apiBaseUrl` while selecting their own tokens.
-Different paths on the same account host cannot identify separate connections.
-For different plugin credentials on one account, use
+Use the account's `baseUrl` for [lookup](../01-concepts.md#lookup-strategies).
+Accounts can share `apiBaseUrl` while selecting their own tokens. For different
+plugin credentials on one account, use
 [plugin scoping](../01-concepts.md#plugin-scoping).
 
 ## Consuming

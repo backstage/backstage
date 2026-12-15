@@ -83,19 +83,21 @@ describe('Argo CD connection lookup', () => {
     expect(request.headers.Authorization).toBe('Bearer plugin-token');
   });
 
-  it('matches only host and port, with standard plugin-scoped token selection', async () => {
+  it('matches installation roots with standard plugin-scoped token selection', async () => {
     const root = createService('https://argocd.example.com/argo-cd');
     const service = root.forPlugin('catalog');
     const connection = await service.find({
       type: 'argocd',
-      query: { url: 'http://argocd.example.com/unrelated/path' },
+      query: { url: 'https://argocd.example.com/argo-cd/applications/example' },
       authMethods: ['token'],
     });
     expect(connection.baseUrl).toBe('https://argocd.example.com/argo-cd/');
     expect(connection.auth.token).toBe('default-token');
     const staging = await service.find({
       type: 'argocd',
-      query: { url: 'https://argocd.example.com:8443/applications/example' },
+      query: {
+        url: 'https://argocd.example.com:8443/staging/applications/example',
+      },
       authMethods: ['token'],
     });
     expect(staging.auth.token).toBe('staging-token');

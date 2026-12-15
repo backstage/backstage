@@ -19,9 +19,16 @@ import type { Expand, JsonObject } from '@backstage/types';
 /**
  * A connection identity and the matching behavior to apply to lookup queries.
  *
+ * A `host` identity matches the query URL's host, including non-default ports.
+ * A `baseUrl` identity is a normalized absolute HTTP(S) URL with a trailing
+ * slash. It matches the same origin and installation path, including descendants.
+ * Roots of the same type must not overlap. Queries and fragments are ignored.
+ *
  * @public
  */
-export type ConnectionLookupIdentity = { key: 'host'; value: string };
+export type ConnectionLookupIdentity =
+  | { key: 'host'; value: string }
+  | { key: 'baseUrl'; value: string };
 
 // Field names the framework owns at the connection level. Connection-type
 // authors must not declare these in their `configSchema`.

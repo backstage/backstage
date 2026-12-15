@@ -56,8 +56,8 @@ describe('JiraConnectionType', () => {
     expect(parse()[0]).not.toHaveProperty('host');
     const config = JiraConnectionType.configSchema.parse(fixtureConfig());
     expect(JiraConnectionType.getLookupIdentity(config)).toEqual({
-      key: 'host',
-      value: new URL(fixture.baseUrl).host,
+      key: 'baseUrl',
+      value: fixture.baseUrl,
     });
     const json = JiraConnectionType.configSchema.schema().schema;
     expect(json).toMatchObject({
@@ -115,7 +115,7 @@ describe('JiraConnectionType', () => {
     }
   });
 
-  it('rejects malformed roots, obsolete host fields and duplicate instance hosts', () => {
+  it('rejects malformed roots, obsolete host fields and overlapping instance roots', () => {
     for (const baseUrl of [
       undefined,
       '',
@@ -150,7 +150,7 @@ describe('JiraConnectionType', () => {
           ],
         }),
       }),
-    ).toThrow(/Duplicate connection/);
+    ).toThrow(/Overlapping base URL identities/);
   });
 
   it('preserves HTTP internal destinations and installation paths', () => {

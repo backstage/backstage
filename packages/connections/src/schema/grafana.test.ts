@@ -62,7 +62,10 @@ describe('GrafanaConnectionType', () => {
         baseUrl: 'https://MONITORING.example.com:8443/grafana/',
         apiBaseUrl: 'http://grafana.internal:3000/grafana/api/',
       }),
-    ).toEqual({ key: 'host', value: 'monitoring.example.com:8443' });
+    ).toEqual({
+      key: 'baseUrl',
+      value: 'https://monitoring.example.com:8443/grafana/',
+    });
     for (const baseUrl of [
       'https://grafana.example.com/grafana',
       'https://grafana.example.com/grafana/',

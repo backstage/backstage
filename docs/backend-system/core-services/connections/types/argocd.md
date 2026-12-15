@@ -45,11 +45,9 @@ fragments. Use HTTPS across untrusted networks. The connection preserves
 installation paths and encoded characters and adds a trailing slash, so relative
 API routes keep the `/argo-cd/` prefix.
 
-Lookup matches the host and non-default port in `baseUrl`. An internal API
-address does not become another lookup host, and two installations on different
-paths of one host cannot have separate connections. Use
-[plugin scoping](../01-concepts.md#plugin-scoping) when plugins need different
-tokens for the same server.
+Use the deployment's `baseUrl` for [lookup](../01-concepts.md#lookup-strategies).
+Separate installations can use distinct paths on one host. An internal API
+address does not become a lookup alias.
 
 ## Consuming
 

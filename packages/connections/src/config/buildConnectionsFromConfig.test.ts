@@ -130,7 +130,7 @@ describe('buildConnectionsFromConfig', () => {
     });
 
     expect(connections.map(c => c.title)).toEqual([
-      'GitHub (github.com)',
+      'GitHub (https://github.com/)',
       'Enterprise GitHub',
     ]);
   });
@@ -181,8 +181,52 @@ describe('buildConnectionsFromConfig', () => {
       },
     ]);
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('github host ghe.acme.com'),
+      expect.stringContaining('github baseUrl https://ghe.acme.com/'),
     );
+  });
+
+  it('retains the first overlapping legacy installation with a warning while allowing disjoint paths', () => {
+    for (const paths of [
+      ['site', 'site/api'],
+      ['site/api', 'site'],
+    ]) {
+      logger.warn.mockClear();
+      const connections = buildConnectionsFromConfig({
+        config: rootConfig({
+          integrations: {
+            gitlab: paths.map((path, index) => ({
+              host: 'gitlab.example.com',
+              baseUrl: `https://gitlab.example.com/${path}`,
+              token: `token-${index}`,
+            })),
+          },
+        }),
+        logger,
+      });
+      expect(connections).toHaveLength(1);
+      expect(connections[0]).toMatchObject({
+        baseUrl: `https://gitlab.example.com/${paths[0]}/`,
+        auth: [{ token: 'token-0' }],
+      });
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('overlapping "gitlab" connection roots'),
+      );
+    }
+    const connections = buildConnectionsFromConfig({
+      config: rootConfig({
+        integrations: {
+          gitlab: ['first', 'second'].map(path => ({
+            host: 'gitlab.example.com',
+            baseUrl: `https://gitlab.example.com/${path}`,
+            token: path,
+          })),
+        },
+      }),
+    });
+    expect(connections.map(c => c.title)).toEqual([
+      'GitLab (https://gitlab.example.com/first/)',
+      'GitLab (https://gitlab.example.com/second/)',
+    ]);
   });
 
   it('rejects invalid configuration with contextual error messages', () => {
@@ -237,7 +281,9 @@ describe('buildConnectionsFromConfig', () => {
           ],
         }),
       }),
-    ).toThrow('Duplicate connection of type "github" for host "github.com"');
+    ).toThrow(
+      'Duplicate connection of type "github" for baseUrl "https://github.com/"',
+    );
 
     // Singleton connection types allow at most one entry.
     expect(() =>

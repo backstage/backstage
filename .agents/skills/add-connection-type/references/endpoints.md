@@ -9,16 +9,16 @@ before changing URL behavior. These are shared contracts, not provider defaults.
 ## Identity and returned data
 
 `withBaseUrl` adds required `baseUrl` and `getLookupIdentity` to the definition.
-The callback derives `{ key: 'host', value: new URL(baseUrl).host }` for lookup and
-duplicate validation. It does not add `host` to the parsed or returned connection.
-The service matches `new URL(query.url).host`, including non-default ports.
-Configured host spelling is preserved in `baseUrl`; parsed lookup hosts are
-normalized by the URL parser.
+The default callback derives a normalized `{ key: 'baseUrl', value }` for lookup
+and duplicate validation, including the origin and installation path. Select
+`{ identity: ctx => ctx.getHostLookupIdentity() }` explicitly when paths do not distinguish the provider's
+instances, or override `getLookupIdentity` after the spread with a suitable
+supported identity. Neither option adds `host` to returned data. Built-in URL-based
+types use base URL identity.
 
-API overrides do not add lookup aliases. Two installations under different
-paths on the same host cannot have separate connections of the same type.
-Path-aware identity requires a separate framework design; do not implement it
-inside a provider definition. See the shared
+API overrides do not add lookup aliases. Base URL identity supports distinct
+paths on one host, matches only complete path segments, and rejects overlapping
+roots of the same type. See the shared
 [lookup rules](../../../../docs/backend-system/core-services/connections/01-concepts.md#lookup-strategies).
 
 ## Roots and relative requests

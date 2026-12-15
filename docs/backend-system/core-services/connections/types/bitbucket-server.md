@@ -6,7 +6,7 @@ description: Configure and consume Bitbucket Server connections
 
 The `bitbucket-server` connection type represents a Bitbucket Server or
 Bitbucket Data Center host. It has
-[multiton cardinality](../01-concepts.md#cardinality) and uses the `host`
+[multiton cardinality](../01-concepts.md#cardinality) and uses the `baseUrl`
 [lookup strategy](../01-concepts.md#lookup-strategies).
 
 ## Configure Bitbucket Server
@@ -23,10 +23,10 @@ connections:
 
 ## Connection fields
 
-| Field        | Type     | Required | Description                                                    |
-| ------------ | -------- | -------- | -------------------------------------------------------------- |
-| `baseUrl`    | `string` | Yes      | HTTP(S) base URL of the instance. Its host is used for lookup. |
-| `apiBaseUrl` | `string` | No       | Base URL for Bitbucket's REST API.                             |
+| Field        | Type     | Required | Description                                                 |
+| ------------ | -------- | -------- | ----------------------------------------------------------- |
+| `baseUrl`    | `string` | Yes      | HTTP(S) base URL of the instance. Used for base URL lookup. |
+| `apiBaseUrl` | `string` | No       | Base URL for Bitbucket's REST API.                          |
 
 ## Authentication methods
 
@@ -42,8 +42,7 @@ Use `none` explicitly for unauthenticated access to public content.
 ## Lookup and selection
 
 The consumer supplies a [lookup query](../01-concepts.md#lookup-queries) containing
-a repository or content URL. The service selects the connection whose `baseUrl` host
-matches the parsed URL host exactly.
+a repository or content URL. The service uses [base URL matching](../01-concepts.md#lookup-strategies) to select the connection.
 
 When more than one authentication entry is visible to the calling plugin, the
 first visible entry is selected. Use

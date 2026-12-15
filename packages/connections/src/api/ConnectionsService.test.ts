@@ -39,6 +39,28 @@ describe('ConnectionsService', () => {
       authMethods: ['token'],
     });
 
-    expect(find).toHaveBeenCalledTimes(3);
+    void service.find({
+      type: 'grafana',
+      query: { url: 'https://monitoring.example.com/staging/d/example' },
+      authMethods: ['token'],
+    });
+    void service.find({
+      type: 'github',
+      query: {
+        // @ts-expect-error - identity kind does not rename the lookup query field
+        baseUrl: 'https://github.com/',
+      },
+      authMethods: ['token'],
+    });
+    void service.find({
+      type: 'grafana',
+      query: {
+        // @ts-expect-error - a derived identity is not a resource lookup query
+        key: 'baseUrl',
+        value: 'https://monitoring.example.com/staging/',
+      },
+    });
+
+    expect(find).toHaveBeenCalledTimes(6);
   });
 });
