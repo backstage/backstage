@@ -45,9 +45,8 @@ const cliPlugin = createCliModule({
       description: 'Run Oxlint fixture',
       execute: () =>
         executeOxlint({
-          targets: JSON.parse(process.env.OXLINT_TARGETS ?? '[]'),
-          cwd: root,
           command: 'lint',
+          cwd: root,
           fix: process.env.OXLINT_FIX === 'true',
           maxWarnings:
             process.env.OXLINT_MAX_WARNINGS === undefined ||
@@ -55,6 +54,9 @@ const cliPlugin = createCliModule({
               ? undefined
               : Number(process.env.OXLINT_MAX_WARNINGS),
           oxlintBin: process.env.OXLINT_BIN || undefined,
+          targets: JSON.parse(process.env.OXLINT_TARGETS ?? '[]'),
+          typeAware: process.env.OXLINT_TYPE_AWARE === 'true',
+          typeCheck: process.env.OXLINT_TYPE_CHECK === 'true',
         }),
       path: ['lint'],
     }),

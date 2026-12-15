@@ -934,6 +934,429 @@ describe('runRepoCommand', () => {
     expect(output).not.toContain('package(s) failed');
   });
 
+  describe('batch implementation', () => {
+    // The batch cannot honour per-package args, so the batch fixtures use
+    // variants without the --no-watch packageArgs that the other fixtures
+    // carry
+    const rel = (name: string) =>
+      path
+        .relative(targetPaths.resolveRoot(), `/repo/${name}`)
+        .split(path.sep)
+        .join(path.posix.sep);
+    let batch: jest.Mock;
+
+    // The same polling wait that the watch tests below use
+    async function waitFor(check: () => void) {
+      const deadline = Date.now() + 3000;
+      for (;;) {
+        try {
+          return check();
+        } catch (error) {
+          if (Date.now() > deadline) {
+            throw error;
+          }
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+      }
+    }
+
+    // Like a batch that lints everything cleanly
+    const passAll = async ({ dirs, report }: any) => {
+      for (const dir of dirs) {
+        report({ dir, status: 'pass' });
+      }
+    };
+    const outputOf = () =>
+      jest
+        .mocked(process.stdout.write)
+        .mock.calls.map(c => String(c[0]))
+        .join('');
+
+    beforeEach(() => {
+      batch = jest.fn(passAll);
+      runMock.mockImplementation(() => ({ waitForExit: async () => {} }));
+      jest.mocked(process.stdout.write).mockClear();
+    });
+
+    it('runs a uniform selection in a single batch process and forwards flags', async () => {
+      await runRepoCommand(
+        target({
+          flags: {
+            fix: { type: Boolean },
+            maxWarnings: { type: Number },
+            // Declared but not passed on the command line: omitted
+            mode: { type: String },
+          },
+          batch,
+        }),
+        {
+          ...context,
+          args: ['--fix', '--max-warnings', '3'],
+        },
+      );
+
+      expect(batch).toHaveBeenCalledTimes(1);
+      expect(batch.mock.calls[0][0]).toEqual({
+        dirs: [rel('a'), rel('b')],
+        scriptArgs: { [rel('a')]: [], [rel('b')]: [] },
+        flagValues: { fix: true, maxWarnings: 3 },
+        signal: expect.any(AbortSignal),
+        report: expect.any(Function),
+        message: expect.any(Function),
+      });
+      expect(runMock).not.toHaveBeenCalled();
+      expect(outputOf()).toContain('PASS a (1/2)');
+      expect(outputOf()).toContain('PASS b (2/2)');
+    });
+
+    it('reports mixed results per package and runs declined packages per package', async () => {
+      jest
+        .spyOn(PackageGraph, 'listTargetPackages')
+        .mockResolvedValue([pkg('a'), pkg('b'), pkg('c')]);
+      batch.mockImplementation(async ({ report, message }: any) => {
+        report({
+          dir: rel('a'),
+          status: 'pass',
+          summary: '1 warning',
+          output: 'warning-of-a\n',
+        });
+        report({
+          dir: rel('b'),
+          status: 'fail',
+          summary: '2 errors',
+          output: 'error-of-b\n',
+        });
+        report({ dir: rel('c'), status: 'decline', reason: 'no config' });
+        message('a run-level line');
+      });
+
+      await expect(
+        runRepoCommand(target({ batch }), {
+          ...context,
+          args: ['--verbose'],
+        }),
+      ).rejects.toThrow(ExitCodeError);
+
+      expect(runMock).toHaveBeenCalledTimes(1);
+      expect(runMock.mock.calls[0][1].cwd).toBe('/repo/c');
+      const output = outputOf();
+      expect(output).toContain('Running 3 package(s) of "test"');
+      expect(output).toContain('PASS a: 1 warning (1/3)');
+      expect(output).toContain('FAIL b: 2 errors (2/3)');
+      expect(output).toContain('PASS c (3/3)');
+      expect(output).toContain('c: declined by the batch, no config');
+      expect(output).toContain('a run-level line');
+      // --verbose shows the output of every package
+      expect(output).toContain('[a] warning-of-a');
+      expect(output).toContain('[b] error-of-b');
+      expect(output).toContain('1 package(s) failed:\n  b\n');
+    });
+
+    it('prints the output of failing packages only', async () => {
+      batch.mockImplementation(async ({ report }: any) => {
+        report({ dir: rel('a'), status: 'pass', output: 'warning-of-a\n' });
+        report({ dir: rel('b'), status: 'fail', output: 'error-of-b\n' });
+      });
+
+      await expect(runRepoCommand(target({ batch }), context)).rejects.toThrow(
+        ExitCodeError,
+      );
+
+      const output = outputOf();
+      expect(output).toContain('[b] error-of-b');
+      expect(output).not.toContain('warning-of-a');
+      // Declined packages are only explained under --verbose
+      expect(output).not.toContain('declined by the batch');
+    });
+
+    it('fails packages without a result', async () => {
+      batch.mockImplementation(async ({ report }: any) => {
+        report({ dir: rel('a'), status: 'pass' });
+      });
+
+      await expect(runRepoCommand(target({ batch }), context)).rejects.toThrow(
+        ExitCodeError,
+      );
+
+      const output = outputOf();
+      expect(output).toContain('PASS a (1/2)');
+      expect(output).toContain('b: the batch reported no result');
+      expect(output).toContain('FAIL b (2/2)');
+      expect(output).toContain('1 package(s) failed:\n  b\n');
+      expect(runMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps the reported results when the batch throws', async () => {
+      batch.mockImplementation(async ({ report }: any) => {
+        report({ dir: rel('a'), status: 'pass' });
+        throw new Error('the batch broke');
+      });
+
+      await expect(runRepoCommand(target({ batch }), context)).rejects.toThrow(
+        ExitCodeError,
+      );
+
+      const output = outputOf();
+      expect(output).toContain('PASS a (1/2)');
+      expect(output).toContain('the batch broke');
+      expect(output).toContain('FAIL b (2/2)');
+      expect(output).not.toContain('the batch reported no result');
+      expect(output).toContain('1 package(s) failed:\n  b\n');
+
+      // A plain exit code is not pointed out, the batch printed its output
+      jest.mocked(process.stdout.write).mockClear();
+      batch.mockRejectedValue(new ExitCodeError(1, 'lint failed'));
+      await expect(runRepoCommand(target({ batch }), context)).rejects.toThrow(
+        ExitCodeError,
+      );
+      expect(outputOf()).not.toContain('lint failed');
+      expect(outputOf()).toContain('2 package(s) failed:\n  a\n  b');
+    });
+
+    it('fails the run when the batch reports unknown or duplicate directories', async () => {
+      const thrown = new Array<unknown>();
+      batch.mockImplementation(async ({ report }: any) => {
+        try {
+          report({ dir: `${rel('b')}/`, status: 'pass' });
+        } catch (error) {
+          // Swallowed by the batch, the run still fails
+          thrown.push(error);
+        }
+      });
+
+      await expect(runRepoCommand(target({ batch }), context)).rejects.toThrow(
+        ExitCodeError,
+      );
+      expect(thrown).toEqual([
+        expect.objectContaining({
+          message: expect.stringContaining(
+            'reported a directory that it was not given',
+          ),
+        }),
+      ]);
+      expect(outputOf()).toContain(
+        'reported a directory that it was not given',
+      );
+      expect(outputOf()).toContain('2 package(s) failed:\n  a\n  b');
+      expect(runMock).not.toHaveBeenCalled();
+
+      jest.mocked(process.stdout.write).mockClear();
+      batch.mockImplementation(async ({ report }: any) => {
+        report({ dir: rel('a'), status: 'pass' });
+        report({ dir: rel('a'), status: 'fail' });
+      });
+      await expect(runRepoCommand(target({ batch }), context)).rejects.toThrow(
+        ExitCodeError,
+      );
+      expect(outputOf()).toContain('reported more than one result for');
+      expect(outputOf()).toContain('PASS a (1/2)');
+      expect(outputOf()).toContain('1 package(s) failed:\n  b\n');
+    });
+
+    it('labels batched packages as interrupted on Ctrl-C and ignores later results', async () => {
+      const exit = jest.fn();
+      batch.mockImplementation(async ({ report }: any) => {
+        process.emit('SIGINT');
+        report({ dir: rel('a'), status: 'pass' });
+        // Like a real batch whose child the abort signal kills
+        throw new ExitCodeError(130, 'lint interrupted');
+      });
+
+      await runRepoCommand(target({ batch }), context, new RunInterrupt(exit));
+
+      expect(exit).toHaveBeenCalledWith(130);
+      const output = outputOf();
+      expect(output).toContain('INTERRUPTED a');
+      expect(output).toContain('INTERRUPTED b');
+      expect(output).not.toContain('PASS a');
+      // The reporter began before the batch, so the counters are sane
+      expect(output).not.toContain('(1/0)');
+      expect(output).not.toContain('package(s) failed');
+    });
+
+    it('skips cached packages, batches the rest and caches passes only', async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-cache-'));
+      try {
+        jest
+          .spyOn(PackageGraph, 'listTargetPackages')
+          .mockResolvedValue([pkg('a'), pkg('b'), pkg('c')]);
+        jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+        const hashArgs = new Array<string[]>();
+        jest
+          .mocked(createPackageHasher)
+          .mockImplementation(() => async (item: any, args: string[]) => {
+            hashArgs.push(args);
+            return `hash-${item.pkg.packageJson.name}`;
+          });
+        // An earlier test makes cache writes fail
+        jest.mocked(SuccessCache.prototype.write).mockRestore?.();
+        const cache = SuccessCache.create({ name: 'run-test', basePath: dir });
+        await cache.write(['hash-a']);
+        batch.mockImplementation(async ({ report }: any) => {
+          report({ dir: rel('b'), status: 'pass' });
+          report({ dir: rel('c'), status: 'fail' });
+        });
+
+        await expect(
+          runRepoCommand(target({ flags: { fix: { type: Boolean } }, batch }), {
+            ...context,
+            args: ['--fix', '--success-cache', '--success-cache-dir', dir],
+          }),
+        ).rejects.toThrow(ExitCodeError);
+
+        expect(batch.mock.calls[0][0].dirs).toEqual([rel('b'), rel('c')]);
+        // The same key as a per-package run with the forwarded flags
+        expect(hashArgs).toEqual([['--fix'], ['--fix'], ['--fix']]);
+        expect(outputOf()).toContain('SKIPPED a');
+        expect(runMock).not.toHaveBeenCalled();
+        expect(await cache.read()).toEqual(new Set(['hash-a', 'hash-b']));
+      } finally {
+        await fs.remove(dir);
+      }
+    });
+
+    it('names the fallback reason under --verbose', async () => {
+      jest.mocked(process.stdout.write).mockClear();
+
+      // A variant declaring env falls back per package
+      await runRepoCommand(target({ env: ['NODE_OPTIONS'], batch }), {
+        ...context,
+        args: ['--verbose'],
+      });
+      expect(batch).not.toHaveBeenCalled();
+      expect(process.stdout.write).toHaveBeenCalledWith(
+        expect.stringContaining('Falling back to per-package dispatch'),
+      );
+      expect(process.stdout.write).toHaveBeenCalledWith(
+        expect.stringContaining('declares environment variables'),
+      );
+
+      // The same for per-package arguments, which a batch cannot honour
+      jest.mocked(process.stdout.write).mockClear();
+      await runRepoCommand(target({ packageArgs: ['--extra'], batch }), {
+        ...context,
+        args: ['--verbose'],
+      });
+      expect(batch).not.toHaveBeenCalled();
+      expect(process.stdout.write).toHaveBeenCalledWith(
+        expect.stringContaining('declares package arguments'),
+      );
+    });
+
+    it('falls back to per-package dispatch for a mixed selection', async () => {
+      const batchOptions = { batch };
+      const mixed: RunRepoOptions = {
+        name: 'test',
+        description: 'd',
+        packageCommand: ['package', 'test'],
+        flags: {},
+        variants: [{ moduleName: '@a/one', options: batchOptions }],
+        commandVariants: [
+          {
+            moduleName: '@a/toggled',
+            if: ({ packageJson }) => packageJson.name === 'a',
+            options: batchOptions,
+          },
+          // The fallback has no batch implementation, so package b is not
+          // uniform with package a and everything runs per package
+          { moduleName: '@a/one', options: { packageArgs: ['--no-watch'] } },
+        ],
+      };
+
+      await runRepoCommand(mixed, context);
+
+      expect(batch).not.toHaveBeenCalled();
+      expect(runMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('falls back to per-package dispatch when the variant declares env', async () => {
+      await runRepoCommand(target({ batch, env: ['NODE_OPTIONS'] }), context);
+
+      expect(batch).not.toHaveBeenCalled();
+      expect(runMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('passes script arguments to the batch, and runs a declined package per package', async () => {
+      jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue([
+        pkg('a'),
+        {
+          ...pkg('b'),
+          packageJson: {
+            ...pkg('b').packageJson,
+            scripts: { test: 'backstage-cli package test --extra' },
+          },
+        },
+      ]);
+      // Like a batch that does not support --extra
+      batch.mockImplementation(async ({ dirs, scriptArgs, report }: any) => {
+        for (const dir of dirs) {
+          report(
+            scriptArgs[dir].length > 0
+              ? { dir, status: 'decline', reason: 'unsupported' }
+              : { dir, status: 'pass' },
+          );
+        }
+      });
+
+      await runRepoCommand(target({ batch }), context);
+
+      expect(batch).toHaveBeenCalledWith({
+        dirs: [rel('a'), rel('b')],
+        scriptArgs: { [rel('a')]: [], [rel('b')]: ['--extra'] },
+        flagValues: {},
+        signal: expect.any(AbortSignal),
+        report: expect.any(Function),
+        message: expect.any(Function),
+      });
+      expect(runMock).toHaveBeenCalledTimes(1);
+      expect(runMock.mock.calls[0][1].cwd).toBe('/repo/b');
+      expect(runMock.mock.calls[0][0]).toContain('--extra');
+    });
+
+    it('runs packages whose scripts assign environment variables per package', async () => {
+      jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue([
+        pkg('a'),
+        {
+          ...pkg('b'),
+          packageJson: {
+            ...pkg('b').packageJson,
+            scripts: { test: 'FOO=1 backstage-cli package test' },
+          },
+        },
+      ]);
+
+      await runRepoCommand(target({ batch }), context);
+
+      expect(batch.mock.calls[0][0].dirs).toEqual([rel('a')]);
+      expect(runMock).toHaveBeenCalledTimes(1);
+      expect(runMock.mock.calls[0][1].cwd).toBe('/repo/b');
+    });
+
+    it('bypasses the batch in --watch mode', async () => {
+      const watcher: any = new EventEmitter();
+      jest.mocked(chokidar.watch).mockReturnValue(watcher);
+      watcher.once('newListener', function onListener(event: string | symbol) {
+        if (event === 'ready') {
+          queueMicrotask(() => watcher.emit('ready'));
+        } else {
+          watcher.once('newListener', onListener);
+        }
+      });
+
+      const promise = runRepoCommand(
+        target({ batch }),
+        { ...context, args: ['--watch'] },
+        new RunInterrupt(jest.fn()),
+      ).catch(() => {});
+      await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
+      expect(batch).not.toHaveBeenCalled();
+      jest.mocked(chokidar.watch).mockReset();
+      // The watch session never resolves; the pending run is abandoned the
+      // same way as in the watch tests below
+      void promise;
+    });
+  });
+
   describe('--watch', () => {
     async function waitFor(check: () => void) {
       const deadline = Date.now() + 3000;

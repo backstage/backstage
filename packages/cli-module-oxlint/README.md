@@ -11,7 +11,9 @@ or ^26.13.
 
 There is no repository-wide command in this module. Installing it makes
 `backstage-cli repo run lint` dispatch per package: packages with an Oxlint
-config lint with Oxlint and the rest use the bundled ESLint lint.
+config lint with Oxlint and the rest use the bundled ESLint lint. Packages
+whose configs allow it are linted together from the repository root, see
+[Batched `repo run lint`](#batched-repo-run-lint).
 
 Install the module as a development dependency to make Oxlint available:
 
@@ -149,8 +151,8 @@ module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
 
 Findings from the correctness, suspicious and performance categories fail
 the lint. Restriction and style rules only warn: restrictions are
-target-platform bans such as `no-async-await`, and formatting is Prettier's
-job. Expect a fair number of those warnings in packages with traditional
+target-platform bans such as `no-async-await`, and formatting is left to
+Prettier. Expect a fair number of those warnings in packages with traditional
 JavaScript; they carry signal, but they never fail the lint. The pedantic
 and nursery categories are curated rather than turned on wholesale. Rules
 that solve real bugs, and rules that the Backstage monorepo already
@@ -185,6 +187,40 @@ default format; each `repo run lint` package reports its own findings in its
 own process rather than a merged repository-wide report. `--max-warnings=-1`
 allows warnings, matching the ESLint module. A selection that matches no
 files exits zero.
+
+`package lint` also accepts `--type-aware` and `--type-check`, which pass the
+same Oxlint flags, so type-aware linting can be set in a package script
+instead of in the `options` of its config.
+
+### Batched `repo run lint`
+
+`repo run lint` lints the selected packages from the repository root, in one
+Oxlint process for the packages whose scripts pass `--type-aware` and one for
+the rest, when their configs allow it. Each package still gets its own
+result, summary, and output, and `--max-warnings` applies to each package on
+its own, as in a per-package run. Every other package is linted per package as
+before; run with `--verbose` to see why a package was not batched. A package
+is batched when:
+
+- its config is in the package directory itself, and is a
+  `.oxlintrc.json`, `.oxlintrc.jsonc` or `oxlint.config.mts`, which Oxlint
+  discovers as a nested config. `.oxlintrc.js` and `oxlint.config.ts` are not
+  discovered that way.
+- its config sets no `options`. Oxlint only accepts `options`, such as
+  `typeAware`, in the root config. Configs returned by the factory set
+  `typeAware` and `typeCheck`, so an `oxlint.config.mts` that uses the factory
+  needs to leave out `options` and pass the flag from the package script
+  instead, for example `backstage-cli package lint --type-aware`.
+- its script passes no arguments other than `--type-aware`, and sets no
+  environment variables. Packages that pass `--type-check` are linted per
+  package, since the TypeScript diagnostics of a file can differ when it is
+  checked from the repository root.
+- the repository root has no Oxlint config of its own, which a root process
+  would apply to every package.
+
+If the root process fails, for example on a config error, its packages are
+linted per package, which reports the error the same way as before. Runs in
+`--watch` mode are always per package.
 
 Oxlint applies `--fix` in one pass. Safe fixes are whatever the consumed
 rules provide — the Backstage rules are `@backstage/eslint-plugin`

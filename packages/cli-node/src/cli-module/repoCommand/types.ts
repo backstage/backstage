@@ -29,7 +29,8 @@ export interface RunReporter {
   begin(names: string[]): void;
   onStart(name: string): void;
   onOutput(name: string, data: Buffer): void;
-  onFinish(name: string, status: PackageStatus): void;
+  /** The summary, such as a count of problems, is shown next to the status */
+  onFinish(name: string, status: PackageStatus, summary?: string): void;
   onSkipped(name: string): void;
   message(text: string): void;
   interrupt(): void;

@@ -69,6 +69,32 @@ describe('createReporter', () => {
     expect(text).toContain('1 passed · 1 failed · 1 queued');
   });
 
+  it('appends the summary of a package to its status line', () => {
+    const plain = setup({ verbose: false, isTTY: false });
+    plain.reporter.begin(['a', 'b']);
+    plain.reporter.onFinish('a', 'PASS', '1 warning');
+    plain.reporter.onFinish('b', 'FAIL', '2 errors');
+    expect(plain.strip()).toBe(
+      'PASS a: 1 warning (1/2)\nFAIL b: 2 errors (2/2)\n',
+    );
+
+    // The live view only prints a passing package that has a summary
+    const live = setup({ verbose: false, isTTY: true });
+    live.reporter.begin(['a', 'b', 'c']);
+    live.reporter.onStart('a');
+    live.reporter.onStart('b');
+    live.reporter.onStart('c');
+    live.reporter.onFinish('a', 'PASS', '1 warning');
+    live.reporter.onFinish('b', 'PASS');
+    live.reporter.onFinish('c', 'FAIL', '2 errors');
+    live.reporter.end();
+    const text = live.strip();
+    expect(text).toContain('PASS a: 1 warning\n');
+    expect(text).not.toContain('PASS b');
+    expect(text).toContain('FAIL c: 2 errors\n');
+    expect(text).toContain('2 passed · 1 failed');
+  });
+
   it('shows running packages as interrupted without spinner or queue', () => {
     for (const isTTY of [true, false]) {
       const { reporter, strip } = setup({ verbose: false, isTTY });

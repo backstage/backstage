@@ -59,6 +59,8 @@ function runDispatcher(
     exitCode?: number;
     exitCodes?: number[];
     fix?: boolean;
+    typeAware?: boolean;
+    typeCheck?: boolean;
     maxWarnings?: number;
     stderr?: string;
     launcher?: string | null;
@@ -74,7 +76,6 @@ function runDispatcher(
       BACKSTAGE_TEST_ROOT: rootDir,
       OXLINT_ABORT_ARG: options.abortArg ?? '',
       OXLINT_BIN: options.launcher ?? workspace.launcher,
-
       OXLINT_EXIT_CODE_BY: (
         options.targets ?? [
           { configDir: workspace.dir, directories: [workspace.dir] },
@@ -95,6 +96,8 @@ function runDispatcher(
           { configDir: workspace.dir, directories: [workspace.dir] },
         ],
       ),
+      OXLINT_TYPE_AWARE: String(options.typeAware ?? false),
+      OXLINT_TYPE_CHECK: String(options.typeCheck ?? false),
     },
     maxBuffer: 16 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -129,6 +132,26 @@ describe('Oxlint through runCli subprocess', () => {
     } finally {
       rmSync(workspace.dir, { force: true, recursive: true });
       rmSync(target, { force: true, recursive: true });
+    }
+  });
+
+  it('passes the type-aware flags to Oxlint only when set', () => {
+    const workspace = createWorkspace();
+    try {
+      const plain = runDispatcher(workspace);
+      expect(plain.status).toBe(0);
+      expect(plain.stdout).not.toContain('--type-aware');
+      expect(plain.stdout).not.toContain('--type-check');
+
+      const typed = runDispatcher(workspace, {
+        typeAware: true,
+        typeCheck: true,
+      });
+      expect(typed.status).toBe(0);
+      expect(typed.stdout).toContain('--type-aware');
+      expect(typed.stdout).toContain('--type-check');
+    } finally {
+      rmSync(workspace.dir, { force: true, recursive: true });
     }
   });
 

@@ -50,6 +50,10 @@ export interface OxlintExecutionOptions {
    * warnings. Defaults to oxlint's own default of no limit.
    */
   maxWarnings?: number;
+  /** Enable rules that require type information. */
+  typeAware?: boolean;
+  /** Enable type checking, including TypeScript compiler diagnostics. */
+  typeCheck?: boolean;
   /**
    * Print the resolved configuration instead of linting.
    */
@@ -96,6 +100,12 @@ function makeArgs(
   }
   if (options.fixDangerously) {
     args.push('--fix-dangerously');
+  }
+  if (options.typeAware) {
+    args.push('--type-aware');
+  }
+  if (options.typeCheck) {
+    args.push('--type-check');
   }
   const maxWarnings = resolved.target.maxWarnings ?? options.maxWarnings;
   if (maxWarnings !== undefined) {
