@@ -52,13 +52,21 @@ version, the command can attempt a conservative repair:</p>
 <code>resolutions</code>. It updates all eligible outdated patches to the versions in the
 selected Backstage release, runs one lockfile-only Yarn install, and then runs
 the full verification again. It never updates a patch to an older version and
-restores <code>package.json</code> and <code>yarn.lock</code> if the install or verification fails.
-Unsupported or ambiguous cases remain verification failures for manual repair.
+restores <code>package.json</code> and <code>yarn.lock</code> if the install or verification fails.</p>
+<p>If an updated patch no longer applies, the fixer checks whether the change it
+contains has already been released. It installs the unpatched target versions
+and tests each patch with <code>git apply --check -R</code> against the released package
+contents. A patch that reverse-applies in full is removed, together with its
+<code>resolutions</code> entry, and the remaining patches are updated as usual. A patch
+that only partly matches, or doesn't match at all, is left alone. Review removed
+patches before merging, since the check compares the built package output
+rather than the original source change. This check requires <code>git</code>.</p>
+<p>Unsupported or ambiguous cases remain verification failures for manual repair.
 The <code>--fix</code> mode requires Yarn 3 or later.</p>
 <p>The repair runs in the working checkout using the repository's configured Yarn
 binary, plugins, and registry settings, with dependency build scripts disabled.
 Run it in a clean, exclusive checkout. An abrupt interruption can leave a
-partial change behind.</p>
+partial change behind, including deleted patch files.</p>
 <p>For an automated Backstage version bump, run the commands in this order:</p>
 <pre><code class="shell"><span class="hl-1">yarn</span><span class="hl-2"> </span><span class="hl-4">backstage-cli</span><span class="hl-2"> </span><span class="hl-4">versions:bump</span><br/><span class="hl-1">yarn</span><span class="hl-2"> </span><span class="hl-4">backstage-cli</span><span class="hl-2"> </span><span class="hl-4">pm</span><span class="hl-2"> </span><span class="hl-4">verify-patches</span><span class="hl-2"> </span><span class="hl-3">--fix</span>
 </code><button type="button">Copy</button></pre>
