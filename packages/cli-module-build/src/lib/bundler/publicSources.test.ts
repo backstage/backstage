@@ -26,6 +26,7 @@ import {
   preparePublicSources,
   PUBLIC_SOURCES_COMPILER_NAME,
   PublicSourcesRegistry,
+  watchPublicSources,
 } from './publicSources';
 
 jest.setTimeout(60_000);
@@ -209,6 +210,43 @@ describe('public sources', () => {
       'public-sources/constructor.js',
     );
     expect(() => registry.getFile('other')).toThrow(/does not exist/);
+  });
+
+  it('stops watching when the first build fails', async () => {
+    mockDir.setContent({
+      'package.json': '{}',
+      'src/index.ts': '',
+      'public-sources': { 'broken.ts': "import './missing';" },
+    });
+    const paths = resolveBundlingPaths({
+      entry: 'src/index',
+      targetDir: mockDir.path,
+    });
+    const { config } = await preparePublicSources(paths, {
+      isDev: true,
+      publicPath: '',
+    });
+
+    const close = jest.fn();
+    const bundler = ((options: Configuration) => {
+      const compiler = rspack(options);
+      const watch = compiler.watch.bind(compiler);
+      compiler.watch = (...args) => {
+        const watching = watch(...args);
+        const originalClose = watching.close.bind(watching);
+        watching.close = callback => {
+          close();
+          originalClose(callback);
+        };
+        return watching;
+      };
+      return compiler;
+    }) as unknown as typeof import('webpack');
+
+    await expect(
+      watchPublicSources(config!, { webpack: bundler, onRebuild: jest.fn() }),
+    ).rejects.toThrow('Failed to build the public sources');
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('reports sources that do not exist', async () => {

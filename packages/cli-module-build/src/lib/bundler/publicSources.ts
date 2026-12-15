@@ -386,6 +386,9 @@ export async function watchPublicSources(
           error?.message ??
           stats?.toString({ all: false, errors: true, colors: false });
         if (!started) {
+          // Nobody receives the close handle when the first build fails, so
+          // stop watching here instead of leaving the watcher running
+          watching.close(() => {});
           reject(new Error(`Failed to build the public sources: ${message}`));
           return;
         }
