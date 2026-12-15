@@ -3,8 +3,6 @@ on:
   # NOTE: If you change these you must update verify_microsite-noop.yml as well
   pull_request:
     paths:
-      - '.node-version'
-      - '.node-version-next'
       - '.github/workflows/verify_microsite.yml'
       - 'microsite/**'
       - 'beps/**'
@@ -96,37 +94,25 @@ jobs:
         with:
           ref: ${{ steps.find-release.outputs.result }}
 
-      - name: Checkout node version pin
-        uses: actions/checkout@v7
-        with:
-          path: .node-pin
-          persist-credentials: false
-      - name: Use node.js
+      - name: Use Node.js 24.x
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node-pin/.node-version
+          node-version: 24.22.1
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
-      - name: Read node pin
-        id: node-pin
-        run: |-
-          pin=.node-version
-          [ -f .node-pin/.node-version ] && pin=.node-pin/.node-version
-          version=$(tr -d '[:space:]' < "$pin")
-          echo "label=${version%%.*}.x" >> "$GITHUB_OUTPUT"
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
+          cache-prefix: ${{ runner.os }}-v24.x
 
       # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
       - name: restore package-docs cache
         uses: actions/cache/restore@v6
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-stable-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-
+            ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-stable-
 
       - name: build API reference
         run: yarn backstage-repo-tools package-docs
@@ -143,7 +129,7 @@ jobs:
         if: always()
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-stable-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-stable-${{ github.run_id }}
 
       - name: microsite yarn install
         run: yarn install --immutable
@@ -178,32 +164,25 @@ jobs:
       - name: checkout master
         uses: actions/checkout@v7
 
-      - name: Use node.js
+      - name: Use Node.js 24.x
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node-version
+          node-version: 24.22.1
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
-      - name: Read node pin
-        id: node-pin
-        run: |-
-          pin=.node-version
-          [ -f .node-pin/.node-version ] && pin=.node-pin/.node-version
-          version=$(tr -d '[:space:]' < "$pin")
-          echo "label=${version%%.*}.x" >> "$GITHUB_OUTPUT"
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
+          cache-prefix: ${{ runner.os }}-v24.x
 
       # Use the lower-level cache actions for the success cache, so that we can store the cache even on failed builds
       - name: restore package-docs cache
         uses: actions/cache/restore@v6
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-next-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-
+            ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-next-
 
       - name: build API reference
         run: yarn backstage-repo-tools package-docs
@@ -220,7 +199,7 @@ jobs:
         if: always()
         with:
           path: .cache/package-docs
-          key: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}-package-docs-next-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ matrix.node-version }}-package-docs-next-${{ github.run_id }}
 
       - name: Build Storybook
         run: yarn build-storybook
@@ -271,10 +250,10 @@ jobs:
 
       - uses: actions/checkout@v7
 
-      - name: Use node.js
+      - name: Use Node.js 24.x
         uses: actions/setup-node@v7
         with:
-          node-version-file: .node-version
+          node-version: 24.22.1
       - uses: actions/setup-python@v7
         with:
           python-version: '3.9'
