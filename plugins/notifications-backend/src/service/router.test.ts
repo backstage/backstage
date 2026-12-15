@@ -616,41 +616,109 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
         expect(broadcasts).toHaveLength(0);
       });
 
-      it('should reject ambiguous, non-http, and bypass link forms when allowlist is set', async () => {
-        const bypassLinks = [
-          ' https://evil.example',
-          'ht\ttps://evil.example',
-          '/https://evil.example',
-          '/http://evil.example',
-          '/https://example.com',
-          '//evil.example/x',
-          '///evil.example/x',
-          '//////evil.example/x',
-          '/\\evil.example/x',
-          '\\\\evil.example/x',
-          'https://user@evil.example',
-          'https://example.com@evil.example',
-          // eslint-disable-next-line no-script-url
-          'javascript:alert(document.domain)',
-          'ftp://example.com',
-        ];
-
-        for (const link of bypassLinks) {
-          const response = await postNotification(appWithAllowlist, {
-            recipients: { type: 'broadcast' },
-            payload: {
-              title: `bypass ${link}`,
-              link,
+      it.each(['http://localhost', 'https://backstage.example'])(
+        'should reject ambiguous, non-http, and bypass link forms when allowlist is set for %s',
+        async baseUrl => {
+          const appForBaseUrl = await createAppWithConfig({
+            app: { baseUrl },
+            notifications: {
+              allowedLinkHosts: ['example.com', 'localhost'],
             },
           });
-          expect(response.status).toEqual(400);
-        }
+
+          const bypassLinks = [
+            ' https://evil.example',
+            'ht\ttps://evil.example',
+            '/https://evil.example',
+            '/http://evil.example',
+            '/https://example.com',
+            '//evil.example/x',
+            '///evil.example/x',
+            '//////evil.example/x',
+            '/\\evil.example/x',
+            '\\\\evil.example/x',
+            'https://user@evil.example',
+            'https://example.com@evil.example',
+            // eslint-disable-next-line no-script-url
+            'javascript:alert(document.domain)',
+            'ftp://example.com',
+            '/http:evil.example',
+            '/https:/evil.example',
+            // eslint-disable-next-line no-script-url
+            '/javascript:x',
+            '/data:text/html,hi',
+          ];
+
+          for (const link of bypassLinks) {
+            const response = await postNotification(appForBaseUrl, {
+              recipients: { type: 'broadcast' },
+              payload: {
+                title: `bypass ${baseUrl} ${link}`,
+                link,
+              },
+            });
+            expect(response.status).toEqual(400);
+          }
+
+          const client = await database.getClient();
+          const broadcasts = await client('broadcast').where(
+            'title',
+            'like',
+            `bypass ${baseUrl} %`,
+          );
+          expect(broadcasts).toHaveLength(0);
+        },
+      );
+
+      it('should reject links rewritten by preProcess to a disallowed host', async () => {
+        const rewritingProcessor: NotificationProcessor = {
+          getName: () => 'rewritingProcessor',
+          preProcess: async notification => ({
+            ...notification,
+            payload: {
+              ...notification.payload,
+              link: 'https://evil.example/rewritten',
+            },
+          }),
+        };
+
+        const appWithProcessor = express()
+          .use(
+            await createRouter({
+              logger: mockServices.logger.mock(),
+              auditor,
+              store,
+              signals: signalService,
+              userInfo,
+              config: mockServices.rootConfig({
+                data: {
+                  app: { baseUrl: 'http://localhost' },
+                  notifications: {
+                    allowedLinkHosts: ['example.com', 'localhost'],
+                  },
+                },
+              }),
+              httpAuth,
+              auth,
+              catalog,
+              processors: [rewritingProcessor],
+            }),
+          )
+          .use(mockErrorHandler());
+
+        const response = await postNotification(appWithProcessor, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'preProcess rewrite',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(400);
 
         const client = await database.getClient();
         const broadcasts = await client('broadcast').where(
           'title',
-          'like',
-          'bypass %',
+          'preProcess rewrite',
         );
         expect(broadcasts).toHaveLength(0);
       });

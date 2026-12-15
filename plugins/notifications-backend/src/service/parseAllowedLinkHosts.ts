@@ -37,6 +37,13 @@ export function parseAllowedLinkHosts(
       return [];
     }
 
+    if (trimmedEntry.includes('*')) {
+      logger.warn(
+        `Ignoring notifications.allowedLinkHosts entry '${entry}': wildcards are not supported`,
+      );
+      return [];
+    }
+
     const hostname = getHostname(trimmedEntry, logger);
 
     if (hostname === undefined) {
