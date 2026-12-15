@@ -55157,9 +55157,10 @@ Existing string title parameters keep their behavior.
 
 Translated title groups wait until their selected-language resources are ready
 before first rendering, showing the app's loading indicator in the meantime.
-Their resolved values take precedence over configured and plain titles, including
-when the translation API resolves to a default-language message for a missing
-translation. Existing language fallbacks remain unchanged.
+When English (`en`) is selected, a `title` configured on a page, sub-page, or
+entity content extension overrides its English message. Other languages use the
+translation API's usual fallbacks. For example, a missing Swedish translation
+falls back to the English message even if you configured a title.
 During later language changes, each group updates together once all of its
 translation resources are ready. Until then, the previous resolved titles remain
 visible without remounting page content. Hidden entity tabs and pages excluded
