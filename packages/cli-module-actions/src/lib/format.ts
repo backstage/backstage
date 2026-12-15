@@ -21,10 +21,13 @@ import type { CleyeFlag } from './schemaToFlags';
 async function renderMarkdown(text: string): Promise<string> {
   const { Marked } = await import('marked');
   const { markedTerminal } = await import('marked-terminal');
-  const stripAnsi = (await import('strip-ansi')).default;
+  const { default: ansiRegex } = await import('ansi-regex');
 
   const instance = new Marked(markedTerminal());
-  const sanitized = stripAnsi(text);
+  const sanitized =
+    text.includes('\u001B') || text.includes('\u009B')
+      ? text.replace(ansiRegex(), '')
+      : text;
   return instance.parse(sanitized) as string;
 }
 

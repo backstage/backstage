@@ -2113,11 +2113,11 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@backstage/errors": "workspace:^"
+    ansi-regex: "npm:^6.2.2"
     chalk: "npm:^4.0.0"
     cleye: "npm:^2.6.0"
     marked: "npm:^15.0.12"
     marked-terminal: "npm:^7.3.0"
-    strip-ansi: "npm:^7.1.0"
     zod: "npm:^3.25.76 || ^4.0.0"
   bin:
     cli-module-actions: bin/backstage-cli-module-actions
@@ -6517,7 +6517,6 @@ __metadata:
     nunjitsu: "npm:^0.7.0"
     p-queue: "npm:^6.6.2"
     prom-client: "npm:^15.0.0"
-    strip-ansi: "npm:^7.1.0"
     supertest: "npm:^7.0.0"
     triple-beam: "npm:^1.4.1"
     wait-for-expect: "npm:^4.0.0"

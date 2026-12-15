@@ -129,7 +129,7 @@ describe('formatActionHelp', () => {
         id: 'catalog:refresh',
         title: 'Refresh Entity',
         description:
-          'Refreshes a **catalog** entity from its `source` location.',
+          '\u001b7Refreshes a **catalog** entity from its `source` location.',
       },
       usage: 'backstage-cli actions execute catalog:refresh',
       flags: [
@@ -149,6 +149,7 @@ describe('formatActionHelp', () => {
     expect(output).toContain('catalog:refresh');
     expect(output).toContain('Refresh Entity');
     expect(output).toContain('catalog');
+    expect(output).toContain('Refreshes a');
     expect(output).toContain('source');
     expect(output).toContain('Usage:');
     expect(output).toContain('backstage-cli actions execute catalog:refresh');
