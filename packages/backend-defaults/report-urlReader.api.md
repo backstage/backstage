@@ -295,7 +295,7 @@ export class GithubUrlReader implements UrlReaderService {
       fetch?: typeof fetch;
     },
   );
-  static createFactory(options: { fetch?: typeof fetch }): ReaderFactory;
+  static createFactory(options?: { fetch?: typeof fetch }): ReaderFactory;
   // (undocumented)
   static factory: ReaderFactory;
   // (undocumented)
