@@ -1,10 +1,10 @@
 # Knip report
 
-## Unused dependencies (1)
+## Unused devDependencies (1)
 
-| Name   | Location          | Severity |
-| :----- | :---------------- | :------- |
-| semver | package.json:46:6 | error    |
+| Name               | Location          | Severity |
+| :----------------- | :---------------- | :------- |
+| @types/shell-quote | package.json:56:6 | error    |
 
 ## Referenced optional peerDependencies (1)
 
