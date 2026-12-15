@@ -1,7 +1,10 @@
 # @backstage/cli-module-ai
 
 Experimental CLI module that is the home of the Backstage CLI's AI skills
-commands. It does not register any commands in this release.
+commands. It adds `backstage-cli ai resolve`, which shows which skills from
+your Backstage catalog apply to the repository you are working in, and why. See
+the [AI Module documentation](https://backstage.io/docs/tooling/cli/module-ai)
+for the commands and their options.
 
 This module is not part of `@backstage/cli-defaults`. Install the module as a
 development dependency:
