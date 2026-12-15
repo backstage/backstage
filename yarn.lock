@@ -421,7 +421,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@aws-sdk/abort-controller@npm:3.370.0, @aws-sdk/abort-controller@npm:^3.347.0":
+"@aws-sdk/abort-controller@npm:3.370.0":
   version: 3.370.0
   resolution: "@aws-sdk/abort-controller@npm:3.370.0"
   dependencies:
@@ -1773,7 +1773,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage/backend-defaults@workspace:packages/backend-defaults"
   dependencies:
-    "@aws-sdk/abort-controller": "npm:^3.347.0"
     "@aws-sdk/client-codecommit": "npm:^3.350.0"
     "@aws-sdk/client-s3": "npm:^3.350.0"
     "@aws-sdk/credential-providers": "npm:^3.350.0"
@@ -2114,7 +2113,6 @@ __metadata:
     cleye: "npm:^2.6.0"
     marked: "npm:^15.0.12"
     marked-terminal: "npm:^7.3.0"
-    strip-ansi: "npm:^7.1.0"
     zod: "npm:^3.25.76 || ^4.0.0"
   bin:
     cli-module-actions: bin/backstage-cli-module-actions
@@ -2280,7 +2278,6 @@ __metadata:
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@backstage/eslint-plugin": "workspace:^"
-    "@types/fs-extra": "npm:^11.0.0"
     "@typescript-eslint/eslint-plugin": "npm:^8.17.0"
     "@typescript-eslint/parser": "npm:^8.16.0"
     chalk: "npm:^4.0.0"
@@ -2294,7 +2291,6 @@ __metadata:
     eslint-plugin-react: "npm:^7.37.2"
     eslint-plugin-react-hooks: "npm:^7.1.1"
     eslint-plugin-unused-imports: "npm:^4.1.4"
-    fs-extra: "npm:^11.2.0"
     globby: "npm:^11.1.0"
   bin:
     cli-module-eslint: bin/backstage-cli-module-eslint
@@ -2310,11 +2306,9 @@ __metadata:
     "@backstage/cli-node": "workspace:^"
     "@octokit/request": "npm:^8.0.0"
     "@types/express": "npm:^4.17.6"
-    "@types/fs-extra": "npm:^11.0.0"
     chalk: "npm:^4.0.0"
     cleye: "npm:^2.6.0"
     express: "npm:^4.22.0"
-    fs-extra: "npm:^11.2.0"
     inquirer: "npm:^8.2.0"
     react-dev-utils: "npm:^12.0.0-next.60"
     yaml: "npm:^2.0.0"
@@ -2638,12 +2632,10 @@ __metadata:
     "@manypkg/get-packages": "npm:^1.1.3"
     "@swc/core": "npm:^1.15.6"
     "@swc/jest": "npm:^0.2.39"
-    "@types/fs-extra": "npm:^11.0.0"
     "@types/jest": "npm:^30.0.0"
     "@types/node": "npm:^24.0.0"
     "@types/webpack-env": "npm:^1.15.2"
     chalk: "npm:^4.0.0"
-    fs-extra: "npm:^11.2.0"
     jest: "npm:^30.5.0"
     jest-css-modules: "npm:^2.1.0"
     jsdom: "npm:^27.1.0"
@@ -3013,8 +3005,6 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@manypkg/get-packages": "npm:^1.1.3"
-    "@types/fs-extra": "npm:^11.0.0"
-    fs-extra: "npm:^11.0.0"
   peerDependencies:
     "@playwright/test": ^1.32.3
   peerDependenciesMeta:
@@ -4416,8 +4406,6 @@ __metadata:
     "@backstage/integration": "workspace:^"
     "@backstage/plugin-catalog-common": "workspace:^"
     "@backstage/plugin-catalog-node": "workspace:^"
-    "@types/fs-extra": "npm:^11.0.0"
-    fs-extra: "npm:^11.2.0"
     msw: "npm:^3.0.4"
     p-limit: "npm:^3.1.0"
   languageName: unknown
@@ -5169,7 +5157,6 @@ __metadata:
     "@yarnpkg/parsers": "npm:^3.0.0"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
-    fs-extra: "npm:^11.0.0"
     lodash: "npm:^4.17.21"
     ping: "npm:^0.4.1"
     supertest: "npm:^7.0.0"
@@ -5581,7 +5568,6 @@ __metadata:
     "@types/ws": "npm:^8.18.2"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
-    fs-extra: "npm:^11.2.0"
     http-proxy-middleware: "npm:^2.0.6"
     ipaddr.js: "npm:^2.3.0"
     luxon: "npm:^3.0.0"
@@ -6503,7 +6489,6 @@ __metadata:
     nunjitsu: "npm:^0.7.0"
     p-queue: "npm:^6.6.2"
     prom-client: "npm:^15.0.0"
-    strip-ansi: "npm:^7.1.0"
     supertest: "npm:^7.0.0"
     triple-beam: "npm:^1.4.1"
     wait-for-expect: "npm:^4.0.0"
@@ -6829,7 +6814,6 @@ __metadata:
     "@backstage/plugin-search-backend-node": "workspace:^"
     "@backstage/plugin-search-common": "workspace:^"
     knex: "npm:^3.0.0"
-    lodash: "npm:^4.17.21"
   languageName: unknown
   linkType: soft
 
@@ -6885,7 +6869,6 @@ __metadata:
     "@backstage/plugin-search-common": "workspace:^"
     "@types/lunr": "npm:^2.3.3"
     "@types/ndjson": "npm:^2.0.1"
-    lodash: "npm:^4.17.21"
     lunr: "npm:^2.3.9"
     ndjson: "npm:^2.0.0"
   languageName: unknown

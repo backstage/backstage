@@ -53,13 +53,11 @@
     "@backstage/integration": "workspace:^",
     "@backstage/plugin-catalog-common": "workspace:^",
     "@backstage/plugin-catalog-node": "workspace:^",
-    "fs-extra": "^11.2.0",
     "p-limit": "^3.1.0"
   },
   "devDependencies": {
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
-    "@types/fs-extra": "^11.0.0",
     "msw": "^3.0.4"
   },
   "configSchema": "config.d.ts"
