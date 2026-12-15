@@ -58,55 +58,70 @@ describe('ai hooks install', () => {
   const out = () => stdoutSpy.mock.calls.map(c => c[0]).join('');
 
   it('requires an agent, supports a dry run and writes the hook at the repository root', async () => {
-    // requires an agent, supports a dry run and writes the hook at the repository root
-    await (async () => {
-      const file = path.join(root, '.claude', 'settings.local.json');
-      (cli as jest.Mock).mockReturnValue({ flags: { agent: [] } });
-      await expect(hooksInstall(ctx)).rejects.toThrow(/--agent/);
+    const file = path.join(root, '.claude', 'settings.local.json');
+    (cli as jest.Mock).mockReturnValue({ flags: { agent: [] } });
+    await expect(hooksInstall(ctx)).rejects.toThrow(/--agent/);
 
-      (cli as jest.Mock).mockReturnValue({
-        flags: { agent: ['claude-code'], 'dry-run': true, instance: 'demo' },
-      });
-      await hooksInstall(ctx);
-      expect(fs.existsSync(file)).toBe(false);
-      expect(out()).toContain(file);
-      expect(out()).toContain(
-        'ai skills sync --hook --agent claude-code --instance demo',
-      );
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, JSON.stringify({ model: 'example' }));
-      await hooksInstall(ctx);
-      expect(out()).toContain('1 top-level setting kept');
-      // The full file is only printed with --verbose.
-      expect(out()).not.toContain('"SessionStart"');
-      (cli as jest.Mock).mockReturnValue({
-        flags: { agent: ['claude-code'], 'dry-run': true, verbose: true },
-      });
-      await hooksInstall(ctx);
-      expect(out()).toContain('"SessionStart"');
+    (cli as jest.Mock).mockReturnValue({
+      flags: { agent: ['claude-code'], 'dry-run': true, instance: 'demo' },
+    });
+    await hooksInstall(ctx);
+    expect(fs.existsSync(file)).toBe(false);
+    expect(out()).toContain(file);
+    expect(out()).toContain(
+      'ai skills sync --hook --agent claude-code --instance demo',
+    );
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ model: 'example' }));
+    await hooksInstall(ctx);
+    expect(out()).toContain('1 top-level setting kept');
+    // The full file is only printed with --verbose.
+    expect(out()).not.toContain('"SessionStart"');
+    (cli as jest.Mock).mockReturnValue({
+      flags: { agent: ['claude-code'], 'dry-run': true, verbose: true },
+    });
+    await hooksInstall(ctx);
+    expect(out()).toContain('"SessionStart"');
 
-      (cli as jest.Mock).mockReturnValue({ flags: { agent: ['claude-code'] } });
-      await hooksInstall(ctx);
-      expect(
-        JSON.parse(fs.readFileSync(file, 'utf8')).hooks.SessionStart,
-      ).toHaveLength(1);
-      expect(out()).toContain(`Installed the claude-code hook in ${file}`);
-    })();
+    (cli as jest.Mock).mockReturnValue({ flags: { agent: ['claude-code'] } });
+    await hooksInstall(ctx);
+    expect(
+      JSON.parse(fs.readFileSync(file, 'utf8')).hooks.SessionStart,
+    ).toHaveLength(1);
+    expect(out()).toContain(`Installed the claude-code hook in ${file}`);
   });
   it('falls back to the repository root, then the current directory', async () => {
-    await (async () => {
-      (cli as jest.Mock).mockReturnValue({
-        flags: { agent: ['claude-code'], 'dry-run': true },
-      });
-      mockGetMainRoot.mockResolvedValue(undefined);
-      mockGetRepoRoot.mockResolvedValue(root);
-      await hooksInstall(ctx);
-      expect(out()).toContain(path.join(root, '.claude'));
+    (cli as jest.Mock).mockReturnValue({
+      flags: { agent: ['claude-code'], 'dry-run': true },
+    });
+    mockGetMainRoot.mockResolvedValue(undefined);
+    mockGetRepoRoot.mockResolvedValue(root);
+    await hooksInstall(ctx);
+    expect(out()).toContain(path.join(root, '.claude'));
 
-      mockGetRepoRoot.mockResolvedValue(undefined);
-      await hooksInstall(ctx);
-      expect(out()).toContain(path.join(process.cwd(), '.claude'));
-    })();
+    mockGetRepoRoot.mockResolvedValue(undefined);
+    await hooksInstall(ctx);
+    expect(out()).toContain(path.join(process.cwd(), '.claude'));
+  });
+
+  it('refuses Windows before resolving paths or running git', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    (cli as jest.Mock).mockReturnValue({
+      flags: { agent: ['codex'], 'dry-run': true },
+    });
+    const realpath = jest.spyOn(fs, 'realpathSync').mockImplementation(() => {
+      throw new Error('missing');
+    });
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    try {
+      await expect(hooksInstall(ctx)).rejects.toThrow(
+        'POSIX platforms, not Windows',
+      );
+      expect(fs.realpathSync).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+      realpath.mockRestore();
+    }
   });
 
   it('uses each agent root, rejects invalid verbose use and explains realpath errors', async () => {

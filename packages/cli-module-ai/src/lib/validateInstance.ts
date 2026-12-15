@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+/**
+ * Validates an `--instance` flag value: letters, digits, `.`, `_` and `-`,
+ * not starting with `-`. `undefined` is allowed and selects the default
+ * instance.
+ */
 export function validateInstance(instance: string | undefined): void {
   if (
     instance !== undefined &&
