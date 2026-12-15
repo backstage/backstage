@@ -32,6 +32,18 @@ import type * as OpenApiPlugin from 'docusaurus-plugin-openapi-docs';
 
 const backstageTheme = themes.vsDark;
 backstageTheme.plain.backgroundColor = '#232323';
+// vsDark has no styles for these tokens, which leaves YAML keys, booleans and
+// nulls unstyled
+backstageTheme.styles.push(
+  {
+    types: ['atrule', 'key'],
+    style: { color: 'rgb(86, 156, 214)' },
+  },
+  {
+    types: ['important', 'boolean', 'null'],
+    style: { color: 'rgb(86, 156, 214)' },
+  },
+);
 
 const useVersionedDocs = existsSync('versions.json');
 // Agent skills live in the repo root so that agents working in the repo find
@@ -795,7 +807,17 @@ const config: Config = {
       theme: backstageTheme,
       // Supported languages: https://prismjs.com/#supported-languages
       // Default languages: https://github.com/FormidableLabs/prism-react-renderer/blob/master/packages/generate-prism-languages/index.ts#L9-L23
-      additionalLanguages: ['docker', 'bash', 'log', 'shell-session', 'diff'],
+      additionalLanguages: [
+        'docker',
+        'bash',
+        'log',
+        'shell-session',
+        'java',
+        'http',
+        'groovy',
+        'bicep',
+        'diff',
+      ],
       magicComments: [
         // Extend the default highlight class name
         {
