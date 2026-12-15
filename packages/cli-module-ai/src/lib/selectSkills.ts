@@ -101,6 +101,51 @@ export function isInScope(entity: Entity, scope: SelectionScope): boolean {
   return scopeReason(entity, scope) !== undefined;
 }
 
+type InstallableCheck =
+  | { ok: true; source: SkillSource; agents: string[] }
+  | { ok: false; reason: string };
+
+/**
+ * Checks that a skill supports one of the target agents and has a source that
+ * can be installed. A skill that fails the check is skipped, and so are its
+ * dependencies.
+ */
+export function checkInstallable(
+  entity: SkillAiResourceEntityV1alpha1,
+  input: Pick<
+    SelectSkillsInput,
+    'agents' | 'allowFileSources' | 'probe' | 'hostKind' | 'hostKindNote'
+  >,
+): InstallableCheck {
+  const supported = entity.spec.agents;
+  const targetAgents =
+    supported && supported.length > 0
+      ? input.agents.filter(agent => supported.includes(agent))
+      : input.agents;
+  if (targetAgents.length === 0) {
+    return {
+      ok: false,
+      reason: `supports agents [${supported?.join(
+        ', ',
+      )}], not [${input.agents.join(', ')}]`,
+    };
+  }
+
+  const parsed = parseSkillSource(
+    entity.metadata.annotations?.[SOURCE_LOCATION_ANNOTATION],
+    {
+      allowFileSources: input.allowFileSources,
+      probe: input.probe,
+      hostKind: input.hostKind,
+      hostKindNote: input.hostKindNote,
+    },
+  );
+  if (!parsed.ok) {
+    return { ok: false, reason: `not installable: ${parsed.reason}` };
+  }
+  return { ok: true, source: parsed.source, agents: targetAgents };
+}
+
 /**
  * Applies the scope, agent and installable rules to skill entities and expands
  * `dependsOn` transitively. Pure: all catalog data is passed in.
@@ -142,31 +187,11 @@ export function selectSkills(input: SelectSkillsInput): SkillDecision[] {
       reason,
     });
 
-    const supported = entity.spec.agents;
-    const targetAgents =
-      supported && supported.length > 0
-        ? input.agents.filter(agent => supported.includes(agent))
-        : input.agents;
-    if (targetAgents.length === 0) {
-      return skipped(
-        `supports agents [${supported?.join(', ')}], not [${input.agents.join(
-          ', ',
-        )}]`,
-      );
+    const check = checkInstallable(entity, input);
+    if (!check.ok) {
+      return skipped(check.reason);
     }
-
-    const parsed = parseSkillSource(
-      entity.metadata.annotations?.[SOURCE_LOCATION_ANNOTATION],
-      {
-        allowFileSources: input.allowFileSources,
-        probe: input.probe,
-        hostKind: input.hostKind,
-        hostKindNote: input.hostKindNote,
-      },
-    );
-    if (!parsed.ok) {
-      return skipped(`not installable: ${parsed.reason}`);
-    }
+    const { source, agents: targetAgents } = check;
 
     return {
       ref,
@@ -174,7 +199,7 @@ export function selectSkills(input: SelectSkillsInput): SkillDecision[] {
       status: 'selected',
       via,
       reason: selectedReason,
-      source: parsed.source,
+      source,
       agents: targetAgents,
     };
   };
