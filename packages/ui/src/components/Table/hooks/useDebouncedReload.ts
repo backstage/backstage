@@ -29,35 +29,35 @@ export function useDebouncedReload<TFilter>(
   pageSize: number,
   reload: () => void,
   delay: number = 200,
-): boolean {
+): { hasPendingReload: boolean; reloadNow: () => void } {
   const { sort, filter, search } = query;
-  // Track the inputs used for the last reload, not the last render. Until the
-  // timer fires, pagination must treat pages cached for those inputs as stale.
+  // Track the inputs used for the last reload so pagination can wait for
+  // changes to be applied before using cached pages.
   const [lastReloaded, setLastReloaded] = useState(() => ({
     sort,
     filter,
     search,
     pageSize,
   }));
-  // Changing pages changes the cache's reload callback. Keep the pending timer
-  // across that render while still calling the latest version when it fires.
-  const stableReload = useStableCallback(reload);
   const hasPendingReload =
     lastReloaded.sort !== sort ||
     lastReloaded.filter !== filter ||
     lastReloaded.search !== search ||
     lastReloaded.pageSize !== pageSize;
 
+  // Share the latest reload and its inputs between manual calls and the timer.
+  const reloadNow = useStableCallback(() => {
+    reload();
+    setLastReloaded({ sort, filter, search, pageSize });
+  });
+
   useEffect(() => {
     if (!hasPendingReload) {
       return undefined;
     }
-    const timer = setTimeout(() => {
-      stableReload();
-      setLastReloaded({ sort, filter, search, pageSize });
-    }, delay);
+    const timer = setTimeout(reloadNow, delay);
     return () => clearTimeout(timer);
-  }, [sort, filter, search, pageSize, stableReload, hasPendingReload, delay]);
+  }, [sort, filter, search, pageSize, hasPendingReload, reloadNow, delay]);
 
-  return hasPendingReload;
+  return { hasPendingReload, reloadNow };
 }

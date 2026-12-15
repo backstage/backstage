@@ -70,7 +70,11 @@ export function useCursorPagination<T extends TableItem, TFilter>(
   const cache = usePageCache<T, string>({ getData: wrappedGetData });
 
   // Disable navigation until the pending reload completes to not load stale cached pages.
-  const hasPendingReload = useDebouncedReload(query, pageSize, cache.reload);
+  const { hasPendingReload, reloadNow } = useDebouncedReload(
+    query,
+    pageSize,
+    cache.reload,
+  );
 
   const onPageSizeChange = useCallback(
     (newSize: number) => setPageSize(newSize),
@@ -99,6 +103,6 @@ export function useCursorPagination<T extends TableItem, TFilter>(
     onNextPage,
     onPreviousPage,
     onPageSizeChange,
-    reload: cache.reload,
+    reload: reloadNow,
   };
 }

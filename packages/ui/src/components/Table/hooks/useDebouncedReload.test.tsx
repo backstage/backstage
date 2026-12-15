@@ -46,12 +46,12 @@ describe('useDebouncedReload', () => {
     );
 
     rerender({ search: 'updated', reload: originalReload });
-    expect(result.current).toBe(true);
+    expect(result.current.hasPendingReload).toBe(true);
     rerender({ search: 'updated', reload: latestReload });
 
     act(() => jest.advanceTimersByTime(200));
     expect(originalReload).not.toHaveBeenCalled();
     expect(latestReload).toHaveBeenCalledTimes(1);
-    expect(result.current).toBe(false);
+    expect(result.current.hasPendingReload).toBe(false);
   });
 });

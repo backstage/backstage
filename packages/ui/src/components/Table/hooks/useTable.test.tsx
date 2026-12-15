@@ -432,6 +432,38 @@ describe('useTable', () => {
     expect(getData).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['current', 'saved'])(
+    'reloads the original search after using the %s reload callback during debounce',
+    async source => {
+      const getData = jest.fn(async ({ search }: OffsetParams<unknown>) => ({
+        data: [{ id: search ? 1 : 0 }],
+        totalCount: 1,
+      }));
+      const { result } = renderHook(() =>
+        useTable<Item>({ mode: 'offset', getData }),
+      );
+
+      await waitFor(() =>
+        expect(result.current.tableProps.data).toEqual([{ id: 0 }]),
+      );
+      const savedReload = result.current.reload;
+
+      jest.useFakeTimers();
+      act(() => result.current.search.onChange('filtered'));
+      const reload = source === 'saved' ? savedReload : result.current.reload;
+      await act(async () => reload());
+      expect(result.current.tableProps.data).toEqual([{ id: 1 }]);
+
+      act(() => result.current.search.onChange(''));
+      await act(async () => {
+        jest.advanceTimersByTime(200);
+      });
+
+      expect(result.current.tableProps.data).toEqual([{ id: 0 }]);
+      expect(getData).toHaveBeenCalledTimes(3);
+    },
+  );
+
   it('waits for updated offset inputs before using cached pages', async () => {
     const getData = jest.fn(
       async ({ offset, pageSize, search }: OffsetParams<unknown>) => ({
