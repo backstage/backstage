@@ -146,7 +146,24 @@ export interface CliPackageContext {
 }
 
 // @public
+export interface CliRepoRunBatchResult {
+  dir: string;
+  output?: string;
+  reason?: string;
+  status: 'pass' | 'fail' | 'decline';
+  summary?: string;
+}
+
+// @public
 export interface CliRepoRunOptions {
+  batch?: (options: {
+    dirs: string[];
+    scriptArgs: Record<string, string[]>;
+    flagValues: Record<string, unknown>;
+    signal: AbortSignal;
+    report: (result: CliRepoRunBatchResult) => void;
+    message: (text: string) => void;
+  }) => Promise<void>;
   description?: string;
   env?: string[];
   flags?: Record<string, CliRunTargetFlag>;

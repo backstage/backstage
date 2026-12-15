@@ -27,8 +27,13 @@ import { InputError, isError } from '@backstage/errors';
 import type { CliCommandContext } from '../types';
 import { RunInterrupt } from './interrupt';
 import { createReporter } from './reporter';
-import type { MergedRunTarget, PackageStatus, SelectedPackage } from './types';
-import type { CliRepoRunOptions } from '../types';
+import type {
+  MergedRunTarget,
+  PackageStatus,
+  RunReporter,
+  SelectedPackage,
+} from './types';
+import type { CliRepoRunBatchResult, CliRepoRunOptions } from '../types';
 import { selectVariant } from '../resolveCommandVariant';
 import { formatForwardArgs, parseRepoArgs } from './parseRepoArgs';
 import { GitUtils } from '../../git';
@@ -249,6 +254,8 @@ function createWatchSession(options: {
 
 interface RunSettings {
   concurrency: number;
+  /** True in `--watch` mode, which never runs a batch */
+  watch: boolean;
   verbose: boolean;
   /** Parsed values of the flags that the target declares */
   flagValues: Record<string, unknown>;
@@ -294,6 +301,105 @@ async function resolveVariant(
   return selected.options;
 }
 
+type PackageHasher = ReturnType<typeof createPackageHasher>;
+
+/** A package directory relative to the root, with forward slashes */
+function relativeToRoot(dir: string) {
+  return path
+    .relative(targetPaths.resolveRoot(), dir)
+    .split(path.sep)
+    .join(path.posix.sep);
+}
+
+/** A uniform selection that a target may run as a single batch process */
+interface BatchSelection {
+  variant: CliRepoRunOptions & {
+    batch: NonNullable<CliRepoRunOptions['batch']>;
+  };
+  shareable: SelectedPackage[];
+}
+
+/** The outcome of the batch eligibility check, with a fallback reason */
+interface BatchEligibility {
+  batch?: BatchSelection;
+  /** Why the selection falls back to per-package dispatch */
+  reason?: string;
+}
+
+/**
+ * Picks the packages that a target may run in a single batch process: a
+ * run that is not in `--watch` mode, where every selected package
+ * resolves to the same command variant, that variant declares a `batch`
+ * implementation and no `env` of its own, and the packages run the
+ * package command through scripts without environment assignments. Any other selection falls back to per-package
+ * dispatch, with a reason that names the cause.
+ */
+async function selectBatch(
+  options: MergedRunTarget,
+  selected: SelectedPackage[],
+  settings: RunSettings,
+): Promise<BatchEligibility> {
+  if (settings.watch) {
+    return { reason: 'the run is in watch mode' };
+  }
+  let variant: BatchSelection['variant'] | undefined;
+  for (const item of selected) {
+    let resolved: CliRepoRunOptions;
+    try {
+      resolved = await resolveVariant(options, item.pkg);
+    } catch {
+      // Not uniform: the per-package run reports the error for this package
+      return { reason: 'the selection does not resolve to a single variant' };
+    }
+    if (!resolved.batch) {
+      return {
+        reason:
+          'the selected implementation of the target declares no batch implementation',
+      };
+    }
+    // A variant that declares `env` affects the success-cache keys of its
+    // packages, which a batch run bypasses. An empty declaration has no
+    // effect and must not disable batching
+    if (resolved.env?.length) {
+      return {
+        reason:
+          'the selected implementation of the target declares environment variables',
+      };
+    }
+    // The batch stands in for the package command, so per-package args of
+    // the variant cannot be honoured either
+    if (resolved.packageArgs?.length) {
+      return {
+        reason:
+          'the selected implementation of the target declares package arguments',
+      };
+    }
+    if (resolved.workerArgs) {
+      return {
+        reason:
+          'the selected implementation of the target declares worker arguments',
+      };
+    }
+    if (variant && variant !== resolved) {
+      return { reason: 'the selection is not uniform' };
+    }
+    variant = resolved as BatchSelection['variant'];
+  }
+  // Environment assignments in a script apply to the whole package
+  // process, which a shared batch process cannot honour per package.
+  // Script arguments are passed on, for the batch to accept or decline.
+  const shareable = selected.filter(
+    item => Object.keys(item.scriptEnv).length === 0,
+  );
+  if (shareable.length === 0) {
+    return {
+      reason:
+        'every selected package adds environment assignments in its script',
+    };
+  }
+  return { batch: { variant: variant!, shareable } };
+}
+
 /**
  * The arguments that give a package its share of the CPU budget, unless the
  * package script or a forwarded flag already sets the same flag, or one of
@@ -322,6 +428,188 @@ function getScriptName(target: MergedRunTarget) {
   return target.packageCommand[target.packageCommand.length - 1];
 }
 
+/** Runs the packages of a batch selection, returning those it hands back */
+async function runBatch(options: {
+  batch: BatchSelection;
+  target: MergedRunTarget;
+  settings: RunSettings;
+  interrupt: RunInterrupt;
+  reporter: RunReporter;
+  failed: string[];
+  hashPackage?: PackageHasher;
+  cacheEntries?: Set<string>;
+  writeCache: (name: string, hash: string) => Promise<void>;
+}): Promise<Set<SelectedPackage>> {
+  const {
+    batch,
+    target,
+    settings,
+    interrupt,
+    reporter,
+    failed,
+    hashPackage,
+    cacheEntries,
+    writeCache,
+  } = options;
+  const { variant } = batch;
+  // Packages that are run per package after the batch
+  const handBack = new Set<SelectedPackage>();
+  // Package directories are passed to the batch relative to the root with
+  // forward slashes, so that they work as command line arguments everywhere
+  const toBatch = new Map<string, { item: SelectedPackage; hash?: string }>();
+  const forwardArgs = formatForwardArgs(
+    variant.flags ?? {},
+    settings.flagValues,
+  );
+  for (const item of batch.shareable) {
+    let hash: string | undefined;
+    if (hashPackage) {
+      try {
+        // The same key as a per-package run, since a batched variant
+        // declares no package or worker arguments of its own
+        hash = await hashPackage(
+          item,
+          [...(variant.packageArgs ?? []), ...forwardArgs],
+          variant.env,
+        );
+      } catch {
+        // The per-package run hashes again and reports the failure
+        handBack.add(item);
+        continue;
+      }
+      if (cacheEntries?.has(hash)) {
+        reporter.onSkipped(item.pkg.packageJson.name);
+        continue;
+      }
+    }
+    toBatch.set(relativeToRoot(item.pkg.dir), { item, hash });
+  }
+  if (toBatch.size === 0 || interrupt.interrupted) {
+    return handBack;
+  }
+
+  for (const { item } of toBatch.values()) {
+    reporter.onStart(item.pkg.packageJson.name);
+  }
+  reporter.message(
+    `Running ${toBatch.size} package(s) of "${target.name}" in a single process`,
+  );
+  // Only the flags of the selected variant are passed on, with the values
+  // that the run received; unset flags are omitted
+  const flagValues: Record<string, unknown> = {};
+  for (const key of Object.keys(variant.flags ?? {})) {
+    const value = settings.flagValues[key];
+    if (value !== undefined) {
+      flagValues[key] = value;
+    }
+  }
+
+  const reported = new Set<string>();
+  const cacheWrites = new Array<Promise<void>>();
+  // A result that breaks the contract is a bug in the batch, which fails
+  // the run even if the batch catches the error thrown at it
+  let contractError: Error | undefined;
+  const report = (result: CliRepoRunBatchResult) => {
+    // Once interrupted, the reporter has already labeled the packages
+    if (interrupt.interrupted) {
+      return;
+    }
+    const entry = toBatch.get(result.dir);
+    let problem: string | undefined;
+    if (!entry) {
+      problem = `reported a directory that it was not given: ${result.dir}`;
+    } else if (reported.has(result.dir)) {
+      problem = `reported more than one result for ${result.dir}`;
+    } else if (!['pass', 'fail', 'decline'].includes(result.status)) {
+      problem = `reported an unknown status "${result.status}" for ${result.dir}`;
+    }
+    if (problem || !entry) {
+      const error = new InputError(
+        `The batch implementation of run target "${target.name}" ${problem}`,
+      );
+      contractError ??= error;
+      throw error;
+    }
+    reported.add(result.dir);
+    const name = entry.item.pkg.packageJson.name;
+    if (result.status === 'decline') {
+      handBack.add(entry.item);
+      if (settings.verbose) {
+        reporter.message(
+          `${name}: declined by the batch, ${
+            result.reason ?? 'no reason given'
+          }`,
+        );
+      }
+      return;
+    }
+    if (result.output) {
+      reporter.onOutput(name, Buffer.from(result.output));
+    }
+    if (result.status === 'fail') {
+      failed.push(name);
+      interrupt.markFailed();
+    }
+    reporter.onFinish(
+      name,
+      result.status === 'pass' ? 'PASS' : 'FAIL',
+      result.summary,
+    );
+    if (result.status === 'pass' && entry.hash) {
+      cacheWrites.push(writeCache(name, entry.hash));
+    }
+  };
+
+  let error: Error | undefined;
+  // The batch stops the processes it started when the run is interrupted
+  const abort = new AbortController();
+  const stopAbort = interrupt.onInterrupt(() => abort.abort());
+  try {
+    await variant.batch({
+      dirs: [...toBatch.keys()],
+      scriptArgs: Object.fromEntries(
+        Array.from(toBatch, ([dir, { item }]) => [dir, [...item.scriptArgs]]),
+      ),
+      flagValues,
+      signal: abort.signal,
+      report,
+      message: text => {
+        if (!interrupt.interrupted) {
+          reporter.message(text);
+        }
+      },
+    });
+  } catch (e) {
+    error = e as Error;
+  } finally {
+    stopAbort();
+  }
+  error = contractError ?? error;
+
+  if (!interrupt.interrupted) {
+    // A batch reports its own findings, so only errors that are not a plain
+    // exit code from a batched process need to be pointed out
+    if (error && (!isError(error) || error.name !== 'ExitCodeError')) {
+      reporter.message(error.message);
+    }
+    // Packages without a result fail, whether or not the batch threw
+    for (const [dir, { item }] of toBatch) {
+      if (reported.has(dir)) {
+        continue;
+      }
+      const name = item.pkg.packageJson.name;
+      if (!error) {
+        reporter.message(`${name}: the batch reported no result`);
+      }
+      failed.push(name);
+      interrupt.markFailed();
+      reporter.onFinish(name, 'FAIL');
+    }
+  }
+  await Promise.all(cacheWrites);
+  return handBack;
+}
+
 async function runPackages(
   selected: SelectedPackage[],
   options: MergedRunTarget,
@@ -334,6 +622,10 @@ async function runPackages(
     isTTY: Boolean(process.stdout.isTTY),
     write: text => process.stdout.write(text),
   });
+  const { batch, reason } = await selectBatch(options, selected, settings);
+  if (!batch && reason && settings.verbose) {
+    reporter.message(`Falling back to per-package dispatch: ${reason}`);
+  }
   const cacheSettings = settings.successCache;
   const cacheEntries = cacheSettings
     ? await cacheSettings.cache.read()
@@ -352,17 +644,95 @@ async function runPackages(
         },
       })
     : undefined;
+  // Written right away so that progress is kept if the run is interrupted
+  const writeCache = async (name: string, hash: string) => {
+    try {
+      await cacheSettings?.cache.write([hash]);
+    } catch (cacheError) {
+      // The package passed, so a cache failure must not abort the other
+      // packages that are still running
+      reporter.message(
+        `${name}: Failed to write to the success cache, ${cacheError}`,
+      );
+    }
+  };
+  // The reporter and its interrupt listener start before the batch, so
+  // that batched packages are part of the run's lifecycle: they appear in
+  // the summary, and an interrupt during the batch labels them
+  reporter.begin(selected.map(item => item.pkg.packageJson.name));
+  const stopListening = interrupt.onInterrupt(() => reporter.interrupt());
+  try {
+    let perPackage = selected;
+    if (batch) {
+      const handBack = await runBatch({
+        batch,
+        target: options,
+        settings,
+        interrupt,
+        reporter,
+        failed,
+        hashPackage,
+        cacheEntries,
+        writeCache,
+      });
+      // Packages the batch hands back are run per package, like the
+      // packages that were never eligible for the batch
+      const batched = new Set(batch.shareable);
+      perPackage = selected.filter(
+        item => !batched.has(item) || handBack.has(item),
+      );
+    }
+    await runPerPackage({
+      perPackage,
+      options,
+      settings,
+      interrupt,
+      reporter,
+      failed,
+      hashPackage,
+      cacheEntries,
+      writeCache,
+    });
+  } finally {
+    stopListening();
+    if (!interrupt.interrupted) {
+      reporter.end();
+    }
+  }
+
+  return failed;
+}
+
+async function runPerPackage(context: {
+  perPackage: SelectedPackage[];
+  options: MergedRunTarget;
+  settings: RunSettings;
+  interrupt: RunInterrupt;
+  reporter: RunReporter;
+  failed: string[];
+  hashPackage?: PackageHasher;
+  cacheEntries?: Set<string>;
+  writeCache: (name: string, hash: string) => Promise<void>;
+}) {
+  const {
+    perPackage,
+    options,
+    settings,
+    interrupt,
+    reporter,
+    failed,
+    hashPackage,
+    cacheEntries,
+    writeCache,
+  } = context;
   // Packages run side by side, so each one only gets its share of the CPUs
   const packageWorkers = Math.max(
     1,
     Math.floor(
       os.cpus().length /
-        Math.max(1, Math.min(settings.concurrency, selected.length)),
+        Math.max(1, Math.min(settings.concurrency, perPackage.length)),
     ),
   );
-  reporter.begin(selected.map(item => item.pkg.packageJson.name));
-  const stopListening = interrupt.onInterrupt(() => reporter.interrupt());
-
   const runOne = async (item: SelectedPackage) => {
     const name = item.pkg.packageJson.name;
     const push = (data: Buffer) => reporter.onOutput(name, data);
@@ -444,22 +814,13 @@ async function runPackages(
     }
     reporter.onFinish(name, status);
     untrack();
-    // Written right away so that progress is kept if the run is interrupted
     if (hash && status === 'PASS') {
-      try {
-        await cacheSettings?.cache.write([hash]);
-      } catch (cacheError) {
-        // The package passed, so a cache failure must not abort the other
-        // packages that are still running
-        reporter.message(
-          `${name}: Failed to write to the success cache, ${cacheError}`,
-        );
-      }
+      await writeCache(name, hash);
     }
   };
 
   // A simple pool where each worker takes the next package until none are left
-  const queue = [...selected];
+  const queue = [...perPackage];
   const workers = Array.from(
     { length: Math.max(1, Math.min(settings.concurrency, queue.length)) },
     async () => {
@@ -472,16 +833,7 @@ async function runPackages(
       }
     },
   );
-  try {
-    await Promise.all(workers);
-  } finally {
-    stopListening();
-    if (!interrupt.interrupted) {
-      reporter.end();
-    }
-  }
-
-  return failed;
+  await Promise.all(workers);
 }
 
 function reportFailures(failed: string[]) {
@@ -651,6 +1003,7 @@ async function runRepoCommandInternal(
   // every package in watch mode.
   const settings: RunSettings = {
     concurrency: flags.concurrency,
+    watch: Boolean(flags.watch),
     verbose: flags.verbose,
     flagValues: flags.flagValues,
     successCache: flags.successCache

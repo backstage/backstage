@@ -52,6 +52,11 @@ class OutputTail {
   }
 }
 
+/** The status line of a finished package, with its summary if any */
+function statusLine(name: string, status: PackageStatus, summary?: string) {
+  return `${statusLabel(status)} ${name}${summary ? `: ${summary}` : ''}`;
+}
+
 function statusLabel(status: PackageStatus): string {
   switch (status) {
     case 'PASS':
@@ -110,7 +115,11 @@ abstract class BaseReporter implements RunReporter {
     this.#tails.delete(name);
   }
 
-  abstract onFinish(name: string, status: PackageStatus): void;
+  abstract onFinish(
+    name: string,
+    status: PackageStatus,
+    summary?: string,
+  ): void;
 
   abstract onSkipped(name: string): void;
 
@@ -162,7 +171,7 @@ class PlainReporter extends BaseReporter {
     }
   }
 
-  onFinish(name: string, status: PackageStatus): void {
+  onFinish(name: string, status: PackageStatus, summary?: string): void {
     this.running.delete(name);
     this.#done += 1;
     const rest = this.#partial.get(name);
@@ -172,7 +181,7 @@ class PlainReporter extends BaseReporter {
     }
     this.finishTail(name, status);
     this.write(
-      `${statusLabel(status)} ${name} (${this.#done}/${this.#total})\n`,
+      `${statusLine(name, status, summary)} (${this.#done}/${this.#total})\n`,
     );
   }
 
@@ -214,6 +223,11 @@ class LiveReporter extends BaseReporter {
   }
 
   override onStart(name: string): void {
+    // A package can be started again when a batch declines it and the run
+    // falls back to a per-package dispatch
+    if (this.running.has(name)) {
+      return;
+    }
     this.#queued -= 1;
     super.onStart(name);
     this.#draw();
@@ -225,12 +239,18 @@ class LiveReporter extends BaseReporter {
     this.#draw();
   }
 
-  onFinish(name: string, status: PackageStatus): void {
+  onFinish(name: string, status: PackageStatus, summary?: string): void {
     this.running.delete(name);
     if (status === 'PASS') {
       this.#passed += 1;
       this.finishTail(name, status);
-      this.#draw();
+      // A passing package only gets a line of its own when it has something
+      // to say, such as a count of warnings
+      if (summary) {
+        this.#print(`${statusLine(name, status, summary)}\n`);
+      } else {
+        this.#draw();
+      }
       return;
     }
     if (status === 'FAIL') {
@@ -242,7 +262,7 @@ class LiveReporter extends BaseReporter {
     // written where the block was and the block is not cleared from below it
     this.#clear();
     this.finishTail(name, status);
-    this.#print(`${statusLabel(status)} ${name}\n`);
+    this.#print(`${statusLine(name, status, summary)}\n`);
   }
 
   override message(text: string): void {

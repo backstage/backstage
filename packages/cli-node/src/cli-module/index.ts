@@ -23,6 +23,7 @@ export type {
   CliModule,
   CliPackageCommand,
   CliPackageContext,
+  CliRepoRunBatchResult,
   CliRepoRunOptions,
   CliRunTargetFlag,
   CliRunTargetRegistration,

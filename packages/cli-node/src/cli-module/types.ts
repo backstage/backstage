@@ -277,6 +277,82 @@ export interface CliRepoRunOptions {
    * included in success-cache keys, even if normally excluded as volatile.
    */
   env?: string[];
+  /**
+   * Implements the target for many packages in a single process instead of
+   * running the package command once per package.
+   *
+   * When a run that is not in `--watch` mode selects packages that all
+   * resolve to the same command variant, and that variant declares this
+   * implementation and no `env`, `packageArgs` or `workerArgs` of its own,
+   * it is called once with the directories of the packages whose scripts
+   * add no environment assignments. The directories are relative to the
+   * repository root with forward slashes. All other selections run per
+   * package as usual. With `--success-cache`, packages with a cached
+   * success are skipped first, and only the rest are passed on.
+   *
+   * The implementation reports one result per directory through `report`,
+   * see {@link CliRepoRunBatchResult}. A declined directory is run per
+   * package instead, so a batch never has to fall back entirely, and should
+   * decline anything that it cannot run exactly like the package command,
+   * such as script arguments that it does not support. Reporting a
+   * directory that was not given, or the same directory twice, fails the
+   * run. A directory without a result when the implementation resolves
+   * fails, and an error thrown by the implementation fails the directories
+   * that have no result yet. Results reported after the run is interrupted
+   * are ignored.
+   *
+   * Uniformity is proven by object identity of the `repoRun` options: the
+   * batch is only used when every selected package resolves to the same
+   * options object of one variant.
+   */
+  batch?: (options: {
+    /** Directories of the packages to run, relative to the repository root */
+    dirs: string[];
+    /**
+     * The arguments that the script of each package adds to the package
+     * command, keyed by directory. Packages without any have an empty list.
+     */
+    scriptArgs: Record<string, string[]>;
+    /**
+     * Parsed values of the flags that the selected variant declares, keyed
+     * by flag name, with unset flags omitted
+     */
+    flagValues: Record<string, unknown>;
+    /** Aborted when the run is interrupted, to stop started processes */
+    signal: AbortSignal;
+    /** Reports the result of one of the given directories */
+    report: (result: CliRepoRunBatchResult) => void;
+    /** Prints a line about the run as a whole, outside any package */
+    message: (text: string) => void;
+  }) => Promise<void>;
+}
+
+/**
+ * The result of one package directory in a batch implementation of a run
+ * target, see the `batch` option of {@link CliRepoRunOptions}.
+ *
+ * @public
+ */
+export interface CliRepoRunBatchResult {
+  /** The package directory, exactly as it was given to the batch */
+  dir: string;
+  /**
+   * The outcome for the package. A `decline` hands the package back to the
+   * run target, which runs its package command instead.
+   */
+  status: 'pass' | 'fail' | 'decline';
+  /** Why the package was declined, shown with `--verbose` */
+  reason?: string;
+  /**
+   * A short summary of the result, for example `2 errors, 3 warnings`,
+   * shown next to the status of the package.
+   */
+  summary?: string;
+  /**
+   * The output of the package, such as its diagnostics. It is shown for a
+   * failing package, and for every package with `--verbose`.
+   */
+  output?: string;
 }
 
 /**
