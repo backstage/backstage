@@ -746,6 +746,7 @@ This file contains links to documentation sections following the llmstxt.org sta
 - [Release v1.57.0-next.1](https://backstage.io/docs/releases/v1.57.0-next.1-changelog.md)
 - [Release v1.57.0-next.2](https://backstage.io/docs/releases/v1.57.0-next.2-changelog.md)
 - [v1.57.0](https://backstage.io/docs/releases/v1.57.0.md)
+- [Release v1.58.0](https://backstage.io/docs/releases/v1.58.0-changelog.md)
 - [Release v1.58.0-next.0](https://backstage.io/docs/releases/v1.58.0-next.0-changelog.md)
 - [Release v1.58.0-next.1](https://backstage.io/docs/releases/v1.58.0-next.1-changelog.md)
 - [Release v1.58.0-next.2](https://backstage.io/docs/releases/v1.58.0-next.2-changelog.md)
