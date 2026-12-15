@@ -7439,7 +7439,7 @@ The `pluginTokenHandlerDecoratorServiceRef` can be used to decorate the default 
 
 The `PluginTokenHandler` interface has two methods:
 
-- `issueToken`: This method is used to issue a token for a plugin. It takes in the `pluginId` and `targetPluginId` as arguments, and an optional `limitedUserToken` object which can be used to issue a token on behalf of another user. The method returns a promise that resolves to an object containing the issued token.
+- `issueToken`: This method is used to issue a token for a plugin. It takes in the `pluginId` and `targetPluginId` as arguments, an optional `limitedUserToken` object which can be used to issue a token on behalf of another user, and optional `additionalClaims` to include in the token. The method returns a promise that resolves to an object containing the issued token.
 
 - `verifyToken`: This method is used to verify a token. It takes in the token as an argument and returns a promise that resolves to an object containing the subject of the token and an optional limited user token.
 
@@ -7459,6 +7459,31 @@ const decoratedPluginTokenHandler = createServiceFactory({
   },
 });
 ```
+
+##### Adding custom claims to plugin tokens
+
+A decorator can add custom claims to every plugin token by passing `additionalClaims` to the default implementation. The claims are computed each time a token is issued, based on the plugin that issues it, the target plugin, and the user it's issued on behalf of, if any.
+
+```ts
+const pluginTokenClaims = createServiceFactory({
+  service: pluginTokenHandlerDecoratorServiceRef,
+  deps: {},
+  async factory() {
+    return (defaultImplementation: PluginTokenHandler) => ({
+      verifyToken: token => defaultImplementation.verifyToken(token),
+      issueToken: async options =>
+        defaultImplementation.issueToken({
+          ...options,
+          additionalClaims: {
+            department: await lookUpDepartment(options.pluginId),
+          },
+        }),
+    });
+  },
+});
+```
+
+Custom claims can't replace the standard claims of a plugin token: `iss`, `sub`, `aud`, `iat`, `exp` and `obo`. Issuing a token fails if any of them are set. Plugin tokens are issued by each backend, so install the decorator in every backend that should add the claims.
 
 #### Adding custom ExternalTokenHandler
 
