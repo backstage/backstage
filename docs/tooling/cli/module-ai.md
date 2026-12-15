@@ -1,14 +1,15 @@
 ---
 id: module-ai
 title: AI Module
-description: Experimental CLI module that resolves which AI skills from your Backstage catalog apply to your repository and installs them into your coding agents.
+description: Experimental CLI module that resolves which AI skills from your Backstage catalog apply to your repository, installs them into your coding agents, and reports which are installed.
 ---
 
 The AI module (`@backstage/cli-module-ai`) is an experimental CLI module. It
 resolves which `AiResource` skills from your Backstage catalog apply to the
 repository you are working in, and installs them into your coding agents. Use
-`backstage-cli ai resolve` to see which skills apply, and why, and
-`backstage-cli ai skills sync` to install them.
+`backstage-cli ai resolve` to see which skills apply, and why,
+`backstage-cli ai skills sync` to install them, and
+`backstage-cli ai skills status` to see which of them are installed.
 
 ## Installation
 
@@ -278,9 +279,9 @@ reason, like `ai skills sync`.
 
 With `--check`, the command fails when any skill is not installed for every
 target agent, and names the skills that are missing. When no skills apply, or
-when all of them are skipped, `--check` passes; the reason is printed to
-standard error. Use `--check` in a
-script or CI, where no coding agent can be detected and `--agent` must be
+when all of them are skipped, `--check` passes. The command then prints
+`No applicable skills.` to standard output, and the reason for each skipped skill
+to standard error. Use `--check` in a script or CI, where no coding agent can be detected and `--agent` must be
 passed explicitly:
 
 ```bash
@@ -349,7 +350,7 @@ A skill is selected when all of the following are true:
 
 1. **Scope:** the skill is `partOf` the component's system, or it is `ownedBy` one of the component's owners, one of your groups, an ancestor group of either, or by you.
 2. **Agent:** the skill's `spec.agents` is absent or empty, or it contains at least one target agent.
-3. **Installable:** the skill has a `backstage.io/source-location` annotation of the form `url:<git tree URL>`, or `file:<absolute path>` with `--allow-file-sources`, whose URL is well formed. For `file:` sources the directory must contain `SKILL.md`. `ai resolve` does not fetch or check `url:` sources remotely; `ai skills sync` fetches them and checks the `SKILL.md` before it installs a skill. See [Making skills installable](../../ai/ai-in-the-catalog.md#making-skills-installable).
+3. **Installable:** the skill has a `backstage.io/source-location` annotation of the form `url:<git tree URL>`, or `file:<absolute path>` with `--allow-file-sources`, whose URL is well formed. For `file:` sources the directory must contain `SKILL.md`. `ai resolve` and `ai skills status` do not fetch or check `url:` sources remotely; `ai skills sync` fetches them and checks the `SKILL.md` before it installs a skill. See [Making skills installable](../../ai/ai-in-the-catalog.md#making-skills-installable).
 
 Skills that fail a check are reported as skipped, with the reason. An entity
 that is not a skill `AiResource` is reported as skipped with the reason `not a
