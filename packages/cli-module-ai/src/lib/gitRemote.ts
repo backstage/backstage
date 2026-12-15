@@ -24,12 +24,16 @@ import { errorMessage } from './errorMessage';
 export type ExecFn = (
   file: string,
   args: string[],
-  options?: { cwd?: string },
+  options?: { cwd?: string; env?: Record<string, string> },
 ) => Promise<{ stdout: string }>;
 
 const execFileAsync = promisify(execFile);
 export const defaultExec: ExecFn = (file, args, options) =>
-  execFileAsync(file, args, { ...options, encoding: 'utf8' });
+  execFileAsync(file, args, {
+    ...options,
+    env: { ...process.env, ...options?.env },
+    encoding: 'utf8',
+  });
 
 /**
  * Normalizes a git remote URL (ssh, https, with or without `.git`) to the

@@ -296,9 +296,9 @@ Options:
 
 A dry run prints the file it would write, the one command it would add, and how
 many top-level settings in the file stay as they are. It performs the same
-validation and git checks as a real run, including the refusal of tracked
-files, but writes nothing. Pass `--verbose` to also print
-the whole resulting file.
+validation as a real run, including the refusal of tracked files, but writes
+nothing and does not check or update the `.git/info/exclude` list. Pass
+`--verbose` to also print the whole resulting file.
 
 ```text
 Would write /path/to/repo/.claude/settings.local.json (claude-code, 4 top-level settings kept)
