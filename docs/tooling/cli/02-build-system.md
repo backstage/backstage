@@ -367,8 +367,14 @@ outputs to the `dist` folder in the package, and in addition copy any asset
 files like stylesheets or images. For more details on what syntax and file
 formats are supported by the build process, see the [loaders section](#loaders).
 
-When building CommonJS or ESM output, the build commands will always use
-`src/index.ts` as the entrypoint. All non-relative modules imports are considered
+For CommonJS and ESM builds, the CLI uses the entry points in the `exports`
+map in `package.json`. If you omit `exports`, library and plugin builds use
+`module`, then `main`, and finally `src/index.ts`. Specify the full source
+filename with a `.js`, `.jsx`, `.ts`, or `.tsx` extension. For example,
+`"main": "src/plugin.tsx"` still produces root outputs named `index`. Backend
+applications and CLI packages use `src/index.ts` when they have no exports map.
+
+All non-relative module imports are considered
 external, meaning the Rollup build will only compile the source code of the package
 itself. All import statements of external dependencies, even within the same
 [monorepo](../../references/glossary.md#monorepo), will stay intact.
@@ -824,7 +830,7 @@ In order to publish a package, you first need to build it, which will
 populate the `dist` folder. Because the Backstage build system is optimized for
 local development along with our particular TypeScript and bundling setup, it is
 not possible to publish the package immediately at this point. This is because
-the entry points of the package will still be pointing to `src/index.ts`, but we
+the entry points of the package will still point to source files, but we
 want them to point to `dist/` in the published package.
 
 In order to work around this, the Backstage CLI provides `prepack` and
