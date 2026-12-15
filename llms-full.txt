@@ -4382,6 +4382,46 @@ may not apply as expected and they will have the same permissions as a guest use
 Careful consideration should be given to the permissions assigned to such users,
 particularly when using the permission system.
 
+### Custom User Token Claims
+
+You can add your own claims to user tokens by installing user token claims providers in the auth backend. Each provider is called whenever a user token is issued, and returns the claims to add to it.
+
+This is an experimental feature, so the extension point is only available from the `alpha` entry point and may change in future releases.
+
+```ts
+import { createBackendModule } from '@backstage/backend-plugin-api';
+import { userTokenClaimsExtensionPoint } from '@backstage/plugin-auth-node/alpha';
+
+export const authModuleDepartmentClaims = createBackendModule({
+  pluginId: 'auth',
+  moduleId: 'department-claims',
+  register(reg) {
+    reg.registerInit({
+      deps: { claims: userTokenClaimsExtensionPoint },
+      async init({ claims }) {
+        claims.addUserTokenClaimsProvider({
+          async getAdditionalClaims({ identity }) {
+            return {
+              claims: {
+                department: await lookUpDepartment(identity.userEntityRef),
+              },
+            };
+          },
+        });
+      },
+    });
+  },
+});
+```
+
+You can install any number of providers. Token issuing fails if a provider sets a standard claim such as `sub` or `ent`, or if more than one provider, or a provider and the sign-in resolver, set the same claim.
+
+The claims are also included in the limited user tokens that backends send along with on-behalf-of requests. Backends running versions older than Backstage 1.58 can't create these limited user tokens, so only install providers once every backend in your deployment is running Backstage 1.58 or later. Otherwise, on-behalf-of requests from backends running older versions will fail.
+
+Providers are called every time a user token is issued, including when a session is refreshed, so keep them fast, for example by caching any lookups.
+
+To add claims to plugin-to-plugin tokens instead, see [PluginTokenHandler decoration](https://backstage.io/docs/auth/service-to-service-auth.md#plugintokenhandler-decoration).
+
 ### Profile Transforms
 
 Similar to a custom sign-in resolver, you can also write a custom profile transform
@@ -62871,13 +62911,13 @@ If your plugin depends on another (for example, a real catalog rather than the m
 
 If you've followed the [OpenAPI getting-started guide](https://backstage.io/docs/openapi/01-getting-started.md) and have a spec at `src/schema/openapi.yaml`, you can have your test traffic double as a check that your responses actually match what your spec promises.
 
-The trick is to wrap the express app with `wrapServer` from `@backstage/backend-openapi-utils/testUtils`. It boots a small in-process proxy that validates every request and response against your spec, then tears itself down via Jest's `afterAll`:
+The trick is to wrap the express app with `wrapServer` from `@backstage/backend-openapi-test-utils`. It boots a small in-process proxy that validates every request and response against your spec, then tears itself down via Jest's `afterAll`:
 
 ```diff title="src/router.test.ts"
 - import express from 'express';
 + import express from 'express';
 + import { Server } from 'node:http';
-+ import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
++ import { wrapServer } from '@backstage/backend-openapi-test-utils';
 
   describe('createRouter', () => {
 -   let app: express.Express;
@@ -72328,10 +72368,16 @@ For more information, see [the docs](https://backstage.io/docs/openapi/generate-
 
 ### Validating your spec with test traffic
 
-Add the following lines to your `createRouter.test.ts` or `router.test.ts` file,
+Add the test utilities package as a development dependency of your plugin:
+
+```bash
+yarn --cwd plugins/<your-plugin>-backend add --dev @backstage/backend-openapi-test-utils
+```
+
+Then add the following lines to your `createRouter.test.ts` or `router.test.ts` file,
 
 ```diff
-+ import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
++ import { wrapServer } from '@backstage/backend-openapi-test-utils';
 + import type { Server } from 'node:http';
 
 ...
@@ -72420,7 +72466,13 @@ If you're seeing this page locally and you want to see the actual API docs for t
 
 ### OpenAPI Validation using Test Cases
 
-OpenAPI spec validation is performed by wrapping your test server with `wrapServer` from `@backstage/backend-openapi-utils/testUtils`. This proxy intercepts all requests and responses during tests and validates them against your OpenAPI spec.
+OpenAPI spec validation is performed by wrapping your test server with `wrapServer` from `@backstage/backend-openapi-test-utils`. This proxy intercepts all requests and responses during tests and validates them against your OpenAPI spec.
+
+The package is intended for tests only, so add it as a development dependency:
+
+```bash
+yarn --cwd plugins/<your-plugin>-backend add --dev @backstage/backend-openapi-test-utils
+```
 
 When validation errors are found, they can be resolved by either:
 
@@ -72430,7 +72482,7 @@ When validation errors are found, they can be resolved by either:
 Here is a complete example:
 
 ```ts
-import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
+import { wrapServer } from '@backstage/backend-openapi-test-utils';
 import express from 'express';
 import type { Server } from 'node:http';
 import request from 'supertest';
@@ -637844,8 +637896,14 @@ outputs to the `dist` folder in the package, and in addition copy any asset
 files like stylesheets or images. For more details on what syntax and file
 formats are supported by the build process, see the [loaders section](#loaders).
 
-When building CommonJS or ESM output, the build commands will always use
-`src/index.ts` as the entrypoint. All non-relative modules imports are considered
+For CommonJS and ESM builds, the CLI uses the entry points in the `exports`
+map in `package.json`. If you omit `exports`, library and plugin builds use
+`module`, then `main`, and finally `src/index.ts`. Specify the full source
+filename with a `.js`, `.jsx`, `.ts`, or `.tsx` extension. For example,
+`"main": "src/plugin.tsx"` still produces root outputs named `index`. Backend
+applications and CLI packages use `src/index.ts` when they have no exports map.
+
+All non-relative module imports are considered
 external, meaning the Rollup build will only compile the source code of the package
 itself. All import statements of external dependencies, even within the same
 [monorepo](https://backstage.io/docs/references/glossary.md#monorepo), will stay intact.
@@ -637935,9 +637993,7 @@ intended to be served at, as well as `config` which is your regular frontend
 scoped configuration from `@backstage/config`.
 
 The Webpack configuration also includes a custom plugin for resolving packages
-correctly from linked in packages, the `ModuleScopePlugin` from
-[`react-dev-utils`](https://www.npmjs.com/package/react-dev-utils) which makes
-sure that imports don't reach outside the package, a few fallbacks for some
+correctly from linked in packages, a few fallbacks for some
 Node.js modules like `'buffer'` and `'events'`, a plugin that writes the
 frontend configuration to the bundle as `process.env.APP_CONFIG`, and lastly minification handled by
 [esbuild](https://esbuild.github.io/) using the
@@ -638303,7 +638359,7 @@ In order to publish a package, you first need to build it, which will
 populate the `dist` folder. Because the Backstage build system is optimized for
 local development along with our particular TypeScript and bundling setup, it is
 not possible to publish the package immediately at this point. This is because
-the entry points of the package will still be pointing to `src/index.ts`, but we
+the entry points of the package will still point to source files, but we
 want them to point to `dist/` in the published package.
 
 In order to work around this, the Backstage CLI provides `prepack` and
@@ -638771,6 +638827,14 @@ which bundles the following modules:
 Each module name links to its dedicated page with full command documentation
 including options and examples. See the [commands](https://backstage.io/docs/tooling/cli/commands.md) page for a
 quick reference index of all commands.
+
+### Optional modules
+
+These modules are not part of `@backstage/cli-defaults`. Install them in your project root to use them.
+
+| Module               | Package                    | Commands |
+| -------------------- | -------------------------- | -------- |
+| [AI](https://backstage.io/docs/next/tooling/cli/module-ai.md) | `@backstage/cli-module-ai` | None     |
 
 ### How module discovery works
 
@@ -639501,6 +639565,31 @@ yarn backstage-cli actions execute scaffolder:create-component --help
 
 # 5. Execute the action
 yarn backstage-cli actions execute scaffolder:create-component --name my-service --owner team-a
+```
+
+---
+
+## AI Module
+
+The AI module (`@backstage/cli-module-ai`) is an experimental CLI module. It is
+the home of the Backstage CLI's AI skills commands, which resolve which
+`AiResource` skills apply to the repository you are working in and install them
+into your coding agents using [`skills.sh`](https://skills.sh/).
+
+:::caution[Experimental]
+This module registers no commands in this release.
+:::
+
+### Installation
+
+This module is not part of `@backstage/cli-defaults`. Add it to your root
+`package.json` and the CLI discovers it automatically. Installing any CLI module
+in the root disables the CLI's built-in fallback to the default modules, so make
+sure `@backstage/cli-defaults`, or the individual modules you rely on, are also
+declared in your root `package.json`:
+
+```bash title="From your root directory"
+yarn add --dev @backstage/cli-defaults @backstage/cli-module-ai
 ```
 
 ---

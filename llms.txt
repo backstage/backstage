@@ -779,6 +779,7 @@ This file contains links to documentation sections following the llmstxt.org sta
 - [Overview](https://backstage.io/docs/tooling/cli/modules.md)
 - [Custom CLI Modules](https://backstage.io/docs/tooling/cli/building-cli-modules.md)
 - [Actions Module](https://backstage.io/docs/tooling/cli/module-actions.md)
+- [AI Module](https://backstage.io/docs/next/tooling/cli/module-ai.md)
 - [Auth Module](https://backstage.io/docs/tooling/cli/module-auth.md)
 - [Build Module](https://backstage.io/docs/tooling/cli/module-build.md)
 - [Catalog Module](https://backstage.io/docs/tooling/cli/module-catalog.md)

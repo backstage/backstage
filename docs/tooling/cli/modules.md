@@ -38,6 +38,14 @@ Each module name links to its dedicated page with full command documentation
 including options and examples. See the [commands](https://backstage.io/docs/tooling/cli/commands.md) page for a
 quick reference index of all commands.
 
+## Optional modules
+
+These modules are not part of `@backstage/cli-defaults`. Install them in your project root to use them.
+
+| Module               | Package                    | Commands |
+| -------------------- | -------------------------- | -------- |
+| [AI](https://backstage.io/docs/next/tooling/cli/module-ai.md) | `@backstage/cli-module-ai` | None     |
+
 ## How module discovery works
 
 When the CLI starts it scans the project root's `package.json` for all
