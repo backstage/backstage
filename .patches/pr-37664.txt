@@ -1,0 +1,1 @@
+Renamed @backstage/cli-module-eslint to @backstage/cli-module-lint-eslint and @backstage/cli-module-oxlint to @backstage/cli-module-lint-oxlint.
