@@ -42,19 +42,19 @@ selection rules, and a typed consumption example.
 
 ## Developer platforms
 
-- [Argo CD](https://backstage.io/docs/next/backend-system/core-services/connections/types/argocd.md) supports API token authentication.
-- [Datadog](https://backstage.io/docs/next/backend-system/core-services/connections/types/datadog.md) supports paired API and application keys.
-- [Grafana](https://backstage.io/docs/next/backend-system/core-services/connections/types/grafana.md) supports service-account tokens for Grafana Cloud
+- [Argo CD](https://backstage.io/docs/backend-system/core-services/connections/types/argocd.md) supports API token authentication.
+- [Datadog](https://backstage.io/docs/backend-system/core-services/connections/types/datadog.md) supports paired API and application keys.
+- [Grafana](https://backstage.io/docs/backend-system/core-services/connections/types/grafana.md) supports service-account tokens for Grafana Cloud
   and self-hosted instances, and basic authentication for self-hosted instances.
 - [Harness](https://backstage.io/docs/backend-system/core-services/connections/types/harness.md) supports token authentication with an optional
   additional API key.
-- [Jenkins](https://backstage.io/docs/next/backend-system/core-services/connections/types/jenkins.md) supports API tokens and unauthenticated access.
-- [Jira](https://backstage.io/docs/next/backend-system/core-services/connections/types/jira.md) supports Cloud API tokens, Data Center personal access
+- [Jenkins](https://backstage.io/docs/backend-system/core-services/connections/types/jenkins.md) supports API tokens and unauthenticated access.
+- [Jira](https://backstage.io/docs/backend-system/core-services/connections/types/jira.md) supports Cloud API tokens, Data Center personal access
   tokens and unauthenticated access.
-- [PagerDuty](https://backstage.io/docs/next/backend-system/core-services/connections/types/pagerduty.md) supports account-specific REST API tokens
+- [PagerDuty](https://backstage.io/docs/backend-system/core-services/connections/types/pagerduty.md) supports account-specific REST API tokens
   with an explicit regional API destination.
-- [Snyk](https://backstage.io/docs/next/backend-system/core-services/connections/types/snyk.md) supports API tokens for regional API endpoints.
-- [SonarQube](https://backstage.io/docs/next/backend-system/core-services/connections/types/sonarqube.md) supports Bearer tokens, explicit Basic token
+- [Snyk](https://backstage.io/docs/backend-system/core-services/connections/types/snyk.md) supports API tokens for regional API endpoints.
+- [SonarQube](https://backstage.io/docs/backend-system/core-services/connections/types/sonarqube.md) supports Bearer tokens, explicit Basic token
   compatibility and unauthenticated access.
 
 ## Common behavior

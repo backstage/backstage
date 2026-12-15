@@ -139,7 +139,7 @@ or by [building your own](https://backstage.io/docs/plugins.md).
 
 Sometimes entities fail to process correctly. The **Unprocessed Entities** feature helps Backstage admins find and diagnose these entities to understand the state of the catalog.
 
-To use this feature, see the [Unprocessed Entities documentation](https://backstage.io/docs/next/features/software-catalog/unprocessed-entities.md).
+To use this feature, see the [Unprocessed Entities documentation](https://backstage.io/docs/features/software-catalog/unprocessed-entities.md).
 
 ## Links
 

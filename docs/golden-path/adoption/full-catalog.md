@@ -97,7 +97,7 @@ or correction. Review coverage, quality, exceptions, and support needs often
 enough to keep the catalog useful as the organization changes.
 
 Catalog completion is not the finish line. Continue using the
-[post-launch operating rhythm](https://backstage.io/docs/next/golden-path/adoption/operate-after-launch.md) to determine
+[post-launch operating rhythm](https://backstage.io/docs/golden-path/adoption/operate-after-launch.md) to determine
 whether developers and leaders can make better decisions and whether ownership
 remains accurate as the organization changes.
 

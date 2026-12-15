@@ -101,7 +101,7 @@ organization. Here is where to go from here.
 Running in production is where adoption work begins. The Adoption Golden Path
 picks up from here:
 
-- [Operate after launch](https://backstage.io/docs/next/golden-path/adoption/operate-after-launch.md) sets up a
+- [Operate after launch](https://backstage.io/docs/golden-path/adoption/operate-after-launch.md) sets up a
   rhythm for feedback, measurement, and prioritization.
 - [Govern ownership](https://backstage.io/docs/golden-path/adoption/plugin-ownership.md) decides who maintains
   plugins, entities, and the instance itself.

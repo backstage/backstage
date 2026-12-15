@@ -28,7 +28,7 @@ later Golden Paths cover those tasks.
 
 1. [Scaffold your app](https://backstage.io/docs/golden-path/create-app/npx-create-app.md).
 1. [Run the app locally](https://backstage.io/docs/golden-path/create-app/local-development.md).
-1. [Explore the portal](https://backstage.io/docs/next/golden-path/create-app/explore-app.md).
-1. [Understand the project](https://backstage.io/docs/next/golden-path/create-app/understand-project.md).
+1. [Explore the portal](https://backstage.io/docs/golden-path/create-app/explore-app.md).
+1. [Understand the project](https://backstage.io/docs/golden-path/create-app/understand-project.md).
 
 Start by [scaffolding your Backstage app](https://backstage.io/docs/golden-path/create-app/npx-create-app.md).

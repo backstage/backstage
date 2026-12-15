@@ -375,5 +375,5 @@ messages sent by systems outside Backstage, continue with the specialized
 [Notifications usage](https://backstage.io/docs/notifications/usage.md) and
 [processor](https://backstage.io/docs/notifications/processors.md) guides.
 
-Continue to [Scaffolder](https://backstage.io/docs/next/golden-path/plugins/integrations/scaffolder.md) to seed owner-visible onboarding
+Continue to [Scaffolder](https://backstage.io/docs/golden-path/plugins/integrations/scaffolder.md) to seed owner-visible onboarding
 TODOs from a Software Template.

@@ -17,11 +17,11 @@
 <p>Existing pages retain implicit React Router v6 matches for compatibility.
 Development warnings identify consumers of that fallback. Pages can migrate
 independently by rendering an explicit adapter inside their lazily loaded component:</p>
-<pre><code class="tsx"><span class="hl-6">PageBlueprint</span><span class="hl-2">.</span><span class="hl-1">make</span><span class="hl-2">({</span><br/><span class="hl-2">  </span><span class="hl-6">params:</span><span class="hl-2"> {</span><br/><span class="hl-2">    </span><span class="hl-6">path:</span><span class="hl-2"> </span><span class="hl-4">&#39;/catalog&#39;</span><span class="hl-2">,</span><br/><span class="hl-2">    </span><span class="hl-1">loader</span><span class="hl-6">:</span><span class="hl-2"> () </span><span class="hl-3">=&gt;</span><span class="hl-2"> </span><span class="hl-3">import</span><span class="hl-2">(</span><span class="hl-4">&#39;./Page&#39;</span><span class="hl-2">).</span><span class="hl-1">then</span><span class="hl-2">(</span><span class="hl-6">m</span><span class="hl-2"> </span><span class="hl-3">=&gt;</span><span class="hl-2"> </span><span class="hl-16">&lt;</span><span class="hl-13">m.Page</span><span class="hl-2"> </span><span class="hl-16">/&gt;</span><span class="hl-2">),</span><br/><span class="hl-2">  },</span><br/><span class="hl-2">});</span>
+<pre><code class="tsx"><span class="hl-6">PageBlueprint</span><span class="hl-2">.</span><span class="hl-1">make</span><span class="hl-2">({</span><br/><span class="hl-2">  </span><span class="hl-6">params:</span><span class="hl-2"> {</span><br/><span class="hl-2">    </span><span class="hl-6">path:</span><span class="hl-2"> </span><span class="hl-4">&#39;/catalog&#39;</span><span class="hl-2">,</span><br/><span class="hl-2">    </span><span class="hl-1">loader</span><span class="hl-6">:</span><span class="hl-2"> () </span><span class="hl-3">=&gt;</span><span class="hl-2"> </span><span class="hl-3">import</span><span class="hl-2">(</span><span class="hl-4">&#39;./Page&#39;</span><span class="hl-2">).</span><span class="hl-1">then</span><span class="hl-2">(</span><span class="hl-6">m</span><span class="hl-2"> </span><span class="hl-3">=&gt;</span><span class="hl-2"> </span><span class="hl-15">&lt;</span><span class="hl-13">m.Page</span><span class="hl-2"> </span><span class="hl-15">/&gt;</span><span class="hl-2">),</span><br/><span class="hl-2">  },</span><br/><span class="hl-2">});</span>
 </code><button type="button">Copy</button></pre>
 
 <p>In the lazy component module:</p>
-<pre><code class="tsx"><span class="hl-8">import</span><span class="hl-2"> { </span><span class="hl-6">ReactRouterV6PageRouter</span><span class="hl-2"> } </span><span class="hl-8">from</span><span class="hl-2"> </span><span class="hl-4">&#39;@backstage/frontend-adapter-react-router-v6&#39;</span><span class="hl-2">;</span><br/><br/><span class="hl-8">export</span><span class="hl-2"> </span><span class="hl-3">const</span><span class="hl-2"> </span><span class="hl-1">Page</span><span class="hl-2"> = () </span><span class="hl-3">=&gt;</span><span class="hl-2"> (</span><br/><span class="hl-2">  </span><span class="hl-16">&lt;</span><span class="hl-13">ReactRouterV6PageRouter</span><span class="hl-16">&gt;</span><br/><span class="hl-2">    </span><span class="hl-16">&lt;</span><span class="hl-13">PageContent</span><span class="hl-2"> </span><span class="hl-16">/&gt;</span><br/><span class="hl-2">  </span><span class="hl-16">&lt;/</span><span class="hl-13">ReactRouterV6PageRouter</span><span class="hl-16">&gt;</span><br/><span class="hl-2">);</span>
+<pre><code class="tsx"><span class="hl-8">import</span><span class="hl-2"> { </span><span class="hl-6">ReactRouterV6PageRouter</span><span class="hl-2"> } </span><span class="hl-8">from</span><span class="hl-2"> </span><span class="hl-4">&#39;@backstage/frontend-adapter-react-router-v6&#39;</span><span class="hl-2">;</span><br/><br/><span class="hl-8">export</span><span class="hl-2"> </span><span class="hl-3">const</span><span class="hl-2"> </span><span class="hl-1">Page</span><span class="hl-2"> = () </span><span class="hl-3">=&gt;</span><span class="hl-2"> (</span><br/><span class="hl-2">  </span><span class="hl-15">&lt;</span><span class="hl-13">ReactRouterV6PageRouter</span><span class="hl-15">&gt;</span><br/><span class="hl-2">    </span><span class="hl-15">&lt;</span><span class="hl-13">PageContent</span><span class="hl-2"> </span><span class="hl-15">/&gt;</span><br/><span class="hl-2">  </span><span class="hl-15">&lt;/</span><span class="hl-13">ReactRouterV6PageRouter</span><span class="hl-15">&gt;</span><br/><span class="hl-2">);</span>
 </code><button type="button">Copy</button></pre>
 
 <p>Adapters are added rather than selected, so they nest: a sub-page written
@@ -30,7 +30,9 @@ neither has to know about the other.</p>
 <p>Sub-pages attached to the <code>pages</code> input (e.g. via <code>SubPageBlueprint</code>) are
 ordinary route-bearing extensions. The page renders the child selected by
 the app's matched extension branch and redirects its index to the first
-sub-page. The app scopes each route-bearing extension's complete element
+sub-page, unless the page declares a <code>loader</code>, in which case the loader's
+content is shown at the index route and as the first tab alongside the
+sub-pages. The app scopes each route-bearing extension's complete element
 output to its matched ancestry, including its header. The page retains
 ownership of its shell and child rendering.
 The content has one extension boundary for plugin providers, analytics,
@@ -38,7 +40,7 @@ loading, and errors. The page header stays visible while content loads or
 displays an error.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/backstage/backstage/blob/c06dbf852650baa5fe940c375b44245a4f3fe252/packages/frontend-plugin-api/src/blueprints/PageBlueprint.tsx#L254">packages/frontend-plugin-api/src/blueprints/PageBlueprint.tsx:254</a></li></ul></aside></div>
+<li>Defined in <a href="https://github.com/backstage/backstage/blob/ea7e5d28e1f4b3cdfeb7c3837a5538b5071f8351/packages/frontend-plugin-api/src/blueprints/PageBlueprint.tsx#L282">packages/frontend-plugin-api/src/blueprints/PageBlueprint.tsx:282</a></li></ul></aside></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

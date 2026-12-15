@@ -211,18 +211,18 @@ The actual content of skills and rules is not stored in the entity spec. Instead
 
 #### Making skills installable
 
-The `@backstage/cli-module-ai` CLI module installs the skills that apply to a repository into your coding agents. See the [AI module](https://backstage.io/docs/next/tooling/cli/module-ai.md) for usage. For a skill entity to be installable, it must meet these requirements:
+The `@backstage/cli-module-ai` CLI module installs the skills that apply to a repository into your coding agents. See the [AI module](https://backstage.io/docs/tooling/cli/module-ai.md) for usage. For a skill entity to be installable, it must meet these requirements:
 
 - The `backstage.io/source-location` annotation has the form `url:<git tree URL>`, for example `url:https://github.com/acme/skills/tree/main/skills/frontend-design`, and points at the directory that contains the `SKILL.md` file, not at the file itself or the repository root.
-- To install a skill from a directory on your own machine, for example while you develop it, use `file:<absolute path to the skill directory>` instead. Local sources are skipped unless the command is run with `--allow-file-sources`. The whole directory is copied, including hidden files and the content of symlinks, so keep it free of secrets. See [Local skill sources](https://backstage.io/docs/next/tooling/cli/module-ai.md#local-skill-sources).
+- To install a skill from a directory on your own machine, for example while you develop it, use `file:<absolute path to the skill directory>` instead. Local sources are skipped unless the command is run with `--allow-file-sources`. The whole directory is copied, including hidden files and the content of symlinks, so keep it free of secrets. See [Local skill sources](https://backstage.io/docs/tooling/cli/module-ai.md#local-skill-sources).
 - The directory must contain `SKILL.md` directly, with a `name` and a `description` in its front matter. Otherwise the CLI module does not install the skill, because `skills` would install the skills that it finds in the folders below instead. The installed skill takes its name from the `SKILL.md` front matter, so the directory name does not need to match `metadata.name`.
 - The ref in the URL cannot contain `/`. Skills with such a ref are skipped.
-- The skill is `partOf` the component's system, or is owned by one of the component's owners, by one of the signed-in user's groups, or by an ancestor group of the component's owner or of those groups. See [How skills are selected](https://backstage.io/docs/next/tooling/cli/module-ai.md#how-skills-are-selected).
+- The skill is `partOf` the component's system, or is owned by one of the component's owners, by one of the signed-in user's groups, or by an ancestor group of the component's owner or of those groups. See [How skills are selected](https://backstage.io/docs/tooling/cli/module-ai.md#how-skills-are-selected).
 - `spec.agents`, when set, lists [`skills`](https://github.com/vercel-labs/skills) agent IDs such as `claude-code`, `codex`, or `cursor`. A skill with no `spec.agents` is installed for the target agents of the command. Each skill is copied into the skills directory of every agent that it applies to. Agents that share a skills directory, such as `codex` and `cursor`, which both use `.agents/skills`, cannot be separated, so a skill that targets one of them is available to the others as well.
 
 #### Security considerations
 
-Skills that the CLI module selects are installed without confirmation, and ownership and system membership in the catalog are declared rather than verified. Anyone who can register an `AiResource` owned by a widely shared ancestor group, or `partOf` a system, can cause that skill to be installed for every matching user. Control who can register catalog locations, and review what would be installed with `ai resolve` or `ai skills sync --dry-run`. See the [security considerations](https://backstage.io/docs/next/tooling/cli/module-ai.md#security-considerations) of the AI module.
+Skills that the CLI module selects are installed without confirmation, and ownership and system membership in the catalog are declared rather than verified. Anyone who can register an `AiResource` owned by a widely shared ancestor group, or `partOf` a system, can cause that skill to be installed for every matching user. Control who can register catalog locations, and review what would be installed with `ai resolve` or `ai skills sync --dry-run`. See the [security considerations](https://backstage.io/docs/tooling/cli/module-ai.md#security-considerations) of the AI module.
 
 ### MCP Server API Type
 
@@ -13341,19 +13341,19 @@ selection rules, and a typed consumption example.
 
 ### Developer platforms
 
-- [Argo CD](https://backstage.io/docs/next/backend-system/core-services/connections/types/argocd.md) supports API token authentication.
-- [Datadog](https://backstage.io/docs/next/backend-system/core-services/connections/types/datadog.md) supports paired API and application keys.
-- [Grafana](https://backstage.io/docs/next/backend-system/core-services/connections/types/grafana.md) supports service-account tokens for Grafana Cloud
+- [Argo CD](https://backstage.io/docs/backend-system/core-services/connections/types/argocd.md) supports API token authentication.
+- [Datadog](https://backstage.io/docs/backend-system/core-services/connections/types/datadog.md) supports paired API and application keys.
+- [Grafana](https://backstage.io/docs/backend-system/core-services/connections/types/grafana.md) supports service-account tokens for Grafana Cloud
   and self-hosted instances, and basic authentication for self-hosted instances.
 - [Harness](https://backstage.io/docs/backend-system/core-services/connections/types/harness.md) supports token authentication with an optional
   additional API key.
-- [Jenkins](https://backstage.io/docs/next/backend-system/core-services/connections/types/jenkins.md) supports API tokens and unauthenticated access.
-- [Jira](https://backstage.io/docs/next/backend-system/core-services/connections/types/jira.md) supports Cloud API tokens, Data Center personal access
+- [Jenkins](https://backstage.io/docs/backend-system/core-services/connections/types/jenkins.md) supports API tokens and unauthenticated access.
+- [Jira](https://backstage.io/docs/backend-system/core-services/connections/types/jira.md) supports Cloud API tokens, Data Center personal access
   tokens and unauthenticated access.
-- [PagerDuty](https://backstage.io/docs/next/backend-system/core-services/connections/types/pagerduty.md) supports account-specific REST API tokens
+- [PagerDuty](https://backstage.io/docs/backend-system/core-services/connections/types/pagerduty.md) supports account-specific REST API tokens
   with an explicit regional API destination.
-- [Snyk](https://backstage.io/docs/next/backend-system/core-services/connections/types/snyk.md) supports API tokens for regional API endpoints.
-- [SonarQube](https://backstage.io/docs/next/backend-system/core-services/connections/types/sonarqube.md) supports Bearer tokens, explicit Basic token
+- [Snyk](https://backstage.io/docs/backend-system/core-services/connections/types/snyk.md) supports API tokens for regional API endpoints.
+- [SonarQube](https://backstage.io/docs/backend-system/core-services/connections/types/sonarqube.md) supports Bearer tokens, explicit Basic token
   compatibility and unauthenticated access.
 
 ### Common behavior
@@ -35937,7 +35937,7 @@ or by [building your own](https://backstage.io/docs/plugins.md).
 
 Sometimes entities fail to process correctly. The **Unprocessed Entities** feature helps Backstage admins find and diagnose these entities to understand the state of the catalog.
 
-To use this feature, see the [Unprocessed Entities documentation](https://backstage.io/docs/next/features/software-catalog/unprocessed-entities.md).
+To use this feature, see the [Unprocessed Entities documentation](https://backstage.io/docs/features/software-catalog/unprocessed-entities.md).
 
 ### Links
 
@@ -60562,7 +60562,7 @@ communication, measurement, and the first post-launch review visible to everyone
 responsible for the launch.
 
 After launch, move from project delivery to a recurring product rhythm. Continue
-with [Operate after launch](https://backstage.io/docs/next/golden-path/adoption/operate-after-launch.md).
+with [Operate after launch](https://backstage.io/docs/golden-path/adoption/operate-after-launch.md).
 
 ---
 
@@ -60882,7 +60882,7 @@ or correction. Review coverage, quality, exceptions, and support needs often
 enough to keep the catalog useful as the organization changes.
 
 Catalog completion is not the finish line. Continue using the
-[post-launch operating rhythm](https://backstage.io/docs/next/golden-path/adoption/operate-after-launch.md) to determine
+[post-launch operating rhythm](https://backstage.io/docs/golden-path/adoption/operate-after-launch.md) to determine
 whether developers and leaders can make better decisions and whether ownership
 remains accurate as the organization changes.
 
@@ -61108,7 +61108,7 @@ tutorial, press **Control+C** in the terminal to stop both processes.
 
 ### Next step
 
-Continue to [explore the generated portal](https://backstage.io/docs/next/golden-path/create-app/explore-app.md).
+Continue to [explore the generated portal](https://backstage.io/docs/golden-path/create-app/explore-app.md).
 
 ---
 
@@ -61186,7 +61186,7 @@ Before continuing, confirm that you can:
 
 ### Next step
 
-Continue to [understand the generated project](https://backstage.io/docs/next/golden-path/create-app/understand-project.md).
+Continue to [understand the generated project](https://backstage.io/docs/golden-path/create-app/understand-project.md).
 
 ---
 
@@ -61278,7 +61278,7 @@ matches your next goal:
   capabilities.
 - [Deploy and operate Backstage](https://backstage.io/docs/golden-path/deployment.md) to prepare the app for
   production.
-- [Adopt Backstage](https://backstage.io/docs/next/golden-path/adoption/define-the-problem.md) to plan a proof of
+- [Adopt Backstage](https://backstage.io/docs/golden-path/adoption/define-the-problem.md) to plan a proof of
   concept and organizational rollout.
 - [Customize Backstage UI](https://ui.backstage.io/?path=/docs/backstage-ui-foundations-styling--docs)
   to apply your organization's visual identity.
@@ -61315,8 +61315,8 @@ later Golden Paths cover those tasks.
 
 1. [Scaffold your app](https://backstage.io/docs/golden-path/create-app/npx-create-app.md).
 1. [Run the app locally](https://backstage.io/docs/golden-path/create-app/local-development.md).
-1. [Explore the portal](https://backstage.io/docs/next/golden-path/create-app/explore-app.md).
-1. [Understand the project](https://backstage.io/docs/next/golden-path/create-app/understand-project.md).
+1. [Explore the portal](https://backstage.io/docs/golden-path/create-app/explore-app.md).
+1. [Understand the project](https://backstage.io/docs/golden-path/create-app/understand-project.md).
 
 Start by [scaffolding your Backstage app](https://backstage.io/docs/golden-path/create-app/npx-create-app.md).
 
@@ -62018,7 +62018,7 @@ organization. Here is where to go from here.
 Running in production is where adoption work begins. The Adoption Golden Path
 picks up from here:
 
-- [Operate after launch](https://backstage.io/docs/next/golden-path/adoption/operate-after-launch.md) sets up a
+- [Operate after launch](https://backstage.io/docs/golden-path/adoption/operate-after-launch.md) sets up a
   rhythm for feedback, measurement, and prioritization.
 - [Govern ownership](https://backstage.io/docs/golden-path/adoption/plugin-ownership.md) decides who maintains
   plugins, entities, and the instance itself.
@@ -65554,7 +65554,7 @@ messages sent by systems outside Backstage, continue with the specialized
 [Notifications usage](https://backstage.io/docs/notifications/usage.md) and
 [processor](https://backstage.io/docs/notifications/processors.md) guides.
 
-Continue to [Scaffolder](https://backstage.io/docs/next/golden-path/plugins/integrations/scaffolder.md) to seed owner-visible onboarding
+Continue to [Scaffolder](https://backstage.io/docs/golden-path/plugins/integrations/scaffolder.md) to seed owner-visible onboarding
 TODOs from a Software Template.
 
 ---
@@ -65959,7 +65959,7 @@ the action to bypass the todo plugin's permissions.
 
 ### Next step
 
-Continue to [Actions and MCP](https://backstage.io/docs/next/golden-path/plugins/integrations/actions-mcp.md) to expose the same owner-authorized
+Continue to [Actions and MCP](https://backstage.io/docs/golden-path/plugins/integrations/actions-mcp.md) to expose the same owner-authorized
 TODO workflow as MCP tools.
 
 ---
@@ -66008,7 +66008,7 @@ safety checks and are outside this walkthrough.
 
 Before starting:
 
-- Complete [Scaffolder](https://backstage.io/docs/next/golden-path/plugins/integrations/scaffolder.md) so your test Component has onboarding
+- Complete [Scaffolder](https://backstage.io/docs/golden-path/plugins/integrations/scaffolder.md) so your test Component has onboarding
   TODOs.
 - Choose an MCP client that can use Streamable HTTP and OAuth with Client ID
   Metadata Documents. These terms are explained when you configure the client.
@@ -601464,7 +601464,7 @@ Entity peek-ahead previews now use Backstage UI and support keyboard navigation 
 
 #### Install AI skills from the catalog
 
-The experimental [AI CLI module](https://backstage.io/docs/next/tooling/cli/module-ai.md) lets you see which `AiResource` skills apply to your repository and install them in Claude Code, Codex, or Cursor. Add `@backstage/cli-module-ai` to your root development dependencies alongside `@backstage/cli-defaults` or the individual CLI modules you use. Your catalog needs the AI model module, and you need to sign in with `backstage-cli auth login`.
+The experimental [AI CLI module](https://backstage.io/docs/tooling/cli/module-ai.md) lets you see which `AiResource` skills apply to your repository and install them in Claude Code, Codex, or Cursor. Add `@backstage/cli-module-ai` to your root development dependencies alongside `@backstage/cli-defaults` or the individual CLI modules you use. Your catalog needs the AI model module, and you need to sign in with `backstage-cli auth login`.
 
 Run `ai resolve` to see why each skill was selected or skipped. Preview the installation with `--dry-run`, then run sync without that flag to install missing skills through [skills.sh](https://skills.sh/).
 
@@ -601479,7 +601479,7 @@ The status check fails if a required skill is missing for any target agent. In C
 
 #### Oxlint for package linting
 
-The new `@backstage/cli-module-oxlint` package provides opt-in Oxlint support. Packages with an Oxlint configuration use it for `package lint`, while other packages retain ESLint. The module supplies Backstage presets, type-aware checks, and Backstage import rules. Test framework rules are configured separately, and the optional `strict` preset adds further checks. See the [Oxlint guide](https://backstage.io/docs/next/tooling/cli/module-oxlint.md) for setup and differences from ESLint.
+The new `@backstage/cli-module-oxlint` package provides opt-in Oxlint support. Packages with an Oxlint configuration use it for `package lint`, while other packages retain ESLint. The module supplies Backstage presets, type-aware checks, and Backstage import rules. Test framework rules are configured separately, and the optional `strict` preset adds further checks. See the [Oxlint guide](https://backstage.io/docs/tooling/cli/module-oxlint.md) for setup and differences from ESLint.
 
 #### Frontend feature size checks
 
@@ -642394,7 +642394,7 @@ help [command]                                 display help for command
 | `config:check`  | Validate that configuration loads and matches schema |
 | `config:schema` | Print the configuration schema                       |
 
-#### [AI Module](https://backstage.io/docs/next/tooling/cli/module-ai.md)
+#### [AI Module](https://backstage.io/docs/tooling/cli/module-ai.md)
 
 | Command            | Description                                                                     |
 | ------------------ | ------------------------------------------------------------------------------- |
@@ -642693,7 +642693,7 @@ which bundles the following modules:
 | [GitHub](https://backstage.io/docs/tooling/cli/module-github.md)                             | `@backstage/cli-module-github`                               | `create-github-app`                                                                                                                                                             |
 | [Info](https://backstage.io/docs/tooling/cli/module-info.md)                                 | `@backstage/cli-module-info`                                 | `info`                                                                                                                                                                          |
 | [Lint](https://backstage.io/docs/tooling/cli/module-lint.md)                                 | `@backstage/cli-module-eslint`, `@backstage/cli-module-lint` | `package lint`, `repo lint`, `repo run lint` (experimental)                                                                                                                     |
-| [Oxlint](https://backstage.io/docs/next/tooling/cli/module-oxlint.md)                             | `@backstage/cli-module-oxlint`                               | `package lint` (opt-in engine)                                                                                                                                                  |
+| [Oxlint](https://backstage.io/docs/tooling/cli/module-oxlint.md)                             | `@backstage/cli-module-oxlint`                               | `package lint` (opt-in engine)                                                                                                                                                  |
 | [Maintenance](https://backstage.io/docs/tooling/cli/module-maintenance.md)                   | `@backstage/cli-module-maintenance`                          | `repo fix`, `repo list-deprecations`                                                                                                                                            |
 | [Migrate](https://backstage.io/docs/tooling/cli/module-migrate.md)                           | `@backstage/cli-module-migrate`                              | `versions:bump`, `versions:migrate`, `migrate package-roles`, `migrate package-scripts`, `migrate package-exports`, `migrate package-lint-configs`, `migrate react-router-deps` |
 | [New](https://backstage.io/docs/tooling/cli/module-new.md)                                   | `@backstage/cli-module-new`                                  | `new`                                                                                                                                                                           |
@@ -642711,7 +642711,7 @@ These modules are not part of `@backstage/cli-defaults`. Install them in your pr
 
 | Module               | Package                    | Commands                                                               |
 | -------------------- | -------------------------- | ---------------------------------------------------------------------- |
-| [AI](https://backstage.io/docs/next/tooling/cli/module-ai.md) | `@backstage/cli-module-ai` | `ai resolve`, `ai skills sync`, `ai skills status`, `ai hooks install` |
+| [AI](https://backstage.io/docs/tooling/cli/module-ai.md) | `@backstage/cli-module-ai` | `ai resolve`, `ai skills sync`, `ai skills status`, `ai hooks install` |
 
 ### How module discovery works
 

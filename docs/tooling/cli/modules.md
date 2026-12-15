@@ -26,7 +26,7 @@ which bundles the following modules:
 | [GitHub](https://backstage.io/docs/tooling/cli/module-github.md)                             | `@backstage/cli-module-github`                               | `create-github-app`                                                                                                                                                             |
 | [Info](https://backstage.io/docs/tooling/cli/module-info.md)                                 | `@backstage/cli-module-info`                                 | `info`                                                                                                                                                                          |
 | [Lint](https://backstage.io/docs/tooling/cli/module-lint.md)                                 | `@backstage/cli-module-eslint`, `@backstage/cli-module-lint` | `package lint`, `repo lint`, `repo run lint` (experimental)                                                                                                                     |
-| [Oxlint](https://backstage.io/docs/next/tooling/cli/module-oxlint.md)                             | `@backstage/cli-module-oxlint`                               | `package lint` (opt-in engine)                                                                                                                                                  |
+| [Oxlint](https://backstage.io/docs/tooling/cli/module-oxlint.md)                             | `@backstage/cli-module-oxlint`                               | `package lint` (opt-in engine)                                                                                                                                                  |
 | [Maintenance](https://backstage.io/docs/tooling/cli/module-maintenance.md)                   | `@backstage/cli-module-maintenance`                          | `repo fix`, `repo list-deprecations`                                                                                                                                            |
 | [Migrate](https://backstage.io/docs/tooling/cli/module-migrate.md)                           | `@backstage/cli-module-migrate`                              | `versions:bump`, `versions:migrate`, `migrate package-roles`, `migrate package-scripts`, `migrate package-exports`, `migrate package-lint-configs`, `migrate react-router-deps` |
 | [New](https://backstage.io/docs/tooling/cli/module-new.md)                                   | `@backstage/cli-module-new`                                  | `new`                                                                                                                                                                           |
@@ -44,7 +44,7 @@ These modules are not part of `@backstage/cli-defaults`. Install them in your pr
 
 | Module               | Package                    | Commands                                                               |
 | -------------------- | -------------------------- | ---------------------------------------------------------------------- |
-| [AI](https://backstage.io/docs/next/tooling/cli/module-ai.md) | `@backstage/cli-module-ai` | `ai resolve`, `ai skills sync`, `ai skills status`, `ai hooks install` |
+| [AI](https://backstage.io/docs/tooling/cli/module-ai.md) | `@backstage/cli-module-ai` | `ai resolve`, `ai skills sync`, `ai skills status`, `ai hooks install` |
 
 ## How module discovery works
 

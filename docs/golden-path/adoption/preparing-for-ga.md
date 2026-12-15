@@ -85,4 +85,4 @@ communication, measurement, and the first post-launch review visible to everyone
 responsible for the launch.
 
 After launch, move from project delivery to a recurring product rhythm. Continue
-with [Operate after launch](https://backstage.io/docs/next/golden-path/adoption/operate-after-launch.md).
+with [Operate after launch](https://backstage.io/docs/golden-path/adoption/operate-after-launch.md).

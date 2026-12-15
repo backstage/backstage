@@ -108,7 +108,7 @@ help [command]                                 display help for command
 | `config:check`  | Validate that configuration loads and matches schema |
 | `config:schema` | Print the configuration schema                       |
 
-### [AI Module](https://backstage.io/docs/next/tooling/cli/module-ai.md)
+### [AI Module](https://backstage.io/docs/tooling/cli/module-ai.md)
 
 | Command            | Description                                                                     |
 | ------------------ | ------------------------------------------------------------------------------- |

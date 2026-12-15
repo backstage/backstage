@@ -61,4 +61,4 @@ tutorial, press **Control+C** in the terminal to stop both processes.
 
 ## Next step
 
-Continue to [explore the generated portal](https://backstage.io/docs/next/golden-path/create-app/explore-app.md).
+Continue to [explore the generated portal](https://backstage.io/docs/golden-path/create-app/explore-app.md).
