@@ -176,6 +176,12 @@ describe('parseSkillSource', () => {
           hostKind: gitLab,
         }),
       ).toMatch(/GitLab host/);
+      // skills reads gitlab.com URLs with "/-/raw/" or "/-/archive/" as downloads.
+      expect(
+        reason('url:https://gitlab.com/o/r/-/tree/main/skills/-/raw/s', {
+          hostKind: gitLab,
+        }),
+      ).toMatch(/\/-\/raw\/.*download/);
       // URLs that can only be read one way still work on unknown hosts.
       expect(
         parseSkillSource('url:https://git.acme.com/o/r/tree/main/skills/s'),

@@ -33,6 +33,7 @@ import { fetchIdentity } from './identity';
 import { loadHostKindResolver } from './integrationHosts';
 import { resolveAuth } from './resolveAuth';
 import {
+  checkInstallable,
   isInScope,
   relationTargets,
   selectSkills,
@@ -149,6 +150,8 @@ async function collectAncestorGroups(
 async function fetchDependencies(
   client: CatalogReader,
   candidates: Entity[],
+  /** Whether the dependencies of a skill can end up selected. */
+  isSelectable: (entity: Entity) => boolean,
 ): Promise<Entity[]> {
   const lower = (ref: string) => ref.toLocaleLowerCase('en-US');
   const known = new Set(
@@ -157,7 +160,9 @@ async function fetchDependencies(
   const fetched: Entity[] = [];
   let pending = new Set<string>();
   for (const candidate of candidates) {
-    if (!isSkillAiResourceEntity(candidate)) continue;
+    if (!isSkillAiResourceEntity(candidate) || !isSelectable(candidate)) {
+      continue;
+    }
     for (const ref of relationTargets(candidate, 'dependsOn')) {
       if (!known.has(lower(ref))) {
         known.add(lower(ref));
@@ -171,7 +176,7 @@ async function fetchDependencies(
     for (const item of items) {
       if (!item) continue;
       fetched.push(item);
-      if (!isSkillAiResourceEntity(item)) continue;
+      if (!isSkillAiResourceEntity(item) || !isSelectable(item)) continue;
       for (const ref of relationTargets(item, 'dependsOn')) {
         if (!known.has(lower(ref))) {
           known.add(lower(ref));
@@ -239,18 +244,34 @@ export async function resolveSelection(
     ...componentOwners,
   ]);
 
+  // The ownership claims may omit the user itself.
   const owners = [
-    ...new Set([...componentOwners, ...ownershipRefs, ...ancestorGroupRefs]),
+    ...new Set([
+      ...componentOwners,
+      identity.sub,
+      ...ownershipRefs,
+      ...ancestorGroupRefs,
+    ]),
   ];
   const scope: SelectionScope = { system, owners };
 
   const candidates = await queryAllEntities(client, { query: SKILL_QUERY });
-  // Only in-scope candidates can end up selected, so only their dependencies
-  // are fetched.
-  const inScope = candidates.filter(entity => isInScope(entity, scope));
-  const dependencies = await fetchDependencies(client, inScope);
   const { hostKind, note: hostKindNote } = await deps.loadHostKindResolver(
     repoRoot ?? cwd,
+  );
+  // Only in-scope skills for the target agents and with an installable source
+  // can end up selected, so only their dependencies are fetched.
+  const inScope = candidates.filter(entity => isInScope(entity, scope));
+  const dependencies = await fetchDependencies(
+    client,
+    inScope,
+    entity =>
+      checkInstallable(entity, {
+        agents: options.agents,
+        allowFileSources: options.allowFileSources,
+        hostKind,
+        hostKindNote,
+      }).ok,
   );
 
   const decisions = selectSkills({

@@ -239,6 +239,40 @@ describe('resolveSelection', () => {
     expect(requested).not.toContain('airesource:default/never-fetched');
   });
 
+  it('includes the signed-in user in the scope even when the ownership claims omit it, and fetches no dependencies of skills for other agents', async () => {
+    mockClient.getEntityByRef.mockResolvedValue(component('svc'));
+    const cursorOnly = skill('cursor-only', 'group:default/team-a', [
+      'airesource:default/never-fetched',
+    ]);
+    (cursorOnly.spec as { agents?: string[] }).agents = ['cursor'];
+    mockClient.queryEntities.mockResolvedValue(
+      page([skill('mine', 'user:default/jane'), cursorOnly]),
+    );
+    mockClient.getEntitiesByRefs.mockImplementation(
+      lookup({ 'group:default/team-a': group('team-a') }),
+    );
+
+    const result = await resolveSelection(
+      { entity: 'svc', agents: ['codex'] },
+      makeDeps({
+        fetchIdentity: jest.fn().mockResolvedValue({
+          sub: 'user:default/jane',
+          ent: ['group:default/team-a'],
+        }),
+      }),
+    );
+
+    const byName = Object.fromEntries(
+      result.decisions.map(d => [d.name, d]),
+    ) as Record<string, (typeof result.decisions)[number]>;
+    expect(byName.mine).toMatchObject({ status: 'selected', via: 'scope' });
+    expect(byName['cursor-only']).toMatchObject({ status: 'skipped' });
+    const requested = mockClient.getEntitiesByRefs.mock.calls.flatMap(
+      ([request]) => request.entityRefs,
+    );
+    expect(requested).not.toContain('airesource:default/never-fetched');
+  });
+
   it('unions all component owners into the scope and expands ancestors of each', async () => {
     mockClient.getEntityByRef.mockResolvedValue(
       component('svc', [

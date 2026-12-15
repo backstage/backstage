@@ -20,15 +20,19 @@ import { errorMessage } from './errorMessage';
 
 /**
  * Errors that mean the instance or the network is broken, not that the login
- * is missing: server responses and failed or timed-out requests.
+ * is missing: server responses and failed or timed-out requests. A refused
+ * refresh token, such as an expired or revoked one, is a missing login.
  */
 function isTransportError(error: unknown): boolean {
+  if (error instanceof ResponseError) {
+    const { status } = error.response;
+    return status !== 400 && status !== 401;
+  }
   return (
-    error instanceof ResponseError ||
-    (isError(error) &&
-      (error instanceof TypeError ||
-        error.name === 'TimeoutError' ||
-        error.name === 'AbortError'))
+    isError(error) &&
+    (error instanceof TypeError ||
+      error.name === 'TimeoutError' ||
+      error.name === 'AbortError')
   );
 }
 

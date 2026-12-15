@@ -19,6 +19,7 @@ jest.mock('@backstage/cli-node', () => ({
   CliAuth: { create: (...args: unknown[]) => mockCreate(...args) },
 }));
 
+import { ResponseError } from '@backstage/errors';
 import { resolveAuth } from './resolveAuth';
 
 describe('resolveAuth', () => {
@@ -52,6 +53,24 @@ describe('resolveAuth', () => {
       });
       await expect(resolveAuth()).rejects.toThrow(
         /No access token found.*backstage-cli auth login/,
+      );
+      // an expired or revoked refresh token is refused by the token endpoint
+      const refused = await ResponseError.fromResponse(
+        new Response(
+          JSON.stringify({
+            error: { name: 'Error', message: 'invalid_grant' },
+          }),
+          { status: 400, headers: { 'content-type': 'application/json' } },
+        ),
+      );
+      mockCreate.mockResolvedValue({
+        getBaseUrl: () => 'https://backstage.example.com',
+        getAccessToken: async () => {
+          throw refused;
+        },
+      });
+      await expect(resolveAuth()).rejects.toThrow(
+        /Request failed with 400.*backstage-cli auth login/,
       );
     })();
 

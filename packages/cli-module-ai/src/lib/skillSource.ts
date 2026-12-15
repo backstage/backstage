@@ -444,6 +444,16 @@ export function parseSkillSource(
       'the URL contains "github.com/<owner>/<repo>", which skills would read as a GitHub repository instead of the repository on this host',
     );
   }
+  // skills reads a gitlab.com URL with "/-/raw/" or "/-/archive/" as a
+  // download instead of a tree.
+  if (
+    url.hostname === 'gitlab.com' &&
+    /\/-\/(raw|archive)\//.test(installUrl)
+  ) {
+    return fail(
+      'the URL contains "/-/raw/" or "/-/archive/", which skills would read as a download instead of a GitLab tree',
+    );
+  }
   return {
     ok: true,
     source: {
