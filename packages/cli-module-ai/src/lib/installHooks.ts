@@ -56,7 +56,7 @@ const HOOK_FILES: Record<HookAgent, string> = {
  * derived from `HOOK_FILES`, so adding an agent cannot leave this regex
  * behind.
  */
-const SHELL_WORD = String.raw`(?:'(?:[^']|'\\'')*|[^\s']+)`;
+const SHELL_WORD = String.raw`(?:'(?:[^']|'\\'')*'|[^\s']+)`;
 export const HOOK_MARKER = new RegExp(
   `^${SHELL_WORD} ${SHELL_WORD} ai skills sync --hook --agent (?:${Object.keys(
     HOOK_FILES,
