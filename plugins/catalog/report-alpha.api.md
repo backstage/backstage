@@ -505,6 +505,47 @@ const _default: OverridableFrontendPlugin<
         type?: EntityCardType;
       };
     }>;
+    'entity-card:catalog/dependency-of-components': OverridableExtensionDefinition<{
+      kind: 'entity-card';
+      name: 'dependency-of-components';
+      config: {
+        filter: string | FilterPredicate | undefined;
+        type: 'content' | 'info' | undefined;
+      };
+      configInput: {
+        filter?: string | FilterPredicate | undefined;
+        type?: 'content' | 'info' | undefined;
+      };
+      output:
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
+        | ExtensionDataRef<
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
+            {
+              optional: true;
+            }
+          >
+        | ExtensionDataRef<
+            string,
+            'catalog.entity-filter-expression',
+            {
+              optional: true;
+            }
+          >
+        | ExtensionDataRef<
+            EntityCardType,
+            'catalog.entity-card-type',
+            {
+              optional: true;
+            }
+          >;
+      inputs: {};
+      params: {
+        loader: () => Promise<JSX.Element>;
+        filter?: string | FilterPredicate | ((entity: Entity) => boolean);
+        type?: EntityCardType;
+      };
+    }>;
     'entity-card:catalog/depends-on-components': OverridableExtensionDefinition<{
       kind: 'entity-card';
       name: 'depends-on-components';
