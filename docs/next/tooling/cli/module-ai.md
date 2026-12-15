@@ -2,14 +2,16 @@
 
 # AI Module
 
-> Experimental CLI module that resolves which AI skills from your Backstage catalog apply to your repository, installs them into your coding agents, and reports which are installed.
+> Experimental CLI module that resolves which AI skills from your Backstage catalog apply to your repository, installs them into your coding agents, reports which are installed, and keeps them in sync with a session start hook.
 
 The AI module (`@backstage/cli-module-ai`) is an experimental CLI module. It
 resolves which `AiResource` skills from your Backstage catalog apply to the
 repository you are working in, and installs them into your coding agents. Use
 `backstage-cli ai resolve` to see which skills apply, and why,
 `backstage-cli ai skills sync` to install them, and
-`backstage-cli ai skills status` to see which of them are installed.
+`backstage-cli ai skills status` to see which of them are installed. Use
+`backstage-cli ai hooks install` to keep them in sync at the start of every
+agent session.
 
 ## Installation
 
@@ -227,8 +229,10 @@ yarn backstage-cli ai skills sync --entity component:default/my-service
 
 ### Hook mode
 
-`--hook` is meant to be run by an agent session start hook, which you
-configure to run `backstage-cli ai skills sync --hook`. In this mode the command:
+`--hook` is meant to be run by an agent session start hook. Use
+[`ai hooks install`](#ai-hooks-install) to set up that hook for Claude Code or
+Codex, or configure your agent to run `backstage-cli ai skills sync --hook`
+yourself. In this mode the command:
 
 - Always exits successfully. Any error, such as a missing login or an
   unreachable backend, is reported as short messages on standard error.
@@ -251,8 +255,9 @@ configure to run `backstage-cli ai skills sync --hook`. In this mode the command
   skills in the same session instead of the next one. Other agents get the
   plain text line.
 
-Agents stop a hook that runs for too long. A large first install can take
-longer, so run `ai skills sync` manually once before you rely on the hook.
+Agents stop a hook that runs for too long. The hook that `ai hooks install`
+writes has a timeout of 120 seconds. A large first install can take longer, so
+run `ai skills sync` manually once before you rely on the hook.
 
 ## ai skills status
 
@@ -297,6 +302,103 @@ Skill status for component:default/payments-service (claude-code)
 1 installed, 1 missing. Run "ai skills sync" to install them.
 ```
 
+## ai hooks install
+
+Install a session start hook that runs `ai skills sync --hook` whenever you
+start or resume a session with your coding agent. This command supports POSIX
+platforms only; it fails with an error on Windows, also with `--dry-run`.
+
+```text
+Usage: backstage-cli ai hooks install [options]
+
+Options:
+  --agent <string>     Agent to install the hook for, repeatable (required)
+  --instance <string>  Name of the instance the hook uses
+  --allow-file-sources Let the hook install skills whose source location is a local directory (file:)
+  --dry-run            Print the resulting hook files without writing them
+  --verbose            Print the full resulting hook files (dry run only)
+```
+
+A dry run prints the file it would write, the one command it would add, and how
+many top-level settings in the file stay as they are. It performs the same
+validation as a real run, including the refusal of tracked files, but writes
+nothing and does not check or update the `.git/info/exclude` list. Pass
+`--verbose` to also print the whole resulting file.
+
+```text
+Would write /path/to/repo/.claude/settings.local.json (claude-code, 4 top-level settings kept)
+  SessionStart ✔ backstage-cli ai skills sync --hook --agent claude-code
+```
+
+The command must run inside a Git repository and writes the hook to its root;
+it fails with an error elsewhere. In a linked `git worktree`, Claude Code reads
+personal settings from the main checkout, so its hook is written there. Codex's
+hook is written to the working tree's own repository root.
+
+| Agent         | File                          | Notes                                                                     |
+| ------------- | ----------------------------- | ------------------------------------------------------------------------- |
+| `claude-code` | `.claude/settings.local.json` | A personal file that Claude Code does not share with your team.           |
+| `codex`       | `.codex/hooks.json`           | Codex asks you to review and trust the hook with `/hooks` before it runs. |
+
+Neither file is meant to be committed, because the hook contains paths that are
+specific to your machine. When git does not already ignore the file, the
+command adds it to the repository's `.git/info/exclude` and says so, so that the
+hook is not committed by accident. It does not change `.gitignore`. Claude Code
+only adds `settings.local.json` to your global git excludes when it writes the
+file itself. If git already tracks the file, which can be the case for a shared
+`.codex/hooks.json`, or the check itself cannot run, for example because git
+is missing or the repository is unusable, the command fails without writing
+anything.
+
+The command also fails without writing anything when the agent's directory in
+the repository, such as `.claude` or `.codex`, is a symlink or resolves outside
+the repository, because git cannot tell that a file behind a symlinked
+directory is not tracked. Replace the symlink with a regular directory.
+
+Other agents fail with `hooks are not supported for <agent> yet`, and nothing
+is written for any agent in that case. Cursor is not supported, because its
+project hooks are meant to be committed and shared within your team.
+
+`--instance` accepts letters, digits, `.`, `_`, and `-`, and cannot start with `-`.
+
+The hook entry has a timeout of 120 seconds, after which the agent stops it.
+It runs the same Node.js and CLI binary that ran
+`ai hooks install`, by absolute path, with
+`ai skills sync --hook --agent <agent>` and the `--instance` you passed. Because
+the paths are specific to your machine, do not commit these files, and run
+`ai hooks install` again if you move the project's `node_modules`, switch
+Node.js versions, or change the CLI location. The command replaces its own entry
+when you run it again and keeps all other settings and hooks. It rewrites the
+settings file as two-space-indented JSON. It fails without
+writing if an existing file is not valid JSON or does not have the expected
+shape. When several agents are installed and writing fails partway through,
+the error names the agents in `Already installed:`; run the command again to
+finish.
+
+To remove the hook, delete the entry whose command contains
+`ai skills sync --hook --agent <agent>` from the file, with `claude-code` or
+`codex` as the agent.
+
+### Examples
+
+```bash
+# Show what would be written
+yarn backstage-cli ai hooks install --agent claude-code --dry-run
+
+# Install the hook for Claude Code using a named instance
+yarn backstage-cli ai hooks install --agent claude-code --instance production
+```
+
+:::warning
+
+A session start hook installs the skills that the catalog selects for you, with
+no confirmation, at the start of every session. Everything in
+[Security considerations](#security-considerations) applies on every session
+instead of only when you run the command. Review the selection with
+`ai resolve` first, and only install the hook for catalogs that you trust.
+
+:::
+
 ## Local skill sources
 
 A skill can point at a directory on your machine instead of a Git repository,
@@ -311,9 +413,9 @@ metadata:
 
 Local sources are off by default, because anyone who can register catalog
 entities can set the annotation, and the path refers to your own machine. Pass
-`--allow-file-sources` to `ai resolve`, `ai skills sync`, or
-`ai skills status`
-to use them. Without the
+`--allow-file-sources` to `ai resolve`, `ai skills sync`, `ai skills status`, or
+`ai hooks install` to use them. `ai hooks install` adds the flag to the hook
+command. Without the
 flag, `ai resolve` reports these skills as skipped with the reason
 `file sources are disabled; pass --allow-file-sources`.
 
