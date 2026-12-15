@@ -20,6 +20,7 @@ import { TranslationRefTuple } from '../translation/TranslationRef';
 import { IconElement } from '../icons/types';
 import { RouteRef } from '../routing';
 import {
+  getTitleTranslation,
   joinRoutePath,
   useAppHistoryLocation,
   useTranslatedTitles,
@@ -318,8 +319,7 @@ export const PageBlueprint = createExtensionBlueprint({
     },
     { config, node, inputs, apis },
   ) {
-    const translation =
-      typeof params.title === 'object' ? params.title : undefined;
+    const translation = getTitleTranslation(params.title, config.title);
     const translationApi =
       translation && config.title === undefined
         ? apis.get(translationApiRef)
