@@ -16,9 +16,9 @@
 import { createCliModule } from '@backstage/cli-node';
 import packageJson from '../package.json';
 import { resolveOxlintConfig } from './lib/oxlint';
+import { lintBatch } from './repo/batch';
 
 export default createCliModule({
-  packageJson,
   init: reg => {
     reg.addPackageCommand({
       path: ['lint'],
@@ -33,7 +33,26 @@ export default createCliModule({
           return true;
         }
       },
-      execute: { loader: () => import('./commands/package/lint') },
+      execute: { loader: async () => import('./commands/package/lint') },
+      // The lint target itself is registered by @backstage/cli-module-lint.
+      // This variant adds a batch implementation, which lints the packages
+      // with a nested-safe config from the repository root, and declares
+      // the same flags so that they are forwarded to the batch as well.
+      repoRun: {
+        flags: {
+          fix: {
+            type: Boolean,
+            description: 'Attempt to automatically fix violations',
+          },
+          maxWarnings: {
+            type: Number,
+            description:
+              'Fail if more than this number of warnings are reported. -1 allows warnings.',
+          },
+        },
+        batch: lintBatch,
+      },
     });
   },
+  packageJson,
 });

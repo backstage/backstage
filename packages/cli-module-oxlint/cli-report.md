@@ -42,5 +42,7 @@ Options:
   --fix-suggestions
   --max-warnings <number>
   --print-config
+  --type-aware
+  --type-check
   -h, --help
 ```

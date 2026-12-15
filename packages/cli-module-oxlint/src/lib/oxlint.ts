@@ -18,7 +18,7 @@ import { dirname, join, resolve } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { targetPaths } from '@backstage/cli-common';
 
-const CONFIG_NAMES = [
+export const CONFIG_NAMES = [
   '.oxlintrc.js',
   '.oxlintrc.json',
   '.oxlintrc.jsonc',
