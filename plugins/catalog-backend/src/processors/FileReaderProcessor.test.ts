@@ -20,6 +20,8 @@ import {
   CatalogProcessorErrorResult,
   CatalogProcessorResult,
 } from '@backstage/plugin-catalog-node';
+import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { defaultEntityDataParser } from '../util/parse';
 
@@ -68,38 +70,223 @@ describe('FileReaderProcessor', () => {
     );
   });
 
-  it('should support globs', async () => {
+  it.each([
+    ['recursive glob', path.join(fixturesRoot, '**', '*.yaml')],
+    ['brace expansion', path.join(fixturesRoot, '**', '*.{yaml,yml}')],
+    [
+      'relative target',
+      path.join(path.relative(process.cwd(), fixturesRoot), '**', '*.yaml'),
+    ],
+  ])('should support %s', async (_name, target) => {
     const processor = new FileReaderProcessor();
 
-    const emit = jest.fn();
+    const results: CatalogProcessorResult[] = [];
 
     await processor.readLocation(
-      { type: 'file', target: `${path.join(fixturesRoot, '**', '*.yaml')}` },
+      { type: 'file', target },
       false,
-      emit,
+      result => results.push(result),
       defaultEntityDataParser,
     );
 
-    expect(emit).toHaveBeenCalledTimes(4);
-    expect(emit.mock.calls[0][0].entity).toEqual({
-      kind: 'Component',
-      metadata: { name: 'component-test' },
-    });
-    expect(emit.mock.calls[0][0].location).toEqual({
-      type: 'file',
-      target: expect.stringMatching(/^[^*]*$/),
-    });
-    expect(emit.mock.calls[1][0].key).toContain('file:');
-    expect(emit.mock.calls[1][0].key).toContain(
-      path.join('fileReaderProcessor', 'component.yaml'),
+    const matchedFiles = results
+      .filter(
+        (result): result is CatalogProcessorEntityResult =>
+          result.type === 'entity',
+      )
+      .map(result => path.resolve(result.location.target))
+      .toSorted();
+
+    expect(matchedFiles).toEqual(
+      [
+        path.join(fixturesRoot, 'component.yaml'),
+        path.join(fixturesRoot, 'dir', 'api.yaml'),
+      ].toSorted(),
     );
-    expect(emit.mock.calls[2][0].entity).toEqual({
-      kind: 'API',
-      metadata: { name: 'api-test' },
+  });
+
+  async function readEntityFiles(target: string, optional = false) {
+    const results: CatalogProcessorResult[] = [];
+    await new FileReaderProcessor().readLocation(
+      { type: 'file', target },
+      optional,
+      result => results.push(result),
+      defaultEntityDataParser,
+    );
+    return {
+      results,
+      files: results
+        .filter(
+          (result): result is CatalogProcessorEntityResult =>
+            result.type === 'entity',
+        )
+        .map(result => path.resolve(result.location.target))
+        .toSorted(),
+    };
+  }
+
+  it.each([
+    ['single star', 'c*.yaml', ['component.yaml']],
+    ['single star in directory', path.join('dir', '*.yaml'), ['dir/api.yaml']],
+    ['globstar in the middle', path.join('**', 'api.yaml'), ['dir/api.yaml']],
+    ['question mark', 'compon?nt.yaml', ['component.yaml']],
+    ['character class', '[c]omponent.yaml', ['component.yaml']],
+    ['negated character class', '[!x]omponent.yaml', ['component.yaml']],
+    ['extglob alternatives', '@(component|other).yaml', ['component.yaml']],
+    ['extglob negation', '!(api).yaml', ['component.yaml']],
+    ['no match', '*.nomatch', []],
+  ])('should support %s', async (_name, pattern, expected) => {
+    const { files } = await readEntityFiles(path.join(fixturesRoot, pattern));
+
+    expect(files).toEqual(
+      expected.map(file => path.join(fixturesRoot, file)).toSorted(),
+    );
+  });
+
+  it('should report a missing glob match unless optional', async () => {
+    const target = path.join(fixturesRoot, '*.nomatch');
+
+    const required = await readEntityFiles(target, false);
+    expect(required.results).toEqual([
+      expect.objectContaining({
+        type: 'error',
+        error: expect.objectContaining({ name: 'NotFoundError' }),
+      }),
+    ]);
+
+    const optional = await readEntityFiles(target, true);
+    expect(optional.results).toEqual([]);
+  });
+
+  it('should emit an error when the target is a directory', async () => {
+    const { results } = await readEntityFiles(path.join(fixturesRoot, 'dir'));
+
+    expect(results).toEqual([
+      expect.objectContaining({
+        type: 'error',
+        error: expect.objectContaining({
+          message: expect.stringMatching(/EISDIR/),
+        }),
+      }),
+    ]);
+  });
+
+  describe('with a temporary directory', () => {
+    let tmpDir: string;
+
+    beforeEach(async () => {
+      tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'file-reader-'));
+      const entity = (name: string) =>
+        `kind: Component\nmetadata:\n  name: ${name}\n`;
+      await fs.mkdir(path.join(tmpDir, '.hiddenDir'));
+      await fs.writeFile(path.join(tmpDir, 'visible.yaml'), entity('visible'));
+      await fs.writeFile(path.join(tmpDir, '.hidden.yaml'), entity('hidden'));
+      await fs.writeFile(
+        path.join(tmpDir, '.hiddenDir', 'inner.yaml'),
+        entity('inner'),
+      );
     });
-    expect(emit.mock.calls[2][0].location).toEqual({
-      type: 'file',
-      target: expect.stringMatching(/^[^*]*$/),
+
+    afterEach(async () => {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    });
+
+    it('should not match dotfiles or dot directories with wildcards', async () => {
+      const { files } = await readEntityFiles(
+        path.join(tmpDir, '**', '*.yaml'),
+      );
+
+      expect(files).toEqual([path.join(tmpDir, 'visible.yaml')]);
+    });
+
+    it('should match dotfiles when the dot is explicit in the pattern', async () => {
+      const { files } = await readEntityFiles(path.join(tmpDir, '.*.yaml'));
+
+      expect(files).toEqual([path.join(tmpDir, '.hidden.yaml')]);
+    });
+
+    it('should read a literal path to a dotfile', async () => {
+      const { files } = await readEntityFiles(
+        path.join(tmpDir, '.hiddenDir', 'inner.yaml'),
+      );
+
+      expect(files).toEqual([path.join(tmpDir, '.hiddenDir', 'inner.yaml')]);
+    });
+  });
+
+  describe('symlinks', () => {
+    let tmpDir: string;
+
+    beforeEach(async () => {
+      tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'file-reader-link-'));
+      await fs.mkdir(path.join(tmpDir, 'real'));
+      await fs.writeFile(
+        path.join(tmpDir, 'real', 'a.yaml'),
+        'kind: Component\nmetadata:\n  name: a\n',
+      );
+      await fs.mkdir(path.join(tmpDir, 'real', 'nested'));
+      await fs.writeFile(
+        path.join(tmpDir, 'real', 'nested', 'b.yaml'),
+        'kind: Component\nmetadata:\n  name: b\n',
+      );
+      await fs.symlink('real', path.join(tmpDir, 'linkDir'), 'dir');
+      await fs.symlink(
+        path.join('real', 'a.yaml'),
+        path.join(tmpDir, 'linkFile.yaml'),
+        'file',
+      );
+    });
+
+    afterEach(async () => {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    });
+
+    it('should match symlinked files', async () => {
+      const { files } = await readEntityFiles(path.join(tmpDir, '*.yaml'));
+
+      expect(files).toEqual([path.join(tmpDir, 'linkFile.yaml')]);
+    });
+
+    it('should traverse a symlinked directory named literally in the pattern', async () => {
+      const { files } = await readEntityFiles(
+        path.join(tmpDir, 'linkDir', '*.yaml'),
+      );
+
+      expect(files).toEqual([path.join(tmpDir, 'linkDir', 'a.yaml')]);
+    });
+
+    it('should match files directly inside symlinked directories with a recursive glob', async () => {
+      const { files } = await readEntityFiles(
+        path.join(tmpDir, '**', '*.yaml'),
+      );
+
+      expect(files).toEqual(
+        [
+          path.join(tmpDir, 'linkDir', 'a.yaml'),
+          path.join(tmpDir, 'linkFile.yaml'),
+          path.join(tmpDir, 'real', 'a.yaml'),
+          path.join(tmpDir, 'real', 'nested', 'b.yaml'),
+        ].toSorted(),
+      );
+    });
+
+    it('should emit an error for a broken symlink', async () => {
+      await fs.symlink(
+        'missing.yaml',
+        path.join(tmpDir, 'broken.yaml'),
+        'file',
+      );
+
+      const { results } = await readEntityFiles(path.join(tmpDir, '*.yaml'));
+
+      expect(results).toContainEqual(
+        expect.objectContaining({
+          type: 'error',
+          error: expect.objectContaining({
+            message: expect.stringMatching(/ENOENT/),
+          }),
+        }),
+      );
     });
   });
 });
