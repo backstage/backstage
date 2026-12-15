@@ -26,6 +26,7 @@ import { MemoryKeyStore } from './MemoryKeyStore';
 import { TokenFactory } from './TokenFactory';
 import { tokenTypes } from '@backstage/plugin-auth-node';
 import { mockServices } from '@backstage/backend-test-utils';
+import { JsonValue } from '@backstage/types';
 
 const logger = mockServices.logger.mock();
 const discovery = mockServices.discovery.mock({
@@ -200,6 +201,100 @@ describe('TokenFactory', () => {
         issuer: 'second-issuer',
       }),
     ).resolves.toBeDefined();
+  });
+
+  it('should include claims from user token claims providers in the token and user identity proof', async () => {
+    const getAdditionalClaims = jest.fn(
+      async (): Promise<{ claims: Record<string, JsonValue> }> => ({
+        claims: { department: 'engineering' },
+      }),
+    );
+    const factory = new TokenFactory({
+      discovery,
+      keyStore: new MemoryKeyStore(),
+      keyDurationSeconds: 5,
+      logger,
+      includeIssuerInProof: true,
+      claimsProviders: [
+        { getAdditionalClaims },
+        { getAdditionalClaims: async () => ({ claims: { team: 'auth' } }) },
+        { getAdditionalClaims: async () => undefined },
+      ],
+    });
+
+    const { token } = await factory.issueToken({
+      claims: { sub: entityRef, ent: [entityRef], custom: 'value' },
+    });
+    const keyStore = createLocalJWKSet(await factory.listPublicKeys());
+    const { payload, protectedHeader } = await jwtVerify(token, keyStore);
+
+    expect(payload).toMatchObject({
+      department: 'engineering',
+      team: 'auth',
+      custom: 'value',
+      sub: entityRef,
+      uipc: ['sub', 'iat', 'exp', 'iss', 'department', 'team'],
+    });
+    expect(getAdditionalClaims).toHaveBeenCalledWith({
+      identity: {
+        type: 'user',
+        userEntityRef: entityRef,
+        ownershipEntityRefs: [entityRef],
+      },
+    });
+
+    // Emulate the reconstruction of a limited user token
+    const limitedUserToken = [
+      base64url.encode(
+        JSON.stringify({
+          typ: tokenTypes.limitedUser.typParam,
+          alg: protectedHeader.alg,
+          kid: protectedHeader.kid!,
+        }),
+      ),
+      base64url.encode(
+        JSON.stringify(
+          Object.fromEntries(
+            (payload.uipc as string[]).map(claim => [claim, payload[claim]]),
+          ),
+        ),
+      ),
+      payload.uip,
+    ].join('.');
+    await expect(
+      jwtVerify(limitedUserToken, keyStore).then(r => r.payload),
+    ).resolves.toEqual({
+      sub: entityRef,
+      iat: expect.any(Number),
+      exp: expect.any(Number),
+      iss: 'my-issuer',
+      department: 'engineering',
+      team: 'auth',
+    });
+
+    await expect(
+      factory.issueToken({
+        claims: { sub: entityRef, ent: [entityRef], department: 'other' },
+      }),
+    ).rejects.toThrow(
+      "Failed to issue user token, the 'department' claim can't be overridden",
+    );
+
+    getAdditionalClaims.mockResolvedValueOnce({
+      claims: { sub: 'user:default/other' },
+    });
+    await expect(
+      factory.issueToken({ claims: { sub: entityRef, ent: [entityRef] } }),
+    ).rejects.toThrow(
+      "Failed to issue user token, the 'sub' claim can't be overridden",
+    );
+
+    getAdditionalClaims.mockResolvedValueOnce({ claims: { team: 'other' } });
+    await expect(
+      factory.issueToken({ claims: { sub: entityRef, ent: [entityRef] } }),
+    ).rejects.toThrow(
+      "Failed to issue user token, the 'team' claim was provided by multiple user token claims providers",
+    );
   });
 
   it('should generate new signing keys when the current one expires', async () => {

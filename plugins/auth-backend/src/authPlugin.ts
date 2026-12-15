@@ -24,6 +24,10 @@ import {
   AuthProviderFactory,
   authProvidersExtensionPoint,
 } from '@backstage/plugin-auth-node';
+import {
+  UserTokenClaimsProvider,
+  userTokenClaimsExtensionPoint,
+} from '@backstage/plugin-auth-node/alpha';
 import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { createAuthActions } from './actions';
@@ -42,6 +46,7 @@ export const authPlugin = createBackendPlugin({
   register(reg) {
     const providers = new Map<string, AuthProviderFactory>();
     let ownershipResolver: AuthOwnershipResolver | undefined = undefined;
+    const userTokenClaimsProviders = new Array<UserTokenClaimsProvider>();
 
     reg.registerExtensionPoint(authProvidersExtensionPoint, {
       registerProvider({ providerId, factory }) {
@@ -60,6 +65,12 @@ export const authPlugin = createBackendPlugin({
           throw new Error('Auth ownership resolver is already set');
         }
         ownershipResolver = resolver;
+      },
+    });
+
+    reg.registerExtensionPoint(userTokenClaimsExtensionPoint, {
+      addUserTokenClaimsProvider(provider) {
+        userTokenClaimsProviders.push(provider);
       },
     });
 
@@ -127,6 +138,7 @@ export const authPlugin = createBackendPlugin({
           auditor,
           userInfo: userInfoDb,
           offlineAccess,
+          userTokenClaimsProviders,
         });
         httpRouter.addAuthPolicy({
           path: '/',
