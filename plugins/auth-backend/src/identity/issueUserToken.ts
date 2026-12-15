@@ -52,9 +52,6 @@ export async function issueUserToken({
 }): Promise<BackstageSignInResult> {
   const { sub, ent, ...additionalClaims } = params.claims;
   const aud = tokenTypes.user.audClaim;
-  const iat = Math.floor(Date.now() / MS_IN_S);
-  const exp = iat + keyDurationSeconds;
-
   try {
     // The subject must be a valid entity ref
     parseEntityRef(sub);
@@ -92,6 +89,11 @@ export async function issueUserToken({
       providedClaims[claim] = value;
     }
   }
+
+  // Computed after the claims providers have run, so that the time they take
+  // doesn't shorten the lifetime of the token
+  const iat = Math.floor(Date.now() / MS_IN_S);
+  const exp = iat + keyDurationSeconds;
 
   const signingKey = await importJWK(key);
 
