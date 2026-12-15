@@ -383,6 +383,7 @@ export function parseSkillSource(
       part === '' ||
       part === '.' ||
       part === '..' ||
+      part.includes('\0') ||
       /[/\\\r\n\u2028\u2029]/.test(part),
   );
   if (badSegment !== undefined) {

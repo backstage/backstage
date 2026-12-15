@@ -171,5 +171,6 @@ repository counts.
 
 - Rules are not handled; only skills are resolved.
 - Source locations must use `https:`. Skills with a plain `http:` source location are skipped, so that they cannot be changed in transit.
-- Skills with a ref that contains `/`, GitHub Enterprise hosts with a port, and refs or paths that contain `#`, `?`, or `\` are skipped.
+- Refs that contain `/` cannot be told apart from the path in a tree URL, so the first segment after `tree` is read as the ref. A source location such as `.../tree/release/1.x/skills/a` is read as the ref `release`, not `release/1.x`. Use a ref without a slash in source locations. A ref that contains an encoded slash, such as `release%2F1.x`, is skipped.
+- Skills on GitHub Enterprise hosts with a port, and with refs or paths that contain `#`, `?`, or `\`, are skipped.
 - Source locations without the GitLab `/-/` form must have exactly an `owner/repo` path before `/tree/`. GitLab sources in nested groups need the `/-/tree/` form. See [GitHub Enterprise and GitLab hosts](#github-enterprise-and-gitlab-hosts) for URLs that could be read in both forms.

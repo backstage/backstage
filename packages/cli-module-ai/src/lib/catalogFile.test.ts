@@ -152,6 +152,29 @@ describe('findComponentInCatalogFile', () => {
     ).rejects.toThrow(/was not registered from/);
     mockGetDefaultBranch.mockResolvedValue('main');
 
+    // an encoded slash does not move the boundary between the branch and the path
+    write('svc/catalog-info.yaml', catalogFile('svc'));
+    getEntityByRef.mockResolvedValue(
+      entity('svc', `url:${repoUrl}/-/blob/main%2Fsvc/catalog-info.yaml`),
+    );
+    await expect(
+      findComponentInCatalogFile({
+        cwd: path.join(root, 'svc'),
+        repoRoot: root,
+        catalog,
+      }),
+    ).rejects.toThrow(/was not registered from/);
+    getEntityByRef.mockResolvedValue(
+      entity('svc', `url:${repoUrl}/-/blob/main/svc/catalog-info.yaml`),
+    );
+    await expect(
+      findComponentInCatalogFile({
+        cwd: path.join(root, 'svc'),
+        repoRoot: root,
+        catalog,
+      }),
+    ).resolves.toMatchObject({ metadata: { name: 'svc' } });
+
     // fails, pointing at --entity, when no catalog file or not exactly one Component is found
     fs.mkdirSync(path.join(root, 'empty'));
     fs.rmSync(path.join(root, 'catalog-info.yaml'));

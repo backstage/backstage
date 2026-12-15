@@ -261,6 +261,13 @@ describe('parseSkillSource', () => {
           reason(`url:https://github.com/a/b/tree/v${encoded}/skills/s`),
         ).toBeDefined();
       }
+      // A decoded NUL cannot be passed to a subprocess.
+      expect(
+        reason('url:https://github.com/a/b/tree/main/skills/a%00b/s'),
+      ).toMatch(/not a valid ref or path segment/);
+      expect(reason('url:https://github.com/a/b/tree/v%00/skills/s')).toMatch(
+        /not a valid ref or path segment/,
+      );
       // Decoded line terminators would make skills parse another directory.
       expect(
         reason('url:https://github.com/a/b/tree/main/skills/a%0Ab/s'),

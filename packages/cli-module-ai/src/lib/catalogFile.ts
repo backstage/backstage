@@ -25,21 +25,46 @@ import { getDefaultBranch, getOriginUrl, repoUrlFromRemote } from './gitRemote';
 const CATALOG_FILE = 'catalog-info.yaml';
 const MANAGED_BY_LOCATION = 'backstage.io/managed-by-location';
 
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 /**
- * Decodes percent-encoded segments of a registered location, so that it can be
- * compared with the literal paths and branch names from the checkout.
+ * Whether a registered location is the given file on the given branch. The
+ * location is split at its slashes before its segments are decoded, so that
+ * an encoded slash cannot move the boundary between the branch and the path:
+ * a registration from the branch `main/svc` is not the file `svc/...` on the
+ * branch `main`. A branch with a slash is accepted as separate segments or as
+ * one encoded segment, as catalog providers write both.
  */
-function decodeLocation(location: string): string {
-  return location
-    .split('/')
-    .map(segment => {
-      try {
-        return decodeURIComponent(segment);
-      } catch {
-        return segment;
-      }
-    })
-    .join('/');
+function isRegisteredFrom(
+  actual: string,
+  options: {
+    repoUrl: string;
+    branch: string;
+    relativePath: string;
+  },
+): boolean {
+  const { repoUrl, branch, relativePath } = options;
+  const files = relativePath.split('/');
+  const expectedSegments = [
+    [...branch.split('/'), ...files],
+    [branch, ...files],
+  ];
+  return ['blob', 'tree', '-/blob', '-/tree'].some(kind => {
+    const prefix = `url:${repoUrl}/${kind}/`;
+    if (!actual.startsWith(prefix)) return false;
+    const rest = actual.slice(prefix.length).split('/').map(decodeSegment);
+    return expectedSegments.some(
+      expected =>
+        expected.length === rest.length &&
+        expected.every((segment, index) => segment === rest[index]),
+    );
+  });
 }
 
 /** Finds the nearest catalog file from a folder up to the repository root. */
@@ -133,9 +158,7 @@ export async function findComponentInCatalogFile(options: {
     kind => `url:${repoUrl}/${kind}/${branch}/${relativePath}`,
   );
   const actual = entity.metadata.annotations?.[MANAGED_BY_LOCATION];
-  // Only the annotation is decoded, the expected values already hold the
-  // literal names from the checkout.
-  if (!actual || !expected.includes(decodeLocation(actual))) {
+  if (!actual || !isRegisteredFrom(actual, { repoUrl, branch, relativePath })) {
     throw new Error(
       `${escapeControl(ref)} was not registered from ${escapeControl(
         relativePath,
