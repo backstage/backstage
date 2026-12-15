@@ -21,12 +21,15 @@ import fs from 'fs-extra';
 import { resolve } from 'node:path';
 import { exec } from '../../../../../lib/exec';
 import {
+  ClientRuntime,
   OPENAPI_IGNORE_FILES,
   OUTPUT_PATH,
 } from '../../../../../lib/openapi/constants';
 import { organizeImportsInDirectory } from '../../../../../lib/openapi/organize-imports';
 import { targetPaths } from '@backstage/cli-common';
 import {
+  getClientRuntimeProperties,
+  getDisabledClientRuntimeFiles,
   getOpenApiGeneratorKey,
   getPathToCurrentOpenApiSpec,
   toGeneratorAdditionalProperties,
@@ -35,7 +38,8 @@ import { writeManifest } from '../../../../../lib/openapi/manifest';
 
 async function generate(
   outputDirectory: string,
-  clientAdditionalProperties?: string,
+  clientAdditionalProperties: string | undefined,
+  clientRuntimes: ClientRuntime[],
   abortSignal?: AbortController,
 ) {
   const resolvedOpenapiPath = await getPathToCurrentOpenApiSpec();
@@ -45,6 +49,7 @@ async function generate(
   );
   const additionalProperties = toGeneratorAdditionalProperties({
     initialValue: clientAdditionalProperties,
+    defaultValue: getClientRuntimeProperties(clientRuntimes),
   });
   const generatorKey = await getOpenApiGeneratorKey(resolvedOpenapiPath);
 
@@ -87,6 +92,12 @@ async function generate(
     },
   );
 
+  // The generator ignore file can not re-ignore the files that `!apis/*.client.ts`
+  // keeps, so drop the runtimes that are not enabled here instead.
+  for (const file of getDisabledClientRuntimeFiles(clientRuntimes)) {
+    fs.removeSync(resolve(resolvedOutputDirectory, file));
+  }
+
   const parentDirectory = resolve(resolvedOutputDirectory, '..');
 
   await fs.writeFile(
@@ -124,13 +135,19 @@ async function generate(
 export async function command(
   outputPackage: string,
   clientAdditionalProperties?: string,
+  clientRuntimes: ClientRuntime[] = [],
   {
     abortSignal,
     isWatch = false,
   }: { abortSignal?: AbortController; isWatch?: boolean } = {},
 ): Promise<void> {
   try {
-    await generate(outputPackage, clientAdditionalProperties, abortSignal);
+    await generate(
+      outputPackage,
+      clientAdditionalProperties,
+      clientRuntimes,
+      abortSignal,
+    );
     console.log(
       chalk.green(`Generated client in ${outputPackage}/${OUTPUT_PATH}`),
     );

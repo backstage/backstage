@@ -49,6 +49,10 @@ function registerPackageCommand(program: Command) {
       'Additional properties that can be passed to @openapitools/openapi-generator-cli',
     )
     .option(
+      '--client-runtimes <runtimes>',
+      'Comma-separated extra client runtimes to generate: frontend, backend',
+    )
+    .option(
       '--server-additional-properties [properties]',
       'Additional properties that can be passed to @openapitools/openapi-generator-cli',
     )

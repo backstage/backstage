@@ -162,6 +162,7 @@ Usage: backstage-repo-tools package schema openapi generate [options]
 Options:
   --client-additional-properties [properties]
   --client-package [package]
+  --client-runtimes <runtimes>
   --server
   --server-additional-properties [properties]
   --watch

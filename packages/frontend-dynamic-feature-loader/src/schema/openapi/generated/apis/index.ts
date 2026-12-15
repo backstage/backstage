@@ -15,4 +15,5 @@
  */
 
 
-export * from './Api.client';
+export * from './Api.isomorphic.client';
+export * from './Api.types';
