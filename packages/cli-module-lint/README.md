@@ -1,8 +1,8 @@
 # @backstage/cli-module-lint
 
 CLI module that owns the shared `repo run lint` target for the Backstage CLI.
-Lint engines such as [`@backstage/cli-module-eslint`](../cli-module-eslint) and
-[`@backstage/cli-module-oxlint`](../cli-module-oxlint) register the
+Lint engines such as [`@backstage/cli-module-lint-eslint`](../cli-module-lint-eslint) and
+[`@backstage/cli-module-lint-oxlint`](../cli-module-lint-oxlint) register the
 `package lint` command itself; defining the target here means no engine needs
 to keep a copy of the target definition in sync.
 

@@ -36,7 +36,7 @@ const { runCli } = require(path.join(
 ));
 const { executeOxlint } = require(path.join(
   root,
-  'packages/cli-module-oxlint/src/lib/executeOxlint.ts',
+  'packages/cli-module-lint-oxlint/src/lib/executeOxlint.ts',
 ));
 
 const cliPlugin = createCliModule({

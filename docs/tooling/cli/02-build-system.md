@@ -149,7 +149,7 @@ that is determined based on the package role, but it can be customized to fit th
 A minimal `.eslintrc.js` configuration now looks like this:
 
 ```js
-module.exports = require('@backstage/cli-module-eslint/config/factory')(
+module.exports = require('@backstage/cli-module-lint-eslint/config/factory')(
   __dirname,
 );
 ```
@@ -157,7 +157,7 @@ module.exports = require('@backstage/cli-module-eslint/config/factory')(
 But you can provide custom overrides for each package using the optional second argument:
 
 ```js
-module.exports = require('@backstage/cli-module-eslint/config/factory')(
+module.exports = require('@backstage/cli-module-lint-eslint/config/factory')(
   __dirname,
   {
     ignorePatterns: ['templates/'],
@@ -184,12 +184,12 @@ The configuration factory also provides utilities for extending the configuratio
 
 ### Oxlint (experimental)
 
-The `@backstage/cli-module-oxlint` package adds Oxlint commands to the Backstage
+The `@backstage/cli-module-lint-oxlint` package adds Oxlint commands to the Backstage
 CLI. Oxlint is a Rust-based linter. The module requires Node.js ^24.15 or
 ^26.13.
 
 By default, `backstage-cli package lint` and `backstage-cli repo lint` use
-ESLint. Adding `@backstage/cli-module-oxlint` to the project root does not
+ESLint. Adding `@backstage/cli-module-lint-oxlint` to the project root does not
 replace package lint wholesale: `package lint` is toggled per package, so a
 package with an Oxlint config (such as `.oxlintrc.js`, discovered from the
 package directory upward) lints with Oxlint, while packages without one keep
@@ -206,10 +206,13 @@ workflow.
 Add a CommonJS `.oxlintrc.js` file beside each package's `package.json`:
 
 ```javascript title=".oxlintrc.js"
-module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
-  ignorePatterns: ['templates/**'],
-  rules: { 'no-console': 'off' },
-});
+module.exports = require('@backstage/cli-module-lint-oxlint/factory')(
+  __dirname,
+  {
+    ignorePatterns: ['templates/**'],
+    rules: { 'no-console': 'off' },
+  },
+);
 ```
 
 The `/factory` entry point reads `backstage.role` from the package
@@ -246,9 +249,12 @@ report unused disable
 directives as errors:
 
 ```javascript
-module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
-  preset: 'strict',
-});
+module.exports = require('@backstage/cli-module-lint-oxlint/factory')(
+  __dirname,
+  {
+    preset: 'strict',
+  },
+);
 ```
 
 #### Fixes and reports

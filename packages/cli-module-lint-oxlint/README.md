@@ -1,4 +1,4 @@
-# @backstage/cli-module-oxlint
+# @backstage/cli-module-lint-oxlint
 
 Oxlint-powered lint commands for the Backstage CLI. Requires Node.js ^24.15
 or ^26.13.
@@ -16,7 +16,7 @@ config lint with Oxlint and the rest use the bundled ESLint lint.
 Install the module as a development dependency to make Oxlint available:
 
 ```shell
-yarn add --dev @backstage/cli-module-oxlint
+yarn add --dev @backstage/cli-module-lint-oxlint
 ```
 
 `package lint` is toggled per package: a package with an Oxlint config
@@ -38,10 +38,13 @@ the packages themselves.
 Create a CommonJS `.oxlintrc.js` beside each package's `package.json`:
 
 ```javascript
-module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
-  ignorePatterns: ['templates/**'],
-  rules: { 'no-console': 'off' },
-});
+module.exports = require('@backstage/cli-module-lint-oxlint/factory')(
+  __dirname,
+  {
+    ignorePatterns: ['templates/**'],
+    rules: { 'no-console': 'off' },
+  },
+);
 ```
 
 The factory deliberately does not enable a test-framework plugin. Jest,
@@ -49,15 +52,18 @@ or any other runner such as Vitest, is the consumer's choice; add it with an
 override:
 
 ```javascript
-module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
-  overrides: [
-    {
-      files: ['**/*.test.*', '**/__tests__/**'],
-      plugins: ['jest'],
-      rules: { 'jest/no-focused-tests': 'error' },
-    },
-  ],
-});
+module.exports = require('@backstage/cli-module-lint-oxlint/factory')(
+  __dirname,
+  {
+    overrides: [
+      {
+        files: ['**/*.test.*', '**/__tests__/**'],
+        plugins: ['jest'],
+        rules: { 'jest/no-focused-tests': 'error' },
+      },
+    ],
+  },
+);
 ```
 
 The `/factory` entry point reads `backstage.role` from the package
@@ -142,15 +148,18 @@ exceptions:
 Select `strict` to go beyond the ESLint factory:
 
 ```javascript
-module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
-  preset: 'strict',
-});
+module.exports = require('@backstage/cli-module-lint-oxlint/factory')(
+  __dirname,
+  {
+    preset: 'strict',
+  },
+);
 ```
 
 Findings from the correctness, suspicious and performance categories fail
 the lint. Restriction and style rules only warn: restrictions are
-target-platform bans such as `no-async-await`, and formatting is Prettier's
-job. Expect a fair number of those warnings in packages with traditional
+target-platform bans such as `no-async-await`, and formatting is left to Prettier.
+Expect a fair number of those warnings in packages with traditional
 JavaScript; they carry signal, but they never fail the lint. The pedantic
 and nursery categories are curated rather than turned on wholesale. Rules
 that solve real bugs, and rules that the Backstage monorepo already
@@ -202,16 +211,19 @@ given template. The factory builds each package configuration on its own, so
 enable the rule in every package's `.oxlintrc.js`:
 
 ```javascript
-module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
-  rules: {
-    'notice/notice': [
-      'error',
-      {
-        mustMatch: 'Copyright \\d{4} The Backstage Authors',
-        templateFile: 'scripts/templates/copyright-header.txt',
-        onNonMatchingHeader: 'replace',
-      },
-    ],
+module.exports = require('@backstage/cli-module-lint-oxlint/factory')(
+  __dirname,
+  {
+    rules: {
+      'notice/notice': [
+        'error',
+        {
+          mustMatch: 'Copyright \\d{4} The Backstage Authors',
+          templateFile: 'scripts/templates/copyright-header.txt',
+          onNonMatchingHeader: 'replace',
+        },
+      ],
+    },
   },
-});
+);
 ```

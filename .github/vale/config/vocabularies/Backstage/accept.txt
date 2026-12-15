@@ -137,6 +137,7 @@ dev
 devcontainer
 devcontainers
 devops
+devtools
 devs
 dialogs
 disambiguator

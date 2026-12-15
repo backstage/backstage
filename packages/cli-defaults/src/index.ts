@@ -20,7 +20,7 @@ import catalog from '@backstage/cli-module-catalog';
 import config from '@backstage/cli-module-config';
 import github from '@backstage/cli-module-github';
 import info from '@backstage/cli-module-info';
-import eslintModule from '@backstage/cli-module-eslint';
+import eslintModule from '@backstage/cli-module-lint-eslint';
 import lint from '@backstage/cli-module-lint';
 import maintenance from '@backstage/cli-module-maintenance';
 import migrate from '@backstage/cli-module-migrate';

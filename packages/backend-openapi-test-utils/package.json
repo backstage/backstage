@@ -15,12 +15,12 @@
     "directory": "packages/backend-openapi-test-utils"
   },
   "license": "Apache-2.0",
-  "main": "src/index.ts",
-  "types": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json"
   },
+  "main": "src/index.ts",
+  "types": "src/index.ts",
   "typesVersions": {
     "*": {
       "package.json": [

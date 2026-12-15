@@ -1,8 +1,8 @@
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
-  name: backstage-cli-module-oxlint
-  title: '@backstage/cli-module-oxlint'
+  name: backstage-cli-module-lint-oxlint
+  title: '@backstage/cli-module-lint-oxlint'
   description: CLI module for oxlint integration in Backstage CLI
 spec:
   lifecycle: experimental

@@ -22,7 +22,7 @@ import { parse as parseShellArgs } from 'shell-quote';
  *
  * The prefix is either a list of command path segments, which is joined onto
  * the `backstage-cli` command, or a full script prefix string for other
- * commands such as `node bin/backstage-cli-module-oxlint package lint`.
+ * commands such as `node bin/backstage-cli-module-lint-oxlint package lint`.
  *
  * @param commandPath - Command path segments, or an exact script prefix
  * @param options - The script options to parse, see `util.parseArgs`

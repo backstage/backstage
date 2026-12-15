@@ -34,7 +34,7 @@ describe('createScriptOptionsParser', () => {
 
   it('parses options from an exact script prefix', () => {
     const parse = createScriptOptionsParser(
-      'node bin/backstage-cli-module-oxlint package lint',
+      'node bin/backstage-cli-module-lint-oxlint package lint',
       {
         fix: { type: 'boolean' },
         'max-warnings': { type: 'string' },
@@ -43,7 +43,7 @@ describe('createScriptOptionsParser', () => {
 
     expect(
       parse(
-        'node bin/backstage-cli-module-oxlint package lint --max-warnings 0',
+        'node bin/backstage-cli-module-lint-oxlint package lint --max-warnings 0',
       ),
     ).toEqual({ 'max-warnings': '0' });
     expect(

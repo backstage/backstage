@@ -1,4 +1,4 @@
-# @backstage/cli-module-eslint
+# @backstage/cli-module-lint-eslint
 
 CLI module that provides the ESLint lint commands for the Backstage CLI.
 

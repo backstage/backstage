@@ -1,5 +1,5 @@
 {
-  "name": "@backstage/cli-module-eslint",
+  "name": "@backstage/cli-module-lint-eslint",
   "version": "0.1.1",
   "description": "CLI module that provides ESLint linting commands for the Backstage CLI",
   "backstage": {
@@ -14,11 +14,12 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/backstage/backstage",
-    "directory": "packages/cli-module-eslint"
+    "directory": "packages/cli-module-lint-eslint"
   },
   "license": "Apache-2.0",
   "main": "src/index.ts",
   "types": "src/index.ts",
+  "bin": "bin/backstage-cli-module-lint-eslint",
   "files": [
     "dist",
     "bin",
@@ -54,6 +55,5 @@
   "devDependencies": {
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^"
-  },
-  "bin": "bin/backstage-cli-module-eslint"
+  }
 }

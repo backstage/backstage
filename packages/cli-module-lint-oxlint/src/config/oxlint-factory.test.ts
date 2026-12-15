@@ -176,7 +176,7 @@ describe('Oxlint configuration factory', () => {
 
   it('exports the CommonJS package factory and named factory methods', () => {
     const publicFactory =
-      require('@backstage/cli-module-oxlint/factory') as OxlintFactory;
+      require('@backstage/cli-module-lint-oxlint/factory') as OxlintFactory;
     expect(publicFactory).toBe(factory);
     expect(publicFactory === publicFactory.createPackageConfig).toBe(true);
     expect(typeof publicFactory.createConfig).toBe('function');
@@ -495,7 +495,7 @@ describe('Oxlint configuration factory', () => {
     };
     const nodeModules = path.resolve(__dirname, '../../../../node_modules');
     const factoryUsage =
-      "module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, { overrides: [{ files: ['**/*.test.*'], plugins: ['jest'], rules: { 'jest/no-focused-tests': 'error' } }] });\n";
+      "module.exports = require('@backstage/cli-module-lint-oxlint/factory')(__dirname, { overrides: [{ files: ['**/*.test.*'], plugins: ['jest'], rules: { 'jest/no-focused-tests': 'error' } }] });\n";
 
     try {
       writeFileSync(

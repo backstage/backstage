@@ -1,5 +1,5 @@
 {
-  "name": "@backstage/cli-module-oxlint",
+  "name": "@backstage/cli-module-lint-oxlint",
   "version": "0.1.1",
   "description": "CLI module for oxlint integration in Backstage CLI",
   "backstage": {
@@ -20,7 +20,7 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/backstage/backstage",
-    "directory": "packages/cli-module-oxlint"
+    "directory": "packages/cli-module-lint-oxlint"
   },
   "license": "Apache-2.0",
   "exports": {
@@ -40,7 +40,7 @@
       ]
     }
   },
-  "bin": "bin/backstage-cli-module-oxlint",
+  "bin": "bin/backstage-cli-module-lint-oxlint",
   "files": [
     "bin",
     "dist",

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-module.exports = require('@backstage/cli-module-eslint/config/factory')(
+module.exports = require('@backstage/cli-module-lint-eslint/config/factory')(
   __dirname,
   {
     ignorePatterns: ['config/**'],

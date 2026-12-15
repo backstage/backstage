@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-// Entry point for the @backstage/cli-module-oxlint CLI module.
+// Entry point for the @backstage/cli-module-lint-oxlint CLI module.
 // Provides the oxlint-powered `package lint` command.
 const path = require('node:path');
 
