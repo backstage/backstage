@@ -1,13 +1,14 @@
 ---
 id: module-ai
 title: AI Module
-description: Experimental CLI module that resolves which AI skills from your Backstage catalog apply to your repository.
+description: Experimental CLI module that resolves which AI skills from your Backstage catalog apply to your repository and installs them into your coding agents.
 ---
 
 The AI module (`@backstage/cli-module-ai`) is an experimental CLI module. It
 resolves which `AiResource` skills from your Backstage catalog apply to the
-repository you are working in. Use `backstage-cli ai resolve` to see which
-skills apply, and why.
+repository you are working in, and installs them into your coding agents. Use
+`backstage-cli ai resolve` to see which skills apply, and why, and
+`backstage-cli ai skills sync` to install them.
 
 ## Installation
 
@@ -25,16 +26,10 @@ yarn add --dev @backstage/cli-defaults @backstage/cli-module-ai
 
 The module requires:
 
-- A signed-in session on your Backstage instance, created with
-  [`auth login`](./module-auth.md#auth-login).
-- A catalog backend with the AI model module installed, supporting `$contains`
-  predicate queries on entity relations.
-- Node.js 22.20 or later for `ai skills sync`, because `skills` requires it.
-  The command fails before installing anything on an older version, and
-  `--dry-run` works on any version.
-- A git `origin` remote and a catalog component for the current folder, or the
-  `--entity` option. See
-  [How the component is found](#how-the-component-is-found).
+- A signed-in session on your Backstage instance, created with [`auth login`](./module-auth.md#auth-login).
+- A catalog backend that has the AI model module installed. See [AI in the Catalog](../../ai/ai-in-the-catalog.md).
+- Node.js 22.20 or later for `ai skills sync`, because `skills` requires it. The command fails before installing anything on an older version, and `--dry-run` works on any version.
+- A git `origin` remote and a catalog component for the current folder, or the `--entity` option. See [How the component is found](#how-the-component-is-found).
 
 ## How the component is found
 
@@ -70,6 +65,11 @@ Prints the resolved component, its owner and system, your groups and their
 ancestor groups, and every candidate skill with whether it was selected and
 why. Use it to debug skill selection.
 
+Every skill in the catalog is listed, selected or skipped, so that a skill
+that did not apply is explained rather than silently missing. When the
+component has several owners, only the first is shown in the output, but all
+of them count for the selection.
+
 Skills are grouped into selected and skipped, each with the reason, and a
 summary line ends the output. Output is colored on a terminal. Set `NO_COLOR`
 to turn colors off; piped output is never colored.
@@ -103,6 +103,10 @@ yarn backstage-cli ai resolve
 # Machine-readable output
 yarn backstage-cli ai resolve --output json
 ```
+
+With `--output json`, the same result is printed as JSON. Refs in `decisions`
+are normalized entity refs, while `ownershipRefs` keeps the case of the
+identity claims.
 
 ## ai skills sync
 
@@ -240,6 +244,11 @@ configure to run `backstage-cli ai skills sync --hook`. In this mode the command
   `Backstage: installed 2 skill(s) (api-error-handling, payments-code-shape), 1 up to date.`,
   because agents add the output of session start hooks to the session context.
   It prints nothing when no skill was installed.
+- Prints the summary as JSON when Claude Code is the only target agent. The
+  `hookSpecificOutput` object has `additionalContext` set to the summary line
+  and `reloadSkills` set to `true`, so that Claude Code loads the installed
+  skills in the same session instead of the next one. Other agents get the
+  plain text line.
 
 Agents stop a hook that runs for too long. A large first install can take
 longer, so run `ai skills sync` manually once before you rely on the hook.
@@ -294,11 +303,13 @@ entries point at.
 
 A skill is selected when all of the following are true:
 
-1. **Scope:** the skill is `partOf` the component's system, or it is `ownedBy` the component's owner, one of your groups, an ancestor group of either, or by you.
+1. **Scope:** the skill is `partOf` the component's system, or it is `ownedBy` one of the component's owners, one of your groups, an ancestor group of either, or by you.
 2. **Agent:** the skill's `spec.agents` is absent or empty, or it contains at least one target agent.
-3. **Installable:** the skill has a `backstage.io/source-location` annotation of the form `url:<git tree URL>`, or `file:<absolute path>` with `--allow-file-sources`, whose URL is well formed. For `file:` sources the directory must contain `SKILL.md`; `url:` sources are not fetched or checked remotely. See [Making skills installable](../../ai/ai-in-the-catalog.md#making-skills-installable).
+3. **Installable:** the skill has a `backstage.io/source-location` annotation of the form `url:<git tree URL>`, or `file:<absolute path>` with `--allow-file-sources`, whose URL is well formed. For `file:` sources the directory must contain `SKILL.md`. `ai resolve` does not fetch or check `url:` sources remotely; `ai skills sync` fetches them and checks the `SKILL.md` before it installs a skill. See [Making skills installable](../../ai/ai-in-the-catalog.md#making-skills-installable).
 
-Skills that fail a check are reported as skipped, with the reason.
+Skills that fail a check are reported as skipped, with the reason. An entity
+that is not a skill `AiResource` is reported as skipped with the reason `not a
+skill`.
 
 The module also follows `dependsOn` relations from every selected skill and
 adds the referenced skills transitively. Dependencies are added even when they

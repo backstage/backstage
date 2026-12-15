@@ -2,7 +2,8 @@
 
 Experimental CLI module that is the home of the Backstage CLI's AI skills
 commands. It adds `backstage-cli ai resolve`, which shows which skills from
-your Backstage catalog apply to the repository you are working in, and why. See
+your Backstage catalog apply to the repository you are working in, and why, and
+`backstage-cli ai skills sync`, which installs them into your coding agents. See
 the [AI Module documentation](https://backstage.io/docs/tooling/cli/module-ai)
 for the commands and their options.
 
