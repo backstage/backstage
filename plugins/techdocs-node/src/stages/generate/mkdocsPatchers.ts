@@ -16,6 +16,7 @@
 import fs from 'fs-extra';
 import * as yaml from 'js-yaml';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { ParsedLocationAnnotation } from '../../helpers';
 import {
   ALLOWED_MKDOCS_KEYS,
@@ -123,11 +124,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null;
 }
 
-// PluginMutations records changes the plugin sanitizer makes that remove nothing, and
-// so warn about nothing, but still leave the parsed configuration different from the
-// file on disk.
-type PluginMutations = { normalized: boolean };
-
 function normalizeMkdocsPlugins(plugins: unknown): unknown[] | undefined {
   if (Array.isArray(plugins)) {
     return plugins;
@@ -144,16 +140,7 @@ function sanitizeMkdocsPlugins(
   plugins: unknown,
   allowedPlugins: Set<string>,
   removedPlugins: Set<string>,
-  mutations: PluginMutations,
 ): unknown[] {
-  // Anything that is not already an array is normalized into one below, which changes
-  // the parsed configuration even when no plugin is removed. That change has to reach
-  // the file: patchMkdocsYmlWithPlugins expects an array, and given a mapping it
-  // throws and aborts generation for a configuration MkDocs accepts.
-  if (!Array.isArray(plugins)) {
-    mutations.normalized = true;
-  }
-
   if (plugins instanceof UnknownTag) {
     removedPlugins.add('dynamically configured plugin name');
     return [];
@@ -204,7 +191,6 @@ function sanitizeMkdocsPlugins(
               config.plugins,
               allowedPlugins,
               removedPlugins,
-              mutations,
             ),
           },
         };
@@ -479,6 +465,16 @@ export const patchMkdocsYmlWithFontDisabled = async (
 // and merge keys are matched eagerly. Tags are matched where YAML can start
 // one: at the beginning of the source, or after whitespace or a flow
 // indicator, which is what the prefix class below captures.
+// A source of plain printable ASCII, apart from tab, carriage return and newline, is
+// read the same way by js-yaml and by the PyYAML that MkDocs loads with. Anything else
+// may not be: PyYAML follows YAML 1.1 and treats U+0085, U+2028 and U+2029 as line
+// breaks where js-yaml does not, so a comment carrying one of them hides the rest of
+// its line from the sanitizer while MkDocs reads what follows as a key of its own.
+// Rather than name every such difference, only a source both parsers certainly agree
+// on is left alone.
+const isPlainAscii = (source: string): boolean =>
+  /^[\t\r\n\x20-\x7E]*$/.test(source);
+
 const usesYamlFeatures = (source: string): boolean =>
   /(^|[\s[{,:])[&*]\S/.test(source) ||
   /<<\s*:/.test(source) ||
@@ -534,18 +530,12 @@ export const sanitizeMkdocsYml = async (
       );
     }
 
-    // Tracks whether anything was actually removed. An already-clean
-    // mkdocs.yml is then left untouched rather than round-tripped
-    // through yaml.dump, which would strip comments and reorder keys.
-    let didSanitize = false;
-
     // Identify keys that will be removed for logging
     const removedKeys = Object.keys(mkdocsYml).filter(
       key => !allowedKeys.has(key),
     );
 
     if (removedKeys.length > 0) {
-      didSanitize = true;
       logger.warn(
         `Removed the following unsupported configuration keys from mkdocs.yml: ${removedKeys.join(
           ', ',
@@ -650,12 +640,6 @@ export const sanitizeMkdocsYml = async (
                 Object.keys(extensionConfig).length > 0)
             ) {
               removedEntries.push(`${extensionName} configuration`);
-            } else if (!isPlainObject(extensionConfig)) {
-              // A null value and an empty sequence are both rewritten to an
-              // empty mapping below, and neither is logged, so flag the change
-              // to keep MkDocs reading exactly what was validated. An empty
-              // mapping is already what gets written, so it changes nothing.
-              didSanitize = true;
             }
             sanitizedExtension[extensionName] = {};
           } else if (isPlainObject(extensionConfig)) {
@@ -701,7 +685,6 @@ export const sanitizeMkdocsYml = async (
     }
 
     if (removedEntries.length > 0) {
-      didSanitize = true;
       logger.warn(
         `Removed the following dangerous or unsupported entries from markdown_extensions in mkdocs.yml: ${removedEntries.join(
           ', ',
@@ -710,7 +693,6 @@ export const sanitizeMkdocsYml = async (
     }
 
     if (removedCustomIcons) {
-      didSanitize = true;
       logger.warn(
         `Removed the custom_icons option from markdown_extensions in mkdocs.yml because it must be an array of string paths inside the documentation input directory.`,
       );
@@ -721,20 +703,13 @@ export const sanitizeMkdocsYml = async (
       additionalAllowedPlugins?.forEach(plugin => allowedPlugins.add(plugin));
 
       const removedPlugins = new Set<string>();
-      const mutations: PluginMutations = { normalized: false };
       sanitized.plugins = sanitizeMkdocsPlugins(
         sanitized.plugins,
         allowedPlugins,
         removedPlugins,
-        mutations,
       );
 
-      if (mutations.normalized) {
-        didSanitize = true;
-      }
-
       if (removedPlugins.size > 0) {
-        didSanitize = true;
         logger.warn(
           `Removed unsupported MkDocs plugins from mkdocs.yml: ${Array.from(
             removedPlugins,
@@ -758,7 +733,6 @@ export const sanitizeMkdocsYml = async (
         key => !ALLOWED_THEME_KEYS.has(key),
       );
       if (removedThemeKeys.length > 0) {
-        didSanitize = true;
         for (const key of removedThemeKeys) {
           delete (theme as Record<string, unknown>)[key];
         }
@@ -770,6 +744,19 @@ export const sanitizeMkdocsYml = async (
       }
     }
 
-    return didSanitize || usesYamlFeatures(source);
+    // The file is left as it is only when the sanitizer changed nothing and the
+    // source is one both parsers certainly read the same way. Comparing the sanitized
+    // configuration with a fresh parse catches every change, including the
+    // normalizations that remove nothing and so warn about nothing.
+    if (
+      !isDeepStrictEqual(
+        mkdocsYml,
+        yaml.load(source, { schema: MKDOCS_SCHEMA }),
+      )
+    ) {
+      return true;
+    }
+
+    return !isPlainAscii(source) || usesYamlFeatures(source);
   });
 };

@@ -1601,6 +1601,31 @@ markdown_extensions:
       });
     });
 
+    it.each([
+      ['0085', '\u0085'],
+      ['2028', '\u2028'],
+      ['2029', '\u2029'],
+    ])(
+      'should rewrite a config where U+%s hides a key inside a comment',
+      async (name, separator) => {
+        // js-yaml reads the whole line as a comment, so the configuration looks
+        // clean, while PyYAML treats the separator as a line break and reads a hooks
+        // key that MkDocs would then load. Rewriting the file is what stops a key
+        // from reaching MkDocs without being validated.
+        const original = `site_name: Test site name
+# note${separator}hooks: [hook.py]
+`;
+        const file = `mkdocs_sep_${name}.yml`;
+        mockDir.setContent({ [file]: original });
+
+        await sanitizeMkdocsYml(mockDir.resolve(file), mockLogger);
+
+        const after = await fs.readFile(mockDir.resolve(file), 'utf8');
+        expect(after).not.toBe(original);
+        expect(after).not.toContain('hooks');
+      },
+    );
+
     it('should remove multiple disallowed keys and list them all in the warning', async () => {
       const mkdocsWithMultipleDisallowed = `site_name: Test
 hooks:
