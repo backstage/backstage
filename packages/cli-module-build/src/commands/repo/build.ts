@@ -20,14 +20,10 @@ import { relative as relativePath } from 'node:path';
 import { buildPackages, getOutputsForRole } from '../../lib/builder';
 import { targetPaths } from '@backstage/cli-common';
 
-import {
-  PackageGraph,
-  PackageRoles,
-  runConcurrentTasks,
-} from '@backstage/cli-node';
+import { PackageGraph, runConcurrentTasks } from '@backstage/cli-node';
 import { buildFrontend } from '../../lib/buildFrontend';
 import { buildBackend } from '../../lib/buildBackend';
-import { parseBuildScript } from '../../lib/role';
+import { readBuildOptions } from '../../lib/role';
 import type { CliCommandContext } from '@backstage/cli-node';
 
 export default async ({ args, info }: CliCommandContext) => {
@@ -82,7 +78,7 @@ export default async ({ args, info }: CliCommandContext) => {
   const backends = new Array<Parameters<typeof buildBackend>[0]>();
 
   const options = packages.flatMap(pkg => {
-    const buildOptions = parseBuildScript(pkg.packageJson.scripts?.build);
+    const buildOptions = readBuildOptions(pkg.packageJson);
     if (!buildOptions) {
       console.warn(
         `Ignored ${pkg.packageJson.name} because it does not have a matching build script`,
@@ -90,10 +86,7 @@ export default async ({ args, info }: CliCommandContext) => {
       return [];
     }
 
-    const role =
-      buildOptions.role ??
-      pkg.packageJson.backstage?.role ??
-      PackageRoles.detectRoleFromPackage(pkg.packageJson);
+    const { role } = buildOptions;
     if (!role) {
       console.warn(`Ignored ${pkg.packageJson.name} because it has no role`);
       return [];

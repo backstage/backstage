@@ -18,6 +18,7 @@ import fs from 'fs-extra';
 import { targetPaths } from '@backstage/cli-common';
 
 import {
+  BackstagePackageJson,
   createScriptOptionsParser,
   PackageRoles,
   PackageRole,
@@ -47,15 +48,15 @@ const parseBuildOptions = createScriptOptionsParser(['package', 'build'], {
   'module-federation': { type: 'boolean' },
 });
 
-export function parseBuildScript(script?: string) {
-  const options = parseBuildOptions(script);
+export function readBuildOptions(pkg: BackstagePackageJson) {
+  const options = parseBuildOptions(pkg.scripts?.build);
   if (!options) {
     return undefined;
   }
   const role =
     typeof options.role === 'string'
       ? PackageRoles.getRoleInfo(options.role).role
-      : undefined;
+      : pkg.backstage?.role ?? PackageRoles.detectRoleFromPackage(pkg);
   return {
     role,
     minify: Boolean(options.minify),

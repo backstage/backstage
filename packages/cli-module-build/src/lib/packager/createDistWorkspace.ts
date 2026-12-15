@@ -38,7 +38,7 @@ import {
   getOutputsForRole,
   Output,
 } from '../builder';
-import { parseBuildScript } from '../role';
+import { readBuildOptions } from '../role';
 import { compilePackageConfigSchemas, productionPack } from './productionPack';
 import {
   BackstagePackage,
@@ -173,7 +173,7 @@ export async function createDistWorkspace(
         continue;
       }
       const buildScript = pkg.packageJson.scripts?.build;
-      const buildOptions = parseBuildScript(buildScript);
+      const buildOptions = readBuildOptions(pkg.packageJson);
       const role = buildOptions?.role ?? pkg.packageJson.backstage?.role;
       if (!role) {
         logger.warn(

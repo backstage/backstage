@@ -25,35 +25,44 @@ describe('repo build', () => {
     jest.restoreAllMocks();
   });
 
-  it('uses the build script role for both the entry point and outputs', async () => {
-    const dir = createMockDirectory();
-    const packageJson = {
-      name: 'test-library',
-      version: '1.0.0',
+  it.each([
+    {
       backstage: { role: 'node-library' as const },
-      scripts: { build: 'backstage-cli package build --role cli' },
-      main: 'bin/test-cli',
-      files: ['dist'],
-    };
-    dir.setContent({
-      'package.json': JSON.stringify(packageJson),
-      'src/index.ts': 'export const value = 42;',
-    });
-    jest
-      .spyOn(PackageGraph, 'listTargetPackages')
-      .mockResolvedValue([{ dir: dir.path, packageJson }]);
-    await build({
-      args: [],
-      info: { name: 'repo build', usage: 'backstage-cli repo build' },
-    });
-    expect(
-      await fs.readFile(dir.resolve('dist/index.cjs.js'), 'utf8'),
-    ).toContain('42');
-    expect(await fs.pathExists(dir.resolve('dist/index.d.ts'))).toBe(false);
-    const target = createMockDirectory();
-    await productionPack({ packageDir: dir.path, targetDir: target.path });
-    expect(await fs.readJson(target.resolve('package.json'))).toMatchObject({
-      main: './dist/index.cjs.js',
-    });
-  });
+      buildScript: 'backstage-cli package build --role cli',
+    },
+    { backstage: undefined, buildScript: 'backstage-cli package build' },
+  ])(
+    'builds and packs a CLI with "$buildScript"',
+    async ({ backstage, buildScript }) => {
+      const dir = createMockDirectory();
+      const packageJson = {
+        name: 'test-library',
+        version: '1.0.0',
+        backstage,
+        scripts: { build: buildScript },
+        main: 'bin/test-cli',
+        files: ['dist'],
+      };
+      dir.setContent({
+        'package.json': JSON.stringify(packageJson),
+        'src/index.ts': 'export const value = 42;',
+      });
+      jest
+        .spyOn(PackageGraph, 'listTargetPackages')
+        .mockResolvedValue([{ dir: dir.path, packageJson }]);
+      await build({
+        args: [],
+        info: { name: 'repo build', usage: 'backstage-cli repo build' },
+      });
+      expect(
+        await fs.readFile(dir.resolve('dist/index.cjs.js'), 'utf8'),
+      ).toContain('42');
+      expect(await fs.pathExists(dir.resolve('dist/index.d.ts'))).toBe(false);
+      const target = createMockDirectory();
+      await productionPack({ packageDir: dir.path, targetDir: target.path });
+      expect(await fs.readJson(target.resolve('package.json'))).toMatchObject({
+        main: './dist/index.cjs.js',
+      });
+    },
+  );
 });

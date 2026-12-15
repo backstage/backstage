@@ -16,7 +16,7 @@
 
 import { extname } from 'node:path';
 import { BackstagePackageJson, PackageRole } from '@backstage/cli-node';
-import { parseBuildScript } from './role';
+import { readBuildOptions } from './role';
 
 export interface EntryPoint {
   mount: string;
@@ -83,9 +83,7 @@ export function readEntryPoints(
 
   // Backend and CLI manifests can point to runtime files in dist.
   const role =
-    roleOverride ??
-    parseBuildScript(pkg.scripts?.build)?.role ??
-    pkg.backstage?.role;
+    roleOverride ?? readBuildOptions(pkg)?.role ?? pkg.backstage?.role;
   if (role === 'backend' || role === 'cli') {
     return [defaultIndex];
   }
