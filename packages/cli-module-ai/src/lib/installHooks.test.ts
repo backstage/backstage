@@ -219,7 +219,16 @@ describe('installHooks', () => {
         PreToolUse: [{ matcher: 'Bash', hooks: [other] }],
         SessionStart: [
           { matcher: 'clear', hooks: [other] },
-          { matcher: 'startup', hooks: [other] },
+          {
+            matcher: 'startup',
+            hooks: [
+              other,
+              {
+                type: 'command',
+                command: 'old ai skills sync --hook --agent claude-code',
+              },
+            ],
+          },
           {
             matcher: 'startup|resume',
             hooks: [

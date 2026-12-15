@@ -50,14 +50,19 @@ const HOOK_FILES: Record<HookAgent, string> = {
 };
 
 /**
- * Matches the command tokens written by this module. The agent alternation
- * is derived from `HOOK_FILES`, so adding an agent cannot leave this regex
+ * Matches a whole command written by this module: the Node.js binary and the
+ * CLI entry point, then the sync arguments. A command that only mentions them,
+ * such as a reminder that is echoed, is not matched. The agent alternation is
+ * derived from `HOOK_FILES`, so adding an agent cannot leave this regex
  * behind.
  */
+const SHELL_WORD = String.raw`(?:'(?:[^']|'\\'')*|[^\s']+)`;
 export const HOOK_MARKER = new RegExp(
-  `(?:^|\\s)ai skills sync --hook --agent (?:${Object.keys(HOOK_FILES)
+  `^${SHELL_WORD} ${SHELL_WORD} ai skills sync --hook --agent (?:${Object.keys(
+    HOOK_FILES,
+  )
     .map(agent => agent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|')})(?=\\s|$)`,
+    .join('|')})(?: --instance ${SHELL_WORD})?(?: --allow-file-sources)?$`,
 );
 
 /** Extra instructions to show after an agent's hook was written. */
