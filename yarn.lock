@@ -2384,7 +2384,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/cli-module-lint@workspace:^, @backstage/cli-module-lint@workspace:packages/cli-module-lint":
+"@backstage/cli-module-lint@workspace:*, @backstage/cli-module-lint@workspace:^, @backstage/cli-module-lint@workspace:packages/cli-module-lint":
   version: 0.0.0-use.local
   resolution: "@backstage/cli-module-lint@workspace:packages/cli-module-lint"
   dependencies:
@@ -2479,9 +2479,11 @@ __metadata:
     "@backstage/cli": "workspace:^"
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
+    "@backstage/errors": "workspace:^"
     "@backstage/eslint-plugin": "workspace:^"
     cleye: "npm:^2.7.0"
     eslint-plugin-notice: "npm:^1.0.0"
+    jsonc-parser: "npm:^3.3.1"
     oxlint: "npm:^1.97.0"
     oxlint-tsgolint: "npm:^7.0.2009"
   peerDependencies:
@@ -2664,6 +2666,8 @@ __metadata:
     "@backstage/cli-defaults": "workspace:^"
     "@backstage/cli-module-build": "workspace:^"
     "@backstage/cli-module-eslint": "workspace:^"
+    "@backstage/cli-module-lint": "workspace:*"
+    "@backstage/cli-module-oxlint": "workspace:*"
     "@backstage/cli-module-test-jest": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@backstage/config": "workspace:^"

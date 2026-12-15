@@ -26,12 +26,12 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
+const rootDir = path.resolve(__dirname, '../../../..');
 interface OxlintOverride {
   files: string[];
   plugins?: string[];
   rules?: Record<string, unknown>;
 }
-const rootDir = path.resolve(__dirname, '../../../..');
 interface OxlintConfig {
   categories: Record<string, string | number>;
   ignorePatterns: string[];
@@ -40,6 +40,8 @@ interface OxlintConfig {
   overrides: OxlintOverride[];
   plugins: string[];
   rules: Record<string, unknown>;
+  // Native keys the factory passes through, like `settings` in nested mode
+  [key: string]: unknown;
 }
 interface OxlintFactory {
   (dir: string, extraConfig?: Record<string, unknown>): OxlintConfig;
@@ -56,6 +58,31 @@ interface OxlintFactory {
     dir: string,
     extraConfig?: Record<string, unknown>,
   ): OxlintConfig;
+  CONFIG_NAMES: string[];
+  findOxlintConfig: (
+    startDir: string,
+    options?: { rootDir?: string },
+  ) => string | undefined;
+  lintOptionsFromConfigFile: (file: string) => Promise<{
+    typeAware: boolean;
+    typeCheck: boolean;
+    maxWarnings?: number;
+    denyWarnings?: boolean;
+    reportUnusedDisableDirectives?: string | boolean;
+    respectEslintDisableDirectives?: boolean;
+    nestedSafe: boolean;
+  }>;
+  resolvePackageLintOptions(
+    dir: string,
+    options?: { rootDir?: string },
+  ): Promise<
+    | {
+        typeAware: boolean;
+        typeCheck: boolean;
+        nestedSafe: boolean;
+      }
+    | undefined
+  >;
 }
 interface OxlintReport {
   diagnostics: { code: string; filename: string }[];
@@ -71,11 +98,9 @@ const BASE_PLUGINS = [
   'import',
   'promise',
 ];
-const factory = require('../../config/factory') as OxlintFactory;
-const backstageRules = require('@backstage/eslint-plugin').rules as Record<
-  string,
-  { create?: unknown }
->;
+const factory: OxlintFactory = require('../../config/factory');
+const backstageRules: Record<string, { create?: unknown }> =
+  require('@backstage/eslint-plugin').rules;
 
 function expectRegisteredBackstageRules(config: OxlintConfig, count: number) {
   const ruleIds = [
@@ -131,7 +156,7 @@ function runOxlint(
   }
   let report: OxlintReport;
   try {
-    report = JSON.parse(result.stdout) as OxlintReport;
+    report = JSON.parse(result.stdout);
   } catch (error) {
     throw new Error(
       `Oxlint did not return JSON. stdout: ${result.stdout}\nstderr: ${result.stderr}`,
@@ -153,13 +178,87 @@ function codesFor(report: OxlintReport, basename: string): string[] {
 }
 
 describe('Oxlint configuration factory', () => {
+  it('resolves the lint options that a root-level run must pass as flags', async () => {
+    const workspace = mkdtempSync(
+      path.join(os.tmpdir(), 'oxlint-factory-options-'),
+    );
+    const nodeModules = path.resolve(__dirname, '../../../../node_modules');
+    try {
+      writeFileSync(
+        path.join(workspace, 'package.json'),
+        JSON.stringify({ name: 'options-workspace', private: true }),
+      );
+      symlinkSync(
+        nodeModules,
+        path.join(workspace, 'node_modules'),
+        process.platform === 'win32' ? 'junction' : 'dir',
+      );
+
+      // No config anywhere: nothing to resolve
+      expect(
+        await factory.resolvePackageLintOptions(workspace),
+      ).toBeUndefined();
+
+      const pkgDir = path.join(workspace, 'packages/nested');
+      mkdirSync(pkgDir, { recursive: true });
+      writeFileSync(
+        path.join(pkgDir, 'package.json'),
+        JSON.stringify({
+          backstage: { role: 'common-library' },
+          name: 'nested',
+        }),
+      );
+      // The per-package wrapper that the docs describe, without the root-only
+      // options that a nested config cannot carry. `import.meta.dirname` is
+      // replaced by a literal path here, since the test runs through a
+      // CommonJS transform.
+      writeFileSync(
+        path.join(pkgDir, '.oxlintrc.js'),
+        `module.exports = require('@backstage/cli-module-oxlint/factory')(${JSON.stringify(
+          pkgDir,
+        )}, { preset: 'strict', nested: true });\n`,
+      );
+      // Discovered from a deeper directory, like Oxlint's nested discovery.
+      // The strict extras ride along in the marker, for the flags
+      expect(await factory.resolvePackageLintOptions(pkgDir)).toEqual({
+        nestedSafe: true,
+        reportUnusedDisableDirectives: 'error',
+        respectEslintDisableDirectives: true,
+        typeAware: true,
+        typeCheck: true,
+      });
+
+      const inlineDir = path.join(workspace, 'packages/inline');
+      mkdirSync(inlineDir, { recursive: true });
+      writeFileSync(
+        path.join(inlineDir, '.oxlintrc.js'),
+        `module.exports = require('@backstage/cli-module-oxlint/factory').createConfig(${JSON.stringify(
+          inlineDir,
+        )}, { preset: 'strict' });\n`,
+      );
+      // The root-only options are declared inline, so the config cannot be
+      // discovered as a nested config by a root-level run; they still
+      // resolve, for a package-local run
+      expect(await factory.resolvePackageLintOptions(inlineDir)).toEqual({
+        nestedSafe: false,
+        reportUnusedDisableDirectives: 'error',
+        respectEslintDisableDirectives: true,
+        typeAware: true,
+        typeCheck: true,
+      });
+    } finally {
+      rmSync(workspace, { force: true, recursive: true });
+    }
+  });
+
   it('uses export mounts supported by the package builder', () => {
-    const {
-      exports,
-      files,
-      publishConfig,
-      typesVersions,
+    const manifest: {
+      exports: Record<string, string>;
+      files: string[];
+      publishConfig: { exports: Record<string, string> };
+      typesVersions: Record<string, Record<string, string[]>>;
     } = require('../../package.json');
+    const { exports, files, publishConfig, typesVersions } = manifest;
     expect(typesVersions['*']).toEqual({
       factory: ['config/factory.ts'],
       'package.json': ['package.json'],
@@ -168,15 +267,14 @@ describe('Oxlint configuration factory', () => {
     expect(publishConfig.exports['./factory']).toBe(exports['./factory']);
     expect(files).toContain('config');
     for (const [mount, source] of Object.entries(exports)) {
-      if (/\.[jt]sx?$/.test(source as string)) {
+      if (/\.[jt]sx?$/.test(source)) {
         expect(mount.slice(2)).not.toContain('/');
       }
     }
   });
 
   it('exports the CommonJS package factory and named factory methods', () => {
-    const publicFactory =
-      require('@backstage/cli-module-oxlint/factory') as OxlintFactory;
+    const publicFactory: OxlintFactory = require('@backstage/cli-module-oxlint/factory');
     expect(publicFactory).toBe(factory);
     expect(publicFactory === publicFactory.createPackageConfig).toBe(true);
     expect(typeof publicFactory.createConfig).toBe('function');
@@ -775,6 +873,460 @@ describe('Oxlint configuration factory', () => {
       expect(codesFor(report, 'handwritten.ts')).toEqual([]);
     } finally {
       rmSync(packageDir, { force: true, recursive: true });
+    }
+  });
+
+  it('moves the root-only options to settings in nested mode', () => {
+    const strictNested = factory.createConfig(PACKAGE_DIR, {
+      nested: true,
+      preset: 'strict',
+      settings: { backstage: { other: 'kept' }, custom: 'kept' },
+    });
+    // Oxlint rejects all six of these in a nested config, so they move into
+    // the marker that the CLI reads and turns into command line flags
+    for (const name of [
+      'typeAware',
+      'typeCheck',
+      'maxWarnings',
+      'denyWarnings',
+      'reportUnusedDisableDirectives',
+      'respectEslintDisableDirectives',
+    ]) {
+      expect(strictNested.options).not.toHaveProperty(name);
+    }
+    expect(strictNested.settings).toEqual({
+      backstage: {
+        lintOptions: {
+          reportUnusedDisableDirectives: 'error',
+          respectEslintDisableDirectives: true,
+          typeAware: true,
+          typeCheck: true,
+          version: 1,
+        },
+        other: 'kept',
+      },
+      custom: 'kept',
+    });
+
+    const optInNested = factory.createConfig(PACKAGE_DIR, {
+      nested: true,
+      options: { denyWarnings: true, maxWarnings: 5, typeAware: false },
+    });
+    expect(optInNested.options).not.toHaveProperty('typeAware');
+    expect(optInNested.settings).toEqual({
+      backstage: {
+        lintOptions: {
+          denyWarnings: true,
+          maxWarnings: 5,
+          typeAware: false,
+          typeCheck: true,
+          version: 1,
+        },
+      },
+    });
+    expect(factory.CONFIG_NAMES).toEqual([
+      '.oxlintrc.js',
+      '.oxlintrc.cjs',
+      '.oxlintrc.json',
+      '.oxlintrc.jsonc',
+      'oxlint.config.js',
+      'oxlint.config.cjs',
+      'oxlint.config.ts',
+      'oxlint.config.mts',
+    ]);
+
+    // Only nested mode adds settings; package-local configs keep the
+    // type-aware options in `options`, where a package-local run reads them
+    const plain = factory.createConfig(PACKAGE_DIR);
+    expect(plain).not.toHaveProperty('settings');
+    expect(
+      factory.createConfig(PACKAGE_DIR, { preset: 'strict' }).options,
+    ).toMatchObject({
+      reportUnusedDisableDirectives: 'error',
+      typeAware: true,
+      typeCheck: true,
+    });
+  });
+
+  it('loads a strict nested config through real Oxlint nested discovery', () => {
+    const workspace = mkdtempSync(
+      path.join(os.tmpdir(), 'oxlint-factory-nested-strict-'),
+    );
+    const nodeModules = path.resolve(__dirname, '../../../../node_modules');
+    const bin = path.resolve(
+      path.dirname(require.resolve('oxlint/package.json')),
+      'bin/oxlint',
+    );
+    const packageDir = path.join(workspace, 'packages/strict');
+    try {
+      writeFileSync(
+        path.join(workspace, 'package.json'),
+        JSON.stringify({
+          name: 'nested-strict-workspace',
+          private: true,
+          workspaces: ['packages/*'],
+        }),
+      );
+      symlinkSync(
+        nodeModules,
+        path.join(workspace, 'node_modules'),
+        process.platform === 'win32' ? 'junction' : 'dir',
+      );
+      mkdirSync(path.join(packageDir, 'src'), { recursive: true });
+      writeFileSync(
+        path.join(packageDir, 'package.json'),
+        JSON.stringify({
+          backstage: { role: 'node-library' },
+          devDependencies: { '@backstage/cli-module-oxlint': '*' },
+          name: '@internal/strict',
+        }),
+      );
+      writeFileSync(
+        path.join(packageDir, 'src', 'index.ts'),
+        'export const value = 1;\n',
+      );
+      // The per-package wrapper that the docs describe, with the strict
+      // preset whose root-only options the marker must carry
+      writeFileSync(
+        path.join(packageDir, '.oxlintrc.js'),
+        `module.exports = require('@backstage/cli-module-oxlint/factory')(${JSON.stringify(
+          packageDir,
+        )}, { preset: 'strict', nested: true });\n`,
+      );
+
+      // A real root-level run: nested discovery, no -c, marker flags, and
+      // the output format whose summary line the warning tally parses.
+      // This doubles as the canary for that line's shape: if Oxlint rewords
+      // it, this test fails instead of adopter runs silently passing.
+      const result = spawnSync(
+        process.execPath,
+        [
+          bin,
+          '--type-aware',
+          '--type-check',
+          '--report-unused-disable-directives-severity=error',
+          '--format',
+          'default',
+          path.join('packages', 'strict'),
+        ],
+        {
+          cwd: workspace,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            PATH: [path.resolve(nodeModules, '.bin'), process.env.PATH].join(
+              path.delimiter,
+            ),
+          },
+        },
+      );
+
+      expect(result.stderr).not.toContain('Failed to parse');
+      expect(result.stderr).not.toContain('only supported in the root config');
+      expect(result.status).toBe(0);
+      expect(result.stdout).toMatch(/Found \d+ warnings? and \d+ errors\./);
+    } finally {
+      rmSync(workspace, { force: true, recursive: true });
+    }
+  });
+
+  it('resolves the lint options that a root-level run must pass as flags', async () => {
+    const workspace = mkdtempSync(
+      path.join(os.tmpdir(), 'oxlint-factory-options-'),
+    );
+    const nodeModules = path.resolve(__dirname, '../../../../node_modules');
+    try {
+      writeFileSync(
+        path.join(workspace, 'package.json'),
+        JSON.stringify({ name: 'options-workspace', private: true }),
+      );
+      symlinkSync(
+        nodeModules,
+        path.join(workspace, 'node_modules'),
+        process.platform === 'win32' ? 'junction' : 'dir',
+      );
+
+      // No config anywhere: nothing to resolve
+      expect(
+        await factory.resolvePackageLintOptions(workspace),
+      ).toBeUndefined();
+
+      const pkgDir = path.join(workspace, 'packages/nested');
+      mkdirSync(pkgDir, { recursive: true });
+      writeFileSync(
+        path.join(pkgDir, 'package.json'),
+        JSON.stringify({
+          backstage: { role: 'common-library' },
+          name: 'nested',
+        }),
+      );
+      // The per-package wrapper that the docs describe, without the root-only
+      // options that a nested config cannot carry. `import.meta.dirname` is
+      // replaced by a literal path here, since the test runs through a
+      // CommonJS transform.
+      writeFileSync(
+        path.join(pkgDir, '.oxlintrc.js'),
+        `module.exports = require('@backstage/cli-module-oxlint/factory')(${JSON.stringify(
+          pkgDir,
+        )}, { preset: 'strict', nested: true });\n`,
+      );
+      // Discovered from a deeper directory, like Oxlint's nested discovery
+      expect(await factory.resolvePackageLintOptions(pkgDir)).toEqual({
+        nestedSafe: true,
+        reportUnusedDisableDirectives: 'error',
+        respectEslintDisableDirectives: true,
+        typeAware: true,
+        typeCheck: true,
+      });
+
+      const inlineDir = path.join(workspace, 'packages/inline');
+      mkdirSync(inlineDir, { recursive: true });
+      writeFileSync(
+        path.join(inlineDir, '.oxlintrc.js'),
+        `module.exports = require('@backstage/cli-module-oxlint/factory').createConfig(${JSON.stringify(
+          inlineDir,
+        )}, { preset: 'strict' });\n`,
+      );
+      // The root-only options are declared inline, so the config cannot be
+      // discovered as a nested config by a root-level run
+      expect(await factory.resolvePackageLintOptions(inlineDir)).toEqual({
+        nestedSafe: false,
+        reportUnusedDisableDirectives: 'error',
+        respectEslintDisableDirectives: true,
+        typeAware: true,
+        typeCheck: true,
+      });
+
+      // A config that extends another one hides whatever it inherits, so it
+      // resolves as a legacy config: package lint keeps passing it via -c,
+      // and root-level runs decline it
+      const extendsDir = path.join(workspace, 'packages/extends');
+      mkdirSync(extendsDir, { recursive: true });
+      writeFileSync(
+        path.join(extendsDir, '.oxlintrc.json'),
+        JSON.stringify({ extends: ['../base-config.json'] }),
+      );
+      expect(await factory.resolvePackageLintOptions(extendsDir)).toEqual({
+        nestedSafe: false,
+        typeAware: false,
+        typeCheck: false,
+      });
+
+      // A factory-nested config that also extends another one mixes two
+      // config sources and fails loudly
+      const extendsNestedDir = path.join(workspace, 'packages/extends-nested');
+      mkdirSync(extendsNestedDir, { recursive: true });
+      writeFileSync(
+        path.join(extendsNestedDir, '.oxlintrc.json'),
+        JSON.stringify({
+          extends: ['../base-config.json'],
+          settings: {
+            backstage: {
+              lintOptions: {
+                typeAware: true,
+                typeCheck: true,
+                version: 1,
+              },
+            },
+          },
+        }),
+      );
+      await expect(
+        factory.resolvePackageLintOptions(extendsNestedDir),
+      ).rejects.toThrow(/uses `extends` alongside/);
+
+      // A marker alongside inline root-only options is a double
+      // specification, the thing nested mode exists to prevent
+      const bothDir = path.join(workspace, 'packages/both');
+      mkdirSync(bothDir, { recursive: true });
+      writeFileSync(
+        path.join(bothDir, '.oxlintrc.json'),
+        JSON.stringify({
+          options: { typeAware: true },
+          settings: {
+            backstage: {
+              lintOptions: {
+                typeAware: true,
+                typeCheck: true,
+                version: 1,
+              },
+            },
+          },
+        }),
+      );
+      await expect(factory.resolvePackageLintOptions(bothDir)).rejects.toThrow(
+        /`typeAware` option is declared both inline and in `settings.backstage.lintOptions`.*both/,
+      );
+
+      const jsonDir = path.join(workspace, 'packages/json');
+      mkdirSync(jsonDir, { recursive: true });
+      writeFileSync(
+        path.join(jsonDir, '.oxlintrc.json'),
+        JSON.stringify({ options: { typeAware: true } }),
+      );
+      expect(await factory.resolvePackageLintOptions(jsonDir)).toEqual({
+        nestedSafe: false,
+        typeAware: true,
+        typeCheck: false,
+      });
+
+      // JSONC is parsed tolerantly: comments and trailing commas
+      const jsoncDir = path.join(workspace, 'packages/jsonc');
+      mkdirSync(jsoncDir, { recursive: true });
+      writeFileSync(
+        path.join(jsoncDir, '.oxlintrc.jsonc'),
+        `{
+          // no type-aware rules
+          "options": { "typeAware": false, }, /* explicit opt-out */
+        }`,
+      );
+      expect(await factory.resolvePackageLintOptions(jsoncDir)).toEqual({
+        nestedSafe: false,
+        typeAware: false,
+        typeCheck: false,
+      });
+
+      // Named exports beside the default do not hide the default
+      const namedExportsDir = path.join(workspace, 'packages/named-exports');
+      mkdirSync(namedExportsDir, { recursive: true });
+      writeFileSync(
+        path.join(namedExportsDir, 'oxlint.config.mts'),
+        `export const extra = 1;
+export default { settings: { backstage: { lintOptions: { version: 1, typeAware: true, typeCheck: true } } } };`,
+      );
+      expect(await factory.resolvePackageLintOptions(namedExportsDir)).toEqual({
+        nestedSafe: true,
+        typeAware: true,
+        typeCheck: true,
+      });
+
+      // A module without a default export is a broken config, not a legacy
+      // one
+      const noDefaultDir = path.join(workspace, 'packages/no-default');
+      mkdirSync(noDefaultDir, { recursive: true });
+      writeFileSync(
+        path.join(noDefaultDir, 'oxlint.config.mts'),
+        `export const extra = 1;`,
+      );
+      await expect(
+        factory.resolvePackageLintOptions(noDefaultDir),
+      ).rejects.toThrow('has no default export');
+
+      // A comma before a closer inside a string value is preserved
+      const jsoncStringDir = path.join(workspace, 'packages/jsonc-string');
+      mkdirSync(jsoncStringDir, { recursive: true });
+      writeFileSync(
+        path.join(jsoncStringDir, '.oxlintrc.jsonc'),
+        `{
+          // a glob that contains a trailing-comma lookalike
+          "ignorePatterns": ["a{, }", ],
+        }`,
+      );
+      expect(await factory.resolvePackageLintOptions(jsoncStringDir)).toEqual({
+        nestedSafe: false,
+        typeAware: false,
+        typeCheck: false,
+      });
+
+      // The nested-mode marker alone makes a config nested-safe, even when
+      // it opts out of type-aware rules
+      const markerDir = path.join(workspace, 'packages/marker');
+      mkdirSync(markerDir, { recursive: true });
+      writeFileSync(
+        path.join(markerDir, '.oxlintrc.json'),
+        JSON.stringify({
+          settings: {
+            backstage: {
+              lintOptions: {
+                typeAware: false,
+                typeCheck: false,
+                version: 1,
+              },
+            },
+          },
+        }),
+      );
+      expect(await factory.resolvePackageLintOptions(markerDir)).toEqual({
+        nestedSafe: true,
+        typeAware: false,
+        typeCheck: false,
+      });
+
+      // A marker with an unknown version is rejected
+      const versionedDir = path.join(workspace, 'packages/versioned');
+      mkdirSync(versionedDir, { recursive: true });
+      writeFileSync(
+        path.join(versionedDir, '.oxlintrc.json'),
+        JSON.stringify({
+          settings: {
+            backstage: {
+              lintOptions: {
+                typeAware: true,
+                typeCheck: true,
+                version: 99,
+              },
+            },
+          },
+        }),
+      );
+      await expect(
+        factory.resolvePackageLintOptions(versionedDir),
+      ).rejects.toThrow('expected a version 1 marker');
+
+      // A config without the marker is never nested-safe, even without any
+      // type-aware options of its own
+      const bareDir = path.join(workspace, 'packages/bare');
+      mkdirSync(bareDir, { recursive: true });
+      writeFileSync(path.join(bareDir, '.oxlintrc.json'), JSON.stringify({}));
+      expect(await factory.resolvePackageLintOptions(bareDir)).toEqual({
+        nestedSafe: false,
+        typeAware: false,
+        typeCheck: false,
+      });
+
+      // A malformed nested-mode marker is rejected at the read boundary
+      const malformedDir = path.join(workspace, 'packages/malformed');
+      mkdirSync(malformedDir, { recursive: true });
+      writeFileSync(
+        path.join(malformedDir, '.oxlintrc.json'),
+        JSON.stringify({
+          settings: { backstage: { lintOptions: { typeAware: 'yes' } } },
+        }),
+      );
+      await expect(
+        factory.resolvePackageLintOptions(malformedDir),
+      ).rejects.toThrow(/Invalid `settings.backstage.lintOptions`.*malformed/);
+
+      // The shared config walk finds the same file as the option resolver
+      expect(factory.findOxlintConfig(malformedDir)).toBe(
+        path.join(malformedDir, '.oxlintrc.json'),
+      );
+
+      // The walk stops at the given root directory: a config above it is
+      // not found, while one at the root itself is
+      const outerDir = path.join(path.dirname(workspace), 'oxlint-root-');
+      const innerDir = path.join(outerDir, 'inner');
+      mkdirSync(innerDir, { recursive: true });
+      try {
+        writeFileSync(
+          path.join(outerDir, '.oxlintrc.json'),
+          JSON.stringify({ options: { typeAware: true } }),
+        );
+        expect(
+          await factory.resolvePackageLintOptions(innerDir, {
+            rootDir: outerDir,
+          }),
+        ).toEqual({ nestedSafe: false, typeAware: true, typeCheck: false });
+        expect(
+          await factory.resolvePackageLintOptions(innerDir, {
+            rootDir: innerDir,
+          }),
+        ).toBeUndefined();
+      } finally {
+        rmSync(outerDir, { force: true, recursive: true });
+      }
+    } finally {
+      rmSync(workspace, { force: true, recursive: true });
     }
   });
 });

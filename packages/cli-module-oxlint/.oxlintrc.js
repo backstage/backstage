@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-// This package dogfoods the strict preset; the override shows how the test
-// framework of the consumer's choice is layered on top of it.
-module.exports = require('./config/factory.ts')(__dirname, {
+// This package dogfoods the strict preset in nested mode, so the
+// repository-wide runs lint it from the root process; the override shows how
+// the test framework of the consumer's choice is layered on top of it.
+module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
   preset: 'strict',
+  nested: true,
   rules: {
     // The repository writes continued comment sentences in lowercase, and
     // the rule's fix capitalizes and reflows every comment line it touches
@@ -30,11 +32,6 @@ module.exports = require('./config/factory.ts')(__dirname, {
       plugins: ['jest'],
       rules: {
         'jest/no-focused-tests': 'error',
-        // Tests synthesize Node.js objects such as child processes and
-        // assert on the untyped CommonJS factory output; these assertions
-        // mirror exactly what the checks run against.
-        'typescript/no-unsafe-type-assertion': 'off',
-        'typescript/no-unsafe-class-instance-assignment': 'off',
       },
     },
   ],

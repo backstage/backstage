@@ -65,6 +65,8 @@
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/catalog-client": "workspace:^",
     "@backstage/cli-module-eslint": "workspace:^",
+    "@backstage/cli-module-lint": "workspace:*",
+    "@backstage/cli-module-oxlint": "workspace:*",
     "@backstage/config": "workspace:^",
     "@backstage/core-app-api": "workspace:^",
     "@backstage/core-components": "workspace:^",
