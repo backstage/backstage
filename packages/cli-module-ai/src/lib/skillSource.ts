@@ -268,6 +268,8 @@ export function splitInstallUrl(installUrl: string, ghHost?: string) {
     origin: url.origin,
     hostname: url.hostname,
     segments: split.repoSegments,
+    /** Whether the URL has the GitLab `/-/tree/` form. */
+    dashed: split.dashed,
     ref,
     skillDir: skillSegments.join('/'),
   };

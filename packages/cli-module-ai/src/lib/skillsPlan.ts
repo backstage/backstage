@@ -15,6 +15,7 @@
  */
 
 import type { SkillDecision } from './selectSkills';
+import { splitInstallUrl } from './skillSource';
 
 export interface SkillsInvocation {
   /** Entity ref of the skill, for reporting. */
@@ -31,6 +32,28 @@ export interface SkillsInvocation {
    * never other skills in folders below it.
    */
   skill?: string;
+  /**
+   * The commit that the skill was checked at. `skills add` installs from this
+   * commit instead of the ref in `source`, so that what is installed is what
+   * was checked.
+   */
+  commit?: string;
+}
+
+/**
+ * The tree URL of a skill at a commit instead of at the ref of its tree URL.
+ * Throws when the URL is not a tree URL.
+ */
+export function pinInstallUrl(
+  installUrl: string,
+  commit: string,
+  ghHost?: string,
+): string {
+  const split = splitInstallUrl(installUrl, ghHost);
+  if (!split) throw new Error(`${installUrl} is not a skill tree URL`);
+  return `${split.origin}/${split.segments.join('/')}${
+    split.dashed ? '/-' : ''
+  }/tree/${commit}/${split.skillDir}`;
 }
 
 /**
@@ -157,7 +180,13 @@ export function assertDistinctInstallFolders(
 export function buildSkillsArgs(invocation: SkillsInvocation): string[] {
   return [
     'add',
-    invocation.source,
+    invocation.commit
+      ? pinInstallUrl(
+          invocation.source,
+          invocation.commit,
+          invocation.env.GH_HOST,
+        )
+      : invocation.source,
     ...invocation.agents.flatMap(agent => ['-a', agent]),
     ...(invocation.skill ? ['--skill', invocation.skill] : []),
     '-y',

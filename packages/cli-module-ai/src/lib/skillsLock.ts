@@ -33,7 +33,7 @@ export interface SkillsLock {
   skills: Record<string, SkillsLockEntry>;
 }
 
-const LOCK_FILE = 'skills-lock.json';
+export const LOCK_FILE = 'skills-lock.json';
 
 const LOCK_ENTRY_FIELDS = [
   'sourceType',
@@ -266,4 +266,40 @@ export function isSkillInstalled(
     installedSkillName(lock, installUrl, isPresent, lockDir, ghHost) !==
     undefined
   );
+}
+
+/**
+ * Records the ref of a skill that was installed from a commit under the ref
+ * of its tree URL again. `skills` records the commit in the lock file, which
+ * would never match the ref that the catalog gives the skill, so the skill
+ * would be installed again by every sync. Entries are matched by the commit
+ * and the directory of the skill. Throws when the lock file cannot be
+ * updated, in which case the skill is simply installed again by the next
+ * sync.
+ */
+export function restoreLockRef(
+  dir: string,
+  skill: { commit: string; ref: string; skillDir: string },
+): void {
+  const file = path.join(dir, LOCK_FILE);
+  if (fs.lstatSync(file).isSymbolicLink()) {
+    throw new Error(`${file} is a symlink`);
+  }
+  const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!isRecord(parsed) || !isRecord(parsed.skills)) return;
+  let changed = false;
+  for (const entry of Object.values(parsed.skills)) {
+    if (
+      isRecord(entry) &&
+      entry.ref === skill.commit &&
+      typeof entry.skillPath === 'string' &&
+      entry.skillPath.replace(/\/?SKILL\.md$/i, '') === skill.skillDir
+    ) {
+      entry.ref = skill.ref;
+      changed = true;
+    }
+  }
+  if (changed) {
+    fs.writeFileSync(file, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8');
+  }
 }

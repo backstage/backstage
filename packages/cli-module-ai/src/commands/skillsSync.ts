@@ -39,10 +39,16 @@ import { checkSkill } from '../lib/skillCheck';
 import {
   installedSkillName,
   readSkillsLock,
+  restoreLockRef,
   sanitizeSkillName,
   skillPresence,
   type SkillsLock,
 } from '../lib/skillsLock';
+import { splitInstallUrl } from '../lib/skillSource';
+import {
+  assertSafeInstallTargets,
+  assertSafeSkillFolder,
+} from '../lib/installTargets';
 
 const SYNC_FLAGS = {
   entity: {
@@ -188,6 +194,10 @@ async function syncSkills(flags: SyncFlags, mode: 'hook' | 'interactive') {
     );
   }
 
+  const staleAgents = plans.flatMap(plan => plan.stale);
+  if (!flags.global && staleAgents.length > 0) {
+    assertSafeInstallTargets(root, staleAgents);
+  }
   const pending: SkillsInvocation[] = [];
   const resolved: { invocation: SkillsInvocation; folder: string }[] = [];
   const invalid: string[] = [];
@@ -209,9 +219,10 @@ async function syncSkills(flags: SyncFlags, mode: 'hook' | 'interactive') {
       resolved.push({ invocation, folder: sanitizeSkillName(installed) });
     }
     try {
-      const { name, folder } = await checkSkill(invocation);
+      const { name, folder, commit } = await checkSkill(invocation);
+      if (!flags.global) assertSafeSkillFolder(root, stale, folder);
       resolved.push({ invocation, folder });
-      pending.push({ ...invocation, agents: stale, skill: name });
+      pending.push({ ...invocation, agents: stale, skill: name, commit });
     } catch (error) {
       invalid.push(invocation.ref);
       warn(`skipped ${invocation.ref}: ${errorMessage(error)}`);
@@ -237,6 +248,26 @@ async function syncSkills(flags: SyncFlags, mode: 'hook' | 'interactive') {
               ),
       ),
   );
+  if (!flags.global) {
+    for (const invocation of pending) {
+      if (!invocation.commit || failed.includes(invocation.ref)) continue;
+      const split = splitInstallUrl(invocation.source, invocation.env.GH_HOST);
+      if (!split) continue;
+      try {
+        restoreLockRef(root, {
+          commit: invocation.commit,
+          ref: split.ref,
+          skillDir: split.skillDir,
+        });
+      } catch (error) {
+        warn(
+          `could not update skills-lock.json for ${
+            invocation.ref
+          }, so it is installed again by the next sync: ${errorMessage(error)}`,
+        );
+      }
+    }
+  }
   const upToDate = plans.filter(plan => plan.stale.length === 0).length;
   if (hook) {
     const installed = pending.length - failed.length;

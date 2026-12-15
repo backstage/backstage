@@ -167,6 +167,16 @@ outside the skill directory, or for a file that is not a regular file, such as a
 device or a named pipe. It also runs with `--global` and `--hook`, for the
 skills that are about to be installed.
 
+The skill is installed from the same commit that was checked, so a ref that
+moves while the command runs cannot install something different from what was
+checked. `skills-lock.json` still records the ref from the catalog.
+
+In a project, the command fails without installing anything when the skills
+directory of a target agent, a directory above it inside the project such as
+`.claude`, `skills-lock.json`, or the folder of a skill is a symlink, because
+installing would delete or overwrite files outside the repository. Replace the
+symlink with a regular file or directory. This does not apply to `--global`.
+
 A skill is installed into a folder named after the `name` in its `SKILL.md`,
 and `skills` records installed skills by that name, in `skills-lock.json` for a
 project and in its own lock file for `--global`. When two applicable skills
@@ -388,7 +398,7 @@ repository counts.
 - Skills that were synced earlier are never removed, even if they no longer apply. Use `skills remove` to remove them.
 - Installed skills are not compared with their source, so a skill that changed at the same ref is not updated until you remove it and sync again.
 - Syncs are not locked. Two syncs that run at the same time in a project, for example a session start hook and `ai skills sync`, can install into the same folders and write `skills-lock.json` at the same time, and one of them can fail or leave a skill half installed. Run `ai skills sync` again to repair it.
-- The check fetches a skill separately from `skills add`, which fetches it again, so a source that changes between the two is installed without having been checked.
+- A skill from a `file:` source is installed from its directory, which is read again after it is checked, so a change to the directory between the two is installed without having been checked.
 - Rules are not handled. Only skills are installed.
 - Source locations must use `https:`. Skills with a plain `http:` source location are skipped, so that they cannot be changed in transit.
 - Refs that contain `/` cannot be told apart from the path in a tree URL, so the first segment after `tree` is read as the ref. A source location such as `.../tree/release/1.x/skills/a` is read as the ref `release`, not `release/1.x`. Use a ref without a slash in source locations. A ref that contains an encoded slash, such as `release%2F1.x`, is skipped.

@@ -59,6 +59,8 @@ describe('runGit', () => {
   });
 });
 
+const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+
 describe('checkSkill', () => {
   let root: string;
   const savedEnv = { ...process.env };
@@ -97,12 +99,14 @@ describe('checkSkill', () => {
     const calls: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
     const git: GitRunner = async (args, env, cwd) => {
       calls.push({ args, env });
+      if (args[0] === 'rev-parse') return `${COMMIT}\n`;
       if (args.includes('checkout')) {
         for (const [name, content] of Object.entries(files)) {
           write(path.join(cwd, 'skills/a', name), content);
         }
         setup?.(cwd);
       }
+      return undefined;
     };
     return { git, calls };
   };
@@ -119,6 +123,7 @@ describe('checkSkill', () => {
       await expect(checkSkill(invocation(), git)).resolves.toEqual({
         name: 'My Skill',
         folder: 'my-skill',
+        commit: COMMIT,
       });
 
       expect(calls.map(c => c.args)).toEqual([
@@ -147,6 +152,7 @@ describe('checkSkill', () => {
           '--',
           ':(literal)skills/a',
         ],
+        ['rev-parse', '--verify', '--end-of-options', 'HEAD'],
       ]);
       expect(calls[0].env.GIT_TERMINAL_PROMPT).toBe('0');
     })();
@@ -190,6 +196,13 @@ describe('checkSkill', () => {
           git,
         ),
       ).rejects.toThrow('is not a skill tree URL');
+
+      // The commit that was fetched must be known, to install from it.
+      await expect(
+        checkSkill(invocation(), async args =>
+          args[0] === 'rev-parse' ? 'not a commit\n' : undefined,
+        ),
+      ).rejects.toThrow('could not read the commit that was fetched');
     })();
 
     resetCase();
@@ -210,7 +223,7 @@ describe('checkSkill', () => {
           if (args[0] === 'fetch' && sshFails) {
             throw new Error('Permission denied (publickey).');
           }
-          await git(args, env, cwd, options);
+          return git(args, env, cwd, options);
         };
         return {
           calls,
@@ -222,6 +235,7 @@ describe('checkSkill', () => {
       await expect(github.result).resolves.toEqual({
         name: 'a',
         folder: 'a',
+        commit: COMMIT,
       });
       const ssh = github.calls.find(c =>
         c.args.includes('git@github.com:acme/one.git'),
@@ -251,6 +265,7 @@ describe('checkSkill', () => {
         return async (args, env, cwd, options) => {
           const gh = options?.command === 'gh';
           calls.push({ args, env, gh });
+          if (args[0] === 'rev-parse') return `${COMMIT}\n`;
           if (
             !gh &&
             args[0] === 'fetch' &&
@@ -284,7 +299,7 @@ describe('checkSkill', () => {
           invocation({ source, env: { GH_HOST: 'ghe.acme.com' } }),
           runner('https'),
         ),
-      ).resolves.toEqual({ name: 'a', folder: 'a' });
+      ).resolves.toEqual({ name: 'a', folder: 'a', commit: COMMIT });
       const clone = calls.find(c => c.args[0] === 'repo');
       expect(clone?.args.slice(0, 3)).toEqual([
         'repo',
@@ -322,7 +337,7 @@ describe('checkSkill', () => {
           invocation({ source, env: { GH_HOST: 'ghe.acme.com' } }),
           runner('https', false),
         ),
-      ).resolves.toEqual({ name: 'a', folder: 'a' });
+      ).resolves.toEqual({ name: 'a', folder: 'a', commit: COMMIT });
       expect(
         calls.some(
           c => c.args.includes('git@ghe.acme.com:acme/one.git') && !c.gh,
@@ -368,10 +383,12 @@ describe('checkSkill', () => {
         '---\nname: a\ndescription: d\n---\n',
       );
       const git: GitRunner = async (args, _env, cwd) => {
+        if (args[0] === 'rev-parse') return `${COMMIT}\n`;
         if (args.includes('checkout')) {
           fs.mkdirSync(path.join(cwd, 'skills'), { recursive: true });
           fs.symlinkSync(outside, path.join(cwd, 'skills/a'));
         }
+        return undefined;
       };
 
       await expect(checkSkill(invocation(), git)).rejects.toThrow(

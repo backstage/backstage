@@ -890,4 +890,141 @@ describe('ai skills sync', () => {
       expect(mockRunner).not.toHaveBeenCalled();
     });
   });
+  it('installs the commit that was checked and refuses to write through symlinks', async () => {
+    const commit = '0123456789abcdef0123456789abcdef01234567';
+    const newRoot = () =>
+      fs.mkdtempSync(path.join(os.tmpdir(), 'ai-sync-safe-'));
+    (mockCli as jest.Mock).mockReturnValue({
+      flags: { agent: ['claude-code'] },
+    });
+    mockResolveSelection.mockResolvedValue(
+      selection([decision('a', 'one', 'selected')]),
+    );
+    mockCheck.mockResolvedValue({ name: 'a', folder: 'a', commit });
+
+    // installs from the checked commit, and records the ref of the catalog again
+    await (async () => {
+      const root = newRoot();
+      mockGetRepoRoot.mockResolvedValue(root);
+      // skills records the commit from the URL as the ref of the skill.
+      mockRunner.mockImplementation(async () => {
+        fs.writeFileSync(
+          path.join(root, 'skills-lock.json'),
+          JSON.stringify({
+            version: 1,
+            skills: {
+              a: {
+                source: 'acme/one',
+                ref: commit,
+                sourceType: 'github',
+                skillPath: 'skills/a/SKILL.md',
+                computedHash: 'abc',
+              },
+              other: {
+                source: 'acme/two',
+                ref: commit,
+                skillPath: 'x/SKILL.md',
+              },
+            },
+          }),
+        );
+        return 0;
+      });
+
+      await skillsSync(ctx([]));
+
+      expect(mockRunner.mock.calls[0][0].slice(0, 2)).toEqual([
+        'add',
+        `https://github.com/acme/one/tree/${commit}/skills/a`,
+      ]);
+      const lock = JSON.parse(
+        fs.readFileSync(path.join(root, 'skills-lock.json'), 'utf8'),
+      );
+      expect(lock.skills.a).toMatchObject({ ref: 'main', computedHash: 'abc' });
+      // Only the entry of the installed skill is changed.
+      expect(lock.skills.other.ref).toBe(commit);
+
+      // The skill is up to date for the next sync, without being fetched.
+      mockCheck.mockClear();
+      mockRunner.mockClear();
+      fs.mkdirSync(path.join(root, '.claude/skills/a'), { recursive: true });
+      fs.writeFileSync(path.join(root, '.claude/skills/a/SKILL.md'), '');
+      await skillsSync(ctx([]));
+      expect(mockCheck).not.toHaveBeenCalled();
+      expect(mockRunner).not.toHaveBeenCalled();
+      fs.rmSync(root, { recursive: true, force: true });
+    })();
+
+    resetCase();
+    mockCheck.mockResolvedValue({ name: 'a', folder: 'a', commit });
+    // fails when a skills directory or the lock file is a symlink, before anything is fetched
+    await (async () => {
+      const root = newRoot();
+      const outside = newRoot();
+      mockGetRepoRoot.mockResolvedValue(root);
+      mockRunner.mockResolvedValue(0);
+      (mockCli as jest.Mock).mockReturnValue({
+        flags: { agent: ['claude-code'] },
+      });
+      mockResolveSelection.mockResolvedValue(
+        selection([decision('a', 'one', 'selected')]),
+      );
+
+      fs.symlinkSync(outside, path.join(root, '.claude'));
+      await expect(skillsSync(ctx([]))).rejects.toThrow(
+        /Refusing to install skills:.*\.claude is a symlink/,
+      );
+      fs.rmSync(path.join(root, '.claude'));
+
+      fs.mkdirSync(path.join(root, '.claude'));
+      fs.symlinkSync(outside, path.join(root, '.claude/skills'));
+      await expect(skillsSync(ctx([]))).rejects.toThrow(
+        /\.claude\/skills is a symlink/,
+      );
+      fs.rmSync(path.join(root, '.claude/skills'));
+
+      fs.writeFileSync(path.join(outside, 'lock.json'), '{}');
+      fs.symlinkSync(
+        path.join(outside, 'lock.json'),
+        path.join(root, 'skills-lock.json'),
+      );
+      await expect(skillsSync(ctx([]))).rejects.toThrow(
+        /skills-lock\.json is a symlink/,
+      );
+      fs.rmSync(path.join(root, 'skills-lock.json'));
+
+      // A skill folder that is a symlink is not installed into.
+      fs.mkdirSync(path.join(root, '.claude/skills'));
+      fs.symlinkSync(outside, path.join(root, '.claude/skills/a'));
+      await expect(skillsSync(ctx([]))).rejects.toThrow(
+        'skills sync failed for: airesource:default/a',
+      );
+      expect(err()).toMatch(
+        /skipped airesource:default\/a:.*skills\/a is a symlink/,
+      );
+
+      // In a hook, the failure is reported on one line and nothing is installed.
+      (mockCli as jest.Mock).mockReturnValue({
+        flags: { agent: ['claude-code'], hook: true },
+      });
+      stderrSpy.mockClear();
+      fs.rmSync(path.join(root, '.claude/skills/a'));
+      fs.rmdirSync(path.join(root, '.claude/skills'));
+      fs.symlinkSync(outside, path.join(root, '.claude/skills'));
+      await expect(skillsSync(ctx([]))).resolves.toBeUndefined();
+      expect(err()).toMatch(/^Backstage: skills sync skipped: .*is a symlink/);
+
+      expect(mockRunner).not.toHaveBeenCalled();
+      expect(fs.readdirSync(outside)).toEqual(['lock.json']);
+
+      // Global installs are not in the project and are not checked.
+      (mockCli as jest.Mock).mockReturnValue({
+        flags: { agent: ['claude-code'], global: true },
+      });
+      await skillsSync(ctx([]));
+      expect(mockRunner).toHaveBeenCalledTimes(1);
+      fs.rmSync(root, { recursive: true, force: true });
+      fs.rmSync(outside, { recursive: true, force: true });
+    })();
+  });
 });

@@ -30,6 +30,12 @@ export interface CheckedSkill {
   name: string;
   /** The folder that the skill is installed into in each skills directory. */
   folder: string;
+  /**
+   * The commit that the skill was fetched at, which `skills add` installs
+   * from so that it installs what was checked even if the ref has moved
+   * since. Not set for a local skill, which is installed from its directory.
+   */
+  commit?: string;
 }
 
 /**
@@ -300,6 +306,17 @@ const NO_LFS = [
   'filter.lfs.process=',
 ];
 
+/** The commit hash in the output of `git rev-parse`, SHA-1 or SHA-256. */
+function parseCommit(output: string | void): string {
+  const commit = String(output ?? '').match(
+    /^([0-9a-f]{40}|[0-9a-f]{64})$/m,
+  )?.[1];
+  if (!commit) {
+    throw new Error('could not read the commit that was fetched');
+  }
+  return commit;
+}
+
 function resetDir(dir: string) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
@@ -351,7 +368,7 @@ async function fetchSkill(
   invocation: SkillsInvocation,
   tmp: string,
   git: GitRunner,
-): Promise<string> {
+): Promise<{ skillDir: string; commit: string }> {
   const { host, repoSegments, repoUrl, ref, skillDir } =
     parseInstallUrl(invocation);
   if (ref.startsWith('-')) {
@@ -361,6 +378,7 @@ async function fetchSkill(
   const fetch = (url: string, fetchEnv: NodeJS.ProcessEnv) =>
     git(['fetch', '-q', '--depth', '1', '--', url, ref], fetchEnv, tmp);
   let cloned = false;
+  let commit: string;
   try {
     await git(['init', '-q'], env, tmp);
     try {
@@ -410,6 +428,13 @@ async function fetchSkill(
         tmp,
       );
     }
+    commit = parseCommit(
+      await git(
+        ['rev-parse', '--verify', '--end-of-options', 'HEAD'],
+        env,
+        tmp,
+      ),
+    );
   } catch (error) {
     throw new Error(
       `Could not fetch ${repoUrl} at ${ref} to check it before installing. Check your network connection and your access to the repository: ${errorMessage(
@@ -417,14 +442,15 @@ async function fetchSkill(
       )}`,
     );
   }
-  return path.join(tmp, skillDir);
+  return { skillDir: path.join(tmp, skillDir), commit };
 }
 
 /**
  * Checks the skill at the source of an invocation before it is installed,
  * and returns the name that `skills add --skill` selects it by. A skill from a
- * repository is fetched at its ref, and a local skill is read from its
- * directory. Throws when the source cannot be fetched, and when the source is
+ * repository is fetched at its ref, and the commit that this resolved to is
+ * returned so that it can be installed from the same commit. A local skill is
+ * read from its directory. Throws when the source cannot be fetched, and when the source is
  * not a skill that `skills add` would install by itself.
  */
 export async function checkSkill(
@@ -435,9 +461,8 @@ export async function checkSkill(
     ? undefined
     : fs.mkdtempSync(path.join(os.tmpdir(), 'backstage-ai-skill-'));
   try {
-    const skillDir = tmp
-      ? await fetchSkill(invocation, tmp, git)
-      : invocation.source;
+    const fetched = tmp ? await fetchSkill(invocation, tmp, git) : undefined;
+    const skillDir = fetched?.skillDir ?? invocation.source;
     // A repository can make the skill directory a symlink, which must not
     // lead out of the checkout, as that would make it the trusted root.
     if (
@@ -454,7 +479,11 @@ export async function checkSkill(
     }
     assertSkillTree(skillDir, COPY_EXCLUSIONS);
     const name = readSkillName(skillDir);
-    return { name, folder: sanitizeSkillName(name) };
+    return {
+      name,
+      folder: sanitizeSkillName(name),
+      ...(fetched && { commit: fetched.commit }),
+    };
   } finally {
     if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
   }

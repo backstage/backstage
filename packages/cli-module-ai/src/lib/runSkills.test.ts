@@ -21,6 +21,7 @@ import type { SkillDecision } from './selectSkills';
 import {
   assertDistinctInstallFolders,
   buildSkillsArgs,
+  pinInstallUrl,
   planSkillsInvocations,
 } from './skillsPlan';
 import {
@@ -257,6 +258,36 @@ describe('checked skills', () => {
         '--copy',
         '--json',
       ]);
+    })();
+
+    // installs from the checked commit instead of the ref
+    await (async () => {
+      const commit = '0123456789abcdef0123456789abcdef01234567';
+      const [invocation] = planSkillsInvocations([selected('one', one)], {
+        agents: ['codex'],
+        global: false,
+      });
+      expect(buildSkillsArgs({ ...invocation, commit })[1]).toBe(
+        `https://github.com/acme/skills/tree/${commit}/skills/one`,
+      );
+      expect(
+        pinInstallUrl(
+          'https://gitlab.example.com:8443/group/sub/repo/-/tree/main/a/b',
+          commit,
+        ),
+      ).toBe(
+        `https://gitlab.example.com:8443/group/sub/repo/-/tree/${commit}/a/b`,
+      );
+      expect(
+        pinInstallUrl(
+          'https://ghe.example.com/acme/skills/tree/v1/skills/a',
+          commit,
+          'ghe.example.com',
+        ),
+      ).toBe(`https://ghe.example.com/acme/skills/tree/${commit}/skills/a`);
+      expect(() =>
+        pinInstallUrl('https://github.com/acme/skills', commit),
+      ).toThrow('is not a skill tree URL');
     })();
 
     // finds skills with the same name, whatever agents they target
