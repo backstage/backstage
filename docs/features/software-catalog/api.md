@@ -848,6 +848,13 @@ changes, for example a plugin that is renamed, starts a new one. Callers
 without an identity can't use subscriptions; they can still use
 `POST /entities/changes`.
 
+External services that call with tokens from a JWKS issuer are identified by
+the subject of their tokens. If you configure more than one JWKS issuer, give
+each of them a distinct `subjectPrefix`, as described in
+[Service-to-Service Auth](../../auth/service-to-service-auth.md). Otherwise
+services from different issuers that use the same subject are treated as the
+same caller, and share each other's subscriptions.
+
 The request body is JSON, on the form
 
 ```json
