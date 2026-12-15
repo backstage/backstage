@@ -178,7 +178,7 @@
   },
   "packageManager": "yarn@4.18.1",
   "engines": {
-    "node": "^24.15.0 || ^26.13.0"
+    "node": "^24.16.0 || ^26.13.0"
   },
   "resolutionsComments": {
     "@inquirer/type@npm:^4.0.5": "inquirer 13.4.3 declarations fail with TS2344 against @inquirer/type 4.1.1 when declaration files are checked. Keep its 4.0.x requests on 4.0.7 until Yeoman moves to Inquirer 14; see https://github.com/SBoudrias/Inquirer.js/issues/2244.",

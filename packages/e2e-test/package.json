@@ -45,7 +45,10 @@
     "tree-kill": "^1.2.2"
   },
   "devDependencies": {
+    "@backstage/backend-plugin-api": "workspace:^",
     "@backstage/cli": "workspace:^",
+    "@backstage/plugin-catalog-node": "workspace:^",
+    "@playwright/test": "^1.32.3",
     "@types/fs-extra": "^11.0.0",
     "@types/node": "^24.0.0",
     "nodemon": "^3.0.1"

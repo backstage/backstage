@@ -44,7 +44,7 @@ export class FileReaderProcessor implements CatalogProcessor {
     }
 
     try {
-      const fileMatches = await glob(location.target, {
+      const fileMatches: string[] = await glob(location.target, {
         windowsPathsNoEscape: true,
       });
 

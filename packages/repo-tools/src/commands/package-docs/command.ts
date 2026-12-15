@@ -23,8 +23,7 @@ import pLimit from 'p-limit';
 import { mkdirp } from 'fs-extra';
 import { PackageDocsCache } from './Cache';
 import { Lockfile } from '@backstage/cli-node';
-import { glob } from 'glob';
-import { existsSync } from 'node:fs';
+import { existsSync, globSync } from 'node:fs';
 
 const limit = pLimit(8);
 
@@ -117,9 +116,8 @@ async function generateDocJson(pkg: string) {
 export default async function packageDocs(paths: string[] = [], opts: any) {
   console.warn('!!! This is an experimental command !!!');
 
-  const existingDocsJsonPaths = glob.sync(
+  const existingDocsJsonPaths = globSync(
     targetPaths.resolveRoot('dist-types/**/docs.json'),
-    { windowsPathsNoEscape: true },
   );
   if (existingDocsJsonPaths.length > 0) {
     console.warn(
