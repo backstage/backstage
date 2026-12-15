@@ -108,6 +108,12 @@ help [command]                                 display help for command
 | `config:check`  | Validate that configuration loads and matches schema |
 | `config:schema` | Print the configuration schema                       |
 
+### [AI Module](https://backstage.io/docs/next/tooling/cli/module-ai.md)
+
+| Command      | Description                                                   |
+| ------------ | ------------------------------------------------------------- |
+| `ai resolve` | Show which catalog AI skills apply to this repository and why |
+
 ### [GitHub Module](https://backstage.io/docs/tooling/cli/module-github.md)
 
 | Command             | Description                                  |
