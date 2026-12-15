@@ -722,7 +722,7 @@ export class DefaultApiClient {
     }
 
     /**
-     * **Experimental.** Reads refs of entities that may have changed after a position, in commit order. Deletions are included. This is a hint, not a diff: read the current state of each ref through `/entities/by-refs`.  To bootstrap, first read from `end` to get a cursor, then do a full read through `/entities/by-query`, following its cursors without offsets or custom sort fields, and then continue from the cursor. Changes made during the full read are delivered again, so consumers must be idempotent.  These endpoints are experimental until deletion tracking is enabled in all deployments, and may change. 
+     * **Experimental.** Reads refs of entities that may have changed after a position, in commit order. Deletions are included, unless the results are filtered by permission conditions. This is a hint, not a diff: read the current state of each ref through `/entities/by-refs`. The feed only covers changes since the catalog started tracking them.  To bootstrap, first read from `end` to get a cursor, then do a full read through `/entities/by-query`, following its cursors without offsets or custom sort fields, and then continue from the cursor. Changes made during the full read are delivered again, so consumers must be idempotent.  These endpoints are experimental and may change. 
      * @param readEntityChangesRequest - 
      */
     public async readEntityChanges(

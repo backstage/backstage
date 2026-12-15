@@ -26,7 +26,7 @@ const cursorSchema = z.object({
   v: z.literal(1),
   generation: z.string().regex(/^(0|[1-9]\d*)$/),
   // Set when the position is within a generation
-  entityRef: z.string().optional(),
+  entityRef: z.string().max(255).optional(),
 });
 
 /**

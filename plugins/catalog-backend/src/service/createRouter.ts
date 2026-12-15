@@ -591,7 +591,7 @@ export async function createRouter(
     });
 
   if (entityChanges) {
-    bindEntityChangesRoutes(router, { entityChanges, httpAuth });
+    bindEntityChangesRoutes(router, { entityChanges, httpAuth, auditor });
   }
 
   router

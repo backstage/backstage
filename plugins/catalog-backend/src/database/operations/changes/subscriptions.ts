@@ -57,6 +57,8 @@ export type EntityChangeSubscription = {
   activeAt: Date;
   state: 'idle' | 'waiting';
   ackId?: string;
+  /** When a batch that has been sent is released to be sent again. */
+  ackTimeoutAt?: Date;
   /** The acknowledged position, which reads continue from. */
   lastAcknowledged: EntityChangePosition;
   /** The entity refs that reads are limited to, if any. */
@@ -166,6 +168,7 @@ export async function getEntityChangeSubscriptionStates(
         | 'instance_id'
         | 'state'
         | 'ack_id'
+        | 'ack_timeout_at'
         | 'last_acknowledged_generation'
         | 'last_acknowledged_entity_ref'
       >
@@ -175,6 +178,7 @@ export async function getEntityChangeSubscriptionStates(
         'instance_id',
         'state',
         'ack_id',
+        'ack_timeout_at',
         'last_acknowledged_entity_ref',
         generationAsText(
           knex,
@@ -182,12 +186,18 @@ export async function getEntityChangeSubscriptionStates(
           'last_acknowledged_generation',
         ),
       );
+    const now = Date.now();
     for (const row of rows) {
+      // A batch that times out changes the state, since the next read sends
+      // it again
+      const expired =
+        row.ack_timeout_at !== null &&
+        toDate(row.ack_timeout_at).getTime() < now;
       result.set(
         row.instance_id,
-        `${row.state}:${row.ack_id ?? ''}:${row.last_acknowledged_generation}:${
-          row.last_acknowledged_entity_ref ?? ''
-        }`,
+        `${row.state}:${row.ack_id ?? ''}:${expired}:${
+          row.last_acknowledged_generation
+        }:${row.last_acknowledged_entity_ref ?? ''}`,
       );
     }
   }
@@ -454,6 +464,7 @@ function toSubscription(row: SubscriptionRow): EntityChangeSubscription {
     activeAt: toDate(row.active_at),
     state: row.state,
     ...(row.ack_id && { ackId: row.ack_id }),
+    ...(row.ack_timeout_at && { ackTimeoutAt: toDate(row.ack_timeout_at) }),
     lastAcknowledged: {
       generation: String(row.last_acknowledged_generation),
       ...(row.last_acknowledged_entity_ref !== null && {

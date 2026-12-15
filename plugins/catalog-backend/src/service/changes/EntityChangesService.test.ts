@@ -102,6 +102,7 @@ function setup(
   knex: Knex,
   blockDuration: HumanDuration = { seconds: 5 },
   windowSize?: number,
+  ackTimeout?: HumanDuration,
 ) {
   const authorizeConditional = jest.fn().mockResolvedValue(allow);
   const permissions = {
@@ -120,6 +121,7 @@ function setup(
     transformConditions: createConditionTransformer(rules),
     listener,
     windowSize,
+    ackTimeout,
   });
   return { service, listener, authorizeConditional };
 }
@@ -349,6 +351,47 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     });
     await expect(wait).resolves.toBe('ready');
     expect(Date.now() - started).toBeLessThan(2000);
+    await expect(read(false)).resolves.toEqual(
+      expect.objectContaining({ entityRefs: ['component:default/a'] }),
+    );
+  });
+
+  it('wakes a blocked subscription reader when a held batch times out', async () => {
+    const setupResult = setup(knex, { seconds: 5 }, undefined, {
+      milliseconds: 500,
+    });
+    listener = setupResult.listener;
+    const { service } = setupResult;
+    await publish(knex, 'component:default/a', 1);
+    await service.upsertSubscription({
+      subscriptionId: 'shared',
+      from: 'start',
+      credentials,
+    });
+    const read = (block: boolean) =>
+      service.readSubscription({
+        subscriptionId: 'shared',
+        limit: 100,
+        block,
+        credentials,
+        signal: new AbortController().signal,
+      });
+
+    // A replica takes the batch and never acknowledges it
+    const held = await read(false);
+    if (held.type !== 'data' || !held.ackId) {
+      throw new Error('expected a batch');
+    }
+    const blocked = await read(true);
+    if (blocked.type !== 'block') {
+      throw new Error('expected a wait');
+    }
+
+    // The waiting reader wakes once the batch times out, well before its
+    // own block duration ends
+    const started = Date.now();
+    await expect(blocked.wait()).resolves.toBe('ready');
+    expect(Date.now() - started).toBeLessThan(3000);
     await expect(read(false)).resolves.toEqual(
       expect.objectContaining({ entityRefs: ['component:default/a'] }),
     );

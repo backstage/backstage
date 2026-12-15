@@ -1342,7 +1342,7 @@ export const spec = {
         "tags": [
           "Entity"
         ],
-        "description": "**Experimental.** Reads refs of entities that may have changed after a\nposition, in commit order. Deletions are included. This is a hint, not\na diff: read the current state of each ref through\n`/entities/by-refs`.\n\nTo bootstrap, first read from `end` to get a cursor, then do a full\nread through `/entities/by-query`, following its cursors without\noffsets or custom sort fields, and then continue from the cursor.\nChanges made during the full read are delivered again, so consumers\nmust be idempotent.\n\nThese endpoints are experimental until deletion tracking is enabled\nin all deployments, and may change.\n",
+        "description": "**Experimental.** Reads refs of entities that may have changed after a\nposition, in commit order. Deletions are included, unless the results\nare filtered by permission conditions. This is a hint, not a diff:\nread the current state of each ref through `/entities/by-refs`. The\nfeed only covers changes since the catalog started tracking them.\n\nTo bootstrap, first read from `end` to get a cursor, then do a full\nread through `/entities/by-query`, following its cursors without\noffsets or custom sort fields, and then continue from the cursor.\nChanges made during the full read are delivered again, so consumers\nmust be idempotent.\n\nThese endpoints are experimental and may change.\n",
         "responses": {
           "200": {
             "description": "Ok",
@@ -1398,7 +1398,7 @@ export const spec = {
                   "from": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Where to read from. Either `start` to read every change from the beginning, `end` to only read changes from now on, or a cursor from an earlier response."
+                    "description": "Where to read from. Either `start` to read every change in the feed, `end` to only read changes from now on, or a cursor from an earlier response."
                   },
                   "entityRefs": {
                     "type": "array",
@@ -1432,7 +1432,7 @@ export const spec = {
         "tags": [
           "Entity"
         ],
-        "description": "**Experimental.** Creates a subscription, or marks an existing one as\nactive. Call this before reading, whether or not the subscription\nexists. The position and entity refs are set at creation and can't\nchange later; asking for different entity refs responds with 409. Subscriptions\nare deleted after a long period without use.\n\nA subscription tracks a position on behalf of a consumer, and several\nreplicas of that consumer can share it. Each read hands one replica a\nbatch that it must acknowledge. A subscription belongs to the\nprincipal that created it, and its ID is scoped to that principal:\nanother principal using the same ID gets a separate subscription.\nCallers without an identity can't use subscriptions.\n",
+        "description": "**Experimental.** Creates a subscription, or marks an existing one as\nactive. Call this before reading, whether or not the subscription\nexists. The position and entity refs are set at creation and can't\nchange later; asking for different entity refs responds with 409.\nSubscriptions are deleted after a long period without use.\n\nA subscription tracks a position on behalf of a consumer, and several\nreplicas of that consumer can share it. Each read hands one replica a\nbatch that it must acknowledge. A subscription belongs to the\nprincipal that created it, and its ID is scoped to that principal:\nanother principal using the same ID gets a separate subscription.\nCallers without an identity can't use subscriptions.\n",
         "responses": {
           "200": {
             "description": "Ok",
@@ -1484,7 +1484,7 @@ export const spec = {
                   "from": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Where a new subscription starts. Either `start` to read every change from the beginning, `end`, the default, to only read changes from now on, or a cursor from `POST /entities/changes`."
+                    "description": "Where a new subscription starts. Either `start` to read every change in the feed, `end`, the default, to only read changes from now on, or a cursor from `POST /entities/changes`."
                   },
                   "entityRefs": {
                     "type": "array",

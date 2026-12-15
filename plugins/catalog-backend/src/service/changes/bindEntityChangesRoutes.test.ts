@@ -60,11 +60,13 @@ describe('entity change routes', () => {
   let knex: Knex;
   let listener: EntityChangeListener;
   let app: express.Express | Server;
+  let auditor: ReturnType<typeof mockServices.auditor.mock>;
 
   beforeEach(async () => {
     knex = await databases.init('SQLITE_3');
     await applyDatabaseMigrations(knex);
     const rules = Object.values(permissionRules);
+    auditor = mockServices.auditor.mock();
     listener = new EntityChangeListener({
       knex,
       logger: mockServices.logger.mock(),
@@ -82,7 +84,7 @@ describe('entity change routes', () => {
       auth: mockServices.auth(),
       httpAuth: mockServices.httpAuth(),
       permissionsService: mockServices.permissions(),
-      auditor: mockServices.auditor.mock(),
+      auditor,
       entityChanges: new EntityChangesService({
         knex,
         permissions: mockServices.permissions(),
@@ -268,6 +270,13 @@ describe('entity change routes', () => {
     expect(later.body.items).toEqual([{ entityRef: 'user:default/later' }]);
 
     await request(app).delete('/entities/changes/subscriptions/s').expect(204);
+    expect(auditor.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventId: 'entity-changes-subscription',
+        severityLevel: 'medium',
+        meta: { actionType: 'delete', subscriptionId: 's' },
+      }),
+    );
     await request(app).delete('/entities/changes/subscriptions/s').expect(404);
     await request(app)
       .post('/entities/changes/subscriptions/s/read')

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { HttpAuthService } from '@backstage/backend-plugin-api';
+import { AuditorService, HttpAuthService } from '@backstage/backend-plugin-api';
 import express from 'express';
 import { parseEntityChangeRefs } from '../../database/operations/changes/entityRefs';
 import { EntityChangeSubscription } from '../../database/operations/changes/subscriptions';
@@ -32,21 +32,61 @@ export function bindEntityChangesRoutes(
   options: {
     entityChanges: EntityChangesService;
     httpAuth: HttpAuthService;
+    auditor: AuditorService;
   },
 ) {
-  const { entityChanges, httpAuth } = options;
+  const { entityChanges, httpAuth, auditor } = options;
+
+  // Records an audit event around a call. Waiting for new data happens after
+  // the call returns, so it isn't part of the event.
+  async function audited<T>(
+    req: express.Request,
+    event: {
+      eventId: 'entity-changes-fetch' | 'entity-changes-subscription';
+      actionType: 'read' | 'upsert' | 'ack' | 'nack' | 'delete';
+      subscriptionId?: string;
+    },
+    fn: () => Promise<T>,
+  ): Promise<T> {
+    const mutating =
+      event.actionType === 'upsert' || event.actionType === 'delete';
+    const auditorEvent = await auditor.createEvent({
+      eventId: event.eventId,
+      severityLevel: mutating ? 'medium' : 'low',
+      request: req,
+      meta: {
+        actionType: event.actionType,
+        ...(event.subscriptionId !== undefined && {
+          subscriptionId: event.subscriptionId,
+        }),
+      },
+    });
+    try {
+      const result = await fn();
+      await auditorEvent?.success();
+      return result;
+    } catch (error) {
+      await auditorEvent?.fail({ error });
+      throw error;
+    }
+  }
 
   router
     .post('/entities/changes', async (req, res) => {
       const body = req.body;
-      const result = await entityChanges.readChanges({
-        from: parseEntityChangesFrom(body.from),
-        entityRefs: parseEntityChangeRefs(body.entityRefs),
-        limit: body.limit ?? DEFAULT_LIMIT,
-        block: body.block ?? false,
-        credentials: await httpAuth.credentials(req),
-        signal: abortOnDisconnect(res),
-      });
+      const result = await audited(
+        req,
+        { eventId: 'entity-changes-fetch', actionType: 'read' },
+        async () =>
+          entityChanges.readChanges({
+            from: parseEntityChangesFrom(body.from),
+            entityRefs: parseEntityChangeRefs(body.entityRefs),
+            limit: body.limit ?? DEFAULT_LIMIT,
+            block: body.block ?? false,
+            credentials: await httpAuth.credentials(req),
+            signal: abortOnDisconnect(res),
+          }),
+      );
 
       const pageInfo = {
         cursor: encodeEntityChangesCursor(result.next),
@@ -65,28 +105,46 @@ export function bindEntityChangesRoutes(
     })
     .post('/entities/changes/subscriptions', async (req, res) => {
       const body = req.body ?? {};
-      const subscription = await entityChanges.upsertSubscription({
-        subscriptionId: body.subscriptionId,
-        from:
-          body.from === undefined
-            ? undefined
-            : parseEntityChangesFrom(body.from),
-        entityRefs: parseEntityChangeRefs(body.entityRefs),
-        credentials: await httpAuth.credentials(req),
-      });
+      const subscription = await audited(
+        req,
+        {
+          eventId: 'entity-changes-subscription',
+          actionType: 'upsert',
+          subscriptionId: body.subscriptionId,
+        },
+        async () =>
+          entityChanges.upsertSubscription({
+            subscriptionId: body.subscriptionId,
+            from:
+              body.from === undefined
+                ? undefined
+                : parseEntityChangesFrom(body.from),
+            entityRefs: parseEntityChangeRefs(body.entityRefs),
+            credentials: await httpAuth.credentials(req),
+          }),
+      );
       res.json({ subscription: toResponseSubscription(subscription) });
     })
     .post(
       '/entities/changes/subscriptions/:subscriptionId/read',
       async (req, res) => {
         const body = req.body ?? {};
-        const result = await entityChanges.readSubscription({
-          subscriptionId: req.params.subscriptionId,
-          limit: body.limit ?? DEFAULT_LIMIT,
-          block: body.block ?? false,
-          credentials: await httpAuth.credentials(req),
-          signal: abortOnDisconnect(res),
-        });
+        const result = await audited(
+          req,
+          {
+            eventId: 'entity-changes-subscription',
+            actionType: 'read',
+            subscriptionId: req.params.subscriptionId,
+          },
+          async () =>
+            entityChanges.readSubscription({
+              subscriptionId: req.params.subscriptionId,
+              limit: body.limit ?? DEFAULT_LIMIT,
+              block: body.block ?? false,
+              credentials: await httpAuth.credentials(req),
+              signal: abortOnDisconnect(res),
+            }),
+        );
 
         res.setHeader('Cache-Control', 'no-store');
         if (result.type === 'data') {
@@ -103,32 +161,59 @@ export function bindEntityChangesRoutes(
     .post(
       '/entities/changes/subscriptions/:subscriptionId/ack/:ackId',
       async (req, res) => {
-        await entityChanges.ackSubscription({
-          subscriptionId: req.params.subscriptionId,
-          ackId: req.params.ackId,
-          credentials: await httpAuth.credentials(req),
-        });
+        await audited(
+          req,
+          {
+            eventId: 'entity-changes-subscription',
+            actionType: 'ack',
+            subscriptionId: req.params.subscriptionId,
+          },
+          async () =>
+            entityChanges.ackSubscription({
+              subscriptionId: req.params.subscriptionId,
+              ackId: req.params.ackId,
+              credentials: await httpAuth.credentials(req),
+            }),
+        );
         res.status(204).end();
       },
     )
     .post(
       '/entities/changes/subscriptions/:subscriptionId/nack/:ackId',
       async (req, res) => {
-        await entityChanges.nackSubscription({
-          subscriptionId: req.params.subscriptionId,
-          ackId: req.params.ackId,
-          credentials: await httpAuth.credentials(req),
-        });
+        await audited(
+          req,
+          {
+            eventId: 'entity-changes-subscription',
+            actionType: 'nack',
+            subscriptionId: req.params.subscriptionId,
+          },
+          async () =>
+            entityChanges.nackSubscription({
+              subscriptionId: req.params.subscriptionId,
+              ackId: req.params.ackId,
+              credentials: await httpAuth.credentials(req),
+            }),
+        );
         res.status(204).end();
       },
     )
     .delete(
       '/entities/changes/subscriptions/:subscriptionId',
       async (req, res) => {
-        await entityChanges.deleteSubscription({
-          subscriptionId: req.params.subscriptionId,
-          credentials: await httpAuth.credentials(req),
-        });
+        await audited(
+          req,
+          {
+            eventId: 'entity-changes-subscription',
+            actionType: 'delete',
+            subscriptionId: req.params.subscriptionId,
+          },
+          async () =>
+            entityChanges.deleteSubscription({
+              subscriptionId: req.params.subscriptionId,
+              credentials: await httpAuth.credentials(req),
+            }),
+        );
         res.status(204).end();
       },
     );

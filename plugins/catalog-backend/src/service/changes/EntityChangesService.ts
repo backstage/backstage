@@ -319,7 +319,11 @@ export class EntityChangesService {
           return true;
         }
         if (current.state !== 'idle') {
-          return false;
+          // A batch that timed out is sent again by the next read
+          return (
+            current.ackTimeoutAt !== undefined &&
+            current.ackTimeoutAt.getTime() < Date.now()
+          );
         }
         const page = await read(current.lastAcknowledged);
         return page.entityRefs.length > 0 || !page.caughtUp;

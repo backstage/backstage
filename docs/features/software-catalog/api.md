@@ -747,14 +747,16 @@ Request body is JSON, on the form
 ## Entity changes
 
 :::caution[Experimental]
-These endpoints are experimental and may change. Until deletion tracking is
-enabled in every deployment, the feed may not include every deletion.
+These endpoints are experimental and may change.
 :::
 
 These endpoints let a consumer follow changes to the catalog instead of
 reading the whole catalog over and over. They return the refs of entities that
-may have changed, in the order the changes were committed. Deletions are
-included once the catalog tracks them.
+may have changed, in the order the changes were committed, including
+deletions. The feed only covers changes since the catalog started tracking
+them. Entities that haven't changed since then, and deletions made by
+instances that didn't track them yet, for example during a rolling upgrade,
+aren't in the feed.
 
 A change is a hint, not a diff. Read the current state of each returned ref
 through [`POST /entities/by-refs`](#post-entitiesby-refs). A ref of an entity
@@ -773,7 +775,9 @@ A typical consumer starts like this:
    through a subscription, create it from the cursor of step 1.
 
 Anything that changes during step 2 is delivered again in step 3, so nothing
-is missed. Don't use offsets or custom sort fields in step 2: when an entity
+is missed. Always do the full read in step 2, rather than reading the feed
+from `start`, since the feed doesn't include entities that haven't changed
+since the catalog started tracking changes. Don't use offsets or custom sort fields in step 2: when an entity
 is deleted between pages, an offset can skip a different entity that never
 changes, and so never shows up in the feed either.
 
@@ -805,9 +809,9 @@ Reads changed refs after a position. The request body is JSON, on the form
 }
 ```
 
-- `from`: where to read from. Either `start` to read every change from the
-  beginning, `end` to only read changes from now on, or a cursor from an
-  earlier response. Required.
+- `from`: where to read from. Either `start` to read every change in the
+  feed, `end` to only read changes from now on, or a cursor from an earlier
+  response. Required.
 - `entityRefs`: only read changes to these entity refs, at most 100.
 - `limit`: the maximum number of refs to return, 100 by default and at most 1000.
 - `block`: if `true` and nothing new is available, the response has status
@@ -868,7 +872,8 @@ The request body is JSON, on the form
 All fields are optional. Without a `subscriptionId`, a random one is created.
 `from` takes the same values as for `POST /entities/changes`, including a
 cursor from it, and is `end` by default. Where the subscription starts and its
-entity refs are set when it is created and can't change later. Asking for different entity refs responds with `409`.
+entity refs are set when it is created and can't change later. Asking for
+different entity refs responds with `409`.
 Subscriptions are deleted after about 30 days without use.
 
 ### `POST /entities/changes/subscriptions/<subscriptionId>/read`
@@ -884,6 +889,11 @@ example `{ "limit": 100, "block": true }`. The response is JSON, on the form
 }
 ```
 
+The response is marked with `filtered: true` when the results are filtered by
+permission conditions. A response with no `ackId` and no items means that
+there was nothing to send yet. With `block` set, read again right away, since
+the subscription may have moved past changes that you aren't allowed to see.
+
 When the response has an `ackId`, handle the batch and then acknowledge it.
 Until then, reads of the same subscription return nothing. A batch that isn't
 acknowledged within about 30 seconds is sent again, and acknowledging it after
@@ -894,14 +904,15 @@ shutting down.
 ### `POST /entities/changes/subscriptions/<subscriptionId>/ack/<ackId>`
 
 Acknowledges a batch, so that the subscription moves past it. Responds with
-`204`.
+`204`, or `404` if the batch has already been sent again or the subscription
+doesn't exist for the caller.
 
 ### `POST /entities/changes/subscriptions/<subscriptionId>/nack/<ackId>`
 
 Releases a batch without acknowledging it, so that it can be read again right
 away, for example when a consumer is shutting down. Don't use it for errors
 that will happen again, since the subscription then can't move on. Responds
-with `204`.
+with `204`, or `404` like for acknowledging.
 
 ### `DELETE /entities/changes/subscriptions/<subscriptionId>`
 

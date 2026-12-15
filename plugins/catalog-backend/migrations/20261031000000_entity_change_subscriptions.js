@@ -21,10 +21,15 @@ exports.up = async function up(knex) {
   if (!(await knex.schema.hasTable('entity_change_subscriptions'))) {
     await knex.schema.createTable('entity_change_subscriptions', table => {
       table.comment('Persistent subscriptions to entity changes');
-      table
+      const owner = table
         .string('owner')
         .notNullable()
         .comment('The principal that created the subscription');
+      // Owners must match exactly, also on MySQL where the default collation
+      // ignores case
+      if (knex.client.config.client.includes('mysql')) {
+        owner.collate('utf8mb4_bin');
+      }
       table
         .string('subscription_id')
         .notNullable()

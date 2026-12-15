@@ -132,6 +132,17 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     );
     expect(others.instanceId).not.toBe(created.instanceId);
 
+    // Owners match exactly, also where the database ignores case by default
+    const lower = await upsertEntityChangeSubscription(knex, {
+      owner: 'service:external:alice',
+      subscriptionId: 'mirror',
+    });
+    const upper = await upsertEntityChangeSubscription(knex, {
+      owner: 'service:external:Alice',
+      subscriptionId: 'mirror',
+    });
+    expect(upper.instanceId).not.toBe(lower.instanceId);
+
     // A subscription can start at any known position, also within a
     // generation, but not beyond the latest change
     await expect(

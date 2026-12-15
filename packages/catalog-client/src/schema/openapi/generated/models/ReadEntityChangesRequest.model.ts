@@ -27,7 +27,7 @@
 export interface ReadEntityChangesRequest  {
 
     /**
-    * Where to read from. Either `start` to read every change from the beginning, `end` to only read changes from now on, or a cursor from an earlier response.
+    * Where to read from. Either `start` to read every change in the feed, `end` to only read changes from now on, or a cursor from an earlier response.
     */
     'from': string;
     /**

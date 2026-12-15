@@ -1146,9 +1146,10 @@ paths:
         - Entity
       description: |
         **Experimental.** Reads refs of entities that may have changed after a
-        position, in commit order. Deletions are included. This is a hint, not
-        a diff: read the current state of each ref through
-        `/entities/by-refs`.
+        position, in commit order. Deletions are included, unless the results
+        are filtered by permission conditions. This is a hint, not a diff:
+        read the current state of each ref through `/entities/by-refs`. The
+        feed only covers changes since the catalog started tracking them.
 
         To bootstrap, first read from `end` to get a cursor, then do a full
         read through `/entities/by-query`, following its cursors without
@@ -1156,8 +1157,7 @@ paths:
         Changes made during the full read are delivered again, so consumers
         must be idempotent.
 
-        These endpoints are experimental until deletion tracking is enabled
-        in all deployments, and may change.
+        These endpoints are experimental and may change.
       responses:
         '200':
           description: Ok
@@ -1195,7 +1195,7 @@ paths:
                 from:
                   type: string
                   minLength: 1
-                  description: Where to read from. Either `start` to read every change from the beginning, `end` to only read changes from now on, or a cursor from an earlier response.
+                  description: Where to read from. Either `start` to read every change in the feed, `end` to only read changes from now on, or a cursor from an earlier response.
                 entityRefs:
                   type: array
                   description: Only read changes to these entity refs, at most 100. A ref covers every entity that has it over time, including one that is deleted and created again.
@@ -1223,8 +1223,8 @@ paths:
         **Experimental.** Creates a subscription, or marks an existing one as
         active. Call this before reading, whether or not the subscription
         exists. The position and entity refs are set at creation and can't
-        change later; asking for different entity refs responds with 409. Subscriptions
-        are deleted after a long period without use.
+        change later; asking for different entity refs responds with 409.
+        Subscriptions are deleted after a long period without use.
 
         A subscription tracks a position on behalf of a consumer, and several
         replicas of that consumer can share it. Each read hands one replica a
@@ -1268,7 +1268,7 @@ paths:
                 from:
                   type: string
                   minLength: 1
-                  description: Where a new subscription starts. Either `start` to read every change from the beginning, `end`, the default, to only read changes from now on, or a cursor from `POST /entities/changes`.
+                  description: Where a new subscription starts. Either `start` to read every change in the feed, `end`, the default, to only read changes from now on, or a cursor from `POST /entities/changes`.
                 entityRefs:
                   type: array
                   description: Only read changes to these entity refs, at most 100. A ref covers every entity that has it over time, including one that is deleted and created again.

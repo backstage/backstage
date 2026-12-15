@@ -31,7 +31,7 @@ export interface UpsertEntityChangeSubscriptionRequest  {
     */
     'subscriptionId'?: string;
     /**
-    * Where a new subscription starts. Either `start` to read every change from the beginning, `end`, the default, to only read changes from now on, or a cursor from `POST /entities/changes`.
+    * Where a new subscription starts. Either `start` to read every change in the feed, `end`, the default, to only read changes from now on, or a cursor from `POST /entities/changes`.
     */
     'from'?: string;
     /**
