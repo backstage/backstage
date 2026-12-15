@@ -38,6 +38,8 @@ export const OpaqueCliCommand = OpaqueType.create<{
   versions: {
     readonly version: 'v1';
     readonly command: CliCommand;
+    /** Missing in modules created before `addCommand` supported `if` */
+    readonly if?: (context: CliPackageContext) => boolean | Promise<boolean>;
   };
 }>({
   type: '@backstage/CliCommand',
@@ -64,9 +66,13 @@ export const OpaqueCliPackageCommand = OpaqueType.create<{
 
 /**
  * Modules created by older versions of `@backstage/cli-node` hold plain
- * `CliCommand` objects instead of opaque entries.
+ * `CliCommand` objects instead of opaque entries. Those never carried an
+ * `if` condition, so it is forbidden here rather than silently ignored.
  */
-type LegacyCliCommand = CliCommand & { readonly $$type?: undefined };
+type LegacyCliCommand = Omit<CliCommand, 'if'> & {
+  readonly $$type?: undefined;
+  readonly if?: undefined;
+};
 
 /** @internal */
 export type CliCommandRegistration =
@@ -92,7 +98,13 @@ export function unwrapCliCommand(entry: CliCommandRegistration): {
     return { command, if: condition, repoRun };
   }
   if (OpaqueCliCommand.isType(entry)) {
-    return { command: OpaqueCliCommand.toInternal(entry).command };
+    const { command, if: condition } = OpaqueCliCommand.toInternal(entry);
+    return { command, if: condition };
+  }
+  if ('if' in entry && entry.if !== undefined) {
+    throw new Error(
+      'Plain command registrations cannot carry an "if" condition, register the command through createCliModule instead',
+    );
   }
   return { command: entry };
 }
