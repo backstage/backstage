@@ -23,6 +23,7 @@ import {
   fetchApiRef,
 } from '@backstage/frontend-plugin-api';
 import { RiNotification3Line } from '@remixicon/react';
+import { notificationsTranslationRef as _notificationsTranslationRef } from './translation';
 import { rootRouteRef } from './routes';
 import { NotificationsClient, notificationsApiRef } from './api';
 import { unreadNotificationsHomeWidget } from './alpha/extensions/unreadNotificationsHomeWidget';
@@ -43,7 +44,7 @@ const settingsPage = SubPageBlueprint.make({
   attachTo: { id: 'page:user-settings', input: 'pages' },
   params: {
     path: 'notifications',
-    title: 'Notifications',
+    title: _notificationsTranslationRef('settings.tabTitle'),
     loader: async () => {
       const [m, { Container }] = await Promise.all([
         import('./components/UserNotificationSettingsCard'),
@@ -80,8 +81,6 @@ export default createFrontendPlugin({
   // TODO(Rugvip): Nav item (i.e. NotificationsSidebarItem) currently needs to be installed manually
   extensions: [page, settingsPage, api, unreadNotificationsHomeWidget],
 });
-
-import { notificationsTranslationRef as _notificationsTranslationRef } from './translation';
 
 /**
  * @alpha
