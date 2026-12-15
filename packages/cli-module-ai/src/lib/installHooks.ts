@@ -239,6 +239,7 @@ export async function installHooks(
   for (const agent of agents.filter(isHookAgent)) {
     const rootDir = options.agentRootDirs?.[agent] ?? options.rootDir;
     const file = path.join(rootDir, HOOK_FILES[agent]);
+    assertAgentDirInside(rootDir, file);
     const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
     let existing: unknown = {};
     if (text.trim()) {
@@ -441,6 +442,37 @@ async function excludeFromGit(
 }
 
 /** Refuses to write machine-specific paths into a file that git tracks. */
+/**
+ * Refuses an agent directory, such as `.claude`, that is a symlink or that
+ * resolves outside the repository. Git cannot tell that a file behind a
+ * symlinked directory is untracked, so the hook would be written somewhere
+ * that is not checked at all.
+ */
+function assertAgentDirInside(rootDir: string, file: string): void {
+  const dir = path.dirname(file);
+  let stat: fs.Stats;
+  try {
+    stat = fs.lstatSync(dir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return;
+    }
+    throw new Error(`Cannot inspect ${dir}: ${errorMessage(error)}`);
+  }
+  const realRoot = fs.realpathSync(rootDir);
+  const realDir = fs.realpathSync(dir);
+  const relative = path.relative(realRoot, realDir);
+  if (
+    stat.isSymbolicLink() ||
+    relative.startsWith('..') ||
+    path.isAbsolute(relative)
+  ) {
+    throw new Error(
+      `Refusing to install the hook: ${dir} is a symlink or resolves outside ${rootDir} (to ${realDir}). Replace it with a regular directory inside the repository.`,
+    );
+  }
+}
+
 async function ensureNotTracked(
   rootDir: string,
   file: string,

@@ -125,6 +125,22 @@ describe('installHooks', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
+  it('refuses an agent directory that is a symlink out of the repository', async () => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-hooks-out-'));
+    try {
+      fs.symlinkSync(outside, path.join(root, '.claude'));
+      await expect(
+        installHooks({ ...base(), agents: ['claude-code'] }),
+      ).rejects.toThrow(/Refusing to install the hook/);
+      await expect(
+        installHooks({ ...base(), agents: ['claude-code'], dryRun: true }),
+      ).rejects.toThrow(/symlink or resolves outside/);
+      expect(fs.readdirSync(outside)).toEqual([]);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
   it('creates the settings file with private permissions', async () => {
     const results = await installHooks({
       ...base(),
