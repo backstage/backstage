@@ -218,6 +218,29 @@ export interface Config {
     processingInterval?: HumanDuration | false;
 
     /**
+     * An optional deadline for processing a single entity. Accepts the same
+     * duration object fields as `processingInterval`, or a duration string such
+     * as `30s`. When the deadline is reached, a warning is logged, the
+     * `catalog.processing.timeouts.count` metric is incremented, and a
+     * cancellation signal is passed to processors and URL readers so that
+     * cooperative work can stop. The processing slot is kept until the
+     * underlying work actually settles, so a processor that ignores the signal
+     * can still delay processing of other entities.
+     *
+     * The duration must be greater than zero and no longer than 2147483647
+     * milliseconds (roughly 24.8 days). When unset, processing has no deadline
+     * and behaves as before.
+     *
+     * Example:
+     *
+     * ```yaml
+     * catalog:
+     *   processingTimeout: { seconds: 30 }
+     * ```
+     */
+    processingTimeout?: HumanDuration | string;
+
+    /**
      * Provider-specific additional configuration options.
      */
     providerOptions?: {

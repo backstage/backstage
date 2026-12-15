@@ -331,7 +331,7 @@ export class GithubUrlReader implements UrlReaderService {
 
   private async getRepoDetails(
     url: string,
-    options?: { token?: string },
+    options?: { token?: string; signal?: AbortSignal },
   ): Promise<{
     commitSha: string;
     repo: {
@@ -347,9 +347,15 @@ export class GithubUrlReader implements UrlReaderService {
 
     const commitStatus: GhCombinedCommitStatusResponse = await this.fetchJson(
       `${this.integration.config.apiBaseUrl}/repos/${full_name}/commits/${
-        ref || (await this.getDefaultBranch(full_name, credentials))
+        ref ||
+        (await this.getDefaultBranch(full_name, credentials, options?.signal))
       }/status?per_page=0`,
-      { headers },
+      {
+        headers,
+        // node-fetch 2.x has a slightly narrower AbortSignal type, hence the
+        // cast (same as in the other request helpers in this reader).
+        ...(options?.signal && { signal: options.signal as any }),
+      },
     );
 
     return {
@@ -361,10 +367,14 @@ export class GithubUrlReader implements UrlReaderService {
   private async getDefaultBranch(
     repoFullName: string,
     credentials: GithubCredentials,
+    signal?: AbortSignal,
   ): Promise<string> {
     const repo: GhRepoResponse = await this.fetchJson(
       `${this.integration.config.apiBaseUrl}/repos/${repoFullName}`,
-      { headers: credentials.headers },
+      {
+        headers: credentials.headers,
+        ...(signal && { signal: signal as any }),
+      },
     );
 
     return repo.default_branch;
