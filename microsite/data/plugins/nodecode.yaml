@@ -1,0 +1,11 @@
+---
+title: Nodecode
+author: Foresight Labs
+authorUrl: https://nodecode.ai
+category: Development
+description: Ask Nodecode Cyber v1, an OpenAI-compatible LLM with zero data retention, from a page in the developer portal.
+documentation: https://github.com/nodecode-ai/backstage-plugin-nodecode/blob/main/README.md
+iconUrl: https://nodecode.ai/icon.svg
+npmPackageName: '@foresightlabs/backstage-plugin-nodecode'
+addedDate: '2026-12-15'
+status: active
