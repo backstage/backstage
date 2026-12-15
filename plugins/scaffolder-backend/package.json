@@ -107,7 +107,6 @@
     "@types/fs-extra": "^11.0.0",
     "@types/supertest": "^2.0.8",
     "@types/zen-observable": "^0.8.0",
-    "strip-ansi": "^7.1.0",
     "supertest": "^7.0.0",
     "wait-for-expect": "^4.0.0"
   },
