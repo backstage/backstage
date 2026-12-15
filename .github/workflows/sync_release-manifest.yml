@@ -51,7 +51,11 @@ jobs:
 
       - name: Read node pin
         id: node-pin
-        uses: ./.github/actions/node-matrix
+        run: |-
+          pin=.node-version
+          [ -f .node-pin/.node-version ] && pin=.node-pin/.node-version
+          version=$(tr -d '[:space:]' < "$pin")
+          echo "label=${version%%.*}.x" >> "$GITHUB_OUTPUT"
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
