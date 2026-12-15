@@ -195,13 +195,13 @@ As Backstage attempts to check if the database exists, you may need to grant
 privileges to list or show databases for a given user. For PostgreSQL, you would
 grant the following:
 
-```postgres
+```sql
 GRANT SELECT ON pg_database TO some_user;
 ```
 
 MySQL:
 
-```mysql
+```sql
 GRANT SHOW DATABASES ON *.* TO some_user;
 ```
 

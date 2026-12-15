@@ -18514,7 +18514,7 @@ Each package is searched for a schema at a single point of entry, a top-level
 inlined JSON schema, or a relative path to a schema file. Supported schema file
 formats are `.json` or `.d.ts`.
 
-```jsonc title="package.json"
+```json title="package.json"
 {
   // ...
   "files": [
@@ -24525,7 +24525,7 @@ has a known bug:
 This can be debugged by checking whether your Kubernetes cluster are connected
 to Backstage as follows:
 
-```curl
+```bash
 curl --location --request POST '{{backstage-backend-url}}:{{backstage-backend-port}}/api/kubernetes/services/:service-entity-name' \
 --header 'Content-Type: application/json' \
 --data-raw '{
@@ -44797,7 +44797,7 @@ TechDocs uses the following artifacts to generate the documentation for a compon
 
 For example:
 
-```code
+```text
    your-great-component/
      docs/
        index.md
@@ -45444,7 +45444,7 @@ apt).
 You can do so by including the following lines right above `USER node` of your
 `Dockerfile`:
 
-```Dockerfile
+```dockerfile
 RUN apt-get update && \
     apt-get install -y python3 python3-pip python3-venv && \
     rm -rf /var/lib/apt/lists/*
@@ -45471,7 +45471,7 @@ Version numbers can be found in the corresponding
 [changelog](https://github.com/backstage/mkdocs-techdocs-core#changelog). In
 case you want to pin the version, use the example below:
 
-```Dockerfile
+```dockerfile
 RUN pip3 install mkdocs-techdocs-core==1.2.3
 ```
 
@@ -45574,7 +45574,7 @@ You will have to install the `mkdocs` and `mkdocs-techdocs-core` package from pi
 
 You can do so by including the following lines right above `USER node` of your `Dockerfile`:
 
-```Dockerfile
+```dockerfile
 RUN apt-get update && \
     apt-get install -y python3 python3-pip python3-venv && \
     rm -rf /var/lib/apt/lists/*
@@ -45592,7 +45592,7 @@ On a Debian-based Docker container, Python packages must be either installed usi
 
 The above Dockerfile snippet installs the latest `mkdocs-techdocs-core` package. Version numbers can be found in the corresponding [changelog](https://github.com/backstage/mkdocs-techdocs-core#changelog). In case you want to pin the version, use the example below:
 
-```Dockerfile
+```dockerfile
 RUN pip3 install mkdocs-techdocs-core==1.2.3
 ```
 
@@ -46531,7 +46531,7 @@ If you generate the HTML files in CI using `@techdocs/cli`, you need to install 
 
 Create a new Docker image that extends [spotify/techdocs](https://github.com/backstage/techdocs-container), roughly:
 
-```Dockerfile
+```dockerfile
 FROM spotify/techdocs:<version>
 
 pip install <the_plugin_you_want>
@@ -47341,7 +47341,7 @@ If you generate the HTML files in CI using `@techdocs/cli`, you need to install 
 
 Create a new Docker image that extends [spotify/techdocs](https://github.com/backstage/techdocs-container), roughly:
 
-```Dockerfile
+```dockerfile
 FROM spotify/techdocs:<version>
 
 pip install <the_plugin_you_want>
@@ -637987,7 +637987,7 @@ the `bundle.tar.gz` archive on top of it, the backend will be ready to run.
 The following is an example of a `Dockerfile` that can be used to package the
 output of building a package with role `'backend'` into an image:
 
-```Dockerfile
+```dockerfile
 FROM node:24-trixie-slim
 WORKDIR /app
 
@@ -638202,7 +638202,7 @@ With that in mind, here are some IDEs configurations to run backstage components
 1. Install the [Jest extension](https://marketplace.visualstudio.com/items?itemName=Orta.vscode-jest) for VS Code.
 2. Update `settings.json` in the `.vscode` folder with:
 
-```jsonc
+```json
 {
   "jest.jestCommandLine": "yarn test",
   // In a large repo like the Backstage main repo you likely want to disable
@@ -638215,7 +638215,7 @@ With that in mind, here are some IDEs configurations to run backstage components
 3. Add a launch configuration for VS Code in `launch.json` in the `.vscode` folder.
    A complete configuration for debugging may look like this:
 
-```jsonc
+```json
 {
   "type": "node",
   "name": "vscode-jest-tests.v2",
@@ -641237,7 +641237,7 @@ The resulting log should now have more information available for debugging:
 
 In your `.vscode/launch.json`, add a new entry with the following,
 
-```jsonc
+```json
 {
   "configurations": [
     {
@@ -642206,13 +642206,13 @@ As Backstage attempts to check if the database exists, you may need to grant
 privileges to list or show databases for a given user. For PostgreSQL, you would
 grant the following:
 
-```postgres
+```sql
 GRANT SELECT ON pg_database TO some_user;
 ```
 
 MySQL:
 
-```mysql
+```sql
 GRANT SHOW DATABASES ON *.* TO some_user;
 ```
 
@@ -643540,13 +643540,13 @@ This ensures that Docker build will not ignore the instrumentation file if you a
 
 In your `Dockerfile`, copy `instrumentation.js` file into the root of the working directory.
 
-```Dockerfile
+```dockerfile
 COPY --chown=${NOT_ROOT_USER}:${NOT_ROOT_USER} packages/backend/src/instrumentation.js ./
 ```
 
 And then add the `--require` flag that points to the file to the CMD array.
 
-```Dockerfile
+```dockerfile
 // highlight-remove-next-line
 CMD ["node", "packages/backend", "--config", "app-config.yaml"]
 // highlight-add-next-line
@@ -643977,7 +643977,7 @@ First off, be sure to have the updated ignore entries in your app. These are inc
 
 Add the following to `.gitignore`:
 
-```gitignore
+```text
 # Yarn files
 .pnp.*
 .yarn/*
@@ -643990,7 +643990,7 @@ Add the following to `.gitignore`:
 
 And this to `.dockerignore`:
 
-```gitignore
+```text
 .yarn/cache
 .yarn/install-state.gz
 ```
@@ -644025,27 +644025,27 @@ At this point you'll be all set up with Yarn 4! What remains is to migrate any u
 
 You'll also need to update any `Dockerfile`s to add instructions to copy in your Yarn 4 installation into the image:
 
-```Dockerfile
+```dockerfile
 COPY .yarn ./.yarn
 COPY .yarnrc.yml ./
 ```
 
 In a multi-stage `Dockerfile`, each stage that runs a `yarn` command will also need the Yarn 4 installation. For example, in the final stage you may need to add the following:
 
-```Dockerfile
+```dockerfile
 COPY --from=build --chown=node:node /app/.yarn ./.yarn
 COPY --from=build --chown=node:node /app/.yarnrc.yml  ./
 ```
 
 The `--production` flag to `yarn install` has been removed in Yarn 4, instead you need to use `yarn workspaces focus --all --production` to avoid installing development dependencies in your production deployment. A tradeoff of this is that `yarn workspaces focus` does not support the `--immutable` flag.
 
-```Dockerfile
+```dockerfile
 RUN yarn workspaces focus --all --production && rm -rf "$(yarn cache clean)"
 ```
 
 Additionally, `yarn config` has been reworked from being able to store any arbitrary key-value pairs to only supporting a handful of predefined pairs. Previously, we would set our preferred `python3` interpreter to work around [any issues related to node-gyp](https://github.com/backstage/backstage/issues/11583) so we need to provide an appropriate substitute.
 
-```Dockerfile
+```dockerfile
 # highlight-add-start
 # Set Python interpreter for `node-gyp` to use
 ENV PYTHON=/usr/bin/python3

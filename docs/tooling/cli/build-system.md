@@ -564,7 +564,7 @@ the `bundle.tar.gz` archive on top of it, the backend will be ready to run.
 The following is an example of a `Dockerfile` that can be used to package the
 output of building a package with role `'backend'` into an image:
 
-```Dockerfile
+```dockerfile
 FROM node:24-trixie-slim
 WORKDIR /app
 
@@ -779,7 +779,7 @@ With that in mind, here are some IDEs configurations to run backstage components
 1. Install the [Jest extension](https://marketplace.visualstudio.com/items?itemName=Orta.vscode-jest) for VS Code.
 2. Update `settings.json` in the `.vscode` folder with:
 
-```jsonc
+```json
 {
   "jest.jestCommandLine": "yarn test",
   // In a large repo like the Backstage main repo you likely want to disable
@@ -792,7 +792,7 @@ With that in mind, here are some IDEs configurations to run backstage components
 3. Add a launch configuration for VS Code in `launch.json` in the `.vscode` folder.
    A complete configuration for debugging may look like this:
 
-```jsonc
+```json
 {
   "type": "node",
   "name": "vscode-jest-tests.v2",

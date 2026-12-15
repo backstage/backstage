@@ -162,13 +162,13 @@ This ensures that Docker build will not ignore the instrumentation file if you a
 
 In your `Dockerfile`, copy `instrumentation.js` file into the root of the working directory.
 
-```Dockerfile
+```dockerfile
 COPY --chown=${NOT_ROOT_USER}:${NOT_ROOT_USER} packages/backend/src/instrumentation.js ./
 ```
 
 And then add the `--require` flag that points to the file to the CMD array.
 
-```Dockerfile
+```dockerfile
 // highlight-remove-next-line
 CMD ["node", "packages/backend", "--config", "app-config.yaml"]
 // highlight-add-next-line
