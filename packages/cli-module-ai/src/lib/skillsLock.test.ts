@@ -70,6 +70,26 @@ describe('skills lock', () => {
       ).toBe(true);
       expect(url('https://ghe.example.com/acme/skills/tree/v1/x/b')).toBe(true);
       expect(url('https://gitlab.com/g/s/r/-/tree/main/skills/c')).toBe(true);
+      // a GitLab shorthand without its URL does not match a GitHub source
+      const ambiguous = {
+        version: 1,
+        skills: {
+          a: {
+            source: 'anthropics/skills',
+            ref: 'main',
+            sourceType: 'gitlab',
+            skillPath: 'skills/a/SKILL.md',
+          },
+        },
+      };
+      expect(
+        isSkillInstalled(
+          ambiguous,
+          'https://github.com/anthropics/skills/tree/main/skills/a',
+          present,
+          '/',
+        ),
+      ).toBe(false);
 
       expect(
         url('https://github.com/anthropics/skills/tree/dev/skills/a'),

@@ -235,10 +235,21 @@ export function installedSkillName(
     if (entry.ref !== ref) return false;
     const entryDir = entry.skillPath?.replace(/\/?SKILL\.md$/i, '');
     if (entryDir !== skillDir) return false;
+    // The URL that skills recorded says which host the skill came from. A
+    // shorthand `owner/repo` of a Git or GitLab entry without it could be on
+    // any host, so it does not match a GitHub source.
+    let recorded = entry.sourceUrl ?? entry.source;
+    if (
+      !entry.sourceUrl &&
+      (entry.sourceType === 'git' || entry.sourceType === 'gitlab') &&
+      !/^[a-z][a-z0-9+.-]*:|^git@/i.test(entry.source ?? '')
+    ) {
+      recorded = undefined;
+    }
     return (
-      [entry.source, entry.sourceUrl].some(
-        candidate => candidate && normalizeRepo(candidate) === repo,
-      ) && isPresent(sanitizeSkillName(name))
+      recorded !== undefined &&
+      normalizeRepo(recorded) === repo &&
+      isPresent(sanitizeSkillName(name))
     );
   })?.[0];
 }

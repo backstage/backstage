@@ -33,6 +33,30 @@ export interface SkillsInvocation {
   skill?: string;
 }
 
+/**
+ * The `GH_HOST` that a skill is installed with. A github.com source is
+ * installed with `GH_HOST=github.com` when the environment names another
+ * host, because the installer's `gh` fallback would otherwise clone the same
+ * owner and repository from that host instead of the one that was checked.
+ */
+function invocationHost(
+  installUrl: string,
+  ghHost: string | undefined,
+): Record<string, string> {
+  if (ghHost) {
+    return { GH_HOST: ghHost };
+  }
+  const inherited = process.env.GH_HOST?.trim().toLowerCase();
+  if (
+    inherited &&
+    inherited !== 'github.com' &&
+    /^https:\/\/github\.com\//i.test(installUrl)
+  ) {
+    return { GH_HOST: 'github.com' };
+  }
+  return {};
+}
+
 /** Plans one `skills add` per distinct skill source. */
 export function planSkillsInvocations(
   decisions: SkillDecision[],
@@ -58,7 +82,7 @@ export function planSkillsInvocations(
       source: installUrl,
       agents,
       global: options.global,
-      env: ghHost ? { GH_HOST: ghHost } : {},
+      env: invocationHost(installUrl, ghHost),
     });
   }
   return [...bySource.values()].sort((a, b) =>

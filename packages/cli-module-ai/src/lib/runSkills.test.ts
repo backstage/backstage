@@ -120,6 +120,26 @@ describe('planSkillsInvocations', () => {
         {},
         {},
       ]);
+      // A github.com source is not read from an inherited Enterprise host.
+      const inherited = process.env.GH_HOST;
+      process.env.GH_HOST = 'ghe.example.com';
+      try {
+        expect(
+          planSkillsInvocations(
+            [selected('one', one), selected('t', ghe, 'github.acme.com')],
+            {
+              agents: ['claude-code'],
+              global: false,
+            },
+          ).map(i => i.env),
+        ).toEqual([{ GH_HOST: 'github.acme.com' }, { GH_HOST: 'github.com' }]);
+      } finally {
+        if (inherited === undefined) {
+          delete process.env.GH_HOST;
+        } else {
+          process.env.GH_HOST = inherited;
+        }
+      }
 
       const global = planSkillsInvocations([selected('one', one)], {
         agents: ['codex'],

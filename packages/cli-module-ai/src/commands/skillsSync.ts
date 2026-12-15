@@ -203,6 +203,11 @@ async function syncSkills(flags: SyncFlags, mode: 'hook' | 'interactive') {
         );
       continue;
     }
+    // The folder that another agent already has the skill in stays reserved
+    // when the skill cannot be fetched, so that no other skill replaces it.
+    if (installed !== undefined) {
+      resolved.push({ invocation, folder: sanitizeSkillName(installed) });
+    }
     try {
       const { name, folder } = await checkSkill(invocation);
       resolved.push({ invocation, folder });
