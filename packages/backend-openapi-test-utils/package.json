@@ -1,6 +1,6 @@
 {
   "name": "@backstage/backend-openapi-test-utils",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Test utilities for validating Backstage backend routers against their OpenAPI specs.",
   "backstage": {
     "role": "node-library"

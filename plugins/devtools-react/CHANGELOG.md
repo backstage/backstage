@@ -1,5 +1,13 @@
 # @backstage/plugin-devtools-react
 
+## 0.2.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.2.9-next.0
 
 ### Patch Changes
