@@ -63,7 +63,7 @@ function isFileImport(source: string) {
   return false;
 }
 
-function getInlinedPackages(options: BuildOptions) {
+function buildInternalImportPattern(options: BuildOptions) {
   const inlinedPackages = options.workspacePackages.filter(
     pkg => pkg.packageJson.backstage?.inline,
   );
@@ -74,7 +74,8 @@ function getInlinedPackages(options: BuildOptions) {
       );
     }
   }
-  return inlinedPackages;
+  const names = inlinedPackages.map(pkg => pkg.packageJson.name);
+  return new RegExp(`^(?:${names.join('|')})(?:$|/)`);
 }
 
 // This Rollup output plugin enables support for mixed CommonJS and ESM output.
@@ -140,9 +141,7 @@ export async function makeRollupConfigs(
     SCRIPT_EXTS.includes(e.ext),
   );
 
-  const inlinedPackages = getInlinedPackages(options);
-  const names = inlinedPackages.map(pkg => pkg.packageJson.name);
-  const internalImportPattern = new RegExp(`^(?:${names.join('|')})(?:$|/)`);
+  const internalImportPattern = buildInternalImportPattern(options);
   const external = (
     source: string,
     importer: string | undefined,
@@ -233,6 +232,7 @@ export async function makeRollupConfigs(
       ),
       output,
       onwarn,
+      makeAbsoluteExternalsRelative: false,
       preserveEntrySignatures: 'strict',
       // All module imports are always marked as external
       external,
@@ -258,14 +258,6 @@ export async function makeRollupConfigs(
           },
         }),
         forwardFileImports({
-          // Rollup resolves symlinks before passing importers to plugins.
-          targetDir: await fs.realpath(targetDir),
-          inlineDirs: await Promise.all(
-            inlinedPackages.map(async pkg => ({
-              dir: await fs.realpath(pkg.dir),
-              name: pkg.packageJson.name,
-            })),
-          ),
           exclude: /\.icon\.svg$/,
           include: [
             /\.svg$/,

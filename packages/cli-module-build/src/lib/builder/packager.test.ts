@@ -43,55 +43,10 @@ describe('formatErrorMessage with esbuild plugin error', () => {
 describe('package entry points', () => {
   const mockDir = createMockDirectory();
 
-  it('keeps assets from nested entries and inlined packages separate', async () => {
-    const inline = {
-      name: 'internal',
-      version: '1.0.0',
-      private: true,
-      main: 'src/index.ts',
-      backstage: { inline: true },
-    };
+  it('does not copy assets outside dist for a nested entry', async () => {
     mockDir.setContent({
-      'pkg/src/nested/plugin.tsx': `export { default as logo } from '../logo.svg';
-        export { default as other } from 'internal';`,
-      'pkg/src/logo.svg': 'local',
-      'internal/package.json': JSON.stringify(inline),
-      'internal/src/index.ts': "export { default } from './logo.svg';",
-      'internal/src/logo.svg': 'inlined',
-    });
-    const targetDir = mockDir.resolve('pkg');
-    const dir = mockDir.resolve('internal');
-    await fs.ensureSymlink(
-      dir,
-      mockDir.resolve('pkg/node_modules/internal'),
-      'junction',
-    );
-    await buildPackage({
-      targetDir,
-      packageJson: {
-        name: 'test-package',
-        version: '1.0.0',
-        main: 'src/nested/plugin.tsx',
-      },
-      outputs: new Set([Output.esm]),
-      workspacePackages: [{ dir, packageJson: inline }],
-    });
-    expect(
-      mockDir.content({ path: 'pkg/dist', shouldReadAsText: true }),
-    ).toMatchObject({
-      'index.esm.js': expect.stringContaining("'./logo.svg'"),
-      'logo.svg': 'local',
-      _inline: { internal: { 'logo.svg': 'inlined' } },
-    });
-    expect(await fs.pathExists(mockDir.resolve('pkg/logo.svg'))).toBe(false);
-  });
-
-  it('rejects conflicting asset destinations before copying files', async () => {
-    mockDir.setContent({
-      'source/plugin.ts': `export { default as a } from './logo.svg';
-        export { default as b } from '../src/source/logo.svg';`,
-      'source/logo.svg': 'first',
-      'src/source/logo.svg': 'second',
+      'src/nested/plugin.tsx': "export { default as logo } from '../logo.svg';",
+      'src/logo.svg': 'logo',
     });
     await expect(
       buildPackage({
@@ -99,15 +54,13 @@ describe('package entry points', () => {
         packageJson: {
           name: 'test-package',
           version: '1.0.0',
-          main: 'source/plugin.ts',
+          main: 'src/nested/plugin.tsx',
         },
         outputs: new Set([Output.esm]),
         workspacePackages: [],
       }),
-    ).rejects.toThrow("both map to 'source/logo.svg'");
-    expect(await fs.pathExists(mockDir.resolve('dist/source/logo.svg'))).toBe(
-      false,
-    );
+    ).rejects.toThrow('outside the output directory');
+    expect(await fs.pathExists(mockDir.resolve('logo.svg'))).toBe(false);
   });
 
   it('reports an extensionless input before passing it to Rollup', async () => {

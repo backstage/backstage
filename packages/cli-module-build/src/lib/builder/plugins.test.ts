@@ -50,12 +50,12 @@ const context = {
 
 describe('forwardFileImports', () => {
   it('should be created', () => {
-    const plugin = forwardFileImports({ targetDir: '/dev', include: /\.png$/ });
+    const plugin = forwardFileImports({ include: /\.png$/ });
     expect(plugin.name).toBe('forward-file-imports');
   });
 
   it('should call through to original external option', async () => {
-    const plugin = forwardFileImports({ targetDir: '/dev', include: /\.png$/ });
+    const plugin = forwardFileImports({ include: /\.png$/ });
     const external = jest.fn((id: string) => id.endsWith('external'));
 
     const options = (await plugin.options?.call(context, { external }))!;
@@ -87,7 +87,7 @@ describe('forwardFileImports', () => {
   });
 
   it('should handle original external array', async () => {
-    const plugin = forwardFileImports({ targetDir: '/dev', include: /\.png$/ });
+    const plugin = forwardFileImports({ include: /\.png$/ });
 
     const options = (await plugin.options?.call(context, {
       external: ['my-external'],
@@ -122,10 +122,7 @@ describe('forwardFileImports', () => {
     });
 
     it('should extract files', async () => {
-      const plugin = forwardFileImports({
-        targetDir: mockDir.resolve('dev'),
-        include: /\.png$/,
-      });
+      const plugin = forwardFileImports({ include: /\.png$/ });
 
       const options = (await plugin.options?.call(context, {}))!;
       if (typeof options.external !== 'function') {
