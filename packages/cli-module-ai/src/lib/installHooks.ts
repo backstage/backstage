@@ -22,9 +22,15 @@ import { defaultExec, type ExecFn } from './gitRemote';
 import { shellQuote } from './shellQuote';
 import { validateInstance } from './validateInstance';
 
-/** Matches the command tokens written by this module. */
-const HOOK_MARKER =
-  /(?:^|\s)ai skills sync --hook --agent (?:claude-code|codex)(?=\s|$)/;
+/**
+ * Matches a whole command written by this module: the Node.js binary and the
+ * CLI entry point, then the sync arguments. A command that only mentions them,
+ * such as a reminder that is echoed, is not matched.
+ */
+const SHELL_WORD = String.raw`(?:'(?:[^']|'\\'')*'|[^\s']+)`;
+const HOOK_MARKER = new RegExp(
+  `^${SHELL_WORD} ${SHELL_WORD} ai skills sync --hook --agent (?:claude-code|codex)(?: --instance ${SHELL_WORD})?(?: --allow-file-sources)?$`,
+);
 const SESSION_START_MATCHER = 'startup|resume';
 const HOOK_TIMEOUT_SECONDS = 120;
 

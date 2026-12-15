@@ -173,7 +173,7 @@ describe('installHooks', () => {
                   other,
                   {
                     type: 'command',
-                    command: 'old ai skills sync --hook --agent claude-code',
+                    command: command('claude-code', 'old'),
                   },
                 ],
               },
@@ -508,13 +508,19 @@ describe('installHooks', () => {
     fs.mkdirSync(path.join(root, '.claude'));
     const file = path.join(root, '.claude/settings.local.json');
     const unrelated = { command: 'echo ai skills sync --hook --agent cursor' };
+    const reminder = {
+      command:
+        "echo 'Run ai skills sync --hook --agent claude-code when needed'",
+    };
     fs.writeFileSync(
       file,
       JSON.stringify({
         hooks: {
           SessionStart: [
             { matcher: 'empty', hooks: [] },
-            { hooks: [unrelated, { command: command('claude-code') }] },
+            {
+              hooks: [unrelated, reminder, { command: command('claude-code') }],
+            },
           ],
         },
       }),
@@ -523,7 +529,7 @@ describe('installHooks', () => {
     const groups = JSON.parse(fs.readFileSync(file, 'utf8')).hooks.SessionStart;
     expect(groups).toHaveLength(3);
     expect(groups[0]).toEqual({ matcher: 'empty', hooks: [] });
-    expect(groups[1].hooks).toEqual([unrelated]);
+    expect(groups[1].hooks).toEqual([unrelated, reminder]);
     expect(groups[2].hooks[0].command).toBe(command('claude-code'));
   });
 
