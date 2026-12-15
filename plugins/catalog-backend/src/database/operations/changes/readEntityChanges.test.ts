@@ -18,7 +18,12 @@ import { TestDatabases } from '@backstage/backend-test-utils';
 import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../migrations';
 import { FilterPredicate } from '@backstage/filter-predicates';
-import { getMaxGeneration, readEntityChanges } from './readEntityChanges';
+import {
+  EntityChangePosition,
+  getMaxGeneration,
+  isSameEntityChangePosition,
+  readEntityChanges,
+} from './readEntityChanges';
 import { parseEntityChangeRefs } from './entityRefs';
 
 jest.setTimeout(60_000);
@@ -78,32 +83,33 @@ async function seed(knex: Knex, rows: Row[]) {
 
 async function readAll(
   knex: Knex,
-  options: Omit<Parameters<typeof readEntityChanges>[1], 'afterGeneration'>,
+  options: Omit<Parameters<typeof readEntityChanges>[1], 'after'>,
 ) {
   const pages: string[][] = [];
-  let position = '0';
+  let position: EntityChangePosition = { generation: '0' };
   for (;;) {
-    const page = await readEntityChanges(knex, {
-      ...options,
-      afterGeneration: position,
-    });
-    if (page.nextGeneration === position) {
+    const page = await readEntityChanges(knex, { ...options, after: position });
+    if (isSameEntityChangePosition(page.next, position)) {
       return pages;
     }
     pages.push(page.rows.map(r => r.entityRef));
-    position = page.nextGeneration;
+    position = page.next;
   }
 }
 
+const start = { generation: '0' };
+
 describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
-  it('reads in generation order without splitting a generation', async () => {
+  it('reads in order of generation and entity ref, in pages of exactly the limit', async () => {
     const knex = await databases.init(id);
     await applyDatabaseMigrations(knex);
 
     expect(await getMaxGeneration(knex)).toBe('0');
-    expect(
-      await readEntityChanges(knex, { afterGeneration: '0', limit: 2 }),
-    ).toEqual({ rows: [], nextGeneration: '0', caughtUp: true });
+    expect(await readEntityChanges(knex, { after: start, limit: 2 })).toEqual({
+      rows: [],
+      next: start,
+      caughtUp: true,
+    });
 
     await seed(knex, [
       { ref: 'component:default/legacy', generation: null },
@@ -115,28 +121,64 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     ]);
     expect(await getMaxGeneration(knex)).toBe('3');
 
-    // The limit lands inside generation 2, so the page takes all of it
-    const first = await readEntityChanges(knex, {
-      afterGeneration: '0',
-      limit: 2,
+    // The limit lands inside generation 2, so the page ends within it
+    const first = await readEntityChanges(knex, { after: start, limit: 2 });
+    expect(first).toEqual({
+      rows: [
+        { entityRef: 'component:default/a' },
+        { entityRef: 'component:default/b' },
+      ],
+      next: { generation: '2', entityRef: 'component:default/b' },
+      caughtUp: false,
     });
-    expect(first.rows.map(r => r.entityRef).sort()).toEqual([
-      'component:default/a',
-      'component:default/b',
-      'component:default/c',
-      'component:default/d',
-    ]);
-    expect(first.nextGeneration).toBe('2');
 
+    // The next page picks up the rest of generation 2
     const second = await readEntityChanges(knex, {
-      afterGeneration: '2',
+      after: first.next,
       limit: 2,
     });
     expect(second).toEqual({
+      rows: [
+        { entityRef: 'component:default/c' },
+        { entityRef: 'component:default/d' },
+      ],
+      next: { generation: '2', entityRef: 'component:default/d' },
+      caughtUp: false,
+    });
+
+    const third = await readEntityChanges(knex, {
+      after: second.next,
+      limit: 2,
+    });
+    expect(third).toEqual({
       rows: [{ entityRef: 'component:default/e' }],
-      nextGeneration: '3',
+      next: { generation: '3' },
       caughtUp: true,
     });
+
+    // A position after the last row within the highest generation is caught
+    // up too, but stays where it is
+    expect(
+      await readEntityChanges(knex, {
+        after: { generation: '3', entityRef: 'component:default/e' },
+        limit: 2,
+      }),
+    ).toEqual({
+      rows: [],
+      next: { generation: '3' },
+      caughtUp: true,
+    });
+
+    // Every row shows up exactly once, whatever the page size
+    for (const limit of [1, 2, 3, 10]) {
+      expect((await readAll(knex, { limit })).flat()).toEqual([
+        'component:default/a',
+        'component:default/b',
+        'component:default/c',
+        'component:default/d',
+        'component:default/e',
+      ]);
+    }
 
     // Legacy rows without a generation never show up
     expect((await readAll(knex, { limit: 1 })).flat()).not.toContain(
@@ -158,29 +200,35 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       { ref: 'group:default/g3', generation: 7, owner: 'me' },
     ]);
 
-    // A window with no matches moves the position on without being caught up
+    // A window with no matches moves the position on without being caught
+    // up. Windows count rows, so this one ends at the third row.
     const skipped = await readEntityChanges(knex, {
-      afterGeneration: '0',
+      after: start,
       limit: 1,
       filter: { 'spec.owner': 'me' },
       windowSize: 3,
     });
-    expect(skipped).toEqual({ rows: [], nextGeneration: '3', caughtUp: false });
+    expect(skipped).toEqual({
+      rows: [],
+      next: { generation: '3', entityRef: 'component:default/c3' },
+      caughtUp: false,
+    });
 
     // Windows of three rows: a window with no matches moves the position on,
-    // then the matching groups show up
+    // then the matching groups show up one at a time
     const pages = await readAll(knex, {
       limit: 1,
       filter: { 'spec.owner': 'me' },
       windowSize: 3,
     });
-    expect(pages.map(p => p.sort())).toEqual([
+    expect(pages).toEqual([
       [],
-      ['group:default/g1', 'group:default/g2'],
+      ['group:default/g1'],
+      ['group:default/g2'],
       ['group:default/g3'],
     ]);
 
-    // Given refs are paged in memory, without splitting a generation
+    // Given refs are read by ref, and paged the same way
     const entityRefs = parseEntityChangeRefs([
       'group:default/g3',
       'group:default/g2',
@@ -188,29 +236,61 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       'component:default/c1',
     ]);
     const first = await readEntityChanges(knex, {
-      afterGeneration: '0',
+      after: start,
       limit: 2,
       entityRefs,
       windowSize: 1,
     });
-    expect(first.rows.map(r => r.entityRef).sort()).toEqual([
-      'component:default/c1',
-      'group:default/g1',
-      'group:default/g2',
-    ]);
-    expect(first.nextGeneration).toBe('6');
-    expect(first.caughtUp).toBe(false);
+    expect(first).toEqual({
+      rows: [
+        { entityRef: 'component:default/c1' },
+        { entityRef: 'group:default/g1' },
+      ],
+      next: { generation: '6', entityRef: 'group:default/g1' },
+      caughtUp: false,
+    });
     expect(
       await readEntityChanges(knex, {
-        afterGeneration: '6',
+        after: first.next,
         limit: 2,
         entityRefs,
       }),
     ).toEqual({
-      rows: [{ entityRef: 'group:default/g3' }],
-      nextGeneration: '7',
+      rows: [
+        { entityRef: 'group:default/g2' },
+        { entityRef: 'group:default/g3' },
+      ],
+      next: { generation: '7' },
       caughtUp: true,
     });
+  });
+
+  it('pages through a generation by entity ref, in the database collation', async () => {
+    const knex = await databases.init(id);
+    await applyDatabaseMigrations(knex);
+    // Punctuation sorts differently between collations, and the comparisons
+    // must agree with the ordering for every one of them
+    const refs = [
+      'component:default/a',
+      'component:default/a-b',
+      'component:default/a.b',
+      'component:default/a_b',
+      'component:default/a0',
+      'component:default/ab',
+      'component:default/b',
+      'component:other/a',
+      'group:default/a',
+    ];
+    await seed(
+      knex,
+      refs.map(ref => ({ ref, generation: 1 })),
+    );
+
+    for (const limit of [1, 2, 4]) {
+      const read = (await readAll(knex, { limit })).flat();
+      expect(read).toHaveLength(refs.length);
+      expect([...read].sort()).toEqual([...refs].sort());
+    }
   });
 
   it('limits reads to exact entity refs, including tombstones', async () => {
@@ -227,7 +307,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     const read = async (entityRefs: string[]) =>
       (
         await readEntityChanges(knex, {
-          afterGeneration: '0',
+          after: start,
           limit: 100,
           entityRefs: parseEntityChangeRefs(entityRefs),
         })
@@ -255,7 +335,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     ]);
     const read = (filter: FilterPredicate, windowSize?: number) =>
       readEntityChanges(knex, {
-        afterGeneration: '0',
+        after: start,
         // The window is never smaller than the limit
         limit: windowSize ?? 10,
         filter,
@@ -274,10 +354,10 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
       (await read({ 'spec.owner': { $in: [...owners, 'me'] } })).rows,
     ).toEqual([{ entityRef: 'component:default/mine' }]);
 
-    // Windows end at the right generation across a change in digit count
+    // Windows end at the right row across a change in digit count
     await expect(read({ 'spec.owner': 'me' }, 2)).resolves.toEqual({
       rows: [],
-      nextGeneration: '9',
+      next: { generation: '9', entityRef: 'component:default/c9' },
       caughtUp: false,
     });
   });
@@ -297,23 +377,23 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     // A short page skips straight to the highest generation. Tombstones
     // can't pass a filter, since they have no search rows.
     const page = await readEntityChanges(knex, {
-      afterGeneration: '0',
+      after: start,
       limit: 10,
       filter,
     });
-    expect(page.nextGeneration).toBe('4');
+    expect(page.next).toEqual({ generation: '4' });
     expect(page.rows).toEqual([{ entityRef: 'component:default/mine' }]);
 
     // Scanning only rows that are all filtered out still moves forward
     const filteredOut = await readEntityChanges(knex, {
-      afterGeneration: '1',
+      after: { generation: '1' },
       limit: 10,
       entityRefs: ['component:default/theirs-1'],
       filter,
     });
     expect(filteredOut).toEqual({
       rows: [],
-      nextGeneration: '4',
+      next: { generation: '4' },
       caughtUp: true,
     });
   });

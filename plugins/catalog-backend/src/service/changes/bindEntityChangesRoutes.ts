@@ -15,12 +15,11 @@
  */
 
 import { HttpAuthService } from '@backstage/backend-plugin-api';
-import { InputError } from '@backstage/errors';
 import express from 'express';
 import { parseEntityChangeRefs } from '../../database/operations/changes/entityRefs';
 import { EntityChangeSubscription } from '../../database/operations/changes/subscriptions';
 import { createOpenApiRouter } from '../../schema/openapi';
-import { decodeEntityChangesCursor, encodeEntityChangesCursor } from './cursor';
+import { encodeEntityChangesCursor, parseEntityChangesFrom } from './cursor';
 import { EntityChangesService } from './EntityChangesService';
 
 const DEFAULT_LIMIT = 100;
@@ -38,37 +37,19 @@ export function bindEntityChangesRoutes(
   const { entityChanges, httpAuth } = options;
 
   router
-    .get('/entities/changes', async (req, res) => {
-      const cursor = req.query.cursor
-        ? decodeEntityChangesCursor(req.query.cursor)
-        : undefined;
-      if (!cursor && req.query.afterGeneration === undefined) {
-        throw new InputError('Either cursor or afterGeneration is required');
-      }
-
-      // A cursor replaces all other parameters, including absent entity refs
-      const entityRefs = cursor
-        ? cursor.entityRefs
-        : parseEntityChangeRefs(req.query.entityRef);
-      const limit = cursor?.limit ?? req.query.limit ?? DEFAULT_LIMIT;
-      const block = cursor?.block ?? req.query.block ?? false;
-
+    .post('/entities/changes', async (req, res) => {
+      const body = req.body;
       const result = await entityChanges.readChanges({
-        afterGeneration: cursor?.afterGeneration ?? req.query.afterGeneration!,
-        entityRefs,
-        limit,
-        block,
+        from: parseEntityChangesFrom(body.from),
+        entityRefs: parseEntityChangeRefs(body.entityRefs),
+        limit: body.limit ?? DEFAULT_LIMIT,
+        block: body.block ?? false,
         credentials: await httpAuth.credentials(req),
         signal: abortOnDisconnect(res),
       });
 
       const pageInfo = {
-        cursor: encodeEntityChangesCursor({
-          afterGeneration: result.nextGeneration,
-          entityRefs,
-          limit,
-          block,
-        }),
+        cursor: encodeEntityChangesCursor(result.next),
         ...(result.filtered && { filtered: true }),
       };
 
@@ -86,19 +67,23 @@ export function bindEntityChangesRoutes(
       const body = req.body ?? {};
       const subscription = await entityChanges.upsertSubscription({
         subscriptionId: body.subscriptionId,
-        afterGeneration: body.afterGeneration,
+        from:
+          body.from === undefined
+            ? undefined
+            : parseEntityChangesFrom(body.from),
         entityRefs: parseEntityChangeRefs(body.entityRefs),
         credentials: await httpAuth.credentials(req),
       });
       res.json({ subscription: toResponseSubscription(subscription) });
     })
-    .get(
+    .post(
       '/entities/changes/subscriptions/:subscriptionId/read',
       async (req, res) => {
+        const body = req.body ?? {};
         const result = await entityChanges.readSubscription({
           subscriptionId: req.params.subscriptionId,
-          limit: req.query.limit ?? DEFAULT_LIMIT,
-          block: req.query.block ?? false,
+          limit: body.limit ?? DEFAULT_LIMIT,
+          block: body.block ?? false,
           credentials: await httpAuth.credentials(req),
           signal: abortOnDisconnect(res),
         });
@@ -185,7 +170,6 @@ function toResponseSubscription(subscription: EntityChangeSubscription) {
     subscriptionId: subscription.subscriptionId,
     createdAt: subscription.createdAt.toISOString(),
     lastActiveAt: subscription.activeAt.toISOString(),
-    afterGeneration: subscription.lastAcknowledgedGeneration,
     ...(subscription.entityRefs && { entityRefs: subscription.entityRefs }),
   };
 }

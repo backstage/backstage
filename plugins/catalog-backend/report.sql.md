@@ -72,7 +72,9 @@ AS $function$
 | `created_at`                   | `timestamp with time zone` | false    | -          | `CURRENT_TIMESTAMP` |
 | `entity_refs`                  | `text`                     | true     | -          | -                   |
 | `instance_id`                  | `character varying`        | false    | 255        | -                   |
+| `last_acknowledged_entity_ref` | `character varying`        | true     | 255        | -                   |
 | `last_acknowledged_generation` | `bigint`                   | false    | -          | -                   |
+| `last_sent_entity_ref`         | `character varying`        | true     | 255        | -                   |
 | `last_sent_generation`         | `bigint`                   | false    | -          | -                   |
 | `owner`                        | `character varying`        | false    | 255        | -                   |
 | `state`                        | `character varying`        | false    | 255        | -                   |

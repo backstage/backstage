@@ -26,6 +26,7 @@ import { createConditionTransformer } from '@backstage/plugin-permission-node';
 import { HumanDuration } from '@backstage/types';
 import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../database/migrations';
+import { EntityChangePosition } from '../../database/operations/changes/readEntityChanges';
 import { permissionRules } from '../../permissions/rules';
 import { EntityChangeListener } from './EntityChangeListener';
 import { EntityChangesService } from './EntityChangesService';
@@ -147,7 +148,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
 
     const read = () =>
       service.readChanges({
-        afterGeneration: '0',
+        from: 'start',
         limit: 100,
         block: false,
         credentials,
@@ -162,7 +163,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
         'component:default/gone',
         'user:default/gone',
       ],
-      nextGeneration: '4',
+      next: { generation: '4' },
       filtered: false,
     });
 
@@ -172,7 +173,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     await expect(read()).resolves.toEqual({
       type: 'data',
       entityRefs: ['component:default/a'],
-      nextGeneration: '4',
+      next: { generation: '4' },
       filtered: true,
     });
 
@@ -190,7 +191,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     await publish(knex, 'component:default/a', 1);
 
     const result = await service.readChanges({
-      afterGeneration: 'last',
+      from: 'end',
       entityRefs: ['component:default/b'],
       limit: 100,
       block: true,
@@ -198,7 +199,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
       signal: new AbortController().signal,
     });
     expect(result).toEqual(
-      expect.objectContaining({ type: 'block', nextGeneration: '1' }),
+      expect.objectContaining({ type: 'block', next: { generation: '1' } }),
     );
     if (result.type !== 'block') {
       throw new Error('expected a wait');
@@ -212,7 +213,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
 
     await expect(
       service.readChanges({
-        afterGeneration: result.nextGeneration,
+        from: result.next,
         entityRefs: ['component:default/b'],
         limit: 100,
         block: true,
@@ -222,7 +223,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     ).resolves.toEqual({
       type: 'data',
       entityRefs: ['component:default/b'],
-      nextGeneration: '3',
+      next: { generation: '3' },
       filtered: false,
     });
   });
@@ -234,7 +235,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     authorizeConditional.mockResolvedValue(onlyComponents);
 
     const result = await service.readChanges({
-      afterGeneration: 'last',
+      from: 'end',
       limit: 100,
       block: true,
       credentials,
@@ -251,7 +252,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     // An aborted request stops waiting right away
     const controller = new AbortController();
     const aborted = await service.readChanges({
-      afterGeneration: '1',
+      from: { generation: '1' },
       limit: 100,
       block: true,
       credentials,
@@ -270,16 +271,16 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     listener = setupResult.listener;
     const { service, authorizeConditional } = setupResult;
     authorizeConditional.mockResolvedValue(onlyComponents);
-    const read = (afterGeneration: string) =>
+    const read = (from: EntityChangePosition | 'end') =>
       service.readChanges({
-        afterGeneration,
+        from,
         limit: 1,
         block: true,
         credentials,
         signal: new AbortController().signal,
       });
 
-    const result = await read('last');
+    const result = await read('end');
     if (result.type !== 'block') {
       throw new Error('expected a wait');
     }
@@ -292,16 +293,17 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     await expect(wait).resolves.toBe('ready');
 
     // Reading again moves past the hidden window right away, without waiting
-    await expect(read('0')).resolves.toEqual({
+    const hidden = { generation: '2', entityRef: 'user:default/hidden-2' };
+    await expect(read({ generation: '0' })).resolves.toEqual({
       type: 'data',
       entityRefs: [],
-      nextGeneration: '2',
+      next: hidden,
       filtered: true,
     });
-    await expect(read('2')).resolves.toEqual({
+    await expect(read(hidden)).resolves.toEqual({
       type: 'data',
       entityRefs: ['component:default/visible'],
-      nextGeneration: '4',
+      next: { generation: '4' },
       filtered: true,
     });
   });
@@ -313,7 +315,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     await publish(knex, 'component:default/a', 1);
     await service.upsertSubscription({
       subscriptionId: 'shared',
-      afterGeneration: '0',
+      from: 'start',
       credentials,
     });
     const read = (block: boolean) =>
@@ -369,7 +371,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
 
     await service.upsertSubscription({
       subscriptionId: 'mirror',
-      afterGeneration: '0',
+      from: 'start',
       credentials: indexer,
     });
 
@@ -380,7 +382,7 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     // skips the users it can't see, without moving the service's position
     await service.upsertSubscription({
       subscriptionId: 'mirror',
-      afterGeneration: '0',
+      from: 'start',
       credentials,
     });
     authorizeConditional.mockResolvedValue(onlyComponents);
@@ -403,10 +405,10 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
 
     const subscription = await service.upsertSubscription({
       subscriptionId: 'mirror',
-      afterGeneration: '0',
+      from: 'start',
       credentials,
     });
-    expect(subscription.lastAcknowledgedGeneration).toBe('0');
+    expect(subscription.lastAcknowledged).toEqual({ generation: '0' });
 
     const read = (block = false) =>
       service.readSubscription({

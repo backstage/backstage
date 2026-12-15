@@ -27,7 +27,7 @@
 export interface EntityChangesPageInfo  {
 
     /**
-    * Pass this as the `cursor` parameter to continue reading.
+    * Pass this as `from` to continue reading.
     */
     'cursor': string;
     /**

@@ -746,7 +746,7 @@ Request body is JSON, on the form
 
 ## Entity changes
 
-:::caution Experimental
+:::caution[Experimental]
 These endpoints are experimental and may change. Until deletion tracking is
 enabled in every deployment, the feed may not include every deletion.
 :::
@@ -764,12 +764,13 @@ consumers must be idempotent.
 
 A typical consumer starts like this:
 
-1. Get a starting position: a cursor from `GET /entities/changes?afterGeneration=last`,
-   or a subscription created with `afterGeneration` set to `last`.
+1. Get a starting position: read `POST /entities/changes` from `end`, and keep
+   the returned cursor.
 2. Read the entities it needs through
    [`GET /entities/by-query`](#get-entitiesby-query), following the returned
    cursors.
-3. Read changes from the starting position, and apply them.
+3. Read changes from the starting position, and apply them. To read them
+   through a subscription, create it from the cursor of step 1.
 
 Anything that changes during step 2 is delivered again in step 3, so nothing
 is missed. Don't use offsets or custom sort fields in step 2: when an entity
@@ -789,31 +790,46 @@ conditions any more, and you won't be told when you lose access to an entity.
 A consumer that keeps a copy of the catalog should therefore read it in full
 again now and then.
 
-### `GET /entities/changes`
+### `POST /entities/changes`
 
-Reads changed refs after a position. Pass either `afterGeneration` (a position,
-or `last` to start at the end), or a `cursor` from an earlier response. A
-position beyond the latest change responds with `400`. Other parameters:
+Reads changed refs after a position. The request body is JSON, on the form
 
-- `entityRef`: only read changes to this entity ref, repeated for up to 100
-  refs, for example `entityRef=user:default/jane&entityRef=group:default/team`.
-- `limit`: the maximum number of rows to read. A response can hold more refs
-  than this, since changes committed together are never split.
+```json
+{
+  "from": "end",
+  "entityRefs": ["user:default/jane", "group:default/team"],
+  "limit": 100,
+  "block": true
+}
+```
+
+- `from`: where to read from. Either `start` to read every change from the
+  beginning, `end` to only read changes from now on, or a cursor from an
+  earlier response. Required.
+- `entityRefs`: only read changes to these entity refs, at most 100.
+- `limit`: the maximum number of refs to return, 100 by default and at most 1000.
 - `block`: if `true` and nothing new is available, the response has status
   `202` and is held open until there may be new changes, or for about ten
-  seconds. Read again with the cursor from its body when it ends.
+  seconds. Read again from the cursor in its body when it ends.
 
 The response is JSON, on the form
 
 ```json
 {
   "items": [{ "entityRef": "component:default/foo" }],
-  "pageInfo": { "cursor": "eyJ2IjoxLCJh..." }
+  "pageInfo": { "cursor": "eyJ2IjoxLCJn..." }
 }
 ```
 
 The list of items can be empty while there are more changes to read. Always
-continue with the returned cursor.
+continue from the returned cursor. A cursor is only a position in the feed,
+which is the same for every reader, so pass the other fields again with every
+request. You can change them between requests, for example to block only once
+you have caught up.
+
+A cursor stays valid for as long as the catalog database does. If the database
+is restored from a backup, start over from a full read. Reading from a cursor
+that is beyond the latest change responds with `400`.
 
 ### `POST /entities/changes/subscriptions`
 
@@ -828,28 +844,29 @@ same ID gets a separate subscription with its own position, so callers with
 different identities can't share a subscription, and a caller whose identity
 changes, for example a plugin that is renamed, starts a new one. Callers
 without an identity can't use subscriptions; they can still use
-`GET /entities/changes`.
+`POST /entities/changes`.
 
 The request body is JSON, on the form
 
 ```json
 {
   "subscriptionId": "my-service",
-  "afterGeneration": "last",
+  "from": "end",
   "entityRefs": ["user:default/jane", "group:default/team"]
 }
 ```
 
 All fields are optional. Without a `subscriptionId`, a random one is created.
-The position and entity refs are set when the subscription is created and
-can't change later. Asking for different entity refs responds with `409`.
+`from` takes the same values as for `POST /entities/changes`, including a
+cursor from it, and is `end` by default. Where the subscription starts and its
+entity refs are set when it is created and can't change later. Asking for different entity refs responds with `409`.
 Subscriptions are deleted after about 30 days without use.
 
-### `GET /entities/changes/subscriptions/<subscriptionId>/read`
+### `POST /entities/changes/subscriptions/<subscriptionId>/read`
 
-Reads a batch of changed refs from a subscription. It takes the same `limit`
-and `block` parameters as `GET /entities/changes`. The response is JSON, on
-the form
+Reads a batch of changed refs from a subscription. The optional request body
+takes the same `limit` and `block` fields as `POST /entities/changes`, for
+example `{ "limit": 100, "block": true }`. The response is JSON, on the form
 
 ```json
 {

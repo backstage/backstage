@@ -49,6 +49,11 @@ async function publish(knex: Knex, ref: string, generation: number) {
     final_entity: '{}',
     generation,
   });
+  // Keep the allocation counter in step, as publishing does
+  await knex('catalog_generation_counter')
+    .where('id', 1)
+    .where('generation', '<', generation)
+    .update({ generation });
 }
 
 describe('entity change routes', () => {
@@ -101,91 +106,82 @@ describe('entity change routes', () => {
   it('reads changes with cursors and long polling', async () => {
     await publish(knex, 'component:default/a', 1);
     await publish(knex, 'user:default/u', 2);
+    const read = (body: object) =>
+      request(app).post('/entities/changes').send(body);
 
-    await request(app).get('/entities/changes').expect(400);
-    await request(app)
-      .get('/entities/changes?afterGeneration=nope')
-      .expect(400);
-    await request(app)
-      .get('/entities/changes?afterGeneration=0&entityRef=no-kind')
-      .expect(400);
-    await request(app).get('/entities/changes?cursor=garbage').expect(400);
-    const oversized = Buffer.from(
-      JSON.stringify({ v: 1, afterGeneration: '0', limit: 1001, block: false }),
-    ).toString('base64url');
-    await request(app).get(`/entities/changes?cursor=${oversized}`).expect(400);
-    const tooManyRefs = Buffer.from(
-      JSON.stringify({
-        v: 1,
-        afterGeneration: '0',
-        entityRefs: Array.from({ length: 101 }, (_, i) => `user:default/u${i}`),
-        limit: 10,
-        block: false,
-      }),
-    ).toString('base64url');
-    await request(app)
-      .get(`/entities/changes?cursor=${tooManyRefs}`)
-      .expect(400);
+    // A from is required, and must be a keyword or a cursor
+    await read({}).expect(400);
+    await read({ from: 'nope' }).expect(400);
+    await read({ from: 'start', entityRefs: ['no-kind'] }).expect(400);
+    await read({ from: 'start', limit: 1001 }).expect(400);
+    await read({
+      from: 'start',
+      entityRefs: Array.from({ length: 101 }, (_, i) => `user:default/u${i}`),
+    }).expect(400);
+    const cursorFor = (position: object) =>
+      Buffer.from(JSON.stringify({ v: 1, ...position })).toString('base64url');
+    await read({ from: cursorFor({ generation: 'x' }) }).expect(400);
+    await read({ from: cursorFor({ generation: '1000' }) }).expect(400);
 
-    const first = await request(app)
-      .get(
-        `/entities/changes?afterGeneration=0&entityRef=${encodeURIComponent(
-          'Component:default/a',
-        )}&entityRef=${encodeURIComponent('user:u')}&limit=1`,
-      )
-      .expect(200);
+    const first = await read({
+      from: 'start',
+      entityRefs: ['Component:default/a', 'user:u'],
+      limit: 1,
+    }).expect(200);
     expect(first.body.items).toEqual([{ entityRef: 'component:default/a' }]);
     expect(first.header['cache-control']).toBe('no-store');
 
-    // The cursor keeps the entity refs and limit
-    const second = await request(app)
-      .get(`/entities/changes?cursor=${first.body.pageInfo.cursor}`)
-      .expect(200);
+    // A cursor is only a position, and stays small. The other parameters
+    // are passed with every request, and can change between them.
+    const { cursor } = first.body.pageInfo;
+    expect(cursor.length).toBeLessThan(100);
+    const second = await read({
+      from: cursor,
+      entityRefs: ['component:default/a', 'user:default/u'],
+    }).expect(200);
     expect(second.body.items).toEqual([{ entityRef: 'user:default/u' }]);
-
-    // A cursor without entity refs stays that way, even if some are passed along
-    const unlimited = await request(app)
-      .get('/entities/changes?afterGeneration=0&limit=1')
-      .expect(200);
-    const unlimitedNext = await request(app)
-      .get(
-        `/entities/changes?cursor=${
-          unlimited.body.pageInfo.cursor
-        }&entityRef=${encodeURIComponent('component:default/a')}`,
-      )
-      .expect(200);
-    expect(unlimitedNext.body.items).toEqual([{ entityRef: 'user:default/u' }]);
+    const everything = await read({ from: cursor }).expect(200);
+    expect(everything.body.items).toEqual([{ entityRef: 'user:default/u' }]);
 
     // Starting at the end returns no items, just a cursor
-    const last = await request(app)
-      .get(
-        `/entities/changes?afterGeneration=last&entityRef=${encodeURIComponent(
-          'component:default/b',
-        )}&block=false`,
-      )
-      .expect(200);
+    const last = await read({
+      from: 'end',
+      entityRefs: ['component:default/b'],
+    }).expect(200);
     expect(last.body.items).toEqual([]);
 
     // A blocking read answers 202, and ends the body with a cursor to read
-    // again with once something new may have arrived
-    const blocked = request(app)
-      .get(
-        `/entities/changes?afterGeneration=last&entityRef=${encodeURIComponent(
-          'component:default/b',
-        )}&block=true`,
-      )
-      .then(res => res);
+    // again from once something new may have arrived
+    const blocked = read({
+      from: last.body.pageInfo.cursor,
+      entityRefs: ['component:default/b'],
+      block: true,
+    }).then(res => res);
     await new Promise(resolve => setTimeout(resolve, 200));
     await publish(knex, 'component:default/b', 3);
     listener.notify();
     const response = await blocked;
     expect(response.status).toBe(202);
-    const { cursor } = JSON.parse(response.text).pageInfo;
+    const afterWait = await read({
+      from: JSON.parse(response.text).pageInfo.cursor,
+      entityRefs: ['component:default/b'],
+    }).expect(200);
+    expect(afterWait.body.items).toEqual([
+      { entityRef: 'component:default/b' },
+    ]);
 
-    const after = await request(app)
-      .get(`/entities/changes?cursor=${cursor}`)
-      .expect(200);
-    expect(after.body.items).toEqual([{ entityRef: 'component:default/b' }]);
+    // A page can end within a generation, and the cursor picks up the rest
+    await publish(knex, 'component:default/c', 4);
+    await publish(knex, 'component:default/d', 4);
+    const within = await read({ from: 'start', limit: 4 }).expect(200);
+    expect(within.body.items).toEqual([
+      { entityRef: 'component:default/a' },
+      { entityRef: 'user:default/u' },
+      { entityRef: 'component:default/b' },
+      { entityRef: 'component:default/c' },
+    ]);
+    const rest = await read({ from: within.body.pageInfo.cursor }).expect(200);
+    expect(rest.body.items).toEqual([{ entityRef: 'component:default/d' }]);
   });
 
   it('manages subscriptions', async () => {
@@ -195,7 +191,7 @@ describe('entity change routes', () => {
       .post('/entities/changes/subscriptions')
       .send({
         subscriptionId: 's',
-        afterGeneration: '0',
+        from: 'start',
         entityRefs: ['Component:default/A'],
       })
       .expect(200);
@@ -203,7 +199,6 @@ describe('entity change routes', () => {
       subscriptionId: 's',
       createdAt: expect.any(String),
       lastActiveAt: expect.any(String),
-      afterGeneration: '0',
       entityRefs: ['component:default/a'],
     });
 
@@ -212,11 +207,11 @@ describe('entity change routes', () => {
       .send({ subscriptionId: 's', entityRefs: ['user:default/u'] })
       .expect(409);
     await request(app)
-      .get('/entities/changes/subscriptions/missing/read')
+      .post('/entities/changes/subscriptions/missing/read')
       .expect(404);
 
     const batch = await request(app)
-      .get('/entities/changes/subscriptions/s/read')
+      .post('/entities/changes/subscriptions/s/read')
       .expect(200);
     expect(batch.body).toEqual({
       items: [{ entityRef: 'component:default/a' }],
@@ -231,27 +226,48 @@ describe('entity change routes', () => {
       .expect(204);
 
     const empty = await request(app)
-      .get('/entities/changes/subscriptions/s/read')
+      .post('/entities/changes/subscriptions/s/read')
       .expect(200);
     expect(empty.body).toEqual({ items: [] });
 
-    // Empty IDs and positions beyond the latest change are rejected
+    // Empty IDs, unknown starts and positions beyond the latest change are
+    // rejected
     await request(app)
       .post('/entities/changes/subscriptions')
       .send({ subscriptionId: '' })
       .expect(400);
     await request(app)
       .post('/entities/changes/subscriptions')
-      .send({ subscriptionId: 'future', afterGeneration: '1000' })
+      .send({ subscriptionId: 'nope', from: 'nope' })
       .expect(400);
+    const future = Buffer.from(
+      JSON.stringify({ v: 1, generation: '1000' }),
+    ).toString('base64url');
     await request(app)
-      .get('/entities/changes?afterGeneration=1000')
+      .post('/entities/changes/subscriptions')
+      .send({ subscriptionId: 'future', from: future })
       .expect(400);
+
+    // A subscription can start from a cursor of the plain feed
+    const end = await request(app)
+      .post('/entities/changes')
+      .send({ from: 'end' })
+      .expect(200);
+    await publish(knex, 'user:default/later', 2);
+    await request(app)
+      .post('/entities/changes/subscriptions')
+      .send({ subscriptionId: 'later', from: end.body.pageInfo.cursor })
+      .expect(200);
+    const later = await request(app)
+      .post('/entities/changes/subscriptions/later/read')
+      .send({ limit: 10 })
+      .expect(200);
+    expect(later.body.items).toEqual([{ entityRef: 'user:default/later' }]);
 
     await request(app).delete('/entities/changes/subscriptions/s').expect(204);
     await request(app).delete('/entities/changes/subscriptions/s').expect(404);
     await request(app)
-      .get('/entities/changes/subscriptions/s/read')
+      .post('/entities/changes/subscriptions/s/read')
       .expect(404);
   });
 });

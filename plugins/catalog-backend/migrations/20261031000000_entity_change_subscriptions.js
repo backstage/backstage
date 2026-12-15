@@ -64,9 +64,21 @@ exports.up = async function up(knex) {
         .notNullable()
         .comment('The position after the batch that was last sent');
       table
+        .string('last_sent_entity_ref')
+        .nullable()
+        .comment(
+          'The entity ref within last_sent_generation that the batch that was last sent ended at, or null if it covered the whole generation',
+        );
+      table
         .bigInteger('last_acknowledged_generation')
         .notNullable()
         .comment('The position after the last acknowledged batch');
+      table
+        .string('last_acknowledged_entity_ref')
+        .nullable()
+        .comment(
+          'The entity ref within last_acknowledged_generation that the acknowledged position is at, or null if it covers the whole generation',
+        );
       table
         .text('entity_refs')
         .nullable()

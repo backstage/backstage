@@ -22,6 +22,7 @@ import { randomUUID } from 'node:crypto';
 import { DbEntityChangeSubscriptionsRow } from '../../tables';
 import {
   assertKnownGeneration,
+  EntityChangePosition,
   generationAsText,
   getMaxGeneration,
 } from './readEntityChanges';
@@ -33,7 +34,7 @@ const ACTIVITY_RESOLUTION_MS = 60_000;
 
 type SubscriptionRow = Omit<
   DbEntityChangeSubscriptionsRow,
-  'last_sent_generation'
+  'last_sent_generation' | 'last_sent_entity_ref'
 >;
 
 /**
@@ -57,7 +58,7 @@ export type EntityChangeSubscription = {
   state: 'idle' | 'waiting';
   ackId?: string;
   /** The acknowledged position, which reads continue from. */
-  lastAcknowledgedGeneration: string;
+  lastAcknowledged: EntityChangePosition;
   /** The entity refs that reads are limited to, if any. */
   entityRefs?: string[];
 };
@@ -78,7 +79,8 @@ export async function upsertEntityChangeSubscription(
   options: {
     owner: EntityChangeSubscriptionOwner;
     subscriptionId?: string;
-    afterGeneration?: string;
+    /** Where a new subscription starts, by default at the end. */
+    from?: EntityChangePosition;
     entityRefs?: string[];
   },
 ): Promise<EntityChangeSubscription> {
@@ -91,12 +93,12 @@ export async function upsertEntityChangeSubscription(
   // which only matters on creation
   let existing = await touch(knex, subscriptionId, options.owner);
   if (!existing) {
-    let position: string;
-    if (!options.afterGeneration || options.afterGeneration === 'last') {
-      position = await getMaxGeneration(knex);
+    let position: EntityChangePosition;
+    if (options.from) {
+      await assertKnownGeneration(knex, options.from.generation);
+      position = options.from;
     } else {
-      await assertKnownGeneration(knex, options.afterGeneration);
-      position = options.afterGeneration;
+      position = { generation: await getMaxGeneration(knex) };
     }
     await knex<DbEntityChangeSubscriptionsRow>(TABLE)
       .insert({
@@ -106,8 +108,10 @@ export async function upsertEntityChangeSubscription(
         created_at: new Date(),
         active_at: new Date(),
         state: 'idle',
-        last_sent_generation: position,
-        last_acknowledged_generation: position,
+        last_sent_generation: position.generation,
+        last_sent_entity_ref: position.entityRef ?? null,
+        last_acknowledged_generation: position.generation,
+        last_acknowledged_entity_ref: position.entityRef ?? null,
         entity_refs: entityRefs,
       })
       .onConflict(['owner', 'subscription_id'])
@@ -159,7 +163,11 @@ export async function getEntityChangeSubscriptionStates(
     const rows: Array<
       Pick<
         DbEntityChangeSubscriptionsRow,
-        'instance_id' | 'state' | 'ack_id' | 'last_acknowledged_generation'
+        | 'instance_id'
+        | 'state'
+        | 'ack_id'
+        | 'last_acknowledged_generation'
+        | 'last_acknowledged_entity_ref'
       >
     > = await knex<DbEntityChangeSubscriptionsRow>(TABLE)
       .whereIn('instance_id', chunk)
@@ -167,6 +175,7 @@ export async function getEntityChangeSubscriptionStates(
         'instance_id',
         'state',
         'ack_id',
+        'last_acknowledged_entity_ref',
         generationAsText(
           knex,
           'last_acknowledged_generation',
@@ -176,7 +185,9 @@ export async function getEntityChangeSubscriptionStates(
     for (const row of rows) {
       result.set(
         row.instance_id,
-        `${row.state}:${row.ack_id ?? ''}:${row.last_acknowledged_generation}`,
+        `${row.state}:${row.ack_id ?? ''}:${row.last_acknowledged_generation}:${
+          row.last_acknowledged_entity_ref ?? ''
+        }`,
       );
     }
   }
@@ -221,18 +232,20 @@ export async function skipEntityChangeSubscription(
   options: {
     subscriptionId: string;
     instanceId: string;
-    fromGeneration: string;
-    toGeneration: string;
+    from: EntityChangePosition;
+    to: EntityChangePosition;
   },
 ): Promise<boolean> {
   const count = await knex<DbEntityChangeSubscriptionsRow>(TABLE)
     .where('subscription_id', options.subscriptionId)
     .where('instance_id', options.instanceId)
     .where('state', 'idle')
-    .where('last_acknowledged_generation', options.fromGeneration)
+    .modify(qb => whereAcknowledgedAt(qb, options.from))
     .update({
-      last_sent_generation: options.toGeneration,
-      last_acknowledged_generation: options.toGeneration,
+      last_sent_generation: options.to.generation,
+      last_sent_entity_ref: options.to.entityRef ?? null,
+      last_acknowledged_generation: options.to.generation,
+      last_acknowledged_entity_ref: options.to.entityRef ?? null,
     });
   return count === 1;
 }
@@ -248,8 +261,8 @@ export async function sendEntityChangeSubscription(
   options: {
     subscriptionId: string;
     instanceId: string;
-    fromGeneration: string;
-    toGeneration: string;
+    from: EntityChangePosition;
+    to: EntityChangePosition;
     ackTimeout: HumanDuration;
   },
 ): Promise<string | undefined> {
@@ -258,14 +271,15 @@ export async function sendEntityChangeSubscription(
     .where('subscription_id', options.subscriptionId)
     .where('instance_id', options.instanceId)
     .where('state', 'idle')
-    .where('last_acknowledged_generation', options.fromGeneration)
+    .modify(qb => whereAcknowledgedAt(qb, options.from))
     .update({
       state: 'waiting',
       ack_id: ackId,
       ack_timeout_at: new Date(
         Date.now() + durationToMilliseconds(options.ackTimeout),
       ),
-      last_sent_generation: options.toGeneration,
+      last_sent_generation: options.to.generation,
+      last_sent_entity_ref: options.to.entityRef ?? null,
     });
   return count === 1 ? ackId : undefined;
 }
@@ -296,6 +310,7 @@ export async function ackEntityChangeSubscription(
       ack_id: null,
       ack_timeout_at: null,
       last_acknowledged_generation: knex.ref('last_sent_generation'),
+      last_acknowledged_entity_ref: knex.ref('last_sent_entity_ref'),
     });
   return count === 1;
 }
@@ -364,6 +379,20 @@ export async function cleanUpEntityChangeSubscriptions(
     .delete();
 }
 
+/**
+ * Limits an update to a subscription whose acknowledged position is the given
+ * one, as a compare-and-set.
+ */
+function whereAcknowledgedAt(
+  qb: Knex.QueryBuilder,
+  position: EntityChangePosition,
+) {
+  qb.where('last_acknowledged_generation', position.generation);
+  return position.entityRef === undefined
+    ? qb.whereNull('last_acknowledged_entity_ref')
+    : qb.where('last_acknowledged_entity_ref', position.entityRef);
+}
+
 // Timestamps are written and compared as application time throughout, since
 // SQLite stores bound dates differently from its own CURRENT_TIMESTAMP.
 async function touch(
@@ -408,6 +437,7 @@ function select(knex: Knex) {
     'ack_id',
     'ack_timeout_at',
     'entity_refs',
+    'last_acknowledged_entity_ref',
     generationAsText(
       knex,
       'last_acknowledged_generation',
@@ -424,7 +454,12 @@ function toSubscription(row: SubscriptionRow): EntityChangeSubscription {
     activeAt: toDate(row.active_at),
     state: row.state,
     ...(row.ack_id && { ackId: row.ack_id }),
-    lastAcknowledgedGeneration: String(row.last_acknowledged_generation),
+    lastAcknowledged: {
+      generation: String(row.last_acknowledged_generation),
+      ...(row.last_acknowledged_entity_ref !== null && {
+        entityRef: row.last_acknowledged_entity_ref,
+      }),
+    },
     ...(row.entity_refs && { entityRefs: JSON.parse(row.entity_refs) }),
   };
 }

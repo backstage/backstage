@@ -16,40 +16,55 @@
 
 import { InputError } from '@backstage/errors';
 import { z } from 'zod/v3';
+import { EntityChangePosition } from '../../database/operations/changes/readEntityChanges';
 
+/**
+ * A cursor only holds a position. Positions are the same for every reader,
+ * whatever it reads, so everything else is passed with each request.
+ */
 const cursorSchema = z.object({
   v: z.literal(1),
-  afterGeneration: z.string().regex(/^\d+$/),
-  // The same bound as the entityRef query parameter
-  entityRefs: z.array(z.string()).max(100).optional(),
-  // The same bound as the limit query parameter
-  limit: z.number().int().positive().max(1000),
-  block: z.boolean(),
+  generation: z.string().regex(/^\d+$/),
+  // Set when the position is within a generation
+  entityRef: z.string().optional(),
 });
 
 /**
- * The state of a stateless read of entity changes, which a client passes back
- * to continue reading.
+ * Where to read from: the start of the feed, the end of it, or a position.
  */
-export type EntityChangesCursor = Omit<z.infer<typeof cursorSchema>, 'v'>;
+export type EntityChangesFrom = 'start' | 'end' | EntityChangePosition;
 
-export function encodeEntityChangesCursor(cursor: EntityChangesCursor): string {
-  return Buffer.from(JSON.stringify({ v: 1, ...cursor }), 'utf8').toString(
+export function encodeEntityChangesCursor(
+  position: EntityChangePosition,
+): string {
+  return Buffer.from(JSON.stringify({ v: 1, ...position }), 'utf8').toString(
     'base64url',
   );
 }
 
-export function decodeEntityChangesCursor(value: string): EntityChangesCursor {
+/**
+ * Parses a `from` value: `start`, `end`, or a cursor. A cursor is encoded
+ * JSON, so it can't be mistaken for either keyword.
+ */
+export function parseEntityChangesFrom(value: string): EntityChangesFrom {
+  if (value === 'start' || value === 'end') {
+    return value;
+  }
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
   } catch {
-    throw new InputError('Malformed cursor');
+    throw new InputError(
+      'Invalid from, expected "start", "end" or a cursor from an earlier response',
+    );
   }
   const result = cursorSchema.safeParse(parsed);
   if (!result.success) {
-    throw new InputError('Malformed cursor');
+    throw new InputError(
+      'Invalid from, expected "start", "end" or a cursor from an earlier response',
+    );
   }
-  const { v: _, ...cursor } = result.data;
-  return cursor;
+  const { generation, entityRef } = result.data;
+  return { generation, ...(entityRef !== undefined && { entityRef }) };
 }

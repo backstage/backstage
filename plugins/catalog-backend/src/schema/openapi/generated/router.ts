@@ -929,7 +929,7 @@ export const spec = {
         "properties": {
           "cursor": {
             "type": "string",
-            "description": "Pass this as the `cursor` parameter to continue reading."
+            "description": "Pass this as `from` to continue reading."
           },
           "filtered": {
             "type": "boolean",
@@ -943,8 +943,7 @@ export const spec = {
         "required": [
           "subscriptionId",
           "createdAt",
-          "lastActiveAt",
-          "afterGeneration"
+          "lastActiveAt"
         ],
         "properties": {
           "subscriptionId": {
@@ -957,10 +956,6 @@ export const spec = {
           "lastActiveAt": {
             "type": "string",
             "description": "An ISO timestamp for when a client last used the subscription."
-          },
-          "afterGeneration": {
-            "type": "string",
-            "description": "The acknowledged position, which reads continue from."
           },
           "entityRefs": {
             "type": "array",
@@ -1342,12 +1337,12 @@ export const spec = {
       }
     },
     "/entities/changes": {
-      "get": {
-        "operationId": "GetEntityChanges",
+      "post": {
+        "operationId": "ReadEntityChanges",
         "tags": [
           "Entity"
         ],
-        "description": "**Experimental.** Reads refs of entities that may have changed after a\nposition, in commit order. Deletions are included. This is a hint, not\na diff: read the current state of each ref through\n`/entities/by-refs`.\n\nTo bootstrap, first take a cursor with `afterGeneration=last`, then do\na full read through `/entities/by-query`, following its cursors\nwithout offsets or custom sort fields, and then continue from the\ncursor. Changes made during the full read are delivered again, so\nconsumers must be idempotent.\n\nThese endpoints are experimental until deletion tracking is enabled\nin all deployments, and may change.\n",
+        "description": "**Experimental.** Reads refs of entities that may have changed after a\nposition, in commit order. Deletions are included. This is a hint, not\na diff: read the current state of each ref through\n`/entities/by-refs`.\n\nTo bootstrap, first read from `end` to get a cursor, then do a full\nread through `/entities/by-query`, following its cursors without\noffsets or custom sort fields, and then continue from the cursor.\nChanges made during the full read are delivered again, so consumers\nmust be idempotent.\n\nThese endpoints are experimental until deletion tracking is enabled\nin all deployments, and may change.\n",
         "responses": {
           "200": {
             "description": "Ok",
@@ -1360,7 +1355,7 @@ export const spec = {
             }
           },
           "202": {
-            "description": "Nothing new yet. The body has the cursor to read again with once the response ends.",
+            "description": "Nothing new yet. The body has the cursor to read again from once the response ends.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1390,60 +1385,45 @@ export const spec = {
             "JWT": []
           }
         ],
-        "parameters": [
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "description": "A cursor from a previous response. Replaces all other parameters.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "afterGeneration",
-            "in": "query",
-            "required": false,
-            "description": "Read changes after this position, or `last` to start at the end. A position beyond the latest change responds with 400.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "entityRef",
-            "in": "query",
-            "required": false,
-            "description": "Only read changes to these entity refs, repeated for several. A ref\ncovers every entity that has it over time, including one that is\ndeleted and created again. At most 100.\n",
-            "explode": true,
-            "schema": {
-              "type": "array",
-              "maxItems": 100,
-              "items": {
-                "type": "string"
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "from"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Where to read from. Either `start` to read every change from the beginning, `end` to only read changes from now on, or a cursor from an earlier response."
+                  },
+                  "entityRefs": {
+                    "type": "array",
+                    "description": "Only read changes to these entity refs, at most 100. A ref covers every entity that has it over time, including one that is deleted and created again.",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "description": "The maximum number of refs to return.",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "block": {
+                    "type": "boolean",
+                    "description": "If nothing new is available, respond with 202 and hold the\nrequest open until there may be new changes, or until a\ntimeout. Then read again.\n"
+                  }
+                },
+                "additionalProperties": false
               }
             }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "description": "The maximum number of rows to scan. A page is never split within a generation, so it can hold more refs than this.",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 1000
-            }
-          },
-          {
-            "name": "block",
-            "in": "query",
-            "required": false,
-            "description": "If nothing new is available, respond with 202 and hold the request\nopen until there may be new changes, or until a timeout. Then read\nagain.\n",
-            "schema": {
-              "type": "boolean"
-            }
           }
-        ]
+        }
       }
     },
     "/entities/changes/subscriptions": {
@@ -1501,9 +1481,10 @@ export const spec = {
                     "maxLength": 250,
                     "description": "A unique ID. A random one is created if left out."
                   },
-                  "afterGeneration": {
+                  "from": {
                     "type": "string",
-                    "description": "Where a new subscription starts, or `last` (the default) to start at the end. A position beyond the latest change responds with 400."
+                    "minLength": 1,
+                    "description": "Where a new subscription starts. Either `start` to read every change from the beginning, `end`, the default, to only read changes from now on, or a cursor from `POST /entities/changes`."
                   },
                   "entityRefs": {
                     "type": "array",
@@ -1558,7 +1539,7 @@ export const spec = {
       }
     },
     "/entities/changes/subscriptions/{subscriptionId}/read": {
-      "get": {
+      "post": {
         "operationId": "ReadEntityChangeSubscription",
         "tags": [
           "Entity"
@@ -1595,6 +1576,9 @@ export const spec = {
           "202": {
             "description": "Nothing new yet. Read again once the response ends."
           },
+          "400": {
+            "$ref": "#/components/responses/ErrorResponse"
+          },
           "404": {
             "$ref": "#/components/responses/ErrorResponse"
           },
@@ -1616,28 +1600,31 @@ export const spec = {
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "description": "The maximum number of rows to scan. A page is never split within a generation, so it can hold more refs than this.",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 1000
-            }
-          },
-          {
-            "name": "block",
-            "in": "query",
-            "required": false,
-            "description": "If nothing new is available, respond with 202 and hold the request\nopen until there may be new changes, or until a timeout. Then read\nagain.\n",
-            "schema": {
-              "type": "boolean"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "integer",
+                    "description": "The maximum number of refs to return.",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "block": {
+                    "type": "boolean",
+                    "description": "If nothing new is available, respond with 202 and hold the\nrequest open until there may be new changes, or until a\ntimeout. Then read again.\n"
+                  }
+                },
+                "additionalProperties": false
+              }
             }
           }
-        ]
+        }
       }
     },
     "/entities/changes/subscriptions/{subscriptionId}/ack/{ackId}": {

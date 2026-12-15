@@ -31,9 +31,9 @@ export interface UpsertEntityChangeSubscriptionRequest  {
     */
     'subscriptionId'?: string;
     /**
-    * Where a new subscription starts, or `last` (the default) to start at the end. A position beyond the latest change responds with 400.
+    * Where a new subscription starts. Either `start` to read every change from the beginning, `end`, the default, to only read changes from now on, or a cursor from `POST /entities/changes`.
     */
-    'afterGeneration'?: string;
+    'from'?: string;
     /**
     * Only read changes to these entity refs, at most 100. A ref covers every entity that has it over time, including one that is deleted and created again.
     */

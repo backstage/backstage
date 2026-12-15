@@ -36,10 +36,6 @@ export interface EntityChangeSubscription  {
     */
     'lastActiveAt': string;
     /**
-    * The acknowledged position, which reads continue from.
-    */
-    'afterGeneration': string;
-    /**
     * The entity refs that reads are limited to, if any.
     */
     'entityRefs'?: Array<string>;

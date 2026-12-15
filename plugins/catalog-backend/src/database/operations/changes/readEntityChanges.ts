@@ -25,6 +25,20 @@ export type EntityChangeRow = {
   entityRef: string;
 };
 
+/**
+ * A position in the feed of changes: after the given entity ref within a
+ * generation, or after the whole generation if there is no entity ref.
+ *
+ * @remarks
+ *
+ * Rows are ordered by generation and then by entity ref, which is unique, so
+ * a position can fall anywhere, also within a generation.
+ */
+export type EntityChangePosition = {
+  generation: string;
+  entityRef?: string;
+};
+
 export type ReadEntityChangesResult = {
   rows: EntityChangeRow[];
   /**
@@ -32,7 +46,7 @@ export type ReadEntityChangesResult = {
    * including rows that were filtered out, so a reader can't get stuck on rows
    * that it isn't allowed to see.
    */
-  nextGeneration: string;
+  next: EntityChangePosition;
   /**
    * True if the read reached the highest generation, so that there is nothing
    * more to read right now. A filtered read can return no rows without being
@@ -40,6 +54,13 @@ export type ReadEntityChangesResult = {
    */
   caughtUp: boolean;
 };
+
+export function isSameEntityChangePosition(
+  a: EntityChangePosition,
+  b: EntityChangePosition,
+): boolean {
+  return a.generation === b.generation && a.entityRef === b.entityRef;
+}
 
 /**
  * Reads the highest published generation, or zero if there is none yet.
@@ -113,166 +134,159 @@ type ChangeRow = {
   generation: string;
 };
 
+const GENERATION = 'final_entities.generation';
+const ENTITY_REF = 'final_entities.entity_ref';
+
 /**
- * Reads the refs whose generation is above the given position, in generation
- * order.
+ * Limits a query to rows after a position. The plain lower bound on the
+ * generation is redundant, but lets every database use the index on
+ * generation and entity ref for the range.
+ */
+function whereAfter(qb: Knex.QueryBuilder, position: EntityChangePosition) {
+  const { generation, entityRef } = position;
+  if (entityRef === undefined) {
+    return qb.where(GENERATION, '>', generation);
+  }
+  return qb
+    .where(GENERATION, '>=', generation)
+    .where(inner =>
+      inner
+        .where(GENERATION, '>', generation)
+        .orWhere(ENTITY_REF, '>', entityRef),
+    );
+}
+
+/**
+ * Limits a query to rows at or before a position.
+ */
+function whereUpTo(qb: Knex.QueryBuilder, position: EntityChangePosition) {
+  const { generation, entityRef } = position;
+  if (entityRef === undefined) {
+    return qb.where(GENERATION, '<=', generation);
+  }
+  return qb
+    .where(GENERATION, '<=', generation)
+    .where(inner =>
+      inner
+        .where(GENERATION, '<', generation)
+        .orWhere(ENTITY_REF, '<=', entityRef),
+    );
+}
+
+/**
+ * Reads the refs whose position is after the given one, ordered by
+ * generation and then by entity ref.
  *
  * @remarks
  *
- * A page never splits a generation, so it can hold more rows than the limit.
+ * Pages hold at most `limit` rows, and can end within a generation. Rows that
+ * share a generation commit together, so the rest of a generation is visible
+ * to the next read, and ordering both reads the same way, in SQL, means that
+ * they agree on which rows come after the position.
+ *
  * When a permission filter is given, rows are filtered through the search
  * table. Tombstones have no search rows and so never pass a filter: readers
  * whose access depends on conditions are not told about deletions.
  *
  * With a filter, matches can be sparse, so a read first picks a window of at
- * most `windowSize` generations from the index, without filtering, and only
- * looks for matches within it. That bounds the work of each read; a window
- * with no matches still moves the position past it. A read limited to given
- * entity refs is instead read through the ref index.
+ * most `windowSize` rows from the index, without filtering, and only looks for
+ * matches within it. That bounds the work of each read; a window with no
+ * matches still moves the position past it. A read limited to given entity
+ * refs is instead read through the ref index.
  */
 export async function readEntityChanges(
   knex: Knex,
   options: {
-    afterGeneration: string;
+    after: EntityChangePosition;
     limit: number;
     entityRefs?: string[];
     filter?: FilterPredicate;
     windowSize?: number;
   },
 ): Promise<ReadEntityChangesResult> {
-  const { afterGeneration, limit, entityRefs, filter } = options;
+  const { after, limit, entityRefs, filter } = options;
   const windowSize = Math.max(options.windowSize ?? DEFAULT_WINDOW_SIZE, limit);
 
   // Capturing the maximum first bounds the scan, and lets a short page skip
   // straight to it: anything at or below it has committed, so rows that this
   // read doesn't return there have been filtered out.
   const maxGeneration = await getMaxGeneration(knex);
-  if (BigInt(maxGeneration) <= BigInt(afterGeneration)) {
-    if (BigInt(maxGeneration) < BigInt(afterGeneration)) {
-      await assertKnownGeneration(knex, afterGeneration);
-    }
-    return { rows: [], nextGeneration: afterGeneration, caughtUp: true };
+  const max = BigInt(maxGeneration);
+  const from = BigInt(after.generation);
+  if (max < from) {
+    await assertKnownGeneration(knex, after.generation);
+    return { rows: [], next: after, caughtUp: true };
+  }
+  if (max === from && after.entityRef === undefined) {
+    return { rows: [], next: after, caughtUp: true };
   }
 
-  const select = (range: { upTo: string } | { exactly: string }) => {
-    let query = knex<DbFinalEntitiesRow>('final_entities')
+  const end: EntityChangePosition = { generation: maxGeneration };
+  let windowEnd = end;
+
+  if (filter && !entityRefs?.length) {
+    // The position that ends a window of windowSize rows, read from the index
+    // alone. The row after it tells whether anything is left beyond the
+    // window; if not, the window ends at the maximum.
+    const edge: ChangeRow[] = await knex<DbFinalEntitiesRow>('final_entities')
       .select({
-        entityRef: 'final_entities.entity_ref',
-        generation: generationAsText(knex, 'final_entities.generation'),
-        generationOrder: 'final_entities.generation',
+        entityRef: ENTITY_REF,
+        generation: generationAsText(knex, GENERATION),
       })
-      .modify(qb => {
-        if ('upTo' in range) {
-          qb.where('final_entities.generation', '>', afterGeneration).where(
-            'final_entities.generation',
-            '<=',
-            range.upTo,
-          );
-        } else {
-          qb.where('final_entities.generation', '=', range.exactly);
-        }
-      });
-
-    query = applyEntityChangeRefs(query, entityRefs);
-
-    if (filter) {
-      // Only live rows may pass the filter. Tombstones have no search rows,
-      // so a negated condition would otherwise match them. Readers whose
-      // access depends on conditions are therefore not told about deletions.
-      // The filter is applied to the root query, since it can add joins.
-      query = applyEntityFilterToQuery({
-        filter,
-        targetQuery: query.whereNotNull('final_entities.final_entity'),
-        onEntityIdField: 'final_entities.entity_id',
-        knex,
-      });
-    }
-
-    return query;
-  };
-
-  let rows: ChangeRow[];
-  let full: boolean;
-  let windowEnd = maxGeneration;
-
-  if (entityRefs?.length) {
-    // Each ref has at most one row, so read them all through the ref index
-    // without ordering in SQL, and page in memory
-    rows = ((await select({ upTo: maxGeneration })) as ChangeRow[]).sort(
-      (a, b) => compareGenerations(a.generation, b.generation),
-    );
-    full = rows.length > limit;
-    if (full) {
-      const last = rows[limit - 1].generation;
-      let end = limit;
-      while (end < rows.length && rows[end].generation === last) {
-        ++end;
-      }
-      rows = rows.slice(0, end);
-    }
-  } else {
-    if (filter) {
-      // The generation that ends a window of windowSize rows, read from the
-      // index alone. If there are fewer rows, the window ends at the maximum.
-      const edge = await knex<DbFinalEntitiesRow>('final_entities')
-        .select({ generation: generationAsText(knex, 'generation') })
-        .where('generation', '>', afterGeneration)
-        .where('generation', '<=', maxGeneration)
-        // Qualified, since the bare name would sort by the text alias
-        .orderBy('final_entities.generation', 'asc')
-        .offset(windowSize - 1)
-        .limit(1)
-        .first();
-      if (edge) {
-        windowEnd = String(edge.generation);
-      }
-    }
-
-    if (knex.client.config.client === 'pg') {
-      const result = await knex.raw(
-        '? ORDER BY "generationOrder" FETCH FIRST ? ROWS WITH TIES',
-        [select({ upTo: windowEnd }), limit],
-      );
-      rows = result.rows;
-      full = rows.length >= limit;
-    } else {
-      // Without WITH TIES, read one extra row. If it shares the last
-      // generation, read the rest of that generation separately. Rows that
-      // share a generation commit together, so all of them are visible.
-      rows = await select({ upTo: windowEnd })
-        .orderBy('final_entities.generation', 'asc')
-        .limit(limit + 1);
-      full = rows.length > limit;
-      if (full) {
-        const last = String(rows[limit - 1].generation);
-        if (String(rows[limit].generation) === last) {
-          // Keep the rows already read, even if some were republished since,
-          // and add the rest of the generation
-          rows = rows.slice(0, limit);
-          const seen = new Set(rows.map(row => row.entityRef));
-          for (const row of (await select({ exactly: last })) as ChangeRow[]) {
-            if (!seen.has(row.entityRef)) {
-              rows.push(row);
-            }
-          }
-        } else {
-          rows = rows.slice(0, limit);
-        }
-      }
+      .modify(qb => whereUpTo(whereAfter(qb, after), end))
+      .orderBy(GENERATION, 'asc')
+      .orderBy(ENTITY_REF, 'asc')
+      .offset(windowSize - 1)
+      .limit(2);
+    if (edge.length === 2) {
+      windowEnd = {
+        generation: String(edge[0].generation),
+        entityRef: edge[0].entityRef,
+      };
     }
   }
 
+  let query = knex<DbFinalEntitiesRow>('final_entities')
+    .select({
+      entityRef: ENTITY_REF,
+      generation: generationAsText(knex, GENERATION),
+    })
+    .modify(qb => whereUpTo(whereAfter(qb, after), windowEnd));
+
+  // Given refs are read through the ref index; each has at most one row
+  query = applyEntityChangeRefs(query, entityRefs);
+
+  if (filter) {
+    // Only live rows may pass the filter. Tombstones have no search rows,
+    // so a negated condition would otherwise match them. Readers whose
+    // access depends on conditions are therefore not told about deletions.
+    // The filter is applied to the root query, since it can add joins.
+    query = applyEntityFilterToQuery({
+      filter,
+      targetQuery: query.whereNotNull('final_entities.final_entity'),
+      onEntityIdField: 'final_entities.entity_id',
+      knex,
+    });
+  }
+
+  // Qualified, since the bare name would sort by the text alias. One extra
+  // row tells whether there is more to read within the window.
+  let rows: ChangeRow[] = await query
+    .orderBy(GENERATION, 'asc')
+    .orderBy(ENTITY_REF, 'asc')
+    .limit(limit + 1);
+
+  const full = rows.length > limit;
+  if (full) {
+    rows = rows.slice(0, limit);
+  }
+
+  const last = rows[rows.length - 1];
   return {
     rows: rows.map(row => ({ entityRef: row.entityRef })),
-    nextGeneration: full ? String(rows[rows.length - 1].generation) : windowEnd,
-    caughtUp: !full && windowEnd === maxGeneration,
+    next: full
+      ? { generation: String(last.generation), entityRef: last.entityRef }
+      : windowEnd,
+    caughtUp: !full && windowEnd === end,
   };
-}
-
-function compareGenerations(a: string, b: string): number {
-  const difference = BigInt(a) - BigInt(b);
-  if (difference === 0n) {
-    return 0;
-  }
-  return difference < 0n ? -1 : 1;
 }

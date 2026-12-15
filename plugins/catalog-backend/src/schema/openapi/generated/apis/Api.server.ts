@@ -30,7 +30,6 @@ import { EntityAncestryResponse } from '../models/EntityAncestryResponse.model';
 import { EntityChangesResponse } from '../models/EntityChangesResponse.model';
 import { EntityFacetsResponse } from '../models/EntityFacetsResponse.model';
 import { GetEntitiesByRefsRequest } from '../models/GetEntitiesByRefsRequest.model';
-import { GetEntityChanges202Response } from '../models/GetEntityChanges202Response.model';
 import { GetLocations200ResponseInner } from '../models/GetLocations200ResponseInner.model';
 import { GetLocationsByQueryRequest } from '../models/GetLocationsByQueryRequest.model';
 import { Location } from '../models/Location.model';
@@ -39,6 +38,9 @@ import { LocationsQueryResponse } from '../models/LocationsQueryResponse.model';
 import { QueryEntitiesByPredicateRequest } from '../models/QueryEntitiesByPredicateRequest.model';
 import { QueryEntityFacetsByPredicateRequest } from '../models/QueryEntityFacetsByPredicateRequest.model';
 import { ReadEntityChangeSubscription200Response } from '../models/ReadEntityChangeSubscription200Response.model';
+import { ReadEntityChangeSubscriptionRequest } from '../models/ReadEntityChangeSubscriptionRequest.model';
+import { ReadEntityChanges202Response } from '../models/ReadEntityChanges202Response.model';
+import { ReadEntityChangesRequest } from '../models/ReadEntityChangesRequest.model';
 import { RefreshEntityRequest } from '../models/RefreshEntityRequest.model';
 import { UpsertEntityChangeSubscription200Response } from '../models/UpsertEntityChangeSubscription200Response.model';
 import { UpsertEntityChangeSubscriptionRequest } from '../models/UpsertEntityChangeSubscriptionRequest.model';
@@ -149,19 +151,6 @@ export type GetEntityByUid = {
 /**
   * @public
   */
-export type GetEntityChanges = {
-    query: {
-        cursor?: string,
-        afterGeneration?: string,
-        entityRef?: Array<string>,
-        limit?: number,
-        block?: boolean,
-    },
-    response:  EntityChangesResponse  |   GetEntityChanges202Response  |   Error  |   Error  
-}
-/**
-  * @public
-  */
 export type GetEntityFacets = {
     query: {
         facet: Array<string>,
@@ -200,11 +189,15 @@ export type ReadEntityChangeSubscription = {
     path: {
             subscriptionId: string,
     },
-    query: {
-        limit?: number,
-        block?: boolean,
-    },
-    response:  ReadEntityChangeSubscription200Response  |   void  |   Error  |   Error  
+        body: ReadEntityChangeSubscriptionRequest,
+    response:  ReadEntityChangeSubscription200Response  |   void  |   Error  |   Error  |   Error  
+}
+/**
+  * @public
+  */
+export type ReadEntityChanges = {
+        body: ReadEntityChangesRequest,
+    response:  EntityChangesResponse  |   ReadEntityChanges202Response  |   Error  |   Error  
 }
 /**
   * @public
@@ -329,9 +322,6 @@ export type EndpointMap = {
     '#get|/entities/by-uid/{uid}': GetEntityByUid,
     
     
-    '#get|/entities/changes': GetEntityChanges,
-    
-    
     '#get|/entity-facets': GetEntityFacets,
     
     
@@ -344,7 +334,10 @@ export type EndpointMap = {
     '#post|/entity-facets': QueryEntityFacetsByPredicate,
     
     
-    '#get|/entities/changes/subscriptions/{subscriptionId}/read': ReadEntityChangeSubscription,
+    '#post|/entities/changes/subscriptions/{subscriptionId}/read': ReadEntityChangeSubscription,
+    
+    
+    '#post|/entities/changes': ReadEntityChanges,
     
     
     '#post|/refresh': RefreshEntity,

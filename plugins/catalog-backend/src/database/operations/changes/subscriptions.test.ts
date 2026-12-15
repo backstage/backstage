@@ -15,9 +15,10 @@
  */
 
 import { TestDatabases } from '@backstage/backend-test-utils';
-import { ConflictError, NotFoundError } from '@backstage/errors';
+import { ConflictError, InputError, NotFoundError } from '@backstage/errors';
 import { applyDatabaseMigrations } from '../../migrations';
 import { parseEntityChangeRefs } from './entityRefs';
+import { EntityChangePosition } from './readEntityChanges';
 import {
   ackEntityChangeSubscription,
   deleteEntityChangeSubscription,
@@ -62,9 +63,11 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
       .where('id', 1)
       .update({ generation: 7 });
 
-    const random = await upsertEntityChangeSubscription(knex, { owner });
+    const random = await upsertEntityChangeSubscription(knex, {
+      owner,
+    });
     expect(random.subscriptionId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(random.lastAcknowledgedGeneration).toBe('7');
+    expect(random.lastAcknowledged).toEqual({ generation: '7' });
     expect(random.entityRefs).toBeUndefined();
 
     const entityRefs = parseEntityChangeRefs([
@@ -74,14 +77,14 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     const created = await upsertEntityChangeSubscription(knex, {
       owner,
       subscriptionId: 'mirror',
-      afterGeneration: '3',
+      from: { generation: '0' },
       entityRefs,
     });
     expect(created).toEqual(
       expect.objectContaining({
         subscriptionId: 'mirror',
         state: 'idle',
-        lastAcknowledgedGeneration: '3',
+        lastAcknowledged: { generation: '0' },
         entityRefs,
       }),
     );
@@ -91,7 +94,6 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
       upsertEntityChangeSubscription(knex, {
         owner,
         subscriptionId: 'mirror',
-        afterGeneration: 'last',
         entityRefs: parseEntityChangeRefs([
           'user:default/me',
           'group:default/team',
@@ -99,7 +101,7 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
         ]),
       }),
     ).resolves.toEqual(
-      expect.objectContaining({ lastAcknowledgedGeneration: '3' }),
+      expect.objectContaining({ lastAcknowledged: { generation: '0' } }),
     );
     await expect(
       upsertEntityChangeSubscription(knex, {
@@ -121,20 +123,40 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     const others = await upsertEntityChangeSubscription(knex, {
       owner: 'user:default/other',
       subscriptionId: 'mirror',
-      afterGeneration: '0',
     });
     expect(others).toEqual(
       expect.objectContaining({
         subscriptionId: 'mirror',
-        lastAcknowledgedGeneration: '0',
+        lastAcknowledged: { generation: '7' },
       }),
     );
     expect(others.instanceId).not.toBe(created.instanceId);
+
+    // A subscription can start at any known position, also within a
+    // generation, but not beyond the latest change
+    await expect(
+      upsertEntityChangeSubscription(knex, {
+        owner,
+        subscriptionId: 'from-cursor',
+        from: { generation: '7', entityRef: 'component:default/a' },
+      }),
+    ).resolves.toEqual(
+      expect.objectContaining({
+        lastAcknowledged: { generation: '7', entityRef: 'component:default/a' },
+      }),
+    );
+    await expect(
+      upsertEntityChangeSubscription(knex, {
+        owner,
+        subscriptionId: 'future',
+        from: { generation: '8' },
+      }),
+    ).rejects.toThrow(InputError);
     expect(others.entityRefs).toBeUndefined();
     expect(
       (await touchEntityChangeSubscription(knex, 'mirror', owner))
-        .lastAcknowledgedGeneration,
-    ).toBe('3');
+        .lastAcknowledged,
+    ).toEqual({ generation: '0' });
   });
 
   it('hands each batch to one reader and moves on only when acknowledged', async () => {
@@ -143,20 +165,27 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     const { instanceId } = await upsertEntityChangeSubscription(knex, {
       owner,
       subscriptionId: 's',
-      afterGeneration: '0',
+      from: { generation: '0' },
     });
 
-    const send = (fromGeneration: string, toGeneration: string) =>
+    const send = (from: EntityChangePosition, to: EntityChangePosition) =>
       sendEntityChangeSubscription(knex, {
         subscriptionId: 's',
         instanceId,
-        fromGeneration,
-        toGeneration,
+        from,
+        to,
         ackTimeout: { minutes: 1 },
       });
+    const at = (generation: string, entityRef?: string) => ({
+      generation,
+      ...(entityRef && { entityRef }),
+    });
 
     // Two readers that both saw position 0: only one gets the batch
-    const [first, second] = await Promise.all([send('0', '5'), send('0', '5')]);
+    const [first, second] = await Promise.all([
+      send(at('0'), at('5')),
+      send(at('0'), at('5')),
+    ]);
     const ackId = first ?? second;
     expect(ackId).toBeDefined();
     expect([first, second].filter(Boolean)).toHaveLength(1);
@@ -166,10 +195,10 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
       expect.objectContaining({
         state: 'waiting',
         ackId,
-        lastAcknowledgedGeneration: '0',
+        lastAcknowledged: { generation: '0' },
       }),
     );
-    expect(await send('0', '5')).toBeUndefined();
+    expect(await send(at('0'), at('5'))).toBeUndefined();
     expect(
       await ackEntityChangeSubscription(knex, {
         subscriptionId: 's',
@@ -195,9 +224,9 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     ).toBe(false);
     subscription = await touchEntityChangeSubscription(knex, 's', owner);
     expect(subscription.state).toBe('idle');
-    expect(subscription.lastAcknowledgedGeneration).toBe('0');
+    expect(subscription.lastAcknowledged).toEqual({ generation: '0' });
 
-    const again = await send('0', '5');
+    const again = await send(at('0'), at('5'));
     expect(
       await ackEntityChangeSubscription(knex, {
         subscriptionId: 's',
@@ -207,29 +236,54 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     ).toBe(true);
     subscription = await touchEntityChangeSubscription(knex, 's', owner);
     expect(subscription.state).toBe('idle');
-    expect(subscription.lastAcknowledgedGeneration).toBe('5');
+    expect(subscription.lastAcknowledged).toEqual({ generation: '5' });
 
     // Skipping needs the same position as was read
     expect(
       await skipEntityChangeSubscription(knex, {
         subscriptionId: 's',
         instanceId,
-        fromGeneration: '0',
-        toGeneration: '9',
+        from: { generation: '0' },
+        to: { generation: '9' },
       }),
     ).toBe(false);
     expect(
       await skipEntityChangeSubscription(knex, {
         subscriptionId: 's',
         instanceId,
-        fromGeneration: '5',
-        toGeneration: '9',
+        from: { generation: '5' },
+        to: { generation: '9' },
       }),
     ).toBe(true);
     expect(
-      (await touchEntityChangeSubscription(knex, 's', owner))
-        .lastAcknowledgedGeneration,
-    ).toBe('9');
+      (await touchEntityChangeSubscription(knex, 's', owner)).lastAcknowledged,
+    ).toEqual({ generation: '9' });
+
+    // Positions within a generation are kept, and compared, as a whole
+    const within = await send(at('9'), at('11', 'component:default/b'));
+    await ackEntityChangeSubscription(knex, {
+      subscriptionId: 's',
+      owner,
+      ackId: within!,
+    });
+    expect(
+      (await touchEntityChangeSubscription(knex, 's', owner)).lastAcknowledged,
+    ).toEqual(at('11', 'component:default/b'));
+    expect(await send(at('11'), at('12'))).toBeUndefined();
+    expect(
+      await send(at('11', 'component:default/a'), at('12')),
+    ).toBeUndefined();
+    expect(
+      await skipEntityChangeSubscription(knex, {
+        subscriptionId: 's',
+        instanceId,
+        from: at('11', 'component:default/b'),
+        to: at('12'),
+      }),
+    ).toBe(true);
+    expect(
+      (await touchEntityChangeSubscription(knex, 's', owner)).lastAcknowledged,
+    ).toEqual(at('12'));
   });
 
   it('fences updates from a read of a deleted subscription', async () => {
@@ -238,7 +292,7 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     const old = await upsertEntityChangeSubscription(knex, {
       owner,
       subscriptionId: 's',
-      afterGeneration: '0',
+      from: { generation: '0' },
     });
 
     // A reader read the old instance, which was then deleted and created
@@ -258,13 +312,13 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     const replacement = await upsertEntityChangeSubscription(knex, {
       owner,
       subscriptionId: 's',
-      afterGeneration: '0',
+      from: { generation: '0' },
       entityRefs: ['component:default/a'],
     });
     expect(replacement.instanceId).not.toBe(old.instanceId);
 
     // The reader can neither skip nor claim a batch of the replacement
-    const range = { fromGeneration: '0', toGeneration: '5' };
+    const range = { from: { generation: '0' }, to: { generation: '5' } };
     expect(
       await skipEntityChangeSubscription(knex, {
         subscriptionId: 's',
@@ -282,7 +336,7 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     ).toBeUndefined();
     const current = await touchEntityChangeSubscription(knex, 's', owner);
     expect(current.state).toBe('idle');
-    expect(current.lastAcknowledgedGeneration).toBe('0');
+    expect(current.lastAcknowledged).toEqual({ generation: '0' });
 
     // While the current instance can
     expect(
@@ -322,15 +376,15 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
       const created = await upsertEntityChangeSubscription(knex, {
         owner,
         subscriptionId,
-        afterGeneration: '0',
+        from: { generation: '0' },
       });
       instanceIds.set(subscriptionId, created.instanceId);
     }
     const timedOut = await sendEntityChangeSubscription(knex, {
       subscriptionId: 'timed-out',
       instanceId: instanceIds.get('timed-out')!,
-      fromGeneration: '0',
-      toGeneration: '2',
+      from: { generation: '0' },
+      to: { generation: '2' },
       ackTimeout: { seconds: 0 },
     });
     expect(timedOut).toBeDefined();
@@ -360,8 +414,8 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
     const kept = await sendEntityChangeSubscription(knex, {
       subscriptionId: 'kept',
       instanceId: instanceIds.get('kept')!,
-      fromGeneration: '0',
-      toGeneration: '2',
+      from: { generation: '0' },
+      to: { generation: '2' },
       ackTimeout: { seconds: 0 },
     });
     await expire();
@@ -381,8 +435,8 @@ describe.each(databases.eachSupportedId())('subscriptions, %p', id => {
           knex,
           instanceIds.get('kept')!,
         )
-      )?.lastAcknowledgedGeneration,
-    ).toBe('0');
+      )?.lastAcknowledged,
+    ).toEqual({ generation: '0' });
 
     await cleanUpEntityChangeSubscriptions(knex, {
       retentionAfterInactive: { days: 30 },

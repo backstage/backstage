@@ -21,7 +21,7 @@ import {
   BackstageUserPrincipal,
   PermissionsService,
 } from '@backstage/backend-plugin-api';
-import { InputError, NotAllowedError, NotFoundError } from '@backstage/errors';
+import { NotAllowedError, NotFoundError } from '@backstage/errors';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { catalogEntityReadPermission } from '@backstage/plugin-catalog-common/alpha';
 import { EntityFilter } from '@backstage/plugin-catalog-node';
@@ -30,8 +30,10 @@ import { ConditionTransformer } from '@backstage/plugin-permission-node';
 import { HumanDuration } from '@backstage/types';
 import { Knex } from 'knex';
 import {
+  EntityChangePosition,
   EntityChangeRow,
   getMaxGeneration,
+  isSameEntityChangePosition,
   readEntityChanges,
 } from '../../database/operations/changes/readEntityChanges';
 import {
@@ -47,6 +49,7 @@ import {
   upsertEntityChangeSubscription,
 } from '../../database/operations/changes/subscriptions';
 import { entityFilterToFilterPredicate } from '../request';
+import { EntityChangesFrom } from './cursor';
 import {
   EntityChangeListener,
   EntityChangeWaitResult,
@@ -62,12 +65,12 @@ export type EntityChangesReadResult =
   | {
       type: 'data';
       entityRefs: string[];
-      nextGeneration: string;
+      next: EntityChangePosition;
       filtered: boolean;
     }
   | {
       type: 'block';
-      nextGeneration: string;
+      next: EntityChangePosition;
       filtered: boolean;
       wait(): Promise<EntityChangeWaitResult>;
     };
@@ -134,7 +137,7 @@ export class EntityChangesService {
    * wait instead, after which the caller should read again.
    */
   async readChanges(options: {
-    afterGeneration: string;
+    from: EntityChangesFrom;
     entityRefs?: string[];
     limit: number;
     block: boolean;
@@ -145,27 +148,32 @@ export class EntityChangesService {
     const visibility = await this.#visibility(credentials);
 
     // Starting from the end has nothing to return yet
-    const afterLast = options.afterGeneration === 'last';
-    const afterGeneration = afterLast
-      ? await getMaxGeneration(this.#knex)
-      : parseGeneration(options.afterGeneration);
+    const afterLast = options.from === 'end';
+    let after: EntityChangePosition;
+    if (options.from === 'end') {
+      after = { generation: await getMaxGeneration(this.#knex) };
+    } else if (options.from === 'start') {
+      after = { generation: '0' };
+    } else {
+      after = options.from;
+    }
 
-    const read = (from: string, readLimit: number) =>
+    const read = (from: EntityChangePosition) =>
       readEntityChanges(this.#knex, {
-        afterGeneration: from,
-        limit: readLimit,
+        after: from,
+        limit,
         entityRefs,
         filter: visibility.filtered ? visibility.filter : undefined,
         windowSize: this.#windowSize,
       }).then(page => ({
-        nextGeneration: page.nextGeneration,
+        next: page.next,
         entityRefs: visibleRefs(page.rows),
         caughtUp: page.caughtUp,
       }));
 
     const page = afterLast
-      ? { nextGeneration: afterGeneration, entityRefs: [], caughtUp: true }
-      : await read(afterGeneration, limit);
+      ? { next: after, entityRefs: [], caughtUp: true }
+      : await read(after);
 
     // Only wait when caught up. A filtered read that is behind returns right
     // away, so that the caller keeps reading through the backlog.
@@ -173,7 +181,7 @@ export class EntityChangesService {
       return {
         type: 'data',
         entityRefs: page.entityRefs,
-        nextGeneration: page.nextGeneration,
+        next: page.next,
         filtered: visibility.filtered,
       };
     }
@@ -183,14 +191,12 @@ export class EntityChangesService {
       // Also ready when a window was entirely filtered out without reaching
       // the end, so that the caller reads again and moves past it
       checker: () =>
-        read(page.nextGeneration, limit).then(
-          p => p.entityRefs.length > 0 || !p.caughtUp,
-        ),
+        read(page.next).then(p => p.entityRefs.length > 0 || !p.caughtUp),
     });
 
     return {
       type: 'block',
-      nextGeneration: page.nextGeneration,
+      next: page.next,
       filtered: visibility.filtered,
       wait: () => listener.waitForUpdate(),
     };
@@ -198,7 +204,8 @@ export class EntityChangesService {
 
   async upsertSubscription(options: {
     subscriptionId?: string;
-    afterGeneration?: string;
+    /** Where a new subscription starts, by default at the end. */
+    from?: EntityChangesFrom;
     entityRefs?: string[];
     credentials: BackstageCredentials;
   }): Promise<EntityChangeSubscription> {
@@ -206,11 +213,10 @@ export class EntityChangesService {
     return upsertEntityChangeSubscription(this.#knex, {
       owner: subscriptionOwner(options.credentials),
       subscriptionId: options.subscriptionId,
-      afterGeneration:
-        options.afterGeneration === undefined ||
-        options.afterGeneration === 'last'
-          ? options.afterGeneration
-          : parseGeneration(options.afterGeneration),
+      from:
+        options.from === undefined || options.from === 'end'
+          ? undefined
+          : startPosition(options.from),
       entityRefs: options.entityRefs,
     });
   }
@@ -234,15 +240,15 @@ export class EntityChangesService {
       subscriptionOwner(credentials),
     );
 
-    const read = (from: string) =>
+    const read = (from: EntityChangePosition) =>
       readEntityChanges(this.#knex, {
-        afterGeneration: from,
+        after: from,
         limit,
         entityRefs: subscription.entityRefs,
         filter: visibility.filtered ? visibility.filter : undefined,
         windowSize: this.#windowSize,
       }).then(page => ({
-        nextGeneration: page.nextGeneration,
+        next: page.next,
         entityRefs: visibleRefs(page.rows),
         caughtUp: page.caughtUp,
       }));
@@ -251,11 +257,11 @@ export class EntityChangesService {
     // behind, in which case the caller should read again rather than wait
     let behind = false;
     if (subscription.state === 'idle') {
-      let position = subscription.lastAcknowledgedGeneration;
+      let position = subscription.lastAcknowledged;
       for (let i = 0; i < MAX_SKIPPED_WINDOWS; ++i) {
         const page = await read(position);
         behind = false;
-        if (page.nextGeneration === position) {
+        if (isSameEntityChangePosition(page.next, position)) {
           break;
         }
 
@@ -265,13 +271,13 @@ export class EntityChangesService {
           const skipped = await skipEntityChangeSubscription(this.#knex, {
             subscriptionId,
             instanceId: subscription.instanceId,
-            fromGeneration: position,
-            toGeneration: page.nextGeneration,
+            from: position,
+            to: page.next,
           });
           if (!skipped) {
             break;
           }
-          position = page.nextGeneration;
+          position = page.next;
           behind = !page.caughtUp;
           continue;
         }
@@ -279,8 +285,8 @@ export class EntityChangesService {
         const ackId = await sendEntityChangeSubscription(this.#knex, {
           subscriptionId,
           instanceId: subscription.instanceId,
-          fromGeneration: position,
-          toGeneration: page.nextGeneration,
+          from: position,
+          to: page.next,
           ackTimeout: this.#ackTimeout,
         });
         if (ackId) {
@@ -315,7 +321,7 @@ export class EntityChangesService {
         if (current.state !== 'idle') {
           return false;
         }
-        const page = await read(current.lastAcknowledgedGeneration);
+        const page = await read(current.lastAcknowledged);
         return page.entityRefs.length > 0 || !page.caughtUp;
       },
     });
@@ -443,11 +449,8 @@ function subscriptionOwner(
   return owner;
 }
 
-function parseGeneration(value: string): string {
-  if (!/^\d+$/.test(value)) {
-    throw new InputError(
-      `Invalid generation "${value}", expected a non-negative integer or "last"`,
-    );
-  }
-  return BigInt(value).toString();
+function startPosition(
+  from: Exclude<EntityChangesFrom, 'end'>,
+): EntityChangePosition {
+  return from === 'start' ? { generation: '0' } : from;
 }

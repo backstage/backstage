@@ -25,7 +25,7 @@ import { EntityChangesPageInfo } from '../models/EntityChangesPageInfo.model';
 /**
 * @public
 */
-export interface GetEntityChanges202Response  {
+export interface ReadEntityChanges202Response  {
 
     'pageInfo': EntityChangesPageInfo;
 }
