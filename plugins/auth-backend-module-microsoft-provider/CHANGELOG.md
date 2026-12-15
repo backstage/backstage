@@ -1,5 +1,16 @@
 # @backstage/plugin-auth-backend-module-microsoft-provider
 
+## 0.3.22
+
+### Patch Changes
+
+- This provider now requires Zod 4.2 or later for its sign-in resolver option schemas. Existing sign-in resolver configuration in `app-config.yaml` stays the same.
+- 7c7d7f9: Added support for authenticating the App Registration with a certificate instead of a client secret. Configure either `clientCertificate` (PEM including the private key) or `clientCertificatePath` in place of `clientSecret`; the provider then sends a certificate-signed client assertion (`private_key_jwt`) when exchanging authorization codes and refreshing tokens.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/plugin-auth-node@0.8.0
+
 ## 0.3.22-next.1
 
 ### Patch Changes

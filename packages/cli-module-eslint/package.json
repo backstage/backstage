@@ -1,6 +1,6 @@
 {
   "name": "@backstage/cli-module-eslint",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "CLI module that provides ESLint linting commands for the Backstage CLI",
   "backstage": {
     "role": "cli-module"

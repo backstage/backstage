@@ -1,5 +1,32 @@
 # @backstage/backend-test-utils
 
+## 1.13.0
+
+### Minor Changes
+
+- 4d72f49: PostgreSQL test IDs such as `POSTGRES_18` now use a matching installation of `embedded-postgres` or a versioned npm alias such as `embedded-postgres-18`. Configured connection strings take precedence, and Docker remains the fallback for other versions. When tests run as root, the embedded server runs as an existing unprivileged user. If an installed `embedded-postgres` has a different major version than a requested ID and Docker is disabled, that ID is skipped with a warning that explains how to install a matching version.
+
+  Test teardown waits for embedded PostgreSQL to stop and for its temporary directory to be removed. If the test process exits unexpectedly, a detached helper finishes that cleanup in the background.
+
+### Patch Changes
+
+- f7ba9b2: Updated dependency `better-sqlite3` to `^13.2.0`. That line ships prebuilt binaries for each platform, so test databases that use SQLite install without downloading or building anything.
+- 9a0f1af: Test databases created by `TestDatabases` now close idle connections after a quarter of a second instead of five seconds. Test files that create many databases no longer keep large numbers of idle connections open, which could exceed the database server's connection limit and fail tests with errors such as `sorry, too many clients already`.
+- 128a636: MySQL test databases now allow the client to retrieve the server's public key, which is needed to authenticate against MySQL 8 without TLS since `mysql2` 3.26. The minimum supported `mysql2` version is now 3.26.0, the first version that supports this option.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- 3dd223d: Removed unused runtime dependencies.
+- Updated dependencies
+  - @backstage/backend-defaults@0.20.0
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/backend-app-api@1.9.1
+  - @backstage/cli-common@0.4.0
+  - @backstage/plugin-events-node@0.5.1
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-auth-node@0.8.0
+  - @backstage/plugin-permission-common@0.9.14
+
 ## 1.13.0-next.2
 
 ### Minor Changes
