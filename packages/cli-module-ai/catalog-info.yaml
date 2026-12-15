@@ -3,7 +3,7 @@ kind: Component
 metadata:
   name: backstage-cli-module-ai
   title: '@backstage/cli-module-ai'
-  description: Experimental CLI module that is the home of the Backstage CLI's AI skills commands. It does not register any commands in this release.
+  description: Experimental CLI module that is the home of the Backstage CLI's AI skills commands. It does not register any commands in this release
 spec:
   lifecycle: experimental
   type: backstage-cli-module
