@@ -378,10 +378,10 @@ With an adapter, library-relative targets and BUI links resolve against the
 pattern as they would in a real app. Framework navigation requires app-absolute
 paths. `useRouteRefParams` binds the parameters the pattern names.
 
-A component that wraps _itself_ in an adapter needs no additional wrapper in
-the test. It also needs no
-app around it in a plain `render()` test: an adapter with no page mount or no
-app history renders its children untouched.
+A component that declares its own adapter needs no additional wrapper in the
+test. In a plain `render()` test the React Router adapters pass their children
+through unchanged. Use `renderInTestApp` for TanStack pages because the router
+renders nothing without a page mount and app history.
 
 **Render app chrome as chrome.** A sidebar item, an error page, anything
 attached to `app/root` is not a page: it renders above every page and inside
