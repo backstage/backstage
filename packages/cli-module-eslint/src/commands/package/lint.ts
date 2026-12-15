@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import fs from 'fs-extra';
+import fs from 'node:fs/promises';
 import { cli } from 'cleye';
 import { targetPaths } from '@backstage/cli-common';
 import { ESLint } from 'eslint';
