@@ -222,7 +222,7 @@ export async function installHooks(
     );
   }
 
-  const exec = options.exec ?? defaultExec;
+  const exec = gitExec(options.exec ?? defaultExec);
   const planned: Array<{
     agent: HookAgent;
     rootDir: string;
@@ -333,6 +333,15 @@ export async function installHooks(
 /** The exit code of a failing git command, if it has one. */
 function gitExitCode(error: unknown): number | undefined {
   return (error as { code?: number }).code;
+}
+
+/**
+ * Runs git with a stable locale, so the error-message probes below do not
+ * depend on the language git is localized to.
+ */
+function gitExec(exec: ExecFn): ExecFn {
+  return (file, args, options) =>
+    exec(file, args, { ...options, env: { ...options?.env, LC_ALL: 'C' } });
 }
 
 /**
