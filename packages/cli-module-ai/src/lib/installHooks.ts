@@ -441,7 +441,6 @@ async function excludeFromGit(
   }
 }
 
-/** Refuses to write machine-specific paths into a file that git tracks. */
 /**
  * Refuses an agent directory, such as `.claude`, that is a symlink or that
  * resolves outside the repository. Git cannot tell that a file behind a
@@ -473,6 +472,7 @@ function assertAgentDirInside(rootDir: string, file: string): void {
   }
 }
 
+/** Refuses to write machine-specific paths into a file that git tracks. */
 async function ensureNotTracked(
   rootDir: string,
   file: string,
