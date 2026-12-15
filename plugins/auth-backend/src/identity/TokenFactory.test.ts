@@ -297,6 +297,32 @@ describe('TokenFactory', () => {
     );
   });
 
+  it('should compute the issue time after calling user token claims providers', async () => {
+    const fixedTime = Date.now();
+    jest.spyOn(Date, 'now').mockImplementation(() => fixedTime);
+    const factory = new TokenFactory({
+      discovery,
+      keyStore: new MemoryKeyStore(),
+      keyDurationSeconds: 5,
+      logger,
+      claimsProviders: [
+        {
+          async getAdditionalClaims() {
+            jest.spyOn(Date, 'now').mockImplementation(() => fixedTime + 3000);
+            return { claims: { department: 'engineering' } };
+          },
+        },
+      ],
+    });
+
+    const { token } = await factory.issueToken({
+      claims: { sub: entityRef, ent: [entityRef] },
+    });
+
+    const iat = Math.floor((fixedTime + 3000) / 1000);
+    expect(decodeJwt(token)).toMatchObject({ iat, exp: iat + 5 });
+  });
+
   it('should generate new signing keys when the current one expires', async () => {
     const fixedTime = Date.now();
     jest.spyOn(Date, 'now').mockImplementation(() => fixedTime);
