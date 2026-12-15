@@ -29,7 +29,6 @@ import {
   OutputChunk,
   HasModuleSideEffects,
 } from 'rollup';
-import { isChildPath } from '@backstage/cli-common';
 import { EntryPoint } from '../entryPoints';
 
 type ForwardFileImportsOptions = {
@@ -91,11 +90,6 @@ export function forwardFileImports(options: ForwardFileImportsOptions) {
           Array.from(exportedFiles).map(async exportedFile => {
             const outputPath = relativePath(srcRoot, exportedFile);
             const targetFile = resolvePath(dir, outputPath);
-            if (!isChildPath(dir, targetFile)) {
-              throw new Error(
-                `Cannot copy asset '${exportedFile}' outside the output directory '${dir}'`,
-              );
-            }
 
             await fs.ensureDir(dirname(targetFile));
             await fs.copyFile(exportedFile, targetFile);

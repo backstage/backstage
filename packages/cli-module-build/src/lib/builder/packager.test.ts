@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import fs from 'fs-extra';
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import { buildPackage, formatErrorMessage } from './packager';
 import { Output } from './types';
@@ -42,26 +41,6 @@ describe('formatErrorMessage with esbuild plugin error', () => {
 
 describe('package entry points', () => {
   const mockDir = createMockDirectory();
-
-  it('does not copy assets outside dist for a nested entry', async () => {
-    mockDir.setContent({
-      'src/nested/plugin.tsx': "export { default as logo } from '../logo.svg';",
-      'src/logo.svg': 'logo',
-    });
-    await expect(
-      buildPackage({
-        targetDir: mockDir.path,
-        packageJson: {
-          name: 'test-package',
-          version: '1.0.0',
-          main: 'src/nested/plugin.tsx',
-        },
-        outputs: new Set([Output.esm]),
-        workspacePackages: [],
-      }),
-    ).rejects.toThrow('outside the output directory');
-    expect(await fs.pathExists(mockDir.resolve('logo.svg'))).toBe(false);
-  });
 
   it('reports an extensionless input before passing it to Rollup', async () => {
     await expect(
