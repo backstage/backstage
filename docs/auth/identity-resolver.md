@@ -444,6 +444,44 @@ may not apply as expected and they will have the same permissions as a guest use
 Careful consideration should be given to the permissions assigned to such users,
 particularly when using the permission system.
 
+## Custom User Token Claims
+
+You can add your own claims to user tokens by installing user token claims providers in the auth backend. Each provider is called whenever a user token is issued, and returns the claims to add to it.
+
+This is an experimental feature, so the extension point is only available from the `alpha` entry point and may change in future releases.
+
+```ts
+import { createBackendModule } from '@backstage/backend-plugin-api';
+import { userTokenClaimsExtensionPoint } from '@backstage/plugin-auth-node/alpha';
+
+export const authModuleDepartmentClaims = createBackendModule({
+  pluginId: 'auth',
+  moduleId: 'department-claims',
+  register(reg) {
+    reg.registerInit({
+      deps: { claims: userTokenClaimsExtensionPoint },
+      async init({ claims }) {
+        claims.addUserTokenClaimsProvider({
+          async getAdditionalClaims({ identity }) {
+            return {
+              department: await lookUpDepartment(identity.userEntityRef),
+            };
+          },
+        });
+      },
+    });
+  },
+});
+```
+
+You can install any number of providers. Token issuing fails if a provider sets a standard claim such as `sub` or `ent`, or if more than one provider, or a provider and the sign-in resolver, set the same claim.
+
+The claims are also included in the limited user tokens that backends send along with on-behalf-of requests. Backends running versions older than Backstage 1.58 can't create these limited user tokens, so only install providers once every backend in your deployment is running Backstage 1.58 or later. Otherwise, on-behalf-of requests from backends running older versions will fail.
+
+Providers are called every time a user token is issued, including when a session is refreshed, so keep them fast, for example by caching any lookups.
+
+To add claims to plugin-to-plugin tokens instead, see [PluginTokenHandler decoration](./service-to-service-auth.md#plugintokenhandler-decoration).
+
 ## Profile Transforms
 
 Similar to a custom sign-in resolver, you can also write a custom profile transform
