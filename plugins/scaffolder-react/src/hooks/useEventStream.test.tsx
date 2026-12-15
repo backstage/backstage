@@ -433,11 +433,27 @@ describe('useTaskEventStream', () => {
       });
       expect(result.current.cancelled).toBe(true);
       expect(result.current.task?.status).toBe('cancelled');
+      expect(result.current.steps.active).toEqual({
+        id: 'active',
+        status: 'processing',
+        startedAt: '2026-01-01T00:00:00Z',
+      });
+      expect(result.current.completed).toBe(false);
+      expect(unsubscribe).not.toHaveBeenCalled();
+      await act(async () => {
+        subscriber.next({
+          id: 6,
+          taskId: task.id,
+          type: 'completion',
+          createdAt: '2026-01-01T00:00:08Z',
+          body: { message: 'Stopped' },
+        } as LogEvent);
+      });
       expect(result.current.steps.active).toMatchObject({
         status: 'cancelled',
-        startedAt: '2026-01-01T00:00:00Z',
-        endedAt: '2026-01-01T00:00:05Z',
+        endedAt: '2026-01-01T00:00:08Z',
       });
+      expect(result.current.completed).toBe(true);
       expect(result.current.steps.pending).toEqual({
         id: 'pending',
         status: 'skipped',
@@ -453,10 +469,10 @@ describe('useTaskEventStream', () => {
       if (recoverable) {
         act(() =>
           subscriber.next({
-            id: 6,
+            id: 7,
             taskId: task.id,
             type: 'recovered',
-            createdAt: '2026-01-01T00:00:06Z',
+            createdAt: '2026-01-01T00:00:09Z',
             body: { message: 'Recovered' },
           } as LogEvent),
         );
@@ -476,13 +492,13 @@ describe('useTaskEventStream', () => {
           : {
               id: 'active',
               status: 'cancelled',
-              endedAt: '2026-01-01T00:00:05Z',
+              endedAt: '2026-01-01T00:00:08Z',
             },
       );
     },
   );
 
-  it('tears down the subscription when a non-recoverable task is cancelled', async () => {
+  it('waits for the final log and completion after cancelling a non-recoverable task', async () => {
     let streamSubscriber: ZenObservable.SubscriptionObserver<LogEvent>;
     const unsubscribeSpy = jest.fn();
     const mockApi = {
@@ -521,7 +537,33 @@ describe('useTaskEventStream', () => {
     expect(result.current.stepLogs['step-1']).toContainEqual(
       expect.stringContaining('before cancel'),
     );
-    expect(unsubscribeSpy).toHaveBeenCalled();
+    expect(unsubscribeSpy).not.toHaveBeenCalled();
+    const error = new Error('Action aborted');
+    await act(async () => {
+      streamSubscriber.next({
+        ...makeLogEvent(3, 'Action aborted'),
+        createdAt: '2026-01-01T00:00:07Z',
+        body: { message: 'Action aborted', stepId: 'step-1', status: 'failed' },
+      });
+      streamSubscriber.next({
+        id: 4,
+        taskId: 'test-task-id',
+        type: 'completion',
+        createdAt: '2026-01-01T00:00:08Z',
+        body: { message: 'Finished', error },
+      } as LogEvent);
+    });
+    expect(result.current.stepLogs['step-1']).toContain(
+      '2026-01-01T00:00:07Z Action aborted',
+    );
+    expect(result.current.steps['step-1']).toMatchObject({
+      status: 'failed',
+      endedAt: '2026-01-01T00:00:07Z',
+    });
+    expect(result.current.completed).toBe(true);
+    expect(result.current.cancelled).toBe(true);
+    expect(result.current.error).toBe(error);
+    expect(unsubscribeSpy).toHaveBeenCalledTimes(1);
     expect(mockApi.streamLogs).toHaveBeenCalledTimes(1);
   });
 
@@ -805,9 +847,9 @@ describe('useTaskEventStream', () => {
     expect(result.current.task?.status).toBe('cancelled');
     expect(result.current.cancelled).toBe(true);
     expect(result.current.steps['step-1']).toMatchObject({
-      status: 'cancelled',
+      status: 'failed',
       startedAt: '2026-01-01T00:00:01Z',
-      endedAt: '2026-01-01T00:00:02Z',
+      endedAt: '2026-01-01T00:00:03Z',
     });
     expect(result.current.stepLogs['step-1']).toContain(
       '2026-01-01T00:00:03Z Aborted action',

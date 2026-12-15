@@ -115,7 +115,10 @@ function reducer(draft: TaskStream, action: ReducerAction) {
         const currentStepLog = draft.stepLogs?.[entry.body.stepId];
         const currentStep = draft.steps?.[entry.body.stepId];
 
-        if (currentStep && !draft.cancelled) {
+        if (
+          currentStep &&
+          (!draft.cancelled || currentStep.status === 'processing')
+        ) {
           if (entry.body.status && entry.body.status !== currentStep.status) {
             currentStep.status = entry.body.status;
 
@@ -138,6 +141,15 @@ function reducer(draft: TaskStream, action: ReducerAction) {
     }
 
     case 'COMPLETED': {
+      // Some actions stop without emitting a final step log.
+      if (draft.cancelled) {
+        for (const step of Object.values(draft.steps)) {
+          if (step.status === 'processing') {
+            step.status = 'cancelled';
+            step.endedAt = action.data.createdAt;
+          }
+        }
+      }
       draft.completed = true;
       draft.output = action.data.body.output;
       draft.error = action.data.body.error;
@@ -160,10 +172,7 @@ function reducer(draft: TaskStream, action: ReducerAction) {
         draft.task.status = 'cancelled';
       }
       for (const step of Object.values(draft.steps)) {
-        if (step.status === 'processing') {
-          step.status = 'cancelled';
-          step.endedAt = action.data.createdAt;
-        } else if (step.status === 'open') {
+        if (step.status === 'open') {
           step.status = 'skipped';
         }
       }
@@ -208,8 +217,9 @@ function reducer(draft: TaskStream, action: ReducerAction) {
 }
 
 /**
- * A hook to stream the logs of a task being processed. Cancellation marks active
- * steps as cancelled and unstarted steps as skipped, preserving finished steps.
+ * A hook to stream the logs of a task being processed. Cancellation skips unstarted
+ * steps. Active steps keep their timer until the final log or, if missing,
+ * the completion event. Finished steps retain their recorded results.
  * Recovery resets the task status; completion refreshes it from the backend,
  * including during replay. Cancellation remains in effect until recovery.
  *
@@ -307,14 +317,8 @@ export const useTaskEventStream = (taskId: string): TaskStream => {
             case 'cancelled':
               clearTaskStatusRetry();
               taskStatusVersion++;
-              if (!isTaskRecoverable) {
-                isStreamComplete = true;
-              }
               emitLogs();
               dispatch({ type: 'CANCELLED', data: event });
-              if (isStreamComplete) {
-                cleanUpStream();
-              }
               return undefined;
             case 'completion': {
               // Recoverable streams replay completion events on every poll.

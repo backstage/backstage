@@ -2,4 +2,4 @@
 '@backstage/plugin-scaffolder-react': patch
 ---
 
-Update task and step statuses when cancellation arrives, preserving finished steps and resetting statuses when a recoverable task restarts. Cancellation remains visible until recovery, even if the aborted action later reports failure. Task status reflects the backend outcome when replaying recovery and completion events, with duplicate completion events handled without repeated status requests.
+Keep collecting logs and errors until a cancelled task finishes. Active steps use their final log for the result and end time, or the completion time if no final log arrives. Steps that have not started are skipped and finished steps retain their results. Recovery resets the task and its steps. Replaying completion events refreshes the task status without repeated requests for duplicate events.
