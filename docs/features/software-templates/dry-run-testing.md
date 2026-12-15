@@ -54,6 +54,8 @@ async handler(ctx) {
     },
 ```
 
+Actions that don't support dry run are skipped, returning default values derived from their output schema (for example, `'<example>'` for a string, `0` for a number). Destructive or non-`readOnly` actions from the [actions registry](../../backend-system/core-services/actions-registry.md) return the output values from the first entry in their `examples` that has an output. Fields that example leaves out are not set. When no example has an output, these actions return the default values for their output schema.
+
 ## Testing dry run handling
 
 You will also need to add tests for the dry run handling, for example:

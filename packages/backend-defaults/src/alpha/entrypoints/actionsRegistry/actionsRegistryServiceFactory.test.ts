@@ -294,6 +294,7 @@ describe('actionsRegistryServiceFactory', () => {
           },
         ],
       });
+      expect(body.actions[0].schema.output).not.toHaveProperty('examples');
     });
 
     it('should set default attributes', async () => {
@@ -510,6 +511,13 @@ describe('actionsRegistryServiceFactory', () => {
                 input: { name: 'test' },
               },
             ],
+            schema: {
+              output: {
+                type: 'object',
+                properties: { ok: { type: 'boolean' } },
+                examples: [{ ok: true }],
+              },
+            },
           },
         ],
       });
