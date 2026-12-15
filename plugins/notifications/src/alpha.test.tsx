@@ -68,15 +68,21 @@ describe('Notifications settings', () => {
     expect(
       await screen.findByRole('tab', { name: 'Notifications' }),
     ).toBeInTheDocument();
+    expect(
+      await screen.findByText('Notification settings'),
+    ).toBeInTheDocument();
     expect(await screen.findByText('Origin 1')).toBeInTheDocument();
-    expect(screen.getByText('Web')).toBeInTheDocument();
+    expect(await screen.findByText('Web')).toBeInTheDocument();
     expect(getNotificationSettings).toHaveBeenCalled();
   });
 
-  it('can disable the Notifications tab through app configuration', async () => {
+  it('can disable the Notifications tab and its route through app configuration', async () => {
+    const getNotificationSettings = jest.fn();
+
     renderTestApp({
       features: [userSettingsPlugin, notificationsPlugin],
-      initialRouteEntries: ['/settings/general'],
+      initialRouteEntries: ['/settings/notifications'],
+      apis: [[notificationsApiRef, { getNotificationSettings }]],
       config: {
         app: {
           extensions: [{ 'sub-page:notifications/settings': false }],
@@ -90,5 +96,7 @@ describe('Notifications settings', () => {
     expect(
       screen.queryByRole('tab', { name: 'Notifications' }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByText('Notification settings')).not.toBeInTheDocument();
+    expect(getNotificationSettings).not.toHaveBeenCalled();
   });
 });
