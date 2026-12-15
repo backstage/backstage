@@ -42,7 +42,7 @@ import { BuildOptions, Output } from './types';
 import { targetPaths } from '@backstage/cli-common';
 
 import { BackstagePackageJson } from '@backstage/cli-node';
-import { readEntryPoints, SCRIPT_EXTS, SCRIPT_LOADERS } from '../entryPoints';
+import { readEntryPoints, SCRIPT_EXTS } from '../entryPoints';
 
 const MODULE_EXTS = ['.mjs', '.mts'];
 const COMMONJS_EXTS = ['.cjs', '.cts'];
@@ -63,7 +63,7 @@ function isFileImport(source: string) {
   return false;
 }
 
-function buildInternalImportPattern(options: BuildOptions) {
+function getInlinedPackages(options: BuildOptions) {
   const inlinedPackages = options.workspacePackages.filter(
     pkg => pkg.packageJson.backstage?.inline,
   );
@@ -74,8 +74,7 @@ function buildInternalImportPattern(options: BuildOptions) {
       );
     }
   }
-  const names = inlinedPackages.map(pkg => pkg.packageJson.name);
-  return new RegExp(`^(?:${names.join('|')})(?:$|/)`);
+  return inlinedPackages;
 }
 
 // This Rollup output plugin enables support for mixed CommonJS and ESM output.
@@ -141,7 +140,9 @@ export async function makeRollupConfigs(
     SCRIPT_EXTS.includes(e.ext),
   );
 
-  const internalImportPattern = buildInternalImportPattern(options);
+  const inlinedPackages = getInlinedPackages(options);
+  const names = inlinedPackages.map(pkg => pkg.packageJson.name);
+  const internalImportPattern = new RegExp(`^(?:${names.join('|')})(?:$|/)`);
   const external = (
     source: string,
     importer: string | undefined,
@@ -198,11 +199,7 @@ export async function makeRollupConfigs(
         preserveModules: true,
         preserveModulesRoot: `${targetDir}/src`,
         interop: 'compat',
-        exports: scriptEntryPoints.some(entry =>
-          COMMONJS_EXTS.includes(entry.ext),
-        )
-          ? 'auto'
-          : 'named',
+        exports: 'named',
         plugins: [multiOutputFormat()],
       };
 
@@ -244,6 +241,10 @@ export async function makeRollupConfigs(
           mainFields,
           extensions: SCRIPT_EXTS,
         }),
+        commonjs({
+          include: /node_modules/,
+          exclude: [/\/[^/]+\.(?:stories|test)\.[^/]+$/],
+        }),
         postcss({
           modules: {
             generateScopedName(name: string, filename: string, css: string) {
@@ -259,6 +260,12 @@ export async function makeRollupConfigs(
         forwardFileImports({
           // Rollup resolves symlinks before passing importers to plugins.
           targetDir: await fs.realpath(targetDir),
+          inlineDirs: await Promise.all(
+            inlinedPackages.map(async pkg => ({
+              dir: await fs.realpath(pkg.dir),
+              name: pkg.packageJson.name,
+            })),
+          ),
           exclude: /\.icon\.svg$/,
           include: [
             /\.svg$/,
@@ -279,12 +286,7 @@ export async function makeRollupConfigs(
         esbuild({
           target: 'ES2024',
           minify: options.minify,
-          loaders: SCRIPT_LOADERS,
-        }),
-        commonjs({
-          include: [/node_modules/, /\.c[jt]s$/],
-          extensions: ['.js', '.cjs', '.cts'],
-          exclude: [/\/[^/]+\.(?:stories|test)\.[^/]+$/],
+          loaders: { '.mts': 'ts', '.cts': 'ts' },
         }),
         cssEntryPoints({ entryPoints, targetDir }),
       ],
@@ -298,7 +300,7 @@ export async function makeRollupConfigs(
         targetPaths.resolveRoot(
           'dist-types',
           relativePath(targetPaths.rootDir, targetDir),
-          e.path.replace(/\.([cm]?)[jt]sx?$/, '.d.$1ts'),
+          e.path.replace(/\.[jt]sx?$/, '.d.ts'),
         ),
       ]),
     );

@@ -35,10 +35,6 @@ describe('readEntryPoints', () => {
     ['dist/index.cjs.js', '.js'],
     ['./dist/index.js', '.js'],
     ['index.js', '.js'],
-    ['src/main.mjs', '.mjs'],
-    ['src/main.cjs', '.cjs'],
-    ['src/main.mts', '.mts'],
-    ['src/main.cts', '.cts'],
   ])('should use declared main %s as the root entry point', (main, ext) => {
     expect(readEntryPoints({ ...pkg, main, types: main })).toEqual([
       { ...defaultEntry, path: main, ext },
@@ -48,7 +44,10 @@ describe('readEntryPoints', () => {
   it.each([
     'src/index',
     'src/plugin.d.ts',
-    'src/plugin.d.mts',
+    'src/plugin.mts',
+    'src/plugin.cts',
+    'src/plugin.mjs',
+    'src/plugin.cjs',
     'src/styles.css',
   ])('reports invalid declared script entries for %s', entry => {
     expect(() => readEntryPoints({ ...pkg, main: entry })).toThrow(

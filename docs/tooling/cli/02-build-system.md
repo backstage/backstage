@@ -369,9 +369,9 @@ formats are supported by the build process, see the [loaders section](#loaders).
 
 For CommonJS and ESM builds, the CLI uses the entry points in the `exports`
 map in `package.json`. If you omit `exports`, library and plugin builds use
-`module`, then `main`, and finally `src/index.ts`. Specify the full source filename,
-including its extension. For example, `"main": "src/plugin.tsx"` selects
-`src/plugin.tsx` and still produces root outputs named `index`. Backend
+`module`, then `main`, and finally `src/index.ts`. Specify the full source
+filename with a `.js`, `.jsx`, `.ts`, or `.tsx` extension. For example,
+`"main": "src/plugin.tsx"` still produces root outputs named `index`. Backend
 applications and CLI packages use `src/index.ts` when they have no exports map.
 
 All non-relative module imports are considered

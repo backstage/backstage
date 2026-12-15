@@ -30,6 +30,7 @@ import { EntryPoint } from '../entryPoints';
 
 type ForwardFileImportsOptions = {
   targetDir: string;
+  inlineDirs?: Array<{ dir: string; name: string }>;
   include: Array<string | RegExp> | string | RegExp | null;
   exclude?: Array<string | RegExp> | string | RegExp | null;
 };
@@ -46,7 +47,15 @@ type ForwardFileImportsOptions = {
 export function forwardFileImports(options: ForwardFileImportsOptions) {
   const filter = createFilter(options.include, options.exclude);
 
-  const exportedFiles = new Map<string, string>();
+  const assetPaths = new Map<string, string>();
+  const assetSources = new Map<string, string>();
+  const roots = [
+    { dir: options.targetDir, prefix: '' },
+    ...(options.inlineDirs ?? []).map(({ dir, name }) => ({
+      dir,
+      prefix: `_inline/${encodeURIComponent(name)}/`,
+    })),
+  ];
 
   // We keep track of output directories that we've already copied files
   // into, so that we don't duplicate that work
@@ -55,7 +64,7 @@ export function forwardFileImports(options: ForwardFileImportsOptions) {
   return {
     name: 'forward-file-imports',
     outputOptions(output) {
-      return { ...output, paths: Object.fromEntries(exportedFiles) };
+      return { ...output, paths: Object.fromEntries(assetPaths) };
     },
     async generateBundle(outputOptions, bundle, isWrite) {
       if (!isWrite) {
@@ -76,7 +85,7 @@ export function forwardFileImports(options: ForwardFileImportsOptions) {
       }
       generatedFor.add(dir);
       await Promise.all(
-        Array.from(exportedFiles, async ([source, outputPath]) => {
+        Array.from(assetSources, async ([outputPath, source]) => {
           const targetFile = resolvePath(dir, outputPath);
           await fs.ensureDir(dirname(targetFile));
           await fs.copyFile(source, targetFile);
@@ -131,22 +140,30 @@ export function forwardFileImports(options: ForwardFileImportsOptions) {
         const fullId = resolvePath(dirname(importer), id);
         // Use the same path for Rollup imports and copies, even when the
         // entry point lives in a subdirectory and is emitted as dist/index.
-        const packagePath = relativePath(options.targetDir, fullId);
-        if (isAbsolute(packagePath) || packagePath.startsWith(`..${sep}`)) {
-          throw new Error(
-            `Asset '${fullId}' is outside the package directory '${options.targetDir}'`,
-          );
+        for (const { dir, prefix } of roots) {
+          const path = relativePath(dir, fullId);
+          if (isAbsolute(path) || path.startsWith(`..${sep}`)) {
+            continue;
+          }
+          const outputPath =
+            prefix +
+            path
+              .split(sep)
+              .join('/')
+              .replace(/^src\//, '');
+          const previous = assetSources.get(outputPath);
+          if (previous && previous !== fullId) {
+            throw new Error(
+              `Assets '${previous}' and '${fullId}' both map to '${outputPath}'`,
+            );
+          }
+          assetPaths.set(fullId, outputPath);
+          assetSources.set(outputPath, fullId);
+          return true;
         }
-        const outputPath = packagePath
-          .split(sep)
-          .join('/')
-          .replace(/^src\//, '');
-        exportedFiles.set(fullId, outputPath);
-
-        // Treating this module as external from here, meaning rollup won't try to
-        // put it in the output bundle, but still keep track of the relative imports
-        // as needed in the output code.
-        return true;
+        throw new Error(
+          `Asset '${fullId}' is outside the package and its inlined dependencies`,
+        );
       };
 
       return {

@@ -43,48 +43,78 @@ describe('formatErrorMessage with esbuild plugin error', () => {
 describe('package entry points', () => {
   const mockDir = createMockDirectory();
 
-  it('builds a CommonJS entry with local dependencies', async () => {
+  it('keeps assets from nested entries and inlined packages separate', async () => {
+    const inline = {
+      name: 'internal',
+      version: '1.0.0',
+      private: true,
+      main: 'src/index.ts',
+      backstage: { inline: true },
+    };
     mockDir.setContent({
-      'src/plugin.cjs': "module.exports = require('./value.cjs');",
-      'src/value.cjs': 'module.exports = { value: 42 };',
+      'pkg/src/nested/plugin.tsx': `export { default as logo } from '../logo.svg';
+        export { default as other } from 'internal';`,
+      'pkg/src/logo.svg': 'local',
+      'internal/package.json': JSON.stringify(inline),
+      'internal/src/index.ts': "export { default } from './logo.svg';",
+      'internal/src/logo.svg': 'inlined',
     });
+    const targetDir = mockDir.resolve('pkg');
+    const dir = mockDir.resolve('internal');
+    await fs.ensureSymlink(
+      dir,
+      mockDir.resolve('pkg/node_modules/internal'),
+      'junction',
+    );
     await buildPackage({
-      targetDir: mockDir.path,
-      packageJson: {
-        name: 'test-package',
-        version: '1.0.0',
-        main: 'src/plugin.cjs',
-      },
-      outputs: new Set([Output.cjs]),
-      workspacePackages: [],
-    });
-    expect(require(mockDir.resolve('dist/index.cjs'))).toMatchObject({
-      value: 42,
-    });
-  });
-
-  it('keeps imports from a nested entry and their assets together in dist', async () => {
-    mockDir.setContent({
-      'src/nested/plugin.tsx': "export { default as logo } from '../logo.svg';",
-      'src/logo.svg': '<svg/>',
-    });
-    await buildPackage({
-      targetDir: mockDir.path,
+      targetDir,
       packageJson: {
         name: 'test-package',
         version: '1.0.0',
         main: 'src/nested/plugin.tsx',
       },
       outputs: new Set([Output.esm]),
-      workspacePackages: [],
+      workspacePackages: [{ dir, packageJson: inline }],
     });
-    expect(
-      await fs.readFile(mockDir.resolve('dist/index.esm.js'), 'utf8'),
-    ).toContain("'./logo.svg'");
-    expect(await fs.readFile(mockDir.resolve('dist/logo.svg'), 'utf8')).toBe(
-      '<svg/>',
+    const code = await fs.readFile(
+      mockDir.resolve('pkg/dist/index.esm.js'),
+      'utf8',
     );
-    expect(await fs.pathExists(mockDir.resolve('logo.svg'))).toBe(false);
+    expect(code).toContain("'./logo.svg'");
+    expect(
+      await fs.readFile(mockDir.resolve('pkg/dist/logo.svg'), 'utf8'),
+    ).toBe('local');
+    expect(
+      await fs.readFile(
+        mockDir.resolve('pkg/dist/_inline/internal/logo.svg'),
+        'utf8',
+      ),
+    ).toBe('inlined');
+    expect(await fs.pathExists(mockDir.resolve('pkg/logo.svg'))).toBe(false);
+  });
+
+  it('rejects conflicting asset destinations before copying files', async () => {
+    mockDir.setContent({
+      'source/plugin.ts': `export { default as a } from './logo.svg';
+        export { default as b } from '../src/source/logo.svg';`,
+      'source/logo.svg': 'first',
+      'src/source/logo.svg': 'second',
+    });
+    await expect(
+      buildPackage({
+        targetDir: mockDir.path,
+        packageJson: {
+          name: 'test-package',
+          version: '1.0.0',
+          main: 'source/plugin.ts',
+        },
+        outputs: new Set([Output.esm]),
+        workspacePackages: [],
+      }),
+    ).rejects.toThrow("both map to 'source/logo.svg'");
+    expect(await fs.pathExists(mockDir.resolve('dist/source/logo.svg'))).toBe(
+      false,
+    );
   });
 });
 

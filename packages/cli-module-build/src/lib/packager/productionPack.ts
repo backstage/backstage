@@ -308,9 +308,9 @@ export async function revertProductionPack(packageDir: string) {
 }
 
 const EXPORT_MAP = {
-  import: ['.esm.js', '.mjs'],
-  require: ['.cjs.js', '.cjs'],
-  types: ['.d.ts'],
+  import: '.esm.js',
+  require: '.cjs.js',
+  types: '.d.ts',
 };
 
 /**
@@ -349,11 +349,9 @@ async function rewriteEntryPoints(
 
     let exp = {} as Record<string, string>;
 
-    for (const [key, extensions] of Object.entries(EXPORT_MAP)) {
-      const name = extensions
-        .map(ext => `${entryPoint.name}${ext}`)
-        .find(file => distFiles.includes(file));
-      if (name) {
+    for (const [key, ext] of Object.entries(EXPORT_MAP)) {
+      const name = `${entryPoint.name}${ext}`;
+      if (distFiles.includes(name)) {
         exp[key] = `./${posixPath.join(`dist`, name)}`;
       }
     }
@@ -406,8 +404,6 @@ async function rewriteEntryPoints(
       }
       if (exp.import) {
         pkg.module = exp.import;
-      } else if (exp.require && pkg.module) {
-        delete pkg.module;
       }
       if (exp.types) {
         pkg.types = exp.types;
