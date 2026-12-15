@@ -35,7 +35,6 @@
   "dependencies": {
     "@backstage/cli-node": "workspace:^",
     "@backstage/errors": "workspace:^",
-    "ansi-regex": "^6.2.2",
     "chalk": "^4.0.0",
     "cleye": "^2.6.0",
     "marked": "^15.0.12",

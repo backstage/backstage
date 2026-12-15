@@ -129,7 +129,7 @@ describe('formatActionHelp', () => {
         id: 'catalog:refresh',
         title: 'Refresh Entity',
         description:
-          '\u001b7Refreshes a **catalog** entity from its `source` location.',
+          '\u001b[31mRefreshes\u001b[0m a **catalog** entity from its `source` location.',
       },
       usage: 'backstage-cli actions execute catalog:refresh',
       flags: [

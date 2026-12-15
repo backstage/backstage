@@ -2,4 +2,4 @@
 '@backstage/cli-module-actions': patch
 ---
 
-Removed the direct dependency on `strip-ansi` while keeping the same ANSI sequence matching for action descriptions.
+CLI action help now uses Node.js to strip ANSI formatting from descriptions, removing the dependency on `strip-ansi`.
