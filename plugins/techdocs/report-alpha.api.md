@@ -568,6 +568,7 @@ export const techdocsTranslationRef: TranslationRef<
     readonly 'search.placeholder': 'Search {{entityTitle}} docs';
     readonly 'search.noResults': 'No results found';
     readonly 'error.couldNotLoad': 'Could not load available documentation.';
+    readonly 'page.title': 'Docs';
     readonly 'nav.title': 'Docs';
     readonly 'table.columns.type': 'Type';
     readonly 'table.columns.document': 'Document';
