@@ -45,6 +45,36 @@ createBackendPlugin({
 });
 ```
 
+### Customizing GitHub requests
+
+To customize how a GitHub reader fetches resources, pass a Fetch API
+implementation to `GithubUrlReader.createFactory`. For example, you can log
+requests made by a glob search, including requests for individual blobs when
+you read matching files later.
+
+```ts
+import {
+  GithubUrlReader,
+  UrlReaders,
+} from '@backstage/backend-defaults/urlReader';
+
+const reader = UrlReaders.create({
+  config,
+  logger,
+  factories: [
+    GithubUrlReader.createFactory({
+      fetch: (input, init) => {
+        logger.debug('Fetching a GitHub resource');
+        return fetch(input, init);
+      },
+    }),
+  ],
+});
+```
+
+This reader handles only GitHub URLs. Other readers keep their own fetch
+implementation. The credentials provider makes its requests separately.
+
 ## Providing custom URL readers
 
 You can also create an internal or bespoke reader and provide it to the backend using a service factory. The following example shows how to create a custom URL reader and provide it to the backend.
