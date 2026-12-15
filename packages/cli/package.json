@@ -54,7 +54,6 @@
     "@swc/jest": "^0.2.39",
     "@types/webpack-env": "^1.15.2",
     "chalk": "^4.0.0",
-    "cross-fetch": "^4.0.0",
     "fs-extra": "^11.2.0",
     "jest-css-modules": "^2.1.0",
     "pirates": "^4.0.6",
