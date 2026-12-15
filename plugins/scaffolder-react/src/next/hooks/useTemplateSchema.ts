@@ -19,6 +19,17 @@ import { JsonObject } from '@backstage/types';
 import { UiSchema } from '@rjsf/utils';
 import { TemplateParameterSchema } from '@backstage/plugin-scaffolder-react';
 import { extractSchemaFromStep } from '../lib';
+import { findSchemaNodeAtPath, isJsonObject } from '../lib/schema';
+
+/**
+ * A derived default expression extracted from a field's `ui:backstage.default`
+ * configuration.
+ * @alpha
+ */
+export interface TemplateDefaultExpression {
+  path: string[];
+  expression: string;
+}
 
 /**
  * This is the parsed template schema that is returned from the {@link useTemplateSchema} hook.
@@ -31,12 +42,58 @@ export interface ParsedTemplateSchema {
   title: string;
   description?: string;
   when?: string | boolean;
+  defaultExpressions?: TemplateDefaultExpression[];
+}
+
+function extractDefaultExpressions(
+  uiNode: UiSchema,
+  schemaNode: JsonObject | undefined,
+  isFeatureFlagActive: (flag: string) => boolean,
+  path: string[] = [],
+): TemplateDefaultExpression[] {
+  const result: TemplateDefaultExpression[] = [];
+
+  if (path.length > 0) {
+    const featureFlag = uiNode['ui:backstage']?.featureFlag;
+    if (typeof featureFlag === 'string' && !isFeatureFlagActive(featureFlag)) {
+      return result;
+    }
+
+    const defaultExpression = uiNode['ui:backstage']?.default;
+    if (typeof defaultExpression === 'string') {
+      result.push({ path, expression: defaultExpression });
+    }
+  }
+
+  const isArraySchema =
+    schemaNode?.type === 'array' || schemaNode?.items !== undefined;
+
+  for (const [key, value] of Object.entries(uiNode)) {
+    if (key.startsWith('ui:') || !isJsonObject(value)) {
+      continue;
+    }
+    if (key === 'items' && isArraySchema) {
+      continue;
+    }
+    const childSchema = findSchemaNodeAtPath(schemaNode, [key]);
+    result.push(
+      ...extractDefaultExpressions(
+        value as UiSchema,
+        childSchema,
+        isFeatureFlagActive,
+        [...path, key],
+      ),
+    );
+  }
+
+  return result;
 }
 
 /**
  * This hook will parse the template schema and return the steps with the
  * parsed schema and uiSchema. Filtering out any steps or properties that
- * are not enabled with feature flags.
+ * are not enabled with feature flags, and extracting any `ui:backstage.default`
+ * expressions.
  * @alpha
  */
 export const useTemplateSchema = (
@@ -84,6 +141,15 @@ export const useTemplateSchema = (
             },
           ),
         );
+      }
+
+      const defaultExpressions = extractDefaultExpressions(
+        strippedSchema.uiSchema,
+        strippedSchema.schema,
+        flag => featureFlags.isActive(flag),
+      );
+      if (defaultExpressions.length > 0) {
+        strippedSchema.defaultExpressions = defaultExpressions;
       }
 
       return strippedSchema;
