@@ -80,7 +80,11 @@ function invocationHost(
   return {};
 }
 
-/** Plans one `skills add` per distinct skill source. */
+/**
+ * Plans the `skills add` invocations: one per distinct skill source when
+ * `mergeBySource` is set (the default), or one per source and agent set in
+ * the order of the skills' refs when it is not.
+ */
 export function planSkillsInvocations(
   decisions: SkillDecision[],
   options: {
