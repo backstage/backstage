@@ -2384,7 +2384,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@backstage/cli-module-lint@workspace:*, @backstage/cli-module-lint@workspace:^, @backstage/cli-module-lint@workspace:packages/cli-module-lint":
+"@backstage/cli-module-lint@workspace:^, @backstage/cli-module-lint@workspace:packages/cli-module-lint":
   version: 0.0.0-use.local
   resolution: "@backstage/cli-module-lint@workspace:packages/cli-module-lint"
   dependencies:
@@ -2666,8 +2666,6 @@ __metadata:
     "@backstage/cli-defaults": "workspace:^"
     "@backstage/cli-module-build": "workspace:^"
     "@backstage/cli-module-eslint": "workspace:^"
-    "@backstage/cli-module-lint": "workspace:*"
-    "@backstage/cli-module-oxlint": "workspace:*"
     "@backstage/cli-module-test-jest": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@backstage/config": "workspace:^"

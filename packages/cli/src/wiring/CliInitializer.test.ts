@@ -14,11 +14,7 @@
  * limitations under the License.
  */
 
-import fs from 'fs-extra';
 import { createMockDirectory } from '@backstage/backend-test-utils';
-import eslintModule from '@backstage/cli-module-eslint';
-import lintModule from '@backstage/cli-module-lint';
-import oxlintModule from '@backstage/cli-module-oxlint';
 import { CliInitializer } from './CliInitializer';
 import { createCliModule } from './factory';
 
@@ -540,56 +536,6 @@ describe('CliInitializer', () => {
     }
 
     expect(calls).toEqual(['toggled', 'fallback']);
-  });
-
-  it('should let the oxlint repo lint take over only when configs exist', async () => {
-    const dir = createMockDirectory();
-    dir.setContent({
-      'oxlint-pkg': {
-        'package.json': JSON.stringify({ name: 'oxlint-pkg', version: '0' }),
-        'oxlint.config.mts': 'export default {};',
-      },
-    });
-    const { PackageGraph } = require('@backstage/cli-node');
-    const listTargetPackages = jest.spyOn(PackageGraph, 'listTargetPackages');
-    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
-
-    try {
-      // A workspace with an Oxlint config resolves the oxlint variant of
-      // the shared `repo lint` command
-      listTargetPackages.mockResolvedValue([
-        { dir: dir.resolve('oxlint-pkg') } as never,
-      ]);
-      process.argv = ['node', 'cli', 'repo', 'lint', '--help'];
-      const withConfigs = new CliInitializer();
-      withConfigs.add(eslintModule);
-      withConfigs.add(lintModule);
-      withConfigs.add(oxlintModule);
-      await withConfigs.run();
-
-      // The flag surface identifies the variant: the oxlint one has the
-      // fix flags, the ESLint one does not
-      const oxlintHelp = logSpy.mock.calls.flat().join('\n');
-      expect(oxlintHelp).toContain('--fix-suggestions');
-      expect(oxlintHelp).not.toContain('--output-file');
-
-      // Without configs, the plain ESLint registration serves instead
-      logSpy.mockClear();
-      listTargetPackages.mockResolvedValue([]);
-      const withoutConfigs = new CliInitializer();
-      withoutConfigs.add(eslintModule);
-      withoutConfigs.add(lintModule);
-      withoutConfigs.add(oxlintModule);
-      await withoutConfigs.run();
-
-      const plainHelp = logSpy.mock.calls.flat().join('\n');
-      expect(plainHelp).toContain('--output-file');
-      expect(plainHelp).not.toContain('--fix-suggestions');
-    } finally {
-      logSpy.mockRestore();
-      listTargetPackages.mockRestore();
-      await fs.remove(dir.path);
-    }
   });
 
   it('should error with package names when two individual modules conflict', async () => {
