@@ -344,13 +344,19 @@ describe('installHooks', () => {
     expect(fs.readFileSync(exclude, 'utf8')).toBe(
       '# existing\n/.claude/settings.local.json\n',
     );
-    expect(exec).toHaveBeenCalledWith('git', [
-      '-C',
-      root,
-      'check-ignore',
-      '-q',
-      path.join(root, '.claude', 'settings.local.json'),
-    ]);
+    expect(exec).toHaveBeenCalledWith(
+      'git',
+      [
+        '-C',
+        root,
+        'check-ignore',
+        '-q',
+        path.join(root, '.claude', 'settings.local.json'),
+      ],
+      expect.objectContaining({
+        env: expect.objectContaining({ LC_ALL: 'C' }),
+      }),
+    );
     expect(
       exec.mock.calls.filter(c => c[1].includes('check-ignore')),
     ).toHaveLength(2);
@@ -466,14 +472,13 @@ describe('installHooks', () => {
     ).rejects.toThrow(/\.codex\/hooks\.json is tracked by git/);
     expect(fs.existsSync(path.join(root, '.claude'))).toBe(false);
     expect(fs.existsSync(tracked)).toBe(false);
-    expect(exec).toHaveBeenCalledWith('git', [
-      '-C',
-      root,
-      'ls-files',
-      '--error-unmatch',
-      '--',
-      tracked,
-    ]);
+    expect(exec).toHaveBeenCalledWith(
+      'git',
+      ['-C', root, 'ls-files', '--error-unmatch', '--', tracked],
+      expect.objectContaining({
+        env: expect.objectContaining({ LC_ALL: 'C' }),
+      }),
+    );
   });
 
   it('fails closed on git errors and reports exclude failures and partial writes', async () => {
