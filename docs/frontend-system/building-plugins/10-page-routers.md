@@ -59,7 +59,8 @@ const toolsPage = PageBlueprint.make({
 });
 ```
 
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
+With React Router, wrap the page's JSX in the adapter. For TanStack Router,
+[define the page content in the route tree](#use-tanstack-router).
 
 ```tsx title="./components/ToolsPage.tsx"
 import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
@@ -99,17 +100,11 @@ from the tab.
 
 ### An adapter with nothing to scope to is inert
 
-Scoping needs two things: a page mount, saying which part of the URL belongs to
-the page, and a registered `AppHistoryApi` to project a location from. With
-either missing, an adapter renders its children untouched and asks nothing of
-the surrounding app — no API provider, no framework context. The TanStack
-adapter also builds no route tree and never calls `createRouter`.
-
-That passthrough is what lets a plugin shipping for **both** frontend systems
-wrap a shared component in an adapter. The old frontend system has neither a
-page mount nor an app history, so the wrap is invisible there rather than a
-crash. The same holds in a plugin's own `render()` unit tests, which stand up no
-app at all.
+Adapters need a page mount and a registered `AppHistoryApi`. If either is
+missing, the React Router adapters render their children unchanged. This
+lets a shared component render in the old frontend system or a standalone
+unit test. The TanStack adapter renders nothing because its content belongs
+to the route tree, and it cannot create that tree without a mount and history.
 
 ## Use React Router v6
 
@@ -145,7 +140,8 @@ const toolsPage = PageBlueprint.make({
 });
 ```
 
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
+With React Router, wrap the page's JSX in the adapter. For TanStack Router,
+[define the page content in the route tree](#use-tanstack-router).
 
 ```tsx title="./components/ToolsPage.tsx"
 import { ReactRouterV7PageRouter } from '@backstage/frontend-adapter-react-router-v7';
@@ -182,14 +178,12 @@ not-found view for unmatched paths. If the same page content should appear
 at any deeper path, add a `$` child route under the page route.
 
 Create the router once at module scope in the lazily loaded page component
-module. Render `TanStackPageContent` where the router's children belong in
-the tree:
+module. Define the page layout in the route component and use `Outlet` to
+render matched child routes. To share extension inputs with route components,
+wrap the router in your own React context provider.
 
 ```tsx title="plugins/tools/src/components/ToolsPage.tsx"
-import {
-  TanStackPageContent,
-  createTanStackPageRouter,
-} from '@backstage/frontend-adapter-tanstack-router';
+import { createTanStackPageRouter } from '@backstage/frontend-adapter-tanstack-router';
 import {
   Outlet,
   createRootRoute,
@@ -208,7 +202,7 @@ const ToolsPageRouter = createTanStackPageRouter({
           path: routePath,
           component: () => (
             <>
-              <TanStackPageContent />
+              <h1>Tools</h1>
               <Outlet />
             </>
           ),
@@ -226,11 +220,7 @@ const ToolsPageRouter = createTanStackPageRouter({
 });
 
 export function ToolsPage() {
-  return (
-    <ToolsPageRouter>
-      <h1>Tools</h1>
-    </ToolsPageRouter>
-  );
+  return <ToolsPageRouter />;
 }
 ```
 
@@ -279,7 +269,8 @@ const overviewSubPage = SubPageBlueprint.make({
 });
 ```
 
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
+With React Router, wrap the page's JSX in the adapter. For TanStack Router,
+[define the page content in the route tree](#use-tanstack-router).
 
 ```tsx title="./components/Overview.tsx"
 import { ReactRouterV7PageRouter } from '@backstage/frontend-adapter-react-router-v7';
@@ -503,8 +494,8 @@ for what a new one does:
 - Build no routes of its own for sub-pages. The framework's route matching, one
   level above the page, has already decided which sub-page is showing, so the
   content an adapter is handed is opaque.
-- Render `children` untouched when either the mount or the history is missing,
-  so the adapter stays inert wherever there is nothing to scope to.
+- Skip router creation when either the mount or history is missing. Adapters
+  that accept `children` should render them unchanged in that case.
 
 ## Prefer framework routing for shared components
 

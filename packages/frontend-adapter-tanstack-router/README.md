@@ -54,14 +54,12 @@ const toolsPage = PageBlueprint.make({
 
 Call `createTanStackPageRouter` once at module scope in the lazy component
 module. Mount your routes at each supplied `routePaths` entry and keep
-`basepath` at `/`. Render `TanStackPageContent` where the router's children
-belong in the tree:
+`basepath` at `/`. Define the page layout in the route component and render
+matched child routes with `Outlet`. If your page receives extension inputs,
+you can share them with route components through React context.
 
 ```tsx title="plugins/tools/src/components/ToolsPage.tsx"
-import {
-  TanStackPageContent,
-  createTanStackPageRouter,
-} from '@backstage/frontend-adapter-tanstack-router';
+import { createTanStackPageRouter } from '@backstage/frontend-adapter-tanstack-router';
 import {
   Outlet,
   createRootRoute,
@@ -80,7 +78,7 @@ const ToolsPageRouter = createTanStackPageRouter({
           path: routePath,
           component: () => (
             <>
-              <TanStackPageContent />
+              <h1>Tools</h1>
               <Outlet />
             </>
           ),
@@ -98,11 +96,7 @@ const ToolsPageRouter = createTanStackPageRouter({
 });
 
 export function ToolsPage() {
-  return (
-    <ToolsPageRouter>
-      <h1>Tools</h1>
-    </ToolsPageRouter>
-  );
+  return <ToolsPageRouter />;
 }
 ```
 
@@ -123,18 +117,9 @@ route match deeper. A second adapter there re-scopes to the page's own mount and
 drops the tab's match, so relative targets in that content resolve from the page
 instead of from the tab.
 
-### Where there is nothing to scope to
-
-Scoping needs two things: a page mount, saying which part of the URL belongs to
-the page, and a registered `AppHistoryApi` to project a history from. With
-either missing, this adapter renders its children untouched and asks nothing of
-the surrounding app — no API provider, no framework context. No route tree is
-built, and `createRouter` is never called.
-
-That passthrough is what lets a plugin shipping for both frontend systems wrap a
-shared component in the adapter. The old frontend system supplies neither half,
-so the wrap is invisible there rather than a crash. The same holds in a plugin's
-own `render()` unit tests, which stand up no app at all.
+Without a page mount or a registered `AppHistoryApi`, the router renders
+nothing and never calls `createRouter`. Use `renderInTestApp` from
+`@backstage/frontend-test-utils` to test the page with both in place.
 
 ## Navigation targets
 

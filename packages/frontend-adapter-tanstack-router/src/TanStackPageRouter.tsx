@@ -14,15 +14,7 @@
  * limitations under the License.
  */
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  type ComponentType,
-  type ReactNode,
-} from 'react';
+import { useEffect, useMemo, useRef, type ComponentType } from 'react';
 import { useApi, useApiHolder, coreApis } from '@backstage/frontend-plugin-api';
 import {
   useRouteMatches,
@@ -89,26 +81,10 @@ function useAdapterNavigation(): RoutingIntegration {
   };
 }
 
-// Content changes without rebuilding the route tree or losing router state.
-const PageContentContext = createContext<ReactNode>(undefined);
-
-/**
- * Renders the opaque page content supplied by the Backstage page blueprint.
- * Place this in a route component when using `createTanStackPageRouter` with
- * a plugin-owned route tree.
- *
- * @public
- */
-export function TanStackPageContent() {
-  return <>{useContext(PageContentContext)}</>;
-}
-
 /** Options for {@link createTanStackPageRouter}. @public */
 export interface CreateTanStackPageRouterOptions {
   /**
    * Creates the TanStack router using history projected from the framework.
-   * The route tree may render `TanStackPageContent` wherever the opaque
-   * Backstage page element belongs.
    */
   createRouter(options: {
     history: RouterHistory;
@@ -132,15 +108,14 @@ export interface CreateTanStackPageRouterOptions {
  * page state, scroll position and in-flight requests.
  *
  * Without a page mount or a registered `AppHistoryApi`, the component renders
- * its children unchanged without calling `createRouter`. This lets the same
- * page render in the old frontend system and in standalone tests.
+ * nothing and does not call `createRouter`.
  *
  * @public
  */
 export function createTanStackPageRouter(
   options: CreateTanStackPageRouterOptions,
-): ComponentType<{ children?: ReactNode }> {
-  return function TanStackPageRouterAdapter(props: { children?: ReactNode }) {
+): ComponentType {
+  return function TanStackPageRouterAdapter() {
     const mount = useRouteMatches().at(-1);
     const routePattern = mount?.routePattern;
     const appHistory = useApiHolder().get(coreApis.appHistory);
@@ -215,15 +190,13 @@ export function createTanStackPageRouter(
     }, [scoped]);
 
     if (!scoped) {
-      return <>{props.children}</>;
+      return null;
     }
 
     return (
-      <PageContentContext.Provider value={props.children}>
-        <RoutingProvider useRoutingIntegration={useAdapterNavigation}>
-          <RouterProvider router={scoped.router} />
-        </RoutingProvider>
-      </PageContentContext.Provider>
+      <RoutingProvider useRoutingIntegration={useAdapterNavigation}>
+        <RouterProvider router={scoped.router} />
+      </RoutingProvider>
     );
   };
 }

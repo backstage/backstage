@@ -5,16 +5,12 @@
 ```ts
 import { AnyRouter } from '@tanstack/react-router';
 import { ComponentType } from 'react';
-import { JSX as JSX_2 } from 'react/jsx-runtime';
-import { ReactNode } from 'react';
 import type { RouterHistory } from '@tanstack/history';
 
 // @public
 export function createTanStackPageRouter(
   options: CreateTanStackPageRouterOptions,
-): ComponentType<{
-  children?: ReactNode;
-}>;
+): ComponentType;
 
 // @public
 export interface CreateTanStackPageRouterOptions {
@@ -23,7 +19,4 @@ export interface CreateTanStackPageRouterOptions {
     routePaths: readonly string[];
   }): AnyRouter;
 }
-
-// @public
-export function TanStackPageContent(): JSX_2.Element;
 ```

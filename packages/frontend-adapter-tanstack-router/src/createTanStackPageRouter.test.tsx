@@ -41,7 +41,6 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import {
-  TanStackPageContent,
   createTanStackPageRouter,
   type CreateTanStackPageRouterOptions,
 } from './TanStackPageRouter';
@@ -63,7 +62,7 @@ describe('createTanStackPageRouter', () => {
             createRoute({
               getParentRoute: () => rootRoute,
               path: `${path === '/' ? '' : path}/details`,
-              component: TanStackPageContent,
+              component: Probe,
             }),
           ),
         );
@@ -73,15 +72,10 @@ describe('createTanStackPageRouter', () => {
     const PageRouter = createTanStackPageRouter({
       createRouter: routerFactory,
     });
-    const { apis } = renderInTestApp(
-      <PageRouter>
-        <Probe />
-      </PageRouter>,
-      {
-        mountPath: '/foo?/foo?',
-        initialRouteEntries: ['/foo/foo/details'],
-      },
-    );
+    const { apis } = renderInTestApp(<PageRouter />, {
+      mountPath: '/foo?/foo?',
+      initialRouteEntries: ['/foo/foo/details'],
+    });
     const appHistory = apis.get(coreApis.appHistory)!;
     expect(
       await screen.findByText('Path: /foo/foo/details'),
@@ -198,7 +192,7 @@ describe('createTanStackPageRouter', () => {
     const rootRoute = createRootRoute({
       component: () => (
         <>
-          <TanStackPageContent />
+          <span>Page layout</span>
           <Outlet />
         </>
       ),
@@ -214,19 +208,12 @@ describe('createTanStackPageRouter', () => {
       createRouter: ({ history }) => createRouter({ routeTree, history }),
     });
 
-    renderInTestApp(
-      <PageRouter>
-        <span>Framework page content</span>
-      </PageRouter>,
-      {
-        mountPath: '/things/*',
-        initialRouteEntries: ['/things/details'],
-      },
-    );
+    renderInTestApp(<PageRouter />, {
+      mountPath: '/things/*',
+      initialRouteEntries: ['/things/details'],
+    });
 
-    expect(
-      await screen.findByText('Framework page content'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Page layout')).toBeInTheDocument();
     expect(await screen.findByText('Nested details')).toBeInTheDocument();
   });
 
@@ -238,7 +225,7 @@ describe('createTanStackPageRouter', () => {
         const rootRoute = createRootRoute({
           component: () => (
             <>
-              <TanStackPageContent />
+              <NavigateFromFramework />
               <Outlet />
             </>
           ),
@@ -274,9 +261,7 @@ describe('createTanStackPageRouter', () => {
 
     const rendered = renderInTestApp(
       <StrictMode>
-        <PageRouter>
-          <NavigateFromFramework />
-        </PageRouter>
+        <PageRouter />
       </StrictMode>,
       {
         mountPath: '/things',
