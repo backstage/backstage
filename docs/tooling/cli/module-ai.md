@@ -281,7 +281,7 @@ Skill status for component:default/payments-service (claude-code)
 
 Install a session start hook that runs `ai skills sync --hook` whenever you
 start or resume a session with your coding agent. This command supports POSIX
-platforms only; it does not install hooks on Windows.
+platforms only; it fails with an error on Windows, also with `--dry-run`.
 
 ```text
 Usage: backstage-cli ai hooks install [options]
@@ -295,7 +295,9 @@ Options:
 ```
 
 A dry run prints the file it would write, the one command it would add, and how
-many top-level settings in the file stay as they are. Pass `--verbose` to also print
+many top-level settings in the file stay as they are. It performs the same
+validation and git checks as a real run, including the refusal of tracked
+files, but writes nothing. Pass `--verbose` to also print
 the whole resulting file.
 
 ```text
@@ -306,7 +308,7 @@ Would write /path/to/repo/.claude/settings.local.json (claude-code, 4 top-level 
 The hook is written to the repository root, or the current directory outside a
 repository. In a linked `git worktree`, Claude Code reads personal settings
 from the main checkout, so its hook is written there. Codex's hook is written
-to the worktree's own repository root.
+to the working tree's own repository root.
 
 | Agent         | File                          | Notes                                                                     |
 | ------------- | ----------------------------- | ------------------------------------------------------------------------- |
@@ -319,7 +321,9 @@ command adds it to the repository's `.git/info/exclude` and says so, so that the
 hook is not committed by accident. It does not change `.gitignore`. Claude Code
 only adds `settings.local.json` to your global git excludes when it writes the
 file itself. If git already tracks the file, which can be the case for a shared
-`.codex/hooks.json`, the command fails without writing anything.
+`.codex/hooks.json`, or the check itself cannot run, for example because git
+is missing or the repository is unusable, the command fails without writing
+anything.
 
 Other agents fail with `hooks are not supported for <agent> yet`, and nothing
 is written for any agent in that case. Cursor is not supported, because its
@@ -336,7 +340,9 @@ Node.js versions, or change the CLI location. The command replaces its own entry
 when you run it again and keeps all other settings and hooks. It rewrites the
 settings file as two-space-indented JSON. It fails without
 writing if an existing file is not valid JSON or does not have the expected
-shape.
+shape. When several agents are installed and writing fails partway through,
+the error names the agents in `Already installed:`; run the command again to
+finish.
 
 To remove the hook, delete the entry whose command contains
 `ai skills sync --hook --agent <agent>` from the file, with `claude-code` or
