@@ -53,7 +53,6 @@
     "@yarnpkg/parsers": "^3.0.0",
     "express": "^4.22.0",
     "express-promise-router": "^4.1.0",
-    "fs-extra": "^11.0.0",
     "lodash": "^4.17.21",
     "ping": "^0.4.1"
   },

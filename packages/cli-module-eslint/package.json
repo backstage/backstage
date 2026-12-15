@@ -49,14 +49,12 @@
     "eslint-plugin-react": "^7.37.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-unused-imports": "^4.1.4",
-    "fs-extra": "^11.2.0",
     "globby": "^11.1.0",
     "shell-quote": "^1.9.0"
   },
   "devDependencies": {
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
-    "@types/fs-extra": "^11.0.0",
     "@types/shell-quote": "^1.7.5"
   },
   "bin": "bin/backstage-cli-module-eslint"

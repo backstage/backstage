@@ -15,7 +15,7 @@
  */
 
 import chalk from 'chalk';
-import fs from 'fs-extra';
+import fs from 'node:fs/promises';
 import { cli } from 'cleye';
 import { createHash } from 'node:crypto';
 import { relative as relativePath } from 'node:path';
