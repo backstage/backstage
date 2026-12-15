@@ -1,7 +1,7 @@
 ---
 id: module-ai
 title: AI Module
-description: Experimental CLI module that resolves which AI skills from your Backstage catalog apply to your repository, installs them into your coding agents, and reports which are installed.
+description: Experimental CLI module that resolves which AI skills from your Backstage catalog apply to your repository, installs them into your coding agents, reports which are installed, and keeps them in sync with a session start hook.
 ---
 
 The AI module (`@backstage/cli-module-ai`) is an experimental CLI module. It
@@ -9,7 +9,9 @@ resolves which `AiResource` skills from your Backstage catalog apply to the
 repository you are working in, and installs them into your coding agents. Use
 `backstage-cli ai resolve` to see which skills apply, and why,
 `backstage-cli ai skills sync` to install them, and
-`backstage-cli ai skills status` to see which of them are installed.
+`backstage-cli ai skills status` to see which of them are installed. Use
+`backstage-cli ai hooks install` to keep them in sync at the start of every
+agent session.
 
 ## Installation
 
@@ -227,8 +229,10 @@ yarn backstage-cli ai skills sync --entity component:default/my-service
 
 ### Hook mode
 
-`--hook` is meant to be run by an agent session start hook, which you
-configure to run `backstage-cli ai skills sync --hook`. In this mode the command:
+`--hook` is meant to be run by an agent session start hook. Use
+[`ai hooks install`](#ai-hooks-install) to set up that hook for Claude Code or
+Codex, or configure your agent to run `backstage-cli ai skills sync --hook`
+yourself. In this mode the command:
 
 - Always exits successfully. Any error, such as a missing login or an
   unreachable backend, is reported as short messages on standard error.
@@ -251,8 +255,9 @@ configure to run `backstage-cli ai skills sync --hook`. In this mode the command
   skills in the same session instead of the next one. Other agents get the
   plain text line.
 
-Agents stop a hook that runs for too long. A large first install can take
-longer, so run `ai skills sync` manually once before you rely on the hook.
+Agents stop a hook that runs for too long. The hook that `ai hooks install`
+writes has a timeout of 120 seconds. A large first install can take longer, so
+run `ai skills sync` manually once before you rely on the hook.
 
 ## ai skills status
 
@@ -345,13 +350,19 @@ file itself. If git already tracks the file, which can be the case for a shared
 is missing or the repository is unusable, the command fails without writing
 anything.
 
+The command also fails without writing anything when the agent's directory in
+the repository, such as `.claude` or `.codex`, is a symlink or resolves outside
+the repository, because git cannot tell that a file behind a symlinked
+directory is not tracked. Replace the symlink with a regular directory.
+
 Other agents fail with `hooks are not supported for <agent> yet`, and nothing
 is written for any agent in that case. Cursor is not supported, because its
 project hooks are meant to be committed and shared within your team.
 
 `--instance` accepts letters, digits, `.`, `_`, and `-`, and cannot start with `-`.
 
-The hook entry runs the same Node.js and CLI binary that ran
+The hook entry has a timeout of 120 seconds, after which the agent stops it.
+It runs the same Node.js and CLI binary that ran
 `ai hooks install`, by absolute path, with
 `ai skills sync --hook --agent <agent>` and the `--instance` you passed. Because
 the paths are specific to your machine, do not commit these files, and run
