@@ -1,5 +1,7 @@
 ---
-'@backstage/cli-module-build': patch
+'@backstage/cli-module-build': minor
 ---
 
-Fixed package builds ignoring declared `module` and `main` entries such as `src/index.tsx` when no exports map is present. The `module` entry takes precedence over `main`. Root build outputs retain their `index` filenames, and packages without either entry retain the conventional `src/index.ts` fallback. Backend application and CLI builds retain their conventional `src/index.ts` entry unless an exports map is provided.
+**BREAKING**: Library and plugin builds without an `exports` map now build from `module` if present, otherwise from `main`. They default to `src/index.ts` only when both fields are absent. Backend applications and CLI packages still use `src/index.ts` without an exports map.
+
+The build clears `dist/` before reading its inputs. Move any `dist/` paths from `module` and `main` to `publishConfig` and point `main` at your source file, for example `"main": "src/index.tsx"`. A top-level `module` always takes precedence over `main`.
