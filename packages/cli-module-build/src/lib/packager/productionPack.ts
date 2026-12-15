@@ -24,7 +24,7 @@ import {
 } from '@backstage/cli-node';
 import { loadConfigSchema } from '@backstage/config-loader';
 import type { ConfigSchemaError } from '@backstage/config-loader';
-import { readEntryPoints } from '../entryPoints';
+import { readEntryPoints, SCRIPT_EXTS } from '../entryPoints';
 import { getEntryPointDefaultFeatureType } from '../typeDistProject';
 import { Project } from 'ts-morph';
 import { targetPaths } from '@backstage/cli-common';
@@ -34,7 +34,6 @@ const PKG_BACKUP_PATH = 'package.json-prepack';
 const GENERATED_CONFIG_SCHEMA_PATH = 'config.schema.json';
 
 const SKIPPED_KEYS = ['access', 'registry', 'tag'];
-const SCRIPT_EXTS = ['.js', '.jsx', '.ts', '.tsx'];
 
 interface ProductionPackOptions {
   packageDir: string;
@@ -309,9 +308,9 @@ export async function revertProductionPack(packageDir: string) {
 }
 
 const EXPORT_MAP = {
-  import: '.esm.js',
-  require: '.cjs.js',
-  types: '.d.ts',
+  import: ['.esm.js', '.mjs'],
+  require: ['.cjs.js', '.cjs'],
+  types: ['.d.ts'],
 };
 
 /**
@@ -350,9 +349,11 @@ async function rewriteEntryPoints(
 
     let exp = {} as Record<string, string>;
 
-    for (const [key, ext] of Object.entries(EXPORT_MAP)) {
-      const name = `${entryPoint.name}${ext}`;
-      if (distFiles.includes(name)) {
+    for (const [key, extensions] of Object.entries(EXPORT_MAP)) {
+      const name = extensions
+        .map(ext => `${entryPoint.name}${ext}`)
+        .find(file => distFiles.includes(file));
+      if (name) {
         exp[key] = `./${posixPath.join(`dist`, name)}`;
       }
     }
@@ -405,6 +406,8 @@ async function rewriteEntryPoints(
       }
       if (exp.import) {
         pkg.module = exp.import;
+      } else if (exp.require && pkg.module) {
+        delete pkg.module;
       }
       if (exp.types) {
         pkg.types = exp.types;

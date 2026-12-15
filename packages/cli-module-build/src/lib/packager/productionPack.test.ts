@@ -15,6 +15,8 @@
  */
 
 import { createMockDirectory } from '@backstage/backend-test-utils';
+import fs from 'fs-extra';
+import { buildPackage, Output } from '../builder';
 import npmPackList from 'npm-packlist';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import {
@@ -84,6 +86,48 @@ describe('productionPack', () => {
       types: './dist/index.d.ts',
     });
     expect(JSON.parse(content['package.json']).exports).toBeUndefined();
+  });
+
+  it.each([
+    ['mjs', 'mjs', 'mts'],
+    ['mts', 'mjs', 'mts'],
+    ['cjs', 'cjs', 'cts'],
+    ['cts', 'cjs', 'cts'],
+  ])('builds and packs a .%s root', async (ext, output, declaration) => {
+    const packageDir = mockDir.resolve('package');
+    const source = `src/plugin.${ext}`;
+    const manifest = {
+      name: 'test-package',
+      version: '1.0.0',
+      module: source,
+      main: 'src/unused.ts',
+      files: ['dist'],
+    };
+    const annotation = ext.endsWith('ts') ? ': number' : '';
+    mockDir.setContent({
+      'package/package.json': JSON.stringify(manifest),
+      [`package/${source}`]: `export const value${annotation} = 42;`,
+      [`dist-types/package/src/plugin.d.${declaration}`]:
+        'export declare const value: number;',
+    });
+    await buildPackage({
+      targetDir: packageDir,
+      packageJson: manifest,
+      outputs: new Set([Output.cjs, Output.types]),
+      workspacePackages: [],
+    });
+    const targetDir = mockDir.resolve('target');
+    await productionPack({ packageDir, targetDir });
+    const packed = await fs.readJson(mockDir.resolve('target/package.json'));
+    expect(packed.main).toBe(`./dist/index.${output}`);
+    expect(packed.module).toBe(output === 'mjs' ? packed.main : undefined);
+    expect(packed.types).toBe('./dist/index.d.ts');
+    expect(
+      await fs.readFile(mockDir.resolve('target', packed.main), 'utf8'),
+    ).toContain('42');
+    expect(
+      await fs.readFile(mockDir.resolve('target', packed.types), 'utf8'),
+    ).toContain('value');
   });
 
   it('should replace TypeScript schemas in dist packages', async () => {

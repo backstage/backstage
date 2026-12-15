@@ -25,10 +25,10 @@ import {
   PackageGraph,
   PackageRoles,
   runConcurrentTasks,
-  createScriptOptionsParser,
 } from '@backstage/cli-node';
 import { buildFrontend } from '../../lib/buildFrontend';
 import { buildBackend } from '../../lib/buildBackend';
+import { parseBuildScript } from '../../lib/role';
 import type { CliCommandContext } from '@backstage/cli-node';
 
 export default async ({ args, info }: CliCommandContext) => {
@@ -79,20 +79,24 @@ export default async ({ args, info }: CliCommandContext) => {
     packages = Array.from(withDevDependents).map(name => graph.get(name)!);
   }
 
-  const apps = new Array<BackstagePackage>();
-  const backends = new Array<BackstagePackage>();
-
-  const parseBuildScript = createScriptOptionsParser(['package', 'build'], {
-    role: { type: 'string' },
-    minify: { type: 'boolean' },
-    'skip-build-dependencies': { type: 'boolean' },
-    stats: { type: 'boolean' },
-    config: { type: 'string', multiple: true },
-    'module-federation': { type: 'boolean' },
-  });
+  type BundleTarget = {
+    pkg: BackstagePackage;
+    buildOptions: NonNullable<ReturnType<typeof parseBuildScript>>;
+  };
+  const apps = new Array<BundleTarget>();
+  const backends = new Array<BundleTarget>();
 
   const options = packages.flatMap(pkg => {
+    const buildOptions = parseBuildScript(pkg.packageJson.scripts?.build);
+    if (!buildOptions) {
+      console.warn(
+        `Ignored ${pkg.packageJson.name} because it does not have a matching build script`,
+      );
+      return [];
+    }
+
     const role =
+      buildOptions.role ??
       pkg.packageJson.backstage?.role ??
       PackageRoles.detectRoleFromPackage(pkg.packageJson);
     if (!role) {
@@ -101,24 +105,16 @@ export default async ({ args, info }: CliCommandContext) => {
     }
 
     if (role === 'frontend') {
-      apps.push(pkg);
+      apps.push({ pkg, buildOptions });
       return [];
     } else if (role === 'backend') {
-      backends.push(pkg);
+      backends.push({ pkg, buildOptions });
       return [];
     }
 
     const outputs = getOutputsForRole(role);
     if (outputs.size === 0) {
       console.warn(`Ignored ${pkg.packageJson.name} because it has no output`);
-      return [];
-    }
-
-    const buildOptions = parseBuildScript(pkg.packageJson.scripts?.build);
-    if (!buildOptions) {
-      console.warn(
-        `Ignored ${pkg.packageJson.name} because it does not have a matching build script`,
-      );
       return [];
     }
 
@@ -129,7 +125,7 @@ export default async ({ args, info }: CliCommandContext) => {
       outputs,
       logPrefix: `${chalk.cyan(relativePath(targetPaths.rootDir, pkg.dir))}: `,
       workspacePackages: packages,
-      minify: minify ?? Boolean(buildOptions.minify),
+      minify: minify ?? buildOptions.minify,
     };
   });
 
@@ -141,21 +137,11 @@ export default async ({ args, info }: CliCommandContext) => {
     await runConcurrentTasks({
       items: apps,
       concurrencyFactor: 1 / 2,
-      worker: async pkg => {
-        const buildOptions = parseBuildScript(pkg.packageJson.scripts?.build);
-        if (!buildOptions) {
-          console.warn(
-            `Ignored ${pkg.packageJson.name} because it does not have a matching build script`,
-          );
-          return;
-        }
-        const configPaths = buildOptions.config;
+      worker: async ({ pkg, buildOptions }) => {
         await buildFrontend({
           targetDir: pkg.dir,
-          configPaths: Array.isArray(configPaths)
-            ? (configPaths as string[])
-            : [],
-          writeStats: Boolean(buildOptions.stats),
+          configPaths: buildOptions.config,
+          writeStats: buildOptions.stats,
           webpack,
         });
       },
@@ -165,18 +151,11 @@ export default async ({ args, info }: CliCommandContext) => {
     await runConcurrentTasks({
       items: backends,
       concurrencyFactor: 1 / 2,
-      worker: async pkg => {
-        const buildOptions = parseBuildScript(pkg.packageJson.scripts?.build);
-        if (!buildOptions) {
-          console.warn(
-            `Ignored ${pkg.packageJson.name} because it does not have a matching build script`,
-          );
-          return;
-        }
+      worker: async ({ pkg, buildOptions }) => {
         await buildBackend({
           targetDir: pkg.dir,
           skipBuildDependencies: true,
-          minify: minify ?? Boolean(buildOptions.minify),
+          minify: minify ?? buildOptions.minify,
         });
       },
     });

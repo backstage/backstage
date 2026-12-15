@@ -17,7 +17,11 @@
 import fs from 'fs-extra';
 import { targetPaths } from '@backstage/cli-common';
 
-import { PackageRoles, PackageRole } from '@backstage/cli-node';
+import {
+  createScriptOptionsParser,
+  PackageRoles,
+  PackageRole,
+} from '@backstage/cli-node';
 
 export async function findRoleFromCommand(opts: {
   role?: string;
@@ -32,4 +36,34 @@ export async function findRoleFromCommand(opts: {
     throw new Error(`Target package must have 'backstage.role' set`);
   }
   return info;
+}
+
+const parseBuildOptions = createScriptOptionsParser(['package', 'build'], {
+  role: { type: 'string' },
+  minify: { type: 'boolean' },
+  'skip-build-dependencies': { type: 'boolean' },
+  stats: { type: 'boolean' },
+  config: { type: 'string', multiple: true },
+  'module-federation': { type: 'boolean' },
+});
+
+export function parseBuildScript(script?: string) {
+  const options = parseBuildOptions(script);
+  if (!options) {
+    return undefined;
+  }
+  const role =
+    typeof options.role === 'string'
+      ? PackageRoles.getRoleInfo(options.role).role
+      : undefined;
+  return {
+    role,
+    minify: Boolean(options.minify),
+    stats: Boolean(options.stats),
+    config: Array.isArray(options.config)
+      ? options.config.filter(
+          (value): value is string => typeof value === 'string',
+        )
+      : [],
+  };
 }

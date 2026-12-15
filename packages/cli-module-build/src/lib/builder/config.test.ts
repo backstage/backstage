@@ -89,6 +89,22 @@ describe('makeRollupConfigs', () => {
     },
   );
 
+  it('reports an extensionless input before passing it to Rollup', async () => {
+    await expect(
+      makeRollupConfigs({
+        outputs: new Set([Output.cjs]),
+        packageJson: {
+          name: 'test-package',
+          version: '1.0.0',
+          main: 'src/index',
+        },
+        workspacePackages: [],
+      }),
+    ).rejects.toThrow(
+      "Invalid main entry 'src/index' in test-package. Specify a source file with an explicit extension",
+    );
+  });
+
   it('should mark external modules correctly', async () => {
     const importerPath = '/some/path.ts'; // when specified we don't care about the path
 

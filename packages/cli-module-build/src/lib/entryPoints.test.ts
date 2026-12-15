@@ -35,33 +35,36 @@ describe('readEntryPoints', () => {
     ['dist/index.cjs.js', '.js'],
     ['./dist/index.js', '.js'],
     ['index.js', '.js'],
-    ['src/index.d.ts', '.ts'],
-    ['src/styles.css', '.css'],
-    ['entry', ''],
+    ['src/main.mjs', '.mjs'],
+    ['src/main.cjs', '.cjs'],
+    ['src/main.mts', '.mts'],
+    ['src/main.cts', '.cts'],
   ])('should use declared main %s as the root entry point', (main, ext) => {
     expect(readEntryPoints({ ...pkg, main, types: main })).toEqual([
       { ...defaultEntry, path: main, ext },
     ]);
   });
 
-  it.each(['source/plugin.tsx', 'dist/index.esm.js', 'entry'])(
-    'should prefer declared module %s over main',
-    module => {
-      const expected = [
-        {
-          ...defaultEntry,
-          path: module,
-          ext: module.includes('.')
-            ? module.slice(module.lastIndexOf('.'))
-            : '',
-        },
-      ];
-      expect(readEntryPoints({ ...pkg, module })).toEqual(expected);
-      expect(readEntryPoints({ ...pkg, module, main: 'src/main.ts' })).toEqual(
-        expected,
-      );
-    },
-  );
+  it.each([
+    'src/index',
+    'src/plugin.d.ts',
+    'src/plugin.d.mts',
+    'src/styles.css',
+  ])('reports invalid declared script entries for %s', entry => {
+    expect(() => readEntryPoints({ ...pkg, main: entry })).toThrow(
+      `Invalid main entry '${entry}' in test-package`,
+    );
+    expect(() =>
+      readEntryPoints({ ...pkg, module: entry, main: 'src/index.ts' }),
+    ).toThrow(`Invalid module entry '${entry}' in test-package`);
+  });
+
+  it('prefers the declared module even when it points into dist', () => {
+    const module = 'dist/index.esm.js';
+    expect(readEntryPoints({ ...pkg, module, main: 'src/main.ts' })).toEqual([
+      { ...defaultEntry, path: module, ext: '.js' },
+    ]);
+  });
 
   it.each(['backend', 'cli'] as const)(
     'uses the conventional source for %s unless exports or the build role override it',

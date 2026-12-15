@@ -32,7 +32,18 @@ const defaultIndex = {
   ext: '.ts',
 };
 
-const SCRIPT_EXTS = ['.js', '.jsx', '.ts', '.tsx'];
+export const SCRIPT_LOADERS = {
+  '.js': 'js',
+  '.jsx': 'jsx',
+  '.ts': 'ts',
+  '.tsx': 'tsx',
+  '.mjs': 'js',
+  '.mts': 'ts',
+  '.cjs': 'js',
+  '.cts': 'ts',
+} as const;
+
+export const SCRIPT_EXTS = Object.keys(SCRIPT_LOADERS);
 
 function parseEntryPoint(mount: string, path: string): EntryPoint {
   const ext = extname(path);
@@ -88,5 +99,18 @@ export function readEntryPoints(
   }
 
   const entry = pkg.module || pkg.main;
-  return entry ? [parseEntryPoint('.', entry)] : [defaultIndex];
+  if (!entry) {
+    return [defaultIndex];
+  }
+  const root = parseEntryPoint('.', entry);
+  if (!SCRIPT_EXTS.includes(root.ext) || /\.d\.[cm]?ts$/.test(entry)) {
+    const field = pkg.module ? 'module' : 'main';
+    throw new Error(
+      `Invalid ${field} entry '${entry}' in ${pkg.name}. ` +
+        `Specify a source file with an explicit extension (${SCRIPT_EXTS.join(
+          ', ',
+        )}).`,
+    );
+  }
+  return [root];
 }

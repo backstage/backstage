@@ -369,10 +369,10 @@ formats are supported by the build process, see the [loaders section](#loaders).
 
 For CommonJS and ESM builds, the CLI uses the entry points in the `exports`
 map in `package.json`. If you omit `exports`, library and plugin builds use
-`module`, then `main`, and finally `src/index.ts`. For example, setting
-`"main": "src/plugin.tsx"` selects that source file and still produces root
-outputs named `index`. Backend applications and CLI packages use `src/index.ts`
-when they have no exports map.
+`module`, then `main`, and finally `src/index.ts`. Specify the full source filename,
+including its extension. For example, `"main": "src/plugin.tsx"` selects
+`src/plugin.tsx` and still produces root outputs named `index`. Backend
+applications and CLI packages use `src/index.ts` when they have no exports map.
 
 All non-relative module imports are considered
 external, meaning the Rollup build will only compile the source code of the package
