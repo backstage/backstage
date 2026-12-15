@@ -19,19 +19,17 @@ import postcss from 'postcss';
 import postcssImport from 'postcss-import';
 import {
   dirname,
+  sep,
+  isAbsolute,
   resolve as resolvePath,
   relative as relativePath,
 } from 'node:path';
 import { createFilter } from 'rollup-pluginutils';
-import {
-  Plugin,
-  InputOptions,
-  OutputChunk,
-  HasModuleSideEffects,
-} from 'rollup';
+import { Plugin, InputOptions, HasModuleSideEffects } from 'rollup';
 import { EntryPoint } from '../entryPoints';
 
 type ForwardFileImportsOptions = {
+  targetDir: string;
   include: Array<string | RegExp> | string | RegExp | null;
   exclude?: Array<string | RegExp> | string | RegExp | null;
 };
@@ -48,9 +46,7 @@ type ForwardFileImportsOptions = {
 export function forwardFileImports(options: ForwardFileImportsOptions) {
   const filter = createFilter(options.include, options.exclude);
 
-  // We collect the absolute paths to all files we want to bundle into the
-  // output dir here. Resolving to relative paths in the output dir happens later.
-  const exportedFiles = new Set<string>();
+  const exportedFiles = new Map<string, string>();
 
   // We keep track of output directories that we've already copied files
   // into, so that we don't duplicate that work
@@ -58,6 +54,9 @@ export function forwardFileImports(options: ForwardFileImportsOptions) {
 
   return {
     name: 'forward-file-imports',
+    outputOptions(output) {
+      return { ...output, paths: Object.fromEntries(exportedFiles) };
+    },
     async generateBundle(outputOptions, bundle, isWrite) {
       if (!isWrite) {
         return;
@@ -68,35 +67,21 @@ export function forwardFileImports(options: ForwardFileImportsOptions) {
         return;
       }
 
-      for (const output of Object.values(bundle)) {
-        if (output.type !== 'chunk') {
-          continue;
-        }
-        const chunk = output as OutputChunk;
-
-        // This'll be an absolute path pointing to the initial index file of the
-        // build, and we use it to find the location of the `src` dir
-        if (!chunk.facadeModuleId) {
-          continue;
-        }
-        generatedFor.add(dir);
-
-        // We're assuming that the index file is at the root of the source dir, and
-        // that all assets exist within that dir.
-        const srcRoot = dirname(chunk.facadeModuleId);
-
-        // Copy all the files we found into the dist dir
-        await Promise.all(
-          Array.from(exportedFiles).map(async exportedFile => {
-            const outputPath = relativePath(srcRoot, exportedFile);
-            const targetFile = resolvePath(dir, outputPath);
-
-            await fs.ensureDir(dirname(targetFile));
-            await fs.copyFile(exportedFile, targetFile);
-          }),
-        );
+      if (
+        !Object.values(bundle).some(
+          file => file.type === 'chunk' && file.facadeModuleId,
+        )
+      ) {
         return;
       }
+      generatedFor.add(dir);
+      await Promise.all(
+        Array.from(exportedFiles, async ([source, outputPath]) => {
+          const targetFile = resolvePath(dir, outputPath);
+          await fs.ensureDir(dirname(targetFile));
+          await fs.copyFile(source, targetFile);
+        }),
+      );
     },
     options(inputOptions) {
       // We're in control of the config ourselves, so these are just checks to
@@ -112,19 +97,7 @@ export function forwardFileImports(options: ForwardFileImportsOptions) {
         throw new Error('treeshake.moduleSideEffects must not be set');
       }
 
-      // All external assets are treated as being side-effect free.
-      //
-      // This also works around an apparent bug in rollup where the
-      // `makeAbsoluteExternalsRelative: false` option sometimes caused relative
-      // asset paths to be rewritten with an incorrect path. They are rewritten
-      // in the first place because they are being treated as external by this
-      // plugin, but that seems to be the best way to handle asset files.
-      const moduleSideEffects: HasModuleSideEffects = id => {
-        if (filter(id)) {
-          return false;
-        }
-        return true;
-      };
+      const moduleSideEffects: HasModuleSideEffects = id => !filter(id);
 
       const origExternal = inputOptions.external;
 
@@ -155,8 +128,20 @@ export function forwardFileImports(options: ForwardFileImportsOptions) {
         }
 
         // Resolve relative imports to the full file URL, for deduping and copying later
-        const fullId = isResolved ? id : resolvePath(dirname(importer), id);
-        exportedFiles.add(fullId);
+        const fullId = resolvePath(dirname(importer), id);
+        // Use the same path for Rollup imports and copies, even when the
+        // entry point lives in a subdirectory and is emitted as dist/index.
+        const packagePath = relativePath(options.targetDir, fullId);
+        if (isAbsolute(packagePath) || packagePath.startsWith(`..${sep}`)) {
+          throw new Error(
+            `Asset '${fullId}' is outside the package directory '${options.targetDir}'`,
+          );
+        }
+        const outputPath = packagePath
+          .split(sep)
+          .join('/')
+          .replace(/^src\//, '');
+        exportedFiles.set(fullId, outputPath);
 
         // Treating this module as external from here, meaning rollup won't try to
         // put it in the output bundle, but still keep track of the relative imports

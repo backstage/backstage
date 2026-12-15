@@ -130,6 +130,28 @@ describe('productionPack', () => {
     ).toContain('value');
   });
 
+  it('packs a CLI selected by the build script with an extensionless launcher', async () => {
+    mockDir.setContent({
+      'package/package.json': JSON.stringify({
+        name: 'test-cli',
+        version: '1.0.0',
+        scripts: { build: 'backstage-cli package build --role cli' },
+        main: 'bin/test-cli',
+        files: ['dist'],
+      }),
+      'package/dist/index.cjs.js': 'exports.value = 42;',
+    });
+    await productionPack({
+      packageDir: mockDir.resolve('package'),
+      targetDir: mockDir.resolve('target'),
+    });
+    expect(
+      await fs.readJson(mockDir.resolve('target/package.json')),
+    ).toMatchObject({
+      main: './dist/index.cjs.js',
+    });
+  });
+
   it('should replace TypeScript schemas in dist packages', async () => {
     mockDir.setContent({
       package: {

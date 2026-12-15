@@ -40,6 +40,54 @@ describe('formatErrorMessage with esbuild plugin error', () => {
   });
 });
 
+describe('package entry points', () => {
+  const mockDir = createMockDirectory();
+
+  it('builds a CommonJS entry with local dependencies', async () => {
+    mockDir.setContent({
+      'src/plugin.cjs': "module.exports = require('./value.cjs');",
+      'src/value.cjs': 'module.exports = { value: 42 };',
+    });
+    await buildPackage({
+      targetDir: mockDir.path,
+      packageJson: {
+        name: 'test-package',
+        version: '1.0.0',
+        main: 'src/plugin.cjs',
+      },
+      outputs: new Set([Output.cjs]),
+      workspacePackages: [],
+    });
+    expect(require(mockDir.resolve('dist/index.cjs'))).toMatchObject({
+      value: 42,
+    });
+  });
+
+  it('keeps imports from a nested entry and their assets together in dist', async () => {
+    mockDir.setContent({
+      'src/nested/plugin.tsx': "export { default as logo } from '../logo.svg';",
+      'src/logo.svg': '<svg/>',
+    });
+    await buildPackage({
+      targetDir: mockDir.path,
+      packageJson: {
+        name: 'test-package',
+        version: '1.0.0',
+        main: 'src/nested/plugin.tsx',
+      },
+      outputs: new Set([Output.esm]),
+      workspacePackages: [],
+    });
+    expect(
+      await fs.readFile(mockDir.resolve('dist/index.esm.js'), 'utf8'),
+    ).toContain("'./logo.svg'");
+    expect(await fs.readFile(mockDir.resolve('dist/logo.svg'), 'utf8')).toBe(
+      '<svg/>',
+    );
+    expect(await fs.pathExists(mockDir.resolve('logo.svg'))).toBe(false);
+  });
+});
+
 describe('CLI build entry points', () => {
   const mockDir = createMockDirectory();
 

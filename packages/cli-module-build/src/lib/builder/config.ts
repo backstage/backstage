@@ -198,7 +198,11 @@ export async function makeRollupConfigs(
         preserveModules: true,
         preserveModulesRoot: `${targetDir}/src`,
         interop: 'compat',
-        exports: 'named',
+        exports: scriptEntryPoints.some(entry =>
+          COMMONJS_EXTS.includes(entry.ext),
+        )
+          ? 'auto'
+          : 'named',
         plugins: [multiOutputFormat()],
       };
 
@@ -232,7 +236,6 @@ export async function makeRollupConfigs(
       ),
       output,
       onwarn,
-      makeAbsoluteExternalsRelative: false,
       preserveEntrySignatures: 'strict',
       // All module imports are always marked as external
       external,
@@ -240,10 +243,6 @@ export async function makeRollupConfigs(
         resolve({
           mainFields,
           extensions: SCRIPT_EXTS,
-        }),
-        commonjs({
-          include: /node_modules/,
-          exclude: [/\/[^/]+\.(?:stories|test)\.[^/]+$/],
         }),
         postcss({
           modules: {
@@ -258,6 +257,8 @@ export async function makeRollupConfigs(
           },
         }),
         forwardFileImports({
+          // Rollup resolves symlinks before passing importers to plugins.
+          targetDir: await fs.realpath(targetDir),
           exclude: /\.icon\.svg$/,
           include: [
             /\.svg$/,
@@ -279,6 +280,11 @@ export async function makeRollupConfigs(
           target: 'ES2024',
           minify: options.minify,
           loaders: SCRIPT_LOADERS,
+        }),
+        commonjs({
+          include: [/node_modules/, /\.c[jt]s$/],
+          extensions: ['.js', '.cjs', '.cts'],
+          exclude: [/\/[^/]+\.(?:stories|test)\.[^/]+$/],
         }),
         cssEntryPoints({ entryPoints, targetDir }),
       ],

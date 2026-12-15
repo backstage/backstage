@@ -16,6 +16,7 @@
 
 import { extname } from 'node:path';
 import { BackstagePackageJson } from '@backstage/cli-node';
+import { parseBuildScript } from './role';
 
 export interface EntryPoint {
   mount: string;
@@ -66,7 +67,7 @@ function parseEntryPoint(mount: string, path: string): EntryPoint {
 
 export function readEntryPoints(
   pkg: BackstagePackageJson,
-  role = pkg.backstage?.role,
+  role = parseBuildScript(pkg.scripts?.build)?.role ?? pkg.backstage?.role,
 ): Array<EntryPoint> {
   const exp = pkg.exports;
   if (typeof exp === 'string') {
