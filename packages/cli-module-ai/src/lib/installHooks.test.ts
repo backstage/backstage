@@ -79,6 +79,19 @@ describe('buildHookCommand', () => {
       ).toBe(true);
     }
   });
+
+  it('recognizes commands with quoted paths and instance', () => {
+    const { command } = buildHookCommand({
+      execPath: '/opt/my node/bin/node',
+      scriptPath: "/home/o'neil/cli dir/backstage-cli",
+      agent: 'claude-code',
+      instance: 'my instance',
+      allowFileSources: true,
+    });
+    expect(command).toContain("'/opt/my node/bin/node'");
+    expect(command).toContain("'my instance'");
+    expect(HOOK_MARKER.test(command)).toBe(true);
+  });
 });
 
 describe('installHooks', () => {
