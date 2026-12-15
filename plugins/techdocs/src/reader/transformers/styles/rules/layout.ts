@@ -107,6 +107,12 @@ export default ({ theme, sidebar }: RuleOptions) => `
   left: ${TECHDOCS_SIDEBAR_WIDTH};
 }
 
+/* overflow-x: hidden on the shadow-root html would create a scroll
+   container and prevent the sticky footer from sticking */
+:host > html {
+  overflow-x: clip;
+}
+
 .md-footer {
   position: sticky;
   bottom: 0px;
