@@ -670,6 +670,59 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
         },
       );
 
+      it('should reject links rewritten by processOptions to a disallowed host', async () => {
+        const rewritingProcessor: NotificationProcessor = {
+          getName: () => 'processOptionsRewritingProcessor',
+          processOptions: async options => ({
+            ...options,
+            payload: {
+              ...options.payload,
+              link: 'https://evil.example/rewritten',
+            },
+          }),
+        };
+
+        const appWithProcessor = express()
+          .use(
+            await createRouter({
+              logger: mockServices.logger.mock(),
+              auditor,
+              store,
+              signals: signalService,
+              userInfo,
+              config: mockServices.rootConfig({
+                data: {
+                  app: { baseUrl: 'http://localhost' },
+                  notifications: {
+                    allowedLinkHosts: ['example.com', 'localhost'],
+                  },
+                },
+              }),
+              httpAuth,
+              auth,
+              catalog,
+              processors: [rewritingProcessor],
+            }),
+          )
+          .use(mockErrorHandler());
+
+        const response = await postNotification(appWithProcessor, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'processOptions rewrite',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(400);
+
+        const client = await database.getClient();
+        const broadcasts = await client('broadcast').where(
+          'title',
+          'processOptions rewrite',
+        );
+        expect(broadcasts).toHaveLength(0);
+      });
+
       it('should reject links rewritten by preProcess to a disallowed host', async () => {
         const rewritingProcessor: NotificationProcessor = {
           getName: () => 'rewritingProcessor',
