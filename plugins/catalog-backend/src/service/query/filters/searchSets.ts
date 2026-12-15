@@ -16,11 +16,7 @@
 
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { Knex } from 'knex';
-import {
-  applyFieldCondition,
-  assertObjectPredicate,
-  isObject,
-} from './applyPredicateEntityFilterToQuery';
+import { applyFieldCondition, assertObjectPredicate } from './searchTable';
 import { SEARCH_FLT_ALIAS as S } from './searchSubquery';
 
 type SetSql = Knex.QueryBuilder | Knex.Raw;
@@ -28,42 +24,6 @@ type SetSql = Knex.QueryBuilder | Knex.Raw;
 // A set of entity IDs, either `sql` itself or its complement U - `sql`.
 // A null `sql` is the empty set.
 type EntitySet = { comp: boolean; sql: SetSql | null };
-
-function isAbsence(value: unknown): boolean {
-  return isObject(value) && value.$exists === false;
-}
-
-/**
- * Whether the filter contains a disjunction or a negation after negations are
- * pushed down to the field conditions.
- */
-export function needsSetFilter(
-  filter: FilterPredicate,
-  negated = false,
-): boolean {
-  assertObjectPredicate(filter);
-
-  if ('$not' in filter) {
-    return needsSetFilter(filter.$not, !negated);
-  }
-  if ('$any' in filter) {
-    return (
-      (!negated && filter.$any.length > 1) ||
-      filter.$any.some(f => needsSetFilter(f, negated))
-    );
-  }
-  if ('$all' in filter) {
-    return (
-      (negated && filter.$all.length > 1) ||
-      filter.$all.some(f => needsSetFilter(f, negated))
-    );
-  }
-  const values = Object.values(filter);
-  return (
-    (negated && values.length > 1) ||
-    values.some(value => negated !== isAbsence(value))
-  );
-}
 
 /**
  * Applies the filter as set operations on entity IDs rather than correlated

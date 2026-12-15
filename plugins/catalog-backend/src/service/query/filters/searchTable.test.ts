@@ -20,18 +20,18 @@ import {
   INDIRECT_IN_MIN_VALUES,
   IN_SUBQUERY_MIN_VALUES,
   sortsAfterMatching,
-} from './longInLists';
+} from '../rules/longInLists';
 import {
   DbFinalEntitiesRow,
   DbRefreshStateRow,
   DbSearchRow,
-} from '../../database/tables';
+} from '../../../database/tables';
 import knexFactory, { Knex } from 'knex';
-import { applyDatabaseMigrations } from '../../database/migrations';
+import { applyDatabaseMigrations } from '../../../database/migrations';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { randomUUID as uuid } from 'node:crypto';
-import { buildEntitySearch } from '../../database/operations/stitcher/buildEntitySearch';
+import { buildEntitySearch } from '../../../database/operations/stitcher/buildEntitySearch';
 
 jest.setTimeout(60_000);
 

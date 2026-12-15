@@ -19,51 +19,17 @@ import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
-import { applyDatabaseMigrations } from '../../database/migrations';
-import { buildEntitySearch } from '../../database/operations/stitcher/buildEntitySearch';
+import { applyDatabaseMigrations } from '../../../database/migrations';
+import { buildEntitySearch } from '../../../database/operations/stitcher/buildEntitySearch';
 import {
   DbFinalEntitiesRow,
   DbRefreshStateRow,
   DbSearchRow,
-} from '../../database/tables';
+} from '../../../database/tables';
 import { applyEntityFilterToQuery } from './applyEntityFilterToQuery';
-import {
-  applySetEntityFilterToQuery,
-  needsSetFilter,
-} from './applySetEntityFilterToQuery';
+import { applySetEntityFilterToQuery } from './searchSets';
 
 jest.setTimeout(60_000);
-
-describe('needsSetFilter', () => {
-  it.each<[FilterPredicate]>([
-    [{}],
-    [{ kind: 'component', 'spec.type': { $in: ['service', 'website'] } }],
-    [{ $all: [{ kind: 'component' }, { 'spec.type': 'service' }] }],
-    [{ $any: [{ kind: 'component' }] }],
-    [{ $not: { $not: { kind: 'component' } } }],
-    [{ $not: { a: { $exists: false } } }],
-  ])('is false for %j', filter => {
-    expect(needsSetFilter(filter)).toBe(false);
-  });
-
-  it.each<[FilterPredicate]>([
-    [{ $any: [{ kind: 'component' }, { kind: 'api' }] }],
-    [{ $all: [{ kind: 'component' }, { $any: [{ a: 'b' }, { c: 'd' }] }] }],
-    [{ $not: { kind: 'component' } }],
-    [{ a: { $exists: false } }],
-    [{ $all: [{ kind: 'component' }, { $not: { 'spec.type': 'service' } }] }],
-    [{ $not: { $any: [{ kind: 'component' }, { kind: 'api' }] } }],
-    [{ $not: { $all: [{ kind: 'component' }, { 'spec.type': 'service' }] } }],
-    [
-      {
-        $not: { $all: [{ a: { $exists: false } }, { b: { $exists: false } }] },
-      },
-    ],
-    [{ $not: { a: { $exists: false }, b: { $exists: false } } }],
-  ])('is true for %j', filter => {
-    expect(needsSetFilter(filter)).toBe(true);
-  });
-});
 
 const databases = TestDatabases.create({
   ids: ['POSTGRES_18', 'POSTGRES_14'],

@@ -51,6 +51,23 @@ AS $function$
     $function$
 ```
 
+### `search_documents_invalidate()`
+
+```sql
+CREATE OR REPLACE FUNCTION public.search_documents_invalidate()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+    BEGIN
+      DELETE FROM search_documents
+      WHERE entity_id = NEW.entity_id
+        AND (NEW.final_entity IS NULL OR hash IS DISTINCT FROM NEW.hash);
+      RETURN NULL;
+    END
+    $function$
+```
+
 ## Table `catalog_generation_counter`
 
 | Column       | Type      | Nullable | Max Length | Default |
@@ -87,6 +104,12 @@ AS $function$
 
   ```sql
   CREATE CONSTRAINT TRIGGER final_entities_assign_generation_at_commit AFTER INSERT OR UPDATE OF final_entity ON public.final_entities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION final_entities_assign_generation_at_commit()
+  ```
+
+- `search_documents_invalidate`
+
+  ```sql
+  CREATE TRIGGER search_documents_invalidate AFTER UPDATE OF hash, final_entity ON public.final_entities FOR EACH ROW WHEN ((((old.hash)::text IS DISTINCT FROM (new.hash)::text) OR ((new.final_entity IS NULL) AND (old.final_entity IS NOT NULL)))) EXECUTE FUNCTION search_documents_invalidate()
   ```
 
 ## Table `location_update_log`
@@ -205,6 +228,26 @@ AS $function$
 - `search_entity_key_value_idx` (`entity_id`, `key`, `value`) unique
 - `search_facets_covering_idx` (`key`, `original_value`, `entity_id`)
 - `search_key_value_entity_idx` (`key`, `value`, `entity_id`)
+
+## Table `search_documents`
+
+| Column        | Type                | Nullable | Max Length | Default    |
+| ------------- | ------------------- | -------- | ---------- | ---------- |
+| `doc`         | `jsonb`             | false    | -          | -          |
+| `doc_version` | `integer`           | false    | -          | -          |
+| `entity_id`   | `character varying` | false    | 255        | -          |
+| `hash`        | `character varying` | false    | 255        | -          |
+| `kind`        | `text`              | false    | -          | `''::text` |
+| `name`        | `text`              | false    | -          | `''::text` |
+| `namespace`   | `text`              | false    | -          | `''::text` |
+| `spec_type`   | `text`              | false    | -          | `''::text` |
+
+### Indices
+
+- `search_documents_doc_idx` (`doc`)
+- `search_documents_kind_type_name_idx` (`kind`, `spec_type`, `name`, `entity_id`)
+- `search_documents_name_idx` (`name`, `entity_id`)
+- `search_documents_pkey` (`entity_id`) unique primary
 
 ## Table `stitch_queue`
 
