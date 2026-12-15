@@ -18,7 +18,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { errorMessage } from './errorMessage';
-import { escapeControl } from './format';
+import { escapeControl } from './escape';
 import { childEnv } from './skillsEnv';
 import { formatSkillsJson } from './skillsFormat';
 import { absentSkillFiles, sanitizeSkillName } from './skillsLock';

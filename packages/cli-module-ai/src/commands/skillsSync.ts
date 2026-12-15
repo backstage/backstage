@@ -32,7 +32,8 @@ import {
   runSkills,
 } from '../lib/skillsRunner';
 import { formatSkillsCommand } from '../lib/skillsFormat';
-import { escapeControl, shortName, style, symbols } from '../lib/format';
+import { escapeControl } from '../lib/escape';
+import { shortName, style, symbols } from '../lib/format';
 import { errorMessage } from '../lib/errorMessage';
 import { checkSkill } from '../lib/skillCheck';
 import {
