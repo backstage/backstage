@@ -136,6 +136,23 @@ describe('useTechDocsReaderHeaderData', () => {
     );
   });
 
+  it('should fall back to the entity title when site_name is missing', async () => {
+    getEntityMetadata.mockResolvedValue(mockEntityMetadata);
+    getTechDocsMetadata.mockResolvedValue({
+      site_description: 'test-site-desc',
+    });
+
+    await renderInTestApp(
+      <Wrapper>
+        <HookRenderer />
+      </Wrapper>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('title')).toHaveTextContent('Test Entity');
+    });
+  });
+
   it('should be hidden when entity metadata is missing', async () => {
     getEntityMetadata.mockResolvedValue(undefined);
 
