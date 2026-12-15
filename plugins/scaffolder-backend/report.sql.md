@@ -21,10 +21,50 @@
 - `task_events_pkey` (`id`) unique primary
 - `task_events_task_id_idx` (`task_id`)
 
+## Table `task_suspension_principals`
+
+| Column          | Type                | Nullable | Max Length | Default |
+| --------------- | ------------------- | -------- | ---------- | ------- |
+| `entity_ref`    | `character varying` | false    | 255        | -       |
+| `suspension_id` | `uuid`              | false    | -          | -       |
+| `trigger_id`    | `character varying` | false    | 255        | -       |
+
+### Indices
+
+- `task_suspension_principals_pkey` (`suspension_id`, `trigger_id`, `entity_ref`) unique primary
+
+## Table `task_suspensions`
+
+| Column           | Type                       | Nullable | Max Length | Default             |
+| ---------------- | -------------------------- | -------- | ---------- | ------------------- |
+| `attempt`        | `integer`                  | false    | -          | -                   |
+| `consumed_at`    | `timestamp with time zone` | true     | -          | -                   |
+| `created_at`     | `timestamp with time zone` | false    | -          | `CURRENT_TIMESTAMP` |
+| `expires_at`     | `bigint`                   | false    | -          | -                   |
+| `id`             | `uuid`                     | false    | -          | -                   |
+| `key`            | `character varying`        | false    | 255        | -                   |
+| `outcome`        | `character varying`        | true     | 255        | -                   |
+| `payload`        | `text`                     | true     | -          | -                   |
+| `policy_context` | `text`                     | true     | -          | -                   |
+| `reason`         | `text`                     | true     | -          | -                   |
+| `replaces`       | `character varying`        | true     | 255        | -                   |
+| `resume_on`      | `text`                     | false    | -          | -                   |
+| `resumed_by`     | `text`                     | true     | -          | -                   |
+| `step_id`        | `character varying`        | false    | 255        | -                   |
+| `task_id`        | `uuid`                     | false    | -          | -                   |
+| `trigger_id`     | `character varying`        | true     | 255        | -                   |
+
+### Indices
+
+- `task_suspensions_consumed_at_expires_at_index` (`consumed_at`, `expires_at`)
+- `task_suspensions_pkey` (`id`) unique primary
+- `task_suspensions_task_id_key_attempt_unique` (`task_id`, `key`, `attempt`) unique
+
 ## Table `tasks`
 
 | Column              | Type                       | Nullable | Max Length | Default             |
 | ------------------- | -------------------------- | -------- | ---------- | ------------------- |
+| `attempt`           | `integer`                  | false    | -          | `1`                 |
 | `created_at`        | `timestamp with time zone` | false    | -          | `CURRENT_TIMESTAMP` |
 | `created_by`        | `text`                     | true     | -          | -                   |
 | `id`                | `uuid`                     | false    | -          | -                   |
