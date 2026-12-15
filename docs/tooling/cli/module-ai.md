@@ -325,10 +325,10 @@ Would write /path/to/repo/.claude/settings.local.json (claude-code, 4 top-level 
   SessionStart ✔ backstage-cli ai skills sync --hook --agent claude-code
 ```
 
-The hook is written to the repository root, or the current directory outside a
-repository. In a linked `git worktree`, Claude Code reads personal settings
-from the main checkout, so its hook is written there. Codex's hook is written
-to the working tree's own repository root.
+The command must run inside a Git repository and writes the hook to its root;
+it fails with an error elsewhere. In a linked `git worktree`, Claude Code reads
+personal settings from the main checkout, so its hook is written there. Codex's
+hook is written to the working tree's own repository root.
 
 | Agent         | File                          | Notes                                                                     |
 | ------------- | ----------------------------- | ------------------------------------------------------------------------- |

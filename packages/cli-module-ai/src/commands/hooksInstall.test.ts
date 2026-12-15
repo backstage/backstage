@@ -57,6 +57,15 @@ describe('ai hooks install', () => {
   });
   const out = () => stdoutSpy.mock.calls.map(c => c[0]).join('');
 
+  it('fails outside a Git repository without writing anything', async () => {
+    mockGetRepoRoot.mockResolvedValue(undefined);
+    (cli as jest.Mock).mockReturnValue({ flags: { agent: ['claude-code'] } });
+    await expect(hooksInstall(ctx)).rejects.toThrow(
+      /requires a Git repository/,
+    );
+    expect(fs.existsSync(path.join(root, '.claude'))).toBe(false);
+  });
+
   it('requires an agent, supports a dry run and writes the hook at the repository root', async () => {
     const file = path.join(root, '.claude', 'settings.local.json');
     (cli as jest.Mock).mockReturnValue({ flags: { agent: [] } });
@@ -90,7 +99,7 @@ describe('ai hooks install', () => {
     ).toHaveLength(1);
     expect(out()).toContain(`Installed the claude-code hook in ${file}`);
   });
-  it('falls back to the repository root, then the current directory', async () => {
+  it('falls back to the repository root outside a linked worktree', async () => {
     (cli as jest.Mock).mockReturnValue({
       flags: { agent: ['claude-code'], 'dry-run': true },
     });
@@ -98,10 +107,6 @@ describe('ai hooks install', () => {
     mockGetRepoRoot.mockResolvedValue(root);
     await hooksInstall(ctx);
     expect(out()).toContain(path.join(root, '.claude'));
-
-    mockGetRepoRoot.mockResolvedValue(undefined);
-    await hooksInstall(ctx);
-    expect(out()).toContain(path.join(process.cwd(), '.claude'));
   });
 
   it('refuses Windows before resolving paths or running git', async () => {
