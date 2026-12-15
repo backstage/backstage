@@ -2148,6 +2148,7 @@ __metadata:
     chalk: "npm:^4.0.0"
     cleye: "npm:^2.6.0"
     git-url-parse: "npm:^15.0.0"
+    skills: "npm:1.7.0"
     yaml: "npm:^2.0.0"
   bin:
     cli-module-ai: bin/backstage-cli-module-ai
@@ -42147,6 +42148,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"skills@npm:1.7.0":
+  version: 1.7.0
+  resolution: "skills@npm:1.7.0"
+  dependencies:
+    tar: "npm:^7.5.20"
+    yaml: "npm:^2.8.3"
+  bin:
+    add-skill: bin/cli.mjs
+    skills: bin/cli.mjs
+  checksum: 10/0cb4ea95705850cf0ec4937a68feacaee4562d4926168bbe60392a28c7dd1d840739cfc6ebb7fce27a554dc6afa9ebab7cf79536436903a954418a047aeb7b97
+  languageName: node
+  linkType: hard
+
 "skin-tone@npm:^2.0.0":
   version: 2.0.0
   resolution: "skin-tone@npm:2.0.0"
@@ -43610,7 +43624,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:^7.4.3, tar@npm:^7.5.3, tar@npm:^7.5.4, tar@npm:^7.5.7":
+"tar@npm:^7.4.3, tar@npm:^7.5.20, tar@npm:^7.5.3, tar@npm:^7.5.4, tar@npm:^7.5.7":
   version: 7.5.24
   resolution: "tar@npm:7.5.24"
   dependencies:
