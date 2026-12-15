@@ -26,6 +26,12 @@ export default async ({ args, info }: CliCommandContext) => {
   const { flags } = cli(
     {
       name: info.usage,
+      help: {
+        description:
+          'Install a session start hook that keeps catalog AI skills in sync. ' +
+          'Supported on POSIX platforms only; the command fails with an error ' +
+          'on Windows, also with --dry-run.',
+      },
       flags: {
         agent: {
           type: [String] as const,
@@ -43,7 +49,7 @@ export default async ({ args, info }: CliCommandContext) => {
         },
         verbose: {
           type: Boolean,
-          description: 'Print the full resulting hook files on a dry run',
+          description: 'Print the full resulting hook files (dry run only)',
         },
         'dry-run': {
           type: Boolean,
@@ -63,6 +69,11 @@ export default async ({ args, info }: CliCommandContext) => {
   if (flags.verbose && !flags['dry-run']) {
     throw new Error('--verbose can only be used with --dry-run');
   }
+  if (process.platform === 'win32') {
+    throw new Error(
+      'Installing hooks is only supported on POSIX platforms, not Windows.',
+    );
+  }
   // The hook runs the CLI that is running this command, by absolute path.
   const entryPoint = process.argv[1];
   if (!entryPoint) {
@@ -79,13 +90,13 @@ export default async ({ args, info }: CliCommandContext) => {
   }
   const repoRoot = (await getRepoRoot()) ?? process.cwd();
   // Claude Code reads personal settings from the main checkout in a worktree.
-  const mainRoot = flags.agent.includes('claude-code')
-    ? (await getMainCheckoutRoot()) ?? repoRoot
-    : repoRoot;
+  const agentRootDirs = flags.agent.includes('claude-code')
+    ? { 'claude-code': (await getMainCheckoutRoot()) ?? repoRoot }
+    : undefined;
   const results = await installHooks({
     agents: flags.agent,
     rootDir: repoRoot,
-    agentRootDirs: { 'claude-code': mainRoot },
+    agentRootDirs,
     execPath: process.execPath,
     scriptPath,
     instance: flags.instance,

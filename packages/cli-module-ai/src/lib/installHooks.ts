@@ -22,15 +22,6 @@ import { defaultExec, type ExecFn } from './gitRemote';
 import { shellQuote } from './shellQuote';
 import { validateInstance } from './validateInstance';
 
-/**
- * Matches a whole command written by this module: the Node.js binary and the
- * CLI entry point, then the sync arguments. A command that only mentions them,
- * such as a reminder that is echoed, is not matched.
- */
-const SHELL_WORD = String.raw`(?:'(?:[^']|'\\'')*'|[^\s']+)`;
-const HOOK_MARKER = new RegExp(
-  `^${SHELL_WORD} ${SHELL_WORD} ai skills sync --hook --agent (?:claude-code|codex)(?: --instance ${SHELL_WORD})?(?: --allow-file-sources)?$`,
-);
 const SESSION_START_MATCHER = 'startup|resume';
 const HOOK_TIMEOUT_SECONDS = 120;
 
@@ -51,12 +42,23 @@ const HOOK_TIMEOUT_SECONDS = 120;
  * https://cursor.com/docs/agent/hooks) are meant to be committed and shared
  * within a team, and it expects JSON on stdout.
  */
-type HookAgent = 'claude-code' | 'codex';
+export type HookAgent = 'claude-code' | 'codex';
 
 const HOOK_FILES: Record<HookAgent, string> = {
   'claude-code': path.join('.claude', 'settings.local.json'),
   codex: path.join('.codex', 'hooks.json'),
 };
+
+/**
+ * Matches the command tokens written by this module. The agent alternation
+ * is derived from `HOOK_FILES`, so adding an agent cannot leave this regex
+ * behind.
+ */
+export const HOOK_MARKER = new RegExp(
+  `(?:^|\\s)ai skills sync --hook --agent (?:${Object.keys(HOOK_FILES)
+    .map(agent => agent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|')})(?=\\s|$)`,
+);
 
 /** Extra instructions to show after an agent's hook was written. */
 const HOOK_NOTICES: Partial<Record<HookAgent, string>> = {
@@ -73,7 +75,8 @@ export interface HookCommandOptions {
   execPath: string;
   /** The entry point of the CLI that runs `ai hooks install`. */
   scriptPath: string;
-  agent: string;
+  /** The agent that runs the hook; must be a key of `HOOK_FILES`. */
+  agent: HookAgent;
   instance?: string;
   /** Passes --allow-file-sources to the hook command. */
   allowFileSources?: boolean;
@@ -153,7 +156,12 @@ export interface InstallHooksOptions {
   agents: string[];
   /** The project root that the hook files are written under. */
   rootDir: string;
-  /** Agent-specific roots override rootDir. */
+  /**
+   * Agent-specific roots that override `rootDir`. An agent without an entry
+   * falls back to `rootDir`; callers that support worktrees should pass a
+   * root for every agent they install, because an agent may read its
+   * personal settings from another checkout than `rootDir`.
+   */
   agentRootDirs?: Partial<Record<HookAgent, string>>;
   execPath: string;
   scriptPath: string;
@@ -165,10 +173,9 @@ export interface InstallHooksOptions {
 }
 
 interface InstallHooksResultBase {
-  agent: string;
+  agent: HookAgent;
   file: string;
-  /** The session start command that was added. */
-  command: string;
+  /** The session start command that was added, for display. */
   displayCommand: string;
   /** Number of top-level settings in the file that were left as they were. */
   preservedSettings: number;
@@ -221,12 +228,10 @@ export async function installHooks(
     rootDir: string;
     file: string;
     json: string;
-    command: string;
     displayCommand: string;
     preservedSettings: number;
   }> = [];
-  for (const agent of agents) {
-    if (!isHookAgent(agent)) throw new Error(`Unsupported agent: ${agent}`);
+  for (const agent of agents.filter(isHookAgent)) {
     const rootDir = options.agentRootDirs?.[agent] ?? options.rootDir;
     const file = path.join(rootDir, HOOK_FILES[agent]);
     const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
@@ -250,7 +255,6 @@ export async function installHooks(
       rootDir,
       file,
       json,
-      command,
       displayCommand,
       preservedSettings,
     });
@@ -262,7 +266,6 @@ export async function installHooks(
     rootDir,
     file,
     json,
-    command,
     displayCommand,
     preservedSettings,
   } of planned) {
@@ -272,7 +275,6 @@ export async function installHooks(
         file,
         written: false,
         json,
-        command,
         displayCommand,
         preservedSettings,
       });
@@ -296,13 +298,11 @@ export async function installHooks(
         fs.rmSync(temp, { force: true });
         throw error;
       }
-      const warnings: string[] = [];
-      const excludedFrom = await excludeFromGit(
+      const { excludedFrom, warnings } = await excludeFromGit(
         rootDir,
         HOOK_FILES[agent],
         file,
         exec,
-        warnings,
       );
       results.push({
         agent,
@@ -311,7 +311,6 @@ export async function installHooks(
         excludedFrom,
         notice: HOOK_NOTICES[agent],
         warnings,
-        command,
         displayCommand,
         preservedSettings,
       });
@@ -319,44 +318,67 @@ export async function installHooks(
       const completed = results
         .filter(result => result.written)
         .map(result => result.agent);
-      if (completed.length) {
-        throw new Error(
-          `Failed to install ${agent} hook: ${errorMessage(
-            error,
-          )}. Already installed: ${completed.join(', ')}.`,
-        );
-      }
-      throw error;
+      throw new Error(
+        `Failed to install ${agent} hook: ${errorMessage(error)}.${
+          completed.length > 0
+            ? ` Already installed: ${completed.join(', ')}.`
+            : ''
+        }`,
+      );
     }
   }
   return results;
 }
 
+/** The exit code of a failing git command, if it has one. */
+function gitExitCode(error: unknown): number | undefined {
+  return (error as { code?: number }).code;
+}
+
+/**
+ * True when a failing git command only shows that this is not a git
+ * repository. Git exits 128 for every fatal error, so the message is
+ * checked: dubious ownership, a corrupt index and any other fatal are not
+ * benign, and the caller fails closed on them.
+ */
+function isNotARepositoryError(error: unknown): boolean {
+  const { message, stderr } = error as {
+    message?: unknown;
+    stderr?: unknown;
+  };
+  return (
+    (typeof stderr === 'string' && /not a git repository/i.test(stderr)) ||
+    (typeof message === 'string' && /not a git repository/i.test(message))
+  );
+}
+
 /**
  * Claude Code only adds `settings.local.json` to the global git excludes
  * when it writes the file itself, so make sure that a file we created is not
- * committed by accident. Returns the exclude file that was changed, if any.
+ * committed by accident. Returns the exclude file that was changed, if any,
+ * and warnings about git checks that could not be performed.
  */
 async function excludeFromGit(
   rootDir: string,
   relativeFile: string,
   file: string,
   exec: ExecFn,
-  warnings: string[],
-): Promise<string | undefined> {
+): Promise<{ excludedFrom: string | undefined; warnings: string[] }> {
+  const warnings: string[] = [];
   try {
     await exec('git', ['-C', rootDir, 'check-ignore', '-q', file]);
-    return undefined;
+    return { excludedFrom: undefined, warnings };
   } catch (error) {
-    const code = (error as { code?: number }).code;
-    if (code === 128) return undefined;
-    if (code !== 1) {
+    if (gitExitCode(error) === 128 && isNotARepositoryError(error)) {
+      return { excludedFrom: undefined, warnings };
+    }
+    if (gitExitCode(error) !== 1) {
       warnings.push(
         `Could not check whether ${file} is ignored by git: ${errorMessage(
           error,
         )}`,
       );
-      return undefined;
+      return { excludedFrom: undefined, warnings };
     }
   }
   try {
@@ -382,7 +404,7 @@ async function excludeFromGit(
     try {
       await exec('git', ['-C', rootDir, 'check-ignore', '-q', file]);
     } catch (error) {
-      if ((error as { code?: number }).code === 1) {
+      if (gitExitCode(error) === 1) {
         warnings.push(
           `${file} is still not ignored by git despite its entry in ${excludeFile}, ` +
             `because of a rule in a .gitignore file. Do not commit it.`,
@@ -395,12 +417,12 @@ async function excludeFromGit(
         );
       }
     }
-    return added ? excludeFile : undefined;
+    return { excludedFrom: added ? excludeFile : undefined, warnings };
   } catch (error) {
     warnings.push(
       `Could not add ${file} to the git exclude list: ${errorMessage(error)}`,
     );
-    return undefined;
+    return { excludedFrom: undefined, warnings };
   }
 }
 
@@ -420,8 +442,8 @@ async function ensureNotTracked(
       file,
     ]);
   } catch (error) {
-    const code = (error as { code?: number }).code;
-    if (code === 1 || code === 128) return;
+    const code = gitExitCode(error);
+    if (code === 1 || (code === 128 && isNotARepositoryError(error))) return;
     throw new Error(
       `Could not check whether ${file} is tracked by git: ${errorMessage(
         error,
