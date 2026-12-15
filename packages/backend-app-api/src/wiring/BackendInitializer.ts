@@ -27,6 +27,7 @@ import {
 } from '@backstage/backend-plugin-api';
 import type { ConnectionRegistration } from '@backstage/backend-plugin-api/alpha';
 import {
+  BackendStartOptions,
   ExtensionPointFactoryMiddleware,
   ServiceOrExtensionPoint,
 } from './types';
@@ -382,7 +383,9 @@ export class BackendInitializer {
     }
   }
 
-  async start(): Promise<{ result: BackendStartupResult }> {
+  async start(
+    options: BackendStartOptions = {},
+  ): Promise<{ result: BackendStartupResult }> {
     if (this.#startPromise) {
       throw new Error('Backend has already started');
     }
@@ -393,7 +396,22 @@ export class BackendInitializer {
     instanceRegistry.register(this);
 
     this.#startPromise = this.#doStart();
-    return await this.#startPromise;
+    try {
+      return await this.#startPromise;
+    } catch (error) {
+      if (options.exitOnFailure) {
+        process.exitCode = 1;
+        try {
+          await this.stop();
+        } catch (stopError) {
+          console.error(
+            'Backend shutdown after startup failure failed',
+            stopError,
+          );
+        }
+      }
+      throw error;
+    }
   }
 
   async #doStart(): Promise<{ result: BackendStartupResult }> {
@@ -698,39 +716,44 @@ export class BackendInitializer {
     }
 
     try {
-      await this.#startPromise;
-    } catch (error) {
-      // The startup failed, but we may still want to do cleanup so we continue silently
-    }
-
-    const rootLifecycleService = await this.#getRootLifecycleImpl();
-
-    // Root services like the health one need to immediately be notified of the shutdown
-    await rootLifecycleService.beforeShutdown();
-
-    // Get all plugins.
-    const allPlugins = new Set<string>();
-    for (const registration of this.#allRegistrations) {
-      if (
-        registration.type === 'plugin' ||
-        registration.type === 'plugin-v1.1'
-      ) {
-        allPlugins.add(registration.pluginId);
+      try {
+        await this.#startPromise;
+      } catch (error) {
+        // The startup failed, but we may still want to do cleanup so we continue silently
       }
+
+      const rootLifecycleService = await this.#getRootLifecycleImpl();
+
+      // Root services like the health one need to immediately be notified of the shutdown
+      await rootLifecycleService.beforeShutdown();
+
+      // Get all plugins.
+      const allPlugins = new Set<string>();
+      for (const registration of this.#allRegistrations) {
+        if (
+          registration.type === 'plugin' ||
+          registration.type === 'plugin-v1.1'
+        ) {
+          allPlugins.add(registration.pluginId);
+        }
+      }
+
+      // Iterate through all plugins and run their shutdown hooks.
+      await Promise.allSettled(
+        [...allPlugins].map(async pluginId => {
+          const lifecycleService = await this.#getPluginLifecycleImpl(pluginId);
+          await lifecycleService.shutdown();
+        }),
+      );
+
+      // Once all plugin shutdown hooks are done, run root shutdown hooks.
+      await rootLifecycleService.shutdown();
+    } finally {
+      this.#removeProcessErrorHandlers();
     }
+  }
 
-    // Iterate through all plugins and run their shutdown hooks.
-    await Promise.allSettled(
-      [...allPlugins].map(async pluginId => {
-        const lifecycleService = await this.#getPluginLifecycleImpl(pluginId);
-        await lifecycleService.shutdown();
-      }),
-    );
-
-    // Once all plugin shutdown hooks are done, run root shutdown hooks.
-    await rootLifecycleService.shutdown();
-
-    // Clean up process event listeners to prevent memory leaks and duplicate logging
+  #removeProcessErrorHandlers(): void {
     if (this.#unhandledRejectionHandler) {
       process.off('unhandledRejection', this.#unhandledRejectionHandler);
       this.#unhandledRejectionHandler = undefined;

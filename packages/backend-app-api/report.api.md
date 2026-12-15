@@ -19,11 +19,16 @@ export interface Backend {
         }>,
   ): void;
   // (undocumented)
-  start(): Promise<{
+  start(options?: BackendStartOptions): Promise<{
     result: BackendStartupResult;
   }>;
   // (undocumented)
   stop(): Promise<void>;
+}
+
+// @public
+export interface BackendStartOptions {
+  exitOnFailure?: boolean;
 }
 
 // @public

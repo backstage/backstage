@@ -16,6 +16,7 @@
 
 export type {
   Backend,
+  BackendStartOptions,
   CreateSpecializedBackendOptions,
   ExtensionPointFactoryMiddleware,
   BackendStartupResult,

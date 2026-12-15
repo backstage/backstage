@@ -19,6 +19,7 @@ import { isPromise, unwrapFeature } from '@internal/backend';
 import { BackendInitializer } from './BackendInitializer';
 import {
   Backend,
+  BackendStartOptions,
   BackendStartupResult,
   ExtensionPointFactoryMiddleware,
 } from './types';
@@ -46,8 +47,10 @@ export class BackstageBackend implements Backend {
     }
   }
 
-  async start(): Promise<{ result: BackendStartupResult }> {
-    return await this.#initializer.start();
+  async start(
+    options?: BackendStartOptions,
+  ): Promise<{ result: BackendStartupResult }> {
+    return await this.#initializer.start(options);
   }
 
   async stop(): Promise<void> {
