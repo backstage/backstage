@@ -45,5 +45,15 @@ describe('detectAgent', () => {
       ]);
       expect(() => resolveTargetAgents([], {})).toThrow(/--agent/);
     })();
+
+    // rejects agent ids that skills has no directory for
+    await (async () => {
+      expect(() => resolveTargetAgents(['claudecode'])).toThrow(
+        'Unknown agent "claudecode". Pass a known agent id, such as claude-code, codex or cursor.',
+      );
+      expect(() => resolveTargetAgents(['claude-code', 'nope'])).toThrow(
+        'Unknown agent "nope"',
+      );
+    })();
   });
 });

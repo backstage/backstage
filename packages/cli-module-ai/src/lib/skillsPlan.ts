@@ -80,27 +80,53 @@ function invocationHost(
   return {};
 }
 
-/** Plans one `skills add` per distinct skill source. */
+/**
+ * Plans the `skills add` invocations: one per distinct skill source when
+ * `mergeBySource` is set (the default), or one per source and agent set in
+ * the order of the skills' refs when it is not.
+ */
 export function planSkillsInvocations(
   decisions: SkillDecision[],
-  options: { agents: string[]; global: boolean },
+  options: {
+    agents: string[];
+    global: boolean;
+    /**
+     * Whether skills that share a source are planned as one invocation,
+     * which installs them together into the union of their agents. The
+     * default. Without it, every decision is planned on its own, so that each
+     * skill is checked against its own target agents.
+     *
+     * Either way, duplicates are keyed by source (and, without merging, by
+     * the agent set regardless of its order), so a skill behind more than
+     * one identical decision is planned only once and later duplicates are
+     * dropped.
+     */
+    mergeBySource?: boolean;
+  },
 ): SkillsInvocation[] {
-  const bySource = new Map<string, SkillsInvocation>();
+  const mergeBySource = options.mergeBySource ?? true;
+  const planned = new Map<string, SkillsInvocation>();
   const ordered = [...decisions].sort((a, b) => a.ref.localeCompare(b.ref));
   for (const decision of ordered) {
     if (decision.status !== 'selected' || !decision.source) continue;
     const { installUrl, ghHost } = decision.source;
     const agents = decision.agents ?? options.agents;
-    const existing = bySource.get(installUrl);
+    // With merging, a shared source is installed once, into every agent that
+    // any of its skills targets. Without it, the same skill behind more than
+    // one decision is still planned only once.
+    const key = mergeBySource
+      ? installUrl
+      : `${installUrl}\u0000${[...agents].sort().join('\u0000')}`;
+    const existing = planned.get(key);
     if (existing) {
-      // A shared source is installed once, into every agent that any of its
-      // skills targets.
-      existing.agents = options.agents.filter(
-        agent => existing.agents.includes(agent) || agents.includes(agent),
-      );
+      if (mergeBySource) {
+        existing.agents = options.agents.filter(
+          agent => existing.agents.includes(agent) || agents.includes(agent),
+        );
+      }
       continue;
     }
-    bySource.set(installUrl, {
+    planned.set(key, {
       ref: decision.ref,
       source: installUrl,
       agents,
@@ -108,9 +134,10 @@ export function planSkillsInvocations(
       env: invocationHost(installUrl, ghHost),
     });
   }
-  return [...bySource.values()].sort((a, b) =>
-    a.source.localeCompare(b.source),
-  );
+  const invocations = [...planned.values()];
+  return mergeBySource
+    ? invocations.sort((a, b) => a.source.localeCompare(b.source))
+    : invocations;
 }
 
 /**

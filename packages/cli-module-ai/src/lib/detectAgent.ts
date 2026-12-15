@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+import { AGENT_SKILLS_DIRS } from './agentSkillsDirs';
+import { escapeControl } from './escape';
+
 /**
  * Environment variables set by agent harnesses, mapped to `skills` agent IDs.
  * Only variables that the harness vendor documents are listed. Codex sets no
@@ -25,6 +28,25 @@ const AGENT_ENV: ReadonlyArray<readonly [envVar: string, agentId: string]> = [
   // https://cursor.com/docs/agent/tools/terminal
   ['CURSOR_AGENT', 'cursor'],
 ];
+
+/**
+ * Rejects agent ids that `skills` has no skills directory for, so that a
+ * typo in `--agent` fails before anything is installed or reported.
+ */
+function assertKnownAgents(agents: string[]): void {
+  const unknown = agents.filter(
+    agent => !Object.hasOwn(AGENT_SKILLS_DIRS, agent),
+  );
+  if (unknown.length > 0) {
+    throw new Error(
+      `Unknown agent ${unknown
+        .map(agent => `"${escapeControl(agent)}"`)
+        .join(
+          ', ',
+        )}. Pass a known agent id, such as claude-code, codex or cursor.`,
+    );
+  }
+}
 
 export function detectAgents(
   env: Record<string, string | undefined> = process.env,
@@ -39,6 +61,7 @@ export function resolveTargetAgents(
   env: Record<string, string | undefined> = process.env,
 ): string[] {
   if (flagValues.length > 0) {
+    assertKnownAgents(flagValues);
     return flagValues;
   }
   const detected = detectAgents(env);

@@ -50,6 +50,29 @@ export function shortName(ref: string): string {
 }
 
 /**
+ * Prints one line to standard error for every skipped skill decision, so
+ * that the reason a skill does not apply is visible next to the output on
+ * standard output.
+ */
+export function reportSkipped(
+  decisions: ReadonlyArray<{
+    status: string;
+    ref: string;
+    reason: string;
+  }>,
+): void {
+  for (const decision of decisions) {
+    if (decision.status === 'skipped') {
+      process.stderr.write(
+        `Skipped ${escapeControl(decision.ref)}: ${escapeControl(
+          decision.reason,
+        )}\n`,
+      );
+    }
+  }
+}
+
+/**
  * Formats a {@link ResolveSelectionResult} for the terminal. Every value is
  * passed through {@link escapeControl} by the line builders, so that a new
  * field cannot be added unescaped.

@@ -1,14 +1,15 @@
 ---
 id: module-ai
 title: AI Module
-description: Experimental CLI module that resolves which AI skills from your Backstage catalog apply to your repository and installs them into your coding agents.
+description: Experimental CLI module that resolves which AI skills from your Backstage catalog apply to your repository, installs them into your coding agents, and reports which are installed.
 ---
 
 The AI module (`@backstage/cli-module-ai`) is an experimental CLI module. It
 resolves which `AiResource` skills from your Backstage catalog apply to the
 repository you are working in, and installs them into your coding agents. Use
-`backstage-cli ai resolve` to see which skills apply, and why, and
-`backstage-cli ai skills sync` to install them.
+`backstage-cli ai resolve` to see which skills apply, and why,
+`backstage-cli ai skills sync` to install them, and
+`backstage-cli ai skills status` to see which of them are installed.
 
 ## Installation
 
@@ -56,9 +57,9 @@ Usage: backstage-cli ai resolve [options]
 Options:
   --entity <string>    Component to resolve against (skips the catalog-info.yaml lookup)
   --agent <string>     Target agent, repeatable (default: detected)
-  --output <string>    Output format: human (default), json
   --instance <string>  Name of the instance to use
   --allow-file-sources Allow skills whose source location is a local directory (file:)
+  --output <string>    Output format: human (default), json
 ```
 
 Prints the resolved component, its owner and system, your groups and their
@@ -253,6 +254,49 @@ configure to run `backstage-cli ai skills sync --hook`. In this mode the command
 Agents stop a hook that runs for too long. A large first install can take
 longer, so run `ai skills sync` manually once before you rely on the hook.
 
+## ai skills status
+
+Show which of the applicable skills are installed in the project.
+
+```text
+Usage: backstage-cli ai skills status [options]
+
+Options:
+  --entity <string>    Component to resolve against (skips the catalog-info.yaml lookup)
+  --agent <string>     Target agent, repeatable (default: detected)
+  --instance <string>  Name of the instance to use
+  --allow-file-sources Allow skills whose source location is a local directory (file:)
+  --check              Exit with an error when any skill is not installed for every target agent
+```
+
+Resolves the applicable skills like `ai skills sync` and compares them with
+`skills-lock.json` and the skills directory of each target agent. It does not
+change anything and does not fetch the skills, so a skill whose repository
+changed since you installed it still shows as installed. It reports project
+installs only; skills installed with `ai skills sync --global` are out of
+scope. Skills that are not applicable are reported on standard error with the
+reason, like `ai skills sync`.
+
+With `--check`, the command fails when any skill is not installed for every
+target agent, and names the skills that are missing. When no skills apply, or
+when all of them are skipped, `--check` passes. The command then prints
+`No applicable skills.` to standard output, and the reason for each skipped skill
+to standard error. Use `--check` in a script or CI, where no coding agent can be detected and `--agent` must be
+passed explicitly:
+
+```bash
+# Fail when a skill is missing for the target agent
+yarn backstage-cli ai skills status --agent claude-code --check
+```
+
+```text
+Skill status for component:default/payments-service (claude-code)
+  ✔ api-error-handling   installed
+  ✖ payments-code-shape  missing (claude-code)
+
+1 installed, 1 missing. Run "ai skills sync" to install them.
+```
+
 ## Local skill sources
 
 A skill can point at a directory on your machine instead of a Git repository,
@@ -267,7 +311,8 @@ metadata:
 
 Local sources are off by default, because anyone who can register catalog
 entities can set the annotation, and the path refers to your own machine. Pass
-`--allow-file-sources` to `ai resolve` or `ai skills sync`
+`--allow-file-sources` to `ai resolve`, `ai skills sync`, or
+`ai skills status`
 to use them. Without the
 flag, `ai resolve` reports these skills as skipped with the reason
 `file sources are disabled; pass --allow-file-sources`.
@@ -305,7 +350,7 @@ A skill is selected when all of the following are true:
 
 1. **Scope:** the skill is `partOf` the component's system, or it is `ownedBy` one of the component's owners, one of your groups, an ancestor group of either, or by you.
 2. **Agent:** the skill's `spec.agents` is absent or empty, or it contains at least one target agent.
-3. **Installable:** the skill has a `backstage.io/source-location` annotation of the form `url:<git tree URL>`, or `file:<absolute path>` with `--allow-file-sources`, whose URL is well formed. For `file:` sources the directory must contain `SKILL.md`. `ai resolve` does not fetch or check `url:` sources remotely; `ai skills sync` fetches them and checks the `SKILL.md` before it installs a skill. See [Making skills installable](../../ai/ai-in-the-catalog.md#making-skills-installable).
+3. **Installable:** the skill has a `backstage.io/source-location` annotation of the form `url:<git tree URL>`, or `file:<absolute path>` with `--allow-file-sources`, whose URL is well formed. For `file:` sources the directory must contain `SKILL.md`. `ai resolve` and `ai skills status` do not fetch or check `url:` sources remotely; `ai skills sync` fetches them and checks the `SKILL.md` before it installs a skill. See [Making skills installable](../../ai/ai-in-the-catalog.md#making-skills-installable).
 
 Skills that fail a check are reported as skipped, with the reason. An entity
 that is not a skill `AiResource` is reported as skipped with the reason `not a
