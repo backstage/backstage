@@ -32,9 +32,12 @@ and the adapter's current peer dependency range before choosing a version.
 ## Usage
 
 The only supported way to integrate TanStack Router is to use
-`createTanStackPageRouter` with your plugin's own route tree. A generic
-catch-all route is incompatible with how TanStack Router resolves relative
-and absolute paths in Backstage.
+`createTanStackPageRouter` with your plugin's own route tree. The adapter
+needs that tree to resolve relative and absolute paths reliably.
+
+Declare a route for each path your page handles. TanStack Router shows its
+not-found view for unmatched paths. If the same page content should appear
+at any deeper path, add a `$` child route under the page route.
 
 Load the page component lazily:
 

@@ -174,9 +174,12 @@ the adapter. The router peer dependency is pinned to a release that supports
 React 18 type checking without a package patch.
 
 The only supported way to integrate TanStack Router is to use
-`createTanStackPageRouter` with your plugin's own route tree. A generic
-catch-all route is incompatible with how TanStack Router resolves relative
-and absolute paths in Backstage.
+`createTanStackPageRouter` with your plugin's own route tree. The adapter
+needs that tree to resolve relative and absolute paths reliably.
+
+Declare a route for each path your page handles. TanStack Router shows its
+not-found view for unmatched paths. If the same page content should appear
+at any deeper path, add a `$` child route under the page route.
 
 Create the router once at module scope in the lazily loaded page component
 module. Render `TanStackPageContent` where the router's children belong in
