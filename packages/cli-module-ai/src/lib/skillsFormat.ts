@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { escapeControl } from './format';
+import { escapeControl } from './escape';
 import { shellQuote as quote } from './shellQuote';
 import { HOST_TOKEN_VARIABLES, keepsTokensFromHost } from './skillsEnv';
 import { buildSkillsArgs, type SkillsInvocation } from './skillsPlan';
