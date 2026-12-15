@@ -777,10 +777,12 @@ is missed. Don't use offsets or custom sort fields in step 2: when an entity
 is deleted between pages, an offset can skip a different entity that never
 changes, and so never shows up in the feed either.
 
-You can limit the changes to a list of entity refs. A ref covers every entity
-that has it over time, so if an entity is deleted and another one is created
-with the same ref, you get both changes. Check `metadata.uid` in the entities
-you read back if you need to tell them apart. To follow other subsets of the
+You can limit the changes to a list of entity refs. The feed only keeps the
+latest change for each ref, so changes that happen between two of your reads
+show up as one. For example, if an entity is deleted and another one is
+created with the same ref, you may only see the ref once, and reading it back
+gives you the new entity. Check `metadata.uid` in the entities you read back
+if you need to notice that it was replaced. To follow other subsets of the
 catalog, read all changes and filter on the entities you read back.
 
 If your access to the catalog depends on permission conditions, the results

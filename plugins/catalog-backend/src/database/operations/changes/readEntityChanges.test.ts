@@ -19,6 +19,7 @@ import { Knex } from 'knex';
 import { applyDatabaseMigrations } from '../../migrations';
 import { FilterPredicate } from '@backstage/filter-predicates';
 import {
+  compareGenerations,
   EntityChangePosition,
   getMaxGeneration,
   isSameEntityChangePosition,
@@ -98,6 +99,16 @@ async function readAll(
 }
 
 const start = { generation: '0' };
+
+describe('compareGenerations', () => {
+  it('orders by numeric value', () => {
+    expect(compareGenerations('9', '10')).toBe(-1);
+    expect(compareGenerations('10', '9')).toBe(1);
+    expect(compareGenerations('123', '123')).toBe(0);
+    expect(compareGenerations('122', '123')).toBe(-1);
+    expect(compareGenerations('0', '9223372036854775807')).toBe(-1);
+  });
+});
 
 describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
   it('reads in order of generation and entity ref, in pages of exactly the limit', async () => {

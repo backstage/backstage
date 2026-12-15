@@ -63,6 +63,20 @@ export function isSameEntityChangePosition(
 }
 
 /**
+ * Compares two generations given as canonical decimal strings, without
+ * leading zeros, as they come from the database and from parsed cursors.
+ */
+export function compareGenerations(a: string, b: string): number {
+  if (a.length !== b.length) {
+    return a.length < b.length ? -1 : 1;
+  }
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
+}
+
+/**
  * Reads the highest published generation, or zero if there is none yet.
  *
  * @remarks
@@ -72,6 +86,7 @@ export function isSameEntityChangePosition(
  */
 export async function getMaxGeneration(knex: Knex): Promise<string> {
   const row = await knex<DbFinalEntitiesRow>('final_entities')
+    .whereNotNull('generation')
     .select({ generation: generationAsText(knex, 'MAX(generation)') })
     .first();
   return row?.generation ?? '0';
@@ -95,7 +110,7 @@ export async function assertKnownGeneration(
     .where('id', 1)
     .select({ generation: generationAsText(knex, 'generation') })
     .first();
-  if (BigInt(generation) > BigInt(row?.generation ?? '0')) {
+  if (compareGenerations(generation, row?.generation ?? '0') > 0) {
     throw new InputError(
       `Position ${generation} is beyond the latest catalog change`,
     );
@@ -211,13 +226,12 @@ export async function readEntityChanges(
   // straight to it: anything at or below it has committed, so rows that this
   // read doesn't return there have been filtered out.
   const maxGeneration = await getMaxGeneration(knex);
-  const max = BigInt(maxGeneration);
-  const from = BigInt(after.generation);
-  if (max < from) {
+  const order = compareGenerations(maxGeneration, after.generation);
+  if (order < 0) {
     await assertKnownGeneration(knex, after.generation);
     return { rows: [], next: after, caughtUp: true };
   }
-  if (max === from && after.entityRef === undefined) {
+  if (order === 0 && after.entityRef === undefined) {
     return { rows: [], next: after, caughtUp: true };
   }
 

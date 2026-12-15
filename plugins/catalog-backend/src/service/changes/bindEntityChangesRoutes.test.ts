@@ -208,10 +208,12 @@ describe('entity change routes', () => {
       .expect(409);
     await request(app)
       .post('/entities/changes/subscriptions/missing/read')
+      .send({})
       .expect(404);
 
     const batch = await request(app)
       .post('/entities/changes/subscriptions/s/read')
+      .send({})
       .expect(200);
     expect(batch.body).toEqual({
       items: [{ entityRef: 'component:default/a' }],
@@ -227,6 +229,7 @@ describe('entity change routes', () => {
 
     const empty = await request(app)
       .post('/entities/changes/subscriptions/s/read')
+      .send({})
       .expect(200);
     expect(empty.body).toEqual({ items: [] });
 
@@ -268,6 +271,7 @@ describe('entity change routes', () => {
     await request(app).delete('/entities/changes/subscriptions/s').expect(404);
     await request(app)
       .post('/entities/changes/subscriptions/s/read')
+      .send({})
       .expect(404);
   });
 });
