@@ -37,16 +37,17 @@ import {
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import { parseGitUrlSafe } from '../../../../../integration/src/parseGitUrlSafe';
 import { RestEndpointMethodTypes } from '@octokit/rest';
-import nodeFetch, { Response as NodeFetchResponse } from 'node-fetch';
+import nodeFetch, { type Response as NodeFetchResponse } from 'node-fetch';
 import parseGitUrl from 'git-url-parse';
 import { Minimatch } from 'minimatch';
 import { Readable } from 'node:stream';
 import { toError, NotFoundError, NotModifiedError } from '@backstage/errors';
 import { ReadTreeResponseFactory, ReaderFactory } from './types';
 import { ReadUrlResponseFactory } from './ReadUrlResponseFactory';
-import { parseLastModified, responseToReadable } from './util';
+import { parseLastModified } from './util';
 import isGlob from 'is-glob';
 
+// Only pass options that both node-fetch and the Fetch API accept.
 type RequestInit = {
   headers?: Record<string, string>;
   signal?: AbortSignal;
@@ -68,10 +69,10 @@ export type GhBlobResponse =
  * @public
  */
 export class GithubUrlReader implements UrlReaderService {
-  static factory: ReaderFactory = GithubUrlReader.createFactory({});
+  static factory: ReaderFactory = GithubUrlReader.createFactory();
 
   /** Creates readers that use the supplied fetch for GitHub resource requests. */
-  static createFactory(options: { fetch?: typeof fetch }): ReaderFactory {
+  static createFactory(options: { fetch?: typeof fetch } = {}): ReaderFactory {
     return ({ config, treeResponseFactory }) => {
       const integrations = ScmIntegrations.fromConfig(config);
       const credentialsProvider =
@@ -160,10 +161,9 @@ export class GithubUrlReader implements UrlReaderService {
       signal: options?.signal,
     });
 
-    if (!(response instanceof NodeFetchResponse)) {
-      return ReadUrlResponseFactory.fromResponse(response);
-    }
-    return ReadUrlResponseFactory.fromNodeJSReadable(response.body, {
+    // Both Node and web streams are async iterables.
+    const stream = Readable.from(response.body ?? []);
+    return ReadUrlResponseFactory.fromReadable(stream, {
       etag: response.headers.get('ETag') ?? undefined,
       lastModifiedAt: parseLastModified(response.headers.get('Last-Modified')),
     });
@@ -267,10 +267,7 @@ export class GithubUrlReader implements UrlReaderService {
     );
 
     return await this.deps.treeResponseFactory.fromTarArchive({
-      stream:
-        archive instanceof NodeFetchResponse
-          ? Readable.from(archive.body)
-          : responseToReadable(archive),
+      stream: Readable.from(archive.body ?? []),
       subpath,
       etag: sha,
       filter: options?.filter,
@@ -385,14 +382,12 @@ export class GithubUrlReader implements UrlReaderService {
       : await nodeFetch(urlAsString, init);
 
     if (!response.ok) {
-      // Drain the body that we are about to discard, since the underlying
-      // connection is otherwise never released if the body is large. The
-      // error listener keeps a connection that drops mid-drain from surfacing
-      // as an uncaught exception.
-      if (response instanceof NodeFetchResponse) {
-        response.body.on('error', () => {}).resume();
-      } else {
-        await response.body?.cancel().catch(() => {});
+      // Release the connection without masking the HTTP error if cleanup fails.
+      const { body } = response;
+      if (body && 'cancel' in body) {
+        await body.cancel().catch(() => {});
+      } else if (body && 'resume' in body) {
+        body.on('error', () => {}).resume();
       }
 
       let message = `Request failed for ${urlAsString}, ${response.status} ${response.statusText}`;

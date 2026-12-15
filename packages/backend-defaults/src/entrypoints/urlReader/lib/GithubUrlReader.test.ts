@@ -125,6 +125,22 @@ describe('GithubUrlReader', () => {
       expect(cancel).toHaveBeenCalled();
     });
 
+    it('handles a fetch wrapper that uses a separate copy of node-fetch', async () => {
+      const request = jest.fn();
+      jest.isolateModules(() => {
+        const { Response: OtherResponse } =
+          jest.requireActual<typeof import('node-fetch')>('node-fetch');
+        request
+          .mockResolvedValueOnce(new OtherResponse('file'))
+          .mockResolvedValueOnce(new OtherResponse('missing', { status: 404 }));
+      });
+      const reader = createReaderWithFetch(request);
+      const url = 'https://github.com/backstage/mock/blob/main/file';
+      const file = await reader.readUrl(url);
+      await expect(file.buffer()).resolves.toEqual(Buffer.from('file'));
+      await expect(reader.readUrl(url)).rejects.toThrow(NotFoundError);
+    });
+
     it('rejects unknown targets', async () => {
       await expect(
         githubProcessor.readUrl('https://not.github.com/apa'),
