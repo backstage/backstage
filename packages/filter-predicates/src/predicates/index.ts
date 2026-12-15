@@ -23,6 +23,7 @@ export {
   evaluateFilterPredicate,
   filterPredicateToFilterFunction,
 } from './evaluate';
+export type { EvaluateFilterPredicateOptions } from './evaluate';
 export { getJsonValueAtPath } from './getJsonValueAtPath';
 export {
   createZodV3FilterPredicateSchema,
@@ -30,6 +31,7 @@ export {
   parseFilterPredicate,
 } from './schema';
 export type {
+  AnyFilterPredicate,
   FilterPredicate,
   FilterPredicateExpression,
   FilterPredicatePrimitive,

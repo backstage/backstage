@@ -37,6 +37,7 @@ export function resolveEntryPath(
 
 export async function startPackage(options: {
   role: PackageRole;
+  signal?: AbortSignal;
   entrypoint?: string;
   targetDir: string;
   configPaths: string[];
@@ -44,7 +45,8 @@ export async function startPackage(options: {
   inspectEnabled?: boolean | string;
   inspectBrkEnabled?: boolean | string;
   linkedWorkspace?: string;
-  require?: string;
+  require?: string[];
+  import?: string[];
 }): Promise<void> {
   switch (options.role) {
     case 'backend':

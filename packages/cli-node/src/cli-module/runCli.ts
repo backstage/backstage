@@ -19,6 +19,7 @@ import {
   OpaqueCommandLeafNode,
   OpaqueCommandTreeNode,
   isCommandNodeHidden,
+  unwrapCliCommand,
 } from '@internal/cli';
 import type { CommandNode } from '@internal/cli';
 import { ForwardedError, isError, stringifyError } from '@backstage/errors';
@@ -26,7 +27,13 @@ import chalk from 'chalk';
 import { cli, command } from 'cleye';
 import type { Renderers } from 'cleye';
 import { CommandGraph } from './CommandGraph';
-import type { CliCommand, CliModule } from './types';
+import {
+  findCliPackageContext,
+  resolveCommandVariant,
+} from './resolveCommandVariant';
+import type { CliCommand, CliModule, CliPackageCommand } from './types';
+import { createRunCommand, mergeRunTargets } from './repoCommand/runTargets';
+import type { RegisteredRunTarget } from './repoCommand/types';
 
 interface HelpNode {
   id?: string;
@@ -34,17 +41,23 @@ interface HelpNode {
   data: unknown;
 }
 
-interface CommandsHelpData {
-  body: {
-    data: {
-      tableData: string[][];
-    };
-  };
-}
-
 function exit(message: string, code: number = 1): never {
   process.stderr.write(`\n${chalk.red(message)}\n\n`);
   process.exit(code);
+}
+
+/**
+ * Waits for any output queued on stdout and stderr to be handed off to the OS.
+ * Depending on the platform and stream type (e.g. pipes on macOS), these writes
+ * can be asynchronous, so exiting immediately after a large write can truncate
+ * the output.
+ */
+async function flushStdio(): Promise<void> {
+  await Promise.all(
+    [process.stdout, process.stderr].map(
+      stream => new Promise<void>(resolve => stream.write('', () => resolve())),
+    ),
+  );
 }
 
 function exitWithError(error: unknown): never {
@@ -82,11 +95,52 @@ function getNodeName(node: CommandNode): string {
   return OpaqueCommandLeafNode.toInternal(node).name;
 }
 
-function getNodeDescription(node: CommandNode): string {
-  if (OpaqueCommandTreeNode.isType(node)) {
-    return OpaqueCommandTreeNode.toInternal(node).name;
+function createGroupPreview(
+  children: ReadonlyArray<CommandNode>,
+  width: number,
+): string {
+  const entries = children
+    .filter(node => !isCommandNodeHidden(node))
+    .sort((a, b) => getNodeName(a).localeCompare(getNodeName(b), 'en'))
+    .map(node => ({ node, path: getNodeName(node) }));
+  const format = (items: typeof entries) =>
+    items
+      .map(
+        ({ node, path }) =>
+          path + (OpaqueCommandTreeNode.isType(node) ? '/' : ''),
+      )
+      .join(', ');
+
+  if (format(entries).length > width) {
+    while (entries.length > 0) {
+      entries.pop();
+      const preview = format(entries);
+      if (preview.length + 3 <= width) {
+        return preview ? `${preview}, …` : '…';
+      }
+    }
+    return '…';
   }
-  return OpaqueCommandLeafNode.toInternal(node).command.description;
+
+  // Expand breadth-first, preserving every sibling before adding more detail.
+  const queue = [...entries];
+  for (const entry of queue) {
+    if (!OpaqueCommandTreeNode.isType(entry.node)) {
+      continue;
+    }
+    const expanded = OpaqueCommandTreeNode.toInternal(entry.node)
+      .children.filter(node => !isCommandNodeHidden(node))
+      .sort((a, b) => getNodeName(a).localeCompare(getNodeName(b), 'en'))
+      .map(node => ({ node, path: `${entry.path} ${getNodeName(node)}` }));
+    const index = entries.indexOf(entry);
+    const candidate = [...entries];
+    candidate.splice(index, 1, ...expanded);
+    if (format(candidate).length <= width) {
+      entries.splice(index, 1, ...expanded);
+      queue.push(...expanded);
+    }
+  }
+  return format(entries);
 }
 
 function createHelpOptions(options: {
@@ -96,23 +150,72 @@ function createHelpOptions(options: {
 }) {
   const { nodes, includeHelpCommand, version } = options;
   const visibleNodes = nodes.filter(node => !isCommandNodeHidden(node));
+  const groups = visibleNodes.filter(OpaqueCommandTreeNode.isType);
+  // Match the table's name column and padding, with 80 columns for piped output.
+  const previewWidth = Math.max(
+    1,
+    (process.stdout.columns || 80) -
+      Math.max(0, ...groups.map(node => getNodeName(node).length)) -
+      10,
+  );
+  const groupRows: string[][] = [];
+  const commandRows: string[][] = [];
+
+  for (const node of visibleNodes) {
+    if (OpaqueCommandTreeNode.isType(node)) {
+      const { name, children } = OpaqueCommandTreeNode.toInternal(node);
+      groupRows.push([name, createGroupPreview(children, previewWidth)]);
+    } else {
+      const { name, variants } = OpaqueCommandLeafNode.toInternal(node);
+      // The fallback is the default implementation, so it describes the command
+      const described = variants.find(v => !v.if) ?? variants[0];
+      commandRows.push([name, described.command.description]);
+    }
+  }
+  if (includeHelpCommand) {
+    commandRows.push(['help', 'Display help for command']);
+  }
+  for (const rows of [groupRows, commandRows]) {
+    rows.sort(([a], [b]) => a.localeCompare(b, 'en'));
+  }
 
   return {
     version,
     render(nodesToRender: HelpNode[], renderers: Renderers) {
-      const commandsNode = nodesToRender.find(node => node.id === 'commands');
-      if (commandsNode) {
-        const commandRows = visibleNodes.map(node => [
-          getNodeName(node),
-          getNodeDescription(node),
-        ]);
-        if (includeHelpCommand) {
-          commandRows.push(['help', 'Display help for command']);
-        }
-        (commandsNode.data as CommandsHelpData).body.data.tableData =
-          commandRows;
-      }
-      return renderers.render(nodesToRender);
+      return renderers.render(
+        nodesToRender.flatMap(node => {
+          if (node.id !== 'commands') {
+            return [node];
+          }
+          return [
+            { title: 'Groups:', rows: groupRows },
+            { title: 'Commands:', rows: commandRows },
+          ]
+            .filter(section => section.rows.length > 0)
+            .map(
+              ({ title, rows }): HelpNode => ({
+                type: 'section',
+                data: {
+                  title,
+                  indentBody: 0,
+                  body: {
+                    type: 'table',
+                    data: {
+                      tableData: rows,
+                      tableOptions: [
+                        {
+                          width: 'content-width',
+                          paddingLeft: 2,
+                          paddingRight: 8,
+                        },
+                      ],
+                    },
+                  },
+                },
+              }),
+            );
+        }),
+      );
     },
   };
 }
@@ -169,12 +272,13 @@ async function runCommandLevel(options: {
               version,
             });
           } else {
-            await executeCommand(
-              OpaqueCommandLeafNode.toInternal(node).command,
-              commandArgs,
-              programName,
+            const selected = await resolveCommandVariant(
+              OpaqueCommandLeafNode.toInternal(node).variants,
+              () => findCliPackageContext(process.cwd()),
             );
-            process.exit(0);
+            await executeCommand(selected, commandArgs, programName);
+            await flushStdio();
+            process.exit(process.exitCode ?? 0);
           }
         } catch (error: unknown) {
           exitWithError(error);
@@ -231,6 +335,7 @@ async function runCommandLevel(options: {
       }
 
       if (argv.length === 0) {
+        parsed.showHelp();
         return;
       }
 
@@ -263,6 +368,22 @@ function hasVersionFlag(args: string[]): boolean {
  * directly imported modules. Module discovery and override behavior are left
  * to the caller.
  *
+ * Multiple modules may provide the same `package` command if all but at most
+ * one of them declare `if`. The variant to run is selected at invocation
+ * time based on the package at the current working directory, see
+ * {@link CliPackageCommand.if}.
+ *
+ * Invoking the program or a command group without a subcommand displays
+ * help for that level and completes successfully. Command groups and commands
+ * are listed separately in alphabetical order. Group previews fit the terminal width
+ * (80 columns when unavailable), expanding nested groups breadth-first when space
+ * permits. Unexpanded groups have a trailing slash; truncated previews end in an ellipsis.
+ *
+ * When a command completes without throwing, the process exits with
+ * `process.exitCode`, or `0` if it is not set. Commands can set
+ * `process.exitCode` to report a failure, such as invalid input, without
+ * throwing an error.
+ *
  * @example
  * ```ts
  * import { runCli } from '@backstage/cli-node';
@@ -289,6 +410,12 @@ export async function runCli(options: {
 }): Promise<void> {
   const { modules, name, version } = options;
   const graph = new CommandGraph();
+  const runTargets = new Array<RegisteredRunTarget>();
+  let runTargetModule: CliModule | undefined;
+  const moduleCommands: Array<{
+    packageName: string;
+    registrations: Array<ReturnType<typeof unwrapCliCommand>>;
+  }> = [];
 
   for (const module of modules) {
     if (!OpaqueCliModule.isType(module)) {
@@ -297,10 +424,78 @@ export async function runCli(options: {
       );
     }
 
-    for (const commandToAdd of await OpaqueCliModule.toInternal(module)
-      .commands) {
+    const internal = OpaqueCliModule.toInternal(module);
+    const commands = await internal.commands;
+    for (const commandToAdd of commands) {
       graph.add(commandToAdd, module);
     }
+    moduleCommands.push({
+      packageName: internal.packageName,
+      registrations: commands.map(unwrapCliCommand),
+    });
+    for (const target of (await internal.runTargets) ?? []) {
+      runTargetModule ??= module;
+      runTargets.push({ ...target, moduleName: internal.packageName });
+    }
+  }
+
+  // The settings attached to a command with `repoRun` stay on its
+  // registration and are only visible to that command's own variants,
+  // while a target registered with `addRunTarget` applies to every
+  // implementation of its package command
+  const attached = moduleCommands.flatMap(({ packageName, registrations }) =>
+    registrations
+      .filter(({ repoRun }) => Boolean(repoRun))
+      .map(({ command: cmd, if: condition, repoRun }) => ({
+        moduleName: packageName,
+        if: condition,
+        name: cmd.path[cmd.path.length - 1],
+        options: {
+          ...repoRun,
+          description: repoRun?.description ?? cmd.description,
+          packageCommand: cmd.path,
+        },
+      })),
+  );
+
+  if (runTargetModule || attached.length > 0) {
+    runTargetModule ??= modules[0];
+    const direct = new Map(
+      runTargets.map(target => [
+        target.options.packageCommand.join(' '),
+        target.options,
+      ]),
+    );
+    const merged = mergeRunTargets([...runTargets, ...attached]);
+    // The `repo run` dispatch has to select the same package command variant
+    // that the child would select for a package, so it needs to know about
+    // all registered variants of the package command, not only the ones that
+    // declared a repo run target
+    //
+    for (const target of merged.values()) {
+      target.commandVariants = moduleCommands.flatMap(
+        ({ packageName, registrations }) =>
+          registrations
+            .filter(
+              ({ command: registered }) =>
+                registered.path.join(' ') === target.packageCommand.join(' '),
+            )
+            .map(({ command: cmd, if: condition, repoRun }) => ({
+              moduleName: packageName,
+              if: condition,
+              options: repoRun
+                ? {
+                    ...repoRun,
+                    description: repoRun.description ?? cmd.description,
+                    packageCommand: cmd.path,
+                  }
+                : direct.get(cmd.path.join(' ')),
+            })),
+      );
+    }
+    // Only added when some module provides a target, so that `repo run` does
+    // not show up in CLIs that have nothing to run.
+    graph.add(createRunCommand(merged), runTargetModule);
   }
 
   if (

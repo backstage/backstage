@@ -18,8 +18,8 @@ import express from 'express';
 import Router from 'express-promise-router';
 import cookieParser from 'cookie-parser';
 import {
+  AuditorService,
   AuthService,
-  DatabaseService,
   DiscoveryService,
   HttpAuthService,
   LoggerService,
@@ -27,15 +27,16 @@ import {
 } from '@backstage/backend-plugin-api';
 import { AuthOwnershipResolver } from '@backstage/plugin-auth-node';
 import { CatalogService } from '@backstage/plugin-catalog-node';
-import { NotFoundError } from '@backstage/errors';
+import { InputError, NotFoundError } from '@backstage/errors';
+import { parseEntityRef, stringifyEntityRef } from '@backstage/catalog-model';
 import { KeyStores } from '../identity/KeyStores';
 import { TokenFactory } from '../identity/TokenFactory';
 import { UserInfoDatabase } from '../database/UserInfoDatabase';
 import session from 'express-session';
-import connectSessionKnex from 'connect-session-knex';
 import passport from 'passport';
 import { AuthDatabase } from '../database/AuthDatabase';
 import { readBackstageTokenExpiration } from './readTokenExpiration';
+import { KnexSessionStore } from './KnexSessionStore';
 import { TokenIssuer } from '../identity/types';
 import { StaticTokenIssuer } from '../identity/StaticTokenIssuer';
 import { StaticKeyStore } from '../identity/StaticKeyStore';
@@ -43,10 +44,33 @@ import { bindProviderRouters, ProviderFactories } from '../providers/router';
 import { OidcRouter } from './OidcRouter';
 import { OidcDatabase } from '../database/OidcDatabase';
 import { OfflineAccessService } from './OfflineAccessService';
+import { z } from 'zod/v4';
+import { fromZodError } from 'zod-validation-error/v4';
+
+const revokeOfflineSessionsRequestSchema = z.object({
+  userEntityRef: z
+    .string()
+    .min(1)
+    .transform((ref, ctx) => {
+      try {
+        const entityRef = parseEntityRef(ref, { defaultKind: 'user' });
+        if (entityRef.kind.toLowerCase() === 'user') {
+          return stringifyEntityRef(entityRef);
+        }
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Must refer to a user entity',
+        });
+      } catch (error) {
+        ctx.addIssue({ code: 'custom', message: String(error) });
+      }
+      return z.NEVER;
+    }),
+});
 
 interface RouterOptions {
   logger: LoggerService;
-  database: DatabaseService;
+  database: AuthDatabase;
   config: RootConfigService;
   discovery: DiscoveryService;
   auth: AuthService;
@@ -55,6 +79,8 @@ interface RouterOptions {
   catalog: CatalogService;
   ownershipResolver?: AuthOwnershipResolver;
   httpAuth: HttpAuthService;
+  auditor?: AuditorService;
+  userInfo: UserInfoDatabase;
   offlineAccess?: OfflineAccessService;
 }
 
@@ -65,10 +91,13 @@ export async function createRouter(
     logger,
     config,
     discovery,
-    database: db,
+    database,
     tokenFactoryAlgorithm,
     providerFactories = {},
     httpAuth,
+    auditor,
+    userInfo,
+    offlineAccess,
   } = options;
 
   const router = Router();
@@ -76,14 +105,9 @@ export async function createRouter(
   const appUrl = config.getString('app.baseUrl');
   const authUrl = await discovery.getExternalBaseUrl('auth');
   const backstageTokenExpiration = readBackstageTokenExpiration(config);
-  const database = AuthDatabase.create(db);
 
   const keyStore = await KeyStores.fromConfig(config, {
     logger,
-    database,
-  });
-
-  const userInfo = await UserInfoDatabase.create({
     database,
   });
 
@@ -92,20 +116,25 @@ export async function createRouter(
       ? ['ent']
       : [];
 
+  const includeIssuerInProof =
+    config.getOptionalBoolean('auth.experimentalUserIdentityProofIssuer') ??
+    false;
+
   let tokenIssuer: TokenIssuer;
   if (keyStore instanceof StaticKeyStore) {
     tokenIssuer = new StaticTokenIssuer(
       {
         logger: logger.child({ component: 'token-factory' }),
-        issuer: authUrl,
+        discovery,
         sessionExpirationSeconds: backstageTokenExpiration,
         omitClaimsFromToken,
+        includeIssuerInProof,
       },
       keyStore as StaticKeyStore,
     );
   } else {
     tokenIssuer = new TokenFactory({
-      issuer: authUrl,
+      discovery,
       keyStore,
       keyDurationSeconds: backstageTokenExpiration,
       logger: logger.child({ component: 'token-factory' }),
@@ -113,6 +142,7 @@ export async function createRouter(
         tokenFactoryAlgorithm ??
         config.getOptionalString('auth.identityTokenAlgorithm'),
       omitClaimsFromToken,
+      includeIssuerInProof,
     });
   }
 
@@ -120,7 +150,6 @@ export async function createRouter(
   if (secret) {
     router.use(cookieParser(secret));
     const enforceCookieSSL = authUrl.startsWith('https');
-    const KnexSessionStore = connectSessionKnex(session);
     router.use(
       session({
         secret,
@@ -128,8 +157,8 @@ export async function createRouter(
         resave: false,
         cookie: { secure: enforceCookieSSL ? 'auto' : false },
         store: new KnexSessionStore({
-          createtable: false,
           knex: await database.get(),
+          logger,
         }),
       }),
     );
@@ -157,7 +186,7 @@ export async function createRouter(
   const oidcRouter = OidcRouter.create({
     auth: options.auth,
     tokenIssuer,
-    baseUrl: authUrl,
+    discovery,
     appUrl,
     userInfo,
     oidc,
@@ -168,6 +197,41 @@ export async function createRouter(
   });
 
   router.use(oidcRouter.getRouter());
+
+  if (offlineAccess) {
+    // Revokes all offline sessions (refresh tokens) of a user, for example
+    // when an administrator needs to sign a user out of all their clients.
+    // Only callable by other backend services, which are responsible for
+    // their own authorization of the request.
+    router.post('/v1/offline-sessions/revoke', async (req, res) => {
+      await httpAuth.credentials(req, { allow: ['service'] });
+
+      const parseResult = revokeOfflineSessionsRequestSchema.safeParse(
+        req.body ?? {},
+      );
+      if (!parseResult.success) {
+        throw new InputError(fromZodError(parseResult.error).message);
+      }
+      const { userEntityRef } = parseResult.data;
+
+      const auditorEvent = await auditor?.createEvent({
+        eventId: 'offline-sessions-revoke',
+        severityLevel: 'high',
+        request: req,
+        meta: { userEntityRef },
+      });
+
+      try {
+        const revokedCount =
+          await offlineAccess.revokeRefreshTokensByUserEntityRef(userEntityRef);
+        await auditorEvent?.success({ meta: { revokedCount } });
+        res.json({ revokedCount });
+      } catch (error) {
+        await auditorEvent?.fail({ error });
+        throw error;
+      }
+    });
+  }
 
   // Gives a more helpful error message than a plain 404
   router.use('/:provider/', req => {

@@ -269,4 +269,99 @@ c@^1:
         .then(pkgs => pkgs.map(pkg => pkg.name)),
     ).resolves.toEqual(['b']);
   });
+
+  it('ignores lockfile ranges that resolve to a version present in both lockfiles', async () => {
+    const graph = PackageGraph.fromPackages(testPackages);
+
+    mockListChangedFiles.mockResolvedValueOnce(['yarn.lock']);
+    mockReadFileAtRef.mockResolvedValueOnce(`
+a@^1:
+  version: "1.0.0"
+  dependencies:
+      shared: ^1.0.0
+
+c@^1:
+  version: "1.0.0"
+
+shared@^1.0.0:
+  version: "1.2.3"
+  integrity: sha512-shared
+`);
+    // c adds a new range of shared that dedupes onto the existing 1.2.3
+    jest.spyOn(Lockfile, 'load').mockResolvedValueOnce(
+      Lockfile.parse(`
+a@^1:
+  version: "1.0.0"
+  dependencies:
+      shared: ^1.0.0
+
+c@^1:
+  version: "1.0.0"
+  dependencies:
+      shared: ^1.2.0
+
+"shared@^1.0.0, shared@^1.2.0":
+  version: "1.2.3"
+  integrity: sha512-shared
+`),
+    );
+
+    await expect(
+      graph
+        .listChangedPackages({
+          ref: 'origin/master',
+          analyzeLockfile: true,
+        })
+        .then(pkgs => pkgs.map(pkg => pkg.name)),
+    ).resolves.toEqual([]);
+  });
+
+  it('still detects a new range that resolves to a new version', async () => {
+    const graph = PackageGraph.fromPackages(testPackages);
+
+    mockListChangedFiles.mockResolvedValueOnce(['yarn.lock']);
+    mockReadFileAtRef.mockResolvedValueOnce(`
+a@^1:
+  version: "1.0.0"
+  dependencies:
+      shared: ^1.0.0
+
+c@^1:
+  version: "1.0.0"
+
+shared@^1.0.0:
+  version: "1.2.3"
+  integrity: sha512-shared
+`);
+    jest.spyOn(Lockfile, 'load').mockResolvedValueOnce(
+      Lockfile.parse(`
+a@^1:
+  version: "1.0.0"
+  dependencies:
+      shared: ^1.0.0
+
+c@^1:
+  version: "1.0.0"
+  dependencies:
+      shared: ^2.0.0
+
+shared@^1.0.0:
+  version: "1.2.3"
+  integrity: sha512-shared
+
+shared@^2.0.0:
+  version: "2.0.0"
+  integrity: sha512-shared-2
+`),
+    );
+
+    await expect(
+      graph
+        .listChangedPackages({
+          ref: 'origin/master',
+          analyzeLockfile: true,
+        })
+        .then(pkgs => pkgs.map(pkg => pkg.name).sort()),
+    ).resolves.toEqual(['a', 'c']);
+  });
 });

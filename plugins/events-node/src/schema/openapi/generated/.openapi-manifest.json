@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "kind": "client",
+  "spec": {
+    "path": "../../../../../events-backend/src/schema/openapi.yaml",
+    "sha256": "2f6a63cf2cd0773fa7fcd8a7a2cd2655d60bceb771665c884c689ad1d2f24cc4"
+  },
+  "generator": {
+    "openapiGenerator": "7.18.0",
+    "templateSha256": "9abbd38f3c962a29d5f264f41984445ef2a0386042ab5e9b0b5789fd4abbae15"
+  },
+  "additionalProperties": null,
+  "filesSha256": "751912519db773f05eecd5700c47b1fb46634c79de901a976bd4126237919674"
+}

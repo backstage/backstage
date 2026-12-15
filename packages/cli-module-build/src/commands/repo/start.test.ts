@@ -15,8 +15,13 @@
  */
 
 import { PackageGraph } from '@backstage/cli-node';
-import { findTargetPackages } from './start';
+import start, { findTargetPackages } from './start';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
+import { startPackage } from '../package/start/startPackage';
+
+jest.mock('../package/start/startPackage', () => ({
+  startPackage: jest.fn(),
+}));
 
 overrideTargetPaths('/root');
 
@@ -214,4 +219,201 @@ describe('findTargetPackages', () => {
       "Found multiple packages with role 'frontend-plugin', please choose which packages you want to run by passing the package names explicitly as arguments, for example 'yarn backstage-cli repo start my-plugin my-plugin-backend'.",
     );
   });
+});
+
+describe('node preload flags', () => {
+  function backendWithStartScript(script: string) {
+    return {
+      ...mocks.backend,
+      packageJson: {
+        ...mocks.backend.packageJson,
+        scripts: {
+          start: script,
+        },
+      },
+    };
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('should forward --require passed on the cli', async () => {
+    jest
+      .spyOn(PackageGraph, 'listTargetPackages')
+      .mockResolvedValue([
+        backendWithStartScript('backstage-cli package start'),
+      ]);
+
+    await start({
+      args: ['--require', './a.js', '--require=./b.js'],
+      info: { name: 'test', usage: 'test' },
+    });
+
+    expect(startPackage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        require: ['./a.js', './b.js'],
+      }),
+    );
+  });
+
+  it('should forward --require passed from the start script', async () => {
+    jest
+      .spyOn(PackageGraph, 'listTargetPackages')
+      .mockResolvedValue([
+        backendWithStartScript(
+          'backstage-cli package start --require ./a.js --require=./b.js',
+        ),
+      ]);
+
+    await start({
+      args: [],
+      info: { name: 'test', usage: 'test' },
+    });
+
+    expect(startPackage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        require: ['./a.js', './b.js'],
+      }),
+    );
+  });
+
+  it('should override --require from start script with cli flags when specified', async () => {
+    jest
+      .spyOn(PackageGraph, 'listTargetPackages')
+      .mockResolvedValue([
+        backendWithStartScript(
+          'backstage-cli package start --require ./a.js --require=./b.js',
+        ),
+      ]);
+
+    await start({
+      args: ['--require', './c.js'],
+      info: { name: 'test', usage: 'test' },
+    });
+
+    expect(startPackage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        require: ['./c.js'],
+      }),
+    );
+  });
+
+  it('should forward --import passed on the cli', async () => {
+    jest
+      .spyOn(PackageGraph, 'listTargetPackages')
+      .mockResolvedValue([
+        backendWithStartScript('backstage-cli package start'),
+      ]);
+
+    await start({
+      args: ['--import', './a.js', '--import=./b.js'],
+      info: { name: 'test', usage: 'test' },
+    });
+
+    expect(startPackage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        import: ['./a.js', './b.js'],
+      }),
+    );
+  });
+
+  it('should forward --import passed from the start script', async () => {
+    jest
+      .spyOn(PackageGraph, 'listTargetPackages')
+      .mockResolvedValue([
+        backendWithStartScript(
+          'backstage-cli package start --import ./a.js --import=./b.js',
+        ),
+      ]);
+
+    await start({
+      args: [],
+      info: { name: 'test', usage: 'test' },
+    });
+
+    expect(startPackage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        import: ['./a.js', './b.js'],
+      }),
+    );
+  });
+
+  it('should override --import from start script with cli flags when specified', async () => {
+    jest
+      .spyOn(PackageGraph, 'listTargetPackages')
+      .mockResolvedValue([
+        backendWithStartScript(
+          'backstage-cli package start --import ./a.js --import=./b.js',
+        ),
+      ]);
+
+    await start({
+      args: ['--import', './c.js'],
+      info: { name: 'test', usage: 'test' },
+    });
+
+    expect(startPackage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        import: ['./c.js'],
+      }),
+    );
+  });
+});
+
+it('waits for backends to drain on interrupt even while frontend startup is pending', async () => {
+  jest.spyOn(PackageGraph, 'listTargetPackages').mockResolvedValue(
+    [mocks.app, mocks.backend].map(pkg => ({
+      ...pkg,
+      packageJson: {
+        ...pkg.packageJson,
+        scripts: { start: 'backstage-cli package start' },
+      },
+    })),
+  );
+  const signals: AbortSignal[] = [];
+  const finish: Array<() => void> = [];
+  const aborts: string[] = [];
+  jest.mocked(startPackage).mockImplementation(
+    ({ signal, role }) =>
+      new Promise<void>(resolve => {
+        signals.push(signal!);
+        finish.push(resolve);
+        if (role === 'backend') {
+          signal!.addEventListener(
+            'abort',
+            () => {
+              aborts.push(role);
+            },
+            { once: true },
+          );
+        }
+      }),
+  );
+  const exit = jest.spyOn(process, 'exit').mockReturnValue(undefined as never);
+  const once = jest.spyOn(process, 'once').mockReturnValue(process);
+  const starting = start({ args: [], info: { name: 'test', usage: 'test' } });
+  try {
+    for (let i = 0; i < 20 && signals.length < 2; i++) {
+      await Promise.resolve();
+    }
+    expect(signals).toHaveLength(2);
+    const interrupt = once.mock.calls.find(([event]) => event === 'SIGINT')![1];
+    interrupt();
+    await Promise.resolve();
+    expect(exit).not.toHaveBeenCalled();
+    expect(signals.map(signal => signal.reason)).toEqual([
+      'terminal-interrupt',
+      'terminal-interrupt',
+    ]);
+    expect(aborts).toEqual(['backend']);
+    finish[1]();
+    await starting;
+    expect(exit).toHaveBeenCalledWith(0);
+  } finally {
+    finish.forEach(resolve => resolve());
+    await starting;
+    jest.mocked(startPackage).mockReset();
+    jest.restoreAllMocks();
+  }
 });

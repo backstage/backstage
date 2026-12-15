@@ -19,6 +19,7 @@ import KeyvRedis, { createCluster } from '@keyv/redis';
 import KeyvValkey from '@keyv/valkey';
 import KeyvMemcache from '@keyv/memcache';
 import { Cluster as ValkeyCluster } from 'iovalkey';
+import { createServer, Socket } from 'node:net';
 import { CacheManager } from './CacheManager';
 
 // This test is in a separate file because the main test file uses other mocking
@@ -121,6 +122,34 @@ describe.each(caches.eachSupportedId())(
       await expect(plugin2a.get('a')).resolves.toBe('plugin2b');
       await expect(plugin2b.get('a')).resolves.toBe('plugin2b');
     });
+
+    it('isolates the same key across plugins when a prefix is configured', async () => {
+      const { store, connection } = await caches.init(cacheId);
+
+      const manager = CacheManager.fromConfig(
+        mockServices.rootConfig({
+          data: {
+            backend: {
+              cache: {
+                store,
+                connection,
+                valkey: { client: { keyPrefix: 'vk:' } },
+                redis: { client: { namespace: 'rd' } },
+              },
+            },
+          },
+        }),
+      );
+
+      const pluginA = manager.forPlugin('plugin-a');
+      const pluginB = manager.forPlugin('plugin-b');
+
+      await pluginA.set('shared', 'from-a');
+      await pluginB.set('shared', 'from-b');
+
+      await expect(pluginA.get('shared')).resolves.toBe('from-a');
+      await expect(pluginB.get('shared')).resolves.toBe('from-b');
+    });
   },
 );
 
@@ -218,7 +247,13 @@ it('rejects invalid defaultTtl', () => {
 });
 
 describe('CacheManager store options', () => {
-  afterEach(jest.clearAllMocks);
+  afterEach(async () => {
+    // Valkey clients connect as soon as they are created, and keep trying to
+    // reconnect after the test file is done unless they are closed
+    const stores = jest.mocked(KeyvValkey).mock.results.map(r => r.value);
+    await Promise.all(stores.map(store => store?.disconnect()));
+    jest.clearAllMocks();
+  });
 
   it('uses default options when no store-specific config exists', () => {
     const manager = CacheManager.fromConfig(
@@ -383,6 +418,7 @@ describe('CacheManager store options', () => {
     );
     expect(KeyvValkey).toHaveBeenCalledWith(expect.any(Object), {
       keyPrefix: undefined,
+      useRedisSets: false,
     });
   });
 
@@ -420,6 +456,7 @@ describe('CacheManager store options', () => {
     );
     expect(KeyvValkey).toHaveBeenCalledWith(expect.any(Object), {
       keyPrefix: 'my-app:',
+      useRedisSets: false,
     });
   });
 
@@ -444,7 +481,51 @@ describe('CacheManager store options', () => {
     expect(ValkeyCluster).not.toHaveBeenCalled();
     expect(KeyvValkey).toHaveBeenCalledWith('redis://localhost:6379', {
       keyPrefix: undefined,
+      useRedisSets: false,
     });
+  });
+
+  it('does not let client options turn redis sets back on for valkey', () => {
+    // The config schema only passes on keyPrefix, so this goes through the
+    // constructor, which accepts the full client option type
+    const storeOptions = {
+      type: 'valkey' as const,
+      client: { keyPrefix: 'my-app:', useRedisSets: true },
+    };
+
+    new CacheManager(
+      'valkey',
+      'redis://localhost:6379',
+      undefined,
+      undefined,
+      undefined,
+      storeOptions,
+    ).forPlugin('p1');
+
+    expect(ValkeyCluster).not.toHaveBeenCalled();
+    expect(KeyvValkey).toHaveBeenLastCalledWith('redis://localhost:6379', {
+      keyPrefix: 'my-app:',
+      useRedisSets: false,
+    });
+
+    new CacheManager(
+      'valkey',
+      'redis://localhost:6379',
+      undefined,
+      undefined,
+      undefined,
+      {
+        ...storeOptions,
+        cluster: { rootNodes: [{ host: 'localhost', port: 6379 }] },
+      },
+    ).forPlugin('p1');
+
+    expect(ValkeyCluster).toHaveBeenCalledTimes(1);
+    expect(KeyvValkey).toHaveBeenLastCalledWith(expect.any(Object), {
+      keyPrefix: 'my-app:',
+      useRedisSets: false,
+    });
+    expect(storeOptions.client.useRedisSets).toBe(true);
   });
 
   it('correctly applies namespace configuration to redis and valkey stores', () => {
@@ -486,10 +567,10 @@ describe('CacheManager store options', () => {
         );
       } else if (store === 'valkey') {
         // eslint-disable-next-line jest/no-conditional-expect
-        expect(KeyvValkey).toHaveBeenCalledWith(
-          'redis://localhost:6379',
-          client,
-        );
+        expect(KeyvValkey).toHaveBeenCalledWith('redis://localhost:6379', {
+          ...client,
+          useRedisSets: false,
+        });
       }
     });
   });
@@ -771,5 +852,71 @@ describe('CacheManager store options', () => {
       );
       expect(result).toBe('testPlugin');
     });
+  });
+});
+
+describe('CacheManager redis reconnection', () => {
+  it('reconnects after the redis connection drops', async () => {
+    // A minimal redis protocol server: GET returns nil, everything else OK
+    const sockets = new Set<Socket>();
+    const server = createServer(socket => {
+      sockets.add(socket);
+      socket.on('close', () => sockets.delete(socket));
+      socket.on('error', () => {});
+      socket.on('data', data => {
+        for (const command of data.toString().split('*').filter(Boolean)) {
+          const name = (command.split('\r\n')[2] ?? '').toUpperCase();
+          socket.write(name === 'GET' ? '$-1\r\n' : '+OK\r\n');
+        }
+      });
+    });
+    await new Promise<void>(resolve => server.listen(0, resolve));
+    const { port } = server.address() as { port: number };
+
+    const errors: Error[] = [];
+    const manager = CacheManager.fromConfig(
+      mockServices.rootConfig({
+        data: {
+          backend: {
+            cache: {
+              store: 'redis',
+              connection: `redis://127.0.0.1:${port}`,
+            },
+          },
+        },
+      }),
+      { onError: err => errors.push(err) },
+    );
+    const cache = manager.forPlugin('p1');
+    const store = jest.mocked(KeyvRedis).mock.results.at(-1)?.value;
+
+    try {
+      await expect(cache.get('key')).resolves.toBeUndefined();
+
+      // Without an error listener on the client, it never becomes ready again
+      let timeout: NodeJS.Timeout | undefined;
+      const reconnected = new Promise((resolve, reject) => {
+        store.client.once('ready', resolve);
+        timeout = setTimeout(
+          () => reject(new Error('Client did not reconnect')),
+          10_000,
+        );
+      }).finally(() => clearTimeout(timeout));
+      for (const socket of sockets) {
+        socket.destroy();
+      }
+      await reconnected;
+
+      await expect(cache.get('key')).resolves.toBeUndefined();
+      expect(store.client.isReady).toBe(true);
+      expect(errors.length).toBeGreaterThan(0);
+    } finally {
+      // Force, since a graceful quit waits forever on a client that is not ready
+      await store.disconnect(true);
+      for (const socket of sockets) {
+        socket.destroy();
+      }
+      server.close();
+    }
   });
 });

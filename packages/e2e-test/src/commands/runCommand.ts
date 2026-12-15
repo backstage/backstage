@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { execFile } from 'node:child_process';
 import os from 'node:os';
 import fs from 'fs-extra';
 import handlebars from 'handlebars';
@@ -21,7 +22,7 @@ import killTree from 'tree-kill';
 import { resolve as resolvePath, join as joinPath } from 'node:path';
 import path from 'node:path';
 
-import { waitFor, print } from '../lib/helpers';
+import { waitFor, print, onlyExitedChildren } from '../lib/helpers';
 
 import mysql from 'mysql2/promise';
 import pgtools from 'pgtools';
@@ -488,19 +489,6 @@ async function testBackendStart(appDir: string, ...args: string[]) {
     const lines = input.split('\n').filter(Boolean);
     return lines.filter(
       l =>
-        !l.includes(
-          'ExperimentalWarning: Custom ESM Loaders is an experimental feature', // Node 16
-        ) &&
-        !l.includes(
-          'ExperimentalWarning: `--experimental-loader` may be removed in the future;', // Node 18
-        ) &&
-        !l.includes("--import 'data:text/javascript,import") && // the new --experimental-loader replacement warning, printed after the above, Node 18
-        !l.includes(
-          'ExperimentalWarning: `globalPreload` is planned for removal in favor of `initialize`.', // Node 18
-        ) &&
-        !l.includes(
-          'DeprecationWarning: The `punycode` module is deprecated.', // Node 22
-        ) &&
         !l.includes('node --trace-warnings ...') &&
         !l.includes('node --trace-deprecation ...'),
     );
@@ -582,7 +570,27 @@ async function testBackendStart(appDir: string, ...args: string[]) {
     print('Stopping the child process');
     // Kill entire process group, otherwise we'll end up with hanging serve processes
     await new Promise<void>((res, rej) => {
-      killTree(child.pid!, err => (err ? rej(err) : res()));
+      if (process.platform === 'win32') {
+        execFile(
+          'taskkill',
+          ['/pid', String(child.pid), '/T', '/F'],
+          (err, _, diagnostics) => {
+            if (
+              err &&
+              !(
+                [128, 255].includes(Number(err.code)) &&
+                onlyExitedChildren(diagnostics)
+              )
+            ) {
+              rej(err);
+            } else {
+              res();
+            }
+          },
+        );
+      } else {
+        killTree(child.pid!, err => (err ? rej(err) : res()));
+      }
     });
   }
 

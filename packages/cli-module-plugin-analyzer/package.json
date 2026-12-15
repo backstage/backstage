@@ -1,0 +1,56 @@
+{
+  "name": "@backstage/cli-module-plugin-analyzer",
+  "version": "0.1.0-next.0",
+  "description": "Measure frontend feature entry point sizes",
+  "backstage": {
+    "role": "cli-module"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "dist/index.cjs.js",
+    "types": "dist/index.d.ts"
+  },
+  "homepage": "https://backstage.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "packages/cli-module-plugin-analyzer"
+  },
+  "license": "Apache-2.0",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "bin": "bin/backstage-cli-module-plugin-analyzer",
+  "files": [
+    "dist",
+    "bin",
+    "loaders"
+  ],
+  "scripts": {
+    "build": "backstage-cli package build",
+    "clean": "backstage-cli package clean",
+    "lint": "backstage-cli package lint",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack",
+    "test": "backstage-cli package test"
+  },
+  "dependencies": {
+    "@backstage/cli-common": "workspace:^",
+    "@backstage/cli-node": "workspace:^",
+    "@backstage/module-federation-common": "workspace:^",
+    "@jridgewell/trace-mapping": "^0.3.31",
+    "@rspack/core": "^2.3.2",
+    "buffer": "^6.0.3",
+    "cleye": "^2.6.0",
+    "css-loader": "^7.1.5",
+    "es-module-lexer": "^2.1.0",
+    "node-stdlib-browser": "^1.3.1",
+    "p-limit": "^3.1.0",
+    "process": "^0.11.10",
+    "ts-morph": "^24.0.0",
+    "util": "^0.12.3",
+    "yml-loader": "^2.1.0"
+  },
+  "devDependencies": {
+    "@backstage/cli": "workspace:^"
+  }
+}

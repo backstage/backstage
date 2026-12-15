@@ -18,6 +18,7 @@ import {
   BackstagePackage,
   PackageGraph,
   PackageRole,
+  PackageRoles,
 } from '@backstage/cli-node';
 import { relative as relativePath } from 'node:path';
 import { targetPaths } from '@backstage/cli-common';
@@ -37,7 +38,15 @@ const ACCEPTED_PACKAGE_ROLES: Array<PackageRole | undefined> = [
 
 export default async ({ args, info }: CliCommandContext) => {
   const {
-    flags: { plugin, config, require: requirePath, link, inspect, inspectBrk },
+    flags: {
+      plugin,
+      config,
+      require: requirePaths,
+      import: importPaths,
+      link,
+      inspect,
+      inspectBrk,
+    },
     _: namesOrPaths,
   } = cli(
     {
@@ -57,9 +66,16 @@ export default async ({ args, info }: CliCommandContext) => {
           default: [],
         },
         require: {
-          type: String,
+          type: [String],
           description:
-            'Add a --require argument to the node process. Applies to backend package only',
+            'Add --require arguments to the node process. Applies to backend package only',
+          default: [],
+        },
+        import: {
+          type: [String],
+          description:
+            'Add --import arguments to the node process. Applies to backend package only',
+          default: [],
         },
         link: {
           type: String,
@@ -88,7 +104,8 @@ export default async ({ args, info }: CliCommandContext) => {
     config,
     inspect: inspect || (inspect === '' ? true : undefined),
     inspectBrk: inspectBrk || (inspectBrk === '' ? true : undefined),
-    require: requirePath,
+    require: requirePaths,
+    import: importPaths,
     link,
   });
 
@@ -103,8 +120,31 @@ export default async ({ args, info }: CliCommandContext) => {
       .join(', ')}`,
   );
 
-  // Each of these block until interrupted by user
-  await Promise.all(packageOptions.map(entry => startPackage(entry.options)));
+  const startup = new AbortController();
+  const interrupted = new Promise<void>(resolve =>
+    startup.signal.addEventListener('abort', () => resolve(), { once: true }),
+  );
+  const interrupt = () => startup.abort('terminal-interrupt');
+  const terminate = () => startup.abort('SIGTERM');
+  process.once('SIGINT', interrupt);
+  process.once('SIGTERM', terminate);
+  try {
+    await Promise.all(
+      packageOptions.map(({ options }) => {
+        const started = startPackage({ ...options, signal: startup.signal });
+        // Frontend startup can still be compiling. Only backends need to drain.
+        return PackageRoles.getRoleInfo(options.role).platform === 'web'
+          ? Promise.race([started, interrupted])
+          : started;
+      }),
+    );
+    if (startup.signal.aborted) {
+      process.exit(0);
+    }
+  } finally {
+    process.removeListener('SIGINT', interrupt);
+    process.removeListener('SIGTERM', terminate);
+  }
 };
 
 export async function findTargetPackages(
@@ -215,7 +255,8 @@ type CommandOptions = {
   config: string[];
   inspect?: boolean | string;
   inspectBrk?: boolean | string;
-  require?: string;
+  require: string[];
+  import: string[];
   link?: string;
 };
 
@@ -246,11 +287,18 @@ async function resolvePackageOptions(
         },
         require: {
           type: 'string',
+          multiple: true,
+        },
+        import: {
+          type: 'string',
+          multiple: true,
         },
       },
     });
     const parsedRequire =
-      typeof parsedOpts.require === 'string' ? parsedOpts.require : undefined;
+      parsedOpts.require?.filter(r => typeof r === 'string') ?? [];
+    const parsedImport =
+      parsedOpts.import?.filter(r => typeof r === 'string') ?? [];
     const parsedConfig =
       parsedOpts.config?.filter(c => typeof c === 'string') ?? [];
 
@@ -266,7 +314,8 @@ async function resolvePackageOptions(
           linkedWorkspace,
           inspectEnabled: options.inspect,
           inspectBrkEnabled: options.inspectBrk,
-          require: options.require ?? parsedRequire,
+          require: options.require.length > 0 ? options.require : parsedRequire,
+          import: options.import.length > 0 ? options.import : parsedImport,
         },
       },
     ];

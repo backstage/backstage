@@ -139,10 +139,32 @@ export type DbRelationsRow = {
 };
 
 export type DbFinalEntitiesRow = {
+  /** Internal publication bookkeeping; null for legacy/untracked rows. */
+  generation?: string | number | null;
+  /**
+   * A stable internal slot ID for the entity ref. It starts out equal to the
+   * first candidate's `refresh_state.entity_id`, but is kept when the entity
+   * is deleted and created again, so it must not be used as the entity UID.
+   * It is not a foreign key to `refresh_state`, so never join the two on it;
+   * see `winner_candidate_id` for the published candidate. The `search` table
+   * and its indexes refer to this column, which is why it keeps its old name
+   * rather than being renamed to something like `slot_id`.
+   */
   entity_id: string;
   hash: string;
-  final_entity?: string;
+  /** Null for a tombstone; this is the only test of whether the entity exists. */
+  final_entity?: string | null;
   last_updated_at?: string | Date;
+  /** When the row was last tombstoned; informational only. */
+  deleted_at?: string | Date | null;
+  /**
+   * The `refresh_state.entity_id` of the candidate whose body is published,
+   * which is also its `metadata.uid`. Null for tombstones, and on live rows
+   * written by older code, where the winner is `entity_id` itself. Read it as
+   * `COALESCE(winner_candidate_id, entity_id)` on live rows. There is no
+   * foreign key, so it can briefly point at a deleted candidate.
+   */
+  winner_candidate_id?: string | null;
   entity_ref: string;
 };
 
@@ -151,19 +173,23 @@ export type DbFinalEntitiesRow = {
  *
  * @remarks
  *
- * Each row represents a pending stitch request for an entity. When a stitch
- * completes successfully and the ticket hasn't changed, the row is deleted.
+ * Each row represents pending stitch work for an entity. A completed attempt
+ * removes the row only if both its ticket and captured lease still match.
+ * Failed attempts leave the row available for retry after the lease expires.
  */
 export type DbStitchQueueRow = {
+  /** Failed attempts since the latest stitch request, used for claim backoff. */
+  failure_count: number;
   /**
    * The entity ref that needs stitching (primary key).
    */
   entity_ref: string;
   /**
-   * A random value that changes with every new stitch request. Used for
-   * optimistic concurrency: when a stitch completes, the row is only deleted
-   * if this ticket still matches (meaning no new request came in while
-   * stitching was in progress).
+   * A random value replaced by every new stitch request and every claim or
+   * reclaim. Used for request versioning and optimistic claim fencing: an
+   * updated worker's claim supersedes any previous attempt, even without a
+   * new request. Completion requires both this ticket and the captured lease
+   * to match before deleting the row.
    */
   stitch_ticket: string;
   /**
@@ -171,8 +197,9 @@ export type DbStitchQueueRow = {
    *
    * @remarks
    *
-   * Each time that a request is made, this timestamp is updated to the current
-   * time, overwriting the previous value if applicable.
+   * A new queue row starts at the current time. Requests for an existing row
+   * replace its ticket but preserve this timestamp, so they do not interrupt
+   * an active lease.
    *
    * When the stitch loop runs and picks up an entity, this timestamp is not
    * immediately reset. It's instead moved forward in time by a certain amount,
@@ -180,9 +207,11 @@ export type DbStitchQueueRow = {
    * crashes or gets shut down), the entity will be picked up again in the
    * future.
    *
-   * Only when a stitch run is completed successfully, AND it's found that the
-   * stitch ticket has not changed since the start (which means that no new
-   * request has been made behind our backs), does the row get deleted.
+   * Completion deletes the row when both the ticket and captured lease match,
+   * including when an attempt is abandoned because the entity is missing or
+   * unprocessed. A changed ticket with the same lease makes the row immediately
+   * eligible for a follow-up; a changed lease is left untouched. The lease guard
+   * also protects reclaims by old workers that do not replace the ticket.
    */
   next_stitch_at: string | Date;
 };

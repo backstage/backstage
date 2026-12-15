@@ -17,4 +17,13 @@
 export { createCliModule } from './createCliModule';
 export { runCli } from './runCli';
 export { runCliModule } from './runCliModule';
-export type { CliCommand, CliCommandContext, CliModule } from './types';
+export type {
+  CliCommand,
+  CliCommandContext,
+  CliModule,
+  CliPackageCommand,
+  CliPackageContext,
+  CliRepoRunOptions,
+  CliRunTargetFlag,
+  CliRunTargetRegistration,
+} from './types';

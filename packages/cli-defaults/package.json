@@ -1,6 +1,6 @@
 {
   "name": "@backstage/cli-defaults",
-  "version": "0.1.6",
+  "version": "0.1.9-next.1",
   "description": "Default set of CLI modules for the Backstage CLI",
   "backstage": {
     "role": "cli-module"
@@ -33,7 +33,9 @@
     "@backstage/cli-module-actions": "workspace:^",
     "@backstage/cli-module-auth": "workspace:^",
     "@backstage/cli-module-build": "workspace:^",
+    "@backstage/cli-module-catalog": "workspace:^",
     "@backstage/cli-module-config": "workspace:^",
+    "@backstage/cli-module-eslint": "workspace:^",
     "@backstage/cli-module-github": "workspace:^",
     "@backstage/cli-module-info": "workspace:^",
     "@backstage/cli-module-lint": "workspace:^",
@@ -41,8 +43,11 @@
     "@backstage/cli-module-migrate": "workspace:^",
     "@backstage/cli-module-new": "workspace:^",
     "@backstage/cli-module-package-manager-yarn": "workspace:^",
+    "@backstage/cli-module-scaffolder": "workspace:^",
+    "@backstage/cli-module-search": "workspace:^",
     "@backstage/cli-module-test-jest": "workspace:^",
-    "@backstage/cli-module-translations": "workspace:^"
+    "@backstage/cli-module-translations": "workspace:^",
+    "@backstage/cli-node": "workspace:^"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^"

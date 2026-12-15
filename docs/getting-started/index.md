@@ -15,7 +15,7 @@ It is not required, although recommended to have a basic understanding of [Yarn]
 
 This guide walks through how to create your own Backstage customizable app. This is the first step in evaluating, developing on, or demoing Backstage.
 
-By the end of this guide, you will have a standalone Backstage installation running locally with an in-memory `SQLite` database and demo content. To be clear, this is not a production-ready installation, and it does not contain information specific to your organization until you set up integrations with your specific data sources!
+By the end of this guide, you will have a standalone Backstage installation running locally with a temporary PostgreSQL database and demo content. To be clear, this is not a production-ready installation, and it does not contain information specific to your organization until you set up integrations with your specific data sources!
 
 :::note[Contributors]
 
@@ -74,14 +74,14 @@ This guide also assumes a basic understanding of working on a Linux based operat
 - A GNU-like build environment available at the command line.
   For example, on Debian/Ubuntu you will want to have the `make` and `build-essential` packages installed.
   On macOS, you will want to run `xcode-select --install` to get the XCode command line build tooling in place.
-- An account with elevated rights to install the dependencies
+- An account with elevated rights to install the dependencies.
 - `curl` or `wget` installed
-- Node.js [Active LTS Release](../overview/versioning-policy.md#nodejs-releases) installed using one of these
+- A [supported Node.js release](../overview/versioning-policy.md#nodejs-releases) installed using one of these
   methods:
   - Using `nvm` (recommended)
     - [Installing nvm](https://github.com/nvm-sh/nvm#install--update-script)
     - [Install and change Node version with nvm](https://nodejs.org/en/download/package-manager/#nvm)
-    - Node 22 or 24 are recommended, these can be installed using `nvm install 22` or `nvm install 24`
+    - Node 24 or 26 are recommended, these can be installed using `nvm install 24` or `nvm install 26`
   - [Binary Download](https://nodejs.org/en/download/)
   - [Package manager](https://nodejs.org/en/download/package-manager/)
   - [Using NodeSource packages](https://github.com/nodesource/distributions/blob/master/README.md)
@@ -151,7 +151,7 @@ To run the application:
    cd my-backstage-app
    ```
 
-2. Start the Backstage application.
+2. Start Backstage as a non-root user. The temporary PostgreSQL database needs a native binary compatible with your system. If your environment requires root or cannot run the binary, [configure an external PostgreSQL server](./config/database.md) before starting the app.
 
    ```bash
    yarn start

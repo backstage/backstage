@@ -16,17 +16,12 @@
 
 import { createTranslationRef } from '@backstage/core-plugin-api/alpha';
 
-/** @alpha */
+/** @public */
 export const techdocsTranslationRef = createTranslationRef({
   id: 'techdocs',
   messages: {
     aboutCard: {
       viewTechdocs: 'View TechDocs',
-    },
-    notFound: {
-      title: 'Documentation not found',
-      builderNote:
-        "Note that techdocs.builder is not set to 'local' in your config, which means this Backstage app will not generate docs if they are not found. Make sure the project's docs are generated and published by some external process (e.g. CI/CD pipeline). Or change techdocs.builder to 'local' to generate docs from this Backstage instance.",
     },
     buildLogs: {
       title: 'Build Details',

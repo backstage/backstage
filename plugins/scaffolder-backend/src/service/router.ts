@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   AuditorService,
   AuditorServiceEvent,
@@ -53,6 +54,7 @@ import {
   templateEntityV1beta3Validator,
 } from '@backstage/plugin-scaffolder-common';
 import {
+  resolveParameterSteps,
   scaffolderActionPermissions,
   scaffolderTaskPermissions,
   scaffolderTemplatePermissions,
@@ -82,7 +84,7 @@ import {
   scaffolderTemplatePermissionResourceRef,
   WorkspaceProvider,
 } from '@backstage/plugin-scaffolder-node/alpha';
-import { HumanDuration, JsonObject } from '@backstage/types';
+import { HumanDuration, JsonObject, JsonValue } from '@backstage/types';
 import express from 'express';
 import { Duration } from 'luxon';
 import { pathToFileURL } from 'node:url';
@@ -234,6 +236,29 @@ async function validateSecrets(options: {
     errors: formatSecretsValidationErrors(result),
   });
   return false;
+}
+
+/**
+ * Validates the values against the parameter steps that are visible, and
+ * returns the values with those owned only by hidden steps removed.
+ */
+function validateParameterSteps(
+  template: TemplateEntityV1beta3,
+  values: Record<string, JsonValue>,
+): { result?: ValidatorResult; values: Record<string, JsonValue> } {
+  const parameters = [template.spec.parameters ?? []].flat();
+  const resolved = resolveParameterSteps(
+    values,
+    parameters.map(schema => ({ schema, when: schema.when })),
+  );
+  for (const [index, schema] of parameters.entries()) {
+    if (!resolved.visible[index]) continue;
+    const result = validate(values, schema);
+    if (!result.valid) {
+      return { result, values: resolved.values };
+    }
+  }
+  return { values: resolved.values };
 }
 
 function serializeTask(task: SerializedTask): SerializedTaskResponse {
@@ -425,10 +450,13 @@ export async function createRouter(
   const isTemplateAuthorized = createConditionAuthorizer(
     Object.values(templateRules),
   );
-  const isTaskAuthorized = createConditionAuthorizer(Object.values(taskRules));
+  const taskRuleset = permissionsRegistry.getPermissionRuleset(
+    scaffolderTaskPermissionResourceRef,
+  );
+  const isTaskAuthorized = createConditionAuthorizer(taskRuleset);
 
   const taskTransformConditions: ConditionTransformer<TaskFilters> =
-    createConditionTransformer(Object.values(taskRules));
+    createConditionTransformer(taskRuleset);
 
   permissionsRegistry.addResourceType({
     resourceRef: scaffolderTemplatePermissionResourceRef,
@@ -493,11 +521,14 @@ export async function createRouter(
             ...(presentation ? { presentation } : {}),
             description: template.metadata.description,
             'ui:options': template.metadata['ui:options'],
-            steps: parameters.map(schema => ({
+            steps: parameters.map(({ when, ...schema }) => ({
               title:
                 (schema.title as string) ??
                 'Please enter the following information',
               description: schema.description as string,
+              ...(typeof when === 'string' || typeof when === 'boolean'
+                ? { when }
+                : {}),
               schema,
             })),
             formDecorators:
@@ -583,21 +614,20 @@ export async function createRouter(
           credentials,
         );
 
-        for (const parameters of [template.spec.parameters ?? []].flat()) {
-          const result = validate(values, parameters);
+        const { result: validationResult, values: filteredValues } =
+          validateParameterSteps(template, values as Record<string, JsonValue>);
 
-          if (!result.valid) {
-            await auditorEvent?.fail({
-              // TODO(Rugvip): Seems like there aren't proper types for AggregateError yet
-              error: (AggregateError as any)(
-                result.errors,
-                'Could not create entity',
-              ),
-            });
+        if (validationResult) {
+          await auditorEvent?.fail({
+            // TODO(Rugvip): Seems like there aren't proper types for AggregateError yet
+            error: (AggregateError as any)(
+              validationResult.errors,
+              'Could not create entity',
+            ),
+          });
 
-            res.status(400).json({ errors: result.errors });
-            return;
-          }
+          res.status(400).json({ errors: validationResult.errors });
+          return;
         }
 
         const secretsValid = await validateSecrets({
@@ -621,7 +651,7 @@ export async function createRouter(
           })),
           EXPERIMENTAL_recovery: template.spec.EXPERIMENTAL_recovery,
           output: template.spec.output ?? {},
-          parameters: values,
+          parameters: filteredValues,
           user: {
             entity: userEntity as UserEntity,
             ref: userEntityRef,
@@ -886,6 +916,16 @@ export async function createRouter(
     async (req, res) => {
       const { taskId } = req.params;
 
+      // The client may disconnect while we are still authorizing the request.
+      // Track it from the start, since a 'close' listener registered after the
+      // awaits below would never fire and the subscription would leak.
+      let clientClosed = false;
+      req.on('close', () => {
+        clientClosed = true;
+      });
+      const isClientGone = () =>
+        clientClosed || req.destroyed || res.destroyed || res.writableEnded;
+
       const auditorEvent = await auditor?.createEvent({
         eventId: 'task',
         request: req,
@@ -910,6 +950,14 @@ export async function createRouter(
         const after =
           req.query.after !== undefined ? Number(req.query.after) : undefined;
 
+        if (isClientGone()) {
+          logger.debug(
+            `Event stream observing taskId '${taskId}' closed before opening`,
+          );
+          await auditorEvent?.success();
+          return;
+        }
+
         logger.debug(`Event stream observing taskId '${taskId}' opened`);
 
         // Mandatory headers and http status to keep connection open
@@ -929,6 +977,10 @@ export async function createRouter(
             res.end();
           },
           next: ({ events }) => {
+            if (isClientGone()) {
+              subscription.unsubscribe();
+              return;
+            }
             let shouldUnsubscribe = false;
             for (const event of events) {
               res.write(
@@ -948,12 +1000,16 @@ export async function createRouter(
         });
 
         // When client closes connection we update the clients list
-        // avoiding the disconnected one
-        req.on('close', async () => {
-          subscription.unsubscribe();
-          logger.debug(`Event stream observing taskId '${taskId}' closed`);
-          await auditorEvent?.success();
-        });
+        // avoiding the disconnected one. The close event is emitted from the
+        // socket, so bind the handler to the async context of this request.
+        req.on(
+          'close',
+          AsyncLocalStorage.bind(async () => {
+            subscription.unsubscribe();
+            logger.debug(`Event stream observing taskId '${taskId}' closed`);
+            await auditorEvent?.success();
+          }),
+        );
       } catch (err) {
         await auditorEvent?.fail({ error: err });
         throw err;
@@ -1066,24 +1122,27 @@ export async function createRouter(
           template.metadata.namespace || 'default'
         }/${template.metadata.name}`;
 
-        for (const parameters of [template.spec.parameters ?? []].flat()) {
-          const result = validate(body.values, parameters);
-          if (!result.valid) {
-            await auditorEvent?.fail({
-              // TODO(Rugvip): Seems like there aren't proper types for AggregateError yet
-              error: (AggregateError as any)(
-                result.errors,
-                'Could not execute dry run',
-              ),
-              meta: {
-                templateRef: templateRef,
-                parameters: template.spec.parameters,
-              },
-            });
+        const { result: validationResult, values: dryRunFilteredValues } =
+          validateParameterSteps(
+            template,
+            body.values as Record<string, JsonValue>,
+          );
 
-            res.status(400).json({ errors: result.errors });
-            return;
-          }
+        if (validationResult) {
+          await auditorEvent?.fail({
+            // TODO(Rugvip): Seems like there aren't proper types for AggregateError yet
+            error: (AggregateError as any)(
+              validationResult.errors,
+              'Could not execute dry run',
+            ),
+            meta: {
+              templateRef: templateRef,
+              parameters: template.spec.parameters,
+            },
+          });
+
+          res.status(400).json({ errors: validationResult.errors });
+          return;
         }
 
         const secretsValid = await validateSecrets({
@@ -1122,7 +1181,7 @@ export async function createRouter(
             apiVersion: template.apiVersion,
             steps,
             output: template.spec.output ?? {},
-            parameters: body.values as JsonObject,
+            parameters: dryRunFilteredValues as JsonObject,
             user: {
               entity: userEntity as UserEntity,
               ref: userEntityRef,

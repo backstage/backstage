@@ -75,6 +75,20 @@ yarn start
 
 This is going to start two things, the frontend (:3000) and the backend (:7007).
 
+The backend uses an embedded PostgreSQL server. Run as a non-root user (on
+Windows, use a non-elevated terminal). Data survives backend reloads, but each
+new `yarn start` session starts with an empty database. See the
+[database guide](docs/getting-started/config/database.md#temporary-postgresql-for-local-development)
+for platform requirements. To use an external PostgreSQL server instead, set
+`backend.database.client: pg` and `backend.database.connection` in
+`app-config.local.yaml`.
+
+Embedded PostgreSQL is only started by the development CLI. When running the
+built example backend, load `app-config.production.yaml` after `app-config.yaml`
+and set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`
+for an external PostgreSQL server. The example backend Docker image loads both
+files by default.
+
 This should open a local instance of Backstage in your browser, otherwise open one of the URLs printed in the terminal.
 
 By default, Backstage will start on port 3000, however you can override this by setting an environment variable `PORT` on your local machine. e.g. `export PORT=8080` then running `yarn start`. Or `PORT=8080 yarn start`.

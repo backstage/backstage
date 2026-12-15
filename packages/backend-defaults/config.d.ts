@@ -289,6 +289,20 @@ export interface Config {
        */
       dangerouslyDisableDefaultAuthPolicy?: boolean;
 
+      /**
+       * Require the issuer of user and plugin tokens to exactly match the
+       * external base URL of the plugin that issued them, as returned by the
+       * discovery service. User tokens must be issued by the `auth` plugin,
+       * and plugin tokens by the plugin that is the subject of the token.
+       * Defaults to `false`.
+       *
+       * Only enable this when the discovery service returns a single,
+       * stable external base URL for each plugin, and when the auth backend
+       * has `auth.experimentalUserIdentityProofIssuer` enabled, since
+       * limited user tokens without an issuer are rejected.
+       */
+      strictIssuerValidation?: boolean;
+
       /** Controls how to store keys for plugin-to-plugin auth */
       pluginKeyStore?:
         | { type: 'database' }
@@ -592,7 +606,7 @@ export interface Config {
        * Base database connection string, or object with individual connection properties
        * @visibility secret
        */
-      connection:
+      connection?:
         | string
         | {
             /**
@@ -680,6 +694,11 @@ export interface Config {
           };
       /** Database name prefix override */
       prefix?: string;
+      /**
+       * Whether to run a query every minute for each plugin database client to
+       * keep its connections active. Defaults to false.
+       */
+      keepalive?: boolean;
       /**
        * Prefix for schema names when using pluginDivisionMode: schema.
        * @default ''
@@ -1311,6 +1330,15 @@ export interface Config {
          */
         level: 'debug' | 'info' | 'warn' | 'error';
       }>;
+
+      /**
+       * List of values to allow through redaction.
+       *
+       * This makes it possible to avoid redacting certain values that are known to be safe to log.
+       *
+       * @visibility backend
+       */
+      redactAllowlist?: string[];
     };
 
     /**

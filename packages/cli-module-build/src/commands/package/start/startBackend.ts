@@ -22,23 +22,27 @@ import { runBackend } from '../../../lib/runner';
 
 interface StartBackendOptions {
   targetDir: string;
+  signal?: AbortSignal;
   checksEnabled: boolean;
   configPaths?: string[];
   inspectEnabled?: boolean | string;
   inspectBrkEnabled?: boolean | string;
   linkedWorkspace?: string;
-  require?: string;
+  require?: string[];
+  import?: string[];
 }
 
 export async function startBackend(options: StartBackendOptions) {
   const waitForExit = await runBackend({
     targetDir: options.targetDir,
+    signal: options.signal,
     entry: 'src/index',
     configPaths: options.configPaths,
     inspectEnabled: options.inspectEnabled,
     inspectBrkEnabled: options.inspectBrkEnabled,
     linkedWorkspace: options.linkedWorkspace,
     require: options.require,
+    import: options.import,
   });
 
   await waitForExit();
@@ -57,11 +61,13 @@ export async function startBackendPlugin(options: StartBackendOptions) {
 
   const waitForExit = await runBackend({
     targetDir: options.targetDir,
+    signal: options.signal,
     entry: 'dev/index',
     configPaths: options.configPaths,
     inspectEnabled: options.inspectEnabled,
     inspectBrkEnabled: options.inspectBrkEnabled,
     require: options.require,
+    import: options.import,
     linkedWorkspace: options.linkedWorkspace,
   });
 

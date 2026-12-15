@@ -59,6 +59,31 @@ help [command]                                 display help for command
 | `actions sources list`   | List configured plugin sources                        |
 | `actions sources remove` | Remove a plugin source                                |
 
+### [Catalog Module](./module-catalog.md)
+
+| Command              | Description                                                               |
+| -------------------- | ------------------------------------------------------------------------- |
+| `catalog list`       | List catalog entities with optional filters                               |
+| `catalog get`        | Get a specific catalog entity by reference                                |
+| `catalog validate`   | Validate an entity YAML file or standard input against the catalog schema |
+| `catalog register`   | Register a catalog entity from a location URL                             |
+| `catalog unregister` | Unregister a catalog entity by location                                   |
+
+### [Scaffolder Module](./module-scaffolder.md)
+
+| Command            | Description                                              |
+| ------------------ | -------------------------------------------------------- |
+| `template list`    | List available software templates                        |
+| `template execute` | Execute a software template by reference                 |
+| `template dry-run` | Validate a software template file without making changes |
+
+### [Search Module](./module-search.md)
+
+| Command       | Description                     |
+| ------------- | ------------------------------- |
+| `search`      | Search across all content types |
+| `docs search` | Search TechDocs content         |
+
 ### [Build Module](./module-build.md)
 
 | Command            | Description                                             |
@@ -97,10 +122,11 @@ help [command]                                 display help for command
 
 ### [Lint Module](./module-lint.md)
 
-| Command        | Description                      |
-| -------------- | -------------------------------- |
-| `package lint` | Lint a package                   |
-| `repo lint`    | Lint all packages in the project |
+| Command         | Description                                                        |
+| --------------- | ------------------------------------------------------------------ |
+| `package lint`  | Lint a package                                                     |
+| `repo lint`     | Lint all packages in the project                                   |
+| `repo run lint` | (experimental) Lint each package that lints with the Backstage CLI |
 
 ### [Maintenance Module](./module-maintenance.md)
 
@@ -118,7 +144,7 @@ help [command]                                 display help for command
 | `migrate package-roles`        | Add package role field to packages                     |
 | `migrate package-scripts`      | Set package scripts according to each package role     |
 | `migrate package-exports`      | Synchronize package subpath export definitions         |
-| `migrate package-lint-configs` | Migrate to @backstage/cli/config/eslint-factory        |
+| `migrate package-lint-configs` | Migrate to @backstage/cli-module-eslint/config/factory |
 | `migrate react-router-deps`    | Migrate react-router dependencies to peer dependencies |
 
 ### [New Module](./module-new.md)
@@ -129,10 +155,11 @@ help [command]                                 display help for command
 
 ### [Test Module](./module-test.md)
 
-| Command        | Description                    |
-| -------------- | ------------------------------ |
-| `repo test`    | Run tests across the project   |
-| `package test` | Run tests for a single package |
+| Command         | Description                                             |
+| --------------- | ------------------------------------------------------- |
+| `repo test`     | Run tests across the project                            |
+| `repo run test` | Run the tests of each package separately (experimental) |
+| `package test`  | Run tests for a single package                          |
 
 ### [Translations Module](./module-translations.md)
 

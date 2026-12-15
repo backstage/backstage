@@ -25,10 +25,10 @@ import {
   PackageGraph,
   PackageRoles,
   runConcurrentTasks,
+  createScriptOptionsParser,
 } from '@backstage/cli-node';
 import { buildFrontend } from '../../lib/buildFrontend';
 import { buildBackend } from '../../lib/buildBackend';
-import { createScriptOptionsParser } from '../../lib/optionsParser';
 import type { CliCommandContext } from '@backstage/cli-node';
 
 export default async ({ args, info }: CliCommandContext) => {

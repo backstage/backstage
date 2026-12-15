@@ -366,6 +366,20 @@ field is omitted, Backstage will ignore the configured URL and certificate data,
 instead attempting to access the Kubernetes API via an in-cluster client as in
 [this example](https://github.com/kubernetes-client/javascript/blob/master/examples/in-cluster.js).
 
+##### `clusters.\*.assumeRole` (optional)
+
+The IAM role ARN to assume when using the `aws` auth provider. Each cluster can
+use a different role. This is equivalent to setting
+`kubernetes.io/aws-assume-role` in the cluster's `authMetadata`. If both are set,
+the `authMetadata` value takes precedence.
+
+##### `clusters.\*.externalId` (optional)
+
+The external ID to supply when assuming the IAM role, if required by its trust
+policy. This value is treated as a secret and is equivalent to setting
+`kubernetes.io/aws-external-id` in the cluster's `authMetadata`. If both are set,
+the `authMetadata` value takes precedence.
+
 ##### `clusters.\*.oidcTokenProvider` (optional)
 
 This field is to be used when using the `oidc` auth provider. It will use the id tokens
@@ -665,6 +679,7 @@ Kubernetes resources.
 **Notes:**
 
 - The optional `kubernetes.customResources` property is overridden by `customResources` at the [clusters level](#clusterscustomresources-optional).
+- If a resource type returns a `404` from the cluster (for example, a CRD that is not installed on that cluster), it is silently skipped and its absence is logged at debug level. Other resource types are still fetched normally.
 
 Defaults to empty array. Example:
 

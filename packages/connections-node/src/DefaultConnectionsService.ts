@@ -19,16 +19,15 @@ import {
 } from '@backstage/backend-plugin-api';
 import type {
   Connection,
-  ConnectionLookupStrategy,
   ConnectionsService,
   ConnectionTypeDefinition,
+  ConnectionLookupIdentity,
   ConnectionType,
   LookupConnectionType,
 } from '@backstage/connections';
 import type { ConfiguredConnection } from '@backstage/connections/config';
 import { buildConnectionsFromConfig } from '@backstage/connections/config';
-import { getConnectionType } from './lookup';
-import { lookupStrategies } from './lookupStrategies';
+import { getConnectionType, lookupIdentityFromQuery } from './lookup';
 import { NotAllowedError, NotFoundError } from '@backstage/errors';
 
 type ConnectionQuery<TType extends ConnectionType> =
@@ -38,30 +37,11 @@ type ConnectionQuery<TType extends ConnectionType> =
     ? TDefinition['query']
     : never;
 
-function getLookupStrategy<K extends ConnectionLookupStrategy>(
-  name: K,
-): (typeof lookupStrategies)[K] {
-  return lookupStrategies[name];
-}
-
-// The identity field name is only known at runtime, so the typed connection
-// object cannot be indexed directly; this helper contains the erased read.
-function connectionIdentityOf(
-  strategy: { identityField?: string },
-  connection: object,
-): string | undefined {
-  if (!strategy.identityField) {
-    return undefined;
-  }
-  const value = (connection as Record<string, unknown>)[strategy.identityField];
-  return typeof value === 'string' ? value : undefined;
-}
-
 class PluginConnectionsService implements ConnectionsService {
   private readonly logger: LoggerService;
-  private readonly connections: Connection[];
+  private readonly connections: ConfiguredConnection[];
 
-  constructor(logger: LoggerService, connections: Connection[]) {
+  constructor(logger: LoggerService, connections: ConfiguredConnection[]) {
     this.logger = logger;
     this.connections = connections;
   }
@@ -99,26 +79,28 @@ class PluginConnectionsService implements ConnectionsService {
   }): Promise<
     Connection<TType, TAuthMethod> | Omit<Connection<TType>, 'auth'> | undefined
   > {
-    const connectionType = getConnectionType(type);
-    const strategy = getLookupStrategy(connectionType.lookupStrategy);
-    const identity = strategy.identityFromQuery(query);
-
-    this.logger.debug(
-      `Finding connection of type "${type}"${
-        identity ? ` matching ${strategy.identityField} "${identity}"` : ''
-      }`,
-    );
-
-    let connection: Connection<TType> | undefined;
-    if (identity !== undefined) {
-      connection = this.connections.find(
-        c => c.type === type && connectionIdentityOf(strategy, c) === identity,
-      ) as Connection<TType> | undefined;
-    } else {
-      connection = this.connections.find(c => c.type === type) as
-        | Connection<TType>
-        | undefined;
-    }
+    // The registry is selected at runtime; find's public signature retains the
+    // individual definition's query and returned-data types.
+    const connectionType: ConnectionTypeDefinition = getConnectionType(type);
+    let identity: ConnectionLookupIdentity | undefined;
+    this.logger.debug(`Finding connection of type "${type}"`);
+    const connection = this.connections.find(candidate => {
+      if (candidate.type !== type) {
+        return false;
+      }
+      const candidateIdentity = connectionType.getLookupIdentity(candidate);
+      if (candidateIdentity === undefined) {
+        return true;
+      }
+      if (
+        candidateIdentity.value !==
+        lookupIdentityFromQuery(candidateIdentity.key, query)
+      ) {
+        return false;
+      }
+      identity = candidateIdentity;
+      return true;
+    });
 
     if (!connection) {
       return undefined;
@@ -132,7 +114,7 @@ class PluginConnectionsService implements ConnectionsService {
     if (connection.auth.length === 0) {
       throw new NotAllowedError(
         `Connection of type "${type}"${
-          identity ? ` for ${strategy.identityField} "${identity}"` : ''
+          identity ? ` for ${identity.key} "${identity.value}"` : ''
         } has no auth method available to this plugin`,
       );
     }
@@ -157,7 +139,7 @@ class PluginConnectionsService implements ConnectionsService {
 
     this.logger.debug(
       `Selected connection of type "${type}"${
-        identity ? ` for ${strategy.identityField} "${identity}"` : ''
+        identity ? ` for ${identity.key} "${identity.value}"` : ''
       } using auth method "${selected.method}"`,
     );
 
@@ -207,31 +189,21 @@ export class DefaultConnectionsService {
     );
   }
 
-  #getConnectionsForPlugin(pluginId: string): Connection[] {
-    // Filter connections and hide auth methods based on these conditions:
-    // 1. Include Connections with no plugin matcher condition
-    // 2. Include Connections with a plugin matcher condition for this plugin
-    // 3. Include auth methods with no plugin matcher condition
-    // 4. Remove auth methods with a plugin matcher condition for other plugins
-    return this.connections.flatMap(({ match, auth, ...rest }) => {
-      if (match && !match.plugins.includes(pluginId)) {
+  #getConnectionsForPlugin(pluginId: string): ConfiguredConnection[] {
+    // Filter connections and auth methods by plugin scope. Auth entries
+    // explicitly matched to this plugin are ordered before unscoped entries
+    // so that plugin-specific credentials take precedence.
+    return this.connections.flatMap(connection => {
+      if (connection.match && !connection.match.plugins.includes(pluginId)) {
         return [];
       }
 
-      const pluginMatched: Connection['auth'] = [];
-      const unmatched: Connection['auth'] = [];
-      for (const { match: authMatch, ...authRest } of auth) {
-        if (authMatch) {
-          if (!authMatch.plugins.includes(pluginId)) continue;
-          pluginMatched.push(authRest as Connection['auth'][number]);
-        } else {
-          unmatched.push(authRest as Connection['auth'][number]);
-        }
-      }
+      const pluginMatched = connection.auth.filter(a =>
+        a.match?.plugins.includes(pluginId),
+      );
+      const unmatched = connection.auth.filter(a => !a.match);
 
-      return [
-        { ...rest, auth: [...pluginMatched, ...unmatched] } as Connection,
-      ];
+      return [{ ...connection, auth: [...pluginMatched, ...unmatched] }];
     });
   }
 

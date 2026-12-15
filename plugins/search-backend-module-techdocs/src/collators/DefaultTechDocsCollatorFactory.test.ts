@@ -23,6 +23,8 @@ import {
   registerMswTestHooks,
 } from '@backstage/backend-test-utils';
 import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
+import { catalogEntityReadPermission } from '@backstage/plugin-catalog-common/alpha';
+import { techdocsEntityReadPermission } from '@backstage/plugin-techdocs-common/alpha';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { Readable } from 'node:stream';
@@ -100,6 +102,22 @@ describe('DefaultTechDocsCollatorFactory', () => {
     expect(factory.type).toBe('techdocs');
   });
 
+  it('gates documents on the techdocs permission only when opted in', () => {
+    expect(
+      DefaultTechDocsCollatorFactory.fromConfig(config, options)
+        .visibilityPermission,
+    ).toBe(catalogEntityReadPermission);
+
+    expect(
+      DefaultTechDocsCollatorFactory.fromConfig(
+        new ConfigReader({
+          techdocs: { experimentalTechdocsPermissions: true },
+        }),
+        options,
+      ).visibilityPermission,
+    ).toBe(techdocsEntityReadPermission);
+  });
+
   describe('getCollator', () => {
     let factory: DefaultTechDocsCollatorFactory;
     let collator: Readable;
@@ -108,12 +126,13 @@ describe('DefaultTechDocsCollatorFactory', () => {
     registerMswTestHooks(worker);
 
     beforeEach(async () => {
+      jest.clearAllMocks();
       factory = DefaultTechDocsCollatorFactory.fromConfig(config, options);
       collator = await factory.getCollator();
 
       worker.use(
         http.get(
-          'http://test-backend/static/docs/default/Component/test-entity-with-docs/search/search_index.json',
+          'http://test-backend/static/docs/default/component/test-entity-with-docs/search/search_index.json',
           () => HttpResponse.json(mockSearchDocIndex),
         ),
       );
@@ -133,6 +152,7 @@ describe('DefaultTechDocsCollatorFactory', () => {
     it('should create documents for each tech docs search index', async () => {
       const pipeline = TestPipeline.fromCollator(collator);
       const { documents } = await pipeline.execute();
+      expect(documents).toHaveLength(mockSearchDocIndex.docs.length);
       const entity = expectedEntities[0];
       documents.forEach((document, idx) => {
         expect(document).toMatchObject({
@@ -217,7 +237,7 @@ describe('DefaultTechDocsCollatorFactory', () => {
       collator = await factory.getCollator();
       worker.use(
         http.get(
-          'http://test-backend/static/docs/default/Component/:name/search/search_index.json',
+          'http://test-backend/static/docs/default/component/:name/search/search_index.json',
           () => HttpResponse.json(mockSearchDocIndex),
         ),
       );
@@ -261,11 +281,19 @@ describe('DefaultTechDocsCollatorFactory', () => {
           options,
         );
         collator = await factory.getCollator();
+
+        worker.use(
+          http.get(
+            'http://test-backend/static/docs/default/Component/test-entity-with-docs/search/search_index.json',
+            () => HttpResponse.json(mockSearchDocIndex),
+          ),
+        );
       });
 
       it('should create documents for each tech docs search index', async () => {
         const pipeline = TestPipeline.fromCollator(collator);
         const { documents } = await pipeline.execute();
+        expect(documents).toHaveLength(mockSearchDocIndex.docs.length);
         const entity = expectedEntities[0];
         documents.forEach((document, idx) => {
           expect(document).toMatchObject({
@@ -303,6 +331,7 @@ describe('DefaultTechDocsCollatorFactory', () => {
 
       const pipeline = TestPipeline.fromCollator(collator);
       const { documents } = await pipeline.execute();
+      expect(documents).toHaveLength(mockSearchDocIndex.docs.length);
       const entity = expectedEntities[0];
       documents.forEach((document, idx) => {
         expect(document).toMatchObject({
@@ -340,6 +369,7 @@ describe('DefaultTechDocsCollatorFactory', () => {
 
       const pipeline = TestPipeline.fromCollator(collator);
       const { documents } = await pipeline.execute();
+      expect(documents).toHaveLength(mockSearchDocIndex.docs.length);
       const entity = expectedEntities[0];
       documents.forEach((document, idx) => {
         expect(document).toMatchObject({

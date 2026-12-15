@@ -19,30 +19,69 @@ import {
 } from '@backstage/backend-test-utils';
 import { rootLoggerServiceFactory } from './rootLoggerServiceFactory';
 
-import { WinstonLogger } from './WinstonLogger';
+import { DefaultRootLoggerService } from './DefaultRootLoggerService';
 
 describe('rootLoggerServiceFactory', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   beforeEach(() => {
-    jest.spyOn(WinstonLogger, 'create');
+    jest.replaceProperty(process, 'env', { ...process.env, LOG_LEVEL: '' });
+    jest.spyOn(DefaultRootLoggerService, 'create');
   });
 
-  it('should create WinstonLogger with defaults', async () => {
-    await ServiceFactoryTester.from(rootLoggerServiceFactory, {
+  it('should create DefaultRootLoggerService with defaults', async () => {
+    const stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const logger = await ServiceFactoryTester.from(rootLoggerServiceFactory, {
       dependencies: [mockServices.rootConfig.factory()],
     }).getSubject();
 
-    expect(WinstonLogger.create).toHaveBeenCalledWith({
-      level: 'info',
+    expect(DefaultRootLoggerService.create).toHaveBeenCalledWith({
+      level: undefined,
       meta: {
         service: 'backstage',
       },
-      format: expect.anything(),
-      transports: expect.anything(),
     });
+
+    stdout.mockClear();
+    logger.debug('filtered by the default level');
+    logger.info('default level is info');
+    expect(stdout).toHaveBeenCalledTimes(1);
+    expect(stdout).toHaveBeenCalledWith(
+      expect.stringContaining('default level is info'),
+    );
   });
 
-  it('should create WinstonLogger from config', async () => {
-    await ServiceFactoryTester.from(rootLoggerServiceFactory, {
+  it('should format logs as JSON with a timestamp in production', async () => {
+    const env = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'production',
+    });
+    try {
+      const stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+      const logger = await ServiceFactoryTester.from(rootLoggerServiceFactory, {
+        dependencies: [mockServices.rootConfig.factory()],
+      }).getSubject();
+      stdout.mockClear();
+      logger.info('hello');
+
+      expect(JSON.parse(String(stdout.mock.calls[0][0]))).toEqual({
+        service: 'backstage',
+        level: 'info',
+        message: 'hello',
+        timestamp: expect.any(String),
+      });
+    } finally {
+      env.restore();
+    }
+  });
+
+  it('should create DefaultRootLoggerService from config', async () => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      LOG_LEVEL: 'error',
+    });
+    const stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const logger = await ServiceFactoryTester.from(rootLoggerServiceFactory, {
       dependencies: [
         mockServices.rootConfig.factory({
           data: {
@@ -59,14 +98,50 @@ describe('rootLoggerServiceFactory', () => {
       ],
     }).getSubject();
 
-    expect(WinstonLogger.create).toHaveBeenCalledWith({
+    expect(DefaultRootLoggerService.create).toHaveBeenCalledWith({
       level: 'warn',
       meta: {
         service: 'backstage',
         env: 'test',
       },
-      format: expect.anything(),
-      transports: expect.anything(),
     });
+
+    stdout.mockClear();
+    logger.warn('filtered by LOG_LEVEL');
+    logger.error('LOG_LEVEL overrides config');
+    expect(stdout).toHaveBeenCalledTimes(1);
+    expect(stdout).toHaveBeenCalledWith(
+      expect.stringContaining('LOG_LEVEL overrides config'),
+    );
+  });
+
+  it('should redact secrets except allowlisted ones', async () => {
+    const stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+
+    const logger = await ServiceFactoryTester.from(rootLoggerServiceFactory, {
+      dependencies: [
+        mockServices.rootConfig.factory({
+          data: {
+            backend: {
+              auth: {
+                keys: [{ secret: 'hidden-value' }, { secret: 'shown-value' }],
+              },
+              logger: {
+                redactAllowlist: ['shown-value'],
+              },
+            },
+          },
+        }),
+      ],
+    }).getSubject();
+
+    stdout.mockClear();
+    logger.info('a hidden-value message');
+    logger.info('a shown-value message');
+
+    expect(stdout.mock.calls.map(([message]) => String(message))).toEqual([
+      expect.stringContaining('a *** message'),
+      expect.stringContaining('a shown-value message'),
+    ]);
   });
 });
