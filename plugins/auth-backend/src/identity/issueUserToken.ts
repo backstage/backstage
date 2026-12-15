@@ -83,7 +83,7 @@ export async function issueUserToken({
     ),
   );
   for (const result of providerResults) {
-    for (const [claim, value] of Object.entries(result ?? {})) {
+    for (const [claim, value] of Object.entries(result?.claims ?? {})) {
       if (claim in providedClaims) {
         throw new Error(
           `Failed to issue user token, the '${claim}' claim was provided by multiple user token claims providers`,

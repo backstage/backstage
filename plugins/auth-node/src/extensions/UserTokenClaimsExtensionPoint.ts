@@ -43,7 +43,7 @@ export interface UserTokenClaimsProvider {
    */
   getAdditionalClaims(
     context: TokenClaimsContext,
-  ): Promise<Record<string, JsonValue> | undefined>;
+  ): Promise<{ claims: Record<string, JsonValue> } | undefined>;
 }
 
 /** @alpha */

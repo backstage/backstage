@@ -23,9 +23,12 @@ export const userTokenClaimsExtensionPoint: ExtensionPoint<UserTokenClaimsExtens
 
 // @alpha
 export interface UserTokenClaimsProvider {
-  getAdditionalClaims(
-    context: TokenClaimsContext,
-  ): Promise<Record<string, JsonValue> | undefined>;
+  getAdditionalClaims(context: TokenClaimsContext): Promise<
+    | {
+        claims: Record<string, JsonValue>;
+      }
+    | undefined
+  >;
 }
 
 // (No @packageDocumentation comment for this package)

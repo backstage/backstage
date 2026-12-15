@@ -205,8 +205,8 @@ describe('TokenFactory', () => {
 
   it('should include claims from user token claims providers in the token and user identity proof', async () => {
     const getAdditionalClaims = jest.fn(
-      async (): Promise<Record<string, JsonValue>> => ({
-        department: 'engineering',
+      async (): Promise<{ claims: Record<string, JsonValue> }> => ({
+        claims: { department: 'engineering' },
       }),
     );
     const factory = new TokenFactory({
@@ -217,7 +217,7 @@ describe('TokenFactory', () => {
       includeIssuerInProof: true,
       claimsProviders: [
         { getAdditionalClaims },
-        { getAdditionalClaims: async () => ({ team: 'auth' }) },
+        { getAdditionalClaims: async () => ({ claims: { team: 'auth' } }) },
         { getAdditionalClaims: async () => undefined },
       ],
     });
@@ -280,14 +280,16 @@ describe('TokenFactory', () => {
       "Failed to issue user token, the 'department' claim can't be overridden",
     );
 
-    getAdditionalClaims.mockResolvedValueOnce({ sub: 'user:default/other' });
+    getAdditionalClaims.mockResolvedValueOnce({
+      claims: { sub: 'user:default/other' },
+    });
     await expect(
       factory.issueToken({ claims: { sub: entityRef, ent: [entityRef] } }),
     ).rejects.toThrow(
       "Failed to issue user token, the 'sub' claim can't be overridden",
     );
 
-    getAdditionalClaims.mockResolvedValueOnce({ team: 'other' });
+    getAdditionalClaims.mockResolvedValueOnce({ claims: { team: 'other' } });
     await expect(
       factory.issueToken({ claims: { sub: entityRef, ent: [entityRef] } }),
     ).rejects.toThrow(

@@ -464,7 +464,9 @@ export const authModuleDepartmentClaims = createBackendModule({
         claims.addUserTokenClaimsProvider({
           async getAdditionalClaims({ identity }) {
             return {
-              department: await lookUpDepartment(identity.userEntityRef),
+              claims: {
+                department: await lookUpDepartment(identity.userEntityRef),
+              },
             };
           },
         });
