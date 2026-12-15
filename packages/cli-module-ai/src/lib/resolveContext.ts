@@ -160,34 +160,43 @@ async function fetchDependencies(
   isSelectable: (entity: SkillAiResourceEntityV1alpha1) => boolean,
 ): Promise<Entity[]> {
   const lower = (ref: string) => ref.toLocaleLowerCase('en-US');
-  const known = new Set(
-    knownSeed.map(entity => lower(stringifyEntityRef(entity))),
+  const known = new Map(
+    knownSeed.map(entity => [lower(stringifyEntityRef(entity)), entity]),
   );
+  // Tracks which refs were reached, apart from `known`, so that a known
+  // entity is traversed once without being fetched again.
+  const reached = new Set<string>();
   const fetched: Entity[] = [];
   let pending = new Set<string>();
-  for (const candidate of roots) {
-    if (!isSkillAiResourceEntity(candidate) || !isSelectable(candidate)) {
-      continue;
-    }
-    for (const ref of relationTargets(candidate, 'dependsOn')) {
-      if (!known.has(lower(ref))) {
-        known.add(lower(ref));
-        pending.add(ref);
-      }
-    }
+  const queue: Entity[] = [...roots];
+  for (const root of roots) {
+    reached.add(lower(stringifyEntityRef(root)));
   }
-  while (pending.size > 0) {
-    const items = await getEntitiesInBatches(client, [...pending]);
-    pending = new Set();
-    for (const item of items) {
-      if (!item) continue;
-      fetched.push(item);
-      if (!isSkillAiResourceEntity(item) || !isSelectable(item)) continue;
-      for (const ref of relationTargets(item, 'dependsOn')) {
-        if (!known.has(lower(ref))) {
-          known.add(lower(ref));
+  while (queue.length > 0 || pending.size > 0) {
+    for (const candidate of queue.splice(0)) {
+      if (!isSkillAiResourceEntity(candidate) || !isSelectable(candidate)) {
+        continue;
+      }
+      for (const ref of relationTargets(candidate, 'dependsOn')) {
+        const key = lower(ref);
+        if (reached.has(key)) continue;
+        reached.add(key);
+        const alreadyKnown = known.get(key);
+        if (alreadyKnown) {
+          queue.push(alreadyKnown);
+        } else {
           pending.add(ref);
         }
+      }
+    }
+    if (pending.size > 0) {
+      const items = await getEntitiesInBatches(client, [...pending]);
+      pending = new Set();
+      for (const item of items) {
+        if (!item) continue;
+        fetched.push(item);
+        known.set(lower(stringifyEntityRef(item)), item);
+        queue.push(item);
       }
     }
   }

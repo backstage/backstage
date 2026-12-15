@@ -207,6 +207,47 @@ describe('resolveSelection', () => {
     expect(requested).not.toContain('airesource:default/shared');
   });
 
+  it('follows the dependencies of a dependency that is already among the candidates', async () => {
+    mockClient.getEntityByRef.mockResolvedValue(
+      component('svc', [rel('ownedBy', 'group:default/team-a')]),
+    );
+    mockClient.queryEntities.mockResolvedValue(
+      page([
+        skill('mine', 'group:default/team-a', ['airesource:default/shared']),
+        skill('shared', 'group:default/elsewhere', ['airesource:default/rule']),
+      ]),
+    );
+    const rule: Entity = {
+      ...skill('rule', 'group:default/elsewhere'),
+      spec: { type: 'rule', owner: 'group:default/elsewhere' },
+    };
+    mockClient.getEntitiesByRefs.mockImplementation(
+      lookup({
+        'group:default/team-a': group('team-a'),
+        'airesource:default/rule': rule,
+      }),
+    );
+
+    const result = await resolveSelection(
+      { entity: 'svc', agents: ['claude-code'] },
+      makeDeps(),
+    );
+
+    const requested = mockClient.getEntitiesByRefs.mock.calls.flatMap(
+      ([request]) => request.entityRefs,
+    );
+    expect(requested).toContain('airesource:default/rule');
+    expect(requested).not.toContain('airesource:default/shared');
+    const byName = Object.fromEntries(
+      result.decisions.map(d => [d.name, d]),
+    ) as Record<string, (typeof result.decisions)[number]>;
+    expect(byName.shared).toMatchObject({ status: 'selected' });
+    // The rule is found but is not a skill, so it is not reported as missing.
+    expect(JSON.stringify(result.decisions)).not.toContain(
+      'not found in the catalog',
+    );
+  });
+
   it('includes the signed-in user in the scope even when the ownership claims omit it, and fetches no dependencies of skills for other agents', async () => {
     mockClient.getEntityByRef.mockResolvedValue(component('svc'));
     const cursorOnly = skill('cursor-only', 'group:default/team-a', [
