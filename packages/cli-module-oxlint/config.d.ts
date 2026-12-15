@@ -15,5 +15,5 @@
  */
 
 // Pulls the Oxlint factory into the workspace type program, so that its
-// declarations are emitted for the `oxlint-factory` API report.
-export type * from './config/oxlint-factory';
+// declarations are emitted for the `factory` API report.
+export type * from './config/factory';

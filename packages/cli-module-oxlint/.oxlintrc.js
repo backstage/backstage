@@ -16,7 +16,7 @@
 
 // This package dogfoods the strict preset; the override shows how the test
 // framework of the consumer's choice is layered on top of it.
-module.exports = require('./config/oxlint-factory.ts')(__dirname, {
+module.exports = require('./config/factory.ts')(__dirname, {
   preset: 'strict',
   rules: {
     // The repository writes continued comment sentences in lowercase, and
