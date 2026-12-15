@@ -242,20 +242,18 @@ describe('findComponentInCatalogFile', () => {
     ];
     for (const location of wrong) {
       getEntityByRef.mockResolvedValue(entity('svc', location));
-      await expect(
-        findComponentInCatalogFile({
-          cwd: path.join(root, 'svc'),
-          repoRoot: root,
-          catalog,
-        }),
-      ).rejects.toThrow(
-        new RegExp(
-          `was not registered from svc/catalog-info.yaml on the main branch of ${repoUrl.replace(
-            /\./g,
-            '\\.',
-          )}.*--entity`,
-        ),
+      const error = await findComponentInCatalogFile({
+        cwd: path.join(root, 'svc'),
+        repoRoot: root,
+        catalog,
+      }).then(
+        () => undefined,
+        e => e as Error,
       );
+      expect(error?.message).toContain(
+        `was not registered from svc/catalog-info.yaml on the main branch of ${repoUrl}`,
+      );
+      expect(error?.message).toContain('--entity');
     }
   });
 });
