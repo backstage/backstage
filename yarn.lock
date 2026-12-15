@@ -6843,7 +6843,6 @@ __metadata:
     "@backstage/plugin-search-backend-node": "workspace:^"
     "@backstage/plugin-search-common": "workspace:^"
     knex: "npm:^3.0.0"
-    lodash: "npm:^4.17.21"
   languageName: unknown
   linkType: soft
 
@@ -6899,7 +6898,6 @@ __metadata:
     "@backstage/plugin-search-common": "workspace:^"
     "@types/lunr": "npm:^2.3.3"
     "@types/ndjson": "npm:^2.0.1"
-    lodash: "npm:^4.17.21"
     lunr: "npm:^2.3.9"
     ndjson: "npm:^2.0.0"
   languageName: unknown
