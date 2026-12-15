@@ -264,6 +264,11 @@ export const scaffolderTranslationRef = createTranslationRef({
     templateEditorPage: {
       title: 'Template Editor',
       subtitle: 'Edit, preview, and try out templates and template forms',
+      breadcrumbs: {
+        editTemplate: 'Edit Template',
+        templateForm: 'Template Form',
+        customFields: 'Custom Fields',
+      },
       dryRunResults: {
         title: 'Dry-run results',
       },
@@ -361,6 +366,7 @@ export const scaffolderTranslationRef = createTranslationRef({
         'Create new software components using standard templates in your organization',
       pageTitle: 'Create a new component',
       templateWithTitle: 'Create new {{templateTitle}}',
+      breadcrumbFallbackTitle: 'Template',
       pageContextMenu: {
         editConfigurationTitle: 'Edit Configuration',
       },
