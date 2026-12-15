@@ -50,7 +50,6 @@ export function shortName(ref: string): string {
 }
 
 /**
-/**
  * Prints one line to standard error for every skipped skill decision, so
  * that the reason a skill does not apply is visible next to the output on
  * standard output.
