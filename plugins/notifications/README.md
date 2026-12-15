@@ -10,15 +10,7 @@ Please mind installing the `@backstage/plugin-notifications-backend` and `@backs
 
 ## User-specific notification settings
 
-When the User Settings plugin is installed, a **Notifications** tab is available on the User Settings page without additional configuration. For more details, see [user-specific notification settings](https://backstage.io/docs/notifications/#user-specific-notification-settings).
-
-To disable the tab, add the following to your `app-config.yaml`:
-
-```yaml
-app:
-  extensions:
-    - sub-page:notifications/settings: false
-```
+When the User Settings plugin is installed, a **Notifications** tab is available on the User Settings page without additional configuration. The tab can be disabled through app configuration. For more details, see [user-specific notification settings](https://backstage.io/docs/notifications/#user-specific-notification-settings).
 
 ## Real-time notifications
 

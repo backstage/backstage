@@ -42,7 +42,7 @@ Example of use-cases:
 
 :::note
 
-As of the `1.42.0` release of Backstage, Notifications and Signals are installed as part of the default `@backstage/create-app` instance which means you won't need to follow the installation steps outlined here. The only exception to this is adding the [Notifications sidebar item](#add-notifications-sidebar-item). Release `1.58.0` installs the [Notifications tab to User Settings](#user-specific-notification-settings) by default.
+As of the `1.42.0` release of Backstage, Notifications and Signals are installed as part of the default `@backstage/create-app` instance which means you won't need to follow the installation steps outlined here. The only exception to this is adding the [Notifications sidebar item](#add-notifications-sidebar-item). The [Notifications tab in User Settings](#user-specific-notification-settings) is also available without additional setup.
 
 :::
 
@@ -130,6 +130,8 @@ The notifications plugin provides a way for users to manage their notification s
 
 Each notification processor has its own row in the settings page, where the user can enable or disable notifications from that processor.
 
+The tab is provided by the `sub-page:notifications/settings` extension, which is attached to the user-settings page with the path `notifications` and the title `Notifications`.
+
 To disable the tab, add the following to your `app-config.yaml`:
 
 ```yaml
@@ -180,7 +182,7 @@ export const notificationSettingsModule = createFrontendModule({
 });
 ```
 
-Then install the module in your app by adding it to the features array of `createApp`, or through default feature discovery if your app is set up for it. Don't forget to disable the built-in tab as shown above to avoid duplicate Notification settings.
+Then install the module in your app by adding it to the features array of `createApp`, or through default feature discovery if your app is set up for it. Don't forget to disable the built-in tab as shown above to use your custom one.
 
 ### Default notification settings
 
