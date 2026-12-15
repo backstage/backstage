@@ -637647,13 +637647,13 @@ workflow.
 Add a CommonJS `.oxlintrc.js` file beside each package's `package.json`:
 
 ```javascript title=".oxlintrc.js"
-module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
-  __dirname,
-  { ignorePatterns: ['templates/**'], rules: { 'no-console': 'off' } },
-);
+module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
+  ignorePatterns: ['templates/**'],
+  rules: { 'no-console': 'off' },
+});
 ```
 
-The `/oxlint-factory` entry point reads `backstage.role` from the package
+The `/factory` entry point reads `backstage.role` from the package
 manifest and returns native Oxlint configuration. It exports the same callable as
 `createPackageConfig`, plus named `createConfig` and `createConfigForRole`
 methods. Use `createConfig` for a workspace root without a package role and
@@ -637687,10 +637687,9 @@ report unused disable
 directives as errors:
 
 ```javascript
-module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
-  __dirname,
-  { preset: 'strict' },
-);
+module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
+  preset: 'strict',
+});
 ```
 
 ##### Fixes and reports
