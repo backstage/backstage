@@ -25,10 +25,8 @@ import type { ReactNode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { mockApis, TestApiProvider } from '@backstage/frontend-test-utils';
 import { useRouter } from '@tanstack/react-router';
-import {
-  TanStackPageRouter,
-  createTanStackPageRouter,
-} from './TanStackPageRouter';
+import { createTanStackPageRouter } from './TanStackPageRouter';
+import { TestPageRouter } from './__testUtils__/TestPageRouter';
 
 const mockRouteNode = {
   spec: { id: 'test', plugin: { pluginId: 'test' } },
@@ -118,7 +116,7 @@ function renderWithContext(
   );
 }
 
-describe('TanStackPageRouter outside a page', () => {
+describe('createTanStackPageRouter outside a page', () => {
   it.each([
     // A dual-mode package's own unit tests, and an old frontend system app.
     ['with neither a mount nor an app history', {}],
@@ -128,13 +126,16 @@ describe('TanStackPageRouter outside a page', () => {
     // not the routing authority here and there is no location to project.
     ['with a mount but no app history', { mount: true }],
   ])('should be invisible %s', (_name, options) => {
+    const createRouter = jest.fn();
+    const PageRouter = createTanStackPageRouter({ createRouter });
     const { container } = renderWithContext(
-      <TanStackPageRouter>
+      <PageRouter>
         <TanStackProbe />
-      </TanStackPageRouter>,
+      </PageRouter>,
       options,
     );
 
+    expect(createRouter).not.toHaveBeenCalled();
     // No page to scope to, so no TanStack router was built — the content is
     // left exactly as the surrounding app rendered it.
     expect(readProbe().hasTanStackRouter).toBe(false);
@@ -151,40 +152,22 @@ describe('TanStackPageRouter outside a page', () => {
     // in every test the ecosystem already has.
     expect(() =>
       render(
-        <TanStackPageRouter>
+        <TestPageRouter>
           <span data-testid="plain">Plain content</span>
-        </TanStackPageRouter>,
+        </TestPageRouter>,
       ),
     ).not.toThrow();
 
     expect(screen.getByTestId('plain')).toHaveTextContent('Plain content');
   });
 
-  it('should never build the plugin-owned router without something to scope it to', () => {
-    // `createTanStackPageRouter` is the same passthrough with a route tree the
-    // plugin supplies. The factory needs the page history to build against, so
-    // it must not be reached at all when there is none.
-    const createRouter = jest.fn();
-    const PageRouter = createTanStackPageRouter({ createRouter } as any);
-
-    renderWithContext(
-      <PageRouter>
-        <span data-testid="plain">Plain content</span>
-      </PageRouter>,
-      { mount: true },
-    );
-
-    expect(screen.getByTestId('plain')).toHaveTextContent('Plain content');
-    expect(createRouter).not.toHaveBeenCalled();
-  });
-
   it('should still scope the page when it has both a mount and an app history', async () => {
     // The other side of the same switch: passing through when something is
     // missing must not turn into passing through when nothing is.
     renderWithContext(
-      <TanStackPageRouter>
+      <TestPageRouter>
         <TanStackProbe />
-      </TanStackPageRouter>,
+      </TestPageRouter>,
       { mount: true, appHistory: true },
     );
 

@@ -26,9 +26,4 @@ export interface CreateTanStackPageRouterOptions {
 
 // @public
 export function TanStackPageContent(): JSX_2.Element;
-
-// @public
-export function TanStackPageRouter(props: {
-  children?: ReactNode;
-}): JSX_2.Element;
 ```
