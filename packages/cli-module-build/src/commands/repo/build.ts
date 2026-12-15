@@ -21,7 +21,6 @@ import { buildPackages, getOutputsForRole } from '../../lib/builder';
 import { targetPaths } from '@backstage/cli-common';
 
 import {
-  BackstagePackage,
   PackageGraph,
   PackageRoles,
   runConcurrentTasks,
@@ -79,12 +78,8 @@ export default async ({ args, info }: CliCommandContext) => {
     packages = Array.from(withDevDependents).map(name => graph.get(name)!);
   }
 
-  type BundleTarget = {
-    pkg: BackstagePackage;
-    buildOptions: NonNullable<ReturnType<typeof parseBuildScript>>;
-  };
-  const apps = new Array<BundleTarget>();
-  const backends = new Array<BundleTarget>();
+  const apps = new Array<Parameters<typeof buildFrontend>[0]>();
+  const backends = new Array<Parameters<typeof buildBackend>[0]>();
 
   const options = packages.flatMap(pkg => {
     const buildOptions = parseBuildScript(pkg.packageJson.scripts?.build);
@@ -105,10 +100,19 @@ export default async ({ args, info }: CliCommandContext) => {
     }
 
     if (role === 'frontend') {
-      apps.push({ pkg, buildOptions });
+      apps.push({
+        targetDir: pkg.dir,
+        configPaths: buildOptions.config,
+        writeStats: buildOptions.stats,
+        webpack,
+      });
       return [];
     } else if (role === 'backend') {
-      backends.push({ pkg, buildOptions });
+      backends.push({
+        targetDir: pkg.dir,
+        skipBuildDependencies: true,
+        minify: minify ?? buildOptions.minify,
+      });
       return [];
     }
 
@@ -137,27 +141,14 @@ export default async ({ args, info }: CliCommandContext) => {
     await runConcurrentTasks({
       items: apps,
       concurrencyFactor: 1 / 2,
-      worker: async ({ pkg, buildOptions }) => {
-        await buildFrontend({
-          targetDir: pkg.dir,
-          configPaths: buildOptions.config,
-          writeStats: buildOptions.stats,
-          webpack,
-        });
-      },
+      worker: buildFrontend,
     });
 
     console.log('Building backends');
     await runConcurrentTasks({
       items: backends,
       concurrencyFactor: 1 / 2,
-      worker: async ({ pkg, buildOptions }) => {
-        await buildBackend({
-          targetDir: pkg.dir,
-          skipBuildDependencies: true,
-          minify: minify ?? buildOptions.minify,
-        });
-      },
+      worker: buildBackend,
     });
   }
 };

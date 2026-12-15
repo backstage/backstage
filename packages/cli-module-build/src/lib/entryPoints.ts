@@ -15,7 +15,7 @@
  */
 
 import { extname } from 'node:path';
-import { BackstagePackageJson } from '@backstage/cli-node';
+import { BackstagePackageJson, PackageRole } from '@backstage/cli-node';
 import { parseBuildScript } from './role';
 
 export interface EntryPoint {
@@ -25,15 +25,8 @@ export interface EntryPoint {
   ext: string;
 }
 
-// Fall back to the conventional source entry point for backwards compatibility.
-const defaultIndex = {
-  mount: '.',
-  path: 'src/index.ts',
-  name: 'index',
-  ext: '.ts',
-};
-
 export const SCRIPT_EXTS = ['.js', '.jsx', '.ts', '.tsx'];
+const defaultIndex = parseEntryPoint('.', 'src/index.ts');
 
 function parseEntryPoint(mount: string, path: string): EntryPoint {
   const ext = extname(path);
@@ -56,7 +49,7 @@ function parseEntryPoint(mount: string, path: string): EntryPoint {
 
 export function readEntryPoints(
   pkg: BackstagePackageJson,
-  role = parseBuildScript(pkg.scripts?.build)?.role ?? pkg.backstage?.role,
+  roleOverride?: PackageRole,
 ): Array<EntryPoint> {
   const exp = pkg.exports;
   if (typeof exp === 'string') {
@@ -83,15 +76,20 @@ export function readEntryPoints(
     return entryPoints;
   }
 
-  // Backend and CLI manifests can point to runtime files in dist.
-  if (role === 'backend' || role === 'cli') {
-    return [defaultIndex];
-  }
-
   const entry = pkg.module || pkg.main;
   if (!entry) {
     return [defaultIndex];
   }
+
+  // Backend and CLI manifests can point to runtime files in dist.
+  const role =
+    roleOverride ??
+    parseBuildScript(pkg.scripts?.build)?.role ??
+    pkg.backstage?.role;
+  if (role === 'backend' || role === 'cli') {
+    return [defaultIndex];
+  }
+
   const root = parseEntryPoint('.', entry);
   if (!SCRIPT_EXTS.includes(root.ext) || entry.endsWith('.d.ts')) {
     const field = pkg.module ? 'module' : 'main';

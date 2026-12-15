@@ -16,6 +16,7 @@
 
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import fs from 'fs-extra';
+import { buildPackage, Output } from '../builder';
 import npmPackList from 'npm-packlist';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import {
@@ -52,62 +53,52 @@ describe('productionPack', () => {
     ...configSchema,
   };
 
-  it('should package a source main using root index outputs without adding exports', async () => {
-    const sourcePackage = {
-      name: 'test-package',
-      version: '1.0.0',
-      main: 'src/plugin.tsx',
-      types: 'src/plugin.tsx',
-      files: ['dist'],
-    };
-    mockDir.setContent({
-      package: {
-        'package.json': JSON.stringify(sourcePackage),
-        src: { 'plugin.tsx': 'export const value = 1;' },
-        dist: {
-          'index.cjs.js': 'exports.value = 1;',
-          'index.esm.js': 'export const value = 1;',
-          'index.d.ts': 'export declare const value = 1;',
-        },
-      },
-    });
-    await productionPack({
-      packageDir: mockDir.resolve('package'),
-      targetDir: mockDir.resolve('target'),
-    });
-    const content = mockDir.content({
-      path: 'target',
-      shouldReadAsText: true,
-    }) as Record<string, string>;
-    expect(JSON.parse(content['package.json'])).toMatchObject({
-      main: './dist/index.cjs.js',
-      module: './dist/index.esm.js',
-      types: './dist/index.d.ts',
-    });
-    expect(JSON.parse(content['package.json']).exports).toBeUndefined();
-  });
-
-  it('packs a CLI selected by the build script with an extensionless launcher', async () => {
-    mockDir.setContent({
-      'package/package.json': JSON.stringify({
-        name: 'test-cli',
+  it.each([
+    'src/index.tsx',
+    'src/plugin.ts',
+    'src/plugin.js',
+    'src/plugin.jsx',
+  ])(
+    'builds and packs %s as the root entry without adding exports',
+    async main => {
+      const packageDir = mockDir.resolve('package');
+      const manifest = {
+        name: 'test-package',
         version: '1.0.0',
-        scripts: { build: 'backstage-cli package build --role cli' },
-        main: 'bin/test-cli',
+        main,
+        types: main,
         files: ['dist'],
-      }),
-      'package/dist/index.cjs.js': 'exports.value = 42;',
-    });
-    await productionPack({
-      packageDir: mockDir.resolve('package'),
-      targetDir: mockDir.resolve('target'),
-    });
-    expect(
-      await fs.readJson(mockDir.resolve('target/package.json')),
-    ).toMatchObject({
-      main: './dist/index.cjs.js',
-    });
-  });
+      };
+      mockDir.setContent({
+        'package/package.json': JSON.stringify(manifest),
+        [`package/${main}`]: 'export const value = 42;',
+        [`dist-types/package/${main.replace(/\.[^.]+$/, '.d.ts')}`]:
+          'export declare const value: number;',
+      });
+      await buildPackage({
+        targetDir: packageDir,
+        packageJson: manifest,
+        outputs: new Set([Output.cjs, Output.esm, Output.types]),
+        workspacePackages: [],
+      });
+      await productionPack({
+        packageDir,
+        targetDir: mockDir.resolve('target'),
+      });
+      const packed = await fs.readJson(mockDir.resolve('target/package.json'));
+      expect(packed).toMatchObject({
+        main: './dist/index.cjs.js',
+        module: './dist/index.esm.js',
+        types: './dist/index.d.ts',
+      });
+      expect(packed.exports).toBeUndefined();
+      for (const file of [packed.main, packed.module, packed.types]) {
+        expect(
+          await fs.readFile(mockDir.resolve('target', file), 'utf8'),
+        ).toContain('value');
+      }
+    },
+  );
 
   it('should replace TypeScript schemas in dist packages', async () => {
     mockDir.setContent({

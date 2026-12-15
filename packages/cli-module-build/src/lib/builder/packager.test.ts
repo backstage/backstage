@@ -76,20 +76,13 @@ describe('package entry points', () => {
       outputs: new Set([Output.esm]),
       workspacePackages: [{ dir, packageJson: inline }],
     });
-    const code = await fs.readFile(
-      mockDir.resolve('pkg/dist/index.esm.js'),
-      'utf8',
-    );
-    expect(code).toContain("'./logo.svg'");
     expect(
-      await fs.readFile(mockDir.resolve('pkg/dist/logo.svg'), 'utf8'),
-    ).toBe('local');
-    expect(
-      await fs.readFile(
-        mockDir.resolve('pkg/dist/_inline/internal/logo.svg'),
-        'utf8',
-      ),
-    ).toBe('inlined');
+      mockDir.content({ path: 'pkg/dist', shouldReadAsText: true }),
+    ).toMatchObject({
+      'index.esm.js': expect.stringContaining("'./logo.svg'"),
+      'logo.svg': 'local',
+      _inline: { internal: { 'logo.svg': 'inlined' } },
+    });
     expect(await fs.pathExists(mockDir.resolve('pkg/logo.svg'))).toBe(false);
   });
 
@@ -116,43 +109,21 @@ describe('package entry points', () => {
       false,
     );
   });
-});
 
-describe('CLI build entry points', () => {
-  const mockDir = createMockDirectory();
-
-  it.each([
-    { exports: undefined, source: 'src/index.ts' },
-    { exports: { '.': './source/cli.tsx' }, source: 'source/cli.tsx' },
-  ])(
-    'should build CLI source with exports $exports',
-    async ({ exports, source }) => {
-      const packageJson = {
-        name: 'test-cli',
-        version: '1.0.0',
-        main: 'dist/index.cjs.js',
-        module: 'dist/index.esm.js',
-        exports,
-      };
-      mockDir.setContent({
-        'package.json': JSON.stringify(packageJson),
-        [source]: 'export const value: number = 42;',
-        'dist/stale.js': 'stale build output',
-      });
-      await buildPackage({
+  it('reports an extensionless input before passing it to Rollup', async () => {
+    await expect(
+      buildPackage({
         targetDir: mockDir.path,
-        packageJson,
-        role: 'cli',
         outputs: new Set([Output.cjs]),
+        packageJson: {
+          name: 'test-package',
+          version: '1.0.0',
+          main: 'src/index',
+        },
         workspacePackages: [],
-      });
-      expect(
-        await fs.readFile(mockDir.resolve('dist/index.cjs.js'), 'utf8'),
-      ).toContain('42');
-      expect(await fs.pathExists(mockDir.resolve('dist/stale.js'))).toBe(false);
-      expect(await fs.readJson(mockDir.resolve('package.json'))).toEqual(
-        JSON.parse(JSON.stringify(packageJson)),
-      );
-    },
-  );
+      }),
+    ).rejects.toThrow(
+      "Invalid main entry 'src/index' in test-package. Specify a source file with an explicit extension",
+    );
+  });
 });

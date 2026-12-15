@@ -17,6 +17,7 @@
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import { PackageGraph } from '@backstage/cli-node';
 import fs from 'fs-extra';
+import { productionPack } from '../../lib/packager/productionPack';
 import build from './build';
 
 describe('repo build', () => {
@@ -31,7 +32,8 @@ describe('repo build', () => {
       version: '1.0.0',
       backstage: { role: 'node-library' as const },
       scripts: { build: 'backstage-cli package build --role cli' },
-      main: 'dist/index.cjs.js',
+      main: 'bin/test-cli',
+      files: ['dist'],
     };
     dir.setContent({
       'package.json': JSON.stringify(packageJson),
@@ -48,5 +50,10 @@ describe('repo build', () => {
       await fs.readFile(dir.resolve('dist/index.cjs.js'), 'utf8'),
     ).toContain('42');
     expect(await fs.pathExists(dir.resolve('dist/index.d.ts'))).toBe(false);
+    const target = createMockDirectory();
+    await productionPack({ packageDir: dir.path, targetDir: target.path });
+    expect(await fs.readJson(target.resolve('package.json'))).toMatchObject({
+      main: './dist/index.cjs.js',
+    });
   });
 });

@@ -47,7 +47,6 @@ type ForwardFileImportsOptions = {
 export function forwardFileImports(options: ForwardFileImportsOptions) {
   const filter = createFilter(options.include, options.exclude);
 
-  const assetPaths = new Map<string, string>();
   const assetSources = new Map<string, string>();
   const roots = [
     { dir: options.targetDir, prefix: '' },
@@ -64,7 +63,11 @@ export function forwardFileImports(options: ForwardFileImportsOptions) {
   return {
     name: 'forward-file-imports',
     outputOptions(output) {
-      return { ...output, paths: Object.fromEntries(assetPaths) };
+      const paths: Record<string, string> = {};
+      for (const [outputPath, source] of assetSources) {
+        paths[source] = outputPath;
+      }
+      return { ...output, paths };
     },
     async generateBundle(outputOptions, bundle, isWrite) {
       if (!isWrite) {
@@ -157,7 +160,6 @@ export function forwardFileImports(options: ForwardFileImportsOptions) {
               `Assets '${previous}' and '${fullId}' both map to '${outputPath}'`,
             );
           }
-          assetPaths.set(fullId, outputPath);
           assetSources.set(outputPath, fullId);
           return true;
         }
