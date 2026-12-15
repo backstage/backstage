@@ -425,7 +425,7 @@ describe('Entity page', () => {
               loader: async () => <Content />,
             },
           }),
-          { config: { title: 'Configured fallback' } },
+          { config: { title: 'Configured title' } },
         )
         .add(
           EntityContentBlueprint.make({
@@ -503,7 +503,7 @@ describe('Entity page', () => {
       expect(
         screen.queryByLabelText('Entity page state'),
       ).not.toBeInTheDocument();
-      expect(screen.queryByText('Configured fallback')).not.toBeInTheDocument();
+      expect(screen.queryByText('Configured title')).not.toBeInTheDocument();
       expect(screen.queryByText('Zulu')).not.toBeInTheDocument();
       await act(async () =>
         resolveSwedish({
@@ -518,7 +518,7 @@ describe('Entity page', () => {
       );
       expect(menuItems().map(item => item.textContent)).toEqual([
         'Alpha',
-        'Zulu',
+        'Configured title',
       ]);
       await userEvent.keyboard('{Escape}');
       act(() => languageApi.setLanguage('sv'));
@@ -581,9 +581,9 @@ describe('Entity page', () => {
         await screen.findByRole(groupRole, { name: /Documentation/ }),
       );
       expect(
-        await screen.findByRole(itemRole, { name: 'Zulu' }),
+        await screen.findByRole(itemRole, { name: 'Configured title' }),
       ).toBeInTheDocument();
-      expect(Helmet.peek().title).toContain('Zulu');
+      expect(Helmet.peek().title).toContain('Configured title');
       expect(screen.getByLabelText('Entity page state')).toBe(input);
       expect(input).toHaveValue('initial preserved');
       expect(mount).toHaveBeenCalledTimes(1);
@@ -622,7 +622,7 @@ describe('Entity page', () => {
       expect(mount).toHaveBeenCalledTimes(1);
       expect(unmount).not.toHaveBeenCalled();
       await act(async () => languageApi.setLanguage('en'));
-      expect(Helmet.peek().title).toContain('Zulu');
+      expect(Helmet.peek().title).toContain('Configured title');
     },
   );
 
