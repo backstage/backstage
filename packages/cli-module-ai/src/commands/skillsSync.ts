@@ -182,7 +182,7 @@ async function syncSkills(flags: SyncFlags, mode: 'hook' | 'interactive') {
           context.componentRef
             ? ` for ${escapeControl(context.componentRef)}`
             : ''
-        } into ${agents.join(', ')}`,
+        } into ${escapeControl(agents.join(', '))}`,
       )}`,
     );
   }
@@ -271,8 +271,8 @@ async function syncSkills(flags: SyncFlags, mode: 'hook' | 'interactive') {
       ? `\n${symbols.ok} All ${invocations.length} skill(s) are up to date.`
       : `\n${symbols.ok} Installed ${
           pending.length
-        } skill(s) into ${agents.join(
-          ', ',
+        } skill(s) into ${escapeControl(
+          agents.join(', '),
         )}, ${upToDate} up to date. Start a new agent session to use them.`,
   );
 }
