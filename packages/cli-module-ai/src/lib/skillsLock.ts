@@ -50,8 +50,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * Reads the project lock file that `skills` maintains in the install root.
  * Returns `{}` when the file is missing, such as after a fresh clone. A lock
- * that cannot be read or parsed returns undefined with a `warning` that the
- * caller reports, and all of its skills are treated as not installed.
+ * that cannot be read or parsed is ignored, with a `warning` that the caller
+ * reports, and all of its skills are treated as not installed.
  */
 export function readSkillsLock(dir: string): {
   lock?: SkillsLock;
