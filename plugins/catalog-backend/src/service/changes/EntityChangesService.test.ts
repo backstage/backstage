@@ -293,7 +293,8 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
     await expect(wait).resolves.toBe('ready');
 
     // Reading again moves past the hidden window right away, without waiting
-    const hidden = { generation: '2', entityRef: 'user:default/hidden-2' };
+    // The position doesn't disclose the hidden refs
+    const hidden = { generation: '2' };
     await expect(read({ generation: '0' })).resolves.toEqual({
       type: 'data',
       entityRefs: [],

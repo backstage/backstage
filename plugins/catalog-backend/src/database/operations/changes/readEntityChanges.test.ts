@@ -221,7 +221,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     });
     expect(skipped).toEqual({
       rows: [],
-      next: { generation: '3', entityRef: 'component:default/c3' },
+      next: { generation: '3' },
       caughtUp: false,
     });
 
@@ -368,7 +368,7 @@ describe.each(databases.eachSupportedId())('readEntityChanges, %p', id => {
     // Windows end at the right row across a change in digit count
     await expect(read({ 'spec.owner': 'me' }, 2)).resolves.toEqual({
       rows: [],
-      next: { generation: '9', entityRef: 'component:default/c9' },
+      next: { generation: '9' },
       caughtUp: false,
     });
   });

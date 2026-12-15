@@ -239,9 +239,11 @@ export async function readEntityChanges(
   let windowEnd = end;
 
   if (filter && !entityRefs?.length) {
-    // The position that ends a window of windowSize rows, read from the index
-    // alone. The row after it tells whether anything is left beyond the
-    // window; if not, the window ends at the maximum.
+    // The window covers about windowSize rows, read from the index alone.
+    // The row after the edge tells whether anything is left beyond it; if
+    // not, the window ends at the maximum. The window ends after the whole
+    // generation of the edge row, since the caller may not be allowed to see
+    // that row, and its ref would otherwise be disclosed in the cursor.
     const edge: ChangeRow[] = await knex<DbFinalEntitiesRow>('final_entities')
       .select({
         entityRef: ENTITY_REF,
@@ -252,11 +254,8 @@ export async function readEntityChanges(
       .orderBy(ENTITY_REF, 'asc')
       .offset(windowSize - 1)
       .limit(2);
-    if (edge.length === 2) {
-      windowEnd = {
-        generation: String(edge[0].generation),
-        entityRef: edge[0].entityRef,
-      };
+    if (edge.length === 2 && String(edge[0].generation) !== maxGeneration) {
+      windowEnd = { generation: String(edge[0].generation) };
     }
   }
 
