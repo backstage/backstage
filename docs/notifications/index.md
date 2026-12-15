@@ -130,7 +130,7 @@ The notifications plugin provides a way for users to manage their notification s
 
 Each notification processor has its own row in the settings page, where the user can enable or disable notifications from that processor.
 
-The tab is provided by the `sub-page:notifications/settings` extension, which is attached to the user-settings page with the path `notifications` and the title `Notifications`.
+The tab is provided by the `sub-page:notifications/settings` extension, which is attached to the user-settings page with the sub-page params `path: 'notifications'` and `title: 'Notifications'`.
 
 To disable the tab, add the following to your `app-config.yaml`:
 
