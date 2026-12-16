@@ -27,34 +27,24 @@ import { CopyTextButton } from '../CopyTextButton';
 // The six live-confirmed grammars and their highlight.js aliases, plus the
 // grammars that hand their content to one of them as a sub-language: shell
 // and dockerfile (bash), mojolicious (perl), pgsql (bash and perl) and http
-// (auto-detected body).
-const REDOS_LANGUAGES = new Set([
-  'bash',
-  'sh',
-  'zsh',
-  'livescript',
-  'ls',
-  'scilab',
-  'sci',
-  'stan',
-  'stanfuncs',
-  'csharp',
-  'cs',
-  'c#',
-  'perl',
-  'pl',
-  'pm',
-  'shell',
-  'console',
-  'dockerfile',
-  'docker',
-  'mojolicious',
-  'pgsql',
-  'postgres',
-  'postgresql',
-  'http',
-  'https',
-]);
+// (auto-detected body). Each grammar is one string with its aliases, so the
+// names do not become literal types that reorder unions in other packages'
+// API reports.
+const REDOS_LANGUAGES = new Set(
+  [
+    'bash sh zsh',
+    'livescript ls',
+    'scilab sci',
+    'stan stanfuncs',
+    'csharp cs c#',
+    'perl pl pm',
+    'shell console',
+    'dockerfile docker',
+    'mojolicious',
+    'pgsql postgres postgresql',
+    'http https',
+  ].flatMap(grammar => grammar.split(' ')),
+);
 const MAX_HIGHLIGHT_LENGTH = 4096;
 
 // The subset of the LightAsync statics used here. They are not part of the
