@@ -21,7 +21,12 @@ import makeStyles from '@material-ui/core/styles/makeStyles';
 import { DependencyGraphTypes as Types } from './types';
 import { ARROW_MARKER_ID, EDGE_TEST_ID, LABEL_TEST_ID } from './constants';
 import { DefaultLabel } from './DefaultLabel';
-import dagre from '@dagrejs/dagre';
+import type {
+  Edge as DagreEdge,
+  EdgeLabel,
+  Graph,
+  Point,
+} from '@dagrejs/dagre';
 
 /* Based on: https://github.com/dagrejs/dagre/wiki#configuring-the-layout  */
 export type EdgeProperties = {
@@ -33,9 +38,7 @@ export type EdgeProperties = {
   minlen?: number;
   weight?: number;
 };
-export type GraphEdge<T> = Types.DependencyEdge<T> &
-  dagre.GraphEdge &
-  EdgeProperties;
+export type GraphEdge<T> = Types.DependencyEdge<T> & EdgeLabel & EdgeProperties;
 
 /** @public */
 export type DependencyGraphEdgeClassKey = 'path' | 'label';
@@ -55,17 +58,14 @@ const useStyles = makeStyles(
   { name: 'BackstageDependencyGraphEdge' },
 );
 
-type EdgePoint = dagre.GraphEdge['points'][0];
+type EdgePoint = Point;
 
 /** @public */
 export type EdgeComponentProps<T = unknown> = {
-  id: dagre.Edge;
+  id: DagreEdge;
   edge: GraphEdge<T>;
   render?: Types.RenderLabelFunction<T>;
-  setEdge: (
-    id: dagre.Edge,
-    edge: Types.DependencyEdge<T>,
-  ) => dagre.graphlib.Graph<{}>;
+  setEdge: (id: DagreEdge, edge: Types.DependencyEdge<T>) => Graph;
   curve: 'curveStepBefore' | 'curveMonotoneX';
   showArrowHeads?: boolean;
 };
