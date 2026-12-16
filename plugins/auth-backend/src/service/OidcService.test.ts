@@ -115,6 +115,7 @@ describe('OidcService', () => {
 
     const mockAuth = mockServices.auth.mock();
     const mockTokenIssuer = {
+      issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
       issueToken: jest.fn(),
       listPublicKeys: jest.fn(),
     } as jest.Mocked<TokenIssuer>;
@@ -130,7 +131,9 @@ describe('OidcService', () => {
       service: OidcService.create({
         auth: mockAuth,
         tokenIssuer: mockTokenIssuer,
-        baseUrl,
+        discovery: mockServices.discovery.mock({
+          getExternalBaseUrl: async () => baseUrl,
+        }),
         userInfo: mockUserInfo,
         oidc: oidcDatabase,
         config,
@@ -146,10 +149,35 @@ describe('OidcService', () => {
   }
 
   describe('getConfiguration', () => {
+    it('should look up the base URL for each request', async () => {
+      let baseUrl = 'http://first';
+      const service = OidcService.create({
+        auth: mockServices.auth.mock(),
+        tokenIssuer: {} as TokenIssuer,
+        discovery: mockServices.discovery.mock({
+          getExternalBaseUrl: async () => baseUrl,
+        }),
+        userInfo: {} as UserInfoDatabase,
+        oidc: {} as OidcDatabase,
+        config: mockServices.rootConfig(),
+        logger: mockServices.logger.mock(),
+      });
+
+      await expect(service.getConfiguration()).resolves.toMatchObject({
+        issuer: 'http://first',
+        jwks_uri: 'http://first/.well-known/jwks.json',
+      });
+      baseUrl = 'http://second';
+      await expect(service.getConfiguration()).resolves.toMatchObject({
+        issuer: 'http://second',
+        jwks_uri: 'http://second/.well-known/jwks.json',
+      });
+    });
+
     it('should return OIDC configuration', async () => {
       const { service } = await createOidcService({});
 
-      const config = service.getConfiguration();
+      const config = await service.getConfiguration();
 
       expect(config).toEqual({
         issuer: 'http://mock-base-url',
@@ -267,7 +295,7 @@ describe('OidcService', () => {
         },
       });
 
-      const config = service.getConfiguration();
+      const config = await service.getConfiguration();
 
       expect(config.client_id_metadata_document_supported).toBe(true);
       expect(config.revocation_endpoint).toBe('http://mock-base-url/v1/revoke');
@@ -285,7 +313,7 @@ describe('OidcService', () => {
         },
       });
 
-      const config = service.getConfiguration();
+      const config = await service.getConfiguration();
 
       expect(config.client_id_metadata_document_supported).toBe(true);
     });
@@ -299,7 +327,7 @@ describe('OidcService', () => {
         },
       });
 
-      const config = service.getConfiguration();
+      const config = await service.getConfiguration();
 
       expect(config).not.toHaveProperty(
         'client_id_metadata_document_supported',
@@ -720,59 +748,67 @@ describe('OidcService', () => {
     });
 
     describe('exchangeCodeForToken', () => {
-      it('should exchange valid code for tokens', async () => {
-        const { service, mocks } = await createOidcService({ databaseId });
-        const mockToken = 'mock-jwt-token';
-        mocks.tokenIssuer.issueToken.mockResolvedValue({ token: mockToken });
+      it.each([
+        ['openid', 'mock-id-token'],
+        ['offline_access', undefined],
+      ])(
+        'should exchange valid code for tokens with scope %s',
+        async (scope, idToken) => {
+          const { service, mocks } = await createOidcService({ databaseId });
+          const mockToken = 'mock-jwt-token';
+          mocks.tokenIssuer.issueToken.mockResolvedValue({ token: mockToken });
 
-        const client = createCimdClient({
-          clientName: 'Test Client',
-          redirectUris: ['http://localhost:8080/callback'],
-        });
+          const client = createCimdClient({
+            clientName: 'Test Client',
+            redirectUris: ['http://localhost:8080/callback'],
+          });
 
-        const authSession = await service.createAuthorizationSession({
-          codeChallenge: TEST_CODE_CHALLENGE,
-          codeChallengeMethod: 'S256',
-          clientId: client.clientId,
-          redirectUri: 'http://localhost:8080/callback',
-          responseType: 'code',
-          scope: 'openid',
-        });
+          const authSession = await service.createAuthorizationSession({
+            codeChallenge: TEST_CODE_CHALLENGE,
+            codeChallengeMethod: 'S256',
+            clientId: client.clientId,
+            redirectUri: 'http://localhost:8080/callback',
+            responseType: 'code',
+            scope,
+          });
 
-        const authResult = await service.approveAuthorizationSession({
-          sessionId: authSession.id,
-          userEntityRef: 'user:default/test',
-        });
+          const authResult = await service.approveAuthorizationSession({
+            sessionId: authSession.id,
+            userEntityRef: 'user:default/test',
+          });
 
-        const code = new URL(authResult.redirectUrl).searchParams.get('code')!;
+          const code = new URL(authResult.redirectUrl).searchParams.get(
+            'code',
+          )!;
 
-        await expect(
-          service.exchangeCodeForToken({
-            clientId: 'https://example.com/other-client.json',
+          await expect(
+            service.exchangeCodeForToken({
+              clientId: 'https://example.com/other-client.json',
+              code,
+              redirectUri: 'http://localhost:8080/callback',
+              grantType: 'authorization_code',
+              codeVerifier: 'test-code-verifier',
+            }),
+          ).rejects.toThrow('Client ID mismatch');
+          expect(mocks.tokenIssuer.issueToken).not.toHaveBeenCalled();
+
+          const tokenResult = await service.exchangeCodeForToken({
+            clientId: client.clientId,
+            codeVerifier: 'test-code-verifier',
             code,
             redirectUri: 'http://localhost:8080/callback',
             grantType: 'authorization_code',
-            codeVerifier: 'test-code-verifier',
-          }),
-        ).rejects.toThrow('Client ID mismatch');
-        expect(mocks.tokenIssuer.issueToken).not.toHaveBeenCalled();
+          });
 
-        const tokenResult = await service.exchangeCodeForToken({
-          clientId: client.clientId,
-          codeVerifier: 'test-code-verifier',
-          code,
-          redirectUri: 'http://localhost:8080/callback',
-          grantType: 'authorization_code',
-        });
-
-        expect(tokenResult).toEqual({
-          accessToken: mockToken,
-          tokenType: 'Bearer',
-          expiresIn: 3600,
-          idToken: mockToken,
-          scope: 'openid',
-        });
-      });
+          expect(tokenResult).toEqual({
+            accessToken: mockToken,
+            tokenType: 'Bearer',
+            expiresIn: 3600,
+            idToken,
+            scope,
+          });
+        },
+      );
 
       it('should use non-default backstageTokenExpiration when exchanging code for tokens', async () => {
         const { service, mocks } = await createOidcService({
@@ -824,7 +860,7 @@ describe('OidcService', () => {
           accessToken: mockToken,
           tokenType: 'Bearer',
           expiresIn: 7200,
-          idToken: mockToken,
+          idToken: 'mock-id-token',
           scope: 'openid',
         });
       });
@@ -1084,6 +1120,37 @@ describe('OidcService', () => {
             service.verifyRevocationClient({ clientId: cimdClientId }),
           ).resolves.toBe(false);
         });
+
+        it('should match client ID paths case-sensitively', async () => {
+          const { service } = await createOidcService({
+            databaseId,
+            config: {
+              auth: {
+                clientIdMetadataDocuments: {
+                  enabled: true,
+                  allowedClientIdPatterns: [
+                    'https://example.com/oauth-metadata.json',
+                  ],
+                },
+              },
+            },
+          });
+
+          await expect(
+            service.verifyRevocationClient({
+              clientId: 'https://example.com/oauth-metadata.json',
+            }),
+          ).resolves.toBe(true);
+
+          for (const clientId of [
+            'https://example.com/OAuth-Metadata.json',
+            'https://example.com/OAUTH-METADATA.json',
+          ]) {
+            await expect(
+              service.verifyRevocationClient({ clientId }),
+            ).resolves.toBe(false);
+          }
+        });
       });
 
       describe('createAuthorizationSession with CIMD', () => {
@@ -1150,6 +1217,95 @@ describe('OidcService', () => {
               redirectUri: 'https://app.example.com/callback',
             }),
           ).rejects.toThrow('an explicit protocol is required');
+        });
+
+        it('should match redirect URI paths case-sensitively', async () => {
+          const { service } = await createOidcService({
+            databaseId,
+            config: {
+              auth: {
+                clientIdMetadataDocuments: {
+                  enabled: true,
+                  allowedClientIdPatterns: ['*'],
+                  allowedRedirectUriPatterns: [
+                    'https://app.example.com/oauth/callback',
+                  ],
+                },
+              },
+            },
+          });
+          mockFetchCimdMetadata.mockResolvedValue({
+            ...cimdMetadata,
+            redirectUris: [
+              'https://app.example.com/oauth/callback',
+              'https://app.example.com/OAUTH/callback',
+              'https://app.example.com/OAuth/Callback',
+            ],
+          });
+          const params = {
+            clientId: cimdClientId,
+            responseType: 'code',
+            ...pkceParams,
+          };
+
+          await expect(
+            service.createAuthorizationSession({
+              ...params,
+              redirectUri: 'https://app.example.com/oauth/callback',
+            }),
+          ).resolves.toMatchObject({ clientName: cimdMetadata.clientName });
+
+          for (const redirectUri of [
+            'https://app.example.com/OAUTH/callback',
+            'https://app.example.com/OAuth/Callback',
+          ]) {
+            await expect(
+              service.createAuthorizationSession({ ...params, redirectUri }),
+            ).rejects.toThrow('Invalid redirect_uri');
+          }
+        });
+
+        it('should match the literal text of wildcard path patterns case-sensitively', async () => {
+          const { service } = await createOidcService({
+            databaseId,
+            config: {
+              auth: {
+                clientIdMetadataDocuments: {
+                  enabled: true,
+                  allowedClientIdPatterns: ['*'],
+                  allowedRedirectUriPatterns: [
+                    'https://app.example.com/oauth/*',
+                  ],
+                },
+              },
+            },
+          });
+          mockFetchCimdMetadata.mockResolvedValue({
+            ...cimdMetadata,
+            redirectUris: [
+              'https://app.example.com/oauth/callback',
+              'https://app.example.com/OAUTH/callback',
+            ],
+          });
+          const params = {
+            clientId: cimdClientId,
+            responseType: 'code',
+            ...pkceParams,
+          };
+
+          await expect(
+            service.createAuthorizationSession({
+              ...params,
+              redirectUri: 'https://app.example.com/oauth/callback',
+            }),
+          ).resolves.toMatchObject({ clientName: cimdMetadata.clientName });
+
+          await expect(
+            service.createAuthorizationSession({
+              ...params,
+              redirectUri: 'https://app.example.com/OAUTH/callback',
+            }),
+          ).rejects.toThrow('Invalid redirect_uri');
         });
 
         it('should accept ChatGPT Codex client IDs with default CIMD patterns', async () => {
@@ -1816,7 +1972,7 @@ describe('OidcService', () => {
             accessToken: mockToken,
             tokenType: 'Bearer',
             expiresIn: 3600,
-            idToken: mockToken,
+            idToken: 'mock-id-token',
             scope: 'openid',
           });
         });
@@ -1925,7 +2081,7 @@ describe('OidcService', () => {
         });
         mocks.tokenIssuer.issueToken.mockResolvedValue({ token: 'token' });
 
-        const config = service.getConfiguration();
+        const config = await service.getConfiguration();
         expect(config.token_endpoint_auth_methods_supported).toEqual([
           'client_secret_basic',
           'client_secret_post',
@@ -2035,6 +2191,10 @@ describe('OidcService', () => {
           { clientId: 'dup', redirectUris: ['https://example.com/cb'] },
         ],
         "Duplicate client ID 'dup'",
+      ],
+      [
+        [{ clientId: 'backstage', redirectUris: ['https://example.com/cb'] }],
+        'reserved for Backstage access tokens',
       ],
       [
         [{ clientId: 'empty', redirectUris: [] }],

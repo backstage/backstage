@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import fs from 'fs-extra';
+import fs from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import { PlaywrightTestConfig } from '@playwright/test';
 import { getPackagesSync } from '@manypkg/get-packages';
@@ -35,7 +35,7 @@ export function generateProjects(options?: {
   // TODO(Rugvip): Switch this over to use @backstage/cli-node once released, and support SINCE=origin/main
   const { root, packages } = getPackagesSync(process.cwd());
   const e2eTestPackages = [...(root ? [root] : []), ...packages].filter(pkg => {
-    return fs.pathExistsSync(resolvePath(pkg.dir, 'e2e-tests'));
+    return fs.existsSync(resolvePath(pkg.dir, 'e2e-tests'));
   }) as BackstagePackage[];
 
   return e2eTestPackages.map(pkg => ({

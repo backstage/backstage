@@ -5,7 +5,9 @@ ACLs
 addon
 addons
 ADRs
+affordance
 airbrake
+argocd
 Airbrake
 Airbrakes
 ajv
@@ -25,6 +27,7 @@ async
 Atlassian
 autocomplete
 autofix
+autofixed
 autologout
 automations
 autoscaling
@@ -54,6 +57,7 @@ BUIProvider
 builtins
 bundler
 bundlers
+backpressures
 bursty
 callout
 callouts
@@ -65,6 +69,7 @@ changeset
 changesets
 chanwit
 Chanwit
+checkpointed
 CI/CD
 classname
 cleye
@@ -95,6 +100,7 @@ conformant
 const
 cookiecutter
 corepack
+coroutine
 Corti
 cron
 cronjobs
@@ -173,7 +179,9 @@ Firekube
 Firestore
 Fiverr
 flightcontrol
+footgun
 Francesco
+freben
 Frontside
 Gaurav
 gerrit
@@ -410,6 +418,7 @@ Pulumi
 pygments
 pymdown
 pymdownx
+queryable
 rankdir
 readme
 readmes
@@ -428,6 +437,7 @@ replicasets
 repo
 Repo
 repos
+requester
 requestors
 rerender
 rerenders
@@ -451,9 +461,11 @@ Routable
 Rspack
 rst
 rsync
+Rugvip
 ruleset
 rulesets
 runbook
+runbooks
 sam
 sandbox
 sandboxing
@@ -462,6 +474,7 @@ scaffolded
 scaffolder
 Scaffolder
 scalprum
+Schemathesis
 SCM
 SCMs
 scrollable
@@ -526,6 +539,7 @@ substring
 subtree
 superfences
 Superfences
+suppressions
 superset
 supertype
 SVGs
@@ -592,11 +606,13 @@ unregisters
 unregistration
 unpatched
 unreviewed
+unschedulable
 unstarred
 untemplated
 untracked
 untrusted
 upsert
+upstreamed
 upstreams
 upvote
 UIs
@@ -612,6 +628,7 @@ varchar
 viewport
 virtualized
 vite
+Vitest
 VMware
 Vodafone
 VPCs
@@ -640,3 +657,19 @@ zoomable
 zsh
 Zensical
 zensical
+oxlint
+ALB
+ARN
+Argo
+Auth0
+Browserslist
+DevTools
+OpenID
+PostgreSQL
+TanStack
+printf
+Claude
+Codex
+EKS
+GKE
+PuppetDB

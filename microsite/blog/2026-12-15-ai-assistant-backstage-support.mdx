@@ -1,0 +1,104 @@
+---
+title: How an AI assistant is taking the first pass at Backstage support questions
+author: Andre Wanlin, Spotify
+authorURL: https://github.com/awanlin
+authorImageURL: https://avatars.githubusercontent.com/awanlin
+---
+
+![Backstage and Kapa logos](assets/2026-12-15/header.png)
+
+We like helping people get Backstage working. But the community has grown much faster than the group of maintainers, and we can't keep up with every question that comes in through Discord and GitHub. How do I set up auth? Why isn't my GitHub discovery picking up this repo? How do I migrate to the new frontend system? Too many good questions like these go unanswered. For the past six months, an AI assistant has been taking the first pass at those questions.
+
+Read on to learn how it's done so far, how we set it up, and how it's helping us improve the docs.
+
+{/* truncate */}
+
+## Six months in
+
+The assistant answered 15,235 questions from 2,923 people. That's 15,235 questions that got an answer without waiting for a maintainer to be free. Kapa estimates it has saved about 2,138 hours, roughly 44 minutes for every person who used it.
+
+We were hesitant at first. If you've spent time in the Backstage community, you've probably heard that the docs need work, and that's fair. If the documentation has gaps, wouldn't an AI just confidently give people wrong answers?
+
+It worked better than we expected, and it's helping the docs too. When the assistant can't answer a question, something is usually missing or unclear, so we go fix it. Next we want to use the question clusters to decide what to write. We'd rather work from what people actually ask than guess.
+
+## The CNCF and Kapa
+
+As a [CNCF](https://www.cncf.io/) incubating project, Backstage has access to tools and services the foundation provides. One of those is [Kapa](https://kapa.ai), an AI-powered assistant that can be trained on a project's documentation and deployed wherever users ask questions.
+
+The CNCF [made Kapa available to its projects](https://contribute.cncf.io/blog/2026/04/09/reducing-support-tax-cncf-kapa-ai/) to reduce what they call the "support tax," the time maintainers spend answering the same questions again and again. Projects like [OpenTelemetry](https://opentelemetry.io/docs/) and [Envoy Gateway](https://gateway.envoyproxy.io/docs/) were among the first to adopt it, using it to handle thousands of community questions per month. Seeing other CNCF projects put it to work gave us the confidence to try it for Backstage.
+
+## What we set up
+
+We went live with Kapa on June 10, 2026, starting with the website widget on [backstage.io](https://backstage.io). We connected it to these sources:
+
+- **Documentation:** 564 pages from backstage.io
+- **Stable API Docs:** 5,221 pages of API reference
+- **Release Notes:** 311 pages covering recent releases
+- **Blog Posts:** 66 posts from the Backstage blog
+- **Backstage UI documentation:** 48 pages covering Backstage UI components
+
+That's over 6,000 pieces of content the assistant can reference. Kapa crawls them regularly, so answers keep up when the docs change.
+
+![Backstage Ask AI on backstage.io, answering a catalog question from 24 sources](assets/2026-12-15/ask-ai-widget.png)
+
+_Backstage Ask AI on backstage.io, answering a catalog question from 24 sources_
+
+Kapa also supports Corrected Responses, which let maintainers override the answer to a specific question. We haven't used them yet, but we plan to. When the docs are ambiguous or the assistant gets something wrong, we'll be able to fix the answer once and it stays fixed.
+
+## The numbers so far
+
+Usage climbed quickly over the summer, from 1,542 questions in the first three weeks of June to 2,655 in July and a peak of 3,142 in August. It has stayed busy since, with 2,890 questions in September, 2,503 in October and 2,125 in November. Monthly active users followed the same curve, peaking at 646 in September. Over the same six months, about 300,000 people read the Backstage docs, so roughly 1 in 100 of them asked the assistant a question. Altogether, the 2,138 hours Kapa estimates it saved come to about 267 working days.
+
+![Questions and active users per month, June 10 to December 5, 2026](assets/2026-12-15/questions-per-month.png)
+
+_Questions and active users per month, June 10 to December 5, 2026_
+
+The assistant's self-serve rate is 88%. In those conversations, people got what they needed without any sign that the assistant fell short. Looking at how it helped:
+
+- **Getting started:** 72% of conversations were the assistant walking someone through setup or usage
+- **Finding something:** 10% were quick lookups of a specific fact or doc
+- **Troubleshooting:** 4% got someone past an error
+- **Everything else:** 2% were other questions it resolved
+
+In another 10%, the assistant didn't know enough to answer confidently. Those are useful in their own way, because each one shows us a gap in the docs. Once we fill it, the assistant gets better too. In the last 2%, the user pushed back on or corrected the answer.
+
+People like it. Of the 112 users who left a rating, 86% found it helpful, 11% rated it Neutral, and 4% rated it Unhelpful or Very Unhelpful.
+
+### What people are asking about
+
+Kapa groups questions into topics. In November (October 31 to November 29), it grouped 688 conversations into 22 clusters. The top ones were:
+
+1. **Backstage Overview and Adoption** (41 conversations, 40 users): what Backstage is, the value it offers, and how to adopt it alongside existing tools
+2. **Backstage MCP and AI Integration** (26 conversations, 22 users): running Backstage as an MCP server and connecting AI clients and agents
+3. **GitHub Catalog Discovery** (22 conversations, 7 users): branch selection, repository discovery, webhooks, scheduled rescans, and API rate limits
+4. **Backstage Permissions and RBAC** (18 conversations, 12 users): permission policies, roles, and authorization across plugins, templates, and MCP access
+5. **Backstage Upgrade and Migration** (13 conversations, 12 users): upgrading Backstage and migrating plugins to the new frontend system
+6. **Scaffolder Usage and Authentication** (12 conversations, 8 users): writing templates, delegating tasks, and authenticating API calls
+7. **TechDocs Setup and Publishing** (11 conversations, 10 users): configuring, building, and publishing docs from Markdown in repositories
+
+![Top question clusters, October 31 to November 29, 2026](assets/2026-12-15/question-clusters.png)
+
+_Top question clusters, October 31 to November 29, 2026_
+
+This is probably the most useful part of Kapa for us, because it tells us where to spend time on the docs. MCP and AI questions are already the second-largest topic. GitHub Catalog Discovery stands out too: 22 conversations from just 7 users looks like a few people stuck on the same setup, which usually means the docs could be clearer.
+
+### Multilingual reach
+
+Questions have come in 21 languages. 78% are in English, followed by French (5%), Portuguese (4%), German (3%), Spanish (3%) and Japanese (3%). We didn't configure anything special for this; Kapa handles it out of the box.
+
+## Now on Discord
+
+We've brought Kapa to the [Backstage Discord server](https://discord.gg/backstage-687207715902193673), where it's available in the Support channel. Discord has long been where the Backstage community goes for quick questions and troubleshooting, so it made sense to put the assistant there too.
+
+The Discord integration draws from the same knowledge sources as the website widget. If the assistant can't find a confident answer, it says so, and a human can step in.
+
+## Try it out
+
+You can find the Kapa assistant in two places:
+
+- **On the web:** the AI assistant widget on [backstage.io](https://backstage.io)
+- **On Discord:** the Support channel in the [Backstage Discord server](https://discord.gg/backstage-687207715902193673)
+
+This wouldn't have happened without a few people. [Renas Hassan](https://www.linkedin.com/in/renas-hassan/) opened [the issue](https://github.com/backstage/backstage/issues/32258) proposing the integration and wrote [the PR](https://github.com/backstage/backstage/pull/34424) that brought the widget to backstage.io. [Ihor Dvoretskyi](https://www.linkedin.com/in/idvoretskyi/) from the CNCF helped make the tool available to us, and [Anton Malling](https://www.linkedin.com/in/anton-malling/) from the Kapa team helped with configuration and sorted out early issues with the Discord integration. Thank you all!
+
+If you try it out, let us know what you think.

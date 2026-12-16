@@ -125,6 +125,19 @@ export const catalogDependsOnComponentsEntityCard = EntityCardBlueprint.make({
   },
 });
 
+export const catalogDependencyOfComponentsEntityCard = EntityCardBlueprint.make(
+  {
+    name: 'dependency-of-components',
+    params: {
+      filter: { kind: 'component' },
+      loader: async () =>
+        import('../components/DependencyOfComponentsCard').then(m => (
+          <m.DependencyOfComponentsCard />
+        )),
+    },
+  },
+);
+
 export const catalogDependsOnResourcesEntityCard = EntityCardBlueprint.make({
   name: 'depends-on-resources',
   params: {
@@ -195,6 +208,7 @@ export default [
   catalogLabelsEntityCard,
   catalogDependsOnComponentsEntityCard,
   catalogDependsOnResourcesEntityCard,
+  catalogDependencyOfComponentsEntityCard,
   catalogHasComponentsEntityCard,
   catalogHasResourcesEntityCard,
   catalogHasSubcomponentsEntityCard,

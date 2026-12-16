@@ -729,13 +729,10 @@ already supplied above it. Adding an adapter without a new route mount can
 reset relative resolution to the enclosing mount, discarding route matches
 created by the page's routing library.
 
-An adapter with nothing to scope to is inert. Scoping needs a page mount and a
-registered `AppHistoryApi`. With either missing the adapter renders its children
-untouched and asks nothing of the surrounding app. That is part of the contract
-rather than a defensive check: the old frontend system supplies neither half, so
-it is what lets a plugin shipping for both systems wrap a shared component once.
-It is also why a plugin's own `render()` unit tests, which stand up no app, keep
-working through the wrap.
+Adapters need a page mount and a registered `AppHistoryApi`. When either is
+missing, as in the old frontend system or a standalone React test, the React
+Router adapters render their children unchanged. The TanStack adapter skips
+route creation and renders nothing.
 
 Sub-pages are ordinary routes one level below their page, and are no more
 special than the page is. The framework matches them through the same route tree, and the parent

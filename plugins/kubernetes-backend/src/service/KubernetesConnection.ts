@@ -23,7 +23,7 @@ import {
 } from '@backstage/plugin-kubernetes-common';
 import fetch, { RequestInit, Response } from 'node-fetch';
 import * as https from 'node:https';
-import fs from 'fs-extra';
+import fs from 'node:fs';
 import {
   ClusterDetails,
   KubernetesCredential,
@@ -139,13 +139,19 @@ export class KubernetesConnection {
   async handleUnsuccessfulResponse(
     clusterName: string,
     res: Response,
+    { silentNotFound = false }: { silentNotFound?: boolean } = {},
   ): Promise<KubernetesFetchError> {
     const resourcePath = new URL(res.url).pathname;
-    this.logger.warn(
-      `Received ${
-        res.status
-      } status when fetching "${resourcePath}" from cluster "${clusterName}"; body=[${await res.text()}]`,
-    );
+    const body = await res.text();
+    if (res.status === 404 && silentNotFound) {
+      this.logger.debug(
+        `Resource "${resourcePath}" not found on cluster "${clusterName}", skipping`,
+      );
+    } else {
+      this.logger.warn(
+        `Received ${res.status} status when fetching "${resourcePath}" from cluster "${clusterName}"; body=[${body}]`,
+      );
+    }
     return {
       errorType: statusCodeToErrorType(res.status),
       statusCode: res.status,
@@ -160,7 +166,7 @@ export class KubernetesConnection {
     return (
       authProvider === 'serviceAccount' &&
       !clusterDetails.authMetadata.serviceAccountToken &&
-      fs.pathExistsSync(SERVICEACCOUNT_CA_PATH)
+      fs.existsSync(SERVICEACCOUNT_CA_PATH)
     );
   }
 

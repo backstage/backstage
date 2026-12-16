@@ -141,11 +141,12 @@ describe('signals framework router', () => {
       .expect(200, { status: 'ok' });
     await request(backend.server).get('/api/signals/not-public').expect(401);
     const port = (backend.server.address() as { port: number }).port;
+    // Upgrades without a WebSocket route are handled like the request above
     const unmatched = new WebSocket(
       `ws://127.0.0.1:${port}/api/signals/unmatched`,
       mockCredentials.user.token(),
     );
-    await expect(once(unmatched, 'open')).rejects.toThrow('404');
+    await expect(once(unmatched, 'open')).rejects.toThrow('401');
   });
 
   it('delivers signals only to subscribed eligible users and closes connections on shutdown', async () => {

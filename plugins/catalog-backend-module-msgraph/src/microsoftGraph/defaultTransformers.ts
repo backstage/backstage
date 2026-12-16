@@ -19,6 +19,8 @@ import {
   MICROSOFT_GRAPH_GROUP_ID_ANNOTATION,
   MICROSOFT_GRAPH_TENANT_ID_ANNOTATION,
   MICROSOFT_GRAPH_USER_ID_ANNOTATION,
+  MICROSOFT_GRAPH_USER_JOB_TITLE_ANNOTATION,
+  MICROSOFT_GRAPH_USER_OFFICE_LOCATION_ANNOTATION,
 } from './constants';
 import { normalizeEntityName } from './helper';
 import { GroupEntity, UserEntity } from '@backstage/catalog-model';
@@ -141,11 +143,6 @@ export async function defaultUserTransformer(
     spec: {
       profile: {
         displayName: user.displayName!,
-
-        // TODO: Additional fields?
-        // jobTitle: user.jobTitle || undefined,
-        // officeLocation: user.officeLocation || undefined,
-        // mobilePhone: user.mobilePhone || undefined,
       },
       memberOf: [],
     },
@@ -154,6 +151,17 @@ export async function defaultUserTransformer(
   if (user.mail) {
     entity.metadata.annotations![MICROSOFT_EMAIL_ANNOTATION] = user.mail;
     entity.spec.profile!.email = user.mail;
+  }
+
+  if (user.jobTitle?.trim()) {
+    entity.metadata.annotations![MICROSOFT_GRAPH_USER_JOB_TITLE_ANNOTATION] =
+      user.jobTitle.trim();
+  }
+
+  if (user.officeLocation?.trim()) {
+    entity.metadata.annotations![
+      MICROSOFT_GRAPH_USER_OFFICE_LOCATION_ANNOTATION
+    ] = user.officeLocation.trim();
   }
 
   if (userPhoto) {

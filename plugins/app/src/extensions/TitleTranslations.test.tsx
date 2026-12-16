@@ -338,7 +338,7 @@ it('updates page, tab, breadcrumb, and sorted custom nav titles without remounti
     within(nav)
       .getAllByRole('link')
       .map(link => link.textContent),
-  ).toEqual(['APIs', 'Configured plain page', 'Default page title', 'Zoo']);
+  ).toEqual(['APIs', 'Configured page', 'Configured plain page', 'Zoo']);
   expect(screen.getByRole('tab', { name: 'untitled' })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Page state'), {
     target: { value: 'kept across languages' },
@@ -381,6 +381,9 @@ it('updates page, tab, breadcrumb, and sorted custom nav titles without remounti
     within(nav).getByRole('link', { name: 'API-dokumentation' }),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Empty title' }));
+  expect(
+    await screen.findByRole('tab', { name: 'Default tab title' }),
+  ).toBeInTheDocument();
   expect(await screen.findByRole('tab', { name: '' })).toBeInTheDocument();
   expect(
     within(nav).queryByRole('link', { name: 'API-dokumentation' }),
@@ -398,7 +401,7 @@ it('updates page, tab, breadcrumb, and sorted custom nav titles without remounti
   expect(within(nav).getByRole('link', { name: 'APIs' })).toBeInTheDocument();
   expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
   expect(
-    screen.getByRole('tab', { name: 'Default tab title' }),
+    screen.getByRole('tab', { name: 'Configured tab' }),
   ).toBeInTheDocument();
   expect(screen.getByLabelText('Page state')).toHaveValue(
     'kept across languages',
@@ -425,6 +428,6 @@ it('updates page, tab, breadcrumb, and sorted custom nav titles without remounti
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'English' }));
   expect(
-    await screen.findByRole('heading', { name: 'Default page title' }),
+    await screen.findByRole('heading', { name: 'Configured page' }),
   ).toBeInTheDocument();
 });

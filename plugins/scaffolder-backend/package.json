@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-scaffolder-backend",
-  "version": "4.3.0",
+  "version": "4.3.2",
   "description": "The Backstage backend plugin that helps you create new things",
   "backstage": {
     "role": "backend-plugin",
@@ -99,6 +99,7 @@
   },
   "devDependencies": {
     "@backstage/backend-defaults": "workspace:^",
+    "@backstage/backend-openapi-test-utils": "workspace:^",
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
     "@backstage/plugin-scaffolder-node-test-utils": "workspace:^",
@@ -107,7 +108,6 @@
     "@types/fs-extra": "^11.0.0",
     "@types/supertest": "^2.0.8",
     "@types/zen-observable": "^0.8.0",
-    "strip-ansi": "^7.1.0",
     "supertest": "^7.0.0",
     "wait-for-expect": "^4.0.0"
   },

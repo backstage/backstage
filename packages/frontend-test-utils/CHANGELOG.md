@@ -1,5 +1,63 @@
 # @backstage/frontend-test-utils
 
+## 1.0.1
+
+### Patch Changes
+
+- 1dd1e39: Added `react-router-dom` (`^6.30.2`) as a peer dependency. Their dependencies already required it from the app, and declaring it lets package managers that don't hoist dependencies, such as pnpm, pass the app's copy on.
+- e2378df: Updated dependency `i18next` to `^26.0.0`.
+- 3dd223d: Removed unused runtime dependencies.
+- Updated dependencies
+  - @backstage/core-app-api@1.20.9
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/plugin-app@0.6.2
+  - @backstage/frontend-app-api@1.0.2
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/plugin-permission-react@0.5.8
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/test-utils@1.8.1
+  - @backstage/core-plugin-api@1.13.1
+  - @backstage/plugin-app-react@0.3.1
+
+## 1.0.1-next.2
+
+### Patch Changes
+
+- 1dd1e39: Added `react-router-dom` (`^6.30.2`) as a peer dependency. Their dependencies already required it from the app, and declaring it lets package managers that don't hoist dependencies, such as pnpm, pass the app's copy on.
+- Updated dependencies
+  - @backstage/plugin-app@0.6.2-next.2
+  - @backstage/core-app-api@1.20.9-next.2
+  - @backstage/plugin-permission-react@0.5.8-next.1
+  - @backstage/test-utils@1.8.1-next.2
+
+## 1.0.1-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-app-api@1.20.9-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/plugin-app@0.6.2-next.1
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/frontend-app-api@1.0.2-next.1
+  - @backstage/plugin-app-react@0.3.1-next.0
+  - @backstage/test-utils@1.8.1-next.1
+  - @backstage/plugin-permission-react@0.5.8-next.0
+
+## 1.0.1-next.0
+
+### Patch Changes
+
+- e2378df: Updated dependency `i18next` to `^26.0.0`.
+- Updated dependencies
+  - @backstage/frontend-app-api@1.0.1-next.0
+  - @backstage/plugin-app@0.6.1-next.0
+  - @backstage/core-app-api@1.20.8-next.0
+  - @backstage/test-utils@1.8.1-next.0
+
 ## 1.0.0
 
 ### Major Changes

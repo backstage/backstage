@@ -12,8 +12,8 @@ import { defaultEntityContentGroups } from '@backstage/plugin-catalog-react/alph
 import { Entity } from '@backstage/catalog-model';
 import { EntityCardType } from '@backstage/plugin-catalog-react/alpha';
 import { EntityContentLayoutProps } from '@backstage/plugin-catalog-react/alpha';
-import { EntityContextMenuItemData } from '@backstage/plugin-catalog-react/alpha';
-import { EntityContextMenuItemParams } from '@backstage/plugin-catalog-react/alpha';
+import { EntityContextMenuItemData } from '@backstage/plugin-catalog-react';
+import { EntityContextMenuItemParams } from '@backstage/plugin-catalog-react';
 import { EntityHeaderLayoutProps } from '@backstage/plugin-catalog-react/alpha';
 import { EntityListContextProps } from '@backstage/plugin-catalog-react';
 import { EntityListPagination } from '@backstage/plugin-catalog-react';
@@ -499,6 +499,47 @@ const _default: OverridableFrontendPlugin<
       };
       kind: 'entity-card';
       name: 'about';
+      params: {
+        loader: () => Promise<JSX.Element>;
+        filter?: string | FilterPredicate | ((entity: Entity) => boolean);
+        type?: EntityCardType;
+      };
+    }>;
+    'entity-card:catalog/dependency-of-components': OverridableExtensionDefinition<{
+      kind: 'entity-card';
+      name: 'dependency-of-components';
+      config: {
+        filter: string | FilterPredicate | undefined;
+        type: 'content' | 'info' | undefined;
+      };
+      configInput: {
+        filter?: string | FilterPredicate | undefined;
+        type?: 'content' | 'info' | undefined;
+      };
+      output:
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
+        | ExtensionDataRef<
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
+            {
+              optional: true;
+            }
+          >
+        | ExtensionDataRef<
+            string,
+            'catalog.entity-filter-expression',
+            {
+              optional: true;
+            }
+          >
+        | ExtensionDataRef<
+            EntityCardType,
+            'catalog.entity-card-type',
+            {
+              optional: true;
+            }
+          >;
+      inputs: {};
       params: {
         loader: () => Promise<JSX.Element>;
         filter?: string | FilterPredicate | ((entity: Entity) => boolean);
@@ -1018,16 +1059,16 @@ const _default: OverridableFrontendPlugin<
       };
       output:
         | ExtensionDataRef<
+            EntityContextMenuItemData,
+            'catalog.entity-context-menu-item-data',
+            {}
+          >
+        | ExtensionDataRef<
             (entity: Entity) => boolean,
             'catalog.entity-filter-function',
             {
               optional: true;
             }
-          >
-        | ExtensionDataRef<
-            EntityContextMenuItemData,
-            'catalog.entity-context-menu-item-data',
-            {}
           >;
       inputs: {};
       params: EntityContextMenuItemParams;
@@ -1043,16 +1084,16 @@ const _default: OverridableFrontendPlugin<
       };
       output:
         | ExtensionDataRef<
+            EntityContextMenuItemData,
+            'catalog.entity-context-menu-item-data',
+            {}
+          >
+        | ExtensionDataRef<
             (entity: Entity) => boolean,
             'catalog.entity-filter-function',
             {
               optional: true;
             }
-          >
-        | ExtensionDataRef<
-            EntityContextMenuItemData,
-            'catalog.entity-context-menu-item-data',
-            {}
           >;
       inputs: {};
       params: EntityContextMenuItemParams;
@@ -1068,16 +1109,16 @@ const _default: OverridableFrontendPlugin<
       };
       output:
         | ExtensionDataRef<
+            EntityContextMenuItemData,
+            'catalog.entity-context-menu-item-data',
+            {}
+          >
+        | ExtensionDataRef<
             (entity: Entity) => boolean,
             'catalog.entity-filter-function',
             {
               optional: true;
             }
-          >
-        | ExtensionDataRef<
-            EntityContextMenuItemData,
-            'catalog.entity-context-menu-item-data',
-            {}
           >;
       inputs: {};
       params: EntityContextMenuItemParams;
@@ -1250,7 +1291,7 @@ const _default: OverridableFrontendPlugin<
           {
             singleton: false;
             optional: false;
-            internal: false;
+            internal: true;
           }
         >;
       };

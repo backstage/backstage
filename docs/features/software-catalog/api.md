@@ -45,6 +45,11 @@ setting have been removed. If an external catalog API consumer reads
 `relation.target`, update it to use `relation.targetRef` instead. The
 `targetRef` value is a full [entity reference](references.md).
 
+The `relations` array of an entity is sorted by relation `type` and then by
+`targetRef`, comparing strings by their UTF-16 code units. This order does not
+depend on the database or its collation, so for example uppercase letters sort
+before lowercase ones. Clients should not rely on any other ordering.
+
 ### `GET /entities/by-query`
 
 Query entities. Supports the following query parameters, described in the section below:
@@ -160,7 +165,9 @@ Some more real world usable examples:
 
 You can perform a text search across entity fields using the `fullTextFilterTerm`
 query parameter. This performs a case-insensitive substring match against the
-values in the entity YAML fields.
+values in the entity YAML fields. The search treats `_` and `%` as literal
+characters. For example, `payments_api` matches `payments_api_v2` but does
+not match `payments-api`.
 
 By default, when no `fullTextFilterFields` parameter is specified, the search
 runs against the current sort field (from `orderField`), or `metadata.uid` if

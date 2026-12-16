@@ -38,7 +38,6 @@ import {
 } from '@backstage/plugin-catalog-react';
 import CircularProgress from '@material-ui/core/CircularProgress';
 import Typography from '@material-ui/core/Typography';
-import { visuallyHidden } from '@mui/utils';
 import Edit from '@material-ui/icons/Edit';
 import OpenInNew from '@material-ui/icons/OpenInNew';
 import { capitalize, sortBy } from 'lodash';
@@ -151,7 +150,7 @@ export const CatalogTable = (props: CatalogTableProps) => {
       return {
         icon: () => (
           <>
-            <Typography style={visuallyHidden}>{title}</Typography>
+            <Typography variant="srOnly">{title}</Typography>
             <OpenInNew fontSize="small" />
           </>
         ),
@@ -170,7 +169,7 @@ export const CatalogTable = (props: CatalogTableProps) => {
       return {
         icon: () => (
           <>
-            <Typography style={visuallyHidden}>{title}</Typography>
+            <Typography variant="srOnly">{title}</Typography>
             <Edit fontSize="small" />
           </>
         ),
@@ -304,13 +303,24 @@ export const CatalogTable = (props: CatalogTableProps) => {
 CatalogTable.columns = columnFactories;
 CatalogTable.defaultColumnsFunc = defaultCatalogTableColumnsFunc;
 
-function toEntityRow(entity: Entity, api?: EntityPresentationApi) {
+/**
+ * A stable id lets the underlying table keep the same row elements across
+ * re-renders instead of remounting every row.
+ */
+type CatalogTableRowWithId = CatalogTableRow & { id: string };
+
+function toEntityRow(
+  entity: Entity,
+  api?: EntityPresentationApi,
+): CatalogTableRowWithId {
   const partOfSystemRelations = getEntityRelations(entity, RELATION_PART_OF, {
     kind: 'system',
   });
   const ownedByRelations = getEntityRelations(entity, RELATION_OWNED_BY);
+  const entityRef = stringifyEntityRef(entity);
 
   return {
+    id: entityRef,
     entity,
     resolved: {
       // This name is here for backwards compatibility mostly; the
@@ -321,7 +331,7 @@ function toEntityRow(entity: Entity, api?: EntityPresentationApi) {
         { defaultKind: 'Component' },
         api,
       ).primaryTitle,
-      entityRef: stringifyEntityRef(entity),
+      entityRef,
       ownedByRelationsTitle: ownedByRelations
         .map(
           r =>
