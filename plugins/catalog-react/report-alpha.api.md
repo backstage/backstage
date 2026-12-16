@@ -781,6 +781,7 @@ export interface EntitySelectionOptions {
   entities: Entity[];
   // (undocumented)
   error?: Error;
+  hasMore: boolean;
   loadingState: 'idle' | 'loading' | 'loadingMore' | 'error';
   loadMore?: () => void;
 }

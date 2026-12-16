@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
-import { EntityFilterQuery } from '@backstage/catalog-client';
+import {
+  CATALOG_FILTER_EXISTS,
+  EntityFilterQuery,
+} from '@backstage/catalog-client';
 import { Entity } from '@backstage/catalog-model';
 import { useApi } from '@backstage/core-plugin-api';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { catalogApiRef } from '../../api';
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -58,7 +61,12 @@ export interface EntitySelectionOptions {
    */
   loadingState: 'idle' | 'loading' | 'loadingMore' | 'error';
   error?: Error;
-  /** Loads the next page. Only set when there is one, and nothing is loading. */
+  /** Whether there are more entities to load. */
+  hasMore: boolean;
+  /**
+   * Loads the next page. Only set when there is one and nothing is loading,
+   * and not after loading a page failed.
+   */
   loadMore?: () => void;
 }
 
@@ -90,12 +98,13 @@ export function useEntitySelectionOptions(
     loadingState: 'idle',
   });
 
-  // Callers often pass a new but equal filter object on every render
-  const filterKey = JSON.stringify(filter ?? null);
-  const stableFilter = useMemo(
-    () => (JSON.parse(filterKey) ?? undefined) as EntityFilterQuery | undefined,
-    [filterKey],
+  // Callers often pass a new but equal filter object on every render, so the
+  // search only starts over when its contents change
+  const filterKey = JSON.stringify(filter ?? null, (_key, value) =>
+    value === CATALOG_FILTER_EXISTS ? { exists: true } : value,
   );
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
 
   const term = useDebouncedValue(searchText.trim(), SEARCH_DEBOUNCE_MS);
 
@@ -111,7 +120,7 @@ export function useEntitySelectionOptions(
     setState(prev => ({ ...prev, loadingState: 'loading', error: undefined }));
     catalogApi
       .queryEntities({
-        filter: stableFilter,
+        filter: filterRef.current,
         fullTextFilter: term ? { term, fields: SEARCH_FIELDS } : undefined,
         orderFields: { field: 'metadata.name', order: 'asc' },
         limit: pageSize,
@@ -132,7 +141,7 @@ export function useEntitySelectionOptions(
           }
         },
       );
-  }, [catalogApi, enabled, stableFilter, term, pageSize]);
+  }, [catalogApi, enabled, filterKey, term, pageSize]);
 
   const { cursor, loadingState } = state;
   const loadMore = useCallback(() => {
@@ -164,10 +173,9 @@ export function useEntitySelectionOptions(
     entities: state.entities,
     loadingState,
     error: state.error,
-    loadMore:
-      cursor && (loadingState === 'idle' || loadingState === 'error')
-        ? loadMore
-        : undefined,
+    hasMore: Boolean(cursor),
+    // Not after a failure, which would otherwise be retried over and over
+    loadMore: cursor && loadingState === 'idle' ? loadMore : undefined,
   };
 }
 

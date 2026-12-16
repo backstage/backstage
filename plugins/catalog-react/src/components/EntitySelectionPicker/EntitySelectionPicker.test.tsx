@@ -83,6 +83,20 @@ describe('EntitySelectionPicker', () => {
     expect(onChange).toHaveBeenLastCalledWith([]);
   });
 
+  it('matches refs regardless of case, and keeps the current pick', async () => {
+    const { onChange } = await renderPicker({ initial: ['User:default/Bob'] });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Owners' }));
+    const bob = await screen.findByRole('row', { name: /Bob/ });
+    expect(bob).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(bob);
+    expect(onChange).not.toHaveBeenCalled();
+
+    // Another pick replaces it
+    await userEvent.click(screen.getByRole('row', { name: /Alice/ }));
+    expect(onChange).toHaveBeenLastCalledWith(['user:default/alice']);
+  });
+
   it('keeps earlier selections when picking several entities', async () => {
     const { onChange } = await renderPicker({
       selectionMode: 'multiple',

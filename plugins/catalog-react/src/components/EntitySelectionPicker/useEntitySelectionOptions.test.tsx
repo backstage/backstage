@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { CATALOG_FILTER_EXISTS } from '@backstage/catalog-client';
 import { Entity } from '@backstage/catalog-model';
 import { TestApiProvider } from '@backstage/test-utils';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -60,7 +61,11 @@ describe('useEntitySelectionOptions', () => {
     );
 
     // Nothing is loaded until enabled
-    expect(result.current).toEqual({ entities: [], loadingState: 'idle' });
+    expect(result.current).toEqual({
+      entities: [],
+      loadingState: 'idle',
+      hasMore: false,
+    });
     expect(query).not.toHaveBeenCalled();
 
     // The first page, in name order and limited to the filter
@@ -100,6 +105,32 @@ describe('useEntitySelectionOptions', () => {
     );
     await act(async () => releaseSlow());
     expect(names(result.current.entities)).toEqual(['carol']);
+  });
+
+  it('keeps filters on fields that must exist', async () => {
+    const catalogApi = catalogApiMock({
+      entities: [
+        { ...user('alice'), spec: { profile: { email: 'a@example.com' } } },
+        user('bob'),
+      ],
+    });
+    const { result } = renderHook(
+      () =>
+        useEntitySelectionOptions({
+          filter: { 'spec.profile.email': CATALOG_FILTER_EXISTS },
+          searchText: '',
+        }),
+      {
+        wrapper: ({ children }) => (
+          <TestApiProvider apis={[[catalogApiRef, catalogApi]]}>
+            {children}
+          </TestApiProvider>
+        ),
+      },
+    );
+    await waitFor(() =>
+      expect(names(result.current.entities)).toEqual(['alice']),
+    );
   });
 
   it('reports failures', async () => {

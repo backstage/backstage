@@ -15,10 +15,15 @@
  */
 
 import { CatalogApi } from '@backstage/catalog-client';
-import { Entity } from '@backstage/catalog-model';
+import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { TestApiProvider, wrapInTestApp } from '@backstage/test-utils';
 import { ComponentType, useState } from 'react';
 import { catalogApiRef } from '../../api';
+import {
+  defaultEntityPresentation,
+  EntityPresentationApi,
+  entityPresentationApiRef,
+} from '../../apis';
 import { catalogApiMock } from '../../testUtils';
 import { EntitySelectionPicker } from './EntitySelectionPicker';
 
@@ -45,12 +50,30 @@ catalogApi.queryEntities = (async (
   return queryEntities(...args);
 }) as CatalogApi['queryEntities'];
 
+// Shows titles for selected refs, like the catalog plugin's presentation API
+const entitiesByRef = new Map(entities.map(e => [stringifyEntityRef(e), e]));
+const presentationApi: EntityPresentationApi = {
+  forEntity(entityOrRef, context) {
+    const entity =
+      typeof entityOrRef === 'string'
+        ? entitiesByRef.get(entityOrRef) ?? entityOrRef
+        : entityOrRef;
+    const snapshot = defaultEntityPresentation(entity, context);
+    return { snapshot, promise: Promise.resolve(snapshot) };
+  },
+};
+
 export default {
   title: 'Catalog /EntitySelectionPicker',
   decorators: [
     (Story: ComponentType<{}>) =>
       wrapInTestApp(
-        <TestApiProvider apis={[[catalogApiRef, catalogApi]]}>
+        <TestApiProvider
+          apis={[
+            [catalogApiRef, catalogApi],
+            [entityPresentationApiRef, presentationApi],
+          ]}
+        >
           <div style={{ maxWidth: 400 }}>
             <Story />
           </div>

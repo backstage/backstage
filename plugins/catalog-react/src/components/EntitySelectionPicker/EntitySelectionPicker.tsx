@@ -28,7 +28,7 @@ import {
   Text,
 } from '@backstage/ui';
 import { RiCloseLine, RiSettings3Line } from '@remixicon/react';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   Collection,
   Dialog,
@@ -103,12 +103,33 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
     emptyText = t('entitySelectionPicker.loadError');
   }
 
+  // Entity refs are case insensitive. The list works with the refs of the
+  // loaded entities, while the given refs are passed back as they were.
+  const valueByLowerRef = useMemo(
+    () => new Map(value.map(ref => [ref.toLowerCase(), ref])),
+    [value],
+  );
+  const items = options.entities.map(toOption);
+  const selectedKeys = new Set<string>(value);
+  for (const item of items) {
+    const ref = valueByLowerRef.get(item.id.toLowerCase());
+    if (ref !== undefined) {
+      selectedKeys.delete(ref);
+      selectedKeys.add(item.id);
+    }
+  }
+
   const onSelectionChange = (keys: Selection) => {
     if (keys === 'all') {
       return;
     }
     // In multiple mode, keys of selected entities that aren't loaded are kept
-    onChange([...keys].map(String));
+    onChange(
+      [...keys].map(key => {
+        const ref = String(key);
+        return valueByLowerRef.get(ref.toLowerCase()) ?? ref;
+      }),
+    );
     if (selectionMode === 'single') {
       setIsOpen(false);
     }
@@ -139,12 +160,17 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
                 placeholder={t('entitySelectionPicker.searchPlaceholder')}
                 value={searchText}
                 onChange={setSearchText}
+                // The dialog focuses itself, so move focus on to the search
+                // eslint-disable-next-line jsx-a11y/no-autofocus
+                autoFocus
               />
               <List
                 aria-label={label}
                 className={classes.options}
                 selectionMode={selectionMode}
-                selectedKeys={value}
+                // Picking the current entity again keeps it
+                disallowEmptySelection={selectionMode === 'single'}
+                selectedKeys={selectedKeys}
                 onSelectionChange={onSelectionChange}
                 renderEmptyState={() => (
                   <Text color="secondary" className={classes.status}>
@@ -152,7 +178,7 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
                   </Text>
                 )}
               >
-                <Collection items={options.entities.map(toOption)}>
+                <Collection items={items}>
                   {option => (
                     <ListRow
                       id={option.id}
@@ -163,10 +189,22 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
                     </ListRow>
                   )}
                 </Collection>
-                {options.loadMore && (
-                  <GridListLoadMoreItem onLoadMore={options.loadMore} />
+                {options.hasMore && options.loadingState !== 'error' && (
+                  <GridListLoadMoreItem
+                    onLoadMore={options.loadMore}
+                    isLoading={options.loadingState === 'loadingMore'}
+                  >
+                    <Text color="secondary" className={classes.status}>
+                      {t('entitySelectionPicker.loading')}
+                    </Text>
+                  </GridListLoadMoreItem>
                 )}
               </List>
+              {options.loadingState === 'error' && items.length > 0 && (
+                <Text color="secondary" className={classes.status}>
+                  {t('entitySelectionPicker.loadError')}
+                </Text>
+              )}
             </Dialog>
           </Popover>
         </DialogTrigger>
