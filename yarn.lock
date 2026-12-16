@@ -4426,7 +4426,7 @@ __metadata:
     "@backstage/config": "workspace:^"
     "@backstage/plugin-catalog-node": "workspace:^"
     "@backstage/plugin-kubernetes-common": "workspace:^"
-    "@google-cloud/container": "npm:^5.0.0"
+    "@google-cloud/container": "npm:^7.0.0"
   languageName: unknown
   linkType: soft
 
@@ -5596,7 +5596,7 @@ __metadata:
     "@backstage/plugin-permission-backend-module-allow-all-policy": "workspace:^"
     "@backstage/plugin-permission-common": "workspace:^"
     "@backstage/types": "workspace:^"
-    "@google-cloud/container": "npm:^5.0.0"
+    "@google-cloud/container": "npm:^7.0.0"
     "@jest-mock/express": "npm:^2.0.1"
     "@kubernetes/client-node": "npm:1.4.0"
     "@smithy/signature-v4": "npm:^4.1.0"
@@ -9088,12 +9088,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@google-cloud/container@npm:^5.0.0":
-  version: 5.19.0
-  resolution: "@google-cloud/container@npm:5.19.0"
+"@google-cloud/container@npm:^7.0.0":
+  version: 7.4.0
+  resolution: "@google-cloud/container@npm:7.4.0"
   dependencies:
-    google-gax: "npm:^4.0.3"
-  checksum: 10/4221a7e44679a3a3ce97ceeb0db14b995e6ed296a3cef7d6750c539031a6cd9c1a6b276f6e05fdc434e4ab5e9853da1e1d1fc8260495e5cd4cdad0907eb8f921
+    google-gax: "npm:^6.0.0"
+  checksum: 10/1a88b7be7e043a4802ce0d22980dfab1fd9b74e91ed09d48a913dd56fe683a7b92cf9c7e35f21128be43b9e42bfe82d24c55264ea3459d61a6ff7f6159a8925d
   languageName: node
   linkType: hard
 
@@ -29567,7 +29567,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"google-gax@npm:^4.0.3, google-gax@npm:^4.3.3":
+"google-gax@npm:^4.3.3":
   version: 4.3.7
   resolution: "google-gax@npm:4.3.7"
   dependencies:
