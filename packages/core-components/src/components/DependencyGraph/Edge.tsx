@@ -38,7 +38,11 @@ export type EdgeProperties = {
   minlen?: number;
   weight?: number;
 };
-export type GraphEdge<T> = Types.DependencyEdge<T> & EdgeLabel & EdgeProperties;
+export type GraphEdge<T> = Types.DependencyEdge<T> &
+  EdgeLabel & {
+    // Always set by the layout, and required by custom edge renderers
+    points: Point[];
+  } & EdgeProperties;
 
 /** @public */
 export type DependencyGraphEdgeClassKey = 'path' | 'label';
