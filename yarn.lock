@@ -43431,8 +43431,8 @@ __metadata:
   linkType: hard
 
 "swagger-ui-react@npm:^5.27.1":
-  version: 5.35.1
-  resolution: "swagger-ui-react@npm:5.35.1"
+  version: 5.36.0
+  resolution: "swagger-ui-react@npm:5.36.0"
   dependencies:
     "@babel/runtime-corejs3": "npm:^7.27.1"
     "@scarf/scarf": "npm:=1.4.0"
@@ -43471,7 +43471,7 @@ __metadata:
   peerDependencies:
     react: ">=16.8.0 <20"
     react-dom: ">=16.8.0 <20"
-  checksum: 10/7ad1fc8f579d10a03a0570a8bfe21baa2c3035978024b6d56a02b7143e4713dbb9ef0cf2b75a738c8ce19b9ffb1092ac56bc2c1a86b94695db49d8cf645adde6
+  checksum: 10/9b53d95ea74d1e948dbd04cb4f440cde3ddff6425156e36959db39d129f675af4b576f9f6e0e78c5dcb1c6073e2943d64a6c9ba0752b9438617e3eb754718a19
   languageName: node
   linkType: hard
 
