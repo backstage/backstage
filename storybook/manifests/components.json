@@ -16351,7 +16351,7 @@
         {
           "id": "backstage-ui-table-dev--server-side-pagination-offset",
           "name": "Server Side Pagination Offset",
-          "snippet": "const ServerSidePaginationOffset = () => {\n  const columns: ColumnConfig<Data1Item>[] = [\n    {\n      id: 'name',\n      label: 'Name',\n      isRowHeader: true,\n      cell: item => <CellText title={item.name} />,\n    },\n    {\n      id: 'owner',\n      label: 'Owner',\n      cell: item => <CellText title={item.owner.name} />,\n    },\n    {\n      id: 'type',\n      label: 'Type',\n      cell: item => <CellText title={item.type} />,\n    },\n  ];\n\n  const { tableProps } = useTable({\n    mode: 'offset',\n    getData: async ({ offset, pageSize }) => {\n      await new Promise(resolve => setTimeout(resolve, 500));\n      return {\n        data: data1.slice(offset, offset + pageSize),\n        totalCount: data1.length,\n      };\n    },\n    paginationOptions: { pageSize: 5 },\n  });\n\n  return <Table columnConfig={columns} {...tableProps} />;\n};"
+          "snippet": "const ServerSidePaginationOffset = () => {\n  const columns: ColumnConfig<Data1Item>[] = [\n    {\n      id: 'name',\n      label: 'Name',\n      isRowHeader: true,\n      cell: item => <CellText title={item.name} />,\n    },\n    {\n      id: 'owner',\n      label: 'Owner',\n      cell: item => <CellText title={item.owner.name} />,\n    },\n    {\n      id: 'type',\n      label: 'Type',\n      cell: item => <CellText title={item.type} />,\n    },\n  ];\n\n  const { tableProps } = useTable({\n    mode: 'offset',\n    getData: async ({ offset, pageSize }) => {\n      await new Promise(resolve => setTimeout(resolve, 500));\n      return {\n        data: data1.slice(offset, offset + pageSize),\n        totalCount: data1.length,\n      };\n    },\n    paginationOptions: { pageSize: 5, showFirstLastButtons: true },\n  });\n\n  return <Table columnConfig={columns} {...tableProps} />;\n};"
         },
         {
           "id": "backstage-ui-table-dev--server-side-pagination-cursor",
@@ -16991,7 +16991,12 @@
         {
           "id": "backstage-ui-tablepagination--default",
           "name": "Default",
-          "snippet": "const Default = () => <TablePagination\n    offset={0}\n    pageSize={10}\n    totalCount={100}\n    hasNextPage\n    hasPreviousPage={false}\n    onNextPage={noop}\n    onPreviousPage={noop}\n    onPageSizeChange={noop}\n    showPageSizeOptions />;"
+          "snippet": "const Default = () => <TablePagination\n    offset={0}\n    pageSize={10}\n    totalCount={100}\n    hasNextPage\n    hasPreviousPage={false}\n    onFirstPage={noop}\n    onNextPage={noop}\n    onPreviousPage={noop}\n    onLastPage={noop}\n    onPageSizeChange={noop}\n    showPageSizeOptions />;"
+        },
+        {
+          "id": "backstage-ui-tablepagination--with-first-last-buttons",
+          "name": "With First Last Buttons",
+          "snippet": "const WithFirstLastButtons = () => <TablePagination showFirstLastButtons />;"
         },
         {
           "id": "backstage-ui-tablepagination--first-page",
@@ -17016,7 +17021,7 @@
         {
           "id": "backstage-ui-tablepagination--cursor-pagination",
           "name": "Cursor Pagination",
-          "snippet": "const CursorPagination = () => <TablePagination offset={undefined} />;"
+          "snippet": "const CursorPagination = () => <TablePagination offset={undefined} onFirstPage={undefined} onLastPage={undefined} />;"
         },
         {
           "id": "backstage-ui-tablepagination--custom-label",
@@ -17107,6 +17112,28 @@
             },
             "description": ""
           },
+          "showFirstLastButtons": {
+            "required": false,
+            "tsType": {
+              "name": "boolean"
+            },
+            "description": "Show first and last page controls when their handlers are provided. Defaults to false."
+          },
+          "onFirstPage": {
+            "required": false,
+            "tsType": {
+              "name": "signature",
+              "type": "function",
+              "raw": "() => void",
+              "signature": {
+                "arguments": [],
+                "return": {
+                  "name": "void"
+                }
+              }
+            },
+            "description": ""
+          },
           "onNextPage": {
             "required": true,
             "tsType": {
@@ -17124,6 +17151,21 @@
           },
           "onPreviousPage": {
             "required": true,
+            "tsType": {
+              "name": "signature",
+              "type": "function",
+              "raw": "() => void",
+              "signature": {
+                "arguments": [],
+                "return": {
+                  "name": "void"
+                }
+              }
+            },
+            "description": ""
+          },
+          "onLastPage": {
+            "required": false,
             "tsType": {
               "name": "signature",
               "type": "function",
@@ -19553,6 +19595,6 @@
   },
   "meta": {
     "docgen": "react-docgen",
-    "durationMs": 4399
+    "durationMs": 4588
   }
 }

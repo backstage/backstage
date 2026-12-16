@@ -620,13 +620,13 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><span class="filter-pill ok" aria-disabled="true">55 components ok</span><a class="filter-pill info" data-k="infos" href="#filter-infos">2/55 infos</a><a class="filter-pill" data-k="no-api" href="#filter-no-api">7/55 without API description</a><span class="filter-pill ok" aria-disabled="true">561 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><span class="filter-pill ok" aria-disabled="true">55 components ok</span><a class="filter-pill info" data-k="infos" href="#filter-infos">2/55 infos</a><a class="filter-pill" data-k="no-api" href="#filter-no-api">7/55 without API description</a><span class="filter-pill ok" aria-disabled="true">562 stories ok</span></div>
   </div>
 </header>
 <main>
   <div class="wrap">
     <div class="note info" style="margin-bottom: 16px;">
-            <strong>Tip:</strong> You are using <code>react-docgen</code> (the default). Generation took <strong>4.4s</strong>. For higher quality prop types, consider switching to <code>react-docgen-typescript</code> in your <code>main.ts</code>:
+            <strong>Tip:</strong> You are using <code>react-docgen</code> (the default). Generation took <strong>4.6s</strong>. For higher quality prop types, consider switching to <code>react-docgen-typescript</code> in your <code>main.ts</code>:
             <pre><code>typescript: {
   reactDocgen: 'react-docgen-typescript',
 }</code></pre>
@@ -6146,7 +6146,7 @@ import { Fragment } from "react";</code></pre>
         totalCount: data1.length,
       };
     },
-    paginationOptions: { pageSize: 5 },
+    paginationOptions: { pageSize: 5, showFirstLastButtons: true },
   });
 
   return &lt;Table columnConfig={columns} {...tableProps} /&gt;;
@@ -15069,9 +15069,9 @@ label?: string</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> TablePagination</h2>
       <div class="badges">
-        <label for="c-43-backstage-ui-tablepagination-props" class="badge ok as-toggle">12 prop types</label>
+        <label for="c-43-backstage-ui-tablepagination-props" class="badge ok as-toggle">15 prop types</label>
         
-        <label for="c-43-backstage-ui-tablepagination-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-43-backstage-ui-tablepagination-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -15098,7 +15098,7 @@ label?: string</code></pre>
           <div class="note ok">
             <div class="row">
               <span class="ex-name">Prop types <small>(react-docgen)</small></span>
-              <span class="badge ok">12 prop types</span>
+              <span class="badge ok">15 prop types</span>
             </div>
             <pre><code>Component: packages/ui/src/components/TablePagination/TablePagination.tsx::TablePagination</code></pre>
             <pre><code>Props:</code></pre>
@@ -15113,6 +15113,10 @@ hasNextPage: boolean
 hasPreviousPage: boolean
 
 offset?: number
+
+onFirstPage?: () =&gt; void
+
+onLastPage?: () =&gt; void
 
 onNextPage: () =&gt; void
 
@@ -15129,6 +15133,11 @@ pageSize: number
  * Available page sizes. An empty array hides the page-size selector.
  */
 pageSizeOptions?: number[] | PageSizeOption[]
+
+/**
+ * Show first and last page controls when their handlers are provided. Defaults to false.
+ */
+showFirstLastButtons?: boolean
 
 showPageSizeOptions?: boolean
 
@@ -15163,10 +15172,22 @@ totalCount?: number</code></pre>
     totalCount={100}
     hasNextPage
     hasPreviousPage={false}
+    onFirstPage={noop}
     onNextPage={noop}
     onPreviousPage={noop}
+    onLastPage={noop}
     onPageSizeChange={noop}
     showPageSizeOptions /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">With First Last Buttons</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const WithFirstLastButtons = () =&gt; &lt;TablePagination showFirstLastButtons /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -15216,7 +15237,7 @@ totalCount?: number</code></pre>
               </div>
               
               
-              <pre><code>const CursorPagination = () =&gt; &lt;TablePagination offset={undefined} /&gt;;</code></pre>
+              <pre><code>const CursorPagination = () =&gt; &lt;TablePagination offset={undefined} onFirstPage={undefined} onLastPage={undefined} /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
