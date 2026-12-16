@@ -132,7 +132,6 @@ describe('RouteResolver', () => {
         [externalRef3, ref2],
         [externalRef4, subRef3],
       ]),
-      '',
     );
 
     expect(r.resolve(ref1, '/')?.()).toBe('/my-route');
@@ -190,7 +189,6 @@ describe('RouteResolver', () => {
         },
       ],
       new Map<ExternalRouteRef, RouteRef | SubRouteRef>(),
-      '',
     );
 
     expect(r.resolve(ref2, '/')?.({ x: 'x' })).toBe('/root/x');
@@ -244,7 +242,6 @@ describe('RouteResolver', () => {
         [externalRef3, ref2],
         [externalRef4, subRef3],
       ]),
-      '',
     );
 
     const l = '/my-grandparent/my-y/my-parent/my-x';
