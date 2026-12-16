@@ -160,10 +160,12 @@ Candidates are deleted in many places: provider mutations, orphan cleanup, the b
 
 ```sql
 CREATE FUNCTION catalog_enqueue_stitch_for_deleted_refresh_state()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger LANGUAGE plpgsql
+SET search_path FROM CURRENT -- resolve stitch_queue in the catalog's schema
+AS $$
 BEGIN
   INSERT INTO stitch_queue (entity_ref, stitch_ticket, failure_count, next_stitch_at)
-  SELECT entity_ref, gen_random_uuid()::text, 0, now()
+  SELECT entity_ref, gen_random_uuid()::text, 0, CURRENT_TIMESTAMP
   FROM deleted_rows
   ORDER BY entity_ref
   ON CONFLICT (entity_ref) DO UPDATE

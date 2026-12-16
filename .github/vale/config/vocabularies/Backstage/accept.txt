@@ -108,7 +108,6 @@ cron
 cronjobs
 crontab
 css
-cutover
 cve
 CVEs
 daemonsets
@@ -425,7 +424,6 @@ pymdown
 pymdownx
 queryable
 rankdir
-readback
 readme
 readmes
 readonly
