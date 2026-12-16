@@ -17,6 +17,7 @@
 import { AppConfig } from '@backstage/config';
 import chalk from 'chalk';
 import fs from 'fs-extra';
+import { createRequire } from 'node:module';
 import { resolve as resolvePath } from 'node:path';
 import openBrowser from 'react-dev-utils/openBrowser';
 import { lazyCompilationMiddleware, rspack } from '@rspack/core';
@@ -38,15 +39,8 @@ export async function serveBundle(options: ServeOptions) {
   const paths = resolveBundlingPaths(options);
   const targetPkg = await fs.readJson(paths.targetPackageJson);
 
-  if (
-    options.verifyVersions &&
-    (targetPkg.dependencies?.['react-router']?.includes('beta') ||
-      targetPkg.dependencies?.['react-router-dom']?.includes('beta'))
-  ) {
-    throw new Error(
-      'React Router v6 beta is no longer supported, please migrate to React Router v6 stable. ' +
-        'See https://backstage.io/docs/tutorials/react-router-stable-migration',
-    );
+  if (options.verifyVersions) {
+    checkReactRouterVersion(paths.targetPackageJson);
   }
 
   checkReactVersion();
@@ -344,5 +338,28 @@ function checkReactVersion() {
     }
   } catch {
     /* ignored */
+  }
+}
+
+/**
+ * Fails if the app has React Router v6 beta installed. The installed version is
+ * checked rather than the declared range, since a range can allow both.
+ */
+function checkReactRouterVersion(targetPackageJson: string) {
+  const appRequire = createRequire(targetPackageJson);
+  for (const name of ['react-router', 'react-router-dom']) {
+    let version: string | undefined;
+    try {
+      version = appRequire(`${name}/package.json`).version;
+    } catch {
+      // Not installed or not resolvable from the app, nothing to check
+      continue;
+    }
+    if (version?.includes('beta')) {
+      throw new Error(
+        `React Router v6 beta is no longer supported, but ${name}@${version} is installed. ` +
+          'Please migrate to React Router v6 stable, see https://backstage.io/docs/tutorials/react-router-stable-migration',
+      );
+    }
   }
 }
