@@ -1,0 +1,90 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { CatalogApi } from '@backstage/catalog-client';
+import { Entity } from '@backstage/catalog-model';
+import { TestApiProvider, wrapInTestApp } from '@backstage/test-utils';
+import { ComponentType, useState } from 'react';
+import { catalogApiRef } from '../../api';
+import { catalogApiMock } from '../../testUtils';
+import { EntitySelectionPicker } from './EntitySelectionPicker';
+
+// A largish catalog behind a slow API, to show paging and loading states
+const entities: Entity[] = Array.from({ length: 500 }, (_, index) => {
+  const group = index % 3 === 0;
+  const name = `${group ? 'team' : 'person'}-${String(index).padStart(3, '0')}`;
+  return {
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: group ? 'Group' : 'User',
+    metadata: {
+      name,
+      title: group ? `Engineering team ${index}` : `Developer ${index}`,
+    },
+  };
+});
+
+const catalogApi = catalogApiMock({ entities });
+const queryEntities = catalogApi.queryEntities.bind(catalogApi);
+catalogApi.queryEntities = (async (
+  ...args: Parameters<CatalogApi['queryEntities']>
+) => {
+  await new Promise(resolve => setTimeout(resolve, 400));
+  return queryEntities(...args);
+}) as CatalogApi['queryEntities'];
+
+export default {
+  title: 'Catalog /EntitySelectionPicker',
+  decorators: [
+    (Story: ComponentType<{}>) =>
+      wrapInTestApp(
+        <TestApiProvider apis={[[catalogApiRef, catalogApi]]}>
+          <div style={{ maxWidth: 400 }}>
+            <Story />
+          </div>
+        </TestApiProvider>,
+      ),
+  ],
+  tags: ['!manifest'],
+};
+
+export const SingleOwner = () => {
+  const [value, setValue] = useState<string[]>([]);
+  return (
+    <EntitySelectionPicker
+      label="Owner"
+      description="The user or group that owns this component"
+      catalogFilter={{ kind: ['User', 'Group'] }}
+      value={value}
+      onChange={setValue}
+    />
+  );
+};
+
+export const MultipleUsers = () => {
+  const [value, setValue] = useState<string[]>([
+    'user:default/person-001',
+    'user:default/not-in-catalog',
+  ]);
+  return (
+    <EntitySelectionPicker
+      label="Reviewers"
+      selectionMode="multiple"
+      catalogFilter={{ kind: 'User' }}
+      value={value}
+      onChange={setValue}
+    />
+  );
+};
