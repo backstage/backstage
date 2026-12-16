@@ -20,13 +20,13 @@ import cookieParser from 'cookie-parser';
 import {
   AuditorService,
   AuthService,
-  DatabaseService,
   DiscoveryService,
   HttpAuthService,
   LoggerService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
 import { AuthOwnershipResolver } from '@backstage/plugin-auth-node';
+import { UserTokenClaimsProvider } from '@backstage/plugin-auth-node/alpha';
 import { CatalogService } from '@backstage/plugin-catalog-node';
 import { InputError, NotFoundError } from '@backstage/errors';
 import { parseEntityRef, stringifyEntityRef } from '@backstage/catalog-model';
@@ -71,7 +71,7 @@ const revokeOfflineSessionsRequestSchema = z.object({
 
 interface RouterOptions {
   logger: LoggerService;
-  database: DatabaseService;
+  database: AuthDatabase;
   config: RootConfigService;
   discovery: DiscoveryService;
   auth: AuthService;
@@ -81,7 +81,9 @@ interface RouterOptions {
   ownershipResolver?: AuthOwnershipResolver;
   httpAuth: HttpAuthService;
   auditor?: AuditorService;
+  userInfo: UserInfoDatabase;
   offlineAccess?: OfflineAccessService;
+  userTokenClaimsProviders?: UserTokenClaimsProvider[];
 }
 
 export async function createRouter(
@@ -91,12 +93,14 @@ export async function createRouter(
     logger,
     config,
     discovery,
-    database: db,
+    database,
     tokenFactoryAlgorithm,
     providerFactories = {},
     httpAuth,
     auditor,
+    userInfo,
     offlineAccess,
+    userTokenClaimsProviders,
   } = options;
 
   const router = Router();
@@ -104,14 +108,9 @@ export async function createRouter(
   const appUrl = config.getString('app.baseUrl');
   const authUrl = await discovery.getExternalBaseUrl('auth');
   const backstageTokenExpiration = readBackstageTokenExpiration(config);
-  const database = AuthDatabase.create(db);
 
   const keyStore = await KeyStores.fromConfig(config, {
     logger,
-    database,
-  });
-
-  const userInfo = await UserInfoDatabase.create({
     database,
   });
 
@@ -133,6 +132,7 @@ export async function createRouter(
         sessionExpirationSeconds: backstageTokenExpiration,
         omitClaimsFromToken,
         includeIssuerInProof,
+        claimsProviders: userTokenClaimsProviders,
       },
       keyStore as StaticKeyStore,
     );
@@ -147,6 +147,7 @@ export async function createRouter(
         config.getOptionalString('auth.identityTokenAlgorithm'),
       omitClaimsFromToken,
       includeIssuerInProof,
+      claimsProviders: userTokenClaimsProviders,
     });
   }
 

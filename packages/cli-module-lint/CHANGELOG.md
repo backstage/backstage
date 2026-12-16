@@ -1,5 +1,21 @@
 # @backstage/cli-module-lint
 
+## 0.2.0
+
+### Minor Changes
+
+- cf5ab8e: Split the ESLint implementation of the lint commands out of `@backstage/cli-module-lint` and into a new `@backstage/cli-module-eslint` package, which registers the `package lint` and `repo lint` commands. `@backstage/cli-module-lint` now registers the shared `repo run lint` target instead, so that the modules providing `package lint` implementations no longer need to keep their own copies of the target definition in sync. No action is needed if you rely on `@backstage/cli-defaults`, which now wires the ESLint module; if you install CLI modules individually, depend on `@backstage/cli-module-eslint` for the lint commands alongside `@backstage/cli-module-lint` for the run target.
+
+### Patch Changes
+
+- 2b55e02: `repo lint` no longer treats scripts such as `backstage-cli package lint-docs` as `package lint` scripts.
+- 17c05fa: Updated dependency `eslint` to `^8.57.1`.
+- c3b785d: The lint module's `package lint` command can now be run across the repository with the new `backstage-cli repo run lint` target. Each package that lints through the Backstage CLI runs `package lint` in its own process, so a repository can adopt a per-package lint engine without changing its lint scripts. The existing `repo lint` and `package lint` commands are unchanged.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- 23be6d3: CLI modules can register a `backstage-cli repo run` target directly, separately from any command, which makes it possible to share one target between several implementations of the same command. The `lint` target is registered once by `@backstage/cli-module-lint` this way, instead of being duplicated in every module that provides a `package lint` command, so its definition no longer needs to be kept in sync by hand. The command graph also treats re-registration of a command by the same module as a no-op rather than an error, which makes module aliasing and duplicated module copies from dependency resolution safe.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0
+
 ## 0.1.8-next.1
 
 ### Patch Changes

@@ -4,5 +4,5 @@
 
 | Name                          | Location          | Severity |
 | :---------------------------- | :---------------- | :------- |
-| @backstage/backend-plugin-api | package.json:49:6 | error    |
+| @backstage/backend-plugin-api | package.json:44:6 | error    |
 

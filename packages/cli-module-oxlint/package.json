@@ -1,6 +1,6 @@
 {
   "name": "@backstage/cli-module-oxlint",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "CLI module for oxlint integration in Backstage CLI",
   "backstage": {
     "role": "cli-module"
@@ -12,7 +12,7 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.cjs.js"
       },
-      "./oxlint-factory": "./config/oxlint-factory.ts",
+      "./factory": "./config/factory.ts",
       "./package.json": "./package.json"
     }
   },
@@ -25,15 +25,15 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",
-    "./oxlint-factory": "./config/oxlint-factory.ts",
+    "./factory": "./config/factory.ts",
     "./package.json": "./package.json"
   },
   "main": "src/index.ts",
   "types": "src/index.ts",
   "typesVersions": {
     "*": {
-      "oxlint-factory": [
-        "config/oxlint-factory.ts"
+      "factory": [
+        "config/factory.ts"
       ],
       "package.json": [
         "package.json"

@@ -71,7 +71,7 @@ const BASE_PLUGINS = [
   'import',
   'promise',
 ];
-const factory = require('../../config/oxlint-factory') as OxlintFactory;
+const factory = require('../../config/factory') as OxlintFactory;
 const backstageRules = require('@backstage/eslint-plugin').rules as Record<
   string,
   { create?: unknown }
@@ -161,13 +161,11 @@ describe('Oxlint configuration factory', () => {
       typesVersions,
     } = require('../../package.json');
     expect(typesVersions['*']).toEqual({
-      'oxlint-factory': ['config/oxlint-factory.ts'],
+      factory: ['config/factory.ts'],
       'package.json': ['package.json'],
     });
-    expect(exports['./oxlint-factory']).toBe('./config/oxlint-factory.ts');
-    expect(publishConfig.exports['./oxlint-factory']).toBe(
-      exports['./oxlint-factory'],
-    );
+    expect(exports['./factory']).toBe('./config/factory.ts');
+    expect(publishConfig.exports['./factory']).toBe(exports['./factory']);
     expect(files).toContain('config');
     for (const [mount, source] of Object.entries(exports)) {
       if (/\.[jt]sx?$/.test(source as string)) {
@@ -178,7 +176,7 @@ describe('Oxlint configuration factory', () => {
 
   it('exports the CommonJS package factory and named factory methods', () => {
     const publicFactory =
-      require('@backstage/cli-module-oxlint/oxlint-factory') as OxlintFactory;
+      require('@backstage/cli-module-oxlint/factory') as OxlintFactory;
     expect(publicFactory).toBe(factory);
     expect(publicFactory === publicFactory.createPackageConfig).toBe(true);
     expect(typeof publicFactory.createConfig).toBe('function');
@@ -497,7 +495,7 @@ describe('Oxlint configuration factory', () => {
     };
     const nodeModules = path.resolve(__dirname, '../../../../node_modules');
     const factoryUsage =
-      "module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(__dirname, { overrides: [{ files: ['**/*.test.*'], plugins: ['jest'], rules: { 'jest/no-focused-tests': 'error' } }] });\n";
+      "module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, { overrides: [{ files: ['**/*.test.*'], plugins: ['jest'], rules: { 'jest/no-focused-tests': 'error' } }] });\n";
 
     try {
       writeFileSync(

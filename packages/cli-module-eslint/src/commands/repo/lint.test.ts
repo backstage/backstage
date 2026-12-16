@@ -36,9 +36,16 @@ describe('repo lint formatter resolution', () => {
     (runWorkerQueueThreads as jest.Mock).mockResolvedValue({ results: [] });
   });
 
-  it.each(['eslint-formatter-friendly', 'json', './custom-formatter.js'])(
-    'passes %s to the worker with the right resolution',
-    async format => {
+  const friendly = require.resolve('eslint-formatter-friendly');
+
+  it.each([
+    ['eslint-formatter-friendly', friendly, [['/workspace']]],
+    ['friendly', friendly, []],
+    ['json', 'json', []],
+    ['./custom-formatter.js', './custom-formatter.js', []],
+  ])(
+    'passes the %s formatter to the worker',
+    async (format, expectedFormat, expectedChdirCalls) => {
       (cli as jest.Mock).mockReturnValue({ flags: { format } });
       const chdir = jest.spyOn(process, 'chdir').mockImplementation(() => {});
       const forceColor = process.env.FORCE_COLOR;
@@ -46,17 +53,10 @@ describe('repo lint formatter resolution', () => {
         await lint({ args: [], info: { usage: 'repo lint' } } as any);
         expect(runWorkerQueueThreads).toHaveBeenCalledWith(
           expect.objectContaining({
-            context: expect.objectContaining({
-              format:
-                format === 'eslint-formatter-friendly'
-                  ? require.resolve('eslint-formatter-friendly')
-                  : format,
-            }),
+            context: expect.objectContaining({ format: expectedFormat }),
           }),
         );
-        expect(chdir.mock.calls).toEqual(
-          format === 'eslint-formatter-friendly' ? [['/workspace']] : [],
-        );
+        expect(chdir.mock.calls).toEqual(expectedChdirCalls);
       } finally {
         chdir.mockRestore();
         if (forceColor === undefined) {

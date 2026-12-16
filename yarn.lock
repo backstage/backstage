@@ -1791,6 +1791,7 @@ __metadata:
     "@backstage/config-loader": "workspace:^"
     "@backstage/connections": "workspace:^"
     "@backstage/errors": "workspace:^"
+    "@backstage/filter-predicates": "workspace:^"
     "@backstage/integration": "workspace:^"
     "@backstage/integration-aws-node": "workspace:^"
     "@backstage/plugin-auth-node": "workspace:^"
@@ -1928,29 +1929,41 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@backstage/backend-openapi-test-utils@workspace:^, @backstage/backend-openapi-test-utils@workspace:packages/backend-openapi-test-utils":
+  version: 0.0.0-use.local
+  resolution: "@backstage/backend-openapi-test-utils@workspace:packages/backend-openapi-test-utils"
+  dependencies:
+    "@apidevtools/swagger-parser": "npm:^10.1.0"
+    "@backstage/backend-openapi-utils": "workspace:^"
+    "@backstage/cli": "workspace:^"
+    "@backstage/test-utils": "workspace:^"
+    "@backstage/types": "workspace:^"
+    "@types/express": "npm:^4.17.6"
+    ajv: "npm:^8.16.0"
+    express: "npm:^4.22.0"
+    get-port: "npm:^5.1.1"
+    lodash: "npm:^4.17.21"
+    mockttp: "npm:^4.7.0"
+    msw: "npm:^3.0.4"
+    openapi3-ts: "npm:^3.1.2"
+    supertest: "npm:^7.0.0"
+  languageName: unknown
+  linkType: soft
+
 "@backstage/backend-openapi-utils@workspace:^, @backstage/backend-openapi-utils@workspace:packages/backend-openapi-utils":
   version: 0.0.0-use.local
   resolution: "@backstage/backend-openapi-utils@workspace:packages/backend-openapi-utils"
   dependencies:
-    "@apidevtools/swagger-parser": "npm:^10.1.0"
     "@backstage/backend-plugin-api": "workspace:^"
     "@backstage/cli": "workspace:^"
     "@backstage/errors": "workspace:^"
-    "@backstage/test-utils": "workspace:^"
-    "@backstage/types": "workspace:^"
     "@types/express": "npm:^4.17.6"
     "@types/express-serve-static-core": "npm:^4.17.5"
-    ajv: "npm:^8.16.0"
     express: "npm:^4.22.0"
     express-openapi-validator: "npm:^5.5.8"
     express-promise-router: "npm:^4.1.0"
-    get-port: "npm:^5.1.1"
     json-schema-to-ts: "npm:^3.0.0"
-    lodash: "npm:^4.17.21"
-    mockttp: "npm:^4.7.0"
-    msw: "npm:^3.0.4"
     openapi-merge: "npm:^1.3.2"
-    openapi-types: "npm:^12.0.0"
     openapi3-ts: "npm:^3.1.2"
     supertest: "npm:^7.0.0"
   languageName: unknown
@@ -2116,6 +2129,29 @@ __metadata:
     zod: "npm:^3.25.76 || ^4.0.0"
   bin:
     cli-module-actions: bin/backstage-cli-module-actions
+  languageName: unknown
+  linkType: soft
+
+"@backstage/cli-module-ai@workspace:packages/cli-module-ai":
+  version: 0.0.0-use.local
+  resolution: "@backstage/cli-module-ai@workspace:packages/cli-module-ai"
+  dependencies:
+    "@backstage/catalog-client": "workspace:^"
+    "@backstage/catalog-model": "workspace:^"
+    "@backstage/cli": "workspace:^"
+    "@backstage/cli-node": "workspace:^"
+    "@backstage/config": "workspace:^"
+    "@backstage/config-loader": "workspace:^"
+    "@backstage/errors": "workspace:^"
+    "@backstage/filter-predicates": "workspace:^"
+    "@types/git-url-parse": "npm:^9.0.0"
+    chalk: "npm:^4.0.0"
+    cleye: "npm:^2.6.0"
+    git-url-parse: "npm:^15.0.0"
+    skills: "npm:1.7.0"
+    yaml: "npm:^2.0.0"
+  bin:
+    cli-module-ai: bin/backstage-cli-module-ai
   languageName: unknown
   linkType: soft
 
@@ -4691,6 +4727,7 @@ __metadata:
   resolution: "@backstage/plugin-catalog-backend@workspace:plugins/catalog-backend"
   dependencies:
     "@backstage/backend-defaults": "workspace:^"
+    "@backstage/backend-openapi-test-utils": "workspace:^"
     "@backstage/backend-openapi-utils": "workspace:^"
     "@backstage/backend-plugin-api": "workspace:^"
     "@backstage/backend-test-utils": "workspace:^"
@@ -5070,6 +5107,7 @@ __metadata:
     "@backstage/errors": "workspace:^"
     "@backstage/frontend-plugin-api": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@backstage/ui": "workspace:^"
     "@material-ui/core": "npm:^4.12.2"
     "@material-ui/icons": "npm:^4.9.1"
     "@material-ui/lab": "npm:4.0.0-alpha.61"
@@ -5502,13 +5540,13 @@ __metadata:
     "@backstage/test-utils": "workspace:^"
     "@backstage/theme": "workspace:^"
     "@backstage/ui": "workspace:^"
+    "@cfworker/json-schema": "npm:^4.1.7"
     "@material-ui/core": "npm:^4.12.2"
     "@material-ui/icons": "npm:^4.9.1"
     "@material-ui/lab": "npm:4.0.0-alpha.61"
     "@rjsf/core": "npm:5.24.13"
     "@rjsf/material-ui": "npm:5.24.13"
     "@rjsf/utils": "npm:5.24.13"
-    "@rjsf/validator-ajv8": "npm:5.24.13"
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
@@ -5669,6 +5707,7 @@ __metadata:
     "@backstage/plugin-kubernetes-common": "workspace:^"
     "@backstage/test-utils": "workspace:^"
     "@backstage/types": "workspace:^"
+    "@backstage/ui": "workspace:^"
     "@kubernetes-models/apimachinery": "npm:^2.0.0"
     "@kubernetes-models/base": "npm:^5.0.0"
     "@kubernetes/client-node": "npm:1.4.0"
@@ -6339,7 +6378,7 @@ __metadata:
     jsonschema: "npm:^1.2.6"
     libsodium-wrappers: "npm:^0.8.0"
     octokit: "npm:^3.0.0"
-    octokit-plugin-create-pull-request: "npm:^5.0.0"
+    octokit-plugin-create-pull-request: "npm:^6.0.1"
     yaml: "npm:^2.0.0"
     zod: "npm:^3.25.76 || ^4.0.0"
   languageName: unknown
@@ -6455,6 +6494,7 @@ __metadata:
   resolution: "@backstage/plugin-scaffolder-backend@workspace:plugins/scaffolder-backend"
   dependencies:
     "@backstage/backend-defaults": "workspace:^"
+    "@backstage/backend-openapi-test-utils": "workspace:^"
     "@backstage/backend-openapi-utils": "workspace:^"
     "@backstage/backend-plugin-api": "workspace:^"
     "@backstage/backend-test-utils": "workspace:^"
@@ -6608,6 +6648,7 @@ __metadata:
     "@backstage/types": "workspace:^"
     "@backstage/ui": "workspace:^"
     "@backstage/version-bridge": "workspace:^"
+    "@cfworker/json-schema": "npm:^4.1.7"
     "@material-ui/core": "npm:^4.12.2"
     "@material-ui/icons": "npm:^4.9.1"
     "@material-ui/lab": "npm:4.0.0-alpha.61"
@@ -6616,7 +6657,6 @@ __metadata:
     "@rjsf/core": "npm:5.24.13"
     "@rjsf/material-ui": "npm:5.24.13"
     "@rjsf/utils": "npm:5.24.13"
-    "@rjsf/validator-ajv8": "npm:5.24.13"
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
@@ -6624,8 +6664,6 @@ __metadata:
     "@types/humanize-duration": "npm:^3.18.1"
     "@types/json-schema": "npm:^7.0.9"
     "@types/react": "npm:^18.0.0"
-    ajv: "npm:^8.0.1"
-    ajv-errors: "npm:^3.0.0"
     classnames: "npm:^2.2.6"
     flatted: "npm:^3.4.2"
     humanize-duration: "npm:^3.25.1"
@@ -6690,6 +6728,7 @@ __metadata:
     "@backstage/test-utils": "workspace:^"
     "@backstage/types": "workspace:^"
     "@backstage/ui": "workspace:^"
+    "@cfworker/json-schema": "npm:^4.1.7"
     "@codemirror/language": "npm:^6.0.0"
     "@codemirror/legacy-modes": "npm:^6.1.0"
     "@codemirror/state": "npm:^6.0.0"
@@ -6703,7 +6742,6 @@ __metadata:
     "@rjsf/core": "npm:5.24.13"
     "@rjsf/material-ui": "npm:5.24.13"
     "@rjsf/utils": "npm:5.24.13"
-    "@rjsf/validator-ajv8": "npm:5.24.13"
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
@@ -6879,6 +6917,7 @@ __metadata:
   resolution: "@backstage/plugin-search-backend@workspace:plugins/search-backend"
   dependencies:
     "@backstage/backend-defaults": "workspace:^"
+    "@backstage/backend-openapi-test-utils": "workspace:^"
     "@backstage/backend-openapi-utils": "workspace:^"
     "@backstage/backend-plugin-api": "workspace:^"
     "@backstage/backend-test-utils": "workspace:^"
@@ -10132,6 +10171,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@internal/rjsf-validator@workspace:packages/rjsf-validator-internal":
+  version: 0.0.0-use.local
+  resolution: "@internal/rjsf-validator@workspace:packages/rjsf-validator-internal"
+  dependencies:
+    "@backstage/cli": "workspace:^"
+    "@cfworker/json-schema": "npm:^4.1.7"
+    "@rjsf/utils": "npm:5.24.13"
+    "@types/lodash": "npm:^4.14.151"
+    lodash: "npm:^4.17.21"
+  languageName: unknown
+  linkType: soft
+
 "@internal/scaffolder@workspace:packages/scaffolder-internal":
   version: 0.0.0-use.local
   resolution: "@internal/scaffolder@workspace:packages/scaffolder-internal"
@@ -12657,13 +12708,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/openapi-types@npm:^14.0.0":
-  version: 14.0.0
-  resolution: "@octokit/openapi-types@npm:14.0.0"
-  checksum: 10/ac9b4892a1bdd9f0c617cc85a515b2fc1f2066f4f2028fddc39b636729745007bf730b2dc4be79b06f014dc6ab15b4527346da82ebdf182d3bddf4abe8ad8f38
-  languageName: node
-  linkType: hard
-
 "@octokit/openapi-types@npm:^19.1.0":
   version: 19.1.0
   resolution: "@octokit/openapi-types@npm:19.1.0"
@@ -12798,21 +12842,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@octokit/types@npm:^13.0.0, @octokit/types@npm:^13.1.0, @octokit/types@npm:^13.7.0, @octokit/types@npm:^13.8.0":
+"@octokit/types@npm:^13.0.0, @octokit/types@npm:^13.1.0, @octokit/types@npm:^13.5.0, @octokit/types@npm:^13.7.0, @octokit/types@npm:^13.8.0":
   version: 13.10.0
   resolution: "@octokit/types@npm:13.10.0"
   dependencies:
     "@octokit/openapi-types": "npm:^24.2.0"
   checksum: 10/32f8f5010d7faae128b0cdd0c221f0ca8c3781fe44483ecd87162b3da507db667f7369acda81340f6e2c9c374d9a938803409c6085c2c01d98210b6c58efb99a
-  languageName: node
-  linkType: hard
-
-"@octokit/types@npm:^8.0.0":
-  version: 8.2.1
-  resolution: "@octokit/types@npm:8.2.1"
-  dependencies:
-    "@octokit/openapi-types": "npm:^14.0.0"
-  checksum: 10/8b52753b00a30c279c27042b69e27f56e9ae74c550d9c3bb39f2f9c2df55cf0bd51991749116936daeaffa8a6b12ac652c89833cfff3ecdf49de157257cde3c1
   languageName: node
   linkType: hard
 
@@ -15575,20 +15610,6 @@ __metadata:
   peerDependencies:
     react: ^16.14.0 || >=17
   checksum: 10/4bd6788c4d12c147bd26c67568267ce34d15f618c1f38f964e6981d202bf78e2101ab0d286987659840455115bd8f183aa133308bf0f8468ca44153723e3c6d0
-  languageName: node
-  linkType: hard
-
-"@rjsf/validator-ajv8@npm:5.24.13":
-  version: 5.24.13
-  resolution: "@rjsf/validator-ajv8@npm:5.24.13"
-  dependencies:
-    ajv: "npm:^8.12.0"
-    ajv-formats: "npm:^2.1.1"
-    lodash: "npm:^4.17.21"
-    lodash-es: "npm:^4.17.21"
-  peerDependencies:
-    "@rjsf/utils": ^5.24.x
-  checksum: 10/a684862ded27792c8f40cfcf26436fa91f0666c6b95aa7281bb6448221a85cffb6a178fd99d172758aae2c41c58033047d902743962b7f3a2b46204ebdb0009d
   languageName: node
   linkType: hard
 
@@ -21967,7 +21988,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ajv@npm:^8.0.0, ajv@npm:^8.0.1, ajv@npm:^8.10.0, ajv@npm:^8.11.0, ajv@npm:^8.12.0, ajv@npm:^8.16.0, ajv@npm:^8.17.1, ajv@npm:^8.18.0, ajv@npm:^8.20.0":
+"ajv@npm:^8.0.0, ajv@npm:^8.10.0, ajv@npm:^8.11.0, ajv@npm:^8.12.0, ajv@npm:^8.16.0, ajv@npm:^8.17.1, ajv@npm:^8.18.0, ajv@npm:^8.20.0":
   version: 8.20.0
   resolution: "ajv@npm:8.20.0"
   dependencies:
@@ -31859,8 +31880,8 @@ __metadata:
   linkType: hard
 
 "isomorphic-git@npm:^1.23.0":
-  version: 1.45.7
-  resolution: "isomorphic-git@npm:1.45.7"
+  version: 1.45.12
+  resolution: "isomorphic-git@npm:1.45.12"
   dependencies:
     async-lock: "npm:^1.4.1"
     clean-git-ref: "npm:^2.0.1"
@@ -31873,7 +31894,7 @@ __metadata:
     simple-get: "npm:^4.0.1"
   bin:
     isogit: cli.cjs
-  checksum: 10/25d956447381a6d273d5ab15545c45403f25e8d08d747e6ce95fd892049181279e4569eb57f2392479f60354234803e46a3ec24995fea2fd5aa76db4d4ceb7c1
+  checksum: 10/ccb7fad795f89d3bf7ec756ea270a602e06423860de3be299121baeffef9c999c46dbc166359ad5499e5d183202bb805b06f0ca3168206653d50465c23247f2a
   languageName: node
   linkType: hard
 
@@ -32593,9 +32614,9 @@ __metadata:
   linkType: hard
 
 "js-base64@npm:^3.6.0":
-  version: 3.9.9
-  resolution: "js-base64@npm:3.9.9"
-  checksum: 10/6960b8432c905beba3e9faf402d27dcc9658aad0f43bd1cb35ea21cefb86298643704653a3b5d9e64e245b5a622c35ca4a8c7b53c5fa030935ab40bf57083389
+  version: 3.9.10
+  resolution: "js-base64@npm:3.9.10"
+  checksum: 10/7941fc260721c4b9d36494a419e207d47e4029f967ebfb8f8f856ac01c1fce6383c5826b4462c0d0ad0c24543acfabad1001a08f420cd7a2ce41416274732ee7
   languageName: node
   linkType: hard
 
@@ -34520,7 +34541,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"memfs@npm:^4.43.1, memfs@npm:^4.80.0":
+"memfs@npm:^4.43.1, memfs@npm:^4.80.1":
   version: 4.80.1
   resolution: "memfs@npm:4.80.1"
   dependencies:
@@ -35155,12 +35176,12 @@ __metadata:
   linkType: hard
 
 "minimatch@npm:^11.0.1, minimatch@npm:^11.0.8":
-  version: 11.0.12
-  resolution: "minimatch@npm:11.0.12"
+  version: 11.0.13
+  resolution: "minimatch@npm:11.0.13"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.0"
     brace-expansion: "npm:^5.0.12"
-  checksum: 10/e91cdc9fd73db09df01fac0265684b51afac62b45b99ffc4939f608b28ef6b2c4372d85e4ca3bf9198cd88c168edf385755746056842deeeec05befc5362867c
+  checksum: 10/346d13e4cfe73ea23a0f4a83923ed43e1c9e7cf2e64fa5c1d39fc95626a8cbf95735bc95fab6d40c19f047701224b7070317518ef972edd0e617ad2439618bd4
   languageName: node
   linkType: hard
 
@@ -36450,12 +36471,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"octokit-plugin-create-pull-request@npm:^5.0.0":
-  version: 5.1.1
-  resolution: "octokit-plugin-create-pull-request@npm:5.1.1"
+"octokit-plugin-create-pull-request@npm:^6.0.1":
+  version: 6.0.1
+  resolution: "octokit-plugin-create-pull-request@npm:6.0.1"
   dependencies:
-    "@octokit/types": "npm:^8.0.0"
-  checksum: 10/3455ed75180c6dba4fc865b1feae2d7a3f50a67926c850f4dedccb87f7e2bfb6f21afaacd58cd8011a1f0ccdb444b23651933f76b1f48de6487b0268dbb7e449
+    "@octokit/types": "npm:^13.5.0"
+  checksum: 10/f4aaccb5c0f671dc4a8b37f66ed4929b8e73707eb1c5735665fb6414335ea50883e6322ab38d7bdb5c04aeb6227df69e250e3de95da8c29be70e06e8bcaf4ada
   languageName: node
   linkType: hard
 
@@ -42130,6 +42151,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"skills@npm:1.7.0":
+  version: 1.7.0
+  resolution: "skills@npm:1.7.0"
+  dependencies:
+    tar: "npm:^7.5.20"
+    yaml: "npm:^2.8.3"
+  bin:
+    add-skill: bin/cli.mjs
+    skills: bin/cli.mjs
+  checksum: 10/0cb4ea95705850cf0ec4937a68feacaee4562d4926168bbe60392a28c7dd1d840739cfc6ebb7fce27a554dc6afa9ebab7cf79536436903a954418a047aeb7b97
+  languageName: node
+  linkType: hard
+
 "skin-tone@npm:^2.0.0":
   version: 2.0.0
   resolution: "skin-tone@npm:2.0.0"
@@ -43400,8 +43434,8 @@ __metadata:
   linkType: hard
 
 "swagger-ui-react@npm:^5.27.1":
-  version: 5.35.1
-  resolution: "swagger-ui-react@npm:5.35.1"
+  version: 5.36.0
+  resolution: "swagger-ui-react@npm:5.36.0"
   dependencies:
     "@babel/runtime-corejs3": "npm:^7.27.1"
     "@scarf/scarf": "npm:=1.4.0"
@@ -43440,7 +43474,7 @@ __metadata:
   peerDependencies:
     react: ">=16.8.0 <20"
     react-dom: ">=16.8.0 <20"
-  checksum: 10/7ad1fc8f579d10a03a0570a8bfe21baa2c3035978024b6d56a02b7143e4713dbb9ef0cf2b75a738c8ce19b9ffb1092ac56bc2c1a86b94695db49d8cf645adde6
+  checksum: 10/9b53d95ea74d1e948dbd04cb4f440cde3ddff6425156e36959db39d129f675af4b576f9f6e0e78c5dcb1c6073e2943d64a6c9ba0752b9438617e3eb754718a19
   languageName: node
   linkType: hard
 
@@ -43593,7 +43627,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:^7.4.3, tar@npm:^7.5.3, tar@npm:^7.5.4, tar@npm:^7.5.7":
+"tar@npm:^7.4.3, tar@npm:^7.5.20, tar@npm:^7.5.3, tar@npm:^7.5.4, tar@npm:^7.5.7":
   version: 7.5.24
   resolution: "tar@npm:7.5.24"
   dependencies:
@@ -44242,12 +44276,12 @@ __metadata:
   linkType: hard
 
 "ts-checker-rspack-plugin@npm:^1.6.1":
-  version: 1.8.0
-  resolution: "ts-checker-rspack-plugin@npm:1.8.0"
+  version: 1.9.1
+  resolution: "ts-checker-rspack-plugin@npm:1.9.1"
   dependencies:
     "@rspack/lite-tapable": "npm:^1.3.0"
     chokidar: "npm:^4.0.3"
-    memfs: "npm:^4.80.0"
+    memfs: "npm:^4.80.1"
     picocolors: "npm:^1.1.1"
   peerDependencies:
     "@rspack/core": ^1.0.0 || ^2.0.0
@@ -44258,7 +44292,7 @@ __metadata:
       optional: true
     "@typescript/native-preview":
       optional: true
-  checksum: 10/4a8faa1bd450312787d56ad6f0b19ef671024665b2df4a5f1cfb3e46c916d353c866ecef19987cc00f7123726e3cfcd3b20fb8f6ad20c289c4641c09b95ba5f6
+  checksum: 10/a35b471d8b31d2f386e342e9122f83a22f849520d974b8266faba7ba68f08ee60bcbe28d2e129f898ca646ed21446b6f7a425a709864ffea21302e322e2f2626
   languageName: node
   linkType: hard
 

@@ -234,6 +234,11 @@ backend:
           algorithm: RS256
           audience: example, other-example
           subjectPrefix: custom-prefix
+          claims:
+            department: platform
+            scope:
+              $contains:
+                $any: [catalog:read, catalog:write]
       - type: jwks
         options:
           url: https://another-example.com/.well-known/jwks.json
@@ -250,6 +255,19 @@ must have been signed using one of the listed algorithms.
 
 `audience` specifies the intended audience(s) of the JWT. The passed JWTs must have an "aud"
 claim that matches one of the audiences specified, or have no audience specified.
+
+`claims` optionally restricts which callers are accepted based on the claims in their JWT. It's a
+[filter predicate expression](../features/software-catalog/catalog-customization.md#entity-predicate-queries)
+that's evaluated against the verified JWT payload, and tokens that don't match it are rejected. Keys
+are claim names, and dot-separated paths can be used to match nested claims. Use `$in` to allow
+any one of several values, and `$contains` to match an entry of a claim whose value is an array. The
+`scope` claim is conventionally a space-delimited string of individual scopes (as used by OAuth), so
+it's split into an array before evaluation and can be matched using `$contains` as well. Claims are
+matched strictly, since JWT claim values are case sensitive and typed: string comparisons are
+case-sensitive, and a number only matches a number, so `2` doesn't match `"2"`. The `claims` check
+applies in addition to the `issuer`, `algorithm`, and `audience` checks above, so all of them must
+pass. For example, the configuration above only accepts tokens whose `department` claim is
+`platform` and whose `scope` claim contains `catalog:read` or `catalog:write`.
 
 For additional details regarding the JWKS configuration, please consult your authentication
 provider's documentation.
@@ -371,7 +389,7 @@ The `pluginTokenHandlerDecoratorServiceRef` can be used to decorate the default 
 
 The `PluginTokenHandler` interface has two methods:
 
-- `issueToken`: This method is used to issue a token for a plugin. It takes in the `pluginId` and `targetPluginId` as arguments, and an optional `limitedUserToken` object which can be used to issue a token on behalf of another user. The method returns a promise that resolves to an object containing the issued token.
+- `issueToken`: This method is used to issue a token for a plugin. It takes in the `pluginId` and `targetPluginId` as arguments, an optional `limitedUserToken` object which can be used to issue a token on behalf of another user, and optional `additionalClaims` to include in the token. The method returns a promise that resolves to an object containing the issued token.
 
 - `verifyToken`: This method is used to verify a token. It takes in the token as an argument and returns a promise that resolves to an object containing the subject of the token and an optional limited user token.
 
@@ -391,6 +409,31 @@ const decoratedPluginTokenHandler = createServiceFactory({
   },
 });
 ```
+
+#### Adding custom claims to plugin tokens
+
+A decorator can add custom claims to every plugin token by passing `additionalClaims` to the default implementation. The claims are computed each time a token is issued, based on the plugin that issues it, the target plugin, and the user it's issued on behalf of, if any.
+
+```ts
+const pluginTokenClaims = createServiceFactory({
+  service: pluginTokenHandlerDecoratorServiceRef,
+  deps: {},
+  async factory() {
+    return (defaultImplementation: PluginTokenHandler) => ({
+      verifyToken: token => defaultImplementation.verifyToken(token),
+      issueToken: async options =>
+        defaultImplementation.issueToken({
+          ...options,
+          additionalClaims: {
+            department: await lookUpDepartment(options.pluginId),
+          },
+        }),
+    });
+  },
+});
+```
+
+Custom claims can't replace the standard claims of a plugin token: `iss`, `sub`, `aud`, `iat`, `exp` and `obo`. Issuing a token fails if any of them are set. Plugin tokens are issued by each backend, so install the decorator in every backend that should add the claims.
 
 ### Adding custom ExternalTokenHandler
 

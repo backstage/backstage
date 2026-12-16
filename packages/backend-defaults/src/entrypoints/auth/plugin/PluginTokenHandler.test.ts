@@ -448,4 +448,41 @@ describe('PluginTokenHandler', () => {
       aud: 'other',
     });
   });
+
+  it('includes additional claims in issued tokens', async () => {
+    const handler = createHandler();
+
+    const { token } = await handler.issueToken({
+      pluginId: 'test',
+      targetPluginId: 'other',
+      additionalClaims: { department: 'engineering', teams: ['a', 'b'] },
+    });
+    expect(decodeJwt(token)).toMatchObject({
+      department: 'engineering',
+      teams: ['a', 'b'],
+      sub: 'test',
+      aud: 'other',
+    });
+
+    await expect(
+      handler.issueToken({
+        pluginId: 'test',
+        targetPluginId: 'other',
+        additionalClaims: { sub: 'other-plugin' },
+      }),
+    ).rejects.toThrow(
+      "Failed to issue plugin token, the 'sub' claim can't be overridden",
+    );
+
+    // The obo claim is reserved even when not issuing on behalf of a user
+    await expect(
+      handler.issueToken({
+        pluginId: 'test',
+        targetPluginId: 'other',
+        additionalClaims: { obo: 'other-token' },
+      }),
+    ).rejects.toThrow(
+      "Failed to issue plugin token, the 'obo' claim can't be overridden",
+    );
+  });
 });

@@ -1,5 +1,35 @@
 # @backstage/plugin-scaffolder
 
+## 1.41.1
+
+### Patch Changes
+
+- 96b9610: Declared runtime dependencies that were only available through hoisting, so these packages work with package managers that don't hoist dependencies, such as pnpm: `@remix-run/router` in `@backstage/plugin-app`, and `@babel/runtime`, `@codemirror/state` and `@codemirror/theme-one-dark` in `@backstage/plugin-scaffolder`, which `@uiw/react-codemirror` needs.
+- 47b70fb: Fixed the `MultiEntityPicker` field not validating entity refs in the new frontend system.
+- c2e4bbd: Form validation now uses a JSON Schema validator that doesn't generate code at runtime, so these forms no longer need `'unsafe-eval'` in your Content Security Policy. Validation error messages may be worded differently than before, and the `params` of validation errors now only include `missingProperty`, for missing required fields. The `email`, `uri`, `date`, `time`, `date-time`, `hostname`, `ipv4`, `ipv6`, `uuid` and `regex` formats are still checked, along with `color` and `data-url`, but less common formats such as `idn-email`, `iri` or `int32` are now ignored. Custom messages that templates set with the `errorMessage` keyword still work, including values inserted with JSON pointers such as `${/path}`.
+- 35af22e: Breadcrumb labels for the template editor pages and the template wizard fallback title in the new frontend system are now translatable through the scaffolder translation messages.
+- 58b73b1: Replaced the Material UI `Divider` with the Backstage UI `Separator` component where it was used as a plain horizontal line, such as in `InfoCard`, `TabbedCard`, `BottomLink`, the scaffolder template cards and editor, and the search modal.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/integration@2.4.0
+  - @backstage/catalog-model@1.10.4
+  - @backstage/plugin-scaffolder-common@2.4.1
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog-react@4.1.0
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/plugin-scaffolder-react@3.1.0
+  - @backstage/integration-react@1.3.1
+  - @backstage/plugin-home-react@0.1.45
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/plugin-permission-react@0.5.8
+  - @backstage/catalog-client@1.16.5
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/plugin-techdocs-common@0.1.4
+  - @backstage/core-plugin-api@1.13.1
+  - @backstage/plugin-techdocs-react@1.5.1
+
 ## 1.41.1-next.2
 
 ### Patch Changes

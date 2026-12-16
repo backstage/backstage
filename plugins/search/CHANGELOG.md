@@ -1,5 +1,23 @@
 # @backstage/plugin-search
 
+## 1.8.1
+
+### Patch Changes
+
+- e1de555: The default Search Lifecycle filter now loads options from catalog facets instead of hardcoding `experimental` and `production`, so only lifecycle values that exist in the catalog are offered.
+- 58b73b1: Replaced the Material UI `Divider` with the Backstage UI `Separator` component where it was used as a plain horizontal line, such as in `InfoCard`, `TabbedCard`, `BottomLink`, the scaffolder template cards and editor, and the search modal.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog-react@4.1.0
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/plugin-home-react@0.1.45
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-search-common@1.2.28
+  - @backstage/plugin-search-react@1.13.0
+  - @backstage/core-plugin-api@1.13.1
+
 ## 1.8.1-next.2
 
 ### Patch Changes

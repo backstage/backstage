@@ -540,6 +540,38 @@ describe('authServiceFactory', () => {
       await searchAuth.authenticate('unlimited-static-token');
       expect(customLogic).toHaveBeenCalledWith('unlimited-static-token');
     });
+
+    it('should allow additional claims to be added to issued plugin tokens', async () => {
+      const customPluginTokenHandler = createServiceFactory({
+        service: pluginTokenHandlerDecoratorServiceRef,
+        deps: {},
+        async factory() {
+          return (defaultImplementation: PluginTokenHandler) => ({
+            verifyToken: token => defaultImplementation.verifyToken(token),
+            issueToken: options =>
+              defaultImplementation.issueToken({
+                ...options,
+                additionalClaims: { department: 'engineering' },
+              }),
+          });
+        },
+      });
+      const tester = ServiceFactoryTester.from(authServiceFactory, {
+        dependencies: [...mockDeps, customPluginTokenHandler],
+      });
+      const searchAuth = await tester.getSubject('search');
+
+      const { token } = await searchAuth.getPluginRequestToken({
+        onBehalfOf: await searchAuth.getOwnServiceCredentials(),
+        targetPluginId: 'catalog',
+      });
+
+      expect(decodeJwt(token)).toMatchObject({
+        department: 'engineering',
+        sub: 'search',
+        aud: 'catalog',
+      });
+    });
   });
   describe('add custom  ExternalTokenHandler', () => {
     it('should allow custom logic to be injected into the plugin token handler', async () => {
