@@ -16,8 +16,4 @@
 
 export { EntitySelectionPicker } from './EntitySelectionPicker';
 export type { EntitySelectionPickerProps } from './EntitySelectionPicker';
-export { useEntitySelectionOptions } from './useEntitySelectionOptions';
-export type {
-  EntitySelectionOptions,
-  UseEntitySelectionOptionsOptions,
-} from './useEntitySelectionOptions';
+export type { EntitySelectionOption } from './entitySelectionOptions';

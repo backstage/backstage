@@ -10,6 +10,7 @@ import { ConfigurableExtensionDataRef } from '@backstage/frontend-plugin-api';
 import { Entity } from '@backstage/catalog-model';
 import { EntityFilterQuery } from '@backstage/catalog-client';
 import { EntityPresentationApi } from '@backstage/plugin-catalog-react';
+import type { EntityRefPresentationSnapshot } from '@backstage/plugin-catalog-react';
 import { ExtensionBlueprint } from '@backstage/frontend-plugin-api';
 import { ExtensionDataRef } from '@backstage/frontend-plugin-api';
 import { ExtensionDefinition } from '@backstage/frontend-plugin-api';
@@ -53,15 +54,21 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'entityOwnerPicker.title': 'Owner';
     readonly 'entityProcessingStatusPicker.title': 'Processing Status';
     readonly 'entityTagPicker.title': 'Tags';
-    readonly 'entitySelectionPicker.loading': 'Loading…';
+    readonly 'entitySelectionPicker.done': 'Done';
+    readonly 'entitySelectionPicker.loadingMore': 'Loading…';
+    readonly 'entitySelectionPicker.clearSelection': 'Clear selection';
     readonly 'entitySelectionPicker.noResults': 'No matching entities';
-    readonly 'entitySelectionPicker.searchPlaceholder': 'Filter';
-    readonly 'entitySelectionPicker.editButton': 'Edit';
-    readonly 'entitySelectionPicker.editButtonAriaLabel': 'Edit {{label}}';
-    readonly 'entitySelectionPicker.searchAriaLabel': 'Search';
-    readonly 'entitySelectionPicker.loadError': 'Failed to load entities';
+    readonly 'entitySelectionPicker.searchPlaceholder': 'Filter by name or entity reference';
+    readonly 'entitySelectionPicker.searchAriaLabel': 'Search {{label}}';
+    readonly 'entitySelectionPicker.removeAriaLabel': 'Remove {{name}}';
+    readonly 'entitySelectionPicker.loadingResults': 'Loading catalog results…';
+    readonly 'entitySelectionPicker.currentSelectionAriaLabel': 'Current {{label}}';
+    readonly 'entitySelectionPicker.loadErrorRetry': "Couldn't load results. Retry";
+    readonly 'entitySelectionPicker.missingReferenceHint': 'Enter a valid name and a kind, for example user:default/jane.';
     readonly 'entitySelectionPicker.noneSelected': 'None selected';
-    readonly 'entitySelectionPicker.removeAriaLabel': 'Remove {{entityRef}}';
+    readonly 'entitySelectionPicker.rowNotFound': 'Not found in catalog';
+    readonly 'entitySelectionPicker.rowReferenceOnly': 'Not found in catalog — reference only';
+    readonly 'entitySelectionPicker.rowNotMatching': "Exists, but doesn't match this field";
     readonly 'entityPeekAheadPopover.title': 'Drill into the entity to see all of the tags.';
     readonly 'entityPeekAheadPopover.entityCardActionsTitle': 'Show details';
     readonly 'entityPeekAheadPopover.emailCardAction.title': 'Email {{email}}';
@@ -777,14 +784,14 @@ export interface EntityRelationCardProps {
 export type EntityRow = Entity & TableItem;
 
 // @alpha
-export interface EntitySelectionOptions {
-  entities: Entity[];
-  // (undocumented)
-  error?: Error;
-  hasMore: boolean;
-  loadingState: 'idle' | 'loading' | 'loadingMore' | 'error';
-  loadMore?: () => void;
-}
+export type EntitySelectionOption = {
+  ref: string;
+  label: string;
+  missing?: boolean;
+  unavailable?: boolean;
+  entity?: Entity;
+  presentation?: EntityRefPresentationSnapshot;
+};
 
 // @alpha
 export function EntitySelectionPicker(
@@ -792,19 +799,22 @@ export function EntitySelectionPicker(
 ): JSX_3.Element;
 
 // @alpha
-export interface EntitySelectionPickerProps {
-  catalogFilter?: EntityFilterQuery;
-  // (undocumented)
-  description?: string;
-  // (undocumented)
-  isDisabled?: boolean;
-  // (undocumented)
+export type EntitySelectionPickerProps = {
   label: string;
-  // (undocumented)
-  onChange: (value: string[]) => void;
-  selectionMode?: 'single' | 'multiple';
+  popupTitle: string;
+  renderItem?: (item: EntitySelectionOption) => ReactNode;
+  itemLayout?: 'list' | 'inline';
+  getItemHref?: (ref: string) => string | undefined;
   value: string[];
-}
+  onChange: (value: string[]) => void;
+  catalogFilter?: EntityFilterQuery;
+  defaultKind?: string;
+  defaultNamespace?: string;
+  multiple?: boolean;
+  allowMissingEntities?: boolean;
+  disabled?: boolean;
+  maxItems?: number;
+};
 
 // @alpha (undocumented)
 export const EntityTableColumnTitle: (
@@ -851,19 +861,6 @@ export function useEntityPermission(
   allowed: boolean;
   error?: Error;
 };
-
-// @alpha
-export function useEntitySelectionOptions(
-  options: UseEntitySelectionOptionsOptions,
-): EntitySelectionOptions;
-
-// @alpha
-export interface UseEntitySelectionOptionsOptions {
-  enabled?: boolean;
-  filter?: EntityFilterQuery;
-  pageSize?: number;
-  searchText: string;
-}
 
 // @alpha @deprecated (undocumented)
 export type UseProps = EntityContextMenuItemUseProps;

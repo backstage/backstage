@@ -88,8 +88,9 @@ export const SingleOwner = () => {
   return (
     <EntitySelectionPicker
       label="Owner"
-      description="The user or group that owns this component"
+      popupTitle="Choose owner"
       catalogFilter={{ kind: ['User', 'Group'] }}
+      defaultKind="Group"
       value={value}
       onChange={setValue}
     />
@@ -99,13 +100,55 @@ export const SingleOwner = () => {
 export const MultipleUsers = () => {
   const [value, setValue] = useState<string[]>([
     'user:default/person-001',
-    'user:default/not-in-catalog',
+    'user:default/person-002',
   ]);
   return (
     <EntitySelectionPicker
       label="Reviewers"
-      selectionMode="multiple"
+      popupTitle="Choose reviewers"
+      multiple
+      maxItems={5}
       catalogFilter={{ kind: 'User' }}
+      defaultKind="User"
+      value={value}
+      onChange={setValue}
+    />
+  );
+};
+
+export const InlineGroups = () => {
+  const [value, setValue] = useState<string[]>([
+    'group:default/team-000',
+    'group:default/team-003',
+    'group:default/team-006',
+  ]);
+  return (
+    <EntitySelectionPicker
+      label="Teams"
+      popupTitle="Choose teams"
+      multiple
+      itemLayout="inline"
+      catalogFilter={{ kind: 'Group' }}
+      defaultKind="Group"
+      value={value}
+      onChange={setValue}
+    />
+  );
+};
+
+export const AllowMissingEntities = () => {
+  const [value, setValue] = useState<string[]>([
+    'user:default/person-001',
+    'user:default/not-in-catalog',
+  ]);
+  return (
+    <EntitySelectionPicker
+      label="Notify"
+      popupTitle="Choose people to notify"
+      multiple
+      allowMissingEntities
+      catalogFilter={{ kind: 'User' }}
+      defaultKind="User"
       value={value}
       onChange={setValue}
     />
