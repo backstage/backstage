@@ -15,8 +15,8 @@
  */
 
 import { type AppNode } from '@backstage/frontend-plugin-api';
-import { default as React, PropsWithChildren } from 'react';
-import { default as tlr, render, renderHook } from '@testing-library/react';
+import { PropsWithChildren } from 'react';
+import { render, renderHook } from '@testing-library/react';
 import {
   Link as RouterLink,
   MemoryRouter,
@@ -560,123 +560,4 @@ describe('the seam between the two', () => {
       }
     },
   );
-});
-
-/**
- * React Router v6 beta is still a supported version — `AppManager.compat.test`
- * runs the old frontend system against both, and the migration CLI writes
- * `'6.0.0-beta.0 || ^6.3.0'` — and it exports none of the `UNSAFE_*` context
- * objects the React Router fallback in `useAppHref.ts` reads. Each one used to be
- * imported straight off the module, so under beta they were `undefined` when
- * handed to `useContext` and this hook could not answer at all.
- *
- * That bites hardest in the configuration the fallbacks exist for: a framework
- * app with no ambient router renders every BUI anchor's href through this
- * hook, so routerless chrome under beta went through it or nowhere. Only
- * running the suite against stable is why it shipped, so both versions run
- * here.
- *
- * The harness mirrors `AppManager.compat.test.tsx` and the beta arm of
- * `Link.test.tsx`: the module registry is reset so the hook is re-required
- * against the mocked router, and React and Testing Library are pinned to the
- * instances this file already loaded so the re-required hook still renders
- * through them. The version aliases are the ones `@backstage/core-app-api`
- * declares. The mock app history is the one imported above, because it is a
- * plain object and a subscription rather than anything router-versioned.
- */
-describe.each(['beta', 'stable'])('react-router %s', rrVersion => {
-  beforeAll(() => {
-    jest.resetModules();
-    jest.doMock('react', () => React);
-    jest.doMock('@testing-library/react', () => tlr);
-    jest.doMock('react-router', () =>
-      rrVersion === 'beta'
-        ? jest.requireActual('react-router-beta')
-        : jest.requireActual('react-router-stable'),
-    );
-    jest.doMock('react-router-dom', () =>
-      rrVersion === 'beta'
-        ? jest.requireActual('react-router-dom-beta')
-        : jest.requireActual('react-router-dom-stable'),
-    );
-  });
-
-  afterAll(() => {
-    jest.resetModules();
-  });
-
-  /**
-   * The hook under test and the page mount provider it reads, both out of the
-   * registry the mocks apply to. The mount context itself is a
-   * `@backstage/version-bridge` global singleton, so the provider is the same
-   * object either registry hands back — requiring it here only keeps the two
-   * halves of the tree consistent.
-   */
-  function requireVersioned() {
-    return {
-      ...(require('./useAppHref') as typeof import('./useAppHref')),
-      ...(require('@internal/frontend') as typeof import('@internal/frontend')),
-    };
-  }
-
-  it('renders hrefs from the app history with no router at all', () => {
-    const versioned = requireVersioned();
-
-    // A page registered at `/catalog`, currently rendering `/catalog/foo`, in
-    // an app deployed under `/backstage`, with no React Router anywhere — the
-    // shape a `RouterBlueprint` passthrough or a `createSpecializedApp` without
-    // `@backstage/plugin-app` leaves behind.
-    const appHistory = mockApis.appHistory({
-      initialLocation: '/backstage/catalog/foo',
-      basename: '/backstage',
-    });
-    const mount: Pick<RouteResolutionMatch, 'basePath' | 'routePattern'> = {
-      basePath: '/catalog',
-      routePattern: '/catalog',
-    };
-    const wrapper = ({ children }: PropsWithChildren<{}>) => (
-      <TestApiProvider
-        apis={[
-          [appHistoryApiRef, appHistory],
-          mockApis.routeResolution({
-            resolvePath: {
-              matches: [{ ...mount, node: mockRouteNode }],
-            },
-          }),
-        ]}
-      >
-        {children}
-      </TestApiProvider>
-    );
-    const href = (to: string) =>
-      renderHook(() => versioned.useAppHref(to), { wrapper }).result.current;
-
-    // The basename is applied once, independently of the React Router version.
-    expect({
-      '#frag': href('#frag'),
-      '?query=x': href('?query=x'),
-      '/x': href('/x'),
-      'https://example.com/x': href('https://example.com/x'),
-    }).toEqual({
-      '#frag': '/backstage/catalog/foo#frag',
-      '?query=x': '/backstage/catalog/foo?query=x',
-      '/x': '/backstage/x',
-      'https://example.com/x': 'https://example.com/x',
-    });
-  });
-
-  it('hands the target back with neither authority present', () => {
-    const versioned = requireVersioned();
-    const { result } = renderHook(() => ({
-      href: versioned.useAppHref('/catalog'),
-      fragmentHref: versioned.useAppHref('#section'),
-      externalHref: versioned.useAppHref('mailto:someone@example.com'),
-    }));
-
-    // The stand-in contexts report no router under beta, and under stable
-    // there is no router in this tree to report one.
-    expect(result.current.href).toBe('/catalog');
-    expect(result.current.fragmentHref).toBe('/#section');
-    expect(result.current.externalHref).toBe('mailto:someone@example.com');
-  });
 });

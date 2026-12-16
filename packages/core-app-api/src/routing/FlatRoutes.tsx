@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-import { ReactNode, useMemo } from 'react';
+import { ReactNode } from 'react';
 import { useRoutes } from 'react-router-dom';
 import {
   attachComponentData,
   useApp,
   useElementFilter,
 } from '@backstage/core-plugin-api';
-import { isReactRouterBeta } from '../app/isReactRouterBeta';
 
 let warned = false;
 
@@ -54,7 +53,6 @@ export type FlatRoutesProps = {
 export const FlatRoutes = (props: FlatRoutesProps): JSX.Element | null => {
   const app = useApp();
   const { NotFoundErrorPage } = app.getComponents();
-  const isBeta = useMemo(() => isReactRouterBeta(), []);
   const routes = useElementFilter(props.children, elements =>
     elements
       .getElements<{
@@ -71,8 +69,8 @@ export const FlatRoutes = (props: FlatRoutesProps): JSX.Element | null => {
         }
         path = path?.replace(/\/\*$/, '') ?? '/';
 
-        let element = isBeta ? child : child.props.element;
-        if (!isBeta && !element) {
+        let element = child.props.element;
+        if (!element) {
           element = child;
           if (!warned && process.env.NODE_ENV !== 'test') {
             // eslint-disable-next-line no-console
@@ -102,9 +100,6 @@ export const FlatRoutes = (props: FlatRoutesProps): JSX.Element | null => {
           },
         ];
       })
-      // Routes are sorted to work around a bug where prefixes are unexpectedly matched
-      // TODO(Rugvip): This can be removed once react-router v6 beta is no longer supported
-      .sort((a, b) => b.path.localeCompare(a.path))
       .map(obj => ({ ...obj, path: obj.path === '/' ? '/' : `${obj.path}/*` })),
   );
 

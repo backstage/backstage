@@ -38,20 +38,15 @@ export async function serveBundle(options: ServeOptions) {
   const paths = resolveBundlingPaths(options);
   const targetPkg = await fs.readJson(paths.targetPackageJson);
 
-  if (options.verifyVersions) {
-    if (
-      targetPkg.dependencies?.['react-router']?.includes('beta') ||
-      targetPkg.dependencies?.['react-router-dom']?.includes('beta')
-    ) {
-      // eslint-disable-next-line no-console
-      console.warn(
-        chalk.yellow(`
-DEPRECATION WARNING: React Router Beta is deprecated and support for it will be removed in a future release.
-                     Please migrate to use React Router v6 stable.
-                     See https://backstage.io/docs/tutorials/react-router-stable-migration
-`),
-      );
-    }
+  if (
+    options.verifyVersions &&
+    (targetPkg.dependencies?.['react-router']?.includes('beta') ||
+      targetPkg.dependencies?.['react-router-dom']?.includes('beta'))
+  ) {
+    throw new Error(
+      'React Router v6 beta is no longer supported, please migrate to React Router v6 stable. ' +
+        'See https://backstage.io/docs/tutorials/react-router-stable-migration',
+    );
   }
 
   checkReactVersion();
