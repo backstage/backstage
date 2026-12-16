@@ -28,18 +28,24 @@ import { catalogApiMock } from '../../testUtils';
 import { EntitySelectionPicker } from './EntitySelectionPicker';
 
 // A largish catalog behind a slow API, to show paging and loading states
-const entities: Entity[] = Array.from({ length: 500 }, (_, index) => {
-  const group = index % 3 === 0;
-  const name = `${group ? 'team' : 'person'}-${String(index).padStart(3, '0')}`;
-  return {
+const entities: Entity[] = [
+  ...Array.from({ length: 350 }, (_, index) => ({
     apiVersion: 'backstage.io/v1alpha1',
-    kind: group ? 'Group' : 'User',
+    kind: 'User',
     metadata: {
-      name,
-      title: group ? `Engineering team ${index}` : `Developer ${index}`,
+      name: `person-${String(index + 1).padStart(3, '0')}`,
+      title: `Developer ${index + 1}`,
     },
-  };
-});
+  })),
+  ...Array.from({ length: 150 }, (_, index) => ({
+    apiVersion: 'backstage.io/v1alpha1',
+    kind: 'Group',
+    metadata: {
+      name: `team-${String(index + 1).padStart(3, '0')}`,
+      title: `Engineering team ${index + 1}`,
+    },
+  })),
+];
 
 const catalogApi = catalogApiMock({ entities });
 const queryEntities = catalogApi.queryEntities.bind(catalogApi);
@@ -118,9 +124,9 @@ export const MultipleUsers = () => {
 
 export const InlineGroups = () => {
   const [value, setValue] = useState<string[]>([
-    'group:default/team-000',
+    'group:default/team-001',
+    'group:default/team-002',
     'group:default/team-003',
-    'group:default/team-006',
   ]);
   return (
     <EntitySelectionPicker
