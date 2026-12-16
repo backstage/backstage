@@ -130,10 +130,16 @@ export default class OAuth2
     const { defaultScopes = [], scopeTransform = x => x } = options;
 
     const connector = OAuth2.createAuthConnector(options);
+    let sessionChannel;
+    if (!('authConnector' in options)) {
+      const { provider = DEFAULT_PROVIDER } = options;
+      sessionChannel = `app-auth-session:${provider.id}`;
+    }
 
     const sessionManager = new RefreshingAuthSessionManager({
       connector,
       defaultScopes: new Set(defaultScopes),
+      sessionChannel,
       sessionScopes: (session: OAuth2Session) => session.providerInfo.scopes,
       sessionShouldRefresh: (session: OAuth2Session) => {
         // TODO(Rugvip): Optimize to use separate checks for provider vs backstage session expiration
