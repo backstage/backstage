@@ -644,7 +644,11 @@ export async function createRouter(
       broadcastNotification,
       opts,
     );
-    assertValidLink(notification.payload.link);
+    // Only re-check after preProcess when the allowlist is configured, so the
+    // unset default keeps master behavior for processor-rewritten links.
+    if (allowedLinkHosts !== undefined) {
+      assertValidLink(notification.payload.link);
+    }
     let existingNotification;
     if (scope) {
       existingNotification = await store.getExistingScopeBroadcast({
@@ -691,7 +695,11 @@ export async function createRouter(
       user,
     };
     const notification = await preProcessNotification(userNotification, opts);
-    assertValidLink(notification.payload.link);
+    // Only re-check after preProcess when the allowlist is configured, so the
+    // unset default keeps master behavior for processor-rewritten links.
+    if (allowedLinkHosts !== undefined) {
+      assertValidLink(notification.payload.link);
+    }
 
     const enabled = await isNotificationsEnabled({
       user,
