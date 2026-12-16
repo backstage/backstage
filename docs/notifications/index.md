@@ -279,13 +279,16 @@ To restrict external absolute links, set `notifications.allowedLinkHosts` to an
 exact list of hostnames (case-insensitive). When this option is set, links must
 be either an absolute `http://` or `https://` URL, or a single-slash relative
 path. Protocol-relative and multi-slash forms (`//...`, `///...`, and so on),
-backslashes, whitespace or control characters, and slash-prefixed absolute URLs
-(`/https://...`) are rejected with HTTP 400. Links that resolve to the same
-origin as `app.baseUrl` (matching scheme, host, and port) are always allowed.
-Matching is host-only: allowing `example.com` also allows
-`http://example.com:6666`. Subdomains are not implied — allowing `example.com`
-does not allow `test.example.com`. An empty list rejects external absolute
-links while still allowing relative and same-origin links.
+backslashes, whitespace or control characters, slash-prefixed absolute URLs
+(`/https://...`), and relative links whose first path segment contains a colon
+(`/http:...`, `/javascript:...`, and similar) are rejected with HTTP 400.
+Links that resolve to the same origin as `app.baseUrl` (matching scheme, host,
+and port) are always allowed. Matching is host-only: allowing `example.com`
+also allows `http://example.com:6666`. Subdomains are not implied — allowing
+`example.com` does not allow `test.example.com`. Wildcards such as
+`*.example.com` are not supported; those entries are ignored with a warning.
+An empty list rejects external absolute links while still allowing relative
+and same-origin links.
 
 Use bare ASCII hostnames only (`punycode` for internationalized domains), not
 full URLs:
