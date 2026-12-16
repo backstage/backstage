@@ -1,10 +1,10 @@
 ---
 id: setup-opentelemetry
 title: Setup OpenTelemetry
-description: Tutorial to setup OpenTelemetry metrics and traces exporters in Backstage
+description: Tutorial to setup OpenTelemetry metrics, traces and logs exporters in Backstage
 ---
 
-Backstage uses [OpenTelemetry](https://opentelemetry.io/) to instrument its components by reporting traces and metrics.
+Backstage uses [OpenTelemetry](https://opentelemetry.io/) to instrument its components by reporting traces, metrics and logs.
 
 This tutorial shows how to setup exporters in your Backstage backend package. For demonstration purposes we will use a Prometheus exporter, but you can adjust your solution to use another one that suits your needs; see for example the article on [OTLP exporters](https://opentelemetry.io/docs/instrumentation/js/exporters/). This tutorial also includes exporting traces using the JSON/HTTP exporter with Jaeger being the ideal target, but this too can be adjusted to fit your needs by seeing the supported tooling in the [OTLP exporters](https://opentelemetry.io/docs/instrumentation/js/exporters/) documentation.
 
@@ -64,6 +64,21 @@ The Prometheus exporter only listens on `localhost` by default. This prevents a 
 
 You probably won't need all of the instrumentation inside `getNodeAutoInstrumentations()` so make sure to
 check the [documentation](https://www.npmjs.com/package/@opentelemetry/auto-instrumentations-node) and tweak it properly.
+
+### Logs
+
+The backend's log entries are also sent to OpenTelemetry. This requires version 3 of the OpenTelemetry SDK,
+which is version 0.300.0 or later of `@opentelemetry/sdk-node`. With older versions, no logs are sent.
+If you get traces and metrics but no logs, run `yarn dedupe @opentelemetry/api`, because the Backstage packages may still use a version before 1.10.
+
+With the configuration above, the Node SDK sends the logs to the
+[default OTLP endpoint](https://opentelemetry.io/docs/languages/sdk-configuration/otlp-exporter/),
+`http://localhost:4318/v1/logs`. Use the standard environment variables to change that, for example:
+
+- `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=https://otel.company.example/v1/logs` sends the logs to another endpoint.
+- `OTEL_LOGS_EXPORTER=none` turns off the export of logs. Use this if the system that receives your telemetry only accepts traces, like Jaeger.
+
+If you have replaced the root logger with your own `transports`, see the [root logger documentation](../backend-system/core-services/root-logger.md#opentelemetry).
 
 ### Views
 
