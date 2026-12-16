@@ -29,7 +29,10 @@ import {
   PluginTokenHandler,
 } from './plugin/PluginTokenHandler';
 import { createPluginKeySource } from './plugin/keys/createPluginKeySource';
-import { assertPluginTokenAlgorithm } from './plugin/pluginTokenAlgorithms';
+import {
+  assertPluginTokenAlgorithm,
+  ensurePluginTokenAlgorithmRuntimeSupport,
+} from './plugin/pluginTokenAlgorithms';
 import { UserTokenHandler } from './user/UserTokenHandler';
 
 /**
@@ -90,6 +93,9 @@ export const authServiceFactory = createServiceFactory({
     const algorithm = assertPluginTokenAlgorithm(
       config.getOptionalString('backend.auth.pluginTokenAlgorithm'),
     );
+    if (algorithm) {
+      await ensurePluginTokenAlgorithmRuntimeSupport(algorithm);
+    }
 
     const keyDuration = { hours: 1 };
 

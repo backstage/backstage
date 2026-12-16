@@ -307,7 +307,8 @@ export interface Config {
        * JWS "alg" (Algorithm) Header Parameter value used when minting
        * plugin-to-plugin tokens with the database key store. Defaults to
        * ES256. Set to ML-DSA-65 if the runtime supports it (Node 24+).
-       * The runtime must support the chosen algorithm.
+       * Invalid names and algorithms the runtime cannot generate are
+       * rejected at startup.
        */
       pluginTokenAlgorithm?:
         | 'ES256'

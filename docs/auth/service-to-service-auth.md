@@ -75,6 +75,13 @@ should use the same algorithm so they can verify each other's tokens. This
 option applies to the database key store; with a static `pluginKeyStore`, set
 `algorithm` on each key entry instead (see below).
 
+When both `backend.auth.pluginTokenAlgorithm` and `auth.identityTokenAlgorithm`
+are set to an ML-DSA algorithm such as `ML-DSA-65`, on-behalf-of plugin tokens
+nest a limited user token and carry two large signatures. The resulting
+`Authorization` header is typically around 9–11 kB, which exceeds nginx's
+default 8 kB per-header limit. Raise `large_client_header_buffers` (or the
+equivalent proxy setting) before enabling ML-DSA on both paths.
+
 This flow also has `backend.auth.dangerouslyDisableDefaultAuthPolicy`, which can
 be set to `true` if you for some reason need to completely disable both the
 issuing and verification of tokens between backend plugins. This makes your backends

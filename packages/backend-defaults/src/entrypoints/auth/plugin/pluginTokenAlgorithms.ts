@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { generateKeyPair } from 'jose';
+
 /**
  * Asymmetric JWS algorithms supported for plugin-to-plugin token signing.
  * Matches algorithms that jose can use with generateKeyPair / importPKCS8.
@@ -37,6 +39,12 @@ export const PLUGIN_TOKEN_ALGORITHMS = [
 
 export type PluginTokenAlgorithm = (typeof PLUGIN_TOKEN_ALGORITHMS)[number];
 
+const verifiedRuntimeAlgorithms = new Set<PluginTokenAlgorithm>();
+const verifyingRuntimeAlgorithms = new Map<
+  PluginTokenAlgorithm,
+  Promise<void>
+>();
+
 export function assertPluginTokenAlgorithm(
   value: string | undefined,
   configPath = 'backend.auth.pluginTokenAlgorithm',
@@ -54,4 +62,56 @@ export function assertPluginTokenAlgorithm(
       ', ',
     )}`,
   );
+}
+
+/**
+ * Ensures the runtime can generate keys for the given algorithm.
+ *
+ * Name validation alone is not enough for ML-DSA algorithms, which require
+ * Node 24+ with a compatible OpenSSL build. Probing once at factory init
+ * fails fast instead of waiting for the first outbound plugin token.
+ *
+ * Results are memoized per process so plugin-scoped auth factories only pay
+ * for key generation once per algorithm.
+ */
+export async function ensurePluginTokenAlgorithmRuntimeSupport(
+  algorithm: PluginTokenAlgorithm,
+  options?: {
+    configPath?: string;
+    /** @internal */
+    generateKeyPair?: typeof generateKeyPair;
+  },
+): Promise<void> {
+  if (verifiedRuntimeAlgorithms.has(algorithm)) {
+    return;
+  }
+
+  const configPath = options?.configPath ?? 'backend.auth.pluginTokenAlgorithm';
+  const generate = options?.generateKeyPair ?? generateKeyPair;
+
+  let pending = verifyingRuntimeAlgorithms.get(algorithm);
+  if (!pending) {
+    pending = (async () => {
+      try {
+        await generate(algorithm);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(
+          `${configPath} '${algorithm}' is not supported by this runtime: ${message}`,
+        );
+      }
+      verifiedRuntimeAlgorithms.add(algorithm);
+    })().finally(() => {
+      verifyingRuntimeAlgorithms.delete(algorithm);
+    });
+    verifyingRuntimeAlgorithms.set(algorithm, pending);
+  }
+
+  await pending;
+}
+
+/** @internal */
+export function clearPluginTokenAlgorithmRuntimeSupportCache() {
+  verifiedRuntimeAlgorithms.clear();
+  verifyingRuntimeAlgorithms.clear();
 }

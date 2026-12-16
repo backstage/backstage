@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
-import { assertPluginTokenAlgorithm } from './pluginTokenAlgorithms';
+import {
+  assertPluginTokenAlgorithm,
+  clearPluginTokenAlgorithmRuntimeSupportCache,
+  ensurePluginTokenAlgorithmRuntimeSupport,
+} from './pluginTokenAlgorithms';
 
 describe('assertPluginTokenAlgorithm', () => {
   it('returns undefined when no value is provided', () => {
@@ -44,5 +48,47 @@ describe('assertPluginTokenAlgorithm', () => {
     ).toThrow(
       /Invalid backend\.auth\.pluginKeyStore\.static\.keys\.algorithm 'es256'/,
     );
+  });
+});
+
+describe('ensurePluginTokenAlgorithmRuntimeSupport', () => {
+  afterEach(() => {
+    clearPluginTokenAlgorithmRuntimeSupportCache();
+  });
+
+  it('accepts algorithms the runtime can generate', async () => {
+    await expect(
+      ensurePluginTokenAlgorithmRuntimeSupport('ES256'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('rejects algorithms the runtime cannot generate', async () => {
+    const generateKeyPair = jest
+      .fn()
+      .mockRejectedValue(new Error('algorithm not supported'));
+
+    await expect(
+      ensurePluginTokenAlgorithmRuntimeSupport('ML-DSA-65', {
+        generateKeyPair,
+      }),
+    ).rejects.toThrow(
+      /backend\.auth\.pluginTokenAlgorithm 'ML-DSA-65' is not supported by this runtime: algorithm not supported/,
+    );
+  });
+
+  it('only probes each algorithm once per process', async () => {
+    const generateKeyPair = jest.fn().mockResolvedValue({
+      publicKey: {},
+      privateKey: {},
+    });
+
+    await ensurePluginTokenAlgorithmRuntimeSupport('ES256', {
+      generateKeyPair,
+    });
+    await ensurePluginTokenAlgorithmRuntimeSupport('ES256', {
+      generateKeyPair,
+    });
+
+    expect(generateKeyPair).toHaveBeenCalledTimes(1);
   });
 });
