@@ -27,9 +27,10 @@ import { CopyTextButton } from '../CopyTextButton';
 // The six live-confirmed grammars and their highlight.js aliases, plus the
 // grammars that hand their content to one of them as a sub-language: shell
 // and dockerfile (bash), mojolicious (perl), pgsql (bash and perl) and http
-// (auto-detected body). Each grammar is one string with its aliases, so the
-// names do not become literal types that reorder unions in other packages'
-// API reports.
+// (auto-detected body). When highlight.js is updated, add any other grammar
+// that embeds a guarded one. Each grammar is one string with its aliases, so
+// the names do not become literal types that reorder unions in other
+// packages' API reports.
 const REDOS_LANGUAGES = new Set(
   [
     'bash sh zsh',
@@ -69,13 +70,29 @@ function isLanguageRegistered(language: string): boolean {
   }
 }
 
+// The statics are not part of the published types. If a future version renames
+// them, long snippets are displayed without highlighting instead of reaching
+// the auto-detection fallback.
+function hasAsyncStatics(): boolean {
+  return (
+    typeof asyncHighlighter.isRegistered === 'function' &&
+    typeof asyncHighlighter.isSupportedLanguage === 'function' &&
+    typeof asyncHighlighter.loadLanguage === 'function' &&
+    typeof asyncHighlighter.preload === 'function'
+  );
+}
+
 // Languages without a loader, such as `text`, are rendered as plain text by
-// react-syntax-highlighter and never reach the auto-detection fallback.
+// react-syntax-highlighter and never reach the auto-detection fallback. When
+// that cannot be determined, assume that the language has one.
 function hasLanguageLoader(language: string): boolean {
+  if (!hasAsyncStatics()) {
+    return true;
+  }
   try {
-    return asyncHighlighter.isSupportedLanguage?.(language) ?? false;
+    return asyncHighlighter.isSupportedLanguage?.(language) ?? true;
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -172,8 +189,10 @@ export function CodeSnippet(props: CodeSnippetProps) {
     !isRegistered &&
     hasLanguageLoader(language);
 
+  const canLoadGrammars = hasAsyncStatics();
+
   useEffect(() => {
-    if (!waitForRegistration) {
+    if (!waitForRegistration || !canLoadGrammars) {
       return undefined;
     }
     let cancelled = false;
@@ -188,7 +207,7 @@ export function CodeSnippet(props: CodeSnippetProps) {
     return () => {
       cancelled = true;
     };
-  }, [language, waitForRegistration]);
+  }, [language, waitForRegistration, canLoadGrammars]);
 
   const skipHighlighting = isLong && (isGuardedLanguage || waitForRegistration);
 

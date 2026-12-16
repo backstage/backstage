@@ -23,7 +23,8 @@ the `bash`, `livescript`, `scilab`, `stan`, `csharp`, and `perl` grammars
 (including their highlight.js aliases), and for the `shell`, `dockerfile`,
 `mojolicious`, `pgsql`, and `http` grammars that embed one of them, snippets
 longer than 4,096 UTF-16 code units are displayed in full without syntax
-highlighting or line numbers to avoid excessive processing of untrusted input.
+highlighting, line numbers or `highlightedNumbers` line highlights, to avoid
+excessive processing of untrusted input.
 Long snippets in other supported languages are also displayed this way until
 their own grammar has loaded, since highlighting before that falls back to
 auto-detection with every loaded grammar. Languages without a grammar, such as

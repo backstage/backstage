@@ -57,6 +57,7 @@ jest.mock('../CopyTextButton', () => ({
 }));
 
 const mockedLightAsync = LightAsync as unknown as jest.Mock & {
+  isSupportedLanguage?: jest.Mock;
   loadLanguage: jest.Mock;
 };
 
@@ -203,6 +204,30 @@ describe('<CodeSnippet /> highlighting limit', () => {
       );
       expect(mockedLightAsync.loadLanguage).not.toHaveBeenCalled();
       expect(container.querySelector('pre code')).not.toBeInTheDocument();
+    }
+  });
+
+  it('does not highlight long snippets when the loader statics are missing', async () => {
+    const { isSupportedLanguage } = mockedLightAsync;
+    mockedLightAsync.isSupportedLanguage = undefined;
+    try {
+      for (const language of ['go', 'not-a-language']) {
+        jest.clearAllMocks();
+        const text = 'a'.repeat(4097);
+        const { container } = await renderInTestApp(
+          <CodeSnippet text={text} language={language} />,
+        );
+
+        expect(LightAsync).not.toHaveBeenCalled();
+        expect(mockedLightAsync.loadLanguage).not.toHaveBeenCalled();
+        expect(container.querySelector('pre code')?.textContent).toBe(text);
+      }
+
+      jest.clearAllMocks();
+      await renderInTestApp(<CodeSnippet text="short" language="go" />);
+      expect(LightAsync).toHaveBeenCalled();
+    } finally {
+      mockedLightAsync.isSupportedLanguage = isSupportedLanguage;
     }
   });
 
