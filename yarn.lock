@@ -34538,7 +34538,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"memfs@npm:^4.43.1, memfs@npm:^4.80.0":
+"memfs@npm:^4.43.1, memfs@npm:^4.80.1":
   version: 4.80.1
   resolution: "memfs@npm:4.80.1"
   dependencies:
@@ -44273,12 +44273,12 @@ __metadata:
   linkType: hard
 
 "ts-checker-rspack-plugin@npm:^1.6.1":
-  version: 1.8.0
-  resolution: "ts-checker-rspack-plugin@npm:1.8.0"
+  version: 1.9.1
+  resolution: "ts-checker-rspack-plugin@npm:1.9.1"
   dependencies:
     "@rspack/lite-tapable": "npm:^1.3.0"
     chokidar: "npm:^4.0.3"
-    memfs: "npm:^4.80.0"
+    memfs: "npm:^4.80.1"
     picocolors: "npm:^1.1.1"
   peerDependencies:
     "@rspack/core": ^1.0.0 || ^2.0.0
@@ -44289,7 +44289,7 @@ __metadata:
       optional: true
     "@typescript/native-preview":
       optional: true
-  checksum: 10/4a8faa1bd450312787d56ad6f0b19ef671024665b2df4a5f1cfb3e46c916d353c866ecef19987cc00f7123726e3cfcd3b20fb8f6ad20c289c4641c09b95ba5f6
+  checksum: 10/a35b471d8b31d2f386e342e9122f83a22f849520d974b8266faba7ba68f08ee60bcbe28d2e129f898ca646ed21446b6f7a425a709864ffea21302e322e2f2626
   languageName: node
   linkType: hard
 
