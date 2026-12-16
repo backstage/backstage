@@ -37,6 +37,7 @@ export const gitlabAuthenticator = createOAuthAuthenticator<
     PassportOAuthAuthenticatorHelper.defaultProfileTransform,
   scopes: {
     required: ['read_user'],
+    persist: true,
   },
   initialize({ callbackUrl, config }) {
     const clientId = config.getString('clientId');
