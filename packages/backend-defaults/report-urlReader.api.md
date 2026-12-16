@@ -292,8 +292,10 @@ export class GithubUrlReader implements UrlReaderService {
     deps: {
       treeResponseFactory: ReadTreeResponseFactory;
       credentialsProvider: GithubCredentialsProvider;
+      fetch?: typeof fetch;
     },
   );
+  static createFactory(options?: { fetch?: typeof fetch }): ReaderFactory;
   // (undocumented)
   static factory: ReaderFactory;
   // (undocumented)

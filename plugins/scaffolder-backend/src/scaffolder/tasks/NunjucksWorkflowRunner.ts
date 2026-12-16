@@ -62,6 +62,7 @@ import { UserEntity } from '@backstage/catalog-model';
 import { Config } from '@backstage/config';
 import {
   AuthorizeResult,
+  type ConditionalPolicyDecision,
   type PermissionCondition,
   type PermissionCriteria,
   PolicyDecision,
@@ -84,7 +85,11 @@ import {
 } from '@backstage/plugin-scaffolder-node/alpha';
 import { resolveDefaultEnvironment } from '../../lib/defaultEnvironment';
 import { createDefaultFilters } from '../../lib/templating/filters/createDefaultFilters';
-import { scaffolderActionRules } from '../../service/rules';
+import {
+  getIntegrationIdentifierKey,
+  getIntegrationIdentifierValues,
+  scaffolderActionRules,
+} from '../../service/rules';
 import { createCounterMetric, createHistogramMetric } from '../../util/metrics';
 import {
   collectTemplateCapabilities,
@@ -223,29 +228,55 @@ const isActionAuthorized = createConditionAuthorizer(
   Object.values(scaffolderActionRules),
 );
 
-const stringPathConditionSchema = z.object({
+const stringPropertyConditionSchema = z.object({
   rule: z.literal('HAS_STRING_PROPERTY'),
   params: z.object({
-    key: z.string().refine(key => toPath(key).join('.') === 'path'),
+    key: z.string(),
     value: z.string(),
   }),
 });
 
-const numericGroupPathSchema = z.number().or(z.string().regex(/^\d+$/u));
+const numberPropertyConditionSchema = z.object({
+  rule: z.literal('HAS_NUMBER_PROPERTY'),
+  params: z.object({
+    key: z.string(),
+    value: z.number(),
+  }),
+});
 
-function getStringPathConditions(
+const numericIdentifierSchema = z.number().or(z.string().regex(/^\d+$/u));
+
+function getIdentifierConditionValues(
   criteria: PermissionCriteria<PermissionCondition>,
-): Array<string> {
+  key: string,
+): Array<string | number> {
   switch (true) {
     case isAndCriteria(criteria):
-      return criteria.allOf.flatMap(getStringPathConditions);
+      return criteria.allOf.flatMap(child =>
+        getIdentifierConditionValues(child, key),
+      );
     case isOrCriteria(criteria):
-      return criteria.anyOf.flatMap(getStringPathConditions);
+      return criteria.anyOf.flatMap(child =>
+        getIdentifierConditionValues(child, key),
+      );
     case isNotCriteria(criteria):
-      return getStringPathConditions(criteria.not);
+      return getIdentifierConditionValues(criteria.not, key);
     default: {
-      const condition = stringPathConditionSchema.safeParse(criteria);
-      return condition.success ? [condition.data.params.value] : [];
+      const stringCondition = stringPropertyConditionSchema.safeParse(criteria);
+      if (
+        stringCondition.success &&
+        toPath(stringCondition.data.params.key).join('.') === key
+      ) {
+        return [stringCondition.data.params.value];
+      }
+      const numberCondition = numberPropertyConditionSchema.safeParse(criteria);
+      if (
+        numberCondition.success &&
+        toPath(numberCondition.data.params.key).join('.') === key
+      ) {
+        return [numberCondition.data.params.value];
+      }
+      return [];
     }
   }
 }
@@ -259,18 +290,95 @@ function isActionInputAuthorized(
     return false;
   }
 
-  if (
-    decision.result !== AuthorizeResult.CONDITIONAL ||
-    !action.split(':').includes('group') ||
-    !numericGroupPathSchema.safeParse(input.path).success
-  ) {
+  if (decision.result !== AuthorizeResult.CONDITIONAL) {
     return true;
   }
 
-  return getStringPathConditions(decision.conditions).every(candidatePath =>
+  const identifierKey = getIntegrationIdentifierKey(action);
+  const identifier = identifierKey ? input[identifierKey] : undefined;
+  if (!identifierKey) {
+    return true;
+  }
+
+  // Some actions accept the identifier as an array of path segments, such as
+  // the path of gitlab:group:ensureExists, where the elements are joined into
+  // one nested path and each parent group is ensured along the way. The input
+  // is only authorized if the policy authorizes the action for every one of
+  // the identifiers that the input denotes. Each of them is therefore checked
+  // as the scalar identifier, together with the alias re-check in
+  // isIdentifierValueAuthorized.
+  if (Array.isArray(identifier)) {
+    const identifierValues = getIntegrationIdentifierValues(identifier);
+    // An array that denotes no identifiers at all would otherwise be
+    // vacuously authorized by the check below. There is nothing that the
+    // policy authorized, so the input is not authorized.
+    if (identifierValues.length === 0) {
+      return false;
+    }
+    return identifierValues.every(
+      identifierValue =>
+        isActionAuthorized(decision, {
+          action,
+          input: { ...input, [identifierKey]: identifierValue },
+        }) &&
+        isIdentifierValueAuthorized(
+          decision,
+          action,
+          input,
+          identifierKey,
+          identifierValue,
+        ),
+    );
+  }
+
+  return isIdentifierValueAuthorized(
+    decision,
+    action,
+    input,
+    identifierKey,
+    identifier,
+  );
+}
+
+// Checks whether the policy authorizes the action when the identifier in the
+// input takes the given scalar value, including values that the policy refers
+// to in the other numeric or path form.
+function isIdentifierValueAuthorized(
+  decision: ConditionalPolicyDecision,
+  action: string,
+  input: JsonObject,
+  identifierKey: 'path' | 'projectId',
+  identifier: unknown,
+): boolean {
+  if (typeof identifier !== 'string' && typeof identifier !== 'number') {
+    return true;
+  }
+
+  // The identifier in the input may resolve to the same entity as an
+  // identifier that the policy refers to in the other form, e.g. a numeric
+  // project ID may identify the same project as a project path that the
+  // policy mentions. The input is therefore only authorized if the policy
+  // also allows the action for each of those identifiers. Candidates are
+  // compared with the input identifier by form rather than by JS type: a
+  // numeric identifier is re-checked against non-numeric string candidates,
+  // and a non-numeric string identifier is re-checked against numeric
+  // candidates. Two numeric forms of the same value, such as 42 and '42',
+  // are already matched by the rule conditions themselves.
+  const isNumericIdentifier =
+    numericIdentifierSchema.safeParse(identifier).success;
+  const identifiers = getIdentifierConditionValues(
+    decision.conditions,
+    identifierKey,
+  ).filter(
+    candidate =>
+      numericIdentifierSchema.safeParse(candidate).success !==
+      isNumericIdentifier,
+  );
+
+  return identifiers.every(candidate =>
     isActionAuthorized(decision, {
       action,
-      input: { ...input, path: candidatePath },
+      input: { ...input, [identifierKey]: candidate },
     }),
   );
 }

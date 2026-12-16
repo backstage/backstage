@@ -43,20 +43,6 @@ declare module 'react-dev-utils/openBrowser' {
   export default function (url: string): boolean;
 }
 
-declare module 'react-dev-utils/ModuleScopePlugin' {
-  import webpack = require('webpack');
-
-  export default class ModuleScopePlugin
-    implements webpack.WebpackPluginInstance
-  {
-    constructor(
-      appSrc: string | ReadonlyArray<string>,
-      allowedFiles?: ReadonlyArray<string>,
-    );
-    apply: (resolver: any) => void;
-  }
-}
-
 declare module 'react-dev-utils/FileSizeReporter' {
   export interface OpaqueFileSizes {
     root: string;

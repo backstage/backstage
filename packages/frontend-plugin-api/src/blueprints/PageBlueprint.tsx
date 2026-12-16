@@ -20,11 +20,11 @@ import { TranslationRefTuple } from '../translation/TranslationRef';
 import { IconElement } from '../icons/types';
 import { RouteRef } from '../routing';
 import {
+  getTitleTranslation,
   joinRoutePath,
   useAppHistoryLocation,
   useTranslatedTitles,
 } from '@internal/frontend';
-import { useRouteResolution } from '../routing/useRouteResolution';
 import {
   coreExtensionData,
   createExtensionBlueprint,
@@ -37,11 +37,13 @@ import type { AppNode } from '../apis';
 import {
   routeResolutionApiRef,
   RouteResolutionApi,
+  type RouteResolutionMatch,
 } from '../apis/definitions/RouteResolutionApi';
 import { pluginHeaderActionsApiRef } from '../apis/definitions/PluginHeaderActionsApi';
 
 import { optionalStringSchema } from '../schema/optionalStringSchema';
-import { appHistoryApiRef } from '../routing/AppHistoryApi';
+import { appHistoryApiRef, type AppHistoryApi } from '../routing/AppHistoryApi';
+import type { AppLocation } from '../routing/AppLocation';
 
 /**
  * One sub-page of a page, as the page itself sees it: a tab to show in the
@@ -82,37 +84,47 @@ function resolveTitleLink(
 /** Parent-owned selection from the same matched branch as the app route. */
 function PageContent(props: {
   subPages?: readonly PageSubPage[];
+  pageMount?: RouteResolutionMatch;
+  matches?: readonly RouteResolutionMatch[];
+  history?: AppHistoryApi;
+  location?: AppLocation;
+  /**
+   * The sub-page path that the page index redirects to. Left undefined when
+   * the page has content of its own for its index route, i.e. a `loader`.
+   */
+  indexRedirectPath?: string;
   children?: ReactNode;
 }) {
-  const { subPages, children } = props;
-  const pageMount = useRouteResolution().matches.at(-1);
-  const history = useApiHolder().get(appHistoryApiRef);
-  const location = useAppHistoryLocation(history);
-  const routes = useApiHolder().get(routeResolutionApiRef);
-  const matches =
-    location && routes?.resolvePath({ pathname: location.pathname }).matches;
+  const {
+    subPages,
+    pageMount,
+    matches,
+    history,
+    location,
+    indexRedirectPath,
+    children,
+  } = props;
   const selectedMatch = matches?.find(match =>
     subPages?.some(page => page.node === match.node),
   );
   const selected = subPages?.find(page => page.node === selectedMatch?.node);
-  const firstPath = subPages?.[0]?.path;
   useEffect(() => {
     if (
       matches &&
-      firstPath &&
+      indexRedirectPath &&
       pageMount &&
       location &&
       location.pathname.replace(/\/$/, '') ===
         pageMount.basePath.replace(/\/$/, '')
     ) {
-      const target = joinRoutePath(pageMount.basePath, firstPath);
+      const target = joinRoutePath(pageMount.basePath, indexRedirectPath);
       if (target !== pageMount.basePath) {
         history?.navigate(`${target}${location.search}${location.hash}`, {
           replace: true,
         });
       }
     }
-  }, [matches, firstPath, pageMount, location, history]);
+  }, [matches, indexRedirectPath, pageMount, location, history]);
   return selected && selectedMatch ? (
     <BreadcrumbEntry
       entry={{ label: selected.label, href: selectedMatch.basePath }}
@@ -131,6 +143,8 @@ function PluginPageShell(props: {
   icon?: IconElement;
   noHeader?: boolean;
   subPages?: readonly PageSubPage[];
+  /** Whether the page has its own content for its index route, i.e. a `loader`. */
+  hasIndexContent?: boolean;
   titleRouteRef?: RouteRef;
   pluginId: string;
   children?: ReactNode;
@@ -142,6 +156,7 @@ function PluginPageShell(props: {
     icon,
     noHeader,
     subPages,
+    hasIndexContent,
     titleRouteRef,
     pluginId,
     children,
@@ -168,14 +183,26 @@ function PluginPageShell(props: {
     routeResolutionApi
       .resolvePath({ pathname: location.pathname, node })
       .matches.at(-1);
-  const tabs =
-    mount &&
-    translatedSubPages?.map(({ path, label, icon: tabIcon }) => ({
-      id: path,
-      label,
-      icon: tabIcon,
-      href: joinRoutePath(mount.basePath, path),
-    }));
+  const matches =
+    location &&
+    routeResolutionApi.resolvePath({ pathname: location.pathname }).matches;
+  // A page with its own index content keeps it at the index route; only a
+  // page without one hands its index over to its first sub-page.
+  const indexRedirectPath = hasIndexContent ? undefined : subPages?.[0]?.path;
+  const tabs = mount &&
+    translatedSubPages && [
+      // The page's own content takes the first tab, but only when there are
+      // sub-pages to show beside it; a loader page on its own keeps no tabs
+      ...(hasIndexContent && translatedSubPages.length > 0
+        ? [{ id: '', label: titles?.[0] ?? title, href: mount.basePath }]
+        : []),
+      ...translatedSubPages.map(({ path, label, icon: tabIcon }) => ({
+        id: path,
+        label,
+        icon: tabIcon,
+        href: joinRoutePath(mount.basePath, path),
+      })),
+    ];
   const headerActionsApi = useApi(pluginHeaderActionsApiRef);
   const headerActions = headerActionsApi.getPluginHeaderActions(pluginId);
 
@@ -192,7 +219,16 @@ function PluginPageShell(props: {
       headerActions={headerActions}
     >
       <ExtensionBoundary node={node}>
-        <PageContent subPages={translatedSubPages}>{children}</PageContent>
+        <PageContent
+          subPages={translatedSubPages}
+          pageMount={mount}
+          matches={matches}
+          history={history}
+          location={location}
+          indexRedirectPath={indexRedirectPath}
+        >
+          {children}
+        </PageContent>
       </ExtensionBoundary>
     </PageLayout>
   );
@@ -232,7 +268,9 @@ function PluginPageShell(props: {
  * Sub-pages attached to the `pages` input (e.g. via `SubPageBlueprint`) are
  * ordinary route-bearing extensions. The page renders the child selected by
  * the app's matched extension branch and redirects its index to the first
- * sub-page. The app scopes each route-bearing extension's complete element
+ * sub-page, unless the page declares a `loader`, in which case the loader's
+ * content is shown at the index route and as the first tab alongside the
+ * sub-pages. The app scopes each route-bearing extension's complete element
  * output to its matched ancestry, including its header. The page retains
  * ownership of its shell and child rendering.
  * The content has one extension boundary for plugin providers, analytics,
@@ -281,8 +319,7 @@ export const PageBlueprint = createExtensionBlueprint({
     },
     { config, node, inputs, apis },
   ) {
-    const translation =
-      typeof params.title === 'object' ? params.title : undefined;
+    const translation = getTitleTranslation(params.title, config.title);
     const translationApi =
       translation && config.title === undefined
         ? apis.get(translationApiRef)
@@ -308,9 +345,7 @@ export const PageBlueprint = createExtensionBlueprint({
     const titleRouteRef =
       (node.spec.plugin.routes as { root?: RouteRef }).root ?? params.routeRef;
     const routePath = config.path ?? params.path;
-    // A page written around a `loader` owns its whole content region, so
-    // anything attached to its `pages` input has nothing to be shown in.
-    const subPages = params.loader ? [] : collectSubPages(inputs.pages);
+    const subPages = collectSubPages(inputs.pages);
 
     if (translation) {
       yield coreExtensionData.titleTranslation(translation);
@@ -389,6 +424,9 @@ function createPageElement(options: {
     subPages,
   } = options;
 
+  // The loader provides the content for the page's index route
+  const hasIndexContent = loader !== undefined;
+
   const Content = loader
     ? lazy(() => loader().then(element => ({ default: () => element })))
     : undefined;
@@ -401,6 +439,7 @@ function createPageElement(options: {
       icon={resolvedIcon}
       noHeader={noHeader}
       subPages={subPages}
+      hasIndexContent={hasIndexContent}
       titleRouteRef={titleRouteRef}
       pluginId={pluginId}
     >

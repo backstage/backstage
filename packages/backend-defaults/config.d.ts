@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { FilterPredicate } from '@backstage/filter-predicates';
 import { HumanDuration, JsonObject } from '@backstage/types';
 
 export interface Config {
@@ -289,6 +290,20 @@ export interface Config {
        */
       dangerouslyDisableDefaultAuthPolicy?: boolean;
 
+      /**
+       * Require the issuer of user and plugin tokens to exactly match the
+       * external base URL of the plugin that issued them, as returned by the
+       * discovery service. User tokens must be issued by the `auth` plugin,
+       * and plugin tokens by the plugin that is the subject of the token.
+       * Defaults to `false`.
+       *
+       * Only enable this when the discovery service returns a single,
+       * stable external base URL for each plugin, and when the auth backend
+       * has `auth.experimentalUserIdentityProofIssuer` enabled, since
+       * limited user tokens without an issuer are rejected.
+       */
+      strictIssuerValidation?: boolean;
+
       /** Controls how to store keys for plugin-to-plugin auth */
       pluginKeyStore?:
         | { type: 'database' }
@@ -539,6 +554,27 @@ export interface Config {
                * Useful for debugging and tracking purposes.
                */
               subjectPrefix?: string;
+              /**
+               * Restricts which callers are accepted based on the claims in their JWT.
+               *
+               * @remarks
+               *
+               * The value should be a filter predicate expression, which is
+               * evaluated against the verified JWT payload. Tokens that do not
+               * match the predicate are rejected. The `scope` claim, if it is a
+               * space-delimited string, is split into an array before evaluation
+               * so that individual scopes can be matched using `$contains`.
+               *
+               * @example
+               *
+               * ```yaml
+               * claims:
+               *   department: platform
+               *   tier: { $in: [gold, silver] }
+               *   scope: { $contains: catalog:read }
+               * ```
+               */
+              claims?: FilterPredicate;
             };
             /**
              * Restricts what types of access that are permitted for this access
@@ -592,7 +628,7 @@ export interface Config {
        * Base database connection string, or object with individual connection properties
        * @visibility secret
        */
-      connection:
+      connection?:
         | string
         | {
             /**

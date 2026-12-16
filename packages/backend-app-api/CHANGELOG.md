@@ -1,5 +1,41 @@
 # @backstage/backend-app-api
 
+## 1.9.1
+
+### Patch Changes
+
+- 057b255: Fixed repeated shutdown signals causing the backend to exit before cleanup finishes. Process shutdown also waits for an explicit `backend.stop()` that is already in progress.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/connections@0.5.0
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+
+## 1.9.1-next.0
+
+### Patch Changes
+
+- 057b255: Fixed repeated shutdown signals causing the backend to exit before cleanup finishes. Process shutdown also waits for an explicit `backend.stop()` that is already in progress.
+- Updated dependencies
+  - @backstage/connections@0.5.0-next.0
+  - @backstage/backend-plugin-api@1.12.1-next.0
+
+## 1.9.0
+
+### Minor Changes
+
+- 1c93987: Add optional `beginAt` timestamps to `PluginStartupResult` and `ModuleStartupResult` in the `BackendStartupResult` returned by `backend.start()`. The new timestamp marks when a plugin's or module's init function was invoked, i.e. after its dependencies were resolved. Together with the existing `resultAt` this makes it possible to see how long each individual plugin's or module's init function took, separate from time spent waiting for other plugins to initialize. It is undefined when a plugin or module failed before reaching initialization.
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.0
+  - @backstage/errors@1.4.0
+  - @backstage/config@1.3.11
+  - @backstage/connections@0.4.2
+
 ## 1.9.0-next.1
 
 ### Patch Changes

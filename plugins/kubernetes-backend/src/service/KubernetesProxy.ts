@@ -29,7 +29,7 @@ import {
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import type { Cluster } from '@kubernetes/client-node';
 import { createProxyMiddleware, RequestHandler } from 'http-proxy-middleware';
-import fs from 'fs-extra';
+import fs from 'node:fs';
 
 import {
   AuthenticationStrategy,
@@ -253,6 +253,15 @@ export class KubernetesProxy {
       ca: bufferFromFileOrString(cluster.caFile, cluster.caData)?.toString(),
     };
 
+    // The inbound Authorization header carries the user's Backstage identity
+    // token, and the Cookie header carries their Backstage session in
+    // deployments that use cookie-based auth. Neither is a credential for the
+    // target cluster, and the proxy would otherwise forward them to it, so
+    // they are removed here and only ever set again below, with cluster
+    // credentials.
+    delete req.headers.authorization;
+    delete req.headers.cookie;
+
     const authHeader = req.headers[HEADER_KUBERNETES_AUTH.toLowerCase()];
     if (typeof authHeader === 'string') {
       req.headers.authorization = authHeader;
@@ -419,7 +428,7 @@ export class KubernetesProxy {
 
     if (
       authProvider === 'serviceAccount' &&
-      fs.pathExistsSync(SERVICEACCOUNT_CA_PATH) &&
+      fs.existsSync(SERVICEACCOUNT_CA_PATH) &&
       !cluster.authMetadata.serviceAccountToken
     ) {
       const kc = new KubeConfig();

@@ -1,5 +1,121 @@
 # @backstage/plugin-catalog
 
+## 2.2.0
+
+### Minor Changes
+
+- a96f5f1: Custom Catalog exporters can now use the stable `CatalogExportConfigBlueprint` export from `@backstage/plugin-catalog`.
+
+  **BREAKING ALPHA**: The Catalog page now accepts export configuration only from the Catalog plugin and its frontend modules. If your extension is registered under another plugin ID, move it into a frontend module with `pluginId: 'catalog'`.
+
+### Patch Changes
+
+- 4bb0d5f: Removed the unnecessary Material UI v5 utility dependency from legacy catalog table action labels, preserving their accessibility using Material UI v4.
+- abac256: Fixed `CatalogTable` remounting every row on each re-render, which made the table flicker when starring an entity. Rows now get a stable `id` based on the entity ref.
+- ac76a9a: Fixed configured entity content titles being ignored when English (`en`) is selected. Other languages continue to use translations and their usual fallbacks.
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- 629e6fc: Fixed an issue where `<EntitySwitch>` with async conditions, such as `hasCatalogProcessingErrors`, could repeatedly call the catalog and leave the page stuck in a loading state. Conditions are now only evaluated again when the entity or the conditions themselves change, not on every re-render of the parent. When the entity is refreshed, the current content stays visible while async conditions are evaluated again, rather than being unmounted.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/catalog-model@1.10.4
+  - @backstage/plugin-scaffolder-common@2.4.1
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog-react@4.1.0
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/integration-react@1.3.1
+  - @backstage/theme@0.7.5
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/plugin-permission-react@0.5.8
+  - @backstage/catalog-client@1.16.5
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/plugin-search-common@1.2.28
+  - @backstage/plugin-techdocs-common@0.1.4
+  - @backstage/plugin-search-react@1.13.0
+  - @backstage/core-compat-api@0.6.1
+  - @backstage/core-plugin-api@1.13.1
+  - @backstage/plugin-techdocs-react@1.5.1
+
+## 2.1.1-next.2
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- 629e6fc: Fixed an issue where `<EntitySwitch>` with async conditions, such as `hasCatalogProcessingErrors`, could repeatedly call the catalog and leave the page stuck in a loading state. Conditions are now only evaluated again when the entity or the conditions themselves change, not on every re-render of the parent. When the entity is refreshed, the current content stays visible while async conditions are evaluated again, rather than being unmounted.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/integration-react@1.3.1-next.2
+  - @backstage/theme@0.7.5-next.0
+  - @backstage/plugin-catalog-react@4.0.1-next.2
+  - @backstage/plugin-permission-react@0.5.8-next.1
+  - @backstage/plugin-search-react@1.12.1-next.2
+
+## 2.1.1-next.1
+
+### Patch Changes
+
+- 4bb0d5f: Removed the unnecessary Material UI v5 utility dependency from legacy catalog table action labels, preserving their accessibility using Material UI v4.
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.1
+  - @backstage/plugin-catalog-react@4.0.1-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/ui@0.20.1-next.0
+  - @backstage/plugin-scaffolder-common@2.4.1-next.1
+  - @backstage/integration-react@1.3.1-next.1
+  - @backstage/core-compat-api@0.6.1-next.1
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/plugin-search-react@1.12.1-next.1
+  - @backstage/plugin-techdocs-react@1.5.1-next.1
+  - @backstage/plugin-permission-react@0.5.8-next.0
+
+## 2.1.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.0
+  - @backstage/core-compat-api@0.6.1-next.0
+  - @backstage/integration-react@1.3.1-next.0
+  - @backstage/plugin-catalog-react@4.0.1-next.0
+  - @backstage/plugin-scaffolder-common@2.4.1-next.0
+  - @backstage/plugin-search-react@1.12.1-next.0
+  - @backstage/plugin-techdocs-react@1.5.1-next.0
+
+## 2.1.0
+
+### Minor Changes
+
+- d4f458e: Added support for translated entity content titles through `EntityContentBlueprint`.
+- 4bbc7a9: Removed explicit support for React 17: the peer dependency range for `react`, `react-dom` and `@types/react` is now `^18.0.0`. React 17 is no longer tested or guaranteed to work, although it may continue to work in some cases. See the [migration guide](https://backstage.io/docs/frontend-system/architecture/migrations#157).
+
+### Patch Changes
+
+- 0da6298: Entity page tabs now generate app-absolute links from the entity route, so they work correctly when navigation comes from outside the page router.
+- 57111dc: Migrated the `EntityNotFound` component from Material UI to Backstage UI.
+- 9d0a31b: Removed an unused `use-sync-external-store` dependency, which is no longer needed now that React 18 is the minimum supported version.
+- 118d84a: Updated catalog tabs to render icon elements through the current frontend icon API.
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.0.0
+  - @backstage/core-plugin-api@1.13.0
+  - @backstage/catalog-client@1.16.4
+  - @backstage/core-components@0.18.16
+  - @backstage/errors@1.4.0
+  - @backstage/plugin-catalog-react@4.0.0
+  - @backstage/core-compat-api@0.6.0
+  - @backstage/ui@0.20.0
+  - @backstage/integration-react@1.3.0
+  - @backstage/plugin-permission-react@0.5.7
+  - @backstage/plugin-search-react@1.12.0
+  - @backstage/plugin-techdocs-react@1.5.0
+  - @backstage/version-bridge@1.1.0
+  - @backstage/plugin-scaffolder-common@2.4.0
+  - @backstage/catalog-model@1.10.3
+  - @backstage/filter-predicates@0.2.1
+  - @backstage/plugin-catalog-common@1.2.2
+  - @backstage/plugin-search-common@1.2.27
+  - @backstage/plugin-techdocs-common@0.1.3
+
 ## 2.0.11-next.2
 
 ### Patch Changes

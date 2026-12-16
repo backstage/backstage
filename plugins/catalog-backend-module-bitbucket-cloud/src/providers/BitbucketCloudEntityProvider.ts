@@ -50,6 +50,8 @@ import { randomUUID } from 'node:crypto';
 const DEFAULT_BRANCH = 'master';
 const TOPIC_REPO_PUSH = 'bitbucketCloud.repo:push';
 const TOPIC_REPO_UPDATED = 'bitbucketCloud.repo:updated';
+const CODE_SEARCH_RETRY_INTERVAL_MS = 60 * 60 * 1000;
+const SOURCE_REPOSITORY_CONCURRENCY = 5;
 
 /** @public */
 export const ANNOTATION_BITBUCKET_CLOUD_REPO_URL = 'bitbucket.org/repo-url';
@@ -77,6 +79,8 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
   private readonly scheduleFn: () => Promise<void>;
 
   private connection?: EntityProviderConnection;
+  private codeSearchUnavailableUntil = 0;
+  private codeSearchUnavailableWarned = false;
 
   static fromConfig(
     config: Config,
@@ -151,7 +155,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
       const taskId = this.getTaskId();
       return schedule.run({
         id: taskId,
-        fn: async () => {
+        fn: async signal => {
           const logger = this.logger.child({
             class: BitbucketCloudEntityProvider.prototype.constructor.name,
             taskId,
@@ -159,8 +163,11 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
           });
 
           try {
-            await this.refresh(logger);
+            await this.refreshWithSignal(logger, signal);
           } catch (error) {
+            if (signal.aborted) {
+              throw error;
+            }
             logger.error(
               `${this.getProviderName()} refresh failed, ${error}`,
               error,
@@ -204,15 +211,20 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
   }
 
   async refresh(logger: LoggerService) {
+    await this.refreshWithSignal(logger);
+  }
+
+  private async refreshWithSignal(logger: LoggerService, signal?: AbortSignal) {
     if (!this.connection) {
       throw new Error('Not initialized');
     }
 
     logger.info('Discovering catalog files in Bitbucket Cloud repositories');
 
-    const targets = await this.findCatalogFiles();
+    const targets = await this.findCatalogFiles(undefined, signal);
     const entities = this.toDeferredEntities(targets);
 
+    signal?.throwIfAborted();
     await this.connection.applyMutation({
       type: 'full',
       entities: entities,
@@ -361,15 +373,63 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
 
   private async findCatalogFiles(
     repoSlug?: string,
+    signal?: AbortSignal,
   ): Promise<IngestionTarget[]> {
-    const workspace = this.config.workspace;
-
     // The code search results do not hold the main branch and the project of
-    // a repository. Load them from the repository list instead.
-    const repositories = (await this.findRepositories(repoSlug)).filter(
+    // a repository. Load them from the repository list instead, and only
+    // search projects that still have a repository after `filters`.
+    const repositories = (await this.findRepositories(repoSlug, signal)).filter(
       repository => this.matchesFilters(repository),
     );
 
+    // A rejected workspace search stays rejected for the cooldown. Scheduled
+    // refreshes and repo:push / repo:updated events skip the failing request.
+    if (Date.now() < this.codeSearchUnavailableUntil) {
+      return this.findCatalogFilesBySource(repositories, signal);
+    }
+
+    try {
+      const targets = await this.findCatalogFilesByCodeSearch(
+        repositories,
+        repoSlug,
+        signal,
+      );
+      this.codeSearchUnavailableUntil = 0;
+      this.codeSearchUnavailableWarned = false;
+      return targets;
+    } catch (error) {
+      // Code search answers 403 for credentials that do not identify a user
+      // (the OAuth consumer from bitbucket.org/site/oauth2, app passwords,
+      // API keys, and an API token without read:workspace:bitbucket), 404
+      // when the feature is disabled, and 410 when the endpoint is gone.
+      // Those credentials can still read source files.
+      if (!isUnavailableCodeSearch(error)) {
+        throw error;
+      }
+      this.codeSearchUnavailableUntil =
+        Date.now() + CODE_SEARCH_RETRY_INTERVAL_MS;
+      // 403 is a credential or missing-scope rejection. 404 and 410 mean code
+      // search is disabled or removed, and adding a scope does not enable it.
+      const message =
+        error.status === 403
+          ? 'Workspace code search answered 403; falling back to the source API. Use an API token with the read:workspace:bitbucket scope for faster discovery.'
+          : `Workspace code search answered ${error.status}; falling back to the source API.`;
+      if (this.codeSearchUnavailableWarned) {
+        this.logger.debug(message);
+      } else {
+        this.logger.warn(message);
+        this.codeSearchUnavailableWarned = true;
+      }
+      return this.findCatalogFilesBySource(repositories, signal);
+    }
+  }
+
+  private async findCatalogFilesByCodeSearch(
+    repositories: Models.Repository[],
+    repoSlug?: string,
+    signal?: AbortSignal,
+  ): Promise<IngestionTarget[]> {
+    const workspace = this.config.workspace;
     const repositoriesByProject = new Map<string, Models.Repository[]>();
     for (const repository of repositories) {
       const projectKey = repository.project!.key!;
@@ -384,6 +444,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
 
     let results: IngestionTarget[] = [];
     for (const [projectKey, projectRepositories] of repositoriesByProject) {
+      signal?.throwIfAborted();
       const scopeFilter: CodeSearch.Filter = repoSlug
         ? { attribute: 'repository', eq: repoSlug }
         : { attribute: 'project', eq: projectKey };
@@ -391,6 +452,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
         workspace,
         { and: [pathFilter, scopeFilter] },
         projectRepositories,
+        signal,
       );
       results = results.concat(result);
     }
@@ -398,22 +460,219 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
     return results;
   }
 
+  private async findCatalogFilesBySource(
+    repositories: Models.Repository[],
+    signal?: AbortSignal,
+  ): Promise<IngestionTarget[]> {
+    const pattern = BitbucketCloudEntityProvider.toPathPattern(
+      this.config.catalogPath,
+    );
+    const exactFile = BitbucketCloudEntityProvider.toExactSourcePath(
+      this.config.catalogPath,
+    );
+    const located = await mapWithConcurrency(
+      repositories,
+      SOURCE_REPOSITORY_CONCURRENCY,
+      repository =>
+        this.catalogTargetsInRepository(repository, pattern, exactFile, signal),
+    );
+    return located.flat();
+  }
+
+  private async catalogTargetsInRepository(
+    repository: Models.Repository,
+    pattern: RegExp,
+    exactFile: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<IngestionTarget[]> {
+    signal?.throwIfAborted();
+    const slug = repository.slug;
+    const repoUrl = repository.links?.html?.href;
+    if (!slug || !repoUrl) {
+      return [];
+    }
+    const commit = await this.resolveSourceCommit(repository, slug, signal);
+    if (!commit) {
+      return [];
+    }
+    let paths: string[];
+    if (!exactFile) {
+      paths = await this.matchingSourcePaths(slug, commit, pattern, signal);
+    } else if (
+      await this.client
+        .withSignal(signal)
+        .repositorySourceFileExists(
+          this.config.workspace,
+          slug,
+          commit,
+          exactFile,
+        )
+    ) {
+      paths = [exactFile];
+    } else {
+      paths = [];
+    }
+
+    return paths.map(path => ({
+      fileUrl: BitbucketCloudEntityProvider.toUrl(repository, path),
+      repoUrl,
+    }));
+  }
+
+  /**
+   * Commit to pass to `/src/{commit}`.
+   *
+   * A repository list that already has `mainbranch.target.hash` uses that
+   * hash. A branch name without `/` is itself a single path segment. A name
+   * such as `release/x` is not: the source API would read the branch
+   * `release` and the path `x/...`. Look the hash up from the branch list,
+   * and skip the repository when that lookup has no hash.
+   */
+  private async resolveSourceCommit(
+    repository: Models.Repository,
+    slug: string,
+    signal?: AbortSignal,
+  ): Promise<string | undefined> {
+    const hash = repository.mainbranch?.target?.hash;
+    if (hash) {
+      return hash;
+    }
+    const branch = repository.mainbranch?.name ?? DEFAULT_BRANCH;
+    if (!branch.includes('/')) {
+      return branch;
+    }
+
+    const q = `name="${branch}"`;
+    const fields = 'next,values.name,values.target.hash';
+    for await (const listed of this.client
+      .withSignal(signal)
+      .listBranchesByRepository(slug, this.config.workspace, { q, fields })
+      .iterateResults()) {
+      if (listed.name === branch) {
+        return listed.target?.hash;
+      }
+    }
+    return undefined;
+  }
+
+  private async matchingSourcePaths(
+    repoSlug: string,
+    commit: string,
+    pattern: RegExp,
+    signal?: AbortSignal,
+  ): Promise<string[]> {
+    const matches: string[] = [];
+    // A directory listing can repeat a path on a later page.
+    const matched = new Set<string>();
+    const pending = [
+      BitbucketCloudEntityProvider.toSourceScanRoot(this.config.catalogPath),
+    ];
+    const seen = new Set<string>();
+
+    while (pending.length > 0) {
+      const directory = pending.pop()!;
+      if (seen.has(directory)) {
+        continue;
+      }
+      seen.add(directory);
+
+      for await (const entry of this.client
+        .withSignal(signal)
+        .listRepositorySource(
+          this.config.workspace,
+          repoSlug,
+          commit,
+          directory,
+        )) {
+        if (
+          entry.type === 'commit_file' &&
+          pattern.test(entry.path) &&
+          !matched.has(entry.path)
+        ) {
+          matched.add(entry.path);
+          matches.push(entry.path);
+        } else if (entry.type === 'commit_directory' && !seen.has(entry.path)) {
+          pending.push(entry.path);
+        }
+      }
+    }
+
+    return matches;
+  }
+
+  /**
+   * Directory where a source walk starts.
+   *
+   * An absolute catalog path starts at the longest directory prefix that
+   * contains no wildcard. A path anchored under `services` does not list
+   * sibling trees. A relative path, or a wildcard in the first segment,
+   * starts at the repository root. An empty segment from a double slash or
+   * a trailing slash ends the prefix. Listing a missing prefix, or a file
+   * at that prefix, uses a trailing slash; the source API answers 404 and
+   * the walk finds nothing.
+   */
+  private static toSourceScanRoot(catalogPath: string): string {
+    if (!catalogPath.startsWith('/')) {
+      return '';
+    }
+
+    // toPathPattern removes one leading slash. `//foo` is not a repo path.
+    const relative = catalogPath.slice(1);
+    const slash = relative.lastIndexOf('/');
+    if (slash < 0) {
+      return '';
+    }
+
+    const literal: string[] = [];
+    for (const segment of relative.slice(0, slash).split('/')) {
+      if (
+        segment.length === 0 ||
+        segment.includes('*') ||
+        segment.includes('?')
+      ) {
+        break;
+      }
+      literal.push(segment);
+    }
+    return literal.join('/');
+  }
+
+  /**
+   * An absolute catalog path without wildcards is one file. Any other path
+   * can match in more than one directory, so discovery has to walk the tree.
+   */
+  private static toExactSourcePath(catalogPath: string): string | undefined {
+    if (
+      !catalogPath.startsWith('/') ||
+      catalogPath.startsWith('//') ||
+      /[*?]/.test(catalogPath)
+    ) {
+      return undefined;
+    }
+    const path = catalogPath.substring(1);
+    return path.length > 0 ? path : undefined;
+  }
+
   private async findRepositories(
     repoSlug?: string,
+    signal?: AbortSignal,
   ): Promise<Models.Repository[]> {
     const fields = [
       'next',
       'values.slug',
       'values.project.key',
       'values.mainbranch.name',
+      'values.mainbranch.target.hash',
       'values.links.html.href',
     ].join(',');
     const q = repoSlug ? `slug="${repoSlug}"` : undefined;
 
     const repositories: Models.Repository[] = [];
     for await (const repository of this.client
+      .withSignal(signal)
       .listRepositoriesByWorkspace(this.config.workspace, { fields, q })
       .iterateResults()) {
+      signal?.throwIfAborted();
       repositories.push(repository);
     }
 
@@ -424,6 +683,7 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
     workspace: string,
     filters: CodeSearch.Filter,
     repositories: Models.Repository[],
+    signal?: AbortSignal,
   ): Promise<IngestionTarget[]> {
     const catalogPath = this.config.catalogPath;
     const catalogFilename = catalogPath.substring(
@@ -432,11 +692,13 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
 
     const pathPattern = BitbucketCloudEntityProvider.toPathPattern(catalogPath);
 
-    const pages = this.client.searchWorkspaceCode(
-      workspace,
-      { search_term: catalogFilename, filters },
-      { maxResults: this.config.pagelen ?? 100 },
-    );
+    const pages = this.client
+      .withSignal(signal)
+      .searchWorkspaceCode(
+        workspace,
+        { search_term: catalogFilename, filters },
+        { maxResults: this.config.pagelen ?? 100 },
+      );
 
     // The code search can return the same file on more than one page.
     const result = new Map<string, IngestionTarget>();
@@ -564,4 +826,45 @@ export class BitbucketCloudEntityProvider implements EntityProvider {
       presence: 'required',
     };
   }
+}
+
+function isUnavailableCodeSearch(error: unknown): error is { status: number } {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const name = (error as { name?: unknown }).name;
+  const status = (error as { status?: unknown }).status;
+  return (
+    name === 'BitbucketCloudApiError' &&
+    typeof status === 'number' &&
+    (status === 403 || status === 404 || status === 410)
+  );
+}
+
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  // A rejected read, such as 429 or 500, must not claim repositories that
+  // have not started. Reads already in flight finish, then the error propagates.
+  let failed = false;
+  const workers = Math.min(concurrency, items.length);
+  await Promise.all(
+    Array.from({ length: workers }, async () => {
+      while (!failed && nextIndex < items.length) {
+        const index = nextIndex;
+        nextIndex += 1;
+        try {
+          results[index] = await mapper(items[index]);
+        } catch (error) {
+          failed = true;
+          throw error;
+        }
+      }
+    }),
+  );
+  return results;
 }

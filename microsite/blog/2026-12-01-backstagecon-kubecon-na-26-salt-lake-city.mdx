@@ -1,0 +1,71 @@
+---
+title: 'Backstage in Salt Lake City: Highlights from BackstageCon and KubeCon + CloudNativeCon North America 2026'
+author: Paul Schultz, Red Hat & André Wanlin, Spotify
+---
+
+![Backstage in Salt Lake City: Highlights from BackstageCon and KubeCon + CloudNativeCon North America 2026](assets/2026-12-01/backstagecon-kubecon-na-2026-hero.png)
+
+Salt Lake City, we're back! Two years after our last visit, the Backstage community returned to the mountains for another BackstageCon and KubeCon + CloudNativeCon North America. AI was all over the agenda, as you'd expect, alongside a decade-old codebase moving onto the new frontend system, a catalog that keeps its own ownership up to date, and honest talk about the organizational and people side of adoption.
+
+We're Paul (Red Hat) and André (Spotify). Between André co-chairing the program and running ContribFest, and Paul speaking on the BackstageCon stage and spending much of the week at the Backstage booth, here are our highlights from the week, with every BackstageCon talk up in the [full playlist](https://www.youtube.com/playlist?list=PLO73UYEHPMhA).
+
+{/* truncate */}
+
+## Scenes from BackstageCon
+
+![BackstageCon North America 2026 in Salt Lake City](assets/2026-12-01/kc26slc-backstagecon-crowd.gif)
+📸 _[CNCF](https://www.flickr.com/photos/143247548@N03/albums/72177720336408231/)_
+
+André opened the day alongside fellow program committee co-chairs [Balaji Sivasubramanian](https://www.linkedin.com/in/balajisiva/) (Red Hat) and [Michael Spiegel](https://www.linkedin.com/in/mike-spiegel-a77b7937/) (SpotOn) with [opening remarks](https://www.youtube.com/watch?v=luQugrv4NUI&list=PLO73UYEHPMhA), setting off a full day of talks from adopters, contributors, and maintainers. AI came up in almost every session, and the ones we kept coming back to afterwards pointed it at problems we all share, like big migrations and stale ownership data.
+
+Some of the best moments happened between sessions. The hallway track stayed busy with good conversations, and at one point a core maintainer and a speaker spent twenty minutes air-drawing a design against a blank wall as they talked it through. Michael and André wrapped up the main stage with [closing remarks](https://www.youtube.com/watch?v=QZyBac-246Q&list=PLO73UYEHPMhA).
+
+### Talks from the main stage
+
+- 🤝 [How Ericsson Combines Human Judgment to Enhance AI-Powered Capabilities Through Backstage](https://www.youtube.com/watch?v=jXwp-hzn2tk&list=PLO73UYEHPMhA): [Damien O'Toole](https://www.linkedin.com/in/damien-o-toole-89202632/) and [Kieran Egan](https://www.linkedin.com/in/kieran-egan-7707084/) (Ericsson) kicked off the talks with how Ericsson uses Backstage to keep humans in the loop as AI shows up across their platform. Refreshingly light on hype and heavy on what it looks like day to day.
+- 🪨 [From Geological Layers to NFS: Migrating a Decade of Backstage with AI](https://www.youtube.com/watch?v=xL4bbWKaa7s&list=PLO73UYEHPMhA): [Marat Dyatko](https://www.linkedin.com/in/maratdyatko/) and [Patrik Oldsberg](https://www.linkedin.com/in/patrik-oldsberg-326a216b/) (Spotify) dug through ten years of layered Backstage code at Spotify and used AI to move it onto the new frontend system. If your own migration feels daunting, start here.
+- 🏷️ [Who Owns This? Automating Backstage Catalog Ownership at Scale](https://www.youtube.com/watch?v=g_827p1pqrY&list=PLO73UYEHPMhA): [Mateusz Wiszniewski](https://www.linkedin.com/in/mateusz-wiszniewski/) and [Katarzyna Rak](https://www.linkedin.com/in/katarzyna-rak-88a283364/) (Stepstone Group) took on keeping ownership accurate across thousands of entities. Their answer was automation, which beats chasing teams over Slack/MS Teams.
+- 🪦 [IDPs Are Dead: Platform Engineering in the Age of AI Agents](https://www.youtube.com/watch?v=kfqmqnnf85g&list=PLO73UYEHPMhA): [Tiago Reichert](https://www.linkedin.com/in/tiago-reichert/) and [Lucas Duarte](https://www.linkedin.com/in/lucas-soriano-alves-duarte/) (AWS) brought the boldest title of the day and asked what a developer portal is for when agents do more of the work. We're not ready to write the eulogy just yet, but it's a fun one to argue about.
+- 🔧 [Keeping Backstage Plugins Current with Official Codemods](https://www.youtube.com/watch?v=CDhk7srbFUo&list=PLO73UYEHPMhA): [Paul Schultz](https://www.linkedin.com/in/schultzp2020/) (Red Hat) and [Alex Bit](https://www.linkedin.com/in/alexbit/) (Codemod) walked through the official codemods Red Hat and Codemod built together to keep plugins up to date with each Backstage release. _Hey, that's me! Pairing deterministic codemods with AI beats handing an agent a changelog. We handle the verification up front and leave TODOs for whatever is left. Check them out at [github.com/backstage/codemods](https://github.com/backstage/codemods)! — Paul_
+- 🧭 [The Hardest Part of Adopting Backstage Has Nothing to Do with Backstage](https://www.youtube.com/watch?v=6yfCtlIfBRU&list=PLO73UYEHPMhA): [Juan Pablo Garcia Ripa](https://www.linkedin.com/in/juan-pablo-garcia-ripa/) (Swedbank) and [Alejandro Quisbert](https://www.linkedin.com/in/alejandroquisbert/) (SAS Scandinavian Airlines) closed out the main sessions with a reminder that most adoption problems are people problems. We nodded along the whole way through.
+
+### Watch 'em all!
+
+Missed a talk, or want to watch one again? Every BackstageCon North America 2026 recording is in the [BackstageCon 2026 playlist](https://www.youtube.com/playlist?list=PLO73UYEHPMhA).
+
+## At the Backstage booth!
+
+Traffic in the Project Pavilion rolled in waves, swinging from quiet stretches to sudden rushes of people ready to chat. Compared to KubeCon Europe, which tends to pull a crowd heavier on engineers and contributors, North America leaned much more toward adopters.
+
+Paul spent much of the week staffing the booth alongside fellow core maintainers Patrik Oldsberg, Ben Lambert, and Aramis Sennyey, fielding "What is Backstage?" questions right alongside teams walking up with a specific issue at their company and asking how to solve it. AI was the other big topic all week, as folks kept stopping by to ask how to hook Backstage into their AI setups and what AI capabilities are already built in, like the MCP server and `AiResource` kind.
+
+## Maintainers' talk: Built for what's next
+
+![Core maintainers present at KubeCon + CloudNativeCon North America 2026](assets/2026-12-01/kc26slc-maintainers-talk.jpg)
+📸 _Patrik Oldsberg_
+
+Core maintainers [Ben Lambert](https://www.linkedin.com/in/benlambert1/) (Spotify) and [Aramis Sennyey](https://www.linkedin.com/in/aramis-sennyey/) (DoorDash) took the stage for [Built for What's Next: Backstage's Role in AI-Assisted Development](https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/program/schedule/?id=1289721). The project keeps growing, sitting at 34.8k GitHub stars, more than 4,500 adopters, and more than 250 community packages across the wider Backstage ecosystem. A few highlights from the talk:
+
+- 🧰 Codemods is now an official project area built with the Codemod team. Codemods handle the mechanical parts of an upgrade, and AI skills help with the parts that need more judgment. If you caught Paul and Alex's talk at BackstageCon, this will sound familiar!
+- 🧱 The new frontend system picked up its own routing system, extension config based on Standard Schema, catalog entity pages built with Backstage UI, and automatic breadcrumbs. Core plugins are still moving from Material UI to Backstage UI, and there's now an official codemod and AI skill to help you do the same.
+- 🔌 TechDocs now supports pluggable documentation engines, starting with experimental Zensical support, and the Scaffolder swapped Nunjucks for Nunjitsu as a drop-in replacement. After a lot of database and query planner work, simple catalog queries are 2 to 2.5x faster and complex ones are 10 to 20x faster.
+- ✨ The catalog is becoming a place to keep context for your agents. Catalog model extensions and the new `get-catalog-model-description` MCP action tell agents how your catalog is shaped, and the new `AiResource` kind gives rules, skills, plugins, and marketplaces a home next to the rest of your software. The modular Backstage CLI can pull all of that down to wherever your agents run.
+
+Looking ahead, the roadmap includes gated Scaffolder workflows, more Backstage UI migration, and a move to quarterly releases for the core framework. If you missed it, [watch the full recording](https://www.youtube.com/watch?v=Tp63vZ5VWQw).
+
+## ContribFest: From curious to contributor
+
+![Backstage ContribFest at KubeCon + CloudNativeCon North America 2026](assets/2026-12-01/kc26slc-contribfest.jpg)
+📸 _André Wanlin_
+
+[André Wanlin](https://www.linkedin.com/in/andr%C3%A9-wanlin-31a00a16a/) teamed up with [Stephen Glass](https://www.linkedin.com/in/stephen-glass/) (AT&T) and [Hope Hadfield](https://www.linkedin.com/in/hope-hadfield/) (Red Hat) to run our fifth Backstage ContribFest, [From Curious to Contributor: Ship Your First Backstage PR 🚀](https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/program/schedule/?id=1294770). The room was full of people who showed up ready to write code, and plenty of them were still heads down when we had to wrap up.
+
+By the end of the session, there were 12 pull requests open against [Backstage](https://github.com/backstage/backstage/pulls?q=is%3Apr+label%3Acontribfest) and [Community Plugins](https://github.com/backstage/community-plugins/pulls?q=is%3Apr+label%3Acontribfest), migrating components to Backstage UI, adding a new GitHub rulesets action to the Scaffolder, putting timestamps on backend log lines, and filling in some missing docs. Several have already been merged, and most of the rest have had their first review. Thank you to everyone who joined and shipped a contribution, and to the maintainers and reviewers getting them over the line!
+
+## See you in Barcelona! 🇪🇸
+
+The last time we were in Salt Lake City, the new backend system had just hit 1.0 and we were running our very first ContribFest. Booth conversations back then often started with "What is Backstage?" We still got that question this year, but just as often people walked up with a migration underway or an agent that needed context.
+
+Thanks to everyone who spoke, asked questions, opened PRs, or stopped by to say hi, and a big thank you to the CNCF for another great week.
+
+If you couldn't make it, the [BackstageCon recordings](https://www.youtube.com/playlist?list=PLO73UYEHPMhA) are ready for your watch list. ¡Hasta luego, and see you in Barcelona at [BackstageCon](https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/co-located-events/backstagecon/) and [KubeCon + CloudNativeCon Europe 2027](https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/), March 15 to 18, 2027!

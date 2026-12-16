@@ -59,7 +59,8 @@ const toolsPage = PageBlueprint.make({
 });
 ```
 
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
+With React Router, wrap the page's JSX in the adapter. For TanStack Router,
+[define the page content in the route tree](#use-tanstack-router).
 
 ```tsx title="./components/ToolsPage.tsx"
 import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
@@ -99,17 +100,11 @@ from the tab.
 
 ### An adapter with nothing to scope to is inert
 
-Scoping needs two things: a page mount, saying which part of the URL belongs to
-the page, and a registered `AppHistoryApi` to project a location from. With
-either missing, an adapter renders its children untouched and asks nothing of
-the surrounding app — no API provider, no framework context. The TanStack
-adapter also builds no route tree and never calls `createRouter`.
-
-That passthrough is what lets a plugin shipping for **both** frontend systems
-wrap a shared component in an adapter. The old frontend system has neither a
-page mount nor an app history, so the wrap is invisible there rather than a
-crash. The same holds in a plugin's own `render()` unit tests, which stand up no
-app at all.
+Adapters need a page mount and a registered `AppHistoryApi`. If either is
+missing, the React Router adapters render their children unchanged. This
+lets a shared component render in the old frontend system or a standalone
+unit test. The TanStack adapter renders nothing because its content belongs
+to the route tree, and it cannot create that tree without a mount and history.
 
 ## Use React Router v6
 
@@ -145,7 +140,8 @@ const toolsPage = PageBlueprint.make({
 });
 ```
 
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
+With React Router, wrap the page's JSX in the adapter. For TanStack Router,
+[define the page content in the route tree](#use-tanstack-router).
 
 ```tsx title="./components/ToolsPage.tsx"
 import { ReactRouterV7PageRouter } from '@backstage/frontend-adapter-react-router-v7';
@@ -173,56 +169,30 @@ Install `@tanstack/react-router@1.131.2` and `@tanstack/history@1.131.2` alongsi
 the adapter. The router peer dependency is pinned to a release that supports
 React 18 type checking without a package patch.
 
-How you use it depends on whether your page has a route tree of its own.
+The only supported way to integrate TanStack Router is to use
+`createTanStackPageRouter` with your plugin's own route tree. The adapter
+needs that tree to resolve relative and absolute paths reliably.
 
-### Render page content as-is
+Declare a route for each path your page handles. TanStack Router shows its
+not-found view for unmatched paths. If the same page content should appear
+at any deeper path, add a `$` child route under the page route.
 
-`TanStackPageRouter` renders whatever it is given through a catch-all route. Use
-it when you want TanStack to own the page's routing context but the page content
-itself does not declare TanStack routes:
+Create the router once at module scope in the lazily loaded page component
+module. Define the page layout in the route component and use `Outlet` to
+render matched child routes. To share extension inputs with route components,
+wrap the router in your own React context provider.
 
-```tsx title="plugins/tools/src/alpha.tsx"
-const toolsPage = PageBlueprint.make({
-  params: {
-    path: '/tools',
-    loader: () => import('./components/ToolsPage').then(m => <m.ToolsPage />),
-  },
-});
-```
-
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
-
-```tsx title="./components/ToolsPage.tsx"
-import { TanStackPageRouter } from '@backstage/frontend-adapter-tanstack-router';
-
-export function ToolsPage() {
-  return (
-    <TanStackPageRouter>
-      {/* Existing page JSX and local routes go here. */}
-    </TanStackPageRouter>
-  );
-}
-```
-
-### Bind a nested route tree
-
-When your plugin owns a TanStack route tree, build an adapter with
-`createTanStackPageRouter` instead. Render `TanStackPageContent` at the point in
-the tree where the page's own content belongs:
-
-```tsx title="plugins/tools/src/router.tsx"
-import {
-  TanStackPageContent,
-  createTanStackPageRouter,
-} from '@backstage/frontend-adapter-tanstack-router';
+```tsx title="plugins/tools/src/components/ToolsPage.tsx"
+import { createTanStackPageRouter } from '@backstage/frontend-adapter-tanstack-router';
 import {
   Outlet,
   createRootRoute,
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
+import { ToolDetails } from './ToolDetails';
 
-export const ToolsPageRouter = createTanStackPageRouter({
+const ToolsPageRouter = createTanStackPageRouter({
   createRouter: ({ history, routePaths }) => {
     const rootRoute = createRootRoute({ component: Outlet });
     const routeTree = rootRoute.addChildren(
@@ -232,7 +202,7 @@ export const ToolsPageRouter = createTanStackPageRouter({
           path: routePath,
           component: () => (
             <>
-              <TanStackPageContent />
+              <h1>Tools</h1>
               <Outlet />
             </>
           ),
@@ -248,6 +218,10 @@ export const ToolsPageRouter = createTanStackPageRouter({
     return createRouter({ routeTree, history });
   },
 });
+
+export function ToolsPage() {
+  return <ToolsPageRouter />;
+}
 ```
 
 The `history` uses app-absolute paths and shares the app's browser timeline.
@@ -258,7 +232,7 @@ the plugin's routes at each one. For a `/` mount, attach the plugin's routes
 directly to the root route. Keep TanStack's
 `basepath` at `/`; the adapter applies the deployment basename when producing
 browser hrefs. A target such as `/catalog` can then leave the plugin through
-TanStack's own `Link` or `navigate`, including when generated from a route ref. Render `ToolsPageRouter` in the lazy page component the same way as above.
+TanStack's own `Link` or `navigate`, including when generated from a route ref.
 TanStack types stay inside the adapter package and your plugin, so nothing leaks
 into the framework's public contract.
 
@@ -295,7 +269,8 @@ const overviewSubPage = SubPageBlueprint.make({
 });
 ```
 
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
+With React Router, wrap the page's JSX in the adapter. For TanStack Router,
+[define the page content in the route tree](#use-tanstack-router).
 
 ```tsx title="./components/Overview.tsx"
 import { ReactRouterV7PageRouter } from '@backstage/frontend-adapter-react-router-v7';
@@ -331,7 +306,7 @@ Bind React Aria to the public navigation contract at the component's route scope
 This supports anchors and collections without custom click handlers:
 
 ```tsx
-import { useNavigation } from '@backstage/frontend-plugin-api';
+import { useRoutingIntegration } from '@backstage/frontend-plugin-api/routing';
 import {
   RouterProvider,
   Link,
@@ -340,7 +315,7 @@ import {
 } from 'react-aria-components';
 
 export function ToolNavigation() {
-  const navigation = useNavigation();
+  const navigation = useRoutingIntegration();
   return (
     <RouterProvider
       useHref={navigation.createHref}
@@ -375,7 +350,7 @@ routing callbacks as above instead.
 
 ## Integrate a component library
 
-`useNavigation` from `@backstage/frontend-plugin-api` provides navigation at the
+`useRoutingIntegration` from `@backstage/frontend-plugin-api/routing` provides navigation at the
 calling component's route scope. Outside an adapter it uses framework navigation:
 app-absolute paths, external URLs, and empty/query/hash targets. Inside an adapter
 it also supports that library's relative destinations. The explicit framework
@@ -394,10 +369,10 @@ collection renders. For example, a library integration accepting browser hrefs
 and an activation callback can use:
 
 ```tsx
-import { useNavigation } from '@backstage/frontend-plugin-api';
+import { useRoutingIntegration } from '@backstage/frontend-plugin-api/routing';
 
 function NavigationRows({ items }) {
-  const navigation = useNavigation();
+  const navigation = useRoutingIntegration();
   return (
     <CustomGrid
       items={items}
@@ -421,7 +396,7 @@ This also applies to a React Aria `RouterProvider`: its `useHref` can be a hook,
 but its `navigate` callback is captured where that provider renders. Place that
 integration at the appropriate scope, or use `RouterLink` for individual anchors.
 
-Adapters supply `NavigationProvider` with a stable `useNavigation` hook. Consumers
+Adapters supply `RoutingProvider` with a stable `useRoutingIntegration` hook. Consumers
 invoke that hook at their own position, so it can read nested routing contexts.
 The BUI app integration uses the same public contract; adapters do not depend on BUI.
 This context is independent of the frozen legacy BUI routing context. Providers
@@ -460,7 +435,7 @@ When upgrading an existing integration:
 1. Use app-absolute paths or route-ref destinations outside an adapter.
    Within an adapter, BUI controls also accept library-relative paths.
    An empty target resolves to the current pathname, clearing query and hash.
-1. Bind directly used React Aria components to `useNavigation`, as
+1. Bind directly used React Aria components to `useRoutingIntegration`, as
    described in [React Aria integration](#use-react-aria-components-directly).
 
 BUI links treat URL schemes, including custom and mixed-case schemes, as
@@ -476,17 +451,19 @@ native browser navigation.
 
 ## Verify it works
 
-Render the page in a test app and navigate through the returned `appHistory`:
+Render the page in a test app and navigate through `apis.get(appHistoryApiRef)`:
 
 ```tsx title="plugins/tools/src/alpha.test.tsx"
+import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import { screen } from '@testing-library/react';
 
 it('renders the tools page under a TanStack router', async () => {
-  const { appHistory } = renderTestApp({
+  const { apis } = renderTestApp({
     extensions: [toolsPage],
     initialRouteEntries: ['/tools'],
   });
+  const appHistory = apis.get(appHistoryApiRef)!;
 
   expect(await screen.findByText('Tools')).toBeInTheDocument();
 
@@ -504,9 +481,8 @@ directly.
 ## Support for other libraries
 
 The three adapters above are the supported ones, and they are maintained in the
-Backstage repository. Adapters are not a plugin-side extension point: adapters obtain their mount through the public `useRouteResolution` API,
-but adding a supported library remains a contribution to Backstage rather
-than a plugin-side extension point.
+Backstage repository. Adding support for another routing library is a
+contribution to Backstage rather than a plugin-side extension point.
 
 If your plugin needs a library that is not covered here, open an issue. The
 existing adapters are small, and their source in `packages/frontend-adapter-react-router-v6`,
@@ -518,8 +494,8 @@ for what a new one does:
 - Build no routes of its own for sub-pages. The framework's route matching, one
   level above the page, has already decided which sub-page is showing, so the
   content an adapter is handed is opaque.
-- Render `children` untouched when either the mount or the history is missing,
-  so the adapter stays inert wherever there is nothing to scope to.
+- Skip router creation when either the mount or history is missing. Adapters
+  that accept `children` should render them unchanged in that case.
 
 ## Prefer framework routing for shared components
 

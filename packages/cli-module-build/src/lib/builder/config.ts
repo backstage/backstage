@@ -42,9 +42,7 @@ import { BuildOptions, Output } from './types';
 import { targetPaths } from '@backstage/cli-common';
 
 import { BackstagePackageJson } from '@backstage/cli-node';
-import { readEntryPoints } from '../entryPoints';
-
-const SCRIPT_EXTS = ['.js', '.jsx', '.ts', '.tsx'];
+import { readEntryPoints, SCRIPT_EXTS } from '../entryPoints';
 
 const MODULE_EXTS = ['.mjs', '.mts'];
 const COMMONJS_EXTS = ['.cjs', '.cts'];
@@ -137,7 +135,7 @@ export async function makeRollupConfigs(
   };
 
   const distDir = resolvePath(targetDir, 'dist');
-  const entryPoints = readEntryPoints(targetPkg);
+  const entryPoints = readEntryPoints(targetPkg, options.role);
 
   const scriptEntryPoints = entryPoints.filter(e =>
     SCRIPT_EXTS.includes(e.ext),
@@ -280,6 +278,7 @@ export async function makeRollupConfigs(
         esbuild({
           target: 'ES2024',
           minify: options.minify,
+          loaders: { '.mts': 'ts', '.cts': 'ts' },
         }),
         cssEntryPoints({ entryPoints, targetDir }),
       ],
@@ -293,7 +292,7 @@ export async function makeRollupConfigs(
         targetPaths.resolveRoot(
           'dist-types',
           relativePath(targetPaths.rootDir, targetDir),
-          e.path.replace(/\.(?:ts|tsx)$/, '.d.ts'),
+          e.path.replace(/\.[jt]sx?$/, '.d.ts'),
         ),
       ]),
     );

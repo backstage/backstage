@@ -1,5 +1,80 @@
 # @backstage/plugin-home
 
+## 0.9.13
+
+### Patch Changes
+
+- c2e4bbd: Form validation now uses a JSON Schema validator that doesn't generate code at runtime, so these forms no longer need `'unsafe-eval'` in your Content Security Policy. Validation error messages may be worded differently than before, and the `params` of validation errors now only include `missingProperty`, for missing required fields. The `email`, `uri`, `date`, `time`, `date-time`, `hostname`, `ipv4`, `ipv6`, `uuid` and `regex` formats are still checked, along with `color` and `data-url`, but less common formats such as `idn-email`, `iri` or `int32` are now ignored. Custom messages that templates set with the `errorMessage` keyword still work, including values inserted with JSON pointers such as `${/path}`.
+- Updated dependencies
+  - @backstage/core-app-api@1.20.9
+  - @backstage/core-components@0.18.17
+  - @backstage/catalog-model@1.10.4
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog-react@4.1.0
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/theme@0.7.5
+  - @backstage/plugin-home-react@0.1.45
+  - @backstage/catalog-client@1.16.5
+  - @backstage/config@1.3.12
+  - @backstage/core-compat-api@0.6.1
+  - @backstage/core-plugin-api@1.13.1
+
+## 0.9.13-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.17-next.2
+  - @backstage/core-app-api@1.20.9-next.2
+  - @backstage/theme@0.7.5-next.0
+  - @backstage/plugin-catalog-react@4.0.1-next.2
+  - @backstage/plugin-home-react@0.1.45-next.2
+
+## 0.9.13-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-app-api@1.20.9-next.1
+  - @backstage/core-components@0.18.17-next.1
+  - @backstage/plugin-catalog-react@4.0.1-next.1
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+  - @backstage/ui@0.20.1-next.0
+  - @backstage/core-compat-api@0.6.1-next.1
+  - @backstage/core-plugin-api@1.13.1-next.0
+  - @backstage/plugin-home-react@0.1.45-next.1
+
+## 0.9.13-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-app-api@1.20.8-next.0
+  - @backstage/core-components@0.18.17-next.0
+  - @backstage/core-compat-api@0.6.1-next.0
+  - @backstage/plugin-catalog-react@4.0.1-next.0
+  - @backstage/plugin-home-react@0.1.45-next.0
+
+## 0.9.12
+
+### Patch Changes
+
+- 0f93c60: The World Clock home page widget now uses Backstage UI components and styles instead of Material UI.
+- 4bbc7a9: Removed explicit support for React 17: the peer dependency range for `react`, `react-dom` and `@types/react` is now `^18.0.0`. React 17 is no longer tested or guaranteed to work, although it may continue to work in some cases. See the [migration guide](https://backstage.io/docs/frontend-system/architecture/migrations#157).
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.0.0
+  - @backstage/core-plugin-api@1.13.0
+  - @backstage/catalog-client@1.16.4
+  - @backstage/core-components@0.18.16
+  - @backstage/plugin-catalog-react@4.0.0
+  - @backstage/core-compat-api@0.6.0
+  - @backstage/ui@0.20.0
+  - @backstage/core-app-api@1.20.7
+  - @backstage/plugin-home-react@0.1.44
+  - @backstage/theme@0.7.4
+  - @backstage/catalog-model@1.10.3
+  - @backstage/config@1.3.11
+
 ## 0.9.12-next.2
 
 ### Patch Changes

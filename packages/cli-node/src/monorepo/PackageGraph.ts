@@ -33,6 +33,7 @@ export const packageFeatureType = [
   '@backstage/BackstagePlugin',
   '@backstage/FrontendPlugin',
   '@backstage/FrontendModule',
+  '@backstage/FrontendFeatureLoader',
 ] as const;
 
 /**
@@ -404,11 +405,33 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
         }
       }
 
+      // Skip an added or removed range if the version it resolves to is
+      // installed both before and after the change. The resolved version stays
+      // the same, so no code is added or dropped. For example, a new `^1.2.0`
+      // range that resolves to the already installed 1.2.3.
+      const resolvesInBoth = (name: string, range: string, from: Lockfile) => {
+        const version = from.get(name)?.find(q => q.range === range)?.version;
+        return (
+          version !== undefined &&
+          [thisLockfile, otherLockfile].every(lockfile =>
+            lockfile.get(name)?.some(q => q.version === version),
+          )
+        );
+      };
+
       // The check is simplified by only considering the package names rather
       // than the exact version range queries that were changed.
       // TODO(Rugvip): Use a more exact check
       const changedPackages = new Set(
-        [...diff.added, ...diff.changed, ...diff.removed].map(e => e.name),
+        [
+          ...diff.added.filter(
+            e => !resolvesInBoth(e.name, e.range, thisLockfile),
+          ),
+          ...diff.changed,
+          ...diff.removed.filter(
+            e => !resolvesInBoth(e.name, e.range, otherLockfile),
+          ),
+        ].map(e => e.name),
       );
 
       // Starting with our set of changed packages from the diff, we loop through

@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
+import { createMockDirectory } from '@backstage/backend-test-utils';
 import { ConfigReader } from '@backstage/config';
+import webpack from 'webpack';
 import { createConfig } from './config';
 import { BundlingPaths } from './paths';
+import { STATIC_ASSET_HASH_LENGTH } from './staticAssetHash';
 import { BundlingOptions } from './types';
 
 const paths: BundlingPaths = {
@@ -26,8 +29,6 @@ const paths: BundlingPaths = {
   targetRunFile: undefined,
   targetDist: '/fake/app/dist',
   targetAssets: '/fake/app/assets',
-  targetSrc: '/fake/app/src',
-  targetDev: '/fake/app/dev',
   targetEntry: '/fake/app/src/index.tsx',
   targetTsConfig: '/fake/tsconfig.json',
   targetPackageJson: '/fake/app/package.json',
@@ -48,6 +49,22 @@ function createOptions(
 }
 
 describe('createConfig', () => {
+  const env = {
+    EXPERIMENTAL_LAZY_COMPILATION: process.env.EXPERIMENTAL_LAZY_COMPILATION,
+    BROWSERSLIST_ENV: process.env.BROWSERSLIST_ENV,
+  };
+  const mockDir = createMockDirectory();
+
+  afterEach(() => {
+    for (const [name, value] of Object.entries(env)) {
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    }
+  });
+
   it('places deferredEntryPoints after targetEntry, and targetEntry after additionalEntryPoints', async () => {
     const options = createOptions({
       additionalEntryPoints: ['additional-entry-package'],
@@ -77,5 +94,118 @@ describe('createConfig', () => {
 
     expect(entryArray).toContain(paths.targetEntry);
     expect(entryArray).toHaveLength(2); // webpack-public-path + targetEntry
+  });
+
+  // Rspack and WebPack each reject the other's shape for these options, so a
+  // mix-up only shows up when the bundler validates the config.
+  it('uses the option shapes that each bundler accepts', async () => {
+    process.env.EXPERIMENTAL_LAZY_COMPILATION = 'true';
+
+    const rspackConfig = await createConfig(paths, createOptions());
+    expect(rspackConfig.lazyCompilation).toBe(true);
+    expect(rspackConfig.experiments).toBeUndefined();
+    expect(rspackConfig.module?.parser?.javascript).toEqual({
+      exportsPresence: 'auto',
+      requireAlias: true,
+    });
+
+    const webpackConfig = await createConfig(paths, createOptions({ webpack }));
+    expect(webpackConfig).not.toHaveProperty('lazyCompilation');
+    expect(webpackConfig.experiments).toEqual({ lazyCompilation: true });
+    expect(webpackConfig.module?.parser).toBeUndefined();
+
+    // A remote's lazy compilation requests would go to the host app
+    const remoteConfig = await createConfig(
+      paths,
+      createOptions({
+        moduleFederationRemote: { name: 'remote', sharedDependencies: {} },
+      }),
+    );
+    expect(remoteConfig.lazyCompilation).toBe(false);
+  });
+
+  // WebPack resolves the filename of the module federation runtime's chunk
+  // before the chunk has a content hash, which fails on a hashed name.
+  it('leaves the hash out of WebPack remote filenames until it exists', async () => {
+    const moduleFederationRemote = { name: 'remote', sharedDependencies: {} };
+    const hashedFilename = `static/[name].[contenthash:${STATIC_ASSET_HASH_LENGTH}].js`;
+
+    const rspackRemoteConfig = await createConfig(
+      paths,
+      createOptions({ moduleFederationRemote }),
+    );
+    expect(rspackRemoteConfig.output?.filename).toBe(hashedFilename);
+    const webpackAppConfig = await createConfig(
+      paths,
+      createOptions({ webpack }),
+    );
+    expect(webpackAppConfig.output?.filename).toBe(hashedFilename);
+
+    const webpackRemoteConfig = await createConfig(
+      paths,
+      createOptions({ webpack, moduleFederationRemote }),
+    );
+    const filename = webpackRemoteConfig.output?.filename;
+    if (typeof filename !== 'function') {
+      throw new Error('Expected a filename function');
+    }
+    const contentHashType = 'javascript';
+    expect(filename({ chunk: { contentHash: {} }, contentHashType })).toBe(
+      'static/[name].js',
+    );
+    expect(
+      filename({
+        chunk: { contentHash: { javascript: 'abc' } },
+        contentHashType,
+      }),
+    ).toBe(hashedFilename);
+    expect(
+      filename({
+        chunk: { contentHash: {} },
+        contentHash: 'abc',
+        contentHashType,
+      }),
+    ).toBe(hashedFilename);
+  });
+
+  // Rspack picks the browserslist environment by NODE_ENV, which package
+  // builds in the same process can change, unless the target names it.
+  it('names the browserslist environment for production builds', async () => {
+    mockDir.setContent({
+      'package.json': JSON.stringify({
+        browserslist: { production: ['chrome 100'] },
+      }),
+    });
+    const appPaths = { ...paths, targetPath: mockDir.path };
+    delete process.env.BROWSERSLIST_ENV;
+
+    expect((await createConfig(appPaths, createOptions())).target).toBe(
+      'browserslist:production',
+    );
+    expect(
+      (await createConfig(appPaths, createOptions({ isDev: true }))).target,
+    ).toBeUndefined();
+    expect(
+      (await createConfig(appPaths, createOptions({ webpack }))).target,
+    ).toBeUndefined();
+
+    process.env.BROWSERSLIST_ENV = 'modern';
+    expect((await createConfig(appPaths, createOptions())).target).toBe(
+      'browserslist:modern',
+    );
+
+    // Without a browserslist config, Rspack targets `web`
+    expect((await createConfig(paths, createOptions())).target).toBeUndefined();
+  });
+
+  // The React Refresh plugins validate their options when they're created
+  it('creates development configs with React Refresh for both bundlers', async () => {
+    const pluginNames = async (options: Partial<BundlingOptions>) =>
+      (
+        await createConfig(paths, createOptions({ isDev: true, ...options }))
+      ).plugins?.map(plugin => plugin?.constructor.name);
+
+    expect(await pluginNames({})).toContain('ReactRefreshRspackPlugin');
+    expect(await pluginNames({ webpack })).toContain('ReactRefreshPlugin');
   });
 });

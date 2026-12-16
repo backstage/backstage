@@ -1,5 +1,87 @@
 # @backstage/repo-tools
 
+## 0.20.0
+
+### Minor Changes
+
+- e68118c: **BREAKING**: `repo schema openapi validate` now fails, instead of warning, when generated OpenAPI code was produced from older templates than the ones in the installed `@backstage/repo-tools`. After upgrading, you may need to run `generate` again for each package with generated OpenAPI code to fix the failure.
+
+### Patch Changes
+
+- daa44a4: Generated OpenAPI clients now accept an optional `AbortSignal` in the request options for every method, allowing callers to cancel individual requests or set a timeout without replacing the client's transport.
+- 8c817ed: OpenAPI generation no longer fails on duplicate or unused imports in generated server and client code. Imports in generated files are now organized with TypeScript before ESLint fixes are applied.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- cc9871a: `package schema openapi generate` now writes an `.openapi-manifest.json` file into each generated directory, and `repo schema openapi validate` uses it to report generated server and client code that is out of date with its `openapi.yaml` or has been edited by hand, along with the command that fixes it. Directories without a manifest, or generated with a different generator version, only produce a warning.
+- 2fc3157: Updated dependency `@electric-sql/pglite` to `^0.6.0`.
+- 65904a4: The type-deps check reported installed ESM-only dependencies as missing, because `require.resolve` cannot see packages whose exports expose no `require` or `default` condition. The check now falls back to TypeScript's own module resolution and accepts a dependency only when it resolves to type declarations inside the repository. Declarations are also collected through the TypeScript parser instead of line-based matching, so re-exports and `import()` type references are now checked; packages relying on those forms may see new errors for type dependencies that were previously missed. The `typescript` peer dependency range is now `>=5.0.0`.
+- 4eb8f95: Fixed `--exclude` package filtering so passing multiple exclude patterns (for example comma-separated or repeated `--exclude` flags in `api-reports`) excludes packages matching any of the patterns instead of none.
+- 371c194: Fixed the `--limit` and `--debug` options of `package schema openapi fuzz` failing with Schemathesis 4. The command requires Schemathesis 4 or newer; upgrade an older install with `python -m pip install "schemathesis>=4"`.
+- ee283d0: The `knip-reports` command no longer reports `@backstage/eslint-plugin`, `@typescript-eslint/eslint-plugin`, `eslint-plugin-import`, `eslint-plugin-jest`, `eslint-plugin-jsx-a11y`, `eslint-plugin-react`, `eslint-plugin-react-hooks` and `eslint-plugin-unused-imports` as unused dependencies. The ESLint configuration of `@backstage/cli` loads these plugins in a way that knip can't detect.
+- a694f64: Clarified the `repo schema openapi lint` error message for query parameters to state that `allowReserved: true` is required.
+- 33532db: The OpenAPI `generate` commands no longer run Prettier on generated code, so the output stays as emitted by the generator. Add `**/src/schema/openapi/generated/**` to your `.prettierignore` to keep your formatter from rewriting it.
+- 9c800c1: The OpenAPI schema commands now find their bundled templates and the OpenAPI generator when dependencies are not hoisted, for example when installed with pnpm without hoisting or with its global virtual store.
+- 63779d8: SQL reports now include the triggers of each table and the functions that the migrations create, and the check that each migration can be reverted now also covers them.
+- cf9583d: Updated the `tar` dependency to version 8, which fixes a number of security issues in reading and extracting archives. The produced archives are unchanged.
+- 3dd223d: Removed unused runtime dependencies.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/cli-common@0.4.0
+  - @backstage/cli-node@0.4.0
+  - @backstage/config-loader@1.11.6
+  - @backstage/errors@1.4.1
+
+## 0.19.4-next.2
+
+### Patch Changes
+
+- 8c817ed: OpenAPI generation no longer fails on duplicate or unused imports in generated server and client code. Imports in generated files are now organized with TypeScript before ESLint fixes are applied.
+- ee283d0: The `knip-reports` command no longer reports `@backstage/eslint-plugin`, `eslint-plugin-import`, `eslint-plugin-jest` and `eslint-plugin-unused-imports` as unused dependencies. The ESLint configuration of `@backstage/cli` loads these plugins in a way that knip can't detect.
+- 9c800c1: The OpenAPI schema commands now find their bundled templates and the OpenAPI generator when dependencies are not hoisted, for example when installed with pnpm without hoisting or with its global virtual store.
+- 63779d8: SQL reports now include the triggers of each table and the functions that the migrations create, and the check that each migration can be reverted now also covers them.
+- cf9583d: Updated the `tar` dependency to version 8, which fixes a number of security issues in reading and extracting archives. The produced archives are unchanged.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
+## 0.19.4-next.1
+
+### Patch Changes
+
+- 4eb8f95: Fixed `--exclude` package filtering so passing multiple exclude patterns (for example comma-separated or repeated `--exclude` flags in `api-reports`) excludes packages matching any of the patterns instead of none.
+- a694f64: Clarified the `repo schema openapi lint` error message for query parameters to state that `allowReserved: true` is required.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1-next.1
+
+## 0.19.4-next.0
+
+### Patch Changes
+
+- cc9871a: `package schema openapi generate` now writes an `.openapi-manifest.json` file into each generated directory, and `repo schema openapi validate` uses it to report generated server and client code that is out of date with its `openapi.yaml` or has been edited by hand, along with the command that fixes it. Directories without a manifest, or generated with a different generator version, only produce a warning.
+- 33532db: The OpenAPI `generate` commands no longer run Prettier on generated code, so the output stays as emitted by the generator. Add `**/src/schema/openapi/generated/**` to your `.prettierignore` to keep your formatter from rewriting it.
+- Updated dependencies
+  - @backstage/cli-node@0.3.7-next.0
+  - @backstage/backend-plugin-api@1.12.1-next.0
+
+## 0.19.3
+
+### Patch Changes
+
+- 1892d2f: chore(deps): bump `minimatch` from 10.2.6 to 11.0.1
+- 11437a9: The `type-deps` command now fails with a clear error when no packages with built type declarations are found, instead of silently passing. Make sure to build all packages before running it.
+- 7d58727: The peer dependency checks now expect React 18 for frontend packages, following the removal of React 17 support across the workspace. The old frontend system core packages continue to allow React 17.
+- 9120c46: Updated dependency `glob` to `^14.0.0`.
+- 5eb2381: The generated API reference documentation no longer overwrites pages when a package exports declarations whose names only differ in case, or that share a name but are of different kinds, for example a variable and an interface or namespace. One of them keeps the existing page, and the others get a page with their kind added to the filename, for example `-interface` or `-namespace`, or a number if they are of the same kind.
+- fbb676e: The `package schema openapi generate` command now exits with a non-zero code when client or server generation fails, for example when linting the generated code fails. Previously the failure was logged but the command still exited with code 0. Watch mode is unaffected and keeps watching after a failed generation.
+- 1fba2bb: The peer dependency check no longer enforces a shared `react-router-dom` version, so packages can declare their own supported major version. See the [1.57 migration notes](https://backstage.io/docs/frontend-system/architecture/migrations#157) for background on the routing changes this supports.
+- Updated dependencies
+  - @backstage/cli-node@0.3.6
+  - @backstage/backend-plugin-api@1.12.0
+  - @backstage/errors@1.4.0
+  - @backstage/catalog-model@1.10.3
+  - @backstage/cli-common@0.3.3
+  - @backstage/config-loader@1.11.5
+
 ## 0.19.3-next.1
 
 ### Patch Changes

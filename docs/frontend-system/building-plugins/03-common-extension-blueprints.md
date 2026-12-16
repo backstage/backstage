@@ -33,9 +33,7 @@ A sub-page declares its own router adapter in its lazily loaded component, which
 
 Plugin header action extensions provide plugin-scoped actions that appear in the page header. They are automatically scoped to the plugin that provides them and will appear in the header of all pages belonging to that plugin. Actions are lazy-loaded via a `loader` function that returns a React element.
 
-## Extension blueprints in `@backstage/frontend-plugin-api/alpha`
-
-### Plugin Wrapper - [Reference](https://backstage.io/api/stable/variables/_backstage_frontend-plugin-api.packages-frontend-plugin-api_src_alpha.PluginWrapperBlueprint.html)
+### Plugin Wrapper - [Reference](https://backstage.io/api/stable/variables/_backstage_frontend-plugin-api.index.PluginWrapperBlueprint.html)
 
 Plugin wrappers allow you to install components that will wrap all elements rendered as part of a plugin. This can be useful if you need to add a global provider, for example for a query client. The provided wrapper will be rendered as separate elements for each wrapped plugin element, so be sure to use a central store like a [Utility API](../utility-apis/01-index.md) if you want to share state between wrapper instances.
 
@@ -71,7 +69,7 @@ Your custom component receives a `navItems` prop—a collection with `take(id)` 
 
 App root wrapper extensions install React components that wrap the entire app root. Use them for global providers, such as a query client, that every plugin in the app needs. They are the replacement for providers that used to be bundled into a custom root router component.
 
-## Extension blueprints in `@backstage/plugin-catalog-react/alpha`
+## Catalog extension blueprints
 
 These are the [extension blueprints](../architecture/23-extension-blueprints.md) provided by the Catalog plugin.
 
@@ -116,9 +114,9 @@ Avoid using `convertLegacyEntityContentExtension` from `@backstage/core-compat-a
 
 ### EntityContextMenuItem - [Example](https://github.com/backstage/backstage/blob/5d0d2c547c7a67a60c4097334bd2c2ca11fbd6b3/plugins/catalog/src/alpha/contextMenuItems.tsx#L54-L151)
 
-Creates menu items inside the entity context menu. Exported as `EntityContextMenuItemBlueprint`.
-
-See the [API reference](https://backstage.io/api/stable/variables/_backstage_plugin-catalog-react.plugins_catalog-react_src_alpha.EntityContextMenuItemBlueprint.html).
+Creates menu items inside the entity context menu. Import
+`EntityContextMenuItemBlueprint` from `@backstage/plugin-catalog-react`.
+The `useProps` hook returns the item's link or action.
 
 ## Extension blueprints in `@backstage/plugin-search-react/alpha`
 

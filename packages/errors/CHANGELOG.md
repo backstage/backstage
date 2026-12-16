@@ -1,5 +1,21 @@
 # @backstage/errors
 
+## 1.4.1
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/types@1.2.3
+
+## 1.4.0
+
+### Minor Changes
+
+- d368d89: Added static type guards such as `AuthenticationError.is(value)` and `ResponseError.is(value)` to narrow unknown errors by name and basic shape across package copies.
+
+  Added an `isErrorWithName(value, name)` helper for implementing custom error guards. `CustomErrorBase` and `ForwardedError` have no public `is` guard; forwarded errors are recognized by their preserved error names.
+
 ## 1.4.0-next.0
 
 ### Minor Changes

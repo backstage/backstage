@@ -1,6 +1,6 @@
 {
   "name": "example-app-legacy",
-  "version": "0.2.127-next.2",
+  "version": "0.2.128",
   "backstage": {
     "role": "frontend"
   },
@@ -76,7 +76,6 @@
     "@material-ui/core": "^4.12.2",
     "@material-ui/icons": "^4.9.1",
     "@material-ui/lab": "4.0.0-alpha.61",
-    "@octokit/rest": "^19.0.3",
     "@rjsf/utils": "5.24.13",
     "history": "^5.0.0",
     "react": "^18.0.2",
@@ -99,7 +98,7 @@
     "@types/zen-observable": "^0.8.0",
     "axios": "^1.15.0",
     "cross-env": "^10.0.0",
-    "msw": "^2.0.0"
+    "msw": "^3.0.4"
   },
   "bundled": true
 }

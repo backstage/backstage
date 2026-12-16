@@ -13,8 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import express from 'express';
-import request from 'supertest';
+
 import { mockServices } from '@backstage/backend-test-utils';
 import {
   metricsServiceMock,
@@ -25,8 +24,22 @@ import {
   ForwardedError,
   NotAllowedError,
 } from '@backstage/errors';
+import express from 'express';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import request from 'supertest';
 import { McpService } from '../services/McpService';
 import { createStreamableRouter } from './createStreamableRouter';
+
+jest.mock('@modelcontextprotocol/sdk/server/streamableHttp.js', () => ({
+  StreamableHTTPServerTransport: class {
+    close = jest.fn();
+    async handleRequest(_req: unknown, res: express.Response) {
+      // Start a streamed response and leave it open
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write('\n');
+    }
+  },
+}));
 
 describe('createStreamableRouter', () => {
   const setup = () => {
@@ -152,5 +165,80 @@ describe('createStreamableRouter', () => {
     expect(httpAuth.credentials).not.toHaveBeenCalled();
     expect(mcpService.getServer).not.toHaveBeenCalled();
     expect(connectionEvent.fail).not.toHaveBeenCalled();
+  });
+
+  it('should clean up a closed connection in the async context of its request', async () => {
+    const asyncStorage = new AsyncLocalStorage<string>();
+
+    const auditor = mockServices.auditor.mock();
+    const closedAuditStores: Array<string | undefined> = [];
+    let onClosedAuditSuccess: () => void = () => {};
+    const closedAuditSucceeded = new Promise<void>(resolve => {
+      onClosedAuditSuccess = resolve;
+    });
+    auditor.createEvent.mockImplementation(async options => {
+      if (options.meta?.actionType === 'closed') {
+        closedAuditStores.push(asyncStorage.getStore());
+      }
+      return {
+        success: jest.fn(async () => {
+          if (options.meta?.actionType === 'closed') {
+            closedAuditStores.push(asyncStorage.getStore());
+            onClosedAuditSuccess();
+          }
+        }),
+        fail: jest.fn(),
+      };
+    });
+
+    const metrics = metricsServiceMock.mock();
+    const sessionDurationStores: Array<string | undefined> = [];
+    metrics.createHistogram.mockImplementation(
+      () =>
+        ({
+          record: () => sessionDurationStores.push(asyncStorage.getStore()),
+        } as any),
+    );
+
+    const closeStores: Array<string | undefined> = [];
+    const server = {
+      connect: jest.fn(),
+      close: jest.fn(() => closeStores.push(asyncStorage.getStore())),
+    };
+    const mcpService = {
+      getServer: () => server,
+    } as unknown as McpService;
+
+    const app = express()
+      .use((_req, _res, next) => asyncStorage.run('request', next))
+      .use(
+        createStreamableRouter({
+          mcpService,
+          httpAuth: mockServices.httpAuth(),
+          logger: mockServices.logger.mock(),
+          metrics,
+          tracing: tracingServiceMock.mock(),
+          auditor,
+        }),
+      );
+
+    // The client disconnects from the open stream, so the close event comes
+    // from the socket rather than from the request's async context
+    const req = request(app)
+      .post('/')
+      .send({})
+      .parse((res, _) => {
+        (res as unknown as NodeJS.ReadableStream).once('data', () =>
+          req.abort(),
+        );
+      });
+    req.catch(() => {
+      // ignore 'aborted' error
+    });
+    await closedAuditSucceeded;
+
+    expect(closeStores).toEqual(['request']);
+    expect(sessionDurationStores).toEqual(['request']);
+    expect(closedAuditStores).toEqual(['request', 'request']);
   });
 });

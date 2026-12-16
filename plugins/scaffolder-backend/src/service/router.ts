@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   AuditorService,
   AuditorServiceEvent,
@@ -915,6 +916,16 @@ export async function createRouter(
     async (req, res) => {
       const { taskId } = req.params;
 
+      // The client may disconnect while we are still authorizing the request.
+      // Track it from the start, since a 'close' listener registered after the
+      // awaits below would never fire and the subscription would leak.
+      let clientClosed = false;
+      req.on('close', () => {
+        clientClosed = true;
+      });
+      const isClientGone = () =>
+        clientClosed || req.destroyed || res.destroyed || res.writableEnded;
+
       const auditorEvent = await auditor?.createEvent({
         eventId: 'task',
         request: req,
@@ -939,6 +950,14 @@ export async function createRouter(
         const after =
           req.query.after !== undefined ? Number(req.query.after) : undefined;
 
+        if (isClientGone()) {
+          logger.debug(
+            `Event stream observing taskId '${taskId}' closed before opening`,
+          );
+          await auditorEvent?.success();
+          return;
+        }
+
         logger.debug(`Event stream observing taskId '${taskId}' opened`);
 
         // Mandatory headers and http status to keep connection open
@@ -958,6 +977,10 @@ export async function createRouter(
             res.end();
           },
           next: ({ events }) => {
+            if (isClientGone()) {
+              subscription.unsubscribe();
+              return;
+            }
             let shouldUnsubscribe = false;
             for (const event of events) {
               res.write(
@@ -977,12 +1000,16 @@ export async function createRouter(
         });
 
         // When client closes connection we update the clients list
-        // avoiding the disconnected one
-        req.on('close', async () => {
-          subscription.unsubscribe();
-          logger.debug(`Event stream observing taskId '${taskId}' closed`);
-          await auditorEvent?.success();
-        });
+        // avoiding the disconnected one. The close event is emitted from the
+        // socket, so bind the handler to the async context of this request.
+        req.on(
+          'close',
+          AsyncLocalStorage.bind(async () => {
+            subscription.unsubscribe();
+            logger.debug(`Event stream observing taskId '${taskId}' closed`);
+            await auditorEvent?.success();
+          }),
+        );
       } catch (err) {
         await auditorEvent?.fail({ error: err });
         throw err;

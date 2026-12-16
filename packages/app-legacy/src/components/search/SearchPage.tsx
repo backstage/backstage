@@ -124,7 +124,14 @@ const SearchPage = () => {
                   className={classes.filter}
                   label="Lifecycle"
                   name="lifecycle"
-                  values={['experimental', 'production']}
+                  values={async () => {
+                    const { facets } = await catalogApi.getEntityFacets({
+                      facets: ['spec.lifecycle'],
+                    });
+                    return (facets['spec.lifecycle'] ?? [])
+                      .map(facet => facet.value)
+                      .sort((a, b) => a.localeCompare(b));
+                  }}
                 />
               </Paper>
             </Grid>

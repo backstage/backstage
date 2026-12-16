@@ -15,20 +15,23 @@
  */
 
 import { Link as BuiLink } from '@backstage/ui';
-import { ReactNode, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { act, screen, waitFor } from '@testing-library/react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import {
   PageBlueprint,
   SubPageBlueprint,
-  appHistoryApiRef,
   createFrontendPlugin,
   createRouteRef,
   useApi,
   useAppNavigate,
   useRouteRef,
+  coreApis,
 } from '@backstage/frontend-plugin-api';
 import {
+  createRootRoute,
+  createRoute,
+  createRouter,
   Link as TanStackLink,
   useLocation as useTanStackLocation,
 } from '@tanstack/react-router';
@@ -37,8 +40,31 @@ import {
   useParams as useV6Params,
   useResolvedPath as useV6ResolvedPath,
 } from 'react-router-dom';
-import { TanStackPageRouter } from '@backstage/frontend-adapter-tanstack-router';
+import { createTanStackPageRouter } from '@backstage/frontend-adapter-tanstack-router';
 import { ReactRouterV6PageRouter } from './ReactRouterV6PageRouter';
+
+function tanStackPage(content: JSX.Element) {
+  const Router = createTanStackPageRouter({
+    createRouter: ({ history, routePaths }) => {
+      const rootRoute = createRootRoute();
+      const routeTree = rootRoute.addChildren(
+        routePaths.map(path => {
+          const page = createRoute({
+            getParentRoute: () => rootRoute,
+            path,
+            component: () => content,
+          });
+          return page.addChildren([
+            createRoute({ getParentRoute: () => page, path: 'edit' }),
+          ]);
+        }),
+      );
+      return createRouter({ routeTree, history });
+    },
+  });
+
+  return <Router />;
+}
 
 /**
  * Subscribes to the app-absolute location, without going through either
@@ -46,7 +72,7 @@ import { ReactRouterV6PageRouter } from './ReactRouterV6PageRouter';
  * about where the app is, whichever library is answering nearby.
  */
 function useAppLocation() {
-  const appHistory = useApi(appHistoryApiRef);
+  const appHistory = useApi(coreApis.appHistory);
   return useSyncExternalStore(
     appHistory.subscribe,
     appHistory.getSnapshot,
@@ -139,20 +165,17 @@ describe('TanStack + RR v6 coexistence', () => {
           params: {
             path: '/tools-pudding-ts',
             routeRef: toolsRouteRef,
-            loader: async () => (
-              <TanStackPageRouter>
-                <ToolsPage />
-              </TanStackPageRouter>
-            ),
+            loader: async () => tanStackPage(<ToolsPage />),
           },
         }),
       ],
     });
 
-    const { appHistory } = renderTestApp({
+    const { apis } = renderTestApp({
       features: [catalogPlugin, toolsPlugin],
       initialRouteEntries: ['/catalog-pudding-ts'],
     });
+    const appHistory = apis.get(coreApis.appHistory)!;
 
     await waitFor(() => {
       expect(screen.getByTestId('catalog-page')).toBeInTheDocument();
@@ -292,11 +315,7 @@ describe('TanStack + RR v6 coexistence', () => {
       params: {
         path: 'tree',
         title: 'Tree',
-        loader: async () => (
-          <TanStackPageRouter>
-            <TreeTanStackSubPage />
-          </TanStackPageRouter>
-        ),
+        loader: async () => tanStackPage(<TreeTanStackSubPage />),
       },
     });
 
@@ -314,10 +333,11 @@ describe('TanStack + RR v6 coexistence', () => {
       },
     });
 
-    const { appHistory } = renderTestApp({
+    const { apis } = renderTestApp({
       extensions: [homePage, visualizerPage, treeSubPage, graphSubPage],
       initialRouteEntries: ['/home-pudding-ts'],
     });
+    const appHistory = apis.get(coreApis.appHistory)!;
 
     await waitFor(() => {
       expect(screen.getByTestId('home-page')).toBeInTheDocument();
@@ -393,28 +413,15 @@ describe('TanStack + RR v6 coexistence', () => {
       );
     };
 
-    const outerFirst = (
-      Outer: (props: { children?: ReactNode }) => JSX.Element,
-      Inner: (props: { children?: ReactNode }) => JSX.Element,
-      order: string,
-    ) => (
-      <Outer>
-        <Inner>
-          <Both order={order} />
-        </Inner>
-      </Outer>
-    );
-
     const v6OuterPage = PageBlueprint.make({
       name: 'v6-outer',
       params: {
         path: '/v6-outer/:id',
-        loader: async () =>
-          outerFirst(
-            ReactRouterV6PageRouter,
-            TanStackPageRouter,
-            'v6>tanstack',
-          ),
+        loader: async () => (
+          <ReactRouterV6PageRouter>
+            {tanStackPage(<Both order="v6>tanstack" />)}
+          </ReactRouterV6PageRouter>
+        ),
       },
     });
     const tanStackOuterPage = PageBlueprint.make({
@@ -422,18 +429,19 @@ describe('TanStack + RR v6 coexistence', () => {
       params: {
         path: '/tanstack-outer/:id',
         loader: async () =>
-          outerFirst(
-            TanStackPageRouter,
-            ReactRouterV6PageRouter,
-            'tanstack>v6',
+          tanStackPage(
+            <ReactRouterV6PageRouter>
+              <Both order="tanstack>v6" />
+            </ReactRouterV6PageRouter>,
           ),
       },
     });
 
-    const { appHistory } = renderTestApp({
+    const { apis } = renderTestApp({
       extensions: [v6OuterPage, tanStackOuterPage],
       initialRouteEntries: ['/v6-outer/alpha'],
     });
+    const appHistory = apis.get(coreApis.appHistory)!;
 
     await waitFor(() => {
       expect(screen.getByTestId('both')).toBeInTheDocument();
@@ -561,11 +569,8 @@ describe('TanStack + RR v6 coexistence', () => {
         params: {
           path: 'overview',
           title: 'Overview',
-          loader: async () => (
-            <TanStackPageRouter>
-              <TanStackTargetProbe selfSegment="catalog-mix" />
-            </TanStackPageRouter>
-          ),
+          loader: async () =>
+            tanStackPage(<TanStackTargetProbe selfSegment="catalog-mix" />),
         },
       });
 
@@ -590,11 +595,8 @@ describe('TanStack + RR v6 coexistence', () => {
         name: 'tools-mix',
         params: {
           path: '/tools-mix',
-          loader: async () => (
-            <TanStackPageRouter>
-              <TanStackTargetProbe selfSegment="tools-mix" />
-            </TanStackPageRouter>
-          ),
+          loader: async () =>
+            tanStackPage(<TanStackTargetProbe selfSegment="tools-mix" />),
         },
       });
 
@@ -623,7 +625,8 @@ describe('TanStack + RR v6 coexistence', () => {
     }
 
     it('should resolve a TanStack sub-page target against the page and the sub-page', async () => {
-      const { appHistory } = renderMixedCatalog('/catalog-mix/overview');
+      const { apis } = renderMixedCatalog('/catalog-mix/overview');
+      const appHistory = apis.get(coreApis.appHistory)!;
 
       await waitFor(() => {
         expect(screen.getByTestId('tanstack-probe')).toBeInTheDocument();
@@ -674,7 +677,8 @@ describe('TanStack + RR v6 coexistence', () => {
     });
 
     it('should resolve a v6 sub-page target against the page and the sub-page, beside a TanStack tab', async () => {
-      const { appHistory } = renderMixedCatalog('/catalog-mix/overview');
+      const { apis } = renderMixedCatalog('/catalog-mix/overview');
+      const appHistory = apis.get(coreApis.appHistory)!;
       await waitFor(() => {
         expect(screen.getByTestId('tanstack-probe')).toBeInTheDocument();
       });
@@ -745,7 +749,8 @@ describe('TanStack + RR v6 coexistence', () => {
       // answer is the sub-page answer with the sub-page's segment removed, so
       // the segment demonstrably came from the sub-page mount and not from the
       // page's pattern being applied twice or from the target itself.
-      const { appHistory } = renderMixedCatalog('/tools-mix');
+      const { apis } = renderMixedCatalog('/tools-mix');
+      const appHistory = apis.get(coreApis.appHistory)!;
 
       await waitFor(() => {
         expect(screen.getByTestId('tanstack-probe')).toBeInTheDocument();
