@@ -19,7 +19,11 @@ import { EntitySelectionOption } from './entitySelectionOptions';
 
 type Snapshot = { rows: EntitySelectionOption[]; search: string };
 
-/** Only a committed result or reopening may change the displayed rows. */
+/**
+ * Only a committed result or reopening may change the displayed rows. The
+ * selection is pinned to the top when the picker opens and whenever the search
+ * changes, but rows never move while picking within the same search.
+ */
 export function useStableSelectionRows(props: {
   snapshot: Snapshot;
   selections: EntitySelectionOption[];
@@ -33,9 +37,11 @@ export function useStableSelectionRows(props: {
     selections: new Map<string, EntitySelectionOption>(),
     search: '',
     order: [] as string[],
+    selected: [] as string[],
   });
   const publish = (next: Snapshot) => {
     const current = session.current;
+    if (current.search !== next.search) current.initialRefs = current.selected;
     const incoming = new Map(next.rows.map(row => [row.ref, row]));
     const visible = new Map<string, EntitySelectionOption>();
     for (const ref of current.initialRefs) {
@@ -68,6 +74,7 @@ export function useStableSelectionRows(props: {
     if (!open) return;
     for (const item of selections)
       session.current.selections.set(item.ref, item);
+    session.current.selected = selections.map(item => item.ref);
     if (session.current.source !== snapshot) {
       session.current.source = snapshot;
       publish(snapshot);
@@ -82,6 +89,7 @@ export function useStableSelectionRows(props: {
         selections: new Map(selections.map(item => [item.ref, item])),
         search: '',
         order: [],
+        selected: selections.map(item => item.ref),
       };
       publish(snapshot.search ? { rows: [], search: '' } : snapshot);
     },

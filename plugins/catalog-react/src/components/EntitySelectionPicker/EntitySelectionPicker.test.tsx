@@ -220,7 +220,7 @@ describe('EntitySelectionPicker', () => {
     expect(screen.getAllByRole('row')).toHaveLength(45);
   });
 
-  it('keeps one list in place while toggling selections and sorts selected rows first only on reopening', async () => {
+  it('keeps one list in place while toggling selections and sorts selected rows first on reopening or a new search', async () => {
     const { onChange } = await setup(
       {
         multiple: true,
@@ -258,6 +258,18 @@ describe('EntitySelectionPicker', () => {
     );
     expect(screen.getAllByRole('row')).toEqual(reopenedRows);
     expect(screen.queryAllByRole('row', { selected: true })).toHaveLength(0);
+
+    // Changing the search pins the current selection, like reopening does
+    const search = screen.getByRole('searchbox', { name: 'Search Owners' });
+    await userEvent.type(search, 'person-19');
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(1));
+    await userEvent.click(
+      await screen.findByRole('row', { name: /person-19/ }),
+    );
+    await userEvent.clear(search);
+    await waitFor(() =>
+      expect(screen.getAllByRole('row')[0]).toHaveTextContent('person-19'),
+    );
   });
 
   it('supports entering the list from the filter and reducing an over-limit selection with the keyboard', async () => {
