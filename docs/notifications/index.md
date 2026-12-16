@@ -302,8 +302,11 @@ notifications:
 
 Validation runs at create time for service principals that call
 `POST /notifications` (for example a scaffolder `notification:send` step).
-The same checks run again after notification processors may change the link
-through `processOptions` or `preProcess`. Blocked links return HTTP 400 and
+When `allowedLinkHosts` is set, the same allowlist checks run again after
+notification processors may change the link through `processOptions` or
+`preProcess`. When the option is unset, processor-rewritten links are not
+re-checked beyond the existing `http`/`https` validation after
+`processOptions`, matching prior behavior. Blocked links return HTTP 400 and
 fail the template run. Existing stored notifications are not re-checked. Only
 the notification `link` field is validated; URLs inside `description` are not
 covered.

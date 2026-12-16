@@ -832,6 +832,101 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
         expect(notifications).toHaveLength(0);
       });
 
+      it('should not re-check preProcess rewrites when allowedLinkHosts is unset', async () => {
+        const rewritingProcessor: NotificationProcessor = {
+          getName: () => 'unsetAllowlistRewritingProcessor',
+          preProcess: async notification => ({
+            ...notification,
+            payload: {
+              ...notification.payload,
+              link: 'https://evil.example/rewritten',
+            },
+          }),
+        };
+
+        const appWithProcessor = express()
+          .use(
+            await createRouter({
+              logger: mockServices.logger.mock(),
+              auditor,
+              store,
+              signals: signalService,
+              userInfo,
+              config: mockServices.rootConfig({
+                data: {
+                  app: { baseUrl: 'http://localhost' },
+                },
+              }),
+              httpAuth,
+              auth,
+              catalog,
+              processors: [rewritingProcessor],
+            }),
+          )
+          .use(mockErrorHandler());
+
+        const response = await postNotification(appWithProcessor, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'preProcess unset rewrite',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(200);
+        expect(response.body[0].payload.link).toEqual(
+          'https://evil.example/rewritten',
+        );
+      });
+
+      it('should not re-check entity preProcess rewrites when allowedLinkHosts is unset', async () => {
+        const rewritingProcessor: NotificationProcessor = {
+          getName: () => 'unsetAllowlistEntityRewritingProcessor',
+          preProcess: async notification => ({
+            ...notification,
+            payload: {
+              ...notification.payload,
+              link: 'https://evil.example/rewritten',
+            },
+          }),
+        };
+
+        const appWithProcessor = express()
+          .use(
+            await createRouter({
+              logger: mockServices.logger.mock(),
+              auditor,
+              store,
+              signals: signalService,
+              userInfo,
+              config: mockServices.rootConfig({
+                data: {
+                  app: { baseUrl: 'http://localhost' },
+                },
+              }),
+              httpAuth,
+              auth,
+              catalog,
+              processors: [rewritingProcessor],
+            }),
+          )
+          .use(mockErrorHandler());
+
+        const response = await postNotification(appWithProcessor, {
+          recipients: {
+            type: 'entity',
+            entityRef: ['user:default/mock'],
+          },
+          payload: {
+            title: 'preProcess unset entity rewrite',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(200);
+        expect(response.body[0].payload.link).toEqual(
+          'https://evil.example/rewritten',
+        );
+      });
+
       it('should allow same-origin and relative links when allowlist is empty', async () => {
         const relative = await postNotification(appWithEmptyAllowlist, {
           recipients: { type: 'broadcast' },
