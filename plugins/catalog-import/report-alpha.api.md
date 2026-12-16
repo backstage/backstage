@@ -63,8 +63,8 @@ export const catalogImportTranslationRef: TranslationRef<
     readonly 'stepFinishImportLocation.repository.title': 'The following Pull Request has been opened: ';
     readonly 'stepFinishImportLocation.repository.description': 'Your entities will be imported as soon as the Pull Request is merged.';
     readonly 'stepFinishImportLocation.locations.new': 'The following entities have been added to the catalog:';
-    readonly 'stepFinishImportLocation.locations.backButtonText': 'Register another';
     readonly 'stepFinishImportLocation.locations.existing': 'A refresh was triggered for the following locations:';
+    readonly 'stepFinishImportLocation.locations.backButtonText': 'Register another';
     readonly 'stepFinishImportLocation.locations.viewButtonText': 'View Component';
     readonly 'stepFinishImportLocation.backButtonText': 'Register another';
     readonly 'stepInitAnalyzeUrl.error.default': 'Received unknown analysis result of type {{type}}. Please contact the support team.';

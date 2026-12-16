@@ -162,10 +162,10 @@ export const catalogTranslationRef: TranslationRef<
     readonly 'deleteEntity.actionButtonTitle': 'Delete entity';
     readonly 'aboutCard.unknown': 'unknown';
     readonly 'aboutCard.title': 'About';
-    readonly 'aboutCard.editButtonAriaLabel': 'Edit';
     readonly 'aboutCard.viewTechdocs': 'View TechDocs';
     readonly 'aboutCard.refreshButtonTitle': 'Schedule entity refresh';
     readonly 'aboutCard.editButtonTitle': 'Edit Metadata';
+    readonly 'aboutCard.editButtonAriaLabel': 'Edit';
     readonly 'aboutCard.createSimilarButtonTitle': 'Create something similar';
     readonly 'aboutCard.refreshScheduledMessage': 'Refresh scheduled';
     readonly 'aboutCard.refreshButtonAriaLabel': 'Refresh';
