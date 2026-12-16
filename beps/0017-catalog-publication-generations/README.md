@@ -29,20 +29,20 @@ creation-date: 2026-10-17
 
 ## Summary
 
-The catalog has no reliable way to answer "what changed since I last looked?". This BEP proposes adding that to the catalog's storage layer, without changing how entities are ingested or processed.
+The catalog has had no reliable way to answer "what changed since I last looked?". This BEP adds that to the catalog's storage layer, without changing how entities are ingested or processed. The storage side has shipped; the consumption API is in review as [#36557](https://github.com/backstage/backstage/pull/36557).
 
 Every time the stitcher publishes a change to an entity, it stamps the published row with a **generation**. Generations come from a single counter, and they are allocated in commit order. Deleted entities leave a **tombstone** behind instead of disappearing, so deletions get a generation too.
 
-A consumer remembers the highest generation it has seen. It asks for the refs that have a higher generation, then reads those refs back through the existing by-refs endpoint. This gives caches, search indexers and event emitters a cheap, complete, restartable change feed.
+A consumer remembers its position in the feed. It asks for the refs that changed after that position, then reads those refs back through the existing by-refs endpoint. This gives caches, search indexers and event emitters a cheap, complete, restartable change feed.
 
 ## Motivation
 
 Today, anything that wants to mirror the catalog has to re-read all of it periodically. Examples include the search collator, catalog caches in other backends, and integrations that want to emit events. That costs a lot on large installations, and changes still arrive late. Several attempts at catalog events have failed for the same reason: the catalog cannot say in a durable way what changed or in what order. See [#8219](https://github.com/backstage/backstage/issues/8219).
 
-Two properties of the current schema block this:
+Two properties of the schema blocked this:
 
-- Nothing on `final_entities` is ordered by commit. `last_updated_at` is a wall-clock timestamp, and two transactions can commit in the opposite order to their timestamps. A consumer polling with `last_updated_at > :t` can miss changes for good.
-- Deletions leave no trace. `final_entities.entity_id` references `refresh_state` with `ON DELETE CASCADE`, so the published row disappears in the same statement that removes the candidate.
+- Nothing on `final_entities` was ordered by commit. `last_updated_at` is a wall-clock timestamp, and two transactions can commit in the opposite order to their timestamps. A consumer polling with `last_updated_at > :t` can miss changes for good.
+- Deletions left no trace. `final_entities.entity_id` referenced `refresh_state` with `ON DELETE CASCADE`, so the published row disappeared in the same statement that removed the candidate.
 
 ### Goals
 
@@ -54,18 +54,20 @@ Two properties of the current schema block this:
 ### Non-Goals
 
 - **History or audit logs.** A ref keeps only its latest generation. Intermediate states are not retained. History is a separate, optional capability. See the proposed [Catalog History and Events BEP](https://github.com/backstage/backstage/pull/30146).
-- **The exact public API shape.** This BEP specifies the storage contract and the intended consumption pattern. Endpoint names, permissions and client helpers will be designed in follow-up PRs.
+- **The exact public API shape.** This BEP specifies the storage contract and the consumption pattern. The endpoints, permissions and paging are designed in [#36557](https://github.com/backstage/backstage/pull/36557) and summarized under [Consuming changes](#consuming-changes). Client helpers come later.
 - **Exactly-once or diff semantics.** Consumers receive hints, not diffs (see [Consuming changes](#consuming-changes)).
 - **Tombstone retention or compaction.** Tombstones are kept indefinitely for now.
 - **Equal guarantees on other databases.** PostgreSQL is the primary target. MySQL and SQLite get the same schema and semantics on a best-effort basis.
 
 ## Proposal
 
-1. Make stitching publish the final row and its search rows in a single, fenced transaction. This is done ([#35867](https://github.com/backstage/backstage/pull/35867), [#35976](https://github.com/backstage/backstage/pull/35976)).
-2. Add a commit-ordered generation to every real published change ([#36025](https://github.com/backstage/backstage/pull/36025)).
+1. Make stitching publish the final row and its search rows in a single, fenced transaction. Done in [#35867](https://github.com/backstage/backstage/pull/35867) and [#35976](https://github.com/backstage/backstage/pull/35976).
+2. Add a commit-ordered generation to every real published change. Done in [#36025](https://github.com/backstage/backstage/pull/36025).
 3. Teach the stitcher to tombstone a ref whose candidate is gone, and keep a stable final row per entity ref.
 4. Replace the cascading delete from `refresh_state` to `final_entities` with a trigger. The trigger asks the stitcher to reconcile the deleted ref.
-5. Once the steps above are complete, expose a refs-only change endpoint.
+5. Expose a refs-only change endpoint. In review as [#36557](https://github.com/backstage/backstage/pull/36557).
+
+Steps 3 and 4 shipped together in [#36258](https://github.com/backstage/backstage/pull/36258), in catalog-backend 4.1.0 (Backstage 1.58).
 
 ## Design Details
 
@@ -80,8 +82,9 @@ CREATE TABLE catalog_generation_counter (
 INSERT INTO catalog_generation_counter VALUES (1, 0);
 
 ALTER TABLE final_entities
-  ADD COLUMN generation bigint NULL,      -- step 2
-  ADD COLUMN deleted_at timestamptz NULL; -- step 3, informational only
+  ADD COLUMN generation bigint NULL,                -- step 2
+  ADD COLUMN deleted_at timestamptz NULL,           -- step 3, informational only
+  ADD COLUMN winner_candidate_id varchar(255) NULL; -- step 3, see Tombstones
 
 CREATE INDEX CONCURRENTLY final_entities_generation_idx
   ON final_entities (generation) INCLUDE (entity_ref)
@@ -91,6 +94,8 @@ CREATE INDEX CONCURRENTLY final_entities_generation_idx
 ALTER TABLE final_entities
   DROP CONSTRAINT final_entities_entity_id_foreign; -- the cascade from refresh_state
 ```
+
+SQLite can't drop a foreign key, so there the table is rebuilt without it.
 
 All columns are nullable, so existing rows are not rewritten or backfilled. Existing rows keep a null generation until they are next published. The partial index starts out empty, but PostgreSQL still has to scan the table to build it. Large installations can build the same index in advance, outside the migration, and the migration skips it if a valid copy exists.
 
@@ -137,13 +142,15 @@ When the stitcher finds that a published ref has no candidate left, it does the 
 - deletes the ref's search rows
 - assigns a generation
 
-The change feed also moves the old body into `last_final_entity` in the same transaction, so that permission conditions can still be evaluated for the deletion; revival clears it. That body is kept until a later retention janitor clears it, so a deleted entity's last content stays in the catalog database even though it disappears from every API. `final_entity IS NULL` remains the only presence test.
+The tombstone keeps no copy of the old body. As a consequence, permission conditions can't be evaluated for a deletion, so consumers whose access depends on conditions don't learn about deletions from the feed (see [Consuming changes](#consuming-changes)).
 
 Stitching a ref that is already tombstoned does nothing. A ref that was never published gets no tombstone.
 
-Existing read paths must treat a tombstone as absent. That includes entity lists, lookups by name and by refs, facets and counts. Step 3 includes auditing those queries.
+Existing read paths treat a tombstone as absent. That includes entity lists, lookups by name and by refs, facets and counts.
 
-The row is kept as a slot for that entity ref. If the entity is ingested again, the stitcher reuses the row and its internal `final_entities.entity_id`. The published `metadata.uid` still comes from the new candidate, so it changes after a delete and re-create, exactly as today. Internally, `final_entities.entity_id` and `metadata.uid` stop being guaranteed equal, and step 3 audits the code that assumes they are.
+The row is kept as a slot for that entity ref. If the entity is ingested again, the stitcher reuses the row and its internal `final_entities.entity_id`. The published `metadata.uid` still comes from the new candidate, so it changes after a delete and re-create, exactly as today. Internally, `final_entities.entity_id` and `metadata.uid` are no longer guaranteed to be equal, so code joins final rows to candidates on `entity_ref` rather than on the ID.
+
+The row ID is the ref's permanent slot, while `winner_candidate_id` records which candidate's body is currently published. Every publication sets it and a tombstone clears it. Rows last written by older code have it null, and then the winner is the row's own `entity_id`. Today there is at most one candidate per ref, but keeping the slot and the winner apart leaves room for choosing between several candidates in the stitcher later.
 
 `DELETE /entities/by-uid/:uid` keeps deleting by candidate ID, so a stale UID can never remove a successor that was ingested later.
 
@@ -182,53 +189,65 @@ Without the foreign key, publication has to take the lock that the foreign key u
 
 A tombstone publication has no candidate to lock. A re-created candidate replaces the stitch ticket when it asks to be stitched, and the ticket guard and ownership recheck stop a tombstone from overwriting it.
 
+As a safety net, a permanent integrity sweep runs every 10 minutes. It is one anti-join over all final rows, and requests a stitch for each live row whose winner candidate no longer exists and that has no pending stitch. A run is expected to find nothing, and a finding is logged as a warning. During a rolling upgrade, it repairs deletions whose stitch request an older stitcher consumed without leaving a tombstone. On a catalog of about 800,000 entities with a warm cache, a run takes under a second.
+
 ### Consuming changes
 
-The feed returns **refs only**:
+The feed returns **refs only**, ordered by generation and then by entity ref, after a position:
 
 ```sql
 SELECT entity_ref, generation
 FROM final_entities
-WHERE generation > :watermark
-ORDER BY generation
-FETCH FIRST :n ROWS WITH TIES;
+WHERE generation >= :generation
+  AND (generation > :generation OR entity_ref > :entity_ref)
+ORDER BY generation, entity_ref
+LIMIT :n;
 ```
 
-`WITH TIES` makes `:n` a soft limit. A page never ends partway through a generation, so refs that share one cannot be split across pages and skipped.
-
-MySQL and SQLite don't support `WITH TIES`. There, the feed reads `:n + 1` rows. If the last two have the same generation, the page would split it, so the feed drops the extra row and fetches the rest of that generation with `WHERE generation = :g`. This is safe without a surrounding transaction: rows that share a generation commit together, so once one is visible, all of them are.
+A position is a generation plus an optional entity ref; without a ref, it means after the whole generation. Ordering by the ref within a generation gives every row a unique position, so a page holds at most `:n` refs and can still end partway through a generation without skipping anything. On PostgreSQL every generation holds a single row, since the trigger allocates per row. On MySQL and SQLite, rows published in one transaction may share one. This is safe without a surrounding transaction: rows that share a generation commit together, so once one is visible, all of them are. The comparison on refs is done in SQL, in the database's collation, never in application code.
 
 A consumer reads the bodies back through the existing `POST /entities/by-refs`. A tombstoned ref comes back as `null`, exactly like a ref that never existed, so deletions use the same code path as any other change. Reading back gives the **current** state, so a consumer converges on the latest state instead of replaying intermediate states it doesn't need. This works the same for a cache, a search indexer, or a component that emits change events.
 
+[#36557](https://github.com/backstage/backstage/pull/36557) exposes this as experimental endpoints:
+
+- `POST /entities/changes` reads changed refs. `from` is `start`, `end` or an opaque cursor from an earlier response, which encodes only a position. The request can also limit the refs to a list of up to 100 entity refs, and can block for about ten seconds until there may be new changes. Waiting requests are woken by polling the highest generation, plus a local signal from the stitcher.
+- `/entities/changes/subscriptions` keeps a consumer's position on the server, so that several replicas can share one stream. A read hands out a batch that has to be acknowledged, and is sent again if it isn't. Subscription IDs are scoped to the calling principal.
+- Callers whose access is unconditional see every change. Callers whose access depends on permission conditions get results filtered through the search table, and are told so. They don't see deletions, since a tombstone has nothing left to evaluate the conditions against. To bound the work of each read, positions move past rows the caller can't see in windows, and a cursor never carries the ref of a row the caller can't see.
+
 Consumers must follow this contract:
 
-- **A bump is a hint.** It means a ref may have changed. The same body can come back with a new generation. A consumer cannot tell that apart from a change from A to B and back to A anyway, so consumers must be idempotent.
-- **Gaps are normal**, and several refs can share one generation.
-- **Advance the watermark to the highest generation in the processed feed page.** Never use generations seen during the readback, because that would skip refs outside the current page. The counter itself is never read or exposed.
-- **Bootstrap with a full read.** Rows from before this change have a null generation, so the feed alone is not a complete snapshot. For each page of the initial full read, read `COALESCE(max(generation), 0)` over `final_entities` and then the page's entities in one `REPEATABLE READ` transaction. Keep the earliest of those values as the starting watermark, normally the first page's. The `COALESCE` matters for an empty or freshly upgraded catalog, where every generation is still null; zero is safe because real generations start at 1. Anything that commits during the bootstrap is replayed by the incremental tail.
-- **Page the bootstrap by cursor, ordered by `final_entities.entity_id`.** That is the default order of `GET /entities/by-query` when no sort fields are given. Offset pagination is not safe: if an earlier row is tombstoned between pages, every later row shifts down by one and an unchanged row is skipped, with no newer generation to recover it. Sorting by fields has the same problem when a sort value changes. The internal ID is stable even across delete and re-create, so a cursor on it cannot skip rows that keep existing.
+- **A change is a hint.** It means a ref may have changed. The same body can come back with a new generation. A consumer cannot tell that apart from a change from A to B and back to A anyway, so consumers must be idempotent.
+- **Changes coalesce.** A ref keeps only its latest generation, so several changes between two reads show up once. If an entity is deleted and created again under the same ref, the consumer may only see the ref once, and reading it back gives the new entity. `metadata.uid` tells them apart.
+- **Continue from the returned position.** A page can be empty while there is more to read, when every row in it was hidden from the caller. The generation counter itself is never read or exposed.
+- **Bootstrap with a full read.** Rows that haven't been published since generations were added have a null generation and aren't in the feed, so the feed alone is never a complete snapshot. First read the feed from `end` and keep the returned position. Then read the entities through `GET /entities/by-query`, and then follow the feed from the kept position. Anything that changes during the full read is delivered again by the feed.
+- **Page the full read by cursor, without sort fields.** The default order of `GET /entities/by-query` is the internal ID. Offset pagination is not safe: if an earlier row is tombstoned between pages, every later row shifts down by one and an unchanged row is skipped, with no newer generation to recover it. Sorting by fields has the same problem when a sort value changes. The internal ID is stable even across delete and re-create, so a cursor on it cannot skip rows that keep existing.
 
 ## Release Plan
 
-Steps 1 and 2 are additive and internal. They need no fence and ship as ordinary migrations. On PostgreSQL the trigger also assigns generations to writes from older instances during a rolling deploy. On MySQL and SQLite an older instance can overwrite a body and keep a stale generation. That is acceptable, because nothing promises completeness yet.
+Steps 1 and 2 were additive and internal, and shipped as ordinary migrations. On PostgreSQL the trigger also assigns generations to writes from older instances during a rolling deploy. On MySQL and SQLite an older instance can overwrite a body and keep a stale generation, which is acceptable because nothing promised completeness yet.
 
-Steps 3 and 4 change who owns the lifetime of a final row. An old stitcher assumes the final row ID equals the candidate ID, and it drops work when the candidate is missing. So the cascade must not be removed while old workers are still running. The plan is:
+Steps 3 and 4 change who owns the lifetime of a final row. An older stitcher assumes the final row ID equals the candidate ID, and drops work when the candidate is missing. The original plan was to ship step 3 inactive and activate step 4 behind an explicit mixed-version fence. Instead, both shipped in one migration, and mixed versions are handled like this:
 
-- Step 3 ships as compatible code and additive schema, inactive.
-- Step 4 is activated behind an explicit mixed-version fence, such as a capability check or a documented maintenance cutover, and must support installations that skip releases.
+- Once the migration has run, instances of an older version refuse to start, unless migrations are skipped.
+- While older instances are still running, the integrity sweep repairs deletions that they handled without leaving a tombstone. An older instance also can't publish an entity that was deleted and created again after the upgrade. Its attempts fail and are retried, until an upgraded instance publishes it.
+- Operators who want to avoid these delays entirely stop all older instances before the upgrade runs its migrations.
 
-The public change endpoint is added only after step 4. Its API surface will follow the usual alpha-then-stable path.
+This avoided a multi-release activation that would have had to support installations that skip releases. The same sweep protects against manual changes to the database later on.
+
+The change endpoints in [#36557](https://github.com/backstage/backstage/pull/36557) are marked experimental, and may change before they are declared stable.
 
 ## Dependencies
 
 - [#35867](https://github.com/backstage/backstage/pull/35867) and [#35976](https://github.com/backstage/backstage/pull/35976): atomic, fenced stitching (merged).
 - [#36025](https://github.com/backstage/backstage/pull/36025): step 2, generations (merged).
+- [#36258](https://github.com/backstage/backstage/pull/36258): steps 3 and 4, tombstones and deletion capture (merged).
+- [#36557](https://github.com/backstage/backstage/pull/36557): step 5, the change endpoints (in review).
 - The proposed [Catalog History and Events BEP](https://github.com/backstage/backstage/pull/30146) is complementary. A history table could be filled by a trigger on `final_entities` that ignores updates which only change the generation.
 
 ## Alternatives
 
 - **Sequences or `BIGSERIAL`.** Allocation order does not match commit order, so consumers would silently miss changes.
-- **Per-entity versions, plus a history table with an autoincrement key.** A trigger would append the ref and its local version to the history table on every change, and the autoincrement key would serve as the global position. That key is assigned when the row is inserted, not when the transaction commits, so it has the same gap problem as a sequence. Closing the gap takes either a lock held until commit, which is this design with an extra table, or reading only up to a transaction-visibility horizon, which works only on PostgreSQL. The history table also grows without bound, so it needs pruning and a recovery path for consumers that fall behind it. Deletions need their own trigger, and readers have to dedupe repeated refs. A per-entity version is still useful for ETags or optimistic concurrency, and it can be added next to the generation later.
+- **Per-entity versions, plus a history table with an autoincrement key.** A trigger would append the ref and its local version to the history table on every change, and the autoincrement key would serve as the global position. That key is assigned when the row is inserted, not when the transaction commits, so it has the same gap problem as a sequence. Closing the gap takes either a lock held until commit, which is this design with an extra table, or reading only up to a transaction-visibility horizon, which works only on PostgreSQL. The history table also grows without bound, so it needs pruning and a recovery path for consumers that fall behind it. Deletions need their own trigger, and readers have to dedupe repeated refs. A per-entity version is still useful for HTTP caching or optimistic concurrency, and it can be added next to the generation later.
 - **Polling `last_updated_at >= :t`.** Timestamp order isn't commit order either. Polling is only safe with a re-read window longer than an enforced publication timeout.
 - **Allocating in an earlier, separately committed transaction, or running with `synchronous_commit = off`.** Both break commit order. With `synchronous_commit = off`, a crash can also reissue a generation that a consumer has already seen.
 - **A per-row version or hash without a global order.** Consumers could detect a change only by re-reading everything.
