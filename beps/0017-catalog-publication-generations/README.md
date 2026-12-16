@@ -67,7 +67,7 @@ Two properties of the schema blocked this:
 4. Replace the cascading delete from `refresh_state` to `final_entities` with a trigger. The trigger asks the stitcher to reconcile the deleted ref.
 5. Expose a refs-only change endpoint. In review as [#36557](https://github.com/backstage/backstage/pull/36557).
 
-Steps 3 and 4 shipped together in [#36258](https://github.com/backstage/backstage/pull/36258), in catalog-backend 4.1.0 (Backstage 1.58).
+Steps 3 and 4 were planned to ship separately, with step 4 activated later. In practice they blended together: writes from older instances during a rolling upgrade could be handled gracefully, so both shipped in [#36258](https://github.com/backstage/backstage/pull/36258), in catalog-backend 4.1.0 (Backstage 1.58). See [Release Plan](#release-plan).
 
 ## Design Details
 
@@ -228,11 +228,11 @@ Consumers must follow this contract:
 
 Steps 1 and 2 were additive and internal, and shipped as ordinary migrations. On PostgreSQL the trigger also assigns generations to writes from older instances during a rolling deploy. On MySQL and SQLite an older instance can overwrite a body and keep a stale generation, which is acceptable because nothing promised completeness yet.
 
-Steps 3 and 4 change who owns the lifetime of a final row. An older stitcher assumes the final row ID equals the candidate ID, and drops work when the candidate is missing. The original plan was to ship step 3 inactive and activate step 4 behind an explicit mixed-version fence. Instead, both shipped in one migration, and mixed versions are handled like this:
+Steps 3 and 4 change who owns the lifetime of a final row. An older stitcher assumes the final row ID equals the candidate ID, and drops work when the candidate is missing. The original plan was to ship step 3 inactive and activate step 4 behind an explicit mixed-version fence. That turned out to be unnecessary, because what older instances do during a rolling upgrade can be made harmless instead of prevented. Both steps shipped in one migration, which creates the deletion trigger before it drops the foreign key, and mixed versions are handled like this:
 
 - Once the migration has run, instances of an older version refuse to start, unless migrations are skipped.
 - While older instances are still running, the integrity sweep repairs deletions that they handled without leaving a tombstone. An older instance also can't publish an entity that was deleted and created again after the upgrade. Its attempts fail and are retried, until an upgraded instance publishes it.
-- Operators who want to avoid these delays entirely stop all older instances before the upgrade runs its migrations.
+- Every state converges once the older instances are gone. Operators who want to avoid the delays entirely stop all older instances before the upgrade runs its migrations.
 
 This avoided a multi-release activation that would have had to support installations that skip releases. The same sweep protects against manual changes to the database later on.
 
