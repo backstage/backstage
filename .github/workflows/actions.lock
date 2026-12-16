@@ -35,7 +35,7 @@ workflows:
         - 'step-security/harden-runner@v2'
     '.github/workflows/automate_yarn-lock-changes.yml':
         - 'actions/checkout@v7'
-        - 'simek/yarn-lock-changes@v0.14.1'
+        - 'simek/yarn-lock-changes@v0.15.0'
         - 'step-security/harden-runner@v2'
     '.github/workflows/ci-noop.yml':
         - 'step-security/harden-runner@v2'
@@ -416,9 +416,9 @@ dependencies:
         commit: 'sha1-b80ae64e3e156e9c111b075bfa04b295d54e8e2e'
         owner_id: 96823034
         repo_id: 501288664
-    'simek/yarn-lock-changes@v0.14.1':
-        ref: 'v0.14.1'
-        commit: 'sha1-59f47ee499424d2c2437c5aebf863b5c6d50a5bc'
+    'simek/yarn-lock-changes@v0.15.0':
+        ref: 'v0.15.0'
+        commit: 'sha1-45e7c5a98943db4a658c9ff16cda843677bf9983'
         owner_id: 719641
         repo_id: 357114277
     'snyk/actions@master':
