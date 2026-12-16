@@ -300,12 +300,11 @@ export const UnreadNotificationsCard = ({
             ) : (
               <>
                 <div className={styles.columnHeader}>
-                  <Text variant="body-x-small" color="secondary">
+                  <Text variant="body-x-small">
                     {t('unreadCard.columnNotification')}
                   </Text>
                   <Text
                     variant="body-x-small"
-                    color="secondary"
                     className={styles.columnHeaderActions}
                   >
                     {t('unreadCard.columnActions')}
