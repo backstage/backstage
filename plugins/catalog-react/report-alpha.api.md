@@ -811,16 +811,16 @@ export const EntityTableColumnTitle: (
   input: EntityTableColumnTitleProps,
 ) =>
   | 'System'
+  | 'Title'
   | 'Domain'
-  | 'Name'
-  | 'Description'
   | 'Lifecycle'
   | 'Namespace'
   | 'Owner'
   | 'Tags'
   | 'Type'
+  | 'Name'
+  | 'Description'
   | 'Targets'
-  | 'Title'
   | 'Label';
 
 // @alpha (undocumented)
