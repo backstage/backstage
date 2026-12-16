@@ -170,9 +170,7 @@ describe('Stepper', () => {
     );
   });
 
-  // This test is currently broken, and needs rethinking how we fix this.
-  // eslint-disable-next-line jest/no-disabled-tests
-  it.skip('should omit properties that are no longer pertinent to the current step', async () => {
+  it('should omit properties that are no longer pertinent to the current step', async () => {
     const manifest: TemplateParameterSchema = {
       title: 'Conditional Input Form',
       steps: [
@@ -261,6 +259,891 @@ describe('Stepper', () => {
     });
 
     expect(onCreate).toHaveBeenCalledWith({ moreInfo: false });
+  });
+
+  it('should omit inactive oneOf dependency branch values on review and submit when omitExtraData is enabled', async () => {
+    const manifest: TemplateParameterSchema = {
+      title: 'OneOf Dependencies Form',
+      steps: [
+        {
+          title: 'Choose type',
+          schema: {
+            type: 'object',
+            properties: {
+              type: {
+                type: 'string',
+                title: 'Type',
+                enum: ['a', 'b'],
+              },
+            },
+            dependencies: {
+              type: {
+                oneOf: [
+                  {
+                    properties: {
+                      type: { const: 'a' },
+                      a_only_field: {
+                        type: 'string',
+                        title: 'A Only Field',
+                      },
+                    },
+                  },
+                  {
+                    properties: {
+                      type: { const: 'b' },
+                      b_only_field: {
+                        type: 'string',
+                        title: 'B Only Field',
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByRole, queryByRole } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[]}
+          formProps={{ omitExtraData: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.mouseDown(getByRole('button', { name: /Type/ }));
+    });
+    await act(async () => {
+      fireEvent.click(getByRole('option', { name: 'a' }));
+    });
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'A Only Field' }), {
+        target: { value: 'from-a' },
+      });
+    });
+
+    // Without liveOmit, toggling a -> b -> a before submitting keeps a_only_field
+    await act(async () => {
+      fireEvent.mouseDown(getByRole('button', { name: /Type/ }));
+    });
+    await act(async () => {
+      fireEvent.click(getByRole('option', { name: 'b' }));
+    });
+    await act(async () => {
+      fireEvent.mouseDown(getByRole('button', { name: /Type/ }));
+    });
+    await act(async () => {
+      fireEvent.click(getByRole('option', { name: 'a' }));
+    });
+    expect(getByRole('textbox', { name: 'A Only Field' })).toHaveValue(
+      'from-a',
+    );
+
+    // Switching back to b and submitting omits a_only_field on review & create
+    await act(async () => {
+      fireEvent.mouseDown(getByRole('button', { name: /Type/ }));
+    });
+    await act(async () => {
+      fireEvent.click(getByRole('option', { name: 'b' }));
+    });
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(queryByRole('cell', { name: 'from-a' })).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({ type: 'b' });
+  });
+
+  it('should preserve other steps values when omitting extra data in multi-step forms', async () => {
+    const manifest: TemplateParameterSchema = {
+      title: 'Multi-step Conditional Form',
+      steps: [
+        {
+          title: 'Step 1',
+          schema: {
+            type: 'object',
+            properties: {
+              step1Field: {
+                type: 'string',
+                title: 'Step 1 Field',
+              },
+              step1Config: {
+                type: 'object',
+                properties: {
+                  step1Only: {
+                    type: 'string',
+                    title: 'Config Step 1',
+                  },
+                },
+              },
+            },
+          },
+        },
+        {
+          title: 'Step 2',
+          schema: {
+            type: 'object',
+            properties: {
+              moreInfo: {
+                type: 'boolean',
+                title: 'More info',
+              },
+              config: {
+                type: 'object',
+                properties: {
+                  enableNested: {
+                    type: 'boolean',
+                    title: 'Enable Nested',
+                  },
+                },
+                dependencies: {
+                  enableNested: {
+                    oneOf: [
+                      {
+                        properties: {
+                          enableNested: { const: true },
+                          step2Only: {
+                            type: 'string',
+                            title: 'Config Step 2',
+                          },
+                        },
+                      },
+                      {
+                        properties: {
+                          enableNested: { not: { const: true } },
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+            dependencies: {
+              moreInfo: {
+                oneOf: [
+                  {
+                    properties: {
+                      moreInfo: { const: true },
+                      description: {
+                        type: 'string',
+                        title: 'Description',
+                      },
+                    },
+                  },
+                  {
+                    properties: {
+                      moreInfo: { not: { const: true } },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+        {
+          title: 'Conditional Followup',
+          when: '${{ parameters.description }}',
+          schema: {
+            type: 'object',
+            properties: {
+              followup: {
+                type: 'string',
+                title: 'Followup',
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByRole, queryByText, queryByRole } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[]}
+          formProps={{ omitExtraData: true, liveOmit: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Step 1 Field' }), {
+        target: { value: 'keep-me' },
+      });
+      fireEvent.change(getByRole('textbox', { name: 'Config Step 1' }), {
+        target: { value: 'keep-nested' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Next' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('checkbox', { name: 'More info' }));
+      fireEvent.change(getByRole('textbox', { name: 'Description' }), {
+        target: { value: 'temp-desc' },
+      });
+      fireEvent.click(getByRole('checkbox', { name: 'Enable Nested' }));
+      fireEvent.change(getByRole('textbox', { name: 'Config Step 2' }), {
+        target: { value: 'drop-nested' },
+      });
+    });
+
+    expect(screen.getByText('Conditional Followup')).toBeInTheDocument();
+
+    // Uncheck both conditional branches on Step 2
+    await act(async () => {
+      fireEvent.click(getByRole('checkbox', { name: 'More info' }));
+      fireEvent.click(getByRole('checkbox', { name: 'Enable Nested' }));
+    });
+
+    expect(queryByText('Conditional Followup')).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(getByRole('cell', { name: 'keep-me' })).toBeInTheDocument();
+    expect(getByRole('cell', { name: 'keep-nested' })).toBeInTheDocument();
+    expect(queryByRole('cell', { name: 'temp-desc' })).not.toBeInTheDocument();
+    expect(
+      queryByRole('cell', { name: 'drop-nested' }),
+    ).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      step1Field: 'keep-me',
+      step1Config: {
+        step1Only: 'keep-nested',
+      },
+      moreInfo: false,
+      config: {
+        enableNested: false,
+      },
+    });
+  });
+
+  it('should keep inactive branch data by default when omitExtraData is not set', async () => {
+    const manifest: TemplateParameterSchema = {
+      title: 'Default Non-Omit Form',
+      steps: [
+        {
+          title: 'Conditional Input step',
+          schema: {
+            type: 'object',
+            properties: {
+              moreInfo: {
+                type: 'boolean',
+                title: 'More info',
+              },
+            },
+            dependencies: {
+              moreInfo: {
+                oneOf: [
+                  {
+                    properties: {
+                      moreInfo: { const: true },
+                      description: {
+                        type: 'string',
+                        title: 'Description',
+                      },
+                    },
+                  },
+                  {
+                    properties: {
+                      moreInfo: { not: { const: true } },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByRole } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper manifest={manifest} onCreate={onCreate} extensions={[]} />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.click(getByRole('checkbox', { name: 'More info' }));
+      fireEvent.change(getByRole('textbox', { name: 'Description' }), {
+        target: { value: 'Preserved Description' },
+      });
+      fireEvent.click(getByRole('checkbox', { name: 'More info' }));
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      moreInfo: false,
+      description: 'Preserved Description',
+    });
+  });
+
+  it('should disable form edits and ignore changes while async validation is pending', async () => {
+    let resolveValidation!: () => void;
+    let shouldFailValidation = true;
+    const LateChangeField = ({
+      disabled,
+      onChange,
+    }: FieldExtensionComponentProps<string>) => (
+      <button
+        type="button"
+        data-disabled={String(Boolean(disabled))}
+        onClick={() => onChange('late-edit')}
+      >
+        Late Edit
+      </button>
+    );
+
+    const manifest: TemplateParameterSchema = {
+      title: 'Async Concurrent Edit Test',
+      steps: [
+        {
+          title: 'Step 1',
+          schema: {
+            type: 'object',
+            properties: {
+              submitted: {
+                type: 'string',
+                title: 'Submitted Field',
+              },
+              lateValue: {
+                type: 'string',
+                default: 'initial-late',
+                'ui:field': 'LateChangeField',
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByRole, queryByRole } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[
+            {
+              name: 'LateChangeField',
+              component: LateChangeField,
+              validation: (_value, fieldValidation) =>
+                new Promise<void>(resolve => {
+                  resolveValidation = () => {
+                    if (shouldFailValidation) {
+                      fieldValidation.addError('Validation failed');
+                    }
+                    resolve();
+                  };
+                }),
+            },
+          ]}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Submitted Field' }), {
+        target: { value: 'initial' },
+      });
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(getByRole('textbox', { name: 'Submitted Field' })).toBeDisabled();
+    expect(getByRole('button', { name: 'Late Edit' })).toHaveAttribute(
+      'data-disabled',
+      'true',
+    );
+
+    // Even if a custom field invokes onChange while validating, the edit is ignored
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Late Edit' }));
+    });
+
+    await act(async () => {
+      resolveValidation();
+    });
+
+    // After failed validation, the form re-enables and can be edited and resubmitted
+    expect(
+      getByRole('textbox', { name: 'Submitted Field' }),
+    ).not.toBeDisabled();
+    shouldFailValidation = false;
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Submitted Field' }), {
+        target: { value: 'updated' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    await act(async () => {
+      resolveValidation();
+    });
+
+    expect(queryByRole('cell', { name: 'late-edit' })).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      submitted: 'updated',
+      lateValue: 'initial-late',
+    });
+  });
+
+  it('should prevent navigating back via step labels while async validation is pending', async () => {
+    let resolveValidation!: () => void;
+    const AsyncStep2Field = ({
+      formData,
+      onChange,
+    }: FieldExtensionComponentProps<string>) => (
+      <input
+        aria-label="Step 2 Field"
+        value={formData ?? ''}
+        onChange={e => onChange(e.target.value)}
+      />
+    );
+
+    const manifest: TemplateParameterSchema = {
+      title: 'Step Label Navigation Guard Test',
+      steps: [
+        {
+          title: 'Step 1',
+          schema: {
+            type: 'object',
+            properties: {
+              step1Value: { type: 'string', title: 'Step 1 Field' },
+            },
+          },
+        },
+        {
+          title: 'Step 2',
+          schema: {
+            type: 'object',
+            properties: {
+              step2Value: {
+                type: 'string',
+                default: 'step2-default',
+                'ui:field': 'AsyncStep2Field',
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByLabelText, getByRole, queryByRole } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[
+            {
+              name: 'AsyncStep2Field',
+              component: AsyncStep2Field,
+              validation: () =>
+                new Promise<void>(resolve => {
+                  resolveValidation = resolve;
+                }),
+            },
+          ]}
+          formProps={{ omitExtraData: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Step 1 Field' }), {
+        target: { value: 'step1-data' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Next' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(getByLabelText('Step 1')).toHaveStyle({ cursor: 'default' });
+    await act(async () => {
+      fireEvent.click(getByLabelText('Step 1'));
+    });
+
+    // Clicking Step 1 label while validating must not navigate away from Step 2
+    expect(queryByRole('textbox', { name: 'Step 1 Field' })).toBeNull();
+    expect(getByRole('textbox', { name: 'Step 2 Field' })).toBeInTheDocument();
+
+    await act(async () => {
+      resolveValidation();
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      step1Value: 'step1-data',
+      step2Value: 'step2-default',
+    });
+  });
+
+  it('should handle recursive schemas when omitExtraData and liveOmit are enabled', async () => {
+    const manifest: TemplateParameterSchema = {
+      title: 'Recursive Schema Form',
+      steps: [
+        {
+          title: 'Recursive Step',
+          schema: {
+            type: 'object',
+            definitions: {
+              Node: {
+                type: 'object',
+                properties: {
+                  label: { type: 'string', title: 'Label' },
+                  child: { $ref: '#/definitions/Node' },
+                },
+              },
+            },
+            properties: {
+              node: {
+                type: 'object',
+                properties: {
+                  label: { type: 'string', title: 'Root Label' },
+                },
+              },
+              moreInfo: {
+                type: 'boolean',
+                title: 'More info',
+              },
+            },
+            dependencies: {
+              moreInfo: {
+                oneOf: [
+                  {
+                    properties: {
+                      moreInfo: { const: true },
+                      extraNode: { $ref: '#/definitions/Node' },
+                    },
+                  },
+                  {
+                    properties: {
+                      moreInfo: { not: { const: true } },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByRole, queryByText } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[]}
+          initialState={{
+            node: { label: 'root' },
+            moreInfo: false,
+            extraNode: { label: 'stale', child: { label: 'nested-stale' } },
+          }}
+          formProps={{ omitExtraData: true, liveOmit: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(queryByText('stale')).not.toBeInTheDocument();
+    expect(queryByText('nested-stale')).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      node: { label: 'root' },
+      moreInfo: false,
+    });
+  });
+
+  it('should drop plain type: object custom fields without additionalProperties and keep them with additionalProperties: true when omitExtraData is enabled', async () => {
+    const CustomObjectField = (
+      fieldProps: FieldExtensionComponentProps<Record<string, string>>,
+    ) => (
+      <button type="button" onClick={() => fieldProps.onChange({ foo: 'bar' })}>
+        Set custom object
+      </button>
+    );
+
+    const onCreatePlain = jest.fn();
+    const plainRender = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={{
+            title: 'Plain Object Custom Field',
+            steps: [
+              {
+                title: 'Step 1',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    customObj: {
+                      type: 'object',
+                      'ui:field': 'CustomObjectField',
+                    },
+                  },
+                },
+              },
+            ],
+          }}
+          onCreate={onCreatePlain}
+          extensions={[
+            { name: 'CustomObjectField', component: CustomObjectField },
+          ]}
+          formProps={{ omitExtraData: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.click(
+        plainRender.getByRole('button', { name: 'Set custom object' }),
+      );
+    });
+    await act(async () => {
+      fireEvent.click(plainRender.getByRole('button', { name: 'Review' }));
+    });
+    expect(plainRender.queryByText('bar')).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(plainRender.getByRole('button', { name: 'Create' }));
+    });
+    expect(onCreatePlain).toHaveBeenCalledWith({});
+    plainRender.unmount();
+
+    const onCreateAdditional = jest.fn();
+    const additionalRender = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={{
+            title: 'AdditionalProperties Custom Field',
+            steps: [
+              {
+                title: 'Step 1',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    customObj: {
+                      type: 'object',
+                      additionalProperties: true,
+                      'ui:field': 'CustomObjectField',
+                    },
+                  },
+                },
+              },
+              {
+                title: 'Step 2',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string', title: 'Name' },
+                  },
+                },
+              },
+            ],
+          }}
+          onCreate={onCreateAdditional}
+          extensions={[
+            { name: 'CustomObjectField', component: CustomObjectField },
+          ]}
+          formProps={{ omitExtraData: true, liveOmit: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.click(
+        additionalRender.getByRole('button', { name: 'Set custom object' }),
+      );
+    });
+    await act(async () => {
+      fireEvent.click(additionalRender.getByRole('button', { name: 'Next' }));
+    });
+
+    await act(async () => {
+      fireEvent.change(
+        additionalRender.getByRole('textbox', { name: 'Name' }),
+        { target: { value: 'svc' } },
+      );
+      fireEvent.click(additionalRender.getByRole('button', { name: 'Review' }));
+    });
+
+    expect(
+      additionalRender.getByRole('cell', { name: 'bar' }),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(additionalRender.getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreateAdditional).toHaveBeenCalledWith({
+      customObj: { foo: 'bar' },
+      name: 'svc',
+    });
+  });
+
+  it('should pass merged formData from previous steps to custom validators when omitExtraData is enabled', async () => {
+    let seenFormData: JsonObject | undefined;
+    const ValidatedField = (props: {
+      formData?: string;
+      onChange: (value: string) => void;
+    }) => (
+      <input
+        aria-label="Component"
+        value={props.formData ?? ''}
+        onChange={e => props.onChange(e.target.value)}
+      />
+    );
+
+    const manifest: TemplateParameterSchema = {
+      title: 'Cross-Step Validation Form',
+      steps: [
+        {
+          title: 'Step 1',
+          schema: {
+            type: 'object',
+            properties: {
+              owner: {
+                type: 'string',
+                title: 'Owner',
+              },
+            },
+          },
+        },
+        {
+          title: 'Step 2',
+          schema: {
+            type: 'object',
+            properties: {
+              component: {
+                type: 'string',
+                'ui:field': 'ValidatedField',
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const onCreate = jest.fn();
+
+    const { getByRole, getByText } = await renderInTestApp(
+      <SecretsContextProvider>
+        <Stepper
+          manifest={manifest}
+          onCreate={onCreate}
+          extensions={[
+            {
+              name: 'ValidatedField',
+              component: ValidatedField,
+              validation: (_value, fieldValidation, context) => {
+                seenFormData = context.formData;
+                if (context.formData.owner !== 'team-a') {
+                  fieldValidation.addError('Must belong to team-a');
+                }
+              },
+            },
+          ]}
+          formProps={{ omitExtraData: true }}
+        />
+      </SecretsContextProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Owner' }), {
+        target: { value: 'team-b' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Next' }));
+    });
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Component' }), {
+        target: { value: 'svc' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(seenFormData).toEqual({ owner: 'team-b', component: 'svc' });
+    expect(getByText('Must belong to team-a')).toBeInTheDocument();
+    expect(onCreate).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Back' }));
+    });
+
+    await act(async () => {
+      fireEvent.change(getByRole('textbox', { name: 'Owner' }), {
+        target: { value: 'team-a' },
+      });
+      fireEvent.click(getByRole('button', { name: 'Next' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Review' }));
+    });
+
+    expect(seenFormData).toEqual({ owner: 'team-a', component: 'svc' });
+
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'Create' }));
+    });
+
+    expect(onCreate).toHaveBeenCalledWith({
+      owner: 'team-a',
+      component: 'svc',
+    });
   });
 
   it('should merge and overwrite nested formData correctly', async () => {
