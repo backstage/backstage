@@ -43,6 +43,17 @@ export const catalogReactTranslationRef = createTranslationRef({
     entityTagPicker: {
       title: 'Tags',
     },
+    entitySelectionPicker: {
+      editButton: 'Edit',
+      editButtonAriaLabel: 'Edit {{label}}',
+      searchAriaLabel: 'Search',
+      searchPlaceholder: 'Filter',
+      loading: 'Loading…',
+      loadError: 'Failed to load entities',
+      noResults: 'No matching entities',
+      noneSelected: 'None selected',
+      removeAriaLabel: 'Remove {{entityRef}}',
+    },
     entityPeekAheadPopover: {
       title: 'Drill into the entity to see all of the tags.',
       emailCardAction: {

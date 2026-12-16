@@ -8,6 +8,7 @@ import { ColumnConfig } from '@backstage/ui';
 import { ComponentType } from 'react';
 import { ConfigurableExtensionDataRef } from '@backstage/frontend-plugin-api';
 import { Entity } from '@backstage/catalog-model';
+import { EntityFilterQuery } from '@backstage/catalog-client';
 import { EntityPresentationApi } from '@backstage/plugin-catalog-react';
 import { ExtensionBlueprint } from '@backstage/frontend-plugin-api';
 import { ExtensionDataRef } from '@backstage/frontend-plugin-api';
@@ -52,6 +53,15 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'entityOwnerPicker.title': 'Owner';
     readonly 'entityProcessingStatusPicker.title': 'Processing Status';
     readonly 'entityTagPicker.title': 'Tags';
+    readonly 'entitySelectionPicker.loading': 'Loading…';
+    readonly 'entitySelectionPicker.editButton': 'Edit';
+    readonly 'entitySelectionPicker.editButtonAriaLabel': 'Edit {{label}}';
+    readonly 'entitySelectionPicker.searchAriaLabel': 'Search';
+    readonly 'entitySelectionPicker.searchPlaceholder': 'Filter';
+    readonly 'entitySelectionPicker.loadError': 'Failed to load entities';
+    readonly 'entitySelectionPicker.noResults': 'No matching entities';
+    readonly 'entitySelectionPicker.noneSelected': 'None selected';
+    readonly 'entitySelectionPicker.removeAriaLabel': 'Remove {{entityRef}}';
     readonly 'entityPeekAheadPopover.title': 'Drill into the entity to see all of the tags.';
     readonly 'entityPeekAheadPopover.entityCardActionsTitle': 'Show details';
     readonly 'entityPeekAheadPopover.emailCardAction.title': 'Email {{email}}';
@@ -81,20 +91,20 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'inspectEntityDialog.overviewPage.metadata.title': 'Metadata';
     readonly 'inspectEntityDialog.overviewPage.labels': 'Labels';
     readonly 'inspectEntityDialog.overviewPage.status.title': 'Status';
-    readonly 'inspectEntityDialog.overviewPage.identity.title': 'Identity';
-    readonly 'inspectEntityDialog.overviewPage.tags': 'Tags';
-    readonly 'inspectEntityDialog.overviewPage.annotations': 'Annotations';
     readonly 'inspectEntityDialog.overviewPage.relation.title': 'Relations';
+    readonly 'inspectEntityDialog.overviewPage.annotations': 'Annotations';
+    readonly 'inspectEntityDialog.overviewPage.tags': 'Tags';
     readonly 'inspectEntityDialog.overviewPage.copyAriaLabel': 'Copy {{label}}';
     readonly 'inspectEntityDialog.overviewPage.copiedStatus': 'Copied';
     readonly 'inspectEntityDialog.overviewPage.helpLinkAriaLabel': 'Learn more';
+    readonly 'inspectEntityDialog.overviewPage.identity.title': 'Identity';
     readonly 'inspectEntityDialog.yamlPage.title': 'Entity as YAML';
     readonly 'inspectEntityDialog.yamlPage.description': 'This is the raw entity data as received from the catalog, on YAML form.';
     readonly 'inspectEntityDialog.tabNames.json': 'Raw JSON';
-    readonly 'inspectEntityDialog.tabNames.yaml': 'Raw YAML';
     readonly 'inspectEntityDialog.tabNames.overview': 'Overview';
     readonly 'inspectEntityDialog.tabNames.ancestry': 'Ancestry';
     readonly 'inspectEntityDialog.tabNames.colocated': 'Colocated';
+    readonly 'inspectEntityDialog.tabNames.yaml': 'Raw YAML';
     readonly 'unregisterEntityDialog.title': 'Are you sure you want to unregister this entity?';
     readonly 'unregisterEntityDialog.cancelButtonTitle': 'Cancel';
     readonly 'unregisterEntityDialog.deleteButtonTitle': 'Delete Entity';
@@ -106,9 +116,9 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'unregisterEntityDialog.bootstrapState.advancedOptions': 'Advanced Options';
     readonly 'unregisterEntityDialog.unregisterState.title': 'This action will unregister the following entities:';
     readonly 'unregisterEntityDialog.unregisterState.description': 'To undo, just re-register the entity in {{appTitle}}.';
-    readonly 'unregisterEntityDialog.unregisterState.subTitle': 'Located at the following location:';
     readonly 'unregisterEntityDialog.unregisterState.advancedDescription': 'You also have the option to delete the entity itself from the catalog. Note that this should only be done if you know that the catalog file has been deleted at, or moved from, its origin location. If that is not the case, the entity will reappear shortly as the next refresh round is performed by the catalog.';
     readonly 'unregisterEntityDialog.unregisterState.advancedOptions': 'Advanced Options';
+    readonly 'unregisterEntityDialog.unregisterState.subTitle': 'Located at the following location:';
     readonly 'unregisterEntityDialog.unregisterState.unregisterButtonTitle': 'Unregister Location';
     readonly 'userListPicker.defaultOrgName': 'Company';
     readonly 'userListPicker.orgFilterAllLabel': 'All';
@@ -120,13 +130,13 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'entityTableColumnTitle.label': 'Label';
     readonly 'entityTableColumnTitle.title': 'Title';
     readonly 'entityTableColumnTitle.description': 'Description';
+    readonly 'entityTableColumnTitle.domain': 'Domain';
     readonly 'entityTableColumnTitle.system': 'System';
     readonly 'entityTableColumnTitle.namespace': 'Namespace';
-    readonly 'entityTableColumnTitle.tags': 'Tags';
-    readonly 'entityTableColumnTitle.domain': 'Domain';
+    readonly 'entityTableColumnTitle.lifecycle': 'Lifecycle';
     readonly 'entityTableColumnTitle.owner': 'Owner';
     readonly 'entityTableColumnTitle.targets': 'Targets';
-    readonly 'entityTableColumnTitle.lifecycle': 'Lifecycle';
+    readonly 'entityTableColumnTitle.tags': 'Tags';
     readonly 'entityRelationCard.emptyHelpLinkTitle': 'Learn how to change this.';
     readonly 'missingAnnotationEmptyState.title': 'Missing Annotation';
     readonly 'missingAnnotationEmptyState.readMore': 'Read more';
@@ -766,21 +776,50 @@ export interface EntityRelationCardProps {
 // @public (undocumented)
 export type EntityRow = Entity & TableItem;
 
+// @alpha
+export interface EntitySelectionOptions {
+  entities: Entity[];
+  // (undocumented)
+  error?: Error;
+  loadingState: 'idle' | 'loading' | 'loadingMore' | 'error';
+  loadMore?: () => void;
+}
+
+// @alpha
+export function EntitySelectionPicker(
+  props: EntitySelectionPickerProps,
+): JSX_3.Element;
+
+// @alpha
+export interface EntitySelectionPickerProps {
+  catalogFilter?: EntityFilterQuery;
+  // (undocumented)
+  description?: string;
+  // (undocumented)
+  isDisabled?: boolean;
+  // (undocumented)
+  label: string;
+  // (undocumented)
+  onChange: (value: string[]) => void;
+  selectionMode?: 'single' | 'multiple';
+  value: string[];
+}
+
 // @alpha (undocumented)
 export const EntityTableColumnTitle: (
   input: EntityTableColumnTitleProps,
 ) =>
   | 'System'
-  | 'Title'
   | 'Domain'
+  | 'Name'
+  | 'Description'
   | 'Lifecycle'
   | 'Namespace'
   | 'Owner'
   | 'Tags'
   | 'Type'
-  | 'Name'
-  | 'Description'
   | 'Targets'
+  | 'Title'
   | 'Label';
 
 // @alpha (undocumented)
@@ -811,6 +850,19 @@ export function useEntityPermission(
   allowed: boolean;
   error?: Error;
 };
+
+// @alpha
+export function useEntitySelectionOptions(
+  options: UseEntitySelectionOptionsOptions,
+): EntitySelectionOptions;
+
+// @alpha
+export interface UseEntitySelectionOptionsOptions {
+  enabled?: boolean;
+  filter?: EntityFilterQuery;
+  pageSize?: number;
+  searchText: string;
+}
 
 // @alpha @deprecated (undocumented)
 export type UseProps = EntityContextMenuItemUseProps;
