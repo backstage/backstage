@@ -17,6 +17,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import PromiseRouter from 'express-promise-router';
 import { Router } from 'express';
 import { performance } from 'node:perf_hooks';
+import { format } from 'node:util';
 import { McpService } from '../services/McpService';
 import {
   createMcpHandler,
@@ -97,7 +98,14 @@ export const createStreamableRouter = ({
       // instances run without sticky sessions.
       const handler = createMcpHandler(
         () => mcpService.getServer({ credentials, serverConfig, req }),
-        { onerror: err => logger.error(err.message) },
+        {
+          onerror: err => logger.error(err.message),
+          // The SDK calls these with console-style arguments.
+          logger: {
+            debug: (...args) => logger.debug(format(...args)),
+            warn: (...args) => logger.warn(format(...args)),
+          },
+        },
       );
 
       const ctx = tracing.propagation.extract(

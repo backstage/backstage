@@ -81,13 +81,14 @@ describe('createStreamableRouter', () => {
     } as unknown as ReturnType<typeof createMcpHandler>);
     const mcpService = {} as McpService;
 
+    const logger = mockServices.logger.mock();
     const app = express()
       .use((_req, _res, next) => asyncStorage.run('request', next))
       .use(
         createStreamableRouter({
           mcpService,
           httpAuth: mockServices.httpAuth(),
-          logger: mockServices.logger.mock(),
+          logger,
           metrics,
           tracing: tracingServiceMock.mock(),
           auditor,
@@ -112,5 +113,9 @@ describe('createStreamableRouter', () => {
     expect(closeStores).toEqual(['request']);
     expect(sessionDurationStores).toEqual(['request']);
     expect(closedAuditStores).toEqual(['request', 'request']);
+
+    const sdkLogger = jest.mocked(createMcpHandler).mock.calls[0][1]?.logger;
+    sdkLogger?.warn?.('tool %s is invalid', 'foo');
+    expect(logger.warn).toHaveBeenCalledWith('tool foo is invalid');
   });
 });
