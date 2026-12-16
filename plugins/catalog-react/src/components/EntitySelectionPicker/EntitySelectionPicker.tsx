@@ -15,238 +15,498 @@
  */
 
 import { EntityFilterQuery } from '@backstage/catalog-client';
-import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
-import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
+import { parseEntityRef } from '@backstage/catalog-model';
+import { EntityRefPresentationSnapshot } from '../../apis/EntityPresentationApi';
 import {
+  Badge,
   Button,
   ButtonIcon,
-  DialogTrigger,
+  Link,
   List,
   ListRow,
   Popover,
   SearchField,
-  Text,
+  Text as BuiText,
 } from '@backstage/ui';
-import { RiCloseLine, RiSettings3Line } from '@remixicon/react';
-import { useId, useMemo, useState } from 'react';
+import { RiSettings3Line, RiCloseLine, RiLoader4Line } from '@remixicon/react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Collection,
   Dialog,
-  GridListLoadMoreItem,
-  Selection,
+  DialogTrigger,
+  Heading,
+  VisuallyHidden,
 } from 'react-aria-components';
-import { catalogReactTranslationRef } from '../../translation';
-import { EntityDisplayName } from '../EntityDisplayName';
 import { useEntitySelectionOptions } from './useEntitySelectionOptions';
+import {
+  entityRefCandidates,
+  matchesFilterIdentity,
+} from './entityRefCandidates';
+import { LoadingSentinel } from './LoadingSentinel';
+import { useStableSelectionRows } from './useStableSelectionRows';
+import {
+  EntitySelectionOption,
+  referenceLabel,
+} from './entitySelectionOptions';
 import classes from './EntitySelectionPicker.module.css';
+import {
+  TranslationFunction,
+  useTranslationRef,
+} from '@backstage/core-plugin-api/alpha';
+import { catalogReactTranslationRef } from '../../translation';
 
 /**
  * Props for {@link EntitySelectionPicker}.
  *
  * @alpha
  */
-export interface EntitySelectionPickerProps {
+export type EntitySelectionPickerProps = {
+  /** The label of the field. */
   label: string;
-  description?: string;
+  /** The title of the popover where entities are picked. */
+  popupTitle: string;
+  /**
+   * Renders the content of a selected entity. The content must not be
+   * interactive, since links and selection controls are owned by the picker.
+   */
+  renderItem?: (item: EntitySelectionOption) => ReactNode;
+  /** Whether the selected entities are shown as a list or inline. Defaults to `inline`. */
+  itemLayout?: 'list' | 'inline';
+  /**
+   * Returns a link for a selected entity, if any. Supplied by the caller so
+   * that links respect the routes of the surrounding app.
+   */
+  getItemHref?: (ref: string) => string | undefined;
   /** The refs of the selected entities. */
   value: string[];
+  /** Called with the new refs when the selection changes. */
   onChange: (value: string[]) => void;
-  /** Whether one or several entities can be picked. Defaults to `single`. */
-  selectionMode?: 'single' | 'multiple';
   /** Restricts the entities that can be picked. */
   catalogFilter?: EntityFilterQuery;
-  isDisabled?: boolean;
-}
+  /** The kind to assume when a typed reference has none. */
+  defaultKind?: string;
+  /** The namespace to assume when a typed reference has none. Defaults to `default`. */
+  defaultNamespace?: string;
+  /** Whether several entities can be picked. Defaults to `false`. */
+  multiple?: boolean;
+  /** Whether typed references to entities that are not in the catalog can be picked. */
+  allowMissingEntities?: boolean;
+  /** Disables the picker. */
+  disabled?: boolean;
+  /** The maximum number of entities that can be picked when `multiple` is set. */
+  maxItems?: number;
+};
 
 /**
  * Lets the user pick one or more entities from the catalog.
  *
  * @remarks
  *
- * The selected entities are shown as a list. A button next to the label opens
- * a popover with a search field and the entities to pick from, so typing only
- * ever filters the options and is never taken as a value.
+ * The selected entities are shown next to the label. A button opens a popover
+ * with a search field and the entities to pick from, with the current selection
+ * kept at the top. Typing only ever filters the options, unless it is a valid
+ * entity reference.
  *
  * @alpha
  */
+
 export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
+  const { t } = useTranslationRef(catalogReactTranslationRef);
   const {
     label,
-    description,
-    value,
     onChange,
-    selectionMode = 'single',
-    catalogFilter,
-    isDisabled,
+    multiple = false,
+    allowMissingEntities = false,
+    disabled = false,
   } = props;
-  const { t } = useTranslationRef(catalogReactTranslationRef);
-  const labelId = useId();
-  const [isOpen, setOpen] = useState(false);
-  const [searchText, setSearchText] = useState('');
-  const options = useEntitySelectionOptions({
-    filter: catalogFilter,
-    searchText,
-    enabled: isOpen,
-  });
-
-  const setIsOpen = (open: boolean) => {
-    setOpen(open);
-    if (!open) {
-      setSearchText('');
-    }
-  };
-
-  let emptyText: string = t('entitySelectionPicker.noResults');
-  if (options.loadingState === 'loading') {
-    emptyText = t('entitySelectionPicker.loading');
-  } else if (options.loadingState === 'error') {
-    emptyText = t('entitySelectionPicker.loadError');
-  }
-
-  // Entity refs are case insensitive. The list works with the refs of the
-  // loaded entities, while the given refs are passed back as they were.
-  const valueByLowerRef = useMemo(
-    () => new Map(value.map(ref => [ref.toLowerCase(), ref])),
+  const [open, setOpen] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const focusSearch = (preventScroll = false) =>
+    searchRef.current?.querySelector('input')?.focus({ preventScroll });
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const value = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          props.value.map(ref => {
+            return (
+              entityRefCandidates(ref, {
+                defaultKind: props.defaultKind,
+                defaultNamespace: props.defaultNamespace,
+              })[0] ?? ref
+            );
+          }),
+        ),
+      ),
+    [props.value, props.defaultKind, props.defaultNamespace],
+  );
+  const selectedEntityRefs = useMemo(
+    () =>
+      value.filter(ref => {
+        try {
+          parseEntityRef(ref);
+          return true;
+        } catch {
+          return false;
+        }
+      }),
     [value],
   );
-  const items = options.entities.map(toOption);
-  const selectedKeys = new Set<string>(value);
-  for (const item of items) {
-    const ref = valueByLowerRef.get(item.id.toLowerCase());
-    if (ref !== undefined) {
-      selectedKeys.delete(ref);
-      selectedKeys.add(item.id);
-    }
-  }
-
-  const onSelectionChange = (keys: Selection) => {
-    if (keys === 'all') {
-      return;
-    }
-    // In multiple mode, keys of selected entities that aren't loaded are kept
-    onChange(
-      [...keys].map(key => {
-        const ref = String(key);
-        return valueByLowerRef.get(ref.toLowerCase()) ?? ref;
-      }),
-    );
-    if (selectionMode === 'single') {
-      setIsOpen(false);
-    }
+  const options = useEntitySelectionOptions({
+    enabled: open && !disabled,
+    catalogFilter: props.catalogFilter,
+    defaultKind: props.defaultKind,
+    defaultNamespace: props.defaultNamespace,
+    allowMissingEntities,
+    selectedEntityRefs,
+  });
+  const candidateRefs = entityRefCandidates(options.searchText, props);
+  const selections = value.map(
+    ref =>
+      options.selectedOptions.find(row => row.ref === ref) ??
+      options.snapshot.rows.find(row => row.ref === ref) ?? {
+        ref,
+        label: referenceLabel(ref),
+        missing: true,
+        // Until resolved, apply the same rule as for confirmed missing refs.
+        unavailable: !(
+          allowMissingEntities && fitsFilter(ref, props.catalogFilter)
+        ),
+      },
+  );
+  const stableRows = useStableSelectionRows({
+    snapshot: options.snapshot,
+    selections,
+    open,
+  });
+  // Rows remembered under a previous filter must not stay selectable.
+  const { filterKey } = options;
+  const filterKeyRef = useRef(filterKey);
+  useEffect(() => {
+    if (filterKeyRef.current === filterKey) return;
+    filterKeyRef.current = filterKey;
+    if (open) stableRows.beginSession();
+  });
+  const setIsOpen = (next: boolean) => {
+    if (next && !open && !disabled) stableRows.beginSession();
+    setOpen(next && !disabled);
+    if (!next) options.setSearchText('');
   };
+  const { setSearchText } = options;
+  useEffect(() => {
+    if (disabled) {
+      setOpen(false);
+      setSearchText('');
+    }
+  }, [disabled, setSearchText]);
+  const atMax =
+    multiple && props.maxItems !== undefined && value.length >= props.maxItems;
+  const disabledKeys = stableRows.items
+    .filter(
+      row =>
+        disabled || (!value.includes(row.ref) && (row.unavailable || atMax)),
+    )
+    .map(row => row.ref);
+  const refreshing = options.loadingState === 'loading';
 
   return (
-    <div className={classes.root} role="group" aria-labelledby={labelId}>
-      <div className={classes.header}>
-        <Text id={labelId} as="span" weight="bold">
+    <div className={classes.root} role="group" aria-label={label}>
+      <DialogTrigger isOpen={open} onOpenChange={setIsOpen}>
+        <Button
+          variant="tertiary"
+          size="small"
+          className={classes.trigger}
+          iconEnd={<RiSettings3Line aria-hidden="true" />}
+          isDisabled={disabled}
+          aria-label={label}
+        >
           {label}
-        </Text>
-        <DialogTrigger isOpen={isOpen} onOpenChange={setIsOpen}>
-          <Button
-            variant="tertiary"
-            size="small"
-            iconEnd={<RiSettings3Line aria-hidden />}
-            isDisabled={isDisabled}
-            aria-label={t('entitySelectionPicker.editButtonAriaLabel', {
-              label,
-            })}
-          >
-            {t('entitySelectionPicker.editButton')}
-          </Button>
-          <Popover placement="bottom end" hideArrow>
-            <Dialog aria-label={label} className={classes.dialog}>
-              <SearchField
-                aria-label={t('entitySelectionPicker.searchAriaLabel')}
-                placeholder={t('entitySelectionPicker.searchPlaceholder')}
-                value={searchText}
-                onChange={setSearchText}
-                // The dialog focuses itself, so move focus on to the search
-                // eslint-disable-next-line jsx-a11y/no-autofocus
-                autoFocus
-              />
-              <List
-                aria-label={label}
-                className={classes.options}
-                selectionMode={selectionMode}
-                // Picking the current entity again keeps it
-                disallowEmptySelection={selectionMode === 'single'}
-                selectedKeys={selectedKeys}
-                onSelectionChange={onSelectionChange}
-                renderEmptyState={() => (
-                  <Text color="secondary" className={classes.status}>
-                    {emptyText}
-                  </Text>
-                )}
-              >
-                <Collection items={items}>
-                  {option => (
+        </Button>
+        <Popover className={classes.popover} placement="bottom start" hideArrow>
+          <Dialog ref={dialogRef} className={classes.dialog}>
+            <div
+              onKeyDownCapture={event => {
+                if (event.key === 'Escape') {
+                  // Let an input method cancel its composition, but keep the
+                  // overlay from treating that Escape as a dismissal.
+                  if (event.nativeEvent.isComposing) {
+                    event.stopPropagation();
+                    return;
+                  }
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setIsOpen(false);
+                }
+              }}
+            >
+              <Heading slot="title" className={classes.heading}>
+                {props.popupTitle}
+              </Heading>
+              <>
+                <div
+                  onKeyDownCapture={event => {
+                    if (event.nativeEvent.isComposing) return;
+                    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
+                      return;
+                    // Interactive rows take actual focus so their remove
+                    // buttons remain reachable, rather than virtual focus.
+                    const enabledRows =
+                      dialogRef.current?.querySelectorAll<HTMLElement>(
+                        '[role="row"][tabindex]:not([aria-disabled="true"])',
+                      );
+                    const target =
+                      event.key === 'ArrowDown'
+                        ? enabledRows?.[0]
+                        : enabledRows?.[enabledRows.length - 1];
+                    if (target) {
+                      event.preventDefault();
+                      target.focus();
+                    }
+                  }}
+                >
+                  <SearchField
+                    value={options.searchText}
+                    onChange={options.setSearchText}
+                    ref={searchRef}
+                    className={classes.search}
+                    aria-label={t('entitySelectionPicker.searchAriaLabel', {
+                      label,
+                    })}
+                    placeholder={t('entitySelectionPicker.searchPlaceholder')}
+                    icon={
+                      refreshing ? (
+                        <RiLoader4Line className={classes.spinner} />
+                      ) : undefined
+                    }
+                    // Focus belongs in the search field when its dialog opens.
+                    // eslint-disable-next-line jsx-a11y/no-autofocus
+                    autoFocus
+                  />
+                </div>
+                <List
+                  className={classes.list}
+                  aria-label={label}
+                  // Keep the list as React Aria's keyboard scroll root,
+                  // with the sentinel outside its selectable collection.
+                  render={listProps => (
+                    <div {...listProps} aria-busy={refreshing}>
+                      {listProps.children}
+                      <LoadingSentinel
+                        hasMore={
+                          options.hasMore && !disabled && !options.loading
+                        }
+                        loading={options.loadingState === 'loadingMore'}
+                        error={
+                          options.loadingState === 'error' ||
+                          options.loadMoreError
+                        }
+                        onLoadMore={options.loadMore}
+                      />
+                    </div>
+                  )}
+                  items={stableRows.items}
+                  dependencies={[classes, disabled, onChange, value]}
+                  selectionMode={multiple ? 'multiple' : 'single'}
+                  selectedKeys={value}
+                  disabledKeys={disabledKeys}
+                  onSelectionChange={keys => {
+                    if (keys === 'all' || disabled) return;
+                    const visibleRefs = new Set(
+                      stableRows.items.map(row => row.ref),
+                    );
+                    const added = stableRows.items
+                      .filter(
+                        row => keys.has(row.ref) && !value.includes(row.ref),
+                      )
+                      .map(row => row.ref);
+                    const next = multiple
+                      ? [
+                          ...value.filter(
+                            ref => !visibleRefs.has(ref) || keys.has(ref),
+                          ),
+                          ...added,
+                        ]
+                      : Array.from(keys, String);
+                    if (
+                      multiple &&
+                      added.length > 0 &&
+                      props.maxItems !== undefined &&
+                      next.length > props.maxItems
+                    )
+                      return;
+                    onChange(next);
+                    if (multiple || !next.length) focusSearch(true);
+                    else setIsOpen(false);
+                  }}
+                  renderEmptyState={() => {
+                    if (options.loading || options.loadingState === 'error')
+                      return null;
+                    return (
+                      <div className={classes.empty}>
+                        {t('entitySelectionPicker.noResults')}
+                      </div>
+                    );
+                  }}
+                >
+                  {row => (
                     <ListRow
-                      id={option.id}
-                      textValue={option.title}
-                      description={option.id}
+                      id={row.ref}
+                      textValue={`${row.label} ${row.ref}`}
+                      description={`${row.ref}${rowNote(row, t)}`}
+                      customActions={
+                        value.includes(row.ref) && (
+                          <ButtonIcon
+                            variant="tertiary"
+                            size="small"
+                            icon={<RiCloseLine aria-hidden="true" />}
+                            isDisabled={disabled}
+                            aria-label={t(
+                              'entitySelectionPicker.removeAriaLabel',
+                              {
+                                name: row.label,
+                              },
+                            )}
+                            onPress={() => {
+                              onChange(value.filter(ref => ref !== row.ref));
+                              focusSearch(true);
+                            }}
+                          />
+                        )
+                      }
                     >
-                      {option.title}
+                      {row.presentation && !row.missing ? (
+                        <EntityPresentation presentation={row.presentation} />
+                      ) : (
+                        row.label
+                      )}
                     </ListRow>
                   )}
-                </Collection>
-                {options.hasMore && options.loadingState !== 'error' && (
-                  <GridListLoadMoreItem
-                    onLoadMore={options.loadMore}
-                    isLoading={options.loadingState === 'loadingMore'}
-                  >
-                    <Text color="secondary" className={classes.status}>
-                      {t('entitySelectionPicker.loading')}
-                    </Text>
-                  </GridListLoadMoreItem>
+                </List>
+                {(options.loadingState === 'error' ||
+                  options.loadMoreError) && (
+                  <div role="status" className={classes.retry}>
+                    <Button
+                      variant="tertiary"
+                      size="small"
+                      onPress={() => {
+                        focusSearch();
+                        if (options.loadingState === 'error') options.retry();
+                        else options.loadMore();
+                      }}
+                    >
+                      {t('entitySelectionPicker.loadErrorRetry')}
+                    </Button>
+                  </div>
                 )}
-              </List>
-              {options.loadingState === 'error' && items.length > 0 && (
-                <Text color="secondary" className={classes.status}>
-                  {t('entitySelectionPicker.loadError')}
-                </Text>
-              )}
-            </Dialog>
-          </Popover>
-        </DialogTrigger>
-      </div>
-      {description && (
-        <Text variant="body-small" color="secondary">
-          {description}
-        </Text>
-      )}
-      {value.length > 0 ? (
-        <ul className={classes.selection}>
-          {value.map(ref => (
-            <li key={ref} className={classes.selected}>
-              <EntityDisplayName entityRef={ref} />
-              <ButtonIcon
-                variant="tertiary"
-                size="small"
-                icon={<RiCloseLine aria-hidden />}
-                isDisabled={isDisabled}
-                aria-label={t('entitySelectionPicker.removeAriaLabel', {
-                  entityRef: ref,
-                })}
-                onPress={() => onChange(value.filter(v => v !== ref))}
-              />
-            </li>
-          ))}
+              </>
+              <VisuallyHidden role="status">
+                {options.loading && t('entitySelectionPicker.loadingResults')}
+              </VisuallyHidden>
+              <div role="status" className={classes.status}>
+                {allowMissingEntities &&
+                  options.searchText &&
+                  !candidateRefs.length &&
+                  ` ${t('entitySelectionPicker.missingReferenceHint')}`}
+              </div>
+              <div className={classes.footer}>
+                <Button
+                  variant="tertiary"
+                  size="small"
+                  isDisabled={disabled || value.length === 0}
+                  onPress={() => {
+                    onChange([]);
+                    focusSearch();
+                  }}
+                >
+                  {t('entitySelectionPicker.clearSelection')}
+                </Button>
+                <Button
+                  variant="tertiary"
+                  size="small"
+                  onPress={() => setIsOpen(false)}
+                >
+                  {t('entitySelectionPicker.done')}
+                </Button>
+              </div>
+            </div>
+          </Dialog>
+        </Popover>
+      </DialogTrigger>
+      {selections.length ? (
+        <ul
+          className={classes.items}
+          data-layout={props.itemLayout ?? 'inline'}
+          aria-label={t('entitySelectionPicker.currentSelectionAriaLabel', {
+            label,
+          })}
+        >
+          {selections.map(item => {
+            const href = item.missing
+              ? undefined
+              : props.getItemHref?.(item.ref);
+            const defaultContent =
+              item.presentation && !item.missing ? (
+                <EntityPresentation presentation={item.presentation} />
+              ) : (
+                item.label
+              );
+            const content = props.renderItem ? (
+              props.renderItem(item)
+            ) : (
+              <Badge size="small" className={classes.badge}>
+                {defaultContent}
+              </Badge>
+            );
+            return (
+              <li key={item.ref} className={classes.item}>
+                {href ? <Link href={href}>{content}</Link> : content}
+              </li>
+            );
+          })}
         </ul>
       ) : (
-        <Text variant="body-small" color="secondary">
+        <div className={classes.detail}>
           {t('entitySelectionPicker.noneSelected')}
-        </Text>
+        </div>
       )}
     </div>
   );
 }
 
-function toOption(entity: Entity) {
-  const id = stringifyEntityRef(entity);
-  const profile = entity.spec?.profile as { displayName?: string } | undefined;
-  return {
-    id,
-    title:
-      entity.metadata.title ?? profile?.displayName ?? entity.metadata.name,
-  };
+function fitsFilter(ref: string, catalogFilter?: EntityFilterQuery) {
+  try {
+    return matchesFilterIdentity(ref, catalogFilter);
+  } catch {
+    return false;
+  }
+}
+
+function rowNote(
+  row: EntitySelectionOption,
+  t: TranslationFunction<typeof catalogReactTranslationRef.T>,
+) {
+  if (row.missing && row.unavailable) {
+    return ` · ${t('entitySelectionPicker.rowNotFound')}`;
+  }
+  if (row.missing) {
+    return ` · ${t('entitySelectionPicker.rowReferenceOnly')}`;
+  }
+  if (row.unavailable) {
+    return ` · ${t('entitySelectionPicker.rowNotMatching')}`;
+  }
+  return '';
+}
+
+/** Keep app-provided presentation, without depending on the MUI display component. */
+function EntityPresentation({
+  presentation,
+}: {
+  presentation: EntityRefPresentationSnapshot;
+}) {
+  const { primaryTitle, secondaryTitle, Icon } = presentation;
+  return (
+    <BuiText className={classes.presentation} title={secondaryTitle}>
+      {Icon && <Icon fontSize="inherit" />}
+      {primaryTitle}
+    </BuiText>
+  );
 }

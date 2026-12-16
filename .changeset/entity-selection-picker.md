@@ -2,4 +2,4 @@
 '@backstage/plugin-catalog-react': minor
 ---
 
-Added an experimental `EntitySelectionPicker` component and `useEntitySelectionOptions` hook to the `/alpha` entry point. The picker shows the selected entities as a list, and opens a popover where users search for and pick entities, loading more of them as they scroll.
+Added an experimental `EntitySelectionPicker` component to the `/alpha` export, for picking one or more entities from the catalog. The current selection stays at the top of the list, where entities can be removed, and typed entity references can be picked, including references to entities that are not in the catalog when `allowMissingEntities` is set.
