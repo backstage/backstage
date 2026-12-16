@@ -28,4 +28,5 @@ export type {
   UnprocessedEntityCache,
   UnprocessedEntityError,
 } from './types';
+export { catalogUnprocessedEntitiesTranslationRef } from './translation';
 export { default } from './alpha/plugin';

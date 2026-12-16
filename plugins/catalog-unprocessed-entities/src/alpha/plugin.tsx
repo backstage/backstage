@@ -26,6 +26,7 @@ import {
 import { catalogUnprocessedEntitiesApiRef } from '../api';
 import { RiStackLine } from '@remixicon/react';
 import { rootRouteRef } from '../routes';
+import { catalogUnprocessedEntitiesTranslationRef } from '../translation';
 import { CatalogUnprocessedEntitiesClient } from '@backstage/plugin-catalog-unprocessed-entities-common';
 
 /** @alpha */
@@ -48,7 +49,7 @@ export const catalogUnprocessedEntitiesPage = PageBlueprint.make({
   params: {
     path: '/catalog-unprocessed-entities',
     routeRef: rootRouteRef,
-    title: 'Unprocessed Entities',
+    title: catalogUnprocessedEntitiesTranslationRef('page.title'),
     icon: <RiStackLine />,
     loader: () =>
       import('../components/UnprocessedEntities').then(m => (
@@ -66,7 +67,7 @@ export const unprocessedEntitiesDevToolsContent = SubPageBlueprint.make({
   attachTo: { id: 'page:devtools', input: 'pages' },
   params: {
     path: 'unprocessed-entities',
-    title: 'Unprocessed Entities',
+    title: catalogUnprocessedEntitiesTranslationRef('devToolsTab.title'),
     loader: async () => {
       const [m, { Container }] = await Promise.all([
         import('../components/UnprocessedEntities'),

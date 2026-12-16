@@ -50,6 +50,7 @@ import {
   HomePageWidgetBlueprint,
   type HomePageLayoutProps,
 } from '@backstage/plugin-home-react/alpha';
+import { homeTranslationRef as _homeTranslationRef } from './translation';
 
 const rootRouteRef = createRouteRef();
 
@@ -87,7 +88,7 @@ const homePage = PageBlueprint.makeWithOverrides({
       path: '/home',
       noHeader: true,
       routeRef: rootRouteRef,
-      title: 'Home',
+      title: _homeTranslationRef('page.title'),
       icon: <HomeIcon fontSize="inherit" />,
       loader: async () => {
         const LazyDefaultLayout = reactLazy(() =>
@@ -331,8 +332,6 @@ export default createFrontendPlugin({
     root: rootRouteRef,
   },
 });
-
-import { homeTranslationRef as _homeTranslationRef } from './translation';
 
 /**
  * @alpha

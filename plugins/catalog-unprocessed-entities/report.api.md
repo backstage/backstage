@@ -20,6 +20,7 @@ import { OverridableExtensionDefinition } from '@backstage/frontend-plugin-api';
 import { OverridableFrontendPlugin } from '@backstage/frontend-plugin-api';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { RouteRef as RouteRef_2 } from '@backstage/frontend-plugin-api';
+import { TranslationRef } from '@backstage/frontend-plugin-api';
 import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 import type { UnprocessedEntity as UnprocessedEntity_2 } from '@backstage/plugin-catalog-unprocessed-entities-common';
 import type { UnprocessedEntityCache as UnprocessedEntityCache_2 } from '@backstage/plugin-catalog-unprocessed-entities-common';
@@ -45,6 +46,15 @@ export const catalogUnprocessedEntitiesPlugin: BackstagePlugin<
     root: RouteRef<undefined>;
   },
   {}
+>;
+
+// @public
+export const catalogUnprocessedEntitiesTranslationRef: TranslationRef<
+  'catalog-unprocessed-entities',
+  {
+    readonly 'page.title': 'Unprocessed Entities';
+    readonly 'devToolsTab.title': 'Unprocessed Entities';
+  }
 >;
 
 // @public
