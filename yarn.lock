@@ -46534,11 +46534,11 @@ __metadata:
   linkType: hard
 
 "zod-validation-error@npm:^5.0.0":
-  version: 5.0.0
-  resolution: "zod-validation-error@npm:5.0.0"
+  version: 5.0.1
+  resolution: "zod-validation-error@npm:5.0.1"
   peerDependencies:
     zod: ^3.25.0 || ^4.0.0
-  checksum: 10/d5713f6608f9b8fcb0d74c591cb5c5839fcab679adde5c668f8f95539a1b54fb6910ba577ec66ccda77645e9d2c1ae3fafca771a291f4648aaae8bdfed9b27a7
+  checksum: 10/e45e2e5e344045afbcff8ce1b529d720325e57d28478da404ee7981297d9b6ed6e82665523a24c729c9263992926b14e69d8fd53aab8f7cdf3612ca370b8f8fe
   languageName: node
   linkType: hard
 
