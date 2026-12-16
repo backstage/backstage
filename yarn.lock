@@ -307,90 +307,104 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@asyncapi/avro-schema-parser@npm:^3.0.24":
-  version: 3.0.24
-  resolution: "@asyncapi/avro-schema-parser@npm:3.0.24"
+"@asyncapi/avro-schema-parser@npm:^3.1.0":
+  version: 3.1.0
+  resolution: "@asyncapi/avro-schema-parser@npm:3.1.0"
   dependencies:
-    "@asyncapi/parser": "npm:^3.1.0"
     "@types/json-schema": "npm:^7.0.11"
     avsc: "npm:^5.7.6"
-  checksum: 10/df9aafed25e1ef68d6b6b221e7e9536693fbf3b75e555ca1e46bfd317a007695718eb4ea5c8be2134ced064678cff9a0b8eca10c11bad3bcd6165684aa8fffb5
+  peerDependencies:
+    "@asyncapi/parser": ^3.6.4
+  checksum: 10/1bd0d62495c499e370d8aea89d7855d43cbe1d31c50c7633652ff397cecdb895e88969250dc52c3a6411211530385023a845879fb7bde97d37358cc9364d1945
   languageName: node
   linkType: hard
 
-"@asyncapi/openapi-schema-parser@npm:^3.0.24":
-  version: 3.0.24
-  resolution: "@asyncapi/openapi-schema-parser@npm:3.0.24"
+"@asyncapi/converter@npm:^2.0.2":
+  version: 2.0.2
+  resolution: "@asyncapi/converter@npm:2.0.2"
   dependencies:
-    "@asyncapi/parser": "npm:^3.1.0"
+    "@asyncapi/parser": "npm:^3.6.2"
+    js-yaml: "npm:^3.14.1"
+    path: "npm:^0.12.7"
+  checksum: 10/4c2281e2e587770c1cd325d9b8f14a4cd82d4ad7178423d186ebfb9d38bbff654134720c7c3cd295588496bca3bb6958b18004fbda5f190860c81f705bc3098c
+  languageName: node
+  linkType: hard
+
+"@asyncapi/openapi-schema-parser@npm:^3.1.0":
+  version: 3.1.0
+  resolution: "@asyncapi/openapi-schema-parser@npm:3.1.0"
+  dependencies:
     "@openapi-contrib/openapi-schema-to-json-schema": "npm:~3.2.0"
     ajv: "npm:^8.11.0"
     ajv-errors: "npm:^3.0.0"
     ajv-formats: "npm:^2.1.1"
-  checksum: 10/e0620871dda58fc8936489514ed6db081f3b452c5713edb0e9540438625f039d50a058a4b0fdec8e6602f7f337559fe6228868c147ad6e4d653fca9c4794105b
+  peerDependencies:
+    "@asyncapi/parser": ^3.6.2
+  checksum: 10/c567525b869061c4b40817c6cea5a1e1120435df84f43f0417a0076781f4be5edda087611964a390ab44b8c90773458efcedc3e8e9fd70ffc58dd9d594f72268
   languageName: node
   linkType: hard
 
-"@asyncapi/parser@npm:^3.1.0, @asyncapi/parser@npm:^3.3.0, @asyncapi/parser@npm:^3.4.0":
-  version: 3.4.0
-  resolution: "@asyncapi/parser@npm:3.4.0"
+"@asyncapi/parser@npm:^3.6.2":
+  version: 3.6.6
+  resolution: "@asyncapi/parser@npm:3.6.6"
   dependencies:
-    "@asyncapi/specs": "npm:^6.8.0"
+    "@asyncapi/specs": "npm:^6.11.1"
     "@openapi-contrib/openapi-schema-to-json-schema": "npm:~3.2.0"
     "@stoplight/json": "npm:3.21.0"
     "@stoplight/json-ref-readers": "npm:^1.2.2"
     "@stoplight/json-ref-resolver": "npm:^3.1.5"
-    "@stoplight/spectral-core": "npm:^1.18.3"
-    "@stoplight/spectral-functions": "npm:^1.7.2"
+    "@stoplight/spectral-core": "npm:^1.23.1"
+    "@stoplight/spectral-functions": "npm:^1.10.5"
     "@stoplight/spectral-parsers": "npm:^1.0.2"
     "@stoplight/spectral-ref-resolver": "npm:^1.0.3"
     "@stoplight/types": "npm:^13.12.0"
     "@types/json-schema": "npm:^7.0.11"
     "@types/urijs": "npm:^1.19.19"
-    ajv: "npm:^8.17.1"
+    ajv: "npm:^8.18.0"
     ajv-errors: "npm:^3.0.0"
     ajv-formats: "npm:^2.1.1"
-    avsc: "npm:^5.7.5"
-    js-yaml: "npm:^4.1.0"
-    jsonpath-plus: "npm:^10.0.0"
+    js-yaml: "npm:^4.3.2"
+    jsonpath-plus: "npm:^10.0.7"
     node-fetch: "npm:2.6.7"
-  checksum: 10/67de9ca4a5257b9fb39e16349d9e3aa0f5d34b0343e5d9c0ea05f35171b604f356ab54ac769783caf580f5f3ef90914267aa60b17783ffbfa07af6af071f9f64
+  checksum: 10/4e432dd5648b572d4e0ac27be3c86daba5a2cc91d00c23391b15bcf2e330bde20af25bdeb99e5ab8423054d7fec573884bc9ba26eac514733e5202dc67648777
   languageName: node
   linkType: hard
 
-"@asyncapi/protobuf-schema-parser@npm:^3.6.0":
-  version: 3.6.0
-  resolution: "@asyncapi/protobuf-schema-parser@npm:3.6.0"
+"@asyncapi/protobuf-schema-parser@npm:^3.8.3":
+  version: 3.9.0
+  resolution: "@asyncapi/protobuf-schema-parser@npm:3.9.0"
   dependencies:
-    "@asyncapi/parser": "npm:^3.4.0"
+    "@asyncapi/parser": "npm:^3.6.2"
     "@types/protocol-buffers-schema": "npm:^3.4.3"
-    protobufjs: "npm:^7.4.0"
-  checksum: 10/595b5daf8a6162a5c67ad86b95657064b29a2a2f34223b825a22496969d2cebf64ba1c23336cfc323e1e0ae6a42e8418aa66eea06d0479bfc6b679250fdb5833
+    protobufjs: "npm:^8.7.1"
+  checksum: 10/7fb4d275ea87c4b38be66993cbc98238ea1af81c846a89e90cb254d8637ec9ca391ab00b88c935eb47d6a3705cc2fe3c015ed6c04a5173362df7c9d556e2eb89
   languageName: node
   linkType: hard
 
-"@asyncapi/react-component@npm:^2.3.3":
-  version: 2.6.5
-  resolution: "@asyncapi/react-component@npm:2.6.5"
+"@asyncapi/react-component@npm:^3.0.0":
+  version: 3.3.0
+  resolution: "@asyncapi/react-component@npm:3.3.0"
   dependencies:
-    "@asyncapi/avro-schema-parser": "npm:^3.0.24"
-    "@asyncapi/openapi-schema-parser": "npm:^3.0.24"
-    "@asyncapi/parser": "npm:^3.3.0"
-    "@asyncapi/protobuf-schema-parser": "npm:^3.6.0"
+    "@asyncapi/avro-schema-parser": "npm:^3.1.0"
+    "@asyncapi/converter": "npm:^2.0.2"
+    "@asyncapi/openapi-schema-parser": "npm:^3.1.0"
+    "@asyncapi/parser": "npm:^3.6.2"
+    "@asyncapi/protobuf-schema-parser": "npm:^3.8.3"
+    asyncsnippet: "npm:^0.4.0"
     highlight.js: "npm:^10.7.2"
     isomorphic-dompurify: "npm:^2.14.0"
     marked: "npm:^4.0.14"
     openapi-sampler: "npm:^1.2.1"
     react-error-boundary: "npm:^4.1.2"
-    use-resize-observer: "npm:^9.1.0"
+    use-resize-observer: "npm:^10.0.0"
   peerDependencies:
     react: ">=18.0.0"
     react-dom: ">=18.0.0"
-  checksum: 10/3af09244a8bf59aefadc0dcf7203865a964af014869b3e9f952be9655127fcca5d151c252b15b1b8acbf266ef239a70ac50b588d1040a876694b5345964560e7
+  checksum: 10/f01590897241f97a4715c902d71881bfd5698880956cde93f8c5c29bfe187eaae1fd0aa7b2063f31814ddb3aadad87e26163337d95a892d2a02e12d68bdea981
   languageName: node
   linkType: hard
 
-"@asyncapi/specs@npm:6.11.1, @asyncapi/specs@npm:^6.8.0":
+"@asyncapi/specs@npm:6.11.1, @asyncapi/specs@npm:^6.11.1":
   version: 6.11.1
   resolution: "@asyncapi/specs@npm:6.11.1"
   dependencies:
@@ -3513,7 +3527,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage/plugin-api-docs@workspace:plugins/api-docs"
   dependencies:
-    "@asyncapi/react-component": "npm:^2.3.3"
+    "@asyncapi/react-component": "npm:^3.0.0"
     "@backstage/catalog-model": "workspace:^"
     "@backstage/cli": "workspace:^"
     "@backstage/core-app-api": "workspace:^"
@@ -11091,13 +11105,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@juggle/resize-observer@npm:^3.3.1":
-  version: 3.3.1
-  resolution: "@juggle/resize-observer@npm:3.3.1"
-  checksum: 10/71b91d84d35bca39a49c143e6f099d21d9fe1d52027b9f43e84df96963f969f1ccfaa33b05464466b0afa19df15551933b37d5ac179a95650a576d85579a6a5f
-  languageName: node
-  linkType: hard
-
 "@keyv/memcache@npm:^2.0.1":
   version: 2.0.2
   resolution: "@keyv/memcache@npm:2.0.2"
@@ -16926,7 +16933,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@stoplight/spectral-core@npm:^1.18.0, @stoplight/spectral-core@npm:^1.18.3, @stoplight/spectral-core@npm:^1.19.2, @stoplight/spectral-core@npm:^1.19.4, @stoplight/spectral-core@npm:^1.23.0":
+"@stoplight/spectral-core@npm:^1.18.0, @stoplight/spectral-core@npm:^1.19.2, @stoplight/spectral-core@npm:^1.19.4, @stoplight/spectral-core@npm:^1.23.0, @stoplight/spectral-core@npm:^1.23.1":
   version: 1.24.1
   resolution: "@stoplight/spectral-core@npm:1.24.1"
   dependencies:
@@ -16989,7 +16996,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@stoplight/spectral-functions@npm:^1.6.1, @stoplight/spectral-functions@npm:^1.7.2, @stoplight/spectral-functions@npm:^1.9.1":
+"@stoplight/spectral-functions@npm:^1.10.5, @stoplight/spectral-functions@npm:^1.6.1, @stoplight/spectral-functions@npm:^1.7.2, @stoplight/spectral-functions@npm:^1.9.1":
   version: 1.11.1
   resolution: "@stoplight/spectral-functions@npm:1.11.1"
   dependencies:
@@ -22649,6 +22656,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"asyncsnippet@npm:^0.4.0":
+  version: 0.4.0
+  resolution: "asyncsnippet@npm:0.4.0"
+  dependencies:
+    type-fest: "npm:^5.5.0"
+  checksum: 10/152e0f6cac0c48861ab473c5c03165fc967e37ad492334332268a7c3793af89750fff42195652cc4158c3c3806db42e7772a0dd81ca16d565bc5b6fbdbc10882
+  languageName: node
+  linkType: hard
+
 "at-least-node@npm:^1.0.0":
   version: 1.0.0
   resolution: "at-least-node@npm:1.0.0"
@@ -22698,7 +22714,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"avsc@npm:^5.7.5, avsc@npm:^5.7.6":
+"avsc@npm:^5.7.6":
   version: 5.7.9
   resolution: "avsc@npm:5.7.9"
   checksum: 10/7fc964f4f2ce017af9da004aaeab38464cf3a73ab17f68d5997e79544b2f1282e33763776203429efd8110268a78e7832833479dfa4d358c05e945c9ef8be0b2
@@ -32663,7 +32679,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"js-yaml@npm:^3.13.1, js-yaml@npm:^3.6.1, js-yaml@npm:^3.8.3":
+"js-yaml@npm:^3.13.1, js-yaml@npm:^3.14.1, js-yaml@npm:^3.6.1, js-yaml@npm:^3.8.3":
   version: 3.15.3
   resolution: "js-yaml@npm:3.15.3"
   dependencies:
@@ -33013,7 +33029,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jsonpath-plus@npm:^10.0.0, jsonpath-plus@npm:^10.3.0, jsonpath-plus@npm:^6.0.1 || ^10.1.0":
+"jsonpath-plus@npm:^10.0.7, jsonpath-plus@npm:^10.3.0, jsonpath-plus@npm:^6.0.1 || ^10.1.0":
   version: 10.4.0
   resolution: "jsonpath-plus@npm:10.4.0"
   dependencies:
@@ -37820,6 +37836,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"path@npm:^0.12.7":
+  version: 0.12.7
+  resolution: "path@npm:0.12.7"
+  dependencies:
+    process: "npm:^0.11.1"
+    util: "npm:^0.10.3"
+  checksum: 10/d49d101f9596613cf4cd1d4ebc4e64ba9a9df5d9cd75a410cfe87a88ce4bf0e2617ff44b92025376f7ecb02e88a6308b27f7f39d810f2335a5126f762487adfb
+  languageName: node
+  linkType: hard
+
 "pathe@npm:^2.0.3":
   version: 2.0.3
   resolution: "pathe@npm:2.0.3"
@@ -38837,7 +38863,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"process@npm:^0.11.10":
+"process@npm:^0.11.1, process@npm:^0.11.10":
   version: 0.11.10
   resolution: "process@npm:0.11.10"
   checksum: 10/dbaa7e8d1d5cf375c36963ff43116772a989ef2bb47c9bdee20f38fd8fc061119cf38140631cf90c781aca4d3f0f0d2c834711952b728953f04fd7d238f59f5b
@@ -38995,7 +39021,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"protobufjs@npm:^7.0.0, protobufjs@npm:^7.2.5, protobufjs@npm:^7.2.6, protobufjs@npm:^7.3.2, protobufjs@npm:^7.4.0, protobufjs@npm:^7.5.3, protobufjs@npm:^7.5.4":
+"protobufjs@npm:^7.0.0, protobufjs@npm:^7.2.5, protobufjs@npm:^7.2.6, protobufjs@npm:^7.3.2, protobufjs@npm:^7.5.3, protobufjs@npm:^7.5.4":
   version: 7.6.6
   resolution: "protobufjs@npm:7.6.6"
   dependencies:
@@ -39011,6 +39037,15 @@ __metadata:
     "@types/node": "npm:>=13.7.0"
     long: "npm:^5.3.2"
   checksum: 10/a894f38c793a0d741f77a7fbf8595141618e8c1cb3433637d2d0309ea9baca59bd9c44ec95f46ee839d063de5d5ae1bc78ef8d474359866af52ee4ceef7fec4f
+  languageName: node
+  linkType: hard
+
+"protobufjs@npm:^8.7.1":
+  version: 8.8.1
+  resolution: "protobufjs@npm:8.8.1"
+  dependencies:
+    long: "npm:^5.3.2"
+  checksum: 10/c002f70d4da8c4959f18cb1aebb289216dbb1b74da3d08a15a08881e077a1900e348b24fccbc1c7b6f8acc9240891740a30df826d2c14c42ef2c7a3f89896137
   languageName: node
   linkType: hard
 
@@ -45299,15 +45334,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"use-resize-observer@npm:^9.1.0":
-  version: 9.1.0
-  resolution: "use-resize-observer@npm:9.1.0"
-  dependencies:
-    "@juggle/resize-observer": "npm:^3.3.1"
+"use-resize-observer@npm:^10.0.0":
+  version: 10.0.0
+  resolution: "use-resize-observer@npm:10.0.0"
   peerDependencies:
-    react: 16.8.0 - 18
-    react-dom: 16.8.0 - 18
-  checksum: 10/821d3f783090e36c694ef0ae3e366b364a691a8254d04337700ea79757e01e2d79f307ee517487c9246db7e8bc9625b474dd6ac7dad18d777004dee817826080
+    react: ">=18.2"
+  checksum: 10/79aa4d68a2aebf2d21ce86f150d9966bc20d18b76a435216d627fb51bd56d2e8ae0f9d9089b4dcb7addef2f60e0017ecd561451951db55a8f60ae63cf146b884
   languageName: node
   linkType: hard
 
@@ -45340,6 +45372,15 @@ __metadata:
   version: 1.0.2
   resolution: "util-deprecate@npm:1.0.2"
   checksum: 10/474acf1146cb2701fe3b074892217553dfcf9a031280919ba1b8d651a068c9b15d863b7303cb15bd00a862b498e6cf4ad7b4a08fb134edd5a6f7641681cb54a2
+  languageName: node
+  linkType: hard
+
+"util@npm:^0.10.3":
+  version: 0.10.4
+  resolution: "util@npm:0.10.4"
+  dependencies:
+    inherits: "npm:2.0.3"
+  checksum: 10/1200a1ca2b474758342b3a0c5261c56f14ef09ad7eeaec3e6f449f5776ecdfce09a153cad62652b823e74647cdcfd2918552eadd2434783dfb58dabc5061803a
   languageName: node
   linkType: hard
 
