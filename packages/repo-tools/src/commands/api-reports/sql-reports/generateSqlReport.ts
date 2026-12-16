@@ -58,6 +58,21 @@ export function generateSqlReport(options: {
     output.push('');
   }
 
+  if (Object.keys(schemaInfo.functions).length > 0) {
+    output.push('## Functions');
+    output.push('');
+    for (const [functionName, functionInfo] of sortedEntries(
+      schemaInfo.functions,
+    )) {
+      output.push(`### ${code(functionName)}`);
+      output.push('');
+      output.push('```sql');
+      output.push(functionInfo.definition.trim());
+      output.push('```');
+      output.push('');
+    }
+  }
+
   for (const [tableName, tableInfo] of sortedEntries(schemaInfo.tables)) {
     output.push(`## Table ${code(tableName)}`);
     output.push('');
@@ -91,6 +106,21 @@ export function generateSqlReport(options: {
         );
       }
       output.push('');
+    }
+
+    if (Object.keys(tableInfo.triggers).length > 0) {
+      output.push('### Triggers');
+      output.push('');
+      for (const [triggerName, triggerInfo] of sortedEntries(
+        tableInfo.triggers,
+      )) {
+        output.push(`- ${code(triggerName)}`);
+        output.push('');
+        output.push('  ```sql');
+        output.push(`  ${triggerInfo.definition}`);
+        output.push('  ```');
+        output.push('');
+      }
     }
   }
 

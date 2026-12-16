@@ -223,8 +223,8 @@ module.exports = {
     const options = context.options[0] || {};
     const allowCrossEntry = options.allowCrossEntry !== false;
 
-    const packages = getPackages(context.getCwd());
-    const filename = context.getFilename();
+    const packages = getPackages(context.cwd);
+    const filename = context.physicalFilename;
     const selfPkg = packages?.byPath(filename);
     if (!selfPkg) {
       return {};

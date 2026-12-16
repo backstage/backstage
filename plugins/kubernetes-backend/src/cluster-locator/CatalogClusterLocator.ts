@@ -26,6 +26,10 @@ import {
 } from '@backstage/plugin-kubernetes-node';
 import { CATALOG_FILTER_EXISTS } from '@backstage/catalog-client';
 import {
+  ANNOTATION_LOCATION,
+  stringifyEntityRef,
+} from '@backstage/catalog-model';
+import {
   ANNOTATION_KUBERNETES_API_SERVER,
   ANNOTATION_KUBERNETES_API_SERVER_CA,
   ANNOTATION_KUBERNETES_AUTH_PROVIDER,
@@ -38,6 +42,7 @@ import {
 import { JsonObject } from '@backstage/types';
 import { CatalogService } from '@backstage/plugin-catalog-node';
 import { filterCatalogClusterAuthMetadata } from './catalogClusterAuthMetadata';
+import { isTrustedCatalogClusterLocation } from './catalogClusterLocation';
 import {
   CatalogClusterLocatorOptions,
   readCatalogClusterLocatorOptions,
@@ -127,6 +132,16 @@ export class CatalogClusterLocator implements KubernetesClustersSupplier {
       return undefined;
     }
 
+    const location = annotations[ANNOTATION_LOCATION];
+    if (
+      !isTrustedCatalogClusterLocation(location, this.options.trustedLocations)
+    ) {
+      this.logger.warn(
+        `Ignoring kubernetes-cluster Resource "${name}": its location "${location}" is not listed in trustedLocations on the catalog cluster locator`,
+      );
+      return undefined;
+    }
+
     const authProvider = annotations[ANNOTATION_KUBERNETES_AUTH_PROVIDER];
     if (authProvider === 'serviceAccount') {
       this.logger.warn(
@@ -156,6 +171,7 @@ export class CatalogClusterLocator implements KubernetesClustersSupplier {
     const clusterDetails: ClusterDetails = {
       name,
       title: entity.metadata.title,
+      entityRef: stringifyEntityRef(entity),
       url: apiServerUrl,
       authMetadata: filterCatalogClusterAuthMetadata(annotations),
       caData: annotations[ANNOTATION_KUBERNETES_API_SERVER_CA],

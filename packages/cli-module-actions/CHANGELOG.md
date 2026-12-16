@@ -1,5 +1,45 @@
 # @backstage/cli-module-actions
 
+## 0.1.6
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- a20a677: CLI action help now uses Node.js to strip ANSI formatting from descriptions, removing the dependency on `strip-ansi`.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0
+  - @backstage/errors@1.4.1
+
+## 0.1.6-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+
+## 0.1.6-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.3.7-next.0
+
+## 0.1.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.3.6
+  - @backstage/errors@1.4.0
+
+## 0.1.5-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.3.6-next.2
+  - @backstage/errors@1.4.0-next.0
+
 ## 0.1.5-next.0
 
 ### Patch Changes

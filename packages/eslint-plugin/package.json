@@ -1,6 +1,6 @@
 {
   "name": "@backstage/eslint-plugin",
-  "version": "0.3.4-next.0",
+  "version": "0.4.0",
   "description": "Backstage ESLint plugin",
   "publishConfig": {
     "access": "public"
@@ -13,8 +13,19 @@
   },
   "license": "Apache-2.0",
   "main": "./index.js",
+  "files": [
+    ".eslintrc.js",
+    "docs",
+    "index.js",
+    "knip-report.md",
+    "lib",
+    "rules",
+    "src"
+  ],
   "scripts": {
     "lint": "backstage-cli package lint",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack",
     "test": "backstage-cli package test"
   },
   "dependencies": {
@@ -24,6 +35,6 @@
   "devDependencies": {
     "@backstage/cli": "workspace:^",
     "@types/estree": "^1.0.5",
-    "eslint": "^8.33.0"
+    "eslint": "^8.57.1"
   }
 }

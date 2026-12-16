@@ -268,6 +268,20 @@ describe('OpenStackSwiftPublish', () => {
       });
     });
 
+    it('should reject output with a symlink pointing outside of it', async () => {
+      const entity = createMockEntity();
+      const entityRootDir = getEntityRootDir(entity);
+      const leaked = path.join(entityRootDir, 'leaked.txt');
+      await fs.symlink('/etc/hosts', leaked);
+      try {
+        await expect(
+          publisher.publish({ entity, directory: entityRootDir }),
+        ).rejects.toThrow('points outside the output directory');
+      } finally {
+        await fs.unlink(leaked);
+      }
+    });
+
     it('should fail to publish a directory', async () => {
       const wrongPathToGeneratedDirectory = mockDir.resolve(
         'wrong',

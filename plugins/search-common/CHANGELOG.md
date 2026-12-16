@@ -1,5 +1,28 @@
 # @backstage/plugin-search-common
 
+## 1.2.28
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/types@1.2.3
+  - @backstage/plugin-permission-common@0.9.14
+
+## 1.2.27
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-permission-common@0.9.13
+
+## 1.2.27-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-permission-common@0.9.13-next.0
+
 ## 1.2.26
 
 ### Patch Changes

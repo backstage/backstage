@@ -1,5 +1,86 @@
 # @backstage/ui
 
+## 0.20.1
+
+### Patch Changes
+
+- 5ff6b8a: Fixed column titles in `Table` being truncated unnecessarily. The sort indicator of sortable columns now only takes up space while the column header is hovered, focused via keyboard, or actively sorted, so titles that fit the column stay fully visible.
+- 3e7b88d: Added support for resizing BUI table columns with a pointer or keyboard through the new `isResizable` column option.
+
+  When composing a table from primitives, wrap `TableRoot` in the exported `ResizableTableContainer` to use resizable columns.
+
+  **Affected components:** Table
+
+- e553e0b: Added `PreviewTrigger` for interactive popovers that open on hover, keyboard focus, or long press, with configurable opening and closing delays.
+
+  **Affected components:** Popover, PreviewTrigger
+
+- 1c341a3: Added a `Separator` component that draws a thin line between content. Use it horizontally between stacked sections, or vertically between items placed side by side. It accepts margin utility props for spacing and is announced as a separator by assistive technologies.
+
+  ```tsx
+  import { Flex, Separator, Text } from '@backstage/ui';
+
+  <Flex direction="column">
+    <Text>Overview</Text>
+    <Separator my="4" />
+    <Text>Details</Text>
+  </Flex>;
+  ```
+
+  **Affected components:** Separator
+
+## 0.20.1-next.0
+
+### Patch Changes
+
+- 3e7b88d: Added support for resizing BUI table columns with a pointer or keyboard through the new `isResizable` column option.
+
+  When composing a table from primitives, wrap `TableRoot` in the exported `ResizableTableContainer` to use resizable columns.
+
+  **Affected components:** Table
+
+- e553e0b: Added `PreviewTrigger` for interactive popovers that open on hover, keyboard focus, or long press, with configurable opening and closing delays.
+
+  **Affected components:** Popover, PreviewTrigger
+
+## 0.20.0
+
+### Minor Changes
+
+- f4d8adf: **BREAKING**: Backstage UI now uses explicit routing integration and React Aria's native link behavior: standalone apps that relied on automatic React Router integration must supply `BUIProvider` with a `useNavigation` hook, React Router is no longer a peer dependency, and `routerOptions` now supports only the router-neutral `replace` and `state` fields. **BREAKING**: Link targets using `javascript:`, `data:`, or `vbscript:` become inert `about:blank` links with a console warning. See the [1.57 migration notes](https://backstage.io/docs/frontend-system/architecture/migrations#157) for detailed migration steps and the [BUI routing migration guide](https://backstage.io/docs/frontend-system/building-plugins/page-routers#migrate-backstage-ui-routing) for integration requirements.
+
+  Affected components: BUIProvider, ButtonLink, Card, Combobox, Header, Link, List, Menu, PluginHeader, SearchAutocomplete, Select, Table, Tabs, TagGroup
+
+### Patch Changes
+
+- 9d0a31b: Removed an unused `use-sync-external-store` dependency, which is no longer needed now that React 18 is the minimum supported version.
+- 9120c46: Updated dependency `glob` to `^14.0.0`.
+- 724657a: `Header` tabs no longer make the page scroll horizontally when they do not fit. The tabs now stay in a single row that scrolls on its own, with a visible scrollbar. When more tabs are hidden on a side, that edge of the row fades out. The fade is removed while a tab has keyboard focus. The row scrolls to show the active tab when the page loads and whenever the active tab changes. With a mouse or other precise pointer, a scroll button also appears on each side that has hidden tabs. Small touch screens show only the fade. The buttons respect the reduced motion setting. Screen readers do not announce them, because every tab is still reachable with the keyboard.
+
+  **Affected components:** Header
+
+- 065d1e3: Fixed `useTable` in complete mode showing an empty page labelled "NaN - NaN of N" when `paginationOptions` switched from `type: 'none'` to paged pagination after mount.
+
+  **Affected components:** `useTable`
+
+- Updated dependencies
+  - @backstage/version-bridge@1.1.0
+
+## 0.20.0-next.0
+
+### Minor Changes
+
+- f4d8adf: **BREAKING**: Backstage UI now uses explicit routing integration and React Aria's native link behavior: standalone apps that relied on automatic React Router integration must supply `BUIProvider` with a `useNavigation` hook, React Router is no longer a peer dependency, and `routerOptions` now supports only the router-neutral `replace` and `state` fields. **BREAKING**: Link targets using `javascript:`, `data:`, or `vbscript:` become inert `about:blank` links with a console warning. See the [1.57 migration notes](https://backstage.io/docs/frontend-system/architecture/migrations#157) for detailed migration steps and the [BUI routing migration guide](https://backstage.io/docs/frontend-system/building-plugins/page-routers#migrate-backstage-ui-routing) for integration requirements.
+
+  Affected components: BUIProvider, ButtonLink, Card, Combobox, Header, Link, List, Menu, PluginHeader, SearchAutocomplete, Select, Table, Tabs, TagGroup
+
+### Patch Changes
+
+- 9120c46: Updated dependency `glob` to `^14.0.0`.
+- 065d1e3: Fixed `useTable` in complete mode showing an empty page labelled "NaN - NaN of N" when `paginationOptions` switched from `type: 'none'` to paged pagination after mount.
+
+  **Affected components:** `useTable`
+
 ## 0.19.0
 
 ### Minor Changes

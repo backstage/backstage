@@ -414,10 +414,15 @@ export class CacheManager {
         }
 
         // Always provide an error handler to avoid stopping the process
-        stores[pluginId].on('error', (err: Error) => {
+        const onError = (err: Error) => {
           this.logger?.error('Failed to create redis cache client', err);
           this.errorHandler?.(err);
-        });
+        };
+        stores[pluginId].on('error', onError);
+        // @keyv/redis 4.x does not listen for errors on the underlying client.
+        // Without a listener, a dropped connection throws instead of
+        // reconnecting, and every later cache call hangs.
+        stores[pluginId].client.on('error', onError);
       }
       return new Keyv({
         namespace: CacheManager.constructNamespace(pluginId, this.storeOptions),

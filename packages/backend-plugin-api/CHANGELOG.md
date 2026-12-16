@@ -1,5 +1,109 @@
 # @backstage/backend-plugin-api
 
+## 1.12.1
+
+### Patch Changes
+
+- fc36815: The `addWebSocketHandler` documentation no longer says that upgrade handlers in Express routes must migrate, since such handlers work again. New upgrade handlers should still use `addWebSocketHandler`.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- 82a5c6f: Simplified the `SchedulerServiceTaskFunction` type to a single signature that receives an abort signal. Task functions that ignore the signal are still accepted.
+- Updated dependencies
+  - @backstage/cli-common@0.4.0
+  - @backstage/connections@0.5.0
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-auth-node@0.8.0
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/plugin-permission-node@0.11.7
+
+## 1.12.1-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-auth-node@0.8.0-next.1
+
+## 1.12.1-next.1
+
+### Patch Changes
+
+- 82a5c6f: Simplified the `SchedulerServiceTaskFunction` type to a single signature that receives an abort signal. Task functions that ignore the signal are still accepted.
+
+## 1.12.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/connections@0.5.0-next.0
+  - @backstage/plugin-auth-node@0.7.9-next.0
+  - @backstage/plugin-permission-node@0.11.7-next.0
+
+## 1.12.0
+
+### Minor Changes
+
+- a5337d0: The `coreServices` export is now a frozen plain object instead of a TypeScript namespace, and its type is described by the new `CoreServices` interface. Usage is unchanged, and every service reference keeps its existing type. The object can no longer be modified at runtime.
+- 250e4c3: Add WebSocket upgrade routes to the HTTP router services. Routes require token authentication by default. The `unauthenticated` override leaves authentication to the handler. Cookie authentication is not supported. Browser clients can pass bearer tokens through the WebSocket protocol header.
+
+  ```ts
+  httpRouter.addWebSocketHandler({
+    path: '/events',
+    handler({ request, socket, head }) {
+      webSocketServer.handleUpgrade(request, socket, head, connection => {
+        webSocketServer.emit('connection', connection, request);
+      });
+    },
+  });
+  ```
+
+  **BREAKING PRODUCERS**: Custom implementations of `HttpRouterService` and `RootHttpRouterService` must implement `addWebSocketHandler`.
+
+- 6a0de59: Added support for passing a file URL string, such as `import.meta.url`, to `resolvePackagePath` to resolve assets relative to the containing package without specifying its name. The nearest ancestor directory containing `package.json` is used as the package root.
+
+### Patch Changes
+
+- 2b61a53: Fixed detection of PostgreSQL unique constraint violations when the database returns localized error messages. Catalog ingestion can now fall back to individual entity updates when a provider delivers duplicate entity references in the same batch.
+- Updated dependencies
+  - @backstage/errors@1.4.0
+  - @backstage/plugin-auth-node@0.7.8
+  - @backstage/cli-common@0.3.3
+  - @backstage/config@1.3.11
+  - @backstage/connections@0.4.2
+  - @backstage/plugin-permission-common@0.9.13
+  - @backstage/plugin-permission-node@0.11.6
+
+## 1.12.0-next.1
+
+### Minor Changes
+
+- a5337d0: The `coreServices` export is now a frozen plain object instead of a TypeScript namespace, and its type is described by the new `CoreServices` interface. Usage is unchanged, and every service reference keeps its existing type. The object can no longer be modified at runtime.
+- 250e4c3: Add WebSocket upgrade routes to the HTTP router services. Routes require token authentication by default. The `unauthenticated` override leaves authentication to the handler. Cookie authentication is not supported. Browser clients can pass bearer tokens through the WebSocket protocol header.
+
+  ```ts
+  httpRouter.addWebSocketHandler({
+    path: '/events',
+    handler({ request, socket, head }) {
+      webSocketServer.handleUpgrade(request, socket, head, connection => {
+        webSocketServer.emit('connection', connection, request);
+      });
+    },
+  });
+  ```
+
+  **BREAKING PRODUCERS**: Custom implementations of `HttpRouterService` and `RootHttpRouterService` must implement `addWebSocketHandler`.
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/errors@1.4.0-next.0
+  - @backstage/plugin-auth-node@0.7.8-next.2
+  - @backstage/plugin-permission-node@0.11.6-next.1
+  - @backstage/cli-common@0.3.3-next.0
+  - @backstage/config@1.3.11-next.0
+  - @backstage/connections@0.4.2-next.0
+  - @backstage/plugin-permission-common@0.9.13-next.0
+
 ## 1.11.1-next.0
 
 ### Patch Changes

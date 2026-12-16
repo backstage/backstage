@@ -11,7 +11,8 @@ offline access with the `offline_access` scope. They then receive a refresh
 token, which lets them get new user tokens without the user signing in again.
 
 Each refresh token belongs to an offline session that is stored in the auth
-backend database.
+backend database. The `client_id` claim in both the initial access token and
+refreshed access tokens identifies the OAuth client that started the session.
 
 ## Enabling offline access
 
@@ -46,8 +47,7 @@ client replaces its previous session.
 
 A client can revoke its own refresh token through the standard revocation
 endpoint, `/api/auth/v1/revoke`. The request must identify the client with its
-`client_id`. Clients that were registered through dynamic client registration
-must also authenticate with their client secret.
+`client_id`.
 
 ### Revoking all sessions of a user
 

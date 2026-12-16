@@ -20,6 +20,7 @@
 const { resolve: resolvePath } = require('node:path');
 const fs = require('fs-extra');
 const { default: parseChangeset } = require('@changesets/parse');
+const { getPackages } = require('@manypkg/get-packages');
 
 const privatePackages = new Set([
   'example-app',
@@ -30,6 +31,9 @@ const privatePackages = new Set([
 ]);
 
 async function main() {
+  const { packages } = await getPackages(resolvePath(__dirname, '..'));
+  const knownPackages = new Set(packages.map(p => p.packageJson.name));
+
   process.chdir(resolvePath(__dirname, '../.changeset'));
 
   const fileNames = await fs.readdir('.');
@@ -46,6 +50,20 @@ async function main() {
 
   const errors = [];
   for (const changeset of changesets) {
+    const messages = [];
+
+    const unknownReleases = changeset.releases.filter(
+      release => !knownPackages.has(release.name),
+    );
+    if (unknownReleases.length > 0) {
+      const names = unknownReleases
+        .map(release => `'${release.name}'`)
+        .join(', ');
+      messages.push(
+        `Contains releases of the following packages that do not exist in this repository: ${names}`,
+      );
+    }
+
     const privateReleases = changeset.releases.filter(release =>
       privatePackages.has(release.name),
     );
@@ -53,12 +71,13 @@ async function main() {
       const names = privateReleases
         .map(release => `'${release.name}'`)
         .join(', ');
-      errors.push({
-        name: changeset.name,
-        messages: [
-          `Should not contain releases of the following packages since they are not published: ${names}`,
-        ],
-      });
+      messages.push(
+        `Should not contain releases of the following packages since they are not published: ${names}`,
+      );
+    }
+
+    if (messages.length > 0) {
+      errors.push({ name: changeset.name, messages });
     }
   }
 

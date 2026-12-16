@@ -25,6 +25,8 @@ import {
 } from './rules';
 import { SerializedTask } from '@backstage/plugin-scaffolder-node';
 import { TaskSpec } from '@backstage/plugin-scaffolder-common';
+import fs from 'fs-extra';
+import path from 'node:path';
 
 describe('hasTag', () => {
   describe('apply', () => {
@@ -288,6 +290,62 @@ describe('hasNumberProperty', () => {
         ).toEqual(true);
       },
     );
+
+    it.each([
+      ['gitlab:projectAccessToken:create', 'projectId'],
+      ['gitlab:projectDeployToken:create', 'projectId'],
+      ['gitlab:projectVariable:create', 'projectId'],
+      ['gitlab:issues:create', 'projectId'],
+      ['gitlab:group:access', 'path'],
+      ['bitbucketServer:group:access', 'path'],
+    ])(
+      'matches numeric string input values for integration identifiers, action=%s key=%s',
+      (action, key) => {
+        expect(
+          hasNumberProperty.apply(
+            { action, input: { [key]: '42' } },
+            { key, value: 42 },
+          ),
+        ).toEqual(true);
+      },
+    );
+
+    it.each([
+      ['custom:action', 'projectId', '42'],
+      ['gitlab:issues:create', 'title', '42'],
+      ['gitlab:group:access', 'path', 'example/team'],
+    ])(
+      'does not match unmatched input values, action=%s key=%s value=%s',
+      (action, key, value) => {
+        expect(
+          hasNumberProperty.apply(
+            { action, input: { [key]: value } },
+            { key, value: 42 },
+          ),
+        ).toEqual(false);
+      },
+    );
+
+    it.each([
+      [[42], 42, true],
+      [['42'], 42, true],
+      [['042'], 42, true],
+      [[{ name: 'Example Team', slug: '42' }], 42, true],
+      [['42', 'sub'], 42, true],
+      [['example/other'], 42, false],
+      [['12345', 'sub'], 42, false],
+      [[], 42, false],
+    ])(
+      'matches array input values for integration identifiers, path=%o value=%o',
+      (paths, value, expected) => {
+        expect(
+          hasNumberProperty.apply(
+            { action: 'gitlab:group:ensureExists', input: { path: paths } },
+            { key: 'path', value },
+          ),
+        ).toEqual(expected);
+      },
+    );
   });
 });
 
@@ -412,6 +470,184 @@ describe('hasStringProperty', () => {
         ),
       ).toEqual(false);
     });
+
+    it.each([
+      ['gitlab:projectAccessToken:create', 'projectId'],
+      ['gitlab:projectDeployToken:create', 'projectId'],
+      ['gitlab:projectVariable:create', 'projectId'],
+      ['gitlab:issues:create', 'projectId'],
+      ['gitlab:group:access', 'path'],
+      ['bitbucketCloud:group:access', 'path'],
+    ])(
+      'matches numeric input values for integration identifiers, action=%s key=%s',
+      (action, key) => {
+        expect(
+          hasStringProperty.apply(
+            { action, input: { [key]: 42 } },
+            { key, value: '42' },
+          ),
+        ).toEqual(true);
+      },
+    );
+
+    it.each([
+      ['gitlab:issues:create', 'projectId', '042', '42'],
+      ['gitlab:issues:create', 'projectId', '42', '042'],
+      ['gitlab:group:access', 'path', '007', '7'],
+    ])(
+      'matches zero-padded digit identifiers, action=%s key=%s input=%s value=%s',
+      (action, key, inputValue, ruleValue) => {
+        expect(
+          hasStringProperty.apply(
+            { action, input: { [key]: inputValue } },
+            { key, value: ruleValue },
+          ),
+        ).toEqual(true);
+      },
+    );
+
+    it('does not match different digit identifiers', () => {
+      expect(
+        hasStringProperty.apply(
+          { action: 'gitlab:issues:create', input: { projectId: '042' } },
+          { key: 'projectId', value: '43' },
+        ),
+      ).toEqual(false);
+      expect(
+        hasNumberProperty.apply(
+          { action: 'gitlab:issues:create', input: { projectId: '042' } },
+          { key: 'projectId', value: 42 },
+        ),
+      ).toEqual(true);
+    });
+
+    it.each([
+      ['custom:action', 'projectId', 42, '42'],
+      ['gitlab:issues:create', 'title', 42, '42'],
+      ['gitlab:projectAccessToken:create', 'projectId', 42, 'example/project'],
+    ])(
+      'does not match unmatched input values, action=%s key=%s',
+      (action, key, value, match) => {
+        expect(
+          hasStringProperty.apply(
+            { action, input: { [key]: value } },
+            { key, value: match },
+          ),
+        ).toEqual(false);
+      },
+    );
+
+    it.each([
+      [['example/team'], 'example/team', true],
+      [['ExAmPlE/TeAm'], 'example/team', true],
+      [[{ name: 'Example Team', slug: 'example/team' }], 'example/team', true],
+      [[{ name: 'Example Team', slug: 'ExAmPlE/TeAm' }], 'example/team', true],
+      [[42], '42', true],
+      [['042'], '42', true],
+      [[{ name: 'Example Team', slug: '042' }], '42', true],
+      // The elements of the array are joined into one nested path, so inputs
+      // that spell the path across multiple elements denote the same
+      // identifiers as the single-element spelling of the full path.
+      [['protected', 'production'], 'protected/production', true],
+      [['protected/production'], 'protected/production', true],
+      [
+        ['protected', { name: 'Production', slug: 'production' }],
+        'protected/production',
+        true,
+      ],
+      [
+        [{ name: 'Protected Group', slug: 'protected/production' }],
+        'protected/production',
+        true,
+      ],
+      // Each parent group of the nested path is ensured by the action, so a
+      // rule on a parent group matches as well.
+      [['protected', 'production'], 'protected', true],
+      [['protected/production'], 'protected', true],
+      [
+        [{ name: 'Protected Group', slug: 'protected/production' }],
+        'protected',
+        true,
+      ],
+      [['other', 'production'], 'protected/production', false],
+      [['protected'], 'protected/production', false],
+      // Leading and trailing empty segments do not denote identifiers of
+      // their own; the action drops them when it joins the path.
+      [['', 'protected'], 'protected', true],
+      [['/protected'], 'protected', true],
+      [['protected', ''], 'protected', true],
+      [['', 'other'], 'protected', false],
+      // An input that spells a different nested path does not denote the
+      // identifiers of the forbidden path.
+      [['example/other', 'example/team'], 'example/team', false],
+      [['example/other'], 'example/team', false],
+      [['example/other', 'example/third'], 'example/team', false],
+      [
+        ['example/other', { name: 'Other', slug: 'example/other' }],
+        'example/team',
+        false,
+      ],
+      [[], 'example/team', false],
+    ])(
+      'matches array input values for integration identifiers, path=%o value=%s',
+      (paths, value, expected) => {
+        expect(
+          hasStringProperty.apply(
+            { action: 'gitlab:group:ensureExists', input: { path: paths } },
+            { key: 'path', value },
+          ),
+        ).toEqual(expected);
+      },
+    );
+
+    it('does not match array input values for properties without an identifier re-check', () => {
+      for (const [action, key] of [
+        ['custom:action', 'projectId'],
+        ['gitlab:issues:create', 'title'],
+        ['gitlab:group:access', 'branchName'],
+        ['github:repo:create', 'owner'],
+        ['publish:github', 'repoName'],
+        ['publish:bitbucketCloud', 'repoUrl'],
+        ['gitlab:group:access', 'projectId'],
+      ]) {
+        expect(
+          hasStringProperty.apply(
+            { action, input: { [key]: ['example/team'] } },
+            { key, value: 'example/team' },
+          ),
+        ).toEqual(false);
+      }
+    });
+
+    it('matches the presence of identifiers in array input values', () => {
+      expect(
+        hasStringProperty.apply(
+          { action: 'gitlab:group:ensureExists', input: { path: ['team'] } },
+          { key: 'path' },
+        ),
+      ).toEqual(true);
+      expect(
+        hasStringProperty.apply(
+          {
+            action: 'gitlab:group:ensureExists',
+            input: { path: [{ name: 'Team', slug: 'team' }] },
+          },
+          { key: 'path' },
+        ),
+      ).toEqual(true);
+      expect(
+        hasStringProperty.apply(
+          { action: 'gitlab:group:ensureExists', input: { path: [42] } },
+          { key: 'path' },
+        ),
+      ).toEqual(true);
+      expect(
+        hasStringProperty.apply(
+          { action: 'gitlab:group:ensureExists', input: { path: [] } },
+          { key: 'path' },
+        ),
+      ).toEqual(false);
+    });
   });
 });
 
@@ -486,5 +722,77 @@ describe('isTaskOwner', () => {
       key: 'created_by',
       values: ['user:default/user-1', 'user:default/user-2'],
     });
+  });
+});
+
+describe('integration identifier classification', () => {
+  it.each(['publish:gitea', 'publish:gerrit:review'])(
+    'does not normalize identifier aliases for %s',
+    action => {
+      expect(
+        hasNumberProperty.apply(
+          { action, input: { projectId: '42' } },
+          { key: 'projectId', value: 42 },
+        ),
+      ).toEqual(false);
+    },
+  );
+
+  it('classifies every in-repo scaffolder backend module', () => {
+    const pluginsDir = path.resolve(__dirname, '../../..');
+    if (!fs.existsSync(pluginsDir)) {
+      return;
+    }
+
+    // Modules whose integrations accept identifiers as either numbers or
+    // equivalent numeric strings, and are therefore covered by
+    // INTEGRATION_ACTION_SEGMENT_PATTERN in rules.ts. Their registered action
+    // namespaces are gitlab, github, bitbucket, bitbucketCloud and
+    // bitbucketServer.
+    const modulesWithIdentifierAliases = [
+      'scaffolder-backend-module-bitbucket-cloud',
+      'scaffolder-backend-module-bitbucket-server',
+      'scaffolder-backend-module-gitlab',
+      'scaffolder-backend-module-github',
+    ];
+    // Modules without number/numeric-string identifier aliases: gitea and
+    // gerrit identify repositories through parsed repoUrl strings, and the
+    // remaining modules do not register source code hosting actions.
+    const modulesWithoutIdentifierAliases = [
+      'scaffolder-backend-module-azure',
+      'scaffolder-backend-module-confluence-to-markdown',
+      'scaffolder-backend-module-cookiecutter',
+      'scaffolder-backend-module-gcp',
+      'scaffolder-backend-module-gerrit',
+      'scaffolder-backend-module-gitea',
+      'scaffolder-backend-module-notifications',
+      'scaffolder-backend-module-rails',
+      'scaffolder-backend-module-sentry',
+      'scaffolder-backend-module-workspace-database',
+      'scaffolder-backend-module-yeoman',
+    ];
+
+    const modules = fs
+      .readdirSync(pluginsDir)
+      .filter(name => name.startsWith('scaffolder-backend-module-'));
+
+    // A new scaffolder backend module must be classified here: if its
+    // integration accepts identifiers as both numbers and the equivalent
+    // numeric strings, extend INTEGRATION_ACTION_SEGMENT_PATTERN and
+    // INTEGRATION_IDENTIFIER_PROPERTIES in rules.ts and add it to
+    // modulesWithIdentifierAliases above; otherwise add it to
+    // modulesWithoutIdentifierAliases with a reason.
+    const unclassified = modules.filter(
+      name =>
+        !modulesWithIdentifierAliases.includes(name) &&
+        !modulesWithoutIdentifierAliases.includes(name),
+    );
+    expect(unclassified).toEqual([]);
+
+    const missing = [
+      ...modulesWithIdentifierAliases,
+      ...modulesWithoutIdentifierAliases,
+    ].filter(name => !modules.includes(name));
+    expect(missing).toEqual([]);
   });
 });

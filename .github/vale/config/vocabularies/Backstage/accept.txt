@@ -5,7 +5,9 @@ ACLs
 addon
 addons
 ADRs
+affordance
 airbrake
+argocd
 Airbrake
 Airbrakes
 ajv
@@ -25,6 +27,7 @@ async
 Atlassian
 autocomplete
 autofix
+autofixed
 autologout
 automations
 autoscaling
@@ -34,6 +37,7 @@ backend's
 backoff
 backported
 backporting
+Basename
 Bazel
 BEPs
 bg
@@ -53,6 +57,7 @@ BUIProvider
 builtins
 bundler
 bundlers
+backpressures
 bursty
 callout
 callouts
@@ -64,6 +69,7 @@ changeset
 changesets
 chanwit
 Chanwit
+checkpointed
 CI/CD
 classname
 cleye
@@ -94,6 +100,7 @@ conformant
 const
 cookiecutter
 corepack
+coroutine
 Corti
 cron
 cronjobs
@@ -149,6 +156,7 @@ dyno
 ecco
 elasticsearch
 Entra
+enum
 enums
 env
 Env
@@ -171,7 +179,9 @@ Firekube
 Firestore
 Fiverr
 flightcontrol
+footgun
 Francesco
+freben
 Frontside
 Gaurav
 gerrit
@@ -206,6 +216,8 @@ Hostname
 hotspot
 hotspots
 howto
+href
+hrefs
 http
 https
 Iain
@@ -302,6 +314,7 @@ misconfiguration
 misconfigured
 mkdocs
 Mkdocs
+mock's
 modularization
 monopackage
 monopackages
@@ -380,6 +393,7 @@ plantuml
 Platformize
 pluggable
 Pluggable
+pnpm
 Podman
 polyfills
 posix
@@ -404,6 +418,7 @@ Pulumi
 pygments
 pymdown
 pymdownx
+queryable
 rankdir
 readme
 readmes
@@ -422,10 +437,12 @@ replicasets
 repo
 Repo
 repos
+requester
 requestors
 rerender
 rerenders
 resizable
+resolver's
 resourcequotas
 retryable
 reusability
@@ -444,8 +461,11 @@ Routable
 Rspack
 rst
 rsync
+Rugvip
 ruleset
+rulesets
 runbook
+runbooks
 sam
 sandbox
 sandboxing
@@ -454,6 +474,7 @@ scaffolded
 scaffolder
 Scaffolder
 scalprum
+Schemathesis
 SCM
 SCMs
 scrollable
@@ -518,6 +539,7 @@ substring
 subtree
 superfences
 Superfences
+suppressions
 superset
 supertype
 SVGs
@@ -527,6 +549,8 @@ Talkdesk
 Tanzu
 targetRef
 tasklist
+teardown
+Teardown
 techdocs
 Telenor
 telus
@@ -582,11 +606,13 @@ unregisters
 unregistration
 unpatched
 unreviewed
+unschedulable
 unstarred
 untemplated
 untracked
 untrusted
 upsert
+upstreamed
 upstreams
 upvote
 UIs
@@ -602,6 +628,7 @@ varchar
 viewport
 virtualized
 vite
+Vitest
 VMware
 Vodafone
 VPCs
@@ -630,3 +657,19 @@ zoomable
 zsh
 Zensical
 zensical
+oxlint
+ALB
+ARN
+Argo
+Auth0
+Browserslist
+DevTools
+OpenID
+PostgreSQL
+TanStack
+printf
+Claude
+Codex
+EKS
+GKE
+PuppetDB

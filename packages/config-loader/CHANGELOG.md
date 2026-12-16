@@ -1,5 +1,34 @@
 # @backstage/config-loader
 
+## 1.11.6
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/cli-common@0.4.0
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+
+## 1.11.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/errors@1.4.0
+  - @backstage/cli-common@0.3.3
+  - @backstage/config@1.3.11
+
+## 1.11.5-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/errors@1.4.0-next.0
+  - @backstage/cli-common@0.3.3-next.0
+  - @backstage/config@1.3.11-next.0
+
 ## 1.11.4
 
 ### Patch Changes

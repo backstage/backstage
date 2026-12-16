@@ -1,5 +1,43 @@
 # @backstage/plugin-kubernetes-common
 
+## 0.10.0
+
+### Minor Changes
+
+- 98a1dda: Add Microsoft Entra ID auth provider supporting custom Enterprise App scope
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/catalog-model@1.10.4
+  - @backstage/types@1.2.3
+  - @backstage/plugin-permission-common@0.9.14
+
+## 0.10.0-next.0
+
+### Minor Changes
+
+- 98a1dda: Add Microsoft Entra ID auth provider supporting custom Enterprise App scope
+
+## 0.9.15
+
+### Patch Changes
+
+- 68abde4: Allow AWS Kubernetes clusters to select credentials from a configured AWS account without assuming another role. Set `kubernetes.io/aws-account-id` in the cluster's auth metadata to use that account's credentials directly, including credentials obtained through web identity federation.
+- ca14116: Moved `kubernetes-models` and `@kubernetes-models/apimachinery` to dev dependencies, since they are only used for types. Backends no longer install `kubernetes-models` through `@backstage/plugin-kubernetes-common`.
+- Updated dependencies
+  - @backstage/catalog-model@1.10.3
+  - @backstage/plugin-permission-common@0.9.13
+
+## 0.9.15-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-model@1.10.3-next.0
+  - @backstage/plugin-permission-common@0.9.13-next.0
+
 ## 0.9.15-next.1
 
 ### Patch Changes

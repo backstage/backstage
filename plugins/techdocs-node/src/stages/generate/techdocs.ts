@@ -61,7 +61,7 @@ export class TechdocsGenerator implements GeneratorBase {
    *
    * See {@link https://hub.docker.com/r/spotify/techdocs/tags} for list of available versions.
    */
-  public static readonly defaultDockerImage = 'spotify/techdocs:v1.2.8';
+  public static readonly defaultDockerImage = 'spotify/techdocs:v1.3.0';
   private readonly logger: LoggerService;
   private readonly containerRunner?: TechDocsContainerRunner;
   private readonly options: GeneratorConfig;
@@ -142,6 +142,7 @@ export class TechdocsGenerator implements GeneratorBase {
         ...(this.options.dangerouslyAllowAdditionalPlugins ?? []),
         ...defaultPlugins,
       ],
+      this.options.dangerouslyAllowAdditionalExtensions,
     );
 
     if (parsedLocationAnnotation) {
@@ -307,6 +308,9 @@ export function readGeneratorConfig(
     ),
     dangerouslyAllowAdditionalPlugins: config.getOptionalStringArray(
       'techdocs.generator.mkdocs.dangerouslyAllowAdditionalPlugins',
+    ),
+    dangerouslyAllowAdditionalExtensions: config.getOptionalStringArray(
+      'techdocs.generator.mkdocs.dangerouslyAllowAdditionalExtensions',
     ),
     disableExternalFonts: config.getOptionalBoolean(
       'techdocs.generator.mkdocs.disableExternalFonts',

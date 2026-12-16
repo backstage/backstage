@@ -24,8 +24,7 @@ import http from 'isomorphic-git/http/node';
 import fs from 'fs-extra';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { isError } from '@backstage/errors';
-// @ts-ignore
-import { pgp } from '@isomorphic-git/pgp-plugin';
+import { signPayload } from './pgp';
 
 function isAuthCallbackOptions(
   options: StaticAuthOptions | AuthCallbackOptions,
@@ -158,7 +157,7 @@ export class Git {
       author,
       committer,
       signingKey,
-      onSign: signingKey ? pgp.sign : undefined,
+      onSign: signingKey ? signPayload : undefined,
     });
   }
 
@@ -274,7 +273,7 @@ export class Git {
       author,
       committer,
       signingKey,
-      onSign: signingKey ? pgp.sign : undefined,
+      onSign: signingKey ? signPayload : undefined,
     });
   }
 

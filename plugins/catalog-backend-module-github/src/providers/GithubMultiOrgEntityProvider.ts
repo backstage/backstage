@@ -203,6 +203,14 @@ export interface GithubMultiOrgEntityProviderOptions {
    * @defaultValue false
    */
   experimental_checkForSuspendedUsersWithRest?: boolean;
+
+  /**
+   * Request the public email field from the GitHub GraphQL API even when
+   * using a GitHub App for authentication. By default, the public email
+   * field is only requested when using a personal access token.
+   * @defaultValue false
+   */
+  fetchEmailForGithubApps?: boolean;
 }
 
 type CreateDeltaOperation = (entities: Entity[]) => {
@@ -251,6 +259,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       alwaysUseDefaultNamespace: options.alwaysUseDefaultNamespace,
       pageSizes: options.pageSizes,
       excludeSuspendedUsers: options.excludeSuspendedUsers,
+      fetchEmailForGithubApps: options.fetchEmailForGithubApps,
       cache: options.cache,
       experimental_checkForSuspendedUsersWithRest:
         options.experimental_checkForSuspendedUsersWithRest,
@@ -275,6 +284,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       alwaysUseDefaultNamespace?: boolean;
       pageSizes?: Partial<GithubPageSizes>;
       excludeSuspendedUsers?: boolean;
+      fetchEmailForGithubApps?: boolean;
       cache?: CacheService;
       experimental_checkForSuspendedUsersWithRest?: boolean;
     },
@@ -347,6 +357,13 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
    * manual scheduling.
    */
   async read(options?: { logger?: LoggerService }) {
+    return this.readInternal(options);
+  }
+
+  private async readInternal(options?: {
+    logger?: LoggerService;
+    signal?: AbortSignal;
+  }) {
     if (!this.connection) {
       throw new Error('Not initialized');
     }
@@ -362,6 +379,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       : await this.getAllOrgs(this.options.gitHubConfig);
 
     for (const org of orgsToProcess) {
+      options?.signal?.throwIfAborted();
       let credentials: GithubCredentials;
       try {
         credentials =
@@ -397,6 +415,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       const client = graphql.defaults({
         baseUrl: this.options.gitHubConfig.apiBaseUrl,
         headers,
+        request: { signal: options?.signal },
       });
 
       logger.info(`Reading GitHub users and teams for org: ${org}`);
@@ -411,8 +430,10 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
         pageSizes,
         this.options.excludeSuspendedUsers,
         this.useRestSuspendedCheck ? this.getRestClient(org) : undefined,
+        this.options.fetchEmailForGithubApps,
       );
 
+      options?.signal?.throwIfAborted();
       const { teams } = await getOrganizationTeams(
         client,
         org,
@@ -468,6 +489,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       return 0;
     });
 
+    options?.signal?.throwIfAborted();
     await this.connection.applyMutation({
       type: 'full',
       entities: allEntities,
@@ -582,6 +604,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       pageSizes,
       this.options.excludeSuspendedUsers,
       this.useRestSuspendedCheck ? this.getRestClient(org) : undefined,
+      this.options.fetchEmailForGithubApps,
     );
 
     const { teams } = await getOrganizationTeams(
@@ -833,6 +856,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       pageSizes,
       this.options.excludeSuspendedUsers,
       this.useRestSuspendedCheck ? this.getRestClient(org) : undefined,
+      this.options.fetchEmailForGithubApps,
     );
 
     const usersFromChangedGroup = isGroupEntity(team)
@@ -1017,7 +1041,7 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
       const id = `${this.getProviderName()}:refresh`;
       await schedule.run({
         id,
-        fn: async () => {
+        fn: async signal => {
           const logger = this.options.logger.child({
             class: GithubMultiOrgEntityProvider.prototype.constructor.name,
             taskId: id,
@@ -1025,8 +1049,11 @@ export class GithubMultiOrgEntityProvider implements EntityProvider {
           });
 
           try {
-            await this.read({ logger });
+            await this.readInternal({ logger, signal });
           } catch (error) {
+            if (signal.aborted) {
+              throw error;
+            }
             logger.error(
               `${this.getProviderName()} refresh failed, ${error}`,
               error,

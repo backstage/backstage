@@ -7,31 +7,6 @@ The command verifies Yarn's native `patch:` protocol, available in Yarn 2 and
 later. It does not inspect patches managed by tools such as `patch-package` in
 Yarn Classic repositories.
 
-## Temporary installation note
-
-The Yarn dependencies of this module (`@yarnpkg/cli`, `@yarnpkg/core`, and
-`@yarnpkg/plugin-patch`) are temporarily optional, because
-`@yarnpkg/core@4.9.2` was published with a broken dependency on `got` that
-makes installation fail. To use `pm verify-patches` until this is fixed
-upstream, add the packages and a resolution for the broken dependency to your
-root `package.json`:
-
-```json
-{
-  "devDependencies": {
-    "@yarnpkg/cli": "^4.7.0",
-    "@yarnpkg/core": "^4.9.1",
-    "@yarnpkg/plugin-patch": "^4.0.2"
-  },
-  "resolutions": {
-    "@yarnpkg/core/got": "npm:^11.8.6"
-  }
-}
-```
-
-Remove them again once a fixed `@yarnpkg/core` is published and this module
-depends on it directly.
-
 ## Usage
 
 Run the command from a Yarn repository root:
@@ -75,13 +50,23 @@ The fixer handles exact-version `@backstage/*` patches declared in the root
 selected Backstage release, runs one lockfile-only Yarn install, and then runs
 the full verification again. It never updates a patch to an older version and
 restores `package.json` and `yarn.lock` if the install or verification fails.
+
+If an updated patch no longer applies, the fixer checks whether the change it
+contains has already been released. It installs the unpatched target versions
+and tests each patch with `git apply --check -R` against the released package
+contents. A patch that reverse-applies in full is removed, together with its
+`resolutions` entry, and the remaining patches are updated as usual. A patch
+that only partly matches, or doesn't match at all, is left alone. Review removed
+patches before merging, since the check compares the built package output
+rather than the original source change. This check requires `git`.
+
 Unsupported or ambiguous cases remain verification failures for manual repair.
 The `--fix` mode requires Yarn 3 or later.
 
 The repair runs in the working checkout using the repository's configured Yarn
 binary, plugins, and registry settings, with dependency build scripts disabled.
 Run it in a clean, exclusive checkout. An abrupt interruption can leave a
-partial change behind.
+partial change behind, including deleted patch files.
 
 For an automated Backstage version bump, run the commands in this order:
 

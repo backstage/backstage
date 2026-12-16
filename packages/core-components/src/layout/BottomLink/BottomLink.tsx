@@ -15,14 +15,18 @@
  */
 
 import Box from '@material-ui/core/Box';
-import Divider from '@material-ui/core/Divider';
+import { Separator } from '@backstage/ui';
 import { makeStyles } from '@material-ui/core/styles';
 import Typography from '@material-ui/core/Typography';
 import ArrowIcon from '@material-ui/icons/ArrowForward';
 import { MouseEvent } from 'react';
 import { Link } from '../../components/Link';
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use the replacement described in {@link BottomLink} instead.
+ * BUI components use their own props and styling contracts.
+ */
 export type BottomLinkClassKey = 'root' | 'boxTitle' | 'arrow';
 
 const useStyles = makeStyles(
@@ -42,7 +46,11 @@ const useStyles = makeStyles(
   { name: 'BackstageBottomLink' },
 );
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use the replacement described in {@link BottomLink} instead.
+ * BUI components use their own props and styling contracts.
+ */
 export type BottomLinkProps = {
   link: string;
   title: string;
@@ -54,6 +62,8 @@ export type BottomLinkProps = {
  *
  * @public
  *
+ * @deprecated Compose `CardFooter` and `Link` from `@backstage/ui` instead.
+ * Pass the destination as `href` and add any desired arrow icon and layout.
  */
 export function BottomLink(props: BottomLinkProps) {
   const { link, title, onClick } = props;
@@ -61,7 +71,7 @@ export function BottomLink(props: BottomLinkProps) {
 
   return (
     <Box>
-      <Divider />
+      <Separator />
       <Link to={link} onClick={onClick} underline="none">
         <Box display="flex" alignItems="center" className={classes.root}>
           <Box className={classes.boxTitle} fontWeight="fontWeightBold" m={1}>

@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-search-backend",
-  "version": "2.1.9-next.0",
+  "version": "2.1.10",
   "description": "The Backstage backend plugin that provides your backstage app with search",
   "backstage": {
     "role": "backend-plugin",
@@ -73,6 +73,7 @@
   },
   "devDependencies": {
     "@backstage/backend-defaults": "workspace:^",
+    "@backstage/backend-openapi-test-utils": "workspace:^",
     "@backstage/backend-test-utils": "workspace:^",
     "@backstage/cli": "workspace:^",
     "@backstage/repo-tools": "workspace:^",

@@ -1,5 +1,47 @@
 # @backstage/cli-module-scaffolder
 
+## 0.2.2
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/cli-node@0.4.0
+  - @backstage/catalog-client@1.16.5
+  - @backstage/errors@1.4.1
+
+## 0.2.2-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.4.0-next.1
+
+## 0.2.2-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.3.7-next.0
+
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/catalog-client@1.16.4
+  - @backstage/cli-node@0.3.6
+  - @backstage/errors@1.4.0
+
+## 0.2.1-next.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.3.6-next.2
+  - @backstage/errors@1.4.0-next.0
+  - @backstage/catalog-client@1.16.4-next.1
+
 ## 0.2.1-next.1
 
 ### Patch Changes

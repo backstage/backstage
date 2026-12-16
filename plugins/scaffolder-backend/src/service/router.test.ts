@@ -18,6 +18,7 @@ import { DatabaseManager } from '@backstage/backend-defaults/database';
 import { ConfigReader } from '@backstage/config';
 import { ConflictError } from '@backstage/errors';
 import express from 'express';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import request from 'supertest';
 import ObservableImpl from 'zen-observable';
 
@@ -43,7 +44,7 @@ import {
   makeCreatePermissionRule,
 } from '@backstage/plugin-permission-node';
 import { z as zod } from 'zod/v3';
-import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
+import { wrapServer } from '@backstage/backend-openapi-test-utils';
 import {
   mockCredentials,
   mockErrorHandler,
@@ -1941,6 +1942,65 @@ data: {"id":1,"taskId":"a-random-id","type":"completion","createdAt":"","body":{
       expect(subscriber!.closed).toBe(true);
     });
 
+    it('should clean up a closed stream in the async context of its request', async () => {
+      const { unwrappedRouter, taskBroker } = await createTestRouter();
+      (taskBroker.get as jest.Mocked<TaskBroker>['get']).mockResolvedValue({
+        id: 'a-random-id',
+        spec: {} as any,
+        status: 'processing',
+        createdAt: '',
+        secrets: {
+          __initiatorCredentials: JSON.stringify(credentials),
+        },
+        createdBy: '',
+      });
+
+      const asyncStorage = new AsyncLocalStorage<string>();
+      let onCleanup: (store: string | undefined) => void = () => {};
+      const cleanupStore = new Promise<string | undefined>(resolve => {
+        onCleanup = resolve;
+      });
+      (
+        taskBroker.event$ as jest.Mocked<TaskBroker>['event$']
+      ).mockImplementation(() => {
+        return new ObservableImpl(observer => {
+          setImmediate(() =>
+            observer.next({
+              events: [
+                {
+                  id: 0,
+                  taskId: 'a-random-id',
+                  type: 'log',
+                  createdAt: '',
+                  body: { message: 'My log message' },
+                },
+              ],
+            }),
+          );
+          return () => onCleanup(asyncStorage.getStore());
+        });
+      });
+
+      const app = express()
+        .use((_req, _res, next) => asyncStorage.run('request', next))
+        .use(unwrappedRouter);
+
+      const req = request(app)
+        .get('/v2/tasks/a-random-id/eventstream')
+        .set('accept', 'text/event-stream')
+        .parse((res, _) => {
+          // Disconnect as soon as the first event arrives
+          (res as unknown as NodeJS.ReadableStream).once('data', () =>
+            req.abort(),
+          );
+        });
+      req.catch(() => {
+        // ignore 'aborted' error
+      });
+
+      await expect(cleanupStore).resolves.toBe('request');
+    });
+
     it('should return log messages with after query', async () => {
       const { unwrappedRouter: router, taskBroker } = await createTestRouter();
       (taskBroker.get as jest.Mocked<TaskBroker>['get']).mockResolvedValue({
@@ -2011,6 +2071,53 @@ data: {"id":1,"taskId":"a-random-id","type":"completion","createdAt":"","body":{
       });
 
       expect(subscriber!.closed).toBe(true);
+    });
+
+    it('should not subscribe when the client disconnects before the stream is opened', async () => {
+      const { unwrappedRouter: router, taskBroker } = await createTestRouter();
+
+      let onGetCalled: () => void;
+      const getCalled = new Promise<void>(resolve => {
+        onGetCalled = resolve;
+      });
+      let releaseTask: () => void;
+      const taskReleased = new Promise<void>(resolve => {
+        releaseTask = resolve;
+      });
+      (taskBroker.get as jest.Mocked<TaskBroker>['get']).mockImplementation(
+        async () => {
+          onGetCalled();
+          await taskReleased;
+          return {
+            id: 'a-random-id',
+            spec: {} as any,
+            status: 'completed',
+            createdAt: '',
+            secrets: {
+              __initiatorCredentials: JSON.stringify(credentials),
+            },
+            createdBy: '',
+          };
+        },
+      );
+
+      const req = request(router)
+        .get('/v2/tasks/a-random-id/eventstream')
+        .set('accept', 'text/event-stream');
+      const finished = req.catch(() => {
+        // ignore 'aborted' error
+      });
+
+      // disconnect while the handler is still waiting for the task
+      await getCalled;
+      req.abort();
+      await finished;
+      await new Promise(resolve => setTimeout(resolve, 50));
+
+      releaseTask!();
+      await new Promise(resolve => setTimeout(resolve, 50));
+
+      expect(taskBroker.event$).not.toHaveBeenCalled();
     });
   });
 

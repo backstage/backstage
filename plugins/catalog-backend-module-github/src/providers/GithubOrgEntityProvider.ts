@@ -171,6 +171,14 @@ export interface GithubOrgEntityProviderOptions {
    * @defaultValue false
    */
   experimental_checkForSuspendedUsersWithRest?: boolean;
+
+  /**
+   * Request the public email field from the GitHub GraphQL API even when
+   * using a GitHub App for authentication. By default, the public email
+   * field is only requested when using a personal access token.
+   * @defaultValue false
+   */
+  fetchEmailForGithubApps?: boolean;
 }
 
 /**
@@ -211,6 +219,7 @@ export class GithubOrgEntityProvider implements EntityProvider {
       events: options.events,
       pageSizes: options.pageSizes,
       excludeSuspendedUsers: options.excludeSuspendedUsers,
+      fetchEmailForGithubApps: options.fetchEmailForGithubApps,
       cache: options.cache,
       experimental_checkForSuspendedUsersWithRest:
         options.experimental_checkForSuspendedUsersWithRest,
@@ -233,6 +242,7 @@ export class GithubOrgEntityProvider implements EntityProvider {
       teamTransformer?: TeamTransformer;
       pageSizes?: Partial<GithubPageSizes>;
       excludeSuspendedUsers?: boolean;
+      fetchEmailForGithubApps?: boolean;
       cache?: CacheService;
       experimental_checkForSuspendedUsersWithRest?: boolean;
     },
@@ -305,6 +315,13 @@ export class GithubOrgEntityProvider implements EntityProvider {
    * manual scheduling.
    */
   async read(options?: { logger?: LoggerService }) {
+    return this.readInternal(options);
+  }
+
+  private async readInternal(options?: {
+    logger?: LoggerService;
+    signal?: AbortSignal;
+  }) {
     if (!this.connection) {
       throw new Error('Not initialized');
     }
@@ -321,11 +338,13 @@ export class GithubOrgEntityProvider implements EntityProvider {
       headers,
       baseUrl: this.options.gitHubConfig.apiBaseUrl!,
       logger,
+      signal: options?.signal,
     });
 
     const { org } = parseGithubOrgUrl(this.options.orgUrl);
     const pageSizes = this.getPageSizes();
 
+    options?.signal?.throwIfAborted();
     const { users } = await getOrganizationUsers(
       client,
       org,
@@ -334,7 +353,9 @@ export class GithubOrgEntityProvider implements EntityProvider {
       pageSizes,
       this.options.excludeSuspendedUsers,
       this.useRestSuspendedCheck ? this.getRestClient() : undefined,
+      this.options.fetchEmailForGithubApps,
     );
+    options?.signal?.throwIfAborted();
     const { teams } = await getOrganizationTeams(
       client,
       org,
@@ -351,6 +372,7 @@ export class GithubOrgEntityProvider implements EntityProvider {
 
     const { markCommitComplete } = markReadComplete({ users, teams });
 
+    options?.signal?.throwIfAborted();
     await this.connection.applyMutation({
       type: 'full',
       entities: [...users, ...teams].map(entity => ({
@@ -465,6 +487,7 @@ export class GithubOrgEntityProvider implements EntityProvider {
       pageSizes,
       this.options.excludeSuspendedUsers,
       this.useRestSuspendedCheck ? this.getRestClient() : undefined,
+      this.options.fetchEmailForGithubApps,
     );
 
     if (!isGroupEntity(team)) {
@@ -740,7 +763,7 @@ export class GithubOrgEntityProvider implements EntityProvider {
       const id = `${this.getProviderName()}:refresh`;
       await schedule.run({
         id,
-        fn: async () => {
+        fn: async signal => {
           const logger = this.options.logger.child({
             class: GithubOrgEntityProvider.prototype.constructor.name,
             taskId: id,
@@ -748,8 +771,11 @@ export class GithubOrgEntityProvider implements EntityProvider {
           });
 
           try {
-            await this.read({ logger });
+            await this.readInternal({ logger, signal });
           } catch (error) {
+            if (signal.aborted) {
+              throw error;
+            }
             logger.error(
               `${this.getProviderName()} refresh failed, ${error}`,
               error,

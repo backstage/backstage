@@ -14,7 +14,30 @@
  * limitations under the License.
  */
 
-import { resolveDeprecatedOption } from './utils';
+import { resolveDeprecatedOption, waitForServerExit } from './utils';
+
+describe('waitForServerExit', () => {
+  it('accepts signal shutdown but propagates other errors', async () => {
+    await expect(
+      waitForServerExit({
+        waitForExit: async () => {
+          throw Object.assign(new Error('signal'), { name: 'SignalError' });
+        },
+      }),
+    ).resolves.toBeUndefined();
+    const failure = new Error('failed');
+    await expect(
+      waitForServerExit({
+        waitForExit: async () => {
+          throw failure;
+        },
+      }),
+    ).rejects.toBe(failure);
+    await expect(
+      waitForServerExit({ waitForExit: () => Promise.reject('SignalError') }),
+    ).rejects.toBe('SignalError');
+  });
+});
 
 describe('resolveDeprecatedOption', () => {
   const flags = { flag: '--engine-port', deprecatedFlag: '--mkdocs-port' };
