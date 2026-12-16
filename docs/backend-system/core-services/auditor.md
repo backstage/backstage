@@ -229,6 +229,10 @@ You can provide a custom `format` or `transports`, including Winston 3 formats
 and transports, in the options passed to `create`. Install any dependencies
 needed by your custom formats and transports in your backend package.
 
+Unless you provide `transports`, the separate output is also sent to
+[OpenTelemetry](./root-logger.md#opentelemetry). It doesn't redact secrets, in
+either place.
+
 `WinstonRootAuditorService` is a deprecated alias for
 `DefaultRootAuditorService`. The deprecated `WinstonRootAuditorServiceOptions`
 type retains Winston transport members for existing code that inspects or wraps

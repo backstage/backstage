@@ -160,3 +160,16 @@ contract only requires a writable stream in object mode.
 
 `WinstonLoggerLevelOverride` and `WinstonLoggerLevelOverrideMatchers` remain
 deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
+
+### OpenTelemetry
+
+The default logger also sends its log entries to [OpenTelemetry](https://opentelemetry.io/docs/concepts/signals/logs/)
+if your backend has registered a logger provider. The same log level and redaction of secrets
+apply as for standard output. This requires version 3 of the OpenTelemetry SDK, see
+[Setup OpenTelemetry](../../tutorials/setup-opentelemetry.md#logs).
+
+OpenTelemetry receives the message and fields of each entry. A custom `format` can change or drop
+them, but the text line that it renders is only used for standard output.
+
+The `transports` option replaces this output too. If you only want to change the log entries, use
+`format` and leave out `transports`.

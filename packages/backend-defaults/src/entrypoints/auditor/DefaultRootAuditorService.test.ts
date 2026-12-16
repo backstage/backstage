@@ -15,6 +15,7 @@
  */
 
 import { mockServices } from '@backstage/backend-test-utils';
+import { logs } from '@opentelemetry/api';
 import { format } from 'logform';
 import Transport from 'winston-transport';
 import { DefaultRootAuditorService } from './DefaultRootAuditorService';
@@ -76,6 +77,36 @@ describe('DefaultRootAuditorService', () => {
       stack: error.stack,
       meta: { initial: true, failed: true },
     });
+  });
+
+  it('sends audit events to OpenTelemetry', async () => {
+    jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const emit = jest.fn();
+    logs.setGlobalLoggerProvider({
+      getLogger: () => ({ emit, enabled: () => true }),
+    });
+    try {
+      const auditor = DefaultRootAuditorService.create().forPlugin({
+        auth: mockServices.auth(),
+        httpAuth: mockServices.httpAuth(),
+        plugin: { getId: () => 'catalog' },
+        config: mockServices.rootConfig(),
+      });
+      await auditor.createEvent({ eventId: 'read', severityLevel: 'medium' });
+    } finally {
+      logs.disable();
+    }
+
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: 'catalog.read',
+        attributes: expect.objectContaining({
+          isAuditEvent: true,
+          status: 'initiated',
+        }),
+      }),
+    );
   });
 
   it('accepts Winston transport formats and custom logform formats, including filtering', async () => {
