@@ -776,6 +776,62 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
         expect(broadcasts).toHaveLength(0);
       });
 
+      it('should reject entity links rewritten by preProcess to a disallowed host', async () => {
+        const rewritingProcessor: NotificationProcessor = {
+          getName: () => 'entityRewritingProcessor',
+          preProcess: async notification => ({
+            ...notification,
+            payload: {
+              ...notification.payload,
+              link: 'https://evil.example/rewritten',
+            },
+          }),
+        };
+
+        const appWithProcessor = express()
+          .use(
+            await createRouter({
+              logger: mockServices.logger.mock(),
+              auditor,
+              store,
+              signals: signalService,
+              userInfo,
+              config: mockServices.rootConfig({
+                data: {
+                  app: { baseUrl: 'http://localhost' },
+                  notifications: {
+                    allowedLinkHosts: ['example.com', 'localhost'],
+                  },
+                },
+              }),
+              httpAuth,
+              auth,
+              catalog,
+              processors: [rewritingProcessor],
+            }),
+          )
+          .use(mockErrorHandler());
+
+        const response = await postNotification(appWithProcessor, {
+          recipients: {
+            type: 'entity',
+            entityRef: ['user:default/mock'],
+          },
+          payload: {
+            title: 'preProcess entity rewrite',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(400);
+
+        const client = await database.getClient();
+        const notifications = await client('notification').where(
+          'title',
+          'preProcess entity rewrite',
+        );
+        expect(notifications).toHaveLength(0);
+      });
+
       it('should allow same-origin and relative links when allowlist is empty', async () => {
         const relative = await postNotification(appWithEmptyAllowlist, {
           recipients: { type: 'broadcast' },

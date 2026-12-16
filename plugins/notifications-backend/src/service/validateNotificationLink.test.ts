@@ -39,7 +39,7 @@ describe('validateNotificationLink', () => {
   };
 
   describe('when allowedLinkHosts is unset', () => {
-    it('accepts absolute, path-relative, and query-only http(s) links', () => {
+    it('should accept absolute, path-relative, and query-only http(s) links', () => {
       expectValid({
         link: 'https://evil.example',
         frontendBaseUrl: httpBase,
@@ -62,7 +62,7 @@ describe('validateNotificationLink', () => {
       });
     });
 
-    it('rejects non-http(s) schemes', () => {
+    it('should reject non-http(s) schemes', () => {
       expectInvalid({
         // eslint-disable-next-line no-script-url
         link: 'javascript:alert(1)',
@@ -77,9 +77,32 @@ describe('validateNotificationLink', () => {
     });
   });
 
-  describe('when allowedLinkHosts is set', () => {
+  describe('when allowedLinkHosts is provided', () => {
+    const bypassLinks = [
+      ' https://evil.example',
+      'ht\ttps://evil.example',
+      '/https://evil.example',
+      '/http://evil.example',
+      '/https://example.com',
+      '//evil.example/x',
+      '///evil.example/x',
+      '//////evil.example/x',
+      '/\\evil.example/x',
+      '\\\\evil.example/x',
+      'https://user@evil.example',
+      'https://example.com@evil.example',
+      // eslint-disable-next-line no-script-url
+      'javascript:alert(document.domain)',
+      'ftp://example.com',
+      '/http:evil.example',
+      '/https:/evil.example',
+      // eslint-disable-next-line no-script-url
+      '/javascript:x',
+      '/data:text/html,hi',
+    ];
+
     it.each([httpBase, httpsBase])(
-      'accepts allowlisted absolute and safe relative links for %s',
+      'should accept allowlisted absolute and safe relative links for %s',
       frontendBaseUrl => {
         expectValid({
           link: 'https://example.com/path',
@@ -109,7 +132,7 @@ describe('validateNotificationLink', () => {
       },
     );
 
-    it('accepts same-origin absolute links', () => {
+    it('should accept same-origin absolute links', () => {
       expectValid({
         link: 'http://localhost:3000/catalog',
         frontendBaseUrl: httpBase,
@@ -122,7 +145,7 @@ describe('validateNotificationLink', () => {
       });
     });
 
-    it('rejects hosts that are not on the allowlist', () => {
+    it('should reject hosts that are not on the allowlist', () => {
       expectInvalid({
         link: 'https://evil.example/path',
         frontendBaseUrl: httpBase,
@@ -141,31 +164,8 @@ describe('validateNotificationLink', () => {
     });
 
     it.each([httpBase, httpsBase])(
-      'rejects ambiguous and scheme-in-path bypass forms for %s',
+      'should reject ambiguous and scheme-in-path bypass forms for %s',
       frontendBaseUrl => {
-        const bypassLinks = [
-          ' https://evil.example',
-          'ht\ttps://evil.example',
-          '/https://evil.example',
-          '/http://evil.example',
-          '/https://example.com',
-          '//evil.example/x',
-          '///evil.example/x',
-          '//////evil.example/x',
-          '/\\evil.example/x',
-          '\\\\evil.example/x',
-          'https://user@evil.example',
-          'https://example.com@evil.example',
-          // eslint-disable-next-line no-script-url
-          'javascript:alert(document.domain)',
-          'ftp://example.com',
-          '/http:evil.example',
-          '/https:/evil.example',
-          // eslint-disable-next-line no-script-url
-          '/javascript:x',
-          '/data:text/html,hi',
-        ];
-
         for (const link of bypassLinks) {
           expectInvalid({
             link,
@@ -176,7 +176,7 @@ describe('validateNotificationLink', () => {
       },
     );
 
-    it('rejects external absolute links when the allowlist is empty', () => {
+    it('should reject external absolute links when the allowlist is empty', () => {
       expectValid({
         link: '/catalog',
         frontendBaseUrl: httpBase,
@@ -199,20 +199,21 @@ describe('validateNotificationLink', () => {
       });
     });
 
-    it('ensures every accepted link resolves to the app origin or an allowlisted host', () => {
-      const acceptedLinks = [
-        'https://example.com/path',
-        'https://Example.COM/path',
-        'http://example.com:6666/path',
-        '/catalog',
-        '/search?q=https://example.com',
-        'http://localhost:3000/catalog',
-        'https://backstage.example/catalog',
-      ];
+    it.each([httpBase, httpsBase])(
+      'should ensure every accepted link resolves to the app origin or an allowlisted host for %s',
+      frontendBaseUrl => {
+        const acceptedLinks = [
+          'https://example.com/path',
+          'https://Example.COM/path',
+          'http://example.com:6666/path',
+          '/catalog',
+          '/search?q=https://example.com',
+          'http://localhost:3000/catalog',
+          'https://backstage.example/catalog',
+        ];
 
-      for (const frontendBaseUrl of [httpBase, httpsBase]) {
         const appOrigin = new URL(frontendBaseUrl).origin;
-        for (const link of acceptedLinks) {
+        for (const link of [...acceptedLinks, ...bypassLinks]) {
           try {
             validateNotificationLink({
               link,
@@ -232,7 +233,7 @@ describe('validateNotificationLink', () => {
               allowedHosts.includes(resolvedUrl.hostname.toLowerCase()),
           ).toBe(true);
         }
-      }
-    });
+      },
+    );
   });
 });
