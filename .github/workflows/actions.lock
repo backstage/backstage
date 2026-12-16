@@ -183,7 +183,7 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
         - 'backstage/actions@v0.8.1'
-        - 'chromaui/action@v18'
+        - 'chromaui/action@v19'
         - 'mshick/add-pr-comment@v3'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_codeql.yml':
@@ -336,9 +336,9 @@ dependencies:
         commit: 'sha1-a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d'
         owner_id: 51163350
         repo_id: 202093906
-    'chromaui/action@v18':
-        ref: 'v18'
-        commit: 'sha1-5d18868345f53a8f61258ad393396c7e169100fd'
+    'chromaui/action@v19':
+        ref: 'v19'
+        commit: 'sha1-0d3e4f43ea1ef503ce91c195428961bf55e57300'
         owner_id: 24584319
         repo_id: 213995974
     'crate-ci/typos@v1.53.0':
