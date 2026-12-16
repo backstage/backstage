@@ -38,6 +38,8 @@ import { OidcService } from '../service/OidcService';
 import { TokenIssuer } from '../identity/types';
 import { OfflineAccessService } from './OfflineAccessService';
 import { CimdClientInfo, validateCimdUrl } from './CimdClient';
+import { RELATION_MEMBER_OF } from '@backstage/catalog-model';
+import { AuthOwnershipResolver } from '@backstage/plugin-auth-node';
 import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
 
 jest.mock('./CimdClient', () => {
@@ -117,6 +119,7 @@ describe('OidcRouter', () => {
     });
 
     const mockTokenIssuer = {
+      issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
       issueToken: jest.fn(),
       listPublicKeys: jest.fn(),
     } as unknown as jest.Mocked<TokenIssuer>;
@@ -133,7 +136,9 @@ describe('OidcRouter', () => {
     const oidcService = OidcService.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       userInfo: userInfoDatabase,
       oidc: oidcDatabase,
       config: mockConfig,
@@ -143,7 +148,9 @@ describe('OidcRouter', () => {
     const oidcRouter = OidcRouter.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       appUrl: 'http://localhost:3000',
       logger: mockLogger,
       userInfo: userInfoDatabase,
@@ -170,6 +177,7 @@ describe('OidcRouter', () => {
     databaseId: TestDatabaseId,
     refreshTokenConfig?: Record<string, unknown>,
     extraAuthConfig?: Record<string, unknown>,
+    ownershipResolver?: AuthOwnershipResolver,
   ) {
     const knex = await databases.init(databaseId);
 
@@ -190,6 +198,7 @@ describe('OidcRouter', () => {
     });
 
     const mockTokenIssuer = {
+      issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
       issueToken: jest.fn(),
       listPublicKeys: jest.fn(),
     } as unknown as jest.Mocked<TokenIssuer>;
@@ -230,12 +239,16 @@ describe('OidcRouter', () => {
       lifecycle: mockLifecycle,
       catalog: mockCatalog,
       auth: mockAuth,
+      userInfo: userInfoDatabase,
+      ownershipResolver,
     });
 
     const oidcService = OidcService.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       userInfo: userInfoDatabase,
       oidc: oidcDatabase,
       config: mockConfig,
@@ -246,7 +259,9 @@ describe('OidcRouter', () => {
     const oidcRouter = OidcRouter.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       appUrl: 'http://localhost:3000',
       logger: mockLogger,
       userInfo: userInfoDatabase,
@@ -400,7 +415,7 @@ describe('OidcRouter', () => {
           },
         });
         expect(
-          mocks.service.getConfiguration()
+          (await mocks.service.getConfiguration())
             .token_endpoint_auth_methods_supported,
         ).toEqual(['none']);
         mocks.tokenIssuer.issueToken.mockResolvedValue({
@@ -519,7 +534,9 @@ describe('OidcRouter', () => {
         tokenIssuer: mocks.tokenIssuer,
         offlineAccess: mocks.offlineAccess,
         logger: mockServices.logger.mock(),
-        baseUrl: 'http://localhost:7000',
+        discovery: mockServices.discovery.mock({
+          getExternalBaseUrl: async () => 'http://localhost:7000',
+        }),
         appUrl: 'http://localhost:3000',
         config: mockServices.rootConfig({
           data: {
@@ -1010,13 +1027,14 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
           claims: {
             sub: MOCK_USER_ENTITY_REF,
+            client_id: client.clientId,
           },
         });
         const replayResponse = await request(server)
@@ -1147,13 +1165,14 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token-pkce',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token-pkce',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
           claims: {
             sub: 'user:default/test-user-pkce',
+            client_id: client.clientId,
           },
         });
       });
@@ -1284,13 +1303,14 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token-s256',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token-s256',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
           claims: {
             sub: 'user:default/test-user-s256',
+            client_id: client.clientId,
           },
         });
       });
@@ -1299,10 +1319,13 @@ describe('OidcRouter', () => {
     async function doAuthFlowWithOfflineAccess(
       databaseId_: TestDatabaseId,
       refreshTokenConfig?: Record<string, unknown>,
+      ownershipResolver?: AuthOwnershipResolver,
     ) {
       const result = await createRouterWithOfflineAccess(
         databaseId_,
         refreshTokenConfig,
+        undefined,
+        ownershipResolver,
       );
       const {
         mocks: { auth, service, tokenIssuer, httpAuth },
@@ -1385,14 +1408,14 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token',
+          id_token: 'mock-id-token',
           scope: 'openid offline_access',
           refresh_token: expect.any(String),
         });
       });
 
       it('should refresh a token without client credentials', async () => {
-        const { server, tokenResponse, mocks } =
+        const { server, tokenResponse, mocks, client } =
           await doAuthFlowWithOfflineAccess(databaseId);
 
         mocks.tokenIssuer.issueToken.mockResolvedValue({
@@ -1407,6 +1430,13 @@ describe('OidcRouter', () => {
           })
           .expect(200);
 
+        expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+          claims: {
+            sub: MOCK_USER_ENTITY_REF,
+            ent: [MOCK_USER_ENTITY_REF],
+            client_id: client.clientId,
+          },
+        });
         expect(refreshResponse.body).toEqual({
           access_token: 'mock-refreshed-token',
           token_type: 'Bearer',
@@ -1602,6 +1632,202 @@ describe('OidcRouter', () => {
             'mock-refreshed-token',
           );
           expect(mocks.catalog.getEntityByRef).not.toHaveBeenCalled();
+        });
+
+        it('should re-resolve ownership entity refs from the catalog and update user info on refresh while preserving custom claims', async () => {
+          const { server, tokenResponse, mocks, client } =
+            await doAuthFlowWithOfflineAccess(databaseId);
+
+          // Simulate initial interactive sign-in where user belonged to team-alpha and had a custom claim
+          await mocks.userInfo.addUserInfo({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF, 'group:default/team-alpha'],
+              customClaim: 'preserved-value',
+            },
+          });
+
+          // User is removed from team-alpha and added to team-beta in the catalog
+          mocks.catalog.getEntityByRef.mockResolvedValueOnce({
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'User',
+            metadata: { name: 'test-user', namespace: 'default' },
+            spec: {},
+            relations: [
+              {
+                type: RELATION_MEMBER_OF,
+                targetRef: 'group:default/team-beta',
+              },
+            ],
+          });
+          mocks.tokenIssuer.issueToken.mockResolvedValue({
+            token: 'mock-refreshed-token-1',
+          });
+
+          const firstRefresh = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: tokenResponse.body.refresh_token,
+            })
+            .expect(200);
+
+          expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF, 'group:default/team-beta'],
+              client_id: client.clientId,
+            },
+          });
+          await expect(
+            mocks.userInfo.getUserInfo(MOCK_USER_ENTITY_REF),
+          ).resolves.toEqual({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF, 'group:default/team-beta'],
+              customClaim: 'preserved-value',
+            },
+          });
+
+          // User is subsequently removed from all groups in the catalog
+          mocks.catalog.getEntityByRef.mockResolvedValueOnce({
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'User',
+            metadata: { name: 'test-user', namespace: 'default' },
+            spec: {},
+            relations: [],
+          });
+          mocks.tokenIssuer.issueToken.mockResolvedValue({
+            token: 'mock-refreshed-token-2',
+          });
+
+          const secondRefresh = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: firstRefresh.body.refresh_token,
+            })
+            .expect(200);
+
+          expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF],
+              client_id: client.clientId,
+            },
+          });
+          await expect(
+            mocks.userInfo.getUserInfo(MOCK_USER_ENTITY_REF),
+          ).resolves.toEqual({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF],
+              customClaim: 'preserved-value',
+            },
+          });
+
+          // Simulate transient user_info write error before token rotation; refresh should be rejected without rotating token
+          jest
+            .spyOn(mocks.userInfo, 'addUserInfo')
+            .mockRejectedValueOnce(new Error('Database write failed'));
+          mocks.tokenIssuer.issueToken.mockResolvedValue({
+            token: 'mock-refreshed-token-3',
+          });
+
+          const failedThirdRefresh = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: secondRefresh.body.refresh_token,
+            })
+            .expect(400);
+
+          expect(failedThirdRefresh.body.error).toBe('invalid_grant');
+
+          // Retrying with the same refresh token succeeds once DB write recovers
+          const thirdRefresh = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: secondRefresh.body.refresh_token,
+            })
+            .expect(200);
+
+          expect(thirdRefresh.body.access_token).toBe('mock-refreshed-token-3');
+          expect(thirdRefresh.body.refresh_token).toBeDefined();
+        });
+
+        it('should use custom ownershipResolver when refreshing tokens and preserve token on resolver failure', async () => {
+          const resolveOwnershipEntityRefs = jest
+            .fn()
+            .mockRejectedValueOnce(new Error('Transient resolver failure'))
+            .mockResolvedValue({
+              ownershipEntityRefs: [
+                MOCK_USER_ENTITY_REF,
+                'Group:Default/Custom-Parent-Group',
+                'group:default/custom-parent-group',
+              ],
+            });
+          const customOwnershipResolver: AuthOwnershipResolver = {
+            resolveOwnershipEntityRefs,
+          };
+
+          const { server, tokenResponse, mocks, client } =
+            await doAuthFlowWithOfflineAccess(
+              databaseId,
+              undefined,
+              customOwnershipResolver,
+            );
+
+          const userEntity = {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'User',
+            metadata: { name: 'test-user', namespace: 'default' },
+            spec: {},
+          };
+          mocks.catalog.getEntityByRef.mockResolvedValue(userEntity);
+          mocks.tokenIssuer.issueToken.mockResolvedValue({
+            token: 'mock-refreshed-token',
+          });
+
+          // First attempt fails before rotation because customOwnershipResolver throws
+          const failedRefresh = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: tokenResponse.body.refresh_token,
+            })
+            .expect(400);
+
+          expect(failedRefresh.body.error).toBe('invalid_grant');
+
+          // Retrying with the exact same refresh token succeeds once the resolver recovers
+          await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: tokenResponse.body.refresh_token,
+            })
+            .expect(200);
+
+          expect(
+            customOwnershipResolver.resolveOwnershipEntityRefs,
+          ).toHaveBeenCalledWith(userEntity);
+          expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF, 'group:default/custom-parent-group'],
+              client_id: client.clientId,
+            },
+          });
+          await expect(
+            mocks.userInfo.getUserInfo(MOCK_USER_ENTITY_REF),
+          ).resolves.toEqual({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF, 'group:default/custom-parent-group'],
+            },
+          });
         });
       });
     });
@@ -1860,6 +2086,7 @@ describe('OidcRouter', () => {
         });
 
         const mockTokenIssuer = {
+          issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
           issueToken: jest.fn(),
           listPublicKeys: jest.fn(),
         } as unknown as jest.Mocked<TokenIssuer>;
@@ -1867,7 +2094,9 @@ describe('OidcRouter', () => {
         const oidcRouter = OidcRouter.create({
           auth: mockServices.auth.mock(),
           tokenIssuer: mockTokenIssuer,
-          baseUrl: 'http://localhost:7007/api/auth',
+          discovery: mockServices.discovery.mock({
+            getExternalBaseUrl: async () => 'http://localhost:7007/api/auth',
+          }),
           appUrl: 'http://localhost:3000',
           logger: mockServices.logger.mock(),
           userInfo: userInfoDatabase,
@@ -1957,6 +2186,7 @@ describe('OidcRouter', () => {
         });
 
         const mockTokenIssuer = {
+          issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
           issueToken: jest.fn(),
           listPublicKeys: jest.fn(),
         } as unknown as jest.Mocked<TokenIssuer>;
@@ -1978,7 +2208,9 @@ describe('OidcRouter', () => {
         const oidcRouter = OidcRouter.create({
           auth: mockAuth,
           tokenIssuer: mockTokenIssuer,
-          baseUrl: 'http://localhost:7007/api/auth',
+          discovery: mockServices.discovery.mock({
+            getExternalBaseUrl: async () => 'http://localhost:7007/api/auth',
+          }),
           appUrl: 'http://localhost:3000',
           logger: mockServices.logger.mock(),
           userInfo: userInfoDatabase,

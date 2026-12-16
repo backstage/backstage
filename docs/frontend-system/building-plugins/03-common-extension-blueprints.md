@@ -126,9 +126,9 @@ and the active tab ID.
 
 ### EntityContextMenuItem - [Example](https://github.com/backstage/backstage/blob/5d0d2c547c7a67a60c4097334bd2c2ca11fbd6b3/plugins/catalog/src/alpha/contextMenuItems.tsx#L54-L151)
 
-Creates menu items inside the entity context menu. Exported as `EntityContextMenuItemBlueprint`.
-
-See the [API reference](https://backstage.io/api/stable/variables/_backstage_plugin-catalog-react.plugins_catalog-react_src_alpha.EntityContextMenuItemBlueprint.html).
+Creates menu items inside the entity context menu. Import
+`EntityContextMenuItemBlueprint` from `@backstage/plugin-catalog-react`.
+The `useProps` hook returns the item's link or action.
 
 ## Extension blueprints in `@backstage/plugin-search-react/alpha`
 

@@ -18,6 +18,7 @@ import { OidcService, OidcClientCredentials } from './OidcService';
 import { AuthenticationError, isError } from '@backstage/errors';
 import {
   AuthService,
+  DiscoveryService,
   HttpAuthService,
   LoggerService,
   RootConfigService,
@@ -113,7 +114,7 @@ export class OidcRouter {
   private readonly auth: AuthService;
   private readonly appUrl: string;
   private readonly httpAuth: HttpAuthService;
-  private readonly baseUrl: string;
+  private readonly discovery: DiscoveryService;
 
   private constructor(
     oidc: OidcService,
@@ -121,20 +122,20 @@ export class OidcRouter {
     auth: AuthService,
     appUrl: string,
     httpAuth: HttpAuthService,
-    baseUrl: string,
+    discovery: DiscoveryService,
   ) {
     this.oidc = oidc;
     this.logger = logger;
     this.auth = auth;
     this.appUrl = appUrl;
     this.httpAuth = httpAuth;
-    this.baseUrl = baseUrl;
+    this.discovery = discovery;
   }
 
   static create(options: {
     auth: AuthService;
     tokenIssuer: TokenIssuer;
-    baseUrl: string;
+    discovery: DiscoveryService;
     appUrl: string;
     logger: LoggerService;
     userInfo: UserInfoDatabase;
@@ -149,7 +150,7 @@ export class OidcRouter {
       options.auth,
       options.appUrl,
       options.httpAuth,
-      options.baseUrl,
+      options.discovery,
     );
   }
 
@@ -163,8 +164,8 @@ export class OidcRouter {
     // OpenID Provider Configuration endpoint
     // https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfig
     // Returns the OpenID Provider Configuration document containing metadata about the provider
-    router.get('/.well-known/openid-configuration', (_req, res) => {
-      res.json(this.oidc.getConfiguration());
+    router.get('/.well-known/openid-configuration', async (_req, res) => {
+      res.json(await this.oidc.getConfiguration());
     });
 
     // JSON Web Key Set endpoint
@@ -177,7 +178,7 @@ export class OidcRouter {
 
     // CIMD metadata endpoint for the Backstage CLI
     // Automatically available when CIMD is enabled
-    router.get('/.well-known/oauth-client/cli.json', (_req, res) => {
+    router.get('/.well-known/oauth-client/cli.json', async (_req, res) => {
       if (!cimdEnabled) {
         res.status(404).json({
           error: 'not_found',
@@ -187,7 +188,9 @@ export class OidcRouter {
       }
 
       res.json({
-        client_id: `${this.baseUrl}/.well-known/oauth-client/cli.json`,
+        client_id: `${await this.discovery.getExternalBaseUrl(
+          'auth',
+        )}/.well-known/oauth-client/cli.json`,
         client_name: 'Backstage CLI',
         redirect_uris: ['http://127.0.0.1:8055/callback'],
         response_types: ['code'],

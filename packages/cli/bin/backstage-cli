@@ -23,8 +23,10 @@ const isLocal = require('node:fs').existsSync(
   path.resolve(__dirname, '../src'),
 );
 
-if (!isLocal || process.env.BACKSTAGE_E2E_CLI_TEST) {
+if (!isLocal) {
   require('..');
+} else if (process.env.BACKSTAGE_E2E_CLI_TEST) {
+  require('../dist/index.cjs.js');
 } else {
   require('@backstage/cli/config/nodeTransform.cjs');
   require('../src');

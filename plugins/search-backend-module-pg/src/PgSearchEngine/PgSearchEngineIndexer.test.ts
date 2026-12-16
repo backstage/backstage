@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 import { TestPipeline } from '@backstage/plugin-search-backend-node';
-import { range } from 'lodash';
 import { Transform } from 'node:stream';
 import { PgSearchEngineIndexer } from './PgSearchEngineIndexer';
 import { DatabaseStore } from '../database';
@@ -126,7 +125,7 @@ describe('PgSearchEngineIndexer', () => {
   });
 
   it('should batch insert documents', async () => {
-    const documents = range(350).map(i => ({
+    const documents = Array.from({ length: 350 }, (_, i) => ({
       title: `Hello World ${i}`,
       text: 'Lorem Ipsum',
       location: `location-${i}`,

@@ -14,4 +14,4 @@
  * limitations under the License.
  */
 
-export const pluginId = 'scaffolder';
+export const pluginId = "scaffolder";

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { getTitleTranslation } from '@internal/frontend';
 import {
   coreExtensionData,
   createExtensionBlueprint,
@@ -102,8 +103,7 @@ export const EntityContentBlueprint = createExtensionBlueprint({
     // As this is marked as BREAKING ALPHA, it doesn't affect the public API so it falls in range and gets picked
     // up by packages that depend on `catalog-react`.
     const path = config.path ?? params.path ?? params.defaultPath;
-    const translation =
-      typeof params.title === 'object' ? params.title : undefined;
+    const translation = getTitleTranslation(params.title, config.title);
     const translationApi =
       translation && config.title === undefined
         ? apis.get(translationApiRef)

@@ -66,6 +66,15 @@ export class CommandGraph {
           variants.push({ command, if: condition, module });
           return;
         }
+        // Re-registering a command from the same module is a no-op. This
+        // happens for example when a module is an alias for another one, or
+        // when dependency resolution produces multiple copies of a module.
+        if (
+          module === fallback.module ||
+          getModuleName(module) === getModuleName(fallback.module)
+        ) {
+          return;
+        }
         throw new Error(formatConflictError(path, module, fallback.module));
       }
       throw new Error(

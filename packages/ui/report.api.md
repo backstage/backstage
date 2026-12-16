@@ -43,16 +43,19 @@ import type { MenuTriggerProps as MenuTriggerProps_2 } from 'react-aria-componen
 import type { ModalOverlayProps } from 'react-aria-components';
 import type { NumberFieldProps as NumberFieldProps_2 } from 'react-aria-components';
 import { PopoverProps as PopoverProps_2 } from 'react-aria-components';
+import { PreviewTrigger } from 'react-aria-components';
+import { PreviewTriggerProps } from 'react-aria-components';
 import type { RadioGroupProps as RadioGroupProps_2 } from 'react-aria-components';
 import type { RadioProps as RadioProps_2 } from 'react-aria-components';
 import type { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { RefAttributes } from 'react';
+import { ResizableTableContainer } from 'react-aria-components';
 import { RowProps as RowProps_2 } from 'react-aria-components';
 import type { SearchFieldProps as SearchFieldProps_2 } from 'react-aria-components';
 import { Selection as Selection_2 } from 'react-aria-components';
 import type { SelectProps as SelectProps_2 } from 'react-aria-components';
-import type { SeparatorProps } from 'react-aria-components';
+import type { SeparatorProps as SeparatorProps_2 } from 'react-aria-components';
 import type { SliderProps as SliderProps_2 } from 'react-aria-components';
 import type { SortDescriptor as SortDescriptor_2 } from 'react-stately';
 import { SortDirection } from 'react-aria-components';
@@ -1003,6 +1006,8 @@ export interface ColumnConfig<T extends TableItem> {
   // (undocumented)
   isHidden?: boolean;
   // (undocumented)
+  isResizable?: boolean;
+  // (undocumented)
   isRowHeader?: boolean;
   // (undocumented)
   isSortable?: boolean;
@@ -1020,6 +1025,7 @@ export interface ColumnConfig<T extends TableItem> {
 export type ColumnOwnProps = {
   children?: React.ReactNode;
   className?: string;
+  isResizable?: boolean;
 };
 
 // @public (undocumented)
@@ -2853,7 +2859,7 @@ export type MenuSeparatorOwnProps = {
 // @public (undocumented)
 export interface MenuSeparatorProps
   extends MenuSeparatorOwnProps,
-    Omit<SeparatorProps, keyof MenuSeparatorOwnProps> {}
+    Omit<SeparatorProps_2, keyof MenuSeparatorOwnProps> {}
 
 // @public
 export const MenuTrigger: (props: MenuTriggerProps) => JSX_2.Element;
@@ -2993,8 +2999,11 @@ export interface PaginationOptions
       | 'pageSize'
       | 'pageSizeOptions'
       | 'onPageSizeChange'
+      | 'showFirstLastButtons'
+      | 'onFirstPage'
       | 'onNextPage'
       | 'onPreviousPage'
+      | 'onLastPage'
       | 'showPageSizeOptions'
       | 'getLabel'
       | 'showPaginationLabel'
@@ -3147,6 +3156,10 @@ export interface PopoverProps
   extends Omit<PopoverProps_2, 'children' | 'className'>,
     PopoverOwnProps {}
 
+export { PreviewTrigger };
+
+export { PreviewTriggerProps };
+
 // @public
 export type ProviderBg = 'neutral' | 'danger' | 'warning' | 'success';
 
@@ -3238,6 +3251,8 @@ export type RadioOwnProps = {
 export interface RadioProps
   extends RadioOwnProps,
     Omit<RadioProps_2, keyof RadioOwnProps> {}
+
+export { ResizableTableContainer };
 
 // @public (undocumented)
 export type Responsive<T> = T | Partial<Record<Breakpoint, T>>;
@@ -3906,6 +3921,43 @@ export const SelectTriggerDefinition: {
 };
 
 // @public
+export const Separator: ForwardRefExoticComponent<
+  SeparatorProps & RefAttributes<HTMLElement>
+>;
+
+// @public
+export const SeparatorDefinition: {
+  readonly styles: {
+    readonly [key: string]: string;
+  };
+  readonly classNames: {
+    readonly root: 'bui-Separator';
+  };
+  readonly propDefs: {
+    readonly orientation: {
+      readonly dataAttribute: true;
+      readonly default: 'horizontal';
+    };
+    readonly className: {};
+    readonly style: {};
+  };
+  readonly utilityProps: readonly ['m', 'mx', 'my', 'mt', 'mb', 'ml', 'mr'];
+};
+
+// @public (undocumented)
+export type SeparatorOwnProps = {
+  orientation?: 'horizontal' | 'vertical';
+  className?: string;
+  style?: CSSProperties;
+};
+
+// @public
+export interface SeparatorProps
+  extends SeparatorOwnProps,
+    MarginProps,
+    Omit<SeparatorProps_2, keyof SeparatorOwnProps | 'elementType'> {}
+
+// @public
 export const Skeleton: (props: SkeletonProps) => JSX_2.Element;
 
 // @public
@@ -4163,8 +4215,13 @@ export const TablePaginationDefinition: {
     readonly totalCount: {};
     readonly hasNextPage: {};
     readonly hasPreviousPage: {};
+    readonly showFirstLastButtons: {
+      readonly default: false;
+    };
+    readonly onFirstPage: {};
     readonly onNextPage: {};
     readonly onPreviousPage: {};
+    readonly onLastPage: {};
     readonly onPageSizeChange: {};
     readonly showPageSizeOptions: {
       readonly default: true;
@@ -4184,8 +4241,11 @@ export type TablePaginationOwnProps = {
   totalCount?: number;
   hasNextPage: boolean;
   hasPreviousPage: boolean;
+  showFirstLastButtons?: boolean;
+  onFirstPage?: () => void;
   onNextPage: () => void;
   onPreviousPage: () => void;
+  onLastPage?: () => void;
   onPageSizeChange?: (size: number) => void;
   showPageSizeOptions?: boolean;
   getLabel?: (params: {
@@ -4756,7 +4816,10 @@ export interface UseTableCursorOptions<T extends TableItem, TFilter = unknown>
   // (undocumented)
   mode: 'cursor';
   // (undocumented)
-  paginationOptions?: Omit<PaginationOptions, 'initialOffset'>;
+  paginationOptions?: Omit<
+    PaginationOptions,
+    'initialOffset' | 'showFirstLastButtons' | 'onFirstPage' | 'onLastPage'
+  >;
 }
 
 // @public (undocumented)

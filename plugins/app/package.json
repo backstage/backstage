@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-app",
-  "version": "0.6.1-next.0",
+  "version": "0.6.2",
   "backstage": {
     "role": "frontend-plugin",
     "pluginId": "app",
@@ -68,13 +68,13 @@
     "@material-ui/icons": "^4.9.1",
     "@material-ui/lab": "^4.0.0-alpha.61",
     "@react-hookz/web": "^24.0.0",
+    "@remix-run/router": "^1.23.4",
     "@remixicon/react": ">=4.6.0 <4.9.0",
     "i18next": "^26.0.0",
-    "lodash": "^4.17.21",
     "motion": "^12.0.0",
     "prop-types": "^15.7.2",
     "react-aria": "~3.53.0",
-    "react-aria-components": "~1.17.0",
+    "react-aria-components": "~1.22.0",
     "react-stately": "~3.51.0",
     "react-use": "^17.2.4",
     "zen-observable": "^0.10.0",

@@ -53,11 +53,9 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'entityProcessingStatusPicker.title': 'Processing Status';
     readonly 'entityTagPicker.title': 'Tags';
     readonly 'entityPeekAheadPopover.title': 'Drill into the entity to see all of the tags.';
-    readonly 'entityPeekAheadPopover.entityCardActionsAriaLabel': 'Show';
     readonly 'entityPeekAheadPopover.entityCardActionsTitle': 'Show details';
     readonly 'entityPeekAheadPopover.emailCardAction.title': 'Email {{email}}';
     readonly 'entityPeekAheadPopover.emailCardAction.ariaLabel': 'Email';
-    readonly 'entityPeekAheadPopover.emailCardAction.subTitle': 'mailto {{email}}';
     readonly 'entitySearchBar.placeholder': 'Search';
     readonly 'entityTypePicker.title': 'Type';
     readonly 'entityTypePicker.errorMessage': 'Failed to load entity types';
@@ -127,8 +125,8 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'entityTableColumnTitle.tags': 'Tags';
     readonly 'entityTableColumnTitle.domain': 'Domain';
     readonly 'entityTableColumnTitle.owner': 'Owner';
-    readonly 'entityTableColumnTitle.lifecycle': 'Lifecycle';
     readonly 'entityTableColumnTitle.targets': 'Targets';
+    readonly 'entityTableColumnTitle.lifecycle': 'Lifecycle';
     readonly 'entityRelationCard.emptyHelpLinkTitle': 'Learn how to change this.';
     readonly 'missingAnnotationEmptyState.title': 'Missing Annotation';
     readonly 'missingAnnotationEmptyState.readMore': 'Read more';
@@ -463,7 +461,7 @@ export interface EntityContentLayoutProps {
   }>;
 }
 
-// @alpha (undocumented)
+// @public
 export const EntityContextMenuItemBlueprint: ExtensionBlueprint<{
   kind: 'entity-context-menu-item';
   params: EntityContextMenuItemParams;
@@ -501,18 +499,32 @@ export const EntityContextMenuItemBlueprint: ExtensionBlueprint<{
   };
 }>;
 
-// @alpha (undocumented)
+// @public
 export type EntityContextMenuItemData = {
   icon: IconElement;
-  useProps: UseProps;
+  useProps: EntityContextMenuItemUseProps;
 };
 
-// @alpha (undocumented)
+// @public
 export type EntityContextMenuItemParams = {
-  useProps: UseProps;
+  useProps: EntityContextMenuItemUseProps;
   icon: IconElement;
   filter?: FilterPredicate | ((entity: Entity) => boolean);
 };
+
+// @public
+export type EntityContextMenuItemUseProps = () =>
+  | {
+      title: ReactNode;
+      href: string;
+      onClick?: () => void | Promise<void>;
+      disabled?: boolean;
+    }
+  | {
+      title: ReactNode;
+      onClick: () => void | Promise<void>;
+      disabled?: boolean;
+    };
 
 // @public (undocumented)
 export function EntityDataTable(props: EntityDataTableProps): JSX_3.Element;
@@ -800,19 +812,8 @@ export function useEntityPermission(
   error?: Error;
 };
 
-// @alpha (undocumented)
-export type UseProps = () =>
-  | {
-      title: ReactNode;
-      href: string;
-      onClick?: () => void | Promise<void>;
-      disabled?: boolean;
-    }
-  | {
-      title: ReactNode;
-      onClick: () => void | Promise<void>;
-      disabled?: boolean;
-    };
+// @alpha @deprecated (undocumented)
+export type UseProps = EntityContextMenuItemUseProps;
 
 // (No @packageDocumentation comment for this package)
 ```
