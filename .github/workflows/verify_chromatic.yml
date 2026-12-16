@@ -59,7 +59,6 @@ jobs:
         id: chromatic
         uses: chromaui/action@v19
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
           # projectToken intentionally shared to allow collaborators to run Chromatic on forks
           # https://www.chromatic.com/docs/custom-ci-provider#run-chromatic-on-external-forks-of-open-source-projects
           projectToken: chpt_dab72dc0f97d55b
@@ -112,4 +111,3 @@ jobs:
 
             - ${{ steps.prepareMessage.outputs.changesText }}
             - **${{ steps.chromatic.outputs.specCount}}** stories for **${{ steps.chromatic.outputs.componentCount}}** Components - [**Preview changes in Storybook**](${{ steps.chromatic.outputs.storybookUrl }})
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
