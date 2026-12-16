@@ -200,7 +200,6 @@ describe('react-router stable', () => {
         routeParents={routing.parents}
         routeObjects={routing.objects}
         routeBindings={new Map(routeBindings)}
-        basePath=""
       >
         {root}
       </RoutingProvider>
