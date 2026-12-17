@@ -24,6 +24,7 @@ If you need help, just jump into our [Discord chatroom](https://discord.gg/backs
 - [Creating Changesets](#creating-changesets)
 - [Developer Certificate of Origin](#developer-certificate-of-origin)
 - [API Reports](#api-reports)
+- [Working with issues](#working-with-issues)
 - [Submitting a Pull Request](#submitting-a-pull-request)
 - [Review Process](#review-process)
 
@@ -161,16 +162,20 @@ You are encouraged to use tools that help you write good code, including AI tool
 
 Backstage contributors are expected to communicate with intention, to avoid wasting maintainer time with long, sloppy writing. We strongly prefer clear and concise communication about points that actually require discussion over long AI-generated comments.
 
+A person still reviews every pull request, so write for that reviewer. A long AI-generated description doesn't help them understand your change. It slows the review down.
+
 When you use an LLM to write a message for you, it remains **your responsibility** to read through the whole thing and make sure that it makes sense to you and represents your ideas concisely. A good rule of thumb is that if you can't make yourself carefully read some LLM output that you generated, nobody else wants to read it either.
 
 Here are some concrete guidelines for using LLMs as part of your communication workflows:
 
 1. When writing a pull request description, **do not include anything that's obvious** from looking at your changes directly (e.g., files changed, functions updated, etc.). Instead, focus on the _why_ behind your changes. Don't ask an LLM to generate a PR description on your behalf based on your code changes, as it will simply regurgitate the information that's already there.
-2. Similarly, when responding to a pull request comment, **explain _your_ reasoning**. Don't prompt an LLM to re-describe what can already be seen from the code.
-3. Verify that **everything you write is accurate**, whether or not an LLM generated any part of it. Backstage's maintainers will be unable to review your contributions if you misrepresent your work (e.g., wrongly describing your code changes, their effect, or your testing process).
-4. Complete all parts of the **PR description template**, including screenshots and the checklist. Don't simply overwrite the template with LLM output.
-5. **Clarity and succinctness** are much more important than perfect grammar, so you shouldn't feel obliged to pass your writing through an LLM. If you do ask an LLM to clean up your writing style, be sure it does _not_ make it longer in the process. Demand succinctness in your prompt.
-6. Quoting an LLM answer is usually less helpful than linking to **relevant primary sources**, like source code, [Backstage documentation](https://backstage.io/docs), or reference materials. If you do need to quote an LLM answer in a discussion, clearly distinguish LLM output from your own thoughts.
+2. **Let the code speak for itself.** A reviewer should be able to look at your code and understand the meaning of the change. Use the description for context the code can't give, like why the change is needed, not to explain what the code does.
+3. You usually **don't need a test plan**. Don't list checks that CI already covers, such as running the tests, linting, or type checking, and don't include steps a reviewer has no way of repeating. Reviewers have limited time, so only ask them to follow manual steps when there's no other way to validate the change.
+4. When responding to a pull request comment, **explain _your_ reasoning**. Don't prompt an LLM to re-describe what can already be seen from the code.
+5. Verify that **everything you write is accurate**, whether or not an LLM generated any part of it. Backstage's maintainers will be unable to review your contributions if you misrepresent your work (e.g., wrongly describing your code changes, their effect, or your testing process).
+6. Complete all parts of the **PR description template**, including screenshots and the checklist. Don't simply overwrite the template with LLM output.
+7. **Clarity and succinctness** are much more important than perfect grammar, so you shouldn't feel obliged to pass your writing through an LLM. If you do ask an LLM to clean up your writing style, be sure it does _not_ make it longer in the process. Demand succinctness in your prompt.
+8. Quoting an LLM answer is usually less helpful than linking to **relevant primary sources**, like source code, [Backstage documentation](https://backstage.io/docs), or reference materials. If you do need to quote an LLM answer in a discussion, clearly distinguish LLM output from your own thoughts.
 
 If you have questions about AI usage or need help, feel free to ask in [Discord](https://discord.gg/backstage-687207715902193673).
 
@@ -348,6 +353,12 @@ These changes are **required** to `packages/backend/src/plugins/catalog.ts`
 ```
 ````
 
+### Long changesets are a sign the content belongs in the documentation
+
+Keep changesets short and focused on what changed and what users need to do about it. If your changeset grows long, for example because it explains a new feature in detail or walks through configuration, that content belongs in the documentation, where it's easier to find. Put the details in the [docs](https://backstage.io/docs) or TSDoc comments, and link to them from a short changeset.
+
+The exception is breaking changes. A longer changeset is fine when it helps users migrate, such as step-by-step instructions or code diffs showing what they need to update.
+
 ## Developer Certificate of Origin
 
 As with other CNCF projects, Backstage has adopted a [Developers Certificate of Origin (DCO)](https://developercertificate.org/). A DCO is a lightweight way for a developer to certify that they wrote or otherwise have the right to submit code or documentation to a project.
@@ -412,7 +423,15 @@ There are two ways you can do this:
 
 Each plugin/package has its own API Report which means you might see more than one file updated or created depending on your changes. These changes will then need to be committed as well.
 
+## Working with issues
+
+Before you start working on an issue, comment on it to say you'd like to pick it up. Ideally, wait for a maintainer to confirm before you open a pull request. This gives maintainers a chance to point out existing work, share context, or flag that the issue needs more discussion first.
+
+The first person to ask to work on an issue gets assigned to it. If someone has already asked to work on an issue, a pull request from anyone else that hasn't been discussed on the issue may be closed.
+
 ## Submitting a Pull Request
+
+Smaller pull requests are faster and easier to review. If your work can be broken down into smaller pieces, that's ideal. Pull requests labeled `size:large` or `size:huge` are much more likely to go stale, because reviewers rarely have enough time to review them.
 
 When you've got your contribution working, tested, and committed to your branch it's time to create a Pull Request (PR). If you are unsure how to do this GitHub's [Creating a pull request from a fork](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request-from-a-fork) documentation will help you with that. Once you create your PR you will be presented with a template in the PR's description that looks like this:
 
@@ -451,7 +470,6 @@ Once you've submitted a Pull Request (PR) the various bots will come out and do 
 - checking for missing changesets or confirming them
 - checking for commits for their DCO (Developer Certificate of Origin)
 - kick off the various CI builds
-- trigger GitHub Copilot review
 
 Once these steps are completed, it's just a matter of being patient. Reviews are coordinated by maintainers and reviewers based on project area ownership. Prioritization is driven by a number of different factors, but some important ones are size (smaller get higher priority) and alignment with current roadmap priorities. Timely responses to review comments also help keep the pull request moving faster. You may also have someone from the reviewers group review your pull request and request changes. Approval from a member of the reviewers group will greatly increase the priority of your pull request.
 
@@ -460,12 +478,20 @@ Once these steps are completed, it's just a matter of being patient. Reviews are
 Here are a few things that can help as you go through the review process:
 
 - You'll want to make sure all the automated checks are passing, as generally the PR won't get a review if something like the CI build is failing. If you are having issues, then please ping an assigned reviewer asking for help.
-- GitHub Copilot will automatically review your PR. This gives you immediate feedback on your proposed changes. Please address the comments as that will speed up the process. Please make sure to comment on them either as addressed or why they should be ignored, don't simply resolve them.
+- If you have a GitHub Copilot license, you can request a review from Copilot on your PR. This gives you immediate feedback on your proposed changes. Addressing the comments will speed up the process. Reply to each one to say it's addressed or why it should be ignored, rather than only resolving it.
 - PRs get automatically assigned so you don't need to ping people, they will be notified and have a process of their own for this
 - If you are waiting for a review or mid-review and your PR goes stale one of the easiest ways to clear the stale bot is by simply rebasing your PR
 - There are times where you might run into conflict with the `yarn.lock` during a rebase, to help with that make sure your `master` branch is up to date and then in your branch run `git checkout master yarn.lock` and then run `yarn install`, this will get you a conflict free `yarn.lock` file you can commit
 - If Vale finds issues with your documentation but it's a code reference you can fix it by putting backticks (`) around it. Now if it is a special word or maybe a name there are two ways you can fix that by adding it to the list of accepted words in the [accept.txt file](https://github.com/backstage/backstage/blob/master/.github/vale/config/vocabularies/Backstage/accept.txt) and them committing that change
 - During the periods before, during, and after BackstageCon/KubeCon - roughly every year around late March or early April for Europe and November for North America - the various reviewers will be at reduced capacity. We post a notice banner message about this across the `@backstage` organization on GitHub as a reminder. If you submit a PR during this period, expect delays.
+
+### Pull request limit
+
+Contributors without write access can have at most 5 open pull requests at a time. A GitHub repository setting enforces this limit. Once you reach it, you can't open another pull request until one of your existing ones is closed or merged. Draft pull requests don't count toward the limit, but they get a much lower review priority and generally won't be reviewed until you mark them as ready for review.
+
+If you hit the limit, take it as a sign to stop opening new pull requests and focus on getting your existing ones merged. Contributors who have too much in progress at once often lose momentum.
+
+Some work needs several pull requests open at the same time. If so, coordinate with a Project Area Maintainer or a Core Maintainer first, and keep that conversation on the related issue.
 
 ### Stale PRs
 
