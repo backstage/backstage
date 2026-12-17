@@ -769,6 +769,7 @@ describe.each(databases.eachSupportedId())(
       it('updates unprocessed entities with varying location keys', async () => {
         const mockLogger = {
           debug: jest.fn(),
+          info: jest.fn(),
           error: jest.fn(),
           warn: jest.fn(),
         };
@@ -809,25 +810,29 @@ describe.each(databases.eachSupportedId())(
               testKey: 'c',
               expectedTestKey: 'c',
             },
+            // The source that emits the entity may move it to a new key
             {
               locationKey: 'y',
-              expectedLocationKey: 'x',
+              expectedLocationKey: 'y',
               testKey: 'd',
-              expectedTestKey: 'c',
-              expectConflict: true,
+              expectedTestKey: 'd',
             },
+            // But not drop the key
             {
               locationKey: undefined,
-              expectedLocationKey: 'x',
+              expectedLocationKey: 'y',
               testKey: 'e',
-              expectedTestKey: 'c',
+              expectedTestKey: 'd',
               expectConflict: true,
             },
+            // A conflict removes the reference, so the source no longer
+            // emits the entity, and can't move it back
             {
               locationKey: 'x',
-              expectedLocationKey: 'x',
+              expectedLocationKey: 'y',
               testKey: 'f',
-              expectedTestKey: 'f',
+              expectedTestKey: 'd',
+              expectConflict: true,
             },
           ];
           for (const step of steps) {
@@ -909,6 +914,98 @@ describe.each(databases.eachSupportedId())(
             expect(mockLogger.error).not.toHaveBeenCalled();
           }
         });
+      });
+
+      it('only lets the source that emits an entity move its location key', async () => {
+        const { knex, db } = await createDatabase();
+        const otherId = uuid();
+        for (const [entityId, name] of [
+          [id, 'fakelocation'],
+          [otherId, 'otherlocation'],
+        ]) {
+          await insertRefreshStateRow(knex, {
+            entity_id: entityId,
+            entity_ref: `location:default/${name}`,
+            unprocessed_entity: '{}',
+            processed_entity: '{}',
+            errors: '[]',
+            next_update_at: '2021-04-01 13:37:00',
+            last_discovery_at: '2021-04-01 13:37:00',
+          });
+        }
+        const component = (name: string, type: string): Entity => ({
+          apiVersion: '1',
+          kind: 'Component',
+          metadata: { name },
+          spec: { type },
+        });
+        const emit = (
+          sourceId: string,
+          sourceName: string,
+          deferredEntities: { entity: Entity; locationKey?: string }[],
+        ) =>
+          db.transaction(tx =>
+            db.updateProcessedEntity(tx, {
+              id: sourceId,
+              processedEntity: {
+                ...processedEntity,
+                metadata: { name: sourceName },
+              },
+              resultHash: '',
+              relations: [],
+              refreshKeys: [],
+              deferredEntities,
+            }),
+          );
+        const state = async (entityRef: string) => {
+          const row = await knex<DbRefreshStateRow>('refresh_state')
+            .where({ entity_ref: entityRef })
+            .first();
+          return {
+            locationKey: row?.location_key,
+            type: JSON.parse(row!.unprocessed_entity).spec.type,
+          };
+        };
+
+        await emit(id, 'fakelocation', [
+          { entity: component('a', 'old'), locationKey: 'url:old' },
+          { entity: component('b', 'old'), locationKey: 'url:old' },
+        ]);
+
+        // Another source can't take over the entities
+        await emit(otherId, 'otherlocation', [
+          { entity: component('a', 'other'), locationKey: 'url:other' },
+        ]);
+        await expect(state('component:default/a')).resolves.toEqual({
+          locationKey: 'url:old',
+          type: 'old',
+        });
+
+        // The source that emits them can move them, but not an entity that it
+        // emits more than once, from different locations
+        await emit(id, 'fakelocation', [
+          { entity: component('a', 'new'), locationKey: 'url:new' },
+          { entity: component('b', 'new'), locationKey: 'url:new' },
+          { entity: component('b', 'other'), locationKey: 'url:other' },
+        ]);
+        await expect(state('component:default/a')).resolves.toEqual({
+          locationKey: 'url:new',
+          type: 'new',
+        });
+        await expect(state('component:default/b')).resolves.toEqual({
+          locationKey: 'url:old',
+          type: 'old',
+        });
+        await expect(
+          knex<DbRefreshStateReferencesRow>('refresh_state_references')
+            .select('source_entity_ref', 'target_entity_ref')
+            .orderBy('target_entity_ref'),
+        ).resolves.toEqual([
+          {
+            source_entity_ref: 'location:default/fakelocation',
+            target_entity_ref: 'component:default/a',
+          },
+        ]);
       });
 
       it('stores the refresh keys for the entity where key length is 255 chars or less', async () => {

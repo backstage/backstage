@@ -277,7 +277,7 @@ await connection.applyMutation({
 });
 ```
 
-_Delta mutation_ — upserts or deletes specific entities in the bucket.
+_Delta mutation_ — adds, updates, or deletes specific entities in the bucket.
 This is a better fit for event-based providers where you receive individual
 change notifications rather than full snapshots.
 
@@ -317,6 +317,12 @@ using these rules:
   provided location key.
 
 This prevents "rogue" takeovers of entities that belong to other providers.
+
+Entities that are emitted during processing, such as the entities that a
+registered location reads from its target, follow one more rule: if the entity
+that already emits an entity starts emitting it with a new location key, the
+new entity wins. This lets an entity move when its registered location is
+updated to point at a new URL, while other locations still can't take it over.
 
 ## Example: User entity provider
 
