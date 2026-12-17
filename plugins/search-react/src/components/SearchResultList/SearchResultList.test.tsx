@@ -24,9 +24,10 @@ import {
 import { analyticsApiRef, createPlugin } from '@backstage/core-plugin-api';
 
 import { searchApiRef } from '../../api';
+import { SearchContextProvider } from '../../context';
 import { createSearchResultListItemExtension } from '../../extensions';
 
-import { SearchResultList } from './SearchResultList';
+import { SearchResultList, SearchResultListLayout } from './SearchResultList';
 
 const query = jest.fn().mockResolvedValue({ results: [] });
 const searchApiMock = { query };
@@ -237,5 +238,55 @@ describe('SearchResultList', () => {
     });
 
     expect(screen.getByText('Result: Search Result 2')).toBeInTheDocument();
+  });
+
+  it('does not render no results state before an initial query is entered in SearchContextProvider', async () => {
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [searchApiRef, searchApiMock],
+          [analyticsApiRef, analyticsApiMock],
+        ]}
+      >
+        <SearchContextProvider>
+          <SearchResultList />
+        </SearchContextProvider>
+      </TestApiProvider>,
+    );
+
+    expect(query).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('heading', { name: 'Sorry, no results were found' }),
+    ).not.toBeInTheDocument();
+
+    query.mockResolvedValueOnce({ results: [] });
+
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [searchApiRef, searchApiMock],
+          [analyticsApiRef, analyticsApiMock],
+        ]}
+      >
+        <SearchContextProvider
+          initialState={{ term: 'missing', types: [], filters: {} }}
+        >
+          <SearchResultList />
+        </SearchContextProvider>
+      </TestApiProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Sorry, no results were found',
+      }),
+    ).toBeInTheDocument();
+    expect(query).toHaveBeenCalledTimes(1);
+
+    await renderInTestApp(<SearchResultListLayout resultItems={undefined} />);
+
+    expect(
+      screen.getAllByRole('heading', { name: 'Sorry, no results were found' }),
+    ).toHaveLength(2);
   });
 });

@@ -72,15 +72,14 @@ describe('SearchResult', () => {
       result: { loading: false, error: '', value: undefined },
     });
 
-    const { getByRole } = await renderInTestApp(
-      <SearchResult>{() => <></>}</SearchResult>,
+    const { queryByRole, queryByText } = await renderInTestApp(
+      <SearchResult>{() => <>Rendered children</>}</SearchResult>,
     );
 
-    await waitFor(() => {
-      expect(
-        getByRole('heading', { name: 'Sorry, no results were found' }),
-      ).toBeInTheDocument();
-    });
+    expect(
+      queryByRole('heading', { name: 'Sorry, no results were found' }),
+    ).not.toBeInTheDocument();
+    expect(queryByText('Rendered children')).not.toBeInTheDocument();
   });
 
   it('On empty result value state', async () => {

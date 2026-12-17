@@ -137,15 +137,21 @@ export const SearchResultList = (props: SearchResultListProps) => {
       }}
     >
       <SearchResultState query={query}>
-        {({ loading, error, value }) => (
-          <SearchResultListLayout
-            {...rest}
-            error={error}
-            loading={loading}
-            resultItems={value?.results}
-            renderResultItem={renderResultItem ?? defaultRenderResultItem}
-          />
-        )}
+        {({ loading, error, value }) => {
+          if (!loading && !error && value === undefined) {
+            return null;
+          }
+
+          return (
+            <SearchResultListLayout
+              {...rest}
+              error={error}
+              loading={loading}
+              resultItems={value?.results}
+              renderResultItem={renderResultItem ?? defaultRenderResultItem}
+            />
+          );
+        }}
       </SearchResultState>
     </AnalyticsContext>
   );
