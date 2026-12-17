@@ -279,6 +279,9 @@ export async function readEntityChanges(
       targetQuery: query.whereNotNull('final_entities.final_entity'),
       onEntityIdField: 'final_entities.entity_id',
       knex,
+      // Given refs already pick the rows, so matching long lists as whole
+      // sets would only add work
+      matchLongInListsPerRow: Boolean(entityRefs?.length),
     });
   }
 
