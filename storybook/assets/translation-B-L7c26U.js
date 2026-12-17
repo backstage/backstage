@@ -1,0 +1,1 @@
+import{a0 as l}from"./iframe-BFv1KBRp.js";const s=l({id:"search",messages:{page:{title:"Search"},searchModal:{viewFullResults:"View Full Results"},searchType:{allResults:"All Results",tabs:{allTitle:"All"},accordion:{allTitle:"All",collapse:"Collapse",numberOfResults:"{{number}} results"}},sidebarSearchModal:{title:"Search"}}});export{s};
