@@ -21,7 +21,6 @@ import {
   LoggerService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
-import { randomUUID } from 'node:crypto';
 import { EventParams } from './EventParams';
 import {
   EVENTS_NOTIFY_TIMEOUT_HEADER,
@@ -128,7 +127,7 @@ class PluginEventsService implements EventsService {
     localBus: LocalEventBus,
     logger: LoggerService,
     mode: EventBusMode,
-    private readonly instanceId: string,
+    private readonly instanceId?: string,
     client?: DefaultApiClient,
     auth?: AuthService,
   ) {
@@ -182,11 +181,15 @@ class PluginEventsService implements EventsService {
   }
 
   async subscribe(options: EventsServiceSubscribeOptions): Promise<void> {
-    const subscriberId = `${this.pluginId}.${options.id}`;
-    const subscriptionId =
-      options.instances === 'all'
-        ? `${subscriberId}.${this.instanceId}`
-        : subscriberId;
+    let subscriptionId = `${this.pluginId}.${options.id}`;
+    if (options.instances === 'all' && this.client) {
+      if (!this.instanceId) {
+        throw new Error(
+          "An instanceId is required for event bus subscriptions with instances: 'all'",
+        );
+      }
+      subscriptionId += `.${this.instanceId}`;
+    }
 
     await this.localBus.subscribe({
       id: subscriptionId,
@@ -410,7 +413,7 @@ export class DefaultEventsService implements EventsService {
     logger: LoggerService,
     localBus: LocalEventBus,
     mode: EventBusMode,
-    private readonly instanceId: string,
+    private readonly instanceId?: string,
   ) {
     this.logger = logger;
     this.localBus = localBus;
@@ -421,7 +424,7 @@ export class DefaultEventsService implements EventsService {
     logger: LoggerService;
     config?: RootConfigService;
     useEventBus?: EventBusMode;
-    /** Backend instance ID for fanout subscriptions. Defaults to a random UUID. */
+    /** Unique backend instance ID. Required for `instances: 'all'` when using the event bus. */
     instanceId?: string;
   }): DefaultEventsService {
     const eventBusMode =
@@ -440,7 +443,7 @@ export class DefaultEventsService implements EventsService {
       options.logger,
       new LocalEventBus(options.logger),
       eventBusMode,
-      options.instanceId ?? randomUUID(),
+      options.instanceId,
     );
   }
 

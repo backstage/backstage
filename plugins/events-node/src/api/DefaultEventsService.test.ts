@@ -119,6 +119,30 @@ describe('DefaultEventsService', () => {
     const mswServer = setupServer();
     registerMswTestHooks(mswServer);
 
+    it('requires an explicit instance ID only for fan-out over the event bus', async () => {
+      const logger = mockServices.logger.mock();
+      const events = DefaultEventsService.create({ logger });
+      const service = events.forPlugin('a', {
+        auth: mockServices.auth(),
+        logger,
+        discovery: mockServices.discovery(),
+        lifecycle: mockServices.lifecycle.mock(),
+      });
+      const subscription = {
+        id: 'tester',
+        instances: 'all' as const,
+        topics: ['test'],
+        onEvent: jest.fn(),
+      };
+
+      await expect(service.subscribe(subscription)).rejects.toThrow(
+        'instanceId',
+      );
+      await events.forPlugin('a').subscribe(subscription);
+      await events.publish({ topic: 'test', eventPayload: {} });
+      expect(subscription.onEvent).toHaveBeenCalledTimes(1);
+    });
+
     it.each([
       { instances: undefined, id: 'a.tester' },
       { instances: 'one' as const, id: 'a.tester' },
