@@ -47,6 +47,7 @@ export function bindEntityChangesRoutes(
       subscriptionId?: string;
     },
     fn: () => Promise<T>,
+    successMeta?: (result: T) => { subscriptionId: string },
   ): Promise<T> {
     const mutating =
       event.actionType === 'upsert' || event.actionType === 'delete';
@@ -63,7 +64,7 @@ export function bindEntityChangesRoutes(
     });
     try {
       const result = await fn();
-      await auditorEvent?.success();
+      await auditorEvent?.success(successMeta && { meta: successMeta(result) });
       return result;
     } catch (error) {
       await auditorEvent?.fail({ error });
@@ -122,6 +123,8 @@ export function bindEntityChangesRoutes(
             entityRefs: parseEntityChangeRefs(body.entityRefs),
             credentials: await httpAuth.credentials(req),
           }),
+        // The ID is generated when the request doesn't name one
+        result => ({ subscriptionId: result.subscriptionId }),
       );
       res.json({ subscription: toResponseSubscription(subscription) });
     })

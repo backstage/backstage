@@ -269,6 +269,20 @@ describe('entity change routes', () => {
       .expect(200);
     expect(later.body.items).toEqual([{ entityRef: 'user:default/later' }]);
 
+    // The audit event records the generated ID of an unnamed subscription
+    auditor.createEvent.mockClear();
+    const unnamed = await request(app)
+      .post('/entities/changes/subscriptions')
+      .send({})
+      .expect(200);
+    const unnamedEvent = await auditor.createEvent.mock.results[0].value;
+    expect(unnamed.body.subscription.subscriptionId).toEqual(
+      expect.any(String),
+    );
+    expect(unnamedEvent.success).toHaveBeenCalledWith({
+      meta: { subscriptionId: unnamed.body.subscription.subscriptionId },
+    });
+
     await request(app).delete('/entities/changes/subscriptions/s').expect(204);
     expect(auditor.createEvent).toHaveBeenCalledWith(
       expect.objectContaining({
