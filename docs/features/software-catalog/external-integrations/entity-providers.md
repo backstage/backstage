@@ -318,11 +318,11 @@ using these rules:
 
 This prevents "rogue" takeovers of entities that belong to other providers.
 
-Entities that are emitted during processing, such as the entities that a
-registered location reads from its target, follow one more rule: if the entity
-that already emits an entity starts emitting it with a new location key, the
-new entity wins. This lets an entity move when its registered location is
-updated to point at a new URL, while other locations still can't take it over.
+A provider or entity that already emits an entity may also move it to a new
+location key. The entity is then updated in place and keeps its ID, rather
+than being deleted and created again. This lets entities move when a
+registered location is updated to point at a new URL, while other providers
+and entities still can't take them over.
 
 ## Example: User entity provider
 
