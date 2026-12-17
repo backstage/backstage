@@ -705,7 +705,24 @@ export class GitlabOrgDiscoveryEntityProvider implements EntityProvider {
 
     // if user create event received fetch data from gitlab
     if (event.event_name === 'user_create') {
-      user = await this.gitLabClient.getUserById(event.user_id);
+      if (
+        this.gitLabClient.isSelfManaged() &&
+        !this.config.restrictUsersToGroup
+      ) {
+        // same filtered request as the full refresh, which excludes project bots
+        const { items } = await this.gitLabClient.listUsers({
+          username: event.username,
+          active: true,
+        });
+        user = items.find(item => item.id === event.user_id);
+
+        if (!user) {
+          this.logger.debug(`Skipped user ${event.username}.`);
+          return;
+        }
+      } else {
+        user = await this.gitLabClient.getUserById(event.user_id);
+      }
     }
 
     if (!user) {
