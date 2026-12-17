@@ -39,11 +39,12 @@ const { parse: parseJsonc } = require('jsonc-parser');
 
 /**
  * The Oxlint configuration file names that the factory and the CLI
- * discover. Each one is natively discovered by Oxlint 1.97 and is one of
- * the config shapes this module supports: the legacy `.oxlintrc` names
- * with plain JavaScript or JSON(C) content, and the factory wrapper in
- * `oxlint.config` TypeScript or JavaScript form. A directory that holds
- * more than one of them is ambiguous.
+ * discover, in the order that Oxlint 1.97 discovers them: the legacy
+ * `.oxlintrc` names with plain JavaScript or JSON(C) content, then the
+ * `oxlint.config` TypeScript or JavaScript form. Each name is loaded when
+ * the config is passed explicitly with `-c`, which is how `package lint`
+ * runs a package. A directory that holds more than one of them is
+ * ambiguous.
  *
  * @public
  */
@@ -56,6 +57,24 @@ const CONFIG_NAMES_IMPL: string[] = [
   '.oxlintrc.jsonc',
   'oxlint.config.js',
   'oxlint.config.cjs',
+  'oxlint.config.ts',
+  'oxlint.config.mts',
+];
+
+/**
+ * The subset of {@link CONFIG_NAMES} that a root-level Oxlint process
+ * discovers on its own when it walks into a package directory: the JSON
+ * and TypeScript names. The plain JavaScript names are only read when the
+ * config is passed explicitly with `-c`, so a package that keeps its
+ * config in one of those cannot join a root-level run.
+ *
+ * @public
+ */
+export declare const NESTED_CONFIG_NAMES: string[];
+
+const NESTED_CONFIG_NAMES_IMPL: string[] = [
+  '.oxlintrc.json',
+  '.oxlintrc.jsonc',
   'oxlint.config.ts',
   'oxlint.config.mts',
 ];
@@ -956,8 +975,10 @@ exports.createConfigForRole = (
 exports.createPackageConfig = buildPackageConfig;
 
 exports.CONFIG_NAMES = CONFIG_NAMES_IMPL;
+exports.NESTED_CONFIG_NAMES = NESTED_CONFIG_NAMES_IMPL;
 module.exports = Object.assign(buildPackageConfig, {
   CONFIG_NAMES: CONFIG_NAMES_IMPL,
+  NESTED_CONFIG_NAMES: NESTED_CONFIG_NAMES_IMPL,
   ROOT_ONLY_OPTIONS: ROOT_ONLY_OPTIONS_IMPL,
   createConfig: exports.createConfig,
   createConfigForRole: exports.createConfigForRole,

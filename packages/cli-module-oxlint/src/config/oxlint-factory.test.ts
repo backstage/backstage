@@ -208,10 +208,11 @@ describe('Oxlint configuration factory', () => {
           name: 'nested',
         }),
       );
-      // The per-package wrapper that the docs describe, without the root-only
-      // options that a nested config cannot carry. `import.meta.dirname` is
-      // replaced by a literal path here, since the test runs through a
-      // CommonJS transform.
+      // A nested-mode wrapper, without the root-only options that a nested
+      // config cannot carry. Resolution loads the config through require,
+      // so the plain JavaScript name works here even though a root-level
+      // run would not discover it; `import.meta.dirname` is replaced by a
+      // literal path, since the test runs through a CommonJS transform.
       writeFileSync(
         path.join(pkgDir, '.oxlintrc.js'),
         `module.exports = require('@backstage/cli-module-oxlint/factory')(${JSON.stringify(
@@ -983,15 +984,33 @@ describe('Oxlint configuration factory', () => {
       );
       writeFileSync(
         path.join(packageDir, 'src', 'index.ts'),
-        'export const value = 1;\n',
+        // A rule violation that the config must turn into an error: a run
+        // that does not discover the config reports the plain warning
+        // instead, so exit 0 would prove nothing
+        'debugger;\nexport const value = 1;\n',
       );
       // The per-package wrapper that the docs describe, with the strict
-      // preset whose root-only options the marker must carry
+      // preset whose root-only options the marker must carry. An
+      // `oxlint.config.mts` wrapper, because a root-level process only
+      // discovers the JSON and TypeScript config names on its own
       writeFileSync(
-        path.join(packageDir, '.oxlintrc.js'),
-        `module.exports = require('@backstage/cli-module-oxlint/factory')(${JSON.stringify(
-          packageDir,
-        )}, { preset: 'strict', nested: true });\n`,
+        path.join(packageDir, 'oxlint.config.mts'),
+        [
+          "import { createRequire } from 'node:module';",
+          '',
+          'const require = createRequire(import.meta.url);',
+          'const createPackageConfig: (',
+          '  dir: string,',
+          '  options?: Record<string, unknown>,',
+          ") => unknown = require('@backstage/cli-module-oxlint/factory');",
+          '',
+          'export default createPackageConfig(import.meta.dirname, {',
+          '  nested: true,',
+          "  preset: 'strict',",
+          "  rules: { 'no-debugger': 'error' },",
+          '});',
+          '',
+        ].join('\n'),
       );
 
       // A real root-level run: nested discovery, no -c, marker flags, and
@@ -1023,8 +1042,12 @@ describe('Oxlint configuration factory', () => {
 
       expect(result.stderr).not.toContain('Failed to parse');
       expect(result.stderr).not.toContain('only supported in the root config');
-      expect(result.status).toBe(0);
-      expect(result.stdout).toMatch(/Found \d+ warnings? and \d+ errors\./);
+      // The config was discovered: the debugger violation is an error, and
+      // the run fails. A run that silently ignores the config reports the
+      // default warning severity and exits 0
+      expect(result.stdout).toMatch(/no-debugger/);
+      expect(result.stdout).toMatch(/Found \d+ warnings? and \d+ errors?\./);
+      expect(result.status).toBe(1);
     } finally {
       rmSync(workspace, { force: true, recursive: true });
     }
@@ -1060,10 +1083,11 @@ describe('Oxlint configuration factory', () => {
           name: 'nested',
         }),
       );
-      // The per-package wrapper that the docs describe, without the root-only
-      // options that a nested config cannot carry. `import.meta.dirname` is
-      // replaced by a literal path here, since the test runs through a
-      // CommonJS transform.
+      // A nested-mode wrapper, without the root-only options that a nested
+      // config cannot carry. Resolution loads the config through require,
+      // so the plain JavaScript name works here even though a root-level
+      // run would not discover it; `import.meta.dirname` is replaced by a
+      // literal path, since the test runs through a CommonJS transform.
       writeFileSync(
         path.join(pkgDir, '.oxlintrc.js'),
         `module.exports = require('@backstage/cli-module-oxlint/factory')(${JSON.stringify(

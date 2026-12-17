@@ -20,7 +20,9 @@ import type { CliRepoRunOptions } from '@backstage/cli-node';
  * The batch implementation of the `repo run lint` target: plain runs of a
  * uniform Oxlint selection are linted by one root-level process per flag
  * group, and the packages that cannot join are returned to per-package
- * dispatch.
+ * dispatch. A failing root-level run throws an error that carries the
+ * declined directories, so that the run target dispatches those per package
+ * first and the failure still fails the run afterwards.
  */
 export const lintBatch: NonNullable<CliRepoRunOptions['batch']> = async ({
   dirs,
@@ -28,13 +30,12 @@ export const lintBatch: NonNullable<CliRepoRunOptions['batch']> = async ({
   signal,
 }) => {
   const { runRepoLintBatch } = await import('../lib/runLintGroups');
-  const { declined } = await runRepoLintBatch({
+  // The run target expects plain directories; per-package dispatch and the
+  // --verbose fallback reason surface them from the run target's own data
+  return runRepoLintBatch({
     command: 'repo run lint',
     dirs,
     flagValues,
     signal,
   });
-  // The run target expects plain directories; per-package dispatch and the
-  // --verbose fallback reason surface them from the run target's own data
-  return declined.map(entry => entry.dir);
 };

@@ -38,6 +38,7 @@ jest.mock('./oxlint', () => ({ resolveOxlintConfig: jest.fn() }));
 jest.mock('../../config/factory', () => ({
   // The real factory's constants are pure data; only the loaders are mocked
   ...jest.requireActual('../../config/factory'),
+  findOxlintConfig: jest.fn(),
   resolvePackageLintOptions: jest.fn(),
   lintOptionsFromConfigFile: jest.fn(),
 }));
@@ -195,6 +196,67 @@ describe('resolveLintOptions and groupDirsByLintOptions', () => {
     ]);
     expect(targets.errors).toEqual([
       { dir: 'packages/plain', error: expect.any(Error) },
+    ]);
+  });
+
+  it('declines configs whose file name a root-level run does not discover', () => {
+    const resolved = new Map<string, PackageLintOptions>([
+      ['packages/wrapper', nested(true)],
+      ['packages/legacy', nested(true)],
+    ]);
+    jest.mocked(factory.findOxlintConfig).mockImplementation((dir: string) => {
+      if (dir === '/repo/packages/wrapper') {
+        return '/repo/packages/wrapper/oxlint.config.mts';
+      }
+      if (dir === '/repo/packages/legacy') {
+        return '/repo/packages/legacy/.oxlintrc.js';
+      }
+      return undefined;
+    });
+
+    const { groups, declined } = groupDirsByLintOptions({
+      dirs: ['packages/wrapper', 'packages/legacy'],
+      resolved,
+    });
+
+    // Only the JSON and TypeScript names are discovered by a root-level
+    // process; a package that keeps its config in a plain JavaScript file
+    // runs per package, which passes the config explicitly
+    expect(groups).toEqual([
+      { dirs: ['packages/wrapper'], typeAware: true, typeCheck: true },
+    ]);
+    expect(declined).toEqual([
+      {
+        dir: 'packages/legacy',
+        reason:
+          'the Oxlint configuration file name ".oxlintrc.js" is not discovered by a root-level run; use oxlint.config.mts',
+      },
+    ]);
+  });
+
+  it('declines configs that set their own max-warnings limit', () => {
+    const resolved = new Map<string, PackageLintOptions>([
+      ['packages/budget', { ...nested(true), maxWarnings: 7 }],
+      ['packages/unlimited', { ...nested(true), maxWarnings: -1 }],
+    ]);
+    jest.mocked(factory.findOxlintConfig).mockReturnValue(undefined);
+
+    const { groups, declined } = groupDirsByLintOptions({
+      dirs: ['packages/budget', 'packages/unlimited'],
+      resolved,
+    });
+
+    // A root-level process would share one limit across the whole group,
+    // so a package with its own budget keeps its per-package run; -1 means
+    // no limit and stays batchable
+    expect(groups).toEqual([
+      { dirs: ['packages/unlimited'], typeAware: true, typeCheck: true },
+    ]);
+    expect(declined).toEqual([
+      {
+        dir: 'packages/budget',
+        reason: 'the package sets its own max-warnings limit',
+      },
     ]);
   });
 });

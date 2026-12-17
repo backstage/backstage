@@ -504,6 +504,15 @@ async function runPackages(
       }
     } catch (e) {
       error = e as Error;
+      // A failed batch may still decline packages to per-package dispatch:
+      // those run per package below, and the failure is reported after
+      // their runs, failing the run as a whole
+      const failureDeclined = (e as { declined?: unknown }).declined;
+      if (Array.isArray(failureDeclined)) {
+        declined = failureDeclined.filter(
+          (dir): dir is string => typeof dir === 'string',
+        );
+      }
     } finally {
       stopAbort();
       if (!interrupt.interrupted) {
@@ -533,6 +542,11 @@ async function runPackages(
     if (error && !interrupt.interrupted) {
       interrupt.markFailed();
       for (const item of batch.shareable) {
+        // Declined packages keep their per-package run below, through the
+        // same lifecycle as the packages that were never eligible
+        if (declined.includes(relDir(item))) {
+          continue;
+        }
         failed.push(item.pkg.packageJson.name);
       }
       // A batch streams its own output, so only errors that are not a plain
@@ -540,7 +554,9 @@ async function runPackages(
       if (!isError(error) || error.name !== 'ExitCodeError') {
         reporter.message(error.message);
       }
-      perPackage = selected.filter(item => !itemsByDir.has(relDir(item)));
+      perPackage = selected.filter(
+        item => !itemsByDir.has(relDir(item)) || declinedDirs.has(relDir(item)),
+      );
     } else {
       // Packages the batch declined are run per package, like the packages
       // that were never eligible for the batch

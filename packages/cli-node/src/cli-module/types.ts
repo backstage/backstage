@@ -310,7 +310,11 @@ export interface CliRepoRunOptions {
    * returning them; every returned entry must be one of the given
    * directories, or the run fails. Declined directories are run per package
    * instead, so a batch never has to fall back entirely. An error thrown by
-   * the implementation fails the packages it was given.
+   * the implementation fails the packages it was given, unless the error
+   * carries a `declined` string array property: those directories are then
+   * run per package first, and the error fails the run afterwards. A batch
+   * uses this to keep the per-package fallback of its declined directories
+   * when the batched process itself fails.
    *
    * The `flagValues` carry the parsed values of the flags that the selected
    * variant declares, keyed by flag name, with unset flags omitted. Flags

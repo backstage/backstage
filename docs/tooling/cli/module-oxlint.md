@@ -58,18 +58,24 @@ Oxlint configuration but no `lint` script; `repo run lint` never selects
 those. The command is strict: it errors when packages with a `lint`
 script do not lint with Oxlint, or lint with settings that a repository-
 level run cannot reproduce, and points at `repo run lint` for those. The
-per-package configuration for this command is a `.oxlintrc.js` wrapper
-that calls the factory with `nested: true`, which keeps the root-only
-options out of the discovered config; see the package
+per-package configuration for this command is an `oxlint.config.mts`
+wrapper that calls the factory with `nested: true`, which keeps the
+root-only options out of the discovered config; see the package
 README for the template and for the one option that a root-level run
 cannot pass on (`respectEslintDisableDirectives`, enabled by the `strict`
 preset: root-level runs report unused disable directives but do not honor
 `eslint-disable` comments like a package-local run does).
 
-Legacy `.oxlintrc.js` configs can never be nested-safe: they declare the
-root-only options inline, so `repo run lint` dispatches those packages per
-package, and `repo lint` fails the run with a pointer to `repo run lint`.
-Convert them to a factory wrapper with `nested: true` to join the
+A root-level Oxlint process only discovers the JSON and TypeScript
+config names on its own: `.oxlintrc.json`, `.oxlintrc.jsonc`,
+`oxlint.config.ts` and `oxlint.config.mts`. The plain JavaScript names —
+`.oxlintrc.js`, `.oxlintrc.cjs`, `oxlint.config.js`, `oxlint.config.cjs` —
+only take effect in runs that pass the config explicitly, which is how
+`package lint` runs a package; `repo run lint` dispatches them per package
+and `repo lint` fails the run with a pointer to `repo run lint`. A
+hand-written config that declares the root-only options inline can never
+be nested-safe either, whatever its name. Convert both to an
+`oxlint.config.mts` wrapper with `nested: true` to join the
 repository-wide runs. A config that extends a nested-safe config resolves
 as a legacy config too, without type-aware flags; call the factory with
 `nested: true` in the config file of each package instead of extending a
@@ -101,17 +107,17 @@ FLAGS:
       --max-warnings <number>        Fail if more than this number of warnings are reported. -1 allows warnings. Defaults to no limit.
 ```
 
-During migration, add the nested `.oxlintrc.js` wrapper to each package one by
-one. `package lint` and `repo run lint` pick up each package as it opts in,
-and `repo lint` keeps reporting an error with a pointer to `repo run lint`
-until the
+During migration, add the nested `oxlint.config.mts` wrapper to each package
+one by one. `package lint` and `repo run lint` pick up each package as it
+opts in, and `repo lint` keeps reporting an error with a pointer to `repo
+run lint` until the
 last ESLint package is converted. `repo run lint --since <ref>` scopes the
 run to the packages changed since a reference, so a migration in progress
-only lints what changed. A `--max-warnings` value passed to a run replaces
-the one in each package's config, whether it batches the package or
-declines it to per-package dispatch: the forwarded flag reaches the
-package command either way, and the repository-wide warning budget only
-applies to the batched packages.
+only lints what changed. A `--max-warnings` value passed to a run becomes
+the repository-wide warning budget of the batched packages. A package that
+sets a positive `maxWarnings` of its own keeps its per-package run, because
+one root-level process would share the budget across the whole group; the
+forwarded flag still reaches its package command either way.
 `--format` is not part of the batched run: a lint script that passes it or
 any other non-shareable argument dispatches that package per-package, and
 a `--format` in the forwarded flags is rejected as unknown. The same

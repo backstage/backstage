@@ -46,8 +46,8 @@ export async function executeLintGroups(options: {
   // A warning threshold of the run is enforced across all groups: each
   // process only sees its own warnings, so a per-group threshold would allow
   // the limit once per group. A negative threshold means no limit, like -1.
-  // A run-level threshold also replaces a config-level one, like the
-  // package-local command line flag does.
+  // Packages with a config-level threshold never join the batch, so the
+  // groups carry no threshold of their own.
   const { maxWarnings, ...lintOptions } = options.lintOptions;
   const enforceMaxWarnings =
     maxWarnings !== undefined && maxWarnings >= 0 ? maxWarnings : undefined;
@@ -68,12 +68,10 @@ export async function executeLintGroups(options: {
     // A real exit code of this group wins over the count check below
     let exitFailed = false;
     try {
-      // A run-level threshold wins over the group's config value, whatever
-      // the value; the cross-group tally only applies to finite limits
+      // A run-level threshold applies across all groups; the groups
+      // themselves never carry a config-level one, because a package with
+      // its own budget is declined to per-package dispatch
       const groupFlags = lintFlagOptions(group);
-      if (maxWarnings !== undefined) {
-        delete groupFlags.maxWarnings;
-      }
       await executeOxlint({
         targets: [
           {
@@ -155,7 +153,9 @@ export async function executeLintGroups(options: {
  * Oxlint processes as their configs allow. Packages whose config cannot be
  * loaded are declined to per-package dispatch, where the error is reported
  * the same way as for a plain `repo run lint`. Returns the directories
- * that were not linted.
+ * that were not linted, and the failure of the batched run when there was
+ * one: the declined directories are dispatched per package first, and the
+ * failure is rethrown afterwards so that it still fails the run.
  *
  * `resolved` lets a caller that already resolved the lint options of the
  * directories pass them in, so a run resolves each package's config once.
@@ -166,7 +166,10 @@ export async function lintDirs(options: {
   command: string;
   signal?: AbortSignal;
   resolved?: ResolvedLintTargets;
-}): Promise<{ declined: DeclinedLintTarget[] }> {
+}): Promise<{
+  declined: DeclinedLintTarget[];
+  error?: Error;
+}> {
   const targets = options.resolved ?? (await resolveLintOptions(options.dirs));
   // The caller may pass a pre-resolved superset of these dirs, so only
   // the outcomes of the requested dirs are returned
@@ -175,13 +178,20 @@ export async function lintDirs(options: {
     dirs: options.dirs,
     resolved: targets.resolved,
   });
+  let error: Error | undefined;
   if (groups.length > 0) {
-    await executeLintGroups({
-      command: options.command,
-      groups,
-      lintOptions: options.lintOptions,
-      ...(options.signal ? { signal: options.signal } : {}),
-    });
+    try {
+      await executeLintGroups({
+        command: options.command,
+        groups,
+        lintOptions: options.lintOptions,
+        ...(options.signal ? { signal: options.signal } : {}),
+      });
+    } catch (error_) {
+      // The declined packages still run per package; the batched failure
+      // is reported after their runs, by the caller that rethrows it
+      error = error_ instanceof Error ? error_ : new Error(String(error_));
+    }
   }
   return {
     declined: [
@@ -196,6 +206,7 @@ export async function lintDirs(options: {
           reason: 'the Oxlint configuration could not be loaded',
         })),
     ],
+    error,
   };
 }
 
@@ -203,21 +214,31 @@ export async function lintDirs(options: {
  * Lints the given packages from the repository root, in as few Oxlint
  * processes as their configs allow. Returns the directories that could not
  * join a root-level run, so that the caller runs their package command
- * instead.
+ * instead. A failure of the root-level run throws only after those
+ * per-package runs, through an error that also carries the declined
+ * directories.
  */
 export async function runRepoLintBatch(options: {
   dirs: string[];
   flagValues: Record<string, unknown>;
   command: string;
   signal: AbortSignal;
-}): Promise<{ declined: DeclinedLintTarget[] }> {
+}): Promise<string[]> {
   // Flag validation runs before anything else, so an unknown flag fails
   // loudly even when every package ends up declined to per-package dispatch
   const lintOptions = lintOptionsFromFlagValues(options.flagValues);
-  return lintDirs({
+  const { declined, error } = await lintDirs({
     command: options.command,
     dirs: options.dirs,
     lintOptions,
     signal: options.signal,
   });
+  if (error) {
+    // The run target dispatches the declined packages per package before
+    // this error surfaces, honoring the declined directories it carries
+    const failure = error as Error & { declined?: string[] };
+    failure.declined = declined.map(entry => entry.dir);
+    throw failure;
+  }
+  return declined.map(entry => entry.dir);
 }

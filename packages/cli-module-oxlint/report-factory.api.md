@@ -39,6 +39,9 @@ export function lintOptionsFromConfigFile(
 ): Promise<PackageLintOptions>;
 
 // @public
+export const NESTED_CONFIG_NAMES: string[];
+
+// @public
 export interface OxlintConfig {
   [key: string]: unknown;
   categories: Record<string, OxlintSeverity>;

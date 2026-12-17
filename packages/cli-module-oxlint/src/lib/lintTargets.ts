@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { resolve as resolvePath } from 'node:path';
+import { basename, resolve as resolvePath } from 'node:path';
 import { InputError } from '@backstage/errors';
 import { targetPaths } from '@backstage/cli-common';
 import {
@@ -42,6 +42,11 @@ const factory: {
     string,
   ])[];
   lintOptionsFromConfigFile: (file: string) => Promise<PackageLintOptions>;
+  NESTED_CONFIG_NAMES: string[];
+  findOxlintConfig: (
+    startDir: string,
+    options?: { rootDir?: string },
+  ) => string | undefined;
   resolvePackageLintOptions: (
     startDir: string,
     options?: { rootDir?: string },
@@ -254,38 +259,77 @@ export function groupDirsByLintOptions(options: {
       // is linted by its own package command instead
       declined.push({ dir, reason: 'not nested-safe' });
       continue;
-    } else {
-      // `--type-check` includes the type-aware rules, so a config that only
-      // sets typeCheck groups with typeAware+typeCheck. Falsy optional
-      // flags are normalized away, so `false` and `undefined` do not form
-      // distinct groups
-      const group: LintGroup = {
-        dirs: [],
-        typeAware: resolved.typeAware || resolved.typeCheck,
-        typeCheck: resolved.typeCheck,
-        ...(resolved.maxWarnings !== undefined && resolved.maxWarnings >= 0
-          ? { maxWarnings: resolved.maxWarnings }
-          : {}),
-        ...(resolved.denyWarnings ? { denyWarnings: true } : {}),
-        ...(resolved.reportUnusedDisableDirectives
-          ? {
-              reportUnusedDisableDirectives:
-                resolved.reportUnusedDisableDirectives,
-            }
-          : {}),
-      };
-      const key = JSON.stringify(ROOT_ONLY_FLAG_NAMES.map(name => group[name]));
-      let existing = groups.get(key);
-      if (!existing) {
-        groups.set(key, group);
-        existing = group;
-      }
-      existing.dirs.push(dir);
     }
+    // A root-level process only discovers the JSON and TypeScript config
+    // names on its own. A package that keeps its config in a plain
+    // JavaScript file is linted by its own package command, which passes
+    // the config explicitly with `-c`
+    const configName = discoveredConfigName(dir);
+    if (!configName.discoverable) {
+      declined.push({
+        dir,
+        reason: `the Oxlint configuration file name "${configName.name}" is not discovered by a root-level run; use oxlint.config.mts`,
+      });
+      continue;
+    }
+    if (resolved.maxWarnings !== undefined && resolved.maxWarnings >= 0) {
+      // One root-level process would share the limit across the whole
+      // group, so a package with its own budget keeps its per-package run
+      declined.push({
+        dir,
+        reason: 'the package sets its own max-warnings limit',
+      });
+      continue;
+    }
+    // `--type-check` includes the type-aware rules, so a config that only
+    // sets typeCheck groups with typeAware+typeCheck. Falsy optional
+    // flags are normalized away, so `false` and `undefined` do not form
+    // distinct groups
+    const group: LintGroup = {
+      dirs: [],
+      typeAware: resolved.typeAware || resolved.typeCheck,
+      typeCheck: resolved.typeCheck,
+      ...(resolved.denyWarnings ? { denyWarnings: true } : {}),
+      ...(resolved.reportUnusedDisableDirectives
+        ? {
+            reportUnusedDisableDirectives:
+              resolved.reportUnusedDisableDirectives,
+          }
+        : {}),
+    };
+    const key = JSON.stringify(ROOT_ONLY_FLAG_NAMES.map(name => group[name]));
+    let existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, group);
+      existing = group;
+    }
+    existing.dirs.push(dir);
   }
   return {
     declined,
     groups: [...groups.values()],
+  };
+}
+
+/**
+ * The config file that a root-level Oxlint process discovers for a package
+ * directory, and whether its name is one of the names that such a process
+ * discovers on its own. Returns `undefined` as the name when no config is
+ * found, which keeps the package batchable: the config then sits above the
+ * repository root, and the run resolved its options from it.
+ */
+function discoveredConfigName(dir: string): {
+  discoverable: boolean;
+  name: string | undefined;
+} {
+  const file = factory.findOxlintConfig(resolvePath(targetPaths.rootDir, dir));
+  if (!file) {
+    return { discoverable: true, name: undefined };
+  }
+  const name = basename(file);
+  return {
+    discoverable: factory.NESTED_CONFIG_NAMES.includes(name),
+    name,
   };
 }
 

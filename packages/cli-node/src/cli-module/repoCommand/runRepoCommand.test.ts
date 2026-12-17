@@ -1162,6 +1162,28 @@ describe('runRepoCommand', () => {
       );
     });
 
+    it('runs the declined packages per package when a failed batch carries them', async () => {
+      // A batch that fails partway keeps its per-package fallback: the
+      // declined directories run per package, and the failure fails the
+      // run afterwards
+      batch.mockRejectedValue(
+        Object.assign(new ExitCodeError(1, 'lint failed'), {
+          declined: [rel('b')],
+        }),
+      );
+      jest.mocked(process.stdout.write).mockClear();
+
+      await expect(runRepoCommand(target({ batch }), context)).rejects.toThrow(
+        ExitCodeError,
+      );
+
+      expect(runMock).toHaveBeenCalledTimes(1);
+      expect(runMock.mock.calls[0][1].cwd).toBe('/repo/b');
+      expect(process.stdout.write).toHaveBeenCalledWith(
+        expect.stringContaining('1 package(s) failed:\n  a'),
+      );
+    });
+
     it('names the fallback reason under --verbose', async () => {
       jest.mocked(process.stdout.write).mockClear();
 

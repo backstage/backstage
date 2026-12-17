@@ -154,7 +154,7 @@ export default async ({ args, info }: CliCommandContext) => {
       ? { maxWarnings: flags.maxWarnings }
       : {}),
   };
-  const { declined } = await lintDirs({
+  const { declined, error } = await lintDirs({
     command: 'repo lint',
     dirs: selection.map(pkg => pkg.dir),
     lintOptions: runLintOptions,
@@ -168,5 +168,10 @@ export default async ({ args, info }: CliCommandContext) => {
         .map(entry => `${entry.dir} (${entry.reason})`)
         .join(', ')}`,
     );
+  }
+  if (error) {
+    // The batched process already streamed its findings; the declined
+    // check above came first, so nothing was silently skipped
+    throw error;
   }
 };

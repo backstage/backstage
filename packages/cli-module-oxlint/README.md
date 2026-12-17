@@ -139,13 +139,25 @@ exceptions:
 
 ## Nested repository-wide configuration
 
-The per-package config for a repository-wide run is a `.oxlintrc.js` beside
-the `package.json` that calls the factory with `nested: true`. CommonJS keeps
-the call working under the Node versions the CLI supports, and keeps the
-type-aware lint from flagging the wrapper's own imports:
+The per-package config for a repository-wide run is an `oxlint.config.mts`
+beside the `package.json` that calls the factory with `nested: true`. A
+root-level Oxlint process only discovers the JSON and TypeScript config
+names on its own, so the plain JavaScript names — `.oxlintrc.js`,
+`.oxlintrc.cjs`, `oxlint.config.js`, `oxlint.config.cjs` — only take effect
+in runs that pass the config explicitly, like `package lint` does. The
+factory's `module.exports` is the function itself, so the wrapper reaches
+it through `createRequire`; the annotation keeps the call type-checked:
 
-```javascript
-module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
+```typescript
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const createPackageConfig: (
+  dir: string,
+  options?: Record<string, unknown>,
+) => unknown = require('@backstage/cli-module-oxlint/factory');
+
+export default createPackageConfig(import.meta.dirname, {
   nested: true,
 });
 ```
@@ -157,7 +169,9 @@ the type-aware and warning-threshold settings, plus the unused-disable-
 directive reporting. The repository-wide commands resolve those options
 per package, group the packages by them, and pass the matching flags to
 the root-level Oxlint process for each group. Everything else about the
-factory works the same in nested mode.
+factory works the same in nested mode. A package that sets a positive
+`maxWarnings` of its own keeps its per-package run: one root-level process
+would share the budget across the whole group.
 
 One option cannot be passed on: `respectEslintDisableDirectives`, which
 the `strict` preset enables, has no command line flag. A root-level run
@@ -166,9 +180,11 @@ but does not honor `eslint-disable` comments the way a package-local run
 does; that is the price of the much faster repository-wide run.
 
 A hand-written `.oxlintrc.js` config that declares the root-only options
-inline can never be nested-safe: `repo run lint` dispatches it per package
-and `repo lint` fails the run with a pointer to `repo run lint`. Convert it
-to a factory wrapper with `nested: true` to join the repository-wide runs. The config must sit in
+inline can never be nested-safe, and a factory wrapper in a plain
+JavaScript file is never discovered by a root-level run: `repo run lint`
+dispatches both per package and `repo lint` fails the run with a pointer to
+`repo run lint`. Use an `oxlint.config.mts` wrapper with `nested: true` to
+join the repository-wide runs. The config must sit in
 the package directory itself: Oxlint discovers configs per linted file,
 while the CLI resolves them from the package root, so a config nested
 deeper in the sources is invisible to a repository-level run.

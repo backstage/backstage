@@ -68,7 +68,7 @@ beforeEach(() => {
 
 describe('runRepoLintBatch', () => {
   it('runs one root process per flag group and declines the rest', async () => {
-    const { declined } = await runRepoLintBatch({
+    const declined = await runRepoLintBatch({
       command: 'repo run lint',
       dirs: ['packages/plain', 'packages/type-aware'],
       flagValues: { fix: true },
@@ -127,15 +127,30 @@ describe('runRepoLintBatch', () => {
     });
   });
 
-  it('lets a run-level max-warnings replace the group config value', async () => {
+  it('declines packages that set their own max-warnings limit', async () => {
     resolvePackageLintOptions.mockImplementation((dir: string) => {
       if (dir.endsWith('/plain')) {
         return { ...nested(false), maxWarnings: 7 };
       }
       return nested(true);
     });
-    // Enforcement counts warnings from the process output, so the mock
-    // emits the summary that real Oxlint prints with --format default
+
+    // The package keeps its per-package budget instead of sharing one
+    // limit with the whole group
+    const declined = await runRepoLintBatch({
+      command: 'repo run lint',
+      dirs: ['packages/plain', 'packages/type-aware'],
+      flagValues: {},
+      signal: new AbortController().signal,
+    });
+    expect(declined).toEqual(['packages/plain']);
+    expect(executeOxlintMock).toHaveBeenCalledTimes(1);
+    expect(executeOxlintMock.mock.calls[0][0]).toMatchObject({
+      targets: [{ directories: ['packages/type-aware'] }],
+    });
+  });
+
+  it('enforces a run-level max-warnings across the groups', async () => {
     executeOxlintMock.mockImplementation(
       async (options: { onStdout?: (data: string) => void }) => {
         await Promise.resolve();
@@ -143,7 +158,6 @@ describe('runRepoLintBatch', () => {
       },
     );
 
-    // With a run-level threshold, the group process gets none of its own
     await runRepoLintBatch({
       command: 'repo run lint',
       dirs: ['packages/plain'],
@@ -154,31 +168,37 @@ describe('runRepoLintBatch', () => {
     expect(executeOxlintMock.mock.calls[0][0]).not.toHaveProperty(
       'maxWarnings',
     );
+  });
 
-    // Without one, the group's config value applies
-    executeOxlintMock.mockClear();
-    await runRepoLintBatch({
-      command: 'repo run lint',
-      dirs: ['packages/plain'],
-      flagValues: {},
-      signal: new AbortController().signal,
+  it('returns the declined directories when the batch fails, and throws after', async () => {
+    resolvePackageLintOptions.mockImplementation((dir: string) => {
+      if (dir.endsWith('/plain')) {
+        return { ...nested(false), maxWarnings: 7 };
+      }
+      return nested(true);
     });
-    expect(executeOxlintMock.mock.calls[0][0]).toMatchObject({
-      maxWarnings: 7,
+    executeOxlintMock.mockImplementation(async () => {
+      await Promise.resolve();
+      throw new ExitCodeError(1, 'lint failed');
     });
 
-    // -1 means no limit and still replaces the config value
-    executeOxlintMock.mockClear();
-    await runRepoLintBatch({
-      command: 'repo run lint',
-      dirs: ['packages/plain'],
-      flagValues: { maxWarnings: -1 },
-      signal: new AbortController().signal,
-    });
-    expect(executeOxlintMock.mock.calls[0][0]).not.toHaveProperty(
-      'maxWarnings',
-    );
-    expect(executeOxlintMock.mock.calls[0][0]).not.toHaveProperty('format');
+    // The run target dispatches the declined directories per package first,
+    // and this error — which carries them — fails the run afterwards
+    let failure: unknown;
+    try {
+      await runRepoLintBatch({
+        command: 'repo run lint',
+        dirs: ['packages/plain', 'packages/type-aware'],
+        flagValues: {},
+        signal: new AbortController().signal,
+      });
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toBeInstanceOf(ExitCodeError);
+    expect(failure).toHaveProperty('declined', ['packages/plain']);
+    expect(executeOxlintMock).toHaveBeenCalledTimes(1);
   });
 
   it('skips the remaining groups once the run is aborted', async () => {
@@ -220,19 +240,14 @@ describe('runRepoLintBatch', () => {
   it('declines packages whose config cannot be loaded', async () => {
     resolvePackageLintOptions.mockRejectedValue(new Error('broken config'));
 
-    const { declined } = await runRepoLintBatch({
+    const declined = await runRepoLintBatch({
       command: 'repo run lint',
       dirs: ['packages/plain'],
       flagValues: {},
       signal: new AbortController().signal,
     });
 
-    expect(declined).toEqual([
-      {
-        dir: 'packages/plain',
-        reason: 'the Oxlint configuration could not be loaded',
-      },
-    ]);
+    expect(declined).toEqual(['packages/plain']);
     expect(executeOxlintMock).not.toHaveBeenCalled();
   });
 
