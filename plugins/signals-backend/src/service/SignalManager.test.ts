@@ -86,11 +86,14 @@ describe('SignalManager', () => {
     addShutdownHook: (hook: Function) => shutdownHooks.push(hook),
   });
 
-  const manager = SignalManager.create({
-    events: mockEvents,
-    logger: mockServices.logger.mock(),
-    config: mockServices.rootConfig(),
-    lifecycle: mockLifecycle,
+  let manager: SignalManager;
+  beforeAll(async () => {
+    manager = await SignalManager.create({
+      events: mockEvents,
+      logger: mockServices.logger.mock(),
+      config: mockServices.rootConfig(),
+      lifecycle: mockLifecycle,
+    });
   });
 
   it('should request signals for every instance', () => {
@@ -105,9 +108,9 @@ describe('SignalManager', () => {
     shutdownHooks.forEach(hook => hook());
   });
 
-  it('should close all connections when server is closed', () => {
+  it('should close all connections when server is closed', async () => {
     const localHooks: Function[] = [];
-    const localManager = SignalManager.create({
+    const localManager = await SignalManager.create({
       events: {
         publish: async () => {},
         subscribe: async () => {},

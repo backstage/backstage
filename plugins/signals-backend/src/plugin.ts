@@ -49,7 +49,7 @@ export const signalsPlugin = createBackendPlugin({
         events,
       }) {
         httpRouter.use(
-          createRouter({
+          await createRouter({
             httpRouter,
             logger,
             config,
