@@ -91,6 +91,12 @@ export class DocsSynchronizer {
     preparers: PreparerBuilder;
     generators: GeneratorBuilder;
   }) {
+    // check if the last update check was too recent
+    if (!shouldCheckForUpdate(entity.metadata.uid!)) {
+      finish({ updated: false });
+      return;
+    }
+
     // create a new logger to log data to the caller
     const taskLogger = winston.createLogger({
       level: process.env.LOG_LEVEL || 'info',
@@ -113,12 +119,42 @@ export class DocsSynchronizer {
       taskLogger.add(this.buildLogTransport);
     }
 
-    // check if the last update check was too recent
-    if (!shouldCheckForUpdate(entity.metadata.uid!)) {
-      finish({ updated: false });
-      return;
+    try {
+      await this.buildAndVerify({
+        entity,
+        preparers,
+        generators,
+        taskLogger,
+        logStream,
+        error,
+        finish,
+      });
+    } finally {
+      // The build log transport is shared across builds, and adding it pipes
+      // this logger into it, so it must be detached to let the logger go.
+      if (this.buildLogTransport) {
+        taskLogger.remove(this.buildLogTransport);
+      }
     }
+  }
 
+  private async buildAndVerify({
+    entity,
+    preparers,
+    generators,
+    taskLogger,
+    logStream,
+    error,
+    finish,
+  }: {
+    entity: Entity;
+    preparers: PreparerBuilder;
+    generators: GeneratorBuilder;
+    taskLogger: winston.Logger;
+    logStream: PassThrough;
+    error: DocsSynchronizerSyncOpts['error'];
+    finish: DocsSynchronizerSyncOpts['finish'];
+  }) {
     let foundDocs = false;
 
     try {
@@ -141,10 +177,14 @@ export class DocsSynchronizer {
       }, 10000);
       // The shared limiter would otherwise start queued builds in the async
       // context of whichever caller freed up the slot.
-      const updated = await this.buildLimiter(
-        AsyncLocalStorage.bind(() => docsBuilder.build()),
-      );
-      clearInterval(interval);
+      let updated: boolean;
+      try {
+        updated = await this.buildLimiter(
+          AsyncLocalStorage.bind(() => docsBuilder.build()),
+        );
+      } finally {
+        clearInterval(interval);
+      }
 
       if (!updated) {
         finish({ updated: false });
