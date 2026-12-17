@@ -1,1 +1,0 @@
-import{e as o}from"./filterDOMProps-DsT7Nngk.js";import{a as $}from"./useFocusRing-dmcimH-L.js";import{r as u}from"./iframe-CF0-AcsJ.js";function m(f,r,t,a){let c=$(t),e=t==null;u.useEffect(()=>{if(!(e||f.current==null))return o(f.current,r,c,a)},[f,r,a,e])}export{m as $};
