@@ -1,0 +1,1 @@
+Fixed entities not moving along when a registered location is updated to point at a new URL, which previously left them in a location key conflict with their old data
