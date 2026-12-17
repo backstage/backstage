@@ -134,7 +134,7 @@ describe('githubModule', () => {
       connections: [
         {
           type: 'github',
-          host: 'github.com',
+          baseUrl: 'https://github.com',
           auth: [
             {
               method: 'token',
@@ -193,7 +193,7 @@ describe('githubModule', () => {
       connections: [
         {
           type: 'github',
-          host: 'github.com',
+          baseUrl: 'https://github.com',
           auth: [
             {
               method: 'app',
@@ -288,7 +288,7 @@ describe('githubModule', () => {
       connections: [
         {
           type: 'github',
-          host: 'github.com',
+          baseUrl: 'https://github.com',
           auth: [
             {
               method: 'token',
@@ -326,7 +326,7 @@ describe('githubModule', () => {
       connections: [
         {
           type: 'github',
-          host: 'github.com',
+          baseUrl: 'https://github.com',
           auth: [
             {
               method: 'token',
