@@ -146,6 +146,11 @@
   padding-inline: calc(var(--bui-space-3) + var(--bui-space-2));
 }
 
+.footerSlot {
+  margin: var(--bui-space-2) var(--bui-space-3) 0;
+  flex-shrink: 0;
+}
+
 .footer {
   display: flex;
   justify-content: space-between;
