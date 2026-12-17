@@ -438,21 +438,48 @@ describe('DocsSynchronizer', () => {
       });
     });
 
-    it("adds the build log transport to the logger's list of transports", async () => {
-      let logger: winston.Logger;
-      MockedDocsBuilder.prototype.build.mockImplementation(async () => {
-        logger = MockedDocsBuilder.mock.calls[0][0].logger;
-        expect(logger.transports).toContain(mockBuildLogTransport);
+    it('sends build logs to the build log transport across builds', async () => {
+      (shouldCheckForUpdate as jest.Mock).mockReturnValue(true);
+      publisher.hasDocsBeenGenerated.mockResolvedValue(true);
 
-        return true;
+      const received: string[] = [];
+      const close = jest.fn();
+      class RecordingTransport extends winston.Transport {
+        log(info: { message: string }, next: () => void) {
+          received.push(info.message);
+          next();
+        }
+        close() {
+          close();
+        }
+      }
+
+      const synchronizer = new DocsSynchronizer({
+        publisher,
+        config: new ConfigReader({}),
+        logger: mockServices.logger.mock(),
+        buildLogTransport: new RecordingTransport(),
+        scmIntegrations: ScmIntegrations.fromConfig(new ConfigReader({})),
+        cache,
       });
 
-      await docsSynchronizer.doSync({
-        responseHandler: mockResponseHandler,
-        entity,
-        preparers,
-        generators,
-      });
+      for (const build of ['first', 'second']) {
+        MockedDocsBuilder.prototype.build.mockImplementationOnce(async () => {
+          const { logger } = MockedDocsBuilder.mock.lastCall![0];
+          logger.info(`${build} build log`);
+          return true;
+        });
+        await synchronizer.doSync({
+          responseHandler: mockResponseHandler,
+          entity,
+          preparers,
+          generators,
+        });
+      }
+
+      await new Promise(resolve => process.nextTick(resolve));
+      expect(received).toEqual(['first build log', 'second build log']);
+      expect(close).not.toHaveBeenCalled();
     });
   });
 });
