@@ -361,8 +361,8 @@ The nested route inherits all parameters from its ancestors, so
 Sub-route refs are framework routing, so `useRouteRef` and `useRouteRefParams`
 resolve them in any page. Registering the sub-route as an actual React Router
 `<Route>`, as the example below does, is a separate decision: it needs React
-Router context, provided by a [page
-router](../building-plugins/10-page-routers.md). Existing v6 pages retain
+Router context, provided by a
+[page router](../building-plugins/10-page-routers.md). Existing v6 pages retain
 implicit compatibility; an explicit page router in the lazy page component
 migrates away from that fallback.
 
