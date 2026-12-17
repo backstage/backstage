@@ -34,6 +34,7 @@ import {
   CatalogProcessorParser,
   catalogServiceRef,
   LocationAnalyzer,
+  PlaceholderAccessPolicy,
   PlaceholderResolver,
   ScmLocationAnalyzer,
 } from '@backstage/plugin-catalog-node';
@@ -110,6 +111,7 @@ export const catalogPlugin = createBackendPlugin({
     const processors = new Array<CatalogProcessor>();
     const entityProviders = new Array<EntityProviderEntry>();
     const placeholderResolvers: Record<string, PlaceholderResolver> = {};
+    const placeholderAccessPolicies = new Array<PlaceholderAccessPolicy>();
     let onProcessingError:
       | ((event: {
           unprocessedEntity: Entity;
@@ -138,6 +140,9 @@ export const catalogPlugin = createBackendPlugin({
             );
           }
           placeholderResolvers[key] = resolver;
+        },
+        addPlaceholderAccessPolicy: (...policies) => {
+          placeholderAccessPolicies.push(...policies.flat());
         },
         setOnProcessingErrorHandler: handler => {
           onProcessingError = handler;
@@ -255,6 +260,7 @@ export const catalogPlugin = createBackendPlugin({
         Object.entries(placeholderResolvers).forEach(([key, resolver]) =>
           builder.setPlaceholderResolver(key, resolver),
         );
+        builder.addPlaceholderAccessPolicy(...placeholderAccessPolicies);
         if (locationAnalyzerFactory) {
           const { locationAnalyzer } = await locationAnalyzerFactory({
             scmLocationAnalyzers,
