@@ -30,6 +30,7 @@ import { useSearchResultListItemExtensions } from '../../extensions';
 
 import { DefaultResultListItem } from '../DefaultResultListItem';
 import { SearchResultState, SearchResultStateProps } from '../SearchResult';
+import { useSearchHasSearched } from '../../context/SearchContext';
 import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import { searchReactTranslationRef } from '../../translation';
 
@@ -128,6 +129,8 @@ export const SearchResultList = (props: SearchResultListProps) => {
   const { query, renderResultItem, children, ...rest } = props;
 
   const defaultRenderResultItem = useSearchResultListItemExtensions(children);
+  const hasSearchedFromContext = useSearchHasSearched();
+  const hasSearched = Boolean(query) || hasSearchedFromContext;
 
   return (
     <AnalyticsContext
@@ -137,15 +140,17 @@ export const SearchResultList = (props: SearchResultListProps) => {
       }}
     >
       <SearchResultState query={query}>
-        {({ loading, error, value }) => (
-          <SearchResultListLayout
-            {...rest}
-            error={error}
-            loading={loading}
-            resultItems={value?.results}
-            renderResultItem={renderResultItem ?? defaultRenderResultItem}
-          />
-        )}
+        {({ loading, error, value }) =>
+          hasSearched ? (
+            <SearchResultListLayout
+              {...rest}
+              error={error}
+              loading={loading}
+              resultItems={value?.results}
+              renderResultItem={renderResultItem ?? defaultRenderResultItem}
+            />
+          ) : null
+        }
       </SearchResultState>
     </AnalyticsContext>
   );

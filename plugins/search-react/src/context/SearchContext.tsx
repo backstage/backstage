@@ -16,6 +16,7 @@
 
 import { isEqual } from 'lodash';
 import {
+  createContext,
   SetStateAction,
   Dispatch,
   DispatchWithoutAction,
@@ -75,6 +76,10 @@ const SearchContext = createVersionedContext<{
   1: SearchContextValue;
 }>('search-context');
 
+const SearchHasSearchedContext = createContext(true);
+
+export const useSearchHasSearched = () => useContext(SearchHasSearchedContext);
+
 /**
  * @public
  *
@@ -131,6 +136,13 @@ const useSearchContextValue = (
     initialValue.pageCursor,
   );
   const isFirstEmptyMount = useRef(true);
+  const [hasSearched, setHasSearched] = useState(
+    Boolean(
+      initialValue.term ||
+        initialValue.types.length ||
+        Object.keys(initialValue.filters).length,
+    ),
+  );
 
   const prevTerm = usePrevious(term);
   const prevFilters = usePrevious(filters);
@@ -146,6 +158,8 @@ const useSearchContextValue = (
         };
       }
     }
+
+    setHasSearched(true);
 
     // Here we cancel the previous request before making a new one
     if (abortControllerRef.current) {
@@ -227,7 +241,7 @@ const useSearchContextValue = (
     fetchPreviousPage: hasPreviousPage ? fetchPreviousPage : undefined,
   };
 
-  return value;
+  return { value, hasSearched };
 };
 
 export type LocalSearchContextProps = PropsWithChildren<{
@@ -236,15 +250,17 @@ export type LocalSearchContextProps = PropsWithChildren<{
 
 const LocalSearchContext = (props: SearchContextProviderProps) => {
   const { initialState, children } = props;
-  const value = useSearchContextValue(initialState);
+  const { value, hasSearched } = useSearchContextValue(initialState);
 
   return (
     <AnalyticsContext
       attributes={{ searchTypes: value.types.sort().join(',') }}
     >
-      <SearchContext.Provider value={createVersionedValueMap({ 1: value })}>
-        {children}
-      </SearchContext.Provider>
+      <SearchHasSearchedContext.Provider value={hasSearched}>
+        <SearchContext.Provider value={createVersionedValueMap({ 1: value })}>
+          {children}
+        </SearchContext.Provider>
+      </SearchHasSearchedContext.Provider>
     </AnalyticsContext>
   );
 };

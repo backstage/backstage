@@ -268,4 +268,44 @@ describe('SearchModal', () => {
     // Dialog should not exist in the DOM at all (unmounted, not just hidden)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('should not show no results message before any query is entered', async () => {
+    await renderInTestApp(
+      <ApiProvider apis={apiRegistry}>
+        <SearchModal open hidden={false} toggleModal={toggleModal} />
+      </ApiProvider>,
+      {
+        mountedRoutes: {
+          '/search': rootRouteRef,
+        },
+      },
+    );
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Sorry, no results were found' }),
+    ).not.toBeInTheDocument();
+
+    const input = screen.getByLabelText<HTMLInputElement>('Search');
+    await userEvent.type(input, 'nonexistent');
+
+    await waitFor(() => {
+      expect(searchApiMock.query).toHaveBeenCalled();
+      expect(
+        screen.getByRole('heading', { name: 'Sorry, no results were found' }),
+      ).toBeInTheDocument();
+    });
+
+    await userEvent.clear(input);
+
+    await waitFor(() => {
+      expect(searchApiMock.query).toHaveBeenLastCalledWith(
+        expect.objectContaining({ term: '' }),
+        { signal: expect.any(AbortSignal) },
+      );
+      expect(
+        screen.getByRole('heading', { name: 'Sorry, no results were found' }),
+      ).toBeInTheDocument();
+    });
+  });
 });

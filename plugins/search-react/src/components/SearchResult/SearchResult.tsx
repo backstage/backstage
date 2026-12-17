@@ -28,6 +28,7 @@ import { SearchQuery, SearchResultSet } from '@backstage/plugin-search-common';
 
 import { searchApiRef } from '../../api';
 import { useSearch } from '../../context';
+import { useSearchHasSearched } from '../../context/SearchContext';
 import {
   SearchResultListItemExtensions,
   SearchResultListItemExtensionsProps,
@@ -189,6 +190,7 @@ export type SearchResultProps = Pick<SearchResultStateProps, 'query'> &
  */
 export const SearchResultComponent = (props: SearchResultProps) => {
   const { t } = useTranslationRef(searchReactTranslationRef);
+  const hasSearchedFromContext = useSearchHasSearched();
   const {
     query,
     children,
@@ -197,10 +199,15 @@ export const SearchResultComponent = (props: SearchResultProps) => {
     ),
     ...rest
   } = props;
+  const hasSearched = Boolean(query) || hasSearchedFromContext;
 
   return (
     <SearchResultState query={query}>
       {({ loading, error, value }) => {
+        if (!hasSearched) {
+          return null;
+        }
+
         if (loading) {
           return <Progress />;
         }

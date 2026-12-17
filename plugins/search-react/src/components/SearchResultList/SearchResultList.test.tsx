@@ -24,6 +24,7 @@ import {
 import { analyticsApiRef, createPlugin } from '@backstage/core-plugin-api';
 
 import { searchApiRef } from '../../api';
+import { SearchContextProvider } from '../../context';
 import { createSearchResultListItemExtension } from '../../extensions';
 
 import { SearchResultList } from './SearchResultList';
@@ -237,5 +238,23 @@ describe('SearchResultList', () => {
     });
 
     expect(screen.getByText('Result: Search Result 2')).toBeInTheDocument();
+  });
+
+  it('does not render no results state before an initial query is entered in SearchContextProvider', async () => {
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [searchApiRef, searchApiMock],
+          [analyticsApiRef, analyticsApiMock],
+        ]}
+      >
+        <SearchContextProvider>
+          <SearchResultList />
+        </SearchContextProvider>
+      </TestApiProvider>,
+    );
+
+    expect(query).not.toHaveBeenCalled();
+    expect(screen.queryByText('No results were found')).not.toBeInTheDocument();
   });
 });
