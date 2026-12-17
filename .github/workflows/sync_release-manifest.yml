@@ -38,16 +38,28 @@ jobs:
           # 'v' prefix is added here for the tag, we keep it out of the manifest logic
           ref: v${{ steps.release.outputs.version }}
 
-      - name: Use Node.js 24.x
+      - name: Checkout node version pin
+        uses: actions/checkout@v7
+        with:
+          path: .node-pin
+          persist-credentials: false
+      - name: Use node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
+          node-version-file: .node-pin/.node-version
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
+      - name: Read node pin
+        id: node-pin
+        run: |-
+          pin=.node-version
+          [ -f .node-pin/.node-version ] && pin=.node-pin/.node-version
+          version=$(tr -d '[:space:]' < "$pin")
+          echo "label=${version%%.*}.x" >> "$GITHUB_OUTPUT"
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v24.x
+          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
 
       - name: Build yarn plugin
         working-directory: packages/yarn-plugin
