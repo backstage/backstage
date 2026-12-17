@@ -48,7 +48,7 @@ export type DocsSynchronizerSyncOpts = {
 export class DocsSynchronizer {
   private readonly publisher: PublisherBase;
   private readonly logger: LoggerService;
-  private readonly buildLogTransport?: winston.transport;
+  private readonly buildLogger?: winston.Logger;
   private readonly config: Config;
   private readonly scmIntegrations: ScmIntegrationRegistry;
   private readonly cache: TechDocsCache | undefined;
@@ -71,7 +71,18 @@ export class DocsSynchronizer {
   }) {
     this.config = config;
     this.logger = logger;
-    this.buildLogTransport = buildLogTransport;
+    if (buildLogTransport) {
+      // Owns the shared transport for the lifetime of the synchronizer, and
+      // each build forwards to it. Adding the transport to every build logger
+      // instead would leave it holding on to all of them, and removing it
+      // would close it when its first logger lets go.
+      this.buildLogger = winston.createLogger({
+        level: process.env.LOG_LEVEL || 'info',
+        // Keep the message as formatted by the build logger
+        format: winston.format(info => info)(),
+        transports: [buildLogTransport],
+      });
+    }
     this.publisher = publisher;
     this.scmIntegrations = scmIntegrations;
     this.cache = cache;
@@ -115,46 +126,12 @@ export class DocsSynchronizer {
     });
 
     taskLogger.add(new winston.transports.Stream({ stream: logStream }));
-    if (this.buildLogTransport) {
-      taskLogger.add(this.buildLogTransport);
+    if (this.buildLogger) {
+      taskLogger.add(
+        new winston.transports.Stream({ stream: this.buildLogger }),
+      );
     }
 
-    try {
-      await this.buildAndVerify({
-        entity,
-        preparers,
-        generators,
-        taskLogger,
-        logStream,
-        error,
-        finish,
-      });
-    } finally {
-      // The build log transport is shared across builds, and adding it pipes
-      // this logger into it, so it must be detached to let the logger go.
-      if (this.buildLogTransport) {
-        taskLogger.remove(this.buildLogTransport);
-      }
-    }
-  }
-
-  private async buildAndVerify({
-    entity,
-    preparers,
-    generators,
-    taskLogger,
-    logStream,
-    error,
-    finish,
-  }: {
-    entity: Entity;
-    preparers: PreparerBuilder;
-    generators: GeneratorBuilder;
-    taskLogger: winston.Logger;
-    logStream: PassThrough;
-    error: DocsSynchronizerSyncOpts['error'];
-    finish: DocsSynchronizerSyncOpts['finish'];
-  }) {
     let foundDocs = false;
 
     try {
