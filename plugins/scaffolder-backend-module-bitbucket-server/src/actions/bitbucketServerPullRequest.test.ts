@@ -65,6 +65,12 @@ describe('publish:bitbucketServer:pull-request', () => {
         {
           host: 'no-credentials.bitbucket.com',
         },
+        {
+          host: 'context-path.bitbucket.com',
+          token: 'thing',
+          apiBaseUrl:
+            'https://context-path.bitbucket.com/bitbucket/rest/api/1.0',
+        },
       ],
     },
   });
@@ -486,6 +492,54 @@ describe('publish:bitbucketServer:pull-request', () => {
       expect(
         fs.readFileSync(joinPath(tempDir, 'nested', 'file.txt'), 'utf8'),
       ).toBe('workspace content');
+      expect(commitAndPushBranch).toHaveBeenCalled();
+    });
+
+    it('preserves context path from apiBaseUrl in the git remote URL', async () => {
+      mockDir.setContent({
+        [workspacePath]: { nested: { 'file.txt': 'workspace content' } },
+        [tempDir]: {},
+      });
+      jest.mocked(cloneRepo).mockResolvedValue(undefined);
+      jest.mocked(addFiles).mockResolvedValue(undefined);
+      jest.mocked(commitAndPushBranch).mockResolvedValue({
+        commitHash: '220f19cc36b551763d157f1b5e4a4b446165dbd6',
+      });
+      server.use(
+        http.get(
+          'https://context-path.bitbucket.com/bitbucket/rest/api/1.0/projects/project/repos/repo/branches',
+          ({ request }) => {
+            const sourceBranch = new URL(request.url).searchParams.get(
+              'filterText',
+            );
+            return HttpResponse.json({
+              ...responseOfBranches,
+              values:
+                sourceBranch === 'new-branch' ? [] : responseOfBranches.values,
+            });
+          },
+        ),
+        http.post(
+          'https://context-path.bitbucket.com/bitbucket/rest/api/1.0/projects/project/repos/repo/branches',
+          () => HttpResponse.json(responseOfBranches.values[1]),
+        ),
+        http.post(
+          'https://context-path.bitbucket.com/bitbucket/rest/api/1.0/projects/project/repos/repo/pull-requests',
+          () => HttpResponse.json(responseOfPullRequests, { status: 201 }),
+        ),
+      );
+
+      const context = createContext();
+      context.input.repoUrl =
+        'context-path.bitbucket.com?project=project&repo=repo';
+
+      await action.handler(context);
+
+      expect(cloneRepo).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: 'https://context-path.bitbucket.com/bitbucket/scm/project/repo.git',
+        }),
+      );
       expect(commitAndPushBranch).toHaveBeenCalled();
     });
   });
