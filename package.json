@@ -110,6 +110,8 @@
     "@types/react-dom": "^18.0.0",
     "@yarnpkg/plugin-npm@npm:^3.1.0": "patch:@yarnpkg/plugin-npm@npm%3A3.7.1#~/.yarn/patches/@yarnpkg-plugin-npm-npm-3.7.1-ab2f1a850e.patch",
     "GendocuPublicApis": "npm:gendocu-public-apis@^1.0.0",
+    "ajv@npm:~8.12.0": "8.20.0",
+    "ajv@npm:~8.13.0": "8.20.0",
     "ast-types@npm:^0.13.4": "0.16.3",
     "csstype@npm:^3.0.2": "3.0.9"
   },
@@ -183,6 +185,8 @@
   "resolutionsComments": {
     "@inquirer/type@npm:^4.0.5": "inquirer 13.4.3 declarations fail with TS2344 against @inquirer/type 4.1.1 when declaration files are checked. Keep its 4.0.x requests on 4.0.7 until Yeoman moves to Inquirer 14; see https://github.com/SBoudrias/Inquirer.js/issues/2244.",
     "@inquirer/type@npm:^4.0.7": "inquirer 13.4.3 declarations fail with TS2344 against @inquirer/type 4.1.1 when declaration files are checked. Keep its 4.0.x requests on 4.0.7 until Yeoman moves to Inquirer 14; see https://github.com/SBoudrias/Inquirer.js/issues/2244.",
+    "ajv@npm:~8.12.0": "@microsoft/tsdoc-config 0.18.0 and @rushstack/node-core-library 5.19.1 and 5.20.1 pin ajv to a tilde range below 8.18.0, which is affected by SNYK-JS-AJV-15274295. Newer releases of those packages request ajv ~8.18.0 and ~8.20.0, but @microsoft/api-extractor only gets them from 7.61 onwards, which also moves to TypeScript 6. Remove these two entries once api-extractor is updated.",
+    "ajv@npm:~8.13.0": "See ajv@npm:~8.12.0.",
     "ast-types@npm:^0.13.4": "Some transitive dependencies request ast-types 0.13.x, which predates the TypeScript 5.4 isolatedModules compatibility fix released in ast-types 0.16.2.",
     "csstype@npm:^3.0.2": "Material UI v4 types typography font weights through React CSS types while its styling API uses csstype 2.x. csstype 3.0.10 widened numeric CSS properties to include arbitrary strings, making those types incompatible."
   }
