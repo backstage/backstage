@@ -497,7 +497,7 @@ Some work needs several pull requests open at the same time. If so, coordinate w
 
 If you find your PR went stale without a review:
 
-1. Make sure you followed up on the [Review Tips](#review-tips), specifically the first two items, given the rate of new PRs the reviewers won't look at them unless those items have been covered.
+1. Make sure all the automated checks are passing, and that you've responded to any existing review comments, including Copilot's if you requested a review. Given the rate of new PRs, reviewers won't look at a PR until these are covered.
 2. When your PR gets labeled as stale this is an acceptable point to ping the reviewers on the PR itself asking for a review.
 3. In the hopefully rare case that your PR closes due to stale then this is when it is reasonable to reach out on Discord or attend a related [Special Interest Group (SIG)](https://github.com/backstage/community/tree/main/sigs) meeting asking for review.
 
