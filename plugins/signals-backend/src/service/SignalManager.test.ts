@@ -86,34 +86,37 @@ describe('SignalManager', () => {
     addShutdownHook: (hook: Function) => shutdownHooks.push(hook),
   });
 
-  const manager = SignalManager.create({
-    events: mockEvents,
-    logger: mockServices.logger.mock(),
-    config: mockServices.rootConfig(),
-    lifecycle: mockLifecycle,
-    instanceMetadata: mockServices.rootInstanceMetadata.mock({
-      getId: () => 'test-instance',
-    }),
+  let manager: SignalManager;
+  beforeAll(async () => {
+    manager = await SignalManager.create({
+      events: mockEvents,
+      logger: mockServices.logger.mock(),
+      config: mockServices.rootConfig(),
+      lifecycle: mockLifecycle,
+    });
   });
 
-  it('should use the backend instance ID for the event subscription', () => {
-    expect(subscription.id).toBe('test-instance');
+  it('should request signals for every instance', () => {
+    expect(subscription).toMatchObject({
+      id: 'connections',
+      instances: 'all',
+      topics: ['signals'],
+    });
   });
 
   afterAll(() => {
     shutdownHooks.forEach(hook => hook());
   });
 
-  it('should close all connections when server is closed', () => {
+  it('should close all connections when server is closed', async () => {
     const localHooks: Function[] = [];
-    const localManager = SignalManager.create({
+    const localManager = await SignalManager.create({
       events: {
         publish: async () => {},
         subscribe: async () => {},
       },
       logger: mockServices.logger.mock(),
       config: mockServices.rootConfig(),
-      instanceMetadata: mockServices.rootInstanceMetadata.mock(),
       lifecycle: mockServices.lifecycle.mock({
         addShutdownHook: (hook: Function) => localHooks.push(hook),
       }),
