@@ -15,7 +15,7 @@
  */
 
 import { MiddlewareFactory } from '@backstage/backend-defaults/rootHttpRouter';
-import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
+import { wrapServer } from '@backstage/backend-openapi-test-utils';
 import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
 import { ConfigReader } from '@backstage/config';
 import { createConditionTransformer } from '@backstage/plugin-permission-node';
