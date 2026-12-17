@@ -107,6 +107,19 @@ export default ({ theme, sidebar }: RuleOptions) => `
   left: ${TECHDOCS_SIDEBAR_WIDTH};
 }
 
+/* Give short pages a minimum height of the window, so the sticky footer
+   stays at the bottom instead of sitting under the content and
+   shrinking the sidebar, whose height is derived from the footer position */
+.md-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.md-main {
+  flex-grow: 1;
+}
+
 /* overflow-x: hidden on the shadow-root html would create a scroll
    container and prevent the sticky footer from sticking */
 :host > html {
