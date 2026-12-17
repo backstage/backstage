@@ -9174,8 +9174,8 @@ __metadata:
   linkType: hard
 
 "@google-cloud/pubsub@npm:^6.3.2":
-  version: 6.5.0
-  resolution: "@google-cloud/pubsub@npm:6.5.0"
+  version: 6.5.2
+  resolution: "@google-cloud/pubsub@npm:6.5.2"
   dependencies:
     "@google-cloud/paginator": "npm:^7.2.0"
     "@google-cloud/precise-date": "npm:^6.2.0"
@@ -9188,14 +9188,14 @@ __metadata:
     arrify: "npm:^2.0.0"
     extend: "npm:^3.0.2"
     google-auth-library: "npm:^11.3.1"
-    google-gax: "npm:^6.12.1"
+    google-gax: "npm:^6.18.1"
     google-logging-utils: "npm:^2.1.0"
     heap-js: "npm:^2.6.0"
     is-stream-ended: "npm:^0.1.4"
     lodash.snakecase: "npm:^4.1.1"
     long: "npm:^5.3.1"
     p-defer: "npm:^3.0.0"
-  checksum: 10/8bacbe003693b90644ca8c02bd29bb1eda5bacb1e7e2089b15b16278450b01282fc52a6ce603dd29b4301141e0af5278ec5eaed3db58b8a83b4b0236cc9f1733
+  checksum: 10/67bf966407fad649e97cbddf12eb5e1498a9cd3d6b9b17bb5917e8c564858b7b4e45de4d670f8f448f320db9b7d45bcb468a1467ebf745a8929869d39f42bbd0
   languageName: node
   linkType: hard
 
@@ -29587,22 +29587,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"google-gax@npm:^6.0.0, google-gax@npm:^6.12.1":
-  version: 6.14.0
-  resolution: "google-gax@npm:6.14.0"
+"google-gax@npm:^6.0.0, google-gax@npm:^6.18.1":
+  version: 6.18.1
+  resolution: "google-gax@npm:6.18.1"
   dependencies:
     "@grpc/grpc-js": "npm:^1.12.6"
     "@grpc/proto-loader": "npm:^0.8.0"
     "@opentelemetry/api": "npm:^1.9.0"
     duplexify: "npm:^4.1.3"
     google-auth-library: "npm:^11.3.1"
-    google-logging-utils: "npm:^2.1.0"
+    google-logging-utils: "npm:^2.3.0"
     node-fetch: "npm:^3.3.2"
     object-hash: "npm:^3.0.0"
     proto3-json-serializer: "npm:^4.1.0"
     protobufjs: "npm:^7.5.4"
     retry-request: "npm:^9.1.0"
-  checksum: 10/5ef9b6bbda95408ffa9a091ae5b3c4c90f357e9973a012160271c93fc509b272b43d4df34d8baca49d11770cfe480c44f429cc0ddec4359c9dcf93496c663582
+  checksum: 10/2fb0847686aa9508e49287af396044f8cb181daf47f335a00017a5ef631618ff9da0fbda93ebd93c8d28307883ad63fd2a5cf24cf074c5aea08335bca586c365
   languageName: node
   linkType: hard
 
@@ -29613,10 +29613,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"google-logging-utils@npm:^2.0.0, google-logging-utils@npm:^2.1.0":
-  version: 2.1.1
-  resolution: "google-logging-utils@npm:2.1.1"
-  checksum: 10/544121c52c3c048968e38dc7c7c1507994b8e0019307ebb2c66e29666602108e56a176df5944623d5e282670e518def0198eff50abbad078a3de27bf90abc38c
+"google-logging-utils@npm:^2.0.0, google-logging-utils@npm:^2.1.0, google-logging-utils@npm:^2.3.0":
+  version: 2.4.0
+  resolution: "google-logging-utils@npm:2.4.0"
+  checksum: 10/9c042b7723d83da10152ffee59014046a890c6d2742e711bb1116db78b27e8b12219a8a62d58b3461c74b1b6fad9bd7293019d3c3e0bc33bb4130ec3202cce64
   languageName: node
   linkType: hard
 
