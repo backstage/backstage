@@ -471,6 +471,46 @@ describe('EntitySelectionPicker', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('applies changes on close when asked to, and renders the footer and empty state', async () => {
+    const { onChange } = await setup(
+      {
+        multiple: true,
+        applyChanges: 'onClose',
+        value: ['user:default/person-10'],
+        footer: <a href="/catalog">Browse the catalog</a>,
+        emptyState: <span>Nobody here</span>,
+      },
+      entities,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Owners' }));
+    expect(
+      screen.getByRole('link', { name: 'Browse the catalog' }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole('row', { name: /person-12/ }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove person-10' }),
+    );
+    expect(screen.getByRole('row', { name: /person-12/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(onChange).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByRole('searchbox'), 'no-such-person');
+    expect(await screen.findByText('Nobody here')).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(['user:default/person-12']);
+
+    // Closing without changes does not call onChange again
+    await userEvent.click(screen.getByRole('button', { name: 'Owners' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it('separates selection from search and does not commit dismissed input', async () => {
     const { onChange } = await setup({
       value: ['user:default/freben'],

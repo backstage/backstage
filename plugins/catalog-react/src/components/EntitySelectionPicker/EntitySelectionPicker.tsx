@@ -94,6 +94,17 @@ export type EntitySelectionPickerProps = {
   disabled?: boolean;
   /** The maximum number of entities that can be picked when `multiple` is set. */
   maxItems?: number;
+  /**
+   * When to call `onChange`. With `immediately`, every change in the popover
+   * is applied right away. With `onClose`, changes are collected while the
+   * popover is open and applied once when it closes, which suits filters
+   * where each change triggers a reload. Defaults to `immediately`.
+   */
+  applyChanges?: 'immediately' | 'onClose';
+  /** Content shown at the bottom of the popover, such as a related action. */
+  footer?: ReactNode;
+  /** Content shown in the popover when no entities match. */
+  emptyState?: ReactNode;
 };
 
 /**
@@ -113,12 +124,19 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
   const { t } = useTranslationRef(catalogReactTranslationRef);
   const {
     label,
-    onChange,
     multiple = false,
     allowMissingEntities = false,
     disabled = false,
+    applyChanges = 'immediately',
   } = props;
   const [open, setOpen] = useState(false);
+  // Changes collected while open, when they are applied on close
+  const [draft, setDraft] = useState<string[]>();
+  const currentValue = draft ?? props.value;
+  const emitChange = (next: string[]) => {
+    if (applyChanges === 'onClose' && open) setDraft(next);
+    else props.onChange(next);
+  };
   const searchRef = useRef<HTMLDivElement>(null);
   const focusSearch = (preventScroll = false) =>
     searchRef.current?.querySelector('input')?.focus({ preventScroll });
@@ -127,7 +145,7 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
     () =>
       Array.from(
         new Set(
-          props.value.map(ref => {
+          currentValue.map(ref => {
             return (
               entityRefCandidates(ref, {
                 defaultKind: props.defaultKind,
@@ -137,7 +155,7 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
           }),
         ),
       ),
-    [props.value, props.defaultKind, props.defaultNamespace],
+    [currentValue, props.defaultKind, props.defaultNamespace],
   );
   const selectedEntityRefs = useMemo(
     () =>
@@ -189,12 +207,21 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
   const setIsOpen = (next: boolean) => {
     if (next && !open && !disabled) stableRows.beginSession();
     setOpen(next && !disabled);
-    if (!next) options.setSearchText('');
+    if (!next) {
+      options.setSearchText('');
+      const changed =
+        draft &&
+        (draft.length !== props.value.length ||
+          draft.some((ref, index) => ref !== props.value[index]));
+      if (changed && !disabled) props.onChange(draft);
+      setDraft(undefined);
+    }
   };
   const { setSearchText } = options;
   useEffect(() => {
     if (disabled) {
       setOpen(false);
+      setDraft(undefined);
       setSearchText('');
     }
   }, [disabled, setSearchText]);
@@ -304,7 +331,7 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
                     </div>
                   )}
                   items={stableRows.items}
-                  dependencies={[classes, disabled, onChange, value]}
+                  dependencies={[classes, disabled, emitChange, value]}
                   selectionMode={multiple ? 'multiple' : 'single'}
                   selectedKeys={value}
                   disabledKeys={disabledKeys}
@@ -333,16 +360,24 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
                       next.length > props.maxItems
                     )
                       return;
-                    onChange(next);
-                    if (multiple || !next.length) focusSearch(true);
-                    else setIsOpen(false);
+                    if (multiple || !next.length) {
+                      emitChange(next);
+                      focusSearch(true);
+                    } else {
+                      // Closing applies the draft, so pass the pick along
+                      props.onChange(next);
+                      setDraft(undefined);
+                      setOpen(false);
+                      setSearchText('');
+                    }
                   }}
                   renderEmptyState={() => {
                     if (options.loading || options.loadingState === 'error')
                       return null;
                     return (
                       <div className={classes.empty}>
-                        {t('entitySelectionPicker.noResults')}
+                        {props.emptyState ??
+                          t('entitySelectionPicker.noResults')}
                       </div>
                     );
                   }}
@@ -366,7 +401,7 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
                               },
                             )}
                             onPress={() => {
-                              onChange(value.filter(ref => ref !== row.ref));
+                              emitChange(value.filter(ref => ref !== row.ref));
                               focusSearch(true);
                             }}
                           />
@@ -407,13 +442,16 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
                   !candidateRefs.length &&
                   ` ${t('entitySelectionPicker.missingReferenceHint')}`}
               </div>
+              {props.footer && (
+                <div className={classes.footerSlot}>{props.footer}</div>
+              )}
               <div className={classes.footer}>
                 <Button
                   variant="tertiary"
                   size="small"
                   isDisabled={disabled || value.length === 0}
                   onPress={() => {
-                    onChange([]);
+                    emitChange([]);
                     focusSearch();
                   }}
                 >

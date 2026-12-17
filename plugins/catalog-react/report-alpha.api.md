@@ -814,6 +814,9 @@ export type EntitySelectionPickerProps = {
   allowMissingEntities?: boolean;
   disabled?: boolean;
   maxItems?: number;
+  applyChanges?: 'immediately' | 'onClose';
+  footer?: ReactNode;
+  emptyState?: ReactNode;
 };
 
 // @alpha (undocumented)

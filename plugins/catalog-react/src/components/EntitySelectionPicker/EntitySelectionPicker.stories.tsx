@@ -160,3 +160,24 @@ export const AllowMissingEntities = () => {
     />
   );
 };
+
+export const AppliedOnClose = () => {
+  const [value, setValue] = useState<string[]>([]);
+  return (
+    <>
+      <EntitySelectionPicker
+        label="Owner filter"
+        popupTitle="Filter by owner"
+        multiple
+        applyChanges="onClose"
+        catalogFilter={{ kind: 'Group' }}
+        defaultKind="Group"
+        value={value}
+        onChange={setValue}
+        footer={<a href="/catalog?filters[kind]=group">Browse all groups</a>}
+        emptyState="No groups match this search"
+      />
+      <div>Applied: {value.length ? value.join(', ') : 'nothing'}</div>
+    </>
+  );
+};
