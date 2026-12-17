@@ -24459,9 +24459,9 @@ __metadata:
   linkType: hard
 
 "command-exists@npm:^1.2.9":
-  version: 1.2.9
-  resolution: "command-exists@npm:1.2.9"
-  checksum: 10/46fb3c4d626ca5a9d274f8fe241230817496abc34d12911505370b7411999e183c11adff7078dd8a03ec4cf1391290facda40c6a4faac8203ae38c985eaedd63
+  version: 1.2.10
+  resolution: "command-exists@npm:1.2.10"
+  checksum: 10/51c184d5f413660493623eb4e369c61476ced9c904e1eb15efcfef4be0ed2dc2ea88d8725fbab265ac4144dd7b851a2a6606ec38a157b9396cb1d044e3a310ac
   languageName: node
   linkType: hard
 
