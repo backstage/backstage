@@ -155,6 +155,10 @@ describe('<CatalogGraphCard/>', () => {
       minHeight: '300px',
       contain: 'size',
     });
+    // The graph is pinned to the container so it fits instead of overflowing
+    expect(graph?.querySelector(':scope > .fullscreen')).toHaveStyle({
+      position: 'absolute',
+    });
   });
 
   test('renders with action attribute', async () => {
