@@ -27,15 +27,11 @@ import {
   Popover,
   SearchField,
   Text as BuiText,
+  VisuallyHidden,
 } from '@backstage/ui';
 import { RiSettings3Line, RiCloseLine, RiLoader4Line } from '@remixicon/react';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Dialog,
-  DialogTrigger,
-  Heading,
-  VisuallyHidden,
-} from 'react-aria-components';
+import { ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Dialog, DialogTrigger, Heading } from 'react-aria-components';
 import { useEntitySelectionOptions } from './useEntitySelectionOptions';
 import {
   entityRefCandidates,
@@ -130,6 +126,8 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
     applyChanges = 'immediately',
   } = props;
   const [open, setOpen] = useState(false);
+  const triggerId = useId();
+  const headingId = useId();
   // Changes collected while open, when they are applied on close
   const [draft, setDraft] = useState<string[]>();
   const currentValue = draft ?? props.value;
@@ -236,7 +234,7 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
   const refreshing = options.loadingState === 'loading';
 
   return (
-    <div className={classes.root} role="group" aria-label={label}>
+    <div className={classes.root} role="group" aria-labelledby={triggerId}>
       <DialogTrigger isOpen={open} onOpenChange={setIsOpen}>
         <Button
           variant="tertiary"
@@ -244,7 +242,7 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
           className={classes.trigger}
           iconEnd={<RiSettings3Line aria-hidden="true" />}
           isDisabled={disabled}
-          aria-label={label}
+          id={triggerId}
         >
           {label}
         </Button>
@@ -265,7 +263,7 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
                 }
               }}
             >
-              <Heading slot="title" className={classes.heading}>
+              <Heading slot="title" id={headingId} className={classes.heading}>
                 {props.popupTitle}
               </Heading>
               <>
@@ -311,7 +309,7 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
                 </div>
                 <List
                   className={classes.list}
-                  aria-label={label}
+                  aria-labelledby={headingId}
                   // Keep the list as React Aria's keyboard scroll root,
                   // with the sentinel outside its selectable collection.
                   render={listProps => (
@@ -418,7 +416,7 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
                 </List>
                 {(options.loadingState === 'error' ||
                   options.loadMoreError) && (
-                  <div role="status" className={classes.retry}>
+                  <div className={classes.retry}>
                     <Button
                       variant="tertiary"
                       size="small"
@@ -435,6 +433,8 @@ export function EntitySelectionPicker(props: EntitySelectionPickerProps) {
               </>
               <VisuallyHidden role="status">
                 {options.loading && t('entitySelectionPicker.loadingResults')}
+                {(options.loadingState === 'error' || options.loadMoreError) &&
+                  t('entitySelectionPicker.loadError')}
               </VisuallyHidden>
               <div role="status" className={classes.status}>
                 {allowMissingEntities &&

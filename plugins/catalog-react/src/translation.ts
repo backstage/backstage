@@ -51,6 +51,7 @@ export const catalogReactTranslationRef = createTranslationRef({
       loadingMore: 'Loading…',
       currentSelectionAriaLabel: 'Current {{label}}',
       noResults: 'No matching entities',
+      loadError: "Couldn't load results",
       loadErrorRetry: "Couldn't load results. Retry",
       missingReferenceHint:
         'Enter a valid name and a kind, for example user:default/jane.',
