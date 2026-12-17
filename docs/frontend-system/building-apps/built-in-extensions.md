@@ -105,8 +105,8 @@ This is the extension that creates the app root element, so it renders root leve
 The app root takes no router input. The app owns browser history and exposes it
 as `AppHistoryApi`. Existing pages retain implicit React Router v6 routing while
 they migrate. Development warnings identify use of this fallback. A page can render a [page router](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md)
-adapter inside its lazily loaded component. See
-[Scoped plugin routing](https://backstage.io/docs/frontend-system/architecture/routes.md#scoped-plugin-routing).
+inside its lazily loaded component. See
+[App history and framework routing](https://backstage.io/docs/next/frontend-system/architecture/app-history.md).
 :::
 
 #### Default app root elements extensions
@@ -188,7 +188,7 @@ Be careful when overriding this extension, as to do so correctly you must consid
   paths. It does not render page content, so replacing it does not let you
   change the router library used by a page or sub-page. A page picks its own
   routing library by rendering a
-  [page router](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md) adapter inside its
+  [page router](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md) inside its
   `loader` — there is no extension input to attach one to;
 - Don't remove configs or inputs, just extend these things yourself with optional new options, otherwise it will cause breaking changes for extensions like `PageBlueprint` that depend on this type of inputs;
 - Remember to use the route refs for getting paths dynamically, otherwise if an adopter modifies a path through configuration, the route is not going to point to the configured path;

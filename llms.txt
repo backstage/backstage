@@ -292,6 +292,7 @@ This file contains links to documentation sections following the llmstxt.org sta
 - [Value References](https://backstage.io/docs/frontend-system/architecture/references.md)
 - [Utility APIs](https://backstage.io/docs/frontend-system/architecture/utility-apis.md)
 - [Frontend Routes](https://backstage.io/docs/frontend-system/architecture/routes.md)
+- [App History and Framework Routing](https://backstage.io/docs/next/frontend-system/architecture/app-history.md)
 - [Frontend System Naming Patterns](https://backstage.io/docs/frontend-system/architecture/naming-patterns.md)
 - [Frontend System Changelog](https://backstage.io/docs/frontend-system/architecture/migrations.md)
 - [Building Frontend Apps](https://backstage.io/docs/frontend-system/building-apps/index.md)

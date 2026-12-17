@@ -50112,15 +50112,25 @@ Each Backstage plugin is an isolated piece of functionality that doesn't typical
 
 The Backstage routing system makes it possible to implement navigation across plugin boundaries, without each individual plugin knowing the concrete path or location of other plugins in the routing hierarchy, or even its own. This is achieved through the concept of route references, which are opaque reference values that can be shared and used to create concrete links to different parts of an app. The route ref paths can be configured both at plugin level (by plugin developers) and at the app level (by integrators). It is up to plugin developers to create route references for any page content in their plugin that they want it to be possible to link to or from.
 
-### Route References
+How a route reference becomes a concrete URL:
 
-Plugin developers create a `RouteRef` to expose a path in Backstage's routing system. You will see below how routes are defined programmatically, but before diving into code, let us explain how to configure them at the app level. In spite of the fact that plugin developers choose a default route path for the routes their plugin provides, paths are configurable, so app integrators can set a custom path to a route whenever they like to (more information in the following sections).
+```mermaid
+flowchart LR
+  A["Plugin page"] -->|"useRouteRef"| B["ExternalRouteRef"]
+  B -->|"bound at app startup"| C["Target RouteRef"]
+  C -->|"mount path resolved at runtime"| D["Concrete URL"]
+  D --> A
+```
 
-There are three types of route references: regular route, sub route, and external route, and we will cover both the concept and code definition for each.
+### Route references
 
-#### Creating a Route Reference
+Plugin developers create a `RouteRef` to expose a path in Backstage's routing system. You will see below how routes are defined programmatically, but before diving into code, let us explain how to configure them at the app level. Although plugin developers choose a default route path for the routes their plugin provides, paths are configurable, so app integrators can set a custom path to a route whenever they like.
 
-Route references, also known as "absolute" or "regular" routes, are created as follows:
+There are three types of route references: regular, sub-, and external routes. The following sections cover the concept and code definition for each.
+
+#### Creating a route reference
+
+Route references, also known as _absolute_ or _regular_ routes, are created as follows:
 
 ```tsx title="plugins/catalog/src/routes.ts"
 import { createRouteRef } from '@backstage/frontend-plugin-api';
@@ -50133,7 +50143,7 @@ Note that you often want to create the route references themselves in a differen
 
 Route refs do not have any behavior themselves. They are an opaque value that represents route targets in an app, which are bound to specific paths at runtime. Their role is to provide a level of indirection to help link together different pages that otherwise wouldn't know how to route to each other.
 
-#### Providing Route References to Plugins
+#### Providing route references to plugins
 
 The code snippet in the previous section does not indicate which plugin the route belongs to. To do so, you have to use it in the creation of any kind of routable extension, such as a page extension:
 
@@ -50167,9 +50177,9 @@ export default createFrontendPlugin({
 
 In the example above we associated the `indexRouteRef` with the `catalogIndexPage` extension and provided both the route ref and page via the Catalog plugin. So, when this plugin is installed in the app, the index page will become associated with the newly created `RouteRef`, making it possible to use the route ref to navigate the page extension.
 
-It may seem unclear why we configure the `routes` option when creating a plugin as the route has already been passed to the extension. We do that to make it possible for other plugins to route to our page, which is explained in detail in the [binding routes](#binding-external-route-references) section.
+It may seem unclear why the `routes` option is needed when the route has already been passed to the extension. The option makes it possible for other plugins to route to our page, which is explained in detail in the [binding routes](#binding-external-route-references) section.
 
-#### Defining References with Path Parameters
+#### Defining references with path parameters
 
 Route references optionally accept a `params` option, which will require the listed parameter names to be present in the route path. Here is how you create a reference for a route that requires a `kind`, `namespace` and `name` parameters, like in this path `/entities/:kind/:namespace/:name`:
 
@@ -50183,7 +50193,7 @@ export const detailsRouteRef = createRouteRef({
 });
 ```
 
-#### Using a Route Reference
+#### Using a route reference
 
 Route references can be used to link to page in the same plugin, or to pages in different plugins. In this section we will cover the first scenario. If you are interested in linking to a page of a different plugin, please go to the [external routes](#external-route-references) section below.
 
@@ -50220,7 +50230,7 @@ export const IndexPage = () => {
 
 We use the `useRouteRef` hook to create a link generator function that returns the details page path. First we need to check whether the route is available, the link generator function will be `undefined` if it isn't. We then call the link generator, passing it an object with the kind, namespace, and name. These parameters are used to construct a concrete path to the "Foo" details page.
 
-Let's see how the details page can get the parameters from the URL:
+The details page can get the parameters from the URL like this:
 
 ```tsx title="plugins/catalog/src/components/DetailsPage.tsx"
 import { useRouteRefParams } from '@backstage/frontend-plugin-api';
@@ -50248,7 +50258,7 @@ In the code above, we are using the `useRouteRefParams` hook to retrieve the ent
 
 Since we are linking to pages of the same package, we are using a route ref directly. However, in the following sections, you will see how to link to pages of different plugins.
 
-### External Route References
+### External route references
 
 External routes are made for linking to a page of an external plugin.
 For this section example, let's assume that we want to link from the Catalog entities list page to the Scaffolder create component page.
@@ -50285,9 +50295,9 @@ export const IndexPage = () => {
 };
 ```
 
-Given the above binding, using `useRouteRef(createComponentExternalRouteRef)` within the Catalog plugin will let us create a link to whatever path the Scaffolder create component page is mounted at. Note that there is no direct dependency between the Catalog plugin and Scaffolder, that is, we are not importing the `createComponentExternalRouteRef` from the Scaffolder package.
+With this binding in place, `useRouteRef(createComponentExternalRouteRef)` within the Catalog plugin creates a link to whatever path the Scaffolder create component page is mounted at. Note that there is no direct dependency between the Catalog plugin and Scaffolder, that is, we are not importing the `createComponentExternalRouteRef` from the Scaffolder package.
 
-Now the only thing left is to provide the page and external route via a plugin:
+Finally, provide the page and external route via the plugin:
 
 ```tsx title="plugins/catalog/src/plugin.tsx"
 import {
@@ -50332,7 +50342,7 @@ export const entityDetailsExternalRouteRef = createExternalRouteRef({
 
 Now let's move on and configure the app to resolve these external routes, so that the Scaffolder links to the Catalog entity page, and the Catalog links to the Scaffolder page.
 
-#### Binding External Route References
+#### Binding external route references
 
 The association of external routes is controlled by the app. Each `ExternalRouteRef` of a plugin should be bound to an actual `RouteRef`, usually from another plugin. The binding process happens once at app startup, and is then used through the lifetime of the app to help resolve concrete route paths.
 
@@ -50380,9 +50390,9 @@ export default app.createRoot();
 
 Note that we are not importing and using the `RouteRef`s directly in the app, and instead rely on the plugin instance to access routes of the plugins. This provides better namespacing and discoverability of routes, as well as reduce the number of separate exports from each plugin package.
 
-Another thing to note is that this indirection in the routing is particularly useful for open source plugins that need to provide flexibility in how they are integrated. For plugins that you build internally for your own Backstage application, you can choose to use direct imports or even concrete route path strings directly. Although there can be some benefits to using the full routing system even in internal plugins: it can help you structure your routes, and as you will see further down it also helps you manage route parameters.
+This indirection is particularly useful for open source plugins that need to provide flexibility in how they are integrated. For plugins that you build internally for your own Backstage application, you can choose to use direct imports or even concrete route path strings directly. Although there can be some benefits to using the full routing system even in internal plugins: it can help you structure your routes, and as you will see further down it also helps you manage route parameters.
 
-#### Default Targets for External Route References
+#### Default targets for external route references
 
 It is possible to define a default target for an external route reference, potentially removing the need to bind the route in the app. This reduces the need for configuration when installing new plugins through providing a sensible default. It is of course still possible to override the route binding in the app, as long as the external route ref is exported via the `externalRoutes` property of the plugin instance.
 
@@ -50397,9 +50407,9 @@ export const createComponentExternalRouteRef = createExternalRouteRef({
 });
 ```
 
-### Sub Route References
+### Sub-route references
 
-The last kind of route ref that can be created is a `SubRouteRef`, which can be used to create a route ref with a fixed path relative to an absolute `RouteRef` or another `SubRouteRef`. They are useful if you have a page that internally is mounted at a sub route of a page extension component, and you want other plugins to be able to route to that page. And they can be a useful utility to handle routing within a plugin itself as well.
+The last kind of route ref that can be created is a `SubRouteRef`, which can be used to create a route ref with a fixed path relative to an absolute `RouteRef` or another `SubRouteRef`. They are useful if you have a page that internally is mounted at a sub-route of a page extension component, and you want other plugins to be able to route to that page. And they can be a useful utility to handle routing within a plugin itself as well.
 
 For example:
 
@@ -50418,7 +50428,7 @@ export const detailsSubRouteRef = createSubRouteRef({
 // highlight-end
 ```
 
-There are substantial differences between creating subroutes and regular or external routes because subroutes are associated with regular routes, and the sub route path must be specified. The path string must include the parameters if this sub route has them:
+There are substantial differences between creating sub-routes and regular or external routes because sub-routes are associated with regular routes, and the sub-route path must be specified. The path string must include the parameters if this sub-route has them:
 
 ```tsx title ="plugins/catalog/src/routes.ts"
 // Omitting rest of the previous example file
@@ -50452,8 +50462,10 @@ The nested route inherits all parameters from its ancestors, so
 Sub-route refs are framework routing, so `useRouteRef` and `useRouteRefParams`
 resolve them in any page. Registering the sub-route as an actual React Router
 `<Route>`, as the example below does, is a separate decision: it needs React
-Router context. Existing v6 pages retain implicit compatibility; an explicit
-adapter in the lazy page component migrates away from that fallback.
+Router context, provided by a
+[page router](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md). Existing v6 pages retain
+implicit compatibility; an explicit page router in the lazy page component
+migrates away from that fallback.
 
 ```tsx title="plugins/catalog/src/components/IndexPage.tsx"
 import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
@@ -50479,11 +50491,11 @@ const IndexPageContent = () => {
   return (
     <div>
       <h1>Index Page</h1>
-      {/* Linking to the details sub route */}
+      {/* Linking to the details sub-route */}
       {/* highlight-start */}
       {pathname === getIndexPath?.() ? (
         <a
-          {/* Setting the details sub route params */}
+          {/* Setting the details sub-route params */}
           href={getDetailsPath?.({
             kind: 'component',
             namespace: 'default',
@@ -50497,7 +50509,7 @@ const IndexPageContent = () => {
         {/* highlight-next-line */}
         <a href={getIndexPath?.()}>Hide details</a>
       )}
-      {/* Registering the details sub route */}
+      {/* Registering the details sub-route */}
       <Routes>
         {/* highlight-next-line */}
         <Route path={detailsSubRouteRef.path} element={<DetailsPage />} />
@@ -50507,10 +50519,10 @@ const IndexPageContent = () => {
 };
 ```
 
-This is how you can get the parameters of a sub route URL. Read them from the
+This is how you can get the parameters of a sub-route URL. Read them from the
 route ref rather than from React Router: `useRouteRefParams` answers from the
-framework, so it works whether or not the page declared an adapter, and it is
-typed by the sub-route's own path.
+framework, so it works whether or not the page declared a page router, and it
+is typed by the sub-route's own path.
 
 ```tsx title="plugins/catalog/src/components/DetailsPage.tsx"
 import { useRouteRefParams } from '@backstage/frontend-plugin-api';
@@ -50534,8 +50546,8 @@ export const DetailsPage = () => {
 };
 ```
 
-Finally, see how a plugin can provide subroutes. Because `IndexPage` builds a
-React Router `<Routes>` tree, the page declares a React Router adapter by
+Finally, see how a plugin can provide sub-routes. Because `IndexPage` builds a
+React Router `<Routes>` tree, the page declares a React Router page router by
 rendering one inside its lazily loaded component:
 
 ```tsx title="plugins/catalog/src/plugin.tsx"
@@ -50566,11 +50578,11 @@ export default createFrontendPlugin({
 });
 ```
 
-The adapter is imported by `IndexPage`, so it loads with the page component. The blueprint only loads that component.
+The page router is imported by `IndexPage`, so it loads with the page component. The blueprint only loads that component.
 
-### Route Aliases - Overriding Routed Extensions in Modules
+### Route aliases — overriding routed extensions in modules
 
-It is possible to [override extensions of a plugin using a module](https://backstage.io/docs/frontend-system/architecture/extension-overrides.md#creating-a-frontend-module). In some cases the extension you're overriding may require a route reference. You could import the plugin instance and access the it via the `routes` property, but this creates a direct dependency on the plugin and risks leading to package duplication issues that would also break the route reference.
+It is possible to [override extensions of a plugin using a module](https://backstage.io/docs/frontend-system/architecture/extension-overrides.md#creating-a-frontend-module). In some cases the extension you're overriding may require a route reference. You could import the plugin instance and access it via the `routes` property, but this creates a direct dependency on the plugin and risks leading to package duplication issues that would also break the route reference.
 
 Instead of accessing the route reference directly, you can create a new route reference that acts as an alias for the original one from the plugin. For example, you can override the catalog index page with a custom one like this:
 
@@ -50607,68 +50619,113 @@ function MyInvalidComponent() {
 }
 ```
 
-### Scoped plugin routing
+### Framework routing
+
+Route refs are resolved by the framework's own routing, which works on every
+page, with or without a routing library. Most pages need no routing library at
+all.
+
+Pages that do want their routing library's own APIs render a page router
+inside their own content.
+
+For the framework's routing semantics — app history and snapshots, framework
+navigation hooks, page mounting and errors, and redirect rules — see
+[App History and Framework Routing](https://backstage.io/docs/next/frontend-system/architecture/app-history.md). For choosing and
+declaring a page router, see
+[Choose a Router for a Page](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md). For
+testing navigation in plugins, see
+[Testing](https://backstage.io/docs/frontend-system/building-plugins/testing.md#navigation-and-app-history).
+
+---
+
+## App History and Framework Routing
+
+### Introduction
+
+The [routes documentation](https://backstage.io/docs/frontend-system/architecture/routes.md) explains how to create and bind route
+references so that plugins can link to each other. This page covers what happens
+underneath those references: how the app owns browser history, how framework
+routing resolves navigation on every page, how route-bearing extensions are
+mounted and matched, and the limits and compatibility rules of the model.
+
+Pages that want their routing library's own APIs render a
+[page router](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md) inside their own content.
+Page routers never replace app history; they add library-scoped routing on top
+of it.
+
+### App history
 
 The app uses one `AppHistoryApi` for navigation. By default it owns browser
 history; apps can register a custom history implementation.
 
-`AppHistoryApi` exposes a synchronous external store through `getSnapshot()`
-and `subscribe(listener)`. Snapshots contain the app-relative `location` and
+`AppHistoryApi` exposes a synchronous external store through `getSnapshot()` and
+`subscribe(listener)`. Snapshots contain the app-relative `location` and
 optional history `action`, `entry` (an opaque key and optional index), and
 `length`. Index and length describe the same host-tracked history range, which
 need not include the browser's entire session history. Unknown metadata is
 omitted rather than replaced with guessed values.
 
-Snapshots are immutable and cached until navigation is published. Every committed
-navigation publishes a new snapshot, including pushes or replacements at the
-same URL; the nested location retains its identity while its fields are
+Snapshots are immutable and cached until navigation is published. Every
+committed navigation publishes a new snapshot, including pushes or replacements
+at the same URL; the nested location retains its identity while its fields are
 unchanged. A push creates a new entry key, replacement preserves it, and
-traversal restores the selected entry's key. React Router adapters maintain separate location keys: push and replacement create new location keys, while traversal restores them. Subscribers read the updated
-snapshot when notified; subscribing does not immediately invoke the listener.
-The store functions have stable identities and can be passed directly to
-`useSyncExternalStore`. Ordinary plugin code can use `useAppLocation`, which
-returns the snapshot's location. The hook observes history changes, including
-metadata-only updates, while the returned location retains its identity when
-its fields are unchanged.
+traversal restores the selected entry's key:
 
-Reading a snapshot or rendering a component again does not publish browser history writes. The
-default history keeps direct `replaceState` calls silent when the pathname and
-hash are unchanged, allowing plugins to persist query parameters without
-navigation. In browsers with the Navigation API, third-party `pushState` calls
-and replacements that change the pathname or hash are observed. Without that
-API, raw history writes are not reported until browser traversal or native hash
-navigation occurs. Navigation through `AppHistoryApi` and the routing adapters
-is always observed, including query-only replacements.
+```text
+push        creates a new entry key
+replace     preserves the current entry key
+traversal   restores the selected entry's key
+```
+
+React Router page routers maintain separate location keys: push and replacement
+create new location keys, while traversal restores them. Subscribers read the
+updated snapshot when notified; subscribing does not immediately invoke the
+listener. The store functions have stable identities and can be passed directly
+to `useSyncExternalStore`. Ordinary plugin code can use `useAppLocation`, which
+returns the snapshot's location. The hook observes history changes, including
+metadata-only updates, while the returned location retains its identity when its
+fields are unchanged.
+
+Reading a snapshot or rendering a component again does not publish browser
+history writes. The default history keeps direct `replaceState` calls silent
+when the pathname and hash are unchanged, allowing plugins to persist query
+parameters without navigation. In browsers with the Navigation API, third-party
+`pushState` calls and replacements that change the pathname or hash are
+observed. Without that API, raw history writes are not reported until browser
+traversal or native hash navigation occurs. Navigation through `AppHistoryApi`
+and the page routers is always observed, including query-only replacements.
 
 Subscribers may navigate synchronously, for example to redirect to another page.
 The default history rejects excessively deep synchronous navigation chains with
-a diagnostic error to stop runaway subscriber cycles. Independent navigation requests
-are unaffected; the guard does not defer or schedule notifications.
+a diagnostic error to stop runaway subscriber cycles. Independent navigation
+requests are unaffected; the guard does not defer or schedule notifications.
 
-Existing pages retain implicit React Router v6 matches while they migrate to explicit adapters.
-The root React Router v6 context remains available for shared UI.
+Existing pages retain implicit React Router v6 matches while they migrate to
+explicit page routers. The root React Router v6 context remains available for
+shared UI.
 
 The default history is created when first requested. Preparing an app without
 using its history does not attach a browser history listener. Histories supplied
 by the app or reused from another session remain owned by their supplier.
 
-For the design background, see [RFC #33603](https://github.com/backstage/backstage/issues/33603).
+For the design background, see
+[RFC #33603](https://github.com/backstage/backstage/issues/33603).
 
-#### What framework routing gives you
+### What framework routing gives you
 
 Route refs work in every page, with or without a routing library. `useRouteRef`
 resolves a route ref to a path, `useRouteRefParams` reads the parameters the
-route pattern names, and `useAppHref` turns an app-absolute path into a browser-ready
-href. None of them require a page router, so a plugin using only these hooks
-needs no adapter.
+route pattern names, and `useAppHref` turns an app-absolute path into a
+browser-ready href. None of them require a page router, so a plugin using only
+these hooks needs no adapter package.
 
 `useRouteRefParams` returns exactly the parameter names declared by the supplied
 route ref. Parameters that the current location does not bind have the value
 `undefined`. The undeclared splat `*` is not included; use the page router's own
 parameter API if your content needs the matched tail. In the old frontend
-system, the hook reads parameters from React Router. Matched extension parameters
-take precedence over values inferred from a sub-route path, so navigating deeper
-within a sub-page retains its bound parameters.
+system, the hook reads parameters from React Router. Matched extension
+parameters take precedence over values inferred from a sub-route path, so
+navigating deeper within a sub-page retains its bound parameters.
 
 `useAppLocation` reads the app-absolute location, and `useAppSearchParams` reads
 and updates query parameters. Both use app history in the new frontend system
@@ -50676,8 +50733,9 @@ and fall back to React Router in the old frontend system.
 
 Framework destinations must start with `/`, excluding the deployment basename.
 Paths returned by `useRouteRef` can be passed to `useAppNavigate`, `useAppHref`,
-BUI controls, or a page router's native navigation APIs. `/catalog` always means
-that path from the app root, even inside another plugin's adapter.
+Backstage UI (BUI) controls, or a page router's native navigation APIs.
+`/catalog` always means that path from the app root, even inside another
+plugin's page router.
 
 `AppHistoryApi.navigate` accepts these destinations or a numeric history delta
 for Back and Forward navigation. External destinations use browser navigation,
@@ -50686,11 +50744,11 @@ deployment basename. Both methods replace executable URL schemes with
 `about:blank` and a warning.
 
 Empty, query-only, and hash-only targets keep the current pathname. An empty
-target clears query and hash. Path-relative
-targets such as `details`, `.` and `../edit` are rejected by framework navigation,
-including explicit framework hooks. `RouterLink` and `useRoutingIntegration` instead
-follow the nearest adapter when relative navigation is needed.
-The adapter supplies its library's relative-path semantics to BUI controls too.
+target clears query and hash. Path-relative targets such as `details`, `.` and
+`../edit` are rejected by framework navigation, including explicit framework
+hooks. `RouterLink` and `useRoutingIntegration` instead follow the nearest page
+router when relative navigation is needed. The page router supplies its
+library's relative-path semantics to BUI controls too.
 
 `RouteResolutionApi.resolvePath` supplies matched ancestry for adapters and
 parameter consumers. It does not resolve link destinations. Custom framework
@@ -50698,15 +50756,24 @@ integrations can use `AppHistoryApi.createHref` and `navigate` directly.
 
 React Router's own APIs — `useParams`, `useNavigate`, `useLocation`, `<Routes>`
 and relative `Link` targets — read React Router context. Existing v6 pages
-retain implicit page matches; explicit adapters migrate away from that fallback. See
-[Page routers](#page-routers) below.
+retain implicit page matches; explicit page routers migrate away from that
+fallback. See
+[Choose a Router for a Page](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md).
 
-#### Absolute and cross-plugin navigation
+### Absolute and cross-plugin navigation
 
-Page adapters scope relative navigation to their page. App-absolute destinations,
+Page routers scope relative navigation to their page. App-absolute destinations,
 including paths resolved from route refs, also support cross-plugin navigation.
 
-For navigation that does cross the boundary, `@backstage/frontend-plugin-api` exports `useAppNavigate` and `useAppHref`. The pair mirrors the `navigate` and `useHref` props of [React Aria's `RouterProvider`](https://react-spectrum.adobe.com/react-aria/routing.html). `useAppNavigate` reads the app's `AppHistoryApi` when one is registered and falls back to React Router when it is not, so the same plugin code runs under both the new and the old frontend system. That fallback is also why the example below imports `useRouteRef` from `@backstage/core-plugin-api`, which resolves route refs in either system.
+For navigation that does cross the boundary, `@backstage/frontend-plugin-api`
+exports `useAppNavigate` and `useAppHref`. The pair mirrors the `navigate` and
+`useHref` props of
+[React Aria's `RouterProvider`](https://react-spectrum.adobe.com/react-aria/routing.html).
+`useAppNavigate` reads the app's `AppHistoryApi` when one is registered and
+falls back to React Router when it is not, so the same plugin code runs under
+both the new and the old frontend system. That fallback is also why the example
+below imports `useRouteRef` from `@backstage/core-plugin-api`, which resolves
+route refs in either system.
 
 ```tsx
 import { useRouteRef } from '@backstage/core-plugin-api';
@@ -50723,9 +50790,11 @@ export function useNavigateToSearchQuery() {
 }
 ```
 
-`useAppHref` is the counterpart that resolves a path to a browser-ready href, for a plain `<a>` for example, with the same React Router fallback.
+`useAppHref` is the counterpart that resolves a path to a browser-ready href,
+for a plain `<a>` for example, with the same React Router fallback.
 
-For declarative cross-plugin links, resolve the route ref with `useRouteRef` and pass the path to a BUI `Link`:
+For declarative cross-plugin links, resolve the route ref with `useRouteRef` and
+pass the path to a BUI `Link`:
 
 ```tsx
 import { useRouteRef } from '@backstage/frontend-plugin-api';
@@ -50756,97 +50825,22 @@ export function EntityNameLink(props: {
 }
 ```
 
-`useRouteRef` combined with `useAppNavigate` supports programmatic navigation. If your plugin already depends on `EntityRefLink` from `@backstage/plugin-catalog-react`, its links use app history in the new frontend system and retain React Router navigation in the old frontend system.
+`useRouteRef` combined with `useAppNavigate` supports programmatic navigation.
+If your plugin already depends on `EntityRefLink` from
+`@backstage/plugin-catalog-react`, its links use app history in the new frontend
+system and retain React Router navigation in the old frontend system.
 
-#### Page routers
-
-Existing new frontend system pages retain implicit React Router v6 routing.
-Route parameters, relative links and nested routes continue to work without
-an immediate migration. In development, native React Router APIs and path-relative
-BUI links using this fallback log a warning once per extension per app instance.
-BUI links with app-absolute paths, external URLs, or empty/query/hash targets use
-framework navigation without a compatibility warning. Empty targets keep the
-current pathname and clear the query and fragment. Render an explicit page
-adapter to migrate content that needs relative or native router APIs; pages using
-only framework routing do not need an adapter.
-
-A page that wants its library's own APIs declares an adapter by rendering one
-inside its lazily loaded page component — plain React, no extension wiring:
-
-```tsx
-PageBlueprint.make({
-  params: {
-    path: '/catalog',
-    loader: () => import('./Page').then(m => <m.Page />),
-  },
-});
-```
-
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
-
-```tsx title="./Page.tsx"
-import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
-
-export function Page() {
-  return (
-    <ReactRouterV6PageRouter>
-      {/* Existing page JSX and local routes go here. */}
-    </ReactRouterV6PageRouter>
-  );
-}
-```
-
-Adapters are added rather than selected, so they nest. Two routing libraries
-publish two different React context objects, and an adapter inside another
-adapter's content adds a second context instead of displacing the first.
-
-Declare an adapter in the content owned by a route-bearing extension.
-`PageBlueprint` and `SubPageBlueprint` are conveniences for common layouts;
-ordinary extensions with `coreExtensionData.routePath` participate in the same
-matched route tree. The app scopes each route-bearing extension's complete
-`coreExtensionData.reactElement` output to its matched position in that tree.
-This includes headers and other content outside the extension's own boundaries,
-so older blueprints receive compatibility without being rebuilt. An empty route
-path also establishes a scope. Extensions that do not output a route path inherit
-the surrounding routing scope.
-
-Implicit React Router v6 compatibility is supplied at these route-bearing
-outputs, independently of `ExtensionBoundary`. Explicit adapters can override
-that compatibility inside the output. `ExtensionBoundary` continues to provide
-extension context, loading, errors, and analytics. The app also retains a root
-compatibility projection for app chrome; none of these projections owns a
-separate browser history.
-
-If a matched page throws outside its own error boundaries, the app renders its
-configured error display with the plugin, error, and retry action. This is separate
-from the not-found page used when no route matches. Navigating to another
-concrete page mount clears the previous failure without remounting healthy pages
-on ordinary parameter changes.
+### Page mounting and errors
 
 Each parent extension still chooses how to render its children. Route matching
 does not render every matching extension automatically or replace the parent
-layout. Content inside a page, such as an entity card, normally uses the adapter
-already supplied above it. Adding an adapter without a new route mount can
-reset relative resolution to the enclosing mount, discarding route matches
-created by the page's routing library.
+layout.
 
-Adapters need a page mount and a registered `AppHistoryApi`. When either is
-missing, as in the old frontend system or a standalone React test, the React
-Router adapters render their children unchanged. The TanStack adapter skips
-route creation and renders nothing.
-
-Sub-pages are ordinary routes one level below their page, and are no more
-special than the page is. The framework matches them through the same route tree, and the parent
-page chooses which child to render. An adapter does not need to know that
-sub-pages exist. A
-sub-page declares its adapter in its lazily loaded component, which scopes it to the
-sub-page, because the sub-page's app node determines its routing scope. Sibling tabs
-may use different libraries, or none.
-
-A page that has sub-pages owns no content region of its own, so there is nothing
-above them for a page-level adapter to wrap. Router-owned state therefore
-belongs to the sub-page that declared the adapter and is rebuilt when the active
-tab changes; the framework-owned page shell around it stays mounted.
+If a matched page throws outside its own error boundaries, the app renders its
+configured error display with the plugin, error, and retry action. This is
+separate from the not-found page used when no route matches. Navigating to
+another concrete page mount clears the previous failure without remounting
+healthy pages on ordinary parameter changes.
 
 Page content also stays mounted across app shell re-renders and navigation
 between URLs served by the same page. This preserves local state such as open
@@ -50855,61 +50849,78 @@ loads or displays an error.
 
 If a page path collides with a sub-page route, the explicitly registered page
 path wins regardless of installation order, and the app logs a warning. A page
-root redirects to its first routed tab, so the parent page can still reach its
-own tabs.
+without its own index content redirects its root to its first routed tab, so the
+parent page can still reach its own tabs.
 
-Whatever the active page or sub-page produces is opaque to any adapter around
-it, and an adapter component receives only `children`. First-party adapters read
-their routing scope through `RouteResolutionApi.resolvePath`, using the current
-app node and an app-relative pathname. The app compiles the routing tree and
-indexes node ancestry once, then shares matching results across consumers.
-Concrete mount paths and route patterns do not need a separate React context
-or adapter props.
+Implicit React Router v6 compatibility is supplied at each route-bearing
+extension's output, independently of `ExtensionBoundary`. The app also retains a
+root compatibility projection for app chrome; none of these projections owns a
+separate browser history. An explicit page router overrides that compatibility
+inside the output.
 
-Calling `resolvePath({ pathname })` returns the selected branch, ordered from
-outermost to innermost. Supplying `node` limits the result to that node and its
-app-tree ancestors, including routing scope inherited by extensions without a
-path. Each match includes its node, concrete base path, accumulated route
-pattern, decoded parameters, and whether the route contributes a path.
-The pathname excludes the deployment basename and can differ from the current
-location, allowing adapters to resolve navigation before React renders it.
+### Testing
 
-For the steps to attach one, see [Choose a router for a page](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md).
+`renderInTestApp` and `renderTestApp` from `@backstage/frontend-test-utils`
+drive an in-memory `AppHistoryApi` and expose it through
+`apis.get(coreApis.appHistory)` on the render result for navigation and location
+assertions. See
+[Testing](https://backstage.io/docs/frontend-system/building-plugins/testing.md#navigation-and-app-history) for the
+details.
 
-#### Testing
+### Limits of the model
 
-`renderInTestApp` and `renderTestApp` from `@backstage/frontend-test-utils` drive an in-memory `AppHistoryApi` and expose it through `apis.get(appHistoryApiRef)` on the render result for navigation and location assertions. See [Testing](https://backstage.io/docs/frontend-system/building-plugins/testing.md#navigation-and-app-history) for the details.
+The app root still projects React Router v6 context, because third-party chrome
+written for the new frontend system may read it. Legacy core-components also
+retain their React Router dependency. This projection is temporary: once the old
+frontend system and the legacy core-components are fully deprecated, the app
+root will no longer project React Router v6 context.
 
-#### Limits of the model
+Page routers supply a component-library-neutral `RoutingProvider`. Its hook runs
+at each consumer's route scope and returns href creation, navigation, and the
+current browser pathname. Generated hrefs and pathname include the deployment
+basename; navigation accepts the original authored target. Outside explicit or
+implicit page routers, the default uses app history with strict framework
+semantics.
 
-The app root still projects React Router v6 context, because third-party chrome written for the new frontend system may read it. Legacy core-components also retain their React Router dependency.
-
-Routing adapters supply a component-library-neutral `RoutingProvider`. Its
-hook runs at each consumer's route scope and returns href creation, navigation,
-and the current browser pathname. Generated hrefs and pathname include the
-deployment basename; navigation accepts the original authored target. Outside
-explicit or implicit page adapters, the default uses app history with strict framework semantics.
-
-Backstage UI receives a `useNavigation` hook through `BUIProvider`. The app binds
-that hook to the public `useRoutingIntegration` contract. Other component libraries can
-consume the same contract without BUI dependencies or duplicated resolution.
-The separate frozen V2 BUI integration retains React Router behavior for older
-consumers and is preserved through nested providers.
+Backstage UI receives a `useNavigation` hook through `BUIProvider`. The app
+binds that hook to the public `useRoutingIntegration` contract. Other component
+libraries can consume the same contract without BUI dependencies or duplicated
+resolution. The separate frozen V2 BUI integration retains React Router behavior
+for older consumers and is preserved through nested providers.
 
 BUI controls bind that integration to a local React Aria provider. React Aria
 owns link activation and native browser behavior; BUI does not detect a routing
-library or handle modified clicks itself. This integration applies to BUI controls;
-plugins using React Aria directly can [compose with RouterLink](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md#use-react-aria-components-directly) using the public routing APIs.
+library or handle modified clicks itself. This integration applies to BUI
+controls; plugins using React Aria directly can
+[compose with RouterLink](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md#use-react-aria-components-directly)
+using the public routing APIs.
 
-An app releases its browser history listener when its React root is torn down or a hot refresh replaces the app within the existing root. The replacement app starts its own bootstrap flow. Replaying effects for the same app in React StrictMode keeps its listener active.
+An app releases its browser history listener when its React root is torn down or
+a hot refresh replaces the app within the existing root. The replacement app
+starts its own bootstrap flow. Replaying effects for the same app in React
+StrictMode keeps its listener active.
 
-A router library can block navigation that starts inside its own page, but not navigation that starts anywhere else, because `AppHistoryApi` has no shared blocker contract.
+A router library can block navigation that starts inside its own page, but not
+navigation that starts anywhere else, because `AppHistoryApi` has no shared
+blocker contract.
 
-#### Redirect compatibility
+### Redirect compatibility
 
-Configured redirects and pages share specificity ranking. A more specific page takes precedence over a broad redirect; a redirect wins an equal-pattern tie. Redirect destinations are URL templates: named parameters can be embedded in segments, and splats can appear anywhere in the path, query, or fragment. Parameter values are URL-encoded, retaining splat path separators. Trailing slashes are preserved. Omitted query and fragment components inherit the incoming values; explicitly empty components (`?` and `#`) clear them.
+Configured redirects and pages share specificity ranking. A more specific page
+takes precedence over a broad redirect; a redirect wins an equal-pattern tie.
+Redirect destinations are URL templates: named parameters can be embedded in
+segments, and splats can appear anywhere in the path, query, or fragment.
+Parameter values are URL-encoded, retaining splat path separators.
 
-Deployment basename matching is case-insensitive without changing the spelling of the remaining path. When upgrading an existing React Router app, persisted browser history entries retain their user state both on reload and when reached through Back or Forward navigation. App-owned navigation state is preserved intact even when its shape resembles legacy router metadata, with or without the browser Navigation API.
+Trailing slashes are preserved. Omitted query and fragment components inherit
+the incoming values; explicitly empty components (`?` and `#`) clear them.
+
+Deployment basename matching is case-insensitive without changing the spelling
+of the remaining path. When upgrading an existing React Router app, persisted
+browser history entries retain their user state both on reload and when reached
+through Back or Forward navigation. App-owned navigation state is preserved
+intact even when its shape resembles legacy router metadata, with or without the
+browser Navigation API.
 
 ---
 
@@ -51062,7 +51073,7 @@ This guide is intended for app and plugin authors who have already migrated thei
 
 ### 1.57
 
-This release changes how the frontend system handles routing and requires React 18 in most frontend packages. The app now owns the browser history and exposes it as `AppHistoryApi`, and each page picks its own routing library instead of sharing a single app-wide React Router. Plugins navigate through framework APIs that work the same way on every page, while pages that need a routing library's own APIs render a page-scoped adapter. For the design background, see [RFC #33603](https://github.com/backstage/backstage/issues/33603).
+This release changes how the frontend system handles routing and requires React 18 in most frontend packages. The app now owns the browser history and exposes it as `AppHistoryApi`, and each page picks its own routing library instead of sharing a single app-wide React Router. Plugins navigate through framework APIs that work the same way on every page, while pages that need a routing library's own APIs render a page router. For the design background, see [RFC #33603](https://github.com/backstage/backstage/issues/33603).
 
 If your app uses the default routing setup, the only required routing action is to remove any router overrides, as described below. The remaining routing changes affect apps that customize navigation, apps that use Backstage UI outside a Backstage app, and plugin authors that use router-specific APIs.
 
@@ -51114,20 +51125,20 @@ Apps that remain on the old frontend system are unaffected.
 
 #### The app owns the browser history
 
-The app creates a browser history and exposes it through `AppHistoryApi`, available as `appHistoryApiRef` and `coreApis.appHistory` from `@backstage/frontend-plugin-api`. Page adapters, navigation hooks, and navigation analytics all observe this single history, so browser Back and Forward stay in sync with route matching.
+The app creates a browser history and exposes it through `AppHistoryApi`, available as `coreApis.appHistory` from `@backstage/frontend-plugin-api`. Page routers, navigation hooks, and navigation analytics all observe this single history, so browser Back and Forward stay in sync with route matching.
 
-Destinations passed to framework navigation must be app-absolute: they start with `/` and exclude the deployment basename. `/catalog` always means that path from the app root, even inside another plugin's adapter. Empty, query-only, and hash-only targets keep the current pathname. Path-relative targets such as `details`, `.`, and `../edit` are rejected by framework navigation; a page router adapter supplies its library's relative semantics instead. External URLs use browser navigation, honoring the `replace` option. Both `navigate` and `createHref` replace executable URL schemes such as `javascript:` with `about:blank` and log a warning.
+Destinations passed to framework navigation must be app-absolute: they start with `/` and exclude the deployment basename. `/catalog` always means that path from the app root, even inside another plugin's page router. Empty, query-only, and hash-only targets keep the current pathname. Path-relative targets such as `details`, `.`, and `../edit` are rejected by framework navigation; a page router supplies its library's relative semantics instead. External URLs use browser navigation, honoring the `replace` option. Both `navigate` and `createHref` replace executable URL schemes such as `javascript:` with `about:blank` and log a warning.
 
-For hash-based deployments, embedded views, or a host application that owns navigation, register your own `AppHistoryApi` implementation for `appHistoryApiRef` through an `ApiBlueprint` factory:
+For hash-based deployments, embedded views, or a host application that owns navigation, register your own `AppHistoryApi` implementation for `coreApis.appHistory` through an `ApiBlueprint` factory:
 
 ```tsx
-import { ApiBlueprint, appHistoryApiRef } from '@backstage/frontend-plugin-api';
+import { ApiBlueprint, coreApis } from '@backstage/frontend-plugin-api';
 
 const appHistory = ApiBlueprint.make({
   name: 'app-history',
   params: defineParams =>
     defineParams({
-      api: appHistoryApiRef,
+      api: coreApis.appHistory,
       deps: {},
       factory: () => createMyAppHistory(),
     }),
@@ -51136,11 +51147,11 @@ const appHistory = ApiBlueprint.make({
 
 The factory must be available during app initialization. An `if` predicate on the factory's extension, or on the attachment path leading to it, is rejected with an error, because predicate context is evaluated after the app history is selected. Remove the predicate and decide inside the factory which implementation to return.
 
-In tests, replace a root `MemoryRouter` with `renderInTestApp` or `renderTestApp` from `@backstage/frontend-test-utils`, and navigate through `apis.get(appHistoryApiRef)` on the render result.
+In tests, replace a root `MemoryRouter` with `renderInTestApp` or `renderTestApp` from `@backstage/frontend-test-utils`, and navigate through `apis.get(coreApis.appHistory)` on the render result.
 
-#### Page-scoped routing with adapters
+#### Page-scoped routing with page routers
 
-Pages keep their existing React Router v6 nested routes, relative links, and `useParams` through an implicit compatibility layer, which logs a development warning once per extension. To migrate away from that fallback, render a page router adapter in the lazily loaded page component:
+Pages keep their existing React Router v6 nested routes, relative links, and `useParams` through an implicit compatibility layer, which logs a development warning once per extension. To migrate away from that fallback, render a page router in the lazily loaded page component:
 
 ```tsx
 import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
@@ -51154,9 +51165,9 @@ export function ToolsPage() {
 }
 ```
 
-Adapters are standalone libraries published as `@backstage/frontend-adapter-react-router-v6`, `@backstage/frontend-adapter-react-router-v7`, and `@backstage/frontend-adapter-tanstack-router`. Install the adapter in the package that owns the page, alongside its routing library, which is a peer dependency. A page or sub-page that declares no adapter keeps the implicit compatibility.
+Adapters are standalone libraries published as `@backstage/frontend-adapter-react-router-v6`, `@backstage/frontend-adapter-react-router-v7`, and `@backstage/frontend-adapter-tanstack-router`. Install the adapter in the package that owns the page, alongside its routing library, which is a peer dependency. A page or sub-page that declares no page router keeps the implicit compatibility.
 
-Because an adapter is declared by the page content, routers nest: a page written with one library can host a sub-page written with another. Route refs resolve against the page the anchor is written in, and app-absolute destinations work across plugins. See [choose a router for a page](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md) for the full guide, including TanStack Router and sub-page adapters.
+Because a page router is declared by the page content, routers nest: a page written with one library can host a sub-page written with another. Route refs resolve against the page the anchor is written in, and app-absolute destinations work across plugins. See [choose a router for a page](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md) for the full guide, including TanStack Router and routing for sub-pages.
 
 #### `useRouteRefParams` returns only declared parameters
 
@@ -51179,7 +51190,10 @@ If your content needs the matched tail, read it from your page router's own para
 
 Backstage UI (BUI) components now use explicit routing integration based on React Aria's native link behavior:
 
-- In Backstage apps, BUI navigation is configured automatically. BUI controls accept app-absolute destinations, query and hash targets, and external URLs. Relative targets work inside a page adapter, using that library's semantics at the control's route scope.
+- In Backstage apps, BUI navigation is configured automatically. BUI controls
+  accept app-absolute destinations, query and hash targets, and external URLs.
+  Relative targets work inside a page router, using that library's semantics at
+  the control's route scope.
 - Standalone apps that relied on ambient React Router integration must supply a `useNavigation` hook to `BUIProvider`. React Router is no longer a peer dependency of `@backstage/ui`.
 - The `routerOptions` prop is retained, but it now supports only the router-neutral `replace` and `state` fields, so library-specific options are gone. Usage stays the same:
 
@@ -51203,10 +51217,10 @@ Uncaught errors thrown while page content renders now use the app's error displa
 
 #### Testing navigation
 
-`renderInTestApp` from `@backstage/frontend-test-utils` matches `mountPath` through framework routing. Wrap the element in its page adapter when it needs routing-library context. Both `renderInTestApp` and `renderTestApp` return an API holder that provides access to `AppHistoryApi` for navigation and location assertions:
+`renderInTestApp` from `@backstage/frontend-test-utils` matches `mountPath` through framework routing. Wrap the element in its page router when it needs routing-library context. Both `renderInTestApp` and `renderTestApp` return an API holder that provides access to `AppHistoryApi` for navigation and location assertions:
 
 ```tsx
-import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
+import { coreApis } from '@backstage/frontend-plugin-api';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import { screen } from '@testing-library/react';
 
@@ -51215,7 +51229,7 @@ it('renders the tools page and navigates', async () => {
     extensions: [toolsPage],
     initialRouteEntries: ['/tools'],
   });
-  const appHistory = apis.get(appHistoryApiRef)!;
+  const appHistory = apis.get(coreApis.appHistory)!;
 
   expect(await screen.findByText('Tools')).toBeInTheDocument();
 
@@ -51852,8 +51866,8 @@ This is the extension that creates the app root element, so it renders root leve
 The app root takes no router input. The app owns browser history and exposes it
 as `AppHistoryApi`. Existing pages retain implicit React Router v6 routing while
 they migrate. Development warnings identify use of this fallback. A page can render a [page router](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md)
-adapter inside its lazily loaded component. See
-[Scoped plugin routing](https://backstage.io/docs/frontend-system/architecture/routes.md#scoped-plugin-routing).
+inside its lazily loaded component. See
+[App history and framework routing](https://backstage.io/docs/next/frontend-system/architecture/app-history.md).
 :::
 
 ##### Default app root elements extensions
@@ -51935,7 +51949,7 @@ Be careful when overriding this extension, as to do so correctly you must consid
   paths. It does not render page content, so replacing it does not let you
   change the router library used by a page or sub-page. A page picks its own
   routing library by rendering a
-  [page router](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md) adapter inside its
+  [page router](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md) inside its
   `loader` — there is no extension input to attach one to;
 - Don't remove configs or inputs, just extend these things yourself with optional new options, otherwise it will cause breaking changes for extensions like `PageBlueprint` that depend on this type of inputs;
 - Remember to use the route refs for getting paths dynamically, otherwise if an adopter modifies a path through configuration, the route is not going to point to the configured path;
@@ -52798,13 +52812,13 @@ const queryClientWrapper = AppRootWrapperBlueprint.make({
 
 In tests, replace a root `MemoryRouter` with `renderInTestApp` or
 `renderTestApp` from `@backstage/frontend-test-utils` and navigate through
-`apis.get(appHistoryApiRef)` on the render result. The old frontend system still accepts
+`apis.get(coreApis.appHistory)` on the render result. The old frontend system still accepts
 `components.Router`, so a plugin that has to run under both systems does not
 need to change its own React Router usage.
 
 For hash-based deployments, embedded views or a host application that owns
 navigation, register your own implementation of `AppHistoryApi` for
-`appHistoryApiRef` through an `ApiBlueprint` factory. The app uses that
+`coreApis.appHistory` through an `ApiBlueprint` factory. The app uses that
 implementation instead of creating its default browser history. All adapters
 must observe the same history; do not also mount a router that owns a separate
 browser history.
@@ -54254,11 +54268,11 @@ describe('MyComponent', () => {
 ### Navigation and app history
 
 `renderInTestApp` and `renderTestApp` set up an in-memory app history, available
-through `apis.get(appHistoryApiRef)` on the render result. Use it to move the test app between
-locations and to assert on where it ended up:
+through `apis.get(coreApis.appHistory)` on the render result. Use it to move
+the test app between locations and to assert on where it ended up:
 
 ```tsx
-import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
+import { coreApis } from '@backstage/frontend-plugin-api';
 import { act, screen } from '@testing-library/react';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import { toolsPage } from './alpha';
@@ -54269,7 +54283,7 @@ describe('Tools page', () => {
       extensions: [toolsPage],
       initialRouteEntries: ['/tools'],
     });
-    const appHistory = apis.get(appHistoryApiRef)!;
+    const appHistory = apis.get(coreApis.appHistory)!;
 
     expect(await screen.findByText('All tools')).toBeInTheDocument();
 
@@ -54296,7 +54310,7 @@ initial snapshot; read it explicitly.
 
 `renderInTestApp` renders the element as a **page** at `mountPath`, defaulting
 to the app root. Matching and navigation use the framework routing APIs.
-The helper does not install a page router adapter; wrap the element explicitly
+The helper does not install a page router; wrap the element explicitly
 when its content needs one. The production app root still supplies its React
 Router v6 compatibility context for shared UI.
 
@@ -54306,7 +54320,7 @@ actually needs.
 **Prefer framework routing.** A component that only reads route parameters and
 builds links is asking for less than a router. `useRouteRef`,
 `useRouteRefParams` and `useAppHref` from `@backstage/frontend-plugin-api` answer
-from the framework and need no adapter on any page:
+from the framework and need no page router on any page:
 
 ```tsx
 import { useRouteRefParams } from '@backstage/frontend-plugin-api';
@@ -54315,7 +54329,7 @@ import { detailsRouteRef } from './routes';
 const { name } = useRouteRefParams(detailsRouteRef);
 ```
 
-**Mirror the page's adapter** when the content genuinely routes with its
+**Mirror the page's router** when the content genuinely routes with its
 library. Wrap the element in the same component the page renders in its
 `loader`, and set `mountPath` to the pattern the page is registered at:
 
@@ -54335,12 +54349,12 @@ renderInTestApp(
 ```
 
 Without `mountPath` the element is treated as a page mounted at the app root.
-With an adapter, library-relative targets and BUI links resolve against the
+With a page router, library-relative targets and BUI links resolve against the
 pattern as they would in a real app. Framework navigation requires app-absolute
 paths. `useRouteRefParams` binds the parameters the pattern names.
 
-A component that declares its own adapter needs no additional wrapper in the
-test. In a plain `render()` test the React Router adapters pass their children
+A component that declares its own page router needs no additional wrapper in the
+test. In a plain `render()` test the React Router page routers pass their children
 through unchanged. Use `renderInTestApp` for TanStack pages because the router
 renders nothing without a page mount and app history.
 
@@ -54359,16 +54373,16 @@ await renderInTestApp(<MySidebarItem />, {
 
 #### Verify the page's routing behavior
 
-`renderTestApp` renders the real app wiring and the adapters declared by each
+`renderTestApp` renders the real app wiring and the page routers declared by each
 page. Test a plugin through its production exports at a route below the app
 root. Assert the expected route parameters, relative link destinations and
-content after navigation. These observations can detect a missing adapter;
+content after navigation. These observations can detect a missing page router;
 a test that only asserts that the page rendered cannot establish that routing
 works.
 
 For isolated content tests, wrap the element passed to `renderInTestApp` in
-its page adapter. Keep at least one test of the production page declaration
-when that declaration is responsible for installing the adapter.
+its page router. Keep at least one test of the production page declaration
+when that declaration is responsible for installing the page router.
 
 Check shared dependencies as well as direct routing-library imports. A
 provider may read location, and a shared link may use React Router's context.
@@ -54376,7 +54390,7 @@ The root v6 projection supports shared UI, but does not substitute for a
 page's own match.
 
 For guidance on navigation that crosses page or plugin boundaries, see
-[Scoped plugin routing](https://backstage.io/docs/frontend-system/architecture/routes.md#scoped-plugin-routing), and
+[App history and framework routing](https://backstage.io/docs/next/frontend-system/architecture/app-history.md#absolute-and-cross-plugin-navigation), and
 for the page side of the same decision see
 [Choose a router for a page](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md).
 
@@ -54737,10 +54751,10 @@ Then add the `fooPage` extension to the plugin:
 Existing new frontend system pages retain implicit React Router v6 routing.
 Route parameters, relative links and nested routes continue to work without
 an immediate migration. In development, consuming this fallback logs a warning
-once per extension per app instance. Render an explicit page adapter to migrate
-that content; pages using only framework routing do not need an adapter.
+once per extension per app instance. Render an explicit page router to migrate
+that content; pages using only framework routing do not need one.
 
-If the page only needs route parameters and links, switch it to `useRouteRef`, `useRouteRefParams` and `useAppHref` from `@backstage/frontend-plugin-api`. Those answer from the framework and need no router on any page. If the page genuinely drives a route tree of its own, render the matching adapter inside the lazily loaded component:
+If the page only needs route parameters and links, switch it to `useRouteRef`, `useRouteRefParams` and `useAppHref` from `@backstage/frontend-plugin-api`. Those answer from the framework and need no router on any page. If the page genuinely drives a route tree of its own, render the matching page router inside the lazily loaded component:
 
 ```tsx
 const fooPage = PageBlueprint.make({
@@ -54752,7 +54766,7 @@ const fooPage = PageBlueprint.make({
 });
 ```
 
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
+The page router belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
 
 ```tsx title="./components/FooPage"
 import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
@@ -54766,7 +54780,7 @@ export function FooPage() {
 }
 ```
 
-Declare it in the component that owns the page or sub-page route mount. an `EntityContentBlueprint` tab already renders inside the adapter its page declared, and a second one there drops the tab's route match. See [Choose a router for a page](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md) for the other libraries and the full rules.
+Declare it in the component that owns the page or sub-page route mount. An `EntityContentBlueprint` tab already renders inside the page router its page declared, and a second one there drops the tab's route match. See [Choose a router for a page](https://backstage.io/docs/frontend-system/building-plugins/page-routers.md) for the other libraries and the full rules.
 
 ### Migrating Components
 
@@ -55931,20 +55945,23 @@ Framework path targets must start with `/`, excluding the deployment basename.
 Use route refs to generate paths without hardcoding where a plugin is mounted.
 Empty, query-only, and hash-only targets keep the current pathname; external URLs remain
 supported. Relative paths such as `details`, `.` and `../edit` require a page
-router. BUI controls inside an adapter use that library's relative semantics at
+router. BUI controls inside a page router use that library's relative semantics at
 the control's route scope. App-absolute paths and route-ref destinations work
 across plugins through both BUI and the library's own navigation APIs.
 
-Existing new frontend system pages retain implicit React Router v6 routing, including relative BUI links resolved at each control's route scope. An explicit page adapter overrides this compatibility navigation context. Framework hooks such as `useAppHref` and `useAppNavigate` still require app-absolute paths.
+Existing new frontend system pages retain implicit React Router v6 routing, including relative BUI links resolved at each control's route scope. An explicit page router overrides this compatibility navigation context. Framework hooks such as `useAppHref` and `useAppNavigate` still require app-absolute paths.
 Route parameters, relative links and nested routes continue to work without
-an immediate migration. In development, consuming this fallback logs a warning
-once per extension per app instance. Render an explicit page adapter to migrate
-that content; pages using only framework routing do not need an adapter.
+an immediate migration. In development, native React Router APIs and
+path-relative BUI links using this fallback log a warning once per extension
+per app instance; BUI links with app-absolute paths, external URLs, or
+empty/query/hash targets use framework navigation without a compatibility
+warning. Render an explicit page router to migrate
+that content; pages using only framework routing do not need one.
 
 A page that does want its library's own APIs adds a _page router_: a component
 that supplies routing context scoped to that page's own path. For the reasoning
 behind page-scoped routing, see
-[Scoped plugin routing](https://backstage.io/docs/frontend-system/architecture/routes.md#scoped-plugin-routing).
+[App history and framework routing](https://backstage.io/docs/next/frontend-system/architecture/app-history.md).
 
 :::note
 A page router changes only the library that renders that page's content. The app
@@ -55962,7 +55979,7 @@ routing peers in the package that owns the page.
 
 A page router is declared by rendering it, inside the lazily loaded page component. This keeps the adapter import and its
 routing library out of the blueprint module. There is no extension to attach and no input to fill: this is
-ordinary React, and the adapter resolves its routing scope from the app node
+ordinary React, and the page router resolves its routing scope from the app node
 it is rendered inside.
 
 ```tsx title="plugins/tools/src/alpha.tsx"
@@ -55976,7 +55993,7 @@ const toolsPage = PageBlueprint.make({
 });
 ```
 
-With React Router, wrap the page's JSX in the adapter. For TanStack Router,
+With React Router, wrap the page's JSX in a page router. For TanStack Router,
 [define the page content in the route tree](#use-tanstack-router).
 
 ```tsx title="./components/ToolsPage.tsx"
@@ -55991,42 +56008,54 @@ export function ToolsPage() {
 }
 ```
 
+The resulting structure:
+
+```text
+PageBlueprint (path: /tools)          app-owned mount, matched by the framework
+└── ToolsPage                         lazily loaded component
+    └── ReactRouterV6PageRouter       page router — routing scoped to /tools
+        └── <Routes>/<Route>          relative paths resolve from /tools
+            └── page content          inherits the page's routing scope
+```
+
 Because a router is something the content adds rather than something the
 framework picks, routers **nest**. Two libraries publish two different React
-context objects, so an adapter inside another adapter's content adds a second
+context objects, so a page router inside another page router's content adds a second
 context instead of replacing the first. A page written with one library can
 therefore host a component — or a whole sub-page — written with another, and
 neither has to know about the other.
 
-#### Declare an adapter at a route mount
+#### Declare a page router at a route mount
 
-Components loaded by `PageBlueprint` and `SubPageBlueprint` can declare adapters.
+Components loaded by `PageBlueprint` and `SubPageBlueprint` can declare a page router.
 Ordinary route-bearing extensions can do the same: publish
 `coreExtensionData.routePath`. The app establishes the extension's matched scope
 around its complete `coreExtensionData.reactElement` output, including content
 outside `ExtensionBoundary`. This also supplies implicit compatibility to older
-blueprints. Use `ExtensionBoundary` for extension context, loading, errors, and
-analytics. The parent extension retains responsibility for composing and
+blueprints. An empty route path also establishes a scope. Extensions that do
+not output a route path inherit the surrounding routing scope. Use
+`ExtensionBoundary` for extension context, loading, errors, and analytics.
+The parent extension retains responsibility for composing and
 rendering its children.
 
-Content that does not introduce a route mount normally uses the adapter above
+Content that does not introduce a route mount normally uses the page router above
 it. An entity tab or card already rendered inside a routing library's nested
-route should not add an adapter for the enclosing page. Doing so can discard
+route should not add a page router for the enclosing page. Doing so can discard
 the library's nested match and resolve relative links from the page instead of
 from the tab.
 
-#### An adapter with nothing to scope to is inert
+#### A page router with nothing to scope to is inert
 
-Adapters need a page mount and a registered `AppHistoryApi`. If either is
-missing, the React Router adapters render their children unchanged. This
+Page routers need a page mount and a registered `AppHistoryApi`. If either is
+missing, the React Router page routers render their children unchanged. This
 lets a shared component render in the old frontend system or a standalone
-unit test. The TanStack adapter renders nothing because its content belongs
+unit test. The TanStack page router renders nothing because its content belongs
 to the route tree, and it cannot create that tree without a mount and history.
 
 ### Use React Router v6
 
 Existing plugins using `react-router-dom` v6 retain implicit compatibility for
-relative links, nested `<Routes>` and `useParams`. Add this explicit adapter to
+relative links, nested `<Routes>` and `useParams`. Add this explicit page router to
 migrate away from that fallback:
 
 ```shell
@@ -56045,20 +56074,6 @@ yarn --cwd plugins/<plugin-name> add @backstage/frontend-adapter-react-router-v7
 
 The package expects `react-router` and `react-router-dom` version 7 as peer
 dependencies, so install those too if your plugin does not already have them.
-
-```tsx title="plugins/tools/src/alpha.tsx"
-import { PageBlueprint } from '@backstage/frontend-plugin-api';
-
-const toolsPage = PageBlueprint.make({
-  params: {
-    path: '/tools',
-    loader: () => import('./components/ToolsPage').then(m => <m.ToolsPage />),
-  },
-});
-```
-
-With React Router, wrap the page's JSX in the adapter. For TanStack Router,
-[define the page content in the route tree](#use-tanstack-router).
 
 ```tsx title="./components/ToolsPage.tsx"
 import { ReactRouterV7PageRouter } from '@backstage/frontend-adapter-react-router-v7';
@@ -56082,12 +56097,12 @@ against the page rather than against the app root.
 yarn --cwd plugins/<plugin-name> add @backstage/frontend-adapter-tanstack-router
 ```
 
-Install `@tanstack/react-router@1.131.2` and `@tanstack/history@1.131.2` alongside
+Install `@tanstack/react-router@1.131.2` and `@tanstack/history@^1.131.2` alongside
 the adapter. The router peer dependency is pinned to a release that supports
 React 18 type checking without a package patch.
 
 The only supported way to integrate TanStack Router is to use
-`createTanStackPageRouter` with your plugin's own route tree. The adapter
+`createTanStackPageRouter` with your plugin's own route tree. The page router
 needs that tree to resolve relative and absolute paths reliably.
 
 Declare a route for each path your page handles. TanStack Router shows its
@@ -56147,13 +56162,13 @@ including parameters. Optional static segments produce multiple unique patterns,
 including repeated segments such as `/foo?/foo?`; mount
 the plugin's routes at each one. For a `/` mount, attach the plugin's routes
 directly to the root route. Keep TanStack's
-`basepath` at `/`; the adapter applies the deployment basename when producing
+`basepath` at `/`; the page router applies the deployment basename when producing
 browser hrefs. A target such as `/catalog` can then leave the plugin through
 TanStack's own `Link` or `navigate`, including when generated from a route ref.
 TanStack types stay inside the adapter package and your plugin, so nothing leaks
 into the framework's public contract.
 
-The adapter uses TanStack's native history implementation for subscriptions,
+The page router uses TanStack's native history implementation for subscriptions,
 push and replace blockers, and navigation state. Backstage's app history owns
 the shared browser timeline. If your app provides a custom `AppHistoryApi`, a
 successful push or replace must update `getSnapshot()` synchronously and notify
@@ -56162,18 +56177,20 @@ Numeric history traversal may finish asynchronously and notify through
 `subscribe`. The built-in app history supports both requirements.
 
 Custom histories can omit snapshot metadata they cannot report. Without entry
-indices and keys, back availability and entry-based restoration are limited: the adapter cannot infer
+indices and keys, back availability and entry-based restoration are limited: the page router cannot infer
 a browser stack from the URLs it has visited.
 
-TanStack push and replace blockers apply to navigation through that adapter.
-They do not block navigation initiated by another adapter, browser traversal,
+TanStack push and replace blockers apply to navigation through that page router.
+They do not block navigation initiated by another page router, browser traversal,
 or page unload.
 
 ### Choose a router for a sub-page
 
 A sub-page is an ordinary route one level below its page, and it is no more
 special than the page is: it declares a router by rendering one in its own
-lazily loaded component.
+lazily loaded component. The framework matches sub-pages through the same route
+tree, and the parent page chooses which child to render. A page router does not
+need to know that sub-pages exist.
 
 ```tsx
 const overviewSubPage = SubPageBlueprint.make({
@@ -56186,8 +56203,7 @@ const overviewSubPage = SubPageBlueprint.make({
 });
 ```
 
-With React Router, wrap the page's JSX in the adapter. For TanStack Router,
-[define the page content in the route tree](#use-tanstack-router).
+The sub-page wraps its own JSX the same way:
 
 ```tsx title="./components/Overview.tsx"
 import { ReactRouterV7PageRouter } from '@backstage/frontend-adapter-react-router-v7';
@@ -56201,7 +56217,7 @@ export function Overview() {
 }
 ```
 
-An adapter declared here scopes itself to the **sub-page**, because the
+A page router declared here scopes itself to the **sub-page**, because the
 sub-page's app node is in context when its content renders. A React Router `<Routes>` tree inside that content is therefore written
 relative to the sub-page, not to the page, and a relative `Link` resolves from
 the sub-page.
@@ -56210,12 +56226,21 @@ A page that has sub-pages owns no content region of its own, so there is nothing
 above the sub-pages for a page-level router to wrap. Each sub-page picks its own
 library, and sibling tabs may pick different ones — a React Router v6 tab beside
 a TanStack tab is a supported combination, in either direction. A tab that
-declares no adapter still has working framework links.
+declares no page router still has working framework links.
 
 Router-owned state belongs to the sub-page that declared the router, so it is
 rebuilt when the active tab changes. The surrounding page shell — header, tabs,
 breadcrumbs — stays mounted throughout, and is framework-owned, so it needs no
 routing library at all.
+
+```text
+PageBlueprint (path: /tools)            page with sub-pages — no content of its own
+├── SubPageBlueprint (path: overview)   sub-page — own app node and routing scope
+│   └── Overview
+│       └── ReactRouterV7PageRouter     scoped to /tools/overview
+│           └── <Routes>/<Route>        relative paths resolve from /tools/overview
+└── SubPageBlueprint (path: settings)   sibling tab — may use another library, or none
+```
 
 ### Use React Aria components directly
 
@@ -56249,7 +56274,7 @@ export function ToolNavigation() {
 }
 ```
 
-Inside a routing adapter, these controls may also use relative targets. React
+Inside a page router, these controls may also use relative targets. React
 Aria uses the generated href for the browser and passes the original target to
 `navigate`. It handles keyboard interaction, modified clicks, and native external
 navigation. The local provider also overrides an inherited legacy integration.
@@ -56268,10 +56293,10 @@ routing callbacks as above instead.
 ### Integrate a component library
 
 `useRoutingIntegration` from `@backstage/frontend-plugin-api/routing` provides navigation at the
-calling component's route scope. Outside an adapter it uses framework navigation:
-app-absolute paths, external URLs, and empty/query/hash targets. Inside an adapter
+calling component's route scope. Outside a page router it uses framework navigation:
+app-absolute paths, external URLs, and empty/query/hash targets. Inside a page router
 it also supports that library's relative destinations. The explicit framework
-hooks `useAppHref` and `useAppNavigate` remain strict inside adapters.
+hooks `useAppHref` and `useAppNavigate` remain strict inside page routers.
 
 - `createHref(target)` returns a browser-ready href including the deployment basename.
 - `navigate(target, options)` accepts the original authored target, not the generated href.
@@ -56313,7 +56338,7 @@ This also applies to a React Aria `RouterProvider`: its `useHref` can be a hook,
 but its `navigate` callback is captured where that provider renders. Place that
 integration at the appropriate scope, or use `RouterLink` for individual anchors.
 
-Adapters supply `RoutingProvider` with a stable `useRoutingIntegration` hook. Consumers
+Page routers supply `RoutingProvider` with a stable `useRoutingIntegration` hook. Consumers
 invoke that hook at their own position, so it can read nested routing contexts.
 The BUI app integration uses the same public contract; adapters do not depend on BUI.
 This context is independent of the frozen legacy BUI routing context. Providers
@@ -56349,8 +56374,8 @@ When upgrading an existing integration:
    New providers preserve V2 through nesting, independently of the new routing hook.
 1. Replace router-specific `routerOptions` with the supported `replace` and
    `state` options.
-1. Use app-absolute paths or route-ref destinations outside an adapter.
-   Within an adapter, BUI controls also accept library-relative paths.
+1. Use app-absolute paths or route-ref destinations outside a page router.
+   Within a page router, BUI controls also accept library-relative paths.
    An empty target resolves to the current pathname, clearing query and hash.
 1. Bind directly used React Aria components to `useRoutingIntegration`, as
    described in [React Aria integration](#use-react-aria-components-directly).
@@ -56368,10 +56393,10 @@ native browser navigation.
 
 ### Verify it works
 
-Render the page in a test app and navigate through `apis.get(appHistoryApiRef)`:
+Render the page in a test app and navigate through `apis.get(coreApis.appHistory)`:
 
 ```tsx title="plugins/tools/src/alpha.test.tsx"
-import { appHistoryApiRef } from '@backstage/frontend-plugin-api';
+import { coreApis } from '@backstage/frontend-plugin-api';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import { screen } from '@testing-library/react';
 
@@ -56380,7 +56405,7 @@ it('renders the tools page under a TanStack router', async () => {
     extensions: [toolsPage],
     initialRouteEntries: ['/tools'],
   });
-  const appHistory = apis.get(appHistoryApiRef)!;
+  const appHistory = apis.get(coreApis.appHistory)!;
 
   expect(await screen.findByText('Tools')).toBeInTheDocument();
 
@@ -56414,18 +56439,35 @@ for what a new one does:
 - Skip router creation when either the mount or history is missing. Adapters
   that accept `children` should render them unchanged in that case.
 
+Whatever the active page or sub-page produces is opaque to any page router
+around it, and a page router component receives only `children`. First-party
+adapters read their routing scope through `RouteResolutionApi.resolvePath`,
+using the current app node and an app-relative pathname. The app compiles the
+routing tree and indexes node ancestry once, then shares matching results
+across consumers.
+
+Calling `resolvePath({ pathname })` returns `{ matches }`, ordered from
+outermost to innermost. Supplying `node` limits the result to that node and its
+app-tree ancestors, including routing scope inherited by extensions without a
+path. Each match includes its node, concrete base path, accumulated route
+pattern, decoded parameters, and whether the route contributes a path.
+The pathname excludes the deployment basename and can differ from the current
+location, allowing adapters to resolve navigation before React renders it.
+Concrete mount paths and route patterns do not need a separate React context
+or adapter props.
+
 ### Prefer framework routing for shared components
 
 Pages that only render content, follow links, or read query parameters do not
-need a page adapter. Use `useAppLocation` for the app-absolute location and
+need a page router. Use `useAppLocation` for the app-absolute location and
 `useAppSearchParams` for query state. These hooks subscribe to the shared app
 history and fall back to React Router in the old frontend system.
 
 Use `useRouteRefParams` with a route reference for framework route parameters,
 and `useAppNavigate` for app-absolute navigation, including destinations from route
-refs. Relative paths belong to a page routing adapter. Keep an adapter when
+refs. Relative paths belong to a page router. Keep a page router when
 content renders that library's nested routes, outlets, or other library-specific
-features. Declaring an adapter for a shared link or query hook alone is unnecessary.
+features. Declaring a page router for a shared link or query hook alone is unnecessary.
 
 ---
 

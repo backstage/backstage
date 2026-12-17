@@ -509,13 +509,13 @@ const queryClientWrapper = AppRootWrapperBlueprint.make({
 
 In tests, replace a root `MemoryRouter` with `renderInTestApp` or
 `renderTestApp` from `@backstage/frontend-test-utils` and navigate through
-`apis.get(appHistoryApiRef)` on the render result. The old frontend system still accepts
+`apis.get(coreApis.appHistory)` on the render result. The old frontend system still accepts
 `components.Router`, so a plugin that has to run under both systems does not
 need to change its own React Router usage.
 
 For hash-based deployments, embedded views or a host application that owns
 navigation, register your own implementation of `AppHistoryApi` for
-`appHistoryApiRef` through an `ApiBlueprint` factory. The app uses that
+`coreApis.appHistory` through an `ApiBlueprint` factory. The app uses that
 implementation instead of creating its default browser history. All adapters
 must observe the same history; do not also mount a router that owns a separate
 browser history.
