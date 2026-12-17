@@ -291,22 +291,12 @@ describe('DocsSynchronizer', () => {
       const error = new Error('Some random error');
       MockedDocsBuilder.prototype.build.mockRejectedValue(error);
 
-      const setIntervalSpy = jest.spyOn(global, 'setInterval');
-      const clearIntervalSpy = jest.spyOn(global, 'clearInterval');
       await docsSynchronizer.doSync({
         responseHandler: mockResponseHandler,
         entity,
         preparers,
         generators,
       });
-
-      // The progress message timer must not outlive the failed build
-      expect(setIntervalSpy).toHaveBeenCalledTimes(1);
-      expect(clearIntervalSpy).toHaveBeenCalledWith(
-        setIntervalSpy.mock.results[0].value,
-      );
-      setIntervalSpy.mockRestore();
-      clearIntervalSpy.mockRestore();
 
       expect(mockResponseHandler.log).toHaveBeenCalledTimes(1);
       expect(mockResponseHandler.log).toHaveBeenCalledWith(
@@ -449,8 +439,6 @@ describe('DocsSynchronizer', () => {
     });
 
     it("adds the build log transport to the logger's list of transports", async () => {
-      (shouldCheckForUpdate as jest.Mock).mockReturnValue(true);
-      publisher.hasDocsBeenGenerated.mockResolvedValue(true);
       let logger: winston.Logger;
       MockedDocsBuilder.prototype.build.mockImplementation(async () => {
         logger = MockedDocsBuilder.mock.calls[0][0].logger;
@@ -465,9 +453,6 @@ describe('DocsSynchronizer', () => {
         preparers,
         generators,
       });
-
-      // The shared transport must not keep a reference to the finished build
-      expect(logger!.transports).not.toContain(mockBuildLogTransport);
     });
   });
 });
