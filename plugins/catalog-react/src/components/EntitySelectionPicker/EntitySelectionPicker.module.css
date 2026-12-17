@@ -153,7 +153,9 @@
 }
 
 .footerSlot {
-  margin: var(--bui-space-2) var(--bui-space-3) 0;
+  display: flex;
+  padding: var(--bui-space-2) var(--bui-space-3) 0;
+  border-top: 1px solid var(--bui-border-1);
   flex-shrink: 0;
 }
 
