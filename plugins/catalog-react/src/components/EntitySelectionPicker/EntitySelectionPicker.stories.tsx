@@ -17,6 +17,8 @@
 import { CatalogApi } from '@backstage/catalog-client';
 import { Entity, stringifyEntityRef } from '@backstage/catalog-model';
 import { TestApiProvider, wrapInTestApp } from '@backstage/test-utils';
+import { ButtonLink } from '@backstage/ui';
+import { RiExternalLinkLine } from '@remixicon/react';
 import { ComponentType, useState } from 'react';
 import { catalogApiRef } from '../../api';
 import {
@@ -174,7 +176,16 @@ export const AppliedOnClose = () => {
         defaultKind="Group"
         value={value}
         onChange={setValue}
-        footer={<a href="/catalog?filters[kind]=group">Browse all groups</a>}
+        footer={
+          <ButtonLink
+            variant="tertiary"
+            size="small"
+            href="/catalog?filters[kind]=group"
+            iconStart={<RiExternalLinkLine />}
+          >
+            Browse all groups
+          </ButtonLink>
+        }
         emptyState="No groups match this search"
       />
       <div>Applied: {value.length ? value.join(', ') : 'nothing'}</div>
