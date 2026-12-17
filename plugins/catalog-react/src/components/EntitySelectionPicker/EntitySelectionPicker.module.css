@@ -160,6 +160,6 @@
 .footer {
   display: flex;
   justify-content: space-between;
-  margin: var(--bui-space-2) var(--bui-space-3) var(--bui-space-3);
+  margin: var(--bui-space-3);
   flex-shrink: 0;
 }
