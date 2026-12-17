@@ -137,6 +137,12 @@
   margin: var(--bui-space-2) var(--bui-space-3);
 }
 
+/* Stays mounted so the hint is announced when it appears, but takes no space
+   while empty. */
+.status:empty {
+  margin: 0;
+}
+
 .retry {
   padding-inline: var(--bui-space-3);
 }
