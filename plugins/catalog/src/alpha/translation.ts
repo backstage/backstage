@@ -94,6 +94,11 @@ export const catalogTranslationRef = createTranslationRef({
       starActionTitle: 'Add to favorites',
       unStarActionTitle: 'Remove from favorites',
       allFilters: 'All',
+      title: {
+        all: 'All {{kinds}}',
+        owned: 'Owned {{kinds}}',
+        starred: 'Starred {{kinds}}',
+      },
     },
     dependencyOfComponentsCard: {
       title: 'Dependency of components',

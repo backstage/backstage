@@ -214,14 +214,25 @@ export const CatalogTable = (props: CatalogTableProps) => {
     typeof totalItems === 'number' && !countIsStale ? ` (${totalItems})` : '';
   const somethingIsLoading = loading || totalItemsLoading;
   // TODO(timbonicus): remove the title from the CatalogTable once using EntitySearchBar
-  const titlePreamble = capitalize(
-    filters.user?.value ?? t('catalogTable.allFilters'),
-  );
-  const titleBase =
-    props.title ||
-    [titlePreamble, currentType, pluralize(displayedKindLabel)]
-      .filter(s => s)
+  const kindsLabel = [currentType, pluralize(displayedKindLabel)]
+    .filter(Boolean)
+    .join(' ');
+  const userFilter = filters.user?.value;
+  let defaultTitle: string;
+  if (!userFilter || userFilter === 'all') {
+    defaultTitle = t('catalogTable.title.all', { kinds: kindsLabel }).trim();
+  } else if (userFilter === 'owned') {
+    defaultTitle = t('catalogTable.title.owned', { kinds: kindsLabel }).trim();
+  } else if (userFilter === 'starred') {
+    defaultTitle = t('catalogTable.title.starred', {
+      kinds: kindsLabel,
+    }).trim();
+  } else {
+    defaultTitle = [capitalize(userFilter), kindsLabel]
+      .filter(Boolean)
       .join(' ');
+  }
+  const titleBase = props.title || defaultTitle;
   const title = props.title ? (
     titleBase
   ) : (

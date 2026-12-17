@@ -28,7 +28,13 @@ import {
   UserListFilter,
 } from '@backstage/plugin-catalog-react';
 import { MockEntityListContextProvider } from '@backstage/plugin-catalog-react/testUtils';
-import { renderInTestApp, TestApiRegistry } from '@backstage/test-utils';
+import { translationApiRef } from '@backstage/core-plugin-api/alpha';
+import {
+  renderInTestApp,
+  TestApiProvider,
+  TestApiRegistry,
+  mockApis as testUtilsMockApis,
+} from '@backstage/test-utils';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { CatalogTable } from './CatalogTable';
@@ -485,5 +491,61 @@ describe('CatalogTable component', () => {
 
     const rowAfter = screen.getByText('component1').closest('tr');
     expect(rowAfter).toBe(rowBefore);
+  });
+
+  it('supports translating the full CatalogTable title via catalogTranslationRef', async () => {
+    const baseTranslationApi = testUtilsMockApis.translation();
+    const customTranslationApi = testUtilsMockApis.translation.mock({
+      translation$: ref => baseTranslationApi.translation$(ref),
+      getTranslation: ref => {
+        const snapshot = baseTranslationApi.getTranslation(ref);
+        if (!snapshot.ready) {
+          return snapshot;
+        }
+        return {
+          ready: true as const,
+          t: (key: string, options?: Record<string, string>) => {
+            if (key === 'catalogTable.title.owned') {
+              return `${options?.kinds ?? ''} Owned Custom`.trim();
+            }
+            return (snapshot.t as any)(key, options);
+          },
+        } as any;
+      },
+    });
+
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [starredEntitiesApiRef, new MockStarredEntitiesApi()],
+          [translationApiRef, customTranslationApi],
+        ]}
+      >
+        <MockEntityListContextProvider
+          value={{
+            entities,
+            filters: {
+              user: new UserListFilter(
+                'owned',
+                () => false,
+                () => false,
+              ),
+              kind: new EntityKindFilter('component', 'Component'),
+            },
+          }}
+        >
+          <CatalogTable />
+        </MockEntityListContextProvider>
+      </TestApiProvider>,
+      {
+        mountedRoutes: {
+          '/catalog/:namespace/:kind/:name': entityRouteRef,
+        },
+      },
+    );
+
+    expect(
+      await screen.findByText(/Components Owned Custom/),
+    ).toBeInTheDocument();
   });
 });
