@@ -147,10 +147,10 @@ Then add the `fooPage` extension to the plugin:
 Existing new frontend system pages retain implicit React Router v6 routing.
 Route parameters, relative links and nested routes continue to work without
 an immediate migration. In development, consuming this fallback logs a warning
-once per extension per app instance. Render an explicit page adapter to migrate
-that content; pages using only framework routing do not need an adapter.
+once per extension per app instance. Render an explicit page router to migrate
+that content; pages using only framework routing do not need one.
 
-If the page only needs route parameters and links, switch it to `useRouteRef`, `useRouteRefParams` and `useAppHref` from `@backstage/frontend-plugin-api`. Those answer from the framework and need no router on any page. If the page genuinely drives a route tree of its own, render the matching adapter inside the lazily loaded component:
+If the page only needs route parameters and links, switch it to `useRouteRef`, `useRouteRefParams` and `useAppHref` from `@backstage/frontend-plugin-api`. Those answer from the framework and need no router on any page. If the page genuinely drives a route tree of its own, render the matching page router inside the lazily loaded component:
 
 ```tsx
 const fooPage = PageBlueprint.make({
@@ -162,7 +162,7 @@ const fooPage = PageBlueprint.make({
 });
 ```
 
-The adapter belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
+The page router belongs in the lazily loaded component module. Wrap the page's existing JSX directly; only hooks that consume this router need to be in a child beneath it.
 
 ```tsx title="./components/FooPage"
 import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
@@ -176,7 +176,7 @@ export function FooPage() {
 }
 ```
 
-Declare it in the component that owns the page or sub-page route mount. an `EntityContentBlueprint` tab already renders inside the adapter its page declared, and a second one there drops the tab's route match. See [Choose a router for a page](./10-page-routers.md) for the other libraries and the full rules.
+Declare it in the component that owns the page or sub-page route mount. An `EntityContentBlueprint` tab already renders inside the page router its page declared, and a second one there drops the tab's route match. See [Choose a router for a page](./10-page-routers.md) for the other libraries and the full rules.
 
 ## Migrating Components
 
