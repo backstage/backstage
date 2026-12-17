@@ -187,6 +187,7 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'entitySelectionPicker.removeAriaLabel': 'Remove {{name}}';
     readonly 'entitySelectionPicker.loadingResults': 'Loading catalog results…';
     readonly 'entitySelectionPicker.currentSelectionAriaLabel': 'Current {{label}}';
+    readonly 'entitySelectionPicker.loadError': "Couldn't load results";
     readonly 'entitySelectionPicker.loadErrorRetry': "Couldn't load results. Retry";
     readonly 'entitySelectionPicker.missingReferenceHint': 'Enter a valid name and a kind, for example user:default/jane.';
     readonly 'entitySelectionPicker.noneSelected': 'None selected';
