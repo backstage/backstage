@@ -90,12 +90,6 @@
   flex-shrink: 0;
 }
 
-/* Rows otherwise get fractional heights from their line height, which some
-   browsers round into a one-pixel overflow and a needless scrollbar. */
-.list :global(.bui-ListRow) {
-  min-height: 50px;
-}
-
 .list {
   max-height: 320px;
   overflow-y: auto;
