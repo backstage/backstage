@@ -119,22 +119,39 @@ describe('DefaultEventsService', () => {
     const mswServer = setupServer();
     registerMswTestHooks(mswServer);
 
-    it('should read events from events bus API', async () => {
+    it.each([
+      { delivery: undefined, id: 'a.tester' },
+      { delivery: 'fanout' as const, id: 'a.tester.instance-1' },
+    ])('should read events from subscription $id', async ({ delivery, id }) => {
       const logger = mockServices.logger.mock();
-      const service = DefaultEventsService.create({ logger }).forPlugin('a', {
+      const events = DefaultEventsService.create({
+        logger,
+        instanceId: 'instance-1',
+      });
+      const dependencies = {
         auth: mockServices.auth(),
         logger,
         discovery: mockServices.discovery(),
         lifecycle: mockServices.lifecycle.mock(),
-      });
+      };
+      const service = events.forPlugin('a', dependencies);
+      const publisher = events.forPlugin('b', dependencies);
 
+      let published: unknown;
       mswServer.use(
+        http.post(
+          'http://localhost:0/api/events/bus/v1/events',
+          async ({ request }) => {
+            published = await request.json();
+            return new HttpResponse(null, { status: 200 });
+          },
+        ),
         http.put(
-          'http://localhost:0/api/events/bus/v1/subscriptions/a.tester',
+          `http://localhost:0/api/events/bus/v1/subscriptions/${id}`,
           () => new HttpResponse(null, { status: 200 }),
         ),
         http.get(
-          'http://localhost:0/api/events/bus/v1/subscriptions/a.tester/events',
+          `http://localhost:0/api/events/bus/v1/subscriptions/${id}/events`,
           () =>
             HttpResponse.json(
               {
@@ -148,6 +165,7 @@ describe('DefaultEventsService', () => {
       const event = await new Promise(resolve => {
         service.subscribe({
           id: 'tester',
+          delivery,
           topics: ['test'],
           async onEvent(newEvent) {
             resolve(newEvent);
@@ -156,6 +174,10 @@ describe('DefaultEventsService', () => {
       });
 
       expect(event).toEqual({ topic: 'test', eventPayload: { foo: 'bar' } });
+
+      // The bus must skip the same subscription that received the event locally.
+      await publisher.publish({ topic: 'test', eventPayload: {} });
+      expect(published).toMatchObject({ notifiedSubscribers: [id] });
 
       // Internal call to clean up subscriptions
       await (service as any).shutdown();

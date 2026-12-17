@@ -44,9 +44,15 @@ export interface EventsService {
  */
 export type EventsServiceSubscribeOptions = {
   /**
-   * Subscriber ID that is scoped to the calling plugin. Subscribers with the same ID will have events distributed between them.
+   * Subscriber ID scoped to the calling plugin. Use the same ID across instances.
    */
   id: string;
+  /**
+   * How events are delivered to instances of this subscriber.
+   * By default, events are distributed across instances ('distributed').
+   * Use 'fanout' to deliver each event to every currently subscribed instance.
+   */
+  delivery?: 'distributed' | 'fanout';
   topics: string[];
   onEvent: EventsServiceEventHandler;
 };

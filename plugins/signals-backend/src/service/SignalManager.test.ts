@@ -91,13 +91,14 @@ describe('SignalManager', () => {
     logger: mockServices.logger.mock(),
     config: mockServices.rootConfig(),
     lifecycle: mockLifecycle,
-    instanceMetadata: mockServices.rootInstanceMetadata.mock({
-      getId: () => 'test-instance',
-    }),
   });
 
-  it('should use the backend instance ID for the event subscription', () => {
-    expect(subscription.id).toBe('test-instance');
+  it('should request signals for every instance', () => {
+    expect(subscription).toMatchObject({
+      id: 'connections',
+      delivery: 'fanout',
+      topics: ['signals'],
+    });
   });
 
   afterAll(() => {
@@ -113,7 +114,6 @@ describe('SignalManager', () => {
       },
       logger: mockServices.logger.mock(),
       config: mockServices.rootConfig(),
-      instanceMetadata: mockServices.rootInstanceMetadata.mock(),
       lifecycle: mockServices.lifecycle.mock({
         addShutdownHook: (hook: Function) => localHooks.push(hook),
       }),

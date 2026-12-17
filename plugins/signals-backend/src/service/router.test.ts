@@ -239,7 +239,6 @@ describe('signals framework router', () => {
       httpRouter,
       config: mockServices.rootConfig(),
       lifecycle,
-      instanceMetadata: mockServices.rootInstanceMetadata(),
       userInfo,
       auth: mockServices.auth(),
     });

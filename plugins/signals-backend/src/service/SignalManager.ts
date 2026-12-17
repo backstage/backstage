@@ -23,7 +23,6 @@ import {
   BackstageUserInfo,
   LifecycleService,
   LoggerService,
-  RootInstanceMetadataService,
 } from '@backstage/backend-plugin-api';
 import { Config } from '@backstage/config';
 
@@ -47,7 +46,6 @@ export type SignalManagerOptions = {
   config: Config;
   logger: LoggerService;
   lifecycle: LifecycleService;
-  instanceMetadata: RootInstanceMetadataService;
 };
 
 /** @internal */
@@ -67,15 +65,12 @@ export class SignalManager {
   private constructor(options: SignalManagerOptions) {
     this.events = options.events;
 
-    // Use a unique subscriber ID for each signals instance, in order to fan-out
-    // all events to each signals instance. This ensures that events always
-    // reach users in a scaled deployment.
-    const id = options.instanceMetadata.getId();
-    this.logger = options.logger.child({ subscriberId: id });
+    this.logger = options.logger;
     this.logger.info(`Signals manager is subscribing to signals events`);
 
     this.events.subscribe({
-      id,
+      id: 'connections',
+      delivery: 'fanout',
       topics: ['signals'],
       onEvent: (params: EventParams) =>
         this.onEventBrokerEvent(params.eventPayload as SignalPayload),

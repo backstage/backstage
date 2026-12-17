@@ -21,7 +21,6 @@ import {
   HttpRouterService,
   LifecycleService,
   LoggerService,
-  RootInstanceMetadataService,
   UserInfoService,
 } from '@backstage/backend-plugin-api';
 import { IncomingMessage } from 'node:http';
@@ -36,7 +35,6 @@ export interface RouterOptions {
   httpRouter: HttpRouterService;
   config: Config;
   lifecycle: LifecycleService;
-  instanceMetadata: RootInstanceMetadataService;
   userInfo: UserInfoService;
   auth: AuthService;
 }

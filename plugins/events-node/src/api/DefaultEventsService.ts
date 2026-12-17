@@ -21,6 +21,7 @@ import {
   LoggerService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
+import { randomUUID } from 'node:crypto';
 import { EventParams } from './EventParams';
 import {
   EVENTS_NOTIFY_TIMEOUT_HEADER,
@@ -127,6 +128,7 @@ class PluginEventsService implements EventsService {
     localBus: LocalEventBus,
     logger: LoggerService,
     mode: EventBusMode,
+    private readonly instanceId: string,
     client?: DefaultApiClient,
     auth?: AuthService,
   ) {
@@ -180,7 +182,11 @@ class PluginEventsService implements EventsService {
   }
 
   async subscribe(options: EventsServiceSubscribeOptions): Promise<void> {
-    const subscriptionId = `${this.pluginId}.${options.id}`;
+    const subscriberId = `${this.pluginId}.${options.id}`;
+    const subscriptionId =
+      options.delivery === 'fanout'
+        ? `${subscriberId}.${this.instanceId}`
+        : subscriberId;
 
     await this.localBus.subscribe({
       id: subscriptionId,
@@ -404,6 +410,7 @@ export class DefaultEventsService implements EventsService {
     logger: LoggerService,
     localBus: LocalEventBus,
     mode: EventBusMode,
+    private readonly instanceId: string,
   ) {
     this.logger = logger;
     this.localBus = localBus;
@@ -414,6 +421,8 @@ export class DefaultEventsService implements EventsService {
     logger: LoggerService;
     config?: RootConfigService;
     useEventBus?: EventBusMode;
+    /** Backend instance ID for fanout subscriptions. Defaults to a random UUID. */
+    instanceId?: string;
   }): DefaultEventsService {
     const eventBusMode =
       options.useEventBus ??
@@ -431,6 +440,7 @@ export class DefaultEventsService implements EventsService {
       options.logger,
       new LocalEventBus(options.logger),
       eventBusMode,
+      options.instanceId ?? randomUUID(),
     );
   }
 
@@ -462,6 +472,7 @@ export class DefaultEventsService implements EventsService {
       this.localBus,
       logger,
       this.mode,
+      this.instanceId,
       client,
       options?.auth,
     );
