@@ -236,7 +236,9 @@ details.
 
 The app root still projects React Router v6 context, because third-party chrome
 written for the new frontend system may read it. Legacy core-components also
-retain their React Router dependency.
+retain their React Router dependency. This projection is temporary: once the old
+frontend system and the legacy core-components are fully deprecated, the app
+root will no longer project React Router v6 context.
 
 Page routers supply a component-library-neutral `RoutingProvider`. Its hook runs
 at each consumer's route scope and returns href creation, navigation, and the
