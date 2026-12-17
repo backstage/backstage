@@ -77,7 +77,9 @@ function intersect(observation: (typeof observations)[number]) {
 }
 
 function currentSentinel() {
-  const root = screen.getByRole('grid', { name: 'Owners' });
+  const root = screen.getByRole('grid', {
+    name: 'Choose owners for this component',
+  });
   const observation = [...observations]
     .reverse()
     .find(item => item.target && item.observer.root === root);
@@ -191,9 +193,10 @@ describe('EntitySelectionPicker', () => {
     expect(loading).toBe(observation.target);
     expect(parseFloat(idleHeight)).toBeGreaterThan(0);
     expect(window.getComputedStyle(loading).height).toBe(idleHeight);
-    expect(screen.getByText('Loading catalog results…')).toHaveStyle({
-      position: 'absolute',
-    });
+    expect(screen.getByText('Loading catalog results…')).toHaveAttribute(
+      'role',
+      'status',
+    );
     expect(screen.getAllByRole('row')).toHaveLength(20);
     const first = screen.getByRole('row', { name: /person-00/ });
     expect(first).not.toHaveAttribute('aria-disabled', 'true');
