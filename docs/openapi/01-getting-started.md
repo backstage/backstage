@@ -72,6 +72,8 @@ Run `yarn backstage-repo-tools package schema openapi generate --server` from th
 
 You should add this command to your `package.json` for future use and you can combine both the server generation and the client generation below like so, `yarn backstage-repo-tools package schema openapi generate --server --client-package <clientPackageDirectory>`
 
+Generated code is not formatted with Prettier, only ESLint automatic fixes are applied. Add `**/src/schema/openapi/generated/**` to your root `.prettierignore` so that Prettier doesn't rewrite the generated files.
+
 Use it like so, update your `router.ts` or `createRouter.ts` file with the following content,
 
 ```diff
@@ -115,10 +117,16 @@ For more information, see [the docs](./generate-client.md).
 
 ## Validating your spec with test traffic
 
-Add the following lines to your `createRouter.test.ts` or `router.test.ts` file,
+Add the test utilities package as a development dependency of your plugin:
+
+```bash
+yarn --cwd plugins/<your-plugin>-backend add --dev @backstage/backend-openapi-test-utils
+```
+
+Then add the following lines to your `createRouter.test.ts` or `router.test.ts` file,
 
 ```diff
-+ import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
++ import { wrapServer } from '@backstage/backend-openapi-test-utils';
 + import type { Server } from 'node:http';
 
 ...

@@ -91,8 +91,10 @@ export interface HttpRouterService {
    * handler, rejecting upgrades during shutdown. The handler owns the handshake
    * or forwarding, including protocol selection. HTTP middleware, including
    * rate limiting and request logging, and path-based auth policies do not apply,
-   * even when the route uses `authPolicy: 'unauthenticated'`. Existing upgrade
-   * handlers that rely on Express routing must migrate to registered routes.
+   * even when the route uses `authPolicy: 'unauthenticated'`. Upgrade requests
+   * that match no registered route are left to other server `upgrade` listeners
+   * if there are any, and otherwise go through the regular Express routes. New
+   * upgrade handlers should use this method instead of Express routes.
    * The framework destroys upgraded sockets when the backend shuts down.
    */
   addWebSocketHandler(options: HttpRouterServiceWebSocketHandler): void;

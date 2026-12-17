@@ -17,7 +17,7 @@
 import os from 'node:os';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
-import * as tar from 'tar';
+import { createTarArchive } from './packager/createTarArchive';
 import { createDistWorkspace } from './packager';
 import { buildPackage, Output } from './builder';
 import { PackageGraph } from '@backstage/cli-node';
@@ -40,6 +40,7 @@ export async function buildBackend(options: BuildBackendOptions) {
   await buildPackage({
     targetDir,
     packageJson: pkg,
+    role: 'backend',
     outputs: new Set([Output.cjs]),
     minify,
     workspacePackages: await PackageGraph.listTargetPackages(),
@@ -69,7 +70,7 @@ export async function buildBackend(options: BuildBackendOptions) {
     );
 
     // Create main bundle.tar.gz, with some tweaks to make it more likely hit Docker build cache.
-    await tar.create(
+    await createTarArchive(
       {
         file: resolvePath(distDir, BUNDLE_FILE),
         cwd: tmpDir,

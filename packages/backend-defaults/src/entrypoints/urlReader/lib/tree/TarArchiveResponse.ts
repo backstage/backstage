@@ -20,16 +20,11 @@ import {
   UrlReaderServiceReadTreeResponseDirOptions,
   UrlReaderServiceReadTreeResponseFile,
 } from '@backstage/backend-plugin-api';
-import concatStream from 'concat-stream';
 import fs from 'fs-extra';
 import platformPath from 'node:path';
-import { pipeline as pipelineCb, Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import * as tar from 'tar';
-import type { ReadEntry } from 'tar';
-import { promisify } from 'node:util';
-import { stripFirstDirectoryFromPath } from './util';
-
-const pipeline = promisify(pipelineCb);
+import { packDirectory, stripFirstDirectoryFromPath } from './util';
 
 /**
  * Wraps a tar archive stream into a tree response reader.
@@ -83,12 +78,11 @@ export class TarArchiveResponse implements UrlReaderServiceReadTreeResponse {
     this.onlyOnce();
 
     const files = Array<UrlReaderServiceReadTreeResponseFile>();
-    const parser = new tar.Parser();
 
-    parser.on('entry', (entry: ReadEntry & Readable) => {
+    // Entries whose body is not read are skipped when moving to the next one
+    for await (const entry of tar.entries(this.stream)) {
       if (entry.type === 'Directory') {
-        entry.resume();
-        return;
+        continue;
       }
 
       // File path relative to the root extracted directory. Will remove the
@@ -99,32 +93,25 @@ export class TarArchiveResponse implements UrlReaderServiceReadTreeResponse {
 
       if (this.subPath) {
         if (!relativePath.startsWith(this.subPath)) {
-          entry.resume();
-          return;
+          continue;
         }
       }
 
       const path = relativePath.slice(this.subPath.length);
       if (this.filter) {
-        if (!this.filter(path, { size: entry.remain })) {
-          entry.resume();
-          return;
+        if (!this.filter(path, { size: entry.size })) {
+          continue;
         }
       }
 
-      const content = new Promise<Buffer>(async resolve => {
-        await pipeline(entry, concatStream(resolve));
-      });
+      // The body must be read before moving on to the next entry
+      const content = Buffer.from(await entry.bytes());
 
       files.push({
         path,
-        content: () => content,
+        content: async () => content,
       });
-
-      entry.resume();
-    });
-
-    await pipeline(this.stream, parser);
+    }
 
     return files;
   }
@@ -141,13 +128,7 @@ export class TarArchiveResponse implements UrlReaderServiceReadTreeResponse {
     const tmpDir = await this.dir();
 
     try {
-      const data = await new Promise<Buffer>(async resolve => {
-        await pipeline(
-          tar.create({ cwd: tmpDir }, ['']),
-          concatStream(resolve),
-        );
-      });
-      return Readable.from(data);
+      return Readable.from(await packDirectory(tmpDir));
     } finally {
       await fs.remove(tmpDir);
     }
@@ -170,54 +151,51 @@ export class TarArchiveResponse implements UrlReaderServiceReadTreeResponse {
     }
 
     let filterError: Error | undefined = undefined;
-    await pipeline(
-      this.stream,
-      tar.extract({
-        strip,
-        cwd: dir,
-        filter: (path, stat) => {
-          // Filter errors will short-circuit the rest of the filtering and then throw
-          if (filterError) {
+    await tar.extract({
+      input: this.stream,
+      strip,
+      cwd: dir,
+      filter: (path, entry) => {
+        // Filter errors will short-circuit the rest of the filtering and then throw
+        if (filterError) {
+          return false;
+        }
+
+        // Block symlinks/hardlinks that escape the extraction directory
+        if (
+          (entry.type === 'SymbolicLink' || entry.type === 'Link') &&
+          entry.linkpath
+        ) {
+          const strippedPath = path.split('/').slice(strip).join('/');
+          const linkDir = platformPath.dirname(
+            platformPath.join(dir, strippedPath),
+          );
+          const targetPath = platformPath.resolve(linkDir, entry.linkpath);
+          if (!isChildPath(dir, targetPath)) {
             return false;
           }
+        }
 
-          // Block symlinks/hardlinks that escape the extraction directory
-          const entry = stat as ReadEntry;
-          if (
-            (entry.type === 'SymbolicLink' || entry.type === 'Link') &&
-            entry.linkpath
-          ) {
-            const strippedPath = path.split('/').slice(strip).join('/');
-            const linkDir = platformPath.dirname(
-              platformPath.join(dir, strippedPath),
-            );
-            const targetPath = platformPath.resolve(linkDir, entry.linkpath);
-            if (!isChildPath(dir, targetPath)) {
-              return false;
-            }
-          }
-
-          // File path relative to the root extracted directory. Will remove the
-          // top level dir name from the path since its name is hard to predetermine.
-          const relativePath = this.stripFirstDirectory
-            ? stripFirstDirectoryFromPath(path)
-            : path;
-          if (this.subPath && !relativePath.startsWith(this.subPath)) {
+        // File path relative to the root extracted directory. Will remove the
+        // top level dir name from the path since its name is hard to predetermine.
+        const relativePath = this.stripFirstDirectory
+          ? stripFirstDirectoryFromPath(path)
+          : path;
+        if (this.subPath && !relativePath.startsWith(this.subPath)) {
+          return false;
+        }
+        if (this.filter) {
+          const innerPath = path.split('/').slice(strip).join('/');
+          try {
+            return this.filter(innerPath, { size: entry.size });
+          } catch (error) {
+            filterError = error;
             return false;
           }
-          if (this.filter) {
-            const innerPath = path.split('/').slice(strip).join('/');
-            try {
-              return this.filter(innerPath, { size: stat.size });
-            } catch (error) {
-              filterError = error;
-              return false;
-            }
-          }
-          return true;
-        },
-      }),
-    );
+        }
+        return true;
+      },
+    });
 
     if (filterError) {
       // If the dir was provided we don't want to remove it, but if it wasn't it means

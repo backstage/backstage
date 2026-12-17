@@ -24,13 +24,14 @@ import {
   OPENAPI_IGNORE_FILES,
   OUTPUT_PATH,
 } from '../../../../../lib/openapi/constants';
-import { deduplicateImports } from '../../../../../lib/openapi/dedupe-imports';
+import { organizeImportsInDirectory } from '../../../../../lib/openapi/organize-imports';
 import { targetPaths } from '@backstage/cli-common';
 import {
   getOpenApiGeneratorKey,
   getPathToCurrentOpenApiSpec,
   toGeneratorAdditionalProperties,
 } from '../../../../../lib/openapi/helpers';
+import { writeManifest } from '../../../../../lib/openapi/manifest';
 
 async function generate(
   outputDirectory: string,
@@ -57,7 +58,7 @@ async function generate(
   await exec(
     'node',
     [
-      resolvePackagePath('@openapitools/openapi-generator-cli', 'main.js'),
+      require.resolve('@openapitools/openapi-generator-cli/main.js'),
       'generate',
       '-i',
       resolvedOpenapiPath,
@@ -67,7 +68,7 @@ async function generate(
       'typescript',
       '-c',
       resolvePackagePath(
-        '@backstage/repo-tools',
+        import.meta.url,
         'templates/typescript-backstage-client.yaml',
       ),
       '--generator-key',
@@ -79,7 +80,7 @@ async function generate(
     {
       signal: abortSignal?.signal,
       maxBuffer: Number.MAX_VALUE,
-      cwd: resolvePackagePath('@backstage/repo-tools'),
+      cwd: resolvePackagePath(import.meta.url),
       env: {
         ...process.env,
       },
@@ -90,28 +91,15 @@ async function generate(
 
   await fs.writeFile(
     resolve(parentDirectory, 'index.ts'),
-    `//
-    export * from './generated';`,
+    `//\nexport * from './generated';\n`,
   );
+
+  // Merge duplicate imports and remove unused ones in generated files
+  organizeImportsInDirectory(resolvedOutputDirectory);
 
   await exec(`yarn backstage-cli package lint --fix ${parentDirectory}`, [], {
     signal: abortSignal?.signal,
   });
-
-  const prettier = targetPaths.resolveRoot('node_modules/.bin/prettier');
-  if (await fs.pathExists(prettier)) {
-    await exec(`${prettier} --write ${parentDirectory}`, [], {
-      signal: abortSignal?.signal,
-    });
-  }
-
-  // Deduplicate imports in generated files
-  const generatedFiles = await fs.readdir(resolvedOutputDirectory);
-  for (const file of generatedFiles) {
-    if (file.endsWith('.ts')) {
-      deduplicateImports(resolve(resolvedOutputDirectory, file));
-    }
-  }
 
   fs.removeSync(resolve(resolvedOutputDirectory, '.openapi-generator-ignore'));
   fs.removeSync(resolve(resolvedOutputDirectory, '.gitattributes'));
@@ -123,6 +111,13 @@ async function generate(
   fs.rmSync(resolve(resolvedOutputDirectory, '.openapi-generator'), {
     recursive: true,
     force: true,
+  });
+
+  await writeManifest({
+    kind: 'client',
+    generatedDir: resolvedOutputDirectory,
+    specPath: resolvedOpenapiPath,
+    additionalProperties,
   });
 }
 

@@ -171,7 +171,11 @@ describe('authServiceFactory', () => {
     );
     expect(logger.warn).toHaveBeenCalledWith(
       'Failed to verify incoming plugin token',
-      expect.any(Error),
+      {
+        code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+        claim: 'aud',
+        reason: 'check_failed',
+      },
     );
     await expect(catalogAuth.authenticate(searchToken)).resolves.toEqual(
       expect.objectContaining({
@@ -535,6 +539,38 @@ describe('authServiceFactory', () => {
       const searchAuth = await tester.getSubject('search');
       await searchAuth.authenticate('unlimited-static-token');
       expect(customLogic).toHaveBeenCalledWith('unlimited-static-token');
+    });
+
+    it('should allow additional claims to be added to issued plugin tokens', async () => {
+      const customPluginTokenHandler = createServiceFactory({
+        service: pluginTokenHandlerDecoratorServiceRef,
+        deps: {},
+        async factory() {
+          return (defaultImplementation: PluginTokenHandler) => ({
+            verifyToken: token => defaultImplementation.verifyToken(token),
+            issueToken: options =>
+              defaultImplementation.issueToken({
+                ...options,
+                additionalClaims: { department: 'engineering' },
+              }),
+          });
+        },
+      });
+      const tester = ServiceFactoryTester.from(authServiceFactory, {
+        dependencies: [...mockDeps, customPluginTokenHandler],
+      });
+      const searchAuth = await tester.getSubject('search');
+
+      const { token } = await searchAuth.getPluginRequestToken({
+        onBehalfOf: await searchAuth.getOwnServiceCredentials(),
+        targetPluginId: 'catalog',
+      });
+
+      expect(decodeJwt(token)).toMatchObject({
+        department: 'engineering',
+        sub: 'search',
+        aud: 'catalog',
+      });
     });
   });
   describe('add custom  ExternalTokenHandler', () => {

@@ -16,11 +16,13 @@
 jest.mock('isomorphic-git');
 jest.mock('isomorphic-git/http/node');
 jest.mock('fs-extra');
-jest.mock('@isomorphic-git/pgp-plugin', () => ({
-  ...jest.requireActual('@isomorphic-git/pgp-plugin'),
-  pgp: {
-    sign: jest.fn().mockResolvedValue({ signature: 'sign' }),
-  },
+jest.mock('@isomorphic-pgp/sign-and-verify', () => ({
+  ...jest.requireActual('@isomorphic-pgp/sign-and-verify'),
+  sign: jest
+    .fn()
+    .mockResolvedValue(
+      '-----BEGIN PGP SIGNATURE-----\nmock\n-----END PGP SIGNATURE-----',
+    ),
 }));
 
 import * as isomorphic from 'isomorphic-git';

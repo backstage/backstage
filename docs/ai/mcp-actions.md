@@ -140,6 +140,10 @@ By default, the Backstage backend requires authentication for all requests.
 This is meant to be a temporary workaround until device authentication is completed.
 :::
 
+:::warning
+The `permission` & `permissionAttribute` restrictions as detailed in the [Service to Service Auth](../auth/service-to-service-auth.md#access-restrictions) documentation cannot be used on a static token to provide granular access (e.g. `my-plugin.add-item` ) to plugins via MCP Tools. You can use `accessRestrictions`, to restrict actions to individual plugins.
+:::
+
 Configure external access with static tokens in your app configuration:
 
 ```yaml title="app-config.yaml"
@@ -254,6 +258,8 @@ The client ID must be unique and must not be a URL. When configuring the client,
 All static clients must use PKCE, including clients with a secret. Configure the client to send a fresh PKCE challenge with each authorization request and the matching verifier when exchanging the code. The `S256` challenge method is required for all clients, including CIMD clients. The `plain` method is not supported.
 
 Static clients use the same scopes as CIMD clients: `openid`, and `offline_access` when refresh tokens are enabled.
+
+When a code exchange includes the `openid` scope, the client receives an ID token with its client ID as the audience and the nonce from the authorization request, if supplied. Use the access token to call Backstage APIs. Backstage reserves the client ID `backstage`.
 
 Removing a client from `auth.staticClients` and restarting the backend prevents its outstanding authorization codes and refresh tokens from being exchanged. Clients using HTTP Basic authentication must form-encode the client ID and secret before constructing the Basic credentials.
 

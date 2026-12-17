@@ -5,6 +5,7 @@
 ```ts
 import { JsonValue } from '@backstage/types';
 import { Package } from '@manypkg/get-packages';
+import { ParseArgsConfig } from 'node:util';
 
 // @public
 export type BackstagePackage = {
@@ -132,6 +133,47 @@ export interface CliModule {
 }
 
 // @public
+export interface CliPackageCommand extends Omit<CliCommand, 'path'> {
+  if?: (context: CliPackageContext) => boolean | Promise<boolean>;
+  path: string[];
+  repoRun?: CliRepoRunOptions;
+}
+
+// @public
+export interface CliPackageContext {
+  dir: string;
+  packageJson: BackstagePackageJson;
+}
+
+// @public
+export interface CliRepoRunOptions {
+  description?: string;
+  env?: string[];
+  flags?: Record<string, CliRunTargetFlag>;
+  packageArgs?: string[];
+  sharedFiles?: string[];
+  workerArgs?: (workers: number) => string[];
+  workerFlags?: string[];
+}
+
+// @public
+export interface CliRunTargetFlag {
+  description?: string;
+  type:
+    | StringConstructor
+    | NumberConstructor
+    | BooleanConstructor
+    | Array<StringConstructor | NumberConstructor>;
+}
+
+// @public
+export interface CliRunTargetRegistration extends CliRepoRunOptions {
+  description: string;
+  name: string;
+  packageCommand: string[];
+}
+
+// @public
 export type ConcurrentTasksOptions<TItem> = {
   concurrencyFactor?: number;
   items: Iterable<TItem>;
@@ -145,8 +187,20 @@ export function createCliModule(options: {
   };
   init: (registry: {
     addCommand: (command: CliCommand) => void;
-  }) => Promise<void>;
+    addPackageCommand: (command: CliPackageCommand) => void;
+    addRunTarget: (target: CliRunTargetRegistration) => void;
+  }) => void | Promise<void>;
 }): CliModule;
+
+// @public
+export function createScriptOptionsParser(
+  commandPath: string[] | string,
+  options: ParseArgsConfig['options'],
+): (scriptStr?: string) =>
+  | {
+      [longOption: string]: string | boolean | undefined;
+    }
+  | undefined;
 
 // @public
 export class GitUtils {

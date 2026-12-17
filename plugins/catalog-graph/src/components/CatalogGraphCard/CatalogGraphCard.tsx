@@ -47,10 +47,17 @@ export type CatalogGraphCardClassKey = 'graph';
 
 const useStyles = makeStyles<Theme, { height?: number }>(
   {
-    graph: ({ height }) => ({
-      height: height ?? '100%',
-      minHeight: 0,
-    }),
+    graph: ({ height }) =>
+      height === undefined
+        ? { height: '100%', minHeight: 0 }
+        : {
+            // `height` is a minimum: the graph fills a taller card. Size
+            // containment keeps the graph's own aspect ratio from stretching
+            // the card beyond the row it sits in.
+            height: '100%',
+            minHeight: height,
+            contain: 'size',
+          },
   },
   { name: 'PluginCatalogGraphCatalogGraphCard' },
 );

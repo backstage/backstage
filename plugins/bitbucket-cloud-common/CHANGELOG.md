@@ -1,5 +1,28 @@
 # @backstage/plugin-bitbucket-cloud-common
 
+## 0.3.16
+
+### Patch Changes
+
+- 28d1ddb: Added `BitbucketCloudClient.withSignal`, which returns a client that aborts its requests when the given `AbortSignal` is aborted.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/integration@2.4.0
+
+## 0.3.16-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/integration@2.4.0-next.1
+
+## 0.3.16-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/integration@2.2.1-next.0
+
 ## 0.3.15
 
 ### Patch Changes

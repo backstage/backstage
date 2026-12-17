@@ -245,6 +245,37 @@ describe('JwksClient', () => {
     expect(requestCount).toBe(13);
   });
 
+  it('limits forced reloads separately for each endpoint', async () => {
+    let endpoint = firstEndpoint;
+    const requests = new Map<string, number>();
+    const client = new JwksClient(async () => endpoint);
+    server.use(
+      http.get('http://localhost::port/jwks.json', ({ request }) => {
+        requests.set(request.url, (requests.get(request.url) ?? 0) + 1);
+        return HttpResponse.json({ keys: [firstKey.publicKey] });
+      }),
+    );
+
+    for (const currentEndpoint of [firstEndpoint, secondEndpoint]) {
+      endpoint = currentEndpoint;
+      await jwtVerify(await createToken(firstKey), client.getKey);
+      for (let index = 0; index < 11; index += 1) {
+        await expect(
+          jwtVerify(
+            await createToken(firstKey, `unknown-${index}`),
+            client.getKey,
+          ),
+        ).rejects.toBeInstanceOf(errors.JWKSNoMatchingKey);
+      }
+    }
+    expect(requests).toEqual(
+      new Map([
+        [firstEndpoint.href, 11],
+        [secondEndpoint.href, 11],
+      ]),
+    );
+  });
+
   it('preserves normal resolver errors', async () => {
     let requestCount = 0;
     const client = new JwksClient(async () => firstEndpoint);

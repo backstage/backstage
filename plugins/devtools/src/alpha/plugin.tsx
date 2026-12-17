@@ -27,6 +27,7 @@ import {
 import { devToolsApiRef, DevToolsClient } from '../api';
 import BuildIcon from '@material-ui/icons/Build';
 import { rootRouteRef } from '../routes';
+import { devToolsTranslationRef } from '../translation';
 import {
   devToolsConfigReadPermission,
   devToolsInfoReadPermission,
@@ -68,7 +69,7 @@ export const devToolsPage = PageBlueprint.makeWithOverrides({
       {
         path: '/devtools',
         routeRef: rootRouteRef,
-        title: 'DevTools',
+        title: devToolsTranslationRef('page.title'),
         icon: <BuildIcon fontSize="inherit" />,
       },
       {
@@ -85,7 +86,7 @@ export const devToolsInfoPage = SubPageBlueprint.make({
   name: 'info',
   params: {
     path: 'info',
-    title: 'Info',
+    title: devToolsTranslationRef('infoTab.title'),
     loader: async () => {
       const [m, { Content }, { RequirePermission }] = await Promise.all([
         import('../components/Content'),
@@ -108,7 +109,7 @@ export const devToolsConfigPage = SubPageBlueprint.make({
   name: 'config',
   params: {
     path: 'config',
-    title: 'Config',
+    title: devToolsTranslationRef('configTab.title'),
     loader: async () => {
       const [m, { Content }, { RequirePermission }] = await Promise.all([
         import('../components/Content'),
@@ -131,7 +132,7 @@ export const devToolsScheduledTasksPage = SubPageBlueprint.make({
   name: 'scheduled-tasks',
   params: {
     path: 'scheduled-tasks',
-    title: 'Scheduled Tasks',
+    title: devToolsTranslationRef('scheduledTasksTab.title'),
     loader: async () => {
       const [m, { Content }, { RequirePermission }] = await Promise.all([
         import('../components/Content'),

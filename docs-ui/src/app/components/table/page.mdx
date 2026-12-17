@@ -44,9 +44,11 @@ import {
   tableCursorPaginationSnippet,
   tableColumnWidthsWithFrSnippet,
   tableColumnWidthsWithConstraintsSnippet,
+  tableResizableColumnsSnippet,
   tableCombinedSnippet,
   tableCustomRowSnippet,
   tablePrimitivesSnippet,
+  tableResizablePrimitivesSnippet,
   tableCellRequirementSnippet,
 } from './snippets';
 import { ChangelogComponent } from '@/components/ChangelogComponent';
@@ -128,6 +130,8 @@ Configure page size and available options through `paginationOptions`. The table
 
 <CodeBlock code={tablePaginationSnippet} />
 
+First and last page controls are hidden by default. Enable them with `paginationOptions: { showFirstLastButtons: true }` in `complete` or `offset` mode. Cursor mode supports only previous and next navigation. When controlling `Table` or `TablePagination` directly, set `showFirstLastButtons` in the pagination props and provide `onFirstPage` and `onLastPage` handlers.
+
 ### Search
 
 The `useTable` hook returns a `search` object with `value` and `onChange` properties, ready to connect to a search input. With `mode: 'complete'`, provide a `searchFn` that filters the dataset based on the search query. When the search query changes, pagination resets to the first page automatically.
@@ -200,12 +204,18 @@ Columns with larger `fr` values take more space — for example, a `3fr` column 
 
 #### With Constraints
 
-Use `defaultWidth` with `fr` units for the initial proportional layout, then add `minWidth` and `maxWidth` in pixels to prevent columns from becoming too narrow or too wide when the table is resized.
+Use `defaultWidth` with `fr` units for the initial proportional layout, then add `minWidth` and `maxWidth` in pixels to prevent columns from becoming too narrow or too wide.
 
 <Snippet
   preview={<ColumnWidthsWithConstraintsExample />}
   code={tableColumnWidthsWithConstraintsSnippet}
 />
+
+#### Resizable Columns
+
+Set `isResizable` to let users resize a column with a pointer or keyboard. It can be combined with `defaultWidth`, `minWidth`, and `maxWidth` to configure the initial size and constraints.
+
+<CodeBlock code={tableResizableColumnsSnippet} />
 
 ## Server-Side Data
 
@@ -252,6 +262,10 @@ Use a render function for `rowConfig` when you need to customize individual rows
 When the `Table` component doesn't support your use case, you can compose with the lower-level primitives: `TableRoot`, `TableHeader`, `TableBody`, `Column`, and `Row`.
 
 <Snippet preview={<PrimitivesExample />} code={tablePrimitivesSnippet} />
+
+To make a column resizable, wrap `TableRoot` in `ResizableTableContainer` and set `isResizable` on the `Column`.
+
+<CodeBlock code={tableResizablePrimitivesSnippet} />
 
 ## API Reference
 

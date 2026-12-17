@@ -45,7 +45,6 @@ import { AwsCredentialIdentityProvider } from '@aws-sdk/types';
 import { Readable } from 'node:stream';
 import { ReadUrlResponseFactory } from './ReadUrlResponseFactory';
 import { relative } from 'node:path/posix';
-import { AbortController } from '@aws-sdk/abort-controller';
 import { hasDotPathSegments } from './util';
 
 export function parseUrl(

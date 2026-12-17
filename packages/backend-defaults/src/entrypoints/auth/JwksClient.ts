@@ -30,11 +30,10 @@ type RemoteJWKSet = ReturnType<typeof createRemoteJWKSet>;
 
 class JwksKeyStore {
   readonly #resolver: RemoteJWKSet;
-  readonly #tryUseForcedReload: () => boolean;
+  #forcedReloads: number[] = [];
 
-  constructor(endpoint: URL, tryUseForcedReload: () => boolean) {
+  constructor(endpoint: URL) {
     this.#resolver = createRemoteJWKSet(endpoint);
-    this.#tryUseForcedReload = tryUseForcedReload;
   }
 
   getKey: GetKeyFunction<JWSHeaderParameters, FlattenedJWSInput> = async (
@@ -64,11 +63,22 @@ class JwksKeyStore {
     await this.#resolver.reload();
     return true;
   }
+
+  #tryUseForcedReload(): boolean {
+    const windowStart = Date.now() - FORCED_RELOAD_WINDOW_MS;
+    this.#forcedReloads = this.#forcedReloads.filter(
+      timestamp => timestamp > windowStart,
+    );
+    if (this.#forcedReloads.length >= FORCED_RELOAD_LIMIT) {
+      return false;
+    }
+    this.#forcedReloads.push(Date.now());
+    return true;
+  }
 }
 
 export class JwksClient {
   #keyStores = new Map<string, JwksKeyStore>();
-  #forcedReloads: number[] = [];
 
   private readonly getEndpoint: () => Promise<URL>;
 
@@ -95,24 +105,12 @@ export class JwksClient {
       // Reinsert entries to keep the least recently used endpoint first.
       this.#keyStores.delete(endpoint.href);
     } else {
-      keyStore = new JwksKeyStore(endpoint, () => this.#tryUseForcedReload());
+      keyStore = new JwksKeyStore(endpoint);
     }
     this.#keyStores.set(endpoint.href, keyStore);
     if (this.#keyStores.size > KEY_STORE_CACHE_LIMIT) {
       this.#keyStores.delete(this.#keyStores.keys().next().value!);
     }
     return keyStore;
-  }
-
-  #tryUseForcedReload(): boolean {
-    const windowStart = Date.now() - FORCED_RELOAD_WINDOW_MS;
-    this.#forcedReloads = this.#forcedReloads.filter(
-      timestamp => timestamp > windowStart,
-    );
-    if (this.#forcedReloads.length >= FORCED_RELOAD_LIMIT) {
-      return false;
-    }
-    this.#forcedReloads.push(Date.now());
-    return true;
   }
 }
