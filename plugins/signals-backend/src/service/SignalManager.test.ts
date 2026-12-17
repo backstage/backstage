@@ -96,7 +96,7 @@ describe('SignalManager', () => {
   it('should request signals for every instance', () => {
     expect(subscription).toMatchObject({
       id: 'connections',
-      delivery: 'fanout',
+      instances: 'all',
       topics: ['signals'],
     });
   });

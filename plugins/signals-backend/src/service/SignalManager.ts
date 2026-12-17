@@ -70,7 +70,7 @@ export class SignalManager {
 
     this.events.subscribe({
       id: 'connections',
-      delivery: 'fanout',
+      instances: 'all',
       topics: ['signals'],
       onEvent: (params: EventParams) =>
         this.onEventBrokerEvent(params.eventPayload as SignalPayload),

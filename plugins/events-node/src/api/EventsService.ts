@@ -48,11 +48,11 @@ export type EventsServiceSubscribeOptions = {
    */
   id: string;
   /**
-   * How events are delivered to instances of this subscriber.
-   * By default, events are distributed across instances ('distributed').
-   * Use 'fanout' to deliver each event to every currently subscribed instance.
+   * Which instances of this subscriber receive each event.
+   * Defaults to `'one'`. Use `'all'` to deliver each event to every
+   * currently subscribed instance.
    */
-  delivery?: 'distributed' | 'fanout';
+  instances?: 'one' | 'all';
   topics: string[];
   onEvent: EventsServiceEventHandler;
 };

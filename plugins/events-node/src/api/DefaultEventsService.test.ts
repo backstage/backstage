@@ -120,9 +120,10 @@ describe('DefaultEventsService', () => {
     registerMswTestHooks(mswServer);
 
     it.each([
-      { delivery: undefined, id: 'a.tester' },
-      { delivery: 'fanout' as const, id: 'a.tester.instance-1' },
-    ])('should read events from subscription $id', async ({ delivery, id }) => {
+      { instances: undefined, id: 'a.tester' },
+      { instances: 'one' as const, id: 'a.tester' },
+      { instances: 'all' as const, id: 'a.tester.instance-1' },
+    ])('uses $id for $instances', async ({ instances, id }) => {
       const logger = mockServices.logger.mock();
       const events = DefaultEventsService.create({
         logger,
@@ -165,7 +166,7 @@ describe('DefaultEventsService', () => {
       const event = await new Promise(resolve => {
         service.subscribe({
           id: 'tester',
-          delivery,
+          instances,
           topics: ['test'],
           async onEvent(newEvent) {
             resolve(newEvent);

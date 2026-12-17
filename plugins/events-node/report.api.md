@@ -100,7 +100,7 @@ export const eventsServiceRef: ServiceRef<EventsService, 'plugin', 'singleton'>;
 // @public (undocumented)
 export type EventsServiceSubscribeOptions = {
   id: string;
-  delivery?: 'distributed' | 'fanout';
+  instances?: 'one' | 'all';
   topics: string[];
   onEvent: EventsServiceEventHandler;
 };

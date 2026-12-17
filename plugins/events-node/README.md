@@ -17,7 +17,7 @@ WebSocket clients, use the same ID on each instance and request fan-out.
 ```ts
 await events.subscribe({
   id: 'connections',
-  delivery: 'fanout',
+  instances: 'all',
   topics: ['signals'],
   onEvent: notifyLocalClients,
 });

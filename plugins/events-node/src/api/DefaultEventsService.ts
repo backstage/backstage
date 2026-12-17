@@ -184,7 +184,7 @@ class PluginEventsService implements EventsService {
   async subscribe(options: EventsServiceSubscribeOptions): Promise<void> {
     const subscriberId = `${this.pluginId}.${options.id}`;
     const subscriptionId =
-      options.delivery === 'fanout'
+      options.instances === 'all'
         ? `${subscriberId}.${this.instanceId}`
         : subscriberId;
 
