@@ -128,7 +128,12 @@ export class DocsSynchronizer {
     taskLogger.add(new winston.transports.Stream({ stream: logStream }));
     if (this.buildLogger) {
       taskLogger.add(
-        new winston.transports.Stream({ stream: this.buildLogger }),
+        new winston.transports.Stream({
+          stream: this.buildLogger,
+          // Let the build log transport apply its own level, as it would if it
+          // were added to the build logger directly
+          level: 'silly',
+        }),
       );
     }
 

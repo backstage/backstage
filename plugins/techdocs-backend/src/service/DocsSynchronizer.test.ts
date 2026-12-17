@@ -443,22 +443,20 @@ describe('DocsSynchronizer', () => {
       publisher.hasDocsBeenGenerated.mockResolvedValue(true);
 
       const received: string[] = [];
+      const stream = new PassThrough({ objectMode: true });
+      stream.on('data', info => received.push(info.message));
+      const transport = new winston.transports.Stream({
+        stream,
+        level: 'debug',
+      });
       const close = jest.fn();
-      class RecordingTransport extends winston.Transport {
-        log(info: { message: string }, next: () => void) {
-          received.push(info.message);
-          next();
-        }
-        close() {
-          close();
-        }
-      }
+      transport.close = close;
 
       const synchronizer = new DocsSynchronizer({
         publisher,
         config: new ConfigReader({}),
         logger: mockServices.logger.mock(),
-        buildLogTransport: new RecordingTransport(),
+        buildLogTransport: transport,
         scmIntegrations: ScmIntegrations.fromConfig(new ConfigReader({})),
         cache,
       });
@@ -467,6 +465,7 @@ describe('DocsSynchronizer', () => {
         MockedDocsBuilder.prototype.build.mockImplementationOnce(async () => {
           const { logger } = MockedDocsBuilder.mock.lastCall![0];
           logger.info(`${build} build log`);
+          logger.debug(`${build} build debug log`);
           return true;
         });
         await synchronizer.doSync({
@@ -478,7 +477,12 @@ describe('DocsSynchronizer', () => {
       }
 
       await new Promise(resolve => process.nextTick(resolve));
-      expect(received).toEqual(['first build log', 'second build log']);
+      expect(received).toEqual([
+        'first build log',
+        'first build debug log',
+        'second build log',
+        'second build debug log',
+      ]);
       expect(close).not.toHaveBeenCalled();
     });
   });
