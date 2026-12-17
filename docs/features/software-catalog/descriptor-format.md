@@ -160,6 +160,43 @@ backend:
         paths: ['/api/']
 ```
 
+By default, placeholders that resolve to a configured SCM integration (or the
+same host as the catalog entity) are restricted to files within the same
+repository as the entity itself. To enable cross-repository composition (such as
+sharing template parameters, steps, or schemas from a central repository),
+configure `catalog.placeholders` in `app-config.yaml`:
+
+```yml
+catalog:
+  placeholders:
+    # Optional: 'same-repository' (default), 'same-integration', or 'any'
+    crossRepositoryAccess: same-repository
+    allow:
+      - host: github.com
+        paths:
+          - /org-b/shared-templates
+        # Optional: restrict which entity source locations and placeholder keys may use this rule
+        sources:
+          - host: github.com
+            paths:
+              - /org-a
+        keys:
+          - yaml
+          - json
+      - host: gitlab.example.com
+        paths:
+          - /platform/shared
+      - host: dev.azure.com
+        paths:
+          - /org/proj/_git/shared-templates
+```
+
+Path entries in `allow` match literally at path segment boundaries (without
+glob expansion). When `paths` is omitted, all repository paths on that host are
+allowed. For programmatic or dynamic authorization (for example based on entity
+metadata), backend modules can register a `PlaceholderAccessPolicy` via
+`catalogProcessingExtensionPoint.addPlaceholderAccessPolicy`.
+
 ## Common to All Kinds: The Envelope
 
 The root envelope object has the following structure.

@@ -48,6 +48,7 @@ import {
   CatalogProcessor,
   CatalogProcessorParser,
   LocationAnalyzer,
+  PlaceholderAccessPolicy,
   PlaceholderResolver,
   ScmLocationAnalyzer,
 } from '@backstage/plugin-catalog-node';
@@ -105,6 +106,7 @@ import {
 import { filterAndSortProcessors, filterProviders } from './util';
 import { GenericScmEventRefreshProvider } from '../providers/GenericScmEventRefreshProvider';
 import { readScmEventHandlingConfig } from '../util/readScmEventHandlingConfig';
+import { readPlaceholderConfig } from '../util/readPlaceholderConfig';
 import { MetricsService } from '@backstage/backend-plugin-api/alpha';
 import { ModelProcessor } from '../processors/ModelProcessor';
 import { ModelHolder } from '../model/ModelHolder';
@@ -156,6 +158,7 @@ export class CatalogBuilder {
   private entityPolicies: EntityPolicy[];
   private entityPoliciesReplace: boolean;
   private placeholderResolvers: Record<string, PlaceholderResolver>;
+  private placeholderAccessPolicies: PlaceholderAccessPolicy[];
   private fieldFormatValidators: Partial<Validators>;
   private entityProviders: EntityProviderEntry[];
   private processors: CatalogProcessor[];
@@ -182,6 +185,7 @@ export class CatalogBuilder {
     this.entityPolicies = [];
     this.entityPoliciesReplace = false;
     this.placeholderResolvers = {};
+    this.placeholderAccessPolicies = [];
     this.fieldFormatValidators = {};
     this.entityProviders = [];
     this.processors = [];
@@ -252,6 +256,19 @@ export class CatalogBuilder {
     resolver: PlaceholderResolver,
   ): CatalogBuilder {
     this.placeholderResolvers[key] = resolver;
+    return this;
+  }
+
+  /**
+   * Adds policies that govern whether placeholder resolvers are permitted to
+   * read target resource URLs during entity pre-processing.
+   *
+   * @param policies - One or more placeholder access policies
+   */
+  addPlaceholderAccessPolicy(
+    ...policies: Array<PlaceholderAccessPolicy | Array<PlaceholderAccessPolicy>>
+  ): CatalogBuilder {
+    this.placeholderAccessPolicies.push(...policies.flat());
     return this;
   }
 
@@ -615,11 +632,14 @@ export class CatalogBuilder {
     };
 
     // The placeholder is always there no matter what
+    const placeholderConfig = readPlaceholderConfig(config);
     const processors: CatalogProcessor[] = [
       new PlaceholderProcessor({
         resolvers: placeholderResolvers,
         reader,
         integrations,
+        ...placeholderConfig,
+        accessPolicies: this.placeholderAccessPolicies,
       }),
     ];
 
