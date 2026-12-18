@@ -55,11 +55,14 @@ export async function updateUnprocessedEntity(options: {
     .where('entity_ref', entityRef)
     .andWhere(inner => {
       if (replacedLocationKey !== undefined) {
-        // An earlier write in the same batch may already have moved it
-        return inner.whereIn('location_key', [
-          replacedLocationKey,
-          ...(locationKey ? [locationKey] : []),
-        ]);
+        // An earlier write in the same batch may already have moved it, or
+        // cleared its key, which anyone may claim as usual
+        return inner
+          .whereIn('location_key', [
+            replacedLocationKey,
+            ...(locationKey ? [locationKey] : []),
+          ])
+          .orWhereNull('location_key');
       }
       if (!locationKey) {
         return inner.whereNull('location_key');
