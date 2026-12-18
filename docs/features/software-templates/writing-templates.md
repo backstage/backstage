@@ -785,6 +785,7 @@ template. These follow the same standard format:
     url: ./template
     values:
       name: ${{ parameters.name }}
+  onError: Could not fetch the base template. # Optional message shown if the step fails
 ```
 
 :::warning[Action ID Naming]
