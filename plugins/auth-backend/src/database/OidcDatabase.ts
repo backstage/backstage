@@ -173,6 +173,24 @@ export class OidcDatabase {
     ) as AuthorizationSession;
   }
 
+  async resolveAuthorizationSession(session: {
+    id: string;
+    userEntityRef: string;
+    status: 'approved' | 'rejected';
+  }): Promise<boolean> {
+    const updatedRows = await this.db<OAuthAuthorizationSessionRow>(
+      'oauth_authorization_sessions',
+    )
+      .where('id', session.id)
+      .where('status', 'pending')
+      .update({
+        user_entity_ref: session.userEntityRef,
+        status: session.status,
+      });
+
+    return updatedRows === 1;
+  }
+
   async getAuthorizationSession({ id }: { id: string }) {
     const session = await this.db<OAuthAuthorizationSessionRow>(
       'oauth_authorization_sessions',
@@ -267,6 +285,17 @@ export class OidcDatabase {
     const [returnedCode] = returnedRows;
 
     return this.rowToAuthorizationCode(returnedCode) as AuthorizationCode;
+  }
+
+  async consumeAuthorizationCode({ code }: { code: string }): Promise<boolean> {
+    const updatedRows = await this.db<OidcAuthorizationCodeRow>(
+      'oidc_authorization_codes',
+    )
+      .where('code', code)
+      .where('used', false)
+      .update({ used: true });
+
+    return updatedRows === 1;
   }
 
   private authorizationSessionToRow(

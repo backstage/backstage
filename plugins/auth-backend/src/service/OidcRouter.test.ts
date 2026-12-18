@@ -455,6 +455,55 @@ describe('OidcRouter', () => {
       },
     );
 
+    it('should reject concurrent replay of the same authorization code on /v1/token', async () => {
+      const redirectUri = 'https://example.com/callback';
+      const clientId = 'public-client';
+      const { router, mocks } = await createRouter(databaseId, {
+        staticClients: [{ clientId, redirectUris: [redirectUri] }],
+      });
+      mocks.tokenIssuer.issueToken.mockResolvedValue({
+        token: 'public-access-token',
+      });
+      const session = await mocks.service.createAuthorizationSession({
+        clientId,
+        redirectUri,
+        responseType: 'code',
+        codeChallenge: TEST_CODE_CHALLENGE,
+        codeChallengeMethod: 'S256',
+      });
+      const { redirectUrl } = await mocks.service.approveAuthorizationSession({
+        sessionId: session.id,
+        userEntityRef: MOCK_USER_ENTITY_REF,
+      });
+      const code = new URL(redirectUrl).searchParams.get('code')!;
+      const app = express().use(router.getRouter());
+
+      const responses = await Promise.all([
+        request(app).post('/v1/token').send({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+          code_verifier: 'test-code-verifier',
+          client_id: clientId,
+        }),
+        request(app).post('/v1/token').send({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+          code_verifier: 'test-code-verifier',
+          client_id: clientId,
+        }),
+      ]);
+
+      const okResponses = responses.filter(r => r.status === 200);
+      const rejectedResponses = responses.filter(r => r.status === 400);
+      expect(okResponses).toHaveLength(1);
+      expect(okResponses[0].body.access_token).toBe('public-access-token');
+      expect(rejectedResponses).toHaveLength(1);
+      expect(rejectedResponses[0].body.error).toBe('invalid_grant');
+      expect(mocks.tokenIssuer.issueToken).toHaveBeenCalledTimes(1);
+    });
+
     it('should reject outstanding codes and refresh tokens after removing a configured client', async () => {
       const clientId = 'removed-client';
       const codeVerifier = 'static-client-code-verifier-for-pkce';
