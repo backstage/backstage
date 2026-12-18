@@ -12,7 +12,7 @@ Audience: Admins or Developers
 
 ## Summary
 
-We'll be walking you through how to setup authentication for your Backstage app using GitHub. After finishing this guide, you'll have both working authentication and users in your Backstage app to match to the users logging in!
+We'll be walking you through how to setup [authentication](../../references/glossary.md#authentication) for your [Backstage app](../../references/glossary.md#app) using GitHub. After finishing this guide, you'll have both working authentication and users in your Backstage app to match to the users logging in!
 
 There are multiple authentication providers available for you to use with Backstage, feel free to follow [their instructions for adding authentication](../../auth/index.md).
 
@@ -24,7 +24,7 @@ The default Backstage app comes with a guest Sign In Resolver. This resolver mak
 
 ## Setting up authentication
 
-For this tutorial we choose to use GitHub, a free service most of you might be familiar with, and we'll be using an OAuth app. For detailed options, see
+For this tutorial we choose to use GitHub, a free service most of you might be familiar with, and we'll be using an [OAuth](../../references/glossary.md#oauth) app. For detailed options, see
 [the GitHub auth provider documentation](../../auth/github/provider.md#create-an-oauth-app-on-github).
 
 Go to [https://github.com/settings/applications/new](https://github.com/settings/applications/new) to create your OAuth App. The "Homepage URL" should point to Backstage's frontend, in our tutorial it would be `http://localhost:3000`. The "Authorization callback URL" will point to the auth backend, which will most likely be `http://localhost:7007/api/auth/github/handler/frame`.
@@ -138,7 +138,7 @@ auth:
 ```
 
 This configuration matches the immutable GitHub user ID provided by the auth
-provider with the `github.com/user-id` annotation on a User in the Catalog. If
+provider with the `github.com/user-id` annotation on a User in the [Catalog](../../references/glossary.md#software-catalog). If
 no matching user is found, you get a "Failed to sign-in, unable to resolve user
 identity" message. We'll cover this in the next few sections.
 
@@ -204,7 +204,7 @@ could read:
 
 ## Setting up a GitHub Integration
 
-The GitHub integration supports loading catalog entities from GitHub or GitHub Enterprise. Entities can be added to static catalog configuration, registered with the catalog-import plugin, or discovered from a GitHub organization. Users and Groups can also be loaded from an organization. While using [GitHub Apps](../../integrations/github/github-apps.md) might be the best way to set up integrations, for this tutorial you'll use a Personal Access Token.
+The GitHub integration supports loading catalog entities from GitHub or GitHub Enterprise. Entities can be added to static catalog configuration, registered with the catalog-import plugin, or discovered from a GitHub organization. Users and Groups can also be loaded from an organization. While using [GitHub Apps](../../integrations/github/github-apps.md) might be the best way to set up integrations, for this tutorial you'll use a [Personal Access Token](../../references/glossary.md#access-token).
 
 Create your Personal Access Token by opening [the GitHub token creation page](https://github.com/settings/tokens/new). Use a name to identify this token and put it in the notes field. Choose a number of days for expiration. If you have a hard time picking a number, we suggest to go for 7 days, it's a lucky number.
 

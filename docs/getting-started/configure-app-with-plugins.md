@@ -6,7 +6,7 @@ description: Documentation on How Configuring App with plugins
 
 ::::info
 This documentation is written for the new frontend system, which is the default
-in new Backstage apps. If your Backstage app still uses the old frontend system,
+in new [Backstage apps](../references/glossary.md#app). If your Backstage app still uses the old frontend system,
 read the [old frontend system version of this guide](./configure-app-with-plugins--old.md)
 instead.
 ::::
@@ -14,7 +14,7 @@ instead.
 Audience: Developers
 
 :::note
-Backstage plugins are primarily written using [TypeScript](https://www.typescriptlang.org), [Node.js](https://nodejs.org) and [React](https://reactjs.org). Having an understanding of these technologies will be beneficial on your journey to customizing Backstage!
+Backstage [plugins](../references/glossary.md#plugin) are primarily written using [TypeScript](https://www.typescriptlang.org), [Node.js](https://nodejs.org) and [React](https://reactjs.org). Having an understanding of these technologies will be beneficial on your journey to customizing Backstage!
 :::
 
 ## Summary
@@ -35,14 +35,14 @@ Adding plugins to your Backstage app is generally a simple process, and ideally 
 
 ### 1. Install the plugin package
 
-Add the plugin's npm package to the repo:
+Add the plugin's npm [package](../references/glossary.md#package) to the repo:
 
 ```bash title="From your Backstage root directory"
 yarn --cwd packages/app add @backstage-community/plugin-tech-radar
 ```
 
 Note the plugin is added to the `app` package, rather than the root
-`package.json`. Backstage Apps are set up as monorepos with
+`package.json`. Backstage Apps are set up as [monorepos](../references/glossary.md#monorepo) with
 [Yarn workspaces](https://classic.yarnpkg.com/en/docs/workspaces/). Frontend UI plugins are generally added to the `app` folder, while backend plugins are added to the `backend` folder.
 
 ### 2. Verify the plugin is available
@@ -56,7 +56,7 @@ app:
 
 Once the package is installed, the plugin is ready to use — no code changes needed! Start your app with `yarn start` and navigate to `/tech-radar` to see the plugin in action.
 
-This is just one example, and if you'd like to continue adding the Tech Radar plugin you can do so by going [here](https://github.com/backstage/community-plugins/tree/main/workspaces/tech-radar/plugins/tech-radar). Keep in mind each Backstage instance may integrate content or cards to suit their needs on different pages, tabs, etc. In addition, while some plugins such as this example are designed to be used in a stand-alone fashion, others may be intended to annotate or support specific software catalog entities and would be added elsewhere in the app.
+This is just one example, and if you'd like to continue adding the Tech Radar plugin you can do so by going [here](https://github.com/backstage/community-plugins/tree/main/workspaces/tech-radar/plugins/tech-radar). Keep in mind each Backstage instance may integrate content or cards to suit their needs on different pages, tabs, etc. In addition, while some plugins such as this example are designed to be used in a stand-alone fashion, others may be intended to annotate or support specific [software catalog](../references/glossary.md#software-catalog) [entities](../references/glossary.md#entity) and would be added elsewhere in the app.
 
 ### 3. Optional: Configure the plugin
 

@@ -6,7 +6,7 @@ description: View the entities that you own either directly or through a group
 
 Audience: All
 
-You can own entities either directly or through a group that you're part of.
+You can own [entities](../references/glossary.md#entity) either directly or through a group that you're part of.
 
 To view the entities that you own:
 

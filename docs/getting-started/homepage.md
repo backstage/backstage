@@ -6,7 +6,7 @@ description: Documentation on setting up and customizing Backstage homepage
 
 ::::info
 This documentation is written for the new frontend system, which is the default
-in new Backstage apps. If your Backstage app still uses the old frontend system,
+in new [Backstage apps](../references/glossary.md#app). If your Backstage app still uses the old frontend system,
 read the [old frontend system version of this guide](./homepage--old.md)
 instead.
 ::::
@@ -34,7 +34,7 @@ Before you begin, make sure:
   and not using a fork of the
   [backstage](https://github.com/backstage/backstage) repository.
 - You do not have an existing homepage, and by default you are redirected to the
-  Software Catalog when you open Backstage.
+  [Software Catalog](../references/glossary.md#software-catalog) when you open Backstage.
 
 ## Setup
 
@@ -95,7 +95,7 @@ These widgets come from `@backstage/plugin-home`:
 
 | Widget           | Extension ID                             | Description                                                        |
 | :--------------- | :--------------------------------------- | :----------------------------------------------------------------- |
-| Starred Entities | `home-page-widget:home/starred-entities` | Shows entities you have starred in the catalog.                    |
+| Starred [Entities](../references/glossary.md#entity) | `home-page-widget:home/starred-entities` | Shows entities you have starred in the catalog.                    |
 | Toolkit          | `home-page-widget:home/toolkit`          | A collection of configurable links and tools.                      |
 | World Clocks     | `home-page-widget:home/world-clock`      | Displays clocks for configured time zones.                         |
 | Most Visited     | `home-page-widget:home/most-visited`     | Shows your most frequently visited pages. Requires visit tracking. |
@@ -120,7 +120,7 @@ This widget comes from `@backstage/plugin-scaffolder`:
 
 | Widget             | Extension ID                                     | Description                                                                                |
 | :----------------- | :----------------------------------------------- | :----------------------------------------------------------------------------------------- |
-| Featured Templates | `home-page-widget:scaffolder/featured-templates` | Shows software templates tagged with a configurable catalog tag, defaulting to `featured`. |
+| Featured Templates | `home-page-widget:scaffolder/featured-templates` | Shows [software templates](../references/glossary.md#software-templates) tagged with a configurable catalog tag, defaulting to `featured`. |
 
 :::note
 The featured templates widget requires `@backstage/plugin-scaffolder` to be installed.
