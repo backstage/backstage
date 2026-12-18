@@ -694,6 +694,58 @@ describe.each(databases.eachSupportedId())(
         ]);
       });
 
+      it('should move an entity that is repeated in the same mutation', async () => {
+        const { knex, db } = await createDatabase();
+        await insertRefreshStateRow(knex, {
+          entity_id: 'moved',
+          entity_ref: 'component:default/moved',
+          unprocessed_entity: '{}',
+          errors: '[]',
+          next_update_at: '2021-04-01 13:37:00',
+          last_discovery_at: '2021-04-01 13:37:00',
+          location_key: 'url:old',
+        });
+        await insertRefRow(knex, {
+          source_key: 'my-provider',
+          target_entity_ref: 'component:default/moved',
+        });
+
+        const entity = {
+          apiVersion: '1.0.0',
+          kind: 'Component',
+          metadata: { name: 'moved' },
+        } as Entity;
+        await db.transaction(tx =>
+          db.replaceUnprocessedEntities(tx, {
+            sourceKey: 'my-provider',
+            type: 'delta',
+            added: [
+              { entity, locationKey: 'url:new' },
+              { entity, locationKey: 'url:new' },
+            ],
+            removed: [],
+          }),
+        );
+
+        await expect(
+          knex<DbRefreshStateRow>('refresh_state').select(
+            'entity_id',
+            'location_key',
+          ),
+        ).resolves.toEqual([{ entity_id: 'moved', location_key: 'url:new' }]);
+        await expect(
+          knex<DbRefreshStateReferencesRow>('refresh_state_references').select(
+            'source_key',
+            'target_entity_ref',
+          ),
+        ).resolves.toEqual([
+          {
+            source_key: 'my-provider',
+            target_entity_ref: 'component:default/moved',
+          },
+        ]);
+      });
+
       it('should not move entities that another provider emits', async () => {
         const { knex, db } = await createDatabase();
         await insertRefreshStateRow(knex, {

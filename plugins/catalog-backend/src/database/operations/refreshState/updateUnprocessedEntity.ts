@@ -31,8 +31,8 @@ export async function updateUnprocessedEntity(options: {
   hash: string;
   locationKey?: string;
   /**
-   * Replace this location key instead of requiring a matching one. Used when
-   * the source that already emits the entity moves it to a new location.
+   * Replace this location key, in addition to accepting a matching one. Used
+   * when the source that already emits the entity moves it to a new location.
    */
   replacedLocationKey?: string;
 }): Promise<boolean> {
@@ -55,7 +55,11 @@ export async function updateUnprocessedEntity(options: {
     .where('entity_ref', entityRef)
     .andWhere(inner => {
       if (replacedLocationKey !== undefined) {
-        return inner.where('location_key', replacedLocationKey);
+        // An earlier write in the same batch may already have moved it
+        return inner.whereIn('location_key', [
+          replacedLocationKey,
+          ...(locationKey ? [locationKey] : []),
+        ]);
       }
       if (!locationKey) {
         return inner.whereNull('location_key');
