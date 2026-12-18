@@ -399,25 +399,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@aws-crypto/sha256-js@npm:^5.0.0":
-  version: 5.2.0
-  resolution: "@aws-crypto/sha256-js@npm:5.2.0"
+"@aws-crypto/sha256-js@npm:^6.0.0":
+  version: 6.0.1
+  resolution: "@aws-crypto/sha256-js@npm:6.0.1"
   dependencies:
-    "@aws-crypto/util": "npm:^5.2.0"
-    "@aws-sdk/types": "npm:^3.222.0"
-    tslib: "npm:^2.6.2"
-  checksum: 10/f46aace7b873c615be4e787ab0efd0148ef7de48f9f12c7d043e05c52e52b75bb0bf6dbcb9b2852d940d7724fab7b6d5ff1469160a3dd024efe7a68b5f70df8c
+    "@aws-crypto/util": "npm:^6.0.1"
+    "@aws-sdk/types": "npm:~3.413.0"
+    tslib: "npm:~2.6.2"
+  checksum: 10/0b897659cc7d173f69904de612223ae22a8cbcbb7851b778efc9cbb14244514ccd4e0f9f28436b9ccdd6fa2283063018bbdc248d0dc1bd7bd77e68761f463dff
   languageName: node
   linkType: hard
 
-"@aws-crypto/util@npm:^5.2.0":
-  version: 5.2.0
-  resolution: "@aws-crypto/util@npm:5.2.0"
+"@aws-crypto/util@npm:^6.0.1":
+  version: 6.0.1
+  resolution: "@aws-crypto/util@npm:6.0.1"
   dependencies:
-    "@aws-sdk/types": "npm:^3.222.0"
-    "@smithy/util-utf8": "npm:^2.0.0"
-    tslib: "npm:^2.6.2"
-  checksum: 10/f80a174c404e1ad4364741c942f440e75f834c08278fa754349fe23a6edc679d480ea9ced5820774aee58091ed270067022d8059ecf1a7ef452d58134ac7e9e1
+    "@aws-sdk/types": "npm:~3.413.0"
+    "@smithy/util-utf8": "npm:^4.5.2"
+    tslib: "npm:~2.6.2"
+  checksum: 10/571f71eac789cb2e349feb80d8d591bbfb5484727e1972a2ceb79f84ed2896544d5b82aa8655d3e36ebf177f47c2a4ca091346de747da08c36fea875020ae101
   languageName: node
   linkType: hard
 
@@ -923,13 +923,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@aws-sdk/types@npm:^3.222.0, @aws-sdk/types@npm:^3.347.0, @aws-sdk/types@npm:^3.975.2":
+"@aws-sdk/types@npm:^3.347.0, @aws-sdk/types@npm:^3.975.2":
   version: 3.975.2
   resolution: "@aws-sdk/types@npm:3.975.2"
   dependencies:
     "@smithy/types": "npm:^4.21.0"
     tslib: "npm:^2.6.2"
   checksum: 10/571c334f96f763f682b19dca650e98ab1b1d58a150b3cfdaea1aa554a5c4fece6723951e5fadccd3e1da27ac5e673f9392f8c2dc911192c63dc3f9e8999ab0dd
+  languageName: node
+  linkType: hard
+
+"@aws-sdk/types@npm:~3.413.0":
+  version: 3.413.0
+  resolution: "@aws-sdk/types@npm:3.413.0"
+  dependencies:
+    "@smithy/types": "npm:^2.3.1"
+    tslib: "npm:^2.5.0"
+  checksum: 10/73665bed33ce0b321f84d13a1bc6da42876d45a4da9ed4e3fb6f125e2a2a75319eefd2c102ce2b4dbc1bff2594ce4869bda7e0c4c9a0e1487b688a5f21ab2f4e
   languageName: node
   linkType: hard
 
@@ -5577,7 +5587,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage/plugin-kubernetes-backend@workspace:plugins/kubernetes-backend"
   dependencies:
-    "@aws-crypto/sha256-js": "npm:^5.0.0"
+    "@aws-crypto/sha256-js": "npm:^6.0.0"
     "@aws-sdk/credential-providers": "npm:^3.350.0"
     "@azure/identity": "npm:^4.0.0"
     "@backstage/backend-defaults": "workspace:^"
@@ -16550,13 +16560,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@smithy/core@npm:^3.39.0, @smithy/core@npm:^3.42.0":
-  version: 3.42.0
-  resolution: "@smithy/core@npm:3.42.0"
+"@smithy/core@npm:^3.33.2, @smithy/core@npm:^3.39.0, @smithy/core@npm:^3.42.0":
+  version: 3.43.1
+  resolution: "@smithy/core@npm:3.43.1"
   dependencies:
     "@smithy/types": "npm:^4.21.0"
     tslib: "npm:^2.6.2"
-  checksum: 10/f421d88c30bd5de7d5ddda78dfa3e82e97c3fa96ea04e70b50b8eda6a9d3a6709600564c1b47e201666a794af0910215bb6bd29f81d0d823cd035b7c8e3810c3
+  checksum: 10/844dbcff6490ed631fd5032b4564975fb18faa66210c233e1d396ee4bf4ac5b3eb16b9e1fff88e81b4dd6ebb794e68a8d72873c9e72013c8d0d40adc0bef51f7
   languageName: node
   linkType: hard
 
@@ -16579,15 +16589,6 @@ __metadata:
     "@smithy/types": "npm:^4.20.0"
     tslib: "npm:^2.6.2"
   checksum: 10/58de2dd2175729ac06c8423582582bc3c36c671f8fe1aa6ea0d3251d3ef1cf64b6ac3b5ce4758283c4af06eca6ded7da0df0420d9c4e192a125062fcf096345b
-  languageName: node
-  linkType: hard
-
-"@smithy/is-array-buffer@npm:^2.2.0":
-  version: 2.2.0
-  resolution: "@smithy/is-array-buffer@npm:2.2.0"
-  dependencies:
-    tslib: "npm:^2.6.2"
-  checksum: 10/d366743ecc7a9fc3bad21dbb3950d213c12bdd4aeb62b1265bf6cbe38309df547664ef3e51ab732e704485194f15e89d361943b0bfbe3fe1a4b3178b942913cc
   languageName: node
   linkType: hard
 
@@ -16681,6 +16682,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@smithy/types@npm:^2.3.1":
+  version: 2.12.0
+  resolution: "@smithy/types@npm:2.12.0"
+  dependencies:
+    tslib: "npm:^2.6.2"
+  checksum: 10/2fb459b10d0c51d10da92e9d4b1551c1312dfb2a4739c4aeaeab703e8b35260a87ebc0c1cbb8a1deba669369ae7addab4eb81d99c70d0021b13cd26050a8c9b8
+  languageName: node
+  linkType: hard
+
 "@smithy/types@npm:^3.7.2":
   version: 3.7.2
   resolution: "@smithy/types@npm:3.7.2"
@@ -16696,16 +16706,6 @@ __metadata:
   dependencies:
     tslib: "npm:^2.6.2"
   checksum: 10/0fb2a58da00cae6ae76f06b998c0bb45b290574b12b4033323a21baa63a0bae0160b9810b718ceaf226ed834e0439be01b3bbf9b5f1bc574656112b2856c50f1
-  languageName: node
-  linkType: hard
-
-"@smithy/util-buffer-from@npm:^2.2.0":
-  version: 2.2.0
-  resolution: "@smithy/util-buffer-from@npm:2.2.0"
-  dependencies:
-    "@smithy/is-array-buffer": "npm:^2.2.0"
-    tslib: "npm:^2.6.2"
-  checksum: 10/53253e4e351df3c4b7907dca48a0a6ceae783e98a8e73526820b122b3047a53fd127c19f4d8301f68d852011d821da519da783de57e0b22eed57c4df5b90d089
   languageName: node
   linkType: hard
 
@@ -16747,16 +16747,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@smithy/util-utf8@npm:^2.0.0":
-  version: 2.3.0
-  resolution: "@smithy/util-utf8@npm:2.3.0"
-  dependencies:
-    "@smithy/util-buffer-from": "npm:^2.2.0"
-    tslib: "npm:^2.6.2"
-  checksum: 10/c766ead8dac6bc6169f4cac1cc47ef7bd86928d06255148f9528228002f669c8cc49f78dc2b9ba5d7e214d40315024a9e32c5c9130b33e20f0fe4532acd0dff5
-  languageName: node
-  linkType: hard
-
 "@smithy/util-utf8@npm:^3.0.0":
   version: 3.0.0
   resolution: "@smithy/util-utf8@npm:3.0.0"
@@ -16764,6 +16754,16 @@ __metadata:
     "@smithy/util-buffer-from": "npm:^3.0.0"
     tslib: "npm:^2.6.2"
   checksum: 10/1aead297d835af419f75e0c3113c021aa0da671110d1b498035530d5f35d8030092cad5147edaa7ca458aafe27c9383399ccd8176d342942465a2d8357e5cbf4
+  languageName: node
+  linkType: hard
+
+"@smithy/util-utf8@npm:^4.5.2":
+  version: 4.5.2
+  resolution: "@smithy/util-utf8@npm:4.5.2"
+  dependencies:
+    "@smithy/core": "npm:^3.33.2"
+    tslib: "npm:^2.6.2"
+  checksum: 10/25c7bb62e1ba300a6df8bbbc878920241c89353dfc6cb74dc10110b43e95e80446ea44ffb8cf7f4f1482a5ca85a666f8902d40f07a596f3909a8bfefc897b79f
   languageName: node
   linkType: hard
 
@@ -44356,6 +44356,13 @@ __metadata:
   version: 1.14.1
   resolution: "tslib@npm:1.14.1"
   checksum: 10/7dbf34e6f55c6492637adb81b555af5e3b4f9cc6b998fb440dac82d3b42bdc91560a35a5fb75e20e24a076c651438234da6743d139e4feabf0783f3cdfe1dddb
+  languageName: node
+  linkType: hard
+
+"tslib@npm:~2.6.2":
+  version: 2.6.3
+  resolution: "tslib@npm:2.6.3"
+  checksum: 10/52109bb681f8133a2e58142f11a50e05476de4f075ca906d13b596ae5f7f12d30c482feb0bff167ae01cfc84c5803e575a307d47938999246f5a49d174fc558c
   languageName: node
   linkType: hard
 
