@@ -1,4 +1,5 @@
 {
+  "files": ["../asset-types/asset-types.d.ts"],
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "allowJs": true,
