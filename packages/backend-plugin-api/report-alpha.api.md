@@ -43,7 +43,7 @@ export type ActionsRegistryActionExample<
   output?: z.infer<TOutputSchema>;
 };
 
-// @alpha (undocumented)
+// @alpha @deprecated
 export type ActionsRegistryActionOptions<
   TInputSchema extends AnyZodObject,
   TOutputSchema extends AnyZodObject,
@@ -77,23 +77,43 @@ export type ActionsRegistryActionOptions<
   >;
 };
 
+// @alpha
+export type ActionsRegistryOptions<TSchema extends ActionsRegistrySchemas> =
+  Omit<
+    ActionsRegistryActionOptions<AnyZodObject, AnyZodObject>,
+    'schema' | 'action' | 'examples'
+  > & {
+    schema: TSchema;
+    examples?: Array<{
+      title: string;
+      description?: string;
+      input: InferSchemaInput<TSchema['input']>;
+      output?: InferSchemaOutput<TSchema['output']>;
+    }>;
+    action: (context: {
+      input: InferSchemaOutput<TSchema['input']>;
+      secrets: InferSecrets<TSchema>;
+      logger: LoggerService;
+      credentials: BackstageCredentials;
+    }) => Promise<{
+      output: InferSchemaInput<TSchema['output']>;
+    }>;
+  };
+
+// @alpha
+export type ActionsRegistrySchemas =
+  | ActionsRegistryStandardSchemas
+  | ActionsRegistryActionOptions<
+      AnyZodObject,
+      AnyZodObject,
+      AnyZodObject
+    >['schema'];
+
 // @alpha (undocumented)
 export interface ActionsRegistryService {
-  // (undocumented)
-  register<
-    TInputSchema extends AnyZodObject,
-    TOutputSchema extends AnyZodObject,
-    TSecretsSchema extends AnyZodObject | undefined = undefined,
-  >(
-    options: ActionsRegistryActionOptions<
-      TInputSchema,
-      TOutputSchema,
-      TSecretsSchema
-    >,
-  ): void;
-  registerStandard?<TSchema extends ActionsRegistryStandardSchemas>(
-    options: ActionsRegistryStandardActionOptions<TSchema>,
-  ): void;
+  register: <TSchema extends ActionsRegistrySchemas>(
+    options: ActionsRegistryOptions<TSchema>,
+  ) => void;
 }
 
 // @alpha
@@ -102,34 +122,6 @@ export const actionsRegistryServiceRef: ServiceRef<
   'plugin',
   'singleton'
 >;
-
-// @alpha
-export type ActionsRegistryStandardActionOptions<
-  TSchema extends ActionsRegistryStandardSchemas,
-> = Omit<
-  ActionsRegistryActionOptions<AnyZodObject, AnyZodObject>,
-  'schema' | 'action' | 'examples'
-> & {
-  schema: TSchema;
-  examples?: Array<{
-    title: string;
-    description?: string;
-    input: StandardSchemaV1.InferInput<TSchema['input']>;
-    output?: StandardSchemaV1.InferOutput<TSchema['output']>;
-  }>;
-  action: (context: {
-    input: StandardSchemaV1.InferOutput<TSchema['input']>;
-    secrets: TSchema['secrets'] extends infer TSecrets
-      ? TSecrets extends StandardSchemaV1
-        ? StandardSchemaV1.InferOutput<TSecrets>
-        : undefined
-      : never;
-    logger: LoggerService;
-    credentials: BackstageCredentials;
-  }) => Promise<{
-    output: StandardSchemaV1.InferInput<TSchema['output']>;
-  }>;
-};
 
 // @alpha
 export type ActionsRegistryStandardSchemas = {

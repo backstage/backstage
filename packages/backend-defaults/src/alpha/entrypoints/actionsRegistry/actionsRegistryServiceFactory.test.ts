@@ -234,7 +234,7 @@ describe('actionsRegistryServiceFactory', () => {
         reg.registerInit({
           deps: { actionsRegistry: actionsRegistryServiceRef },
           async init({ actionsRegistry }) {
-            actionsRegistry.registerStandard!({
+            actionsRegistry.register({
               name: 'sum',
               title: 'Sum',
               description: 'Add a secret offset',
@@ -633,7 +633,6 @@ describe('actionsRegistryServiceFactory', () => {
                   // @ts-expect-error - z.string is not a valid schema
                   output: z => z.string(),
                 },
-                // @ts-expect-error - output is not a valid, needs to be an object
                 action: async () => ({ output: 'ok' }),
               });
             },
@@ -1353,7 +1352,7 @@ describe('actionsRegistryServiceFactory', () => {
                 },
                 action: async () => ({ output: {} }),
               });
-              actionsRegistry.registerStandard!({
+              actionsRegistry.register({
                 name: 'standard-action',
                 title: 'Standard Action',
                 description: 'Permission required',

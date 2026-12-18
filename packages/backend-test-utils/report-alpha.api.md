@@ -4,12 +4,11 @@
 
 ```ts
 import { ActionsRegistryActionOptions } from '@backstage/backend-plugin-api/alpha';
+import { ActionsRegistryOptions } from '@backstage/backend-plugin-api/alpha';
+import { ActionsRegistrySchemas } from '@backstage/backend-plugin-api/alpha';
 import { ActionsRegistryService } from '@backstage/backend-plugin-api/alpha';
-import { ActionsRegistryStandardActionOptions } from '@backstage/backend-plugin-api/alpha';
-import { ActionsRegistryStandardSchemas } from '@backstage/backend-plugin-api/alpha';
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { ActionsServiceAction } from '@backstage/backend-plugin-api/alpha';
-import { AnyZodObject } from 'zod/v3';
 import { BackstageCredentials } from '@backstage/backend-plugin-api';
 import { JsonObject } from '@backstage/types';
 import { JsonValue } from '@backstage/types';
@@ -38,12 +37,8 @@ export namespace actionsRegistryServiceMock {
     >;
   const // (undocumented)
     mock: (
-      partialImpl?: Partial<ActionsRegistryService>,
-    ) => ServiceMock<ActionsRegistryService> & {
-      registerStandard?: jest.MockedFunction<
-        NonNullable<ActionsRegistryService['registerStandard']>
-      >;
-    };
+      partialImpl?: Partial<ActionsRegistryService> | undefined,
+    ) => ServiceMock<ActionsRegistryService>;
 }
 
 // @alpha (undocumented)
@@ -88,19 +83,8 @@ export class MockActionsRegistry
     actions: ActionsServiceAction[];
   }>;
   // (undocumented)
-  register<
-    TInputSchema extends AnyZodObject,
-    TOutputSchema extends AnyZodObject,
-    TSecretsSchema extends AnyZodObject | undefined = undefined,
-  >(
-    options: ActionsRegistryActionOptions<
-      TInputSchema,
-      TOutputSchema,
-      TSecretsSchema
-    >,
-  ): void;
-  registerStandard<TSchema extends ActionsRegistryStandardSchemas>(
-    options: ActionsRegistryStandardActionOptions<TSchema>,
+  register<TSchema extends ActionsRegistrySchemas>(
+    registration: ActionsRegistryOptions<TSchema>,
   ): void;
 }
 

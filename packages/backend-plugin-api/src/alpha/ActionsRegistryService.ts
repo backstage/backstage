@@ -55,6 +55,9 @@ export type ActionsRegistryActionExample<
 };
 
 /**
+ * Options for actions that use Zod v3 callbacks.
+ *
+ * @deprecated Use {@link ActionsRegistryOptions} with Standard Schema objects.
  * @alpha
  */
 export type ActionsRegistryActionOptions<
@@ -107,57 +110,77 @@ export type ActionsRegistryStandardSchemas = {
 };
 
 /**
+ * Supply all schemas directly. Zod v3 callbacks are deprecated.
+ *
+ * @alpha
+ */
+export type ActionsRegistrySchemas =
+  | ActionsRegistryStandardSchemas
+  | ActionsRegistryActionOptions<
+      AnyZodObject,
+      AnyZodObject,
+      AnyZodObject
+    >['schema'];
+
+/** @ignore */
+type InferSchemaOutput<T> = T extends StandardSchemaV1
+  ? StandardSchemaV1.InferOutput<T>
+  : T extends ((zod: typeof z) => infer TSchema extends AnyZodObject)
+  ? z.infer<TSchema>
+  : undefined;
+
+/** @ignore */
+type InferSchemaInput<T> = T extends StandardSchemaV1
+  ? StandardSchemaV1.InferInput<T>
+  : InferSchemaOutput<T>;
+
+/**
+ * The optional Zod callback returns `never` when the action has no secrets.
+ * @ignore
+ */
+type InferSecrets<TSchema extends ActionsRegistrySchemas> =
+  TSchema extends ActionsRegistryStandardSchemas
+    ? InferSchemaOutput<TSchema['secrets']>
+    : TSchema extends { secrets?: (zod: typeof z) => infer TSecrets }
+    ? [TSecrets] extends [never]
+      ? undefined
+      : TSecrets extends AnyZodObject
+      ? z.infer<TSecrets>
+      : undefined
+    : undefined;
+
+/**
  * The handler receives validated input and secrets. Its output is validated
  * before it is returned to the caller. Examples use the caller's types.
  *
  * @alpha
  */
-export type ActionsRegistryStandardActionOptions<
-  TSchema extends ActionsRegistryStandardSchemas,
-> = Omit<
-  ActionsRegistryActionOptions<AnyZodObject, AnyZodObject>,
-  'schema' | 'action' | 'examples'
-> & {
-  schema: TSchema;
-  examples?: Array<{
-    title: string;
-    description?: string;
-    input: StandardSchemaV1.InferInput<TSchema['input']>;
-    output?: StandardSchemaV1.InferOutput<TSchema['output']>;
-  }>;
-  action: (context: {
-    input: StandardSchemaV1.InferOutput<TSchema['input']>;
-    secrets: TSchema['secrets'] extends infer TSecrets
-      ? TSecrets extends StandardSchemaV1
-        ? StandardSchemaV1.InferOutput<TSecrets>
-        : undefined
-      : never;
-    logger: LoggerService;
-    credentials: BackstageCredentials;
-  }) => Promise<{ output: StandardSchemaV1.InferInput<TSchema['output']> }>;
-};
+export type ActionsRegistryOptions<TSchema extends ActionsRegistrySchemas> =
+  Omit<
+    ActionsRegistryActionOptions<AnyZodObject, AnyZodObject>,
+    'schema' | 'action' | 'examples'
+  > & {
+    schema: TSchema;
+    examples?: Array<{
+      title: string;
+      description?: string;
+      input: InferSchemaInput<TSchema['input']>;
+      output?: InferSchemaOutput<TSchema['output']>;
+    }>;
+    action: (context: {
+      input: InferSchemaOutput<TSchema['input']>;
+      secrets: InferSecrets<TSchema>;
+      logger: LoggerService;
+      credentials: BackstageCredentials;
+    }) => Promise<{ output: InferSchemaInput<TSchema['output']> }>;
+  };
 
 /**
  * @alpha
  */
 export interface ActionsRegistryService {
-  register<
-    TInputSchema extends AnyZodObject,
-    TOutputSchema extends AnyZodObject,
-    TSecretsSchema extends AnyZodObject | undefined = undefined,
-  >(
-    options: ActionsRegistryActionOptions<
-      TInputSchema,
-      TOutputSchema,
-      TSecretsSchema
-    >,
-  ): void;
-
-  /**
-   * Register an action using Standard Schema and Standard JSON Schema.
-   * Check for this method before using it with older or custom registries.
-   */
-  registerStandard?<TSchema extends ActionsRegistryStandardSchemas>(
-    options: ActionsRegistryStandardActionOptions<TSchema>,
-  ): void;
+  /** Register an action with Standard Schema and Standard JSON Schema. */
+  register: <TSchema extends ActionsRegistrySchemas>(
+    options: ActionsRegistryOptions<TSchema>,
+  ) => void;
 }

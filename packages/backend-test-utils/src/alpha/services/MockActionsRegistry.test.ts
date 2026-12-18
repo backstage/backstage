@@ -58,25 +58,33 @@ describe('MockActionsRegistry', () => {
     expect(result).toEqual({ output: { name: 'test' } });
   });
 
-  it('records standard actions and forwards them to the registry', async () => {
+  it('recognizes callable Standard Schemas in the registry and its Jest mock', async () => {
     const registry = actionsRegistryServiceMock();
     const mock = actionsRegistryServiceMock.mock();
-    mock.registerStandard?.mockImplementation(options =>
-      registry.registerStandard(options),
-    );
+    mock.register.mockImplementation(options => registry.register(options));
+    const schema = z4.object({ text: z4.string() });
+    const callable = Object.assign(() => z3.object({ other: z3.string() }), {
+      '~standard': schema['~standard'],
+    });
 
-    mock.registerStandard?.({
+    mock.register({
       name: 'length',
       title: 'Length',
       description: 'Count characters',
       schema: {
-        input: z4.object({ text: z4.string() }),
+        input: callable,
         output: z4.object({ count: z4.number() }),
       },
       action: async ({ input }) => ({ output: { count: input.text.length } }),
     });
 
-    expect(mock.registerStandard?.mock.calls[0][0].name).toBe('length');
+    const { input } = mock.register.mock.calls[0][0].schema;
+    if (!('~standard' in input)) {
+      throw new Error('Expected a direct schema');
+    }
+    expect(await input['~standard'].validate({ text: 3 })).toHaveProperty(
+      'issues',
+    );
     await expect(
       registry.invoke({ id: 'test:length', input: { text: 'abc' } }),
     ).resolves.toEqual({ output: { count: 3 } });
@@ -90,7 +98,7 @@ describe('MockActionsRegistry', () => {
       title: 'Greet',
       description: 'Greet by name',
     };
-    registry.registerStandard({
+    registry.register({
       ...metadata,
       schema: {
         input: z4.object({ name: z4.string().trim() }),
@@ -147,7 +155,7 @@ describe('MockActionsRegistry', () => {
       const secret = z4
         .object({ offset: z4.string() })
         .transform(value => Number(value.offset));
-      registry.registerStandard({
+      registry.register({
         name: 'sum',
         title: 'Sum',
         description: 'Add an optional offset',
@@ -177,14 +185,14 @@ describe('MockActionsRegistry', () => {
     const registry = actionsRegistryServiceMock();
     const items = z4.array(z4.string()).readonly();
     const input = z4.object({});
-    registry.registerStandard({
+    registry.register({
       name: 'list',
       title: 'List',
       description: 'List items',
       schema: { input, output: z4.object({ items }) },
       action: async () => ({ output: { items: ['one'] } }),
     });
-    registry.registerStandard({
+    registry.register({
       name: 'array',
       title: 'Array',
       description: 'Return a top-level array',
@@ -210,7 +218,7 @@ describe('MockActionsRegistry', () => {
   it('rejects a schema without a JSON Schema converter at registration', async () => {
     const registry = actionsRegistryServiceMock();
     expect(() =>
-      registry.registerStandard({
+      registry.register({
         name: 'lookup',
         title: 'Lookup',
         description: 'Lookup',
@@ -229,7 +237,7 @@ describe('MockActionsRegistry', () => {
   it('rejects input without an object root before listing the action', async () => {
     const registry = actionsRegistryServiceMock();
     expect(() =>
-      registry.registerStandard({
+      registry.register({
         name: 'test',
         title: 'Test',
         description: 'Test',

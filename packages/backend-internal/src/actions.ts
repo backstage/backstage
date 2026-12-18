@@ -20,6 +20,7 @@ import type {
 } from '@backstage/backend-plugin-api';
 import type {
   ActionsRegistryActionOptions,
+  ActionsRegistrySchemas,
   ActionsRegistryStandardSchemas,
   ActionsService,
   ActionsServiceAction,
@@ -30,7 +31,7 @@ import { z } from 'zod/v3';
 type Action = ActionsRegistryActionOptions<any, any, any>;
 type ActionSchema = Action['schema'] | StandardActionSchemaAdapter;
 
-export class StandardActionSchemaAdapter {
+class StandardActionSchemaAdapter {
   readonly input;
   readonly output;
   readonly secrets;
@@ -67,6 +68,30 @@ export class StandardActionSchemaAdapter {
       );
     }
   }
+}
+
+function isStandardSchema(
+  schema: ActionsRegistrySchemas,
+): schema is ActionsRegistryStandardSchemas {
+  return !!schema?.input && '~standard' in schema.input;
+}
+
+export function prepareAction(
+  options: Omit<Action, 'schema'> & { schema: ActionsRegistrySchemas },
+): Action {
+  if (!isStandardSchema(options.schema)) {
+    return options as Action;
+  }
+  return {
+    name: options.name,
+    title: options.title,
+    description: options.description,
+    attributes: options.attributes,
+    visibilityPermission: options.visibilityPermission,
+    examples: options.examples,
+    schema: new StandardActionSchemaAdapter(options.name, options.schema),
+    action: context => options.action(context),
+  };
 }
 
 export function getActionJsonSchema(

@@ -19,7 +19,8 @@ export type {
   ActionsRegistryActionOptions,
   ActionsRegistryActionContext,
   ActionsRegistryActionExample,
-  ActionsRegistryStandardActionOptions,
+  ActionsRegistryOptions,
+  ActionsRegistrySchemas,
   ActionsRegistryStandardSchemas,
 } from './ActionsRegistryService';
 

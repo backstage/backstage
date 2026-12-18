@@ -11,7 +11,7 @@ The Actions Registry Service is a core service designed to provide a distributed
 
 ## Action Structure
 
-Use `register` with Zod v3 callbacks or [`registerStandard` with Standard Schema](#using-standard-schema). Both methods use the same action properties.
+Pass [Standard Schema objects](#using-standard-schema) directly to `register`. Existing Zod v3 callbacks still work but are deprecated.
 
 ### Required Properties
 
@@ -133,13 +133,13 @@ export function registerMyActions(actionsRegistry: ActionsRegistryService) {
 
 ### Using Standard Schema
 
-Pass schemas directly to `registerStandard` if they support [Standard Schema validation and Standard JSON Schema conversion](https://standardschema.dev/) to draft-07. The input, output, and secrets must describe JSON objects.
-
-The registry checks for a validator and a JSON Schema converter when you register the action. With Zod v3, keep using callbacks with `register`. Zod v3 does not provide the converter.
+Pass schemas directly to `register` if they support [Standard Schema validation and Standard JSON Schema conversion](https://standardschema.dev/) to draft-07. The input, output, and secrets must describe JSON objects. Use the same registration style for all three.
 
 The registry requires `type: "object"` at the root of the input JSON Schema so that [MCP clients](../../ai/mcp-actions.md) can discover the action. If your library generates a root `$ref` or `anyOf`, use that schema for a field inside an object.
 
-Check that the registry implements `registerStandard` before you use it. Older registries and custom implementations may only support `register`.
+If you provide a custom registry, check for `~standard` on the input schema before treating it as a Zod callback. Some schemas, including Effect schemas, are functions. Check for a validator and a JSON Schema converter at registration. Use the input converter for input and secrets and the output converter for output.
+
+When you migrate a plugin, remove explicit type arguments from `register<Input, Output, Secrets>(...)`. The registry infers the types from the `schema` field. Upgrade the backend registry before deploying plugins that pass schemas directly.
 
 For example, this action uses Effect 4.2 to convert a string from the caller into a number. The caller sends `{ "days": "2" }` and receives `{ "hours": 48 }` as the action output.
 
@@ -148,11 +148,7 @@ import type { ActionsRegistryService } from '@backstage/backend-plugin-api/alpha
 import { Schema } from 'effect';
 
 export function registerActions(registry: ActionsRegistryService) {
-  if (!registry.registerStandard) {
-    throw new Error('This plugin requires Standard Schema support');
-  }
-
-  registry.registerStandard({
+  registry.register({
     name: 'days-to-hours',
     title: 'Convert days to hours',
     description: 'Convert a duration in days to hours.',
@@ -259,7 +255,7 @@ Actions can declare a `secrets` schema to request external credentials from the 
 
 ### Declaring a Secrets Schema
 
-Declare `schema.secrets` the same way as `schema.input`. Pass a schema directly to `registerStandard`, or use a Zod callback with `register` as shown below.
+Declare `schema.secrets` the same way as `schema.input`. Pass the schema directly or use a Zod callback as shown below.
 
 ```typescript
 actionsRegistry.register({

@@ -19,19 +19,18 @@ import {
 } from '@backstage/backend-plugin-api';
 import { NotFoundError } from '@backstage/errors';
 import { JsonObject, JsonValue } from '@backstage/types';
-import { AnyZodObject } from 'zod/v3';
 import zodToJsonSchema from 'zod-to-json-schema';
 import {
   getActionJsonSchema,
   invokeAction,
-  StandardActionSchemaAdapter,
+  prepareAction,
 } from '@internal/backend';
 import { mockCredentials } from '../../services';
 import {
   ActionsRegistryActionOptions,
   ActionsRegistryService,
-  ActionsRegistryStandardActionOptions,
-  ActionsRegistryStandardSchemas,
+  ActionsRegistryOptions,
+  ActionsRegistrySchemas,
   ActionsService,
   ActionsServiceAction,
 } from '@backstage/backend-plugin-api/alpha';
@@ -131,33 +130,10 @@ export class MockActionsRegistry
     });
   }
 
-  register<
-    TInputSchema extends AnyZodObject,
-    TOutputSchema extends AnyZodObject,
-    TSecretsSchema extends AnyZodObject | undefined = undefined,
-  >(
-    options: ActionsRegistryActionOptions<
-      TInputSchema,
-      TOutputSchema,
-      TSecretsSchema
-    >,
+  register<TSchema extends ActionsRegistrySchemas>(
+    registration: ActionsRegistryOptions<TSchema>,
   ): void {
-    this.addAction(options);
-  }
-
-  /** Register an action using Standard Schema and Standard JSON Schema. */
-  registerStandard<TSchema extends ActionsRegistryStandardSchemas>(
-    options: ActionsRegistryStandardActionOptions<TSchema>,
-  ): void {
-    this.addAction({
-      ...options,
-      schema: new StandardActionSchemaAdapter(options.name, options.schema),
-    });
-  }
-
-  private addAction(
-    options: ActionsRegistryActionOptions<any, any, any>,
-  ): void {
+    const options = prepareAction(registration);
     // hardcode test: prefix similar to how the default actions registry does it
     // and other places around the testing ecosystem:
     // https://github.com/backstage/backstage/blob/a9219496d5c073aaa0b8caf32ece10455cf65e61/packages/backend-test-utils/src/next/services/mockServices.ts#L321

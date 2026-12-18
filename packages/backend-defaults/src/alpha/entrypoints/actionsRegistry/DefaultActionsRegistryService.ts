@@ -26,18 +26,17 @@ import {
 } from '@backstage/backend-plugin-api';
 import PromiseRouter from 'express-promise-router';
 import { Router, json } from 'express';
-import type { AnyZodObject } from 'zod/v3';
 import zodToJsonSchema from 'zod-to-json-schema';
 import {
   getActionJsonSchema,
   invokeAction,
-  StandardActionSchemaAdapter,
+  prepareAction,
 } from '@internal/backend';
 import type {
   ActionsRegistryActionOptions,
   ActionsRegistryService,
-  ActionsRegistryStandardActionOptions,
-  ActionsRegistryStandardSchemas,
+  ActionsRegistryOptions,
+  ActionsRegistrySchemas,
   ActionsServiceAction,
 } from '@backstage/backend-plugin-api/alpha';
 import { NotAllowedError, NotFoundError } from '@backstage/errors';
@@ -200,30 +199,10 @@ export class DefaultActionsRegistryService implements ActionsRegistryService {
     return router;
   }
 
-  register<
-    TInputSchema extends AnyZodObject,
-    TOutputSchema extends AnyZodObject,
-    TSecretsSchema extends AnyZodObject | undefined = undefined,
-  >(
-    options: ActionsRegistryActionOptions<
-      TInputSchema,
-      TOutputSchema,
-      TSecretsSchema
-    >,
+  register<TSchema extends ActionsRegistrySchemas>(
+    registration: ActionsRegistryOptions<TSchema>,
   ): void {
-    this.addAction(options);
-  }
-
-  registerStandard<TSchema extends ActionsRegistryStandardSchemas>(
-    options: ActionsRegistryStandardActionOptions<TSchema>,
-  ): void {
-    this.addAction({
-      ...options,
-      schema: new StandardActionSchemaAdapter(options.name, options.schema),
-    });
-  }
-
-  private addAction(options: ActionEntry[1]): void {
+    const options = prepareAction(registration);
     const id = `${this.metadata.getId()}:${options.name}`;
 
     if (this.actions.has(id)) {
