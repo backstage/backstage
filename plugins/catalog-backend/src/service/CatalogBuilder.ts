@@ -568,19 +568,6 @@ export class CatalogBuilder {
 
     await connectEntityProviders(providerDatabase, enabledProviderEntries);
 
-    // Scheduled whether or not processing runs on this instance, since
-    // subscriptions are served by every instance
-    await scheduler.scheduleTask({
-      id: 'catalog-entity-change-subscriptions-cleanup',
-      frequency: { minutes: 10 },
-      timeout: { minutes: 5 },
-      initialDelay: { minutes: 1 },
-      fn: () =>
-        cleanUpEntityChangeSubscriptions(dbClient, {
-          retentionAfterInactive: { days: 30 },
-        }),
-    });
-
     return {
       processingEngine: {
         async start() {
@@ -596,6 +583,18 @@ export class CatalogBuilder {
           }
           await processingEngine.start();
           await stitcher.start();
+          // Only on instances that run processing, since others may be
+          // attached to read-only database replicas
+          await scheduler.scheduleTask({
+            id: 'catalog-entity-change-subscriptions-cleanup',
+            frequency: { minutes: 10 },
+            timeout: { minutes: 5 },
+            initialDelay: { minutes: 1 },
+            fn: () =>
+              cleanUpEntityChangeSubscriptions(dbClient, {
+                retentionAfterInactive: { days: 30 },
+              }),
+          });
         },
         async stop() {
           await processingEngine.stop();
