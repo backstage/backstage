@@ -163,13 +163,16 @@ deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
 
 ### OpenTelemetry
 
-The default logger also sends its log entries to [OpenTelemetry](https://opentelemetry.io/docs/concepts/signals/logs/)
-if the environment variable `OTEL_LOGS_EXPORTER` is set and isn't `none`, see
-[Setup OpenTelemetry](../../tutorials/setup-opentelemetry.md#logs). Each entry is serialized and
-redacted like the JSON line on standard output, so the same log level and redaction of secrets apply.
+The default logger also sends its log entries to
+[OpenTelemetry](https://opentelemetry.io/docs/concepts/signals/logs/) if the
+environment variable `OTEL_LOGS_EXPORTER` is set and isn't `none`. See
+[Setup OpenTelemetry](../../tutorials/setup-opentelemetry.md#logs). Each entry
+is serialized and redacted like the JSON line on standard output, so the same
+log level and redaction of secrets apply.
 
-OpenTelemetry receives the message and fields of each entry. A custom `format` can change or drop
-them, but the text line that it renders is only used for standard output.
+OpenTelemetry receives the message and fields of each entry. A custom `format`
+can change or drop them, but the text line that it renders is only used for
+standard output.
 
-The `transports` option replaces this output too. If you only want to change the log entries, use
-`format` and leave out `transports`.
+The `transports` option replaces this output too. If you only want to change
+the log entries, use `format` and leave out `transports`.

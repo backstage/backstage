@@ -60,7 +60,7 @@ export interface DefaultRootLoggerServiceOptions {
   format?: LoggerFormat;
   /**
    * Custom output streams, including Winston 3 transports. Defaults to stdout,
-   * and OpenTelemetry if `OTEL_LOGS_EXPORTER` is set.
+   * and OpenTelemetry if `OTEL_LOGS_EXPORTER` is set and isn't `none`.
    */
   transports?: LoggerTransport[];
 }
@@ -193,9 +193,15 @@ export class DefaultRootLoggerService implements RootLoggerService {
           if (redaction.length <= 1) {
             continue;
           }
-          if (!redactionSet.has(redaction)) {
-            redactionSet.add(redaction);
-            added += 1;
+          // JSON output escapes characters such as the line breaks in a
+          // private key, so the secret only matches there in that form. It
+          // goes first, as the longer one, so that it is matched whole.
+          const escaped = JSON.stringify(redaction).slice(1, -1);
+          for (const form of new Set([escaped, redaction])) {
+            if (!redactionSet.has(form)) {
+              redactionSet.add(form);
+              added += 1;
+            }
           }
         }
         if (added > 0) {
