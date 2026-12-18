@@ -107,7 +107,7 @@ jobs:
         # Speeds up `yarn tsc` by reusing the incremental build info; a stale
         # cache is discarded by tsc, and the emitted .d.ts files are not part
         # of the cache because later steps rebuild what they need.
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: dist-types/tsconfig.tsbuildinfo
           key: ${{ runner.os }}-tsbuildinfo-${{ matrix.label }}-${{ hashFiles('yarn.lock') }}
