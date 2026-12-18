@@ -19,11 +19,7 @@ import { AsyncApiDefinition } from './AsyncApiDefinition';
 
 jest.mock('use-resize-observer', () => ({
   __esModule: true,
-  default: jest.fn().mockImplementation(() => ({
-    observe: jest.fn(),
-    unobserve: jest.fn(),
-    disconnect: jest.fn(),
-  })),
+  useResizeObserver: jest.fn().mockReturnValue({ ref: jest.fn() }),
 }));
 
 describe('<AsyncApiDefinition />', () => {
@@ -54,7 +50,9 @@ components:
     expect(getByText(/Account Service/i)).toBeInTheDocument();
     expect(getByText(/user\/signedup/i)).toBeInTheDocument();
     expect(getAllByText(/UserSignedUp/i)).toHaveLength(2);
-    expect(getAllByText(/displayName/i)).toHaveLength(3);
+    // v3 renders an auto-generated payload example containing the property,
+    // while collapsed schema trees do not render it elsewhere.
+    expect(getAllByText(/displayName/i)).toHaveLength(1);
   });
 
   it('does not resolve external references by default', async () => {
