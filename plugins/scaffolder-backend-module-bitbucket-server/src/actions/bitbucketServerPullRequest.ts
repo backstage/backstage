@@ -242,11 +242,11 @@ const getRemoteUrl = (opts: {
 }): string => {
   const { apiBaseUrl, host, project, repo } = opts;
   const url = new URL(apiBaseUrl);
-  const contextPath = url.pathname.replace(/\/rest\/api\/1\.0\/?$/, '');
-  const normalizedContextPath =
-    contextPath && contextPath !== '/' ? contextPath.replace(/\/+$/, '') : '';
-  const authority = url.host || host;
-  return `${url.protocol}//${authority}${normalizedContextPath}/scm/${project}/${repo}.git`;
+  // Only a standard REST API path identifies a Git context path.
+  const contextPath =
+    url.pathname.match(/^(.*)\/rest\/api\/[^/]+\/?$/)?.[1] ?? '';
+  const normalizedContextPath = contextPath.replace(/\/+$/, '');
+  return `${url.protocol}//${host}${normalizedContextPath}/scm/${project}/${repo}.git`;
 };
 /**
  * Creates a BitbucketServer Pull Request action.
