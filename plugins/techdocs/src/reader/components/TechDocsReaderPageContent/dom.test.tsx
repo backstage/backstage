@@ -13,19 +13,50 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { render } from '@testing-library/react';
+import { ReactNode } from 'react';
+import { render, renderHook, waitFor } from '@testing-library/react';
+import { configApiRef } from '@backstage/core-plugin-api';
+import { scmIntegrationsApiRef } from '@backstage/integration-react';
+import { techdocsStorageApiRef } from '@backstage/plugin-techdocs-react';
+import { mockApis, TestApiProvider } from '@backstage/test-utils';
 
 // We need to mock react-router-dom hooks used by useInitialRedirect
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 // Import the module from which the hook is defined
-import { getSecondarySidebarRightOffset, useInitialRedirect } from './dom';
+import {
+  getSecondarySidebarRightOffset,
+  useInitialRedirect,
+  useTechDocsReaderDom,
+} from './dom';
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
   useLocation: jest.fn(),
   useNavigate: jest.fn(),
   useParams: jest.fn(),
+}));
+
+const useTechDocsReader = jest.fn();
+jest.mock('../TechDocsReaderProvider', () => ({
+  ...jest.requireActual('../TechDocsReaderProvider'),
+  useTechDocsReader: () => useTechDocsReader(),
+}));
+
+const useTechDocsReaderPage = jest.fn();
+jest.mock('@backstage/plugin-techdocs-react', () => ({
+  ...jest.requireActual('@backstage/plugin-techdocs-react'),
+  useShadowDomStylesLoading: () => false,
+  useTechDocsReaderPage: () => useTechDocsReaderPage(),
+}));
+
+const transform = jest.fn();
+const identity = (element: Element) => element;
+jest.mock('../../transformers', () => ({
+  ...jest.requireActual('../../transformers'),
+  transform: (...args: any[]) => transform(...args),
+  useSanitizerTransformer: () => identity,
+  useStylesTransformer: () => identity,
 }));
 
 describe('useInitialRedirect', () => {
@@ -94,5 +125,69 @@ describe('getSecondarySidebarRightOffset', () => {
 
   it('should align with the container when it is narrower than the viewport', () => {
     expect(getSecondarySidebarRightOffset(createContainer(2252), 24)).toBe(148);
+  });
+});
+
+describe('useTechDocsReaderDom', () => {
+  const entityRef = {
+    kind: 'Component',
+    namespace: 'default',
+    name: 'example',
+  };
+
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <TestApiProvider
+      apis={[
+        [configApiRef, mockApis.config()],
+        [scmIntegrationsApiRef, {}],
+        [techdocsStorageApiRef, {}],
+      ]}
+    >
+      {children}
+    </TestApiProvider>
+  );
+
+  beforeEach(() => {
+    (useNavigate as jest.Mock).mockReturnValue(jest.fn());
+    (useLocation as jest.Mock).mockReturnValue({
+      pathname: '/docs/default/component/example',
+    });
+    (useParams as jest.Mock).mockReturnValue({ '*': '' });
+    useTechDocsReader.mockReturnValue({
+      state: 'cached',
+      path: '',
+      content: '<html></html>',
+    });
+    jest.spyOn(window, 'scroll').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('should reposition the sidebars once the entity metadata has loaded', async () => {
+    let domTop = 100;
+    const dom = document.createElement('html');
+    dom.innerHTML = '<body><div class="md-sidebar"></div></body>';
+    dom.getBoundingClientRect = () => ({ top: domTop } as DOMRect);
+    const sidebar = dom.querySelector<HTMLElement>('.md-sidebar')!;
+    transform.mockResolvedValue(dom);
+    useTechDocsReaderPage.mockReturnValue({
+      entityMetadata: { loading: true },
+    });
+
+    const { rerender } = renderHook(() => useTechDocsReaderDom(entityRef), {
+      wrapper,
+    });
+    await waitFor(() => expect(sidebar.style.top).toBe('100px'));
+
+    // the entity card renders above the docs once its metadata has loaded
+    domTop = 250;
+    useTechDocsReaderPage.mockReturnValue({
+      entityMetadata: { loading: false },
+    });
+    rerender();
+
+    await waitFor(() => expect(sidebar.style.top).toBe('250px'));
   });
 });
