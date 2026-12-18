@@ -30,7 +30,7 @@ import {
   LinkButton,
   Progress,
 } from '@backstage/core-components';
-import { Button, Text } from '@backstage/ui';
+import { Button, Text, VisuallyHidden } from '@backstage/ui';
 import { useApi } from '@backstage/core-plugin-api';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 
@@ -318,12 +318,13 @@ export const UnreadNotificationsCard = ({
             ) : (
               <>
                 <div className={styles.columnHeader}>
-                  <span
+                  <VisuallyHidden
                     id={sortDescriptionId}
-                    className={styles.visuallyHidden}
+                    aria-live="polite"
+                    aria-atomic="true"
                   >
                     {sortDescription}
-                  </span>
+                  </VisuallyHidden>
                   <Button
                     variant="tertiary"
                     size="small"

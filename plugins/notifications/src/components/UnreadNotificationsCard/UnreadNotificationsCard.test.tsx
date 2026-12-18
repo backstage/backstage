@@ -190,7 +190,7 @@ describe('UnreadNotificationsCard', () => {
     fireEvent.click(sortButton);
 
     // Prior results stay mounted during refetch (Progress can sit above them).
-    expect(screen.getByTestId('progress')).toBeInTheDocument();
+    expect(await screen.findByTestId('progress')).toBeInTheDocument();
     expect(sortButton).toBeInTheDocument();
 
     expect(
