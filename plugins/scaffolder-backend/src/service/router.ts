@@ -38,7 +38,12 @@ import {
   UserEntity,
 } from '@backstage/catalog-model';
 import { Config, readDurationFromConfig } from '@backstage/config';
-import { InputError, NotFoundError } from '@backstage/errors';
+import {
+  ConflictError,
+  InputError,
+  NotAllowedError,
+  NotFoundError,
+} from '@backstage/errors';
 import { ScmIntegrations } from '@backstage/integration';
 
 import { EventsService } from '@backstage/plugin-events-node';
@@ -61,6 +66,7 @@ import {
   taskCancelPermission,
   taskCreatePermission,
   taskReadPermission,
+  taskResumePermission,
   templateDryRunPermission,
   templateManagementPermission,
   templateParameterReadPermission,
@@ -105,6 +111,7 @@ import {
   checkPermission,
   checkTaskPermission,
   getAuthorizeConditions,
+  getTaskPermissionDecisions,
 } from '../util/checkPermissions';
 import {
   findTemplate,
@@ -131,6 +138,7 @@ import {
   TemplatePermissionRuleInput,
 } from './permissions';
 import { CatalogService } from '@backstage/plugin-catalog-node';
+import { authorizeTaskResume } from './resumeAuthorization';
 
 import {
   scaffolderActionRules,
@@ -828,6 +836,122 @@ export async function createRouter(
         await auditorEvent?.success();
 
         res.status(200).json({ status: 'cancelled' });
+      } catch (err) {
+        await auditorEvent?.fail({ error: err });
+        throw err;
+      }
+    })
+
+    .post('/v2/tasks/:taskId/resume', async (req, res) => {
+      const { taskId } = req.params;
+      const bodySchema = z.object({
+        attempt: z.number().int().positive(),
+        key: z.string().min(1),
+        triggerId: z.string().min(1),
+        payload: z.record(z.unknown()).optional().default({}),
+        // Caller-supplied identity is intentionally ignored. resumedBy is
+        // always derived from authenticated credentials below.
+        resumedBy: z.unknown().optional(),
+      });
+      const body = await bodySchema.parseAsync(req.body).catch(e => {
+        throw new InputError(`Malformed request: ${e}`);
+      });
+
+      const auditorEvent = await auditor?.createEvent({
+        eventId: 'task',
+        severityLevel: 'medium',
+        request: req,
+        meta: {
+          actionType: 'resume',
+          taskId,
+          attempt: body.attempt,
+          suspensionKey: body.key,
+          triggerId: body.triggerId,
+        },
+      });
+
+      try {
+        const credentials = await httpAuth.credentials(req);
+        const task = await taskBroker.get(taskId);
+        if (!taskBroker.getSuspension || !taskBroker.resume) {
+          throw new InputError(
+            'TaskBroker does not support resuming suspended tasks',
+          );
+        }
+        const suspension = await taskBroker.getSuspension({
+          taskId,
+          key: body.key,
+        });
+        const [readDecision, resumeDecision] = await getTaskPermissionDecisions(
+          {
+            credentials,
+            permissions: [taskReadPermission, taskResumePermission],
+            permissionService: permissions,
+          },
+        );
+
+        let callerRefs: string[] = [];
+        let resumedBy = 'none';
+        if (auth.isPrincipal(credentials, 'user')) {
+          resumedBy = credentials.principal.userEntityRef;
+          callerRefs = [resumedBy];
+          const userEntity = await catalog
+            .getEntityByRef(resumedBy, { credentials })
+            .catch(() => undefined);
+          callerRefs.push(
+            ...(userEntity?.relations
+              ?.filter(relation => relation.type === 'memberOf')
+              .map(relation => relation.targetRef) ?? []),
+          );
+        } else if (auth.isPrincipal(credentials, 'service')) {
+          resumedBy = credentials.principal.subject;
+        }
+
+        const authorization = authorizeTaskResume({
+          readDecision,
+          resumeDecision,
+          isTaskAuthorized,
+          task,
+          callerRefs,
+          suspension,
+          attempt: body.attempt,
+          triggerId: body.triggerId,
+        });
+        if (authorization.result === 'deny') {
+          if (authorization.status === 403) {
+            throw new NotAllowedError(authorization.message);
+          }
+          if (authorization.status === 404) {
+            throw new NotFoundError(authorization.message);
+          }
+          throw new ConflictError(authorization.message);
+        }
+
+        const trigger = suspension?.resumeOn.find(
+          candidate => candidate.id === body.triggerId,
+        );
+        if (trigger?.schema) {
+          const validation = validate(body.payload, trigger.schema);
+          if (!validation.valid) {
+            throw new InputError(
+              `Resume payload does not match trigger schema: ${validation.errors
+                .map(error => error.stack)
+                .join(', ')}`,
+            );
+          }
+        }
+
+        await taskBroker.resume({
+          taskId,
+          attempt: body.attempt,
+          key: body.key,
+          triggerId: body.triggerId,
+          payload: body.payload as JsonObject,
+          resumedBy,
+        });
+
+        await auditorEvent?.success({ meta: { resumedBy } });
+        res.status(200).json({ status: 'resumed' });
       } catch (err) {
         await auditorEvent?.fail({ error: err });
         throw err;

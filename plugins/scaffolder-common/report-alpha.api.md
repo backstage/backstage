@@ -69,6 +69,9 @@ export const taskCreatePermission: import('@backstage/plugin-permission-common')
 export const taskReadPermission: import('@backstage/plugin-permission-common').ResourcePermission<'scaffolder-task'>;
 
 // @alpha
+export const taskResumePermission: import('@backstage/plugin-permission-common').ResourcePermission<'scaffolder-task'>;
+
+// @alpha
 export const templateDryRunPermission: import('@backstage/plugin-permission-common').BasicPermission;
 
 // @alpha

@@ -712,4 +712,34 @@ describe('StorageTaskBroker', () => {
       expect(cleanWorkspaceMock).not.toHaveBeenCalled();
     });
   });
+  it('should signal dispatch after resuming a suspended task', async () => {
+    const isolatedStorage = await createStore(true);
+    const broker = new StorageTaskBroker(isolatedStorage, logger);
+    const { taskId } = await broker.dispatch(emptyTaskSpec);
+    await broker.claim();
+    await isolatedStorage.suspensions.park({
+      taskId,
+      attempt: 1,
+      key: 'approval',
+      stepId: 'review',
+      resumeOn: [{ id: 'decision', type: 'manual', principals: [] }],
+      expiresAt: Date.now() + 60_000,
+    });
+    const claim = broker.claim();
+    await expect(Promise.race([claim, 'waiting'])).resolves.toBe('waiting');
+
+    await expect(
+      broker.getSuspension({ taskId, key: 'approval' }),
+    ).resolves.toMatchObject({ taskId, attempt: 1, outcome: null });
+    await broker.resume({
+      taskId,
+      attempt: 1,
+      key: 'approval',
+      triggerId: 'decision',
+      payload: { approved: true },
+      resumedBy: 'user:default/reviewer',
+    });
+
+    await expect(claim).resolves.toMatchObject({ taskId });
+  });
 });
