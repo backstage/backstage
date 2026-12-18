@@ -49,6 +49,14 @@ import pThrottle from 'p-throttle';
 import { SendEmailCommandInput } from '@aws-sdk/client-sesv2';
 import { isValidNotificationEmail } from './isValidNotificationEmail';
 
+// The notification and its recipient's entity ref let an admin trace a line
+// without the address.
+function describeNotification(notification: Notification): string {
+  return notification.user
+    ? `notification ${notification.id} to ${notification.user}`
+    : `notification ${notification.id}`;
+}
+
 export class NotificationsEmailProcessor implements NotificationProcessor {
   private transporter: any;
   private readonly broadcastConfig?: Config;
@@ -248,7 +256,9 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
       this.logger.warn(
         `Skipped ${
           emails.length - validEmails.length
-        } invalid notification email address(es)`,
+        } invalid notification email address(es) for ${describeNotification(
+          notification,
+        )}`,
       );
     }
     emails = validEmails;
@@ -283,7 +293,9 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
 
     if (skippedOutsideDomains > 0) {
       this.logger.info(
-        `Skipped ${skippedOutsideDomains} notification email address(es) outside allowedEmailDomains`,
+        `Skipped ${skippedOutsideDomains} notification email address(es) outside allowedEmailDomains for ${describeNotification(
+          notification,
+        )}`,
       );
     }
 
@@ -296,7 +308,9 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
         this.logger.warn(
           `Skipped ${
             emails.length - allowed.length
-          } denylisted notification email address(es)`,
+          } denylisted notification email address(es) for ${describeNotification(
+            notification,
+          )}`,
         );
       }
       emails = allowed;
@@ -304,33 +318,43 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
     return emails;
   }
 
-  private async sendMail(options: Mail.Options) {
+  private async sendMail(options: Mail.Options, notification: Notification) {
     try {
-      this.logger.debug('Sending notification email');
+      this.logger.debug(
+        `Sending notification email for ${describeNotification(notification)}`,
+      );
       await this.transporter.sendMail(options);
     } catch (e) {
       // An SMTP error's message carries the server's reply, which often echoes the recipient.
       // An SES error has only its name to tell one failure from another.
-      const { name, code, responseCode } = e as {
+      const { name, code, responseCode } = (e ?? {}) as {
         name?: string;
         code?: string;
         responseCode?: number;
       };
       this.logger.error(
-        `Failed to send notification email (name: ${name ?? 'unknown'}, code: ${
+        `Failed to send notification email for ${describeNotification(
+          notification,
+        )} (name: ${name ?? 'unknown'}, code: ${
           code ?? 'unknown'
         }, response code: ${responseCode ?? 'none'})`,
       );
     }
   }
 
-  private async sendMails(options: Mail.Options, emails: string[]) {
+  private async sendMails(
+    options: Mail.Options,
+    emails: string[],
+    notification: Notification,
+  ) {
     const throttle = pThrottle({
       limit: this.concurrencyLimit,
       interval: this.throttleInterval,
     });
 
-    const throttled = throttle((opts: Mail.Options) => this.sendMail(opts));
+    const throttled = throttle((opts: Mail.Options) =>
+      this.sendMail(opts, notification),
+    );
     await Promise.all(
       emails.map(email => throttled({ ...options, to: email })),
     );
@@ -397,7 +421,7 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
       ses: this.sesOptions,
     };
 
-    await this.sendMails(mailOptions, emails);
+    await this.sendMails(mailOptions, emails, notification);
   }
 
   private async sendTemplateEmail(
@@ -415,7 +439,7 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
       ses: this.sesOptions,
     };
 
-    await this.sendMails(mailOptions, emails);
+    await this.sendMails(mailOptions, emails, notification);
   }
 
   async postProcess(
@@ -440,7 +464,9 @@ export class NotificationsEmailProcessor implements NotificationProcessor {
     }
 
     this.logger.debug(
-      `Sending notification email to ${emails.length} recipient(s)`,
+      `Sending notification email to ${
+        emails.length
+      } recipient(s) for ${describeNotification(notification)}`,
     );
 
     if (!this.templateRenderer) {

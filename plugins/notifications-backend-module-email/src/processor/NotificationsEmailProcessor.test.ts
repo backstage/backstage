@@ -300,7 +300,7 @@ describe('NotificationsEmailProcessor', () => {
       to: 'mock@backstage.io',
     });
     expect(logger.debug).toHaveBeenCalledWith(
-      'Sending notification email to 1 recipient(s)',
+      'Sending notification email to 1 recipient(s) for notification 1234',
     );
     expectNoLoggedAddress('mock@backstage.io');
   });
@@ -337,9 +337,38 @@ describe('NotificationsEmailProcessor', () => {
     );
 
     expect(logger.error).toHaveBeenCalledWith(
-      'Failed to send notification email (name: Error, code: EENVELOPE, response code: 550)',
+      'Failed to send notification email for notification 1234 to user:default/mock (name: Error, code: EENVELOPE, response code: 550)',
     );
     expectNoLoggedAddress('mock@backstage.io');
+  });
+
+  it('should log a failed send whose rejection is not an error', async () => {
+    (createTransport as jest.Mock).mockReturnValue(mockTransport);
+    sendmailMock.mockRejectedValue(undefined);
+    const processor = new NotificationsEmailProcessor(
+      logger,
+      mockServices.rootConfig({ data: DEFAULT_SENDMAIL_CONFIG }),
+      catalogServiceMock({ entities: DEFAULT_ENTITIES_RESPONSE.items }),
+      auth,
+    );
+
+    await processor.postProcess(
+      {
+        origin: 'plugin',
+        id: '1234',
+        user: 'user:default/mock',
+        created: new Date(),
+        payload: { title: 'notification' },
+      },
+      {
+        recipients: { type: 'entity', entityRef: 'user:default/mock' },
+        payload: { title: 'notification' },
+      },
+    );
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to send notification email for notification 1234 to user:default/mock (name: unknown, code: unknown, response code: none)',
+    );
   });
 
   it('should name the error when an SES send fails', async () => {
@@ -372,7 +401,7 @@ describe('NotificationsEmailProcessor', () => {
     );
 
     expect(logger.error).toHaveBeenCalledWith(
-      'Failed to send notification email (name: MessageRejected, code: ESES, response code: none)',
+      'Failed to send notification email for notification 1234 to user:default/mock (name: MessageRejected, code: ESES, response code: none)',
     );
     expectNoLoggedAddress('mock@backstage.io');
   });
@@ -650,7 +679,7 @@ describe('NotificationsEmailProcessor', () => {
       );
     }
     expect(logger.warn).toHaveBeenCalledWith(
-      `Skipped ${invalidEmails.length} invalid notification email address(es)`,
+      `Skipped ${invalidEmails.length} invalid notification email address(es) for notification 1234`,
     );
   });
 
@@ -719,7 +748,7 @@ describe('NotificationsEmailProcessor', () => {
       expect.objectContaining({ to: validEmail }),
     );
     expect(logger.warn).toHaveBeenCalledWith(
-      'Skipped 2 invalid notification email address(es)',
+      'Skipped 2 invalid notification email address(es) for notification 1234',
     );
   });
 
@@ -791,10 +820,10 @@ describe('NotificationsEmailProcessor', () => {
       ]),
     );
     expect(logger.info).toHaveBeenCalledWith(
-      'Skipped 3 notification email address(es) outside allowedEmailDomains',
+      'Skipped 3 notification email address(es) outside allowedEmailDomains for notification 1234',
     );
     expect(logger.warn).toHaveBeenCalledWith(
-      'Skipped 1 denylisted notification email address(es)',
+      'Skipped 1 denylisted notification email address(es) for notification 1234',
     );
   });
 
