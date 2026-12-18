@@ -52,6 +52,7 @@ exports.up = async function up(knex) {
       .onDelete('CASCADE');
     table.string('trigger_id').notNullable();
     table.string('entity_ref').notNullable();
+    table.index(['entity_ref']);
     table.primary(['suspension_id', 'trigger_id', 'entity_ref']);
   });
 };

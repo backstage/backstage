@@ -31,6 +31,7 @@
 
 ### Indices
 
+- `task_suspension_principals_entity_ref_index` (`entity_ref`)
 - `task_suspension_principals_pkey` (`suspension_id`, `trigger_id`, `entity_ref`) unique primary
 
 ## Table `task_suspensions`
