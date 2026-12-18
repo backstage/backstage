@@ -36,21 +36,30 @@ export class StandardActionSchemaAdapter {
   readonly secrets;
   readonly jsonSchema: ActionsServiceAction['schema'];
 
-  constructor(
-    name: string,
-    { input, output, secrets }: ActionsRegistryStandardSchemas,
-  ) {
+  constructor(name: string, schema: ActionsRegistryStandardSchemas) {
+    const { input, output, secrets } = schema;
     this.input = () => input;
     this.output = () => output;
     this.secrets = secrets && (() => secrets);
 
-    const target = 'draft-07';
+    const convert = (key: keyof ActionsRegistryStandardSchemas) => {
+      const standard = schema[key]?.['~standard'];
+      const direction = key === 'output' ? 'output' : 'input';
+      if (
+        typeof standard?.validate !== 'function' ||
+        typeof standard.jsonSchema?.[direction] !== 'function'
+      ) {
+        throw new Error(
+          `Action "${name}" ${key} schema must support Standard Schema validation and Standard JSON Schema conversion`,
+        );
+      }
+      return standard.jsonSchema[direction]({ target: 'draft-07' });
+    };
+
     this.jsonSchema = {
-      input: input['~standard'].jsonSchema.input({ target }),
-      output: output['~standard'].jsonSchema.output({ target }),
-      ...(secrets && {
-        secrets: secrets['~standard'].jsonSchema.input({ target }),
-      }),
+      input: convert('input'),
+      output: convert('output'),
+      ...(secrets && { secrets: convert('secrets') }),
     };
     if (this.jsonSchema.input.type !== 'object') {
       throw new Error(

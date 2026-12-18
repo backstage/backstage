@@ -22,6 +22,7 @@ import { actionsRegistryServiceMock } from './ActionsRegistryServiceMock';
 import { mockCredentials } from '../../services';
 import { Router } from 'express';
 import supertest from 'supertest';
+import { z as z3 } from 'zod/v3';
 import { z as z4 } from 'zod/v4';
 import {
   actionsRegistryServiceRef,
@@ -204,6 +205,25 @@ describe('MockActionsRegistry', () => {
       name: 'InputError',
       message: 'Invalid output from action "test:array"',
     });
+  });
+
+  it('rejects a schema without a JSON Schema converter at registration', async () => {
+    const registry = actionsRegistryServiceMock();
+    expect(() =>
+      registry.registerStandard({
+        name: 'lookup',
+        title: 'Lookup',
+        description: 'Lookup',
+        schema: {
+          input: z4.object({}),
+          output: z4.object({}),
+          // @ts-expect-error Zod 3 supports validation but lacks a JSON Schema converter.
+          secrets: z3.object({ token: z3.string() }),
+        },
+        action: async () => ({ output: {} }),
+      }),
+    ).toThrow(/Action "lookup" secrets schema.*Standard JSON Schema/);
+    expect((await registry.list()).actions).toEqual([]);
   });
 
   it('rejects input without an object root before listing the action', async () => {

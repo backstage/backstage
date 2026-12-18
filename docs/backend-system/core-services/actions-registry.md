@@ -135,6 +135,8 @@ export function registerMyActions(actionsRegistry: ActionsRegistryService) {
 
 Pass schemas directly to `registerStandard` if they support [Standard Schema validation and Standard JSON Schema conversion](https://standardschema.dev/) to draft-07. The input, output, and secrets must describe JSON objects.
 
+The registry checks for a validator and a JSON Schema converter when you register the action. With Zod v3, keep using callbacks with `register`. Zod v3 does not provide the converter.
+
 The registry requires `type: "object"` at the root of the input JSON Schema so that [MCP clients](../../ai/mcp-actions.md) can discover the action. If your library generates a root `$ref` or `anyOf`, use that schema for a field inside an object.
 
 Check that the registry implements `registerStandard` before you use it. Older registries and custom implementations may only support `register`.
