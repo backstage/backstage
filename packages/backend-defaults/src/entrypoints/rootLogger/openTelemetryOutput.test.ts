@@ -48,18 +48,20 @@ describe('OpenTelemetry output of the root logger', () => {
       meta: { service: 'backstage' },
       format: jsonFormat(),
     });
-    logger.addRedactions(['hunter22']);
+    const key = '-----BEGIN KEY-----\nc2VjcmV0\n-----END KEY-----';
+    logger.addRedactions(['hunter22', key]);
     const child = logger.child({ plugin: 'catalog' });
 
     const circular: any = { token: 'a hunter22', count: 2 };
     circular.self = circular;
-    const named: any = { toJSON: (key: string) => `field ${key}` };
+    const named: any = { toJSON: (field: string) => `field ${field}` };
     child.debug('filtered out');
     child.info('using hunter22', {
       circular,
       skipped: undefined,
       hunter22: [{ hunter22: true, none: null }],
       named,
+      key,
     });
 
     expect(getLogger.mock.calls[0][0]).toBe('backstage-service-root-logger');
@@ -76,6 +78,7 @@ describe('OpenTelemetry output of the root logger', () => {
         circular: { token: 'a ***', count: 2, self: '[Circular]' },
         '***': [{ '***': true, none: null }],
         named: 'field named',
+        key: '***',
       },
     });
     const printed = JSON.parse(stdout[0]);
