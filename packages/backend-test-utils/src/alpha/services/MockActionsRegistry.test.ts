@@ -115,6 +115,73 @@ describe('MockActionsRegistry', () => {
     );
   });
 
+  it.each([true, false])(
+    'passes transformed secrets when the schema is enabled (%s)',
+    async enabled => {
+      const registry = actionsRegistryServiceMock();
+      const secret = z4
+        .object({ offset: z4.string() })
+        .transform(value => Number(value.offset));
+      registry.registerStandard({
+        name: 'sum',
+        title: 'Sum',
+        description: 'Add an optional offset',
+        schema: {
+          input: z4.object({ amount: z4.number() }),
+          output: z4.object({ total: z4.number() }),
+          ...(enabled ? { secrets: secret } : {}),
+        },
+        action: async ({ input, secrets }) => {
+          const expected: typeof secrets = enabled ? 2 : undefined;
+          expect(secrets).toBe(expected);
+          return { output: { total: input.amount + (secrets ?? 0) } };
+        },
+      });
+
+      await expect(
+        registry.invoke({
+          id: 'test:sum',
+          input: { amount: 3 },
+          ...(enabled ? { secrets: { offset: '2' } } : {}),
+        }),
+      ).resolves.toEqual({ output: { total: enabled ? 5 : 3 } });
+    },
+  );
+
+  it('accepts a list in an output object but rejects a top-level array', async () => {
+    const registry = actionsRegistryServiceMock();
+    const items = z4.array(z4.string()).readonly();
+    const input = z4.object({});
+    registry.registerStandard({
+      name: 'list',
+      title: 'List',
+      description: 'List items',
+      schema: { input, output: z4.object({ items }) },
+      action: async () => ({ output: { items: ['one'] } }),
+    });
+    registry.registerStandard({
+      name: 'array',
+      title: 'Array',
+      description: 'Return a top-level array',
+      schema: {
+        input,
+        // @ts-expect-error MCP structured content requires an object.
+        output: items,
+      },
+      action: async () => ({ output: ['one'] }),
+    });
+
+    await expect(
+      registry.invoke({ id: 'test:list', input: {} }),
+    ).resolves.toEqual({ output: { items: ['one'] } });
+    await expect(
+      registry.invoke({ id: 'test:array', input: {} }),
+    ).rejects.toMatchObject({
+      name: 'InputError',
+      message: 'Invalid output from action "test:array"',
+    });
+  });
+
   it('rejects input without an object root before listing the action', async () => {
     const registry = actionsRegistryServiceMock();
     expect(() =>

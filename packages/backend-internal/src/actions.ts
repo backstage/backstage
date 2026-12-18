@@ -104,6 +104,14 @@ async function parse(
           : undefined,
       );
     }
+    if (
+      key === 'output' &&
+      (typeof result.value !== 'object' ||
+        result.value === null ||
+        Array.isArray(result.value))
+    ) {
+      throw new InputError(message);
+    }
     return result.value;
   }
 

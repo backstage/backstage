@@ -119,9 +119,11 @@ export type ActionsRegistryStandardActionOptions<
   }>;
   action: (context: {
     input: StandardSchemaV1.InferOutput<TSchema['input']>;
-    secrets: TSchema['secrets'] extends StandardSchemaV1
-      ? StandardSchemaV1.InferOutput<TSchema['secrets']>
-      : undefined;
+    secrets: TSchema['secrets'] extends infer TSecrets
+      ? TSecrets extends StandardSchemaV1
+        ? StandardSchemaV1.InferOutput<TSecrets>
+        : undefined
+      : never;
     logger: LoggerService;
     credentials: BackstageCredentials;
   }) => Promise<{
@@ -132,7 +134,8 @@ export type ActionsRegistryStandardActionOptions<
 // @alpha
 export type ActionsRegistryStandardSchemas = {
   input: StandardSchemaV1<object, unknown> & StandardJSONSchemaV1;
-  output: StandardSchemaV1<unknown, object> & StandardJSONSchemaV1;
+  output: StandardSchemaV1<unknown, Record<string, unknown>> &
+    StandardJSONSchemaV1;
   secrets?: StandardSchemaV1<object, unknown> & StandardJSONSchemaV1;
 };
 
