@@ -15,6 +15,8 @@ import { JsonValue } from '@backstage/types';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import type { Request as Request_2 } from 'express';
 import { ServiceRef } from '@backstage/backend-plugin-api';
+import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
+import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { z } from 'zod/v3';
 
 // @alpha (undocumented)
@@ -89,6 +91,9 @@ export interface ActionsRegistryService {
       TSecretsSchema
     >,
   ): void;
+  registerStandard?<TSchema extends ActionsRegistryStandardSchemas>(
+    options: ActionsRegistryStandardActionOptions<TSchema>,
+  ): void;
 }
 
 // @alpha
@@ -97,6 +102,39 @@ export const actionsRegistryServiceRef: ServiceRef<
   'plugin',
   'singleton'
 >;
+
+// @alpha
+export type ActionsRegistryStandardActionOptions<
+  TSchema extends ActionsRegistryStandardSchemas,
+> = Omit<
+  ActionsRegistryActionOptions<AnyZodObject, AnyZodObject>,
+  'schema' | 'action' | 'examples'
+> & {
+  schema: TSchema;
+  examples?: Array<{
+    title: string;
+    description?: string;
+    input: StandardSchemaV1.InferInput<TSchema['input']>;
+    output?: StandardSchemaV1.InferOutput<TSchema['output']>;
+  }>;
+  action: (context: {
+    input: StandardSchemaV1.InferOutput<TSchema['input']>;
+    secrets: TSchema['secrets'] extends StandardSchemaV1
+      ? StandardSchemaV1.InferOutput<TSchema['secrets']>
+      : undefined;
+    logger: LoggerService;
+    credentials: BackstageCredentials;
+  }) => Promise<{
+    output: StandardSchemaV1.InferInput<TSchema['output']>;
+  }>;
+};
+
+// @alpha
+export type ActionsRegistryStandardSchemas = {
+  input: StandardSchemaV1<object, unknown> & StandardJSONSchemaV1;
+  output: StandardSchemaV1<unknown, object> & StandardJSONSchemaV1;
+  secrets?: StandardSchemaV1<object, unknown> & StandardJSONSchemaV1;
+};
 
 // @alpha (undocumented)
 export interface ActionsService {

@@ -22,6 +22,7 @@ import { actionsRegistryServiceMock } from './ActionsRegistryServiceMock';
 import { mockCredentials } from '../../services';
 import { Router } from 'express';
 import supertest from 'supertest';
+import { z as z4 } from 'zod/v4';
 import {
   actionsRegistryServiceRef,
   actionsServiceRef,
@@ -54,6 +55,86 @@ describe('MockActionsRegistry', () => {
     });
 
     expect(result).toEqual({ output: { name: 'test' } });
+  });
+
+  it('shares action IDs and validates direct schemas from different vendors', async () => {
+    const registry = actionsRegistryServiceMock();
+    const id = 'test:greet';
+    const metadata = {
+      name: 'greet',
+      title: 'Greet',
+      description: 'Greet by name',
+    };
+    registry.registerStandard({
+      ...metadata,
+      schema: {
+        input: z4.object({ name: z4.string().trim() }),
+        output: {
+          '~standard': {
+            version: 1,
+            vendor: 'test',
+            jsonSchema: {
+              input: () => ({ type: 'string' }),
+              output: () => ({
+                type: 'object',
+                properties: { greeting: { type: 'string' } },
+              }),
+            },
+            async validate(value: unknown) {
+              return { value: { greeting: `Hello ${String(value)}` } };
+            },
+          },
+        },
+      },
+      action: async ({ input, secrets }) => {
+        const noSecrets: undefined = secrets;
+        expect(noSecrets).toBeUndefined();
+        return { output: input.name };
+      },
+    });
+
+    expect(() =>
+      registry.register({
+        ...metadata,
+        schema: { input: v3 => v3.object({}), output: v3 => v3.object({}) },
+        action: async () => ({ output: {} }),
+      }),
+    ).toThrow('Action with id "test:greet" is already registered');
+    expect((await registry.list()).actions).toMatchObject([
+      {
+        id,
+        schema: { output: { properties: { greeting: { type: 'string' } } } },
+      },
+    ]);
+    const input = { name: ' Lin ' };
+    await expect(registry.invoke({ id, input })).resolves.toEqual({
+      output: { greeting: 'Hello Lin' },
+    });
+    await expect(registry.invoke({ id, input, secrets: {} })).rejects.toThrow(
+      'does not accept secrets',
+    );
+  });
+
+  it('rejects input without an object root before listing the action', async () => {
+    const registry = actionsRegistryServiceMock();
+    expect(() =>
+      registry.registerStandard({
+        name: 'test',
+        title: 'Test',
+        description: 'Test',
+        schema: {
+          input: z4.union([
+            z4.object({ id: z4.number() }),
+            z4.object({ name: z4.string() }),
+          ]),
+          output: z4.object({}),
+        },
+        action: async () => ({ output: {} }),
+      }),
+    ).toThrow(
+      'Action "test" requires an input JSON Schema with type "object" at the root',
+    );
+    expect((await registry.list()).actions).toEqual([]);
   });
 
   it('should throw an error when the input is invalid to the action', async () => {

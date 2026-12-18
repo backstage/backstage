@@ -13,6 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import type {
+  StandardJSONSchemaV1,
+  StandardSchemaV1,
+} from '@standard-schema/spec';
 import { z, AnyZodObject } from 'zod/v3';
 import { BasicPermission } from '@backstage/plugin-permission-common';
 import {
@@ -90,6 +94,47 @@ export type ActionsRegistryActionOptions<
 };
 
 /**
+ * The schemas must describe JSON objects in draft-07. The input schema must
+ * declare `type: 'object'` at its root so that MCP clients can discover it.
+ *
+ * @alpha
+ */
+export type ActionsRegistryStandardSchemas = {
+  input: StandardSchemaV1<object, unknown> & StandardJSONSchemaV1;
+  output: StandardSchemaV1<unknown, object> & StandardJSONSchemaV1;
+  secrets?: StandardSchemaV1<object, unknown> & StandardJSONSchemaV1;
+};
+
+/**
+ * The handler receives validated input and secrets. Its output is validated
+ * before it is returned to the caller. Examples use the caller's types.
+ *
+ * @alpha
+ */
+export type ActionsRegistryStandardActionOptions<
+  TSchema extends ActionsRegistryStandardSchemas,
+> = Omit<
+  ActionsRegistryActionOptions<AnyZodObject, AnyZodObject>,
+  'schema' | 'action' | 'examples'
+> & {
+  schema: TSchema;
+  examples?: Array<{
+    title: string;
+    description?: string;
+    input: StandardSchemaV1.InferInput<TSchema['input']>;
+    output?: StandardSchemaV1.InferOutput<TSchema['output']>;
+  }>;
+  action: (context: {
+    input: StandardSchemaV1.InferOutput<TSchema['input']>;
+    secrets: TSchema['secrets'] extends StandardSchemaV1
+      ? StandardSchemaV1.InferOutput<TSchema['secrets']>
+      : undefined;
+    logger: LoggerService;
+    credentials: BackstageCredentials;
+  }) => Promise<{ output: StandardSchemaV1.InferInput<TSchema['output']> }>;
+};
+
+/**
  * @alpha
  */
 export interface ActionsRegistryService {
@@ -103,5 +148,13 @@ export interface ActionsRegistryService {
       TOutputSchema,
       TSecretsSchema
     >,
+  ): void;
+
+  /**
+   * Register an action using Standard Schema and Standard JSON Schema.
+   * Check for this method before using it with older or custom registries.
+   */
+  registerStandard?<TSchema extends ActionsRegistryStandardSchemas>(
+    options: ActionsRegistryStandardActionOptions<TSchema>,
   ): void;
 }

@@ -5,6 +5,8 @@
 ```ts
 import { ActionsRegistryActionOptions } from '@backstage/backend-plugin-api/alpha';
 import { ActionsRegistryService } from '@backstage/backend-plugin-api/alpha';
+import { ActionsRegistryStandardActionOptions } from '@backstage/backend-plugin-api/alpha';
+import { ActionsRegistryStandardSchemas } from '@backstage/backend-plugin-api/alpha';
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { ActionsServiceAction } from '@backstage/backend-plugin-api/alpha';
 import { AnyZodObject } from 'zod/v3';
@@ -92,6 +94,9 @@ export class MockActionsRegistry
       TOutputSchema,
       TSecretsSchema
     >,
+  ): void;
+  registerStandard<TSchema extends ActionsRegistryStandardSchemas>(
+    options: ActionsRegistryStandardActionOptions<TSchema>,
   ): void;
 }
 

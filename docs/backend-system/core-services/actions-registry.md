@@ -11,7 +11,7 @@ The Actions Registry Service is a core service designed to provide a distributed
 
 ## Action Structure
 
-Each action registered with the service must conform to the `ActionsRegistryActionOptions` type, which includes:
+Use `register` with Zod v3 callbacks or [`registerStandard` with Standard Schema](#using-standard-schema). Both methods use the same action properties.
 
 ### Required Properties
 
@@ -19,9 +19,9 @@ Each action registered with the service must conform to the `ActionsRegistryActi
 - **`title`:** A human-readable title for the action (string)
 - **`description`:** A detailed description of what the action does (string)
 - **`schema`:** Object containing schema definitions
-  - **`input`:** Function that returns a Zod schema for validating input
-  - **`output`:** Function that returns a Zod schema for validating output
-  - **`secrets`:** (optional) Function that returns a Zod schema for validating secrets. See [Secrets](#secrets) below.
+  - **`input`:** Validates the input from the caller
+  - **`output`:** Validates the result from the action
+  - **`secrets`:** Validates [secrets](#secrets) from the caller, if the action requires them
 - **`action`:** The async function that executes the action logic
 
 ### Optional Properties
@@ -34,7 +34,7 @@ Each action registered with the service must conform to the `ActionsRegistryActi
 
 ### Action Context
 
-When an action is executed, it receives a context object (`ActionsRegistryActionContext`) containing:
+When an action is executed, it receives a context object containing:
 
 - **`input`:** The validated input data matching the defined input schema
 - **`secrets`:** The validated secrets data matching the defined secrets schema, or `undefined` if no secrets schema is declared
@@ -131,6 +131,49 @@ export function registerMyActions(actionsRegistry: ActionsRegistryService) {
 }
 ```
 
+### Using Standard Schema
+
+Pass schemas directly to `registerStandard` if they support [Standard Schema validation and Standard JSON Schema conversion](https://standardschema.dev/) to draft-07. The input, output, and secrets must describe JSON objects.
+
+The registry requires `type: "object"` at the root of the input JSON Schema so that [MCP clients](../../ai/mcp-actions.md) can discover the action. If your library generates a root `$ref` or `anyOf`, use that schema for a field inside an object.
+
+Check that the registry implements `registerStandard` before you use it. Older registries and custom implementations may only support `register`.
+
+For example, this action uses Effect 4.2 to convert a string from the caller into a number. The caller sends `{ "days": "2" }` and receives `{ "hours": 48 }` as the action output.
+
+```typescript
+import type { ActionsRegistryService } from '@backstage/backend-plugin-api/alpha';
+import { Schema } from 'effect';
+
+export function registerActions(registry: ActionsRegistryService) {
+  if (!registry.registerStandard) {
+    throw new Error('This plugin requires Standard Schema support');
+  }
+
+  registry.registerStandard({
+    name: 'days-to-hours',
+    title: 'Convert days to hours',
+    description: 'Convert a duration in days to hours.',
+    attributes: { readOnly: true },
+    schema: {
+      input: Schema.Struct({ days: Schema.FiniteFromString }).pipe(
+        Schema.toStandardSchemaV1,
+        Schema.toStandardJSONSchemaV1,
+      ),
+      output: Schema.Struct({ hours: Schema.Finite }).pipe(
+        Schema.toStandardSchemaV1,
+        Schema.toStandardJSONSchemaV1,
+      ),
+    },
+    action: async ({ input }) => ({ output: { hours: input.days * 24 } }),
+  });
+}
+```
+
+The registry awaits validation before it passes input and secrets to the handler. It also validates the handler's output before it returns the result to the caller. If a schema transforms a value, action discovery and examples describe the values the caller sends and receives.
+
+Keep transforms free of side effects. Some schema libraries can run an asynchronous transform more than once. Report invalid data through the library's validation issues and keep secret values out of error messages.
+
 ### Accessing the Service in a Plugin
 
 To use the Actions Registry Service in your plugin, access it through dependency injection:
@@ -214,7 +257,7 @@ Actions can declare a `secrets` schema to request external credentials from the 
 
 ### Declaring a Secrets Schema
 
-Add a `secrets` function to the `schema` object alongside `input` and `output`. It works the same way as the input schema, receiving the Zod instance and returning a Zod object schema:
+Declare `schema.secrets` the same way as `schema.input`. Pass a schema directly to `registerStandard`, or use a Zod callback with `register` as shown below.
 
 ```typescript
 actionsRegistry.register({
@@ -261,7 +304,7 @@ The `secrets` field in the action context is fully typed based on the declared s
 
 ### How Secrets Flow Through the System
 
-Secrets are validated against the Zod schema the same way input is validated. If secrets are required but not provided, or if they fail validation, the action returns an `InputError`. If secrets are provided to an action that does not declare a secrets schema, the request is also rejected.
+The registry returns an `InputError` if required secrets are missing, fail validation, or are supplied to an action that does not declare a secrets schema.
 
 The secrets schema is included in the action metadata returned by the list endpoint, so callers can discover which secrets an action requires before invoking it.
 

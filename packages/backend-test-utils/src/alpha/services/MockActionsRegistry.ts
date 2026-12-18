@@ -17,14 +17,21 @@ import {
   BackstageCredentials,
   LoggerService,
 } from '@backstage/backend-plugin-api';
-import { InputError, NotFoundError } from '@backstage/errors';
+import { NotFoundError } from '@backstage/errors';
 import { JsonObject, JsonValue } from '@backstage/types';
-import { z, AnyZodObject } from 'zod/v3';
+import { AnyZodObject } from 'zod/v3';
 import zodToJsonSchema from 'zod-to-json-schema';
+import {
+  getActionJsonSchema,
+  invokeAction,
+  StandardActionSchemaAdapter,
+} from '@internal/backend';
 import { mockCredentials } from '../../services';
 import {
   ActionsRegistryActionOptions,
   ActionsRegistryService,
+  ActionsRegistryStandardActionOptions,
+  ActionsRegistryStandardSchemas,
   ActionsService,
   ActionsServiceAction,
 } from '@backstage/backend-plugin-api/alpha';
@@ -93,17 +100,7 @@ export class MockActionsRegistry
           readOnly: action.attributes?.readOnly ?? false,
         },
         examples: action.examples,
-        schema: {
-          input: action.schema?.input
-            ? zodToJsonSchema(action.schema.input(z))
-            : zodToJsonSchema(z.object({})),
-          output: action.schema?.output
-            ? zodToJsonSchema(action.schema.output(z))
-            : zodToJsonSchema(z.object({})),
-          ...(action.schema?.secrets && {
-            secrets: zodToJsonSchema(action.schema.secrets(z)),
-          }),
-        } as ActionsServiceAction['schema'],
+        schema: getActionJsonSchema(action.schema, zodToJsonSchema),
       })),
     };
   }
@@ -125,54 +122,13 @@ export class MockActionsRegistry
       );
     }
 
-    const input = action.schema?.input
-      ? action.schema.input(z).safeParse(opts.input)
-      : ({ success: true, data: undefined } as const);
-
-    if (!input.success) {
-      throw new InputError(`Invalid input to action "${opts.id}"`, input.error);
-    }
-
-    if (action.schema?.secrets && !opts.secrets) {
-      throw new InputError(
-        `Action "${opts.id}" requires secrets but none were provided`,
-      );
-    }
-
-    if (!action.schema?.secrets && opts.secrets) {
-      throw new InputError(`Action "${opts.id}" does not accept secrets`);
-    }
-
-    const secrets = action.schema?.secrets
-      ? action.schema.secrets(z).safeParse(opts.secrets)
-      : ({ success: true, data: undefined } as const);
-
-    if (!secrets.success) {
-      throw new InputError(
-        `Invalid secrets for action "${opts.id}"`,
-        secrets.error,
-      );
-    }
-
-    const result = await action.action({
-      input: input.data,
-      secrets: secrets.data,
+    return invokeAction(action, {
+      id: opts.id,
+      input: opts.input,
+      secrets: opts.secrets,
       credentials: opts.credentials ?? mockCredentials.none(),
       logger: this.logger,
     });
-
-    const output = action.schema?.output
-      ? action.schema.output(z).safeParse(result?.output)
-      : ({ success: true, data: result?.output } as const);
-
-    if (!output.success) {
-      throw new InputError(
-        `Invalid output from action "${opts.id}"`,
-        output.error,
-      );
-    }
-
-    return { output: output.data };
   }
 
   register<
@@ -185,6 +141,22 @@ export class MockActionsRegistry
       TOutputSchema,
       TSecretsSchema
     >,
+  ): void {
+    this.addAction(options);
+  }
+
+  /** Register an action using Standard Schema and Standard JSON Schema. */
+  registerStandard<TSchema extends ActionsRegistryStandardSchemas>(
+    options: ActionsRegistryStandardActionOptions<TSchema>,
+  ): void {
+    this.addAction({
+      ...options,
+      schema: new StandardActionSchemaAdapter(options.name, options.schema),
+    });
+  }
+
+  private addAction(
+    options: ActionsRegistryActionOptions<any, any, any>,
   ): void {
     // hardcode test: prefix similar to how the default actions registry does it
     // and other places around the testing ecosystem:

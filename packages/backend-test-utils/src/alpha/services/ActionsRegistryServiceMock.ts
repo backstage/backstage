@@ -39,5 +39,6 @@ export namespace actionsRegistryServiceMock {
 
   export const mock = createServiceMock(actionsRegistryServiceRef, () => ({
     register: jest.fn(),
+    registerStandard: jest.fn(),
   }));
 }
