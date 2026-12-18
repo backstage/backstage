@@ -31,66 +31,29 @@ const severityNumbers: Record<string, number> = {
 };
 
 /**
- * Sends log entries to the OpenTelemetry Logs API, which discards them unless
- * the application has registered a logger provider.
+ * Gives a logger from `DefaultRootLoggerService.create` its own OpenTelemetry
+ * logger name, without adding it to the public options.
+ */
+export const openTelemetryLoggerName = Symbol('openTelemetryLoggerName');
+
+/**
+ * Sends log entries to the OpenTelemetry Logs API if `OTEL_LOGS_EXPORTER` is
+ * set and isn't `none`, the setting that the Node SDK exports logs by.
  */
 export function createOpenTelemetryOutput(
   redacter: LoggerFormat,
+  name: string = 'backstage-service-root-logger',
 ): ((info: LoggerInfo, error?: Error) => void) | undefined {
+  const exporters =
+    process.env.OTEL_LOGS_EXPORTER?.split(',')
+      .map(exporter => exporter.trim())
+      .filter(Boolean) ?? [];
   // The Logs API was added in version 1.10, but apps that use version 2 of the
   // OpenTelemetry SDK have to stay on 1.9.
-  if (!logs) {
+  if (!exporters.length || exporters.includes('none') || !logs) {
     return undefined;
   }
-  const logger = logs.getLogger('backstage-service-root-logger');
-
-  const redactLine = (line: string) => {
-    const info: LoggerInfo = { level: '', message: '', [MESSAGE]: line };
-    redacter.transform(info);
-    return String(info[MESSAGE]);
-  };
-
-  // The standard output is redacted as JSON, so secrets that are configured in
-  // that form, such as private keys with `\n` for line breaks, match there too.
-  const redact = (text: string) => {
-    const redacted = redactLine(text);
-    const json = JSON.stringify(redacted);
-    const redactedJson = redactLine(json);
-    if (redactedJson === json) {
-      return redacted;
-    }
-    try {
-      return String(JSON.parse(redactedJson));
-    } catch {
-      return '***';
-    }
-  };
-
-  const redactKeys = (fields: object) =>
-    Object.fromEntries(
-      Object.entries(fields).map(([key, value]) => [redact(key), value]),
-    );
-
-  // The same JSON representation of the value as in the other output
-  const toSafeValue = (value: unknown) => {
-    const json = stringifyLogValue(value);
-    if (json === undefined) {
-      return undefined;
-    }
-    return JSON.parse(json, (_key, item) => {
-      if (typeof item === 'string') {
-        return redact(item);
-      }
-      if (typeof item === 'number') {
-        const redacted = redact(String(item));
-        return redacted === String(item) ? item : redacted;
-      }
-      if (item && typeof item === 'object' && !Array.isArray(item)) {
-        return redactKeys(item);
-      }
-      return item;
-    });
-  };
+  const logger = logs.getLogger(name);
 
   return (info, error) => {
     const severityText = String(info[LEVEL] ?? info.level);
@@ -99,28 +62,52 @@ export function createOpenTelemetryOutput(
       return;
     }
 
-    const { level: _level, message, ...fields } = info;
+    const { level: _level, ...fields } = info;
     if (error && typeof info.stack === 'string') {
       // The standard attributes that OpenTelemetry tools recognize errors by
       fields['exception.type'] = error.name;
       fields['exception.stacktrace'] = info.stack;
       // A custom format may have removed the message from the entry
-      if (String(message).includes(error.message)) {
+      if (String(info.message).includes(error.message)) {
         fields['exception.message'] = error.message;
       }
       delete fields.stack;
     }
+
+    // Serialized and redacted as a whole, like the JSON line on stdout
+    const line: LoggerInfo = {
+      level: '',
+      message: '',
+      [MESSAGE]: stringifyLogValue(fields),
+    };
+    redacter.transform(line);
+    const { message, timestamp, ...attributes } = parseEntry(
+      String(line[MESSAGE]),
+    );
+
+    const time = typeof timestamp === 'string' ? Date.parse(timestamp) : NaN;
+    if (Number.isNaN(time) && timestamp !== undefined) {
+      attributes.timestamp = timestamp;
+    }
     logger.emit({
       severityNumber,
       severityText,
-      body: toSafeValue(message),
-      attributes: redactKeys(
-        Object.fromEntries(
-          Object.entries(fields)
-            .map(([key, value]) => [key, toSafeValue(value)])
-            .filter(([, value]) => value !== undefined),
-        ),
-      ),
+      ...(Number.isNaN(time) ? {} : { timestamp: time }),
+      body: message,
+      attributes,
     });
   };
+}
+
+function parseEntry(line: string): Record<string, any> {
+  let entry: unknown;
+  try {
+    entry = JSON.parse(line);
+  } catch {
+    // A secret that spans JSON syntax was replaced, so only the text is left
+    entry = line;
+  }
+  return entry && typeof entry === 'object' && !Array.isArray(entry)
+    ? entry
+    : { message: entry };
 }

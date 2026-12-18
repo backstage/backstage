@@ -75,8 +75,8 @@ errors.
 The backend emits structured JSON logs on stdout by default. These logs
 include fields like `service`, `plugin`, `level`, and `message` that make
 them easy to parse with log aggregation tools (Elasticsearch, Datadog,
-Splunk, etc.). If you have set up OpenTelemetry, the logs are
-[also sent there](../../tutorials/setup-opentelemetry.md#logs).
+Splunk, etc.). If you have set up OpenTelemetry, the logs can
+[also be sent there](../../tutorials/setup-opentelemetry.md#logs).
 
 ## Next steps
 

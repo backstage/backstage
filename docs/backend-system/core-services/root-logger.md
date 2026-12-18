@@ -164,9 +164,9 @@ deprecated aliases for `LoggerLevelOverride` and `LoggerLevelOverrideMatchers`.
 ### OpenTelemetry
 
 The default logger also sends its log entries to [OpenTelemetry](https://opentelemetry.io/docs/concepts/signals/logs/)
-if your backend has registered a logger provider. The same log level and redaction of secrets
-apply as for standard output. This requires version 3 of the OpenTelemetry SDK, see
-[Setup OpenTelemetry](../../tutorials/setup-opentelemetry.md#logs).
+if the environment variable `OTEL_LOGS_EXPORTER` is set and isn't `none`, see
+[Setup OpenTelemetry](../../tutorials/setup-opentelemetry.md#logs). Each entry is serialized and
+redacted like the JSON line on standard output, so the same log level and redaction of secrets apply.
 
 OpenTelemetry receives the message and fields of each entry. A custom `format` can change or drop
 them, but the text line that it renders is only used for standard output.

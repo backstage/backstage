@@ -79,12 +79,15 @@ describe('DefaultRootAuditorService', () => {
     });
   });
 
-  it('sends audit events to OpenTelemetry', async () => {
+  it('sends audit events to OpenTelemetry under their own logger name', async () => {
     jest.spyOn(process.stdout, 'write').mockReturnValue(true);
     const emit = jest.fn();
-    logs.setGlobalLoggerProvider({
-      getLogger: () => ({ emit, enabled: () => true }),
-    });
+    const getLogger = jest.fn((_name: string) => ({
+      emit,
+      enabled: () => true,
+    }));
+    logs.setGlobalLoggerProvider({ getLogger });
+    process.env.OTEL_LOGS_EXPORTER = 'otlp';
     try {
       const auditor = DefaultRootAuditorService.create().forPlugin({
         auth: mockServices.auth(),
@@ -94,12 +97,15 @@ describe('DefaultRootAuditorService', () => {
       });
       await auditor.createEvent({ eventId: 'read', severityLevel: 'medium' });
     } finally {
+      delete process.env.OTEL_LOGS_EXPORTER;
       logs.disable();
     }
 
+    expect(getLogger.mock.calls[0][0]).toBe('backstage-service-root-auditor');
     expect(emit).toHaveBeenCalledTimes(1);
     expect(emit).toHaveBeenCalledWith(
       expect.objectContaining({
+        timestamp: expect.any(Number),
         body: 'catalog.read',
         attributes: expect.objectContaining({
           isAuditEvent: true,

@@ -230,7 +230,8 @@ and transports, in the options passed to `create`. Install any dependencies
 needed by your custom formats and transports in your backend package.
 
 Unless you provide `transports`, the separate output is also sent to
-[OpenTelemetry](./root-logger.md#opentelemetry). It doesn't redact secrets, in
+[OpenTelemetry](./root-logger.md#opentelemetry) when that is turned on, with the
+logger name `backstage-service-root-auditor`. It doesn't redact secrets, in
 either place.
 
 `WinstonRootAuditorService` is a deprecated alias for
