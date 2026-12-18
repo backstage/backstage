@@ -40,7 +40,7 @@ export const spec = {
     },
     {
       "name": "Tasks",
-      "description": "Create, list, inspect, cancel, and retry tasks, and retrieve task events."
+      "description": "Create, list, inspect, cancel, resume, and retry tasks, and retrieve task events."
     },
     {
       "name": "Actions",
@@ -628,7 +628,8 @@ export const spec = {
           "failed",
           "open",
           "processing",
-          "skipped"
+          "skipped",
+          "waiting"
         ],
         "description": "The status of each step of the Task"
       },
@@ -1074,6 +1075,92 @@ export const spec = {
                 }
               }
             }
+          }
+        },
+        "security": [
+          {},
+          {
+            "JWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/taskId"
+          }
+        ]
+      }
+    },
+    "/v2/tasks/{taskId}/resume": {
+      "post": {
+        "operationId": "ResumeTask",
+        "tags": [
+          "Tasks"
+        ],
+        "description": "Resumes a suspended task when the caller is authorized for the named trigger.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "attempt": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "triggerId": {
+                    "type": "string"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "attempt",
+                  "key",
+                  "triggerId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "resumed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ErrorResponse"
+          },
+          "403": {
+            "$ref": "#/components/responses/ErrorResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/ErrorResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/ErrorResponse"
           }
         },
         "security": [

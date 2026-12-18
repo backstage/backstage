@@ -24,6 +24,9 @@ import {
   SerializedTask,
   TaskStatus,
   TaskFilters,
+  TaskBrokerGetSuspensionOptions,
+  TaskBrokerResumeOptions,
+  TaskSuspension,
 } from '@backstage/plugin-scaffolder-node';
 import { PermissionCriteria } from '@backstage/plugin-permission-common';
 
@@ -114,6 +117,12 @@ export interface TaskStore {
   ): Promise<TaskStoreCreateTaskResult>;
 
   retryTask(options: { secrets?: TaskSecrets; taskId: string }): Promise<void>;
+
+  getSuspension?(
+    options: TaskBrokerGetSuspensionOptions,
+  ): Promise<TaskSuspension | undefined>;
+
+  resumeTask?(options: TaskBrokerResumeOptions): Promise<void>;
 
   recoverTasks(
     options: TaskStoreRecoverTaskOptions,

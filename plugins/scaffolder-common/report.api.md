@@ -342,7 +342,8 @@ export type ScaffolderTaskStatus =
   | 'failed'
   | 'open'
   | 'processing'
-  | 'skipped';
+  | 'skipped'
+  | 'waiting';
 
 // @public
 export type ScaffolderUsageExample = {

@@ -511,6 +511,10 @@ export interface TaskBroker {
   // (undocumented)
   get(taskId: string): Promise<SerializedTask>;
   // (undocumented)
+  getSuspension?(
+    options: TaskBrokerGetSuspensionOptions,
+  ): Promise<TaskSuspension | undefined>;
+  // (undocumented)
   list(options?: {
     filters?: {
       createdBy?: string | string[];
@@ -532,6 +536,8 @@ export interface TaskBroker {
   // (undocumented)
   recoverTasks(): Promise<void>;
   // (undocumented)
+  resume?(options: TaskBrokerResumeOptions): Promise<void>;
+  // (undocumented)
   retry(options: { secrets?: TaskSecrets; taskId: string }): Promise<void>;
   // (undocumented)
   vacuumTasks(options: { timeoutS: number }): Promise<void>;
@@ -547,6 +553,22 @@ export type TaskBrokerDispatchOptions = {
 // @public @deprecated
 export type TaskBrokerDispatchResult = {
   taskId: string;
+};
+
+// @public
+export type TaskBrokerGetSuspensionOptions = {
+  taskId: string;
+  key: string;
+};
+
+// @public
+export type TaskBrokerResumeOptions = {
+  taskId: string;
+  attempt: number;
+  key: string;
+  triggerId: string;
+  payload: JsonObject;
+  resumedBy: string;
 };
 
 // @public @deprecated
@@ -638,7 +660,31 @@ export type TaskStatus =
   | 'failed'
   | 'open'
   | 'processing'
-  | 'skipped';
+  | 'skipped'
+  | 'waiting';
+
+// @public
+export type TaskSuspension = {
+  taskId: string;
+  attempt: number;
+  key: string;
+  stepId: string;
+  resumeOn: TaskSuspensionTrigger[];
+  expiresAt: number;
+  outcome: 'resumed' | 'timed_out' | 'cancelled' | null;
+  triggerId: string | null;
+  payload?: JsonObject;
+  resumedBy: string | null;
+};
+
+// @public
+export type TaskSuspensionTrigger = {
+  id: string;
+  type: 'manual';
+  principals?: string[];
+  schema?: JsonObject;
+  dryRunPayload?: JsonObject;
+};
 
 // @public (undocumented)
 export type TemplateAction<
