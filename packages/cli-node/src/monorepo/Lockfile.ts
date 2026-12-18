@@ -170,6 +170,39 @@ export class Lockfile {
   }
 
   /**
+   * Returns the entries that a dependency on `name` at `range` resolves to,
+   * with their own dependencies. Returns every entry of the package if no
+   * range is given or no entry matches it, for example because of a
+   * `resolutions` override.
+   *
+   * @internal
+   */
+  resolve(
+    name: string,
+    range?: string,
+  ): Array<{
+    key: string;
+    version: string;
+    checksum?: string;
+    dependencies: { [name: string]: string };
+  }> {
+    const queries = this.packages.get(name) ?? [];
+    const normalized = range?.startsWith('npm:') ? range.slice(4) : range;
+    const exact = queries.filter(q => q.range === normalized);
+    const matches = exact.length > 0 ? exact : queries;
+    const keys = new Set(matches.map(q => q.dataKey));
+    return Array.from(keys, key => {
+      const data = this.data[key];
+      return {
+        key,
+        version: data?.version,
+        checksum: data?.integrity || data?.checksum,
+        dependencies: data?.dependencies ?? {},
+      };
+    });
+  }
+
+  /**
    * Serialize the lockfile back to a string.
    */
   toString(): string {
