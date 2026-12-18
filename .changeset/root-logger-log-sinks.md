@@ -2,4 +2,4 @@
 '@backstage/backend-defaults': patch
 ---
 
-Added a log sink extension point to the root logger. Backend modules can now add destinations for log entries, such as an OpenTelemetry exporter, through `logSinksServiceRef`. Sinks receive the same filtered and redacted entries that are written to standard output.
+Added log and audit sink extension points. Backend modules can now add destinations for log entries (`logSinksServiceRef`, e.g. an OpenTelemetry exporter) and audit events (`auditSinksServiceRef`) without replacing the built-in output. Log sinks receive the same filtered and redacted entries written to standard output; audit sinks receive every `AuditorEvent` with per-sink failure isolation.
