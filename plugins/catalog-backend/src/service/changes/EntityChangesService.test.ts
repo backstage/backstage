@@ -112,6 +112,7 @@ function setup(
   const listener = new EntityChangeListener({
     knex,
     logger: mockServices.logger.mock(),
+    lifecycle: mockServices.lifecycle.mock(),
     pollInterval: { milliseconds: 50 },
     blockDuration,
   });

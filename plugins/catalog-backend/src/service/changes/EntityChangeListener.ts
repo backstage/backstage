@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { LoggerService } from '@backstage/backend-plugin-api';
+import { LifecycleService, LoggerService } from '@backstage/backend-plugin-api';
 import { durationToMilliseconds, HumanDuration } from '@backstage/types';
 import { Knex } from 'knex';
 import pLimit from 'p-limit';
@@ -63,6 +63,7 @@ export class EntityChangeListener {
   constructor(options: {
     knex: Knex;
     logger: LoggerService;
+    lifecycle: LifecycleService;
     pollInterval?: HumanDuration;
     blockDuration?: HumanDuration;
   }) {
@@ -74,6 +75,7 @@ export class EntityChangeListener {
     this.#blockDuration = durationToMilliseconds(
       options.blockDuration ?? { seconds: 10 },
     );
+    options.lifecycle.addShutdownHook(() => this.stop());
   }
 
   /**

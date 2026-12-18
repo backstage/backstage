@@ -35,6 +35,7 @@ import {
   AuthService,
   DatabaseService,
   HttpAuthService,
+  LifecycleService,
   LoggerService,
   PermissionsRegistryService,
   PermissionsService,
@@ -121,6 +122,7 @@ export type CatalogEnvironment = {
   permissions: PermissionsService;
   permissionsRegistry: PermissionsRegistryService;
   scheduler: SchedulerService;
+  lifecycle: LifecycleService;
   auth: AuthService;
   httpAuth: HttpAuthService;
   auditor: AuditorService;
@@ -380,7 +382,6 @@ export class CatalogBuilder {
    */
   async build(): Promise<{
     processingEngine: CatalogProcessingEngine;
-    entityChangeListener: { stop(): void };
     router: Router;
   }> {
     const {
@@ -389,6 +390,7 @@ export class CatalogBuilder {
       logger,
       permissions,
       scheduler,
+      lifecycle,
       permissionsRegistry,
       auditor,
       auth,
@@ -411,6 +413,7 @@ export class CatalogBuilder {
     const entityChangeListener = new EntityChangeListener({
       knex: dbClient,
       logger,
+      lifecycle,
     });
 
     const stitcher = DefaultStitcher.fromConfig(config, {
@@ -601,7 +604,6 @@ export class CatalogBuilder {
           await stitcher.stop();
         },
       },
-      entityChangeListener,
       router,
     };
   }
