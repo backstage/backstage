@@ -83,18 +83,48 @@ describe('log sinks', () => {
     expect(entries[0].attributes).toEqual({});
   });
 
-  it('keeps a timestamp that is not a date as an attribute', () => {
+  it('keeps a timestamp that is not ISO 8601 as an attribute', () => {
+    const entries: LogSinkEntry[] = [];
     const format = {
       transform: (info: any) => ({ ...info, timestamp: 'yesterday' }),
     };
-    const entries: LogSinkEntry[] = [];
-    DefaultRootLoggerService.create({
+    const isoTime = {
+      transform: (info: any) => ({
+        ...info,
+        timestamp: '2026-12-18T14:23:05.123Z',
+      }),
+    };
+
+    const logger = DefaultRootLoggerService.create({
       format,
       sinks: [{ write: entry => entries.push(entry) }],
-    }).info('hello');
-
+    });
+    logger.info('hello');
     expect(entries[0].timestamp).toBeUndefined();
     expect(entries[0].attributes).toEqual({ timestamp: 'yesterday' });
+
+    // Date formats that Date.parse accepts, but that are ambiguous or lose
+    // the order of records within a second, stay in attributes too
+    for (const ambiguous of ['05-12-2026', '14:23:05']) {
+      const ambiguousFormat = {
+        transform: (info: any) => ({ ...info, timestamp: ambiguous }),
+      };
+      DefaultRootLoggerService.create({
+        format: ambiguousFormat,
+        sinks: [{ write: entry => entries.push(entry) }],
+      }).info('hello');
+      expect(entries.at(-1)?.timestamp).toBeUndefined();
+      expect(entries.at(-1)?.attributes).toEqual({ timestamp: ambiguous });
+    }
+
+    DefaultRootLoggerService.create({
+      format: isoTime,
+      sinks: [{ write: entry => entries.push(entry) }],
+    }).info('hello');
+    expect(entries.at(-1)?.timestamp).toBe(
+      Date.parse('2026-12-18T14:23:05.123Z'),
+    );
+    expect(entries.at(-1)?.attributes).toEqual({});
   });
 
   it('describes errors with the standard attributes', () => {

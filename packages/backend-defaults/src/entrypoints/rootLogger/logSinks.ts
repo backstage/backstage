@@ -17,6 +17,12 @@
 import { createServiceRef } from '@backstage/backend-plugin-api';
 import { LEVEL, MESSAGE, stringifyLogValue } from './formats';
 import { LoggerFormat, LoggerInfo } from './types';
+import { forEachSink } from '../../lib/sinkFanOut';
+
+// Only ISO 8601 strings become the time of an entry. Other date formats are
+// ambiguous: 05-12-2026 reads as 12 May, and a local time in whole seconds
+// loses the order of records within a second. They stay in `attributes`.
+const iso8601 = /^\d{4}-\d{2}-\d{2}(?:T|$)/;
 
 /**
  * A normalized log entry delivered to a {@link LogSink}.
@@ -108,15 +114,8 @@ export function createLogSinkWriter(
   }
   return (info, error) => {
     const entry = normalizeLogSinkEntry(info, error, redacter);
-    for (const sink of sinks) {
-      try {
-        sink.write(entry);
-      } catch (sinkError) {
-        // A failing sink must not break the log output, and reporting through
-        // the logger would feed the failure back into the sinks.
-        console.error(`Failed to write a log entry to a sink: ${sinkError}`);
-      }
-    }
+    // Report through console, not the logger, to avoid feeding failures back into sinks
+    forEachSink(sinks, entry, 'log entry');
   };
 }
 
@@ -152,9 +151,11 @@ function normalizeLogSinkEntry(
 
   let time: number | undefined = undefined;
   if (typeof timestamp === 'string') {
-    const parsedTime = Date.parse(timestamp);
-    if (!Number.isNaN(parsedTime)) {
-      time = parsedTime;
+    if (iso8601.test(timestamp)) {
+      const parsedTime = Date.parse(timestamp);
+      if (!Number.isNaN(parsedTime)) {
+        time = parsedTime;
+      }
     }
   } else if (typeof timestamp === 'number' && Number.isFinite(timestamp)) {
     time = timestamp;

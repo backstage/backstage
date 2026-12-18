@@ -19,6 +19,7 @@ import {
   createServiceFactory,
 } from '@backstage/backend-plugin-api';
 import { DefaultAuditorService } from './DefaultAuditorService';
+import { auditSinksServiceRef, createFanOutAuditSink } from './auditSinks';
 import { getSeverityLogLevelMappings } from './utils';
 
 /**
@@ -38,31 +39,37 @@ export const auditorServiceFactory = createServiceFactory({
     auth: coreServices.auth,
     httpAuth: coreServices.httpAuth,
     plugin: coreServices.pluginMetadata,
+    sinks: auditSinksServiceRef,
   },
-  factory({ config, logger, plugin, auth, httpAuth }) {
+  factory({ config, logger, plugin, auth, httpAuth, sinks }) {
     const auditLogger = logger.child({ isAuditEvent: true });
 
     const severityLogLevelMappings = getSeverityLogLevelMappings(config);
 
-    return DefaultAuditorService.create(
-      event => {
+    const defaultSink = {
+      write: async (event: Parameters<Parameters<typeof DefaultAuditorService.create>[0]>[0]) => {
         if ('error' in event) {
           const { error, ...rest } = event;
           const childAuditLogger = auditLogger.child(rest);
-
           childAuditLogger[severityLogLevelMappings[event.severityLevel]](
             `${event.plugin}.${event.eventId}`,
             error,
           );
         } else {
-          // the else statement is required for typechecking
           auditLogger[severityLogLevelMappings[event.severityLevel]](
             `${event.plugin}.${event.eventId}`,
             event,
           );
         }
       },
-      { plugin, auth, httpAuth },
-    );
+    };
+
+    const fanOut = createFanOutAuditSink([defaultSink, ...sinks]);
+
+    return DefaultAuditorService.create(event => fanOut.write(event), {
+      plugin,
+      auth,
+      httpAuth,
+    });
   },
 });
