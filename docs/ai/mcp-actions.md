@@ -248,10 +248,15 @@ auth:
       clientName: My Integration
       # Optional. Clients with a secret must also authenticate at the token endpoint.
       clientSecret: ${MY_INTEGRATION_CLIENT_SECRET}
-      # Redirect URIs must match exactly, wildcards are not supported.
+      # Redirect URIs must match exactly.
       redirectUris:
         - https://integration.example.com/oauth/callback
+      # Optional. Patterns for clients that use a different redirect URI for each connection.
+      redirectUriPatterns:
+        - https://integration.example.com/oauth/connections/*/callback
 ```
+
+Each client must have at least one entry in `redirectUris` or `redirectUriPatterns`. Entries in `redirectUris` must match exactly. Patterns use the same glob-style matching as `clientIdMetadataDocuments.allowedRedirectUriPatterns`, where `*` matches any characters, and must include an explicit protocol. Patterns weaken the redirect URI check, so keep them as narrow as possible, and prefer using them together with a `clientSecret`. A pattern that matches every URI is not allowed.
 
 The client ID must be unique and must not be a URL. When configuring the client, use `<backend-url>/api/auth/v1/authorize` as the authorization URL and `<backend-url>/api/auth/v1/token` as the token URL. Prefer CIMD for clients that support it, and use pre-registered clients for those that don't.
 
