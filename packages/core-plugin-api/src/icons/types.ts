@@ -20,6 +20,7 @@ import { ComponentType } from 'react';
  * Icon component type used throughout the legacy frontend system.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type IconComponent = ComponentType<{
   fontSize?: 'medium' | 'large' | 'small' | 'inherit';

@@ -102,6 +102,7 @@ export class ExternalRouteRefImpl<
  *
  * @param options - Description of the route reference to be created.
  * @public
+ * @deprecated Use `createExternalRouteRef` from `@backstage/frontend-plugin-api` instead.
  */
 export function createExternalRouteRef<
   Params extends { [param in ParamKey]: string },

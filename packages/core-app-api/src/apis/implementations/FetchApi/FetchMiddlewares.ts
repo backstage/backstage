@@ -25,6 +25,7 @@ import { FetchMiddleware } from './types';
  * A collection of common middlewares for the FetchApi.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export class FetchMiddlewares {
   /**

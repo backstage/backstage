@@ -1,5 +1,9 @@
 # @backstage/dev-utils
 
+> **Deprecated**
+>
+> This package is part of the deprecated old frontend system. Use `@backstage/frontend-dev-utils` for new development. See the [migration guide](https://backstage.io/docs/frontend-system/building-plugins/migrating).
+
 Utilities for developing Backstage plugins.
 
 This package provides utilities that help in developing plugins for Backstage, like App wrappers and API implementations for standalone serving of apps.

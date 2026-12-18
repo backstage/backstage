@@ -17,6 +17,7 @@
 /**
  * Utilities for developing Backstage plugins.
  *
+ * @deprecated This package is part of the deprecated old frontend system. Use `@backstage/frontend-dev-utils` for new development.
  * @packageDocumentation
  */
 

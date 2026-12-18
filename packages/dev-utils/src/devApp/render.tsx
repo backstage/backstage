@@ -79,7 +79,10 @@ if (isReactRouterBeta()) {
   attachComponentData(MaybeGatheringRoute, 'core.gatherMountPoints', true);
 }
 
-/** @public */
+/**
+ * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
+ */
 export type DevAppPageOptions = {
   path?: string;
   element: JSX.Element;
@@ -93,6 +96,7 @@ export type DevAppPageOptions = {
  * with the purpose of developing one or more plugins inside it.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export class DevAppBuilder {
   private readonly plugins = new Array<BackstagePlugin>();
@@ -336,6 +340,7 @@ export class DevAppBuilder {
  * Creates a dev app for rendering one or more plugins and exposing the touch points of the plugin.
  *
  * @public
+ * @deprecated Use `createDevApp` from `@backstage/frontend-dev-utils` instead.
  */
 export function createDevApp() {
   return new DevAppBuilder();

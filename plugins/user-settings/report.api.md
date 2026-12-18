@@ -16,7 +16,7 @@ import { IdentityApi } from '@backstage/core-plugin-api';
 import { JsonValue } from '@backstage/types';
 import { JSX as JSX_2 } from 'react/jsx-runtime';
 import { Observable } from '@backstage/types';
-import { ProfileInfo } from '@backstage/core-plugin-api';
+import { ProfileInfo } from '@backstage/frontend-plugin-api';
 import { ProfileInfoApi } from '@backstage/core-plugin-api';
 import { PropsWithChildren } from 'react';
 import { ReactNode } from 'react';

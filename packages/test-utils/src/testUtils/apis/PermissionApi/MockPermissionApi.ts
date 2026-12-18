@@ -26,7 +26,7 @@ import {
  * {@link @backstage/plugin-permission-react#PermissionApi}. Supply a
  * requestHandler function to override the mock result returned for a given
  * request.
- * @deprecated Use {@link @backstage/test-utils#mockApis.(permission:namespace)} instead
+ * @deprecated Use `mockApis.permission` from `@backstage/frontend-test-utils` instead.
  * @public
  */
 export class MockPermissionApi implements PermissionApi {

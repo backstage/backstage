@@ -5,7 +5,7 @@ sidebar_label: How-To guides
 description: Search How To guides
 ---
 
-::::info
+::::caution[Deprecated frontend system]
 This documentation is for Backstage apps that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current guide](./how-to-guides.md) instead.

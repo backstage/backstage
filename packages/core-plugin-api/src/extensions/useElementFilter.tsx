@@ -91,6 +91,7 @@ function selectChildren(
  * Methods prefixed with `get` return concrete data using a shallow traversal of the set.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export interface ElementCollection {
   /**
@@ -194,6 +195,7 @@ class Collection implements ElementCollection {
  * third `dependencies` argument, just like `useMemo`, `useEffect`, etc.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export function useElementFilter<T>(
   node: ReactNode,

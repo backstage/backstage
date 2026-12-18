@@ -14,7 +14,17 @@
  * limitations under the License.
  */
 
-export {
-  type IdentityApi,
-  identityApiRef,
-} from '@backstage/frontend-plugin-api';
+import * as frontend from '@backstage/frontend-plugin-api';
+
+/**
+ * @public
+ * @deprecated Use `IdentityApi` from `@backstage/frontend-plugin-api` instead.
+ */
+export type IdentityApi = frontend.IdentityApi;
+
+/**
+ * @public
+ * @deprecated Use `coreApis.identity` from `@backstage/frontend-plugin-api` instead.
+ */
+export const identityApiRef: typeof frontend.identityApiRef =
+  frontend.identityApiRef;

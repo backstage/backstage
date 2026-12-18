@@ -18,7 +18,7 @@ import {
   ApiRef,
   createApiRef,
   AuthRequestOptions,
-} from '@backstage/core-plugin-api';
+} from '@backstage/frontend-plugin-api';
 
 /**
  * The options that control a {@link ScmAuthApi.getCredentials} call.
@@ -94,6 +94,7 @@ export interface ScmAuthApi {
  *
  * @public
  */
-export const scmAuthApiRef: ApiRef<ScmAuthApi> = createApiRef({
-  id: 'core.scmauth',
-});
+export const scmAuthApiRef: ApiRef<ScmAuthApi> =
+  createApiRef<ScmAuthApi>().with({
+    id: 'core.scmauth',
+  });

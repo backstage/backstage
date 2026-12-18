@@ -19,7 +19,7 @@ To have an AI coding assistant do this migration, install the `new-frontend-syst
 
 :::note
 
-Unless you are migrating a plugin that is only used within your own project, we recommend all plugins to keep support for the old system intact. The examples below add the new plugin in a new `src/alpha.tsx` entry point. You can instead add it to the main entry point, next to the existing old-system exports.
+The old frontend system is deprecated. If you publish a plugin that still needs to work in old apps, keep its existing exports while adding support for the new system. The examples below add the new plugin in a new `src/alpha.tsx` entry point. You can instead add it to the main entry point, next to the existing old-system exports.
 
 :::
 
@@ -234,7 +234,7 @@ The major changes we'll make are
 The end result, after simplifying imports and cleaning up a bit, might look like this:
 
 ```tsx title="in @internal/plugin-example"
-import { storageApiRef, ApiBlueprint } from '@backstage/frontend-plugin-api';
+import { coreApis, ApiBlueprint } from '@backstage/frontend-plugin-api';
 import { workApiRef } from '@internal/plugin-example-react';
 import { WorkImpl } from './WorkImpl';
 
@@ -242,7 +242,7 @@ const exampleWorkApi = ApiBlueprint.make({
   params: defineParams =>
     defineParams({
       api: workApiRef,
-      deps: { storageApi: storageApiRef },
+      deps: { storageApi: coreApis.storage },
       factory: ({ storageApi }) => new WorkImpl({ storageApi }),
     }),
 });

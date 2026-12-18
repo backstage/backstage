@@ -25,6 +25,7 @@ import {
  * to the alertApi with an 'error' severity.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export class ErrorAlerter implements ErrorApi {
   private readonly alertApi: AlertApi;

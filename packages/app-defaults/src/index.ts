@@ -17,6 +17,7 @@
 /**
  * Provides the default wiring of a Backstage App
  *
+ * @deprecated This package is part of the deprecated old frontend system. Use `@backstage/frontend-defaults` for new development.
  * @packageDocumentation
  */
 

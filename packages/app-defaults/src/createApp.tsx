@@ -32,6 +32,7 @@ import {
  * they are explicitly provided.
  *
  * @public
+ * @deprecated Use `createApp` from `@backstage/frontend-defaults` instead.
  */
 export function createApp(
   options?: Omit<AppOptions, keyof OptionalAppOptions> & OptionalAppOptions,
@@ -61,6 +62,7 @@ export function createApp(
  * if they are not passed in explicitly.
  *
  * @public
+ * @deprecated Use `CreateAppOptions` from `@backstage/frontend-defaults` instead.
  */
 export type OptionalAppOptions = {
   /**

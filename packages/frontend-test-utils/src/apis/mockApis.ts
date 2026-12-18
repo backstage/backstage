@@ -47,12 +47,10 @@ import {
   type ToastApi,
   type ToastApiMessage,
   type AppHistoryApi,
-} from '@backstage/frontend-plugin-api';
-import {
   alertApiRef,
   type AlertApi,
   type AlertMessage,
-} from '@backstage/core-plugin-api';
+} from '@backstage/frontend-plugin-api';
 import {
   permissionApiRef,
   type PermissionApi,
@@ -137,7 +135,7 @@ function createObservableState<T>(initialValue: T) {
  */
 export namespace mockApis {
   /**
-   * Fake implementation of {@link @backstage/core-plugin-api#AlertApi}.
+   * Fake implementation of {@link @backstage/frontend-plugin-api#AlertApi}.
    *
    * @public
    * @example
@@ -160,14 +158,14 @@ export namespace mockApis {
     return attachMockApiFactory(alertApiRef, instance);
   }
   /**
-   * Mock helpers for {@link @backstage/core-plugin-api#AlertApi}.
+   * Mock helpers for {@link @backstage/frontend-plugin-api#AlertApi}.
    *
    * @public
    */
   export namespace alert {
     /**
      * Creates a mock implementation of
-     * {@link @backstage/core-plugin-api#AlertApi}. All methods are
+     * {@link @backstage/frontend-plugin-api#AlertApi}. All methods are
      * replaced with jest mock functions, and you can optionally pass in a
      * subset of methods with an explicit implementation.
      *
@@ -225,7 +223,7 @@ export namespace mockApis {
   }
 
   /**
-   * Fake implementation of {@link @backstage/core-plugin-api#AnalyticsApi}.
+   * Fake implementation of {@link @backstage/frontend-plugin-api#AnalyticsApi}.
    *
    * @public
    */
@@ -237,7 +235,7 @@ export namespace mockApis {
   }
 
   /**
-   * Mock helpers for {@link @backstage/core-plugin-api#AnalyticsApi}.
+   * Mock helpers for {@link @backstage/frontend-plugin-api#AnalyticsApi}.
    *
    * @public
    */
@@ -276,7 +274,7 @@ export namespace mockApis {
   }
 
   /**
-   * Fake implementation of {@link @backstage/core-plugin-api#ConfigApi}.
+   * Fake implementation of {@link @backstage/frontend-plugin-api#ConfigApi}.
    *
    * @public
    */
@@ -288,7 +286,7 @@ export namespace mockApis {
   }
 
   /**
-   * Mock helpers for {@link @backstage/core-plugin-api#ConfigApi}.
+   * Mock helpers for {@link @backstage/frontend-plugin-api#ConfigApi}.
    *
    * @public
    */
@@ -314,7 +312,7 @@ export namespace mockApis {
   }
 
   /**
-   * Fake implementation of {@link @backstage/core-plugin-api#DiscoveryApi}.
+   * Fake implementation of {@link @backstage/frontend-plugin-api#DiscoveryApi}.
    *
    * @public
    */
@@ -331,7 +329,7 @@ export namespace mockApis {
   }
 
   /**
-   * Mock helpers for {@link @backstage/core-plugin-api#DiscoveryApi}.
+   * Mock helpers for {@link @backstage/frontend-plugin-api#DiscoveryApi}.
    *
    * @public
    */
@@ -342,7 +340,7 @@ export namespace mockApis {
   }
 
   /**
-   * Fake implementation of {@link @backstage/core-plugin-api#IdentityApi}.
+   * Fake implementation of {@link @backstage/frontend-plugin-api#IdentityApi}.
    *
    * @public
    */
@@ -378,7 +376,7 @@ export namespace mockApis {
   }
 
   /**
-   * Mock helpers for {@link @backstage/core-plugin-api#IdentityApi}.
+   * Mock helpers for {@link @backstage/frontend-plugin-api#IdentityApi}.
    *
    * @public
    */
@@ -425,7 +423,7 @@ export namespace mockApis {
   }
 
   /**
-   * Fake implementation of {@link @backstage/core-plugin-api#StorageApi}.
+   * Fake implementation of {@link @backstage/frontend-plugin-api#StorageApi}.
    *
    * @public
    */
@@ -437,7 +435,7 @@ export namespace mockApis {
   }
 
   /**
-   * Mock helpers for {@link @backstage/core-plugin-api#StorageApi}.
+   * Mock helpers for {@link @backstage/frontend-plugin-api#StorageApi}.
    *
    * @public
    */
@@ -452,7 +450,7 @@ export namespace mockApis {
   }
 
   /**
-   * Fake implementation of {@link @backstage/core-plugin-api#ErrorApi}.
+   * Fake implementation of {@link @backstage/frontend-plugin-api#ErrorApi}.
    *
    * @public
    */
@@ -473,7 +471,7 @@ export namespace mockApis {
   }
 
   /**
-   * Mock helpers for {@link @backstage/core-plugin-api#ErrorApi}.
+   * Mock helpers for {@link @backstage/frontend-plugin-api#ErrorApi}.
    *
    * @public
    */
@@ -485,7 +483,7 @@ export namespace mockApis {
   }
 
   /**
-   * Fake implementation of {@link @backstage/core-plugin-api#FetchApi}.
+   * Fake implementation of {@link @backstage/frontend-plugin-api#FetchApi}.
    *
    * @public
    */
@@ -549,7 +547,7 @@ export namespace mockApis {
   }
 
   /**
-   * Mock helpers for {@link @backstage/core-plugin-api#FetchApi}.
+   * Mock helpers for {@link @backstage/frontend-plugin-api#FetchApi}.
    *
    * @public
    */

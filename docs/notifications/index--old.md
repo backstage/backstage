@@ -4,7 +4,7 @@ title: Getting Started (Old Frontend System)
 description: How to get started with the notifications and signals
 ---
 
-::::info
+::::caution[Deprecated frontend system]
 This documentation is for Backstage apps that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current guide](./index.md) instead.

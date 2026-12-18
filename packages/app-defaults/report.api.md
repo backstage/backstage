@@ -10,12 +10,12 @@ import { AppTheme } from '@backstage/core-plugin-api';
 import { BackstageApp } from '@backstage/core-app-api';
 import { IconComponent } from '@backstage/core-plugin-api';
 
-// @public
+// @public @deprecated
 export function createApp(
   options?: Omit<AppOptions, keyof OptionalAppOptions> & OptionalAppOptions,
 ): BackstageApp;
 
-// @public
+// @public @deprecated
 export type OptionalAppOptions = {
   icons?: Partial<AppIcons> & {
     [key in string]: IconComponent;

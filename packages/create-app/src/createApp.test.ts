@@ -99,6 +99,9 @@ describe('command entrypoint', () => {
   it('should call expected tasks when `--legacy` is supplied', async () => {
     const cmd = { legacy: true } as unknown as Command;
     await createApp(cmd);
+    expect(tasks.Task.log).toHaveBeenCalledWith(
+      expect.stringContaining('The old frontend system is deprecated'),
+    );
     expect(checkAppExistsMock).toHaveBeenCalled();
     expect(tryInitGitRepositoryMock).toHaveBeenCalled();
     expect(templatingMock).toHaveBeenCalled();

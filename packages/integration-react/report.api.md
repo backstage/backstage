@@ -4,12 +4,12 @@
 
 ```ts
 import { ApiFactory } from '@backstage/frontend-plugin-api';
-import { ApiRef } from '@backstage/core-plugin-api';
-import { AuthRequestOptions } from '@backstage/core-plugin-api';
+import { ApiRef } from '@backstage/frontend-plugin-api';
+import { AuthRequestOptions } from '@backstage/frontend-plugin-api';
 import { BackstageIdentityApi } from '@backstage/frontend-plugin-api';
 import { Config } from '@backstage/config';
 import { JSX as JSX_2 } from 'react/jsx-runtime';
-import { OAuthApi } from '@backstage/core-plugin-api';
+import { OAuthApi } from '@backstage/frontend-plugin-api';
 import { OpenIdConnectApi } from '@backstage/frontend-plugin-api';
 import { ProfileInfoApi } from '@backstage/frontend-plugin-api';
 import { ScmIntegrationRegistry } from '@backstage/integration';

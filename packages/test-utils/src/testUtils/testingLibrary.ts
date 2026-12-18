@@ -26,6 +26,7 @@ import {
  * @public
  * Set legacy mode when using React 18/RTL 13+.
  * Mock this option while we're working against React 17 or lower.
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type LegacyRootOption = { legacyRoot?: boolean };
 
@@ -40,6 +41,7 @@ export type LegacyRootOption = { legacyRoot?: boolean };
  * cleaner, since act doesn't return the result of the evaluated function.
  * https://github.com/testing-library/react-testing-library/issues/281
  * https://github.com/facebook/react/pull/14853
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export async function renderWithEffects(
   nodes: ReactElement,

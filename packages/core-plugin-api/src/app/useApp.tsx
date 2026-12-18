@@ -90,6 +90,7 @@ function useOptionalApiHolder(): ApiHolder | undefined {
  * React hook providing {@link AppContext}.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export const useApp = (): AppContextV1 => {
   const apiHolder = useOptionalApiHolder();
