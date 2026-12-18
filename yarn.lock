@@ -27915,8 +27915,8 @@ __metadata:
   linkType: hard
 
 "express-openapi-validator@npm:^5.5.8":
-  version: 5.6.2
-  resolution: "express-openapi-validator@npm:5.6.2"
+  version: 5.7.1
+  resolution: "express-openapi-validator@npm:5.7.1"
   dependencies:
     "@apidevtools/json-schema-ref-parser": "npm:^14.2.1"
     "@types/multer": "npm:^2.0.0"
@@ -27926,15 +27926,14 @@ __metadata:
     content-type: "npm:^1.0.5"
     json-schema-traverse: "npm:^1.0.0"
     lodash.clonedeep: "npm:^4.5.0"
-    lodash.get: "npm:^4.4.2"
     media-typer: "npm:^1.1.0"
     multer: "npm:^2.0.2"
     ono: "npm:^7.1.3"
     path-to-regexp: "npm:^8.3.0"
-    qs: "npm:^6.14.1"
+    qs: "npm:^6.14.2"
   peerDependencies:
     express: "*"
-  checksum: 10/c0e08aab007a4a7b73aad87b3a52ac82e986af46cbe329ba1b9e2f9b896415441e73ed42d4297edc92e3f0267364d0677707613caff2c22b90e61744cfd96b37
+  checksum: 10/b6f5ffcff036d87f0e8a4d33b9ad4330c03eeb97e49b1304002766ed20ff4ef69b34328ef6434bd620f28d2885011f4ee04fbd0168e8b5d754680aac0c1d1b26
   languageName: node
   linkType: hard
 
@@ -33695,13 +33694,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lodash.get@npm:^4.4.2":
-  version: 4.4.2
-  resolution: "lodash.get@npm:4.4.2"
-  checksum: 10/2a4925f6e89bc2c010a77a802d1ba357e17ed1ea03c2ddf6a146429f2856a216663e694a6aa3549a318cbbba3fd8b7decb392db457e6ac0b83dc745ed0a17380
-  languageName: node
-  linkType: hard
-
 "lodash.has@npm:^4.5.2":
   version: 4.5.2
   resolution: "lodash.has@npm:4.5.2"
@@ -39149,7 +39141,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"qs@npm:^6.10.3, qs@npm:^6.12.2, qs@npm:^6.12.3, qs@npm:^6.14.0, qs@npm:^6.14.1, qs@npm:^6.15.0, qs@npm:^6.15.2, qs@npm:^6.16.1, qs@npm:^6.17.1, qs@npm:^6.7.0":
+"qs@npm:^6.10.3, qs@npm:^6.12.2, qs@npm:^6.12.3, qs@npm:^6.14.0, qs@npm:^6.14.2, qs@npm:^6.15.0, qs@npm:^6.15.2, qs@npm:^6.16.1, qs@npm:^6.17.1, qs@npm:^6.7.0":
   version: 6.17.2
   resolution: "qs@npm:6.17.2"
   dependencies:
