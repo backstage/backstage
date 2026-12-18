@@ -276,6 +276,7 @@ describe('OidcRouter', () => {
       mocks: {
         httpAuth: mockHttpAuth,
         auth: mockAuth,
+        knex,
         oidc: oidcDatabase,
         userInfo: userInfoDatabase,
         service: oidcService,
@@ -367,23 +368,29 @@ describe('OidcRouter', () => {
       }
       expect((await exchange()).status).toBe(400);
       expect((await exchange('wrong-verifier')).status).toBe(400);
-      await mocks.oidc.updateAuthorizationSession({
-        id: session.id,
-        codeChallenge: codeVerifier,
-        codeChallengeMethod: 'plain',
-      });
+      await mocks
+        .knex('oauth_authorization_sessions')
+        .where('id', session.id)
+        .update({
+          code_challenge: codeVerifier,
+          code_challenge_method: 'plain',
+        });
       expect((await exchange(codeVerifier)).status).toBe(400);
-      await mocks.oidc.updateAuthorizationSession({
-        id: session.id,
-        codeChallenge: '',
-        codeChallengeMethod: 'S256',
-      });
+      await mocks
+        .knex('oauth_authorization_sessions')
+        .where('id', session.id)
+        .update({
+          code_challenge: '',
+          code_challenge_method: 'S256',
+        });
       expect((await exchange(codeVerifier)).status).toBe(400);
       expect(mocks.tokenIssuer.issueToken).not.toHaveBeenCalled();
-      await mocks.oidc.updateAuthorizationSession({
-        id: session.id,
-        codeChallenge,
-      });
+      await mocks
+        .knex('oauth_authorization_sessions')
+        .where('id', session.id)
+        .update({
+          code_challenge: codeChallenge,
+        });
       const response = await exchange(codeVerifier);
       expect(response.status).toBe(200);
       expect(response.body.access_token).toBe('access-token');

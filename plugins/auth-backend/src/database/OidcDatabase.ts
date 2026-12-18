@@ -119,60 +119,6 @@ export class OidcDatabase {
     };
   }
 
-  async updateAuthorizationSession(
-    session: Partial<AuthorizationSession> & { id: string },
-  ) {
-    const row = this.authorizationSessionToRow(session);
-    const updatedFields = Object.fromEntries(
-      Object.entries(row).filter(([_, value]) => value !== undefined),
-    );
-
-    // MySQL and SQLite3 don't support RETURNING
-    if (
-      this.db.client.config.client.includes('sqlite3') ||
-      this.db.client.config.client.includes('mysql')
-    ) {
-      return await this.db.transaction(async trx => {
-        await trx<OAuthAuthorizationSessionRow>('oauth_authorization_sessions')
-          .where('id', session.id)
-          .update(updatedFields);
-
-        const updated = await trx<OAuthAuthorizationSessionRow>(
-          'oauth_authorization_sessions',
-        )
-          .where('id', session.id)
-          .first();
-
-        if (!updated) {
-          throw new Error(
-            `Failed to retrieve updated authorization session with id ${session.id}`,
-          );
-        }
-
-        return this.rowToAuthorizationSession(updated) as AuthorizationSession;
-      });
-    }
-
-    const returnedRows = await this.db<OAuthAuthorizationSessionRow>(
-      'oauth_authorization_sessions',
-    )
-      .where('id', session.id)
-      .update(updatedFields)
-      .returning('*');
-
-    if (returnedRows.length !== 1) {
-      throw new Error(
-        `Failed to retrieve updated authorization session with id ${session.id}`,
-      );
-    }
-
-    const [returnedSession] = returnedRows;
-
-    return this.rowToAuthorizationSession(
-      returnedSession,
-    ) as AuthorizationSession;
-  }
-
   async resolveAuthorizationSession(session: {
     id: string;
     userEntityRef: string;
@@ -235,58 +181,6 @@ export class OidcDatabase {
     return this.rowToAuthorizationCode(authCode) as AuthorizationCode;
   }
 
-  async updateAuthorizationCode(
-    authorizationCode: Partial<AuthorizationCode> & { code: string },
-  ) {
-    const row = this.authorizationCodeToRow(authorizationCode);
-    const updatedFields = Object.fromEntries(
-      Object.entries(row).filter(([_, value]) => value !== undefined),
-    );
-
-    // MySQL and SQLite3 don't support RETURNING
-    if (
-      this.db.client.config.client.includes('sqlite3') ||
-      this.db.client.config.client.includes('mysql')
-    ) {
-      return await this.db.transaction(async trx => {
-        await trx<OidcAuthorizationCodeRow>('oidc_authorization_codes')
-          .where('code', authorizationCode.code)
-          .update(updatedFields);
-
-        const updated = await trx<OidcAuthorizationCodeRow>(
-          'oidc_authorization_codes',
-        )
-          .where('code', authorizationCode.code)
-          .first();
-
-        if (!updated) {
-          throw new Error(
-            `Failed to retrieve updated authorization code with code ${authorizationCode.code}`,
-          );
-        }
-
-        return this.rowToAuthorizationCode(updated) as AuthorizationCode;
-      });
-    }
-
-    const returnedRows = await this.db<OidcAuthorizationCodeRow>(
-      'oidc_authorization_codes',
-    )
-      .where('code', authorizationCode.code)
-      .update(updatedFields)
-      .returning('*');
-
-    if (returnedRows.length !== 1) {
-      throw new Error(
-        `Failed to retrieve updated authorization code with code ${authorizationCode.code}`,
-      );
-    }
-
-    const [returnedCode] = returnedRows;
-
-    return this.rowToAuthorizationCode(returnedCode) as AuthorizationCode;
-  }
-
   async consumeAuthorizationCode({ code }: { code: string }): Promise<boolean> {
     const updatedRows = await this.db<OidcAuthorizationCodeRow>(
       'oidc_authorization_codes',
@@ -296,25 +190,6 @@ export class OidcDatabase {
       .update({ used: true });
 
     return updatedRows === 1;
-  }
-
-  private authorizationSessionToRow(
-    session: Partial<AuthorizationSession>,
-  ): Partial<OAuthAuthorizationSessionRow> {
-    return {
-      id: session.id,
-      client_id: session.clientId,
-      user_entity_ref: session.userEntityRef,
-      redirect_uri: session.redirectUri,
-      scope: session.scope,
-      state: session.state,
-      response_type: session.responseType,
-      code_challenge: session.codeChallenge,
-      code_challenge_method: session.codeChallengeMethod,
-      nonce: session.nonce,
-      status: session.status,
-      expires_at: toDate(session.expiresAt),
-    };
   }
 
   private rowToAuthorizationSession(
@@ -333,17 +208,6 @@ export class OidcDatabase {
       nonce: row.nonce ?? undefined,
       status: row.status,
       expiresAt: toDate(row.expires_at),
-    };
-  }
-
-  private authorizationCodeToRow(
-    authorizationCode: Partial<AuthorizationCode>,
-  ): Partial<OidcAuthorizationCodeRow> {
-    return {
-      code: authorizationCode.code,
-      session_id: authorizationCode.sessionId,
-      expires_at: toDate(authorizationCode.expiresAt),
-      used: authorizationCode.used,
     };
   }
 

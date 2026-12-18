@@ -76,30 +76,6 @@ describe('Oidc Database', () => {
         );
       });
 
-      it('should allow updating the authorization session', async () => {
-        const { oidc } = await createOidcDatabase(databaseId);
-
-        const session = await oidc.createAuthorizationSession({
-          id: 'test-session',
-          clientId: 'https://example.com/client.json',
-          redirectUri: 'https://example.com/callback',
-          responseType: 'code',
-          expiresAt: new Date('2025-01-01T00:00:00Z'),
-        });
-
-        await expect(
-          oidc.updateAuthorizationSession({
-            id: 'test-session',
-            userEntityRef: 'user:default/blam',
-            status: 'approved',
-          }),
-        ).resolves.toEqual({
-          ...session,
-          userEntityRef: 'user:default/blam',
-          status: 'approved',
-        });
-      });
-
       it('should atomically resolve a pending authorization session once', async () => {
         const { oidc } = await createOidcDatabase(databaseId);
 
@@ -206,34 +182,6 @@ describe('Oidc Database', () => {
 
         expect(authCodeFromDb).toEqual(authCode);
         expect(sessionFromDb).toEqual(session);
-      });
-
-      it('should allow updating the authorization code', async () => {
-        const { oidc } = await createOidcDatabase(databaseId);
-
-        const session = await oidc.createAuthorizationSession({
-          id: 'test-session',
-          clientId: 'https://example.com/client.json',
-          redirectUri: 'https://example.com/callback',
-          responseType: 'code',
-          expiresAt: new Date('2025-01-01T00:00:00Z'),
-        });
-
-        const authCode = await oidc.createAuthorizationCode({
-          code: 'test-code',
-          sessionId: session.id,
-          expiresAt: new Date('2025-01-01T00:00:00Z'),
-        });
-
-        const updatedAuthCode = await oidc.updateAuthorizationCode({
-          code: 'test-code',
-          used: true,
-        });
-
-        expect(updatedAuthCode).toEqual({
-          ...authCode,
-          used: true,
-        });
       });
 
       it('should atomically consume an authorization code at most once', async () => {
