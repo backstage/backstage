@@ -4750,6 +4750,48 @@ describe('NunjucksWorkflowRunner', () => {
       expect(iterationHandler).toHaveBeenCalledTimes(2);
     });
 
+    it('should have access to the each value of an iteration whose input fails to render', async () => {
+      const repoHandler = jest.fn();
+      actionRegistry.register(
+        createTemplateAction({
+          id: 'repo-action',
+          description: 'Action that takes a parsed repository URL',
+          schema: {
+            input: { repo: z => z.object({ host: z.string() }).passthrough() },
+          },
+          handler: repoHandler,
+        }),
+      );
+      const task = createMockTaskWithSpec({
+        steps: [
+          {
+            id: 'push',
+            name: 'Push',
+            action: 'repo-action',
+            each: [
+              'github.com?owner=first&repo=first',
+              'unknown.example.com?owner=second&repo=second',
+            ],
+            // The filter fails for the second item, so its input stays the
+            // unrendered template string and fails the input validation
+            input: { repo: '${{ each.value | parseRepoUrl }}' },
+            onError: 'Invalid repository ${{ each.value }} (#${{ each.key }}).',
+          },
+        ],
+      });
+
+      const error = await runner.execute(task).catch(e => e);
+
+      expect(error.message).toBe(
+        'Invalid repository unknown.example.com?owner=second&repo=second (#1).',
+      );
+      expect(error.name).toBe('InputError');
+      expect(error.cause.message).toContain(
+        'Invalid input passed to action repo-action[1]',
+      );
+      expect(repoHandler).not.toHaveBeenCalled();
+    });
+
     it('should not replace the error when the task was cancelled', async () => {
       const controller = new AbortController();
       actionRegistry.register(

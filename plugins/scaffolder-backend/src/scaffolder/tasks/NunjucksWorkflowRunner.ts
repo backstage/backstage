@@ -499,9 +499,9 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
       );
     }
 
-    // Context for rendering the onError message. While an `each` iteration
-    // runs, it includes that iteration's `each` value.
-    let onErrorContext = preparedContext;
+    // The `each` item that is being prepared, checked or run, so that the
+    // onError message can refer to the iteration that failed.
+    let currentEach: { key: string; value: unknown } | undefined;
 
     try {
       if (
@@ -657,6 +657,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
             })
           : [{}]
       ).map(i => {
+        currentEach = 'each' in i ? i.each : undefined;
         const preparedFullContext =
           'each' in i
             ? preparedPreIterationContext.withValue(
@@ -681,14 +682,6 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           ...i,
           preparedContext: preparedFullContext,
           preparedContextNoSecrets,
-          // Like the step's if condition, onError has no access to secrets
-          onErrorContext:
-            'each' in i
-              ? preparedContext.withValue(
-                  ['each'],
-                  i.each as NunjitsuTemplateValue,
-                )
-              : preparedContext,
           shouldRun,
           // Secrets are only passed when templating the input to actions for security reasons
           input: step.input
@@ -696,6 +689,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
             : {},
         };
       });
+      currentEach = undefined;
       for (const iteration of iterations) {
         if (hasSecrets && iteration.each) {
           taskLogger.addRedactions(
@@ -709,7 +703,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           // No need to check schema or authorization for iterations that will not run
           continue;
         }
-        onErrorContext = iteration.onErrorContext;
+        currentEach = iteration.each;
 
         // Redact any rendered values that were influenced by secrets.
         // Re-render the input without secrets and diff against the real render
@@ -753,7 +747,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           );
         }
       }
-      onErrorContext = preparedContext;
+      currentEach = undefined;
       const tmpDirs = new Array<string>();
       const stepOutput: { [outputName: string]: JsonValue } = {};
       const prevTaskState = await task.getTaskState?.();
@@ -779,7 +773,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           );
         }
 
-        onErrorContext = iteration.onErrorContext;
+        currentEach = iteration.each;
         await action.handler({
           input: iteration.input,
           task: {
@@ -864,7 +858,7 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
           },
         });
       }
-      onErrorContext = preparedContext;
+      currentEach = undefined;
 
       // Remove all temporary directories that were created when executing the action
       for (const tmpDir of tmpDirs) {
@@ -907,7 +901,13 @@ export class NunjucksWorkflowRunner implements WorkflowRunner {
         ? undefined
         : this.renderOnErrorMessage(
             step,
-            onErrorContext,
+            // Like the step's if condition, onError has no access to secrets
+            currentEach
+              ? preparedContext.withValue(
+                  ['each'],
+                  currentEach as NunjitsuTemplateValue,
+                )
+              : preparedContext,
             templateRenderer,
             taskLogger,
           );
