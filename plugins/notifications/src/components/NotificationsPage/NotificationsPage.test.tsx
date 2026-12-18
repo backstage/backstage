@@ -17,7 +17,10 @@
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { act, screen, waitFor } from '@testing-library/react';
 import { toastApiRef } from '@backstage/frontend-plugin-api';
-import { Notification } from '@backstage/plugin-notifications-common';
+import {
+  Notification,
+  NotificationSignal,
+} from '@backstage/plugin-notifications-common';
 import { signalApiRef, type SignalApi } from '@backstage/plugin-signals-react';
 import { NotificationsApi, notificationsApiRef } from '../../api';
 import { NotificationsPage } from './NotificationsPage';
@@ -108,13 +111,16 @@ describe('NotificationsPage deep linking', () => {
   });
 
   it('refetches when a notification signal is received', async () => {
-    const handlers = new Set<(message: object) => void>();
+    const handlers = new Set<(message: NotificationSignal) => void>();
     const signalApi: SignalApi = {
       subscribe: (_channel, onMessage) => {
-        handlers.add(onMessage);
+        const handler = onMessage as unknown as (
+          message: NotificationSignal,
+        ) => void;
+        handlers.add(handler);
         return {
           unsubscribe: () => {
-            handlers.delete(onMessage);
+            handlers.delete(handler);
           },
         };
       },
