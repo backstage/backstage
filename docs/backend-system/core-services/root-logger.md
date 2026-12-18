@@ -152,6 +152,96 @@ const logger = DefaultRootLoggerService.create({
 When overriding the root logger, register configuration secrets for redaction as
 shown in the previous example. An empty `transports` array disables output.
 
+### Log sinks
+
+The default logger can send its entries to additional destinations, called
+sinks, without replacing the standard output. Sinks are registered as backend
+modules through the `logSinksServiceRef` service reference. Every registered
+sink receives every entry that is written to standard output, after the log
+level filter and the redaction of secrets. A sink that throws is reported
+without breaking the other sinks or the output.
+
+Entries are delivered as a `LogSinkEntry`: the log `level`, the redacted
+`message`, the `attributes` of the entry serialized and redacted as a whole,
+and the `timestamp` of the entry in epoch milliseconds when it carries one.
+An entry describing an error carries the standard `exception.type`,
+`exception.message` and `exception.stacktrace` attributes.
+
+Sinks must not depend on the root logger service, which would be circular.
+Custom `transports` replace the sinks like they replace the standard output.
+
+Entries describing audit events are marked with `isAuditEvent: true` in their
+attributes, so a sink can route them separately if it needs to. Note that
+sinks, like the standard output, only see the entries that pass the log level
+filter — for a reliable stream of audit events, wait for the auditor's own
+sink extension point.
+
+For example, a module that sends the entries to the
+[OpenTelemetry Logs API](https://opentelemetry.io/docs/concepts/signals/logs/)
+of whatever logger provider the app's own OpenTelemetry SDK has registered:
+
+```ts
+import { logs } from '@opentelemetry/api';
+import {
+  createBackendModule,
+  createServiceFactory,
+} from '@backstage/backend-plugin-api';
+import {
+  logSinksServiceRef,
+  type LogSink,
+} from '@backstage/backend-defaults/rootLogger';
+
+// The values of SeverityNumber in @opentelemetry/api
+const severityNumbers: Record<string, number> = {
+  error: 17,
+  warn: 13,
+  info: 9,
+  http: 7,
+  verbose: 6,
+  debug: 5,
+  silly: 1,
+};
+
+export const openTelemetryLogsModule = createBackendModule({
+  pluginId: 'app',
+  register(reg) {
+    reg.registerService(
+      createServiceFactory({
+        service: logSinksServiceRef,
+        deps: {},
+        async factory(): Promise<LogSink> {
+          return {
+            write(entry) {
+              const logger = logs.getLogger('backstage-service-root-logger');
+              const severityNumber = severityNumbers[entry.level];
+              if (!logger.enabled({ severityNumber })) {
+                return;
+              }
+              logger.emit({
+                severityNumber,
+                severityText: entry.level,
+                ...(entry.timestamp === undefined
+                  ? {}
+                  : { timestamp: entry.timestamp }),
+                body: entry.message,
+                attributes: entry.attributes,
+              });
+            },
+          };
+        },
+      }),
+    );
+  },
+});
+```
+
+The backend then sends its logs there once the module is installed:
+
+```ts
+const backend = createBackend();
+backend.add(openTelemetryLogsModule);
+```
+
 `WinstonLogger` remains available as a deprecated alias for
 `DefaultRootLoggerService`. The deprecated `WinstonLoggerOptions` type retains
 Winston transport members for existing code that inspects or wraps transports.
