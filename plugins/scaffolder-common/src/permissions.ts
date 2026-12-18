@@ -134,6 +134,17 @@ export const taskCancelPermission = createPermission({
 });
 
 /**
+ * This permission is used to authorize resuming a suspended task in the scaffolder.
+ *
+ * @alpha
+ */
+export const taskResumePermission = createPermission({
+  name: 'scaffolder.task.resume',
+  attributes: {},
+  resourceType: RESOURCE_TYPE_SCAFFOLDER_TASK,
+});
+
+/**
  * This permission is used to authorize template management features.
  *
  * @alpha
@@ -166,6 +177,7 @@ export const scaffolderTaskPermissions = [
   taskCancelPermission,
   taskCreatePermission,
   taskReadPermission,
+  taskResumePermission,
 ];
 
 /**

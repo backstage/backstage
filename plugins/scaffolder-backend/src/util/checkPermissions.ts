@@ -130,3 +130,23 @@ export const getAuthorizeConditions = async (
   }
   return undefined;
 };
+
+/**
+ * Returns conditional policy decisions for a task without collapsing ALLOW
+ * and CONDITIONAL into a boolean. Resume authorization needs that
+ * distinction because only conditional decisions are narrowed by trigger
+ * principals.
+ */
+export async function getTaskPermissionDecisions(options: {
+  credentials: BackstageCredentials;
+  permissions: ResourcePermission[];
+  permissionService?: PermissionsService;
+}): Promise<PolicyDecision[]> {
+  if (!options.permissionService) {
+    return options.permissions.map(() => ({ result: AuthorizeResult.ALLOW }));
+  }
+  return options.permissionService.authorizeConditional(
+    options.permissions.map(permission => ({ permission })),
+    { credentials: options.credentials },
+  );
+}

@@ -42,7 +42,8 @@ export type TaskStatus =
   | 'failed'
   | 'open'
   | 'processing'
-  | 'skipped';
+  | 'skipped'
+  | 'waiting';
 
 /**
  * The state of a completed task.
@@ -199,6 +200,63 @@ export interface TaskContext {
 }
 
 /**
+ * A trigger that can resume a suspended scaffolder task.
+ *
+ * @public
+ */
+export type TaskSuspensionTrigger = {
+  id: string;
+  type: 'manual';
+  principals?: string[];
+  schema?: JsonObject;
+  dryRunPayload?: JsonObject;
+};
+
+/**
+ * The stored state of a suspended scaffolder task.
+ *
+ * @public
+ */
+export type TaskSuspension = {
+  taskId: string;
+  attempt: number;
+  key: string;
+  stepId: string;
+  resumeOn: TaskSuspensionTrigger[];
+  expiresAt: number;
+  outcome: 'resumed' | 'timed_out' | 'cancelled' | null;
+  triggerId: string | null;
+  payload?: JsonObject;
+  resumedBy: string | null;
+};
+
+/**
+ * Options for looking up a suspended scaffolder task by key.
+ *
+ * @public
+ */
+export type TaskBrokerGetSuspensionOptions = {
+  taskId: string;
+  key: string;
+};
+
+/**
+ * Options for resuming a suspended scaffolder task. The caller is
+ * responsible for authorizing the trigger and deriving `resumedBy` from
+ * authenticated credentials.
+ *
+ * @public
+ */
+export type TaskBrokerResumeOptions = {
+  taskId: string;
+  attempt: number;
+  key: string;
+  triggerId: string;
+  payload: JsonObject;
+  resumedBy: string;
+};
+
+/**
  * TaskBroker
  *
  * @public
@@ -209,6 +267,12 @@ export interface TaskBroker {
   cancel(taskId: string): Promise<void>;
 
   retry(options: { secrets?: TaskSecrets; taskId: string }): Promise<void>;
+
+  getSuspension?(
+    options: TaskBrokerGetSuspensionOptions,
+  ): Promise<TaskSuspension | undefined>;
+
+  resume?(options: TaskBrokerResumeOptions): Promise<void>;
 
   claim(options?: {
     /** Stops waiting before a task has been claimed. */

@@ -32,6 +32,9 @@ import {
   TaskFilters,
   TaskSecrets,
   TaskStatus,
+  TaskBrokerGetSuspensionOptions,
+  TaskBrokerResumeOptions,
+  TaskSuspension,
 } from '@backstage/plugin-scaffolder-node';
 import {
   WorkspaceProvider,
@@ -580,6 +583,20 @@ export class StorageTaskBroker implements TaskBroker {
     taskId: string;
   }): Promise<void> {
     await this.storage.retryTask?.(options);
+    this.signalDispatch();
+  }
+
+  async getSuspension(
+    options: TaskBrokerGetSuspensionOptions,
+  ): Promise<TaskSuspension | undefined> {
+    return this.storage.getSuspension?.(options);
+  }
+
+  async resume(options: TaskBrokerResumeOptions): Promise<void> {
+    if (!this.storage.resumeTask) {
+      throw new Error('TaskStore does not support resuming suspended tasks');
+    }
+    await this.storage.resumeTask(options);
     this.signalDispatch();
   }
 }

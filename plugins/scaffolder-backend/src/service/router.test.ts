@@ -1441,6 +1441,177 @@ describe('scaffolder router', () => {
     });
   });
 
+  describe('POST /v2/tasks/:taskId/resume', () => {
+    const suspension = {
+      taskId: 'task-1',
+      attempt: 1,
+      key: 'approval',
+      stepId: 'review',
+      resumeOn: [
+        {
+          id: 'decision',
+          type: 'manual' as const,
+          principals: ['user:default/mock'],
+          schema: {
+            type: 'object',
+            properties: { approved: { type: 'boolean' } },
+            required: ['approved'],
+          },
+        },
+      ],
+      expiresAt: Date.now() + 60_000,
+      outcome: null,
+      triggerId: null,
+      resumedBy: null,
+    };
+
+    async function setup(
+      decisions: Record<string, AuthorizeResult>,
+      storedSuspension?: typeof suspension | null,
+    ) {
+      const context = await createTestRouter();
+      jest
+        .spyOn(context.permissions, 'authorizeConditional')
+        .mockImplementation(async requests =>
+          requests.map(({ permission }) => {
+            const result = decisions[permission.name] ?? AuthorizeResult.ALLOW;
+            return result === AuthorizeResult.CONDITIONAL
+              ? {
+                  result,
+                  pluginId: 'scaffolder',
+                  resourceType: 'scaffolder-task',
+                  conditions: {
+                    rule: 'IS_TASK_OWNER',
+                    resourceType: 'scaffolder-task',
+                    params: { createdBy: ['user:default/requester'] },
+                  },
+                }
+              : { result };
+          }),
+        );
+      (context.taskBroker.get as jest.Mock).mockResolvedValue({
+        id: 'task-1',
+        spec: {} as TaskSpec,
+        status: 'waiting',
+        createdAt: '',
+        createdBy: 'user:default/requester',
+      });
+      jest
+        .spyOn(context.taskBroker, 'getSuspension')
+        .mockResolvedValue(
+          storedSuspension === null
+            ? undefined
+            : storedSuspension ?? suspension,
+        );
+      const resume = jest
+        .spyOn(context.taskBroker, 'resume')
+        .mockResolvedValue(undefined);
+      return { ...context, resume };
+    }
+
+    const body = {
+      attempt: 1,
+      key: 'approval',
+      triggerId: 'decision',
+      payload: { approved: true },
+      resumedBy: 'user:default/spoofed',
+    };
+
+    it('resumes for a conditional principal and derives resumedBy server-side', async () => {
+      const { unwrappedRouter: router, resume } = await setup({
+        'scaffolder.task.read': AuthorizeResult.ALLOW,
+        'scaffolder.task.resume': AuthorizeResult.CONDITIONAL,
+      });
+
+      const response = await request(router)
+        .post('/v2/tasks/task-1/resume')
+        .send(body);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ status: 'resumed' });
+      expect(resume).toHaveBeenCalledWith({
+        taskId: 'task-1',
+        attempt: 1,
+        key: 'approval',
+        triggerId: 'decision',
+        payload: { approved: true },
+        resumedBy: 'user:default/mock',
+      });
+    });
+
+    it('does not consume when conditional principals do not match', async () => {
+      const { unwrappedRouter: router, resume } = await setup(
+        {
+          'scaffolder.task.resume': AuthorizeResult.CONDITIONAL,
+        },
+        {
+          ...suspension,
+          resumeOn: [
+            { ...suspension.resumeOn[0], principals: ['user:default/other'] },
+          ],
+        },
+      );
+
+      const response = await request(router)
+        .post('/v2/tasks/task-1/resume')
+        .send(body);
+
+      expect(response.status).toBe(403);
+      expect(resume).not.toHaveBeenCalled();
+    });
+
+    it('allows unconditional policy decisions to bypass trigger principals', async () => {
+      const { unwrappedRouter: router, resume } = await setup(
+        {},
+        {
+          ...suspension,
+          resumeOn: [{ ...suspension.resumeOn[0], principals: [] }],
+        },
+      );
+
+      const response = await request(router)
+        .post('/v2/tasks/task-1/resume')
+        .send(body);
+
+      expect(response.status).toBe(200);
+      expect(resume).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not leak unknown suspensions to conditional callers', async () => {
+      const conditional = await setup(
+        { 'scaffolder.task.resume': AuthorizeResult.CONDITIONAL },
+        null,
+      );
+      expect(
+        (
+          await request(conditional.unwrappedRouter)
+            .post('/v2/tasks/task-1/resume')
+            .send(body)
+        ).status,
+      ).toBe(403);
+
+      const allowed = await setup({}, null);
+      expect(
+        (
+          await request(allowed.unwrappedRouter)
+            .post('/v2/tasks/task-1/resume')
+            .send(body)
+        ).status,
+      ).toBe(404);
+    });
+
+    it('validates payload against the trigger schema before resuming', async () => {
+      const { unwrappedRouter: router, resume } = await setup({});
+
+      const response = await request(router)
+        .post('/v2/tasks/task-1/resume')
+        .send({ ...body, payload: { approved: 'yes' } });
+
+      expect(response.status).toBe(400);
+      expect(resume).not.toHaveBeenCalled();
+    });
+  });
+
   describe('GET /v2/tasks', () => {
     it('rejects task listing when task read permission is denied', async () => {
       const { unwrappedRouter: router, permissions } = await createTestRouter();

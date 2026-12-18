@@ -28,6 +28,8 @@ import { DryRun200Response } from '../models/DryRun200Response.model';
 import { DryRunRequest } from '../models/DryRunRequest.model';
 import { ListTasksResponse } from '../models/ListTasksResponse.model';
 import { ListTemplatingExtensionsResponse } from '../models/ListTemplatingExtensionsResponse.model';
+import { ResumeTask200Response } from '../models/ResumeTask200Response.model';
+import { ResumeTaskRequest } from '../models/ResumeTaskRequest.model';
 import { RetryRequest } from '../models/RetryRequest.model';
 import { Scaffold201Response } from '../models/Scaffold201Response.model';
 import { Scaffold400Response } from '../models/Scaffold400Response.model';
@@ -88,6 +90,16 @@ export type ListTasks = {
         status?: Array<string>,
     },
     response:  ListTasksResponse  |   Error  
+}
+/**
+  * @public
+  */
+export type ResumeTask = {
+    path: {
+            taskId: string,
+    },
+        body: ResumeTaskRequest,
+    response:  ResumeTask200Response  |   Error  |   Error  |   Error  |   Error  
 }
 /**
   * @public
@@ -162,6 +174,9 @@ export type EndpointMap = {
     
     
     '#get|/v2/tasks': ListTasks,
+    
+    
+    '#post|/v2/tasks/{taskId}/resume': ResumeTask,
     
     
     '#post|/v2/tasks/{taskId}/retry': Retry,

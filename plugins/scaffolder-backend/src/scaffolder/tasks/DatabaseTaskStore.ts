@@ -793,6 +793,21 @@ export class DatabaseTaskStore implements TaskStore {
     });
   }
 
+  async getSuspension(options: { taskId: string; key: string }) {
+    return this.suspensions.getByKey(options);
+  }
+
+  async resumeTask(options: {
+    taskId: string;
+    attempt: number;
+    key: string;
+    triggerId: string;
+    payload: JsonObject;
+    resumedBy: string;
+  }): Promise<void> {
+    await this.suspensions.resume(options);
+  }
+
   async retryTask(options: {
     secrets?: TaskSecrets;
     taskId: string;

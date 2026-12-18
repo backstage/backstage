@@ -58,14 +58,29 @@ export class TaskSuspensionStore {
     const row = await this.db('task_suspensions')
       .where({ task_id: taskId, attempt, key })
       .first();
-    if (!row) return undefined;
+    return row ? this.#parseRow(row) : undefined;
+  }
+
+  async getByKey({ taskId, key }: { taskId: string; key: string }) {
+    const row = await this.db('task_suspensions')
+      .where({ task_id: taskId, key })
+      .orderBy('attempt', 'desc')
+      .first();
+    return row ? this.#parseRow(row) : undefined;
+  }
+
+  #parseRow(row: Record<string, unknown>) {
     return {
+      taskId: row.task_id as string,
+      attempt: Number(row.attempt),
+      key: row.key as string,
       stepId: row.step_id as string,
-      resumeOn: JSON.parse(row.resume_on) as ManualTrigger[],
+      resumeOn: JSON.parse(row.resume_on as string) as ManualTrigger[],
+      expiresAt: Number(row.expires_at),
       outcome: row.outcome as 'resumed' | 'timed_out' | 'cancelled' | null,
       triggerId: row.trigger_id as string | null,
       payload: row.payload
-        ? (JSON.parse(row.payload) as JsonObject)
+        ? (JSON.parse(row.payload as string) as JsonObject)
         : undefined,
       resumedBy: row.resumed_by as string | null,
     };
