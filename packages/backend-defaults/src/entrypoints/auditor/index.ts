@@ -30,7 +30,4 @@ export {
   DefaultRootAuditorService,
   type DefaultRootAuditorServiceOptions,
 } from './DefaultRootAuditorService';
-export {
-  auditSinksServiceRef,
-  type AuditSink,
-} from './auditSinks';
+export { auditSinksServiceRef, type AuditSink } from './auditSinks';
