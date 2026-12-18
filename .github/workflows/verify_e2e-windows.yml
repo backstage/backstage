@@ -104,12 +104,15 @@ jobs:
           cache-prefix: ${{ runner.os }}-v${{ matrix.label }}
 
       - name: Cache TypeScript build info
+        # Speeds up `yarn tsc` by reusing the incremental build info; a stale
+        # cache is discarded by tsc, and the emitted .d.ts files are not part
+        # of the cache because later steps rebuild what they need.
         uses: actions/cache@v4
         with:
           path: dist-types/tsconfig.tsbuildinfo
-          key: ${{ runner.os }}-tsbuildinfo-${{ matrix.node-version }}-${{ hashFiles('yarn.lock') }}
+          key: ${{ runner.os }}-tsbuildinfo-${{ matrix.label }}-${{ hashFiles('yarn.lock') }}
           restore-keys: |
-            ${{ runner.os }}-tsbuildinfo-${{ matrix.node-version }}-
+            ${{ runner.os }}-tsbuildinfo-${{ matrix.label }}-
 
       - run: yarn tsc
       - run: yarn backstage-cli repo build
