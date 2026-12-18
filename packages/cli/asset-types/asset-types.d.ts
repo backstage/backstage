@@ -140,6 +140,10 @@ type PositionError = GeolocationPositionError;
 // Keeping them here together with the `files` entry in
 // `@backstage/cli/config/tsconfig.json` makes them available to every
 // TypeScript program that extends the shared base config.
+//
+// NOTE: TypeScript lets a config that extends another override the base's
+// `files` list entirely. A config that declares its own `files` must add this
+// file to that list to keep these declarations available.
 
 declare module 'rollup/parseAst' {
   export function parseAst(code: string): any;
@@ -176,7 +180,7 @@ declare module 'react-dev-utils/FileSizeReporter' {
    * Prints the JS and CSS asset sizes after the build, and includes a size
    * comparison with `previousFileSizes` that were captured earlier using
    * `measureFileSizesBeforeBuild()`. `maxBundleGzipSize` and
-   * `maxChunkGzipSizemay` may optionally be specified to display a warning when
+   * `maxChunkGzipSize` may optionally be specified to display a warning when
    * the main bundle or a chunk exceeds the specified size (in bytes).
    */
   export function printFileSizesAfterBuild(
