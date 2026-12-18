@@ -27,7 +27,11 @@ import { forEachSinkAsync } from '../../lib/sinkFanOut';
  * @public
  */
 export interface AuditSink {
-  /** Receives every audit event emitted by the auditor service. */
+  /**
+   * Receives every audit event emitted by the auditor service. Writes are
+   * awaited in parallel across sinks, so keep them fast or queue slow work
+   * inside the sink.
+   */
   write(event: AuditorEvent): Promise<void>;
 }
 

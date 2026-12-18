@@ -18,8 +18,15 @@ import {
   coreServices,
   createServiceFactory,
 } from '@backstage/backend-plugin-api';
-import { DefaultAuditorService } from './DefaultAuditorService';
-import { auditSinksServiceRef, createFanOutAuditSink } from './auditSinks';
+import {
+  DefaultAuditorService,
+  type AuditorEvent,
+} from './DefaultAuditorService';
+import {
+  type AuditSink,
+  auditSinksServiceRef,
+  createFanOutAuditSink,
+} from './auditSinks';
 import { getSeverityLogLevelMappings } from './utils';
 
 /**
@@ -46,8 +53,8 @@ export const auditorServiceFactory = createServiceFactory({
 
     const severityLogLevelMappings = getSeverityLogLevelMappings(config);
 
-    const defaultSink = {
-      write: async (event: Parameters<Parameters<typeof DefaultAuditorService.create>[0]>[0]) => {
+    const defaultSink: AuditSink = {
+      async write(event: AuditorEvent) {
         if ('error' in event) {
           const { error, ...rest } = event;
           const childAuditLogger = auditLogger.child(rest);

@@ -199,8 +199,14 @@ sink receives every audit event; a failing sink is reported without breaking
 the other sinks.
 
 ```ts
-import { createBackendModule, createServiceFactory } from '@backstage/backend-plugin-api';
-import { auditSinksServiceRef, type AuditSink } from '@backstage/backend-defaults/auditor';
+import {
+  createBackendModule,
+  createServiceFactory,
+} from '@backstage/backend-plugin-api';
+import {
+  auditSinksServiceRef,
+  type AuditSink,
+} from '@backstage/backend-defaults/auditor';
 
 export const myAuditSinkModule = createBackendModule({
   pluginId: 'app',
@@ -225,6 +231,8 @@ export const myAuditSinkModule = createBackendModule({
 Install the module with `backend.add(myAuditSinkModule)`. The default sink
 still writes to the logger with the `isAuditEvent` marker, so audit events
 continue to appear in the log unless you supply a custom auditor factory.
+Sinks are awaited in parallel when an event is emitted, so a slow sink delays
+the audit call; offload slow work to a queue inside the sink.
 
 ## Separate audit log output
 

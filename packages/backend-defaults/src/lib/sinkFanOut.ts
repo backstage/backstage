@@ -15,26 +15,29 @@
  */
 
 /**
- * Fan-out helper for sink **Modules**. The **Interface** is the `write` slot
- * at the **Seam** (`*SinksServiceRef`); the **Implementation** (iteration +
- * per-sink isolation) lives here so fixes have **Locality**.
- *
- * The helper is intentionally small: two **Adapters** (log sync, audit async)
- * is a real seam; a generic over payload would be shallow and leak sync/async
- * choices to callers.
+ * Writes an entry to every sink in a list, reporting each failure, so one
+ * broken sink cannot break the others or the log output.
  *
  * @internal
  */
-export function reportSinkFailure(kind: 'log entry' | 'audit event', error: unknown): void {
+export function reportSinkFailure(
+  kind: 'log entry' | 'audit event',
+  error: unknown,
+): void {
   const reported = error instanceof Error ? error : new Error(String(error));
   console.error(`Failed to write ${kind} to a sink: ${reported}`);
 }
 
 /**
- * Iterate sinks synchronously, isolating failures via {@link reportSinkFailure}.
+ * Writes an entry to every sink, reporting each failure, without waiting.
+ *
  * @internal
  */
-export function forEachSink<T>(sinks: Array<{ write(entry: T): void }>, entry: T, kind: 'log entry' | 'audit event'): void {
+export function forEachSink<T>(
+  sinks: Array<{ write(entry: T): void }>,
+  entry: T,
+  kind: 'log entry' | 'audit event',
+): void {
   for (const sink of sinks) {
     try {
       sink.write(entry);
@@ -45,9 +48,11 @@ export function forEachSink<T>(sinks: Array<{ write(entry: T): void }>, entry: T
 }
 
 /**
- * Iterate sinks in parallel, isolating failures. Accepts sync or async sinks.
- * Mirrors {@link forEachSink} but awaits each `write` (Node-style async
- * fan-out; cf. `fs.write` vs `fs.writeSync`).
+ * Writes an entry to every sink in parallel, isolating each failure: a sink
+ * that throws or rejects is reported to `onError` (or the console) without
+ * rejecting or delaying the other sinks' own outcomes. The returned promise
+ * never rejects. Slow sinks are awaited, so they delay the caller.
+ *
  * @internal
  */
 export async function forEachSinkAsync<T>(
@@ -56,20 +61,21 @@ export async function forEachSinkAsync<T>(
   kind: 'log entry' | 'audit event',
   onError?: (error: Error) => void,
 ): Promise<void> {
-  await Promise.allSettled(
+  await Promise.all(
     sinks.map(async sink => {
       try {
         await sink.write(entry);
       } catch (error) {
-        const reported = error instanceof Error ? error : new Error(String(error));
+        const reported =
+          error instanceof Error ? error : new Error(String(error));
         if (onError) {
           try {
             onError(reported);
           } catch {
-            // onError must never make the emission reject
+            // onError must never reject the emission
           }
         } else {
-          reportSinkFailure(kind, error);
+          reportSinkFailure(kind, reported);
         }
       }
     }),

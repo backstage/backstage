@@ -179,12 +179,9 @@ the entries that pass the log level filter. For a reliable and complete
 stream of audit events, use the auditor's own `auditSinksServiceRef` extension
 point.
 
-For example, a module that sends the entries to the
-[OpenTelemetry Logs API](https://opentelemetry.io/docs/concepts/signals/logs/)
-through the logger provider registered by the app's own OpenTelemetry SDK:
+For example, a module that sends the entries to a destination of your own:
 
 ```ts
-import { logs } from '@opentelemetry/api';
 import {
   createBackendModule,
   createServiceFactory,
@@ -194,18 +191,7 @@ import {
   type LogSink,
 } from '@backstage/backend-defaults/rootLogger';
 
-// The values of SeverityNumber in @opentelemetry/api
-const severityNumbers: Record<string, number> = {
-  error: 17,
-  warn: 13,
-  info: 9,
-  http: 7,
-  verbose: 6,
-  debug: 5,
-  silly: 1,
-};
-
-export const openTelemetryLogsModule = createBackendModule({
+export const myLogSinkModule = createBackendModule({
   pluginId: 'app',
   register(reg) {
     reg.registerService(
@@ -215,20 +201,8 @@ export const openTelemetryLogsModule = createBackendModule({
         async factory(): Promise<LogSink> {
           return {
             write(entry) {
-              const logger = logs.getLogger('backstage-service-root-logger');
-              const severityNumber = severityNumbers[entry.level];
-              if (!logger.enabled({ severityNumber })) {
-                return;
-              }
-              logger.emit({
-                severityNumber,
-                severityText: entry.level,
-                ...(entry.timestamp === undefined
-                  ? {}
-                  : { timestamp: new Date(entry.timestamp) }),
-                body: entry.message,
-                attributes: entry.attributes,
-              });
+              // send the entry wherever you like, for example to a
+              // database or an HTTP endpoint
             },
           };
         },
@@ -238,11 +212,11 @@ export const openTelemetryLogsModule = createBackendModule({
 });
 ```
 
-The backend sends its logs there once the module is installed:
+The backend sends its entries there once the module is installed:
 
 ```ts
 const backend = createBackend();
-backend.add(openTelemetryLogsModule);
+backend.add(myLogSinkModule);
 ```
 
 `WinstonLogger` remains available as a deprecated alias for

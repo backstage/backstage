@@ -19,9 +19,9 @@ import { LEVEL, MESSAGE, stringifyLogValue } from './formats';
 import { LoggerFormat, LoggerInfo } from './types';
 import { forEachSink } from '../../lib/sinkFanOut';
 
-// Only ISO 8601 strings become the time of an entry. Other date formats are
-// ambiguous: 05-12-2026 reads as 12 May, and a local time in whole seconds
-// loses the order of records within a second. They stay in `attributes`.
+// Only ISO 8601 strings become the time of an entry: other date formats are
+// ambiguous — 05-12-2026 reads as 12 May, and a local time in whole seconds
+// loses the order of records within a second.
 const iso8601 = /^\d{4}-\d{2}-\d{2}(?:T|$)/;
 
 /**
@@ -40,8 +40,9 @@ export interface LogSinkEntry {
   /** The message of the entry, redacted. */
   message: unknown;
   /**
-   * The time of the entry in epoch milliseconds, when the formatted entry
-   * carries a timestamp. Otherwise the timestamp is kept in `attributes`.
+   * The time of the entry in epoch milliseconds, from a finite number or an
+   * ISO 8601 string on the formatted entry. Other timestamp values are kept
+   * in `attributes`.
    */
   timestamp?: number;
   /** The structured fields of the entry, serialized and redacted as a whole. */
@@ -127,7 +128,7 @@ function normalizeLogSinkEntry(
   const level = String(info[LEVEL] ?? info.level);
   const { level: _level, ...fields } = info;
   if (error && typeof info.stack === 'string') {
-    // The attributes that OpenTelemetry tools use to recognize errors
+    // The standard attributes that log aggregation tools recognize errors by
     fields['exception.type'] = error.name;
     fields['exception.stacktrace'] = info.stack;
     // A custom format may have removed the message from the entry
