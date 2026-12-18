@@ -120,6 +120,17 @@ const visualizerPlugin: OverridableFrontendPlugin<
         routeRef?: RouteRef;
         noHeader?: boolean;
       };
+      literals: {
+        params: {
+          path: '/visualizer';
+          title: 'Visualizer';
+        };
+        paramKeys: 'title' | 'path' | 'icon' | 'routeRef';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+      };
     }>;
     'plugin-header-action:app-visualizer': OverridableExtensionDefinition<{
       kind: 'plugin-header-action';
@@ -130,6 +141,14 @@ const visualizerPlugin: OverridableFrontendPlugin<
       inputs: {};
       params: {
         loader: () => Promise<JSX.Element>;
+      };
+      literals: {
+        params: {};
+        paramKeys: 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
       };
     }>;
     'sub-page:app-visualizer/details': OverridableExtensionDefinition<{
@@ -176,6 +195,17 @@ const visualizerPlugin: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
         routeRef?: RouteRef;
       };
+      literals: {
+        params: {
+          path: 'details';
+          title: 'Detailed';
+        };
+        paramKeys: 'title' | 'path' | 'routeRef' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+      };
     }>;
     'sub-page:app-visualizer/text': OverridableExtensionDefinition<{
       kind: 'sub-page';
@@ -220,6 +250,17 @@ const visualizerPlugin: OverridableFrontendPlugin<
         icon?: IconElement;
         loader: () => Promise<JSX.Element>;
         routeRef?: RouteRef;
+      };
+      literals: {
+        params: {
+          path: 'text';
+          title: 'Text';
+        };
+        paramKeys: 'title' | 'path' | 'routeRef' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
       };
     }>;
     'sub-page:app-visualizer/tree': OverridableExtensionDefinition<{
@@ -266,7 +307,30 @@ const visualizerPlugin: OverridableFrontendPlugin<
         loader: () => Promise<JSX.Element>;
         routeRef?: RouteRef;
       };
+      literals: {
+        params: {
+          path: 'tree';
+          title: 'Tree';
+        };
+        paramKeys: 'title' | 'path' | 'routeRef' | 'loader';
+        paramsCallback: undefined;
+        attachTo: undefined;
+        disabled: undefined;
+        if: undefined;
+      };
     }>;
+  },
+  {
+    pluginId: 'app-visualizer';
+    title: 'App Visualizer';
+    if: undefined;
+    extensionIds: [
+      'page:app-visualizer',
+      'sub-page:app-visualizer/tree',
+      'sub-page:app-visualizer/details',
+      'sub-page:app-visualizer/text',
+      'plugin-header-action:app-visualizer',
+    ];
   }
 >;
 export default visualizerPlugin;
