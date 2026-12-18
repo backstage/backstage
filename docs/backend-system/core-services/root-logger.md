@@ -168,17 +168,17 @@ An entry describing an error carries the standard `exception.type`,
 `exception.message` and `exception.stacktrace` attributes.
 
 Sinks must not depend on the root logger service, which would be circular.
-Custom `transports` replace the sinks like they replace the standard output.
+Custom `transports` replace the sinks, like they replace the standard output.
 
 Entries describing audit events are marked with `isAuditEvent: true` in their
-attributes, so a sink can route them separately if it needs to. Note that
-sinks, like the standard output, only see the entries that pass the log level
-filter — for a reliable stream of audit events, wait for the auditor's own
-sink extension point.
+attributes, so a sink can route them separately if it needs to. Sinks, like
+the standard output, only see the entries that pass the log level filter. For
+a reliable stream of audit events, wait for the auditor's own sink extension
+point.
 
 For example, a module that sends the entries to the
 [OpenTelemetry Logs API](https://opentelemetry.io/docs/concepts/signals/logs/)
-of whatever logger provider the app's own OpenTelemetry SDK has registered:
+through the logger provider registered by the app's own OpenTelemetry SDK:
 
 ```ts
 import { logs } from '@opentelemetry/api';
@@ -235,7 +235,7 @@ export const openTelemetryLogsModule = createBackendModule({
 });
 ```
 
-The backend then sends its logs there once the module is installed:
+The backend sends its logs there once the module is installed:
 
 ```ts
 const backend = createBackend();

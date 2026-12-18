@@ -52,7 +52,7 @@ export interface LogSinkEntry {
  * @public
  */
 export interface LogSink {
-  /** Receives one entry per log line that passes the level filter. */
+  /** Called once for every entry that passes the level filter. */
   write(entry: LogSinkEntry): void;
 }
 
@@ -93,7 +93,7 @@ export const logSinksServiceRef = createServiceRef<LogSink>({
 });
 
 /**
- * Creates the function that hands each formatted entry to every sink. The
+ * Creates the function that delivers each formatted entry to every sink. The
  * entries are normalized and redacted once, and a sink that throws is
  * reported without breaking the log output.
  *
@@ -128,7 +128,7 @@ function normalizeLogSinkEntry(
   const level = String(info[LEVEL] ?? info.level);
   const { level: _level, ...fields } = info;
   if (error && typeof info.stack === 'string') {
-    // The standard attributes that OpenTelemetry tools recognize errors by
+    // The attributes that OpenTelemetry tools use to recognize errors
     fields['exception.type'] = error.name;
     fields['exception.stacktrace'] = info.stack;
     // A custom format may have removed the message from the entry
@@ -139,7 +139,7 @@ function normalizeLogSinkEntry(
   }
 
   // Serialized and redacted as a whole, so a secret is matched in the form it
-  // takes in the serialization, wherever it appears in the entry.
+  // takes when serialized, wherever it appears in the entry.
   const line: LoggerInfo = {
     level: '',
     message: '',
