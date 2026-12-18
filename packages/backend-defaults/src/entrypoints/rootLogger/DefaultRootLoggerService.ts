@@ -176,13 +176,21 @@ export class DefaultRootLoggerService implements RootLoggerService {
           if (redaction.length <= 1) {
             continue;
           }
-          if (!redactionSet.has(redaction)) {
-            redactionSet.add(redaction);
-            added += 1;
+          // JSON output escapes characters such as the line breaks in a
+          // private key, so the secret only matches there in that form.
+          const escaped = JSON.stringify(redaction).slice(1, -1);
+          for (const form of new Set([escaped, redaction])) {
+            if (!redactionSet.has(form)) {
+              redactionSet.add(form);
+              added += 1;
+            }
           }
         }
         if (added > 0) {
+          // Longest first, so that a secret is matched whole even if it starts
+          // with another secret, or with its own other form
           const redactions = Array.from(redactionSet)
+            .sort((a, b) => b.length - a.length)
             .map(r => escapeRegExp(r))
             .join('|');
           redactionPattern = new RegExp(`(${redactions})`, 'g');
