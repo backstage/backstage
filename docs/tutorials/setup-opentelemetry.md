@@ -67,16 +67,16 @@ check the [documentation](https://www.npmjs.com/package/@opentelemetry/auto-inst
 
 ### Logs
 
-The backend's log entries are also sent to OpenTelemetry. This requires version 3 of the OpenTelemetry SDK,
-which is version 0.300.0 or later of `@opentelemetry/sdk-node`. With older versions, no logs are sent.
-If you get traces and metrics but no logs, run `yarn dedupe @opentelemetry/api`, because the Backstage packages may still use a version before 1.10.
-
-With the configuration above, the Node SDK sends the logs to the
+To also send the backend's log entries to OpenTelemetry, set the environment variable `OTEL_LOGS_EXPORTER`, for example to `otlp`.
+With the configuration above, the Node SDK then sends them to the
 [default OTLP endpoint](https://opentelemetry.io/docs/languages/sdk-configuration/otlp-exporter/),
-`http://localhost:4318/v1/logs`. Use the standard environment variables to change that, for example:
+`http://localhost:4318/v1/logs`. Set `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` to use another one.
 
-- `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=https://otel.company.example/v1/logs` sends the logs to another endpoint.
-- `OTEL_LOGS_EXPORTER=none` turns off the export of logs. Use this if the system that receives your telemetry only accepts traces, like Jaeger.
+Backstage only sends logs when `OTEL_LOGS_EXPORTER` is set and isn't `none`. If you pass `logRecordProcessors` to the `NodeSDK`, set it as well. The SDK then uses your processors and ignores the variable.
+
+This requires version 3 of the OpenTelemetry SDK, which is version 0.300.0 or later of `@opentelemetry/sdk-node`. With older versions, no logs are sent.
+If you get traces and metrics but no logs, run `yarn dedupe @opentelemetry/api`, because the Backstage packages may still use a version before 1.10.
+If you used `@opentelemetry/winston-transport` to export logs before, you can remove it.
 
 If you have replaced the root logger with your own `transports`, see the [root logger documentation](../backend-system/core-services/root-logger.md#opentelemetry).
 

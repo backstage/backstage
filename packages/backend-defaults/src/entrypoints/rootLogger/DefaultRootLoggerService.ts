@@ -30,7 +30,10 @@ import {
   LoggerTransport,
 } from './types';
 import { LEVEL, MESSAGE, jsonFormat } from './formats';
-import { createOpenTelemetryOutput } from './openTelemetryOutput';
+import {
+  createOpenTelemetryOutput,
+  openTelemetryLoggerName,
+} from './openTelemetryOutput';
 import { createLogMatcher } from './utils';
 
 const logLevelColors = {
@@ -57,7 +60,7 @@ export interface DefaultRootLoggerServiceOptions {
   format?: LoggerFormat;
   /**
    * Custom output streams, including Winston 3 transports. Defaults to stdout,
-   * and OpenTelemetry if the application has registered a logger provider.
+   * and OpenTelemetry if `OTEL_LOGS_EXPORTER` is set.
    */
   transports?: LoggerTransport[];
 }
@@ -116,7 +119,12 @@ export class DefaultRootLoggerService implements RootLoggerService {
 
     const writeToOpenTelemetry = outputs
       ? undefined
-      : createOpenTelemetryOutput(redacter.format);
+      : createOpenTelemetryOutput(
+          redacter.format,
+          (options as { [openTelemetryLoggerName]?: string })[
+            openTelemetryLoggerName
+          ],
+        );
 
     return new DefaultRootLoggerService(
       (info, error) => {
