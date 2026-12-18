@@ -1,5 +1,21 @@
 # @backstage/frontend-adapter-tanstack-router
 
+## 0.3.0
+
+### Minor Changes
+
+- b0e4cea: **BREAKING** Removed `TanStackPageRouter`, `TanStackPageContent`, and the `children` prop on routers created with `createTanStackPageRouter`. Use `createTanStackPageRouter` and define the page content in your route components. Use React context to share extension inputs with those components.
+
+  If your page previously displayed the same content at any deeper path, add a `$` child route under the page route.
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+
 ## 0.2.1-next.0
 
 ### Patch Changes

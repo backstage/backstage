@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import type { JsonObject, JsonValue } from '@backstage/types';
-import type { FieldValidation } from '@rjsf/utils';
+import { findSchemaDefinition, type FieldValidation } from '@rjsf/utils';
 import { FormValidation } from './createAsyncValidators';
 
 function isFieldValidation(error: any): error is FieldValidation {
@@ -43,6 +43,95 @@ export function hasErrors(errors?: FormValidation): boolean {
   return false;
 }
 
-export function isObject(value: JsonValue | undefined): value is JsonObject {
+export function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function collectTopLevelKeys(
+  schema: JsonObject,
+  root = schema,
+  visited = new Set<JsonObject>(),
+  keys = new Set<string>(),
+): Set<string> {
+  if (visited.has(schema)) {
+    return keys;
+  }
+  visited.add(schema);
+
+  if (typeof schema.$ref === 'string') {
+    try {
+      const target = findSchemaDefinition(schema.$ref, root);
+      if (isObject(target)) {
+        collectTopLevelKeys(target, root, visited, keys);
+      }
+    } catch {
+      // Unresolvable references do not declare additional keys.
+    }
+  }
+
+  if (isObject(schema.properties)) {
+    for (const key of Object.keys(schema.properties)) {
+      keys.add(key);
+    }
+  }
+
+  for (const keyword of ['allOf', 'oneOf', 'anyOf'] as const) {
+    const entries = schema[keyword];
+    if (Array.isArray(entries)) {
+      for (const entry of entries) {
+        if (isObject(entry)) {
+          collectTopLevelKeys(entry, root, visited, keys);
+        }
+      }
+    }
+  }
+
+  for (const entry of [
+    schema.then,
+    schema.else,
+    ...(isObject(schema.dependencies)
+      ? Object.values(schema.dependencies)
+      : []),
+    ...(isObject(schema.dependentSchemas)
+      ? Object.values(schema.dependentSchemas)
+      : []),
+  ]) {
+    if (isObject(entry)) {
+      collectTopLevelKeys(entry, root, visited, keys);
+    }
+  }
+
+  return keys;
+}
+
+/**
+ * Merges `next` form data emitted for a single step back into the accumulated
+ * multi-step `current` form state when RJSF's `omitExtraData` has filtered
+ * inactive fields out of `next`. Top-level keys declared by `stepSchema` that
+ * were omitted from `next` are dropped (unless also declared by another
+ * visible step), while keys from other steps are preserved.
+ */
+export function mergeOmittedStepFormData(
+  current: Record<string, JsonValue>,
+  next: Record<string, JsonValue>,
+  stepSchema: JsonObject | undefined,
+  otherStepSchemas: ReadonlyArray<JsonObject>,
+): Record<string, JsonValue> {
+  if (!stepSchema) {
+    return { ...current, ...next };
+  }
+
+  const stepKeys = collectTopLevelKeys(stepSchema);
+  const otherKeys = new Set<string>();
+  for (const schema of otherStepSchemas) {
+    collectTopLevelKeys(schema, schema, new Set(), otherKeys);
+  }
+
+  const result: Record<string, JsonValue> = { ...current, ...next };
+  for (const key of stepKeys) {
+    if (!Object.hasOwn(next, key) && !otherKeys.has(key)) {
+      delete result[key];
+    }
+  }
+  return result;
 }

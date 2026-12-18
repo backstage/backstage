@@ -40,6 +40,7 @@ export async function buildBackend(options: BuildBackendOptions) {
   await buildPackage({
     targetDir,
     packageJson: pkg,
+    role: 'backend',
     outputs: new Set([Output.cjs]),
     minify,
     workspacePackages: await PackageGraph.listTargetPackages(),

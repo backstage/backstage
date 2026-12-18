@@ -1,5 +1,32 @@
 # @backstage/cli-defaults
 
+## 0.1.9
+
+### Patch Changes
+
+- 8d864de: Added the missing dependency on `@backstage/cli-node`, which the published types import.
+- cf5ab8e: Split the ESLint implementation of the lint commands out of `@backstage/cli-module-lint` and into a new `@backstage/cli-module-eslint` package, which registers the `package lint` and `repo lint` commands. `@backstage/cli-module-lint` now registers the shared `repo run lint` target instead, so that the modules providing `package lint` implementations no longer need to keep their own copies of the target definition in sync. No action is needed if you rely on `@backstage/cli-defaults`, which now wires the ESLint module; if you install CLI modules individually, depend on `@backstage/cli-module-eslint` for the lint commands alongside `@backstage/cli-module-lint` for the run target.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/cli-module-build@0.2.0
+  - @backstage/cli-module-maintenance@0.1.8
+  - @backstage/cli-module-test-jest@0.1.9
+  - @backstage/cli-node@0.4.0
+  - @backstage/cli-module-auth@0.1.7
+  - @backstage/cli-module-eslint@0.1.1
+  - @backstage/cli-module-lint@0.2.0
+  - @backstage/cli-module-migrate@0.2.4
+  - @backstage/cli-module-new@0.1.10
+  - @backstage/cli-module-github@0.1.7
+  - @backstage/cli-module-actions@0.1.6
+  - @backstage/cli-module-catalog@0.2.2
+  - @backstage/cli-module-config@0.1.10
+  - @backstage/cli-module-info@0.1.7
+  - @backstage/cli-module-package-manager-yarn@0.1.6
+  - @backstage/cli-module-scaffolder@0.2.2
+  - @backstage/cli-module-search@0.2.2
+  - @backstage/cli-module-translations@0.1.7
+
 ## 0.1.9-next.1
 
 ### Patch Changes

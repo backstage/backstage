@@ -1,6 +1,6 @@
 ---
 id: first-steps
-sidebar_label: 001 - Scaffolding the plugin
+sidebar_label: Scaffolding the plugin
 title: How to scaffold a new plugin?
 description: How to scaffold a new Backstage backend plugin using the CLI
 ---

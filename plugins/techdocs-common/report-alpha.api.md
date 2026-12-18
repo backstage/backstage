@@ -4,12 +4,19 @@
 
 ```ts
 import { BasicPermission } from '@backstage/plugin-permission-common';
+import { ResourcePermission } from '@backstage/plugin-permission-common';
 
 // @alpha
 export const techdocsActionsReadPermission: BasicPermission;
 
 // @alpha
-export const techdocsPermissions: BasicPermission[];
+export const techdocsEntityReadPermission: ResourcePermission<'catalog-entity'>;
+
+// @alpha
+export const techdocsPermissions: (
+  | BasicPermission
+  | ResourcePermission<'catalog-entity'>
+)[];
 
 // (No @packageDocumentation comment for this package)
 ```

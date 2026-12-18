@@ -600,4 +600,64 @@ describe('CliInitializer', () => {
       'Command "shared" from "@backstage/array-b" conflicts with an existing command from "@backstage/array-a"',
     );
   });
+
+  it('should keep a bundled module that only registers run targets, and drop its targets when no command backs them', async () => {
+    const writes = new Array<string>();
+    jest.spyOn(process.stdout, 'write').mockImplementation(((
+      chunk: unknown,
+      cb?: () => void,
+    ) => {
+      writes.push(String(chunk));
+      cb?.();
+      return true;
+    }) as never);
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+
+    const targetOnlyModule = createCliModule({
+      packageJson: { name: '@backstage/lint' },
+      init: async reg =>
+        reg.addRunTarget({
+          name: 'lint',
+          description: 'Lint all packages',
+          packageCommand: ['package', 'lint'],
+          flags: { fix: { type: Boolean } },
+        }),
+    });
+    const commandModule = createCliModule({
+      packageJson: { name: '@backstage/eslint' },
+      init: async reg =>
+        reg.addPackageCommand({
+          path: ['lint'],
+          description: 'Lint a package',
+          execute: async () => {},
+        }),
+    });
+
+    // The bundled target-only module survives, because an installed module
+    // provides the command that its target runs
+    process.argv = ['node', 'cli', 'repo', 'run', '--help'];
+    const initializer = new CliInitializer();
+    initializer.add([targetOnlyModule]);
+    initializer.add(commandModule);
+    await initializer.run();
+    expect(writes.join('')).toContain('lint  Lint all packages');
+
+    // Nothing registers `package lint` here, so the target is dropped with it
+    writes.length = 0;
+    const orphan = new CliInitializer();
+    orphan.add([targetOnlyModule]);
+    orphan.add(
+      createCliModule({
+        packageJson: { name: '@backstage/other' },
+        init: async reg =>
+          reg.addCommand({
+            path: ['repo', 'build'],
+            description: 'Build',
+            execute: async () => {},
+          }),
+      }),
+    );
+    await orphan.run();
+    expect(writes.join('')).not.toContain('lint');
+  });
 });

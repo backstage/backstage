@@ -1,6 +1,6 @@
 ---
 id: scaffolder
-sidebar_label: 005 - Scaffolder
+sidebar_label: Scaffolder
 title: Creating TODOs from Software Templates
 description: Add onboarding TODOs from a Backstage Software Template
 ---
@@ -30,15 +30,21 @@ the action to add onboarding TODOs to an existing Component:
 User runs a Software Template
   -> template calls todo:create
   -> todo:create asks the todo backend to create all the TODOs in one request
-  -> TODOs appear in the Component tab, Search, and Notifications
+  -> TODOs appear in the Component tab and Search
+  -> TODOs with a `dueAt` value also appear in Notifications
 ```
 
 The action calls the todo backend instead of writing to the TODO database
 directly. This means the ownership check from the Permissions chapter still
 decides whether the user may create the TODOs. The action sends every TODO in a
 single batch request, and the backend saves them together or not at all. A
-failed template run therefore never leaves some TODOs created, and retrying it
-does not duplicate them.
+failed template run therefore never leaves only some of the TODOs created.
+
+The batch is not idempotent, though. Every request creates new TODOs with new
+ids. If the backend saves a batch but the action never receives the response,
+for example because the request timed out or the task was cancelled, running
+the template again creates the TODOs a second time. Check the Component's
+**Todos** tab before you retry a failed run.
 
 ### Prerequisites
 
@@ -69,7 +75,7 @@ yarn workspace @internal/backstage-plugin-scaffolder-backend-module-todo add @ba
 
 Creating TODOs one request at a time is not atomic. If a later request failed,
 the earlier TODOs would already be saved, and running the template again would
-create them twice. Instead, add a `POST /todos/batch` route that checks
+create those TODOs twice. Instead, add a `POST /todos/batch` route that checks
 ownership once, limits the batch size, and saves every TODO in a single
 database insert.
 
@@ -143,13 +149,16 @@ async function assertOwnsEntity(
     throw new NotFoundError('Entity not found');
   }
 
+  // Same lookup as the read policy, so creation never accepts a TODO that
+  // the creator could not read back. It also excludes the placeholder
+  // Component and compares the canonical reference, not the request string.
   const { ownershipEntityRefs } = await userInfo.getUserInfo(credentials);
-  const ownsEntity = (entity.relations ?? []).some(
-    relation =>
-      relation.type === RELATION_OWNED_BY &&
-      ownershipEntityRefs.includes(relation.targetRef),
-  );
-  if (!ownsEntity) {
+  const ownedEntityRefs = await listOwnedEntityRefs({
+    catalog,
+    auth,
+    ownershipEntityRefs,
+  });
+  if (!ownedEntityRefs.includes(stringifyEntityRef(entity))) {
     throw new NotAllowedError(
       'Only the owning Group may create TODOs for this entity',
     );
@@ -170,7 +179,9 @@ router.post('/todos/batch', async (req, res) => {
 });
 ```
 
-Call `assertOwnsEntity` from `POST /todos` as well, in place of the inline check
+Import `listOwnedEntityRefs` from the Permissions chapter and `stringifyEntityRef`
+from `@backstage/catalog-model`, and make sure `auth` is available to the router as
+in the Permissions chapter. Call `assertOwnsEntity` from `POST /todos` as well, in place of the inline check
 from the Permissions chapter. Register `/todos/batch` before the parameterized
 `/todos/:id` route, as you did for `/todos/index` in the Search chapter.
 
@@ -344,6 +355,8 @@ spec:
       - title: Created TODOs
         content: ${{ steps.createTodos.output.ids | join(', ') }}
 ```
+
+These items have no `dueAt` value, so they do not produce reminder notifications. To test notifications, add a `dueAt` date-time to an item.
 
 Register the template by adding its file to the Catalog locations in
 `app-config.yaml`. Paths for local files are resolved from the backend package,

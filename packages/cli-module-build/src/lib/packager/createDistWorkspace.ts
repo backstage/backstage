@@ -38,6 +38,7 @@ import {
   getOutputsForRole,
   Output,
 } from '../builder';
+import { readBuildOptions } from '../role';
 import { compilePackageConfigSchemas, productionPack } from './productionPack';
 import {
   BackstagePackage,
@@ -171,7 +172,9 @@ export async function createDistWorkspace(
       if (!toBuild.has(pkg.packageJson.name)) {
         continue;
       }
-      const role = pkg.packageJson.backstage?.role;
+      const buildScript = pkg.packageJson.scripts?.build;
+      const buildOptions = readBuildOptions(pkg.packageJson);
+      const role = buildOptions?.role ?? pkg.packageJson.backstage?.role;
       if (!role) {
         logger.warn(
           `Building ${pkg.packageJson.name} separately because it has no role`,
@@ -180,13 +183,12 @@ export async function createDistWorkspace(
         continue;
       }
 
-      const buildScript = pkg.packageJson.scripts?.build;
       if (!buildScript) {
         customBuild.push({ dir: pkg.dir, name: pkg.packageJson.name });
         continue;
       }
 
-      if (!buildScript.startsWith('backstage-cli package build')) {
+      if (!buildOptions) {
         logger.warn(
           `Building ${pkg.packageJson.name} separately because it has a custom build script, '${buildScript}'`,
         );
@@ -214,7 +216,8 @@ export async function createDistWorkspace(
         standardBuilds.push({
           targetDir: pkg.dir,
           packageJson: pkg.packageJson,
-          outputs: outputs,
+          role,
+          outputs,
           logPrefix: `${chalk.cyan(
             relativePath(targetPaths.rootDir, pkg.dir),
           )}: `,

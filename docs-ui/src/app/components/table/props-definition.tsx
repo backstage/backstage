@@ -82,6 +82,33 @@ export const useTableOptionsPropDefs: Record<string, PropDef> = {
           type: '(props) => string',
           description: 'Custom function to generate the pagination label text.',
         },
+        showFirstLastButtons: {
+          type: 'boolean',
+          description:
+            'Show first and last page controls. Defaults to false. Available in complete and offset modes.',
+        },
+        onFirstPage: {
+          type: '() => void',
+          description:
+            'Called when the first page control is activated. Available in complete and offset modes.',
+        },
+        onNextPage: {
+          type: '() => void',
+          description: 'Called when the next page control is activated.',
+        },
+        onPreviousPage: {
+          type: '() => void',
+          description: 'Called when the previous page control is activated.',
+        },
+        onLastPage: {
+          type: '() => void',
+          description:
+            'Called when the last page control is activated. Available in complete and offset modes.',
+        },
+        onPageSizeChange: {
+          type: '(size: number) => void',
+          description: 'Called when the page size changes.',
+        },
       },
     },
   },
@@ -454,6 +481,18 @@ export const tablePaginationPropDefs: Record<string, PropDef> = {
     type: 'boolean',
     description: 'Whether there is a previous page available.',
   },
+  showFirstLastButtons: {
+    type: 'boolean',
+    default: 'false',
+    description:
+      'Show first and last page controls when their corresponding handlers are provided.',
+  },
+  onFirstPage: {
+    type: 'enum',
+    values: ['() => void'],
+    description:
+      'Handler called when navigating to the first page. Omit to hide the control.',
+  },
   onNextPage: {
     type: 'enum',
     values: ['() => void'],
@@ -463,6 +502,12 @@ export const tablePaginationPropDefs: Record<string, PropDef> = {
     type: 'enum',
     values: ['() => void'],
     description: 'Handler called when navigating to the previous page.',
+  },
+  onLastPage: {
+    type: 'enum',
+    values: ['() => void'],
+    description:
+      'Handler called when navigating to the last page. Omit to hide the control.',
   },
   onPageSizeChange: {
     type: 'enum',

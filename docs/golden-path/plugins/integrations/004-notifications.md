@@ -1,6 +1,6 @@
 ---
 id: notifications
-sidebar_label: 004 - Notifications
+sidebar_label: Notifications
 title: Integrating with Notifications
 description: Send TODO reminders to a Component's current owners
 ---

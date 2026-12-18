@@ -19,6 +19,7 @@ import {
   OpaqueCommandLeafNode,
   OpaqueCommandTreeNode,
   isCommandNodeHidden,
+  unwrapCliCommand,
 } from '@internal/cli';
 import type { CommandNode } from '@internal/cli';
 import { ForwardedError, isError, stringifyError } from '@backstage/errors';
@@ -31,6 +32,8 @@ import {
   resolveCommandVariant,
 } from './resolveCommandVariant';
 import type { CliCommand, CliModule, CliPackageCommand } from './types';
+import { createRunCommand, mergeRunTargets } from './repoCommand/runTargets';
+import type { RegisteredRunTarget } from './repoCommand/types';
 
 interface HelpNode {
   id?: string;
@@ -407,6 +410,12 @@ export async function runCli(options: {
 }): Promise<void> {
   const { modules, name, version } = options;
   const graph = new CommandGraph();
+  const runTargets = new Array<RegisteredRunTarget>();
+  let runTargetModule: CliModule | undefined;
+  const moduleCommands: Array<{
+    packageName: string;
+    registrations: Array<ReturnType<typeof unwrapCliCommand>>;
+  }> = [];
 
   for (const module of modules) {
     if (!OpaqueCliModule.isType(module)) {
@@ -415,10 +424,78 @@ export async function runCli(options: {
       );
     }
 
-    for (const commandToAdd of await OpaqueCliModule.toInternal(module)
-      .commands) {
+    const internal = OpaqueCliModule.toInternal(module);
+    const commands = await internal.commands;
+    for (const commandToAdd of commands) {
       graph.add(commandToAdd, module);
     }
+    moduleCommands.push({
+      packageName: internal.packageName,
+      registrations: commands.map(unwrapCliCommand),
+    });
+    for (const target of (await internal.runTargets) ?? []) {
+      runTargetModule ??= module;
+      runTargets.push({ ...target, moduleName: internal.packageName });
+    }
+  }
+
+  // The settings attached to a command with `repoRun` stay on its
+  // registration and are only visible to that command's own variants,
+  // while a target registered with `addRunTarget` applies to every
+  // implementation of its package command
+  const attached = moduleCommands.flatMap(({ packageName, registrations }) =>
+    registrations
+      .filter(({ repoRun }) => Boolean(repoRun))
+      .map(({ command: cmd, if: condition, repoRun }) => ({
+        moduleName: packageName,
+        if: condition,
+        name: cmd.path[cmd.path.length - 1],
+        options: {
+          ...repoRun,
+          description: repoRun?.description ?? cmd.description,
+          packageCommand: cmd.path,
+        },
+      })),
+  );
+
+  if (runTargetModule || attached.length > 0) {
+    runTargetModule ??= modules[0];
+    const direct = new Map(
+      runTargets.map(target => [
+        target.options.packageCommand.join(' '),
+        target.options,
+      ]),
+    );
+    const merged = mergeRunTargets([...runTargets, ...attached]);
+    // The `repo run` dispatch has to select the same package command variant
+    // that the child would select for a package, so it needs to know about
+    // all registered variants of the package command, not only the ones that
+    // declared a repo run target
+    //
+    for (const target of merged.values()) {
+      target.commandVariants = moduleCommands.flatMap(
+        ({ packageName, registrations }) =>
+          registrations
+            .filter(
+              ({ command: registered }) =>
+                registered.path.join(' ') === target.packageCommand.join(' '),
+            )
+            .map(({ command: cmd, if: condition, repoRun }) => ({
+              moduleName: packageName,
+              if: condition,
+              options: repoRun
+                ? {
+                    ...repoRun,
+                    description: repoRun.description ?? cmd.description,
+                    packageCommand: cmd.path,
+                  }
+                : direct.get(cmd.path.join(' ')),
+            })),
+      );
+    }
+    // Only added when some module provides a target, so that `repo run` does
+    // not show up in CLIs that have nothing to run.
+    graph.add(createRunCommand(merged), runTargetModule);
   }
 
   if (

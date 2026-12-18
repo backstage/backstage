@@ -1,6 +1,6 @@
 {
   "name": "@backstage/cli-defaults",
-  "version": "0.1.9-next.1",
+  "version": "0.1.9",
   "description": "Default set of CLI modules for the Backstage CLI",
   "backstage": {
     "role": "cli-module"
@@ -35,6 +35,7 @@
     "@backstage/cli-module-build": "workspace:^",
     "@backstage/cli-module-catalog": "workspace:^",
     "@backstage/cli-module-config": "workspace:^",
+    "@backstage/cli-module-eslint": "workspace:^",
     "@backstage/cli-module-github": "workspace:^",
     "@backstage/cli-module-info": "workspace:^",
     "@backstage/cli-module-lint": "workspace:^",
