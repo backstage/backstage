@@ -1,5 +1,19 @@
 # @backstage/plugin-user-settings-backend
 
+## 0.4.10
+
+### Patch Changes
+
+- 6f8ca35: Work that waits in a shared concurrency queue, and cleanup that runs when a streaming connection closes, now runs in the async context of the request it belongs to rather than that of an unrelated request. This keeps tracing and other async context consistent.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-auth-node@0.8.0
+  - @backstage/plugin-signals-node@0.2.8
+  - @backstage/plugin-user-settings-common@0.1.1
+
 ## 0.4.10-next.1
 
 ### Patch Changes

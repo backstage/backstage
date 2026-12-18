@@ -206,13 +206,13 @@ workflow.
 Add a CommonJS `.oxlintrc.js` file beside each package's `package.json`:
 
 ```javascript title=".oxlintrc.js"
-module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
-  __dirname,
-  { ignorePatterns: ['templates/**'], rules: { 'no-console': 'off' } },
-);
+module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
+  ignorePatterns: ['templates/**'],
+  rules: { 'no-console': 'off' },
+});
 ```
 
-The `/oxlint-factory` entry point reads `backstage.role` from the package
+The `/factory` entry point reads `backstage.role` from the package
 manifest and returns native Oxlint configuration. It exports the same callable as
 `createPackageConfig`, plus named `createConfig` and `createConfigForRole`
 methods. Use `createConfig` for a workspace root without a package role and
@@ -246,10 +246,9 @@ report unused disable
 directives as errors:
 
 ```javascript
-module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
-  __dirname,
-  { preset: 'strict' },
-);
+module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
+  preset: 'strict',
+});
 ```
 
 #### Fixes and reports
@@ -368,8 +367,14 @@ outputs to the `dist` folder in the package, and in addition copy any asset
 files like stylesheets or images. For more details on what syntax and file
 formats are supported by the build process, see the [loaders section](#loaders).
 
-When building CommonJS or ESM output, the build commands will always use
-`src/index.ts` as the entrypoint. All non-relative modules imports are considered
+For CommonJS and ESM builds, the CLI uses the entry points in the `exports`
+map in `package.json`. If you omit `exports`, library and plugin builds use
+`module`, then `main`, and finally `src/index.ts`. Specify the full source
+filename with a `.js`, `.jsx`, `.ts`, or `.tsx` extension. For example,
+`"main": "src/plugin.tsx"` still produces root outputs named `index`. Backend
+applications and CLI packages use `src/index.ts` when they have no exports map.
+
+All non-relative module imports are considered
 external, meaning the Rollup build will only compile the source code of the package
 itself. All import statements of external dependencies, even within the same
 [monorepo](../../references/glossary.md#monorepo), will stay intact.
@@ -459,9 +464,7 @@ intended to be served at, as well as `config` which is your regular frontend
 scoped configuration from `@backstage/config`.
 
 The Webpack configuration also includes a custom plugin for resolving packages
-correctly from linked in packages, the `ModuleScopePlugin` from
-[`react-dev-utils`](https://www.npmjs.com/package/react-dev-utils) which makes
-sure that imports don't reach outside the package, a few fallbacks for some
+correctly from linked in packages, a few fallbacks for some
 Node.js modules like `'buffer'` and `'events'`, a plugin that writes the
 frontend configuration to the bundle as `process.env.APP_CONFIG`, and lastly minification handled by
 [esbuild](https://esbuild.github.io/) using the
@@ -564,7 +567,7 @@ the `bundle.tar.gz` archive on top of it, the backend will be ready to run.
 The following is an example of a `Dockerfile` that can be used to package the
 output of building a package with role `'backend'` into an image:
 
-```Dockerfile
+```dockerfile
 FROM node:24-trixie-slim
 WORKDIR /app
 
@@ -779,7 +782,7 @@ With that in mind, here are some IDEs configurations to run backstage components
 1. Install the [Jest extension](https://marketplace.visualstudio.com/items?itemName=Orta.vscode-jest) for VS Code.
 2. Update `settings.json` in the `.vscode` folder with:
 
-```jsonc
+```json
 {
   "jest.jestCommandLine": "yarn test",
   // In a large repo like the Backstage main repo you likely want to disable
@@ -792,7 +795,7 @@ With that in mind, here are some IDEs configurations to run backstage components
 3. Add a launch configuration for VS Code in `launch.json` in the `.vscode` folder.
    A complete configuration for debugging may look like this:
 
-```jsonc
+```json
 {
   "type": "node",
   "name": "vscode-jest-tests.v2",
@@ -827,7 +830,7 @@ In order to publish a package, you first need to build it, which will
 populate the `dist` folder. Because the Backstage build system is optimized for
 local development along with our particular TypeScript and bundling setup, it is
 not possible to publish the package immediately at this point. This is because
-the entry points of the package will still be pointing to `src/index.ts`, but we
+the entry points of the package will still point to source files, but we
 want them to point to `dist/` in the published package.
 
 In order to work around this, the Backstage CLI provides `prepack` and

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { stripVTControlCharacters as stripAnsi } from 'node:util';
 import { NunjucksWorkflowRunner } from './NunjucksWorkflowRunner';
 import {
   DefaultTemplateActionRegistry,
@@ -55,7 +56,6 @@ describe('NunjucksWorkflowRunner', () => {
   let runner: NunjucksWorkflowRunner;
   let fakeActionHandler: jest.Mock;
   let fakeTaskLog: jest.Mock;
-  let stripAnsi: typeof import('strip-ansi').default;
   let metrics: ReturnType<typeof metricsServiceMock.mock>;
 
   const logger = mockServices.logger.mock();
@@ -122,11 +122,8 @@ describe('NunjucksWorkflowRunner', () => {
     );
   }
 
-  beforeEach(async () => {
+  beforeEach(() => {
     mockDir.clear();
-
-    // This one is ESM-only
-    stripAnsi = await import('strip-ansi').then(m => m.default);
 
     actionRegistry = new DefaultTemplateActionRegistry(
       actionsRegistryServiceMock(),

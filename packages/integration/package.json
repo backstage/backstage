@@ -1,6 +1,6 @@
 {
   "name": "@backstage/integration",
-  "version": "2.4.0-next.1",
+  "version": "2.4.0",
   "description": "Helpers for managing integrations towards external systems",
   "backstage": {
     "role": "common-library"
@@ -54,7 +54,7 @@
     "@backstage/config": "workspace:^",
     "@backstage/connections": "workspace:^",
     "@backstage/errors": "workspace:^",
-    "@octokit/auth-app": "^4.0.0",
+    "@octokit/auth-app": "^6.1.4",
     "@octokit/rest": "^20.1.2",
     "cross-fetch": "^4.0.0",
     "git-url-parse": "^15.0.0",

@@ -1,6 +1,6 @@
 {
   "name": "@backstage/cli",
-  "version": "0.37.0-next.1",
+  "version": "0.37.0",
   "description": "CLI for developing Backstage plugins and apps",
   "backstage": {
     "role": "cli"
@@ -54,9 +54,6 @@
     "@swc/jest": "^0.2.39",
     "@types/webpack-env": "^1.15.2",
     "chalk": "^4.0.0",
-    "cross-fetch": "^4.0.0",
-    "fs-extra": "^11.2.0",
-    "glob": "^14.0.0",
     "jest-css-modules": "^2.1.0",
     "pirates": "^4.0.6",
     "postcss": "^8.1.0",
@@ -81,7 +78,6 @@
     "@backstage/test-utils": "workspace:^",
     "@backstage/theme": "workspace:^",
     "@jest/environment-jsdom-abstract": "^30.5.0",
-    "@types/fs-extra": "^11.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",
     "jest": "^30.5.0",

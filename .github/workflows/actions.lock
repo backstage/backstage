@@ -35,9 +35,10 @@ workflows:
         - 'step-security/harden-runner@v2'
     '.github/workflows/automate_yarn-lock-changes.yml':
         - 'actions/checkout@v7'
-        - 'simek/yarn-lock-changes@v0.14.1'
+        - 'simek/yarn-lock-changes@v0.15.0'
         - 'step-security/harden-runner@v2'
     '.github/workflows/ci-noop.yml':
+        - 'actions/checkout@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/ci.yml':
         - 'actions/cache@v6'
@@ -84,7 +85,7 @@ workflows:
         - 'actions/setup-node@v7'
         - 'actions/upload-artifact@v7'
         - 'backstage/actions@v0.8.1'
-        - 'github/gh-aw-actions@v1.4.12'
+        - 'github/gh-aw-actions@v1.4.13'
     '.github/workflows/issue.yaml':
         - 'actions/checkout@v7'
         - 'github/issue-labeler@v3.5'
@@ -183,7 +184,7 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
         - 'backstage/actions@v0.8.1'
-        - 'chromaui/action@v18'
+        - 'chromaui/action@v19'
         - 'mshick/add-pr-comment@v3'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_codeql.yml':
@@ -194,6 +195,7 @@ workflows:
         - 'actions/checkout@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_e2e-linux-noop.yml':
+        - 'actions/checkout@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_e2e-linux.yml':
         - 'actions/checkout@v7'
@@ -208,6 +210,7 @@ workflows:
         - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_e2e-windows-noop.yml':
+        - 'actions/checkout@v7'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_e2e-windows.yml':
         - 'actions/checkout@v7'
@@ -240,6 +243,12 @@ workflows:
     '.github/workflows/verify_microsite_accessibility.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
+        - 'step-security/harden-runner@v2'
+    '.github/workflows/verify_openapi-generated.yml':
+        - 'actions/checkout@v7'
+        - 'actions/setup-java@v6.3.0'
+        - 'actions/setup-node@v7'
+        - 'backstage/actions@v0.8.1'
         - 'step-security/harden-runner@v2'
     '.github/workflows/verify_windows.yml':
         - 'actions/checkout@v7'
@@ -288,6 +297,11 @@ dependencies:
         commit: 'sha1-bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13'
         owner_id: 44036562
         repo_id: 177139928
+    'actions/setup-java@v6.3.0':
+        ref: 'v6.3.0'
+        commit: 'sha1-d1374f8ac74474200d16ef8ecee22c7ae7a51880'
+        owner_id: 44036562
+        repo_id: 196057608
     'actions/setup-node@v7':
         ref: 'v7'
         commit: 'sha1-949feb2413d6458794dcd2491c4babbbce0c15c1'
@@ -325,9 +339,9 @@ dependencies:
         commit: 'sha1-a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d'
         owner_id: 51163350
         repo_id: 202093906
-    'chromaui/action@v18':
-        ref: 'v18'
-        commit: 'sha1-5d18868345f53a8f61258ad393396c7e169100fd'
+    'chromaui/action@v19':
+        ref: 'v19'
+        commit: 'sha1-0d3e4f43ea1ef503ce91c195428961bf55e57300'
         owner_id: 24584319
         repo_id: 213995974
     'crate-ci/typos@v1.53.0':
@@ -360,9 +374,9 @@ dependencies:
         commit: 'sha1-33d7b85da1a04171e211befe2c739303b9a4c066'
         owner_id: 9919
         repo_id: 259445878
-    'github/gh-aw-actions@v1.4.12':
-        ref: 'v1.4.12'
-        commit: 'sha1-a5fbd5748c0b601934c93f552f0290a7ce16c494'
+    'github/gh-aw-actions@v1.4.13':
+        ref: 'v1.4.13'
+        commit: 'sha1-af0aa03bca285c651a1fc31f3b2840c1f0516627'
         owner_id: 9919
         repo_id: 1156386970
     'github/issue-labeler@v3.5':
@@ -405,9 +419,9 @@ dependencies:
         commit: 'sha1-b80ae64e3e156e9c111b075bfa04b295d54e8e2e'
         owner_id: 96823034
         repo_id: 501288664
-    'simek/yarn-lock-changes@v0.14.1':
-        ref: 'v0.14.1'
-        commit: 'sha1-59f47ee499424d2c2437c5aebf863b5c6d50a5bc'
+    'simek/yarn-lock-changes@v0.15.0':
+        ref: 'v0.15.0'
+        commit: 'sha1-45e7c5a98943db4a658c9ff16cda843677bf9983'
         owner_id: 719641
         repo_id: 357114277
     'snyk/actions@master':

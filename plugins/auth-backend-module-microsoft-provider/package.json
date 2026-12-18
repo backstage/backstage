@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-auth-backend-module-microsoft-provider",
-  "version": "0.3.22-next.1",
+  "version": "0.3.22",
   "description": "The microsoft-provider backend module for the auth plugin.",
   "backstage": {
     "role": "backend-plugin-module",
@@ -50,6 +50,7 @@
     "@backstage/types": "workspace:^",
     "@types/passport-microsoft": "^1.0.0",
     "msw": "^3.0.4",
+    "selfsigned": "^5.5.0",
     "supertest": "^7.0.0"
   },
   "configSchema": "config.d.ts"

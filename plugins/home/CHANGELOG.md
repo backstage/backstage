@@ -1,5 +1,24 @@
 # @backstage/plugin-home
 
+## 0.9.13
+
+### Patch Changes
+
+- c2e4bbd: Form validation now uses a JSON Schema validator that doesn't generate code at runtime, so these forms no longer need `'unsafe-eval'` in your Content Security Policy. Validation error messages may be worded differently than before, and the `params` of validation errors now only include `missingProperty`, for missing required fields. The `email`, `uri`, `date`, `time`, `date-time`, `hostname`, `ipv4`, `ipv6`, `uuid` and `regex` formats are still checked, along with `color` and `data-url`, but less common formats such as `idn-email`, `iri` or `int32` are now ignored. Custom messages that templates set with the `errorMessage` keyword still work, including values inserted with JSON pointers such as `${/path}`.
+- Updated dependencies
+  - @backstage/core-app-api@1.20.9
+  - @backstage/core-components@0.18.17
+  - @backstage/catalog-model@1.10.4
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog-react@4.1.0
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/theme@0.7.5
+  - @backstage/plugin-home-react@0.1.45
+  - @backstage/catalog-client@1.16.5
+  - @backstage/config@1.3.12
+  - @backstage/core-compat-api@0.6.1
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.9.13-next.2
 
 ### Patch Changes

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { stripVTControlCharacters } from 'node:util';
 import chalk from 'chalk';
 import type { GroupedActions } from './ActionsClient';
 import type { CleyeFlag } from './schemaToFlags';
@@ -21,11 +22,9 @@ import type { CleyeFlag } from './schemaToFlags';
 async function renderMarkdown(text: string): Promise<string> {
   const { Marked } = await import('marked');
   const { markedTerminal } = await import('marked-terminal');
-  const stripAnsi = (await import('strip-ansi')).default;
 
   const instance = new Marked(markedTerminal());
-  const sanitized = stripAnsi(text);
-  return instance.parse(sanitized) as string;
+  return instance.parse(stripVTControlCharacters(text)) as string;
 }
 
 function dedent(text: string): string {

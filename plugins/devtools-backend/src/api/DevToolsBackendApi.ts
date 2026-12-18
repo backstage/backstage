@@ -29,7 +29,7 @@ import { findPaths } from '@backstage/cli-common';
 import { getPackages } from '@manypkg/get-packages';
 import ping from 'ping';
 import os from 'node:os';
-import fs from 'fs-extra';
+import fs from 'node:fs';
 import { Lockfile } from '../util/Lockfile';
 import { memoize } from 'lodash';
 import { toError } from '@backstage/errors';
@@ -222,7 +222,7 @@ export class DevToolsBackendApi {
     const backstageFile = paths.resolveTargetRoot('backstage.json');
     let backstageJson = undefined;
     if (fs.existsSync(backstageFile)) {
-      const buffer = await fs.readFile(backstageFile);
+      const buffer = await fs.promises.readFile(backstageFile);
       backstageJson = JSON.parse(buffer.toString());
     }
 

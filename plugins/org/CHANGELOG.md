@@ -1,5 +1,21 @@
 # @backstage/plugin-org
 
+## 0.8.2
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- 58b73b1: Replaced the Material UI `Divider` with the Backstage UI `Separator` component where it was used as a plain horizontal line, such as in `InfoCard`, `TabbedCard`, `BottomLink`, the scaffolder template cards and editor, and the search modal.
+- Updated dependencies
+  - @backstage/core-components@0.18.17
+  - @backstage/catalog-model@1.10.4
+  - @backstage/ui@0.20.1
+  - @backstage/plugin-catalog-react@4.1.0
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/filter-predicates@0.2.2
+  - @backstage/plugin-catalog-common@1.2.3
+  - @backstage/core-plugin-api@1.13.1
+
 ## 0.8.2-next.2
 
 ### Patch Changes

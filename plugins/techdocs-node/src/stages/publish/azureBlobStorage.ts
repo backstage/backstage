@@ -35,6 +35,7 @@ import {
   lowerCaseEntityTriplet,
   getStaleFiles,
   lowerCaseEntityTripletInStoragePath,
+  validateNoExternalSymlinks,
 } from './helpers';
 import {
   PublisherBase,
@@ -203,6 +204,10 @@ export class AzureBlobStoragePublish implements PublisherBase {
     let absoluteFilesToUpload;
     let container: ContainerClient;
     try {
+      // Symlinks are followed when files are listed and read for upload, so
+      // reject any that resolve outside the generated directory first.
+      await validateNoExternalSymlinks(directory, directory);
+
       // Remove the absolute path prefix of the source directory
       // Path of all files to upload, relative to the root of the source directory
       // e.g. ['index.html', 'sub-page/index.html', 'assets/images/favicon.png']

@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-catalog-backend-module-github",
-  "version": "0.14.4-next.2",
+  "version": "0.14.4",
   "description": "A Backstage catalog backend module that helps integrate towards GitHub",
   "backstage": {
     "role": "backend-plugin-module",
@@ -60,7 +60,7 @@
     "@backstage/plugin-catalog-node": "workspace:^",
     "@backstage/plugin-events-node": "workspace:^",
     "@backstage/types": "workspace:^",
-    "@octokit/auth-callback": "^5.0.0",
+    "@octokit/auth-callback": "^6.0.0",
     "@octokit/core": "^5.2.0",
     "@octokit/graphql": "^7.0.2",
     "@octokit/plugin-retry": "^6.0.0",

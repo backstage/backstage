@@ -505,7 +505,7 @@ export const ServerSidePaginationOffset: Story = {
           totalCount: data1.length,
         };
       },
-      paginationOptions: { pageSize: 5 },
+      paginationOptions: { pageSize: 5, showFirstLastButtons: true },
     });
 
     return <Table columnConfig={columns} {...tableProps} />;

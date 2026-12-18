@@ -38,13 +38,10 @@ the packages themselves.
 Create a CommonJS `.oxlintrc.js` beside each package's `package.json`:
 
 ```javascript
-module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
-  __dirname,
-  {
-    ignorePatterns: ['templates/**'],
-    rules: { 'no-console': 'off' },
-  },
-);
+module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
+  ignorePatterns: ['templates/**'],
+  rules: { 'no-console': 'off' },
+});
 ```
 
 The factory deliberately does not enable a test-framework plugin. Jest,
@@ -52,21 +49,18 @@ or any other runner such as Vitest, is the consumer's choice; add it with an
 override:
 
 ```javascript
-module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
-  __dirname,
-  {
-    overrides: [
-      {
-        files: ['**/*.test.*', '**/__tests__/**'],
-        plugins: ['jest'],
-        rules: { 'jest/no-focused-tests': 'error' },
-      },
-    ],
-  },
-);
+module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
+  overrides: [
+    {
+      files: ['**/*.test.*', '**/__tests__/**'],
+      plugins: ['jest'],
+      rules: { 'jest/no-focused-tests': 'error' },
+    },
+  ],
+});
 ```
 
-The `/oxlint-factory` entry point reads `backstage.role` from the package
+The `/factory` entry point reads `backstage.role` from the package
 manifest and returns native Oxlint configuration. It exports the same callable as
 `createPackageConfig`, plus named `createConfig` and `createConfigForRole`
 methods. The signatures mirror `@backstage/cli/config/eslint-factory`,
@@ -213,10 +207,9 @@ exceptions:
 Select `strict` to go beyond the ESLint factory:
 
 ```javascript
-module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
-  __dirname,
-  { preset: 'strict' },
-);
+module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
+  preset: 'strict',
+});
 ```
 
 Findings from the correctness, suspicious and performance categories fail
@@ -274,19 +267,16 @@ given template. The factory builds each package configuration on its own, so
 enable the rule in every package's `.oxlintrc.js`:
 
 ```javascript
-module.exports = require('@backstage/cli-module-oxlint/oxlint-factory')(
-  __dirname,
-  {
-    rules: {
-      'notice/notice': [
-        'error',
-        {
-          mustMatch: 'Copyright \\d{4} The Backstage Authors',
-          templateFile: 'scripts/templates/copyright-header.txt',
-          onNonMatchingHeader: 'replace',
-        },
-      ],
-    },
+module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
+  rules: {
+    'notice/notice': [
+      'error',
+      {
+        mustMatch: 'Copyright \\d{4} The Backstage Authors',
+        templateFile: 'scripts/templates/copyright-header.txt',
+        onNonMatchingHeader: 'replace',
+      },
+    ],
   },
-);
+});
 ```

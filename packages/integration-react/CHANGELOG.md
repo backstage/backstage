@@ -1,5 +1,16 @@
 # @backstage/integration-react
 
+## 1.3.1
+
+### Patch Changes
+
+- bc202d5: Fixed published type declarations that imported packages not declared as dependencies, which could fail to resolve with package managers that don't hoist dependencies, such as pnpm.
+- Updated dependencies
+  - @backstage/integration@2.4.0
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/config@1.3.12
+  - @backstage/core-plugin-api@1.13.1
+
 ## 1.3.1-next.2
 
 ### Patch Changes
