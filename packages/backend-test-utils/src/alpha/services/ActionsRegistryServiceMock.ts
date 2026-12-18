@@ -16,8 +16,11 @@
 import { mockServices } from '../../services';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import { MockActionsRegistry } from './MockActionsRegistry';
-import { createServiceMock } from './alphaCreateServiceMock';
-import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
+import { createServiceMock, ServiceMock } from './alphaCreateServiceMock';
+import {
+  ActionsRegistryService,
+  actionsRegistryServiceRef,
+} from '@backstage/backend-plugin-api/alpha';
 import { actionsRegistryServiceFactory } from '@backstage/backend-defaults/alpha';
 
 /**
@@ -40,5 +43,11 @@ export namespace actionsRegistryServiceMock {
   export const mock = createServiceMock(actionsRegistryServiceRef, () => ({
     register: jest.fn(),
     registerStandard: jest.fn(),
-  }));
+  })) as (
+    partialImpl?: Partial<ActionsRegistryService>,
+  ) => ServiceMock<ActionsRegistryService> & {
+    registerStandard?: jest.MockedFunction<
+      NonNullable<ActionsRegistryService['registerStandard']>
+    >;
+  };
 }

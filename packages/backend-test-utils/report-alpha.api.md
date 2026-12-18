@@ -38,8 +38,12 @@ export namespace actionsRegistryServiceMock {
     >;
   const // (undocumented)
     mock: (
-      partialImpl?: Partial<ActionsRegistryService> | undefined,
-    ) => ServiceMock<ActionsRegistryService>;
+      partialImpl?: Partial<ActionsRegistryService>,
+    ) => ServiceMock<ActionsRegistryService> & {
+      registerStandard?: jest.MockedFunction<
+        NonNullable<ActionsRegistryService['registerStandard']>
+      >;
+    };
 }
 
 // @alpha (undocumented)

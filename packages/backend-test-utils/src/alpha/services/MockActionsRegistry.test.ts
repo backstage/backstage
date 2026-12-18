@@ -57,6 +57,30 @@ describe('MockActionsRegistry', () => {
     expect(result).toEqual({ output: { name: 'test' } });
   });
 
+  it('records standard actions and forwards them to the registry', async () => {
+    const registry = actionsRegistryServiceMock();
+    const mock = actionsRegistryServiceMock.mock();
+    mock.registerStandard?.mockImplementation(options =>
+      registry.registerStandard(options),
+    );
+
+    mock.registerStandard?.({
+      name: 'length',
+      title: 'Length',
+      description: 'Count characters',
+      schema: {
+        input: z4.object({ text: z4.string() }),
+        output: z4.object({ count: z4.number() }),
+      },
+      action: async ({ input }) => ({ output: { count: input.text.length } }),
+    });
+
+    expect(mock.registerStandard?.mock.calls[0][0].name).toBe('length');
+    await expect(
+      registry.invoke({ id: 'test:length', input: { text: 'abc' } }),
+    ).resolves.toEqual({ output: { count: 3 } });
+  });
+
   it('shares action IDs and validates direct schemas from different vendors', async () => {
     const registry = actionsRegistryServiceMock();
     const id = 'test:greet';
