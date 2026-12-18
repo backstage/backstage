@@ -171,9 +171,12 @@ Sinks must not depend on the root logger service, which would be circular.
 Custom `transports` replace the sinks, like they replace the standard output.
 
 Entries describing audit events are marked with `isAuditEvent: true` in their
-attributes, so a sink can route them separately if it needs to. Sinks, like
-the standard output, only see the entries that pass the log level filter. For
-a reliable stream of audit events, wait for the auditor's own sink extension
+attributes, so a sink can route them separately if it needs to. This covers
+the auditor service, which writes its events through the root logger. The
+deprecated standalone `WinstonRootAuditorService` builds its own logger, so
+its events do not reach sinks. Sinks, like the standard output, also only see
+the entries that pass the log level filter. For a reliable and complete
+stream of audit events, use the auditor's own `auditSinksServiceRef` extension
 point.
 
 For example, a module that sends the entries to the
@@ -222,7 +225,7 @@ export const openTelemetryLogsModule = createBackendModule({
                 severityText: entry.level,
                 ...(entry.timestamp === undefined
                   ? {}
-                  : { timestamp: entry.timestamp }),
+                  : { timestamp: new Date(entry.timestamp) }),
                 body: entry.message,
                 attributes: entry.attributes,
               });
