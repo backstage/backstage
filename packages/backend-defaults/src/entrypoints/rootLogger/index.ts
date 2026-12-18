@@ -31,3 +31,8 @@ export type {
   LoggerLevelOverride,
   LoggerLevelOverrideMatchers,
 } from './types';
+export {
+  logSinksServiceRef,
+  type LogSink,
+  type LogSinkEntry,
+} from './logSinks';
