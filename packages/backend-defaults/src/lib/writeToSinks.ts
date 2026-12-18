@@ -29,25 +29,6 @@ export function reportSinkFailure(
 }
 
 /**
- * Writes an entry to every sink, reporting each failure, without waiting.
- *
- * @internal
- */
-export function forEachSink<T>(
-  sinks: Array<{ write(entry: T): void }>,
-  entry: T,
-  kind: 'log entry' | 'audit event',
-): void {
-  for (const sink of sinks) {
-    try {
-      sink.write(entry);
-    } catch (error) {
-      reportSinkFailure(kind, error);
-    }
-  }
-}
-
-/**
  * Writes an entry to every sink in parallel, isolating each failure: a sink
  * that throws or rejects is reported to `onError` (or the console) without
  * rejecting or delaying the other sinks' own outcomes. The returned promise
@@ -55,7 +36,7 @@ export function forEachSink<T>(
  *
  * @internal
  */
-export async function forEachSinkAsync<T>(
+export async function writeToSinks<T>(
   sinks: Array<{ write(entry: T): void | Promise<void> }>,
   entry: T,
   kind: 'log entry' | 'audit event',
@@ -80,4 +61,24 @@ export async function forEachSinkAsync<T>(
       }
     }),
   );
+}
+
+/**
+ * Writes an entry to every sink without waiting, reporting each failure.
+ * For the synchronous hot path of log sinks.
+ *
+ * @internal
+ */
+export function writeToSinksSync<T>(
+  sinks: Array<{ write(entry: T): void }>,
+  entry: T,
+  kind: 'log entry' | 'audit event',
+): void {
+  for (const sink of sinks) {
+    try {
+      sink.write(entry);
+    } catch (error) {
+      reportSinkFailure(kind, error);
+    }
+  }
 }

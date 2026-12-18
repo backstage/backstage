@@ -22,11 +22,8 @@ import {
   DefaultAuditorService,
   type AuditorEvent,
 } from './DefaultAuditorService';
-import {
-  type AuditSink,
-  auditSinksServiceRef,
-  createFanOutAuditSink,
-} from './auditSinks';
+import { type AuditSink, auditSinksServiceRef } from './auditSinks';
+import { writeToSinks } from '../../lib/writeToSinks';
 import { getSeverityLogLevelMappings } from './utils';
 
 /**
@@ -71,12 +68,13 @@ export const auditorServiceFactory = createServiceFactory({
       },
     };
 
-    const fanOut = createFanOutAuditSink([defaultSink, ...sinks]);
-
-    return DefaultAuditorService.create(event => fanOut.write(event), {
-      plugin,
-      auth,
-      httpAuth,
-    });
+    return DefaultAuditorService.create(
+      event => writeToSinks([defaultSink, ...sinks], event, 'audit event'),
+      {
+        plugin,
+        auth,
+        httpAuth,
+      },
+    );
   },
 });

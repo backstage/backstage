@@ -16,8 +16,8 @@
 
 import { createServiceRef } from '@backstage/backend-plugin-api';
 import { LEVEL, MESSAGE, stringifyLogValue } from './formats';
+import { writeToSinksSync } from '../../lib/writeToSinks';
 import { LoggerFormat, LoggerInfo } from './types';
-import { forEachSink } from '../../lib/sinkFanOut';
 
 // Only ISO 8601 strings become the time of an entry: other date formats are
 // ambiguous — 05-12-2026 reads as 12 May, and a local time in whole seconds
@@ -116,7 +116,7 @@ export function createLogSinkWriter(
   return (info, error) => {
     const entry = normalizeLogSinkEntry(info, error, redacter);
     // Report through console, not the logger, to avoid feeding failures back into sinks
-    forEachSink(sinks, entry, 'log entry');
+    writeToSinksSync(sinks, entry, 'log entry');
   };
 }
 

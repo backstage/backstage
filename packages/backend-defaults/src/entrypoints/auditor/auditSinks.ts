@@ -16,7 +16,6 @@
 
 import { createServiceRef } from '@backstage/backend-plugin-api';
 import type { AuditorEvent } from './DefaultAuditorService';
-import { forEachSinkAsync } from '../../lib/sinkFanOut';
 
 /**
  * A destination for audit events.
@@ -69,19 +68,3 @@ export const auditSinksServiceRef = createServiceRef<AuditSink>({
   scope: 'root',
   multiton: true,
 });
-
-/**
- * Fans out to every sink in parallel; each sink's failure is isolated and
- * reported without rejecting or blocking the others.
- * @internal
- */
-export function createFanOutAuditSink(
-  sinks: AuditSink[],
-  onError?: (error: Error) => void,
-): AuditSink {
-  return {
-    write(event) {
-      return forEachSinkAsync(sinks, event, 'audit event', onError);
-    },
-  };
-}
