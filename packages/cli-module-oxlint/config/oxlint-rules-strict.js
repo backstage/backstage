@@ -26,21 +26,13 @@
 // monorepo. Use native rule IDs in directives; Oxlint cannot read
 // diagnostic codes here.
 
-/// <reference types="node" />
+// @ts-check
 
-import type {
-  OxlintRuleSetting,
-  OxlintRuleValue,
-  OxlintSeverity,
-} from './oxlint-rules-base';
+/** @typedef {import('./oxlint-types').OxlintRuleSetting} OxlintRuleSetting */
+/** @typedef {import('./oxlint-types').OxlintRuleValue} OxlintRuleValue */
+/** @typedef {import('./oxlint-types').OxlintSeverity} OxlintSeverity */
 
-const {
-  FRONTEND_ROLES,
-  BACKEND_ROLES,
-}: {
-  FRONTEND_ROLES: Set<string>;
-  BACKEND_ROLES: Set<string>;
-} = require('./oxlint-rules-base.ts');
+const { FRONTEND_ROLES, BACKEND_ROLES } = require('./oxlint-rules-base.js');
 
 // Correctness, suspicious and perf findings fail. Style rules only warn,
 // because formatting is Prettier's job, and pedantic and nursery are
@@ -49,7 +41,8 @@ const {
 // no-async-await and no-commonjs that do not apply to this repository, so
 // they must never fail the lint, but a warning keeps the remaining
 // restriction rules visible.
-const STRICT_CATEGORIES: Record<string, OxlintSeverity> = {
+/** @type {Record<string, OxlintSeverity>} */
+const STRICT_CATEGORIES = {
   correctness: 'error',
   nursery: 'off',
   pedantic: 'off',
@@ -59,7 +52,8 @@ const STRICT_CATEGORIES: Record<string, OxlintSeverity> = {
   suspicious: 'error',
 };
 
-const STRICT_RULES: Record<string, [OxlintSeverity, ...OxlintRuleValue[]]> = {
+/** @type {Record<string, [OxlintSeverity, ...OxlintRuleValue[]]>} */
+const STRICT_RULES = {
   'no-restricted-imports': [
     'error',
     {
@@ -98,15 +92,17 @@ const STRICT_RULES: Record<string, [OxlintSeverity, ...OxlintRuleValue[]]> = {
  * jsdoc rules are tag-hygiene checks that keep API reports and TSDoc
  * output wellformed; documenting every function is deliberately not
  * enforced.
+ * @type {Record<string, OxlintRuleSetting>}
  */
-const STRICT_EXTRA_RULES: Record<string, OxlintRuleSetting> = {
+const STRICT_EXTRA_RULES = {
   'import/no-duplicates': 'error',
   'oxc/no-const-enum': 'error',
   'promise/no-return-wrap': 'error',
   'typescript/no-explicit-any': 'error',
 };
 
-const STRICT_FOLLOWED_RULES: Record<string, OxlintRuleSetting> = {
+/** @type {Record<string, OxlintRuleSetting>} */
+const STRICT_FOLLOWED_RULES = {
   'accessor-pairs': 'error',
   'array-callback-return': 'error',
   'default-case-last': 'error',
@@ -265,7 +261,8 @@ const STRICT_FOLLOWED_RULES: Record<string, OxlintRuleSetting> = {
   'vars-on-top': 'error',
 };
 
-const STRICT_FOLLOWED_FRONTEND_RULES: Record<string, OxlintRuleSetting> = {
+/** @type {Record<string, OxlintRuleSetting>} */
+const STRICT_FOLLOWED_FRONTEND_RULES = {
   'react/checked-requires-onchange-or-readonly': 'error',
   'react/display-name': 'error',
   'react/jsx-fragments': 'error',
@@ -280,7 +277,8 @@ const STRICT_FOLLOWED_FRONTEND_RULES: Record<string, OxlintRuleSetting> = {
   'react/state-in-constructor': 'error',
 };
 
-const STRICT_FOLLOWED_BACKEND_RULES: Record<string, OxlintRuleSetting> = {
+/** @type {Record<string, OxlintRuleSetting>} */
+const STRICT_FOLLOWED_BACKEND_RULES = {
   'node/callback-return': 'error',
   'node/no-mixed-requires': 'error',
 };
@@ -289,11 +287,10 @@ const STRICT_FOLLOWED_BACKEND_RULES: Record<string, OxlintRuleSetting> = {
  * Assembles the additional strict rules for a role. Frontend roles also keep
  * the React key requirement and entity escaping, backend roles the Node.js
  * path concatenation check.
- *
+ * @param {string} role - Backstage package role.
+ * @returns {Record<string, OxlintRuleSetting>} The strict rule additions for the role.
  */
-function createStrictExtraRules(
-  role: string,
-): Record<string, OxlintRuleSetting> {
+function createStrictExtraRules(role) {
   return {
     ...STRICT_EXTRA_RULES,
     ...STRICT_FOLLOWED_RULES,

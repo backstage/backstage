@@ -22,7 +22,7 @@ import type {
   OxlintRuleSetting,
   OxlintRuleValue,
   OxlintSeverity,
-} from './oxlint-rules-base';
+} from './oxlint-types';
 // Re-exported so the API report of this entry point includes every type
 // its own signatures reference. Type-only, erased at runtime.
 export type {
@@ -31,32 +31,23 @@ export type {
   OxlintRuleValue,
   OxlintPluginReference,
   OxlintOverride,
-} from './oxlint-rules-base';
+} from './oxlint-types';
 
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
-// The cross-module values arrive through CommonJS requires; the shapes
-// are annotated from the shared types so the type-aware lint keeps them.
+// The plain JavaScript rule tables are shipped in config/ and resolved
+// from both the workspace factory and the compiled dist/factory.cjs.js.
 const {
   FRONTEND_ROLES,
   BACKEND_ROLES,
   JS_UNUSED_VARS_OVERRIDE,
   createRulesForRole,
-}: {
-  FRONTEND_ROLES: Set<string>;
-  BACKEND_ROLES: Set<string>;
-  JS_UNUSED_VARS_OVERRIDE: OxlintOverride;
-  createRulesForRole: (role: string) => Record<string, OxlintRuleSetting>;
-} = require('./oxlint-rules-base.ts');
+}: typeof import('./oxlint-rules-base.js') = require('../config/oxlint-rules-base.js');
 const {
   STRICT_CATEGORIES,
   STRICT_RULES,
   createStrictExtraRules,
-}: {
-  STRICT_CATEGORIES: Record<string, OxlintSeverity>;
-  STRICT_RULES: Record<string, [OxlintSeverity, ...OxlintRuleValue[]]>;
-  createStrictExtraRules: (role: string) => Record<string, OxlintRuleSetting>;
-} = require('./oxlint-rules-strict.ts');
+}: typeof import('./oxlint-rules-strict.js') = require('../config/oxlint-rules-strict.js');
 
 type OxlintRuleTuple = [OxlintSeverity, ...OxlintRuleValue[]];
 
