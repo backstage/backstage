@@ -32,11 +32,9 @@ The documentation site has entry points for agents. [`/llms.txt`](https://backst
 
 ### Documentation MCP server
 
-A hosted MCP server at `https://backstage.mcp.kapa.ai` lets your AI coding assistant search the Backstage documentation, so its answers come from the current docs rather than its training data.
+A hosted MCP server at `https://backstage.mcp.kapa.ai` lets your AI coding assistant search the Backstage documentation, so its answers come from the current docs rather than its training data. Add it to your MCP client's configuration:
 
-For Claude Code, add the server to `.mcp.json` in your project root, or to `~/.claude.json` to use it only for yourself. The `"type": "http"` field is required. Without it, Claude Code treats the entry as a local stdio server and skips it. After adding the server, run `/mcp` to sign in. See the [Claude Code MCP documentation](https://code.claude.com/docs/en/mcp) for details.
-
-```json title=".mcp.json"
+```json
 {
   "mcpServers": {
     "backstage-kapa": {
@@ -47,28 +45,4 @@ For Claude Code, add the server to `.mcp.json` in your project root, or to `~/.c
 }
 ```
 
-For Cursor, add the server to `~/.cursor/mcp.json` to use it in all projects, or to `.cursor/mcp.json` for a single project. Cursor doesn't need a `type` field for remote servers. Cursor Cloud Agents don't read `~/.cursor/mcp.json`, so add the server for those at [cursor.com/agents](https://cursor.com/agents). See the [Cursor MCP documentation](https://cursor.com/docs/mcp) for details.
-
-```json title=".cursor/mcp.json"
-{
-  "mcpServers": {
-    "backstage-kapa": {
-      "url": "https://backstage.mcp.kapa.ai"
-    }
-  }
-}
-```
-
-For GitHub Copilot, add the server to `.mcp.json` at your workspace root, or to `~/.copilot/mcp-config.json` (`$COPILOT_HOME/mcp-config.json` if that variable is set) to use it only for yourself.
-
-```json title=".mcp.json"
-{
-  "mcpServers": {
-    "backstage-kapa": {
-      "type": "http",
-      "url": "https://backstage.mcp.kapa.ai",
-      "tools": ["*"]
-    }
-  }
-}
-```
+See your client's documentation for where its MCP configuration file lives.
