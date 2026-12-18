@@ -42,16 +42,37 @@ import Edit from '@material-ui/icons/Edit';
 import OpenInNew from '@material-ui/icons/OpenInNew';
 import { capitalize, sortBy } from 'lodash';
 import pluralize from 'pluralize';
-import { ReactNode, useMemo, useRef } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { columnFactories } from './columns';
 import { CatalogTableColumnsFunc, CatalogTableRow } from './types';
 import { OffsetPaginatedCatalogTable } from './OffsetPaginatedCatalogTable';
 import { CursorPaginatedCatalogTable } from './CursorPaginatedCatalogTable';
 import { defaultCatalogTableColumnsFunc } from './defaultCatalogTableColumnsFunc';
 import { useApiHolder } from '@backstage/core-plugin-api';
-import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
+import {
+  appLanguageApiRef,
+  useTranslationRef,
+} from '@backstage/core-plugin-api/alpha';
 import { catalogTranslationRef } from '../../alpha/translation';
 import { FavoriteToggleIcon } from '@backstage/core-components';
+
+const BUILTIN_KIND_TRANSLATION_KEYS = {
+  api: 'catalogTable.kinds.api',
+  component: 'catalogTable.kinds.component',
+  domain: 'catalogTable.kinds.domain',
+  group: 'catalogTable.kinds.group',
+  location: 'catalogTable.kinds.location',
+  resource: 'catalogTable.kinds.resource',
+  system: 'catalogTable.kinds.system',
+  template: 'catalogTable.kinds.template',
+  user: 'catalogTable.kinds.user',
+} as const;
+
+const TITLE_TRANSLATION_KEYS = {
+  all: 'catalogTable.title.all',
+  owned: 'catalogTable.title.owned',
+  starred: 'catalogTable.title.starred',
+} as const;
 
 /**
  * Props for {@link CatalogTable}.
@@ -128,6 +149,23 @@ export const CatalogTable = (props: CatalogTableProps) => {
     [columns, entityListContext],
   );
   const { t } = useTranslationRef(catalogTranslationRef);
+  const languageApi = apis.get(appLanguageApiRef);
+  const [language, setLanguage] = useState(
+    () => languageApi?.getLanguage().language ?? 'en',
+  );
+
+  useEffect(() => {
+    if (!languageApi) {
+      return undefined;
+    }
+    setLanguage(languageApi.getLanguage().language);
+    const subscription = languageApi
+      .language$()
+      .subscribe(({ language: nextLanguage }) => {
+        setLanguage(nextLanguage);
+      });
+    return () => subscription.unsubscribe();
+  }, [languageApi]);
 
   if (error) {
     return (
@@ -210,27 +248,45 @@ export const CatalogTable = (props: CatalogTableProps) => {
   // have arrived but the count hasn't caught up yet — at that point
   // the old count would be wrong for the new data.
   const countIsStale = !loading && totalItemsLoading;
-  const currentCount =
-    typeof totalItems === 'number' && !countIsStale ? ` (${totalItems})` : '';
+  const hasCount = typeof totalItems === 'number' && !countIsStale;
   const somethingIsLoading = loading || totalItemsLoading;
   // TODO(timbonicus): remove the title from the CatalogTable once using EntitySearchBar
-  const kindsLabel = [currentType, pluralize(displayedKindLabel)]
-    .filter(Boolean)
-    .join(' ');
+  const normalizedKind = displayedKind?.toLowerCase();
+  const baseKindLabel =
+    normalizedKind && normalizedKind in BUILTIN_KIND_TRANSLATION_KEYS
+      ? t(
+          BUILTIN_KIND_TRANSLATION_KEYS[
+            normalizedKind as keyof typeof BUILTIN_KIND_TRANSLATION_KEYS
+          ],
+        )
+      : displayedKindLabel;
+  // pluralize is English-only; non-English locales rely on i18n plural forms.
+  const isEnglish = language === 'en' || language.startsWith('en-');
+  const resolvedKindLabel =
+    isEnglish && baseKindLabel ? pluralize(baseKindLabel) : baseKindLabel;
+  const kindsLabel = [currentType, resolvedKindLabel].filter(Boolean).join(' ');
   const userFilter = filters.user?.value;
+  const filterKey = !userFilter ? 'all' : userFilter;
   let defaultTitle: string;
-  if (!userFilter || userFilter === 'all') {
-    defaultTitle = t('catalogTable.title.all', { kinds: kindsLabel }).trim();
-  } else if (userFilter === 'owned') {
-    defaultTitle = t('catalogTable.title.owned', { kinds: kindsLabel }).trim();
-  } else if (userFilter === 'starred') {
-    defaultTitle = t('catalogTable.title.starred', {
-      kinds: kindsLabel,
-    }).trim();
+  if (filterKey in TITLE_TRANSLATION_KEYS) {
+    const titleKey =
+      TITLE_TRANSLATION_KEYS[filterKey as keyof typeof TITLE_TRANSLATION_KEYS];
+    const translatedTitle = t(titleKey, {
+      kind: kindsLabel,
+      count: hasCount ? totalItems : 0,
+    });
+    defaultTitle = (
+      hasCount ? translatedTitle : translatedTitle.replace(/\s*\(\s*0\s*\)/, '')
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
   } else {
-    defaultTitle = [capitalize(userFilter), kindsLabel]
+    const customFilterTitle = [capitalize(userFilter), kindsLabel]
       .filter(Boolean)
       .join(' ');
+    defaultTitle = hasCount
+      ? `${customFilterTitle} (${totalItems})`
+      : customFilterTitle;
   }
   const titleBase = props.title || defaultTitle;
   const title = props.title ? (
@@ -240,7 +296,6 @@ export const CatalogTable = (props: CatalogTableProps) => {
       style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}
     >
       {titleBase}
-      {currentCount}
       {somethingIsLoading && !isLoading && (
         <CircularProgress size="0.8em" data-testid="loading-indicator" />
       )}
