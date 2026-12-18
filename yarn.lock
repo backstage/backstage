@@ -9076,16 +9076,16 @@ __metadata:
   linkType: hard
 
 "@google-cloud/cloud-sql-connector@npm:^1.4.0":
-  version: 1.13.1
-  resolution: "@google-cloud/cloud-sql-connector@npm:1.13.1"
+  version: 1.13.2
+  resolution: "@google-cloud/cloud-sql-connector@npm:1.13.2"
   dependencies:
-    "@google-cloud/sql": "npm:^0.32.0"
+    "@google-cloud/sql": "npm:^0.35.0"
     "@googleapis/sqladmin": "npm:^43.0.0"
     "@grpc/grpc-js": "npm:^1.14.7"
-    gaxios: "npm:^8.3.3"
-    google-auth-library: "npm:^11.3.4"
+    gaxios: "npm:^8.4.0"
+    google-auth-library: "npm:^11.4.1"
     p-throttle: "npm:^8.1.1"
-  checksum: 10/3fbd8fc7bf77ad37f32edf11549d52f046c606f54992618b22728735c1505ba749c89389e1bf7c34ccf9337547327b4f17d38ababddfb56679b7e856c739ecf9
+  checksum: 10/2c5e2ef57c9ea70f185658a528ac573d9de2dfe255f9491d10d35106ca32ea9bcede39f82cea179b5ad4a3f89644f157e7772f8453ed99acd9436df8489979b7
   languageName: node
   linkType: hard
 
@@ -9200,12 +9200,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@google-cloud/sql@npm:^0.32.0":
-  version: 0.32.0
-  resolution: "@google-cloud/sql@npm:0.32.0"
+"@google-cloud/sql@npm:^0.35.0":
+  version: 0.35.1
+  resolution: "@google-cloud/sql@npm:0.35.1"
   dependencies:
-    google-gax: "npm:^6.0.0"
-  checksum: 10/101776114142fcff0e2c006398c47d6121aad3eacd87c3ccc76ff05ed1e501c312f132f76c1898b7115d091dc48ec4583663a4b5d3b375cbe537e641bb2032de
+    google-gax: "npm:^6.18.1"
+  checksum: 10/c99b4cf52de952ca8acfdb77257afb8e0815ba7facf95efc13e4196a7c4e53e7d31851c2ea91069bbb215a717cf6813ec4cfc8b726d7a057af3c3d989ae6aa7e
   languageName: node
   linkType: hard
 
@@ -29057,7 +29057,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"gaxios@npm:^8.3.1, gaxios@npm:^8.3.3":
+"gaxios@npm:^8.3.1, gaxios@npm:^8.4.0":
   version: 8.4.0
   resolution: "gaxios@npm:8.4.0"
   dependencies:
@@ -29539,9 +29539,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"google-auth-library@npm:^11.0.0, google-auth-library@npm:^11.3.1, google-auth-library@npm:^11.3.4":
-  version: 11.3.4
-  resolution: "google-auth-library@npm:11.3.4"
+"google-auth-library@npm:^11.0.0, google-auth-library@npm:^11.3.1, google-auth-library@npm:^11.4.1":
+  version: 11.4.1
+  resolution: "google-auth-library@npm:11.4.1"
   dependencies:
     base64-js: "npm:^1.3.0"
     ecdsa-sig-formatter: "npm:^1.0.11"
@@ -29549,7 +29549,7 @@ __metadata:
     gcp-metadata: "npm:^9.2.1"
     google-logging-utils: "npm:^2.1.0"
     jws: "npm:^4.0.0"
-  checksum: 10/da7bb607b45c69d3c767d55b2466b839c8dedbfb0394a8658f1744b2d6673259013e90c9373b76f7bdb3131cfe99e2a6c2a939585ec5ad00a333c56b231d9ea0
+  checksum: 10/b4ac8bd02b1c006dacd8981c4fd63374776ea304f5cfe4785eec0a633790472fc53a72d57b6bbf6b9a93496dc72e10a5495ef7a304323e370a39b27202d20e33
   languageName: node
   linkType: hard
 
