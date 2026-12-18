@@ -97,6 +97,14 @@ jobs:
         with:
           cache-prefix: ${{ runner.os }}-v${{ matrix.label }}
 
+      - name: Cache TypeScript build info
+        uses: actions/cache@v4
+        with:
+          path: dist-types/tsconfig.tsbuildinfo
+          key: ${{ runner.os }}-tsbuildinfo-${{ matrix.node-version }}-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-tsbuildinfo-${{ matrix.node-version }}-
+
       - run: yarn tsc
 
       - run: yarn backstage-cli repo build
