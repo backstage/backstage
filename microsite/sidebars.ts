@@ -255,6 +255,11 @@ export default {
             'notifications/usage',
           ],
         ),
+        {
+          type: 'category',
+          label: 'Events',
+          items: ['events/backend'],
+        },
         sidebarElementWithIndex(
           {
             label: 'Permissions',
