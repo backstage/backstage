@@ -35518,8 +35518,8 @@ __metadata:
   linkType: hard
 
 "msw@npm:^3.0.4":
-  version: 3.0.10
-  resolution: "msw@npm:3.0.10"
+  version: 3.0.11
+  resolution: "msw@npm:3.0.11"
   dependencies:
     "@inquirer/confirm": "npm:^6.4.1"
     "@msw/url": "npm:^0.1.3"
@@ -35546,7 +35546,7 @@ __metadata:
       optional: true
   bin:
     msw: cli/index.js
-  checksum: 10/26604690c8404b5773a94939073836e64346dcda9b477b64c774844bb7dd60d67ebda18b2f6971e97997c78ac6282eda506973fcd8c9bfd35981200868044cac
+  checksum: 10/b611c3b203386bd1c07db16a8650a563b36d5796c1ca8ece23c919895f88ef9bd8f8136c27c3bfb4af66753bf3ad72fc7bbbf355aa60942fc85c4c581da7a122
   languageName: node
   linkType: hard
 
