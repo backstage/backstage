@@ -130,7 +130,7 @@ exactly the semantics above, for building an override on top of a top-level
 setting:
 
 ```javascript
-const factory = require('@backstage/cli-module-oxlint/oxlint-factory');
+const factory = require('@backstage/cli-module-oxlint/factory');
 
 const restrictedImports = [
   'error',

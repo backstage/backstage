@@ -407,7 +407,7 @@ function mergeRestrictionLists(
  * top-level setting without restating every restriction:
  *
  * ```javascript
- * const factory = require('@backstage/cli-module-oxlint/oxlint-factory');
+ * const factory = require('@backstage/cli-module-oxlint/factory');
  * const restrictedImports = [
  *   'error',
  *   { paths: [{ name: 'lodash', message: 'Use native methods' }] },
