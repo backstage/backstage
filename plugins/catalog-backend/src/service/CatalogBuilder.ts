@@ -459,16 +459,19 @@ export class CatalogBuilder {
     const entityPermissionRuleset = permissionsRegistry.getPermissionRuleset(
       catalogEntityPermissionResourceRef,
     );
+    const transformConditions = createConditionTransformer(
+      entityPermissionRuleset,
+    );
     const entitiesCatalog = new AuthorizedEntitiesCatalog(
       unauthorizedEntitiesCatalog,
       permissions,
-      createConditionTransformer(entityPermissionRuleset),
+      transformConditions,
     );
 
     const entityChanges = new EntityChangesService({
       knex: dbClient,
       permissions,
-      transformConditions: createConditionTransformer(entityPermissionRuleset),
+      transformConditions,
       listener: entityChangeListener,
     });
 
