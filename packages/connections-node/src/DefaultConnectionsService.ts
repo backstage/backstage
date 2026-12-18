@@ -21,13 +21,12 @@ import type {
   Connection,
   ConnectionsService,
   ConnectionTypeDefinition,
-  ConnectionLookupIdentity,
   ConnectionType,
   LookupConnectionType,
 } from '@backstage/connections';
 import type { ConfiguredConnection } from '@backstage/connections/config';
 import { buildConnectionsFromConfig } from '@backstage/connections/config';
-import { getConnectionType, lookupIdentityFromQuery } from './lookup';
+import { getConnectionType } from './lookup';
 import { NotAllowedError, NotFoundError } from '@backstage/errors';
 
 type ConnectionQuery<TType extends ConnectionType> =
@@ -82,29 +81,26 @@ class PluginConnectionsService implements ConnectionsService {
     // The registry is selected at runtime; find's public signature retains the
     // individual definition's query and returned-data types.
     const connectionType: ConnectionTypeDefinition = getConnectionType(type);
-    let identity: ConnectionLookupIdentity | undefined;
-    this.logger.debug(`Finding connection of type "${type}"`);
-    const connection = this.connections.find(candidate => {
-      if (candidate.type !== type) {
-        return false;
-      }
-      const candidateIdentity = connectionType.getLookupIdentity(candidate);
-      if (candidateIdentity === undefined) {
-        return true;
-      }
-      if (
-        candidateIdentity.value !==
-        lookupIdentityFromQuery(candidateIdentity.key, query)
-      ) {
-        return false;
-      }
-      identity = candidateIdentity;
-      return true;
-    });
+    const queryUrl =
+      query && typeof query === 'object' && 'url' in query
+        ? query.url
+        : undefined;
+    this.logger.debug(
+      `Finding connection of type "${type}"${
+        typeof queryUrl === 'string' ? ` matching URL "${queryUrl}"` : ''
+      }`,
+    );
+    const connection = connectionType.match(
+      this.connections.filter(candidate => candidate.type === type),
+      query,
+    );
 
     if (!connection) {
       return undefined;
     }
+
+    const connectionTitle = connection.title ? ` "${connection.title}"` : '';
+    this.logger.debug(`Matched connection${connectionTitle} of type "${type}"`);
 
     if (!authMethods) {
       const { auth: _, ...info } = connection;
@@ -113,9 +109,7 @@ class PluginConnectionsService implements ConnectionsService {
 
     if (connection.auth.length === 0) {
       throw new NotAllowedError(
-        `Connection of type "${type}"${
-          identity ? ` for ${identity.key} "${identity.value}"` : ''
-        } has no auth method available to this plugin`,
+        `Connection${connectionTitle} of type "${type}" has no auth method available to this plugin`,
       );
     }
 
@@ -138,9 +132,7 @@ class PluginConnectionsService implements ConnectionsService {
     }
 
     this.logger.debug(
-      `Selected connection of type "${type}"${
-        identity ? ` for ${identity.key} "${identity.value}"` : ''
-      } using auth method "${selected.method}"`,
+      `Selected connection${connectionTitle} of type "${type}" using auth method "${selected.method}"`,
     );
 
     return {
