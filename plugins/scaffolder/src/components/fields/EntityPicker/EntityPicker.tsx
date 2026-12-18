@@ -237,6 +237,12 @@ export const EntityPicker = (props: EntityPickerProps) => {
 
   const handleSelectionChange = useCallback(
     (key: Key | null) => {
+      // Until the options have loaded, the current value has no matching option
+      // and the combobox reports an empty selection on blur. That is not the
+      // user clearing the field, so keep the value.
+      if (key === null && loading) {
+        return;
+      }
       if (key !== null) {
         const value = String(key);
         lastCommittedRef.current = value;
@@ -266,6 +272,7 @@ export const EntityPicker = (props: EntityPickerProps) => {
       defaultKind,
       defaultNamespace,
       buiOptions,
+      loading,
     ],
   );
 

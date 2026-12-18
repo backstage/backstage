@@ -52,6 +52,19 @@ describe('<EntityPicker /> with the BUI theme', () => {
   });
   const onChange = jest.fn();
 
+  // Holds back the next catalog response until the returned function is called.
+  function delayCatalogResponse() {
+    let release = () => {};
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    catalogApi.streamEntities.mockImplementationOnce(async function* () {
+      await gate;
+      yield entities;
+    });
+    return release;
+  }
+
   // Holds formData in state like the RJSF form does, so the field re-renders
   // with every value it commits.
   function StatefulPicker(props: {
@@ -113,6 +126,41 @@ describe('<EntityPicker /> with the BUI theme', () => {
 
         expect(onChange).toHaveBeenLastCalledWith(undefined);
         expect(input).toHaveValue('');
+      });
+
+      it('keeps the initial value while the catalog is still loading', async () => {
+        const releaseCatalog = delayCatalogResponse();
+        await renderInTestApp(
+          <StatefulPicker
+            initialValue="system:default/salary-matrix"
+            allowArbitraryValues={allowArbitraryValues}
+          />,
+        );
+        const input = screen.getByRole('combobox');
+        expect(input).toHaveValue('system:default/salary-matrix');
+
+        await act(async () => releaseCatalog());
+
+        await waitFor(() => expect(input).toHaveValue('Salary matrix'));
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+      it('keeps the initial value when the user leaves the field while the catalog is loading', async () => {
+        const releaseCatalog = delayCatalogResponse();
+        await renderInTestApp(
+          <StatefulPicker
+            initialValue="system:default/salary-matrix"
+            allowArbitraryValues={allowArbitraryValues}
+          />,
+        );
+        const input = screen.getByRole('combobox');
+
+        await userEvent.click(input);
+        await act(async () => input.blur());
+        await act(async () => releaseCatalog());
+
+        await waitFor(() => expect(input).toHaveValue('Salary matrix'));
+        expect(onChange).not.toHaveBeenCalled();
       });
     },
   );
