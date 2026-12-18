@@ -179,7 +179,7 @@ If you need to disable/configure some OpenTelemetry feature there are lots of [e
 
 ### Available Metrics
 
-The following metrics are emitted by the core plugins included in a default Backstage installation. This is not an exhaustive list: plugins can emit additional metrics, and new metrics can be added in Backstage releases. Do not use this list as a fixed allowlist when configuring a telemetry pipeline.
+The following metrics are emitted by the core plugins included in a default Backstage installation. This is not an exhaustive list: plugins can emit additional metrics, and new metrics can be added in Backstage releases.
 
 - `catalog_entities_count`: Total amount of entities in the catalog
 - `catalog_registered_locations_count`: Total amount of registered locations in the catalog
@@ -203,9 +203,13 @@ The following metrics are emitted by the core plugins included in a default Back
 
 ### Manually instrumented traces
 
-Some Backstage packages emit manually instrumented spans in addition to the spans created by automatic instrumentation. These include spans for catalog processing, scheduled backend tasks, and MCP action execution. Once trace exporting is configured, these spans appear alongside the automatic spans in your tracing backend.
+Some Backstage packages emit manually instrumented spans in addition to the spans created by automatic instrumentation. Once trace exporting is configured, a default Backstage setup includes these manually instrumented spans alongside the automatic spans in your tracing backend:
 
-This is not an exhaustive list. Plugins can emit their own spans, and spans can change as instrumentation evolves.
+- Catalog processing: `TaskPipelineLoop`, `ProcessingRun`, `ProcessingStage`, and `ProcessingStep`
+- Scheduled backend tasks: `task <task ID>`
+- MCP action execution: `tools/call <tool name>`
+
+Plugins can emit their own spans, and spans can change as instrumentation evolves.
 
 ## References
 
