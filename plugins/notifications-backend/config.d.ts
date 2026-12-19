@@ -71,5 +71,15 @@ export interface Config {
      * Can be disabled by setting to false.
      */
     retention?: HumanDuration | string | false;
+    /**
+     * Restricts external absolute notification links to these hostnames
+     * (case-insensitive exact match; no wildcards or implied subdomains).
+     * Use bare ASCII/punycode hostnames, not URLs; scheme and port are ignored.
+     * When set, links must be absolute `http(s)` URLs or a single-slash relative
+     * path. Same-origin (`app.baseUrl`) and safe relative links are always
+     * allowed. When unset, any resolvable http(s) link is accepted. An empty
+     * list rejects external absolute links.
+     */
+    allowedLinkHosts?: string[];
   };
 }
