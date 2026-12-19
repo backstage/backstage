@@ -8,13 +8,12 @@ import { ApiFactory } from '@backstage/frontend-plugin-api';
 import { ApiHolder } from '@backstage/core-plugin-api';
 import { CompoundEntityRef } from '@backstage/catalog-model';
 import { ConfigurableExtensionDataRef } from '@backstage/frontend-plugin-api';
-import { defaultEntityContentGroups } from '@backstage/plugin-catalog-react/alpha';
 import { Entity } from '@backstage/catalog-model';
-import { EntityCardType } from '@backstage/plugin-catalog-react/alpha';
-import { EntityContentLayoutProps } from '@backstage/plugin-catalog-react/alpha';
+import { EntityCardType } from '@backstage/plugin-catalog-react';
+import { EntityContentLayoutProps } from '@backstage/plugin-catalog-react';
 import { EntityContextMenuItemData } from '@backstage/plugin-catalog-react';
 import { EntityContextMenuItemParams } from '@backstage/plugin-catalog-react';
-import { EntityHeaderLayoutProps } from '@backstage/plugin-catalog-react/alpha';
+import { EntityHeaderLayoutProps } from '@backstage/plugin-catalog-react';
 import { EntityListContextProps } from '@backstage/plugin-catalog-react';
 import { EntityListPagination } from '@backstage/plugin-catalog-react';
 import { EntityOwnerPickerProps } from '@backstage/plugin-catalog-react';
@@ -1042,7 +1041,7 @@ const _default: OverridableFrontendPlugin<
         defaultTitle?: [Error: `Use the 'title' param instead`];
         title: string | TranslationRefTuple<undefined>;
         defaultGroup?: [Error: `Use the 'group' param instead`];
-        group?: keyof defaultEntityContentGroups | (string & {});
+        group?: string;
         icon?: string | ReactElement;
         loader: () => Promise<JSX.Element>;
         routeRef?: RouteRef_2;
@@ -1060,16 +1059,16 @@ const _default: OverridableFrontendPlugin<
       };
       output:
         | ExtensionDataRef<
-            EntityContextMenuItemData,
-            'catalog.entity-context-menu-item-data',
-            {}
-          >
-        | ExtensionDataRef<
             (entity: Entity) => boolean,
             'catalog.entity-filter-function',
             {
               optional: true;
             }
+          >
+        | ExtensionDataRef<
+            EntityContextMenuItemData,
+            'catalog.entity-context-menu-item-data',
+            {}
           >;
       inputs: {};
       params: EntityContextMenuItemParams;
@@ -1085,16 +1084,16 @@ const _default: OverridableFrontendPlugin<
       };
       output:
         | ExtensionDataRef<
-            EntityContextMenuItemData,
-            'catalog.entity-context-menu-item-data',
-            {}
-          >
-        | ExtensionDataRef<
             (entity: Entity) => boolean,
             'catalog.entity-filter-function',
             {
               optional: true;
             }
+          >
+        | ExtensionDataRef<
+            EntityContextMenuItemData,
+            'catalog.entity-context-menu-item-data',
+            {}
           >;
       inputs: {};
       params: EntityContextMenuItemParams;
@@ -1110,16 +1109,16 @@ const _default: OverridableFrontendPlugin<
       };
       output:
         | ExtensionDataRef<
-            EntityContextMenuItemData,
-            'catalog.entity-context-menu-item-data',
-            {}
-          >
-        | ExtensionDataRef<
             (entity: Entity) => boolean,
             'catalog.entity-filter-function',
             {
               optional: true;
             }
+          >
+        | ExtensionDataRef<
+            EntityContextMenuItemData,
+            'catalog.entity-context-menu-item-data',
+            {}
           >;
       inputs: {};
       params: EntityContextMenuItemParams;
