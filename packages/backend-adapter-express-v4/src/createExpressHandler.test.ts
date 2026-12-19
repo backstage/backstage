@@ -193,6 +193,42 @@ describe('createExpressHandler', () => {
     expect(res.header['x-powered-by']).toBeUndefined();
   });
 
+  it('mounts Express apps, keeping handler order', async () => {
+    const inner = express();
+    inner.get('/app', (req, res) => {
+      res.json({ ip: req.ip, protocol: req.protocol });
+    });
+
+    const calls = new Array<string>();
+    const before = Router();
+    before.use(async (_req, _res, next) => {
+      calls.push('before');
+      next();
+    });
+    const after = Router();
+    after.get('/after', async (_req, res) => {
+      calls.push('after');
+      res.json({ ok: true });
+    });
+
+    const outer = express();
+    outer.set('trust proxy', true);
+    outer.use(
+      createExpressHandler(before, inner, after) as express.RequestHandler,
+    );
+
+    const res = await request(outer)
+      .get('/app')
+      .set('X-Forwarded-For', '203.0.113.7')
+      .set('X-Forwarded-Proto', 'https');
+    expect(res.body).toEqual({ ip: '203.0.113.7', protocol: 'https' });
+    expect(calls).toEqual(['before']);
+
+    const passed = await request(outer).get('/after');
+    expect(passed.body).toEqual({ ok: true });
+    expect(calls).toEqual(['before', 'before', 'after']);
+  });
+
   it('shares the outer app locals and handles rejections from plain async middleware', async () => {
     const outer = express();
     outer.locals.greeting = 'hello';
@@ -287,6 +323,8 @@ describe('createExpressHandler', () => {
       res.end();
     });
     accepts(async (_req, _res, next) => next());
+    accepts((_req, res) => res.end());
+    accepts(async (_req, res) => res.end('ok'));
     accepts(express.json());
     accepts(createExpressHandler(Router()));
     // Shaped like connect and the standalone router package, which work as

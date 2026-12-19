@@ -10,10 +10,12 @@ as `req.query`, `req.ip` and `res.json`.
 
 ## Installation
 
-Express v4 is a peer dependency, so install it alongside the adapter:
+Express v4 is a peer dependency, so install it alongside the adapter. The
+example below also uses `express-promise-router`, so that rejections from async
+route handlers are passed on as errors:
 
 ```sh
-yarn --cwd plugins/<your-plugin>-backend add @backstage/backend-adapter-express-v4 express@^4
+yarn --cwd plugins/<your-plugin>-backend add @backstage/backend-adapter-express-v4 express@^4 express-promise-router
 ```
 
 ## Usage

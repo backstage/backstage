@@ -218,31 +218,31 @@ describe('MockHttpAuthService', () => {
   });
 
   it('should issue user cookie from request credentials', async () => {
-    const setHeader = jest.fn();
+    const appendHeader = jest.fn();
 
     await expect(
       httpAuth.issueUserCookie({
         req: makeAuthReq(mockCredentials.user.header()),
-        setHeader,
+        appendHeader,
       } as any),
     ).resolves.toEqual({
       expiresAt: expect.any(Date),
     });
 
-    expect(setHeader).toHaveBeenCalledWith(
+    expect(appendHeader).toHaveBeenCalledWith(
       'Set-Cookie',
       mockCredentials.limitedUser.cookie(),
     );
   });
 
   it('should issue user cookie from explicit credentials', async () => {
-    const setHeader = jest.fn();
+    const appendHeader = jest.fn();
 
     await expect(
       httpAuth.issueUserCookie(
         {
           req: makeAuthReq(mockCredentials.user.header()),
-          setHeader,
+          appendHeader,
         } as any,
         { credentials: mockCredentials.user('user:default/other') },
       ),
@@ -250,7 +250,7 @@ describe('MockHttpAuthService', () => {
       expiresAt: expect.any(Date),
     });
 
-    expect(setHeader).toHaveBeenCalledWith(
+    expect(appendHeader).toHaveBeenCalledWith(
       'Set-Cookie',
       mockCredentials.limitedUser.cookie('user:default/other'),
     );

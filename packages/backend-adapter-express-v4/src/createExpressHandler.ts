@@ -63,11 +63,23 @@ export function createExpressHandler(
 
   const app = express();
   app.disable('x-powered-by');
-  // A promise router forwards rejections from async handlers as errors, which
-  // a plain Express v4 app would leave unhandled.
-  const router = PromiseRouter();
-  router.use(...handlers);
-  app.use(router);
+  let router: ReturnType<typeof PromiseRouter> | undefined;
+  for (const handler of handlers) {
+    if (isExpressApp(handler)) {
+      // Express only mounts apps that are registered with app.use(), which
+      // gives them the settings of the app above them, such as `trust proxy`
+      app.use(handler);
+      router = undefined;
+    } else {
+      // A promise router forwards rejections from async handlers as errors,
+      // which a plain Express v4 app would leave unhandled
+      if (!router) {
+        router = PromiseRouter();
+        app.use(router);
+      }
+      router.use(handler);
+    }
+  }
 
   let mounted = false;
 

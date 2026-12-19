@@ -133,7 +133,9 @@ export class MockHttpAuthService implements HttpAuthService {
       options?.credentials ??
       (await this.credentials(res.req, { allow: ['user'] }));
 
-    res.setHeader(
+    // Appended, like the default implementation, so that cookies set by
+    // other middleware are kept
+    res.appendHeader(
       'Set-Cookie',
       mockCredentials.limitedUser.cookie(credentials.principal.userEntityRef),
     );
