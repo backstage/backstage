@@ -1,0 +1,11 @@
+---
+title: NodeRings
+author: NodeRings
+authorUrl: https://noderings.com
+category: Infrastructure
+description: See NodeRings virtual machines on entity pages, power them with permission checks, and create servers and DNS records from Software Templates.
+documentation: https://github.com/noderings/backstage-plugins#readme
+iconUrl: /img/noderings-logo.png
+npmPackageName: '@noderings/backstage-plugin-noderings'
+addedDate: '2026-11-29'
+status: active
