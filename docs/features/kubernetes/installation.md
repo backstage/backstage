@@ -4,8 +4,8 @@ title: Installation
 description: Installing Kubernetes plugin into Backstage
 ---
 
-The Kubernetes feature is a plugin to Backstage, and it is exposed as a tab when
-viewing entities in the software catalog.
+The [Kubernetes feature](../../references/glossary.md#kubernetes-backstage-plugin) is a plugin to Backstage, and it is exposed as a tab when
+viewing [entities](../../references/glossary.md#entity) in the [Software Catalog](../../references/glossary.md#software-catalog).
 
 If you haven't set up Backstage already, read the [Getting Started](../../getting-started/index.md) guide.
 

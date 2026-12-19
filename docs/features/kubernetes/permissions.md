@@ -4,7 +4,8 @@ title: Permissions
 description: Configuring permissions for Kubernetes plugin
 ---
 
-The Kubernetes plugin integrates with the permission framework. Administrators can define PermissionPolicies
+The [Kubernetes plugin](../../references/glossary.md#kubernetes-backstage-plugin) integrates with the permission framework.
+[Administrators](../../references/glossary.md#administrator) can define PermissionPolicies
 to restrict access to the `/clusters`, `/services/:serviceId`, `/resources` and `/proxy` endpoints.
 
 This feature assumes your Backstage instance has enabled the [permissions framework](https://backstage.io/docs/permissions/getting-started).

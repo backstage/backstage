@@ -4,13 +4,14 @@ title: Kubernetes Authentication
 description: Authentication in Kubernetes plugin
 ---
 
-The authentication process in Kubernetes relies on `KubernetesAuthProviders` --
+The [authentication](../../references/glossary.md#authentication) process in Kubernetes relies on `KubernetesAuthProviders` --
 which are not the same as the application's auth providers. the default
 providers are defined in
 `plugins/kubernetes-react/src/kubernetes-auth-provider/KubernetesAuthProviders.ts`;
 you can add custom providers there if needed.
 
-These providers are configured so your Kubernetes plugin can locate and access
+These providers are configured so your [Kubernetes plugin](../../references/glossary.md#kubernetes-backstage-plugin)
+can locate and access
 the clusters you have access to, some of them have special requirements in the
 third party in question, like Microsoft Entra ID (formerly Azure Active
 Directory) subscription or Azure RBAC support active on the cluster.
