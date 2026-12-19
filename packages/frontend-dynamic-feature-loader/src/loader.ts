@@ -65,7 +65,10 @@ export function dynamicFrontendFeaturesLoader(
         // eslint-disable-next-line no-console
         console.error(
           `${message}: ${
-            err instanceof Error ? err.toString() : JSON.stringify(err)
+            err instanceof Error ||
+            Object.prototype.toString.call(err) === '[object Error]'
+              ? String(err)
+              : JSON.stringify(err)
           }`,
         );
       }
@@ -183,7 +186,16 @@ export function dynamicFrontendFeaturesLoader(
                 console.info(
                   `Remote module '${remoteModuleName}' of dynamic plugin '${remote.packageName}' loaded from ${remote.remoteInfo.entry}`,
                 );
-                const defaultEntry = module.default;
+                let defaultEntry: unknown;
+                try {
+                  defaultEntry = module.default;
+                } catch (err) {
+                  error(
+                    `Failed reading default export of remote module '${remoteModuleName}' of dynamic plugin '${remote.packageName}'`,
+                    err,
+                  );
+                  return undefined;
+                }
                 if (!isLoadable(defaultEntry)) {
                   // eslint-disable-next-line no-console
                   console.debug(
