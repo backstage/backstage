@@ -13,9 +13,94 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { mockServices } from '@backstage/backend-test-utils';
+import { z as z4 } from 'zod/v4';
 import { createTemplateAction } from './createTemplateAction';
 
+function createContext() {
+  return {
+    logger: mockServices.logger.mock(),
+    task: { id: 'test' },
+    workspacePath: '/workspace',
+    checkpoint: jest.fn(),
+    getInitiatorCredentials: jest.fn(),
+    createTemporaryDirectory: jest.fn(),
+  };
+}
+
 describe('createTemplateAction', () => {
+  it('validates input and transforms the combined output before publishing it', async () => {
+    const action = createTemplateAction({
+      id: 'convert',
+      schema: {
+        input: z4
+          .object({ amount: z4.string() })
+          .transform(async ({ amount }) => ({ amount: Number(amount) })),
+        output: z4
+          .object({ count: z4.number().positive() })
+          .transform(async ({ count }) => ({ total: String(count) }))
+          .pipe(z4.object({ total: z4.string() })),
+      },
+      async handler(ctx) {
+        ctx.output('count', ctx.input.amount * 2);
+      },
+    });
+    expect(action.schema).toMatchObject({
+      input: { properties: { amount: { type: 'string' } } },
+      output: { properties: { total: { type: 'string' } } },
+    });
+    const output = jest.fn();
+    const context = {
+      output,
+      ...createContext(),
+    };
+    await expect(
+      action.handler({ ...context, input: { amount: '-1' } }),
+    ).rejects.toThrow('Invalid action output');
+    expect(output).not.toHaveBeenCalled();
+    await action.handler({ ...context, input: { amount: '3' } });
+    expect(output).toHaveBeenCalledWith('total', '6');
+  });
+
+  it('recognizes callable schemas and forwards output without an output schema', async () => {
+    const schema = z4.object({ days: z4.string().pipe(z4.coerce.number()) });
+    const input = Object.assign(
+      () => {
+        throw new Error('Called a schema as a Zod callback');
+      },
+      { '~standard': schema['~standard'] },
+    );
+    const action = createTemplateAction({
+      id: 'duration',
+      schema: { input },
+      async handler(ctx) {
+        ctx.output('hours', ctx.input.days * 24);
+      },
+    });
+    const output = jest.fn();
+    await action.handler({ ...createContext(), input: { days: '2' }, output });
+    expect(output).toHaveBeenCalledWith('hours', 48);
+  });
+
+  it('rejects invalid input without exposing validation details', async () => {
+    const handler = jest.fn();
+    const action = createTemplateAction({
+      id: 'private',
+      schema: {
+        input: z4.object({ token: z4.string().min(20, 'sensitive value') }),
+      },
+      handler,
+    });
+    await expect(
+      action.handler({
+        input: { token: 'secret' },
+        output: jest.fn(),
+        ...createContext(),
+      }),
+    ).rejects.toThrow(/^Invalid action input$/);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it('should allow creating with new first class zod support', () => {
     const action = createTemplateAction({
       id: 'test',
