@@ -3111,8 +3111,8 @@ __metadata:
     "@backstage/types": "workspace:^"
     "@backstage/ui": "workspace:^"
     "@backstage/version-bridge": "workspace:^"
-    "@tanstack/history": "npm:1.131.2"
-    "@tanstack/react-router": "npm:1.131.2"
+    "@tanstack/history": "npm:1.161.6"
+    "@tanstack/react-router": "npm:1.169.2"
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
@@ -3178,8 +3178,8 @@ __metadata:
     "@backstage/types": "workspace:^"
     "@backstage/ui": "workspace:^"
     "@backstage/version-bridge": "workspace:^"
-    "@tanstack/history": "npm:1.131.2"
-    "@tanstack/react-router": "npm:1.131.2"
+    "@tanstack/history": "npm:1.161.6"
+    "@tanstack/react-router": "npm:1.169.2"
     "@testing-library/dom": "npm:^10.0.0"
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
@@ -3189,7 +3189,7 @@ __metadata:
     react-dom: "npm:^18.0.2"
   peerDependencies:
     "@tanstack/history": ^1.131.2
-    "@tanstack/react-router": 1.131.2
+    "@tanstack/react-router": ^1.131.2
     "@types/react": ^18.0.0
     react: ^18.0.0
     react-dom: ^18.0.0
@@ -18285,40 +18285,38 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/history@npm:1.131.2":
-  version: 1.131.2
-  resolution: "@tanstack/history@npm:1.131.2"
-  checksum: 10/6bc5a7609b07948ff6993fc16237c568360d01308fb2c9858e48ff8dba79f07498b3f963d0e9339ca89bd2c12716aa3fc0e720ca8add6e307f129817c3430002
+"@tanstack/history@npm:1.161.6":
+  version: 1.161.6
+  resolution: "@tanstack/history@npm:1.161.6"
+  checksum: 10/dce6ec5fcd2d6ab2f82289eeb7ab2274693025eaa12361e54346686d5afe46788e9f8d2a483095620079220575f79cca66268424cf3c4e4f780a0b7521b5db92
   languageName: node
   linkType: hard
 
-"@tanstack/react-router@npm:1.131.2":
-  version: 1.131.2
-  resolution: "@tanstack/react-router@npm:1.131.2"
+"@tanstack/react-router@npm:1.169.2":
+  version: 1.169.2
+  resolution: "@tanstack/react-router@npm:1.169.2"
   dependencies:
-    "@tanstack/history": "npm:1.131.2"
-    "@tanstack/react-store": "npm:^0.7.0"
-    "@tanstack/router-core": "npm:1.131.2"
+    "@tanstack/history": "npm:1.161.6"
+    "@tanstack/react-store": "npm:^0.9.3"
+    "@tanstack/router-core": "npm:1.169.2"
     isbot: "npm:^5.1.22"
-    tiny-invariant: "npm:^1.3.3"
-    tiny-warning: "npm:^1.0.3"
   peerDependencies:
     react: ">=18.0.0 || >=19.0.0"
     react-dom: ">=18.0.0 || >=19.0.0"
-  checksum: 10/893c6e2dfa43c459a3863a370695898094218cedbc14088b52b466491bf3a3031829b41901286b48320e5ea1c3f05db604718aa7f27106af277fe060aa171f10
+  checksum: 10/575e305919e8caa5eb824d4af77f128ef9ad93647b01f78d92cc74e2f83dc6bb9df58e999b6b010b1d1691b97cb3544fa9392c729fe56ca0128cb0b9ab01b284
   languageName: node
   linkType: hard
 
-"@tanstack/react-store@npm:^0.7.0":
-  version: 0.7.7
-  resolution: "@tanstack/react-store@npm:0.7.7"
+"@tanstack/react-store@npm:^0.9.3":
+  version: 0.9.3
+  resolution: "@tanstack/react-store@npm:0.9.3"
   dependencies:
-    "@tanstack/store": "npm:0.7.7"
-    use-sync-external-store: "npm:^1.5.0"
+    "@tanstack/store": "npm:0.9.3"
+    use-sync-external-store: "npm:^1.6.0"
   peerDependencies:
     react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
     react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10/3726a25d031cd9588dbf77ed76ba1f04a753746429234eac04a2b4fdad1001afc9e4a80f4297bfeed682935d6029eabb544d97d62879d6de7291e98ebc4ee4fc
+  checksum: 10/289227df0796cda41ff4cabab70670ac403e0b68847c6161faddf963b24e3e944ca801230cec7fd52d1dd1de611e220dbdfff19220d8024b919c79308c871d9c
   languageName: node
   linkType: hard
 
@@ -18346,25 +18344,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/router-core@npm:1.131.2":
-  version: 1.131.2
-  resolution: "@tanstack/router-core@npm:1.131.2"
+"@tanstack/router-core@npm:1.169.2":
+  version: 1.169.2
+  resolution: "@tanstack/router-core@npm:1.169.2"
   dependencies:
-    "@tanstack/history": "npm:1.131.2"
-    "@tanstack/store": "npm:^0.7.0"
-    cookie-es: "npm:^1.2.2"
-    seroval: "npm:^1.3.2"
-    seroval-plugins: "npm:^1.3.2"
-    tiny-invariant: "npm:^1.3.3"
-    tiny-warning: "npm:^1.0.3"
-  checksum: 10/1e1e2ac8025e78d4968cb5af5749bcc7c9e070f525481b9f3991552a8ed252208c0f312d82a9ce24751783d396c9f3abfe5aeffbb8da8c3cd113c9358773a1d0
+    "@tanstack/history": "npm:1.161.6"
+    cookie-es: "npm:^3.0.0"
+    seroval: "npm:^1.5.4"
+    seroval-plugins: "npm:^1.5.4"
+  checksum: 10/b88b373ad775cdc6afcd17e20a2d38321298883ab6278c8b279eb75ce101374d06c7fc43717bfec861c9370bf4efaa6601dd7d39d4524c4568e8f7686b6204d1
   languageName: node
   linkType: hard
 
-"@tanstack/store@npm:0.7.7, @tanstack/store@npm:^0.7.0":
-  version: 0.7.7
-  resolution: "@tanstack/store@npm:0.7.7"
-  checksum: 10/d278780a3b6e634fce4359481c4908c86180f0bb817cdbf65703e1ca9c1cdc5ad7a2bc13baa505357724d176541254783295d28e192b5fd0dff09f1b322000a5
+"@tanstack/store@npm:0.9.3":
+  version: 0.9.3
+  resolution: "@tanstack/store@npm:0.9.3"
+  checksum: 10/fb41b7cb0ea9d79ba6db0335d4bf503911df8e203d5c4fae34996a627e1b43c93071b2d733f13f6db51aff4c703022cd7c2477a9192f84141e0010c4df782f63
   languageName: node
   linkType: hard
 
@@ -24816,10 +24811,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cookie-es@npm:^1.2.2":
-  version: 1.2.3
-  resolution: "cookie-es@npm:1.2.3"
-  checksum: 10/899f72d6354de72522ccf01c990c4f6caf8dd3180bd3cb426ea4be495af5acab6e74631e319b969285001ddecf9ea8a0657f71bf4dcd433238f2acc638f36d6f
+"cookie-es@npm:^3.0.0":
+  version: 3.1.1
+  resolution: "cookie-es@npm:3.1.1"
+  checksum: 10/e40083c42d0e3a4b3caa271775858f8e6cdd31f24b9c445ff08d7a8f4dc01069fc82012bdf1602d5a03fa1d75aba51a3dd33cd8a5db639db2ed17bcfd650f4bc
   languageName: node
   linkType: hard
 
@@ -41752,19 +41747,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"seroval-plugins@npm:^1.3.2":
-  version: 1.8.0
-  resolution: "seroval-plugins@npm:1.8.0"
+"seroval-plugins@npm:^1.5.4":
+  version: 1.9.1
+  resolution: "seroval-plugins@npm:1.9.1"
   peerDependencies:
     seroval: ^1.8.0
-  checksum: 10/d152368b527473fcd74aad74fc38c0ee59683bbd844c80b69b5cd4334ea1472ba6c816803b91350f1ab7917db7667cdcbf285c0281b59f164a7d31169c5338af
+  checksum: 10/3d327ef50a2d0486dc8f9208f656fd5feacef150d00764c4649ef138db1c58b8a67dcec20738c2fa467cf8e1d65acac3a070907c102b1e7690773e7c6d8ca870
   languageName: node
   linkType: hard
 
-"seroval@npm:^1.3.2":
-  version: 1.8.0
-  resolution: "seroval@npm:1.8.0"
-  checksum: 10/4ec6c84b68cce53062e6a09017f20963f3291de7b844193823c924fd3d348f5e19b3e57290fa8e6d4c05c1b3be2ee7d4fbc1c1ce6c2c5f78d3c034a945572a49
+"seroval@npm:^1.5.4":
+  version: 1.9.4
+  resolution: "seroval@npm:1.9.4"
+  checksum: 10/568524617107ccc7546629834f9252e87e92aef65813f9872f3fb3c654c022e7f71d6e4e9a62f24fe4ea913608f4b86cc26963670e9cecb750ee90d18c8ee6a0
   languageName: node
   linkType: hard
 
@@ -43915,7 +43910,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tiny-warning@npm:^1.0.2, tiny-warning@npm:^1.0.3":
+"tiny-warning@npm:^1.0.2":
   version: 1.0.3
   resolution: "tiny-warning@npm:1.0.3"
   checksum: 10/da62c4acac565902f0624b123eed6dd3509bc9a8d30c06e017104bedcf5d35810da8ff72864400ad19c5c7806fc0a8323c68baf3e326af7cb7d969f846100d71

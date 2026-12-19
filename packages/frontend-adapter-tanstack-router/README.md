@@ -17,17 +17,8 @@ TanStack Router is a peer dependency, so install it alongside the adapter:
 
 ```sh
 cd <package-dir> # if within a monorepo
-yarn add @backstage/frontend-adapter-tanstack-router @tanstack/react-router@1.131.2 @tanstack/history@1.131.2
+yarn add @backstage/frontend-adapter-tanstack-router @tanstack/react-router @tanstack/history
 ```
-
-The adapter pins `@tanstack/react-router` to `1.131.2`, the latest release
-verified to pass strict dependency type checking with React 18 without a
-package patch. Newer releases through `1.170.36` have declaration errors
-in TanStack Router or its router-core dependency.
-
-This issue may already be fixed in a newer TanStack Router release when you read
-this. Check the [latest releases](https://github.com/TanStack/router/releases)
-and the adapter's current peer dependency range before choosing a version.
 
 ## Usage
 
@@ -37,7 +28,11 @@ needs that tree to resolve relative and absolute paths reliably.
 
 Declare a route for each path your page handles. TanStack Router shows its
 not-found view for unmatched paths. If the same page content should appear
-at any deeper path, add a `$` child route under the page route.
+at any deeper path, add a `$` child route under the page route. In current
+releases a `$` route also matches at its parent's own path with an empty
+tail, and a relative link's tail resolves into the `_splat` parameter,
+which inherits the current match's value — pass the tail explicitly, for
+example `params={{ _splat: 'deep' }}`, when linking to a splat target.
 
 Load the page component lazily:
 
