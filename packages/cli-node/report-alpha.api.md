@@ -21,6 +21,7 @@ export type DetectPackageManagerOptions = {
 export type LockfileEntry = {
   range: string;
   version: string;
+  transitive?: boolean;
 };
 
 // @alpha
@@ -41,8 +42,13 @@ export interface PackageManager {
   loadLockfile(): Promise<PackageManagerLockfile>;
   lockfileName(): string;
   name(): string;
-  pack(output: string, packageDir: string): Promise<void>;
-  parseLockfile(contents: string): Promise<PackageManagerLockfile>;
+  pack(output: string, packageDir: string, options?: RunOptions): Promise<void>;
+  parseLockfile(
+    contents: string,
+    options?: ParseLockfileOptions,
+  ): Promise<PackageManagerLockfile>;
+  readCatalogs?(): Promise<Record<string, Record<string, string>>>;
+  readOverrides?(): Promise<Record<string, string>>;
   run(args: string[], options?: RunOptions): Promise<void>;
   runScript(
     script: string,
@@ -57,6 +63,9 @@ export interface PackageManager {
   ): Promise<void>;
   supportsBackstageVersionProtocol(): Promise<boolean>;
   toString(): string;
+  updateCatalogs?(
+    updates: Record<string, Record<string, string>>,
+  ): Promise<void>;
   version(): Promise<string>;
 }
 
@@ -79,6 +88,60 @@ export interface PackageManagerLockfile {
 }
 
 // @alpha
+export type ParseLockfileOptions = {
+  readWorkspacePackageJsons?: (dirs: string[]) => Promise<
+    Array<
+      | {
+          name?: string;
+          version?: string;
+        }
+      | undefined
+    >
+  >;
+};
+
+// @alpha
+export class Pnpm implements PackageManager {
+  static create(options?: PnpmCreateOptions): Promise<Pnpm>;
+  fetchPackageInfo(name: string): Promise<PackageInfo>;
+  getCommandHint(args: string[]): string;
+  install(options?: PackageManagerInstallOptions): Promise<void>;
+  loadLockfile(): Promise<PackageManagerLockfile>;
+  lockfileName(): string;
+  name(): string;
+  pack(output: string, packageDir: string, options?: RunOptions): Promise<void>;
+  parseLockfile(
+    contents: string,
+    options?: ParseLockfileOptions,
+  ): Promise<PackageManagerLockfile>;
+  readCatalogs(): Promise<Record<string, Record<string, string>>>;
+  readOverrides(): Promise<Record<string, string>>;
+  run(args: string[], options?: RunOptions): Promise<void>;
+  runScript(
+    script: string,
+    args?: string[],
+    options?: RunOptions,
+  ): Promise<void>;
+  runWorkspaceScript(
+    workspace: string,
+    script: string,
+    args?: string[],
+    options?: RunOptions,
+  ): Promise<void>;
+  supportsBackstageVersionProtocol(): Promise<boolean>;
+  toString(): string;
+  updateCatalogs(
+    updates: Record<string, Record<string, string>>,
+  ): Promise<void>;
+  version(): Promise<string>;
+}
+
+// @alpha
+export type PnpmCreateOptions = {
+  workspaceRootDir?: string;
+};
+
+// @alpha
 export class Yarn implements PackageManager {
   static create(options?: YarnCreateOptions): Promise<Yarn>;
   fetchPackageInfo(name: string): Promise<PackageInfo>;
@@ -87,7 +150,7 @@ export class Yarn implements PackageManager {
   loadLockfile(): Promise<PackageManagerLockfile>;
   lockfileName(): string;
   name(): string;
-  pack(output: string, packageDir: string): Promise<void>;
+  pack(output: string, packageDir: string, options?: RunOptions): Promise<void>;
   parseLockfile(contents: string): Promise<PackageManagerLockfile>;
   run(args: string[], options?: RunOptions): Promise<void>;
   runScript(

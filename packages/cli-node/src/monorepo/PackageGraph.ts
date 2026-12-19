@@ -19,6 +19,7 @@ import { Package } from '@manypkg/get-packages';
 import { isChildPath, targetPaths } from '@backstage/cli-common';
 import { PackageRole } from '../roles';
 import { GitUtils } from '../git';
+import { readFilesAtRef } from '../git/GitUtils';
 import {
   detectPackageManager,
   PackageManagerLockfile,
@@ -422,6 +423,22 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
         thisLockfile = await packageManager.loadLockfile();
         otherLockfile = await packageManager.parseLockfile(
           await GitUtils.readFileAtRef(lockfileName, options.ref),
+          {
+            // Workspace packages must be named from the same ref as the lockfile
+            readWorkspacePackageJsons: async dirs => {
+              const files = await readFilesAtRef(
+                dirs.map(dir => path.posix.join(dir, 'package.json')),
+                options.ref,
+              );
+              return files.map(file => {
+                try {
+                  return file === undefined ? undefined : JSON.parse(file);
+                } catch {
+                  return undefined;
+                }
+              });
+            },
+          },
         );
         diff = thisLockfile.diff(otherLockfile);
       } catch (error) {

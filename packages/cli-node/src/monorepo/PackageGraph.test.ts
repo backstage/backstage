@@ -18,7 +18,7 @@ import { getPackages } from '@manypkg/get-packages';
 import { PackageGraph } from './PackageGraph';
 import { detectPackageManager, PackageManager, YarnLockfile } from '../pacman';
 import { GitUtils } from '../git';
-import { runGit } from '../git/GitUtils';
+import { readFilesAtRef, runGit } from '../git/GitUtils';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { createMockDirectory } from '@backstage/backend-test-utils';
 
@@ -26,9 +26,14 @@ jest.mock('../pacman', () => ({
   ...jest.requireActual('../pacman'),
   detectPackageManager: jest.fn(),
 }));
+jest.mock('../git/GitUtils', () => ({
+  ...jest.requireActual('../git/GitUtils'),
+  readFilesAtRef: jest.fn(),
+}));
 
 const mockListChangedFiles = jest.spyOn(GitUtils, 'listChangedFiles');
 const mockReadFileAtRef = jest.spyOn(GitUtils, 'readFileAtRef');
+const mockReadFilesAtRef = jest.mocked(readFilesAtRef);
 const mockDetectPackageManager = jest.mocked(detectPackageManager);
 
 // A Yarn package manager whose lockfile in the working tree has the given contents
@@ -586,6 +591,48 @@ a@^1:
       'pnpm-lock.yaml changed, but this project uses yarn, assuming all packages have changed',
     );
 
+    // Workspace packages in the lockfile at the ref are named from that ref
+    const parseLockfile = jest.fn(async () => {
+      throw new Error('the workspace packages could not be named');
+    });
+    mockDetectPackageManager.mockResolvedValueOnce({
+      name: () => 'pnpm',
+      lockfileName: () => 'pnpm-lock.yaml',
+      loadLockfile: async () => YarnLockfile.parse(''),
+      parseLockfile,
+    } as Partial<PackageManager> as PackageManager);
+    mockListChangedFiles.mockResolvedValueOnce(['pnpm-lock.yaml']);
+    mockReadFileAtRef.mockResolvedValueOnce('lockfileVersion: 9.0');
+    mockReadFilesAtRef.mockResolvedValueOnce([
+      '{"name":"a"}',
+      undefined,
+      'not json',
+    ]);
+    await expect(
+      graph.listChangedPackages({
+        ref: 'origin/master',
+        analyzeLockfile: true,
+      }),
+    ).resolves.toEqual(allPackages);
+    const [contents, parseOptions] = (parseLockfile.mock
+      .calls[0] as unknown as Parameters<PackageManager['parseLockfile']>)!;
+    expect(contents).toBe('lockfileVersion: 9.0');
+    await expect(
+      parseOptions?.readWorkspacePackageJsons?.([
+        'packages/a',
+        'packages/gone',
+        'packages/broken',
+      ]),
+    ).resolves.toEqual([{ name: 'a' }, undefined, undefined]);
+    expect(mockReadFilesAtRef).toHaveBeenCalledWith(
+      [
+        'packages/a/package.json',
+        'packages/gone/package.json',
+        'packages/broken/package.json',
+      ],
+      'origin/master',
+    );
+
     // Nor can a lockfile that doesn't exist at the ref
     mockListChangedFiles.mockResolvedValueOnce(['yarn.lock']);
     mockReadFileAtRef.mockRejectedValueOnce(
@@ -609,7 +656,7 @@ a@^1:
     await expect(
       graph.listChangedPackages({ ref: 'origin/master' }),
     ).resolves.toEqual([graph.get('a')]);
-    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(3);
     warn.mockRestore();
   });
 });
