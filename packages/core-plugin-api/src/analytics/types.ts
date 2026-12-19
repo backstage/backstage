@@ -18,6 +18,7 @@
  * Common analytics context attributes.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type CommonAnalyticsContext = {
   /**
@@ -40,6 +41,7 @@ export type CommonAnalyticsContext = {
  * Analytics context envelope.
  *
  * @public
+ * @deprecated Use `AnalyticsContextValue` from `@backstage/frontend-plugin-api` instead.
  */
 export type AnalyticsContextValue = CommonAnalyticsContext & {
   [param in string]: string | boolean | number | undefined;

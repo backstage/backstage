@@ -14,8 +14,25 @@
  * limitations under the License.
  */
 
-export {
-  type StorageValueSnapshot,
-  type StorageApi,
-  storageApiRef,
-} from '@backstage/frontend-plugin-api';
+import type { JsonValue } from '@backstage/types';
+import * as frontend from '@backstage/frontend-plugin-api';
+
+/**
+ * @public
+ * @deprecated Use `StorageValueSnapshot` from `@backstage/frontend-plugin-api` instead.
+ */
+export type StorageValueSnapshot<TValue extends JsonValue> =
+  frontend.StorageValueSnapshot<TValue>;
+
+/**
+ * @public
+ * @deprecated Use `StorageApi` from `@backstage/frontend-plugin-api` instead.
+ */
+export type StorageApi = frontend.StorageApi;
+
+/**
+ * @public
+ * @deprecated Use `coreApis.storage` from `@backstage/frontend-plugin-api` instead.
+ */
+export const storageApiRef: typeof frontend.storageApiRef =
+  frontend.storageApiRef;

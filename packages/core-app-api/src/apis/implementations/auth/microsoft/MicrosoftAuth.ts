@@ -34,6 +34,7 @@ const DEFAULT_PROVIDER = {
  * Implements the OAuth flow to Microsoft products.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export default class MicrosoftAuth {
   private oauth2: { [aud: string]: OAuth2 };

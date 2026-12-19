@@ -124,6 +124,7 @@ function simpleMock<TApi>(
  *   someMethod: () => 'mocked result',
  * });
  * ```
+ * @deprecated Use `mockApis` from `@backstage/frontend-test-utils` instead.
  */
 export namespace mockApis {
   const analyticsMockSkeleton = (): jest.Mocked<AnalyticsApi> => ({

@@ -14,12 +14,15 @@
  * limitations under the License.
  */
 
-import { StorageApi, StorageValueSnapshot } from '@backstage/core-plugin-api';
+import {
+  StorageApi,
+  StorageValueSnapshot,
+} from '@backstage/frontend-plugin-api';
 import { JsonObject, JsonValue, Observable } from '@backstage/types';
 import ObservableImpl from 'zen-observable';
 
 /**
- * Mock implementation of the {@link core-plugin-api#StorageApi} to be used in tests.
+ * Mock implementation of the {@link frontend-plugin-api#StorageApi} to be used in tests.
  */
 export class MockStorageApi implements StorageApi {
   private readonly namespace: string;

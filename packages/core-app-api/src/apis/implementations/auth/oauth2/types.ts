@@ -26,6 +26,7 @@ export type { PopupOptions } from '../../../../lib/AuthConnector';
  * Session information for generic OAuth2 auth.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type OAuth2Session = {
   providerInfo: {
@@ -41,6 +42,7 @@ export type OAuth2Session = {
 /**
  * OAuth2 create options.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type OAuth2CreateOptions = OAuthApiCreateOptions & {
   scopeTransform?: (scopes: string[]) => string[];
@@ -50,6 +52,7 @@ export type OAuth2CreateOptions = OAuthApiCreateOptions & {
 /**
  * OAuth2 create options with custom auth connector.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type OAuth2CreateOptionsWithAuthConnector = {
   scopeTransform?: (scopes: string[]) => string[];

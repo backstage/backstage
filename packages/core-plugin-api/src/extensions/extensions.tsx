@@ -28,6 +28,7 @@ import { ForwardedError } from '@backstage/errors';
  * Lazy or synchronous retrieving of extension components.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type ComponentLoader<T> =
   | {
@@ -49,6 +50,7 @@ export type ComponentLoader<T> =
  * See {@link https://backstage.io/docs/plugins/composability#extensions}.
  *
  * @public
+ * @deprecated Use `PageBlueprint` from `@backstage/frontend-plugin-api` instead.
  */
 export function createRoutableExtension<
   T extends (props: any) => JSX.Element | null,
@@ -145,6 +147,7 @@ export function createRoutableExtension<
  * See {@link https://backstage.io/docs/plugins/composability#extensions}.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export function createComponentExtension<
   T extends (props: any) => JSX.Element | null,
@@ -179,6 +182,7 @@ export function createComponentExtension<
  * See {@link https://backstage.io/docs/plugins/composability#extensions}.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export function createReactExtension<
   T extends (props: any) => JSX.Element | null,

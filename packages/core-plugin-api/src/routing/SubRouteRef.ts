@@ -128,6 +128,7 @@ export type MakeSubRouteRef<
  *
  * @param config - Description of the route reference to be created.
  * @public
+ * @deprecated Use `createSubRouteRef` from `@backstage/frontend-plugin-api` instead.
  */
 export function createSubRouteRef<
   Path extends string,

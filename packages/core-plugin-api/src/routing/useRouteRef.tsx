@@ -61,6 +61,7 @@ function useRouteResolutionApi(): RouteResolutionApi | undefined {
  * @param routeRef - The ref to route that should be converted to URL.
  * @returns A function that will in turn return the concrete URL of the `routeRef`.
  * @public
+ * @deprecated Use `useRouteRef` from `@backstage/frontend-plugin-api` instead.
  */
 export function useRouteRef<Optional extends boolean, Params extends AnyParams>(
   routeRef: ExternalRouteRef<Params, Optional>,
@@ -76,6 +77,7 @@ export function useRouteRef<Optional extends boolean, Params extends AnyParams>(
  * @param routeRef - The ref to route that should be converted to URL.
  * @returns A function that will in turn return the concrete URL of the `routeRef`.
  * @public
+ * @deprecated Use `useRouteRef` from `@backstage/frontend-plugin-api` instead.
  */
 export function useRouteRef<Params extends AnyParams>(
   routeRef: RouteRef<Params> | SubRouteRef<Params>,
@@ -91,6 +93,7 @@ export function useRouteRef<Params extends AnyParams>(
  * @param routeRef - The ref to route that should be converted to URL.
  * @returns A function that will in turn return the concrete URL of the `routeRef`.
  * @public
+ * @deprecated Use `useRouteRef` from `@backstage/frontend-plugin-api` instead.
  */
 export function useRouteRef<Params extends AnyParams>(
   routeRef:

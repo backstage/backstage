@@ -26,6 +26,7 @@ import { OAuth2 } from '../oauth2';
 /**
  * OneLogin auth provider create options.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type OneLoginAuthCreateOptions = {
   configApi?: ConfigApi;
@@ -57,6 +58,7 @@ const SCOPE_PREFIX: string = 'onelogin.';
  * Implements a OneLogin OAuth flow.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export default class OneLoginAuth {
   static create(

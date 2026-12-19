@@ -16,10 +16,10 @@
 
 import {
   alertApiRef,
-  identityApiRef,
+  coreApis,
   ProfileInfo,
   useApi,
-} from '@backstage/core-plugin-api';
+} from '@backstage/frontend-plugin-api';
 import { useEffect } from 'react';
 import useAsync from 'react-use/esm/useAsync';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
@@ -27,7 +27,7 @@ import { UserEntity } from '@backstage/catalog-model';
 
 /** @public */
 export const useUserProfile = () => {
-  const identityApi = useApi(identityApiRef);
+  const identityApi = useApi(coreApis.identity);
   const alertApi = useApi(alertApiRef);
   const catalogApi = useApi(catalogApiRef);
 

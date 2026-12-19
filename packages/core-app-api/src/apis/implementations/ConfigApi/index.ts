@@ -14,4 +14,17 @@
  * limitations under the License.
  */
 
-export { ConfigReader } from '@backstage/config';
+import { ConfigReader as Reader } from '@backstage/config';
+
+/**
+ * @public
+ * @deprecated Use `ConfigReader` from `@backstage/config` instead.
+ */
+export type ConfigReader = Reader;
+
+/**
+ * @public
+ * @deprecated Use `ConfigReader` from `@backstage/config` instead.
+ */
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const ConfigReader: typeof Reader = Reader;

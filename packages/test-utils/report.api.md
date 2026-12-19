@@ -16,6 +16,7 @@ import { Config } from '@backstage/config';
 import { ConfigApi } from '@backstage/core-plugin-api';
 import crossFetch from 'cross-fetch';
 import { DiscoveryApi } from '@backstage/core-plugin-api';
+import { DiscoveryApi as DiscoveryApi_2 } from '@backstage/frontend-plugin-api';
 import { ErrorApi } from '@backstage/core-plugin-api';
 import { ErrorApiError } from '@backstage/core-plugin-api';
 import { ErrorApiErrorContext } from '@backstage/core-plugin-api';
@@ -25,6 +26,7 @@ import { ExternalRouteRef } from '@backstage/core-plugin-api';
 import { FetchApi } from '@backstage/core-plugin-api';
 import { IconComponent } from '@backstage/core-plugin-api';
 import { IdentityApi } from '@backstage/core-plugin-api';
+import { IdentityApi as IdentityApi_2 } from '@backstage/frontend-plugin-api';
 import { JsonObject } from '@backstage/types';
 import { JsonValue } from '@backstage/types';
 import { JSX as JSX_2 } from 'react/jsx-runtime';
@@ -38,10 +40,12 @@ import { RenderOptions } from '@testing-library/react';
 import { RenderResult } from '@testing-library/react';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { StorageApi } from '@backstage/core-plugin-api';
+import { StorageApi as StorageApi_2 } from '@backstage/frontend-plugin-api';
 import { StorageValueSnapshot } from '@backstage/core-plugin-api';
 import { TranslationApi } from '@backstage/core-plugin-api/alpha';
+import { TranslationApi as TranslationApi_2 } from '@backstage/frontend-plugin-api';
 
-// @public
+// @public @deprecated
 export type ApiMock<TApi> = {
   factory: ApiFactory<TApi, TApi, {}>;
 } & {
@@ -50,34 +54,34 @@ export type ApiMock<TApi> = {
     : TApi[Key];
 };
 
-// @public
+// @public @deprecated
 export type AsyncLogCollector = () => Promise<void>;
 
-// @public
+// @public @deprecated
 export type CollectedLogs<T extends LogFuncs> = {
   [key in T]: string[];
 };
 
-// @public
+// @public @deprecated
 export function createTestAppWrapper(
   options?: TestAppOptions,
 ): (props: { children: ReactNode }) => JSX.Element;
 
-// @public
+// @public @deprecated
 export type ErrorWithContext = {
   error: ErrorApiError;
   context?: ErrorApiErrorContext;
 };
 
-// @public
+// @public @deprecated
 export type LegacyRootOption = {
   legacyRoot?: boolean;
 };
 
-// @public
+// @public @deprecated
 export type LogCollector = AsyncLogCollector | SyncLogCollector;
 
-// @public
+// @public @deprecated
 export type LogFuncs = 'log' | 'warn' | 'error';
 
 // @public @deprecated
@@ -88,7 +92,7 @@ export class MockAnalyticsApi implements AnalyticsApi {
   getEvents(): AnalyticsEvent[];
 }
 
-// @public
+// @public @deprecated
 export namespace mockApis {
   export function analytics(): AnalyticsApi;
   export namespace analytics {
@@ -119,11 +123,11 @@ export namespace mockApis {
               baseUrl?: string;
             }
           | undefined,
-      ) => ApiFactory<DiscoveryApi, DiscoveryApi, {}>;
+      ) => ApiFactory<DiscoveryApi_2, DiscoveryApi_2, {}>;
     const // (undocumented)
       mock: (
-        partialImpl?: Partial<DiscoveryApi> | undefined,
-      ) => ApiMock<DiscoveryApi>;
+        partialImpl?: Partial<DiscoveryApi_2> | undefined,
+      ) => ApiMock<DiscoveryApi_2>;
   }
   export function identity(options?: {
     userEntityRef?: string;
@@ -146,11 +150,11 @@ export namespace mockApis {
               picture?: string;
             }
           | undefined,
-      ) => ApiFactory<IdentityApi, IdentityApi, {}>;
+      ) => ApiFactory<IdentityApi_2, IdentityApi_2, {}>;
     const // (undocumented)
       mock: (
-        partialImpl?: Partial<IdentityApi> | undefined,
-      ) => ApiMock<IdentityApi>;
+        partialImpl?: Partial<IdentityApi_2> | undefined,
+      ) => ApiMock<IdentityApi_2>;
   }
   export function permission(options?: {
     authorize?:
@@ -188,20 +192,20 @@ export namespace mockApis {
               data?: JsonObject;
             }
           | undefined,
-      ) => ApiFactory<StorageApi, StorageApi, {}>;
+      ) => ApiFactory<StorageApi_2, StorageApi_2, {}>;
     const // (undocumented)
       mock: (
-        partialImpl?: Partial<StorageApi> | undefined,
-      ) => ApiMock<StorageApi>;
+        partialImpl?: Partial<StorageApi_2> | undefined,
+      ) => ApiMock<StorageApi_2>;
   }
   export function translation(): TranslationApi;
   export namespace translation {
     const // (undocumented)
-      factory: () => ApiFactory<TranslationApi, TranslationApi, {}>;
+      factory: () => ApiFactory<TranslationApi_2, TranslationApi_2, {}>;
     const // (undocumented)
       mock: (
-        partialImpl?: Partial<TranslationApi> | undefined,
-      ) => ApiMock<TranslationApi>;
+        partialImpl?: Partial<TranslationApi_2> | undefined,
+      ) => ApiMock<TranslationApi_2>;
   }
 }
 
@@ -229,7 +233,7 @@ export class MockConfigApi implements ConfigApi {
   keys(): string[];
 }
 
-// @public
+// @public @deprecated
 export class MockErrorApi implements ErrorApi {
   constructor(options?: MockErrorApiOptions);
   // (undocumented)
@@ -245,18 +249,18 @@ export class MockErrorApi implements ErrorApi {
   waitForError(pattern: RegExp, timeoutMs?: number): Promise<ErrorWithContext>;
 }
 
-// @public
+// @public @deprecated
 export type MockErrorApiOptions = {
   collect?: boolean;
 };
 
-// @public
+// @public @deprecated
 export class MockFetchApi implements FetchApi {
   constructor(options?: MockFetchApiOptions);
   get fetch(): typeof crossFetch;
 }
 
-// @public
+// @public @deprecated
 export interface MockFetchApiOptions {
   baseImplementation?: undefined | 'none' | typeof crossFetch;
   injectIdentityAuth?:
@@ -310,20 +314,20 @@ export type MockStorageBucket = {
   [key: string]: any;
 };
 
-// @public
-export function registerMswTestHooks(worker: {
+// @public @deprecated
+export const registerMswTestHooks: (worker: {
   listen: (t: any) => void;
   close: () => void;
   resetHandlers: () => void;
-}): void;
+}) => void;
 
-// @public
+// @public @deprecated
 export function renderInTestApp(
   Component: ComponentType<PropsWithChildren<{}>> | ReactNode,
   options?: TestAppOptions & LegacyRootOption,
 ): Promise<RenderResult>;
 
-// @public
+// @public @deprecated
 export function renderWithEffects(
   nodes: ReactElement,
   options?: Pick<RenderOptions, 'wrapper'> & LegacyRootOption,
@@ -336,21 +340,21 @@ export function setupRequestMockHandlers(worker: {
   resetHandlers: () => void;
 }): void;
 
-// @public
+// @public @deprecated
 export type SyncLogCollector = () => void;
 
-// @public
+// @public @deprecated
 export const TestApiProvider: <T extends any[]>(
   props: TestApiProviderProps<T>,
 ) => JSX_2.Element;
 
-// @public
+// @public @deprecated
 export type TestApiProviderProps<TApiPairs extends any[]> = {
   apis: readonly [...TestApiProviderPropsApiPairs<TApiPairs>];
   children: ReactNode;
 };
 
-// @public
+// @public @deprecated
 export class TestApiRegistry implements ApiHolder {
   static from<TApiPairs extends any[]>(
     ...apis: readonly [...TestApiProviderPropsApiPairs<TApiPairs>]
@@ -358,7 +362,7 @@ export class TestApiRegistry implements ApiHolder {
   get<T>(api: ApiRef<T>): T | undefined;
 }
 
-// @public
+// @public @deprecated
 export type TestAppOptions = {
   routeEntries?: string[];
   mountedRoutes?: {
@@ -370,32 +374,24 @@ export type TestAppOptions = {
   };
 };
 
-// @public
+// @public @deprecated
 export const textContentMatcher: (text: string) => MatcherFunction;
 
-// @public
-export function withLogCollector(
-  callback: AsyncLogCollector,
-): Promise<CollectedLogs<LogFuncs>>;
+// @public @deprecated
+export const withLogCollector: {
+  (callback: AsyncLogCollector): Promise<CollectedLogs<LogFuncs>>;
+  (callback: SyncLogCollector): CollectedLogs<LogFuncs>;
+  <T extends LogFuncs>(
+    logsToCollect: T[],
+    callback: AsyncLogCollector,
+  ): Promise<CollectedLogs<T>>;
+  <T extends LogFuncs>(
+    logsToCollect: T[],
+    callback: SyncLogCollector,
+  ): CollectedLogs<T>;
+};
 
-// @public
-export function withLogCollector(
-  callback: SyncLogCollector,
-): CollectedLogs<LogFuncs>;
-
-// @public
-export function withLogCollector<T extends LogFuncs>(
-  logsToCollect: T[],
-  callback: AsyncLogCollector,
-): Promise<CollectedLogs<T>>;
-
-// @public
-export function withLogCollector<T extends LogFuncs>(
-  logsToCollect: T[],
-  callback: SyncLogCollector,
-): CollectedLogs<T>;
-
-// @public
+// @public @deprecated
 export function wrapInTestApp(
   Component: ComponentType | ReactNode,
   options?: TestAppOptions,

@@ -28,6 +28,7 @@ import { FetchMiddleware } from './types';
  * leads to `M1(M2(M3(baseImplementation)))`.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export function createFetchApi(options: {
   baseImplementation?: typeof fetch | undefined;

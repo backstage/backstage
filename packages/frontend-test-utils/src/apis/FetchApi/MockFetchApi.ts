@@ -23,7 +23,7 @@ import {
   DiscoveryApi,
   FetchApi,
   IdentityApi,
-} from '@backstage/core-plugin-api';
+} from '@backstage/frontend-plugin-api';
 /**
  * Options for configuring the mock fetch API.
  */
@@ -84,19 +84,19 @@ export interface MockFetchApiOptions {
 }
 
 /**
- * A test helper implementation of {@link @backstage/core-plugin-api#FetchApi}.
+ * A test helper implementation of {@link @backstage/frontend-plugin-api#FetchApi}.
  */
 export class MockFetchApi implements FetchApi {
   private readonly implementation: FetchApi;
 
   /**
-   * Creates a mock {@link @backstage/core-plugin-api#FetchApi}.
+   * Creates a mock {@link @backstage/frontend-plugin-api#FetchApi}.
    */
   constructor(options?: MockFetchApiOptions) {
     this.implementation = build(options);
   }
 
-  /** {@inheritdoc @backstage/core-plugin-api#FetchApi.fetch} */
+  /** {@inheritdoc @backstage/frontend-plugin-api#FetchApi.fetch} */
   get fetch(): typeof fetch {
     return this.implementation.fetch;
   }

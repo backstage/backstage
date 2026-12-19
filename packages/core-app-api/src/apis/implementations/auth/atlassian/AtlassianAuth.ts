@@ -28,6 +28,7 @@ const DEFAULT_PROVIDER = {
  * Implements the OAuth flow to Atlassian products.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export default class AtlassianAuth {
   static create(options: OAuthApiCreateOptions): typeof atlassianAuthApiRef.T {

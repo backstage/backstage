@@ -32,6 +32,7 @@ import { PublishSubject } from '../../../lib/subjects';
  * them all together into a single request for each OAuth provider.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export class OAuthRequestManager implements OAuthRequestApi {
   private readonly subject = new PublishSubject<PendingOAuthRequest[]>();

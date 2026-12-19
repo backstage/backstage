@@ -20,6 +20,7 @@ import { getOrCreateGlobalSingleton } from '@backstage/version-bridge';
  * Catch-all type for route params.
  *
  * @public
+ * @deprecated Use `AnyRouteRefParams` from `@backstage/frontend-plugin-api` instead.
  */
 export type AnyRouteRefParams = { [param in string]: string } | undefined;
 
@@ -64,6 +65,7 @@ export type OptionalParams<Params extends { [param in string]: string }> =
  * which case you might forget to pass it in when it is actually required.
  *
  * @public
+ * @deprecated Use `RouteFunc` from `@backstage/frontend-plugin-api` instead.
  */
 export type RouteFunc<Params extends AnyParams> = (
   ...[params]: Params extends undefined ? readonly [] : readonly [Params]
@@ -91,6 +93,7 @@ export const routeRefType: unique symbol = getOrCreateGlobalSingleton<any>(
  * See {@link https://backstage.io/docs/plugins/composability#routing-system}.
  *
  * @public
+ * @deprecated Use `RouteRef` from `@backstage/frontend-plugin-api` instead.
  */
 export type RouteRef<Params extends AnyParams = any> = {
   /** @deprecated access to this property will be removed in the future */
@@ -113,6 +116,7 @@ export type RouteRef<Params extends AnyParams = any> = {
  * See {@link https://backstage.io/docs/plugins/composability#routing-system}.
  *
  * @public
+ * @deprecated Use `SubRouteRef` from `@backstage/frontend-plugin-api` instead.
  */
 export type SubRouteRef<Params extends AnyParams = any> = {
   /** @deprecated access to this property will be removed in the future */
@@ -140,6 +144,7 @@ export type SubRouteRef<Params extends AnyParams = any> = {
  * See {@link https://backstage.io/docs/plugins/composability#routing-system}.
  *
  * @public
+ * @deprecated Use `ExternalRouteRef` from `@backstage/frontend-plugin-api` instead.
  */
 export type ExternalRouteRef<
   Params extends AnyParams = any,

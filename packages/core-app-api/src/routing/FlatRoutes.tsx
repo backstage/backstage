@@ -35,6 +35,7 @@ type RouteObject = {
  * Props for the {@link FlatRoutes} component.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type FlatRoutesProps = {
   children: ReactNode;
@@ -50,6 +51,7 @@ export type FlatRoutesProps = {
  * plugin route and utility API wiring happens under the hood.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export const FlatRoutes = (props: FlatRoutesProps): JSX.Element | null => {
   const app = useApp();

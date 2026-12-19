@@ -19,6 +19,7 @@ import { AnalyticsApi, AnalyticsEvent } from '@backstage/core-plugin-api';
  * Base implementation for the AnalyticsApi that does nothing.
  *
  * @public
+ * @deprecated Use `NoOpAnalyticsApi` from `@backstage/core-compat-api` instead.
  */
 export class NoOpAnalyticsApi implements AnalyticsApi {
   captureEvent(_event: AnalyticsEvent): void {}

@@ -84,6 +84,7 @@ const NoRender = (_props: { children: ReactNode }) => null;
 /**
  * Options to customize the behavior of the test app wrapper.
  * @public
+ * @deprecated Use `TestAppOptions` from `@backstage/frontend-test-utils` instead.
  */
 export type TestAppOptions = {
   /**
@@ -133,6 +134,7 @@ function isExternalRouteRef(
  *
  * @param options - Additional options for the rendering.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export function createTestAppWrapper(
   options: TestAppOptions = {},
@@ -224,6 +226,7 @@ export function createTestAppWrapper(
  * @param Component - A component or react node to render inside the test app.
  * @param options - Additional options for the rendering.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export function wrapInTestApp(
   Component: ComponentType | ReactNode,
@@ -251,6 +254,7 @@ export function wrapInTestApp(
  * @param Component - A component or react node to render inside the test app.
  * @param options - Additional options for the rendering.
  * @public
+ * @deprecated Use `renderInTestApp` from `@backstage/frontend-test-utils` instead.
  */
 export async function renderInTestApp(
   Component: ComponentType<PropsWithChildren<{}>> | ReactNode,
@@ -276,6 +280,7 @@ export async function renderInTestApp(
  * @param string - text Text to match by element's textContent
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export const textContentMatcher =
   (text: string): MatcherFunction =>
