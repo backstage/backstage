@@ -126,6 +126,7 @@ const _default: OverridableFrontendPlugin<
     }>;
     'entity-content:techdocs': OverridableExtensionDefinition<{
       config: {
+        withoutSearch: boolean;
         withoutFeedbackLink: boolean;
         path: string | undefined;
         title: string | undefined;
@@ -134,6 +135,7 @@ const _default: OverridableFrontendPlugin<
         icon: string | undefined;
       };
       configInput: {
+        withoutSearch?: boolean | undefined;
         withoutFeedbackLink?: boolean | undefined;
         path?: string | undefined;
         title?: string | undefined;

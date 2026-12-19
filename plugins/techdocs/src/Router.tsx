@@ -81,16 +81,28 @@ export const EmbeddedDocsRouter = (
     emptyState?: ReactElement;
     withSearch?: boolean;
     withFeedbackLink?: boolean;
+    /**
+     * Element rendered for the docs route, instead of the default entity page
+     * docs. It is responsible for providing the reader page context, and picks
+     * up the documentation itself from the children.
+     */
+    page?: ReactElement;
   }>,
 ) => {
-  const { children, emptyState, withSearch = true, withFeedbackLink } = props;
+  const {
+    children,
+    emptyState,
+    withSearch = true,
+    withFeedbackLink,
+    page,
+  } = props;
   const { entity } = useEntity();
 
   // Using objects instead of <Route> elements, otherwise "outlet" will be null on sub-pages and add-ons won't render
   const element = useRoutes([
     {
       path: '/*',
-      element: (
+      element: page ?? (
         <EntityPageDocs
           entity={entity}
           withSearch={withSearch}
