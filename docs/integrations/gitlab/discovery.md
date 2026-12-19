@@ -267,6 +267,23 @@ defaults to `false`.
 Enabling this option disables the `simple=true` API optimization because the
 reduced project response does not include `marked_for_deletion_on`.
 
+### Branches containing slashes
+
+The discovery provider supports branches such as `feature/1234`, whether set in
+`branch` or selected as a repository's default branch. It generates catalog file
+locations with the slash encoded as `%2F`, for example
+`https://gitlab.com/group/project/-/blob/feature%2F1234/catalog-info.yaml`.
+The GitLab URL reader also supports file and directory reads and wildcard searches
+using these encoded branch URLs, including source locations used by TechDocs.
+
+When adding a GitLab URL manually, encode slashes in the branch name as `%2F`.
+For example, use `/-/tree/feature%2F1234/docs` rather than
+`/-/tree/feature/1234/docs`. The latter form is not supported for branches
+containing slashes.
+Wildcard searches on encoded branch URLs do not support `.` or `..` segments
+in the path before the first wildcard; these searches return an error rather
+than reading a different branch or project.
+
 ## Alternative processor
 
 As alternative to the entity provider `GitlabDiscoveryEntityProvider`
