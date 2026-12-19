@@ -29,6 +29,7 @@ Usage: techdocs-cli generate|build [options]
 Options:
   --dangerouslyAllowAdditionalExtensions [additionalExtensions...]
   --dangerouslyAllowAdditionalKeys [additionalKeys...]
+  --dangerouslyAllowAdditionalPlugins [additionalPlugins...]
   --defaultPlugin [defaultPlugins...]
   --disableExternalFonts
   --docker-image <DOCKER_IMAGE>
