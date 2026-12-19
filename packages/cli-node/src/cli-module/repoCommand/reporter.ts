@@ -214,6 +214,11 @@ class LiveReporter extends BaseReporter {
   }
 
   override onStart(name: string): void {
+    // A package can be started again when a batch declines it and the run
+    // falls back to a per-package dispatch
+    if (this.running.has(name)) {
+      return;
+    }
     this.#queued -= 1;
     super.onStart(name);
     this.#draw();

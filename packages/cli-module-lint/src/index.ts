@@ -13,8 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-import { createCliModule } from '@backstage/cli-node';
+import { createCliModule, lintCommandFlags } from '@backstage/cli-node';
 import packageJson from '../package.json';
 
 /**
@@ -30,15 +29,8 @@ export default createCliModule({
       description: 'Lint all packages that lint with backstage-cli',
       packageCommand: ['package', 'lint'],
       flags: {
-        fix: {
-          type: Boolean,
-          description: 'Attempt to automatically fix violations',
-        },
-        maxWarnings: {
-          type: Number,
-          description:
-            'Fail if more than this number of warnings are reported. -1 allows warnings.',
-        },
+        fix: lintCommandFlags.fix,
+        maxWarnings: lintCommandFlags.maxWarnings,
       },
     });
   },

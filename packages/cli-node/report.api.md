@@ -114,6 +114,7 @@ export interface CliCommand {
         }>;
       };
   experimental?: boolean;
+  if?: (context: CliPackageContext) => boolean | Promise<boolean>;
   path: string[];
 }
 
@@ -147,6 +148,11 @@ export interface CliPackageContext {
 
 // @public
 export interface CliRepoRunOptions {
+  batch?: (options: {
+    dirs: string[];
+    flagValues: Record<string, unknown>;
+    signal: AbortSignal;
+  }) => Promise<string[]>;
   description?: string;
   env?: string[];
   flags?: Record<string, CliRunTargetFlag>;
@@ -212,7 +218,39 @@ export class GitUtils {
 export function hasBackstageYarnPlugin(workspaceDir?: string): Promise<boolean>;
 
 // @public
+export function inspectPackageCommandScript(
+  script: string | undefined,
+  packageCommand: string[],
+):
+  | {
+      args: string[];
+      env: Record<string, string>;
+    }
+  | 'unparseable'
+  | undefined;
+
+// @public
 export function isMonoRepo(): Promise<boolean>;
+
+// @public
+export const lintCommandFlags: {
+  fix: {
+    type: BooleanConstructor;
+    description: string;
+  };
+  fixSuggestions: {
+    type: BooleanConstructor;
+    description: string;
+  };
+  fixDangerously: {
+    type: BooleanConstructor;
+    description: string;
+  };
+  maxWarnings: {
+    type: NumberConstructor;
+    description: string;
+  };
+};
 
 // @public @deprecated
 export const Lockfile: typeof YarnLockfile;
@@ -363,6 +401,9 @@ export class SuccessCache {
   // (undocumented)
   write(newEntries: Iterable<string>): Promise<void>;
 }
+
+// @public
+export function validateMaxWarnings(value: number | string): number;
 
 // @public
 export type WorkerQueueThreadsOptions<TItem, TResult, TContext> = {
