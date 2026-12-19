@@ -4,7 +4,6 @@
 
 ```ts
 import { ActionsRegistryActionOptions } from '@backstage/backend-plugin-api/alpha';
-import { ActionsRegistryOptions } from '@backstage/backend-plugin-api/alpha';
 import { ActionsRegistrySchemas } from '@backstage/backend-plugin-api/alpha';
 import { ActionsRegistryService } from '@backstage/backend-plugin-api/alpha';
 import { ActionsService } from '@backstage/backend-plugin-api/alpha';
@@ -66,7 +65,7 @@ export class MockActionsRegistry
   implements ActionsRegistryService, ActionsService
 {
   // (undocumented)
-  readonly actions: Map<string, ActionsRegistryActionOptions<any, any, any>>;
+  readonly actions: Map<string, ActionsRegistryActionOptions<any>>;
   // (undocumented)
   static create(opts: { logger: LoggerService }): MockActionsRegistry;
   // (undocumented)
@@ -84,7 +83,7 @@ export class MockActionsRegistry
   }>;
   // (undocumented)
   register<TSchema extends ActionsRegistrySchemas>(
-    registration: ActionsRegistryOptions<TSchema>,
+    registration: ActionsRegistryActionOptions<TSchema>,
   ): void;
 }
 

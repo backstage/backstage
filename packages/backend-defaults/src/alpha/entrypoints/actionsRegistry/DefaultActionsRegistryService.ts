@@ -35,7 +35,6 @@ import {
 import type {
   ActionsRegistryActionOptions,
   ActionsRegistryService,
-  ActionsRegistryOptions,
   ActionsRegistrySchemas,
   ActionsServiceAction,
 } from '@backstage/backend-plugin-api/alpha';
@@ -43,11 +42,10 @@ import { NotAllowedError, NotFoundError } from '@backstage/errors';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { filterActions } from './actionFilters';
 
-type ActionEntry = [string, ActionsRegistryActionOptions<any, any, any>];
+type ActionEntry = [string, ActionsRegistryActionOptions<any>];
 
 export class DefaultActionsRegistryService implements ActionsRegistryService {
-  private actions: Map<string, ActionsRegistryActionOptions<any, any, any>> =
-    new Map();
+  private actions: Map<string, ActionsRegistryActionOptions<any>> = new Map();
 
   private readonly logger: LoggerService;
   private readonly httpAuth: HttpAuthService;
@@ -200,7 +198,7 @@ export class DefaultActionsRegistryService implements ActionsRegistryService {
   }
 
   register<TSchema extends ActionsRegistrySchemas>(
-    registration: ActionsRegistryOptions<TSchema>,
+    registration: ActionsRegistryActionOptions<TSchema>,
   ): void {
     const options = prepareAction(registration);
     const id = `${this.metadata.getId()}:${options.name}`;

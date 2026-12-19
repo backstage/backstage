@@ -28,8 +28,10 @@ import type {
 import { InputError } from '@backstage/errors';
 import { z } from 'zod/v3';
 
-type Action = ActionsRegistryActionOptions<any, any, any>;
-type ActionSchema = Action['schema'] | StandardActionSchemaAdapter;
+type Action = ActionsRegistryActionOptions<any>;
+type ActionSchema =
+  | Exclude<ActionsRegistrySchemas, ActionsRegistryStandardSchemas>
+  | StandardActionSchemaAdapter;
 
 class StandardActionSchemaAdapter {
   readonly input;
@@ -76,11 +78,11 @@ function isStandardSchema(
   return !!schema?.input && '~standard' in schema.input;
 }
 
-export function prepareAction(
-  options: Omit<Action, 'schema'> & { schema: ActionsRegistrySchemas },
+export function prepareAction<TSchema extends ActionsRegistrySchemas>(
+  options: ActionsRegistryActionOptions<TSchema>,
 ): Action {
   if (!isStandardSchema(options.schema)) {
-    return options as Action;
+    return options;
   }
   return {
     name: options.name,
@@ -199,5 +201,5 @@ export async function invokeAction(
     result?.output,
     `Invalid output from action "${id}"`,
   );
-  return { output };
+  return { output } as Awaited<ReturnType<ActionsService['invoke']>>;
 }

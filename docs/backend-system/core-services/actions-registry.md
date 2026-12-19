@@ -141,11 +141,13 @@ If you provide a custom registry, check for `~standard` on the input schema befo
 
 When you migrate a plugin, remove explicit type arguments from `register<Input, Output, Secrets>(...)`. The registry infers the types from the `schema` field. Upgrade the backend registry before deploying plugins that pass schemas directly.
 
-For example, this action uses Effect 4.2 to convert a string from the caller into a number. The caller sends `{ "days": "2" }` and receives `{ "hours": 48 }` as the action output.
+If you use `ActionsRegistryActionOptions`, `ActionsRegistryActionContext`, or `ActionsRegistryActionExample` directly, pass the type of the entire `schema` object as the single type argument. For example, use `ActionsRegistryActionOptions<typeof schema>`.
+
+This action uses Zod 4 to convert a string from the caller into a number. The caller sends `{ "days": "2" }` and receives `{ "hours": 48 }` as the action output.
 
 ```typescript
 import type { ActionsRegistryService } from '@backstage/backend-plugin-api/alpha';
-import { Schema } from 'effect';
+import { z } from 'zod/v4';
 
 export function registerActions(registry: ActionsRegistryService) {
   registry.register({
@@ -154,14 +156,8 @@ export function registerActions(registry: ActionsRegistryService) {
     description: 'Convert a duration in days to hours.',
     attributes: { readOnly: true },
     schema: {
-      input: Schema.Struct({ days: Schema.FiniteFromString }).pipe(
-        Schema.toStandardSchemaV1,
-        Schema.toStandardJSONSchemaV1,
-      ),
-      output: Schema.Struct({ hours: Schema.Finite }).pipe(
-        Schema.toStandardSchemaV1,
-        Schema.toStandardJSONSchemaV1,
-      ),
+      input: z.object({ days: z.string().pipe(z.coerce.number()) }),
+      output: z.object({ hours: z.number() }),
     },
     action: async ({ input }) => ({ output: { hours: input.days * 24 } }),
   });

@@ -29,7 +29,6 @@ import { mockCredentials } from '../../services';
 import {
   ActionsRegistryActionOptions,
   ActionsRegistryService,
-  ActionsRegistryOptions,
   ActionsRegistrySchemas,
   ActionsService,
   ActionsServiceAction,
@@ -81,8 +80,7 @@ export class MockActionsRegistry
     return new MockActionsRegistry(opts.logger);
   }
 
-  readonly actions: Map<string, ActionsRegistryActionOptions<any, any, any>> =
-    new Map();
+  readonly actions: Map<string, ActionsRegistryActionOptions<any>> = new Map();
 
   async list(): Promise<{ actions: ActionsServiceAction[] }> {
     return {
@@ -131,7 +129,7 @@ export class MockActionsRegistry
   }
 
   register<TSchema extends ActionsRegistrySchemas>(
-    registration: ActionsRegistryOptions<TSchema>,
+    registration: ActionsRegistryActionOptions<TSchema>,
   ): void {
     const options = prepareAction(registration);
     // hardcode test: prefix similar to how the default actions registry does it
