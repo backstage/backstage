@@ -15,6 +15,7 @@
  */
 import { TemplateEntityV1beta3 } from '@backstage/plugin-scaffolder-common';
 import { ReactNode, ComponentType } from 'react';
+import Typography from '@material-ui/core/Typography';
 import {
   Content,
   ContentHeader,
@@ -55,8 +56,20 @@ export const TemplateGroup = (props: TemplateGroupProps) => {
     components: { CardComponent } = {},
     onSelected,
   } = props;
+  // Pass the heading as a component: a plain ContentHeader title also sets
+  // the document title, so each group heading would take over the page title.
   const titleComponent =
-    typeof title === 'string' ? <ContentHeader title={title} /> : title;
+    typeof title === 'string' ? (
+      <ContentHeader
+        titleComponent={
+          <Typography variant="h4" component="h2">
+            {title}
+          </Typography>
+        }
+      />
+    ) : (
+      title
+    );
 
   if (templates.length === 0) {
     return null;
