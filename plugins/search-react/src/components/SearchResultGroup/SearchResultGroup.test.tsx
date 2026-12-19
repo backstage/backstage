@@ -33,6 +33,7 @@ import { createSearchResultListItemExtension } from '../../extensions';
 
 import {
   SearchResultGroup,
+  SearchResultGroupLayout,
   SearchResultGroupSelectFilterField,
   SearchResultGroupTextFilterField,
 } from './SearchResultGroup';
@@ -473,5 +474,67 @@ describe('SearchResultGroup', () => {
         ),
       ).toBeInTheDocument();
     });
+  });
+
+  it('does not render no results state before an initial query is entered in SearchContextProvider', async () => {
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [searchApiRef, searchApiMock],
+          [analyticsApiRef, analyticsApiMock],
+        ]}
+      >
+        <SearchContextProvider>
+          <SearchResultGroup
+            icon={<DocsIcon titleAccess="Docs icon" />}
+            title="Documentation"
+          />
+        </SearchContextProvider>
+      </TestApiProvider>,
+    );
+
+    expect(query).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('heading', { name: 'Sorry, no results were found' }),
+    ).not.toBeInTheDocument();
+
+    query.mockResolvedValueOnce({ results: [] });
+
+    await renderInTestApp(
+      <TestApiProvider
+        apis={[
+          [searchApiRef, searchApiMock],
+          [analyticsApiRef, analyticsApiMock],
+        ]}
+      >
+        <SearchContextProvider
+          initialState={{ term: 'missing', types: [], filters: {} }}
+        >
+          <SearchResultGroup
+            icon={<DocsIcon titleAccess="Docs icon" />}
+            title="Documentation"
+          />
+        </SearchContextProvider>
+      </TestApiProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Sorry, no results were found',
+      }),
+    ).toBeInTheDocument();
+    expect(query).toHaveBeenCalledTimes(1);
+
+    await renderInTestApp(
+      <SearchResultGroupLayout
+        icon={<DocsIcon titleAccess="Docs icon" />}
+        title="Documentation"
+        resultItems={undefined}
+      />,
+    );
+
+    expect(
+      screen.getAllByRole('heading', { name: 'Sorry, no results were found' }),
+    ).toHaveLength(2);
   });
 });

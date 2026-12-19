@@ -504,6 +504,10 @@ export function SearchResultGroup<FilterOption>(
           { loading, error, value },
           { term, types, pageCursor, filters = {} },
         ) => {
+          if (!loading && !error && value === undefined) {
+            return null;
+          }
+
           const to = `/search?${qs.stringify(
             { term, types, filters, pageCursor, query: term },
             { arrayFormat: 'brackets' },
