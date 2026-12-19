@@ -12,7 +12,10 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.cjs.js"
       },
-      "./factory": "./config/factory.ts",
+      "./factory": {
+        "types": "./dist/factory.d.ts",
+        "default": "./dist/factory.cjs.js"
+      },
       "./package.json": "./package.json"
     }
   },
@@ -64,7 +67,8 @@
     "oxlint-tsgolint": "^7.0.2009"
   },
   "devDependencies": {
-    "@backstage/cli": "workspace:^"
+    "@backstage/cli": "workspace:^",
+    "typescript": "~5.9.0"
   },
   "peerDependencies": {
     "@backstage/cli": "workspace:^"
