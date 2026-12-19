@@ -1179,96 +1179,146 @@ for the plugin's resolution model), this means three useful properties:
 
 #### Plugin support window
 
-The framework promises forward compatibility with plugins built against
-older named framework releases. The intent is to keep the plugin
-ecosystem usable across multiple framework upgrades without forcing every
-plugin to republish in lock-step: a plugin built with `2610` can keep
-working on `2710` even after the build-time APIs the plugin compiled
-against are no longer present in `2710`, as long as the framework still
-provides the runtime structures the plugin exports through. This is
-already a pattern we use in practice (the `app` and the framework
-defaults maintain compatibility shims for older plugin contracts); this
-BEP formalizes it as a published guarantee with a clear scope.
+A plugin built against a supported framework release can be installed and
+run on the newer framework without rebuilding or republishing it. The
+guarantee covers the stable runtime contracts the framework provides.
+Compiling the plugin's source against newer package majors may require
+changes.
 
-The policy this BEP proposes is:
+For example, a plugin may import an API ref from
+`@backstage/frontend-plugin-api@1`. Removing that export requires a new
+major of the package. The plugin's semver range keeps it on its own copy
+of v1 alongside the app's v2. The app keeps the ref internally and
+registers the implementation under the same runtime identity. Similarly,
+after removing a blueprint, the framework must still accept extensions
+produced by older copies of that blueprint.
 
-> Each framework release supports plugins built against any of the four
-> most recent named framework releases (the framework's own line plus
-> the three preceding lines). Plugins built against framework lines
-> outside that window may still work, but the framework no longer
-> guarantees it.
-
-Four named releases corresponds to roughly two years given the
-twice-yearly cadence; that is long enough to give adopters a couple of
-upgrade cycles of breathing room without keeping decade-old compatibility
-shims alive forever. The window is not load-bearing in the design — it
-can be widened or narrowed by future BEPs (or per-line exceptions) — but
-having a single number written down makes the contract concrete.
-
-The supported window is published as the `supportedVersions` field in
-each framework manifest (see
-[Backstage release manifest](#backstage-release-manifest)). For
-example, the manifest for framework release `2710.1.3` would carry:
+Framework maintainers explicitly list the supported named releases in the
+framework workspace. Each [release manifest](#backstage-release-manifest)
+publishes that decision. We propose starting with about a year of support,
+the current line and the two preceding lines at the planned cadence. For
+example, the manifest for `2710.1.3` could include:
 
 ```json
-"supportedVersions": ["2610", "2620", "2710"]
+{
+  "supportedVersions": ["2610", "2704", "2710"]
+}
 ```
 
-(assuming `2620` was a named release between `2610` and `2710`). The
-framework's own line is always included, alongside the older lines
-covered by the policy.
+The list always includes the current line. Maintainers can change the
+window over time without changing consumers. Tools read the list directly
+instead of counting releases or doing date arithmetic.
 
-The Yarn plugin uses this list when resolving non-framework packages: a
-plugin published with `backstage.version: "2610.5.0"` is a candidate for
-adopters on `2710.x.y` because `2610` appears in `supportedVersions`. A
-plugin published with `backstage.version: "2510.0.0"` is excluded — its
-build-time framework version is no longer in the supported window — and
-the resolver falls back to the most recent earlier version of the same
-package whose `backstage.version` line _is_ in the window. To pick up
-plugin versions outside the window, the adopter would have to roll back
-to a framework release that still supports them, or wait for the plugin
-to publish a new version targeting a supported line.
+Each published plugin workspace package records its build target in
+`backstage.version`. The app must be at least as new as that full target,
+and the target line must appear in the app's manifest. The Yarn plugin
+applies both checks when resolving `backstage:^` dependencies (see
+[Resolution semantics](#resolution-semantics)). A plugin outside the
+window may still work. Adopters can install it explicitly using a regular
+semver range.
 
-Plugin authors do not opt into anything. Their published metadata
-records what they built against; the framework decides how far back to
-keep that working.
+##### Tracking public API and runtime removals
 
-This formalizes a guarantee, not a hard limit: a plugin built against an
-unsupported line _may_ still work in practice, particularly if it does
-not exercise APIs that were modified between its target line and the
-adopter's framework version. But because that is contingent on which
-framework APIs the plugin actually uses, it is not something the
-framework can promise mechanically; the resolver therefore excludes
-unsupported-line plugins by default. Adopters who want to opt in to a
-specific unsupported plugin version can install it explicitly, outside
-of `backstage:^` resolution.
+A workspace tracks deprecated APIs and removed APIs that still need
+runtime support. Maintainers only record these exceptions. They do not
+need to inventory every API introduction. The exact file format is left
+to implementation.
+
+A maintainer can deprecate an API during a release cycle and stage its
+public removal for the next named release if plugin authors have had
+enough time to migrate. For example, an API deprecated in January could
+leave the public API in April. Record the last line that exposed it and
+keep the implementation until no supported line exposes it.
+
+If `2610` was the last line to export the ref and `2704` removed it,
+the example above still requires the implementation in `2710`. It can
+be retired in `2804` if that release supports only `2704`, `2710` and
+`2804`. Continuing to export a deprecated ref for another line also
+extends the lifetime of its implementation.
+
+##### Runtime compatibility between plugins
+
+A framework guarantee alone cannot tell an adopter whether a catalog
+extension will work with the installed catalog plugin. Plugins can opt
+into a similar guarantee using the npm names of the provider and its
+integration package. For example, the catalog plugin hosts extensions
+created through `@backstage/plugin-catalog-react`. On the backend,
+`@backstage/plugin-catalog-backend` provides extension points exposed
+through `@backstage/plugin-catalog-node`.
+
+Both packages in the pair must be at least `1.0.0`. A third-party plugin
+using the integration package can still be on `0.x` and needs no extra
+metadata. Multiple installed copies of the integration package are
+expected.
+
+The integration package identifies its provider in its published
+`package.json`:
+
+```json
+{
+  "name": "@backstage/plugin-catalog-react",
+  "version": "4.1.0",
+  "backstage": {
+    "role": "web-library",
+    "version": "2710.1.3",
+    "runtimeProvider": "@backstage/plugin-catalog"
+  }
+}
+```
+
+The provider publishes the range of integration package versions it
+supports. The two packages have independent versions, so comparing their
+own version numbers directly would be meaningless.
+
+```json
+{
+  "name": "@backstage/plugin-catalog",
+  "version": "2.2.0",
+  "backstage": {
+    "role": "frontend-plugin",
+    "version": "2710.1.3",
+    "runtimeCompatibility": {
+      "@backstage/plugin-catalog-react": ">=3.0.0 <4.2.0"
+    }
+  }
+}
+```
+
+Release tooling generates the range from two pieces of information:
+
+- **Lower bound.** The workspace records the oldest integration package
+  version the provider still supports. Track deprecations and retained
+  implementations as for the framework. For example, if an entity card
+  blueprint left the public API in `4.0.0`, keeping its runtime support
+  lets the provider continue to support `3.x`. When retiring that
+  implementation, advance the floor to at least `4.0.0` and remove the
+  tracking entry.
+- **Upper bound.** Use the next minor after the integration package
+  version the provider was released against, exclusive. A provider
+  released against `4.1.0` covers all stable `4.1.x` patches. Patch
+  releases must preserve runtime requirements and cannot add public APIs.
+  New APIs and new requirements on the provider need at least a minor
+  bump. Removing a public API requires a major bump.
+
+A patch of the integration package can therefore ship independently.
+A minor or major release triggers at least a patch release of the provider
+to publish the updated range, even if only the declaration changes.
+Changes to the provider itself follow its usual semver rules.
+
+The CLI checks each installed copy of the integration package, including
+transitive dependencies, against the provider in the same installation.
+For the example above, `4.1.7` is supported. A warning for `2.9.0`
+points to the plugin still consuming that old copy. A warning for
+`4.2.0` suggests upgrading the provider. These checks are advisory.
+They do not change dependency resolution or block installation or startup.
 
 ##### Proposed update to the Release & Versioning Policy
 
-The Backstage project publishes its versioning and skew policy at
-`docs/overview/versioning-policy.md`. The "Skew Policy" subsection there
-today expresses compatibility informally in terms of the "App Core" and
-"Plugin Core" package groups (frontend-system parlance from the current
-release model). Under this BEP that subsection would be replaced by a
-"Forward Compatibility" subsection that:
-
-- States the four-named-releases support window above as the
-  framework's commitment.
-- Refers to the framework manifest's `supportedVersions` field as the
-  authoritative, machine-readable expression of the window for any
-  given release.
-- Explains that the Yarn plugin enforces the window automatically when
-  resolving `backstage:^` ranges, and that adopters do not need to
-  reason about the older "App Core ahead of Plugin Core" distinction
-  because the framework version pin and per-plugin `backstage.version`
-  carry the necessary information.
-- Notes that plugins outside the window may still work, but only at the
-  adopter's risk.
-
-The actual edits to the policy document are out of scope for this BEP
-and would land alongside the rollout. The summary above is intended to
-make the proposed change concrete enough to evaluate while keeping the
-existing document intact.
+The "Skew Policy" in `docs/overview/versioning-policy.md` would explain
+how the manifest and each package's framework target express the existing
+requirement that the app stay at least as new as its plugins. It would
+also describe the optional skew checks between providers and integration
+packages. The policy update would land alongside the rollout.
 
 #### Promotion trigger
 
@@ -1439,17 +1489,9 @@ the Yarn plugin:
 
 Version comparison is plain numerical comparison on the full
 `<line>.<minor>.<patch>` identifier:
-`2610.3.5 < 2610.5.0 < 2701.0.0 < 2701.0.1`. Cross-line compatibility is
-treated as forward-compatible by default — a plugin tagged `2610.3.5` is
-considered compatible with an adopter on `2701.x.y`. The rationale is that
-named-release transitions do not necessarily bump every framework
-package's major (see
-[Framework versioning and the release lifecycle](#framework-versioning-and-the-release-lifecycle)),
-so most cross-line installs work in practice. When they do not, the plugin
-author publishes a new version targeting the newer line; adopters on the
-newer line pick that up the next time they explicitly refresh their
-Backstage dependencies — see
-[When re-resolution happens](#when-re-resolution-happens) below.
+`2610.3.5 < 2610.5.0 < 2701.0.0 < 2701.0.1`. A plugin targeting
+`2610.3.5` is covered on `2701.0.0` if the latter's manifest lists
+`2610`, even when individual framework packages have changed majors.
 
 The opposite direction is strict by construction. An adopter on `2610.x.y`
 does not see plugins tagged with newer framework versions: those versions
@@ -1630,6 +1672,8 @@ installation.
   carries a top-level `backstage` field, as candidates for migration to
   the `backstage:^` protocol (see
   [The `backstage:` protocol applies to every Backstage-ecosystem dependency](#the-backstage-protocol-applies-to-every-backstage-ecosystem-dependency)).
+  Warns about installed integration packages outside their provider's
+  [runtime compatibility range](#runtime-compatibility-between-plugins).
   Useful both to a plugin workspace maintainer wanting to know whether
   they are behind, and to an adopter assessing the state of their
   installation. The command exits 0 regardless of what it finds; it is
@@ -1937,7 +1981,7 @@ Each manifest is a JSON document of the form:
 {
   "releaseVersion": "2710.1.3",
   "releaseLine": "2710",
-  "supportedVersions": ["2610", "2620", "2710"],
+  "supportedVersions": ["2610", "2704", "2710"],
   "packages": [
     {
       "name": "@backstage/frontend-plugin-api",
@@ -1993,15 +2037,10 @@ The body of each manifest is built by:
    the publish — minor publishes advance `<minor>` and reset `<patch>` to `0`,
    patch publishes advance `<patch>` — and writing the result to a new immutable
    URL.
-4. Writing the `supportedVersions` list. When a new line opens, the
-   list is computed from the policy described in
-   [Plugin support window](#plugin-support-window) — the framework's own
-   line plus the previous N named lines that the policy commits to.
-   Subsequent publishes within the same line copy the list forward
-   unchanged. The list can also be edited explicitly during a publish
-   when an exception is needed (e.g. dropping a line that the framework
-   has determined is no longer safe to claim compatibility with), but
-   the default is always to apply the policy mechanically.
+4. Copying the explicit `supportedVersions` list for that line from the
+   framework workspace (see [Plugin support window](#plugin-support-window)).
+   Subsequent publishes carry the list forward unless maintainers explicitly
+   revise it for that line.
 
 Publishes from non-framework workspaces do not produce new manifests. Their
 effect on what an adopter resolves at install time is handled by the npm
