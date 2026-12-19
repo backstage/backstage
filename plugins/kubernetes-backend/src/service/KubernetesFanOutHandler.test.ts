@@ -45,6 +45,7 @@ import {
 import { Config, ConfigReader } from '@backstage/config';
 import { Entity } from '@backstage/catalog-model';
 import { BackstageCredentials } from '@backstage/backend-plugin-api';
+import { InputError } from '@backstage/errors';
 
 describe('KubernetesFanOutHandler', () => {
   const fetchObjectsForService = jest.fn();
@@ -423,6 +424,146 @@ describe('KubernetesFanOutHandler', () => {
             resources: mockClusterResourceMap['test-cluster'],
           },
         ],
+      });
+    });
+
+    describe('namespace annotation', () => {
+      const withNamespaceAnnotation = (value?: string) => ({
+        ...entity,
+        metadata: {
+          ...entity.metadata,
+          annotations: {
+            ...entity.metadata.annotations,
+            ...(value !== undefined && {
+              'backstage.io/kubernetes-namespace': value,
+            }),
+          },
+        },
+      });
+
+      beforeEach(() => {
+        getClustersByEntity.mockResolvedValue({
+          clusters: [{ name: 'test-cluster', url: '', authMetadata: {} }],
+        });
+        sut = getKubernetesFanOutHandler([]);
+      });
+
+      it.each([
+        { annotation: undefined, namespaces: [undefined] },
+        { annotation: '', namespaces: [undefined] },
+        { annotation: 'a', namespaces: ['a'] },
+        { annotation: ' a ', namespaces: ['a'] },
+        { annotation: 'a,', namespaces: ['a'] },
+        { annotation: ',a', namespaces: ['a'] },
+        { annotation: 'a,a', namespaces: ['a'] },
+        { annotation: 'a,b', namespaces: ['a', 'b'] },
+        { annotation: 'a, b', namespaces: ['a', 'b'] },
+        { annotation: 'a,b,', namespaces: ['a', 'b'] },
+        { annotation: 'a,,b', namespaces: ['a', 'b'] },
+        { annotation: ' a , b , ', namespaces: ['a', 'b'] },
+        { annotation: 'a,b,a', namespaces: ['a', 'b'] },
+        { annotation: 'a,b,c', namespaces: ['a', 'b', 'c'] },
+      ])(
+        'fetches namespaces $namespaces for annotation "$annotation"',
+        async ({ annotation, namespaces }) => {
+          await sut.getKubernetesObjectsByEntity(
+            { entity: withNamespaceAnnotation(annotation), auth: {} },
+            { credentials: mockCredentials },
+          );
+
+          expect(
+            fetchObjectsForService.mock.calls.map(([p]) => p.namespace),
+          ).toEqual(namespaces);
+        },
+      );
+
+      it.each([' ', ',', ',,', ' , , '])(
+        'rejects annotation "%s" that lists no namespace',
+        async annotation => {
+          await expect(
+            sut.getKubernetesObjectsByEntity(
+              { entity: withNamespaceAnnotation(annotation), auth: {} },
+              { credentials: mockCredentials },
+            ),
+          ).rejects.toThrow(
+            new InputError(
+              'The backstage.io/kubernetes-namespace annotation must contain at least one namespace name.',
+            ),
+          );
+          expect(fetchObjectsForService).not.toHaveBeenCalled();
+        },
+      );
+
+      it('combines the resources and errors fetched from each namespace', async () => {
+        fetchObjectsForService.mockImplementation((params: ObjectFetchParams) =>
+          Promise.resolve(
+            params.namespace?.startsWith('denied-')
+              ? {
+                  errors: [
+                    {
+                      errorType: 'UNKNOWN_ERROR',
+                      statusCode: 403,
+                      resourcePath: `/api/v1/namespaces/${params.namespace}/pods`,
+                    },
+                  ],
+                  responses: [],
+                }
+              : {
+                  errors: [],
+                  responses: [
+                    {
+                      type: 'pods',
+                      resources: [
+                        {
+                          metadata: {
+                            name: `pod-${params.namespace}`,
+                            namespace: params.namespace,
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+          ),
+        );
+
+        const result = await sut.getKubernetesObjectsByEntity(
+          {
+            entity: withNamespaceAnnotation('ns-a,denied-a,ns-b,denied-b'),
+            auth: {},
+          },
+          { credentials: mockCredentials },
+        );
+
+        expect(fetchPodMetricsByNamespaces).toHaveBeenCalledWith(
+          expect.anything(),
+          { type: 'anonymous' },
+          new Set(['ns-a', 'ns-b']),
+          expect.anything(),
+        );
+        expect(result.items).toHaveLength(1);
+        expect(result.items[0].errors).toEqual([
+          {
+            errorType: 'UNKNOWN_ERROR',
+            statusCode: 403,
+            resourcePath: '/api/v1/namespaces/denied-a/pods',
+          },
+          {
+            errorType: 'UNKNOWN_ERROR',
+            statusCode: 403,
+            resourcePath: '/api/v1/namespaces/denied-b/pods',
+          },
+        ]);
+        expect(result.items[0].resources).toEqual([
+          {
+            type: 'pods',
+            resources: [{ metadata: { name: 'pod-ns-a', namespace: 'ns-a' } }],
+          },
+          {
+            type: 'pods',
+            resources: [{ metadata: { name: 'pod-ns-b', namespace: 'ns-b' } }],
+          },
+        ]);
       });
     });
 
