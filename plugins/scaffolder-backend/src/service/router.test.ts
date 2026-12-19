@@ -510,6 +510,22 @@ describe('scaffolder router', () => {
   });
 
   describe('GET /v2/templates/:namespace/:kind/:name/parameter-schema', () => {
+    it('does not require template execute permission to read parameter schema', async () => {
+      const { router, permissions } = await createTestRouter();
+      const authorizeSpy = jest
+        .spyOn(permissions, 'authorize')
+        .mockResolvedValue([{ result: AuthorizeResult.DENY }]);
+
+      const response = await request(router)
+        .get(
+          '/v2/templates/default/Template/create-react-app-template/parameter-schema',
+        )
+        .send();
+
+      expect(response.status).toEqual(200);
+      expect(authorizeSpy).not.toHaveBeenCalled();
+    });
+
     it('returns the parameter schema', async () => {
       const { router, permissions } = await createTestRouter();
       jest
@@ -646,6 +662,87 @@ describe('scaffolder router', () => {
   });
 
   describe('POST /v2/tasks', () => {
+    it('authorizes template execution against the canonical template entity ref', async () => {
+      const { router, unwrappedRouter, permissions, taskBroker } =
+        await createTestRouter();
+      const authorizeSpy = jest
+        .spyOn(permissions, 'authorize')
+        .mockImplementation(async requests =>
+          requests.map(permissionRequest => ({
+            result:
+              permissionRequest.permission.name ===
+              'scaffolder.template.execute'
+                ? AuthorizeResult.DENY
+                : AuthorizeResult.ALLOW,
+          })),
+        );
+
+      const deniedResponse = await request(unwrappedRouter)
+        .post('/v2/tasks')
+        .send({
+          templateRef: 'create-react-app-template',
+          values: {
+            requiredParameter1: 'required-value-1',
+            requiredParameter2: 'required-value-2',
+          },
+        });
+
+      expect(deniedResponse.status).toEqual(403);
+      expect(taskBroker.dispatch).not.toHaveBeenCalled();
+      expect(authorizeSpy).toHaveBeenCalledWith(
+        [
+          {
+            permission: expect.objectContaining({
+              name: 'scaffolder.template.execute',
+              type: 'resource',
+              resourceType: 'catalog-entity',
+            }),
+            resourceRef: 'template:default/create-react-app-template',
+          },
+        ],
+        expect.anything(),
+      );
+
+      authorizeSpy.mockImplementation(
+        async requests =>
+          requests.map(permissionRequest => ({
+            result:
+              permissionRequest.permission.name ===
+              'scaffolder.template.execute'
+                ? AuthorizeResult.CONDITIONAL
+                : AuthorizeResult.ALLOW,
+          })) as any,
+      );
+
+      const nonAllowResponse = await request(unwrappedRouter)
+        .post('/v2/tasks')
+        .send({
+          templateRef: 'template:default/create-react-app-template',
+          values: {
+            requiredParameter1: 'required-value-1',
+            requiredParameter2: 'required-value-2',
+          },
+        });
+
+      expect(nonAllowResponse.status).toEqual(403);
+      expect(taskBroker.dispatch).not.toHaveBeenCalled();
+
+      authorizeSpy.mockResolvedValue([{ result: AuthorizeResult.ALLOW }]);
+
+      const allowedResponse = await request(router)
+        .post('/v2/tasks')
+        .send({
+          templateRef: 'template:default/create-react-app-template',
+          values: {
+            requiredParameter1: 'required-value-1',
+            requiredParameter2: 'required-value-2',
+          },
+        });
+
+      expect(allowedResponse.status).toEqual(201);
+      expect(taskBroker.dispatch).toHaveBeenCalledTimes(1);
+    });
+
     it('rejects template values which do not match the template schema definition', async () => {
       const { router } = await createTestRouter();
       const response = await request(router)
@@ -1722,6 +1819,56 @@ describe('scaffolder router', () => {
   });
 
   describe('POST /v2/tasks/:taskId/retry', () => {
+    it('rejects retry when template execute permission is denied', async () => {
+      const { unwrappedRouter, permissions, taskBroker } =
+        await createTestRouter();
+      const authorizeSpy = jest
+        .spyOn(permissions, 'authorize')
+        .mockImplementation(async requests =>
+          requests.map(permissionRequest => ({
+            result:
+              permissionRequest.permission.name ===
+              'scaffolder.template.execute'
+                ? AuthorizeResult.DENY
+                : AuthorizeResult.ALLOW,
+          })),
+        );
+
+      (taskBroker.get as jest.Mocked<TaskBroker>['get']).mockResolvedValue({
+        id: 'a-random-id',
+        spec: {
+          templateInfo: {
+            entityRef: 'template:default/create-react-app-template',
+            baseUrl: 'https://example.com',
+            entity: { metadata: generateMockTemplate().metadata },
+          },
+        } as any,
+        status: 'failed',
+        createdAt: '',
+        createdBy: 'user:default/mock',
+      });
+
+      const response = await request(unwrappedRouter)
+        .post('/v2/tasks/a-random-id/retry')
+        .send({});
+
+      expect(response.status).toEqual(403);
+      expect(taskBroker.retry).not.toHaveBeenCalled();
+      expect(authorizeSpy).toHaveBeenCalledWith(
+        [
+          {
+            permission: expect.objectContaining({
+              name: 'scaffolder.template.execute',
+              type: 'resource',
+              resourceType: 'catalog-entity',
+            }),
+            resourceRef: 'template:default/create-react-app-template',
+          },
+        ],
+        expect.anything(),
+      );
+    });
+
     it('rejects when required secrets are missing', async () => {
       const templateWithSecrets = generateMockTemplate({
         secrets: {

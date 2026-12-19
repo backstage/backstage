@@ -38,11 +38,12 @@ import {
   UserEntity,
 } from '@backstage/catalog-model';
 import { Config, readDurationFromConfig } from '@backstage/config';
-import { InputError, NotFoundError } from '@backstage/errors';
+import { InputError, NotAllowedError, NotFoundError } from '@backstage/errors';
 import { ScmIntegrations } from '@backstage/integration';
 
 import { EventsService } from '@backstage/plugin-events-node';
 
+import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import {
   ConditionTransformer,
   createConditionAuthorizer,
@@ -62,6 +63,7 @@ import {
   taskCreatePermission,
   taskReadPermission,
   templateDryRunPermission,
+  templateExecutePermission,
   templateManagementPermission,
   templateParameterReadPermission,
   templateStepReadPermission,
@@ -486,6 +488,7 @@ export async function createRouter(
   permissionsRegistry.addPermissions([
     taskCreatePermission,
     templateDryRunPermission,
+    templateExecutePermission,
     templateManagementPermission,
   ]);
 
@@ -613,6 +616,7 @@ export async function createRouter(
           { kind, namespace, name },
           credentials,
         );
+        await authorizeTemplateExecution(template, credentials);
 
         const { result: validationResult, values: filteredValues } =
           validateParameterSteps(template, values as Record<string, JsonValue>);
@@ -875,6 +879,7 @@ export async function createRouter(
             templateEntityRef,
             credentials,
           );
+          await authorizeTemplateExecution(template, credentials);
 
           const secretsValid = await validateSecrets({
             template,
@@ -1254,6 +1259,29 @@ export async function createRouter(
   const app = express();
   app.set('logger', logger);
   app.use('/', router);
+
+  async function authorizeTemplateExecution(
+    template: TemplateEntityV1beta3,
+    credentials: BackstageCredentials,
+  ) {
+    if (!permissions) {
+      return;
+    }
+
+    const [decision] = await permissions.authorize(
+      [
+        {
+          permission: templateExecutePermission,
+          resourceRef: stringifyEntityRef(template),
+        },
+      ],
+      { credentials },
+    );
+
+    if (decision.result !== AuthorizeResult.ALLOW) {
+      throw new NotAllowedError();
+    }
+  }
 
   async function authorizeTemplate(
     entityRef: CompoundEntityRef,
