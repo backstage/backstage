@@ -176,35 +176,7 @@ useEffect(() => {
 }, [lastSignal]);
 ```
 
-To send signals from the backend plugin, you must add the `signalsServiceRef` to your plugin or module as a dependency.
-
-```ts
-import { signalsServiceRef } from '@backstage/plugin-signals-node';
-export const myPlugin = createBackendPlugin({
-  pluginId: 'my',
-  register(env) {
-    env.registerInit({
-      deps: {
-        httpRouter: coreServices.httpRouter,
-        signals: signalsServiceRef,
-      },
-      async init({ httpRouter, signals }) {
-        httpRouter.use(
-          await createRouter({
-            signals,
-          }),
-        );
-      },
-    });
-  },
-});
-```
-
-To send the signal using the service, you can use the `publish` method.
-
-```ts
-signals.publish<MySignalType>({ user: 'user', data: 'test' });
-```
+To send signals from a backend plugin, see [Sending Signals from the Backend](./signals.md).
 
 ## Consuming Notifications
 

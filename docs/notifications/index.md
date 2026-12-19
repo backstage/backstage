@@ -326,5 +326,5 @@ Sources of the notifications and signals plugins:
 - [notifications-node](https://github.com/backstage/backstage/blob/master/plugins/notifications-node)
 - [signals-backend](https://github.com/backstage/backstage/blob/master/plugins/signals-backend)
 - [signals](https://github.com/backstage/backstage/blob/master/plugins/signals)
-- [signals-node](https://github.com/backstage/backstage/blob/master/plugins/signals-node)
+- [signals-node](./signals.md)
 - [signals-react](https://github.com/backstage/backstage/blob/master/plugins/signals-react)
