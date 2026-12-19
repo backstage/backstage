@@ -17,14 +17,27 @@ import { RootConfigService } from '@backstage/backend-plugin-api';
 import { JsonObject } from '@backstage/types';
 import {
   RootLoggerConfig,
+  RootLoggerFormat,
   loggerLevels,
   LoggerLevelOverrideMatchers,
+  rootLoggerFormats,
 } from './types';
+
+const isRootLoggerFormat = (value: string): value is RootLoggerFormat =>
+  rootLoggerFormats.some(format => format === value);
 
 export const getRootLoggerConfig = (
   config: RootConfigService,
 ): RootLoggerConfig => {
   const level = config.getOptionalString('backend.logger.level');
+
+  const format = config.getOptionalString('backend.logger.format');
+  if (format !== undefined && !isRootLoggerFormat(format)) {
+    throw new Error(
+      `Invalid config at backend.logger.format, '${format}' is not a valid log format, must be one of 'json' or 'console'.`,
+    );
+  }
+
   const meta = config
     .getOptionalConfig('backend.logger.meta')
     ?.get<JsonObject>();
@@ -57,6 +70,7 @@ export const getRootLoggerConfig = (
   return {
     meta,
     level,
+    format,
     overrides,
     redactAllowlist,
   };
