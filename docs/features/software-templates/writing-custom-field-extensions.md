@@ -12,7 +12,7 @@ instead.
 ::::
 
 Collecting input from the user is a very large part of the scaffolding process
-and Software Templates as a whole. Sometimes the built in components and fields
+and [Software Templates](../../references/glossary.md#software-templates) as a whole. Sometimes the built in components and fields
 just aren't good enough, and sometimes you want to enrich the form that the
 users sees with better inputs that fit better.
 
@@ -140,7 +140,7 @@ export default app.createRoot();
 
 ### Async Validation Function
 
-A validation function can be asynchronous and use [Utility APIs](https://backstage.io/docs/api/utility-apis/) via the `ApiHolder` in the [field validation context](https://backstage.io/api/stable/types/_backstage_plugin-scaffolder-react.index.CustomFieldValidator.html). The example below uses the `catalogApiRef` to check if the submitted value (in this scenario an entity ref) exists in the catalog.
+A validation function can be asynchronous and use [Utility APIs](https://backstage.io/docs/api/utility-apis/) via the `ApiHolder` in the [field validation context](https://backstage.io/api/stable/types/_backstage_plugin-scaffolder-react.index.CustomFieldValidator.html). The example below uses the `catalogApiRef` to check if the submitted value (in this scenario an [entity](../../references/glossary.md#entity) ref) exists in the [catalog](../../references/glossary.md#software-catalog).
 
 ```tsx
 import { FieldValidation } from '@rjsf/utils';
