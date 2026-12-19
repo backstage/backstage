@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import CancelOutlined from '@material-ui/icons/CancelOutlined';
 import CircularProgress from '@material-ui/core/CircularProgress';
 import { StepIconProps } from '@material-ui/core/StepIcon';
 import { makeStyles } from '@material-ui/core/styles';
@@ -35,9 +36,11 @@ const useStepIconStyles = makeStyles(theme => ({
   },
 }));
 
-export const StepIcon = (props: StepIconProps & { skipped: boolean }) => {
+export const StepIcon = (
+  props: StepIconProps & { skipped: boolean; cancelled: boolean },
+) => {
   const classes = useStepIconStyles();
-  const { active, completed, error, skipped } = props;
+  const { active, completed, error, skipped, cancelled } = props;
 
   const getMiddle = () => {
     if (active) {
@@ -49,6 +52,10 @@ export const StepIcon = (props: StepIconProps & { skipped: boolean }) => {
 
     if (error) {
       return <ErrorOutline />;
+    }
+
+    if (cancelled) {
+      return <CancelOutlined titleAccess="Cancelled" />;
     }
 
     if (skipped) {
