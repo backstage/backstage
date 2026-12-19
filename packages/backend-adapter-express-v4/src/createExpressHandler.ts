@@ -31,11 +31,19 @@ function isExpressApp(value: unknown): value is Application {
   );
 }
 
-// Passes rejections from an async error handler on as errors, like the
-// promise router does for other handlers. Keeps the four parameters that
+// Passes errors thrown by an error handler on as errors, including
+// rejections from async error handlers. Keeps the four parameters that
 // Express uses to recognize error handlers.
 function forwardRejections(handler: ErrorRequestHandler): ErrorRequestHandler {
   return (err, req, res, next) => {
+    // Express reads falsy values as "no error", and 'route' and 'router' as
+    // routing signals, but a thrown value is always a failure
+    const fail = (error: unknown) =>
+      next(
+        !error || error === 'route' || error === 'router'
+          ? new Error(`Error handler failed with ${String(error)}`)
+          : error,
+      );
     try {
       const result: unknown = handler(err, req, res, next);
       if (
@@ -43,10 +51,10 @@ function forwardRejections(handler: ErrorRequestHandler): ErrorRequestHandler {
         result !== null &&
         typeof (result as PromiseLike<unknown>).then === 'function'
       ) {
-        (result as PromiseLike<unknown>).then(undefined, next);
+        (result as PromiseLike<unknown>).then(undefined, fail);
       }
     } catch (error) {
-      next(error);
+      fail(error);
     }
   };
 }
