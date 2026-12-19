@@ -177,17 +177,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@apidevtools/json-schema-ref-parser@npm:11.7.2":
-  version: 11.7.2
-  resolution: "@apidevtools/json-schema-ref-parser@npm:11.7.2"
-  dependencies:
-    "@jsdevtools/ono": "npm:^7.1.3"
-    "@types/json-schema": "npm:^7.0.15"
-    js-yaml: "npm:^4.1.0"
-  checksum: 10/8e80207c28aad234d3710fcfcf307691000bfbda40edb2ea4fdaf8158d026eb2b15a6471076490c2f40304df5b7bdd4be33d9979acef6cbfaf459b8bd1d79bf2
-  languageName: node
-  linkType: hard
-
 "@apidevtools/json-schema-ref-parser@npm:^14.2.1":
   version: 14.2.1
   resolution: "@apidevtools/json-schema-ref-parser@npm:14.2.1"
@@ -211,6 +200,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@apidevtools/json-schema-ref-parser@npm:^16.0.3":
+  version: 16.1.1
+  resolution: "@apidevtools/json-schema-ref-parser@npm:16.1.1"
+  dependencies:
+    js-yaml: "npm:^5.5.0"
+  peerDependencies:
+    "@types/json-schema": ^7.0.15
+  checksum: 10/09b63f7ba29c1089ba79f1d0fca2d875f8c9ab3506f4649f7d1bebdabf7a48bedd0a745667e681816bb8aa51d0282df35f7d52ef550fe417b81e635b72025aa6
+  languageName: node
+  linkType: hard
+
 "@apidevtools/openapi-schemas@npm:^2.1.0":
   version: 2.1.0
   resolution: "@apidevtools/openapi-schemas@npm:2.1.0"
@@ -225,20 +225,20 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@apidevtools/swagger-parser@npm:^10.1.0":
-  version: 10.1.1
-  resolution: "@apidevtools/swagger-parser@npm:10.1.1"
+"@apidevtools/swagger-parser@npm:^13.0.0":
+  version: 13.1.0
+  resolution: "@apidevtools/swagger-parser@npm:13.1.0"
   dependencies:
-    "@apidevtools/json-schema-ref-parser": "npm:11.7.2"
+    "@apidevtools/json-schema-ref-parser": "npm:^16.0.3"
     "@apidevtools/openapi-schemas": "npm:^2.1.0"
     "@apidevtools/swagger-methods": "npm:^3.0.2"
-    "@jsdevtools/ono": "npm:^7.1.3"
-    ajv: "npm:^8.17.1"
+    "@types/json-schema": "npm:^7.0.15"
+    ajv: "npm:^8.20.0"
     ajv-draft-04: "npm:^1.0.0"
     call-me-maybe: "npm:^1.0.2"
   peerDependencies:
     openapi-types: ">=7"
-  checksum: 10/8fdda3a2883ceebdb72f4267c3e85f81735a58fc70d5eb4c1b0662a6b39df4e62228d52bcd9e1bde1f6d5b3d4db411b1047975d3acf03b9e8dd02655d8c138c1
+  checksum: 10/e2d3468ec8eac20d0e115e97eae28f44903ab5dec4d78408a7ac4949b7986a14255069dadd88a67f180c602a208734243a1c12ec274153e1562ca534a97b42bf
   languageName: node
   linkType: hard
 
@@ -1934,7 +1934,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage/backend-openapi-test-utils@workspace:packages/backend-openapi-test-utils"
   dependencies:
-    "@apidevtools/swagger-parser": "npm:^10.1.0"
+    "@apidevtools/swagger-parser": "npm:^13.0.0"
     "@backstage/backend-openapi-utils": "workspace:^"
     "@backstage/cli": "workspace:^"
     "@backstage/test-utils": "workspace:^"
@@ -7499,7 +7499,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage/repo-tools@workspace:packages/repo-tools"
   dependencies:
-    "@apidevtools/swagger-parser": "npm:^10.1.0"
+    "@apidevtools/swagger-parser": "npm:^13.0.0"
     "@apisyouwonthate/style-guide": "npm:^1.4.0"
     "@backstage/backend-plugin-api": "workspace:^"
     "@backstage/backend-test-utils": "workspace:^"
@@ -10816,7 +10816,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@jsdevtools/ono@npm:7.1.3, @jsdevtools/ono@npm:^7.1.3":
+"@jsdevtools/ono@npm:7.1.3":
   version: 7.1.3
   resolution: "@jsdevtools/ono@npm:7.1.3"
   checksum: 10/d4a036ccb9d2b21b7e4cec077c59a5a83fad58adacbce89e7e6b77a703050481ff5b6d813aef7f5ff0a8347a85a0eedf599e2e6bb5784a971a93e53e43b10157
@@ -32688,7 +32688,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"js-yaml@npm:^5.0.0, js-yaml@npm:^5.2.2, js-yaml@npm:^5.4.2":
+"js-yaml@npm:^5.0.0, js-yaml@npm:^5.2.2, js-yaml@npm:^5.4.2, js-yaml@npm:^5.5.0":
   version: 5.6.0
   resolution: "js-yaml@npm:5.6.0"
   dependencies:
