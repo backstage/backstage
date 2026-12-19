@@ -299,6 +299,52 @@ describe('<EntityAutocompletePicker/>', () => {
     });
   });
 
+  it('keeps an existing filter while options are loading', async () => {
+    const catalogApi = catalogApiMock({
+      entities: entitiesWithOptions(defaultOptions),
+    });
+    const getEntityFacets = catalogApi.getEntityFacets.bind(catalogApi);
+    let releaseFacets = () => {};
+    const facetsReleased = new Promise<void>(resolve => {
+      releaseFacets = resolve;
+    });
+    jest
+      .spyOn(catalogApi, 'getEntityFacets')
+      .mockImplementation(async request => {
+        await facetsReleased;
+        return getEntityFacets(request);
+      });
+    const updateFilters = jest.fn();
+    render(
+      <TestApiProvider apis={[[catalogApiRef, catalogApi]]}>
+        <MockEntityListContextProvider<EntityFilters>
+          value={{
+            updateFilters,
+            filters: { options: new EntityOptionFilter(['option1']) },
+          }}
+        >
+          <EntityAutocompletePicker<EntityFilters>
+            label="Options"
+            path="spec.options"
+            name="options"
+            Filter={EntityOptionFilter}
+          />
+        </MockEntityListContextProvider>
+      </TestApiProvider>,
+    );
+
+    await waitFor(() => expect(catalogApi.getEntityFacets).toHaveBeenCalled());
+    expect(updateFilters).not.toHaveBeenCalled();
+
+    releaseFacets();
+    await waitFor(() =>
+      expect(updateFilters).toHaveBeenLastCalledWith({
+        options: new EntityOptionFilter(['option1']),
+      }),
+    );
+    expect(updateFilters).not.toHaveBeenCalledWith({ options: undefined });
+  });
+
   it('responds to external filter changes', async () => {
     const catalogApi = catalogApiMock({
       entities: entitiesWithOptions(defaultOptions),

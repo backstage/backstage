@@ -106,19 +106,20 @@ export function EntityAutocompletePicker<
   const availableValuesFilters = filtersForAvailableValues.map(
     f => filters[f] as EntityFilter | undefined,
   );
-  const { value: availableValues } = useAsync(async () => {
-    const facet = path;
-    const { facets } = await catalogApi.getEntityFacets({
-      facets: [facet],
-      ...reduceBackendCatalogFilters(
-        availableValuesFilters.filter(Boolean) as EntityFilter[],
-      ),
-    });
+  const { value: availableValues, loading: loadingValues } =
+    useAsync(async () => {
+      const facet = path;
+      const { facets } = await catalogApi.getEntityFacets({
+        facets: [facet],
+        ...reduceBackendCatalogFilters(
+          availableValuesFilters.filter(Boolean) as EntityFilter[],
+        ),
+      });
 
-    return Object.fromEntries(
-      facets[facet].map(({ value, count }) => [value, count]),
-    );
-  }, [...availableValuesFilters]);
+      return Object.fromEntries(
+        facets[facet].map(({ value, count }) => [value, count]),
+      );
+    }, [...availableValuesFilters]);
 
   const queryParameters = useMemo(
     () => [queryParameter].flat().filter(Boolean) as string[],
@@ -145,12 +146,26 @@ export function EntityAutocompletePicker<
   const availableOptions = Object.keys(availableValues ?? {});
   const shouldAddFilter = selectedOptions.length && availableOptions.length;
 
-  // Update filter value when selectedOptions change
+  // Update filter value when selectedOptions change. Leave an existing
+  // filter alone until the options have loaded for the first time, so that
+  // remounting the picker doesn't clear a selection it is about to restore.
+  // Without an existing filter, the filter is registered right away, together
+  // with other filters that mount at the same time.
+  const optionsLoaded = availableValues !== undefined || !loadingValues;
+  const keepExistingFilter = !optionsLoaded && filters[name] !== undefined;
   useEffect(() => {
+    if (keepExistingFilter) return;
     updateFilters({
       [name]: shouldAddFilter ? new Filter(selectedOptions) : undefined,
     } as Partial<T>);
-  }, [name, shouldAddFilter, selectedOptions, Filter, updateFilters]);
+  }, [
+    name,
+    keepExistingFilter,
+    shouldAddFilter,
+    selectedOptions,
+    Filter,
+    updateFilters,
+  ]);
 
   // Update selected options when filter value changes
   useEffect(() => {

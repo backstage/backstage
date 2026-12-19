@@ -175,7 +175,9 @@ export const UserListPicker = (props: UserListPickerProps) => {
   );
 
   const [selectedUserFilter, setSelectedUserFilter] = useState(
-    (queryParamUserFilter as UserListFilterKind) ?? initialFilter,
+    (queryParamUserFilter as UserListFilterKind) ??
+      filters.user?.value ??
+      initialFilter,
   );
 
   const filterCounts = useMemo(() => {
