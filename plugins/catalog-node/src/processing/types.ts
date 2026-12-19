@@ -19,6 +19,7 @@ import {
   AnalyzeLocationExistingEntity,
   AnalyzeLocationRequest,
   AnalyzeLocationResponse,
+  LocationSpec,
 } from '@backstage/plugin-catalog-common';
 import { JsonValue } from '@backstage/types';
 import { CatalogProcessorEmit } from '../api/processor';
@@ -41,6 +42,65 @@ export type PlaceholderResolverResolveUrl = (
   url: string,
   base: string,
 ) => string;
+
+/**
+ * Request context passed to a {@link PlaceholderAccessPolicy} when deciding
+ * whether a placeholder resolver is permitted to read a target resource URL.
+ *
+ * @public
+ */
+export type PlaceholderAccessRequest = {
+  /**
+   * The resolved target URL (resource) that the placeholder resolver is
+   * attempting to read.
+   */
+  resource: string;
+  /**
+   * The source context URL or location target of the entity being processed
+   * (equivalent to `location.target`).
+   */
+  context: string;
+  /**
+   * The full location specification of the entity being processed.
+   */
+  location: LocationSpec;
+  /**
+   * The entity currently being pre-processed.
+   */
+  entity: Entity;
+  /**
+   * The placeholder key (without the leading `$`), e.g. `"yaml"`, `"json"`,
+   * `"text"`, or `"openapi"`.
+   */
+  key: string;
+};
+
+/**
+ * Authorization decision returned by a {@link PlaceholderAccessPolicy}.
+ *
+ * - `'allow'`: Permits the placeholder read (still subject to URL safety,
+ *   path traversal, and Azure repository attribution checks).
+ * - `'deny'`: Rejects the placeholder read immediately, overriding all allow
+ *   rules and the default same-repository check.
+ * - `undefined`: Abstains and defers to subsequent policies, configured
+ *   placeholder rules, or the default same-repository check.
+ *
+ * @public
+ */
+export type PlaceholderAccessDecision = 'allow' | 'deny';
+
+/**
+ * Policy hook that governs whether a placeholder resolver is permitted to read
+ * a target resource URL during catalog entity pre-processing.
+ *
+ * @public
+ */
+export type PlaceholderAccessPolicy = (
+  request: PlaceholderAccessRequest,
+) =>
+  | Promise<PlaceholderAccessDecision | undefined>
+  | PlaceholderAccessDecision
+  | undefined;
 
 /** @public */
 export type PlaceholderResolverParams = {

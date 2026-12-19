@@ -18,6 +18,11 @@ export { AnnotateLocationEntityProcessor } from './AnnotateLocationEntityProcess
 export { BuiltinKindsEntityProcessor } from './BuiltinKindsEntityProcessor';
 export { FileReaderProcessor } from './FileReaderProcessor';
 export { PlaceholderProcessor } from './PlaceholderProcessor';
-export type { PlaceholderProcessorOptions } from './PlaceholderProcessor';
+export type {
+  PlaceholderAllowRule,
+  PlaceholderAllowSourceRule,
+  PlaceholderCrossRepositoryAccess,
+  PlaceholderProcessorOptions,
+} from './PlaceholderProcessor';
 export { UrlReaderProcessor } from './UrlReaderProcessor';
 export { transformLegacyPolicyToProcessor } from './transformLegacyPolicyToProcessor';

@@ -17,6 +17,9 @@
 export type {
   AnalyzeOptions,
   DeferredEntity,
+  PlaceholderAccessDecision,
+  PlaceholderAccessPolicy,
+  PlaceholderAccessRequest,
   PlaceholderResolver,
   PlaceholderResolverParams,
   PlaceholderResolverRead,

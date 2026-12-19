@@ -22,6 +22,7 @@ import type {
   CatalogProcessorParser,
   EntityProvider,
   LocationAnalyzer,
+  PlaceholderAccessPolicy,
   PlaceholderResolver,
   ScmLocationAnalyzer,
 } from '@backstage/plugin-catalog-node';
@@ -83,6 +84,23 @@ export interface CatalogProcessingExtensionPoint {
    * @param resolver - The resolver that gets values for this placeholder
    */
   addPlaceholderResolver(key: string, resolver: PlaceholderResolver): void;
+
+  /**
+   * Adds one or more policies that govern whether placeholder resolvers are
+   * permitted to read target resource URLs during entity pre-processing.
+   *
+   * Policies are evaluated for each placeholder read. Any policy returning
+   * `'deny'` rejects the read immediately; otherwise, if any policy returns
+   * `'allow'`, the read is permitted (subject to URL safety and Azure
+   * repository attribution checks); if all policies abstain by returning
+   * `undefined`, configured placeholder rules or the default same-repository
+   * check applies.
+   *
+   * @param policies - One or more placeholder access policies
+   */
+  addPlaceholderAccessPolicy(
+    ...policies: Array<PlaceholderAccessPolicy | Array<PlaceholderAccessPolicy>>
+  ): void;
 
   setOnProcessingErrorHandler(
     handler: (event: {

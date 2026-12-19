@@ -295,5 +295,75 @@ export interface Config {
            */
           move?: boolean;
         };
+
+    /**
+     * Configuration options for catalog entity placeholder resolution
+     * (`$yaml`, `$json`, `$text`, and custom placeholder resolvers).
+     */
+    placeholders?: {
+      /**
+       * Controls whether placeholders may reference files outside the entity's
+       * own repository.
+       *
+       * - `'same-repository'` (default): Placeholders targeting a configured
+       *   SCM integration or the entity's own host may only reference files
+       *   within the same repository as the entity, unless permitted by `allow`
+       *   or a registered `PlaceholderAccessPolicy`.
+       * - `'same-integration'`: Allows placeholders to reference any repository
+       *   on the same host and protocol as the entity's location when it
+       *   belongs to a configured SCM integration, while still blocking
+       *   cross-host reads to other configured SCM integrations unless
+       *   permitted by `allow`.
+       * - `'any'`: Disables the same-repository and cross-host SCM
+       *   restrictions, relying on `backend.reading.allow` and configured SCM
+       *   integration credentials to govern access.
+       *
+       * @defaultValue 'same-repository'
+       */
+      crossRepositoryAccess?: 'same-repository' | 'same-integration' | 'any';
+      /**
+       * An allowlist of trusted target hosts and optional literal path prefixes
+       * that placeholders may reference across repositories or hosts.
+       */
+      allow?: Array<{
+        /**
+         * The host to allow placeholder reads from, being either a full
+         * hostname or a leading subdomain wildcard such as `*.example.com`,
+         * optionally with a port or port range (for example
+         * `gitlab.example.com:8443` or `example.com:8000-9000`). Bare `*`
+         * wildcards are not allowed.
+         */
+        host: string;
+        /**
+         * An optional list of path prefixes on the matching host. Each entry
+         * matches literally (without glob expansion) at a path segment
+         * boundary against the canonical URL or repository path. When omitted,
+         * all repository paths on the matching host are allowed.
+         */
+        paths?: string[];
+        /**
+         * Optional list of entity source location host/path matchers that this
+         * rule is scoped to. When omitted, applies to entities from any
+         * location.
+         */
+        sources?: Array<{
+          /**
+           * The source host to match (full hostname or leading subdomain
+           * wildcard, optionally with port or port range).
+           */
+          host: string;
+          /**
+           * Optional literal path prefixes on the matching source host.
+           */
+          paths?: string[];
+        }>;
+        /**
+         * Optional placeholder keys (without the leading `$`, e.g.
+         * `["yaml", "json"]`) that this rule applies to. When omitted, applies
+         * to all placeholder keys.
+         */
+        keys?: string[];
+      }>;
+    };
   };
 }
