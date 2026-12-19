@@ -89,7 +89,7 @@ In theory, you can directly enable TechDocs Reader to read from your storage.
 But, you will have to think about how to do it without the docs being public and
 how access to [user groups](../../references/glossary.md#user) is managed.
 
-For cloud storage [access tokens](../../references/glossary.md#access-token), `techdocs-backend` only needs a token with Read
+For cloud storage access tokens, `techdocs-backend` only needs a token with Read
 permissions. But in your CI/CD system, there needs to be a token with Write
 permissions to publish the generated docs site files.
 

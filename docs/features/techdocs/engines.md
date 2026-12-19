@@ -82,7 +82,7 @@ work the same way for both:
 - `mkdocs.yml` is sanitized with the same allowlist. The
   `techdocs.generator.mkdocs.dangerouslyAllow*` options apply to both, so
   loosening the allowlist for one loosens it for the other.
-- Sites are published to the configured storage, with a [search](../../references/glossary.md#search) [index](../../references/glossary.md#index-search-plugin) in the
+- Sites are published to the configured storage, with a search [index](../../references/glossary.md#index-search-plugin) in the
   format the TechDocs search [collator](../../references/glossary.md#collator-search-plugin) reads.
 - The `techdocs.generator.runIn`, `pullImage` and `pullOptions` settings apply
   to both. Each engine has its own Docker image setting.

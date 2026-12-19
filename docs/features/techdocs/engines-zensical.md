@@ -127,7 +127,7 @@ copy of `mkdocs.yml` for each build and removes it afterwards.
   can control light and dark mode. It keeps your `theme.features` and adds
   `navigation.footer`.
 - TechDocs removes `techdocs-core` from `plugins` and keeps the rest.
-- TechDocs converts Zensical's [search](../../references/glossary.md#search) output to the format the TechDocs
+- TechDocs converts Zensical's search output to the format the TechDocs
   search [collator](../../references/glossary.md#collator-search-plugin) reads, so search works without changes.
 - The "Edit this page" button doesn't work yet, because TechDocs doesn't set
   `repo_url` or `edit_uri` for Zensical builds.

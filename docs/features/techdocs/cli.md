@@ -335,7 +335,7 @@ target cloud provider. `techdocs-cli` uses the official Node.js clients provided
 by AWS (v3), Google Cloud and Azure. You can authenticate using environment
 variables and/or by other means (`~/.aws/credentials`, `~/.config/gcloud` etc.)
 
-Refer to the [Authentication](../../references/glossary.md#authentication) section of the following documentation depending
+Refer to the Authentication section of the following documentation depending
 upon your cloud storage provider -
 
 - [Google Cloud Storage](https://backstage.io/docs/features/techdocs/using-cloud-storage#configuring-google-gcs-bucket-with-techdocs)
