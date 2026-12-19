@@ -31,6 +31,26 @@ function isExpressApp(value: unknown): value is Application {
   );
 }
 
+// Passes rejections from an async error handler on as errors, like the
+// promise router does for other handlers. Keeps the four parameters that
+// Express uses to recognize error handlers.
+function forwardRejections(handler: ErrorRequestHandler): ErrorRequestHandler {
+  return (err, req, res, next) => {
+    try {
+      const result: unknown = handler(err, req, res, next);
+      if (
+        typeof result === 'object' &&
+        result !== null &&
+        typeof (result as PromiseLike<unknown>).then === 'function'
+      ) {
+        (result as PromiseLike<unknown>).then(undefined, next);
+      }
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
 /**
  * Creates an HTTP request listener from Express request handlers, such as
  * routers created with `express.Router()` or `express-promise-router`.
@@ -69,6 +89,12 @@ export function createExpressHandler(
       // Express only mounts apps that are registered with app.use(), which
       // gives them the settings of the app above them, such as `trust proxy`
       app.use(handler);
+      router = undefined;
+    } else if (handler.length === 4) {
+      // Express skips everything but error handlers while passing on an
+      // error, including routers, so an error from a mounted app would never
+      // reach an error handler inside the router that follows it
+      app.use(forwardRejections(handler as ErrorRequestHandler));
       router = undefined;
     } else {
       // A promise router forwards rejections from async handlers as errors,
