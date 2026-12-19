@@ -113,6 +113,14 @@ async function prepareRemovedEntities(
   return prepared;
 }
 
+/**
+ * An entity to update in place, optionally replacing its location key with a
+ * new one.
+ */
+type UpsertedEntity = PreparedDeferredEntity & {
+  replacedLocationKey?: string;
+};
+
 export class DefaultProviderDatabase implements ProviderDatabase {
   private readonly options: {
     database: Knex;
@@ -239,6 +247,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
         deferred: { entity, locationKey },
         entityRef,
         hash,
+        replacedLocationKey,
       } of toUpsert) {
         try {
           let ok = await updateUnprocessedEntity({
@@ -247,6 +256,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
             entityRef,
             hash,
             locationKey,
+            replacedLocationKey,
           });
           if (!ok) {
             ok = await insertUnprocessedEntity({
@@ -325,12 +335,12 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     options: ReplaceUnprocessedEntitiesOptions,
   ): Promise<{
     toAdd: PreparedDeferredEntity[];
-    toUpsert: PreparedDeferredEntity[];
+    toUpsert: UpsertedEntity[];
     toRemove: string[];
   }> {
     if (options.type === 'delta') {
       const toAdd = new Array<PreparedDeferredEntity>();
-      const toUpsert = new Array<PreparedDeferredEntity>();
+      const toUpsert = new Array<UpsertedEntity>();
       const toRemove = options.removed.map(e => e.entityRef);
 
       const prepared =
@@ -351,6 +361,31 @@ export class DefaultProviderDatabase implements ProviderDatabase {
           ]),
         );
 
+        // Entities in this chunk that this provider already emits, which may
+        // move to a new location key without being removed first
+        const movedRefs = chunk
+          .filter(({ deferred, entityRef }) => {
+            const oldState = oldStates.get(entityRef);
+            return (
+              deferred.locationKey &&
+              oldState?.location_key &&
+              deferred.locationKey !== oldState.location_key
+            );
+          })
+          .map(({ entityRef }) => entityRef);
+        const ownedRefs = new Set(
+          movedRefs.length
+            ? (
+                await tx<DbRefreshStateReferencesRow>(
+                  'refresh_state_references',
+                )
+                  .select('target_entity_ref')
+                  .where({ source_key: options.sourceKey })
+                  .andWhere(whereInArray('target_entity_ref', movedRefs))
+              ).map(row => row.target_entity_ref)
+            : [],
+        );
+
         for (const item of chunk) {
           const { deferred, entityRef, hash } = item;
           const oldState = oldStates.get(entityRef);
@@ -360,6 +395,15 @@ export class DefaultProviderDatabase implements ProviderDatabase {
           } else if (
             (deferred.locationKey ?? null) !== (oldState.location_key ?? null)
           ) {
+            if (ownedRefs.has(entityRef)) {
+              // This provider already emits the entity, so it may move it to
+              // a new location key in place
+              toUpsert.push({
+                ...item,
+                replacedLocationKey: oldState.location_key!,
+              });
+              continue;
+            }
             // Remove and then re-add any entity that exists, but with a different location key
             toRemove.push(entityRef);
             toAdd.push(item);
@@ -406,7 +450,7 @@ export class DefaultProviderDatabase implements ProviderDatabase {
     );
 
     const toAdd = new Array<PreparedDeferredEntity>();
-    const toUpsert = new Array<PreparedDeferredEntity>();
+    const toUpsert = new Array<UpsertedEntity>();
     const toRemove = oldRefs
       .map(row => row.target_entity_ref)
       .filter(ref => !newRefsSet.has(ref));
@@ -420,6 +464,12 @@ export class DefaultProviderDatabase implements ProviderDatabase {
         (oldRef.locationKey ?? undefined) !==
         (item.deferred.locationKey ?? undefined)
       ) {
+        if (item.deferred.locationKey && oldRef.locationKey) {
+          // This provider already emits the entity, so it may move it to a
+          // new location key in place
+          toUpsert.push({ ...item, replacedLocationKey: oldRef.locationKey });
+          continue;
+        }
         // Remove and then re-add any entity that exists, but with a different location key
         toRemove.push(item.entityRef);
         toAdd.push(item);

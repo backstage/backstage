@@ -38,6 +38,7 @@ import {
   UpdateProcessedEntityOptions,
 } from './types';
 import { checkLocationKeyConflict } from './operations/refreshState/checkLocationKeyConflict';
+import { isEmittedBySource } from './operations/refreshState/isEmittedBySource';
 import { insertUnprocessedEntity } from './operations/refreshState/insertUnprocessedEntity';
 import { updateUnprocessedEntity } from './operations/refreshState/updateUnprocessedEntity';
 import { generateStableHash, generateTargetKey, whereInArray } from './util';
@@ -323,6 +324,18 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
     // Keeps track of the entities that we end up inserting to update refresh_state_references afterwards
     const stateReferences = new Array<string>();
 
+    // Entity refs that are emitted more than once in this batch, which can't
+    // take over a location key since they would compete with each other
+    const seenRefs = new Set<string>();
+    const repeatedRefs = new Set<string>();
+    for (const { entity } of options.entities) {
+      const entityRef = stringifyEntityRef(entity);
+      if (seenRefs.has(entityRef)) {
+        repeatedRefs.add(entityRef);
+      }
+      seenRefs.add(entityRef);
+    }
+
     // Upsert all of the unprocessed entities into the refresh_state table, by
     // their entity ref.
     for (const { entity, locationKey } of options.entities) {
@@ -360,6 +373,34 @@ export class DefaultProcessingDatabase implements ProcessingDatabase {
         entityRef,
         locationKey,
       });
+      if (
+        conflictingKey &&
+        locationKey &&
+        !repeatedRefs.has(entityRef) &&
+        (await isEmittedBySource({
+          tx,
+          sourceEntityRef: options.sourceEntityRef,
+          entityRef,
+        }))
+      ) {
+        // The source that already emits this entity now emits it from a new
+        // location, for example after its registration was moved. It owned
+        // the entity before and still does, so it may replace the key.
+        const replaced = await updateUnprocessedEntity({
+          tx,
+          entity,
+          hash,
+          locationKey,
+          replacedLocationKey: conflictingKey,
+        });
+        if (replaced) {
+          this.options.logger.info(
+            `Moved entityRef ${entityRef} from ${conflictingKey} to ${locationKey}, since both were emitted by ${options.sourceEntityRef}`,
+          );
+          stateReferences.push(entityRef);
+          continue;
+        }
+      }
       if (conflictingKey) {
         this.options.logger.warn(
           `Detected conflicting entityRef ${entityRef} already referenced by ${conflictingKey} and now also ${locationKey}`,
