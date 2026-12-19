@@ -5,20 +5,20 @@ description: Getting Started Documentation
 ---
 
 ::::info
-This documentation is for Backstage apps that still use the old frontend
-system. If your app uses the new frontend system, read the
+This documentation is for [Backstage](../../references/glossary.md#backstage) apps that still use the old frontend
+system. If your [app](../../references/glossary.md#app) uses the new frontend system, read the
 [current guide](./getting-started.md) instead.
 ::::
 
-TechDocs functions as a plugin in Backstage and ships with it installed out of the box, so you will need to use Backstage to use TechDocs.
+[TechDocs](../../references/glossary.md#techdocs) functions as a plugin in Backstage and ships with it installed out of the box, so you will need to use Backstage to use TechDocs.
 
 If you haven't setup Backstage already, start [here](../../getting-started/index.md).
 
 ## Adding TechDocs frontend plugin
 
-The first step is to add the TechDocs plugin to your Backstage application.
+The first step is to add the TechDocs [plugin](../../references/glossary.md#plugin) to your Backstage application.
 Navigate to your new Backstage application directory. And then to your
-`packages/app` directory, and install the `@backstage/plugin-techdocs` package.
+`packages/app` directory, and install the `@backstage/plugin-techdocs` [package](../../references/glossary.md#package).
 
 ```bash title="From your Backstage root directory"
 yarn --cwd packages/app add @backstage/plugin-techdocs
@@ -141,7 +141,7 @@ Note that we recommend generating docs on CI/CD instead. Read more in the
 [TechDocs Architecture](architecture.md). But if you want to get started quickly
 set `techdocs.builder` to `'local'` so that TechDocs Backend is responsible for
 generating documentation sites. If set to `'external'`, Backstage will assume
-that the sites are being generated on each entity's CI/CD pipeline, and are
+that the sites are being generated on each [entity](../../references/glossary.md#entity)'s CI/CD pipeline, and are
 being stored in a storage somewhere.
 
 When `techdocs.builder` is set to `'external'`, TechDocs becomes more or less a
