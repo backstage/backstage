@@ -30,6 +30,10 @@ import {
   LoggerTransport,
 } from './types';
 import { LEVEL, MESSAGE, jsonFormat } from './formats';
+import {
+  createOpenTelemetryOutput,
+  openTelemetryLoggerName,
+} from './openTelemetryOutput';
 import { createLogMatcher } from './utils';
 
 const logLevelColors = {
@@ -54,7 +58,10 @@ export interface DefaultRootLoggerServiceOptions {
   level?: string;
   /** A custom format. Accepts Winston 3 and `logform` format instances. */
   format?: LoggerFormat;
-  /** Custom output streams, including Winston 3 transports. Defaults to stdout. */
+  /**
+   * Custom output streams, including Winston 3 transports. Defaults to stdout,
+   * and OpenTelemetry if `OTEL_LOGS_EXPORTER` is set and isn't `none`.
+   */
   transports?: LoggerTransport[];
 }
 
@@ -64,7 +71,7 @@ export interface DefaultRootLoggerServiceOptions {
  * @public
  */
 export class DefaultRootLoggerService implements RootLoggerService {
-  #write: (info: LoggerInfo) => void;
+  #write: (info: LoggerInfo, error?: Error) => void;
   #meta: JsonObject;
   #addRedactions: (redactions: Iterable<string>) => void;
   #setLevelOverrides: (overrides: LoggerLevelOverride[]) => void;
@@ -110,8 +117,17 @@ export class DefaultRootLoggerService implements RootLoggerService {
       return output;
     });
 
+    const writeToOpenTelemetry = outputs
+      ? undefined
+      : createOpenTelemetryOutput(
+          redacter.format,
+          (options as { [openTelemetryLoggerName]?: string })[
+            openTelemetryLoggerName
+          ],
+        );
+
     return new DefaultRootLoggerService(
-      info => {
+      (info, error) => {
         if (!filter.format.transform(info)) {
           return;
         }
@@ -126,6 +142,7 @@ export class DefaultRootLoggerService implements RootLoggerService {
           }
         } else {
           process.stdout.write(`${formatted[MESSAGE]}\n`);
+          writeToOpenTelemetry?.(formatted, error);
         }
       },
       options.meta ?? {},
@@ -176,9 +193,15 @@ export class DefaultRootLoggerService implements RootLoggerService {
           if (redaction.length <= 1) {
             continue;
           }
-          if (!redactionSet.has(redaction)) {
-            redactionSet.add(redaction);
-            added += 1;
+          // JSON output escapes characters such as the line breaks in a
+          // private key, so the secret only matches there in that form. It
+          // goes first, as the longer one, so that it is matched whole.
+          const escaped = JSON.stringify(redaction).slice(1, -1);
+          for (const form of new Set([escaped, redaction])) {
+            if (!redactionSet.has(form)) {
+              redactionSet.add(form);
+              added += 1;
+            }
           }
         }
         if (added > 0) {
@@ -278,7 +301,7 @@ export class DefaultRootLoggerService implements RootLoggerService {
   }
 
   private constructor(
-    write: (info: LoggerInfo) => void,
+    write: (info: LoggerInfo, error?: Error) => void,
     meta: JsonObject,
     addRedactions: (redactions: Iterable<string>) => void,
     setLevelOverrides: (overrides: LoggerLevelOverride[]) => void,
@@ -317,7 +340,7 @@ export class DefaultRootLoggerService implements RootLoggerService {
       info.stack = meta.stack;
       info.cause = meta.cause;
     }
-    this.#write(info);
+    this.#write(info, meta instanceof Error ? meta : undefined);
   }
 
   child(meta: JsonObject): LoggerService {

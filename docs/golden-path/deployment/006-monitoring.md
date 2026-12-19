@@ -17,8 +17,8 @@ By the end of this page, you will know how to set up both.
 
 ## Backend monitoring with OpenTelemetry
 
-Backstage uses [OpenTelemetry](https://opentelemetry.io/) to report metrics
-and traces. The setup involves installing a few OpenTelemetry packages,
+Backstage uses [OpenTelemetry](https://opentelemetry.io/) to report metrics,
+traces and logs. The setup involves installing a few OpenTelemetry packages,
 creating an instrumentation file, and loading it before the backend starts.
 
 Follow the [Setup OpenTelemetry tutorial](../../tutorials/setup-opentelemetry.md)
@@ -75,7 +75,8 @@ errors.
 The backend emits structured JSON logs on stdout by default. These logs
 include fields like `service`, `plugin`, `level`, and `message` that make
 them easy to parse with log aggregation tools (Elasticsearch, Datadog,
-Splunk, etc.).
+Splunk, etc.). If you have set up OpenTelemetry, the logs can
+[also be sent there](../../tutorials/setup-opentelemetry.md#logs).
 
 ## Next steps
 
