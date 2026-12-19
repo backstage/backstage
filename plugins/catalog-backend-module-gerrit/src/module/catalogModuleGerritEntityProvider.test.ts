@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { SchedulerServiceTaskScheduleDefinition } from '@backstage/backend-plugin-api';
+import { SchedulerService } from '@backstage/backend-plugin-api';
 import { mockServices, startTestBackend } from '@backstage/backend-test-utils';
 import { catalogProcessingExtensionPoint } from '@backstage/plugin-catalog-node';
 import { catalogModuleGerritEntityProvider } from './catalogModuleGerritEntityProvider';
@@ -23,7 +23,9 @@ import { GerritEntityProvider } from '../providers/GerritEntityProvider';
 describe('catalogModuleGerritEntityProvider', () => {
   it('should register provider at the catalog extension point', async () => {
     let addedProviders: Array<GerritEntityProvider> | undefined;
-    let usedSchedule: SchedulerServiceTaskScheduleDefinition | undefined;
+    let usedSchedule:
+      | Parameters<SchedulerService['createScheduledTaskRunner']>[0]
+      | undefined;
 
     const extensionPoint = {
       addEntityProvider: (providers: any) => {

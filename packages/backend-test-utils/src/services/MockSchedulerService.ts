@@ -22,6 +22,7 @@ import {
   SchedulerServiceTaskInvocationDefinition,
   SchedulerServiceTaskRunner,
   SchedulerServiceTaskScheduleDefinition,
+  SchedulerServiceContinuousTaskScheduleDefinition,
 } from '@backstage/backend-plugin-api';
 import { ConflictError, NotFoundError } from '@backstage/errors';
 import { createDeferred, DeferredPromise } from '@backstage/types';
@@ -30,7 +31,10 @@ export class MockSchedulerService implements SchedulerService {
   readonly #tasks = new Map<
     string,
     SchedulerServiceTaskInvocationDefinition &
-      SchedulerServiceTaskScheduleDefinition & {
+      (
+        | SchedulerServiceTaskScheduleDefinition
+        | SchedulerServiceContinuousTaskScheduleDefinition
+      ) & {
         descriptor: SchedulerServiceTaskDescriptor;
         abortControllers: AbortController;
       }
@@ -68,7 +72,9 @@ export class MockSchedulerService implements SchedulerService {
   }
 
   createScheduledTaskRunner(
-    schedule: SchedulerServiceTaskScheduleDefinition,
+    schedule:
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition,
   ): SchedulerServiceTaskRunner {
     return {
       run: async task => {
@@ -82,7 +88,10 @@ export class MockSchedulerService implements SchedulerService {
   }
 
   async scheduleTask(
-    task: SchedulerServiceTaskScheduleDefinition &
+    task: (
+      | SchedulerServiceTaskScheduleDefinition
+      | SchedulerServiceContinuousTaskScheduleDefinition
+    ) &
       SchedulerServiceTaskInvocationDefinition,
   ): Promise<void> {
     this.#tasks.set(task.id, {
@@ -149,10 +158,10 @@ export class MockSchedulerService implements SchedulerService {
       if (task.initialDelay && !includeInitialDelayedTasks) {
         continue;
       }
+      // A continuous consumer may wait for shutdown, blocking startup forever.
       if (
         'trigger' in task.frequency &&
-        task.frequency.trigger === 'manual' &&
-        !includeManualTasks
+        (task.frequency.trigger === 'continuous' || !includeManualTasks)
       ) {
         continue;
       }
