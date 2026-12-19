@@ -16,6 +16,7 @@
 
 import { HttpRequestListener } from '@backstage/backend-plugin-api';
 import { mockServices } from '@backstage/backend-test-utils';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dispatchListeners } from './dispatchListeners';
 
@@ -75,6 +76,43 @@ describe('dispatchListeners', () => {
     ]);
     expect(calls).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
     expect(error).toBeUndefined();
+  });
+
+  it('keeps the async local storage context across listeners', async () => {
+    const storage = new AsyncLocalStorage<string>();
+    const seen = new Array<string | undefined>();
+    const listeners: HttpRequestListener[] = [
+      async (_q, _s, next) => {
+        await new Promise(resolve => setTimeout(resolve, 1));
+        seen.push(storage.getStore());
+        next();
+      },
+      (_q, _s, next) => {
+        seen.push(storage.getStore());
+        setImmediate(next);
+      },
+      async () => {
+        await new Promise(resolve => setTimeout(resolve, 1));
+        seen.push(storage.getStore());
+        throw new Error('boom');
+      },
+    ];
+    const error = await new Promise(resolve => {
+      storage.run('ctx', () =>
+        dispatchListeners(
+          req,
+          res,
+          listeners,
+          e => {
+            seen.push(storage.getStore());
+            resolve(e);
+          },
+          mockServices.logger.mock(),
+        ),
+      );
+    });
+    expect(seen).toEqual(['ctx', 'ctx', 'ctx', 'ctx']);
+    expect(error).toEqual(new Error('boom'));
   });
 
   it('stops at the first failure, whether thrown, rejected or passed to next', async () => {

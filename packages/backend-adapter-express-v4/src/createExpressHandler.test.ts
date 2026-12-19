@@ -33,6 +33,7 @@ import {
   type RequestListener,
   type ServerResponse,
 } from 'node:http';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { createExpressHandler } from './createExpressHandler';
@@ -227,6 +228,138 @@ describe('createExpressHandler', () => {
     const passed = await request(outer).get('/after');
     expect(passed.body).toEqual({ ok: true });
     expect(calls).toEqual(['before', 'before', 'after']);
+  });
+
+  it('runs error handlers after a mounted Express app', async () => {
+    const inner = express();
+    inner.get('/sync', () => {
+      throw new Error('sync');
+    });
+    const failing = Router();
+    failing.get('/async', async () => {
+      throw new Error('async');
+    });
+    const errorHandler = (async (
+      err: Error,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction,
+    ) => {
+      await Promise.resolve();
+      res.status(418).json({ handled: err.message });
+    }) as unknown as express.ErrorRequestHandler;
+    const rejectingErrorHandler = (async (
+      _err: Error,
+      _req: express.Request,
+      _res: express.Response,
+      _next: express.NextFunction,
+    ) => {
+      throw new Error('handler failed');
+    }) as unknown as express.ErrorRequestHandler;
+
+    const outer = express();
+    outer.use(
+      createExpressHandler(
+        inner,
+        failing,
+        errorHandler,
+      ) as express.RequestHandler,
+    );
+    outer.use(
+      '/rejecting',
+      createExpressHandler(
+        inner,
+        rejectingErrorHandler,
+      ) as express.RequestHandler,
+    );
+    outer.use(
+      (
+        err: Error,
+        _req: express.Request,
+        res: express.Response,
+        _next: express.NextFunction,
+      ) => {
+        res.status(500).json({ outer: err.message });
+      },
+    );
+
+    const sync = await request(outer).get('/sync');
+    expect(sync.status).toBe(418);
+    expect(sync.body).toEqual({ handled: 'sync' });
+
+    const asyncRes = await request(outer).get('/async');
+    expect(asyncRes.status).toBe(418);
+    expect(asyncRes.body).toEqual({ handled: 'async' });
+
+    const rejecting = await request(outer).get('/rejecting/sync');
+    expect(rejecting.status).toBe(500);
+    expect(rejecting.body).toEqual({ outer: 'handler failed' });
+  });
+
+  it('keeps the async local storage context in handlers, error handlers and later listeners', async () => {
+    const storage = new AsyncLocalStorage<string>();
+    const seen = new Array<string>();
+    const see = (where: string) => seen.push(`${where}=${storage.getStore()}`);
+
+    const inner = express();
+    inner.get('/inner', () => {
+      see('inner');
+      throw new Error('inner');
+    });
+    const failing = Router();
+    failing.get('/async', async () => {
+      await new Promise(resolve => setTimeout(resolve, 1));
+      see('async');
+      throw new Error('async');
+    });
+    const errorHandler = (async (
+      _err: Error,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction,
+    ) => {
+      await new Promise(resolve => setTimeout(resolve, 1));
+      see('error');
+      res.status(418).end();
+    }) as unknown as express.ErrorRequestHandler;
+    const passing = Router();
+    passing.use(async (_req, _res, next) => {
+      await new Promise(resolve => setTimeout(resolve, 1));
+      see('passing');
+      next();
+    });
+
+    const outer = express();
+    outer.use((req, _res, next) => {
+      storage.run(String(req.headers['x-id']), next);
+    });
+    outer.use(
+      createExpressHandler(
+        inner,
+        failing,
+        errorHandler,
+      ) as express.RequestHandler,
+    );
+    outer.use(createExpressHandler(passing) as express.RequestHandler);
+    outer.use((_req, res) => {
+      see('after');
+      res.status(200).end();
+    });
+
+    await Promise.all([
+      request(outer).get('/inner').set('x-id', 'a').expect(418),
+      request(outer).get('/async').set('x-id', 'b').expect(418),
+      request(outer).get('/other').set('x-id', 'c').expect(200),
+    ]);
+
+    expect(seen.sort()).toEqual([
+      'after=c',
+      'async=b',
+      'error=a',
+      'error=b',
+      'inner=a',
+      'passing=c',
+    ]);
   });
 
   it('shares the outer app locals and handles rejections from plain async middleware', async () => {
