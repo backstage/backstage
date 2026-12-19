@@ -257,6 +257,13 @@ export default {
         ),
         sidebarElementWithIndex(
           {
+            label: 'User Settings',
+            description: 'Per-user settings stored in Backstage.',
+          },
+          ['features/user-settings/frontend'],
+        ),
+        sidebarElementWithIndex(
+          {
             label: 'Permissions',
             description: 'Access control for your Backstage instance.',
           },
