@@ -4,7 +4,7 @@ title: Collators
 description: Indexing your Backstage content with collators
 ---
 
-Backstage includes 2 [collators](./concepts.md#collators) out of the box for the [Catalog](#catalog) and [TechDocs](#techdocs). There's also some from the [Backstage Community](#community-collators) too!
+Backstage includes 3 [collators](./concepts.md#collators) for the [Catalog](#catalog), [TechDocs](#techdocs), and [Stack Overflow](#stack-overflow). The Catalog and TechDocs collators are installed by default. There's also some from the [Backstage Community](#community-collators) too!
 
 ## Catalog
 
@@ -168,12 +168,135 @@ export const exampleCustomCatalogFiltering = createBackendModule({
 });
 ```
 
+## Stack Overflow
+
+The Stack Overflow collator indexes questions from the [Stack Overflow API](https://api.stackexchange.com/docs/questions) so that your developers can find them alongside the rest of your Backstage content. Unlike the Catalog and TechDocs collators, this one is not installed by default.
+
+First we add the plugin into your backend app:
+
+```bash title="From your Backstage root directory"
+yarn --cwd packages/backend add @backstage/plugin-search-backend-module-stack-overflow-collator
+```
+
+Then add the following line:
+
+```ts title="packages/backend/src/index.ts"
+const backend = createBackend();
+
+// Other plugins...
+
+// search plugin
+backend.add(import('@backstage/plugin-search-backend'));
+
+/* highlight-add-start */
+backend.add(
+  import('@backstage/plugin-search-backend-module-stack-overflow-collator'),
+);
+/* highlight-add-end */
+
+backend.start();
+```
+
+### Configuring the Stack Overflow collator
+
+This collator reads its settings from the `stackoverflow` key in your configuration. The following sections outline the available options.
+
+#### Connecting to Stack Overflow
+
+The collator uses the public Stack Overflow API at `https://api.stackexchange.com/2.3` unless you set a different `baseUrl`:
+
+```yaml title="app-config.yaml"
+stackoverflow:
+  baseUrl: https://api.stackexchange.com/2.3
+```
+
+Set `baseUrl` to your own address if you run an internal Stack Overflow instance.
+
+#### Stack Overflow for Teams
+
+A private instance or a private Stack Overflow Team needs either an API key or a Personal Access Token (PAT). To create these credentials, see [Stack Overflow's help page for the Teams API](https://stackoverflow.help/en/articles/4385859-stack-overflow-for-teams-api).
+
+The API key approach remains the default:
+
+```yaml title="app-config.yaml"
+stackoverflow:
+  baseUrl: https://api.stackexchange.com/2.2
+  apiKey: $STACK_OVERFLOW_API_KEY
+  apiAccessToken: $STACK_OVERFLOW_API_ACCESS_TOKEN
+```
+
+To use the 2.3 API and its PAT authentication model, pass the team name and the PAT in `apiAccessToken`, and point `baseUrl` at the Teams API:
+
+```yaml title="app-config.yaml"
+stackoverflow:
+  baseUrl: https://api.stackoverflowteams.com/2.3
+  teamName: $STACK_OVERFLOW_TEAM_NAME
+  apiAccessToken: $STACK_OVERFLOW_API_ACCESS_TOKEN
+```
+
+For background on why the 2.3 API reuses the `apiAccessToken` field for the PAT, see [issue #15770](https://github.com/backstage/backstage/issues/15770).
+
+#### Scheduling
+
+The default schedule for the Stack Overflow collator is to run every 10 minutes, you can provide your own schedule by adding it to your config:
+
+```yaml title="app-config.yaml"
+stackoverflow:
+  schedule: # same options as in SchedulerServiceTaskScheduleDefinition
+    # supports cron, ISO duration, "human duration" as used in code
+    initialDelay: { seconds: 90 }
+    # supports cron, ISO duration, "human duration" as used in code
+    frequency: { hours: 6 }
+    # supports ISO duration, "human duration" as used in code
+    timeout: { minutes: 3 }
+```
+
+#### Request parameters
+
+The `requestParams` option controls which questions the collator asks for. It defaults to `order: desc` and `sort: activity`, and adds `site: stackoverflow` when you use the default `baseUrl`:
+
+```yaml title="app-config.yaml"
+stackoverflow:
+  requestParams:
+    tagged: [backstage]
+    site: stackoverflow
+    pagesize: 100
+```
+
+:::caution
+The `site` parameter is only applied for you when `baseUrl` is left at its default. If you set `baseUrl` to another address, such as the 2.2 API, set `site` yourself.
+:::
+
+:::tip
+For the public Stack Overflow API, the supported parameters are listed under [`Usage of /questions GET`](https://api.stackexchange.com/docs/questions).
+:::
+
+<details>
+  <summary>Wiring the collator with `IndexBuilder`</summary>
+
+If your backend still registers collators through an `IndexBuilder` rather than the backend system, add the factory directly. Work through the [search getting started guide](./getting-started.md) first.
+
+```ts title="packages/backend/src/plugins/search.ts"
+indexBuilder.addCollator({
+  schedule,
+  factory: StackOverflowQuestionsCollatorFactory.fromConfig(env.config, {
+    logger: env.logger,
+    requestParams: {
+      tagged: ['backstage'],
+      site: 'stackoverflow',
+      pagesize: 100,
+    },
+  }),
+});
+```
+
+</details>
+
 ## Community Collators
 
 Here are some of the known search collators available from the Backstage Community:
 
 - [`@backstage-community/plugin-search-backend-module-explore`](https://github.com/backstage/community-plugins/tree/main/workspaces/explore/plugins/search-backend-module-explore): indexes content from the [Explore plugin](https://github.com/backstage/community-plugins/tree/main/workspaces/explore/plugins/explore).
-- [`@backstage/plugin-search-backend-module-stack-overflow-collator`](https://github.com/backstage/backstage/tree/master/plugins/search-backend-module-stack-overflow-collator): indexes content from Stack Overflow.
 - [`@backstage-community/search-backend-module-adr`](https://github.com/backstage/community-plugins/tree/main/workspaces/adr/plugins/search-backend-module-adr): indexes content from the [ADR plugin](https://github.com/backstage/community-plugins/tree/main/workspaces/adr/plugins/adr).
 - [`@backstage-community/plugin-search-backend-module-announcements`](https://github.com/backstage/community-plugins/tree/main/workspaces/announcements/plugins/search-backend-module-announcements): indexes content from the [Announcements plugin](https://github.com/backstage/community-plugins/tree/main/workspaces/announcements/plugins/announcements).
 - [`@backstage-community/plugin-search-backend-module-azure-devops`](https://github.com/backstage/community-plugins/tree/main/workspaces/azure-devops/plugins/search-backend-module-azure-devops): indexes wiki documents from Azure DevOps.
