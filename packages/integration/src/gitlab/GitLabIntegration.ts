@@ -90,6 +90,7 @@ export class GitLabIntegration implements ScmIntegration {
         fetchFn = pThrottle({
           limit: retryConfig.maxApiRequestsPerMinute,
           interval: 60_000,
+          strict: true,
         })(fetchFn);
       }
     }
