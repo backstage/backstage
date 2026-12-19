@@ -54,7 +54,8 @@
     "express": "^4.22.0",
     "express-promise-router": "^4.1.0",
     "lodash": "^4.17.21",
-    "ping": "^0.4.1"
+    "ping": "^0.4.1",
+    "yaml": "^2.0.0"
   },
   "devDependencies": {
     "@backstage/backend-defaults": "workspace:^",

@@ -16,14 +16,35 @@
 
 import { getPackages } from '@manypkg/get-packages';
 import { PackageGraph } from './PackageGraph';
-import { Lockfile } from './Lockfile';
+import { detectPackageManager, PackageManager, YarnLockfile } from '../pacman';
 import { GitUtils } from '../git';
-import { runGit } from '../git/GitUtils';
+import { readFilesAtRef, runGit } from '../git/GitUtils';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { createMockDirectory } from '@backstage/backend-test-utils';
 
+jest.mock('../pacman', () => ({
+  ...jest.requireActual('../pacman'),
+  detectPackageManager: jest.fn(),
+}));
+jest.mock('../git/GitUtils', () => ({
+  ...jest.requireActual('../git/GitUtils'),
+  readFilesAtRef: jest.fn(),
+}));
+
 const mockListChangedFiles = jest.spyOn(GitUtils, 'listChangedFiles');
 const mockReadFileAtRef = jest.spyOn(GitUtils, 'readFileAtRef');
+const mockReadFilesAtRef = jest.mocked(readFilesAtRef);
+const mockDetectPackageManager = jest.mocked(detectPackageManager);
+
+// A Yarn package manager whose lockfile in the working tree has the given contents
+function mockYarn(currentLockfile: string) {
+  mockDetectPackageManager.mockResolvedValue({
+    name: () => 'yarn',
+    lockfileName: () => 'yarn.lock',
+    loadLockfile: async () => YarnLockfile.parse(currentLockfile),
+    parseLockfile: async (contents: string) => YarnLockfile.parse(contents),
+  } as Partial<PackageManager> as PackageManager);
+}
 
 overrideTargetPaths('/');
 
@@ -310,8 +331,7 @@ c-dep@^2:
   version: "2.0.0"
   integrity: sha512-xyz
 `);
-    jest.spyOn(Lockfile, 'load').mockResolvedValueOnce(
-      Lockfile.parse(`
+    mockYarn(`
 a@^1:
   version: "1.0.0"
 
@@ -323,8 +343,7 @@ c@^1:
 c-dep@^2:
   version: "2.0.0"
   integrity: sha512-xyz-other
-`),
-    );
+`);
 
     await expect(
       graph
@@ -396,6 +415,7 @@ dep@^1:
       });
 
       overrideTargetPaths(mockDir.resolve('apps/backstage'));
+      mockYarn(lockfile('def'));
       const graph = PackageGraph.fromPackages(
         await PackageGraph.listTargetPackages(),
       );
@@ -435,8 +455,7 @@ c@^1:
 `);
 
     // The current lockfile no longer has b-dep at all
-    jest.spyOn(Lockfile, 'load').mockResolvedValueOnce(
-      Lockfile.parse(`
+    mockYarn(`
 a@^1:
   version: "1.0.0"
 
@@ -445,8 +464,7 @@ b@^1:
 
 c@^1:
   version: "1.0.0"
-`),
-    );
+`);
 
     await expect(
       graph
@@ -476,8 +494,7 @@ shared@^1.0.0:
   integrity: sha512-shared
 `);
     // c adds a new range of shared that dedupes onto the existing 1.2.3
-    jest.spyOn(Lockfile, 'load').mockResolvedValueOnce(
-      Lockfile.parse(`
+    mockYarn(`
 a@^1:
   version: "1.0.0"
   dependencies:
@@ -491,8 +508,7 @@ c@^1:
 "shared@^1.0.0, shared@^1.2.0":
   version: "1.2.3"
   integrity: sha512-shared
-`),
-    );
+`);
 
     await expect(
       graph
@@ -521,8 +537,7 @@ shared@^1.0.0:
   version: "1.2.3"
   integrity: sha512-shared
 `);
-    jest.spyOn(Lockfile, 'load').mockResolvedValueOnce(
-      Lockfile.parse(`
+    mockYarn(`
 a@^1:
   version: "1.0.0"
   dependencies:
@@ -540,8 +555,7 @@ shared@^1.0.0:
 shared@^2.0.0:
   version: "2.0.0"
   integrity: sha512-shared-2
-`),
-    );
+`);
 
     await expect(
       graph
@@ -551,5 +565,98 @@ shared@^2.0.0:
         })
         .then(pkgs => pkgs.map(pkg => pkg.name).sort()),
     ).resolves.toEqual(['a', 'c']);
+  });
+
+  it('assumes that all packages changed when the lockfile cannot be diffed', async () => {
+    const graph = PackageGraph.fromPackages(testPackages);
+    const allPackages = Array.from(graph.values());
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockYarn(`
+a@^1:
+  version: "1.0.0"
+`);
+
+    // A lockfile of another package manager can't be diffed with this one
+    mockListChangedFiles.mockResolvedValueOnce([
+      'packages/a/src/foo.ts',
+      'pnpm-lock.yaml',
+    ]);
+    await expect(
+      graph.listChangedPackages({
+        ref: 'origin/master',
+        analyzeLockfile: true,
+      }),
+    ).resolves.toEqual(allPackages);
+    expect(warn).toHaveBeenLastCalledWith(
+      'pnpm-lock.yaml changed, but this project uses yarn, assuming all packages have changed',
+    );
+
+    // Workspace packages in the lockfile at the ref are named from that ref
+    const parseLockfile = jest.fn(async () => {
+      throw new Error('the workspace packages could not be named');
+    });
+    mockDetectPackageManager.mockResolvedValueOnce({
+      name: () => 'pnpm',
+      lockfileName: () => 'pnpm-lock.yaml',
+      loadLockfile: async () => YarnLockfile.parse(''),
+      parseLockfile,
+    } as Partial<PackageManager> as PackageManager);
+    mockListChangedFiles.mockResolvedValueOnce(['pnpm-lock.yaml']);
+    mockReadFileAtRef.mockResolvedValueOnce('lockfileVersion: 9.0');
+    mockReadFilesAtRef.mockResolvedValueOnce([
+      '{"name":"a"}',
+      undefined,
+      'not json',
+    ]);
+    await expect(
+      graph.listChangedPackages({
+        ref: 'origin/master',
+        analyzeLockfile: true,
+      }),
+    ).resolves.toEqual(allPackages);
+    const [contents, parseOptions] = (parseLockfile.mock
+      .calls[0] as unknown as Parameters<PackageManager['parseLockfile']>)!;
+    expect(contents).toBe('lockfileVersion: 9.0');
+    await expect(
+      parseOptions?.readWorkspacePackageJsons?.([
+        'packages/a',
+        'packages/gone',
+        'packages/broken',
+      ]),
+    ).resolves.toEqual([{ name: 'a' }, undefined, undefined]);
+    expect(mockReadFilesAtRef).toHaveBeenCalledWith(
+      [
+        'packages/a/package.json',
+        'packages/gone/package.json',
+        'packages/broken/package.json',
+      ],
+      'origin/master',
+    );
+
+    // Nor can a lockfile that doesn't exist at the ref
+    mockListChangedFiles.mockResolvedValueOnce(['yarn.lock']);
+    mockReadFileAtRef.mockRejectedValueOnce(
+      new Error("path 'yarn.lock' does not exist in 'origin/master'"),
+    );
+    await expect(
+      graph.listChangedPackages({
+        ref: 'origin/master',
+        analyzeLockfile: true,
+      }),
+    ).resolves.toEqual(allPackages);
+    expect(warn).toHaveBeenLastCalledWith(
+      expect.stringContaining('does not exist'),
+    );
+
+    // Without lockfile analysis only the changed packages are listed
+    mockListChangedFiles.mockResolvedValueOnce([
+      'packages/a/src/foo.ts',
+      'pnpm-lock.yaml',
+    ]);
+    await expect(
+      graph.listChangedPackages({ ref: 'origin/master' }),
+    ).resolves.toEqual([graph.get('a')]);
+    expect(warn).toHaveBeenCalledTimes(3);
+    warn.mockRestore();
   });
 });
