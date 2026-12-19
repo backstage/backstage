@@ -174,20 +174,17 @@ export class RouteResolver {
   private readonly routeParents: Map<RouteRef, RouteRef | undefined>;
   private readonly routeObjects: BackstageRouteObject[];
   private readonly routeBindings: Map<ExternalRouteRef, RouteRef | SubRouteRef>;
-  private readonly appBasePath: string; // base path without a trailing slash
 
   constructor(
     routePaths: Map<RouteRef, string>,
     routeParents: Map<RouteRef, RouteRef | undefined>,
     routeObjects: BackstageRouteObject[],
     routeBindings: Map<ExternalRouteRef, RouteRef | SubRouteRef>,
-    appBasePath: string, // base path without a trailing slash
   ) {
     this.routePaths = routePaths;
     this.routeParents = routeParents;
     this.routeObjects = routeObjects;
     this.routeBindings = routeBindings;
-    this.appBasePath = appBasePath;
   }
 
   resolve<Params extends AnyParams>(
@@ -207,32 +204,16 @@ export class RouteResolver {
       return undefined;
     }
 
-    // The location that we get passed in uses the full path, so start by trimming off
-    // the app base path prefix in case we're running the app on a sub-path.
-    let relativeSourceLocation: Parameters<typeof matchRoutes>[1];
-    if (typeof sourceLocation === 'string') {
-      relativeSourceLocation = this.trimPath(sourceLocation);
-    } else if (sourceLocation.pathname) {
-      relativeSourceLocation = {
-        ...sourceLocation,
-        pathname: this.trimPath(sourceLocation.pathname),
-      };
-    } else {
-      relativeSourceLocation = sourceLocation;
-    }
-
     // Next we figure out the base path, which is the combination of the common parent path
     // between our current location and our target location, as well as the additional path
     // that is the difference between the parent path and the base of our target location.
-    const basePath =
-      this.appBasePath +
-      resolveBasePath(
-        targetRef,
-        relativeSourceLocation,
-        this.routePaths,
-        this.routeParents,
-        this.routeObjects,
-      );
+    const basePath = resolveBasePath(
+      targetRef,
+      sourceLocation,
+      this.routePaths,
+      this.routeParents,
+      this.routeObjects,
+    );
 
     const routeFunc: RouteFunc<Params> = (...[params]) => {
       // We selectively encode some some known-dangerous characters in the
@@ -254,16 +235,5 @@ export class RouteResolver {
       return joinPaths(basePath, generatePath(targetPath, encodedParams));
     };
     return routeFunc;
-  }
-
-  private trimPath(targetPath: string) {
-    if (!targetPath) {
-      return targetPath;
-    }
-
-    if (targetPath.startsWith(this.appBasePath)) {
-      return targetPath.slice(this.appBasePath.length);
-    }
-    return targetPath;
   }
 }

@@ -27,27 +27,10 @@ import {
 } from '@backstage/core-plugin-api';
 import { BUIProvider } from '@backstage/ui';
 import { InternalAppContext } from './InternalAppContext';
-import { isReactRouterBeta } from './isReactRouterBeta';
 import { RouteTracker } from '../routing/RouteTracker';
-import { Route, Routes } from 'react-router-dom';
 import { AppIdentityProxy } from '../apis/implementations/IdentityApi/AppIdentityProxy';
 import { useBUINavigation } from './useBUINavigation';
 import { LegacyBUIProvider } from './LegacyBUIProvider';
-
-/**
- * Get the app base path from the configured app baseUrl.
- *
- * The returned path does not have a trailing slash.
- */
-export function getBasePath(configApi: ConfigApi) {
-  if (!isReactRouterBeta()) {
-    // When using rr v6 stable the base path is handled through the
-    // basename prop on the router component instead.
-    return '';
-  }
-
-  return readBasePath(configApi);
-}
 
 /**
  * Read the configured base path.
@@ -112,7 +95,6 @@ export function AppRouter(props: AppRouterProps) {
 
   const configApi = useApi(configApiRef);
   const basePath = readBasePath(configApi);
-  const mountPath = `${basePath}/*`;
   const internalAppContext = useContext(InternalAppContext);
   if (!internalAppContext) {
     throw new Error('AppRouter must be rendered within the AppProvider');
@@ -144,21 +126,6 @@ export function AppRouter(props: AppRouterProps) {
       { signOutTargetUrl: basePath || '/' },
     );
 
-    if (isReactRouterBeta()) {
-      return (
-        <RouterComponent>
-          <LegacyBUIProvider>
-            <BUIProvider useAnalytics={useAnalytics}>
-              <RouteTracker routeObjects={routeObjects} />
-              <Routes>
-                <Route path={mountPath} element={<>{props.children}</>} />
-              </Routes>
-            </BUIProvider>
-          </LegacyBUIProvider>
-        </RouterComponent>
-      );
-    }
-
     return (
       <RouterComponent basename={basePath}>
         <LegacyBUIProvider>
@@ -168,26 +135,6 @@ export function AppRouter(props: AppRouterProps) {
           >
             <RouteTracker routeObjects={routeObjects} />
             {props.children}
-          </BUIProvider>
-        </LegacyBUIProvider>
-      </RouterComponent>
-    );
-  }
-
-  if (isReactRouterBeta()) {
-    return (
-      <RouterComponent>
-        <LegacyBUIProvider>
-          <BUIProvider useAnalytics={useAnalytics}>
-            <RouteTracker routeObjects={routeObjects} />
-            <SignInPageWrapper
-              component={SignInPageComponent}
-              appIdentityProxy={appIdentityProxy}
-            >
-              <Routes>
-                <Route path={mountPath} element={<>{props.children}</>} />
-              </Routes>
-            </SignInPageWrapper>
           </BUIProvider>
         </LegacyBUIProvider>
       </RouterComponent>
