@@ -36,6 +36,20 @@ export type LinkOwnProps = {
     | Partial<Record<Breakpoint, TextColors | TextColorStatus>>;
   truncate?: boolean;
   standalone?: boolean;
+  /**
+   * Controls whether the link is treated as leading outside of the
+   * application. External links get `rel="noreferrer noopener"` unless a `rel`
+   * is passed, and show an external link icon after the link text. The icon is
+   * a link of its own that opens the destination in a new tab, while the link
+   * itself opens in the current tab unless `target` says otherwise.
+   *
+   * - `'auto'` (default): external when `href` starts with `http://` or
+   *   `https://`. Other schemes such as `mailto:` and `tel:` are not treated
+   *   as external, since they open in another application.
+   * - `'always'` or `true`: always external.
+   * - `'no'` or `false`: never external.
+   */
+  external?: boolean | 'auto' | 'always' | 'no';
   title?: string;
   children?: ReactNode;
   className?: string;
@@ -50,4 +64,16 @@ export interface LinkProps
     LinkOwnProps {
   /** Options passed to the router configured on BUIProvider. */
   routerOptions?: BUINavigationOptions;
+  /**
+   * Where to open the link, for example `_blank` for a new tab. Passed to the
+   * underlying anchor.
+   *
+   * @remarks
+   * Opening links in a new tab is not recommended, including for external
+   * links. It takes the choice away from users and can disorient people who
+   * use assistive technology, see
+   * {@link https://www.w3.org/WAI/WCAG22/Techniques/general/G200 | WCAG technique G200}.
+   * External links already offer an icon that opens them in a new tab.
+   */
+  target?: string;
 }

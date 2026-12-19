@@ -17,8 +17,35 @@ export const Default = () => {
 export const ExternalLink = () => {
   return (
     <MemoryRouter>
+      <Flex gap="4" direction="column" align="start">
+        <Link href="https://backstage.io" variant="body-large">
+          https: link
+        </Link>
+        <Link href="http://backstage.io" variant="body-large">
+          http: link
+        </Link>
+        <Link href="mailto:hello@backstage.io" variant="body-large">
+          mailto: link
+        </Link>
+        <Link href="tel:+123456789" variant="body-large">
+          tel: link
+        </Link>
+        <Link href="/" external="always" variant="body-large">
+          Always external
+        </Link>
+        <Link href="https://backstage.io" external="no" variant="body-large">
+          Never external
+        </Link>
+      </Flex>
+    </MemoryRouter>
+  );
+};
+
+export const NewTab = () => {
+  return (
+    <MemoryRouter>
       <Link href="https://backstage.io" target="_blank" variant="body-large">
-        Sign up for Backstage
+        Opens in a new tab
       </Link>
     </MemoryRouter>
   );
