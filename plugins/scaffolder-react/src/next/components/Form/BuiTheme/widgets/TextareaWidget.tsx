@@ -105,7 +105,6 @@ export default function TextareaWidget<
           ...(disabled && {
             opacity: 0.5,
             cursor: 'not-allowed',
-            borderColor: 'var(--bui-border-disabled)',
           }),
           ...(hasError && {
             borderColor: 'var(--bui-fg-danger)',
