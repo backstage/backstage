@@ -26,6 +26,8 @@ import { ScmIntegrationRegistry } from '@backstage/integration';
 import { ScmIntegrations } from '@backstage/integration';
 import { ServiceRef } from '@backstage/backend-plugin-api';
 import { SpawnOptionsWithoutStdio } from 'node:child_process';
+import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
+import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { TaskSpec } from '@backstage/plugin-scaffolder-common';
 import { TemplateInfo } from '@backstage/plugin-scaffolder-common';
 import type { TemplateParameterSchema } from '@backstage/plugin-scaffolder-common';
@@ -167,6 +169,21 @@ export function createBranch(options: {
       };
   logger?: LoggerService | undefined;
 }): Promise<void>;
+
+// @public
+export function createTemplateAction<
+  TInput extends JsonObject,
+  TParsedInput extends JsonObject,
+  TOutput extends JsonObject,
+  TParsedOutput extends JsonObject,
+>(
+  action: Omit<TemplateAction<TParsedInput, TOutput>, 'schema'> & {
+    schema: {
+      input: StandardActionSchema<TInput, TParsedInput>;
+      output?: StandardActionSchema<TOutput, TParsedOutput>;
+    };
+  },
+): TemplateAction<TInput, TParsedOutput>;
 
 // @public
 export function createTemplateAction<

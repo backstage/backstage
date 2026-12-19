@@ -67,6 +67,7 @@
     "@backstage/plugin-scaffolder-common": "workspace:^",
     "@backstage/types": "workspace:^",
     "@isomorphic-pgp/sign-and-verify": "^0.0.12",
+    "@standard-schema/spec": "^1.1.0",
     "fs-extra": "^11.2.0",
     "globby": "^11.0.0",
     "isomorphic-git": "^1.23.0",

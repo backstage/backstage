@@ -86,10 +86,36 @@ The `createTemplateAction` takes an object which specifies the following:
   may ship with the `scaffolder-backend` plugin.
 - `description` - An optional field to describe the purpose of the action. This will populate in the `/create/actions`
   endpoint.
-- `schema.input` - A `zod` schema object for input values to your function
-- `schema.output` - A `zod` schema object for values which are output from the
+- `schema.input` - A schema for input values to your function
+- `schema.output` - A schema for values which are output from the
   function using `ctx.output`
 - `handler` - the actual code which is run as part of the action, with a context
+
+### Use Standard Schema
+
+You can pass schemas directly to `createTemplateAction` if they support [Standard Schema and Standard JSON Schema](https://standardschema.dev/) with draft-07 conversion. Supply an input schema and, optionally, an output schema. Use the same registration style for both schemas.
+
+This example uses Zod 4. The template supplies a string, and the handler receives a number.
+
+```ts
+import { createTemplateAction } from '@backstage/plugin-scaffolder-node';
+import { z } from 'zod/v4';
+
+export const convertDuration = createTemplateAction({
+  id: 'example:convertDuration',
+  schema: {
+    input: z.object({ days: z.string().pipe(z.coerce.number()) }),
+    output: z.object({ hours: z.number() }),
+  },
+  async handler(ctx) {
+    ctx.output('hours', ctx.input.days * 24);
+  },
+});
+```
+
+The Scaffolder checks permissions against the original template input. The action validates and transforms that input before it calls the handler. If you supply an output schema, the action collects the values from `ctx.output` and validates them together when the handler returns. Only the validated output is available to later steps. An output validation failure cannot undo changes the handler has already made.
+
+For a step with `each`, the Scaffolder checks the JSON Schema and permissions for all items before it starts the first item. It runs additional schema validation and transformations for each item just before it calls the handler. If a later item fails validation, changes made by earlier items remain.
 
 ### Naming Conventions
 
@@ -188,10 +214,10 @@ argument. It looks like the following:
   by skipping functions that already executed successfully on a previous run. Used with [task recovery](./configuration.md#task-recovery).
 - `ctx.logger` - a [LoggerService](../../backend-system/core-services/logger.md) instance for additional logging inside your action
 - `ctx.workspacePath` - a string of the working directory of the template run
-- `ctx.input` - an object which should match the `zod` schema provided in the
+- `ctx.input` - an object which should match the schema provided in the
   `schema.input` part of the action definition
 - `ctx.output` - a function which you can call to set outputs that match the
-  `zod` schema in `schema.output` for ex. `ctx.output('downloadUrl', myDownloadUrl)`
+  schema in `schema.output` for ex. `ctx.output('downloadUrl', myDownloadUrl)`
 - `createTemporaryDirectory` a function to call to give you a temporary
   directory somewhere on the runner, so you can store some files there rather
   than polluting the `workspacePath`
