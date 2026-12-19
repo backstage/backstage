@@ -28,11 +28,19 @@ export type ProjectPackageManager = {
 };
 
 // @alpha
-export type ProjectWorkspace = {
-  type: 'pnpm' | 'workspaces';
-  patterns?: string[];
-  parseError?: unknown;
-};
+export type ProjectWorkspace =
+  | {
+      type: 'pnpm';
+      patterns: string[];
+    }
+  | {
+      type: 'pnpm';
+      parseError: unknown;
+    }
+  | {
+      type: 'workspaces';
+      patterns?: string[];
+    };
 
 // (No @packageDocumentation comment for this package)
 ```

@@ -42,7 +42,7 @@ export async function resolveLinkedWorkspace(
   // pnpm-workspace.yaml file in a Yarn project isn't read. A workspaces field
   // is enough for a workspace, also next to a file that can't be parsed.
   const workspace = detectProjectWorkspace(dir, pkgJson);
-  if (workspace?.parseError !== undefined && !pkgJson.workspaces) {
+  if (workspace && 'parseError' in workspace && !pkgJson.workspaces) {
     throw new ForwardedError(
       'Failed to read pnpm-workspace.yaml in linked workspace',
       workspace.parseError,
