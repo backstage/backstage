@@ -49,6 +49,7 @@ describe('McpService', () => {
     const mockMetrics = metricsServiceMock.mock();
     const mockAuditor = mockServices.auditor.mock();
     const mcpService = await McpService.create({
+      diagnostics: { report: jest.fn() },
       actions: mockActionsRegistry,
       metrics: mockMetrics,
       tracingService: tracingServiceMock.mock(),
@@ -131,6 +132,7 @@ describe('McpService', () => {
     const mockMetrics = metricsServiceMock.mock();
     const mockAuditor = mockServices.auditor.mock();
     const mcpService = await McpService.create({
+      diagnostics: { report: jest.fn() },
       actions: mockActionsRegistry,
       metrics: mockMetrics,
       tracingService: tracingServiceMock.mock(),
@@ -224,13 +226,13 @@ describe('McpService', () => {
       invoke: jest.fn(async () => ({ output: {} })),
     };
 
-    const logger = mockServices.logger.mock();
+    const report = jest.fn();
     const mcpService = await McpService.create({
       actions: fakeActions,
       metrics: metricsServiceMock.mock(),
       tracingService: tracingServiceMock.mock(),
       auditor: mockServices.auditor.mock(),
-      logger,
+      diagnostics: { report },
     });
 
     const server = mcpService.getServer({
@@ -257,14 +259,12 @@ describe('McpService', () => {
     expect(first.tools).toHaveLength(1);
     expect(first.tools[0].name).toBe('plugin.valid');
     expect(second.tools).toHaveLength(1);
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('plugin:bad-type'),
-    );
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('plugin:bad-required'),
-    );
-    // Each bad action should only log once across repeated listings.
-    expect(logger.warn).toHaveBeenCalledTimes(2);
+    expect(report.mock.calls.map(([finding]) => finding.key)).toEqual([
+      'plugin:bad-type',
+      'plugin:bad-required',
+      'plugin:bad-type',
+      'plugin:bad-required',
+    ]);
   });
 
   it('should call the action when the tool is invoked', async () => {
@@ -285,6 +285,7 @@ describe('McpService', () => {
     const mockMetrics = metricsServiceMock.mock();
     const mockAuditor = mockServices.auditor.mock();
     const mcpService = await McpService.create({
+      diagnostics: { report: jest.fn() },
       actions: mockActionsRegistry,
       metrics: mockMetrics,
       tracingService: tracingServiceMock.mock(),
@@ -366,6 +367,7 @@ describe('McpService', () => {
   it('should return an error when the action is not found', async () => {
     const mockMetrics = metricsServiceMock.mock();
     const mcpService = await McpService.create({
+      diagnostics: { report: jest.fn() },
       actions: actionsRegistryServiceMock(),
       metrics: mockMetrics,
       tracingService: tracingServiceMock.mock(),
@@ -437,6 +439,7 @@ describe('McpService', () => {
     const mockMetrics = metricsServiceMock.mock();
     const mockAuditor = mockServices.auditor.mock();
     const mcpService = await McpService.create({
+      diagnostics: { report: jest.fn() },
       actions: mockActionsRegistry,
       metrics: mockMetrics,
       tracingService: tracingServiceMock.mock(),
@@ -511,6 +514,7 @@ describe('McpService', () => {
     });
 
     const mcpService = await McpService.create({
+      diagnostics: { report: jest.fn() },
       actions: mockActionsRegistry,
       metrics: metricsServiceMock.mock(),
       tracingService: tracingServiceMock.mock(),
@@ -569,6 +573,7 @@ describe('McpService', () => {
     });
 
     const mcpService = await McpService.create({
+      diagnostics: { report: jest.fn() },
       actions: mockActionsRegistry,
       metrics: metricsServiceMock.mock(),
       tracingService: tracingServiceMock.mock(),
@@ -658,6 +663,7 @@ describe('McpService', () => {
 
     it('should return all actions when no filter rules are set', async () => {
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: fakeActionsService,
         metrics: metricsServiceMock.mock(),
         tracingService: tracingServiceMock.mock(),
@@ -693,6 +699,7 @@ describe('McpService', () => {
 
     it('should scope actions using include filter rules', async () => {
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: fakeActionsService,
         metrics: metricsServiceMock.mock(),
         tracingService: tracingServiceMock.mock(),
@@ -736,6 +743,7 @@ describe('McpService', () => {
 
     it('should apply exclude filter rules to remove destructive actions', async () => {
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: fakeActionsService,
         metrics: metricsServiceMock.mock(),
         tracingService: tracingServiceMock.mock(),
@@ -776,6 +784,7 @@ describe('McpService', () => {
 
     it('should apply include filter rules with glob patterns', async () => {
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: fakeActionsService,
         metrics: metricsServiceMock.mock(),
         tracingService: tracingServiceMock.mock(),
@@ -816,6 +825,7 @@ describe('McpService', () => {
 
     it('should reject tool calls for actions outside the filtered set', async () => {
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: fakeActionsService,
         metrics: metricsServiceMock.mock(),
         tracingService: tracingServiceMock.mock(),
@@ -870,6 +880,7 @@ describe('McpService', () => {
   describe('server metadata and instructions', () => {
     it('should default server name to backstage when no config is provided', async () => {
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: actionsRegistryServiceMock(),
         metrics: metricsServiceMock.mock(),
         tracingService: tracingServiceMock.mock(),
@@ -895,6 +906,7 @@ describe('McpService', () => {
 
     it('should use name, description, and instructions from server config', async () => {
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: actionsRegistryServiceMock(),
         metrics: metricsServiceMock.mock(),
         tracingService: tracingServiceMock.mock(),
@@ -930,6 +942,7 @@ describe('McpService', () => {
 
     it('should omit description when not provided in config', async () => {
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: actionsRegistryServiceMock(),
         metrics: metricsServiceMock.mock(),
         tracingService: tracingServiceMock.mock(),
@@ -974,6 +987,7 @@ describe('McpService', () => {
       });
 
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: mockActionsRegistry,
         metrics: metricsServiceMock.mock(),
         tracingService: tracingServiceMock.mock(),
@@ -1014,6 +1028,7 @@ describe('McpService', () => {
       });
 
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: mockActionsRegistry,
         metrics: metricsServiceMock.mock(),
         tracingService: tracingServiceMock.mock(),
@@ -1055,6 +1070,7 @@ describe('McpService', () => {
       });
 
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: mockActionsRegistry,
         metrics: metricsServiceMock.mock(),
         tracingService: tracingServiceMock.mock(),
@@ -1106,6 +1122,7 @@ describe('McpService', () => {
       });
 
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: mockActionsRegistry,
         metrics: metricsServiceMock.mock(),
         tracingService: opts.tracing,
@@ -1281,6 +1298,7 @@ describe('McpService', () => {
       });
 
       const mcpService = await McpService.create({
+        diagnostics: { report: jest.fn() },
         actions: mockActionsRegistry,
         metrics: metricsServiceMock.mock(),
         tracingService: tracing,

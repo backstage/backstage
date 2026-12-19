@@ -24,6 +24,7 @@ import { createStreamableRouter } from './routers/createStreamableRouter';
 import {
   actionsRegistryServiceRef,
   actionsServiceRef,
+  diagnosticsServiceRef,
   metricsServiceRef,
   tracingServiceRef,
 } from '@backstage/backend-plugin-api/alpha';
@@ -39,6 +40,7 @@ export const mcpPlugin = createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
+        diagnostics: diagnosticsServiceRef,
         logger: coreServices.logger,
         auth: coreServices.auth,
         httpAuth: coreServices.httpAuth,
@@ -54,6 +56,7 @@ export const mcpPlugin = createBackendPlugin({
       },
       async init({
         actions,
+        diagnostics,
         logger,
         httpRouter,
         httpAuth,
@@ -75,7 +78,7 @@ export const mcpPlugin = createBackendPlugin({
         const mcpService = await McpService.create({
           actions,
           metrics,
-          logger,
+          diagnostics,
           auditor,
           namespacedToolNames,
           tracingService: tracing,
