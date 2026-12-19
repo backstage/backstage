@@ -27,7 +27,8 @@ import {
   targetPaths,
 } from '@backstage/cli-common';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
-import { Lockfile, PackageGraph } from '../../monorepo';
+import { PackageGraph } from '../../monorepo';
+import { YarnLockfile } from '../../pacman';
 import { GitUtils } from '../../git';
 import { SuccessCache } from '../../cache';
 import { createPackageHasher } from './packageHash';
@@ -791,7 +792,7 @@ describe('runRepoCommand', () => {
 
   it('includes worker arguments in the cache key', async () => {
     jest.spyOn(os, 'cpus').mockReturnValue(new Array(8).fill({}) as any);
-    jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+    jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
     const hashes: string[][] = [];
     jest
       .mocked(createPackageHasher)
@@ -824,7 +825,7 @@ describe('runRepoCommand', () => {
   it('includes the forwarded flag values in the cache key', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-cache-'));
     try {
-      jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+      jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
       const hashArgs = new Array<string[]>();
       jest
         .mocked(createPackageHasher)
@@ -865,7 +866,7 @@ describe('runRepoCommand', () => {
   it('skips packages that passed before, and only caches passes', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-cache-'));
     try {
-      jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+      jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
       // A hash that changes when the content version of a package changes
       const versions: Record<string, string> = { a: '1', b: '1' };
       jest
@@ -916,7 +917,7 @@ describe('runRepoCommand', () => {
   });
 
   it('treats a hashing failure as a failure of that package only', async () => {
-    jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+    jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
     jest
       .mocked(createPackageHasher)
       .mockImplementation(() => async (item: any) => {
@@ -946,7 +947,7 @@ describe('runRepoCommand', () => {
   });
 
   it('keeps a package as passed and runs the others when the cache write fails', async () => {
-    jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+    jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
     jest
       .mocked(createPackageHasher)
       .mockImplementation(() => async (item: any) => item.pkg.packageJson.name);
@@ -1075,7 +1076,7 @@ describe('runRepoCommand', () => {
     it('watches declared shared files and excludes the success cache', async () => {
       const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-watch-'));
       try {
-        jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+        jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
         jest.mocked(createPackageHasher).mockClear();
         jest
           .mocked(createPackageHasher)
@@ -1222,7 +1223,7 @@ describe('runRepoCommand', () => {
     it('hashes with the refreshed graph on each watch run', async () => {
       const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'run-watch-'));
       try {
-        jest.spyOn(Lockfile, 'load').mockResolvedValue({} as any);
+        jest.spyOn(YarnLockfile, 'load').mockResolvedValue({} as any);
         const graphs: unknown[] = [];
         jest.mocked(createPackageHasher).mockImplementation((opts: any) => {
           graphs.push(opts.graph);
