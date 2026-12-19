@@ -73,6 +73,7 @@ export default {
         'getting-started/logging-in',
         'getting-started/viewing-catalog',
         'getting-started/view-what-you-own',
+        'getting-started/finding-who-owns-something',
         'getting-started/viewing-entity-relationships',
         'getting-started/filter-catalog',
         sidebarElementWithIndex({ label: 'Managing Components' }, [
