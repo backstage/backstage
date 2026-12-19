@@ -1172,6 +1172,67 @@ describe('specialized app', () => {
       ).resolves.toBeInTheDocument();
     });
 
+    it('should synchronously finalize config predicates without sign-in', async () => {
+      const noSignInAppPlugin = appPluginOriginal.withOverrides({
+        extensions: [
+          appPluginOriginal
+            .getExtension('sign-in-page:app')
+            .override({ disabled: true }),
+        ],
+      });
+      const element = (name: string, text: string, ifPredicate: any) =>
+        createExtension({
+          name,
+          attachTo: { id: 'app/root', input: 'elements' },
+          if: ifPredicate,
+          output: [coreExtensionData.reactElement],
+          factory: () => [coreExtensionData.reactElement(<div>{text}</div>)],
+        });
+      const preparedApp = prepareSpecializedApp({
+        config: mockApis.config({
+          data: { myPlugin: { enabled: true, mode: 'beta' } },
+        }),
+        features: [
+          noSignInAppPlugin,
+          createFrontendPlugin({
+            pluginId: 'test',
+            extensions: [
+              element('enabled', 'Enabled Element', {
+                'config.myPlugin.enabled': true,
+              }),
+              element('disabled', 'Disabled Element', {
+                'config.myPlugin.enabled': false,
+              }),
+              element('missing', 'Missing Element', {
+                'config.myPlugin.missing': true,
+              }),
+              element('mode', 'Mode Element', {
+                'config.myPlugin.mode': { $in: ['alpha', 'beta'] },
+              }),
+            ],
+          }),
+        ],
+      });
+
+      renderPreparedBootstrap(preparedApp);
+
+      expect(screen.queryByText('Enabled Element')).not.toBeInTheDocument();
+
+      const finalizedApp = preparedApp.finalize();
+      render(
+        finalizedApp.tree.root.instance!.getData(
+          coreExtensionData.reactElement,
+        ),
+      );
+
+      await expect(
+        screen.findByText('Enabled Element'),
+      ).resolves.toBeInTheDocument();
+      expect(screen.getByText('Mode Element')).toBeInTheDocument();
+      expect(screen.queryByText('Disabled Element')).not.toBeInTheDocument();
+      expect(screen.queryByText('Missing Element')).not.toBeInTheDocument();
+    });
+
     it('should not remount the app when deferred root elements are added during finalization', async () => {
       const featureFlagsApi = {
         isActive: jest.fn((name: string) => name === 'test-flag'),
