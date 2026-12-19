@@ -18,6 +18,7 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { createRouter } from './service/router';
 import { signalsServiceRef } from '@backstage/plugin-signals-node';
 import { DatabaseUserSettingsStore } from './database/DatabaseUserSettingsStore';
@@ -41,8 +42,10 @@ export default createBackendPlugin({
         const userSettingsStore = await DatabaseUserSettingsStore.create({
           database,
         });
-        httpRouter.use(
-          await createRouter({ userSettingsStore, httpAuth, signals }),
+        httpRouter.handle(
+          createExpressHandler(
+            await createRouter({ userSettingsStore, httpAuth, signals }),
+          ),
         );
       },
     });

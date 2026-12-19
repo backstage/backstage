@@ -18,6 +18,7 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import {
   actionsRegistryServiceRef,
   metricsServiceRef,
@@ -282,7 +283,7 @@ export const catalogPlugin = createBackendPlugin({
           lifecycle.addShutdownHook(() => processingEngine.stop());
         }
 
-        httpRouter.use(router);
+        httpRouter.handle(createExpressHandler(router));
 
         createCatalogActions({
           catalog,

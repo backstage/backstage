@@ -110,6 +110,8 @@ describe('createCredentialsBarrier', () => {
 
     await request(app).get('/').send().expect(401);
     await request(app).get('/public').send().expect(200);
+    await request(app).get('/public/nested').send().expect(200);
+    await request(app).get('/PUBLIC').send().expect(401);
     await request(app).get('/other').send().expect(401);
 
     barrier.addAuthPolicy({ allow: 'unauthenticated', path: '/' });

@@ -15,7 +15,7 @@
  */
 
 import type { JsonObject } from '@backstage/types';
-import type { Request } from 'express';
+import type { IncomingMessage } from 'node:http';
 
 /**
  * low (default): normal usage
@@ -43,7 +43,7 @@ export type AuditorServiceCreateEventOptions = {
   severityLevel?: AuditorServiceEventSeverityLevel;
 
   /** (Optional) The associated HTTP request, if applicable. */
-  request?: Request<any, any, any, any, any>;
+  request?: IncomingMessage;
 
   /**
    * (Optional) Additional metadata relevant to the event, structured as a JSON object.

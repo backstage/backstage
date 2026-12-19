@@ -8,8 +8,8 @@ import { BackstageCredentials } from '@backstage/backend-plugin-api';
 import { BackstagePrincipalTypes } from '@backstage/backend-plugin-api';
 import { DiscoveryService } from '@backstage/backend-plugin-api';
 import { HttpAuthService } from '@backstage/backend-plugin-api';
-import { Request as Request_2 } from 'express';
-import { Response as Response_2 } from 'express';
+import type { IncomingMessage } from 'node:http';
+import type { ServerResponse } from 'node:http';
 import { ServiceFactory } from '@backstage/backend-plugin-api';
 
 // @public
@@ -18,7 +18,7 @@ export class DefaultHttpAuthService implements HttpAuthService {
   static create(options: DefaultHttpAuthServiceOptions): DefaultHttpAuthService;
   // (undocumented)
   credentials<TAllowed extends keyof BackstagePrincipalTypes = 'unknown'>(
-    req: Request_2,
+    req: IncomingMessage,
     options?: {
       allow?: Array<TAllowed>;
       allowLimitedAccess?: boolean;
@@ -26,7 +26,7 @@ export class DefaultHttpAuthService implements HttpAuthService {
   ): Promise<BackstageCredentials<BackstagePrincipalTypes[TAllowed]>>;
   // (undocumented)
   issueUserCookie(
-    res: Response_2,
+    res: ServerResponse,
     options?: {
       credentials?: BackstageCredentials;
     },
@@ -41,7 +41,7 @@ export interface DefaultHttpAuthServiceOptions {
   auth: AuthService;
   // (undocumented)
   discovery: DiscoveryService;
-  getTokenFromRequest?: (req: Request_2) => {
+  getTokenFromRequest?(req: IncomingMessage): {
     token?: string;
   };
   // (undocumented)

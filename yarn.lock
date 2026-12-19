@@ -1754,6 +1754,26 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@backstage/backend-adapter-express-v4@workspace:^, @backstage/backend-adapter-express-v4@workspace:packages/backend-adapter-express-v4":
+  version: 0.0.0-use.local
+  resolution: "@backstage/backend-adapter-express-v4@workspace:packages/backend-adapter-express-v4"
+  dependencies:
+    "@backstage/backend-plugin-api": "workspace:^"
+    "@backstage/backend-test-utils": "workspace:^"
+    "@backstage/cli": "workspace:^"
+    "@types/express": "npm:^4.17.6"
+    express: "npm:^4.22.0"
+    express-promise-router: "npm:^4.1.0"
+    supertest: "npm:^7.0.0"
+  peerDependencies:
+    "@types/express": ^4.17.6
+    express: ^4.22.0
+  peerDependenciesMeta:
+    "@types/express":
+      optional: true
+  languageName: unknown
+  linkType: soft
+
 "@backstage/backend-app-api@workspace:^, @backstage/backend-app-api@workspace:packages/backend-app-api":
   version: 0.0.0-use.local
   resolution: "@backstage/backend-app-api@workspace:packages/backend-app-api"
@@ -3564,6 +3584,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage/plugin-app-backend@workspace:plugins/app-backend"
   dependencies:
+    "@backstage/backend-adapter-express-v4": "workspace:^"
     "@backstage/backend-app-api": "workspace:^"
     "@backstage/backend-defaults": "workspace:^"
     "@backstage/backend-plugin-api": "workspace:^"
@@ -4158,6 +4179,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage/plugin-auth-backend@workspace:plugins/auth-backend"
   dependencies:
+    "@backstage/backend-adapter-express-v4": "workspace:^"
     "@backstage/backend-defaults": "workspace:^"
     "@backstage/backend-plugin-api": "workspace:^"
     "@backstage/backend-test-utils": "workspace:^"
@@ -4726,6 +4748,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage/plugin-catalog-backend@workspace:plugins/catalog-backend"
   dependencies:
+    "@backstage/backend-adapter-express-v4": "workspace:^"
     "@backstage/backend-defaults": "workspace:^"
     "@backstage/backend-openapi-test-utils": "workspace:^"
     "@backstage/backend-openapi-utils": "workspace:^"
@@ -7410,6 +7433,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage/plugin-user-settings-backend@workspace:plugins/user-settings-backend"
   dependencies:
+    "@backstage/backend-adapter-express-v4": "workspace:^"
     "@backstage/backend-defaults": "workspace:^"
     "@backstage/backend-plugin-api": "workspace:^"
     "@backstage/backend-test-utils": "workspace:^"
@@ -10121,6 +10145,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@internal/plugin-todo-list-backend@workspace:plugins/example-todo-list-backend"
   dependencies:
+    "@backstage/backend-adapter-express-v4": "workspace:^"
     "@backstage/backend-defaults": "workspace:^"
     "@backstage/backend-plugin-api": "workspace:^"
     "@backstage/backend-test-utils": "workspace:^"

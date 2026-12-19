@@ -160,26 +160,23 @@ Let's make sure that we don't forget to add a `down` migration as well!
 Now, we need to actually tell our `knex` client to automatically apply these migrations. We'll add the `database` service to our plugin's `init` function.
 
 ```diff title="src/plugin.ts"
-import {
-coreServices,
-createBackendPlugin,
+ import {
+   coreServices,
+   createBackendPlugin,
++  resolvePackagePath,
+ } from '@backstage/backend-plugin-api';
+ import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 
-+ resolvePackagePath,
-  } from '@backstage/backend-plugin-api';
+ // ...
 
-// ...
-
-      deps: {
-        httpAuth: coreServices.httpAuth,
-        httpRouter: coreServices.httpRouter,
-
+       deps: {
+         httpAuth: coreServices.httpAuth,
+         httpRouter: coreServices.httpRouter,
 +        logger: coreServices.logger,
 +        database: coreServices.database,
-        todoList: todoListServiceRef,
-      },
-
+         todoList: todoListServiceRef,
+       },
 -      async init({ httpAuth, httpRouter, todoList }) {
-
 +      async init({ httpAuth, logger, httpRouter, database, todoList }) {
 +        const knex = await database.getClient();
 +
@@ -195,14 +192,15 @@ createBackendPlugin,
 +            directory: migrationsDir,
 +          });
 +        }
-
-        httpRouter.use(
-          await createRouter({
-            httpAuth,
-            todoList,
-          }),
-        );
-
++
+         httpRouter.handle(
+           createExpressHandler(
+             await createRouter({
+               httpAuth,
+               todoList,
+             }),
+           ),
+         );
 ```
 
 Walking through what we've written -

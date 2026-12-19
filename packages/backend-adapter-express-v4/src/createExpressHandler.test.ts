@@ -1,0 +1,317 @@
+/*
+ * Copyright 2026 The Backstage Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import {
+  coreServices,
+  createBackendPlugin,
+  HttpRequestListener,
+} from '@backstage/backend-plugin-api';
+import {
+  mockCredentials,
+  mockServices,
+  startTestBackend,
+} from '@backstage/backend-test-utils';
+import express from 'express';
+import Router from 'express-promise-router';
+import {
+  createServer,
+  get as httpGet,
+  type IncomingMessage,
+  type RequestListener,
+  type ServerResponse,
+} from 'node:http';
+import type { AddressInfo } from 'node:net';
+import request from 'supertest';
+import { createExpressHandler } from './createExpressHandler';
+
+describe('createExpressHandler', () => {
+  it('runs Express routers as a plugin request listener', async () => {
+    const router = Router();
+    router.get('/things/:id', async (req, res) => {
+      res.json({ id: req.params.id, query: req.query, ip: typeof req.ip });
+    });
+    router.get('/fail', async () => {
+      throw Object.assign(new Error('nope'), { name: 'NotFoundError' });
+    });
+
+    const { server } = await startTestBackend({
+      features: [
+        mockServices.rootConfig.factory({
+          data: {
+            backend: { auth: { dangerouslyDisableDefaultAuthPolicy: true } },
+          },
+        }),
+        createBackendPlugin({
+          pluginId: 'test',
+          register(reg) {
+            reg.registerInit({
+              deps: { http: coreServices.httpRouter },
+              async init({ http }) {
+                http.handle(createExpressHandler(router));
+                http.handle((req, res, next) => {
+                  if (req.url === '/after') {
+                    res.end('reached the next listener');
+                    return;
+                  }
+                  next();
+                });
+              },
+            });
+          },
+        }),
+      ],
+    });
+
+    const ok = await request(server).get('/api/test/things/1?a=b');
+    expect(ok.status).toBe(200);
+    expect(ok.body).toEqual({ id: '1', query: { a: 'b' }, ip: 'string' });
+
+    const failed = await request(server).get('/api/test/fail');
+    expect(failed.status).toBe(404);
+    expect(failed.body.error).toMatchObject({
+      name: 'NotFoundError',
+      message: 'nope',
+    });
+
+    const fellThrough = await request(server).get('/api/test/after');
+    expect(fellThrough.status).toBe(200);
+    expect(fellThrough.text).toBe('reached the next listener');
+
+    const unmatched = await request(server).get('/api/test/missing');
+    expect(unmatched.status).toBe(404);
+  });
+
+  it('works with auth policies, httpAuth and body parsing, as a migrated plugin would', async () => {
+    const { server } = await startTestBackend({
+      features: [
+        mockServices.httpAuth.factory({
+          defaultCredentials: mockCredentials.none(),
+        }),
+        createBackendPlugin({
+          pluginId: 'test',
+          register(reg) {
+            reg.registerInit({
+              deps: {
+                http: coreServices.httpRouter,
+                httpAuth: coreServices.httpAuth,
+              },
+              async init({ http, httpAuth }) {
+                const router = Router();
+                router.use(express.json());
+                router.post('/echo', async (req, res) => {
+                  const credentials = await httpAuth.credentials(req, {
+                    allow: ['user'],
+                  });
+                  res.json({
+                    user: credentials.principal.userEntityRef,
+                    body: req.body,
+                  });
+                });
+                router.get('/public/health', (_req, res) => {
+                  res.json({ ok: true });
+                });
+                http.addAuthPolicy({
+                  path: '/public',
+                  allow: 'unauthenticated',
+                });
+                http.handle(createExpressHandler(router));
+              },
+            });
+          },
+        }),
+      ],
+    });
+
+    const echoed = await request(server)
+      .post('/api/test/echo')
+      .set('Authorization', mockCredentials.user.header())
+      .send({ hello: 'world' });
+    expect(echoed.status).toBe(200);
+    expect(echoed.body).toEqual({
+      user: mockCredentials.user().principal.userEntityRef,
+      body: { hello: 'world' },
+    });
+
+    const anonymous = await request(server)
+      .post('/api/test/echo')
+      .send({ hello: 'world' });
+    expect(anonymous.status).toBe(401);
+
+    const service = await request(server)
+      .post('/api/test/echo')
+      .set('Authorization', mockCredentials.service.header())
+      .send({});
+    expect(service.status).toBe(403);
+
+    const health = await request(server).get('/api/test/public/health');
+    expect(health.status).toBe(200);
+    expect(health.body).toEqual({ ok: true });
+  });
+
+  it('inherits settings from an Express app that the request came through', async () => {
+    const router = express.Router();
+    router.get('/', (req, res) => {
+      res.json({
+        ip: req.ip,
+        protocol: req.protocol,
+        query: req.query,
+        views: req.app.get('views'),
+      });
+    });
+
+    const outer = express();
+    outer.set('trust proxy', true);
+    outer.set('query parser', 'simple');
+    outer.set('views', '/custom/views');
+    outer.disable('x-powered-by');
+    outer.use(createExpressHandler(router) as express.RequestHandler);
+
+    const res = await request(outer)
+      .get('/?y[a]=b')
+      .set('X-Forwarded-For', '203.0.113.7')
+      .set('X-Forwarded-Proto', 'https');
+
+    expect(res.body).toEqual({
+      ip: '203.0.113.7',
+      protocol: 'https',
+      query: { 'y[a]': 'b' },
+      views: '/custom/views',
+    });
+    expect(res.header['x-powered-by']).toBeUndefined();
+  });
+
+  it('shares the outer app locals and handles rejections from plain async middleware', async () => {
+    const outer = express();
+    outer.locals.greeting = 'hello';
+    outer.use(
+      createExpressHandler(
+        async (
+          req: express.Request,
+          res: express.Response,
+          next: express.NextFunction,
+        ) => {
+          if (req.path === '/locals') {
+            res.json({ greeting: req.app.locals.greeting });
+            return;
+          }
+          next();
+        },
+        async () => {
+          throw new Error('rejected');
+        },
+      ) as express.RequestHandler,
+    );
+    outer.use(
+      (
+        err: Error,
+        _req: express.Request,
+        res: express.Response,
+        _next: express.NextFunction,
+      ) => {
+        res.status(500).json({ caught: err.message });
+      },
+    );
+
+    const locals = await request(outer).get('/locals');
+    expect(locals.body).toEqual({ greeting: 'hello' });
+
+    const rejected = await request(outer).get('/fail');
+    expect(rejected.status).toBe(500);
+    expect(rejected.body).toEqual({ caught: 'rejected' });
+  });
+
+  it('restores the request and response when passing a request on', async () => {
+    const outer = express();
+    const listener = createExpressHandler(express.Router());
+    outer.use((req, res) => {
+      listener(req, res, () => {
+        res.json({ sameApp: req.app === outer, sameRes: res.app === outer });
+      });
+    });
+
+    const res = await request(outer).get('/anything');
+    expect(res.body).toEqual({ sameApp: true, sameRes: true });
+  });
+
+  it('streams SSE-style responses in order on a raw node:http server', async () => {
+    const frames = ['data: one\n\n', 'data: two\n\n', 'data: three\n\n'];
+    const router = Router();
+    router.get('/stream', (_req, res) => {
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.writeHead(200);
+      for (const frame of frames) {
+        res.write(frame);
+      }
+      res.end();
+    });
+
+    const server = createServer(
+      createExpressHandler(router) as unknown as RequestListener,
+    );
+    await new Promise<void>(resolve => server.listen(0, 'localhost', resolve));
+    const port = (server.address() as AddressInfo).port;
+
+    const chunks: string[] = [];
+    await new Promise<void>((resolve, reject) => {
+      httpGet(`http://localhost:${port}/stream`, res => {
+        expect(res.statusCode).toBe(200);
+        expect(res.headers['content-type']).toBe('text/event-stream');
+        res.setEncoding('utf8');
+        res.on('data', (chunk: string) => chunks.push(chunk));
+        res.on('end', () => resolve());
+        res.on('error', reject);
+      }).on('error', reject);
+    });
+    await new Promise(resolve => server.close(resolve));
+
+    expect(chunks.join('')).toBe(frames.join(''));
+  });
+
+  it('is required for Express apps and routers, but not other listeners, at the type level', () => {
+    const accepts = (_listener: HttpRequestListener) => {};
+
+    accepts((_req, res) => {
+      res.end();
+    });
+    accepts(async (_req, _res, next) => next());
+    accepts(express.json());
+    accepts(createExpressHandler(Router()));
+    // Shaped like connect and the standalone router package, which work as
+    // request listeners without an adapter
+    accepts(
+      Object.assign(
+        (
+          _req: IncomingMessage,
+          _res: ServerResponse,
+          next: (error?: unknown) => void,
+        ) => next(),
+        { use() {}, handle() {} },
+      ),
+    );
+    // @ts-expect-error
+    accepts(express());
+    // @ts-expect-error
+    accepts(express.Router());
+    // @ts-expect-error
+    accepts(Router());
+  });
+
+  it('requires at least one handler', () => {
+    expect(() => createExpressHandler()).toThrow(
+      'createExpressHandler requires at least one handler',
+    );
+  });
+});

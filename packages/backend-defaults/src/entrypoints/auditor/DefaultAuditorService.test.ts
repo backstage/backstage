@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
-import { mockServices } from '@backstage/backend-test-utils';
+import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
+import express from 'express';
+import { createServer, IncomingMessage } from 'node:http';
+import request from 'supertest';
 import { DefaultAuditorService } from './DefaultAuditorService';
 
 const mockDeps = {
@@ -140,5 +143,63 @@ describe('DefaultAuditorService', () => {
       severityLevel: 'low',
       actor: {},
     });
+  });
+
+  it('includes request details from both Express and plain node:http requests', async () => {
+    const httpAuth = mockServices.httpAuth.mock({
+      credentials: jest.fn().mockResolvedValue(mockCredentials.user()),
+    });
+    const deps = { ...mockDeps, auth: mockServices.auth(), httpAuth };
+
+    const record = (req: IncomingMessage) => {
+      const logFn = jest.fn();
+      return DefaultAuditorService.create(logFn, deps)
+        .createEvent({ eventId: 'test-event', request: req })
+        .then(() => logFn.mock.calls[0][0]);
+    };
+
+    let expressEvent: unknown;
+    const app = express();
+    app.set('trust proxy', true);
+    app.use('/base', async (req, res) => {
+      expressEvent = await record(req);
+      res.end();
+    });
+    await request(app)
+      .get('/base/path?q=1')
+      .set('Host', 'example.com:7007')
+      .set('User-Agent', 'test-agent')
+      .set('X-Forwarded-For', '203.0.113.1');
+
+    expect(expressEvent).toMatchObject({
+      actor: {
+        actorId: mockCredentials.user().principal.userEntityRef,
+        ip: '203.0.113.1',
+        hostname: 'example.com',
+        userAgent: 'test-agent',
+      },
+      request: { url: '/base/path?q=1', method: 'GET' },
+    });
+
+    let plainEvent: any;
+    const server = createServer(async (req, res) => {
+      plainEvent = await record(req);
+      res.end();
+    });
+    await request(server)
+      .post('/plain/path')
+      .set('Host', 'example.com:7007')
+      .set('User-Agent', 'test-agent');
+
+    expect(plainEvent).toMatchObject({
+      actor: {
+        actorId: mockCredentials.user().principal.userEntityRef,
+        hostname: 'example.com',
+        userAgent: 'test-agent',
+      },
+      request: { url: '/plain/path', method: 'POST' },
+    });
+    expect(plainEvent.actor.ip).toMatch(/127\.0\.0\.1|::1/);
+    expect(httpAuth.credentials).toHaveBeenCalledTimes(2);
   });
 });

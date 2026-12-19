@@ -482,9 +482,10 @@ describe('KubernetesProxy', () => {
       await requestPromise;
 
       const createEventCall = auditor.createEvent.mock.calls[0][0];
-      expect(createEventCall.request!.originalUrl).not.toContain('secret');
-      expect(createEventCall.request!.originalUrl).not.toContain('sensitive');
-      expect(createEventCall.request!.originalUrl).toContain('/api');
+      const auditedRequest = createEventCall.request as express.Request;
+      expect(auditedRequest.originalUrl).not.toContain('secret');
+      expect(auditedRequest.originalUrl).not.toContain('sensitive');
+      expect(auditedRequest.originalUrl).toContain('/api');
       expect(createEventCall.request!.url).not.toContain('secret');
       expect(createEventCall.request!.url).not.toContain('sensitive');
       expect(createEventCall.request!.url).toContain('/api');
