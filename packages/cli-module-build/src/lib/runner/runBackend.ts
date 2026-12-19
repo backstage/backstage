@@ -308,7 +308,8 @@ export async function runBackend(options: RunBackendOptions) {
           BACKSTAGE_CLI_GRACEFUL_INTERRUPT: immediateInterrupt
             ? undefined
             : '1',
-          ESBK_TSCONFIG_PATH: targetPaths.resolveRoot('tsconfig.json'),
+          ESBK_TSCONFIG_PATH:
+            targetPaths.resolveInstallationRoot('tsconfig.json'),
         },
         serialization: 'advanced',
         detached: process.platform !== 'win32',

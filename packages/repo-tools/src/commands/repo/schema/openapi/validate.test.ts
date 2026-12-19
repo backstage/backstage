@@ -14,12 +14,17 @@
  * limitations under the License.
  */
 
+import { resolve as resolvePath } from 'node:path';
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { bulkCommand } from './validate';
 import { runner } from '../../../../lib/runner';
 import { verifyManifest } from '../../../../lib/openapi/manifest';
 
 jest.mock('../../../../lib/runner');
 jest.mock('../../../../lib/openapi/manifest');
+
+const installationRootDir = resolvePath('/nonexistent');
+overrideTargetPaths(installationRootDir);
 
 const mockRunner = runner as jest.MockedFunction<typeof runner>;
 const mockVerify = verifyManifest as jest.MockedFunction<typeof verifyManifest>;
@@ -31,7 +36,7 @@ describe('validate command', () => {
     mockRunner.mockImplementation(async (_paths, command) => {
       let resultText = '';
       try {
-        await command('/nonexistent/packages/foo-client');
+        await command(resolvePath(installationRootDir, 'packages/foo-client'));
       } catch (err) {
         resultText = err.message;
       }
@@ -51,8 +56,11 @@ describe('validate command', () => {
 
     await bulkCommand();
 
+    // The package is named by its path in the installation, not by the
+    // absolute path that the runner passes
+    expect(console.warn).toHaveBeenCalledTimes(1);
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('old generator'),
+      expect.stringMatching(/^(\S*\[\d+m)?packages.foo-client: old generator/),
     );
     expect(process.exit).not.toHaveBeenCalled();
   });

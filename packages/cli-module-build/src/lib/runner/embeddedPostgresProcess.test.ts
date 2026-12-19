@@ -33,7 +33,7 @@ describeNonRoot('embeddedPostgresProcess', () => {
 
   async function compileSource(minify: boolean) {
     const [config] = await makeRollupConfigs({
-      targetDir: targetPaths.resolveRoot('packages/cli-module-build'),
+      targetDir: targetPaths.resolveWorkspaceRoot('packages/cli-module-build'),
       outputs: new Set([Output.cjs]),
       minify,
       packageJson: {
