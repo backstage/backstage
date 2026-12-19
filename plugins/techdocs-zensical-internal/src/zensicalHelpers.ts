@@ -224,6 +224,30 @@ export async function cleanupZensicalConfig(
 }
 
 /**
+ * Copies site_name and site_description from the MkDocs config into
+ * techdocs_metadata.json. MkDocs builds get them from the techdocs-core
+ * plugin, which Zensical does not run, and the TechDocs reader uses
+ * site_name as the page title.
+ */
+export async function addSiteInfoToMetadata(
+  techdocsMetadataPath: string,
+  mkdocsYmlContent: string,
+): Promise<void> {
+  const config = yaml.load(mkdocsYmlContent, { schema: MKDOCS_SCHEMA });
+  if (!isRecord(config)) {
+    return;
+  }
+  const metadata = await fs.readJson(techdocsMetadataPath);
+  if (typeof config.site_name === 'string') {
+    metadata.site_name = config.site_name;
+  }
+  if (typeof config.site_description === 'string') {
+    metadata.site_description = config.site_description;
+  }
+  await fs.writeJson(techdocsMetadataPath, metadata);
+}
+
+/**
  * Normalizes Zensical's search output to the MkDocs format expected by the
  * TechDocs search collator.
  *
