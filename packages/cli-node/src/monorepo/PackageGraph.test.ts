@@ -18,7 +18,9 @@ import { getPackages } from '@manypkg/get-packages';
 import { PackageGraph } from './PackageGraph';
 import { Lockfile } from './Lockfile';
 import { GitUtils } from '../git';
+import { runGit } from '../git/GitUtils';
 import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
+import { createMockDirectory } from '@backstage/backend-test-utils';
 
 const mockListChangedFiles = jest.spyOn(GitUtils, 'listChangedFiles');
 const mockReadFileAtRef = jest.spyOn(GitUtils, 'readFileAtRef');
@@ -63,6 +65,122 @@ describe('PackageGraph', () => {
     const { packages } = await getPackages(__dirname);
     const graph = PackageGraph.fromPackages(packages);
     expect(graph.has('@backstage/cli')).toBe(true);
+  });
+
+  it('lists the packages of the installation', async () => {
+    const mockDir = createMockDirectory();
+    mockDir.setContent({
+      'package.json': JSON.stringify({ name: 'monorepo' }),
+      'pnpm-workspace.yaml':
+        'packages:\n  - apps/backstage\n  - apps/backstage/packages/*\n  - libs/*\n',
+      'apps/backstage/package.json': JSON.stringify({ name: 'backstage' }),
+      'apps/backstage/backstage.json': '{}',
+      'apps/backstage/packages/app/package.json': JSON.stringify({
+        name: 'app',
+      }),
+      'libs/other/package.json': JSON.stringify({ name: 'other' }),
+    });
+    const listNames = async () =>
+      (await PackageGraph.listTargetPackages())
+        .map(pkg => pkg.packageJson.name)
+        .sort();
+
+    try {
+      // A nested installation has the workspace packages inside it
+      overrideTargetPaths({
+        dir: mockDir.resolve('apps/backstage/packages/app'),
+        workspaceRootDir: mockDir.path,
+        installationRootDir: mockDir.resolve('apps/backstage'),
+      });
+      await expect(listNames()).resolves.toEqual(['app']);
+
+      // At the root of the pnpm workspace, the packages of pnpm-workspace.yaml are listed
+      overrideTargetPaths(mockDir.path);
+      await expect(listNames()).resolves.toEqual(['app', 'backstage', 'other']);
+
+      // pnpm doesn't read a workspaces field that was left behind, so its
+      // patterns don't count in a pnpm workspace
+      mockDir.addContent({
+        'package.json': JSON.stringify({
+          name: 'monorepo',
+          workspaces: ['legacy/*'],
+        }),
+        'legacy/old/package.json': JSON.stringify({ name: 'old' }),
+        'apps/backstage/packages/app/node_modules/dep/package.json':
+          JSON.stringify({ name: 'dep' }),
+        'libs/empty/README.md': '',
+      });
+      await expect(listNames()).resolves.toEqual(['app', 'backstage', 'other']);
+      overrideTargetPaths({
+        dir: mockDir.resolve('apps/backstage'),
+        workspaceRootDir: mockDir.path,
+        installationRootDir: mockDir.resolve('apps/backstage'),
+      });
+      await expect(listNames()).resolves.toEqual(['app']);
+
+      // In a Yarn project they do, and pnpm-workspace.yaml isn't read
+      overrideTargetPaths(mockDir.path);
+      mockDir.addContent({ 'yarn.lock': '' });
+      await expect(listNames()).resolves.toEqual(['old']);
+
+      // Nor is it read in a Yarn project of a single package, whether or not
+      // it can be parsed
+      for (const pnpmWorkspace of [
+        'packages:\n  - libs/*\n',
+        'packages: [\n',
+      ]) {
+        mockDir.addContent({
+          'package.json': JSON.stringify({ name: 'monorepo' }),
+          'pnpm-workspace.yaml': pnpmWorkspace,
+        });
+        await expect(listNames()).resolves.toEqual(['monorepo']);
+      }
+
+      // A Yarn project inside a pnpm workspace is a package of its own, also
+      // when a command runs in a directory inside it
+      mockDir.setContent({
+        'package.json': JSON.stringify({ name: 'monorepo' }),
+        'pnpm-workspace.yaml': 'packages:\n  - libs/*\n',
+        'libs/other/package.json': JSON.stringify({ name: 'other' }),
+        'tools/plugin/package.json': JSON.stringify({
+          name: 'plugin',
+          packageManager: 'yarn@4.18.1',
+        }),
+        'tools/plugin/src/index.ts': '',
+      });
+      overrideTargetPaths(mockDir.resolve('tools/plugin'));
+      await expect(listNames()).resolves.toEqual(['plugin']);
+      overrideTargetPaths(mockDir.resolve('tools/plugin/src'));
+      await expect(listNames()).resolves.toEqual(['plugin']);
+    } finally {
+      overrideTargetPaths('/');
+    }
+  });
+
+  it('fails to list the packages of a pnpm workspace that it cannot read', async () => {
+    const mockDir = createMockDirectory();
+    try {
+      overrideTargetPaths(mockDir.path);
+      mockDir.setContent({
+        'package.json': JSON.stringify({ name: 'monorepo' }),
+        'pnpm-workspace.yaml': 'packages: [\n',
+      });
+      await expect(PackageGraph.listTargetPackages()).rejects.toThrow(
+        /^Failed to parse pnpm-workspace\.yaml in /,
+      );
+
+      mockDir.setContent({
+        'package.json': JSON.stringify({ name: 'monorepo' }),
+        'pnpm-workspace.yaml': 'packages:\n  - libs/*\n',
+        'libs/a/package.json': JSON.stringify({ name: 'a' }),
+        'libs/b/package.json': '{}',
+      });
+      await expect(PackageGraph.listTargetPackages()).rejects.toThrow(
+        /^The following package\.jsons are missing the "name" field:\nlibs.b.package\.json$/,
+      );
+    } finally {
+      overrideTargetPaths('/');
+    }
   });
 
   it('creates a graph', () => {
@@ -221,6 +339,76 @@ c-dep@^2:
       'yarn.lock',
       'origin/master',
     );
+  });
+
+  it('lists changed packages of a workspace in a subdirectory of the git repository', async () => {
+    const mockDir = createMockDirectory();
+    const lockfile = (depChecksum: string) => `
+b@workspace:packages/b:
+  version: 0.0.0-use.local
+  resolution: "b@workspace:packages/b"
+  dependencies:
+    dep: ^1
+
+dep@^1:
+  version: "1.0.0"
+  checksum: ${depChecksum}
+`;
+    mockDir.setContent({
+      'apps/backstage': {
+        'package.json': JSON.stringify({
+          name: 'root',
+          workspaces: ['packages/*'],
+        }),
+        'yarn.lock': lockfile('abc'),
+        packages: {
+          'a/package.json': JSON.stringify({ name: 'a', version: '1.0.0' }),
+          'b/package.json': JSON.stringify({ name: 'b', version: '1.0.0' }),
+          'c/package.json': JSON.stringify({ name: 'c', version: '1.0.0' }),
+        },
+      },
+      // The same path as a package, but in the root of the repository
+      'packages/c/README.md': '',
+    });
+    const git = (...args: string[]) =>
+      runGit(
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        ...args,
+      );
+
+    try {
+      overrideTargetPaths(mockDir.path);
+      await git('init', '--quiet', '--initial-branch', 'main');
+      await git('add', '.');
+      await git('commit', '--quiet', '--message', 'initial');
+      mockDir.addContent({
+        'apps/backstage/packages/a/package.json': JSON.stringify({
+          name: 'a',
+          version: '1.0.1',
+        }),
+        'apps/backstage/yarn.lock': lockfile('def'),
+        'packages/c/README.md': 'changed',
+      });
+
+      overrideTargetPaths(mockDir.resolve('apps/backstage'));
+      const graph = PackageGraph.fromPackages(
+        await PackageGraph.listTargetPackages(),
+      );
+      const listChanged = async (analyzeLockfile: boolean) =>
+        (await graph.listChangedPackages({ ref: 'HEAD', analyzeLockfile }))
+          .map(pkg => pkg.name)
+          .sort();
+
+      await expect(listChanged(false)).resolves.toEqual(['a']);
+      await expect(listChanged(true)).resolves.toEqual(['a', 'b']);
+    } finally {
+      overrideTargetPaths('/');
+    }
   });
 
   it('detects packages affected by a removed dependency in the lockfile', async () => {

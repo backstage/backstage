@@ -98,7 +98,7 @@ export default async ({ args, info }: CliCommandContext) => {
     args,
   );
 
-  const lockfilePath = targetPaths.resolveRoot('yarn.lock');
+  const lockfilePath = targetPaths.resolveWorkspaceRoot('yarn.lock');
   const lockfile = await Lockfile.load(lockfilePath);
   const yarnPluginEnabled = await hasBackstageYarnPlugin();
 
@@ -170,7 +170,7 @@ export default async ({ args, info }: CliCommandContext) => {
   }
 
   // First we discover all Backstage dependencies within our own repo
-  const dependencyMap = await mapDependencies(targetPaths.dir, pattern);
+  const dependencyMap = await mapDependencies(pattern);
 
   // Next check with the package registry to see which dependency ranges we need to bump
   const versionBumps = new Map<string, PkgVersionInfo[]>();
@@ -447,7 +447,7 @@ export function createVersionFinder(options: {
 }
 
 function getBackstageJsonPath() {
-  return targetPaths.resolveRoot(BACKSTAGE_JSON);
+  return targetPaths.backstageJsonPath;
 }
 
 async function getBackstageJson() {

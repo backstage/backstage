@@ -23,9 +23,12 @@ import { runOutput } from '@backstage/cli-common';
  */
 export async function runGit(...args: string[]) {
   try {
-    const stdout = await runOutput(['git', ...args], {
-      cwd: targetPaths.rootDir,
-    });
+    // Without core.quotePath, git quotes and escapes the paths that have
+    // other characters than ASCII, which then match no package
+    const stdout = await runOutput(
+      ['git', '-c', 'core.quotePath=false', ...args],
+      { cwd: targetPaths.workspaceRootDir },
+    );
     return stdout.trim().split(/\r\n|\r|\n/);
   } catch (error) {
     const err = toError(error);
@@ -46,8 +49,9 @@ export async function runGit(...args: string[]) {
  */
 export class GitUtils {
   /**
-   * Returns a sorted list of all files that have changed since the merge base
+   * Returns a list of all files that have changed since the merge base
    * of the provided `ref` and HEAD, as well as all files that are not tracked by git.
+   * Only files inside the workspace root are listed, with paths relative to it.
    */
   static async listChangedFiles(ref: string) {
     if (!ref) {
@@ -62,7 +66,8 @@ export class GitUtils {
       // silently fall back to using the ref directly if merge base is not available
     }
 
-    const tracked = await runGit('diff', '--name-only', diffRef);
+    // Like ls-files, only list files in the workspace root, relative to it
+    const tracked = await runGit('diff', '--relative', '--name-only', diffRef);
     const untracked = await runGit(
       'ls-files',
       '--others',
@@ -73,7 +78,8 @@ export class GitUtils {
   }
 
   /**
-   * Returns the contents of a file at a specific ref.
+   * Returns the contents of a file at a specific ref, with the path relative to
+   * the workspace root.
    */
   static async readFileAtRef(path: string, ref: string) {
     let showRef = ref;
@@ -84,8 +90,9 @@ export class GitUtils {
       // silently fall back to using the ref directly if merge base is not available
     }
 
-    const stdout = await runOutput(['git', 'show', `${showRef}:${path}`], {
-      cwd: targetPaths.rootDir,
+    // The ./ prefix resolves the path from the workspace root
+    const stdout = await runOutput(['git', 'show', `${showRef}:./${path}`], {
+      cwd: targetPaths.workspaceRootDir,
     });
     return stdout;
   }

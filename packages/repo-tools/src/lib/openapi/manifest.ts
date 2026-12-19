@@ -184,8 +184,9 @@ export async function verifyManifest(
   }
   const errors: string[] = [];
   const warnings: string[] = [];
+  // The fix commands resolve --client-package from the installation root
   const packageRelative = toPosix(
-    relativePath(targetPaths.rootDir, packageDir),
+    relativePath(targetPaths.installationRootDir, packageDir),
   );
 
   if (!(await fs.pathExists(manifestPath))) {
@@ -199,7 +200,7 @@ export async function verifyManifest(
   const specPath = resolvePath(generatedDir, manifest.spec.path);
   const specPackageDir = resolvePath(specPath, '..', '..', '..');
   const specPackage = toPosix(
-    relativePath(targetPaths.rootDir, specPackageDir),
+    relativePath(targetPaths.installationRootDir, specPackageDir),
   );
   const fix =
     manifest.kind === 'server'

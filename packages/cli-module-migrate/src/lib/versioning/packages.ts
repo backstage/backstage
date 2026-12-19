@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
+import fs from 'fs-extra';
 import { minimatch } from 'minimatch';
-import { getPackages } from '@manypkg/get-packages';
+import { resolve as resolvePath } from 'node:path';
 import { detectYarnVersion } from './yarn';
-import { runOutput } from '@backstage/cli-common';
+import { runOutput, targetPaths } from '@backstage/cli-common';
+import { BackstagePackageJson, PackageGraph } from '@backstage/cli-node';
 import { NotFoundError } from '@backstage/errors';
 
 const DEP_TYPES = [
@@ -92,18 +94,44 @@ export async function fetchPackageInfo(
   }
 }
 
-/** Map all dependencies in the repo as dependency => dependents */
+/**
+ * Map all dependencies of the Backstage installation as dependency =>
+ * dependents. The dependents are the workspace packages of the installation
+ * and the package in its root, which in a larger pnpm workspace leaves out
+ * the packages of other projects.
+ */
 export async function mapDependencies(
-  targetDir: string,
   pattern: string,
 ): Promise<Map<string, PkgVersionInfo[]>> {
-  const { packages, root } = await getPackages(targetDir);
+  const { installationRootDir } = targetPaths;
 
-  // Include root package.json too
-  packages.push(root);
+  // PackageGraph reads the packages of a pnpm workspace from
+  // pnpm-workspace.yaml, also when the root package.json still has a
+  // workspaces field from before a migration
+  const packages = new Map<
+    string,
+    { dir: string; packageJson: BackstagePackageJson }
+  >();
+  for (const pkg of await PackageGraph.listTargetPackages()) {
+    packages.set(pkg.dir, pkg);
+  }
+
+  // Include the package.json in the root of the installation too, if it has one
+  if (!packages.has(installationRootDir)) {
+    const rootPackageJsonPath = resolvePath(
+      installationRootDir,
+      'package.json',
+    );
+    if (await fs.pathExists(rootPackageJsonPath)) {
+      packages.set(installationRootDir, {
+        dir: installationRootDir,
+        packageJson: await fs.readJson(rootPackageJsonPath),
+      });
+    }
+  }
 
   const dependencyMap = new Map<string, PkgVersionInfo[]>();
-  for (const pkg of packages) {
+  for (const pkg of packages.values()) {
     const deps = DEP_TYPES.flatMap(
       t => Object.entries(pkg.packageJson[t] ?? {}) as [string, string][],
     );

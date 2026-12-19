@@ -47,7 +47,7 @@ export function traceImports(
   const parents = new Map<string, Module | undefined>([
     [root.identifier(), undefined],
   ]);
-  const repoRoot = targetPaths.rootDir;
+  const repoRoot = targetPaths.installationRootDir;
   for (let i = 0; i < queue.length; ++i) {
     const current = queue[i];
     const file = current === root ? entryPath : current.nameForCondition();

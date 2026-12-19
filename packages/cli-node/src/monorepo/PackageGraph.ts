@@ -15,11 +15,12 @@
  */
 
 import path from 'node:path';
-import { getPackages, Package } from '@manypkg/get-packages';
-import { targetPaths } from '@backstage/cli-common';
+import { Package } from '@manypkg/get-packages';
+import { isChildPath, targetPaths } from '@backstage/cli-common';
 import { PackageRole } from '../roles';
 import { GitUtils } from '../git';
 import { Lockfile } from './Lockfile';
+import { listWorkspacePackages } from './listWorkspacePackages';
 import { JsonValue } from '@backstage/types';
 
 /**
@@ -191,11 +192,30 @@ export type PackageGraphNode = {
 export class PackageGraph extends Map<string, PackageGraphNode> {
   /**
    * Lists all local packages in a monorepo.
+   *
+   * @remarks
+   *
+   * The packages are those of the Backstage installation. When the
+   * installation is the root of the workspace, these are all the workspace
+   * packages. For an installation in a subdirectory of a pnpm workspace, they
+   * are the workspace packages inside that directory, apart from the package
+   * of the installation itself.
+   *
+   * The packages of a pnpm workspace are read from its `pnpm-workspace.yaml`
+   * file, also when the root `package.json` has a `workspaces` field.
    */
   static async listTargetPackages(): Promise<BackstagePackage[]> {
-    const { packages } = await getPackages(targetPaths.dir);
+    const { workspaceRootDir, installationRootDir } = targetPaths;
+    const packages = await listWorkspacePackages(workspaceRootDir);
+    if (installationRootDir === workspaceRootDir) {
+      return packages as BackstagePackage[];
+    }
 
-    return packages as BackstagePackage[];
+    return packages.filter(
+      pkg =>
+        pkg.dir !== installationRootDir &&
+        isChildPath(installationRootDir, pkg.dir),
+    ) as BackstagePackage[];
   }
 
   /**
@@ -333,7 +353,7 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
       Array.from(this.values()).map(pkg => [
         // relative from root, convert to posix, and add a / at the end
         path
-          .relative(targetPaths.rootDir, pkg.dir)
+          .relative(targetPaths.workspaceRootDir, pkg.dir)
           .split(path.sep)
           .join(path.posix.sep) + path.posix.sep,
         pkg,
@@ -375,7 +395,7 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
       let otherLockfile: Lockfile;
       try {
         thisLockfile = await Lockfile.load(
-          targetPaths.resolveRoot('yarn.lock'),
+          targetPaths.resolveWorkspaceRoot('yarn.lock'),
         );
         otherLockfile = Lockfile.parse(
           await GitUtils.readFileAtRef('yarn.lock', options.ref),
