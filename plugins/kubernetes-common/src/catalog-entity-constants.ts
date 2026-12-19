@@ -38,6 +38,20 @@ export const KUBERNETES_LABEL_SELECTOR_QUERY_ANNOTATION =
   'backstage.io/kubernetes-label-selector';
 
 /**
+ * Annotation used to control how Kubernetes resources are grouped within each
+ * cluster on the entity page.
+ *
+ * @public
+ *
+ * @remarks
+ * Supported values are `namespace` (one group per namespace) and `type`
+ * (groups for workloads, networking, configuration and storage). Any other
+ * value, or omitting the annotation, lists resources without grouping.
+ */
+export const KUBERNETES_GROUP_BY_ANNOTATION =
+  'backstage.io/kubernetes-group-by';
+
+/**
  * Annotation for specifying the API server of a Kubernetes cluster
  *
  * @public
