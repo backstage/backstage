@@ -24,6 +24,8 @@ import { useCallback, useState } from 'react';
 import useDebounce from 'react-use/esm/useDebounce';
 import { BaseRepoBranchPickerProps } from './types';
 import { useScaffolderTheme } from '@backstage/plugin-scaffolder-react/alpha';
+import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
+import { scaffolderTranslationRef } from '../../../translation';
 import { Autocomplete as BuiAutocomplete } from '../Autocomplete';
 import type { Key } from 'react-aria-components';
 
@@ -45,6 +47,7 @@ export const GitHubRepoBranchPicker = ({
   accessToken?: string;
 }>) => {
   const theme = useScaffolderTheme();
+  const { t } = useTranslationRef(scaffolderTranslationRef);
   const { host, owner, repository, branch } = state;
 
   const [availableBranches, setAvailableBranches] = useState<string[]>([]);
@@ -85,8 +88,8 @@ export const GitHubRepoBranchPicker = ({
 
     return (
       <BuiAutocomplete
-        label="Branch"
-        description="The branch of the repository"
+        label={t('fields.repoBranchPicker.title')}
+        description={t('fields.repoBranchPicker.description')}
         inputValue={branch ?? ''}
         onInputChange={value => onChange({ branch: value })}
         onSelectionChange={(key: Key | null) => {
@@ -118,7 +121,7 @@ export const GitHubRepoBranchPicker = ({
         renderInput={params => (
           <MuiTextField
             {...params}
-            label="Branch"
+            label={t('fields.repoBranchPicker.title')}
             disabled={isDisabled}
             required={required}
           />
@@ -126,7 +129,9 @@ export const GitHubRepoBranchPicker = ({
         freeSolo
         autoSelect
       />
-      <FormHelperText>The branch of the repository</FormHelperText>
+      <FormHelperText>
+        {t('fields.repoBranchPicker.description')}
+      </FormHelperText>
     </FormControl>
   );
 };
