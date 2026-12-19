@@ -22,11 +22,14 @@ import { relative as relativePath } from 'node:path';
 import {
   PackageGraph,
   BackstagePackageJson,
-  Lockfile,
   runWorkerQueueThreads,
   SuccessCache,
   createScriptOptionsParser,
 } from '@backstage/cli-node';
+import {
+  detectPackageManager,
+  PackageManagerLockfile,
+} from '@backstage/cli-node/alpha';
 import type { CliCommandContext } from '@backstage/cli-node';
 import { targetPaths } from '@backstage/cli-common';
 
@@ -119,14 +122,24 @@ export default async ({ args, info }: CliCommandContext) => {
     name: 'lint',
     basePath: successCacheDir,
   });
-  const cacheContext = useSuccessCache
-    ? {
-        entries: await cache.read(),
-        lockfile: await Lockfile.load(
-          targetPaths.resolveWorkspaceRoot('yarn.lock'),
-        ),
-      }
-    : undefined;
+  let cacheContext:
+    | { entries: Set<string>; lockfile: PackageManagerLockfile }
+    | undefined;
+  if (useSuccessCache) {
+    // The cache keys depend on the lockfile, so without one there is no cache
+    const packageManager = await detectPackageManager();
+    let lockfile: PackageManagerLockfile | undefined;
+    try {
+      lockfile = await packageManager.loadLockfile();
+    } catch (error) {
+      console.warn(
+        `Failed to read ${packageManager.lockfileName()}, linting without the success cache, ${error}`,
+      );
+    }
+    if (lockfile) {
+      cacheContext = { entries: await cache.read(), lockfile };
+    }
+  }
 
   if (since) {
     const graph = PackageGraph.fromPackages(packages);
