@@ -116,49 +116,49 @@ async function parse(
   value: unknown,
   message: string,
 ) {
-  if (schema instanceof StandardActionSchemaAdapter) {
-    const validator = schema[key]?.();
-    if (!validator) {
-      return undefined;
+  if (!(schema instanceof StandardActionSchemaAdapter)) {
+    const result = schema?.[key]?.(z).safeParse(value);
+    if (!result) {
+      return key === 'output' ? value : undefined;
     }
+    if (!result.success) {
+      throw new InputError(message, result.error);
+    }
+    return result.data;
+  }
 
-    let result;
-    try {
-      result = await validator['~standard'].validate(value);
-    } catch (error) {
-      // A validator can include the submitted secret in its error.
-      if (key === 'secrets') {
-        throw new InputError(message);
-      }
-      throw error;
-    }
-    if (result.issues) {
-      throw new InputError(
-        message,
-        key === 'input'
-          ? new Error(result.issues.map(issue => issue.message).join(', '))
-          : undefined,
-      );
-    }
-    if (
-      key === 'output' &&
-      (typeof result.value !== 'object' ||
-        result.value === null ||
-        Array.isArray(result.value))
-    ) {
+  const validator = schema[key]?.();
+  if (!validator) {
+    return undefined;
+  }
+
+  let result;
+  try {
+    result = await validator['~standard'].validate(value);
+  } catch (error) {
+    // A validator can include the submitted secret in its error.
+    if (key === 'secrets') {
       throw new InputError(message);
     }
-    return result.value;
+    throw error;
   }
-
-  const result = schema?.[key]?.(z).safeParse(value);
-  if (!result) {
-    return key === 'output' ? value : undefined;
+  if (result.issues) {
+    throw new InputError(
+      message,
+      key === 'input'
+        ? new Error(result.issues.map(issue => issue.message).join(', '))
+        : undefined,
+    );
   }
-  if (!result.success) {
-    throw new InputError(message, result.error);
+  if (
+    key === 'output' &&
+    (typeof result.value !== 'object' ||
+      result.value === null ||
+      Array.isArray(result.value))
+  ) {
+    throw new InputError(message);
   }
-  return result.data;
+  return result.value;
 }
 
 export async function invokeAction(
