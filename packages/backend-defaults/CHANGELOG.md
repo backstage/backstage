@@ -1,5 +1,18 @@
 # @backstage/backend-defaults
 
+## 0.20.1-next.0
+
+### Patch Changes
+
+- fba12b4: Added a `backend.auth.pluginTokenAlgorithm` configuration option for the algorithm used when minting plugin-to-plugin tokens with the database key store. Defaults to ES256. Set it to ML-DSA-65 if your runtime supports that algorithm (Node 24+); the backend probes key generation at startup and rejects algorithms the runtime cannot use. Invalid algorithm names are also rejected at startup. Static `pluginKeyStore` keys continue to use each key's own `algorithm` setting for both key loading and token minting; values outside the supported allowlist (previously accepted as free-form strings) now stop the backend at startup.
+- Updated dependencies
+  - @backstage/config-loader@1.11.7-next.0
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-plugin-api@1.12.2-next.0
+  - @backstage/backend-app-api@1.9.2-next.0
+  - @backstage/plugin-auth-node@0.8.1-next.0
+  - @backstage/plugin-permission-node@0.11.8-next.0
+
 ## 0.20.0
 
 ### Minor Changes

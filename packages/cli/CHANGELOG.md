@@ -1,5 +1,17 @@
 # @backstage/cli
 
+## 0.37.1-next.0
+
+### Patch Changes
+
+- 10ba906: Commands now tell the package manager workspace apart from the Backstage installation inside it, as groundwork for pnpm support. In a Yarn workspace both are the same directory, so nothing changes.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.0
+  - @backstage/cli-common@0.4.1-next.0
+  - @backstage/cli-module-build@0.2.1-next.0
+  - @backstage/cli-module-test-jest@0.1.10-next.0
+  - @backstage/cli-defaults@0.1.10-next.0
+
 ## 0.37.0
 
 ### Minor Changes

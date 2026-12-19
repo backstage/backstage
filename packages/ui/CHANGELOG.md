@@ -1,5 +1,19 @@
 # @backstage/ui
 
+## 0.20.2-next.0
+
+### Patch Changes
+
+- e756329: Fixed the bottom fade of a scrollable `Card` body so that it shows while the content is scrolled to the top, instead of only appearing after scrolling down.
+
+  **Affected components:** Card
+
+- 4b87611: Added optional First and Last page controls for tables using complete or offset pagination. Enable them with `paginationOptions.showFirstLastButtons: true` in `useTable`, or set `showFirstLastButtons` and provide navigation handlers when controlling pagination directly. The controls are hidden by default.
+
+  In offset and cursor modes, pending reloads are preserved when navigation changes, and pagination is temporarily disabled while changed search, sort, filter, or page-size inputs wait to reload to not serve stale content.
+
+  **Affected components:** Table, TablePagination, `useTable`
+
 ## 0.20.1
 
 ### Patch Changes

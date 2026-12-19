@@ -1,5 +1,17 @@
 # @backstage/backend-test-utils
 
+## 1.13.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-common@0.4.1-next.0
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-defaults@0.20.1-next.0
+  - @backstage/backend-plugin-api@1.12.2-next.0
+  - @backstage/backend-app-api@1.9.2-next.0
+  - @backstage/plugin-auth-node@0.8.1-next.0
+
 ## 1.13.0
 
 ### Minor Changes

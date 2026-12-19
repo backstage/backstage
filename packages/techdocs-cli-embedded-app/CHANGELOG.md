@@ -1,5 +1,20 @@
 # techdocs-cli-embedded-app
 
+## 0.2.128-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-catalog@2.2.1-next.0
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/cli@0.37.1-next.0
+  - @backstage/core-app-api@1.20.10-next.0
+  - @backstage/plugin-techdocs@1.20.2-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/frontend-defaults@0.5.10-next.0
+  - @backstage/plugin-techdocs-react@1.5.2-next.0
+  - @backstage/test-utils@1.8.2-next.0
+
 ## 0.2.127
 
 ### Patch Changes

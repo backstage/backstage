@@ -1,5 +1,13 @@
 # @backstage/cli-module-package-manager-yarn
 
+## 0.1.7-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.0
+  - @backstage/cli-common@0.4.1-next.0
+
 ## 0.1.6
 
 ### Patch Changes

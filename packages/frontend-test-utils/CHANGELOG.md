@@ -1,5 +1,15 @@
 # @backstage/frontend-test-utils
 
+## 1.0.2-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-app-api@1.20.10-next.0
+  - @backstage/plugin-app@0.6.3-next.0
+  - @backstage/frontend-app-api@1.0.3-next.0
+  - @backstage/test-utils@1.8.2-next.0
+
 ## 1.0.1
 
 ### Patch Changes

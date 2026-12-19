@@ -1,5 +1,18 @@
 # @backstage/plugin-scaffolder
 
+## 1.41.2-next.0
+
+### Patch Changes
+
+- af08e22: In the new frontend system, page titles and sub-page tab titles can now be translated through the plugin's translation ref. Titles set in app configuration still take precedence in the default language.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/plugin-scaffolder-react@3.1.1-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.0
+  - @backstage/plugin-home-react@0.1.46-next.0
+  - @backstage/plugin-techdocs-react@1.5.2-next.0
+
 ## 1.41.1
 
 ### Patch Changes

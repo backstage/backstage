@@ -1,5 +1,12 @@
 # @backstage/backend-openapi-utils
 
+## 0.8.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.2-next.0
+
 ## 0.8.0
 
 ### Minor Changes

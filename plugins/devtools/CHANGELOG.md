@@ -1,5 +1,15 @@
 # @backstage/plugin-devtools
 
+## 0.1.47-next.0
+
+### Patch Changes
+
+- af08e22: Added `devToolsTranslationRef` to both the main and `/alpha` exports. The DevTools page title and its tab titles in the new frontend system can now be translated.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/core-compat-api@0.6.2-next.0
+
 ## 0.1.46
 
 ### Patch Changes

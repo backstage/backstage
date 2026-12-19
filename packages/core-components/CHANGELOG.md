@@ -1,5 +1,14 @@
 # @backstage/core-components
 
+## 0.18.18-next.0
+
+### Patch Changes
+
+- 71e3f01: Fixed `LogViewer` styles not being reset by ANSI reset codes such as `ESC[0m`, which made colors leak into the following text and lines. Combined codes such as `ESC[1;31m` are now applied as well.
+- 1351e00: Updated dependency `@dagrejs/dagre` to `^3.0.0`.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.0
+
 ## 0.18.17
 
 ### Patch Changes
