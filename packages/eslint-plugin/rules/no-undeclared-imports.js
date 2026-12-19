@@ -20,7 +20,7 @@ const path = require('node:path');
 const getPackageMap = require('../lib/getPackages');
 const visitImports = require('../lib/visitImports');
 const minimatch = require('minimatch');
-const { execFileSync } = require('node:child_process');
+const spawn = require('cross-spawn');
 
 const depFields = /** @type {const} */ ({
   dep: 'dependencies',
@@ -155,6 +155,21 @@ function addVersionQuery(name, flag, packages) {
 }
 
 /**
+ * Runs yarn, which is a .cmd file on Windows that Node.js can't start directly.
+ * @param {string[]} args
+ * @param {string} cwd
+ */
+function runYarn(args, cwd) {
+  const { error, status } = spawn.sync('yarn', args, { cwd, stdio: 'inherit' });
+  if (error) {
+    throw error;
+  }
+  if (status !== 0) {
+    throw new Error(`'yarn ${args.join(' ')}' failed`);
+  }
+}
+
+/**
  * Add missing package imports
  * @param {Array<{name: string, flag: string, node: import('estree').Node}>} toAdd
  * @param {import('../lib/getPackages').PackageMap} packages
@@ -186,10 +201,7 @@ function addMissingImports(toAdd, packages, localPkg) {
     // The security implication of this is a bit interesting, as crafted add-import
     // directives could be used to install malicious packages. However, the same is true
     // for adding malicious packages to package.json, so there's no significant difference.
-    execFileSync('yarn', ['add', ...(flag ? [flag] : []), ...namesWithQuery], {
-      cwd: localPkg.dir,
-      stdio: 'inherit',
-    });
+    runYarn(['add', ...(flag ? [flag] : []), ...namesWithQuery], localPkg.dir);
   }
 }
 
@@ -211,10 +223,7 @@ function removeInlineImports(toInline, localPkg) {
     }
   }
   if (toRemove.size > 0) {
-    execFileSync('yarn', ['remove', ...toRemove], {
-      cwd: localPkg.dir,
-      stdio: 'inherit',
-    });
+    runYarn(['remove', ...toRemove], localPkg.dir);
   }
 }
 
@@ -265,10 +274,7 @@ function addForwardedInlineImports(toInline, localPkg) {
     const namesWithQuery = [...byName.entries()].map(
       ([name, query]) => `${name}@${query}`,
     );
-    execFileSync('yarn', ['add', ...(flag ? [flag] : []), ...namesWithQuery], {
-      cwd: localPkg.dir,
-      stdio: 'inherit',
-    });
+    runYarn(['add', ...(flag ? [flag] : []), ...namesWithQuery], localPkg.dir);
   }
 }
 

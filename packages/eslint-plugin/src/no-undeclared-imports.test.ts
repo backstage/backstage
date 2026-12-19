@@ -18,8 +18,8 @@ import { RuleTester } from 'eslint';
 import { join as joinPath } from 'node:path';
 import rule from '../rules/no-undeclared-imports';
 
-jest.mock('child_process', () => ({
-  execFileSync: jest.fn(),
+jest.mock('cross-spawn', () => ({
+  sync: jest.fn(() => ({ status: 0 })),
 }));
 
 const RULE = 'no-undeclared-imports';
