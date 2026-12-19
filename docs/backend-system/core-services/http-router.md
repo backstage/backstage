@@ -289,6 +289,7 @@ import { Handler } from 'express';
 import {
   createServiceFactory,
   coreServices,
+  HttpRequestListener,
   HttpRouterServiceAuthPolicy,
 } from '@backstage/backend-plugin-api';
 
@@ -341,6 +342,11 @@ backend.add(
       });
 
       return {
+        handle(listener: HttpRequestListener): void {
+          // Express passes its own request and response objects, which extend
+          // the node:http ones that listeners expect
+          router.use(listener as unknown as Handler);
+        },
         use(handler: Handler): void {
           router.use(handler);
         },

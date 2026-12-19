@@ -438,7 +438,7 @@ export type HttpRequestListener = ((
   req: IncomingMessage,
   res: ServerResponse,
   next: (error?: unknown) => void,
-) => void | Promise<void>) & {
+) => void) & {
   locals?: never;
 };
 

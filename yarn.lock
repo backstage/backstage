@@ -1802,6 +1802,7 @@ __metadata:
     "@aws-sdk/util-stream-node": "npm:^3.350.0"
     "@azure/identity": "npm:^4.0.0"
     "@azure/storage-blob": "npm:^12.5.0"
+    "@backstage/backend-adapter-express-v4": "workspace:^"
     "@backstage/backend-app-api": "workspace:^"
     "@backstage/backend-dev-utils": "workspace:^"
     "@backstage/backend-plugin-api": "workspace:^"

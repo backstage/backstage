@@ -28,7 +28,9 @@ import type { BackstageCredentials } from './AuthService';
  * A listener must either respond to the request, or call `next()` to decline
  * it. Calling `next(error)` or throwing an error, synchronously or through a
  * rejected promise, makes the framework respond with an error. A resolved
- * promise has no meaning on its own, and does not decline the request.
+ * promise has no meaning on its own, and does not decline the request. The
+ * return type is `void` rather than a promise, so that listeners can be
+ * written as expression-bodied or async functions.
  *
  * Express applications and routers are not request listeners, and are
  * rejected by this type. Register them with `createExpressHandler` from
@@ -41,7 +43,7 @@ export type HttpRequestListener = ((
   req: IncomingMessage,
   res: ServerResponse,
   next: (error?: unknown) => void,
-) => void | Promise<void>) & {
+) => void) & {
   // Excludes Express applications, which match the call signature but take
   // their settings and helpers from a parent app, and therefore need the
   // adapter to work correctly. Express routers are already excluded by their

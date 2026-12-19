@@ -18,6 +18,7 @@ import {
   coreServices,
   createServiceFactory,
 } from '@backstage/backend-plugin-api';
+import { createExpressHandler } from '@backstage/backend-adapter-express-v4';
 import { DefaultActionsRegistryService } from './DefaultActionsRegistryService';
 import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
 
@@ -56,7 +57,9 @@ export const actionsRegistryServiceFactory = createServiceFactory({
       permissionsRegistry,
     });
 
-    httpRouter.use(actionsRegistryService.createRouter());
+    httpRouter.handle(
+      createExpressHandler(actionsRegistryService.createRouter()),
+    );
 
     return actionsRegistryService;
   },
