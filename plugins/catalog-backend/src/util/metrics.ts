@@ -71,3 +71,14 @@ export function createHistogramMetric<T extends string>(
 
   return metric as Histogram<T>;
 }
+
+/**
+ * Bucket boundaries, in seconds, for the catalog processing, stitching and
+ * queue delay histograms.
+ * These are the OpenTelemetry default boundaries, with extra
+ * sub-five-second boundaries where most values fall.
+ */
+export const secondsHistogramBuckets = [
+  0, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 25, 50, 75, 100, 250, 500, 750,
+  1000, 2500, 5000, 7500, 10000,
+];
