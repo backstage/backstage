@@ -19,9 +19,19 @@ import { Package } from '@manypkg/get-packages';
 import { isChildPath, targetPaths } from '@backstage/cli-common';
 import { PackageRole } from '../roles';
 import { GitUtils } from '../git';
-import { Lockfile } from './Lockfile';
+import { readFilesAtRef } from '../git/GitUtils';
+import {
+  detectPackageManager,
+  PackageManagerLockfile,
+  LockfileDiff,
+} from '../pacman';
 import { listWorkspacePackages } from './listWorkspacePackages';
 import { JsonValue } from '@backstage/types';
+
+// The lockfiles of the package managers that the CLI knows about. The package
+// manager is only detected when one of them has changed, since it is only
+// needed to diff the lockfile.
+const LOCKFILE_NAMES = ['yarn.lock', 'pnpm-lock.yaml'];
 
 /**
  * A list of the feature types we want to extract from the project
@@ -389,24 +399,54 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
       }
     }
 
-    if (changedFiles.includes('yarn.lock') && options.analyzeLockfile) {
-      // Load the lockfile in the working tree and the one at the ref and diff them
-      let thisLockfile: Lockfile;
-      let otherLockfile: Lockfile;
+    const changedLockfiles = changedFiles.filter(file =>
+      LOCKFILE_NAMES.includes(file),
+    );
+    if (changedLockfiles.length > 0 && options.analyzeLockfile) {
+      // Load the lockfile in the working tree and the one at the ref and diff
+      // them. Anything that prevents an accurate diff means that we can't tell
+      // which packages are affected, so we assume that all of them are.
+      let thisLockfile: PackageManagerLockfile;
+      let otherLockfile: PackageManagerLockfile;
+      let diff: LockfileDiff;
       try {
-        thisLockfile = await Lockfile.load(
-          targetPaths.resolveWorkspaceRoot('yarn.lock'),
+        const packageManager = await detectPackageManager();
+        const lockfileName = packageManager.lockfileName();
+        const otherName = changedLockfiles.find(name => name !== lockfileName);
+        if (otherName) {
+          // Expected when switching package managers, so not a failure
+          console.warn(
+            `${otherName} changed, but this project uses ${packageManager.name()}, assuming all packages have changed`,
+          );
+          return Array.from(this.values());
+        }
+        thisLockfile = await packageManager.loadLockfile();
+        otherLockfile = await packageManager.parseLockfile(
+          await GitUtils.readFileAtRef(lockfileName, options.ref),
+          {
+            // Workspace packages must be named from the same ref as the lockfile
+            readWorkspacePackageJsons: async dirs => {
+              const files = await readFilesAtRef(
+                dirs.map(dir => path.posix.join(dir, 'package.json')),
+                options.ref,
+              );
+              return files.map(file => {
+                try {
+                  return file === undefined ? undefined : JSON.parse(file);
+                } catch {
+                  return undefined;
+                }
+              });
+            },
+          },
         );
-        otherLockfile = Lockfile.parse(
-          await GitUtils.readFileAtRef('yarn.lock', options.ref),
-        );
+        diff = thisLockfile.diff(otherLockfile);
       } catch (error) {
         console.warn(
-          `Failed to read lockfiles, assuming all packages have changed, ${error}`,
+          `Failed to diff lockfiles, assuming all packages have changed, ${error}`,
         );
         return Array.from(this.values());
       }
-      const diff = thisLockfile.diff(otherLockfile);
 
       // Create a simplified dependency graph only keeps track of package names
       const graph = thisLockfile.createSimplifiedDependencyGraph();
@@ -429,7 +469,11 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
       // installed both before and after the change. The resolved version stays
       // the same, so no code is added or dropped. For example, a new `^1.2.0`
       // range that resolves to the already installed 1.2.3.
-      const resolvesInBoth = (name: string, range: string, from: Lockfile) => {
+      const resolvesInBoth = (
+        name: string,
+        range: string,
+        from: PackageManagerLockfile,
+      ) => {
         const version = from.get(name)?.find(q => q.range === range)?.version;
         return (
           version !== undefined &&
