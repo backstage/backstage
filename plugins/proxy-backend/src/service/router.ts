@@ -70,6 +70,27 @@ type CredentialsPolicy =
   | 'forward'
   | 'dangerously-allow-unauthenticated';
 
+function cutWordAtQueryString(word: string): string {
+  const questionMarkIndex = word.indexOf('?');
+  if (questionMarkIndex < 0) {
+    return word;
+  }
+
+  const rest = word.slice(questionMarkIndex + 1);
+  if (rest === '' || rest === '"') {
+    return word;
+  }
+
+  return word.slice(0, questionMarkIndex) + (word.endsWith('"') ? '"' : '');
+}
+
+function redactQueryStrings(message: string): string {
+  return message
+    .split(/([ \t\n\r\f\v]+)/)
+    .map((part, index) => (index % 2 ? part : cutWordAtQueryString(part)))
+    .join('');
+}
+
 function readCredentialsPolicy(
   route: string,
   config: string | ProxyConfig,
@@ -162,11 +183,11 @@ export function buildMiddleware(
 
   // Attach the logger to the proxy config
   fullConfig.logProvider = () => ({
-    log: logger.info.bind(logger),
-    debug: logger.debug.bind(logger),
-    info: logger.info.bind(logger),
-    warn: logger.warn.bind(logger),
-    error: logger.error.bind(logger),
+    log: (message: string) => logger.info(redactQueryStrings(message)),
+    debug: (message: string) => logger.debug(redactQueryStrings(message)),
+    info: (message: string) => logger.info(redactQueryStrings(message)),
+    warn: (message: string) => logger.warn(redactQueryStrings(message)),
+    error: (message: string) => logger.error(redactQueryStrings(message)),
   });
   // http-proxy-middleware uses this log level to check if it should log the
   // requests that it proxies. Setting this to the most verbose log level
