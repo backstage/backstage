@@ -423,7 +423,7 @@ techdocs:
 ```
 
 [beta-migrate-bug]:
-https://github.com/backstage/backstage/issues/new?assignees=&labels=bug&template=bug_template.md&title=[TechDocs]%20Unable%20to%20run%20beta%20migration
+https://github.com/backstage/backstage/issues/new?template=01_bug.yaml&title=[TechDocs]%20Unable%20to%20run%20beta%20migration
 [using-cloud-storage]: ./using-cloud-storage.md
 
 ## How to implement your own TechDocs APIs
