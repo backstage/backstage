@@ -15,7 +15,7 @@
  */
 
 import { packageVersions, createPackageVersionProvider } from './version';
-import { YarnLockfile } from '@backstage/cli-node';
+import { Lockfile } from '@backstage/cli-node';
 import type {
   LockfileEntry,
   PackageManagerLockfile,
@@ -89,7 +89,7 @@ describe('createPackageVersionProvider', () => {
     });
 
     const lockfilePath = mockDir.resolve('yarn.lock');
-    const lockfile = await YarnLockfile.load(lockfilePath);
+    const lockfile = await Lockfile.load(lockfilePath);
     const provider = createPackageVersionProvider(lockfile);
 
     expect(provider('a', '0.1.5')).toBe('^0.1.0');
@@ -149,7 +149,7 @@ describe('createPackageVersionProvider', () => {
 `,
     });
 
-    const lockfile = await YarnLockfile.load(mockDir.resolve('yarn.lock'));
+    const lockfile = await Lockfile.load(mockDir.resolve('yarn.lock'));
     const provider = createPackageVersionProvider(lockfile);
 
     // Newer majors are not picked up
@@ -234,7 +234,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await YarnLockfile.load(lockfilePath);
+      const lockfile = await Lockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: true,
       });
@@ -258,7 +258,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await YarnLockfile.load(lockfilePath);
+      const lockfile = await Lockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: true,
       });
@@ -283,7 +283,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await YarnLockfile.load(lockfilePath);
+      const lockfile = await Lockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: true,
       });
@@ -304,7 +304,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await YarnLockfile.load(lockfilePath);
+      const lockfile = await Lockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: false,
       });
@@ -323,7 +323,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await YarnLockfile.load(lockfilePath);
+      const lockfile = await Lockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile);
 
       expect(provider('@backstage/core-plugin-api')).toBe('*');
