@@ -1,7 +1,3 @@
-.entityCard {
-  margin-bottom: var(--bui-space-6);
-}
-
 .cardBody {
   display: flex;
   align-items: flex-start;
