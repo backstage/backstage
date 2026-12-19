@@ -294,6 +294,53 @@ describe('createExpressHandler', () => {
     const rejecting = await request(outer).get('/rejecting/sync');
     expect(rejecting.status).toBe(500);
     expect(rejecting.body).toEqual({ outer: 'handler failed' });
+
+    // Values that Express would read as "no error" or a routing signal are
+    // still errors when an error handler throws or rejects with them
+    for (const value of [undefined, null, '', 'route', 'router']) {
+      for (const fail of ['throw', 'reject']) {
+        const failingErrorHandler = ((
+          _err: Error,
+          _req: express.Request,
+          _res: express.Response,
+          _next: express.NextFunction,
+        ) => {
+          if (fail === 'throw') {
+            throw value;
+          }
+          return Promise.reject(value);
+        }) as unknown as express.ErrorRequestHandler;
+        const app = express();
+        app.use(
+          createExpressHandler(
+            inner,
+            failingErrorHandler,
+          ) as express.RequestHandler,
+        );
+        app.use((_req: express.Request, res: express.Response) => {
+          res.status(200).json({ reached: 'fallthrough' });
+        });
+        app.use(
+          (
+            err: Error,
+            _req: express.Request,
+            res: express.Response,
+            _next: express.NextFunction,
+          ) => {
+            res.status(500).json({ outer: err.message });
+          },
+        );
+        const failed = await request(app).get('/sync');
+        expect({ value, fail, status: failed.status }).toEqual({
+          value,
+          fail,
+          status: 500,
+        });
+        expect(failed.body).toEqual({
+          outer: `Error handler failed with ${String(value)}`,
+        });
+      }
+    }
   });
 
   it('keeps the async local storage context in handlers, error handlers and later listeners', async () => {
