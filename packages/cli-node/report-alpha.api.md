@@ -41,7 +41,7 @@ export interface PackageManager {
   loadLockfile(): Promise<PackageManagerLockfile>;
   lockfileName(): string;
   name(): string;
-  pack(output: string, packageDir: string): Promise<void>;
+  pack(output: string, packageDir: string, options?: RunOptions): Promise<void>;
   parseLockfile(contents: string): Promise<PackageManagerLockfile>;
   run(args: string[], options?: RunOptions): Promise<void>;
   runScript(
@@ -87,7 +87,7 @@ export class Yarn implements PackageManager {
   loadLockfile(): Promise<PackageManagerLockfile>;
   lockfileName(): string;
   name(): string;
-  pack(output: string, packageDir: string): Promise<void>;
+  pack(output: string, packageDir: string, options?: RunOptions): Promise<void>;
   parseLockfile(contents: string): Promise<PackageManagerLockfile>;
   run(args: string[], options?: RunOptions): Promise<void>;
   runScript(
