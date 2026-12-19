@@ -14,17 +14,12 @@
  * limitations under the License.
  */
 
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { targetPaths } from '@backstage/cli-common';
 
-const CONFIG_NAMES = [
-  '.oxlintrc.js',
-  '.oxlintrc.json',
-  '.oxlintrc.jsonc',
-  'oxlint.config.ts',
-  'oxlint.config.mts',
-];
+// Typed by the factory's declarations next to its source
+const { findOxlintConfig } = require('../../config/factory');
 
 export function resolveOxlintBin(): string {
   // Find the binary from oxlint's own manifest instead of guessing at its
@@ -57,37 +52,18 @@ export function resolveOxlintBin(): string {
  * Walks up from `startDir` looking for a native Oxlint config file. Stops at
  * the workspace root and rejects ambiguous configs in the same directory.
  *
+ * The walk itself lives in the factory, so that every consumer shares the
+ * same names, precedence and stopping rule.
+ *
  * @param startDir - Directory to start searching from
  * @returns The absolute path to the nearest config file, or undefined
  */
-function findConfigFiles(dir: string): string[] {
-  return CONFIG_NAMES.filter(name => existsSync(join(dir, name)));
-}
-
 export function resolveOxlintConfig(
   startDir: string = targetPaths.dir,
 ): string | undefined {
-  const { workspaceRootDir } = targetPaths;
-  let dir = resolve(startDir);
-
-  while (true) {
-    const matches = findConfigFiles(dir);
-    if (matches.length > 1) {
-      throw new Error(
-        `Multiple Oxlint config files found in ${dir}: ${matches.join(', ')}`,
-      );
-    }
-    if (matches.length === 1) {
-      return join(dir, matches[0]);
-    }
-
-    // Stop at the workspace root
-    if (dir === workspaceRootDir || dir === dirname(dir)) {
-      break;
-    }
-
-    dir = dirname(dir);
-  }
-
-  return undefined;
+  // The walk stops at the workspace root: a config above it belongs to an
+  // enclosing Backstage installation, not to this repository's packages
+  return findOxlintConfig(startDir, {
+    rootDir: targetPaths.workspaceRootDir,
+  });
 }
