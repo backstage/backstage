@@ -184,6 +184,11 @@ describe('<UserListPicker />', () => {
     await waitFor(() =>
       expect(menuItemTexts()).toEqual(['Owned 4', 'Starred 2', 'All 7']),
     );
+    // the count sits in the focusable item itself, not in a secondary action
+    // that reserves a fixed gap next to the label
+    const owned = screen.getByTestId('user-picker-owned');
+    expect(owned).toHaveAttribute('role', 'menuitem');
+    expect(owned).toHaveTextContent('Owned 4');
   });
 
   it('respects other frontend filters in counts', async () => {
