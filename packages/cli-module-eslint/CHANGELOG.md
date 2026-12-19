@@ -1,5 +1,15 @@
 # @backstage/cli-module-eslint
 
+## 0.1.2-next.0
+
+### Patch Changes
+
+- 10ba906: Commands now tell the package manager workspace apart from the Backstage installation inside it, as groundwork for pnpm support. In a Yarn workspace both are the same directory, so nothing changes.
+- 7cbf0ab: When the success cache is enabled but the lockfile can't be read, `repo lint` and `repo test` now warn and run without the cache instead of failing.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.0
+  - @backstage/cli-common@0.4.1-next.0
+
 ## 0.1.1
 
 ### Patch Changes

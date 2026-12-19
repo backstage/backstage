@@ -1,5 +1,13 @@
 # @backstage/plugin-catalog-backend-module-gerrit
 
+## 0.3.22-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.2-next.0
+  - @backstage/plugin-catalog-node@4.0.1-next.0
+
 ## 0.3.21
 
 ### Patch Changes

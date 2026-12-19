@@ -1,5 +1,14 @@
 # @backstage/plugin-scaffolder-node-test-utils
 
+## 0.3.19-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.2-next.0
+  - @backstage/backend-test-utils@1.13.1-next.0
+  - @backstage/plugin-scaffolder-node@2.0.1-next.0
+
 ## 0.3.18
 
 ### Patch Changes

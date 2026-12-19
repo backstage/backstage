@@ -1,5 +1,12 @@
 # @backstage/plugin-search-react
 
+## 1.13.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+
 ## 1.13.0
 
 ### Minor Changes

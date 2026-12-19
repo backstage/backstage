@@ -1,5 +1,14 @@
 # @backstage/plugin-org
 
+## 0.8.3-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.0
+
 ## 0.8.2
 
 ### Patch Changes

@@ -1,5 +1,41 @@
 # example-app-legacy
 
+## 0.2.129-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/plugin-catalog@2.2.1-next.0
+  - @backstage/plugin-catalog-graph@0.7.1-next.0
+  - @backstage/plugin-catalog-unprocessed-entities@0.2.39-next.0
+  - @backstage/plugin-devtools@0.1.47-next.0
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/cli@0.37.1-next.0
+  - @backstage/core-app-api@1.20.10-next.0
+  - @backstage/plugin-api-docs@0.14.11-next.0
+  - @backstage/plugin-scaffolder-react@3.1.1-next.0
+  - @backstage/plugin-scaffolder@1.41.2-next.0
+  - @backstage/plugin-search@1.8.2-next.0
+  - @backstage/plugin-techdocs@1.20.2-next.0
+  - @backstage/plugin-home@0.9.14-next.0
+  - @backstage/plugin-user-settings@0.9.11-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-catalog-import@0.13.22-next.0
+  - @backstage/plugin-org@0.8.3-next.0
+  - @backstage/app-defaults@1.8.2-next.0
+  - @backstage/plugin-auth-react@0.1.35-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.0
+  - @backstage/plugin-home-react@0.1.46-next.0
+  - @backstage/plugin-kubernetes@0.12.27-next.0
+  - @backstage/plugin-kubernetes-cluster@0.0.45-next.0
+  - @backstage/plugin-notifications@0.6.4-next.0
+  - @backstage/plugin-search-react@1.13.1-next.0
+  - @backstage/plugin-signals@0.0.39-next.0
+  - @backstage/plugin-techdocs-module-addons-contrib@1.2.2-next.0
+  - @backstage/plugin-techdocs-react@1.5.2-next.0
+  - @backstage/frontend-app-api@1.0.3-next.0
+  - @backstage/plugin-mui-to-bui@0.2.15-next.0
+
 ## 0.2.128
 
 ### Patch Changes

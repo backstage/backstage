@@ -1,5 +1,14 @@
 # @backstage/plugin-notifications
 
+## 0.6.4-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-home-react@0.1.46-next.0
+
 ## 0.6.3
 
 ### Patch Changes

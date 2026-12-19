@@ -1,5 +1,26 @@
 # @backstage/backend-dynamic-feature-service
 
+## 0.9.1-next.0
+
+### Patch Changes
+
+- 10ba906: The dynamic plugins root directory is now resolved from the root of the Backstage installation, while modules shared with the backend are still resolved from the root of the workspace, as groundwork for pnpm support. In a Yarn workspace both are the same directory, so nothing changes.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.0
+  - @backstage/plugin-catalog-backend@4.1.1-next.0
+  - @backstage/cli-common@0.4.1-next.0
+  - @backstage/config-loader@1.11.7-next.0
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-defaults@0.20.1-next.0
+  - @backstage/backend-plugin-api@1.12.2-next.0
+  - @backstage/plugin-app-node@0.1.53-next.0
+  - @backstage/backend-openapi-utils@0.8.1-next.0
+  - @backstage/plugin-auth-node@0.8.1-next.0
+  - @backstage/plugin-events-backend@0.6.10-next.0
+  - @backstage/plugin-permission-node@0.11.8-next.0
+  - @backstage/plugin-scaffolder-node@2.0.1-next.0
+  - @backstage/plugin-search-backend-node@1.4.12-next.0
+
 ## 0.9.0
 
 ### Minor Changes

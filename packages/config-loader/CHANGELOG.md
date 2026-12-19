@@ -1,5 +1,13 @@
 # @backstage/config-loader
 
+## 1.11.7-next.0
+
+### Patch Changes
+
+- 10ba906: When no root directory is given, the default configuration sources now read the configuration files from the root of the Backstage installation rather than the root of the workspace, as groundwork for pnpm support. In a Yarn workspace both are the same directory, so nothing changes.
+- Updated dependencies
+  - @backstage/cli-common@0.4.1-next.0
+
 ## 1.11.6
 
 ### Patch Changes

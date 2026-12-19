@@ -1,5 +1,14 @@
 # @backstage/plugin-catalog-backend-module-msgraph
 
+## 0.10.10-next.0
+
+### Patch Changes
+
+- bde8a30: Documented the required `Organization.Read.All` Microsoft Graph application permission.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.2-next.0
+  - @backstage/plugin-catalog-node@4.0.1-next.0
+
 ## 0.10.9
 
 ### Patch Changes

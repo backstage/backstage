@@ -1,5 +1,16 @@
 # @backstage/repo-tools
 
+## 0.20.1-next.0
+
+### Patch Changes
+
+- 6c3a20a: `package-docs` no longer fails outside the Backstage repository, and it now finds the root `tsconfig.json` from a package at any depth below the root, where it used to assume two levels. The OpenAPI `diff` commands now find the specs at the base ref when the project is in a subdirectory of the git repository. Commands also tell the package manager workspace apart from the Backstage installation inside it, as groundwork for pnpm support. In a Yarn workspace both are the same directory.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.0
+  - @backstage/cli-common@0.4.1-next.0
+  - @backstage/config-loader@1.11.7-next.0
+  - @backstage/backend-plugin-api@1.12.2-next.0
+
 ## 0.20.0
 
 ### Minor Changes

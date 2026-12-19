@@ -1,5 +1,15 @@
 # @backstage/cli-module-migrate
 
+## 0.2.5-next.0
+
+### Patch Changes
+
+- 7cbf0ab: `versions:bump` no longer fails when the lockfile can't be read, for example when a build system manages the installs. It warns and skips the report of possibly breaking updates instead.
+- 10ba906: Commands now tell the package manager workspace apart from the Backstage installation inside it, as groundwork for pnpm support. In a Yarn workspace both are the same directory, so nothing changes.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.0
+  - @backstage/cli-common@0.4.1-next.0
+
 ## 0.2.4
 
 ### Patch Changes

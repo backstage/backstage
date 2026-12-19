@@ -1,5 +1,13 @@
 # @backstage/core-app-api
 
+## 1.20.10-next.0
+
+### Patch Changes
+
+- e0e958c: Updated dependency `react-aria-components` to `~1.22.0`.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.0
+
 ## 1.20.9
 
 ### Patch Changes

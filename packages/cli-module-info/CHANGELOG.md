@@ -1,5 +1,15 @@
 # @backstage/cli-module-info
 
+## 0.1.8-next.0
+
+### Patch Changes
+
+- 7cbf0ab: `info` now includes a `packageManager` field with the name and version of the package manager in its JSON output. For Yarn projects the `yarn` field is still there, and the text output shows the Yarn version as before. When the lockfile can't be read, `info` warns and leaves out the installed packages instead of failing. Local packages are now read from the workspace, so `info` also lists the ones with a `backstage` field that aren't linked into the root `node_modules`, or that the lockfile doesn't list, as in Yarn 1 projects.
+- 10ba906: Commands now tell the package manager workspace apart from the Backstage installation inside it, as groundwork for pnpm support. In a Yarn workspace both are the same directory, so nothing changes.
+- Updated dependencies
+  - @backstage/cli-node@0.5.0-next.0
+  - @backstage/cli-common@0.4.1-next.0
+
 ## 0.1.7
 
 ### Patch Changes

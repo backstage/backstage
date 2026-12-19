@@ -1,5 +1,15 @@
 # @backstage/plugin-catalog-graph
 
+## 0.7.1-next.0
+
+### Patch Changes
+
+- dbd136a: The `height` option of `CatalogGraphCard` and the `entity-card:catalog-graph/relations` extension is now a minimum height. The graph fills a card that is taller than this value, instead of leaving unused space below it, and a large graph still cannot stretch the card.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.0
+
 ## 0.7.0
 
 ### Minor Changes

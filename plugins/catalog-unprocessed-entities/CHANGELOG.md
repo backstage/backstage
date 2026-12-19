@@ -1,5 +1,15 @@
 # @backstage/plugin-catalog-unprocessed-entities
 
+## 0.2.39-next.0
+
+### Patch Changes
+
+- af08e22: Added `catalogUnprocessedEntitiesTranslationRef` to both the main and `/alpha` exports. The Unprocessed Entities page title and its DevTools tab title in the new frontend system can now be translated.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/core-compat-api@0.6.2-next.0
+
 ## 0.2.38
 
 ### Patch Changes
