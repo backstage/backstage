@@ -29,6 +29,7 @@ import { EntitiesBatchResponse } from '../models/EntitiesBatchResponse.model';
 import { EntitiesQueryResponse } from '../models/EntitiesQueryResponse.model';
 import { Entity } from '../models/Entity.model';
 import { EntityAncestryResponse } from '../models/EntityAncestryResponse.model';
+import { EntityChangesResponse } from '../models/EntityChangesResponse.model';
 import { EntityFacetsResponse } from '../models/EntityFacetsResponse.model';
 import { GetEntitiesByRefsRequest } from '../models/GetEntitiesByRefsRequest.model';
 import { GetLocations200ResponseInner } from '../models/GetLocations200ResponseInner.model';
@@ -38,7 +39,13 @@ import { LocationInput } from '../models/LocationInput.model';
 import { LocationsQueryResponse } from '../models/LocationsQueryResponse.model';
 import { QueryEntitiesByPredicateRequest } from '../models/QueryEntitiesByPredicateRequest.model';
 import { QueryEntityFacetsByPredicateRequest } from '../models/QueryEntityFacetsByPredicateRequest.model';
+import { ReadEntityChangeSubscription200Response } from '../models/ReadEntityChangeSubscription200Response.model';
+import { ReadEntityChangeSubscriptionRequest } from '../models/ReadEntityChangeSubscriptionRequest.model';
+import { ReadEntityChanges202Response } from '../models/ReadEntityChanges202Response.model';
+import { ReadEntityChangesRequest } from '../models/ReadEntityChangesRequest.model';
 import { RefreshEntityRequest } from '../models/RefreshEntityRequest.model';
+import { UpsertEntityChangeSubscription200Response } from '../models/UpsertEntityChangeSubscription200Response.model';
+import { UpsertEntityChangeSubscriptionRequest } from '../models/UpsertEntityChangeSubscriptionRequest.model';
 import { ValidateEntityRequest } from '../models/ValidateEntityRequest.model';
 import { pluginId } from '../pluginId';
 import { DiscoveryApi } from '../types/discovery';
@@ -66,9 +73,26 @@ export interface RequestOptions {
 /**
   * @public
   */
+export type AckEntityChangeSubscription = {
+    path: {
+            subscriptionId: string,
+            ackId: string,
+    },
+}
+/**
+  * @public
+  */
 export type DeleteEntityByUid = {
     path: {
             uid: string,
+    },
+}
+/**
+  * @public
+  */
+export type DeleteEntityChangeSubscription = {
+    path: {
+            subscriptionId: string,
     },
 }
 /**
@@ -149,6 +173,15 @@ export type GetEntityFacets = {
 /**
   * @public
   */
+export type NackEntityChangeSubscription = {
+    path: {
+            subscriptionId: string,
+            ackId: string,
+    },
+}
+/**
+  * @public
+  */
 export type QueryEntitiesByPredicate = {
         body: QueryEntitiesByPredicateRequest,
 }
@@ -161,8 +194,29 @@ export type QueryEntityFacetsByPredicate = {
 /**
   * @public
   */
+export type ReadEntityChangeSubscription = {
+    path: {
+            subscriptionId: string,
+    },
+        body: ReadEntityChangeSubscriptionRequest,
+}
+/**
+  * @public
+  */
+export type ReadEntityChanges = {
+        body: ReadEntityChangesRequest,
+}
+/**
+  * @public
+  */
 export type RefreshEntity = {
         body: RefreshEntityRequest,
+}
+/**
+  * @public
+  */
+export type UpsertEntityChangeSubscription = {
+        body: UpsertEntityChangeSubscriptionRequest,
 }
 /**
   * @public
@@ -250,6 +304,36 @@ export class DefaultApiClient {
 
 
     /**
+     * **Experimental.** Acknowledges a batch, so that the subscription moves past it. 
+     * @param subscriptionId - 
+     * @param ackId - 
+     */
+    public async ackEntityChangeSubscription(
+        // @ts-ignore
+        request: AckEntityChangeSubscription,
+        options?: RequestOptions
+    ): Promise<TypedResponse<void >> {
+        const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
+
+        const uriTemplate = `/entities/changes/subscriptions/{subscriptionId}/ack/{ackId}`;
+
+        const uri = parser.parse(uriTemplate).expand({
+            subscriptionId: request.path.subscriptionId,
+            ackId: request.path.ackId,
+        })
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+            headers: {
+                'Content-Type': 'application/json',
+                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+            },
+            method: 'POST',
+            signal: options?.signal,
+            
+        });
+    }
+
+    /**
      * Delete a single entity by UID.
      * @param uid - 
      */
@@ -264,6 +348,34 @@ export class DefaultApiClient {
 
         const uri = parser.parse(uriTemplate).expand({
             uid: request.path.uid,
+        })
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+            headers: {
+                'Content-Type': 'application/json',
+                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+            },
+            method: 'DELETE',
+            signal: options?.signal,
+            
+        });
+    }
+
+    /**
+     * **Experimental.** Deletes a subscription. Use this when a consumer is retired, rather than waiting for the subscription to expire. 
+     * @param subscriptionId - 
+     */
+    public async deleteEntityChangeSubscription(
+        // @ts-ignore
+        request: DeleteEntityChangeSubscription,
+        options?: RequestOptions
+    ): Promise<TypedResponse<void >> {
+        const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
+
+        const uriTemplate = `/entities/changes/subscriptions/{subscriptionId}`;
+
+        const uri = parser.parse(uriTemplate).expand({
+            subscriptionId: request.path.subscriptionId,
         })
 
         return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
@@ -497,6 +609,36 @@ export class DefaultApiClient {
     }
 
     /**
+     * **Experimental.** Releases a batch without acknowledging it, so that it can be read again right away. Use this when a consumer can\'t finish a batch, for example while shutting down. Don\'t use it for errors that will happen again, since the subscription then can\'t move on. 
+     * @param subscriptionId - 
+     * @param ackId - 
+     */
+    public async nackEntityChangeSubscription(
+        // @ts-ignore
+        request: NackEntityChangeSubscription,
+        options?: RequestOptions
+    ): Promise<TypedResponse<void >> {
+        const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
+
+        const uriTemplate = `/entities/changes/subscriptions/{subscriptionId}/nack/{ackId}`;
+
+        const uri = parser.parse(uriTemplate).expand({
+            subscriptionId: request.path.subscriptionId,
+            ackId: request.path.ackId,
+        })
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+            headers: {
+                'Content-Type': 'application/json',
+                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+            },
+            method: 'POST',
+            signal: options?.signal,
+            
+        });
+    }
+
+    /**
      * Query entities using predicate-based filters.
      * @param queryEntitiesByPredicateRequest - 
      */
@@ -551,6 +693,62 @@ export class DefaultApiClient {
     }
 
     /**
+     * **Experimental.** Reads a batch of changed refs from a subscription. When the response has an `ackId`, acknowledge it once the batch is handled; otherwise it is sent again after a timeout. 
+     * @param subscriptionId - 
+     * @param readEntityChangeSubscriptionRequest - 
+     */
+    public async readEntityChangeSubscription(
+        // @ts-ignore
+        request: ReadEntityChangeSubscription,
+        options?: RequestOptions
+    ): Promise<TypedResponse<void | ReadEntityChangeSubscription200Response >> {
+        const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
+
+        const uriTemplate = `/entities/changes/subscriptions/{subscriptionId}/read`;
+
+        const uri = parser.parse(uriTemplate).expand({
+            subscriptionId: request.path.subscriptionId,
+        })
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+            headers: {
+                'Content-Type': 'application/json',
+                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+            },
+            method: 'POST',
+            signal: options?.signal,
+             body: JSON.stringify(request.body), 
+        });
+    }
+
+    /**
+     * **Experimental.** Reads refs of entities that may have changed after a position, in commit order. Deletions are included, unless the results are filtered by permission conditions. This is a hint, not a diff: read the current state of each ref through `/entities/by-refs`. The feed only covers changes since the catalog started tracking them.  To bootstrap, first read from `end` to get a cursor, then do a full read through `/entities/by-query`, following its cursors without offsets or custom sort fields, and then continue from the cursor. Changes made during the full read are delivered again, so consumers must be idempotent.  These endpoints are experimental and may change. 
+     * @param readEntityChangesRequest - 
+     */
+    public async readEntityChanges(
+        // @ts-ignore
+        request: ReadEntityChanges,
+        options?: RequestOptions
+    ): Promise<TypedResponse<ReadEntityChanges202Response | EntityChangesResponse >> {
+        const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
+
+        const uriTemplate = `/entities/changes`;
+
+        const uri = parser.parse(uriTemplate).expand({
+        })
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+            headers: {
+                'Content-Type': 'application/json',
+                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+            },
+            method: 'POST',
+            signal: options?.signal,
+             body: JSON.stringify(request.body), 
+        });
+    }
+
+    /**
      * Refresh the entity related to entityRef.
      * @param refreshEntityRequest - 
      */
@@ -562,6 +760,33 @@ export class DefaultApiClient {
         const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
 
         const uriTemplate = `/refresh`;
+
+        const uri = parser.parse(uriTemplate).expand({
+        })
+
+        return await this.fetchApi.fetch(`${baseUrl}${uri}`, {
+            headers: {
+                'Content-Type': 'application/json',
+                ...(options?.token && { Authorization: `Bearer ${options?.token}` }),
+            },
+            method: 'POST',
+            signal: options?.signal,
+             body: JSON.stringify(request.body), 
+        });
+    }
+
+    /**
+     * **Experimental.** Creates a subscription, or marks an existing one as active. Call this before reading, whether or not the subscription exists. The position and entity refs are set at creation and can\'t change later; asking for different entity refs responds with 409. Subscriptions are deleted after a long period without use.  A subscription tracks a position on behalf of a consumer, and several replicas of that consumer can share it. Each read hands one replica a batch that it must acknowledge. A subscription belongs to the principal that created it, and its ID is scoped to that principal: another principal using the same ID gets a separate subscription. Callers without an identity can\'t use subscriptions. 
+     * @param upsertEntityChangeSubscriptionRequest - 
+     */
+    public async upsertEntityChangeSubscription(
+        // @ts-ignore
+        request: UpsertEntityChangeSubscription,
+        options?: RequestOptions
+    ): Promise<TypedResponse<UpsertEntityChangeSubscription200Response >> {
+        const baseUrl = await this.discoveryApi.getBaseUrl(pluginId);
+
+        const uriTemplate = `/entities/changes/subscriptions`;
 
         const uri = parser.parse(uriTemplate).expand({
         })

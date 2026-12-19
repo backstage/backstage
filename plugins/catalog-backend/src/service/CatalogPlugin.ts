@@ -233,6 +233,7 @@ export const catalogPlugin = createBackendPlugin({
           permissionsRegistry,
           database,
           scheduler,
+          lifecycle,
           logger,
           auth,
           httpAuth,
