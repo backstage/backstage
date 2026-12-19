@@ -22,7 +22,7 @@ import { relative as relativePath } from 'node:path';
 import {
   PackageGraph,
   BackstagePackageJson,
-  YarnLockfile,
+  Lockfile,
   runWorkerQueueThreads,
   SuccessCache,
   createScriptOptionsParser,
@@ -122,7 +122,7 @@ export default async ({ args, info }: CliCommandContext) => {
   const cacheContext = useSuccessCache
     ? {
         entries: await cache.read(),
-        lockfile: await YarnLockfile.load(
+        lockfile: await Lockfile.load(
           targetPaths.resolveWorkspaceRoot('yarn.lock'),
         ),
       }

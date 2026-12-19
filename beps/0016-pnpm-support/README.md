@@ -79,7 +79,7 @@ Adopters cannot switch on their own. About 30 source files in `@backstage/cli-no
 - Several Backstage versions in one workspace. The design assumes one Backstage version per workspace.
 - Catalog support under Yarn. Yarn 4.18, which this repository pins, supports the same `catalog:` protocol, and the version bump design extends to it, but Yarn keeps its current behavior in this BEP.
 - `create-app` into an existing pnpm workspace, which would skip `pnpm-workspace.yaml` and the lockfile and print the package entries to add. This is useful later but not part of the first release.
-- pnpm support in `@backstage/repo-tools`, beyond the rename in [Lockfile Naming](#lockfile-naming). These commands resolve binaries from the root `node_modules/.bin` or call Yarn directly, and are known gaps under pnpm: `package-docs`, the OpenAPI commands, `api-reports`, and `type-deps`. They are deferred, not dismissed, and are documented as gaps until they are fixed.
+- pnpm support in `@backstage/repo-tools`. These commands resolve binaries from the root `node_modules/.bin` or call Yarn directly, and are known gaps under pnpm: `package-docs`, the OpenAPI commands, `api-reports`, and `type-deps`. They are deferred, not dismissed, and are documented as gaps until they are fixed.
 - Layouts where a package can only see its own dependencies: `hoist: false`, and the global virtual store when the backend is started with plain `node`. Backend plugins cannot locate their own files there. See [Node Linker](#node-linker).
 - Changes to the Backstage Yarn plugin or to `pm verify-patches`.
 - Making the Yarn package manager module optional. `@backstage/cli-defaults` includes it, so a pnpm app also installs the module. The Yarn packages that `pm verify-patches` needs, such as `@yarnpkg/core`, are optional peer dependencies of the module, which pnpm does not install, so they stay out of a pnpm app. Making the module itself optional is a follow-up, together with how a command picks between several modules that provide it.
@@ -287,9 +287,9 @@ This is the first change to make, because every other change depends on it, and 
 
 ### Lockfile Naming
 
-`@backstage/cli-node` exports a `Lockfile` class today, together with the `LockfileQueryEntry`, `LockfileDiff`, and `LockfileDiffEntry` types. The class parses `yarn.lock` and is used by the CLI modules and by `@backstage/repo-tools`. The internal `pacman` module has a `Lockfile` interface and `LockfileEntry`, `LockfileDiff`, and `LockfileDiffEntry` types. One package cannot export both sets under the same names.
+`@backstage/cli-node` exports a `Lockfile` class today, together with the `LockfileQueryEntry`, `LockfileDiff`, and `LockfileDiffEntry` types. The class parses `yarn.lock` and is used by the CLI modules and by `@backstage/repo-tools`. The package manager API needs a lockfile interface of its own, which can't be exported under the name `Lockfile` while the class has it.
 
-The interface and its types become the public ones: `Lockfile`, `LockfileEntry`, `LockfileDiff`, and `LockfileDiffEntry`. The class is renamed to `YarnLockfile` and implements the interface. It keeps its static `load()` and `parse()` methods, its `toString()` method, and `LockfileQueryEntry` as its entry type. The old `Lockfile` class export is removed. This is a breaking change for anyone who imports the class directly. `@backstage/cli-node` is below version 1.0, so it ships as a `minor` bump with a changeset that names the new class. The packages that only follow the rename ship as `patch` bumps.
+The interface is exported from the `alpha` entry point as `PackageManagerLockfile`, with `LockfileEntry` as its entry type, so that its name doesn't clash with the class. The class is called `YarnLockfile` inside the package, but it is only exported under its old name, `Lockfile`, so that new code reads lockfiles through the package manager API rather than through the class for one package manager. Nothing changes for anyone who imports the class.
 
 ### The pnpm Lockfile
 
@@ -299,7 +299,7 @@ Those libraries are ESM only, and `@backstage/cli-node` publishes CommonJS. They
 
 Lockfile version `9.0` is supported. pnpm 9 through 12 write this format. The fixture files cover both the single-document layout and the two-document layout that a pinned `packageManager` field produces.
 
-The mapping to the `Lockfile` interface is:
+The mapping to the `PackageManagerLockfile` interface is:
 
 - `importers.<dir>.dependencies[name].specifier` gives the range of a direct dependency.
 - `packages["name@version"]` gives the version and `resolution.integrity`.
@@ -309,7 +309,7 @@ Workspace projects are entries too, listed under their package name with a `work
 
 #### Importer Names and Historical Lockfiles
 
-A pnpm lockfile keys its importers by directory, while the `Lockfile` interface is keyed by package name. The parser does not bridge that gap by reading the `package.json` files in the working tree. A lockfile taken from an older git ref would then be read with today's names and today's workspace membership, so a renamed package would be attributed to the wrong name and a removed workspace would silently disappear. `--since` does exactly that: it parses a lockfile at a git ref.
+A pnpm lockfile keys its importers by directory, while the `PackageManagerLockfile` interface is keyed by package name. The parser does not bridge that gap by reading the `package.json` files in the working tree. A lockfile taken from an older git ref would then be read with today's names and today's workspace membership, so a renamed package would be attributed to the wrong name and a removed workspace would silently disappear. `--since` does exactly that: it parses a lockfile at a git ref.
 
 The parser works on importer paths internally and reports workspace entries by name only when the caller supplies importer metadata drawn from the same source as the lockfile:
 
@@ -387,11 +387,11 @@ The `no-undeclared-imports` rule in `@backstage/eslint-plugin` is plain JavaScri
 
 Breaking change, shipped as a `minor` bump:
 
-- The `Lockfile` class in `@backstage/cli-node` is renamed to `YarnLockfile`. `@backstage/repo-tools` and the CLI modules are updated to the new name.
+- `GitUtils.listChangedFiles` and `GitUtils.readFileAtRef` in `@backstage/cli-node` use paths relative to the workspace root rather than to the root of the git repository, so that `--since` sees the changes when the workspace root is in a subdirectory of the repository.
 
 Non-breaking changes, shipped as `patch` bumps:
 
-- `PackageManager`, the `Lockfile` interface, `detectPackageManager()`, and the two implementations are exported from `@backstage/cli-node` as `@alpha`.
+- `PackageManager`, the `PackageManagerLockfile` interface, `detectPackageManager()`, and the two implementations are exported from `@backstage/cli-node` as `@alpha`.
 - `targetPaths` in `@backstage/cli-common` gains `workspaceRootDir`, `installationRootDir`, and `backstageJsonPath`. `rootDir` keeps its value and is deprecated.
 - `hasBackstageYarnPlugin()` stays. It is deprecated when the `PackageManager` API leaves `@alpha`.
 - The `--alwaysYarnPack` alias of `build-workspace` stays.
@@ -407,7 +407,7 @@ The backend fixes in [Node Linker](#node-linker) do not depend on anything else 
 The rest is split into stacked pull requests.
 
 1. The three locations in `@backstage/cli-common`: `workspaceRootDir`, `installationRootDir`, and `backstageJsonPath`, the workspace root lookup that accepts `pnpm-workspace.yaml`, and moving every caller of `rootDir` onto one of the two names. No behavior change for a repository where all three coincide, which is every Yarn repository today.
-2. Package manager API in `@backstage/cli-node` as `@alpha`, and the `YarnLockfile` rename. Detection warnings go to stderr, and `--since` treats every package as changed when the lockfile cannot be diffed or its workspace entries cannot be named. No other behavior change for Yarn projects.
+2. Package manager API in `@backstage/cli-node` as `@alpha`. Detection warnings go to stderr, and `--since` treats every package as changed when the lockfile cannot be diffed or its workspace entries cannot be named. No other behavior change for Yarn projects.
 3. Move every command onto the API, and make the lockfile optional where [Running Under a Build System](#running-under-a-build-system) requires it.
 4. pnpm implementation and detection, workspace discovery through `@manypkg/get-packages`, and the lockfile parser on `@pnpm/*`. Existing pnpm projects start working with the CLI.
 5. Version bumps under pnpm: plain ranges and catalogs, `--catalog`, and `--dry-run --json`.

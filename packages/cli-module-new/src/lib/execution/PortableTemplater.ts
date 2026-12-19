@@ -24,7 +24,7 @@ import startCase from 'lodash/startCase';
 import upperCase from 'lodash/upperCase';
 import upperFirst from 'lodash/upperFirst';
 import lowerFirst from 'lodash/lowerFirst';
-import { YarnLockfile } from '@backstage/cli-node';
+import { Lockfile } from '@backstage/cli-node';
 import { targetPaths } from '@backstage/cli-common';
 
 import { createPackageVersionProvider } from '../version';
@@ -48,9 +48,9 @@ type CreatePortableTemplaterOptions = {
 
 export class PortableTemplater {
   static async create(options: CreatePortableTemplaterOptions = {}) {
-    let lockfile: YarnLockfile | undefined;
+    let lockfile: Lockfile | undefined;
     try {
-      lockfile = await YarnLockfile.load(
+      lockfile = await Lockfile.load(
         targetPaths.resolveWorkspaceRoot('yarn.lock'),
       );
     } catch {
