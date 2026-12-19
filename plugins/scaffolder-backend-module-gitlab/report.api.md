@@ -306,7 +306,7 @@ export const createPublishGitlabMergeRequestAction: (options: {
     targetBranchName: string;
     projectid: string;
     projectPath: string;
-    mergeRequestUrl: string;
+    mergeRequestUrl?: string | undefined;
   },
   'v2'
 >;

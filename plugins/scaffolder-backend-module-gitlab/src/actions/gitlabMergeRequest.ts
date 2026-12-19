@@ -211,7 +211,12 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
         projectid: z => z.string().describe('GitLab Project id/Name(slug)'),
         projectPath: z => z.string().describe('GitLab Project path'),
         mergeRequestUrl: z =>
-          z.string().describe('Link to the merge request in GitLab'),
+          z
+            .string()
+            .optional()
+            .describe(
+              'Link to the merge request in GitLab, or omitted when `commitAction` is `auto` and all source files already match the target branch',
+            ),
       },
     },
     async handler(ctx) {
@@ -366,7 +371,7 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
       // Checkpointed like the commit and the merge request below: on a task that is
       // started over, the branch created by the previous attempt would make the checks
       // throw.
-      await ctx.checkpoint({
+      const ensuredBranch = await ctx.checkpoint({
         key: `ensure.branch.${repoID}.${branchName}`,
         fn: async () => {
           let createBranch = actions.length > 0;
@@ -399,6 +404,20 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
             if (e instanceof InputError) {
               throw e;
             }
+            if (
+              (ctx.input.commitAction ?? 'auto') === 'auto' &&
+              fileContents.length > 0 &&
+              actions.length === 0
+            ) {
+              if (e.cause?.response?.status === 404) {
+                return { skipped: true };
+              }
+              throw new InputError(
+                `Failed to check status of branch '${branchName}'. ${getErrorMessage(
+                  e,
+                )}`,
+              );
+            }
             createBranch = true;
           }
 
@@ -421,6 +440,21 @@ _deprecated_: \`projectid\` passed as query parameters in the \`repoUrl\``,
           return branchName;
         },
       });
+
+      if (
+        typeof ensuredBranch === 'object' &&
+        ensuredBranch !== null &&
+        'skipped' in ensuredBranch &&
+        ensuredBranch.skipped === true
+      ) {
+        ctx.logger.warn(
+          `No file changes detected for ${repoID} (target branch: ${targetBranch}); skipping branch and merge request creation.`,
+        );
+        ctx.output('projectid', repoID);
+        ctx.output('targetBranchName', targetBranch);
+        ctx.output('projectPath', repoID);
+        return;
+      }
 
       await ctx.checkpoint({
         key: `commit.to.${repoID}.${branchName}`,
