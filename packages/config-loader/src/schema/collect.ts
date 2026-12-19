@@ -173,7 +173,14 @@ export async function collectConfigSchemas(
   ]);
 
   const tsSchemas = await compileTsSchemas(tsSchemaPaths, options);
-  const allSchemas = schemas.concat(tsSchemas);
+  // Collection runs concurrently, so sort to keep the output reproducible
+  const allSchemas = schemas
+    .concat(tsSchemas)
+    .sort(
+      (a, b) =>
+        a.packageName.localeCompare(b.packageName, 'en') ||
+        a.path.localeCompare(b.path, 'en'),
+    );
 
   const hasBackendDefaults = allSchemas.some(
     ({ packageName }) => packageName === '@backstage/backend-defaults',
