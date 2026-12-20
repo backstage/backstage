@@ -164,10 +164,16 @@ jobs:
 
       # No registry-url here, since setup-node then writes an .npmrc that
       # refers to NODE_AUTH_TOKEN, and pnpm warns on stderr while it is unset
-      - name: use node.js 24.x
+      - name: use node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
+          node-version-file: .node-version
+
+      - name: Read node pin
+        id: node-pin
+        run: |-
+          version=$(tr -d '[:space:]' < .node-version)
+          echo "label=${version%%.*}.x" >> "$GITHUB_OUTPUT"
 
       # The pnpm version is set explicitly since the root package.json of this
       # repository pins Yarn. For the template run, pnpm switches to the version
@@ -180,7 +186,7 @@ jobs:
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v24.x
+          cache-prefix: ${{ runner.os }}-v${{ steps.node-pin.outputs.label }}
 
       - run: yarn tsc
 
