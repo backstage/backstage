@@ -55,7 +55,7 @@ function isBelowMinimum(version: string, minimum: string) {
 const SUPPORTED_PNPM_VERSIONS =
   'pnpm 11.28 or a later 11.x release, or pnpm 12.7 or later';
 // The pnpm version that created apps pin in the packageManager field
-const PNPM_VERSION = '12.14.0';
+const PNPM_VERSION = '12.30.1';
 
 // Template files that are only used by one of the package managers, without
 // the '.hbs' suffix. Files under '.yarn/' are also only used by Yarn.
