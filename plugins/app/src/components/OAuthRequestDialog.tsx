@@ -19,11 +19,10 @@ import {
   createElement,
   isValidElement,
   useId,
-  useMemo,
+  useEffect,
   useState,
 } from 'react';
 import { Heading } from 'react-aria-components';
-import useObservable from 'react-use/esm/useObservable';
 import { coreComponentsTranslationRef } from '@backstage/core-components/alpha';
 import { toError } from '@backstage/errors';
 import {
@@ -40,6 +39,7 @@ import {
   Flex,
   Text,
 } from '@backstage/ui';
+import styles from './OAuthRequestDialog.module.css';
 
 function LoginRequest({
   request,
@@ -105,7 +105,6 @@ function LoginRequest({
 }
 
 function LoginRequests({ requests }: { requests: PendingOAuthRequest[] }) {
-  // A rejected popup can settle after a new group of requests opens.
   const [busy, setBusy] = useState(false);
   return (
     <Flex direction="column" gap="4" role="list">
@@ -125,12 +124,26 @@ export function OAuthRequestDialog() {
   const api = useApi(coreApis.internal.oauthRequest);
   const config = useApi(coreApis.config);
   const { t } = useTranslationRef(coreComponentsTranslationRef);
-  const requests = useObservable(
-    useMemo(() => api.authRequest$(), [api]),
-    [],
-  );
+  const [{ requests, session }, setState] = useState({
+    requests: [] as PendingOAuthRequest[],
+    session: 0,
+  });
+
+  useEffect(() => {
+    const subscription = api.authRequest$().subscribe(next => {
+      // A rejected popup can settle after another login starts. Reset the
+      // request list even when React batches closing and reopening the dialog.
+      setState(previous => ({
+        requests: next,
+        session: next.length ? previous.session : previous.session + 1,
+      }));
+    });
+    return () => subscription.unsubscribe();
+  }, [api]);
+
   return (
     <Dialog
+      className={styles.dialog}
       isOpen={requests.length > 0}
       isDismissable={false}
       isKeyboardDismissDisabled
@@ -146,7 +159,9 @@ export function OAuthRequestDialog() {
           {config.getOptionalBoolean('enableExperimentalRedirectFlow') && (
             <Text>{t('oauthRequestDialog.authRedirectTitle')}</Text>
           )}
-          {requests.length > 0 && <LoginRequests requests={requests} />}
+          {requests.length > 0 && (
+            <LoginRequests key={session} requests={requests} />
+          )}
         </Flex>
       </DialogBody>
       <DialogFooter>

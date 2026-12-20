@@ -77,10 +77,10 @@ it('keeps requests open until resolved and allows retrying after login fails', a
   await userEvent.click(screen.getByRole('button', { name: 'Reject All' }));
   expect(first.reject).toHaveBeenCalledTimes(1);
   expect(second.reject).toHaveBeenCalledTimes(1);
-  await act(async () => observer.next([]));
-  expect(dialog).not.toBeInTheDocument();
-
-  await act(async () => observer.next([{ ...first }]));
+  await act(async () => {
+    observer.next([]);
+    observer.next([{ ...first }]);
+  });
   const reopened = await screen.findByRole('button', { name: 'Log in' });
   expect(reopened).toBeEnabled();
   await userEvent.click(reopened);
@@ -93,6 +93,8 @@ it('keeps requests open until resolved and allows retrying after login fails', a
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'New login failed',
   );
+  await act(async () => observer.next([]));
+  expect(dialog).not.toBeInTheDocument();
   unmount();
   expect(unsubscribe).toHaveBeenCalledTimes(1);
 });
