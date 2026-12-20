@@ -314,7 +314,10 @@ const PNPM_SETTINGS_WITHOUT_EFFECT_ON_BUNDLE = new Set([
   'modulesDir',
   'virtualStoreDir',
   'virtualStoreDirMaxLength',
+  // The global virtual store, under its pnpm 11 and 12 name and its name
+  // since pnpm 12.30. The bundle's hoisted linker doesn't use it.
   'enableGlobalVirtualStore',
+  'virtualStoreType',
   'sharedWorkspaceLockfile',
   'linkWorkspacePackages',
   'preferWorkspacePackages',
