@@ -15,10 +15,11 @@
  */
 
 import { Yarn } from './yarn';
+import { Pnpm } from './pnpm';
 import { PackageManagerLockfile } from './PackageManagerLockfile';
 import { targetPaths } from '@backstage/cli-common';
-import { RunOnOutput, RunOptions } from '@backstage/cli-common';
 import { detectProjectPackageManager } from '@backstage/cli-common/alpha';
+import { RunOnOutput, RunOptions } from '@backstage/cli-common';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
 
@@ -58,6 +59,28 @@ export type PackageManagerInstallOptions = {
 
   /** Called with each chunk of output written to stderr by the package manager. */
   onStderr?: RunOnOutput;
+};
+
+/**
+ * Options for {@link PackageManager.parseLockfile}.
+ *
+ * @alpha
+ */
+export type ParseLockfileOptions = {
+  /**
+   * Reads the `package.json` files of workspace packages, given the
+   * directories of the packages relative to the workspace root with forward
+   * slashes. It must read from the same source as the lockfile contents, such
+   * as the same git ref, and return the files in the same order as the
+   * directories, with `undefined` for each file that doesn't exist there.
+   *
+   * Lockfiles that list workspace packages by directory, such as the pnpm
+   * lockfile, use it to name them. Without it those packages can't be named,
+   * and diffing the lockfile fails.
+   */
+  readWorkspacePackageJsons?: (
+    dirs: string[],
+  ) => Promise<Array<{ name?: string; version?: string } | undefined>>;
 };
 
 /**
@@ -133,7 +156,10 @@ export interface PackageManager {
   loadLockfile(): Promise<PackageManagerLockfile>;
 
   /** Parses the given string as a {@link PackageManagerLockfile}. */
-  parseLockfile(contents: string): Promise<PackageManagerLockfile>;
+  parseLockfile(
+    contents: string,
+    options?: ParseLockfileOptions,
+  ): Promise<PackageManagerLockfile>;
 
   /**
    * Whether the package manager supports the 'backstage:^' version protocol.
@@ -171,14 +197,25 @@ const detectedPackageManagers = new Map<string, Promise<PackageManager>>();
  *
  * @remarks
  *
- * The `package.json` file and the lockfiles decide in the same way as for the
- * lookup of the workspace root in `@backstage/cli-common`: the
- * `packageManager` field, then `devEngines.packageManager`, then a
- * `pnpm-lock.yaml` file, then a `yarn.lock` file. Yarn is the only supported
- * package manager, so it is also used when they decide on another one.
+ * The package manager is picked from the workspace root, in this order:
  *
- * Only the workspace root is read, never a directory above or below it.
- * Detection warnings are written to stderr. The result is cached per
+ * 1. The `packageManager` field in the root `package.json`, when it names
+ *    `yarn` or `pnpm`. Without that field, its `devEngines.packageManager`
+ *    field, when it names `yarn` or `pnpm`. When `devEngines.packageManager`
+ *    lists several, the first supported one is used.
+ * 2. A `pnpm-lock.yaml` file: pnpm.
+ * 3. A `yarn.lock` file: Yarn.
+ * 4. A `pnpm-workspace.yaml` file: pnpm.
+ * 5. A `workspaces` field in the root `package.json`: Yarn.
+ * 6. Otherwise Yarn, with a warning.
+ *
+ * Steps 1 to 3 are the rule that the lookup of the workspace root in
+ * `@backstage/cli-common` also uses to recognize a Yarn project.
+ *
+ * A `packageManager` field that names another package manager is ignored with
+ * a warning, and detection fails when the project files don't decide it
+ * either. Only the workspace root is read, never a directory above or below
+ * it. Detection warnings are written to stderr. The result is cached per
  * workspace root.
  *
  * @alpha
@@ -218,40 +255,78 @@ async function detectPackageManagerInDir(
   workspaceRootDir: string,
 ): Promise<PackageManager> {
   const createYarn = () => Yarn.create({ workspaceRootDir });
+  const createPnpm = () => Pnpm.create({ workspaceRootDir });
 
-  let packageJson: Record<string, unknown> | undefined;
-  let readError: unknown;
-  try {
-    packageJson = await fs.readJson(
-      resolvePath(workspaceRootDir, 'package.json'),
-    );
-  } catch (error) {
-    readError = error;
-  }
-
+  const packageJson = await readPackageJson(workspaceRootDir);
   // The same rule that the lookup of the workspace root uses, so that both
   // pick the same package manager for a directory
   const project = detectProjectPackageManager(workspaceRootDir, packageJson);
+  const { declared } = project;
+
+  if (project.overriddenDevEngine !== undefined) {
+    console.warn(
+      `The packageManager field in the root package.json names ${declared?.name}, but devEngines.packageManager names ${project.overriddenDevEngine}. Using ${declared?.name}.`,
+    );
+  }
+  if (project.hasPnpmLockfile && project.hasYarnLockfile) {
+    console.warn(
+      'Both pnpm-lock.yaml and yarn.lock exist in the workspace root. Remove the lockfile ' +
+        'of the package manager that the project no longer uses.',
+    );
+  }
+  if (declared !== undefined && declared.name !== project.name) {
+    console.warn(
+      `Ignoring the ${declared.field} field in the root package.json, since ${declared.name} is not supported.`,
+    );
+  }
+
+  // A project that names its package manager is taken at its word, so that a
+  // lockfile that another package manager left behind does not decide it
   if (project.name === 'yarn') {
-    return await createYarn();
+    return createYarn();
   }
-  if (project.name === undefined && packageJson?.workspaces) {
+  if (project.name === 'pnpm') {
+    return createPnpm();
+  }
+  if (await fileExists(resolvePath(workspaceRootDir, 'pnpm-workspace.yaml'))) {
+    return createPnpm();
+  }
+  if (packageJson?.workspaces) {
     // technically this could be NPM as well
-    return await createYarn();
+    return createYarn();
   }
 
-  const unsupported = project.name ?? project.declared?.name;
-  if (unsupported !== undefined) {
-    console.warn(`Detected unsupported package manager: ${unsupported}.`);
-    return await createYarn();
-  }
-  if (readError !== undefined) {
-    console.warn(`Error during package manager detection: ${readError}`);
+  if (declared !== undefined) {
+    // Falling back to Yarn here would write a Yarn lockfile into a project
+    // that picked another package manager
+    throw new Error(
+      `The ${declared.field} field in the root package.json names ${declared.name}, which is not supported. ` +
+        'Use yarn or pnpm, or remove the field so that the package manager is detected from the project files.',
+    );
   }
 
-  // currently yarn is the only package manager supported so just log an error and use it anyway
   console.warn(
-    'Yarn was not detected, but is the only supported package manager.',
+    'Could not detect the package manager from the project files, using Yarn.',
   );
-  return await createYarn();
+  return createYarn();
+}
+
+async function readPackageJson(
+  workspaceRootDir: string,
+): Promise<Record<string, unknown> | undefined> {
+  try {
+    return await fs.readJson(resolvePath(workspaceRootDir, 'package.json'));
+  } catch (error) {
+    console.warn(`Error during package manager detection: ${error}`);
+    return undefined;
+  }
+}
+
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch (error) {
+    return false;
+  }
 }

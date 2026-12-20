@@ -21,6 +21,7 @@ export type DetectPackageManagerOptions = {
 export type LockfileEntry = {
   range: string;
   version: string;
+  transitive?: boolean;
 };
 
 // @alpha
@@ -42,7 +43,10 @@ export interface PackageManager {
   lockfileName(): string;
   name(): string;
   pack(output: string, packageDir: string, options?: RunOptions): Promise<void>;
-  parseLockfile(contents: string): Promise<PackageManagerLockfile>;
+  parseLockfile(
+    contents: string,
+    options?: ParseLockfileOptions,
+  ): Promise<PackageManagerLockfile>;
   run(args: string[], options?: RunOptions): Promise<void>;
   runScript(
     script: string,
@@ -77,6 +81,55 @@ export interface PackageManagerLockfile {
   getDependencyTreeHash(startName: string): string;
   keys(): IterableIterator<string>;
 }
+
+// @alpha
+export type ParseLockfileOptions = {
+  readWorkspacePackageJsons?: (dirs: string[]) => Promise<
+    Array<
+      | {
+          name?: string;
+          version?: string;
+        }
+      | undefined
+    >
+  >;
+};
+
+// @alpha
+export class Pnpm implements PackageManager {
+  static create(options?: PnpmCreateOptions): Promise<Pnpm>;
+  fetchPackageInfo(name: string): Promise<PackageInfo>;
+  getCommandHint(args: string[]): string;
+  install(options?: PackageManagerInstallOptions): Promise<void>;
+  loadLockfile(): Promise<PackageManagerLockfile>;
+  lockfileName(): string;
+  name(): string;
+  pack(output: string, packageDir: string, options?: RunOptions): Promise<void>;
+  parseLockfile(
+    contents: string,
+    options?: ParseLockfileOptions,
+  ): Promise<PackageManagerLockfile>;
+  run(args: string[], options?: RunOptions): Promise<void>;
+  runScript(
+    script: string,
+    args?: string[],
+    options?: RunOptions,
+  ): Promise<void>;
+  runWorkspaceScript(
+    workspace: string,
+    script: string,
+    args?: string[],
+    options?: RunOptions,
+  ): Promise<void>;
+  supportsBackstageVersionProtocol(): Promise<boolean>;
+  toString(): string;
+  version(): Promise<string>;
+}
+
+// @alpha
+export type PnpmCreateOptions = {
+  workspaceRootDir?: string;
+};
 
 // @alpha
 export class Yarn implements PackageManager {
