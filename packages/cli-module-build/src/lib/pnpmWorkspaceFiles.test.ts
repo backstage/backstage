@@ -15,6 +15,7 @@
  */
 
 import { createMockDirectory } from '@backstage/backend-test-utils';
+import fs from 'node:fs';
 import { copyPnpmWorkspaceFiles } from './pnpmWorkspaceFiles';
 
 describe('copyPnpmWorkspaceFiles', () => {
@@ -119,6 +120,37 @@ describe('copyPnpmWorkspaceFiles', () => {
     await expect(copy({})).resolves.toMatchObject({
       files: ['.pnpmfile.cjs'],
     });
+  });
+
+  it('copies the files that linked pnpmfiles and patches point to', async () => {
+    mockDir.setContent({
+      'shared/hooks.cjs': 'shared hooks',
+      'shared/fix.patch': 'shared patch',
+      'project/patches': {},
+      target: {},
+    });
+    fs.symlinkSync(
+      '../shared/hooks.cjs',
+      mockDir.resolve('project/.pnpmfile.cjs'),
+    );
+    fs.symlinkSync(
+      '../../shared/fix.patch',
+      mockDir.resolve('project/patches/fix.patch'),
+    );
+
+    await expect(
+      copy({ patchedDependencies: { 'a@1.0.0': 'patches/fix.patch' } }),
+    ).resolves.toMatchObject({
+      files: ['patches/fix.patch', '.pnpmfile.cjs'],
+      pnpmfile: undefined,
+    });
+    for (const [path, content] of [
+      ['target/.pnpmfile.cjs', 'shared hooks'],
+      ['target/patches/fix.patch', 'shared patch'],
+    ]) {
+      expect(fs.lstatSync(mockDir.resolve(path)).isSymbolicLink()).toBe(false);
+      expect(fs.readFileSync(mockDir.resolve(path), 'utf8')).toBe(content);
+    }
   });
 
   it('fails when a pnpmfile loads other local files', async () => {
