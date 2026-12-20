@@ -520,10 +520,10 @@ export type ErrorBoundaryProps = PropsWithChildren<{
 
 // Warning: (ae-forgotten-export) The symbol "IErrorPageProps" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public @deprecated
 export function ErrorPage(props: IErrorPageProps): JSX_2.Element;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type ErrorPageClassKey = 'container' | 'title' | 'subtitle';
 
 // @public
