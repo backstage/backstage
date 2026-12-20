@@ -276,6 +276,7 @@ catalogs:
 
 catalog:
   '@backstage/custom': ^1.0.1
+  '@backstage-community/custom': ^1.0.1
 
 catalogs:
   next:
@@ -296,6 +297,16 @@ catalogs:
         range: { 'package.json': packageJson('range', '^1.0.1') },
         default: { 'package.json': packageJson('default', 'catalog: ') },
         next: { 'package.json': packageJson('next', 'catalog: next') },
+        conflict: {
+          'package.json': JSON.stringify({
+            name: 'conflict',
+            dependencies: {
+              '@backstage/custom': 'catalog:next',
+              '@backstage-community/custom': 'catalog:',
+            },
+          }),
+          src: { 'index.ts': "import '@backstage/custom';" },
+        },
         // The source code of a package is migrated as a whole, so a package
         // with only one of its declarations bumped is left alone
         mixed: {
@@ -327,11 +338,26 @@ catalogs:
 
     const names = new Set(['@backstage/custom']);
     // With --catalog, only the references to that catalog
-    await withLogCollector(async () => {
+    const { warn: nextWarnings } = await withLogCollector(async () => {
       await expect(
         migrateMovedPackages({ onlyBumped: { names, catalog: 'next' } }),
       ).resolves.toBe(true);
     });
+    expect(nextWarnings).toContain(
+      'Skipping the moved package @backstage/custom in conflict (dependencies), since @backstage-community/custom is already declared with a different range',
+    );
+    await expect(
+      fs.readJson(pnpmDir.resolve('packages/conflict/package.json')),
+    ).resolves.toEqual({
+      name: 'conflict',
+      dependencies: {
+        '@backstage/custom': 'catalog:next',
+        '@backstage-community/custom': 'catalog:',
+      },
+    });
+    await expect(
+      fs.readFile(pnpmDir.resolve('packages/conflict/src/index.ts'), 'utf8'),
+    ).resolves.toBe("import '@backstage/custom';");
     await expect(readDependencies('next')).resolves.toEqual([
       '@backstage-community/custom',
     ]);
