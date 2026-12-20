@@ -963,6 +963,75 @@ describe('bump', () => {
     });
   });
 
+  it('should only migrate packages resolved by the selected release', async () => {
+    mockDir.setContent({
+      'yarn.lock': lockfileMock,
+      'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
+      packages: {
+        app: {
+          node_modules: {
+            '@backstage': {
+              'included-plugin': {
+                'package.json': JSON.stringify({
+                  name: '@backstage/included-plugin',
+                  backstage: { moved: '@backstage-community/included-plugin' },
+                }),
+              },
+              'omitted-plugin': {
+                'package.json': JSON.stringify({
+                  name: '@backstage/omitted-plugin',
+                  backstage: { moved: '@backstage-community/omitted-plugin' },
+                }),
+              },
+            },
+          },
+          'package.json': JSON.stringify({
+            name: 'app',
+            dependencies: {
+              '@backstage/included-plugin': '^1.0.5',
+              '@backstage/omitted-plugin': '^1.0.0',
+            },
+          }),
+          src: {
+            'index.ts':
+              "import '@backstage/included-plugin';\nimport '@backstage/omitted-plugin';",
+          },
+        },
+      },
+    });
+    worker.use(
+      http.get(
+        'https://versions.backstage.io/v1/releases/1.0.1/manifest.json',
+        () =>
+          HttpResponse.json({
+            releaseVersion: '1.0.1',
+            packages: [
+              { name: '@backstage/included-plugin', version: '1.0.6' },
+            ],
+          }),
+      ),
+    );
+
+    await withLogCollector(['log', 'warn'], () =>
+      bump({ args: ['--release', '1.0.1', '--skip-install'], info }),
+    );
+
+    await expect(
+      fs.readJson(mockDir.resolve('packages/app/package.json')),
+    ).resolves.toEqual({
+      name: 'app',
+      dependencies: {
+        '@backstage-community/included-plugin': '^1.0.6',
+        '@backstage/omitted-plugin': '^1.0.0',
+      },
+    });
+    await expect(
+      fs.readFile(mockDir.resolve('packages/app/src/index.ts'), 'utf8'),
+    ).resolves.toBe(
+      "import '@backstage-community/included-plugin';\nimport '@backstage/omitted-plugin';",
+    );
+  });
+
   it('should ignore not found packages', async () => {
     mockDir.setContent({
       'yarn.lock': lockfileMock,

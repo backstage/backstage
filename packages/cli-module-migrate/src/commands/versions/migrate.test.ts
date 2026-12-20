@@ -325,10 +325,11 @@ catalogs:
           .dependencies,
       );
 
+    const names = new Set(['@backstage/custom']);
     // With --catalog, only the references to that catalog
     await withLogCollector(async () => {
       await expect(
-        migrateMovedPackages({ onlyBumped: { catalog: 'next' } }),
+        migrateMovedPackages({ onlyBumped: { names, catalog: 'next' } }),
       ).resolves.toBe(true);
     });
     await expect(readDependencies('next')).resolves.toEqual([
@@ -343,9 +344,9 @@ catalogs:
 
     // Without it, the version ranges and the default catalog
     const { warn } = await withLogCollector(async () => {
-      await expect(migrateMovedPackages({ onlyBumped: {} })).resolves.toBe(
-        true,
-      );
+      await expect(
+        migrateMovedPackages({ onlyBumped: { names } }),
+      ).resolves.toBe(true);
     });
     await expect(readDependencies('range')).resolves.toEqual([
       '@backstage-community/custom',

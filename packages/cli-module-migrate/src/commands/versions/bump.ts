@@ -568,8 +568,10 @@ export default async ({ args, info }: CliCommandContext) => {
 
       // Only the dependencies that the bump updated are migrated
       const changed = await migrateMovedPackages({
-        pattern: patternFlag,
-        onlyBumped: { catalog: catalogFlag },
+        onlyBumped: {
+          names: new Set(targetVersions.keys()),
+          catalog: catalogFlag,
+        },
       });
 
       if (changed && !skipInstall) {
