@@ -26,15 +26,15 @@
 يتضمن Backstage مباشرةً دون إعداد إضافي:
 
 - [فهرس البرمجيات في Backstage (Software Catalog)](https://backstage.io/docs/features/software-catalog/) لإدارة كل برمجياتك، مثل الخدمات المصغّرة والمكتبات وخطوط البيانات (data pipelines) والمواقع ونماذج تعلّم الآلة (ML)
-- [قوالب البرمجيات في Backstage (Software Templates)](https://backstage.io/docs/features/software-templates/) لإنشاء مشاريع جديدة بسرعة وتوحيد أدواتك وفق أفضل الممارسات في مؤسستك
+- [قوالب البرمجيات في Backstage (Software Templates)](https://backstage.io/docs/features/software-templates/) لإنشاء مشاريع جديدة بسرعة وتوحيد معايير أدواتك وفق أفضل الممارسات في مؤسستك
 - [TechDocs في Backstage](https://backstage.io/docs/features/techdocs/) لتسهيل إنشاء التوثيق التقني وصيانته والعثور عليه واستخدامه، باتباع نهج "التوثيق كالشيفرة" (docs like code)
-- إضافةً إلى منظومة متنامية من [الإضافات (plugins) مفتوحة المصدر](https://github.com/backstage/backstage/tree/master/plugins) التي توسّع قابلية تخصيص Backstage ووظائفه أكثر
+- فضلًا عن منظومة متنامية من [الإضافات (plugins) مفتوحة المصدر](https://github.com/backstage/backstage/tree/master/plugins) التي توسّع قابلية تخصيص Backstage ووظائفه أكثر
 
-أنشأت Spotify مشروع Backstage، لكنه الآن مستضاف لدى [مؤسسة الحوسبة السحابية الأصلية (Cloud Native Computing Foundation, CNCF)](https://www.cncf.io) بوصفه مشروعًا في مستوى الاحتضان (Incubation). لمزيد من المعلومات، راجع [الإعلان](https://backstage.io/blog/2022/03/16/backstage-turns-two#out-of-the-sandbox-and-into-incubation).
+أنشأت Spotify مشروع Backstage، لكنه الآن مستضاف لدى [مؤسسة الحوسبة السحابية الأصلية (Cloud Native Computing Foundation — CNCF)](https://www.cncf.io) بوصفه مشروعًا في مستوى الاحتضان (Incubation). لمزيد من المعلومات، راجع [الإعلان](https://backstage.io/blog/2022/03/16/backstage-turns-two#out-of-the-sandbox-and-into-incubation).
 
 ## خارطة طريق المشروع
 
-للاطلاع على خارطة طريق المشروع (roadmap) المفصّلة، بما فيها المراحل التي تم تسليمها، راجع [خارطة الطريق](https://backstage.io/docs/overview/roadmap).
+للاطلاع على خارطة طريق المشروع المفصّلة، بما فيها المراحل المُسلَّمة، راجع [خارطة الطريق (roadmap)](https://backstage.io/docs/overview/roadmap).
 
 ## سجل التغييرات
 
@@ -49,7 +49,7 @@
 يتضمن توثيق Backstage ما يلي:
 
 - [التوثيق الرئيسي](https://backstage.io/docs)
-- [فهرس البرمجيات (Software Catalog)](https://backstage.io/docs/features/software-catalog/)
+- [فهرس البرمجيات](https://backstage.io/docs/features/software-catalog/)
 - [البنية المعمارية](https://backstage.io/docs/overview/architecture-overview) ([القرارات](https://backstage.io/docs/architecture-decisions/))
 - [التصميم لـ Backstage](https://backstage.io/docs/dls/design)
 - [Storybook - مكونات واجهة المستخدم](https://backstage.io/storybook)
@@ -75,7 +75,7 @@
 
 ## الترخيص
 
-حقوق النشر 2020-2026 © The Backstage Authors. جميع الحقوق محفوظة. لدى The Linux Foundation علامات تجارية مسجّلة وتستخدم علامات تجارية. للاطلاع على قائمة العلامات التجارية لمؤسسة The Linux Foundation، راجع صفحة استخدام العلامات التجارية: https://www.linuxfoundation.org/trademark-usage
+حقوق النشر 2020-2026 © The Backstage Authors. جميع الحقوق محفوظة. تمتلك مؤسسة The Linux Foundation علامات تجارية مسجّلة وتستخدم علامات تجارية. للاطلاع على قائمة العلامات التجارية لمؤسسة The Linux Foundation، يُرجى مراجعة صفحة استخدام العلامات التجارية لدينا: https://www.linuxfoundation.org/trademark-usage
 
 مرخّص بموجب رخصة Apache، الإصدار 2.0: http://www.apache.org/licenses/LICENSE-2.0
 
