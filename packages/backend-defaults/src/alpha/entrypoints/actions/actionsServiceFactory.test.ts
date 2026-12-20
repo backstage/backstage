@@ -22,6 +22,8 @@ import {
 } from '@backstage/backend-test-utils';
 import { actionsRegistryServiceFactory } from '../actionsRegistry';
 import { httpRouterServiceFactory } from '../../../entrypoints/httpRouter';
+import { createDeferred } from '@backstage/types';
+import type { ActionsService } from '@backstage/backend-plugin-api/alpha';
 import { actionsServiceFactory } from './actionsServiceFactory';
 import { setupServer } from 'msw/node';
 import { http, HttpResponse } from 'msw';
@@ -735,6 +737,65 @@ describe('actionsServiceFactory', () => {
           },
         }),
       ];
+
+      it('cancels the running action when its caller aborts the HTTP request', async () => {
+        const started = createDeferred();
+        const stopped = createDeferred();
+        const client = createDeferred<ActionsService>();
+        const plugin = createBackendPlugin({
+          pluginId: 'cancellation',
+          register({ registerInit }) {
+            registerInit({
+              deps: {
+                registry: actionsRegistryServiceRef,
+                actions: actionsServiceRef,
+              },
+              async init({ registry, actions }) {
+                client.resolve(actions);
+                registry.register({
+                  name: 'wait',
+                  title: 'Wait',
+                  description: 'Wait for cancellation',
+                  schema: {
+                    input: z => z.object({}),
+                    output: z => z.object({}),
+                  },
+                  async action({ signal }) {
+                    signal?.addEventListener('abort', () => stopped.resolve(), {
+                      once: true,
+                    });
+                    started.resolve();
+                    await stopped;
+                    return { output: {} };
+                  },
+                });
+              },
+            });
+          },
+        });
+        await startTestBackend({
+          features: [
+            actionsServiceFactory,
+            actionsRegistryServiceFactory,
+            httpRouterServiceFactory,
+            mockServices.httpAuth.factory({
+              defaultCredentials: mockCredentials.user(),
+            }),
+            plugin,
+          ],
+        });
+        const controller = new AbortController();
+        const result = (await client).invoke({
+          id: 'cancellation:wait',
+          input: {},
+          credentials: mockCredentials.user(),
+          signal: controller.signal,
+        });
+        await started;
+        controller.abort();
+        await expect(result).rejects.toMatchObject({ name: 'AbortError' });
+        await stopped;
+      });
 
       it('should list the actions and return the output', async () => {
         const { server: testHarnessServer } = await startTestBackend({

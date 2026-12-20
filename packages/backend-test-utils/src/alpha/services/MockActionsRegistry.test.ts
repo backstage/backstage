@@ -30,6 +30,27 @@ import {
 } from '@backstage/backend-plugin-api/alpha';
 
 describe('MockActionsRegistry', () => {
+  it('skips the handler when the caller has already cancelled', async () => {
+    const registry = actionsRegistryServiceMock();
+    const action = jest.fn();
+    registry.register({
+      name: 'cancel',
+      title: 'Cancel',
+      description: 'Should not run',
+      schema: { input: z4.object({}), output: z4.object({}) },
+      action,
+    });
+    const reason = new Error('Task cancelled');
+    await expect(
+      registry.invoke({
+        id: 'test:cancel',
+        input: {},
+        signal: AbortSignal.abort(reason),
+      }),
+    ).rejects.toBe(reason);
+    expect(action).not.toHaveBeenCalled();
+  });
+
   it('should be able to register and invoke actions', async () => {
     const registry = actionsRegistryServiceMock();
 

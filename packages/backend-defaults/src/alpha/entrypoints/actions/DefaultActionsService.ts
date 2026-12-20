@@ -95,8 +95,10 @@ export class DefaultActionsService implements ActionsService {
     id: string;
     input?: JsonObject;
     secrets?: JsonObject;
+    signal?: AbortSignal;
     credentials: BackstageCredentials;
   }) {
+    opts.signal?.throwIfAborted();
     const pluginId = this.pluginIdFromActionId(opts.id);
     // Deprecated: remove v1 fallback once all registries support v2
     const version = opts.secrets ? 'v2' : 'v1';
@@ -113,6 +115,7 @@ export class DefaultActionsService implements ActionsService {
       credentials: opts.credentials,
       options: {
         method: 'POST',
+        signal: opts.signal,
         body,
         headers: {
           'Content-Type': 'application/json',

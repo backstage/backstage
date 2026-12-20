@@ -173,14 +173,25 @@ export class DefaultActionsRegistryService implements ActionsRegistryService {
           }
         }
 
-        const result = await invokeAction(action, {
-          id: req.params.actionId,
-          input: opts.wrapped ? req.body.input : req.body,
-          secrets: opts.wrapped ? req.body.secrets : undefined,
-          credentials,
-          logger: this.logger,
-        });
-        res.json(result);
+        if (res.destroyed) {
+          return;
+        }
+        const controller = new AbortController();
+        const onClose = () => controller.abort();
+        res.once('close', onClose);
+        try {
+          const result = await invokeAction(action, {
+            signal: controller.signal,
+            id: req.params.actionId,
+            input: opts.wrapped ? req.body.input : req.body,
+            secrets: opts.wrapped ? req.body.secrets : undefined,
+            credentials,
+            logger: this.logger,
+          });
+          res.json(result);
+        } finally {
+          res.off('close', onClose);
+        }
       };
 
     // Deprecated: remove v1 invoke route once all callers have migrated to v2

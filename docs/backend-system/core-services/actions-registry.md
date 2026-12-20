@@ -40,6 +40,9 @@ When an action is executed, it receives a context object containing:
 - **`secrets`:** The validated secrets data matching the defined secrets schema, or `undefined` if no secrets schema is declared
 - **`logger`:** A LoggerService instance for logging within the action
 - **`credentials`:** BackstageCredentials for authentication and authorization
+- **`signal`** is an optional `AbortSignal` that the registry aborts when the caller disconnects.
+
+Pass a signal to `actions.invoke({ id, input, credentials, signal })` to cancel a request. Inside the action, pass the context signal to operations such as `fetch(url, { signal })` or call `signal?.throwIfAborted()` between steps. Cancellation does not undo completed changes.
 
 ## Using the Service
 

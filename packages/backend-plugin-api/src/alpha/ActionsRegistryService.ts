@@ -32,6 +32,8 @@ export type ActionsRegistryActionContext<
 > = {
   input: InferSchemaOutput<TSchema['input']>;
   secrets: InferSchemaOutput<TSchema['secrets']>;
+  /** Aborted when the caller cancels the request. */
+  signal?: AbortSignal;
   logger: LoggerService;
   credentials: BackstageCredentials;
 };

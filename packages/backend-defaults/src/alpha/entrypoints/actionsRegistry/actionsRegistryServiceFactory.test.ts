@@ -958,6 +958,7 @@ describe('actionsRegistryServiceFactory', () => {
         });
 
       expect(mockAction).toHaveBeenCalledWith({
+        signal: expect.objectContaining({ aborted: false }),
         input: {
           name: 'test',
         },
