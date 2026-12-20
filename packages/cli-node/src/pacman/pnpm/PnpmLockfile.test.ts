@@ -481,6 +481,59 @@ snapshots:
     );
   });
 
+  it('distinguishes peer resolutions of the same package version', async () => {
+    const parse = (a: string, b: string) =>
+      PnpmLockfile.parse(
+        `lockfileVersion: '9.0'
+importers:
+  packages/a:
+    dependencies:
+      lib: {specifier: ^1.0.0, version: 1.0.0(peer@${a})}
+  packages/b:
+    dependencies:
+      lib: {specifier: ^1.0.0, version: 1.0.0(peer@${b})}
+  packages/c:
+    dependencies:
+      lib: {specifier: ^1.0.0, version: 1.0.0(peer@1.0.0)}
+packages:
+  lib@1.0.0:
+    resolution: {integrity: sha512-lib}
+    peerDependencies: {peer: '*'}
+  peer@1.0.0: {}
+  peer@2.0.0: {}
+snapshots:
+  lib@1.0.0(peer@1.0.0):
+    dependencies: {peer: 1.0.0}
+  lib@1.0.0(peer@2.0.0):
+    dependencies: {peer: 2.0.0}
+  peer@1.0.0: {}
+  peer@2.0.0: {}
+`,
+        namedByDir,
+      );
+
+    // Both snapshots stay in the lockfile. Only their consumers change.
+    const base = await parse('1.0.0', '2.0.0');
+    const swapped = await parse('2.0.0', '1.0.0');
+    for (const name of ['@fixture/a', '@fixture/b']) {
+      expect(swapped.getDependencyTreeHash(name)).not.toBe(
+        base.getDependencyTreeHash(name),
+      );
+    }
+    expect(swapped.getDependencyTreeHash('@fixture/c')).toBe(
+      base.getDependencyTreeHash('@fixture/c'),
+    );
+    expect(swapped.diff(base)).toEqual({
+      added: [],
+      changed: [
+        { name: '@fixture/a', range: 'workspace:packages/a' },
+        { name: '@fixture/b', range: 'workspace:packages/b' },
+      ],
+      removed: [],
+    });
+    expect(swapped.get('lib')).toEqual([{ range: '^1.0.0', version: '1.0.0' }]);
+  });
+
   it('should collapse links to the same workspace project from different depths', async () => {
     const withDeep = await PnpmLockfile.parse(
       `

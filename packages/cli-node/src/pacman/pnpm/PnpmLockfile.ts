@@ -45,8 +45,8 @@ type PnpmDependency = {
 
 /**
  * A resolved package or workspace package that entries point to. Packages are
- * keyed by their package ID, `name@version`, followed by the patch hash for a
- * patched package, and workspace packages by `importer:<dir>`.
+ * keyed by their full dependency path, including patch and peer suffixes,
+ * and workspace packages by `importer:<dir>`.
  */
 type PnpmNode = {
   version: string;
@@ -112,11 +112,9 @@ export class PnpmLockfile implements PackageManagerLockfile {
     const { convertToLockfileObject, extractMainDocument } = await import(
       '@pnpm/lockfile.fs'
     );
-    const {
-      parse: parseDepPath,
-      refToRelative,
-      getPkgIdWithPatchHash,
-    } = await import('@pnpm/deps.path');
+    const { parse: parseDepPath, refToRelative } = await import(
+      '@pnpm/deps.path'
+    );
 
     let lockfileFile;
     try {
@@ -184,12 +182,9 @@ export class PnpmLockfile implements PackageManagerLockfile {
       if (!depPath) {
         return { version: reference };
       }
-      // A patched package is a separate node, so that its patch is part of
-      // the comparisons and hashes
-      const packageId = getPkgIdWithPatchHash(depPath);
       return {
-        version: nodes.get(packageId)?.version ?? reference,
-        node: packageId,
+        version: nodes.get(depPath)?.version ?? reference,
+        node: depPath,
       };
     };
 
@@ -206,44 +201,35 @@ export class PnpmLockfile implements PackageManagerLockfile {
       }
     };
 
-    // Packages, where variants of a package with different peer dependencies
-    // are merged into a single node
+    // Each peer resolution has its own dependencies, even when the package
+    // version and integrity are identical.
     const packageNames = new Map<string, string>();
     const packageDependencies = new Array<
       [node: PnpmNode, dependencies: Record<string, string>]
     >();
     for (const [depPath, pkg] of Object.entries(lockfile.packages ?? {})) {
-      const packageId = getPkgIdWithPatchHash(
-        depPath as Parameters<typeof getPkgIdWithPatchHash>[0],
-      );
-      const parsed = parseDepPath(packageId);
+      const parsed = parseDepPath(depPath);
       if (!parsed.name) {
         throw new Error(`Failed to parse pnpm-lock.yaml package '${depPath}'`);
       }
-      packageNames.set(packageId, parsed.name);
+      packageNames.set(depPath, parsed.name);
 
-      let node = nodes.get(packageId);
-      if (!node) {
-        const resolution = pkg.resolution as
-          | { integrity?: string; commit?: string; tarball?: string }
-          | undefined;
-        node = {
-          // A package from git or a tarball is keyed by its source, and the
-          // lockfile lists its version separately. A local directory has no
-          // version there, so it is listed by its path.
-          version:
-            parsed.version ??
-            pkg.version ??
-            parsed.nonSemverVersion ??
-            packageId,
-          source: parsed.version ?? parsed.nonSemverVersion ?? packageId,
-          integrity:
-            resolution?.integrity ?? resolution?.commit ?? resolution?.tarball,
-          patchHash: parsed.patchHash,
-          dependencies: [],
-        };
-        nodes.set(packageId, node);
-      }
+      const resolution = pkg.resolution as
+        | { integrity?: string; commit?: string; tarball?: string }
+        | undefined;
+      const node: PnpmNode = {
+        // A package from git or a tarball is keyed by its source, and the
+        // lockfile lists its version separately. A local directory has no
+        // version there, so it is listed by its path.
+        version:
+          parsed.version ?? pkg.version ?? parsed.nonSemverVersion ?? depPath,
+        source: parsed.version ?? parsed.nonSemverVersion ?? depPath,
+        integrity:
+          resolution?.integrity ?? resolution?.commit ?? resolution?.tarball,
+        patchHash: parsed.patchHash,
+        dependencies: [],
+      };
+      nodes.set(depPath, node);
       // Resolved peer dependencies are part of these
       packageDependencies.push(
         [node, pkg.dependencies ?? {}],
@@ -355,9 +341,16 @@ export class PnpmLockfile implements PackageManagerLockfile {
 
   /** {@inheritDoc PackageManagerLockfile.get} */
   get(name: string): LockfileEntry[] | undefined {
+    // Entries with the same range and version are adjacent after sorting.
     return this.entries
       .get(name)
-      ?.map(({ range, version, transitive }) =>
+      ?.filter(
+        (entry, i, entries) =>
+          i === 0 ||
+          entry.range !== entries[i - 1].range ||
+          entry.version !== entries[i - 1].version,
+      )
+      .map(({ range, version, transitive }) =>
         transitive ? { range, version, transitive } : { range, version },
       );
   }
@@ -505,18 +498,18 @@ export class PnpmLockfile implements PackageManagerLockfile {
     return hash.digest('hex');
   }
 
-  private getNode(entry: PnpmEntry): PnpmNode | undefined {
+  private getNode(entry: PnpmEntry | PnpmDependency): PnpmNode | undefined {
     return entry.node ? this.nodes.get(entry.node) : undefined;
   }
 
   /**
-   * Returns what an entry resolves to, which is the integrity of the package
-   * if known, and its source otherwise, together with any patch hash.
+   * Identifies a resolution by its dependency path and package integrity,
+   * falling back to the source or version when integrity is unavailable.
    */
-  private getFingerprint(entry: PnpmEntry): string {
+  private getFingerprint(entry: PnpmEntry | PnpmDependency): string {
     const node = this.getNode(entry);
-    return `${node?.integrity ?? node?.source ?? entry.version}${
-      node?.patchHash ?? ''
+    return `${entry.node ?? ''}\0${
+      node?.integrity ?? node?.source ?? entry.version
     }`;
   }
 
@@ -551,21 +544,14 @@ export class PnpmLockfile implements PackageManagerLockfile {
         );
         if (
           otherDependency &&
-          this.getDependencyFingerprint(dependency) !==
-            otherLockfile.getDependencyFingerprint(otherDependency)
+          this.getFingerprint(dependency) !==
+            otherLockfile.getFingerprint(otherDependency)
         ) {
           return true;
         }
       }
     }
     return false;
-  }
-
-  private getDependencyFingerprint(dependency: PnpmDependency): string {
-    const node = dependency.node ? this.nodes.get(dependency.node) : undefined;
-    return `${node?.integrity ?? node?.source ?? dependency.version}${
-      node?.patchHash ?? ''
-    }`;
   }
 }
 
