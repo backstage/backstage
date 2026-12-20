@@ -136,26 +136,32 @@ export const MyGroupsPicker = (props: MyGroupsPickerProps) => {
     [groups],
   );
 
-  const [inputValue, setInputValue] = useState('');
+  const selectedOption = buiOptions.find(option => option.value === formData);
+  const selectedLabel = selectedOption?.label ?? formData ?? '';
+  const [inputValue, setInputValue] = useState(selectedLabel);
 
   useEffect(() => {
-    if (formData) {
-      const opt = buiOptions.find(o => o.value === formData);
-      setInputValue(opt?.label || formData);
-    } else {
-      setInputValue('');
-    }
-  }, [formData, buiOptions]);
-
-  const selectedKey =
-    formData && buiOptions.some(o => o.value === formData) ? formData : null;
+    setInputValue(selectedLabel);
+  }, [formData, selectedLabel]);
 
   const handleSelectionChange = useCallback(
     (key: Key | null) => {
-      onChange(key !== null ? String(key) : '');
+      if (key !== null && key !== formData) {
+        onChange(String(key));
+      }
     },
-    [onChange],
+    [formData, onChange],
   );
+
+  const handleBlur = () => {
+    // React Aria can report a null selection while the groups are loading.
+    // Only an emptied input should clear the saved group.
+    if (inputValue === '' && formData) {
+      onChange('');
+    } else {
+      setInputValue(selectedLabel);
+    }
+  };
 
   useEffect(() => {
     if (required && groups?.catalogEntities.length === 1 && !selectedEntity) {
@@ -179,10 +185,11 @@ export const MyGroupsPicker = (props: MyGroupsPickerProps) => {
           label={title}
           isRequired={required}
           isDisabled={isDisabled || isAutoSelected}
-          selectedKey={selectedKey}
+          value={selectedOption?.value ?? null}
           inputValue={inputValue}
           onInputChange={setInputValue}
-          onSelectionChange={handleSelectionChange}
+          onChange={handleSelectionChange}
+          onBlur={handleBlur}
           isLoading={loading}
           options={buiOptions}
           allowsCustomValue={false}
