@@ -81,7 +81,7 @@ export async function migrateMovedPackages(options?: {
    * without `--catalog <catalog>`. Without this option all dependencies are
    * migrated.
    */
-  onlyBumped?: { catalog?: string };
+  onlyBumped?: { names: ReadonlySet<string>; catalog?: string };
 }) {
   console.log(
     'Checking for moved packages to the @backstage-community namespace...',
@@ -126,11 +126,9 @@ export async function migrateMovedPackages(options?: {
         if (options?.pattern && !minimatch(depName, options.pattern)) {
           continue;
         }
-        // versions:bump leaves catalog references alone when the catalogs
-        // can't be read, so they are not migrated after a bump either
         if (
           options?.onlyBumped &&
-          ((!catalogs && getCatalogName(depVersion) !== undefined) ||
+          (!options.onlyBumped.names.has(depName) ||
             !isBumpedRange(
               depVersion,
               options.onlyBumped.catalog,
