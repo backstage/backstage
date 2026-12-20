@@ -6,7 +6,8 @@
     "pluginId": "catalog",
     "pluginPackages": [
       "@backstage/plugin-catalog-graph"
-    ]
+    ],
+    "pluginPackage": "@backstage/plugin-catalog"
   },
   "publishConfig": {
     "access": "public"

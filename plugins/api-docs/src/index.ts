@@ -29,7 +29,6 @@ export * from './components';
 export type { ApiDocsConfig } from './config';
 export { apiDocsConfigRef } from './config';
 export {
-  _legacyPlugin as plugin,
   ApiExplorerPage,
   EntityApiDefinitionCard,
   EntityConsumedApisCard,
@@ -38,6 +37,7 @@ export {
   EntityProvidedApisCard,
   EntityProvidingComponentsCard,
 } from './plugin';
+export { _legacyPlugin as plugin };
 export { apiDocsTranslationRef } from './translation';
 
 function createDualPlugin<

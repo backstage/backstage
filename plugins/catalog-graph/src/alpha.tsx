@@ -77,6 +77,8 @@ const CatalogGraphPage = PageBlueprint.makeWithOverrides({
     return originalFactory({
       path: '/catalog-graph',
       routeRef: catalogGraphRouteRef,
+      title: 'Catalog Graph',
+      icon: <RiMindMap />,
       loader: () =>
         import('./components/CatalogGraphPage/CatalogGraphPage').then(m => (
           <m.NfsCatalogGraphPage {...config} initialState={config} />
