@@ -27,11 +27,18 @@ import {
   allDatabases,
 } from './types';
 
+/**
+ * Finds an installed embedded-postgres package for the given major version.
+ * Also returns the versions of any installed packages that were skipped
+ * because their major version did not match, so that a dropped ID can be
+ * explained.
+ */
 function resolveEmbeddedPostgres(
   major: string,
   testPath: string,
-): string | undefined {
+): { path?: string; mismatchedVersions: string[] } {
   const testRequire = createRequire(testPath);
+  const mismatchedVersions = new Set<string>();
   for (const name of [`embedded-postgres-${major}`, 'embedded-postgres']) {
     let manifest: string | undefined;
     try {
@@ -44,15 +51,19 @@ function resolveEmbeddedPostgres(
     }
     if (manifest) {
       const pkg = testRequire(manifest);
-      if (
-        pkg.name === 'embedded-postgres' &&
-        pkg.version.startsWith(`${major}.`)
-      ) {
-        return testRequire.resolve(name);
+      if (pkg.name !== 'embedded-postgres') {
+        continue;
       }
+      if (pkg.version.startsWith(`${major}.`)) {
+        return {
+          path: testRequire.resolve(name),
+          mismatchedVersions: [...mismatchedVersions],
+        };
+      }
+      mismatchedVersions.add(pkg.version);
     }
   }
-  return undefined;
+  return { mismatchedVersions: [...mismatchedVersions] };
 }
 
 /**
@@ -98,7 +109,6 @@ export class TestDatabases {
     const ids = options?.ids ?? TestDatabases.defaultIds;
     const disableDocker = options?.disableDocker ?? isDockerDisabledForTests();
 
-    const canUseEmbedded = process.getuid?.() !== 0;
     const supported = new Map<TestDatabaseId, TestDatabaseProperties>();
     for (const id of ids ?? (Object.keys(allDatabases) as TestDatabaseId[])) {
       const properties = allDatabases[id];
@@ -112,20 +122,38 @@ export class TestDatabases {
         continue;
       }
 
-      if (properties.driver === 'pg' && canUseEmbedded) {
-        const major = id.slice('POSTGRES_'.length);
-        const embeddedPackagePath = resolveEmbeddedPostgres(
+      const major = id.slice('POSTGRES_'.length);
+      let mismatchedVersions: string[] = [];
+      if (properties.driver === 'pg') {
+        const embedded = resolveEmbeddedPostgres(
           major,
           expect.getState().testPath!,
         );
-        if (embeddedPackagePath) {
-          supported.set(id, { ...properties, embeddedPackagePath });
+        if (embedded.path) {
+          supported.set(id, {
+            ...properties,
+            embeddedPackagePath: embedded.path,
+          });
           continue;
         }
+        mismatchedVersions = embedded.mismatchedVersions;
       }
 
       if (!properties.dockerImageName || !disableDocker) {
         supported.set(id, properties);
+      } else if (ids && mismatchedVersions.length > 0) {
+        // An installed embedded-postgres of another major version is a likely
+        // mistake when this ID was requested explicitly, for example after the
+        // requested IDs were bumped, so say so rather than silently testing
+        // against fewer databases.
+        const installed = mismatchedVersions.join(', ');
+        console.warn(
+          `TestDatabases: Skipping ${id}, because the installed embedded-postgres ` +
+            `(${installed}) does not match PostgreSQL ${major} and Docker is ` +
+            `disabled. Install embedded-postgres ${major}.x, for example as the ` +
+            `alias embedded-postgres-${major}, or set ` +
+            `${properties.connectionStringEnvironmentVariableName}.`,
+        );
       }
     }
 

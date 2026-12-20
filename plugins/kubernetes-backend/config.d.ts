@@ -91,6 +91,15 @@ export interface Config {
           /** @visibility frontend */
           type: 'catalog';
           /**
+           * Catalog locations whose `kubernetes-cluster` Resources are trusted
+           * to receive cluster credentials, matched against each entity's
+           * `backstage.io/managed-by-location` annotation. An entry matches
+           * exactly, or as a prefix when it ends in `/*` (or is `<type>:*`), for example
+           * `url:https://github.com/my-org/infra/*`. Clusters ingested by the
+           * GKE entity provider or the AWS EKS processor are always trusted.
+           */
+          trustedLocations?: string[];
+          /**
            * Hostname patterns (for example `127.0.0.1` or `*.example.com`) for
            * which catalog cluster API server URLs may use HTTP or non-public
            * addresses. Omitted hostnames must use HTTPS and pass SSRF checks.

@@ -1612,6 +1612,38 @@ describe.each(databases.eachSupportedId())(
         expect(response.totalItems).toBe(1);
       });
 
+      it('matches literal search terms before paginating and counting', async () => {
+        await createDatabase();
+        const match = entityFrom('payments_api', {
+          title: 'reports\\100%.csv',
+        });
+        await addEntityToSearch(
+          entityFrom('payments-api', { title: 'reports/1000.csv' }),
+        );
+        await addEntityToSearch(match);
+        const catalog = new DefaultEntitiesCatalog({
+          database: knex,
+          logger: mockServices.logger.mock(),
+        });
+
+        for (const fullTextFilter of [
+          { term: 'PAYMENTS_' },
+          { term: '100%', fields: ['metadata.name', 'metadata.title'] },
+          { term: 'reports\\', fields: ['metadata.title'] },
+        ]) {
+          const response = await catalog.queryEntities({
+            credentials: mockCredentials.none(),
+            orderFields: [{ field: 'metadata.name', order: 'asc' }],
+            fullTextFilter,
+            limit: 1,
+          });
+
+          expect(entitiesResponseToObjects(response.items)).toEqual([match]);
+          expect(response.totalItems).toBe(1);
+          expect(response.pageInfo.nextCursor).toBeUndefined();
+        }
+      });
+
       it('should filter the text results when sortOrder is not provided', async () => {
         await createDatabase();
 

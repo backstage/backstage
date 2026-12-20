@@ -162,13 +162,13 @@ This ensures that Docker build will not ignore the instrumentation file if you a
 
 In your `Dockerfile`, copy `instrumentation.js` file into the root of the working directory.
 
-```Dockerfile
+```dockerfile
 COPY --chown=${NOT_ROOT_USER}:${NOT_ROOT_USER} packages/backend/src/instrumentation.js ./
 ```
 
 And then add the `--require` flag that points to the file to the CMD array.
 
-```Dockerfile
+```dockerfile
 // highlight-remove-next-line
 CMD ["node", "packages/backend", "--config", "app-config.yaml"]
 // highlight-add-next-line
@@ -179,7 +179,7 @@ If you need to disable/configure some OpenTelemetry feature there are lots of [e
 
 ### Available Metrics
 
-The following metrics are available:
+The following metrics are emitted by the core plugins included in a default Backstage installation. This is not an exhaustive list: plugins can emit additional metrics, and new metrics can be added in Backstage releases.
 
 - `catalog_entities_count`: Total amount of entities in the catalog
 - `catalog_registered_locations_count`: Total amount of registered locations in the catalog
@@ -200,6 +200,16 @@ The following metrics are available:
 - `backend_tasks.task.runs.duration`: Histogram of task run durations
 - `backend_tasks.task.runs.started`: Gauge recording the Unix epoch time (seconds) when each task (`taskId` label) was last started
 - `backend_tasks.task.runs.completed`: Gauge recording the Unix epoch time (seconds) when each task (`taskId` label) was last completed
+
+### Manually instrumented traces
+
+Some Backstage packages emit manually instrumented spans in addition to the spans created by automatic instrumentation. Once trace exporting is configured, a default Backstage setup includes these manually instrumented spans alongside the automatic spans in your tracing backend:
+
+- Catalog processing: `TaskPipelineLoop`, `ProcessingRun`, `ProcessingStage`, and `ProcessingStep`
+- Scheduled backend tasks: `task <task ID>`
+- MCP action execution: `tools/call <tool name>`
+
+Plugins can emit their own spans, and spans can change as instrumentation evolves.
 
 ## References
 

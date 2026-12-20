@@ -1,6 +1,6 @@
 ---
 id: customize-your-instance
-sidebar_label: 005 - Evolve to a shared pilot
+sidebar_label: Evolve to a shared pilot
 title: Evolve the PoC into a shared pilot
 description: Turn a focused Backstage PoC into a shared experience for realistic evaluation
 ---

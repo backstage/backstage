@@ -134,6 +134,58 @@ it.each(databases.eachSupportedId())(
 );
 
 it.each(databases.eachSupportedId())(
+  'sorts relations in code unit order for %p',
+  async databaseId => {
+    const knex = await databases.init(databaseId);
+    await applyDatabaseMigrations(knex);
+    const logger = mockServices.logger.mock();
+
+    await knex<DbRefreshStateRow>('refresh_state').insert({
+      entity_id: 'my-id',
+      entity_ref: 'k:ns/n',
+      unprocessed_entity: JSON.stringify({}),
+      processed_entity: JSON.stringify({
+        apiVersion: 'a',
+        kind: 'k',
+        metadata: { name: 'n', namespace: 'ns' },
+      }),
+      errors: '[]',
+      next_update_at: knex.fn.now(),
+      last_discovery_at: knex.fn.now(),
+    });
+    const relation = (type: string, target: string): DbRelationsRow => ({
+      originating_entity_id: 'my-id',
+      source_entity_ref: 'k:ns/n',
+      type,
+      target_entity_ref: target,
+    });
+    await knex<DbRelationsRow>('relations').insert([
+      relation('b', 'k:ns/x'),
+      relation('a', 'k:ns/ab'),
+      relation('Z', 'k:ns/x'),
+      relation('a', 'k:ns/a-c'),
+      relation('a', 'k:ns/a_b'),
+    ]);
+    await markForStitching({ knex, entityRefs: ['k:ns/n'] });
+
+    await performStitching({
+      knex,
+      logger,
+      ...(await getStitchClaim(knex, 'k:ns/n')),
+    });
+
+    const [row] = await knex<DbFinalEntitiesRow>('final_entities');
+    expect(JSON.parse(row.final_entity!).relations).toEqual([
+      { type: 'Z', targetRef: 'k:ns/x' },
+      { type: 'a', targetRef: 'k:ns/a-c' },
+      { type: 'a', targetRef: 'k:ns/a_b' },
+      { type: 'a', targetRef: 'k:ns/ab' },
+      { type: 'b', targetRef: 'k:ns/x' },
+    ]);
+  },
+);
+
+it.each(databases.eachSupportedId())(
   'runs the happy path for %p',
   async databaseId => {
     const knex = await databases.init(databaseId);

@@ -5,6 +5,7 @@
 ```ts
 import { AuthService } from '@backstage/backend-plugin-api';
 import type { Config } from '@backstage/config';
+import { JsonValue } from '@backstage/types';
 import { ServiceFactory } from '@backstage/backend-plugin-api';
 import { ServiceRef } from '@backstage/backend-plugin-api';
 
@@ -55,6 +56,7 @@ export interface PluginTokenHandler {
       limitedUserToken: string;
       expiresAt: Date;
     };
+    additionalClaims?: Record<string, JsonValue>;
   }): Promise<{
     token: string;
   }>;

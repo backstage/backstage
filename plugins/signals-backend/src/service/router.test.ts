@@ -79,6 +79,15 @@ async function connectWebSocket(
 }
 
 describe('signals framework router', () => {
+  it('fails plugin startup if the signals subscription fails', async () => {
+    const events = mockServices.events.mock();
+    events.subscribe.mockRejectedValue(new Error('Subscription failed'));
+
+    await expect(
+      startTestBackend({ features: [signalsPlugin, events.factory] }),
+    ).rejects.toThrow('Subscription failed');
+  });
+
   it('accepts the first WebSocket connection, authenticates users, and preserves protocol compatibility', async () => {
     const userInfo = mockServices.userInfo.mock({
       getUserInfo: async () => ({
@@ -141,11 +150,12 @@ describe('signals framework router', () => {
       .expect(200, { status: 'ok' });
     await request(backend.server).get('/api/signals/not-public').expect(401);
     const port = (backend.server.address() as { port: number }).port;
+    // Upgrades without a WebSocket route are handled like the request above
     const unmatched = new WebSocket(
       `ws://127.0.0.1:${port}/api/signals/unmatched`,
       mockCredentials.user.token(),
     );
-    await expect(once(unmatched, 'open')).rejects.toThrow('404');
+    await expect(once(unmatched, 'open')).rejects.toThrow('401');
   });
 
   it('delivers signals only to subscribed eligible users and closes connections on shutdown', async () => {
@@ -232,13 +242,12 @@ describe('signals framework router', () => {
     const userInfo = mockServices.userInfo.mock({
       getUserInfo: () => identity,
     });
-    createRouter({
+    await createRouter({
       logger: mockServices.logger.mock(),
       events: mockServices.events(),
       httpRouter,
       config: mockServices.rootConfig(),
       lifecycle,
-      instanceMetadata: mockServices.rootInstanceMetadata(),
       userInfo,
       auth: mockServices.auth(),
     });

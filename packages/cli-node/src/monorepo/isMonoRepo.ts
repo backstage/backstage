@@ -15,22 +15,28 @@
  */
 
 import { targetPaths } from '@backstage/cli-common';
+import { detectProjectWorkspace } from '@backstage/cli-common/alpha';
 import fs from 'fs-extra';
 
 /**
  * Returns true if the current project is a monorepo.
  *
- * Uses a simple presence check on the `workspaces` field. Empty or invalid
- * workspace config is treated as a monorepo; we do not validate patterns.
+ * Uses a simple presence check on the `packages` field of a
+ * `pnpm-workspace.yaml` file or the `workspaces` field in the root
+ * `package.json`. Empty or invalid workspace config is treated as a monorepo;
+ * we do not validate patterns. Like the lookup of the workspace root, a
+ * `pnpm-workspace.yaml` file in a Yarn project is not read.
  *
  * @public
  */
 export async function isMonoRepo(): Promise<boolean> {
-  const rootPackageJsonPath = targetPaths.resolveRoot('package.json');
-  try {
-    const pkg = await fs.readJson(rootPackageJsonPath);
-    return Boolean(pkg?.workspaces);
-  } catch (error) {
-    return false;
-  }
+  const rootPackageJsonPath = targetPaths.resolveWorkspaceRoot('package.json');
+  const pkg = await fs.readJson(rootPackageJsonPath).catch(() => undefined);
+
+  // The rule that the lookup of the workspace root uses. pnpm declares its
+  // workspace packages in pnpm-workspace.yaml rather than package.json, and a
+  // file without a packages field only holds the settings of a single package.
+  return (
+    detectProjectWorkspace(targetPaths.workspaceRootDir, pkg) !== undefined
+  );
 }

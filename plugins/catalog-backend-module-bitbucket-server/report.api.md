@@ -19,10 +19,14 @@ import { SchedulerServiceTaskRunner } from '@backstage/backend-plugin-api';
 
 // @public
 export class BitbucketServerClient {
-  constructor(options: { config: BitbucketServerIntegrationConfig });
+  constructor(options: {
+    config: BitbucketServerIntegrationConfig;
+    signal?: AbortSignal;
+  });
   // (undocumented)
   static fromConfig(options: {
     config: BitbucketServerIntegrationConfig;
+    signal?: AbortSignal;
   }): BitbucketServerClient;
   // (undocumented)
   getDefaultBranch(options: {

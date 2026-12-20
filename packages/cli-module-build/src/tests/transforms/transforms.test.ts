@@ -115,6 +115,11 @@ describe('node runtime module transforms', () => {
     const expected = { named: 'esm', plain: 'cjs' };
     expect(loadFixture('typeless-dep/print.mts')).toEqual(expected);
   });
+
+  it('should load data: URLs', async () => {
+    const expected = { static: 'static', dynamic: 'dynamic' };
+    expect(loadFixture('data-url/print.mts')).toEqual(expected);
+  });
 });
 
 describe('Jest runtime module transforms', () => {

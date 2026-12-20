@@ -43,95 +43,146 @@ describe.each(dbs.eachSupportedId())('TestDatabases, %p', databaseId => {
 });
 
 describe('PostgreSQL selection', () => {
-  const canUseEmbedded = process.getuid?.() !== 0;
-  if (canUseEmbedded) {
-    const fixture = createMockDirectory();
-    it('reports an incomplete embedded installation even when Docker is available', async () => {
-      jest.mocked(getPort).mockClear();
-      fixture.setContent({
-        'node_modules/embedded-postgres/package.json': JSON.stringify({
-          name: 'embedded-postgres',
-          version: '18.0.0',
-          main: 'index.mjs',
-        }),
-        'node_modules/embedded-postgres/index.mjs':
-          "import '@embedded-postgres/missing-native-package';",
-      });
-      const { testPath } = expect.getState();
-      jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
-      jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
-      expect.setState({ testPath: fixture.resolve('example.test.js') });
-      try {
-        const databases = TestDatabases.create({ disableDocker: false });
-        await expect(databases.init('POSTGRES_18')).rejects.toMatchObject({
-          message: expect.stringContaining(
-            `Failed to start embedded Postgres 18.x on ${process.platform}/${process.arch}`,
-          ),
-          cause: expect.objectContaining({
-            message: expect.stringContaining(
-              '@embedded-postgres/missing-native-package',
-            ),
-          }),
-        });
-        expect(getPort).toHaveBeenCalledTimes(1);
-      } finally {
-        expect.setState({ testPath });
-      }
+  const fixture = createMockDirectory();
+  it('reports an incomplete embedded installation even when Docker is available', async () => {
+    jest.mocked(getPort).mockClear();
+    fixture.setContent({
+      'node_modules/embedded-postgres/package.json': JSON.stringify({
+        name: 'embedded-postgres',
+        version: '18.0.0',
+        main: 'index.mjs',
+      }),
+      'node_modules/embedded-postgres/index.mjs':
+        "import '@embedded-postgres/missing-native-package';",
     });
+    const { testPath } = expect.getState();
+    jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
+    jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
+    expect.setState({ testPath: fixture.resolve('example.test.js') });
+    try {
+      const databases = TestDatabases.create({ disableDocker: false });
+      await expect(databases.init('POSTGRES_18')).rejects.toMatchObject({
+        message: expect.stringContaining(
+          `Failed to start embedded Postgres 18.x on ${process.platform}/${process.arch}`,
+        ),
+        cause: expect.objectContaining({
+          message: expect.stringContaining(
+            '@embedded-postgres/missing-native-package',
+          ),
+        }),
+      });
+      expect(getPort).toHaveBeenCalledTimes(1);
+    } finally {
+      expect.setState({ testPath });
+    }
+  });
 
-    if (!process.env.BACKSTAGE_TEST_DATABASE_POSTGRES18_CONNECTION_STRING) {
-      const collision = TestDatabases.create({
+  it('warns when an installed embedded-postgres has another major version', () => {
+    // Both packages point at the wrong major, under a directory that no other
+    // test loads, since package manifests are cached by require. The fixture
+    // must stay outside the checkout, where the real embedded-postgres would
+    // otherwise be found. The entry files must exist, because the call without
+    // requested IDs also tries POSTGRES_17, which matches and gets resolved.
+    const wrongMajor = JSON.stringify({
+      name: 'embedded-postgres',
+      version: '17.0.0',
+      main: 'index.mjs',
+    });
+    fixture.setContent({
+      'mismatch/node_modules/embedded-postgres/package.json': wrongMajor,
+      'mismatch/node_modules/embedded-postgres/index.mjs': '',
+      'mismatch/node_modules/embedded-postgres-18/package.json': wrongMajor,
+      'mismatch/node_modules/embedded-postgres-18/index.mjs': '',
+    });
+    const { testPath } = expect.getState();
+    jest.spyOn(globalThis, 'afterAll').mockImplementation(() => {});
+    jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    expect.setState({ testPath: fixture.resolve('mismatch/example.test.js') });
+    try {
+      const skipped = TestDatabases.create({
         ids: ['POSTGRES_18'],
         disableDocker: true,
       });
-      it('retries once on a busy port and connects to the new server', async () => {
-        const listener = createServer();
-        listener.listen(0, '127.0.0.1');
-        await once(listener, 'listening');
-        try {
-          const busyPort = (listener.address() as AddressInfo).port;
-          jest
-            .mocked(getPort)
-            .mockClear()
-            .mockResolvedValueOnce(busyPort)
-            .mockResolvedValueOnce(busyPort);
-          await expect(collision.init('POSTGRES_18')).rejects.toThrow(
-            'after retrying a port collision',
-          );
-          expect(getPort).toHaveBeenCalledTimes(2);
+      expect(skipped.eachSupportedId()).toEqual([]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Skipping POSTGRES_18, because the installed embedded-postgres (17.0.0) does not match PostgreSQL 18',
+        ),
+      );
 
-          jest.mocked(getPort).mockClear().mockResolvedValueOnce(busyPort);
-          const db = await collision.init('POSTGRES_18');
-          const result = await db.raw('SELECT inet_server_port() AS port');
-          expect(result.rows[0].port).not.toBe(busyPort);
-          expect(getPort).toHaveBeenCalledTimes(2);
-        } finally {
-          listener.close();
-        }
+      // Without explicitly requested IDs, every known ID is tried, so
+      // mismatches are expected and not reported
+      warn.mockClear();
+      TestDatabases.create({ disableDocker: true });
+      expect(warn).not.toHaveBeenCalled();
+
+      // With Docker available, the ID is kept and nothing is reported
+      const docker = TestDatabases.create({
+        ids: ['POSTGRES_18'],
+        disableDocker: false,
       });
+      expect(docker.eachSupportedId()).toEqual([['POSTGRES_18']]);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      expect.setState({ testPath });
+      warn.mockRestore();
     }
-    const ids = ['POSTGRES_18', 'POSTGRES_16'] as const;
-    const embedded = TestDatabases.create({
-      ids: [...ids],
+  });
+
+  if (!process.env.BACKSTAGE_TEST_DATABASE_POSTGRES18_CONNECTION_STRING) {
+    const collision = TestDatabases.create({
+      ids: ['POSTGRES_18'],
       disableDocker: true,
     });
-    for (const id of ids) {
-      // A caller-supplied server controls its own connection limit.
-      if (
-        process.env[allDatabases[id].connectionStringEnvironmentVariableName!]
-      ) {
-        continue;
+    it('retries once on a busy port and connects to the new server', async () => {
+      const listener = createServer();
+      listener.listen(0, '127.0.0.1');
+      await once(listener, 'listening');
+      try {
+        const busyPort = (listener.address() as AddressInfo).port;
+        jest
+          .mocked(getPort)
+          .mockClear()
+          .mockResolvedValueOnce(busyPort)
+          .mockResolvedValueOnce(busyPort);
+        await expect(collision.init('POSTGRES_18')).rejects.toThrow(
+          'after retrying a port collision',
+        );
+        expect(getPort).toHaveBeenCalledTimes(2);
+
+        jest.mocked(getPort).mockClear().mockResolvedValueOnce(busyPort);
+        const db = await collision.init('POSTGRES_18');
+        const result = await db.raw('SELECT inet_server_port() AS port');
+        expect(result.rows[0].port).not.toBe(busyPort);
+        expect(getPort).toHaveBeenCalledTimes(2);
+      } finally {
+        listener.close();
       }
-      it(`starts embedded ${id} with the test connection limit`, async () => {
-        const db = await embedded.init(id);
-        const result = await db.raw('SHOW server_version_num');
-        expect(
-          Math.floor(Number(result.rows[0].server_version_num) / 10000),
-        ).toBe(Number(id.slice('POSTGRES_'.length)));
-        const connections = await db.raw('SHOW max_connections');
-        expect(connections.rows[0].max_connections).toBe('1000');
-      });
+    });
+  }
+  const ids = ['POSTGRES_18', 'POSTGRES_16'] as const;
+  const embedded = TestDatabases.create({
+    ids: [...ids],
+    disableDocker: true,
+  });
+  for (const id of ids) {
+    // A caller-supplied server controls its own connection limit.
+    if (
+      process.env[allDatabases[id].connectionStringEnvironmentVariableName!]
+    ) {
+      continue;
     }
+    it(`starts embedded ${id} with the test connection limit`, async () => {
+      const db = await embedded.init(id);
+      const result = await db.raw('SHOW server_version_num');
+      expect(
+        Math.floor(Number(result.rows[0].server_version_num) / 10000),
+      ).toBe(Number(id.slice('POSTGRES_'.length)));
+      const connections = await db.raw('SHOW max_connections');
+      expect(connections.rows[0].max_connections).toBe('1000');
+    });
   }
 
   afterEach(() => {
@@ -146,11 +197,11 @@ describe('PostgreSQL selection', () => {
       .spyOn(PostgresEngine, 'create')
       .mockRejectedValue(new Error('selected'));
     const local = TestDatabases.create({ disableDocker: true });
-    expect(local.eachSupportedId()).toEqual(
-      canUseEmbedded
-        ? [['POSTGRES_18'], ['POSTGRES_16'], ['SQLITE_3']]
-        : [['SQLITE_3']],
-    );
+    expect(local.eachSupportedId()).toEqual([
+      ['POSTGRES_18'],
+      ['POSTGRES_16'],
+      ['SQLITE_3'],
+    ]);
     process.env.BACKSTAGE_TEST_DATABASE_POSTGRES18_CONNECTION_STRING =
       'postgres://localhost/test';
     process.env.CI = '1';
@@ -162,7 +213,7 @@ describe('PostgreSQL selection', () => {
     expect(create.mock.lastCall?.[0]).toBe(allDatabases.POSTGRES_18);
     await expect(ci.init('POSTGRES_16')).rejects.toThrow('selected');
     expect(create.mock.lastCall?.[0].embeddedPackagePath).toBe(
-      canUseEmbedded ? require.resolve('embedded-postgres-16') : undefined,
+      require.resolve('embedded-postgres-16'),
     );
     await expect(ci.init('POSTGRES_14')).rejects.toThrow('selected');
     expect(create.mock.lastCall?.[0]).toBe(allDatabases.POSTGRES_14);
@@ -173,13 +224,14 @@ describe('PostgreSQL selection', () => {
       getuid: () => 0,
     });
     TestDatabases.setDefaults({ ids: ['POSTGRES_18'] });
-    expect(
-      TestDatabases.create({ disableDocker: true }).eachSupportedId(),
-    ).toEqual([]);
-    const root = TestDatabases.create();
+    // Running as root, the embedded package is still selected, and is
+    // started as an unprivileged user
+    const root = TestDatabases.create({ disableDocker: true });
     expect(root.eachSupportedId()).toEqual([['POSTGRES_18']]);
     await expect(root.init('POSTGRES_18')).rejects.toThrow('selected');
-    expect(create.mock.lastCall?.[0]).toBe(allDatabases.POSTGRES_18);
+    expect(create.mock.lastCall?.[0].embeddedPackagePath).toBe(
+      require.resolve('embedded-postgres'),
+    );
   });
 });
 

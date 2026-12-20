@@ -1,7 +1,7 @@
 ---
 id: testing
-sidebar_label: 005 - Unit testing your plugin
-title: 005 - Testing
+sidebar_label: Unit testing your plugin
+title: Testing
 description: How to write unit tests for your Backstage backend plugin
 ---
 
@@ -114,13 +114,13 @@ If your plugin depends on another (for example, a real catalog rather than the m
 
 If you've followed the [OpenAPI getting-started guide](../../../openapi/01-getting-started.md) and have a spec at `src/schema/openapi.yaml`, you can have your test traffic double as a check that your responses actually match what your spec promises.
 
-The trick is to wrap the express app with `wrapServer` from `@backstage/backend-openapi-utils/testUtils`. It boots a small in-process proxy that validates every request and response against your spec, then tears itself down via Jest's `afterAll`:
+The trick is to wrap the express app with `wrapServer` from `@backstage/backend-openapi-test-utils`. It boots a small in-process proxy that validates every request and response against your spec, then tears itself down via Jest's `afterAll`:
 
 ```diff title="src/router.test.ts"
 - import express from 'express';
 + import express from 'express';
 + import { Server } from 'node:http';
-+ import { wrapServer } from '@backstage/backend-openapi-utils/testUtils';
++ import { wrapServer } from '@backstage/backend-openapi-test-utils';
 
   describe('createRouter', () => {
 -   let app: express.Express;

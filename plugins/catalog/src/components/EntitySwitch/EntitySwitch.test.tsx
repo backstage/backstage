@@ -19,8 +19,8 @@ import {
   AsyncEntityProvider,
   EntityProvider,
 } from '@backstage/plugin-catalog-react';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { ReactNode, useEffect, useState } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { lazy, ReactNode, Suspense, useEffect, useState } from 'react';
 import { isKind } from './conditions';
 import { EntitySwitch } from './EntitySwitch';
 import { TestApiProvider, mockApis } from '@backstage/frontend-test-utils';
@@ -574,5 +574,64 @@ describe('EntitySwitch', () => {
     expect(asyncCond).toHaveBeenCalledTimes(2);
     expect(onMount).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Fallback')).not.toBeInTheDocument();
+  });
+
+  it('should evaluate async conditions once while a sibling suspends, and again when mounted again', async () => {
+    const entity = { metadata: { name: 'mock' }, kind: 'component' } as Entity;
+    const asyncCond = jest.fn(async () => true);
+    const failsOnceCond = jest.fn(async () => true);
+    failsOnceCond.mockRejectedValueOnce(new Error('Failed'));
+
+    const chunks = [1, 2, 3].map(() => {
+      let load = () => {};
+      const Chunk = lazy(
+        () =>
+          new Promise<{ default: () => JSX.Element }>(resolve => {
+            load = () => resolve({ default: () => <p>Chunk</p> });
+          }),
+      );
+      return { Chunk, load: () => load() };
+    });
+
+    const Page = () => (
+      <Wrapper>
+        <EntityProvider entity={entity}>
+          <Suspense fallback="Loading">
+            <EntitySwitch>
+              <EntitySwitch.Case
+                if={asyncCond}
+                children={<p>Async Content</p>}
+              />
+            </EntitySwitch>
+            <EntitySwitch>
+              <EntitySwitch.Case if={failsOnceCond} children={<p>Retried</p>} />
+            </EntitySwitch>
+            {chunks.map(({ Chunk }, index) => (
+              <Chunk key={index} />
+            ))}
+          </Suspense>
+        </EntityProvider>
+      </Wrapper>
+    );
+
+    const { unmount } = render(<Page />);
+    for (const { load } of chunks) {
+      expect(screen.getByText('Loading')).toBeInTheDocument();
+      await act(async () => load());
+    }
+    await expect(
+      screen.findByText('Async Content'),
+    ).resolves.toBeInTheDocument();
+    expect(screen.getByText('Retried')).toBeInTheDocument();
+    expect(screen.getAllByText('Chunk')).toHaveLength(3);
+    expect(asyncCond).toHaveBeenCalledTimes(1);
+    expect(failsOnceCond).toHaveBeenCalledTimes(2);
+
+    unmount();
+    render(<Page />);
+    await expect(
+      screen.findByText('Async Content'),
+    ).resolves.toBeInTheDocument();
+    expect(asyncCond).toHaveBeenCalledTimes(2);
   });
 });

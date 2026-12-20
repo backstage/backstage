@@ -34,6 +34,7 @@ const JOSE_ERROR_CODES = new Set<string>(
 
 export function getTokenVerificationErrorLogMetadata(
   error: unknown,
+  options?: { expectedIssuer?: string | string[] },
 ): JsonObject {
   if (!isError(error)) {
     return { name: 'Error' };
@@ -53,6 +54,9 @@ export function getTokenVerificationErrorLogMetadata(
     }
     if (typeof reason === 'string') {
       metadata.reason = reason;
+    }
+    if (claim === 'iss' && options?.expectedIssuer) {
+      metadata.expectedIssuer = options.expectedIssuer;
     }
   }
   return metadata;

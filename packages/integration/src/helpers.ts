@@ -94,10 +94,9 @@ export function defaultScmResolveUrl(options: {
 
     updated = new URL(href);
 
-    const repoRootPath = lodash.trimEnd(
-      updated.pathname.substring(0, updated.pathname.length - filepath.length),
-      '/',
-    );
+    const segments = lodash.trimEnd(updated.pathname, '/').split('/');
+    const count = filepath ? filepath.split('/').length : 0;
+    const repoRootPath = segments.slice(0, segments.length - count).join('/');
     updated.pathname = `${repoRootPath}${url}`;
   } else {
     // For relative URLs, just let the default URL constructor handle the

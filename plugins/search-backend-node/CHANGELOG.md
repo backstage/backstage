@@ -1,5 +1,19 @@
 # @backstage/plugin-search-backend-node
 
+## 1.4.11
+
+### Patch Changes
+
+- 9ca2bb9: Removed the runtime dependency on `lodash`, which was only used in tests.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- 7734292: Scheduled search indexing tasks now stop when the scheduler aborts the task, for example when it times out or the backend shuts down, instead of continuing to collate and index documents in the background.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/config@1.3.12
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-permission-common@0.9.14
+  - @backstage/plugin-search-common@1.2.28
+
 ## 1.4.11-next.0
 
 ### Patch Changes

@@ -40,6 +40,26 @@ describe('getTokenVerificationErrorLogMetadata', () => {
       claim: 'iss',
       reason: 'mismatch',
     });
+    expect(
+      getTokenVerificationErrorLogMetadata(error, {
+        expectedIssuer: 'https://backstage.example.com/api/auth',
+      }),
+    ).toStrictEqual({
+      code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+      claim: 'iss',
+      reason: 'mismatch',
+      expectedIssuer: 'https://backstage.example.com/api/auth',
+    });
+    expect(
+      getTokenVerificationErrorLogMetadata(
+        { ...error, claim: 'aud', message: 'dummy message' },
+        { expectedIssuer: 'https://backstage.example.com/api/auth' },
+      ),
+    ).toStrictEqual({
+      code: 'ERR_JWT_CLAIM_VALIDATION_FAILED',
+      claim: 'aud',
+      reason: 'mismatch',
+    });
   });
 
   it('omits unknown codes and non-string claim diagnostics', () => {
