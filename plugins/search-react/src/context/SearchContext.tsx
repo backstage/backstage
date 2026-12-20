@@ -53,7 +53,7 @@ export type SearchContextValue = {
    * Search results state. When the initial state is empty and no query has
    * been submitted yet, `value` is `undefined` while `loading` is `false`
    * and `error` is `undefined`. Once a query runs, `value` resolves to a
-   * {@link SearchResultSet}.
+   * `SearchResultSet`.
    */
   result: AsyncState<SearchResultSet>;
   setTerm: Dispatch<SetStateAction<string>>;
