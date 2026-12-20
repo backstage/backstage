@@ -68,7 +68,10 @@ describe('MockActionsRegistry', () => {
             name: z.string(),
           }),
       },
-      action: async ({ input }) => ({ output: { name: input.name } }),
+      action: async ({ input, signal }) => {
+        signal.throwIfAborted();
+        return { output: { name: input.name } };
+      },
     });
 
     const result = await registry.invoke({

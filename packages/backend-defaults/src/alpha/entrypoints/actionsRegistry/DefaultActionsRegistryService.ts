@@ -188,7 +188,13 @@ export class DefaultActionsRegistryService implements ActionsRegistryService {
             credentials,
             logger: this.logger,
           });
-          res.json(result);
+          if (!controller.signal.aborted) {
+            res.json(result);
+          }
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            throw error;
+          }
         } finally {
           res.off('close', onClose);
         }

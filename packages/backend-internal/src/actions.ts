@@ -167,13 +167,13 @@ export async function invokeAction(
     id: string;
     input: unknown;
     secrets: unknown;
-    signal?: AbortSignal;
+    signal: AbortSignal;
     credentials: BackstageCredentials;
     logger: LoggerService;
   },
 ): ReturnType<ActionsService['invoke']> {
   const { id, credentials, logger, signal } = opts;
-  signal?.throwIfAborted();
+  signal.throwIfAborted();
   const input = await parse(
     action.schema,
     'input',
@@ -196,7 +196,7 @@ export async function invokeAction(
     opts.secrets,
     `Invalid secrets for action "${id}"`,
   );
-  signal?.throwIfAborted();
+  signal.throwIfAborted();
   const result = await action.action({
     input,
     secrets,
