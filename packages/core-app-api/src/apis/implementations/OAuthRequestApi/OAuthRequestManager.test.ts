@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { PendingOAuthRequest } from '@backstage/core-plugin-api';
 import { OAuthRequestManager } from './OAuthRequestManager';
 
 describe('OAuthRequestManager', () => {
@@ -55,5 +56,37 @@ describe('OAuthRequestManager', () => {
     request.trigger();
 
     await expect(req).resolves.toBe('hello');
+  });
+
+  it('ignores a rejected popup that completes during a new login', async () => {
+    const manager = new OAuthRequestManager();
+    const popups: Array<(result: string) => void> = [];
+    const requester = manager.createAuthRequester({
+      provider: { id: 'my-provider', title: 'My Provider', icon: null },
+      onAuthRequest: () => new Promise<string>(resolve => popups.push(resolve)),
+    });
+    let pending: PendingOAuthRequest[] = [];
+    manager.authRequest$().subscribe(requests => {
+      pending = requests;
+    });
+    await 'a tick';
+
+    const first = requester(new Set(['my-scope']));
+    const oldRequest = pending[0];
+    const oldLogin = oldRequest.trigger();
+    oldRequest.reject();
+    await expect(first).rejects.toMatchObject({ name: 'RejectedError' });
+
+    const second = requester(new Set(['my-scope']));
+    const newRequest = pending[0];
+    const newLogin = newRequest.trigger();
+    popups[0]('stale session');
+    await oldLogin;
+    expect(pending).toEqual([newRequest]);
+
+    popups[1]('new session');
+    await newLogin;
+    await expect(second).resolves.toBe('new session');
+    expect(pending).toEqual([]);
   });
 });
