@@ -135,20 +135,30 @@ async function parse(
   let result;
   try {
     result = await validator['~standard'].validate(value);
-  } catch (error) {
-    // A validator can include the submitted secret in its error.
+  } catch {
+    // Validator exceptions can include submitted values.
     if (key === 'secrets') {
       throw new InputError(message);
     }
-    throw error;
+    throw new Error(message);
   }
   if (result.issues) {
-    throw new InputError(
-      message,
-      key === 'input'
-        ? new Error(result.issues.map(issue => issue.message).join(', '))
-        : undefined,
-    );
+    const properties = schema.jsonSchema.input.properties;
+    if (key === 'input' && properties) {
+      // Dynamic path segments can contain submitted values too.
+      const fields = new Set<string>();
+      for (const issue of result.issues) {
+        const first = issue.path?.[0];
+        const field = typeof first === 'object' ? first.key : first;
+        if (typeof field === 'string' && Object.hasOwn(properties, field)) {
+          fields.add(field);
+        }
+      }
+      if (fields.size) {
+        throw new InputError(`${message} (fields: ${[...fields].join(', ')})`);
+      }
+    }
+    throw new InputError(message);
   }
   if (
     key === 'output' &&

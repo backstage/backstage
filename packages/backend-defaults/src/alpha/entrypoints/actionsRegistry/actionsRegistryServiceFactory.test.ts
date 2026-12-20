@@ -242,6 +242,17 @@ describe('actionsRegistryServiceFactory', () => {
               schema: {
                 input: z4
                   .object({ amount: z4.string('Expected an amount as text') })
+                  .superRefine(({ amount }, ctx) => {
+                    if (Number.isNaN(Number(amount))) {
+                      ctx.addIssue({
+                        code: 'custom',
+                        path: [amount],
+                        message: amount,
+                      });
+                    } else if (!Number.isFinite(Number(amount))) {
+                      throw new Error(`Out of range: ${amount}`);
+                    }
+                  })
                   .transform(async value => Number(value.amount)),
                 secrets: z4
                   .object({
@@ -313,9 +324,23 @@ describe('actionsRegistryServiceFactory', () => {
       .post(invoke)
       .send({ input: { amount: 3 }, secrets })
       .expect(400);
-    expect(invalidInput.body.error.message).toContain(
-      'Expected an amount as text',
+    expect(invalidInput.body.error.message).toBe(
+      'Invalid input to action "my-plugin:sum" (fields: amount)',
     );
+    expect(invalidInput.text).not.toContain('Expected an amount as text');
+    const invalidPath = await request(server)
+      .post(invoke)
+      .send({ input: { amount: 'private-value' }, secrets })
+      .expect(400);
+    expect(invalidPath.text).not.toContain('private-value');
+    expect(invalidPath.body.error.message).toBe(
+      'Invalid input to action "my-plugin:sum"',
+    );
+    const failedTransform = await request(server)
+      .post(invoke)
+      .send({ input: { amount: '1e999' }, secrets })
+      .expect(500);
+    expect(failedTransform.text).not.toContain('1e999');
     const invalidOutput = await request(server)
       .post(invoke)
       .send({ input: { amount: '-5' }, secrets })
