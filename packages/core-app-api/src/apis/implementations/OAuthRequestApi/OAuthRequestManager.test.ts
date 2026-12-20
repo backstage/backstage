@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+import { ConfigReader } from '@backstage/config';
+import { waitFor } from '@testing-library/react';
+import { DefaultAuthConnector } from '../../../lib/AuthConnector/DefaultAuthConnector';
 import { PendingOAuthRequest } from '@backstage/core-plugin-api';
 import { OAuthRequestManager } from './OAuthRequestManager';
 
@@ -60,33 +63,60 @@ describe('OAuthRequestManager', () => {
 
   it('ignores a rejected popup that completes during a new login', async () => {
     const manager = new OAuthRequestManager();
-    const popups: Array<(result: string) => void> = [];
-    const requester = manager.createAuthRequester({
+    const connector = new DefaultAuthConnector({
+      configApi: new ConfigReader({}),
+      discoveryApi: { getBaseUrl: async () => 'https://auth.example.com' },
+      environment: 'production',
       provider: { id: 'my-provider', title: 'My Provider', icon: null },
-      onAuthRequest: () => new Promise<string>(resolve => popups.push(resolve)),
+      oauthRequestApi: manager,
     });
+    const popups: Window[] = [];
+    const open = jest.spyOn(window, 'open').mockImplementation((_, target) => {
+      // Browsers reuse a named window if the previous popup is still open.
+      const popup =
+        target === '_blank' || !popups.length
+          ? ({ closed: false } as Window)
+          : popups[0];
+      popups.push(popup);
+      return popup;
+    });
+    const respond = (source: Window, response: string) => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source,
+          origin: 'https://auth.example.com',
+          data: { type: 'authorization_response', response },
+        }),
+      );
+    };
     let pending: PendingOAuthRequest[] = [];
     manager.authRequest$().subscribe(requests => {
       pending = requests;
     });
     await 'a tick';
 
-    const first = requester(new Set(['my-scope']));
-    const oldRequest = pending[0];
-    const oldLogin = oldRequest.trigger();
-    oldRequest.reject();
-    await expect(first).rejects.toMatchObject({ name: 'RejectedError' });
+    try {
+      const first = connector.createSession({ scopes: new Set(['my-scope']) });
+      const oldRequest = pending[0];
+      const oldLogin = oldRequest.trigger();
+      await waitFor(() => expect(popups).toHaveLength(1));
+      oldRequest.reject();
+      await expect(first).rejects.toMatchObject({ name: 'RejectedError' });
 
-    const second = requester(new Set(['my-scope']));
-    const newRequest = pending[0];
-    const newLogin = newRequest.trigger();
-    popups[0]('stale session');
-    await oldLogin;
-    expect(pending).toEqual([newRequest]);
+      const second = connector.createSession({ scopes: new Set(['my-scope']) });
+      const newRequest = pending[0];
+      const newLogin = newRequest.trigger();
+      await waitFor(() => expect(popups).toHaveLength(2));
+      respond(popups[0], 'stale session');
+      await oldLogin;
+      expect(pending).toEqual([newRequest]);
 
-    popups[1]('new session');
-    await newLogin;
-    await expect(second).resolves.toBe('new session');
-    expect(pending).toEqual([]);
+      respond(popups[1], 'new session');
+      await newLogin;
+      await expect(second).resolves.toBe('new session');
+      expect(pending).toEqual([]);
+    } finally {
+      open.mockRestore();
+    }
   });
 });
