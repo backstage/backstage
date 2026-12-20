@@ -111,6 +111,45 @@ describe('LocalTaskWorker', () => {
     controller.abort();
   });
 
+  it('only runs a manual task when it is triggered', async () => {
+    const taskLogger = mockServices.logger.mock();
+    const fn = jest.fn();
+    const controller = new AbortController();
+
+    const worker = new LocalTaskWorker('a', fn, taskLogger);
+    worker.start(
+      {
+        version: 2,
+        cadence: 'manual',
+        timeoutAfterDuration: 'PT1S',
+      },
+      { signal: controller.signal },
+    );
+
+    // Longer than the one second retry delay after an unexpected failure
+    await new Promise(r => setTimeout(r, 1300));
+    expect(fn).toHaveBeenCalledTimes(0);
+    expect(worker.taskState()).toEqual({ status: 'idle' });
+    expect(taskLogger.warn).not.toHaveBeenCalled();
+
+    worker.trigger();
+    await waitFor(() => {
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
+    await new Promise(r => setTimeout(r, 1300));
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(taskLogger.warn).not.toHaveBeenCalled();
+
+    worker.trigger();
+    await waitFor(() => {
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    controller.abort();
+    await new Promise(r => setTimeout(r, 100));
+    expect(() => worker.trigger()).toThrow(ConflictError);
+  });
+
   it('can cancel a running task', async () => {
     let receivedSignal: AbortSignal | undefined;
     const fn = jest.fn(async (signal: AbortSignal) => {
