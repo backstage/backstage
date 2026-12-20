@@ -106,6 +106,7 @@ export class MockActionsRegistry
     id: string;
     input?: JsonObject;
     secrets?: JsonObject;
+    signal?: AbortSignal;
     credentials?: BackstageCredentials;
   }): Promise<{ output: JsonValue }> {
     const action = this.actions.get(opts.id);
@@ -123,6 +124,7 @@ export class MockActionsRegistry
       id: opts.id,
       input: opts.input,
       secrets: opts.secrets,
+      signal: opts.signal,
       credentials: opts.credentials ?? mockCredentials.none(),
       logger: this.logger,
     });
