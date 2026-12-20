@@ -500,6 +500,10 @@ describe('tasks', () => {
       expect(pnpmFiles['packages/backend/Dockerfile']).toContain(
         'pnpm install --frozen-lockfile --prod --store-dir /home/node/.local/share/pnpm/store\n',
       );
+      // A global virtual store would be on the cache mount, outside the image
+      expect(pnpmFiles['packages/backend/Dockerfile']).toContain(
+        '    PNPM_CONFIG_VIRTUAL_STORE_TYPE=project \\\n    pnpm install --frozen-lockfile --prod',
+      );
       // Registry settings and tokens for the install come from a build secret
       expect(pnpmFiles['packages/backend/Dockerfile']).toContain(
         'RUN --mount=type=secret,id=npmrc,target=/home/node/.npmrc,uid=1000 \\\n',
