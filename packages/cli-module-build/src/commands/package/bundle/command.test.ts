@@ -772,6 +772,8 @@ describe('bundle command', () => {
       const pnpmWorkspace = `packages:
   - plugins/*
 nodeLinker: isolated
+enableGlobalVirtualStore: true
+virtualStoreType: global
 storeDir: .pnpm-store
 minimumReleaseAge: 4320
 pmOnFail: ignore
@@ -935,6 +937,11 @@ customSetting: true
           expect.stringContaining(
             'These pnpm settings of the project are not carried into the bundle: customSetting',
           ),
+        );
+        // The global virtual store settings don't change what the bundle
+        // installs, so they're not reported
+        expect(console.warn).not.toHaveBeenCalledWith(
+          expect.stringMatching(/enableGlobalVirtualStore|virtualStoreType/),
         );
       });
 
