@@ -850,6 +850,7 @@ export default {
                 'tooling/cli/module-scaffolder',
                 'tooling/cli/module-search',
                 'tooling/cli/module-test',
+                'tooling/cli/module-test-vitest',
                 'tooling/cli/module-translations',
                 'tooling/cli/module-package-manager-yarn',
               ],

@@ -8,6 +8,9 @@ The test module (`@backstage/cli-module-test-jest`) provides commands for
 running tests in individual packages and across the entire repository. Tests are
 run using Jest with a default configuration included in the CLI.
 
+To run the tests of some packages with Vitest instead, see the
+[Vitest Test Module](./module-test-vitest.md). `repo test` skips these packages.
+
 For more information about configuration overrides and editor support, see the
 [Jest Configuration section](./02-build-system.md#jest-configuration) in the
 build system documentation.
