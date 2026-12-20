@@ -124,7 +124,7 @@ export class MockActionsRegistry
       id: opts.id,
       input: opts.input,
       secrets: opts.secrets,
-      signal: opts.signal,
+      signal: opts.signal ?? new AbortController().signal,
       credentials: opts.credentials ?? mockCredentials.none(),
       logger: this.logger,
     });

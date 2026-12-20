@@ -741,6 +741,8 @@ describe('actionsServiceFactory', () => {
       it('cancels the running action when its caller aborts the HTTP request', async () => {
         const started = createDeferred();
         const stopped = createDeferred();
+        const logger = mockServices.logger.mock();
+        logger.child.mockReturnValue(logger);
         const client = createDeferred<ActionsService>();
         const plugin = createBackendPlugin({
           pluginId: 'cancellation',
@@ -761,12 +763,12 @@ describe('actionsServiceFactory', () => {
                     output: z => z.object({}),
                   },
                   async action({ signal }) {
-                    signal?.addEventListener('abort', () => stopped.resolve(), {
+                    signal.addEventListener('abort', () => stopped.resolve(), {
                       once: true,
                     });
                     started.resolve();
                     await stopped;
-                    return { output: {} };
+                    throw new Error('Handler cancelled');
                   },
                 });
               },
@@ -781,6 +783,7 @@ describe('actionsServiceFactory', () => {
             mockServices.httpAuth.factory({
               defaultCredentials: mockCredentials.user(),
             }),
+            logger.factory,
             plugin,
           ],
         });
@@ -795,6 +798,8 @@ describe('actionsServiceFactory', () => {
         controller.abort();
         await expect(result).rejects.toMatchObject({ name: 'AbortError' });
         await stopped;
+        await new Promise(resolve => setImmediate(() => setImmediate(resolve)));
+        expect(logger.error).not.toHaveBeenCalled();
       });
 
       it('should list the actions and return the output', async () => {
