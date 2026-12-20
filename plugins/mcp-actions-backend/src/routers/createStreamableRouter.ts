@@ -24,12 +24,14 @@ import { toError } from '@backstage/errors';
 import { TracingService } from '@backstage/backend-plugin-api/alpha';
 import {
   AuditorService,
+  AuditorServiceEvent,
   HttpAuthService,
   LoggerService,
 } from '@backstage/backend-plugin-api';
 import { MetricsService } from '@backstage/backend-plugin-api/alpha';
 import { bucketBoundaries, McpServerSessionAttributes } from '../metrics';
 import { McpServerConfig } from '../config';
+import { toJsonRpcError } from './errorResponse';
 
 export const createStreamableRouter = ({
   mcpService,
@@ -69,13 +71,15 @@ export const createStreamableRouter = ({
       'network.protocol.name': 'http',
     };
 
-    const connectionEvent = await auditor.createEvent({
-      eventId: 'connection',
-      request: req,
-      meta: { transport: 'streamable', actionType: 'established' },
-    });
+    let connectionEvent: AuditorServiceEvent | undefined;
 
     try {
+      connectionEvent = await auditor.createEvent({
+        eventId: 'connection',
+        request: req,
+        meta: { transport: 'streamable', actionType: 'established' },
+      });
+
       const server = mcpService.getServer({
         credentials: await httpAuth.credentials(req),
         serverConfig,
@@ -124,14 +128,19 @@ export const createStreamableRouter = ({
       const err = toError(error);
       const errorType = err.name;
 
-      logger.error(err.message);
+      const { status, code, message } = toJsonRpcError(err);
+      if (status >= 500) {
+        logger.error(err.message);
+      } else {
+        logger.warn(err.message);
+      }
 
       if (!res.headersSent) {
-        res.status(500).json({
+        res.status(status).json({
           jsonrpc: '2.0',
           error: {
-            code: -32603,
-            message: 'Internal server error',
+            code: code,
+            message: message,
           },
           id: null,
         });
@@ -144,7 +153,7 @@ export const createStreamableRouter = ({
         'error.type': errorType,
       });
 
-      await connectionEvent.fail({ error: toError(error) });
+      await connectionEvent?.fail({ error: err });
     }
   });
 
