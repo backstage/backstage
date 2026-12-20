@@ -437,7 +437,9 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
   ): LocationSpec {
     return {
       type: 'url',
-      target: `${projectURL}/-/blob/${branch}/${catalogFile}`,
+      target: `${projectURL}/-/blob/${encodeURIComponent(
+        branch,
+      )}/${catalogFile}`,
       presence: 'optional',
     };
   }
@@ -548,7 +550,9 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
           ),
           ...modified.map(
             filePath =>
-              `url:${project.web_url}/-/blob/${targetBranch}/${filePath}`,
+              `url:${project.web_url}/-/blob/${encodeURIComponent(
+                targetBranch,
+              )}/${filePath}`,
           ),
         ],
       });
@@ -643,7 +647,9 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     // Create a location spec for each matching file
     const locationSpecs: LocationSpec[] = matchingFiles.map(file => ({
       type: 'url',
-      target: `${project.web_url}/-/blob/${projectBranch}/${file}`,
+      target: `${project.web_url}/-/blob/${encodeURIComponent(
+        projectBranch,
+      )}/${file}`,
       presence: 'optional',
     }));
 

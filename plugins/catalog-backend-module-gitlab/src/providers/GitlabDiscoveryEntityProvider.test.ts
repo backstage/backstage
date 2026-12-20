@@ -24,6 +24,7 @@ import {
   registerMswTestHooks,
 } from '@backstage/backend-test-utils';
 import { ConfigReader } from '@backstage/config';
+import { getGitLabFileFetchUrl } from '@backstage/integration';
 import { EntityProviderConnection } from '@backstage/plugin-catalog-node';
 import { DefaultEventsService } from '@backstage/plugin-events-node';
 import { http, HttpResponse } from 'msw';
@@ -451,6 +452,71 @@ describe('GitlabDiscoveryEntityProvider - refresh', () => {
           ].includes('awesome'),
       ),
     });
+  });
+
+  it('should encode a branch name that contains a slash in the location target', async () => {
+    const branch = 'release/2026';
+    const config = new ConfigReader({
+      integrations: mock.config_single_integration_specific_branch.integrations,
+      catalog: {
+        providers: {
+          gitlab: {
+            'test-id': {
+              host: 'example.com',
+              group: 'group1',
+              branch,
+              skipForkedRepos: false,
+              schedule: { frequency: 'PT30M', timeout: 'PT3M' },
+            },
+          },
+        },
+      },
+    });
+    server.use(
+      http.head(
+        `${mock.apiBaseUrl}/projects/:id/repository/files/catalog-info.yaml`,
+        ({ request }) =>
+          new HttpResponse(null, {
+            status:
+              new URL(request.url).searchParams.get('ref') === branch
+                ? 200
+                : 404,
+          }),
+      ),
+    );
+    const schedule = new PersistingTaskRunner();
+    const entityProviderConnection: EntityProviderConnection = {
+      applyMutation: jest.fn(),
+      refresh: jest.fn(),
+    };
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(config, {
+      logger,
+      schedule,
+    })[0];
+
+    await provider.connect(entityProviderConnection);
+    await provider.refresh(logger);
+
+    const { entities } = (entityProviderConnection.applyMutation as jest.Mock)
+      .mock.calls[0][0];
+    expect(entities.length).toBeGreaterThan(0);
+    for (const { entity } of entities) {
+      expect(entity.spec.target).toContain(
+        '/-/blob/release%2F2026/catalog-info.yaml',
+      );
+      // the URL reader must ask GitLab for the whole branch and the right file
+      const fetchUrl = new URL(
+        await getGitLabFileFetchUrl(entity.spec.target, {
+          host: 'example.com',
+          apiBaseUrl: mock.apiBaseUrl,
+          baseUrl: 'https://example.com',
+        }),
+      );
+      expect(fetchUrl.searchParams.get('ref')).toBe(branch);
+      expect(fetchUrl.pathname).toMatch(
+        /\/repository\/files\/catalog-info\.yaml\/raw$/,
+      );
+    }
   });
 
   // fallback branch was set in the config
