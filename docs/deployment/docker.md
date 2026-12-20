@@ -177,8 +177,11 @@ RUN tar xzf skeleton.tar.gz && rm skeleton.tar.gz
 # that are only in an .npmrc file must be in the secret too.
 # The store is set to the cache mount, since pnpm would otherwise put a store
 # inside the image when its default store is on another filesystem.
+# The virtual store is kept in the project, since a global virtual store would
+# be on the cache mount too, which isn't part of the image.
 RUN --mount=type=secret,id=npmrc,target=/home/node/.npmrc,uid=1000 \
     --mount=type=cache,target=/home/node/.local/share/pnpm/store,sharing=locked,uid=1000,gid=1000 \
+    PNPM_CONFIG_VIRTUAL_STORE_TYPE=project \
     pnpm install --frozen-lockfile --prod --store-dir /home/node/.local/share/pnpm/store
 ```
 
@@ -338,7 +341,10 @@ skeleton, which already holds the `pnpm-lock.yaml`, `pnpm-workspace.yaml`,
 patch files, and pnpmfile that `pnpm install --frozen-lockfile --prod` needs. Point the cache
 mounts at the pnpm store, `/home/node/.local/share/pnpm/store`, and pass the
 same directory to `pnpm install` with `--store-dir`. pnpm otherwise creates a
-store inside the project, since a cache mount is on another filesystem.
+store inside the project, since a cache mount is on another filesystem. Set
+`PNPM_CONFIG_VIRTUAL_STORE_TYPE=project` for both installs as well, so that
+`node_modules` doesn't link into a global virtual store on the cache mount,
+which later steps and the image don't have.
 
 Note that a newly created Backstage app will typically not have a `plugins/`
 folder, so you will want to comment that line out. This build also does not work

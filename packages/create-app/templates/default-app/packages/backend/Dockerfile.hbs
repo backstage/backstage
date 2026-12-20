@@ -77,8 +77,11 @@ RUN tar xzf skeleton.tar.gz && rm skeleton.tar.gz
 # that are only in an .npmrc file must be in the secret too.
 # The store is set to the cache mount, since pnpm would otherwise put a store
 # inside the image when its default store is on another filesystem.
+# The virtual store is kept in the project, since a global virtual store would
+# be on the cache mount too, which isn't part of the image.
 RUN --mount=type=secret,id=npmrc,target=/home/node/.npmrc,uid=1000 \
     --mount=type=cache,target=/home/node/.local/share/pnpm/store,sharing=locked,uid=1000,gid=1000 \
+    PNPM_CONFIG_VIRTUAL_STORE_TYPE=project \
     pnpm install --frozen-lockfile --prod --store-dir /home/node/.local/share/pnpm/store
 {{else}}
 # and along with yarn.lock and the root package.json, that's enough to run yarn install.
