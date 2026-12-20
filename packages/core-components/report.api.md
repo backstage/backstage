@@ -698,12 +698,12 @@ export function HelpIcon(props: IconComponentProps): JSX_2.Element;
 
 // Warning: (ae-forgotten-export) The symbol "Props_6" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public @deprecated
 export function HorizontalScrollGrid(
   props: PropsWithChildren<Props_6>,
 ): JSX_2.Element;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type HorizontalScrollGridClassKey =
   | 'root'
   | 'container'
