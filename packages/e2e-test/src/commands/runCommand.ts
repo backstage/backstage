@@ -189,7 +189,7 @@ async function buildDistWorkspace(workspaceName: string, rootDir: string) {
   ]);
 
   print('Pinning yarn version in workspace');
-  await pinYarnVersion(workspaceDir);
+  await pinYarnVersion(workspaceDir, { enableScripts: true });
 
   const yarnPatchesPath = ownPaths.resolveRoot('.yarn/patches');
   if (await fs.pathExists(yarnPatchesPath)) {
@@ -208,7 +208,10 @@ async function buildDistWorkspace(workspaceName: string, rootDir: string) {
 /**
  * Pin the yarn version in a directory to the one we're using in the Backstage repo
  */
-async function pinYarnVersion(dir: string) {
+async function pinYarnVersion(
+  dir: string,
+  options: { enableScripts: boolean },
+) {
   const yarnRc = await fs.readFile(ownPaths.resolveRoot('.yarnrc.yml'), 'utf8');
   const yarnRcLines = yarnRc.split(/\r?\n/);
   const yarnPathLine = yarnRcLines.find(line => line.startsWith('yarnPath:'));
@@ -235,7 +238,7 @@ async function pinYarnVersion(dir: string) {
     `yarnPath: ${yarnPath}
 nodeLinker: node-modules
 enableGlobalCache: true
-enableScripts: true
+enableScripts: ${options.enableScripts}
 npmMinimalAgeGate: 0
 approvedGitRepositories: []
 plugins:
@@ -298,7 +301,8 @@ async function createApp(
     }
 
     print('Pinning yarn version and registry in app');
-    await pinYarnVersion(appDir);
+    // As in the template, where no package needs its install script
+    await pinYarnVersion(appDir, { enableScripts: false });
     await fs.writeFile(
       resolvePath(appDir, '.npmrc'),
       'registry=https://registry.npmjs.org/\n',
