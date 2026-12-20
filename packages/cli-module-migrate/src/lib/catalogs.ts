@@ -33,7 +33,10 @@ export function isBumpedRange(
   catalog: string | undefined,
   hasCatalogs: boolean,
 ): boolean {
-  const catalogName = hasCatalogs ? getCatalogName(range) : undefined;
+  const catalogName = getCatalogName(range);
+  if (catalogName && !hasCatalogs) {
+    return false;
+  }
   return catalog
     ? catalogName === catalog
     : catalogName === undefined || catalogName === 'default';

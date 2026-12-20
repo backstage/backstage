@@ -1460,6 +1460,11 @@ overrides:
     ).rejects.toThrow(
       '@backstage/theme in a refers to the backstage-next catalog, which the workspace does not define. No files were changed.',
     );
+    await expect(
+      withLogCollector(['log', 'warn', 'error'], () =>
+        bump({ args: ['--dry-run', '--json'], info }),
+      ),
+    ).rejects.toThrow('refers to the backstage-next catalog');
     expect(mockDir.content()).toEqual(beforeNamed);
 
     // So must a catalog that a package without a new version refers to
@@ -1531,6 +1536,19 @@ overrides:
         '@backstage/core': '1.0.6',
         '@backstage/theme': '2.0.0',
       },
+    });
+
+    stdout.mockClear();
+    await withLogCollector(['log', 'warn', 'error'], () =>
+      bump({
+        args: ['--dry-run', '--json', '--catalog', 'backstage-next'],
+        info,
+      }),
+    );
+    expect(stdout).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(stdout.mock.calls[0][0]))).toEqual({
+      releaseVersion: '1.0.1',
+      versions: { '@backstage/theme': '2.0.0' },
     });
 
     // A dry run without --json lists the bumps instead

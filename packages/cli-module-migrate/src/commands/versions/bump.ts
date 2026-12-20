@@ -213,13 +213,55 @@ export default async ({ args, info }: CliCommandContext) => {
   // First we discover all Backstage dependencies within this installation
   const dependencyMap = await mapDependencies(pattern);
 
+  // Check all references before selecting a catalog. An install needs the
+  // other catalogs too, even when none of their entries will be updated.
+  const missingCatalogs = new Map<string, Set<string>>();
+  const unreadCatalogReferences = new Set<string>();
+  const selectedDependencies: typeof dependencyMap = new Map();
+  for (const [name, packages] of dependencyMap) {
+    const selected = packages.filter(pkg => {
+      const catalogName = getCatalogName(pkg.range);
+      if (catalogName && !catalogs) {
+        unreadCatalogReferences.add(`${name} in ${pkg.name}`);
+      } else if (catalogName && !catalogs?.[catalogName]) {
+        const dependents = missingCatalogs.get(catalogName) ?? new Set();
+        dependents.add(`${name} in ${pkg.name}`);
+        missingCatalogs.set(catalogName, dependents);
+      }
+      return isBumpedRange(pkg.range, catalogFlag, Boolean(catalogs));
+    });
+    if (selected.length > 0) {
+      selectedDependencies.set(name, selected);
+    }
+  }
+  if (missingCatalogs.size > 0) {
+    throw new Error(
+      `${Array.from(
+        missingCatalogs,
+        ([catalogName, dependents]) =>
+          `${Array.from(dependents).join(', ')} ${
+            dependents.size === 1 ? 'refers' : 'refer'
+          } to the ${catalogName} catalog, which the workspace does not define.`,
+      ).join(' ')} No files were changed.`,
+    );
+  }
+
+  if (unreadCatalogReferences.size > 0) {
+    const references = Array.from(unreadCatalogReferences).sort().join(', ');
+    console.warn(
+      chalk.yellow(
+        `Left ${references} as they are, since versions:bump does not support catalogs with ${packageManager.name()}. Bump their catalog entries yourself.`,
+      ),
+    );
+  }
+
   // Next check with the package registry to see which dependency ranges we need to bump
   const versionBumps = new Map<string, PkgVersionInfo[]>();
   const targetVersions = new Map<string, string>();
 
   await runConcurrentTasks({
     concurrencyFactor: 4,
-    items: dependencyMap.entries(),
+    items: selectedDependencies.entries(),
     async worker([name, pkgs]) {
       let target: string;
       try {
@@ -251,13 +293,13 @@ export default async ({ args, info }: CliCommandContext) => {
   // refers to one of them follows the bump.
   const bumpedCatalogEntries = new Map<string, Set<string>>();
   if (catalogs) {
-    for (const [name, pkgs] of dependencyMap) {
+    for (const [name, pkgs] of selectedDependencies) {
       if (!targetVersions.has(name)) {
         continue;
       }
       for (const pkg of pkgs) {
         const catalogName = getCatalogName(pkg.range);
-        if (catalogName && isBumpedRange(pkg.range, catalogFlag, true)) {
+        if (catalogName) {
           const names = bumpedCatalogEntries.get(catalogName) ?? new Set();
           names.add(name);
           bumpedCatalogEntries.set(catalogName, names);
@@ -295,7 +337,6 @@ export default async ({ args, info }: CliCommandContext) => {
       return (
         rootIsBumped &&
         targetVersions.has(value.slice(1)) &&
-        !(!catalogs && getCatalogName(range)) &&
         isBumpedRange(range, catalogFlag, Boolean(catalogs))
       );
     }
@@ -324,6 +365,22 @@ export default async ({ args, info }: CliCommandContext) => {
     return;
   }
 
+  // Dependencies that refer to a named catalog are only bumped with
+  // --catalog, so there may be nothing to bump at all. Then the release in
+  // backstage.json and the installed packages are left as they are too.
+  if (dependencyMap.size > 0 && selectedDependencies.size === 0) {
+    let message =
+      'All dependencies refer to named catalogs, so nothing was bumped. Use --catalog to bump the entries of a catalog.';
+    if (catalogFlag) {
+      message = `No dependencies refer to the ${catalogFlag} catalog, so nothing was bumped.`;
+    } else if (!catalogs) {
+      message = 'All dependencies refer to catalogs, so nothing was bumped.';
+    }
+    console.log(chalk.yellow(message));
+    console.log();
+    return;
+  }
+
   // Write all discovered version bumps to where each dependency is declared:
   // version ranges in package.json, and catalog references in the catalog
   if (versionBumps.size === 0) {
@@ -334,45 +391,8 @@ export default async ({ args, info }: CliCommandContext) => {
 
     const breakingUpdates = new Map<string, { from: string; to: string }>();
     const catalogUpdates = new Map<string, Map<string, string>>();
-    // Every catalog that is referenced, whether it is bumped or not, with
-    // the dependencies that refer to it, including those without a new
-    // version, since pnpm fails on all of them
-    const referencedCatalogs = new Map<string, Set<string>>();
-    if (catalogs) {
-      for (const [depName, pkgs] of dependencyMap) {
-        for (const pkg of pkgs) {
-          const catalogName = getCatalogName(pkg.range);
-          if (catalogName) {
-            const dependents = referencedCatalogs.get(catalogName) ?? new Set();
-            dependents.add(`${depName} in ${pkg.name}`);
-            referencedCatalogs.set(catalogName, dependents);
-          }
-        }
-      }
-    }
-    // pnpm would fail on these anyway, so fail before reading or writing any
-    // package.json files
-    const missingCatalogs = Array.from(referencedCatalogs).filter(
-      ([catalogName]) => !catalogs?.[catalogName],
-    );
-    if (missingCatalogs.length > 0) {
-      throw new Error(
-        `${missingCatalogs
-          .map(
-            ([catalogName, dependents]) =>
-              `${Array.from(dependents).join(', ')} ${
-                dependents.size === 1 ? 'refers' : 'refer'
-              } to the ${catalogName} catalog, which the workspace does not define.`,
-          )
-          .join(' ')} No files were changed.`,
-      );
-    }
-
     // Nothing is written until all updates are known to apply
     const packageUpdates = new Map<string, object>();
-    // Catalog references that are left alone, since the catalogs of the
-    // package manager can't be read
-    const unreadCatalogReferences = new Set<string>();
     await runConcurrentTasks({
       concurrencyFactor: 4,
       items: versionBumps.entries(),
@@ -393,12 +413,6 @@ export default async ({ args, info }: CliCommandContext) => {
               const catalogName = catalogs
                 ? getCatalogName(oldRange)
                 : undefined;
-              // Replacing the reference with a version range would take the
-              // dependency out of the catalog
-              if (!catalogs && getCatalogName(oldRange)) {
-                unreadCatalogReferences.add(`${dep.name} in ${name}`);
-                continue;
-              }
               if (!isBumpedRange(oldRange, catalogFlag, Boolean(catalogs))) {
                 continue;
               }
@@ -462,31 +476,6 @@ export default async ({ args, info }: CliCommandContext) => {
         }
       },
     });
-
-    if (unreadCatalogReferences.size > 0) {
-      const references = Array.from(unreadCatalogReferences).sort().join(', ');
-      console.warn(
-        chalk.yellow(
-          `Left ${references} as they are, since versions:bump does not support catalogs with ${packageManager.name()}. Bump their catalog entries yourself.`,
-        ),
-      );
-    }
-
-    // Dependencies that refer to a named catalog are only bumped with
-    // --catalog, so there may be nothing to bump at all. Then the release in
-    // backstage.json and the installed packages are left as they are too.
-    if (packageUpdates.size === 0 && catalogUpdates.size === 0) {
-      let message =
-        'All dependencies refer to named catalogs, so nothing was bumped. Use --catalog to bump the entries of a catalog.';
-      if (catalogFlag) {
-        message = `No dependencies refer to the ${catalogFlag} catalog, so nothing was bumped.`;
-      } else if (!catalogs) {
-        message = 'All dependencies refer to catalogs, so nothing was bumped.';
-      }
-      console.log(chalk.yellow(message));
-      console.log();
-      return;
-    }
 
     for (const [catalogName, entries] of catalogUpdates) {
       for (const [dependency, range] of entries) {

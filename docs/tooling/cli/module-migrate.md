@@ -36,7 +36,7 @@ backstage-cli versions:bump --catalog backstage-next --release next
 
 A catalog belongs to the whole pnpm workspace, so bumping it also moves every other package in the workspace that refers to it, including packages outside of the Backstage installation that you run the command in. If a Backstage dependency of the installation refers to a catalog that `pnpm-workspace.yaml` doesn't define, the command fails before it changes any files.
 
-`--dry-run --json` prints the resolved version of each package as JSON and changes no files, which lets other tools reuse the version resolution.
+`--dry-run --json` prints the resolved versions for the selected dependencies without changing any files. With `--catalog <name>`, the output includes only dependencies that use that catalog.
 
 In pnpm workspaces, `overrides` in `pnpm-workspace.yaml` take precedence over both version ranges and catalogs. The command warns about overrides that pin the packages it bumps, since those packages keep the versions from the overrides until you update or remove them. An override that refers to a catalog, such as `catalog:next`, follows the bump only when the bump updates the entry of the overridden package in that catalog. One that refers to a dependency of the root `package.json`, such as `$@backstage/core`, follows it only when the bump updates that dependency, which it doesn't for a Backstage installation in a subdirectory of the workspace.
 
