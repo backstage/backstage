@@ -29,6 +29,25 @@ function createContext() {
 }
 
 describe('createTemplateAction', () => {
+  it('requires input for direct output schemas but allows output-only callbacks', () => {
+    expect(() =>
+      createTemplateAction({
+        id: 'direct',
+        // @ts-expect-error A direct output schema requires a direct input schema.
+        schema: { output: z4.object({ name: z4.string() }) },
+        handler: jest.fn(),
+      }),
+    ).toThrow('requires a Standard Schema input');
+
+    expect(() =>
+      createTemplateAction({
+        id: 'callback',
+        schema: { output: z => z.object({ name: z.string() }) },
+        handler: jest.fn(),
+      }),
+    ).not.toThrow();
+  });
+
   it('validates input and transforms the combined output before publishing it', async () => {
     const action = createTemplateAction({
       id: 'convert',

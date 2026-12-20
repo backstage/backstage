@@ -672,9 +672,14 @@ export type TemplateActionOptions<
   examples?: TemplateExample[];
   supportsDryRun?: boolean;
   schema?: {
-    input?: TInputSchema;
     output?: TOutputSchema;
-  };
+  } & ([TOutputSchema] extends [StandardSchemaV1]
+    ? {
+        input: TInputSchema;
+      }
+    : {
+        input?: TInputSchema;
+      });
   handler: (
     ctx: ActionContext<TActionInput, TActionOutput, TSchemaType>,
   ) => Promise<void>;
