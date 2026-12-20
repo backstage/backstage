@@ -307,6 +307,7 @@ export const scaffolderReactTranslationRef: import('@backstage/frontend-plugin-a
     readonly 'stepper.nextButtonText': 'Next';
     readonly 'stepper.reviewButtonText': 'Review';
     readonly 'stepper.stepIndexLabel': 'Step {{index, number}}';
+    readonly 'taskSteps.waitingLabel': 'Waiting';
     readonly 'templateCard.chooseButtonText': 'Choose';
     readonly 'templateCard.noDescription': 'No description';
     readonly 'templateCategoryPicker.title': 'Categories';

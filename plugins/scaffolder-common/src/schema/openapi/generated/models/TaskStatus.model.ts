@@ -23,5 +23,5 @@
 /**
   * @public
   */
-export type TaskStatus = 'cancelled' | 'completed' | 'failed' | 'open' | 'processing' | 'skipped';
+export type TaskStatus = 'cancelled' | 'completed' | 'failed' | 'open' | 'processing' | 'skipped' | 'waiting';
 

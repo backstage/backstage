@@ -265,7 +265,7 @@ describe('createListScaffolderTasksAction', () => {
 
     const result = await mockActionsRegistry.invoke({
       id: 'test:list-scaffolder-tasks',
-      input: { status: ['completed', 'failed'] },
+      input: { status: ['completed', 'failed', 'waiting'] },
     });
 
     expect(mockScaffolderService.listTasks).toHaveBeenCalledWith(
@@ -273,7 +273,7 @@ describe('createListScaffolderTasksAction', () => {
         createdBy: undefined,
         limit: undefined,
         offset: undefined,
-        status: ['completed', 'failed'],
+        status: ['completed', 'failed', 'waiting'],
       },
       expect.objectContaining({ credentials: expect.anything() }),
     );
