@@ -236,7 +236,8 @@ export class CommonJSModuleLoader implements ModuleLoader {
  * and the working directory, and of this package, which reaches the packages
  * that a package manager keeps out of the root node_modules. An entry point in
  * an installed package, such as a process manager that starts the backend, is
- * not the backend package, so its lookup chain is not used.
+ * not the backend package, so its lookup chain is not used. The hidden
+ * directories that pnpm hoists packages into come last.
  */
 function getHostNodeModulesPaths(
   backstageRoot: string,
@@ -260,14 +261,29 @@ function getHostNodeModulesPaths(
     // The lookup chain of this module
     ...(module.paths ?? []),
   ]);
-  return Array.from(paths).filter(p => {
+  const isWithinRoot = (p: string) => {
     // Real paths cannot be resolved for directories that cannot be read
     try {
       return isChildPath(backstageRoot, p);
     } catch {
       return false;
     }
-  });
+  };
+  const hostPaths = Array.from(paths).filter(isWithinRoot);
+  // pnpm links the packages that it hoists into a hidden
+  // node_modules/.pnpm/node_modules directory, which Node.js only searches
+  // from packages in the virtual store. Under the global virtual store of
+  // pnpm, that store is outside of the Backstage root, so the packages that
+  // the backend only gets indirectly are found nowhere else within the root.
+  // These directories come last, so that a module that the lookup chains
+  // find is found in the same place.
+  const hiddenHoistPaths = [
+    path.join(backstageRoot, 'node_modules'),
+    ...hostPaths,
+  ]
+    .map(p => path.join(p, '.pnpm', 'node_modules'))
+    .filter(p => fs.existsSync(p) && isWithinRoot(p));
+  return Array.from(new Set([...hostPaths, ...hiddenHoistPaths]));
 }
 
 // The given directory, or the directory of the given file. Paths that do not
