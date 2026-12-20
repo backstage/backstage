@@ -103,14 +103,14 @@ no package is an error.
 With `--success-cache`, a package that passed before and has not changed since
 is skipped and reported as `SKIPPED`, with a count in the summary. A package
 counts as changed if its files, including files that have been deleted, the
-files of any of its local dependencies, its dependencies in `yarn.lock`, the
+files of any of its local dependencies, its dependencies in the lockfile, the
 arguments, including forwarded flag values, the root `package.json`, or the Node.js version changed. The files include uncommitted
 changes and files that are not ignored by Git. Only packages that passed are
 recorded, and each pass is recorded as soon as the package finishes, so an
 interrupted run keeps its progress. By default the cache is stored in
 `node_modules/.cache/backstage-cli`, and `--success-cache-dir <path>` changes
 that location. The cache also applies to the re-runs in `--watch` mode, which
-also re-runs every package when the root `package.json` or `yarn.lock` changes.
+also re-runs every package when the root `package.json` or the lockfile changes.
 
 Each package runs with the extra arguments from its own `test` script and the
 arguments that the target defines. The command rejects unknown options and `--`.
