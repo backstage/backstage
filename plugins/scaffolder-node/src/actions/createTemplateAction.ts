@@ -30,22 +30,36 @@ export type TemplateExample = {
   example: string;
 };
 
+/**
+ * Object schemas that support validation and draft-07 conversion.
+ * @public
+ */
+export type TemplateActionStandardSchemas = {
+  input: StandardSchemaV1<JsonObject, JsonObject> & StandardJSONSchemaV1;
+  output?: StandardSchemaV1<JsonObject, JsonObject> & StandardJSONSchemaV1;
+};
+
+/**
+ * Supply schemas directly. Zod v3 callbacks are deprecated.
+ * @public
+ */
+export type TemplateActionSchema =
+  | TemplateActionStandardSchemas['input']
+  | Record<string, (zImpl: typeof z) => z.ZodType>
+  | ((zImpl: typeof z) => z.ZodType);
+
 /** @public */
 export type TemplateActionOptions<
   TActionInput extends JsonObject = {},
   TActionOutput extends JsonObject = {},
-  TInputSchema extends
-    | { [key in string]: (zImpl: typeof z) => z.ZodType }
-    | ((zImpl: typeof z) => z.ZodType) = {
-    [key in string]: (zImpl: typeof z) => z.ZodType;
-  },
-  TOutputSchema extends
-    | {
-        [key in string]: (zImpl: typeof z) => z.ZodType;
-      }
-    | ((zImpl: typeof z) => z.ZodType) = {
-    [key in string]: (zImpl: typeof z) => z.ZodType;
-  },
+  TInputSchema extends TemplateActionSchema = Record<
+    string,
+    (zImpl: typeof z) => z.ZodType
+  >,
+  TOutputSchema extends TemplateActionSchema = Record<
+    string,
+    (zImpl: typeof z) => z.ZodType
+  >,
   TSchemaType extends 'v2' = 'v2',
 > = {
   id: string;
@@ -73,84 +87,40 @@ type FlattenOptionalProperties<T extends { [key in string]: unknown }> = Expand<
 >;
 
 /** @ignore */
-type StandardActionSchema<I = JsonObject, O = JsonObject> = StandardSchemaV1<
-  I,
-  O
-> &
-  StandardJSONSchemaV1;
+type InferOutput<T> = T extends StandardSchemaV1
+  ? StandardSchemaV1.InferOutput<T>
+  : T extends Record<string, (zImpl: typeof z) => z.ZodType>
+  ? { [K in keyof T]: z.output<ReturnType<T[K]>> }
+  : T extends (zImpl: typeof z) => z.ZodType
+  ? z.output<ReturnType<T>>
+  : never;
+
+/** @ignore */
+type InferInput<T> = T extends StandardSchemaV1
+  ? StandardSchemaV1.InferInput<T>
+  : InferOutput<T>;
 
 /**
- * Creates an action with Standard Schema validation and draft-07 JSON Schema
- * conversion. The handler receives validated input. The output schema validates
- * the combined output after the handler returns.
+ * Creates a template action and converts its schemas to JSON Schema.
+ * Standard Schema actions validate input before calling the handler and
+ * validate the combined output after it returns. Zod v3 callbacks are deprecated.
  * @public
  */
 export function createTemplateAction<
-  TInput extends JsonObject,
-  TParsedInput extends JsonObject,
-  TOutput extends JsonObject,
-  TParsedOutput extends JsonObject,
->(
-  action: Omit<TemplateAction<TParsedInput, TOutput>, 'schema'> & {
-    schema: {
-      input: StandardActionSchema<TInput, TParsedInput>;
-      output?: StandardActionSchema<TOutput, TParsedOutput>;
-    };
-  },
-): TemplateAction<TInput, TParsedOutput>;
-/**
- * This function is used to create new template actions to get type safety.
- * Will convert zod schemas to json schemas for use throughout the system.
- * @public
- */
-export function createTemplateAction<
-  TInputSchema extends
-    | { [key in string]: (zImpl: typeof z) => z.ZodType }
-    | ((zImpl: typeof z) => z.ZodType),
-  TOutputSchema extends
-    | { [key in string]: (zImpl: typeof z) => z.ZodType }
-    | ((zImpl: typeof z) => z.ZodType),
+  TInputSchema extends TemplateActionSchema,
+  TOutputSchema extends TInputSchema extends StandardSchemaV1
+    ? TemplateActionStandardSchemas['input']
+    : Exclude<TemplateActionSchema, StandardSchemaV1>,
 >(
   action: TemplateActionOptions<
-    TInputSchema extends { [key in string]: (zImpl: typeof z) => z.ZodType }
-      ? {
-          [key in keyof TInputSchema]: z.infer<ReturnType<TInputSchema[key]>>;
-        }
-      : TInputSchema extends (zImpl: typeof z) => z.ZodType
-      ? z.infer<ReturnType<TInputSchema>>
-      : never,
-    TOutputSchema extends { [key in string]: (zImpl: typeof z) => z.ZodType }
-      ? {
-          [key in keyof TOutputSchema]: z.infer<ReturnType<TOutputSchema[key]>>;
-        }
-      : TOutputSchema extends (zImpl: typeof z) => z.ZodType
-      ? z.infer<ReturnType<TOutputSchema>>
-      : never,
+    InferOutput<TInputSchema>,
+    InferInput<TOutputSchema>,
     TInputSchema,
-    TOutputSchema,
-    'v2'
+    TOutputSchema
   >,
 ): TemplateAction<
-  FlattenOptionalProperties<
-    TInputSchema extends { [key in string]: (zImpl: typeof z) => z.ZodType }
-      ? {
-          [key in keyof TInputSchema]: z.output<ReturnType<TInputSchema[key]>>;
-        }
-      : TInputSchema extends (zImpl: typeof z) => z.ZodType
-      ? z.output<ReturnType<TInputSchema>>
-      : never
-  >,
-  FlattenOptionalProperties<
-    TOutputSchema extends { [key in string]: (zImpl: typeof z) => z.ZodType }
-      ? {
-          [key in keyof TOutputSchema]: z.output<
-            ReturnType<TOutputSchema[key]>
-          >;
-        }
-      : TOutputSchema extends (zImpl: typeof z) => z.ZodType
-      ? z.output<ReturnType<TOutputSchema>>
-      : never
-  >,
+  FlattenOptionalProperties<InferInput<TInputSchema>>,
+  FlattenOptionalProperties<InferOutput<TOutputSchema>>,
   'v2'
 >;
 
@@ -158,14 +128,20 @@ export function createTemplateAction(
   action: TemplateActionOptions<any, any, any, any>,
 ): TemplateAction<any, any> {
   const { input, output } = action.schema ?? {};
-  if (input && '~standard' in input && typeof input['~standard'] === 'object') {
-    const inputSchema = convert(input, 'input');
-    const outputSchema = output && convert(output, 'output');
+  if (isStandardSchema(input)) {
+    const inputSchema = convert(action.id, input, 'input');
+    const outputSchema = output && convert(action.id, output, 'output');
     return {
       ...action,
       schema: { input: inputSchema, output: outputSchema },
       async handler(ctx) {
-        const parsed = await validate(input, 'input', ctx.input);
+        const parsed = await validate(
+          action.id,
+          input,
+          'input',
+          ctx.input,
+          inputSchema.properties,
+        );
         if (!output) {
           await action.handler({ ...ctx, input: parsed });
           return;
@@ -178,12 +154,17 @@ export function createTemplateAction(
             values[String(name)] = value;
           },
         });
-        const result = await validate(output, 'output', values);
+        const result = await validate(action.id, output, 'output', values);
         for (const [name, value] of Object.entries(result)) {
           ctx.output(name, value);
         }
       },
     };
+  }
+  if (isStandardSchema(output)) {
+    throw new Error(
+      `Action "${action.id}" requires a Standard Schema input when using a Standard Schema output`,
+    );
   }
   const { inputSchema, outputSchema } = parseSchemas(action);
   return {
@@ -192,31 +173,68 @@ export function createTemplateAction(
   };
 }
 
-function convert(schema: StandardActionSchema, direction: 'input' | 'output') {
+function isStandardSchema(
+  schema?: TemplateActionSchema,
+): schema is TemplateActionStandardSchemas['input'] {
+  return (
+    !!schema && '~standard' in schema && typeof schema['~standard'] === 'object'
+  );
+}
+
+function convert(
+  id: string,
+  schema: TemplateActionStandardSchemas['input'],
+  direction: 'input' | 'output',
+) {
   const standard = schema['~standard'];
   if (
     typeof standard?.validate !== 'function' ||
     typeof standard.jsonSchema?.[direction] !== 'function'
   ) {
     throw new Error(
-      `Action ${direction} schema must support Standard Schema validation and Standard JSON Schema conversion`,
+      `Action "${id}" ${direction} schema must support Standard Schema validation and Standard JSON Schema conversion`,
     );
   }
-  return standard.jsonSchema[direction]({ target: 'draft-07' });
+  const json = standard.jsonSchema[direction]({ target: 'draft-07' });
+  if (direction === 'input' && json.type !== 'object') {
+    throw new Error(
+      `Action "${id}" requires an input JSON Schema with type "object" at the root`,
+    );
+  }
+  return json;
 }
 
 async function validate(
-  schema: StandardActionSchema,
+  id: string,
+  schema: TemplateActionStandardSchemas['input'],
   direction: 'input' | 'output',
   value: JsonObject,
+  inputProperties?: unknown,
 ) {
-  const message = `Invalid action ${direction}`;
+  const message =
+    direction === 'input'
+      ? `Invalid input to action "${id}"`
+      : `Invalid output from action "${id}"`;
   let result;
   try {
     result = await schema['~standard'].validate(value);
   } catch {
     // A validator can include a template secret in its error.
     throw new InputError(message);
+  }
+  if (result.issues && inputProperties && typeof inputProperties === 'object') {
+    // Issue messages and dynamic path keys can contain template secrets.
+    const fields = new Set<string>();
+    for (const issue of result.issues) {
+      const first = issue.path?.[0];
+      const key = typeof first === 'object' ? first?.key : first;
+      if (typeof key === 'string' && Object.hasOwn(inputProperties, key)) {
+        fields.add(key);
+      }
+    }
+    if (fields.size) {
+      throw new InputError(`${message} (fields: ${[...fields].join(', ')})`);
+    }
   }
   if (
     result.issues ||

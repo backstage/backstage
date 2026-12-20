@@ -42,9 +42,16 @@ describe('createTemplateAction', () => {
           .pipe(z4.object({ total: z4.string() })),
       },
       async handler(ctx) {
+        // @ts-expect-error The handler receives a number after validation.
+        const raw: string = ctx.input.amount;
+        void raw;
         ctx.output('count', ctx.input.amount * 2);
       },
     });
+    type Output = Parameters<Parameters<typeof action.handler>[0]['output']>;
+    // @ts-expect-error The caller sees the validated output, not the handler's count.
+    const rawOutput: Output = ['count', 6];
+    void rawOutput;
     expect(action.schema).toMatchObject({
       input: { properties: { amount: { type: 'string' } } },
       output: { properties: { total: { type: 'string' } } },
@@ -56,10 +63,46 @@ describe('createTemplateAction', () => {
     };
     await expect(
       action.handler({ ...context, input: { amount: '-1' } }),
-    ).rejects.toThrow('Invalid action output');
+    ).rejects.toThrow(/^Invalid output from action "convert"$/);
     expect(output).not.toHaveBeenCalled();
     await action.handler({ ...context, input: { amount: '3' } });
     expect(output).toHaveBeenCalledWith('total', '6');
+  });
+
+  it('rejects a non-object input root when registering the action', () => {
+    expect(() =>
+      createTemplateAction({
+        id: 'union',
+        schema: {
+          input: z4.union([
+            z4.object({ a: z4.string() }),
+            z4.object({ b: z4.string() }),
+          ]),
+        },
+        handler: jest.fn(),
+      }),
+    ).toThrow(
+      /Action "union" requires an input JSON Schema with type "object"/,
+    );
+  });
+
+  it('discards buffered output when the handler throws', async () => {
+    const action = createTemplateAction({
+      id: 'publish',
+      schema: {
+        input: z4.object({}),
+        output: z4.object({ name: z4.string() }),
+      },
+      async handler(ctx) {
+        ctx.output('name', 'partial');
+        throw new Error('Failed to publish');
+      },
+    });
+    const output = jest.fn();
+    await expect(
+      action.handler({ ...createContext(), input: {}, output }),
+    ).rejects.toThrow('Failed to publish');
+    expect(output).not.toHaveBeenCalled();
   });
 
   it('recognizes callable schemas and forwards output without an output schema', async () => {
@@ -82,22 +125,37 @@ describe('createTemplateAction', () => {
     expect(output).toHaveBeenCalledWith('hours', 48);
   });
 
-  it('rejects invalid input without exposing validation details', async () => {
+  it('reports only declared top-level input fields', async () => {
     const handler = jest.fn();
+    const input = z4.object({ token: z4.string(), name: z4.string() });
+    const issues = [
+      { path: ['secret'], message: 'secret' },
+      { path: ['constructor'], message: 'secret' },
+    ];
+    jest.spyOn(input['~standard'], 'validate').mockReturnValue({ issues });
     const action = createTemplateAction({
       id: 'private',
-      schema: {
-        input: z4.object({ token: z4.string().min(20, 'sensitive value') }),
-      },
+      schema: { input },
       handler,
     });
-    await expect(
-      action.handler({
-        input: { token: 'secret' },
-        output: jest.fn(),
-        ...createContext(),
-      }),
-    ).rejects.toThrow(/^Invalid action input$/);
+    const context = {
+      ...createContext(),
+      input: { token: 'secret', name: '' },
+      output: jest.fn(),
+    };
+    await expect(action.handler(context)).rejects.toThrow(
+      /^Invalid input to action "private"$/,
+    );
+    issues.push(
+      { path: ['token', 'secret'], message: 'secret' },
+      { path: ['token'], message: 'secret' },
+    );
+    jest.spyOn(input['~standard'], 'validate').mockReturnValue({
+      issues: [...issues, { path: [{ key: 'name' }], message: 'secret' }],
+    });
+    await expect(action.handler(context)).rejects.toThrow(
+      /^Invalid input to action "private" \(fields: token, name\)$/,
+    );
     expect(handler).not.toHaveBeenCalled();
   });
 
