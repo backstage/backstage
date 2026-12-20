@@ -941,10 +941,14 @@ export type MobileSidebarProps = {
   children?: ReactNode;
 };
 
-// @public @deprecated (undocumented)
+// Warning: (ae-missing-release-tag) "OAuthRequestDialog" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
 export function OAuthRequestDialog(_props: {}): JSX_2.Element;
 
-// @public @deprecated (undocumented)
+// Warning: (ae-missing-release-tag) "OAuthRequestDialogClassKey" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
 export type OAuthRequestDialogClassKey =
   | 'dialog'
   | 'title'

@@ -253,8 +253,7 @@ export class DefaultAuthConnector<AuthSession>
 
     const payload = await openLoginPopup({
       url: popupUrl,
-      // A retry must not reuse a rejected popup whose response is still pending.
-      name: '_blank',
+      name: `${this.provider.title} Login`,
       width,
       height,
     });

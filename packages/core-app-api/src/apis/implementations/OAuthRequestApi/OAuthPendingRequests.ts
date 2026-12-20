@@ -63,7 +63,6 @@ export function joinScopes(
  */
 export class OAuthPendingRequests<ResultType> {
   private requests: RequestQueueEntry<ResultType>[] = [];
-  private generation = 0;
   private subject = new BehaviorSubject<PendingRequest<ResultType>>(
     this.getCurrentPending(),
   );
@@ -89,9 +88,6 @@ export class OAuthPendingRequests<ResultType> {
   }
 
   reject(error: Error) {
-    // Rejecting requests does not close their popups. Ignore late results
-    // even if the next login requests the same scopes.
-    this.generation++;
     this.requests.forEach(request => request.reject(error));
     this.requests = [];
 
@@ -103,7 +99,6 @@ export class OAuthPendingRequests<ResultType> {
   }
 
   private getCurrentPending(): PendingRequest<ResultType> {
-    const generation = this.generation;
     const currentScopes =
       this.requests.length === 0
         ? undefined
@@ -117,12 +112,12 @@ export class OAuthPendingRequests<ResultType> {
     return {
       scopes: currentScopes,
       resolve: (value: ResultType) => {
-        if (currentScopes && generation === this.generation) {
+        if (currentScopes) {
           this.resolve(currentScopes, value);
         }
       },
       reject: (reason: Error) => {
-        if (currentScopes && generation === this.generation) {
+        if (currentScopes) {
           this.reject(reason);
         }
       },

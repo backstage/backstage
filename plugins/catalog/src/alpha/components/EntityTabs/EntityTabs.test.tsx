@@ -424,9 +424,7 @@ describe('EntityTabs', () => {
       );
 
       expect(await screen.findByText('Details Content')).toBeInTheDocument();
-      expect(
-        screen.queryByRole('heading', { name: 'Page not found' }),
-      ).toBeNull();
+      expect(screen.queryByTestId('error')).toBeNull();
     });
 
     it('renders the not-found page for unknown sub-paths', async () => {
@@ -445,9 +443,7 @@ describe('EntityTabs', () => {
         { initialRouteEntries: ['/blob'] },
       );
 
-      expect(
-        await screen.findByRole('heading', { name: 'Page not found' }),
-      ).toBeInTheDocument();
+      expect(await screen.findByTestId('error')).toBeInTheDocument();
       expect(screen.queryByText('Overview Content')).not.toBeInTheDocument();
       expect(screen.queryByText('Details Content')).not.toBeInTheDocument();
     });
@@ -484,9 +480,7 @@ describe('EntityTabs', () => {
       );
 
       expect(await screen.findByText('Docs Content')).toBeInTheDocument();
-      expect(
-        screen.queryByRole('heading', { name: 'Page not found' }),
-      ).toBeNull();
+      expect(screen.queryByTestId('error')).toBeNull();
     });
   });
 });

@@ -282,7 +282,7 @@ describe('AppRouteSwitch', () => {
         await screen.findByText('Entity page crashed'),
       ).toBeInTheDocument();
       expect(
-        screen.queryByRole('heading', { name: 'Page not found' }),
+        screen.queryByText('ERROR 404: PAGE NOT FOUND'),
       ).not.toBeInTheDocument();
       expect(
         screen.getByRole('heading', { name: 'Error: Error in test' }),
@@ -299,7 +299,7 @@ describe('AppRouteSwitch', () => {
       expect(await screen.findByText('Entity healthy')).toBeInTheDocument();
       await act(async () => appHistory.navigate('/unknown'));
       expect(
-        await screen.findByRole('heading', { name: 'Page not found' }),
+        await screen.findByText('ERROR 404: PAGE NOT FOUND'),
       ).toBeVisible();
     } finally {
       error.mockRestore();
@@ -312,13 +312,9 @@ describe('AppRouteSwitch', () => {
       initialRouteEntries: ['/nothing-here'],
     });
     const appHistory = apis.get(coreApis.appHistory)!;
-    expect(
-      await screen.findByRole('heading', { name: 'Page not found' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/PAGE NOT FOUND/i)).toBeInTheDocument();
     await act(async () => appHistory.navigate('/also-nothing'));
-    expect(
-      await screen.findByRole('heading', { name: 'Page not found' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/PAGE NOT FOUND/i)).toBeInTheDocument();
   });
 
   it('routes a crashing not-found page to the ancestor extension boundary and recovers', async () => {

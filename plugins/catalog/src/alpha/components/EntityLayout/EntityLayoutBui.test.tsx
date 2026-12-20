@@ -120,9 +120,7 @@ describe('EntityLayoutBui', () => {
 
   it('renders unmatched entity content through the not-found page', async () => {
     await renderLayout({ entity: componentEntity, path: '/missing' });
-    expect(
-      await screen.findByRole('heading', { name: 'Page not found' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId('error')).toBeInTheDocument();
   });
 
   it('renders errors and missing entities as BUI alerts', async () => {

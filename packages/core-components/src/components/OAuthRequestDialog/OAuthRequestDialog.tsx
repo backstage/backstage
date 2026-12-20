@@ -33,10 +33,6 @@ import Typography from '@material-ui/core/Typography';
 import { coreComponentsTranslationRef } from '../../translation';
 import { useTranslationRef } from '@backstage/core-plugin-api/alpha';
 
-/**
- * @public
- * @deprecated Legacy OAuthRequestDialog styling. See {@link OAuthRequestDialog} for migration guidance.
- */
 export type OAuthRequestDialogClassKey =
   | 'dialog'
   | 'title'
@@ -64,11 +60,6 @@ const useStyles = makeStyles(
   { name: 'OAuthRequestDialog' },
 );
 
-/**
- * @public
- * @deprecated The new frontend system provides the OAuth request dialog
- * automatically. Remove the dialog from your app root when migrating.
- */
 export function OAuthRequestDialog(_props: {}) {
   const classes = useStyles();
   const [busy, setBusy] = useState(false);
