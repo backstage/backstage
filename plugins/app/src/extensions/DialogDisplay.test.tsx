@@ -103,6 +103,23 @@ describe('DialogDisplay', () => {
       expect(result).toBe('test2');
     });
 
+    it('preserves focus on JSX updates but isolates distinct dialogs', async () => {
+      await withDialogApi(async api => {
+        const first = await act(() => api.open(<input aria-label="Name" />));
+        const input = screen.getByRole('textbox');
+        await userEvent.type(input, 'first');
+        await act(() => first.update(<input aria-label="Updated name" />));
+        expect(
+          screen.getByRole('textbox', { name: 'Updated name' }),
+        ).toHaveFocus();
+        expect(input).toHaveValue('first');
+        const second = await act(() => api.open(<input aria-label="Name" />));
+        expect(screen.getByRole('textbox')).toHaveValue('');
+        await act(() => second.close());
+        await act(() => first.close());
+      });
+    });
+
     it('should allow a stack of dialogs, rendering only the most recent', async () => {
       const result = await withDialogApi(async dialogApi => {
         const dialog1 = await act(() =>

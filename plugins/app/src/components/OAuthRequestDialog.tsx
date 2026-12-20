@@ -19,6 +19,7 @@ import {
   createElement,
   isValidElement,
   useId,
+  useRef,
   useEffect,
   useState,
 } from 'react';
@@ -27,6 +28,7 @@ import { coreComponentsTranslationRef } from '@backstage/core-components/alpha';
 import { toError } from '@backstage/errors';
 import {
   coreApis,
+  DialogApiDialog,
   PendingOAuthRequest,
   useApi,
   useTranslationRef,
@@ -44,30 +46,19 @@ import styles from './OAuthRequestDialog.module.css';
 function LoginRequest({
   request,
   busy,
-  setBusy,
+  onLogin,
+  error,
 }: {
   request: PendingOAuthRequest;
   busy: boolean;
-  setBusy: (busy: boolean) => void;
+  onLogin: () => void;
+  error?: string;
 }) {
   const config = useApi(coreApis.config);
   const { t } = useTranslationRef(coreComponentsTranslationRef);
-  const [error, setError] = useState<string>();
   const { provider } = request;
   const icon = provider.icon;
   const providerId = useId();
-
-  const login = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await request.trigger();
-    } catch (e) {
-      setError(toError(e).message);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <Flex align="center" gap="3" role="listitem">
@@ -97,33 +88,100 @@ function LoginRequest({
           </Text>
         )}
       </Flex>
-      <Button aria-describedby={providerId} isDisabled={busy} onPress={login}>
+      <Button aria-describedby={providerId} isDisabled={busy} onPress={onLogin}>
         {t('oauthRequestDialog.login')}
       </Button>
     </Flex>
   );
 }
 
-function LoginRequests({ requests }: { requests: PendingOAuthRequest[] }) {
+// DialogDisplay only mounts the top dialog. Keep login state here so opening
+// another dialog cannot clear an error or start a second login.
+function LoginSession({ requests }: { requests: PendingOAuthRequest[] }) {
+  const dialogs = useApi(coreApis.dialog);
+  const config = useApi(coreApis.config);
+  const { t } = useTranslationRef(coreComponentsTranslationRef);
+  const handle = useRef<DialogApiDialog>();
   const [busy, setBusy] = useState(false);
-  return (
-    <Flex direction="column" gap="4" role="list">
-      {requests.map(request => (
-        <LoginRequest
-          key={request.provider.id}
-          request={request}
-          busy={busy}
-          setBusy={setBusy}
-        />
-      ))}
-    </Flex>
-  );
+  const [errors, setErrors] = useState(() => new Map<string, string>());
+
+  useEffect(() => {
+    return () => {
+      handle.current?.close();
+      handle.current = undefined;
+    };
+  }, [dialogs]);
+
+  useEffect(() => {
+    const login = async (request: PendingOAuthRequest) => {
+      const id = request.provider.id;
+      setBusy(true);
+      setErrors(previous => {
+        const next = new Map(previous);
+        next.delete(id);
+        return next;
+      });
+      try {
+        await request.trigger();
+      } catch (e) {
+        setErrors(previous => new Map(previous).set(id, toError(e).message));
+      } finally {
+        setBusy(false);
+      }
+    };
+    const element = (
+      <Dialog
+        className={styles.dialog}
+        isOpen
+        isDismissable={false}
+        isKeyboardDismissDisabled
+        width={480}
+      >
+        <DialogBody>
+          <Flex direction="column" gap="4">
+            <Heading slot="title" style={{ margin: 0 }}>
+              <Text weight="bold" variant="title-small">
+                {t('oauthRequestDialog.title')}
+              </Text>
+            </Heading>
+            {config.getOptionalBoolean('enableExperimentalRedirectFlow') && (
+              <Text>{t('oauthRequestDialog.authRedirectTitle')}</Text>
+            )}
+            <Flex direction="column" gap="4" role="list">
+              {requests.map(request => (
+                <LoginRequest
+                  key={request.provider.id}
+                  request={request}
+                  busy={busy}
+                  error={errors.get(request.provider.id)}
+                  onLogin={() => login(request)}
+                />
+              ))}
+            </Flex>
+          </Flex>
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            variant="secondary"
+            onPress={() => requests.forEach(request => request.reject())}
+          >
+            {t('oauthRequestDialog.rejectAll')}
+          </Button>
+        </DialogFooter>
+      </Dialog>
+    );
+    if (handle.current) {
+      handle.current.update(element);
+    } else {
+      handle.current = dialogs.open(element);
+    }
+  }, [dialogs, requests, busy, errors, config, t]);
+
+  return null;
 }
 
 export function OAuthRequestDialog() {
   const api = useApi(coreApis.internal.oauthRequest);
-  const config = useApi(coreApis.config);
-  const { t } = useTranslationRef(coreComponentsTranslationRef);
   const [{ requests, session }, setState] = useState({
     requests: [] as PendingOAuthRequest[],
     session: 0,
@@ -141,37 +199,7 @@ export function OAuthRequestDialog() {
     return () => subscription.unsubscribe();
   }, [api]);
 
-  return (
-    <Dialog
-      className={styles.dialog}
-      isOpen={requests.length > 0}
-      isDismissable={false}
-      isKeyboardDismissDisabled
-      width={480}
-    >
-      <DialogBody>
-        <Flex direction="column" gap="4">
-          <Heading slot="title" style={{ margin: 0 }}>
-            <Text weight="bold" variant="title-small">
-              {t('oauthRequestDialog.title')}
-            </Text>
-          </Heading>
-          {config.getOptionalBoolean('enableExperimentalRedirectFlow') && (
-            <Text>{t('oauthRequestDialog.authRedirectTitle')}</Text>
-          )}
-          {requests.length > 0 && (
-            <LoginRequests key={session} requests={requests} />
-          )}
-        </Flex>
-      </DialogBody>
-      <DialogFooter>
-        <Button
-          variant="secondary"
-          onPress={() => requests.forEach(request => request.reject())}
-        >
-          {t('oauthRequestDialog.rejectAll')}
-        </Button>
-      </DialogFooter>
-    </Dialog>
-  );
+  return requests.length ? (
+    <LoginSession key={session} requests={requests} />
+  ) : null;
 }
