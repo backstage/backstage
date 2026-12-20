@@ -441,7 +441,7 @@ describe('tasks', () => {
           name: 'my-app',
           packageManager: 'pnpm',
           pnpm: true,
-          pnpmVersion: '12.14.0',
+          pnpmVersion: '12.30.1',
         },
         { exclude: file => isTemplateFileExcluded('pnpm', file) },
       );
@@ -455,7 +455,7 @@ describe('tasks', () => {
       expect(pnpmPkg).toEqual(
         expect.objectContaining({
           engines: { node: '^24.15.0 || ^26.13.0' },
-          packageManager: 'pnpm@12.14.0',
+          packageManager: 'pnpm@12.30.1',
           // TypeScript only finds the types of the root tsconfig.json from the
           // root, which the isolated linker does not hoist them into
           devDependencies: expect.objectContaining({
@@ -509,7 +509,7 @@ describe('tasks', () => {
         /uses: pnpm\/action-setup@[0-9a-f]{40} # v\d+/,
       );
       expect(pnpmFiles['packages/backend/Dockerfile']).toContain(
-        'RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \\\n    npm install -g pnpm@12.14.0\n',
+        'RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \\\n    npm install -g pnpm@12.30.1\n',
       );
       expect(pnpmFiles['.github/workflows/ci.yml']).toContain(
         'run: pnpm install --frozen-lockfile',
@@ -559,7 +559,7 @@ describe('tasks', () => {
             name: 'my-app',
             packageManager: 'pnpm',
             pnpm: true,
-            pnpmVersion: '12.14.0',
+            pnpmVersion: '12.30.1',
           },
           { exclude: file => isTemplateFileExcluded('pnpm', file) },
         );
@@ -570,7 +570,7 @@ describe('tasks', () => {
           fs.readJson(`${templateName}-pnpm/package.json`),
         ).resolves.toEqual(
           expect.objectContaining({
-            packageManager: 'pnpm@12.14.0',
+            packageManager: 'pnpm@12.30.1',
             // Matches the Node.js versions in the engines field
             devDependencies: expect.objectContaining({
               '@types/node': '^24.0.0',
