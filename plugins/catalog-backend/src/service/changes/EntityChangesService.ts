@@ -282,6 +282,11 @@ export class EntityChangesService {
           continue;
         }
 
+        // A caller that has gone away would never get the ack ID, which
+        // leaves healthy readers waiting until the batch times out
+        if (signal.aborted) {
+          break;
+        }
         const ackId = await sendEntityChangeSubscription(this.#knex, {
           subscriptionId,
           instanceId: subscription.instanceId,
@@ -289,6 +294,14 @@ export class EntityChangesService {
           to: page.next,
           ackTimeout: this.#ackTimeout,
         });
+        if (ackId && signal.aborted) {
+          await nackEntityChangeSubscription(this.#knex, {
+            subscriptionId,
+            owner: subscriptionOwner(credentials),
+            ackId,
+          });
+          break;
+        }
         if (ackId) {
           return {
             type: 'data',

@@ -519,6 +519,19 @@ describe.each(databases.eachSupportedId())('EntityChangesService, %p', id => {
       ackId: next.ackId,
       credentials,
     });
+
+    // A caller that has already gone away doesn't take the batch
+    const gone = new AbortController();
+    gone.abort();
+    await expect(
+      service.readSubscription({
+        subscriptionId: 'mirror',
+        limit: 1,
+        block: false,
+        credentials,
+        signal: gone.signal,
+      }),
+    ).resolves.toEqual({ type: 'data', entityRefs: [], filtered: true });
     await expect(read()).resolves.toEqual(
       expect.objectContaining({ entityRefs: ['component:default/b'] }),
     );
