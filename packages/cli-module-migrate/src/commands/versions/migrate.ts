@@ -163,6 +163,19 @@ export async function migrateMovedPackages(options?: {
           continue;
         }
 
+        if (
+          Object.hasOwn(depsObj, movedPackageName) &&
+          depsObj[movedPackageName] !== depVersion
+        ) {
+          console.warn(
+            chalk.yellow(
+              `Skipping the moved package ${depName} in ${pkgName} (${depType}), since ${movedPackageName} is already declared with a different range`,
+            ),
+          );
+          leftAlone.add(depName);
+          continue;
+        }
+
         const catalogName = catalogs ? getCatalogName(depVersion) : undefined;
         const catalog = catalogName ? catalogs?.[catalogName] : undefined;
         let catalogEntry: { catalogName: string; version: string } | undefined;
