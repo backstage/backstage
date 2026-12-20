@@ -20,11 +20,14 @@ import MuiStepLabel from '@material-ui/core/StepLabel';
 import { StepIconProps } from '@material-ui/core/StepIcon';
 import Box from '@material-ui/core/Box';
 import Paper from '@material-ui/core/Paper';
+import Typography from '@material-ui/core/Typography';
+import { useTranslationRef } from '@backstage/frontend-plugin-api';
 import { TaskStep } from '@backstage/plugin-scaffolder-common';
 import { StepIcon } from './StepIcon';
 import { StepTime } from './StepTime';
 import { TaskBorder } from './TaskBorder';
 import { ScaffolderStep } from '@backstage/plugin-scaffolder-react';
+import { scaffolderReactTranslationRef } from '../../../translation';
 
 /**
  * Props for the TaskSteps component
@@ -44,11 +47,13 @@ export interface TaskStepsProps {
  * @alpha
  */
 export const TaskSteps = (props: TaskStepsProps) => {
+  const { t } = useTranslationRef(scaffolderReactTranslationRef);
   return (
     <Paper style={{ position: 'relative', overflow: 'hidden' }}>
       <TaskBorder
         isComplete={props.isComplete ?? false}
         isError={props.isError ?? false}
+        isPaused={props.steps.some(step => step.status === 'waiting')}
       />
       <Box padding={2}>
         <MuiStepper
@@ -62,13 +67,16 @@ export const TaskSteps = (props: TaskStepsProps) => {
             const isFailed = step.status === 'failed';
             const isActive = step.status === 'processing';
             const isSkipped = step.status === 'skipped';
-            const stepIconProps: Partial<StepIconProps & { skipped: boolean }> =
-              {
-                completed: isCompleted,
-                error: isFailed,
-                active: isActive,
-                skipped: isSkipped,
-              };
+            const isWaiting = step.status === 'waiting';
+            const stepIconProps: Partial<
+              StepIconProps & { skipped: boolean; waiting: boolean }
+            > = {
+              completed: isCompleted,
+              error: isFailed,
+              active: isActive,
+              skipped: isSkipped,
+              waiting: isWaiting,
+            };
 
             return (
               <MuiStep key={step.id}>
@@ -79,7 +87,12 @@ export const TaskSteps = (props: TaskStepsProps) => {
                     data-testid="step-label"
                   >
                     <Box>{step.name}</Box>
-                    {!isSkipped && <StepTime step={step} />}
+                    {isWaiting && (
+                      <Typography variant="caption" display="block">
+                        {t('taskSteps.waitingLabel')}
+                      </Typography>
+                    )}
+                    {!isSkipped && !isWaiting && <StepTime step={step} />}
                   </MuiStepLabel>
                 </MuiStepButton>
               </MuiStep>

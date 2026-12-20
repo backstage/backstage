@@ -24,6 +24,10 @@ const useStyles = makeStyles(theme => ({
   success: {
     backgroundColor: theme.palette.success.main,
   },
+  paused: {
+    height: 4,
+    backgroundColor: theme.palette.action.disabledBackground,
+  },
 }));
 
 /**
@@ -32,11 +36,16 @@ const useStyles = makeStyles(theme => ({
 export const TaskBorder = (props: {
   isComplete: boolean;
   isError: boolean;
+  isPaused?: boolean;
 }) => {
   const styles = useStyles();
 
   if (!props.isComplete) {
-    return <LinearProgress variant="indeterminate" />;
+    return props.isPaused ? (
+      <div className={styles.paused} />
+    ) : (
+      <LinearProgress variant="indeterminate" />
+    );
   }
 
   return (

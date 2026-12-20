@@ -102,6 +102,8 @@ Each execution of a template is treated as a unique task, identifiable by its ow
 
 ![Template Task List](../../assets/software-templates/template-task-list.png)
 
+A `waiting` task is paused partway through a step until it is resumed or cancelled. The task list shows it with a pending icon, and its task page shows the paused step as waiting.
+
 ## Starting Over
 
 If you wish to re-run a previously executed template, navigate to the template tasks page. Locate the desired task and select the "Start Over" option from the context menu.

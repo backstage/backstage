@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 import { TaskSteps } from './TaskSteps';
+import { render } from '@testing-library/react';
+import PauseCircleOutline from '@material-ui/icons/PauseCircleOutline';
 import { renderInTestApp } from '@backstage/test-utils';
 import { ScaffolderTaskStatus } from '../../../api';
 
@@ -110,5 +112,25 @@ describe('TaskSteps', () => {
         steps[i].status !== 'skipped' && !!steps[i].startedAt,
       );
     }
+  });
+  it('should show a waiting step as paused', async () => {
+    const steps = [
+      {
+        id: '1',
+        name: 'Request approval',
+        status: 'waiting' as ScaffolderTaskStatus,
+        startedAt: '2026-01-01T00:00:00Z',
+        action: 'action1',
+      },
+    ];
+
+    const screen = await renderInTestApp(<TaskSteps steps={steps} />);
+
+    const [label] = await screen.findAllByTestId('step-label');
+    expect(label).toHaveTextContent(/^Request approvalWaiting$/);
+    expect(label.querySelector('svg')?.innerHTML).toBe(
+      render(<PauseCircleOutline />).container.querySelector('svg')?.innerHTML,
+    );
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 });

@@ -337,6 +337,7 @@ export const scaffolderReactTranslationRef: TranslationRef<
     readonly 'templateCard.chooseButtonText': 'Choose';
     readonly 'cardHeader.detailBtnTitle': 'Show template entity details';
     readonly 'templateOutputs.title': 'Text Output';
+    readonly 'taskSteps.waitingLabel': 'Waiting';
   }
 >;
 

@@ -37,7 +37,7 @@ export const createListScaffolderTasksAction = ({
     },
     description: `
 This allows you to list scaffolder tasks that have been created.
-Each task has a unique id, specification, and status (one of open, processing, completed, failed, cancelled, skipped).
+Each task has a unique id, specification, and status (one of open, processing, waiting, completed, failed, cancelled, skipped).
 Each task includes a timestamp for when it was created, and an optional last heartbeat timestamp indicating the most recent activity.
 Set owned to true to return only tasks created by the current user; omit or set to false for all tasks the credentials can see.
 Filtering by one or multiple statuses is supported. Pagination is supported via limit and offset.
@@ -73,6 +73,7 @@ Filtering by one or multiple statuses is supported. Pagination is supported via 
               'failed',
               'cancelled',
               'skipped',
+              'waiting',
             ]);
             return z
               .union([statusEnum, z.array(statusEnum).nonempty()])
@@ -91,7 +92,7 @@ Filtering by one or multiple statuses is supported. Pagination is supported via 
                   status: z
                     .string()
                     .describe(
-                      'Task status: open, processing, completed, failed, cancelled, or skipped',
+                      'Task status: open, processing, waiting, completed, failed, cancelled, or skipped',
                     ),
                   createdAt: z
                     .string()
