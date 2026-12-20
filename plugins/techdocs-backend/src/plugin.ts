@@ -17,8 +17,11 @@
 import {
   coreServices,
   createBackendPlugin,
+  LoggerService,
+  resolvePackagePath,
 } from '@backstage/backend-plugin-api';
 import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
+import { Config } from '@backstage/config';
 import {
   DocsBuildStrategy,
   GeneratorBase,
@@ -36,6 +39,7 @@ import {
   techdocsPreparerExtensionPoint,
   techdocsPublisherExtensionPoint,
 } from '@backstage/plugin-techdocs-node';
+import { resolveLocalPublishDirectory } from '@backstage/plugin-techdocs-node/alpha';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { techdocsPermissions } from '@backstage/plugin-techdocs-common/alpha';
 import * as winston from 'winston';
@@ -188,7 +192,12 @@ export const techdocsPlugin = createBackendPlugin({
           logger: logger,
           discovery: discovery,
           customPublisher: customTechdocsPublisher,
-          publisherSettings,
+          publisherSettings: withOwnPublishDirectory(
+            config,
+            publisherSettings,
+            Boolean(customTechdocsPublisher),
+            logger,
+          ),
         });
 
         // checks if the publisher is working and logs the result
@@ -231,3 +240,49 @@ export const techdocsPlugin = createBackendPlugin({
     });
   },
 });
+
+/**
+ * Sets the default directory of the local publisher to the `static/docs`
+ * directory of this package, unless a module has set one, or the local
+ * publisher isn't used or doesn't use the default. The directory is resolved
+ * from this module rather than by package name, so that it's also found when
+ * the dependencies of the backend aren't hoisted, and it's moved into the
+ * project when it's outside of it.
+ */
+function withOwnPublishDirectory(
+  config: Config,
+  publisherSettings: PublisherSettings,
+  hasCustomPublisher: boolean,
+  logger: LoggerService,
+): PublisherSettings {
+  // Publisher.fromConfig uses the local publisher for every other type,
+  // unknown ones included. Keyed by PublisherType, so that a new type fails
+  // to compile until it's listed here or is the local one.
+  const remoteTypes: Record<Exclude<PublisherType, 'local'>, true> = {
+    googleGcs: true,
+    awsS3: true,
+    azureBlobStorage: true,
+    openStackSwift: true,
+  };
+  const usesDefaultDirectory =
+    !hasCustomPublisher &&
+    !Object.hasOwn(
+      remoteTypes,
+      config.getOptionalString('techdocs.publisher.type') ?? 'local',
+    ) &&
+    !config.has('techdocs.publisher.local.publishDirectory') &&
+    !publisherSettings.local?.defaultPublishDirectory;
+  if (!usesDefaultDirectory) {
+    return publisherSettings;
+  }
+  return {
+    ...publisherSettings,
+    local: {
+      ...publisherSettings.local,
+      defaultPublishDirectory: resolveLocalPublishDirectory(
+        resolvePackagePath(import.meta.url, 'static/docs'),
+        logger,
+      ),
+    },
+  };
+}

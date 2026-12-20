@@ -30,6 +30,12 @@ export const patchIndexPreBuild: (input: {
 }) => Promise<void>;
 
 // @alpha
+export function resolveLocalPublishDirectory(
+  packageDocsDir: string,
+  logger: LoggerService,
+): string;
+
+// @alpha
 export const runCommand: (input: RunCommandOptions) => Promise<void>;
 
 // @alpha (undocumented)

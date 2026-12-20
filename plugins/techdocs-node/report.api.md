@@ -235,6 +235,9 @@ export type PublisherFactory = {
 export interface PublisherSettings {
   // (undocumented)
   googleGcs?: StorageOptions;
+  local?: {
+    defaultPublishDirectory?: string;
+  };
 }
 
 // @public

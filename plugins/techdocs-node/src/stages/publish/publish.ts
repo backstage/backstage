@@ -122,14 +122,24 @@ export class Publisher implements PublisherBuilder {
         logger.info('Creating Local publisher for TechDocs');
         publishers.register(
           publisherType,
-          LocalPublish.fromConfig(config, logger, discovery),
+          LocalPublish.fromConfig(
+            config,
+            logger,
+            discovery,
+            options.publisherSettings?.local,
+          ),
         );
         break;
       default:
         logger.info('Creating Local publisher for TechDocs');
         publishers.register(
           publisherType,
-          LocalPublish.fromConfig(config, logger, discovery),
+          LocalPublish.fromConfig(
+            config,
+            logger,
+            discovery,
+            options.publisherSettings?.local,
+          ),
         );
     }
 
