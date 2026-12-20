@@ -51,7 +51,6 @@ export interface CatalogUnprocessedEntitiesApi
 /**
  * Default API implementation for the Catalog Unprocessed Entities plugin
  *
- * @public
  * @deprecated Use the client imported from `@backstage/plugin-catalog-unprocessed-entities-common` instead.
  */
 export class CatalogUnprocessedEntitiesClient extends CommonCatalogUnprocessedEntitiesClient {}

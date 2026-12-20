@@ -29,8 +29,6 @@ import { PodScope } from './types';
 
 /**
  * Props for PodDeleteButton
- *
- * @public
  */
 export interface PodDeleteButtonProps {
   podScope: PodScope;
@@ -38,8 +36,6 @@ export interface PodDeleteButtonProps {
 
 /**
  * a Delete button to delete a given pod
- *
- * @public
  */
 export const PodDeleteButton = ({ podScope }: PodDeleteButtonProps) => {
   const [isLoading, setIsLoading] = useState(false);

@@ -20,7 +20,6 @@ import { InfinispanPutOptions } from '../../types';
 
 /**
  * Interface defining the required methods for an Infinispan client.
- * @public
  */
 export interface InfinispanClientCacheInterface {
   get(key: string): Promise<string | null | undefined>;

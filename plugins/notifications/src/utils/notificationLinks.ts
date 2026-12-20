@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 
-/** @public */
 export const NOTIFICATIONS_PAGE_PATH = '/notifications';
 
-/** @public */
 export function getNotificationsPageLink(notificationId?: string): string {
   if (!notificationId) {
     return NOTIFICATIONS_PAGE_PATH;

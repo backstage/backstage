@@ -30,9 +30,6 @@ import type { Key } from 'react-aria-components';
 /**
  * The underlying component that is rendered in the form for the `GitHubRepoBranchPicker`
  * field extension.
- *
- * @public
- *
  */
 export const GitHubRepoBranchPicker = ({
   onChange,

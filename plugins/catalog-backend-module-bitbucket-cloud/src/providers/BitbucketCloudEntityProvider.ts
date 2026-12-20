@@ -53,7 +53,6 @@ const TOPIC_REPO_UPDATED = 'bitbucketCloud.repo:updated';
 const CODE_SEARCH_RETRY_INTERVAL_MS = 60 * 60 * 1000;
 const SOURCE_REPOSITORY_CONCURRENCY = 5;
 
-/** @public */
 export const ANNOTATION_BITBUCKET_CLOUD_REPO_URL = 'bitbucket.org/repo-url';
 
 interface IngestionTarget {

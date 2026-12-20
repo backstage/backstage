@@ -88,7 +88,6 @@ function resolveGraphData(tree: AppTree): {
   };
 }
 
-/** @public */
 export function Node(props: { node: NodeType }) {
   const { node } = props;
   const [width, setWidth] = useState(0);

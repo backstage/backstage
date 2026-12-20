@@ -33,7 +33,6 @@ import { timingSafeEqual } from 'node:crypto';
  *
  * @param config - root config
  * @param logger - logger used to report the module's authentication setup at startup
- * @public
  */
 export function createAzureDevOpsWebhookValidator(
   config: Config,

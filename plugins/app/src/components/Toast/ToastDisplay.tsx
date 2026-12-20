@@ -80,8 +80,6 @@ function mapSeverity(
  * const alertApi = useApi(alertApiRef);
  * alertApi.post({ message: 'Saved!', severity: 'success', display: 'transient' });
  * ```
- *
- * @public
  */
 export function ToastDisplay(props: ToastApiMessageDisplayProps) {
   const alertApi = useApi(alertApiRef);

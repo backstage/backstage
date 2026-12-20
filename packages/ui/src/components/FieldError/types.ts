@@ -15,12 +15,10 @@
  */
 import type { FieldErrorProps as RAFieldErrorProps } from 'react-aria-components';
 
-/** @public */
 export type FieldErrorOwnProps = {
   className?: string;
 };
 
-/** @public */
 export interface FieldErrorProps
   extends Omit<RAFieldErrorProps, 'className'>,
     FieldErrorOwnProps {}

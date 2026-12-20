@@ -21,8 +21,6 @@ import { kubernetesProxyApiRef } from '../../../api/types';
 
 /**
  * Arguments for usePodDelete
- *
- * @public
  */
 export interface PodDeleteOptions {
   podScope: PodScope;
@@ -30,8 +28,6 @@ export interface PodDeleteOptions {
 
 /**
  * Delete a given pod
- *
- * @public
  */
 export const usePodDelete = () => {
   const kubernetesProxyApi = useApi(kubernetesProxyApiRef);

@@ -59,8 +59,6 @@ const parseURL = (
 
 /**
  * Implements a {@link @backstage/backend-plugin-api#UrlReaderService} for files on Google GCS.
- *
- * @public
  */
 export class GoogleGcsUrlReader implements UrlReaderService {
   static factory: ReaderFactory = ({ config, logger, treeResponseFactory }) => {

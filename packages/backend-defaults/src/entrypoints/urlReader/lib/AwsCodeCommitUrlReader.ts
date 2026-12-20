@@ -115,8 +115,6 @@ export function parseUrl(
 
 /**
  * Implements a {@link @backstage/backend-plugin-api#UrlReaderService} for AWS CodeCommit.
- *
- * @public
  */
 export class AwsCodeCommitUrlReader implements UrlReaderService {
   static factory: ReaderFactory = ({ config, treeResponseFactory }) => {

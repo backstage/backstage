@@ -40,8 +40,6 @@ export const proxiedSessionSchema = z.object({
 /**
  * Generic session information for proxied sign-in providers, e.g. common
  * reverse authenticating proxy implementations.
- *
- * @public
  */
 export type ProxiedSession = {
   providerInfo?: { [key: string]: unknown };

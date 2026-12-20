@@ -145,7 +145,6 @@ export const TechDocsReaderPageContent = withTechDocsReaderProvider(
 /**
  * Props for {@link Reader}
  *
- * @public
  * @deprecated use `TechDocsReaderPageContentProps` instead.
  */
 export type ReaderProps = TechDocsReaderPageContentProps;

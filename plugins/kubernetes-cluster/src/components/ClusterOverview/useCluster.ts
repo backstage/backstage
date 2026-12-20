@@ -20,8 +20,6 @@ import { kubernetesApiRef } from '@backstage/plugin-kubernetes-react';
 
 /**
  * Arguments for useApiResources
- *
- * @public
  */
 export interface UseClusterOptions {
   clusterName: string;
@@ -29,8 +27,6 @@ export interface UseClusterOptions {
 
 /**
  * Retrieves the logs for the given pod
- *
- * @public
  */
 export const useCluster = ({ clusterName }: UseClusterOptions) => {
   const kubernetesApi = useApi(kubernetesApiRef);

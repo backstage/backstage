@@ -23,7 +23,6 @@ const HTML_ENTITY_MAP: Record<string, string> = {
   '&nbsp;': ' ',
 };
 
-/** @public */
 export function toPlainText(text: string): string {
   // Decode entities before stripping tags so encoded markup like
   // `&lt;b&gt;...&lt;/b&gt;` does not reappear as HTML in the result.
@@ -46,7 +45,6 @@ export function toPlainText(text: string): string {
     .trim();
 }
 
-/** @public */
 export function truncateText(
   text: string,
   maxChars: number,

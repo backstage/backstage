@@ -37,8 +37,6 @@ export { EntityTagsPickerSchema } from './schema';
 /**
  * The underlying component that is rendered in the form for the `EntityTagsPicker`
  * field extension.
- *
- * @public
  */
 export const EntityTagsPicker = (props: EntityTagsPickerProps) => {
   const theme = useScaffolderTheme();

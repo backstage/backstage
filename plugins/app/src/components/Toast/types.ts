@@ -84,7 +84,6 @@ export interface ToastApiMessageContainerProps {
 /**
  * Props for the ToastDisplay component (AlertApi bridge).
  * Toasts use fixed bottom-center positioning.
- * @public
  */
 export interface ToastApiMessageDisplayProps {
   /**

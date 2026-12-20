@@ -43,9 +43,6 @@ export type CatalogExporter = (options: {
   contentType: string;
 };
 
-/**
- * @public
- */
 export interface StreamingExportOptions {
   exportFormat: CatalogExportType | string;
   filename: string;
