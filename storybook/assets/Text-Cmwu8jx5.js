@@ -1,1 +1,0 @@
-import{$ as r,a as $}from"./utils-BMN5EPJK.js";import{$ as o}from"./Hidden-vcBl7Guh.js";import{R as b,r as m}from"./iframe-wOQ48tvl.js";const s=m.createContext({}),l=o(function(e,t){[e,t]=r(e,t,s);let{elementType:a="span",...c}=e,f=$[a];return b.createElement(f,{className:"react-aria-Text",...c,ref:t})});export{l as $,s as a};
