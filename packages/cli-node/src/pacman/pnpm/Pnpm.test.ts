@@ -398,6 +398,25 @@ overrides:
     });
   });
 
+  it('should preserve neighboring entries when updating YAML block scalars', async () => {
+    const local = await Pnpm.create({ workspaceRootDir: mockDir.path });
+    mockDir.setContent({
+      'pnpm-workspace.yaml': `catalog:
+  foo: |-
+    ^1.0.0
+  bar: >-
+    ^2.0.0
+  baz: ^3.0.0
+`,
+    });
+
+    await local.updateCatalogs({ default: { foo: '^1.1.0', bar: '^2.1.0' } });
+
+    await expect(local.readCatalogs()).resolves.toEqual({
+      default: { foo: '^1.1.0', bar: '^2.1.0', baz: '^3.0.0' },
+    });
+  });
+
   it('should load the lockfile and name workspace packages from the workspace root', async () => {
     mockDir.setContent({
       'pnpm-lock.yaml': mockLockfile,

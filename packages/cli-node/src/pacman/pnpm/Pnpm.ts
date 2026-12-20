@@ -307,10 +307,9 @@ export class Pnpm implements PackageManager {
 
   /**
    * Sets dependency versions in catalogs in `pnpm-workspace.yaml`, which is
-   * written once for all catalogs. Existing versions are changed in place, so
-   * the comments and formatting of the file are kept. Adding an entry writes
-   * out the whole file, which keeps the comments but may change the
-   * formatting.
+   * written once for all catalogs. Single-line versions are changed in place.
+   * Adding entries or updating block scalars preserves comments but may
+   * change the formatting of the file.
    */
   async updateCatalogs(
     updates: Record<string, Record<string, string>>,
@@ -324,7 +323,7 @@ export class Pnpm implements PackageManager {
       end: number;
       text: string;
     }>();
-    const added = new Array<{ path: string[]; version: string }>();
+    const documentUpdates = new Array<{ path: string[]; version: string }>();
     for (const [name, versions] of Object.entries(updates)) {
       let path: string[] | undefined;
       if (name === 'default' && doc?.has('catalog')) {
@@ -340,7 +339,12 @@ export class Pnpm implements PackageManager {
 
       for (const [dependency, version] of Object.entries(versions)) {
         const node = doc.getIn([...path, dependency], true);
-        if (isScalar(node) && node.range) {
+        if (
+          isScalar(node) &&
+          node.range &&
+          node.type !== Scalar.BLOCK_LITERAL &&
+          node.type !== Scalar.BLOCK_FOLDED
+        ) {
           const scalar = new Scalar(version);
           scalar.type = node.type;
           replacements.push({
@@ -349,11 +353,14 @@ export class Pnpm implements PackageManager {
             text: new Document(scalar).toString(STRINGIFY_OPTIONS).trimEnd(),
           });
         } else {
-          added.push({ path: [...path, dependency], version });
+          documentUpdates.push({ path: [...path, dependency], version });
         }
       }
     }
-    if (content === undefined || (!replacements.length && !added.length)) {
+    if (
+      content === undefined ||
+      (!replacements.length && !documentUpdates.length)
+    ) {
       return;
     }
 
@@ -364,10 +371,10 @@ export class Pnpm implements PackageManager {
       updated = updated.slice(0, start) + text + updated.slice(end);
     }
 
-    // New entries can only be added by writing out the whole document
-    if (added.length > 0) {
+    // Block scalars need the surrounding indentation and line breaks.
+    if (documentUpdates.length > 0) {
       const updatedDoc = parseDocument(updated);
-      for (const { path, version } of added) {
+      for (const { path, version } of documentUpdates) {
         updatedDoc.setIn(path, version);
       }
       // The existing entries keep their quotes, and the new ones get double
