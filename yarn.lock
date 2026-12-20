@@ -2624,6 +2624,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage/cli-module-test-vitest@workspace:packages/cli-module-test-vitest"
   dependencies:
+    "@backstage/backend-test-utils": "workspace:^"
     "@backstage/cli": "workspace:^"
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"

@@ -334,6 +334,11 @@ jobs:
           BACKSTAGE_TEST_DATABASE_MYSQL8_CONNECTION_STRING: mysql://root:root@localhost:${{ job.services.mysql8.ports[3306] }}/ignored
           BACKSTAGE_TEST_CACHE_REDIS7_CONNECTION_STRING: redis://localhost:${{ job.services.redis.ports[6379] }}
 
+      # The Jest test run above skips packages that test with Vitest
+      - name: test Vitest packages
+        id: test-vitest
+        run: yarn backstage-cli repo run test -p packages/cli-module-test-vitest --include-dependents=false --success-cache --success-cache-dir .cache/backstage-cli
+
       # Save successful test results even if other tests failed
       - name: save backstage-cli cache
         uses: actions/cache/save@v6
