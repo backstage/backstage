@@ -4195,7 +4195,6 @@ __metadata:
     "@types/express": "npm:^4.17.6"
     "@types/express-session": "npm:^1.17.2"
     "@types/passport": "npm:^1.0.3"
-    connect-session-knex: "npm:^5.0.0"
     cookie-parser: "npm:^1.4.5"
     express: "npm:^4.22.0"
     express-promise-router: "npm:^4.1.0"
@@ -25014,15 +25013,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"connect-session-knex@npm:^5.0.0":
-  version: 5.0.0
-  resolution: "connect-session-knex@npm:5.0.0"
-  dependencies:
-    knex: "npm:3"
-  checksum: 10/5e4330534da8478e189b7595cba20cef643b785100e23006ba10443671d2924f2b14b67dc57398c8e56a9b2869ad992db8736a98e760bdc8e9a47fb9312a44d0
-  languageName: node
-  linkType: hard
-
 "connect@npm:^3.7.0":
   version: 3.7.0
   resolution: "connect@npm:3.7.0"
@@ -33623,7 +33613,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"knex@npm:3, knex@npm:^3.0.0":
+"knex@npm:^3.0.0":
   version: 3.3.0
   resolution: "knex@npm:3.3.0"
   dependencies:
