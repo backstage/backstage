@@ -17,6 +17,8 @@
 export {
   createTemplateAction,
   type TemplateActionOptions,
+  type TemplateActionSchema,
+  type TemplateActionStandardSchemas,
   type TemplateExample,
 } from './createTemplateAction';
 export {

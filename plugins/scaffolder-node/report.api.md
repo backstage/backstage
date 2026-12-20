@@ -172,80 +172,20 @@ export function createBranch(options: {
 
 // @public
 export function createTemplateAction<
-  TInput extends JsonObject,
-  TParsedInput extends JsonObject,
-  TOutput extends JsonObject,
-  TParsedOutput extends JsonObject,
->(
-  action: Omit<TemplateAction<TParsedInput, TOutput>, 'schema'> & {
-    schema: {
-      input: StandardActionSchema<TInput, TParsedInput>;
-      output?: StandardActionSchema<TOutput, TParsedOutput>;
-    };
-  },
-): TemplateAction<TInput, TParsedOutput>;
-
-// @public
-export function createTemplateAction<
-  TInputSchema extends
-    | {
-        [key in string]: (zImpl: typeof z) => z.ZodType;
-      }
-    | ((zImpl: typeof z) => z.ZodType),
-  TOutputSchema extends
-    | {
-        [key in string]: (zImpl: typeof z) => z.ZodType;
-      }
-    | ((zImpl: typeof z) => z.ZodType),
+  TInputSchema extends TemplateActionSchema,
+  TOutputSchema extends TInputSchema extends StandardSchemaV1
+    ? TemplateActionStandardSchemas['input']
+    : Exclude<TemplateActionSchema, StandardSchemaV1>,
 >(
   action: TemplateActionOptions<
-    TInputSchema extends {
-      [key in string]: (zImpl: typeof z) => z.ZodType;
-    }
-      ? {
-          [key in keyof TInputSchema]: z.infer<ReturnType<TInputSchema[key]>>;
-        }
-      : TInputSchema extends (zImpl: typeof z) => z.ZodType
-      ? z.infer<ReturnType<TInputSchema>>
-      : never,
-    TOutputSchema extends {
-      [key in string]: (zImpl: typeof z) => z.ZodType;
-    }
-      ? {
-          [key in keyof TOutputSchema]: z.infer<ReturnType<TOutputSchema[key]>>;
-        }
-      : TOutputSchema extends (zImpl: typeof z) => z.ZodType
-      ? z.infer<ReturnType<TOutputSchema>>
-      : never,
+    InferOutput<TInputSchema>,
+    InferInput<TOutputSchema>,
     TInputSchema,
-    TOutputSchema,
-    'v2'
+    TOutputSchema
   >,
 ): TemplateAction<
-  FlattenOptionalProperties<
-    TInputSchema extends {
-      [key in string]: (zImpl: typeof z) => z.ZodType;
-    }
-      ? {
-          [key in keyof TInputSchema]: z.output<ReturnType<TInputSchema[key]>>;
-        }
-      : TInputSchema extends (zImpl: typeof z) => z.ZodType
-      ? z.output<ReturnType<TInputSchema>>
-      : never
-  >,
-  FlattenOptionalProperties<
-    TOutputSchema extends {
-      [key in string]: (zImpl: typeof z) => z.ZodType;
-    }
-      ? {
-          [key in keyof TOutputSchema]: z.output<
-            ReturnType<TOutputSchema[key]>
-          >;
-        }
-      : TOutputSchema extends (zImpl: typeof z) => z.ZodType
-      ? z.output<ReturnType<TOutputSchema>>
-      : never
-  >,
+  FlattenOptionalProperties<InferInput<TInputSchema>>,
+  FlattenOptionalProperties<InferOutput<TOutputSchema>>,
   'v2'
 >;
 
@@ -683,20 +623,14 @@ export type TemplateAction<
 export type TemplateActionOptions<
   TActionInput extends JsonObject = {},
   TActionOutput extends JsonObject = {},
-  TInputSchema extends
-    | {
-        [key in string]: (zImpl: typeof z) => z.ZodType;
-      }
-    | ((zImpl: typeof z) => z.ZodType) = {
-    [key in string]: (zImpl: typeof z) => z.ZodType;
-  },
-  TOutputSchema extends
-    | {
-        [key in string]: (zImpl: typeof z) => z.ZodType;
-      }
-    | ((zImpl: typeof z) => z.ZodType) = {
-    [key in string]: (zImpl: typeof z) => z.ZodType;
-  },
+  TInputSchema extends TemplateActionSchema = Record<
+    string,
+    (zImpl: typeof z) => z.ZodType
+  >,
+  TOutputSchema extends TemplateActionSchema = Record<
+    string,
+    (zImpl: typeof z) => z.ZodType
+  >,
   TSchemaType extends 'v2' = 'v2',
 > = {
   id: string;
@@ -710,6 +644,18 @@ export type TemplateActionOptions<
   handler: (
     ctx: ActionContext<TActionInput, TActionOutput, TSchemaType>,
   ) => Promise<void>;
+};
+
+// @public
+export type TemplateActionSchema =
+  | TemplateActionStandardSchemas['input']
+  | Record<string, (zImpl: typeof z) => z.ZodType>
+  | ((zImpl: typeof z) => z.ZodType);
+
+// @public
+export type TemplateActionStandardSchemas = {
+  input: StandardSchemaV1<JsonObject, JsonObject> & StandardJSONSchemaV1;
+  output?: StandardSchemaV1<JsonObject, JsonObject> & StandardJSONSchemaV1;
 };
 
 // @public (undocumented)

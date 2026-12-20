@@ -93,7 +93,7 @@ The `createTemplateAction` takes an object which specifies the following:
 
 ### Use Standard Schema
 
-You can pass schemas directly to `createTemplateAction` if they support [Standard Schema and Standard JSON Schema](https://standardschema.dev/) with draft-07 conversion. Supply an input schema and, optionally, an output schema. Use the same registration style for both schemas.
+You can pass schemas directly to `createTemplateAction` if they support [Standard Schema and Standard JSON Schema](https://standardschema.dev/) with draft-07 conversion. Supply an input schema and, optionally, an output schema. Use the same registration style for both schemas. The input JSON Schema must declare `type: "object"` at its root.
 
 This example uses Zod 4. The template supplies a string, and the handler receives a number.
 
@@ -104,7 +104,7 @@ import { z } from 'zod/v4';
 export const convertDuration = createTemplateAction({
   id: 'example:convertDuration',
   schema: {
-    input: z.object({ days: z.string().pipe(z.coerce.number()) }),
+    input: z.object({ days: z.string().trim().min(1).pipe(z.coerce.number()) }),
     output: z.object({ hours: z.number() }),
   },
   async handler(ctx) {
@@ -113,7 +113,7 @@ export const convertDuration = createTemplateAction({
 });
 ```
 
-The Scaffolder checks permissions against the original template input. The action validates and transforms that input before it calls the handler. If you supply an output schema, the action collects the values from `ctx.output` and validates them together when the handler returns. Only the validated output is available to later steps. An output validation failure cannot undo changes the handler has already made.
+The Scaffolder checks permissions against the original template input. Only Standard Schema actions validate and transform input before invoking the handler. Actions that use deprecated Zod v3 callbacks rely on the workflow’s JSON Schema check. If you supply an output schema, the action collects the values from `ctx.output` and validates them together when the handler returns. If the handler throws or output validation fails, the action discards all buffered values. An output validation failure cannot undo changes the handler has already made.
 
 For a step with `each`, the Scaffolder checks the JSON Schema and permissions for all items before it starts the first item. It runs additional schema validation and transformations for each item just before it calls the handler. If a later item fails validation, changes made by earlier items remain.
 
