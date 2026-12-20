@@ -1,0 +1,67 @@
+{
+  "name": "@backstage/cli-module-test-vitest",
+  "version": "0.0.0",
+  "description": "CLI module that runs package tests with Vitest",
+  "backstage": {
+    "role": "cli-module"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://backstage.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "packages/cli-module-test-vitest"
+  },
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./config": "./src/config.ts",
+    "./package.json": "./package.json"
+  },
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "typesVersions": {
+    "*": {
+      "config": [
+        "src/config.ts"
+      ],
+      "package.json": [
+        "package.json"
+      ]
+    }
+  },
+  "bin": "bin/backstage-cli-module-test-vitest",
+  "files": [
+    "dist",
+    "bin",
+    "config"
+  ],
+  "scripts": {
+    "build": "backstage-cli package build",
+    "clean": "backstage-cli package clean",
+    "lint": "backstage-cli package lint",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack",
+    "test": "backstage-cli package test"
+  },
+  "dependencies": {
+    "@backstage/cli-common": "workspace:^",
+    "@backstage/cli-node": "workspace:^",
+    "yaml": "^2.0.0"
+  },
+  "devDependencies": {
+    "@backstage/cli": "workspace:^",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "jsdom": "*",
+    "vitest": "^5.1.0"
+  },
+  "peerDependenciesMeta": {
+    "jsdom": {
+      "optional": true
+    }
+  }
+}

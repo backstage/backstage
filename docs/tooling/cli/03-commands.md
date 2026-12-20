@@ -170,6 +170,12 @@ help [command]                                 display help for command
 | `repo run test` | Run the tests of each package separately (experimental) |
 | `package test`  | Run tests for a single package                          |
 
+### [Vitest Test Module](./module-test-vitest.md)
+
+| Command        | Description                                           |
+| -------------- | ----------------------------------------------------- |
+| `package test` | Run the tests of a package with Vitest (experimental) |
+
 ### [Translations Module](./module-translations.md)
 
 | Command               | Description                               |

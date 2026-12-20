@@ -1,0 +1,10 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: backstage-cli-module-test-vitest
+  title: '@backstage/cli-module-test-vitest'
+  description: CLI module that runs package tests with Vitest
+spec:
+  lifecycle: experimental
+  type: backstage-cli-module
+  owner: tooling-maintainers
