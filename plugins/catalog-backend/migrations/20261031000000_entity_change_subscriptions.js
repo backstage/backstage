@@ -25,15 +25,16 @@ exports.up = async function up(knex) {
         .string('owner')
         .notNullable()
         .comment('The principal that created the subscription');
-      // Owners must match exactly, also on MySQL where the default collation
-      // ignores case, and where utf8mb4_bin ignores trailing spaces
-      if (knex.client.config.client.includes('mysql')) {
-        owner.collate('utf8mb4_0900_bin');
-      }
-      table
+      const subscriptionId = table
         .string('subscription_id')
         .notNullable()
         .comment('ID of the subscription, unique for each owner');
+      // Both must match exactly, also on MySQL where the default collation
+      // ignores case, and where utf8mb4_bin ignores trailing spaces
+      if (knex.client.config.client.includes('mysql')) {
+        owner.collate('utf8mb4_0900_bin');
+        subscriptionId.collate('utf8mb4_0900_bin');
+      }
       table.primary(['owner', 'subscription_id']);
       table
         .string('instance_id')
