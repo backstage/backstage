@@ -49,6 +49,33 @@ FLAGS:
   });
 });
 
+it('extracts help pages in the cac format', () => {
+  expect(
+    parseHelpPage(`vitest/5.1.2
+
+Usage:
+  $ vitest [...filters]
+
+Commands:
+  run [...filters]      
+  [...filters]          
+
+For more info, run any command with the \`--help\` flag:
+  $ vitest run --help
+  $ vitest --help
+
+Options:
+  -w, --watch          Enable watch mode 
+  -h, --help           Display this message 
+`),
+  ).toEqual({
+    usage: '$ vitest [...filters]',
+    commands: ['[...filters]', 'run [...filters]'],
+    options: ['-h, --help', '-w, --watch'],
+    commandArguments: [],
+  });
+});
+
 describe('CLI help discovery', () => {
   const dir = createMockDirectory();
   const pkg = { name: 'example', version: '1.0.0', main: 'index.js' };
