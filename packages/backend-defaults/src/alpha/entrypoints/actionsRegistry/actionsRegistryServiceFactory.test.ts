@@ -29,7 +29,27 @@ import {
   AuthorizeResult,
   createPermission,
 } from '@backstage/plugin-permission-common';
-import type { JsonObject } from '@backstage/types';
+import { PassThrough } from 'node:stream';
+import { invokeWithCancellation } from './DefaultActionsRegistryService';
+import { createDeferred, type JsonObject } from '@backstage/types';
+
+describe('invokeWithCancellation', () => {
+  it('suppresses handler errors only after the client disconnects', async () => {
+    const res = new PassThrough();
+    const error = new Error('Handler failed');
+    const pending = createDeferred();
+    const result = invokeWithCancellation(res, () => pending);
+    res.emit('close');
+    pending.reject(error);
+    await expect(result).resolves.toBeUndefined();
+    expect(res.listenerCount('close')).toBe(0);
+
+    await expect(
+      invokeWithCancellation(res, () => Promise.reject(error)),
+    ).rejects.toBe(error);
+    expect(res.listenerCount('close')).toBe(0);
+  });
+});
 
 describe('actionsRegistryServiceFactory', () => {
   const defaultServices = [
