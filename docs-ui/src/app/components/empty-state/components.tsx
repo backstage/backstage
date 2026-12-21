@@ -18,7 +18,7 @@
 
 import { useState } from 'react';
 import { RiSearchLine } from '@remixicon/react';
-import { EmptyState } from '../../../../../packages/ui/src/components/EmptyState';
+import { EmptyState } from '../../../../../packages/ui-dx/src/components/EmptyState';
 import { Button } from '../../../../../packages/ui/src/components/Button';
 
 export function Default() {

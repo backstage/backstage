@@ -10,9 +10,10 @@ const isChromatic = process.env.STORYBOOK_STORY_SET === 'chromatic';
 
 // All stories for full development
 const allStories = isChromatic
-  ? ['packages/ui', 'plugins/app']
+  ? ['packages/ui', 'packages/ui-dx', 'plugins/app']
   : [
       'packages/ui',
+      'packages/ui-dx',
       'packages/core-components',
       'packages/app',
       'plugins/app',

@@ -101,7 +101,7 @@ export const Toolbar = ({ version }: ToolbarProps) => {
           className={styles.bubble}
           data-hide-tablet
         >
-          Version {version}
+          @backstage/ui {version}
         </a>
         <a
           href="https://github.com/backstage/backstage/tree/master/packages/ui"

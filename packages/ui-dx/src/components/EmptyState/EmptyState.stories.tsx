@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
+// eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import preview from '../../../../../.storybook/preview';
 import { RiSearchLine } from '@remixicon/react';
-import { Button } from '../Button';
+import { Button } from '@backstage/ui';
 import { EmptyState } from './EmptyState';
 
 const meta = preview.meta({
-  title: 'Backstage UI/EmptyState',
+  title: 'Backstage UI DX/EmptyState',
   component: EmptyState,
 });
 

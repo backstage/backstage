@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
-export * from './EmptyState';
-export * from './types';
-export { EmptyStateDefinition } from './definition';
+module.exports = require('@backstage/cli-module-eslint/config/factory')(__dirname, {
+  rules: {
+    'react/forbid-elements': 'off',
+    '@backstage/no-deprecated-bui-tokens': 'warn',
+  },
+});

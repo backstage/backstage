@@ -25,6 +25,8 @@ describe('EmptyState', () => {
     const { rerender } = render(
       <EmptyState
         ref={ref}
+        className="results"
+        mt="2"
         role="region"
         aria-label="Results"
         title="No matches"
@@ -39,6 +41,8 @@ describe('EmptyState', () => {
     );
 
     expect(screen.getByRole('region', { name: 'Results' })).toBe(ref.current);
+    expect(ref.current).toHaveClass('bui-EmptyState', 'results');
+    expect(ref.current).not.toHaveAttribute('mt');
     expect(
       screen.getByRole('heading', { name: 'No matches', level: 2 }),
     ).toBeInTheDocument();

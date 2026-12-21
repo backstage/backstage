@@ -21,7 +21,7 @@ import { EmptyStateImage } from './EmptyStateImage';
 
 /**
  * @public
- * @deprecated Use the CSS classes of `EmptyState` from `@backstage/ui` instead.
+ * @deprecated Use the CSS classes of `EmptyState` from `@backstage/ui-dx` instead.
  * See https://ui.backstage.io/components/empty-state
  */
 export type EmptyStateClassKey = 'root' | 'action' | 'imageContainer';
@@ -53,7 +53,7 @@ type Props = {
  * Various placeholder views for empty state pages
  *
  * @public
- * @deprecated Use `EmptyState` from `@backstage/ui` instead. Keep `title`,
+ * @deprecated Use `EmptyState` from `@backstage/ui-dx` instead. Keep `title`,
  * `description` and `action`. Replace `missing` with an optional decorative
  * `icon` element, such as `icon={<RiSearchLine />}`.
  * See https://ui.backstage.io/components/empty-state

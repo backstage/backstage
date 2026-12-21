@@ -14,16 +14,7 @@
  * limitations under the License.
  */
 
-import { defineComponent } from '../../hooks/useDefinition';
-import type { EmptyStateOwnProps } from './types';
-import styles from './EmptyState.module.css';
-
-/**
- * Component definition for EmptyState
- * @public
- */
-export const EmptyStateDefinition = defineComponent<EmptyStateOwnProps>()({
-  styles,
+export const EmptyStateDefinition = {
   classNames: {
     root: 'bui-EmptyState',
     layout: 'bui-EmptyStateLayout',
@@ -33,13 +24,4 @@ export const EmptyStateDefinition = defineComponent<EmptyStateOwnProps>()({
     description: 'bui-EmptyStateDescription',
     action: 'bui-EmptyStateAction',
   },
-  propDefs: {
-    title: {},
-    description: {},
-    icon: {},
-    action: {},
-    className: {},
-    style: {},
-  },
-  utilityProps: ['m', 'mb', 'ml', 'mr', 'mt', 'mx', 'my'],
-});
+} as const;

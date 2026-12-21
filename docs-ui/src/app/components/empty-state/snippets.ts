@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-export const defaultSnippet = `import { Button, EmptyState } from '@backstage/ui';
+export const defaultSnippet = `import { Button } from '@backstage/ui';
+import { EmptyState } from '@backstage/ui-dx';
 import { RiSearchLine } from '@remixicon/react';
 
 <EmptyState

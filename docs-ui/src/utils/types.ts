@@ -31,7 +31,6 @@ export type Component =
   | 'dialog-footer'
   | 'dialog-header'
   | 'dialog-trigger'
-  | 'empty-state'
   | 'field-error'
   | 'field-label'
   | 'flex'

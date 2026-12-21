@@ -1338,14 +1338,10 @@ export type StackDetailsClassKey = 'title';
 // @public @deprecated (undocumented)
 export function StarIcon(props: IconComponentProps): JSX_2.Element;
 
-// Warning: (ae-missing-release-tag) "StatusAborted" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export function StatusAborted(props: PropsWithChildren<{}>): JSX_2.Element;
 
-// Warning: (ae-missing-release-tag) "StatusClassKey" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type StatusClassKey =
   | 'status'
   | 'ok'
@@ -1355,29 +1351,19 @@ export type StatusClassKey =
   | 'running'
   | 'aborted';
 
-// Warning: (ae-missing-release-tag) "StatusError" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export function StatusError(props: PropsWithChildren<{}>): JSX_2.Element;
 
-// Warning: (ae-missing-release-tag) "StatusOK" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export function StatusOK(props: PropsWithChildren<{}>): JSX_2.Element;
 
-// Warning: (ae-missing-release-tag) "StatusPending" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export function StatusPending(props: PropsWithChildren<{}>): JSX_2.Element;
 
-// Warning: (ae-missing-release-tag) "StatusRunning" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export function StatusRunning(props: PropsWithChildren<{}>): JSX_2.Element;
 
-// Warning: (ae-missing-release-tag) "StatusWarning" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export function StatusWarning(props: PropsWithChildren<{}>): JSX_2.Element;
 
 // @public (undocumented)

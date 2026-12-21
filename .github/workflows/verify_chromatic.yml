@@ -11,6 +11,7 @@ on:
       - '.github/workflows/verify_chromatic.yml'
       - '.storybook/**'
       - 'packages/ui/src/**'
+      - 'packages/ui-dx/src/**'
       - 'plugins/app/src/**'
       - '**/*.stories.tsx'
   pull_request:
@@ -20,6 +21,7 @@ on:
       - '.github/workflows/verify_chromatic.yml'
       - '.storybook/**'
       - 'packages/ui/src/**'
+      - 'packages/ui-dx/src/**'
       - 'plugins/app/src/**'
       - '**/*.stories.tsx'
 
@@ -77,6 +79,7 @@ jobs:
             packages/ui/**/*.css
             packages/ui/css/**
             packages/ui/src/**/*.css
+            packages/ui-dx/src/**/*.css
 
       - name: Prepare Chromatic Message
         env:

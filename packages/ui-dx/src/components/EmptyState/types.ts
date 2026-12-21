@@ -14,22 +14,8 @@
  * limitations under the License.
  */
 
-import type { ReactElement, ReactNode, CSSProperties } from 'react';
-import type { MarginProps } from '../../types';
-
-/** @public */
-export type EmptyStateOwnProps = {
-  /** A short heading describing what's missing. */
-  title: string;
-  /** Inline content explaining why the view is empty or what to do next. */
-  description?: ReactNode;
-  /** A decorative icon displayed beside the heading. */
-  icon?: ReactElement;
-  /** An action such as a button to clear filters. */
-  action?: ReactNode;
-  className?: string;
-  style?: CSSProperties;
-};
+import type { ReactElement, ReactNode } from 'react';
+import type { MarginProps } from '@backstage/ui';
 
 /**
  * Properties for {@link EmptyState}
@@ -38,8 +24,13 @@ export type EmptyStateOwnProps = {
  */
 export interface EmptyStateProps
   extends MarginProps,
-    EmptyStateOwnProps,
-    Omit<
-      React.ComponentPropsWithoutRef<'div'>,
-      keyof EmptyStateOwnProps | keyof MarginProps | 'children'
-    > {}
+    Omit<React.ComponentPropsWithoutRef<'div'>, 'children'> {
+  /** A short heading describing what's missing. */
+  title: string;
+  /** Inline content explaining why the view is empty or what to do next. */
+  description?: ReactNode;
+  /** A decorative icon displayed beside the heading. */
+  icon?: ReactElement;
+  /** An action such as a button to clear filters. */
+  action?: ReactNode;
+}

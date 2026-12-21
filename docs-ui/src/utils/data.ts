@@ -1,6 +1,7 @@
 interface Page {
   title: string;
   slug: string;
+  packageName?: '@backstage/ui' | '@backstage/ui-dx';
   status?: 'alpha' | 'beta' | 'stable' | 'deprecated' | 'inProgress' | 'new';
 }
 
@@ -73,6 +74,7 @@ export const components: Page[] = [
   {
     title: 'EmptyState',
     slug: 'empty-state',
+    packageName: '@backstage/ui-dx',
     status: 'new',
   },
   {
@@ -143,6 +145,12 @@ export const components: Page[] = [
   {
     title: 'Slider',
     slug: 'slider',
+  },
+  {
+    title: 'Status',
+    slug: 'status',
+    packageName: '@backstage/ui-dx',
+    status: 'new',
   },
   {
     title: 'Switch',
