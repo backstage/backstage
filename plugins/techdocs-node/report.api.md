@@ -109,17 +109,7 @@ export const getLocationForEntity: (
 ) => ParsedLocationAnnotation;
 
 // @public @deprecated (undocumented)
-export const getMkDocsYml: (
-  inputDir: string,
-  options?: {
-    name?: string;
-    mkdocsConfigFileName?: string;
-  },
-) => Promise<{
-  path: string;
-  content: string;
-  configIsTemporary: boolean;
-}>;
+export const getMkDocsYml: typeof getMkdocsYml;
 
 // @public
 export const getMkdocsYml: (

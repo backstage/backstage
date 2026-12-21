@@ -21,12 +21,7 @@ import type { CellTextProps } from '../types';
 import { useDefinition } from '../../../hooks/useDefinition';
 import { CellTextDefinition } from '../definition';
 
-/**
- * A table cell that renders a primary text title with an optional secondary description, leading icon, and link.
- *
- * @public
- */
-const CellText = (props: CellTextProps) => {
+const CellTextRoot = (props: CellTextProps) => {
   const { ownProps, restProps } = useDefinition(CellTextDefinition, props);
   const { classes, title, description, color, leadingIcon, href } = ownProps;
 
@@ -72,6 +67,14 @@ const CellText = (props: CellTextProps) => {
   );
 };
 
-CellText.displayName = 'CellText';
+/**
+ * A table cell that renders a primary text title with an optional secondary description, leading icon, and link.
+ *
+ * @public
+ */
+const CellText: {
+  (props: CellTextProps): JSX.Element;
+  displayName: string;
+} = Object.assign(CellTextRoot, { displayName: 'CellText' });
 
 export { CellText };

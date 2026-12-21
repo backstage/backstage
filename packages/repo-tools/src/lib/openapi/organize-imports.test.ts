@@ -48,4 +48,36 @@ export type X = A | B;
     }
     expect(fs.readFileSync(mockDir.resolve('notes.md'), 'utf8')).toBe(content);
   });
+
+  it('sorts and merges imports like the TypeScript organize imports action', () => {
+    mockDir.setContent({
+      'index.ts': `import './polyfill';
+import Def, { A, Unused } from "./mod";
+import { B, A as Alias } from "./mod";
+import type { T } from './types';
+import { type U, V } from './types';
+import type { W } from './types';
+import * as ns from './ns';
+import * as unusedNs from './ns';
+import data from './data.json' with { type: 'json' };
+
+export { B };
+export const x: T | U | W = new Def(A, Alias, V, ns.y, data);
+`,
+    });
+
+    organizeImportsInDirectory(mockDir.path);
+
+    expect(fs.readFileSync(mockDir.resolve('index.ts'), 'utf8'))
+      .toBe(`import data from './data.json' with { type: 'json' };
+import Def, { A, A as Alias, B } from "./mod";
+import * as ns from './ns';
+import './polyfill';
+import type { T, W } from './types';
+import { type U, V } from './types';
+
+export { B };
+export const x: T | U | W = new Def(A, Alias, V, ns.y, data);
+`);
+  });
 });

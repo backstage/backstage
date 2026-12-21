@@ -163,7 +163,7 @@ export const scaffolderTaskPermissionResourceRef: PermissionResourceRef<
 
 // @alpha
 export const scaffolderTemplatePermissionResourceRef: PermissionResourceRef<
-  TemplateParametersV1beta3 | TemplateEntityStepV1beta3,
+  TemplateEntityStepV1beta3 | TemplateParametersV1beta3,
   {},
   'scaffolder-template',
   'scaffolder'

@@ -46,9 +46,9 @@ export function createPublishBitbucketServerPullRequestAction(options: {
   {
     repoUrl: string;
     title: string;
-    sourceBranch: string;
     description?: string | undefined;
     targetBranch?: string | undefined;
+    sourceBranch: string;
     reviewers?: string[] | undefined;
     token?: string | undefined;
     gitAuthorName?: string | undefined;

@@ -39,38 +39,19 @@ export interface DefaultUserAvatarProps {
 }
 
 // @public (undocumented)
-export const EntityGroupProfileCard: (props: {
-  showLinks?: boolean;
-}) => JSX_2.Element;
+export const EntityGroupProfileCard: GroupProfileCard;
 
 // @public (undocumented)
-export const EntityMembersListCard: (props: {
-  memberDisplayTitle?: string;
-  pageSize?: number;
-  showAggregateMembersToggle?: boolean;
-  relationType?: string;
-  relationsType?: EntityRelationAggregation;
-  relationAggregation?: EntityRelationAggregation;
-}) => JSX_2.Element;
+export const EntityMembersListCard: MembersListCard;
 
 // @public (undocumented)
-export const EntityOwnershipCard: (props: {
-  entityFilterKind?: string[];
-  hideRelationsToggle?: boolean;
-  relationsType?: EntityRelationAggregation;
-  relationAggregation?: EntityRelationAggregation;
-  entityLimit?: number;
-}) => JSX_2.Element;
+export const EntityOwnershipCard: OwnershipCard;
 
 // @public (undocumented)
 export type EntityRelationAggregation = 'direct' | 'aggregated';
 
 // @public (undocumented)
-export const EntityUserProfileCard: (props: {
-  showLinks?: boolean;
-  maxRelations?: number;
-  hideIcons?: boolean;
-}) => JSX_2.Element;
+export const EntityUserProfileCard: UserProfileCard;
 
 // @public (undocumented)
 export const GroupProfileCard: (props: {
@@ -112,28 +93,28 @@ export { orgPlugin as plugin };
 export const orgTranslationRef: TranslationRef<
   'org',
   {
-    readonly 'groupProfileCard.groupNotFound': 'Group not found';
     readonly 'groupProfileCard.editIconButtonTitle': 'Edit Metadata';
-    readonly 'groupProfileCard.refreshIconButtonTitle': 'Schedule entity refresh';
-    readonly 'groupProfileCard.refreshIconButtonAriaLabel': 'Refresh';
+    readonly 'groupProfileCard.groupNotFound': 'Group not found';
+    readonly 'groupProfileCard.listItemTitle.childGroups': 'Child Groups';
     readonly 'groupProfileCard.listItemTitle.email': 'Email';
     readonly 'groupProfileCard.listItemTitle.entityRef': 'Entity Ref';
     readonly 'groupProfileCard.listItemTitle.parentGroup': 'Parent Group';
-    readonly 'groupProfileCard.listItemTitle.childGroups': 'Child Groups';
-    readonly 'membersListCard.title': '{{groupName}} members';
+    readonly 'groupProfileCard.refreshIconButtonAriaLabel': 'Refresh';
+    readonly 'groupProfileCard.refreshIconButtonTitle': 'Schedule entity refresh';
+    readonly 'membersListCard.aggregateMembersToggle.label': 'Include subgroups';
     readonly 'membersListCard.cardLabel': 'User page for {{memberName}}';
     readonly 'membersListCard.noMembersDescription': 'This group has no members.';
     readonly 'membersListCard.noSearchResult': 'Found no members matching "{{searchTerm}}".';
-    readonly 'membersListCard.aggregateMembersToggle.label': 'Include subgroups';
-    readonly 'ownershipCard.title': 'Ownership';
+    readonly 'membersListCard.title': '{{groupName}} members';
     readonly 'ownershipCard.aggregateRelationsToggle.label': 'Include indirect ownership';
+    readonly 'ownershipCard.title': 'Ownership';
+    readonly 'userProfileCard.allGroupDialog.closeButtonTitle': 'Close';
+    readonly 'userProfileCard.allGroupDialog.title': "All {{name}}'s groups:";
     readonly 'userProfileCard.editIconButtonTitle': 'Edit Metadata';
     readonly 'userProfileCard.listItemTitle.email': 'Email';
     readonly 'userProfileCard.listItemTitle.memberOf': 'Member of';
-    readonly 'userProfileCard.userNotFound': 'User not found';
     readonly 'userProfileCard.moreGroupButtonTitle': '...More ({{number}})';
-    readonly 'userProfileCard.allGroupDialog.title': "All {{name}}'s groups:";
-    readonly 'userProfileCard.allGroupDialog.closeButtonTitle': 'Close';
+    readonly 'userProfileCard.userNotFound': 'User not found';
   }
 >;
 

@@ -19,10 +19,10 @@ import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 export const appVisualizerTranslationRef: TranslationRef<
   'app-visualizer',
   {
-    readonly 'page.title': 'Visualizer';
-    readonly 'treeTab.title': 'Tree';
     readonly 'detailedTab.title': 'Detailed';
+    readonly 'page.title': 'Visualizer';
     readonly 'textTab.title': 'Text';
+    readonly 'treeTab.title': 'Tree';
   }
 >;
 
@@ -45,16 +45,16 @@ const visualizerPlugin: OverridableFrontendPlugin<
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
         | ExtensionDataRef<
-            RouteRef<AnyRouteRefParams>,
-            'core.routing.ref',
+            string,
+            'core.title',
             {
               optional: true;
             }
           >
         | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'core.title',
+            RouteRef<AnyRouteRefParams>,
+            'core.routing.ref',
             {
               optional: true;
             }
@@ -75,18 +75,18 @@ const visualizerPlugin: OverridableFrontendPlugin<
           >;
       inputs: {
         pages: ExtensionInput<
-          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
           | ConfigurableExtensionDataRef<
-              RouteRef<AnyRouteRefParams>,
-              'core.routing.ref',
+              string,
+              'core.title',
               {
                 optional: true;
               }
             >
+          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<
-              string,
-              'core.title',
+              RouteRef<AnyRouteRefParams>,
+              'core.routing.ref',
               {
                 optional: true;
               }
@@ -145,6 +145,8 @@ const visualizerPlugin: OverridableFrontendPlugin<
       };
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
+        | ExtensionDataRef<string, 'core.title', {}>
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             RouteRef<AnyRouteRefParams>,
             'core.routing.ref',
@@ -152,8 +154,6 @@ const visualizerPlugin: OverridableFrontendPlugin<
               optional: true;
             }
           >
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
-        | ExtensionDataRef<string, 'core.title', {}>
         | ExtensionDataRef<
             TranslationRefTuple<undefined>,
             'core.titleTranslation',
@@ -190,6 +190,8 @@ const visualizerPlugin: OverridableFrontendPlugin<
       };
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
+        | ExtensionDataRef<string, 'core.title', {}>
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             RouteRef<AnyRouteRefParams>,
             'core.routing.ref',
@@ -197,8 +199,6 @@ const visualizerPlugin: OverridableFrontendPlugin<
               optional: true;
             }
           >
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
-        | ExtensionDataRef<string, 'core.title', {}>
         | ExtensionDataRef<
             TranslationRefTuple<undefined>,
             'core.titleTranslation',
@@ -235,6 +235,8 @@ const visualizerPlugin: OverridableFrontendPlugin<
       };
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
+        | ExtensionDataRef<string, 'core.title', {}>
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             RouteRef<AnyRouteRefParams>,
             'core.routing.ref',
@@ -242,8 +244,6 @@ const visualizerPlugin: OverridableFrontendPlugin<
               optional: true;
             }
           >
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
-        | ExtensionDataRef<string, 'core.title', {}>
         | ExtensionDataRef<
             TranslationRefTuple<undefined>,
             'core.titleTranslation',

@@ -26,33 +26,33 @@ import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 export const catalogGraphTranslationRef: TranslationRef<
   'catalog-graph',
   {
-    readonly 'catalogGraphCard.title': 'Relations';
     readonly 'catalogGraphCard.deepLinkTitle': 'View graph';
-    readonly 'catalogGraphPage.title': 'Catalog Graph';
-    readonly 'catalogGraphPage.breadcrumbTitle': 'Relations';
-    readonly 'catalogGraphPage.filterToggleButtonTitle': 'Filters';
-    readonly 'catalogGraphPage.supportButtonDescription': 'Start tracking your component in by adding it to the software catalog.';
+    readonly 'catalogGraphCard.title': 'Relations';
     readonly 'catalogGraphPage.additionalRootEntities': '(+{{count}})';
-    readonly 'catalogGraphPage.entityNotFoundTitle': 'Entity not found';
-    readonly 'catalogGraphPage.entityNotFoundDescription': "{{refs}} can't be found in the catalog or you don't have access to it.";
-    readonly 'catalogGraphPage.noRootEntityTitle': 'No entity selected';
-    readonly 'catalogGraphPage.noRootEntityDescription': 'Open the graph from an entity page to see its relations.';
-    readonly 'catalogGraphPage.simplifiedSwitchLabel': 'Simplified';
-    readonly 'catalogGraphPage.mergeRelationsSwitchLabel': 'Merge relations';
-    readonly 'catalogGraphPage.zoomOutDescription': 'Use pinch & zoom to move around the diagram. Click to change active node, shift click to navigate to entity.';
-    readonly 'catalogGraphPage.curveFilter.title': 'Curve';
-    readonly 'catalogGraphPage.curveFilter.curveStepBefore': 'Step Before';
+    readonly 'catalogGraphPage.breadcrumbTitle': 'Relations';
     readonly 'catalogGraphPage.curveFilter.curveMonotoneX': 'Monotone X';
-    readonly 'catalogGraphPage.directionFilter.title': 'Direction';
+    readonly 'catalogGraphPage.curveFilter.curveStepBefore': 'Step Before';
+    readonly 'catalogGraphPage.curveFilter.title': 'Curve';
+    readonly 'catalogGraphPage.directionFilter.bottomToTop': 'Bottom to top';
     readonly 'catalogGraphPage.directionFilter.leftToRight': 'Left to right';
     readonly 'catalogGraphPage.directionFilter.rightToLeft': 'Right to left';
+    readonly 'catalogGraphPage.directionFilter.title': 'Direction';
     readonly 'catalogGraphPage.directionFilter.topToBottom': 'Top to bottom';
-    readonly 'catalogGraphPage.directionFilter.bottomToTop': 'Bottom to top';
-    readonly 'catalogGraphPage.maxDepthFilter.title': 'Max depth';
-    readonly 'catalogGraphPage.maxDepthFilter.inputPlaceholder': '∞ Infinite';
+    readonly 'catalogGraphPage.entityNotFoundDescription': "{{refs}} can't be found in the catalog or you don't have access to it.";
+    readonly 'catalogGraphPage.entityNotFoundTitle': 'Entity not found';
+    readonly 'catalogGraphPage.filterToggleButtonTitle': 'Filters';
     readonly 'catalogGraphPage.maxDepthFilter.clearButtonAriaLabel': 'clear max depth';
+    readonly 'catalogGraphPage.maxDepthFilter.inputPlaceholder': '∞ Infinite';
+    readonly 'catalogGraphPage.maxDepthFilter.title': 'Max depth';
+    readonly 'catalogGraphPage.mergeRelationsSwitchLabel': 'Merge relations';
+    readonly 'catalogGraphPage.noRootEntityDescription': 'Open the graph from an entity page to see its relations.';
+    readonly 'catalogGraphPage.noRootEntityTitle': 'No entity selected';
     readonly 'catalogGraphPage.selectedKindsFilter.title': 'Kinds';
     readonly 'catalogGraphPage.selectedRelationsFilter.title': 'Relations';
+    readonly 'catalogGraphPage.simplifiedSwitchLabel': 'Simplified';
+    readonly 'catalogGraphPage.supportButtonDescription': 'Start tracking your component in by adding it to the software catalog.';
+    readonly 'catalogGraphPage.title': 'Catalog Graph';
+    readonly 'catalogGraphPage.zoomOutDescription': 'Use pinch & zoom to move around the diagram. Click to change active node, shift click to navigate to entity.';
   }
 >;
 
@@ -64,8 +64,8 @@ const _default: OverridableFrontendPlugin<
   {
     catalogEntity: ExternalRouteRef<
       {
-        name: string;
         kind: string;
+        name: string;
         namespace: string;
       },
       true
@@ -89,49 +89,49 @@ const _default: OverridableFrontendPlugin<
     }>;
     'entity-card:catalog-graph/relations': OverridableExtensionDefinition<{
       config: {
+        filter: string | FilterPredicate | undefined;
+        type: 'content' | 'info' | undefined;
         kinds: string[] | undefined;
         relations: string[] | undefined;
         maxDepth: number | undefined;
         unidirectional: boolean | undefined;
         mergeRelations: boolean | undefined;
         showArrowHeads: boolean | undefined;
-        direction: 'TB' | 'BT' | 'LR' | 'RL' | undefined;
+        direction: 'BT' | 'LR' | 'RL' | 'TB' | undefined;
         relationPairs: [string, string][] | undefined;
-        zoom: 'disabled' | 'enabled' | 'enable-on-click' | undefined;
-        curve: 'curveStepBefore' | 'curveMonotoneX' | undefined;
+        zoom: 'disabled' | 'enable-on-click' | 'enabled' | undefined;
+        curve: 'curveMonotoneX' | 'curveStepBefore' | undefined;
         title: string | undefined;
         height: number | undefined;
-        filter: string | FilterPredicate | undefined;
-        type: 'content' | 'info' | undefined;
       };
       configInput: {
+        filter?: string | FilterPredicate | undefined;
+        type?: 'content' | 'info' | undefined;
         kinds?: string[] | undefined;
         relations?: string[] | undefined;
         maxDepth?: number | undefined;
         unidirectional?: boolean | undefined;
         mergeRelations?: boolean | undefined;
         showArrowHeads?: boolean | undefined;
-        direction?: 'TB' | 'BT' | 'LR' | 'RL' | undefined;
+        direction?: 'BT' | 'LR' | 'RL' | 'TB' | undefined;
         relationPairs?: [string, string][] | undefined;
-        zoom?: 'disabled' | 'enabled' | 'enable-on-click' | undefined;
-        curve?: 'curveStepBefore' | 'curveMonotoneX' | undefined;
+        zoom?: 'disabled' | 'enable-on-click' | 'enabled' | undefined;
+        curve?: 'curveMonotoneX' | 'curveStepBefore' | undefined;
         title?: string | undefined;
         height?: number | undefined;
-        filter?: string | FilterPredicate | undefined;
-        type?: 'content' | 'info' | undefined;
       };
       output:
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -154,6 +154,8 @@ const _default: OverridableFrontendPlugin<
     }>;
     'page:catalog-graph': OverridableExtensionDefinition<{
       config: {
+        path: string | undefined;
+        title: string | undefined;
         selectedKinds: string[] | undefined;
         selectedRelations: string[] | undefined;
         rootEntityRefs: string[] | undefined;
@@ -161,17 +163,17 @@ const _default: OverridableFrontendPlugin<
         unidirectional: boolean | undefined;
         mergeRelations: boolean | undefined;
         showArrowHeads: boolean | undefined;
-        direction: 'TB' | 'BT' | 'LR' | 'RL' | undefined;
+        direction: 'BT' | 'LR' | 'RL' | 'TB' | undefined;
         showFilters: boolean | undefined;
-        curve: 'curveStepBefore' | 'curveMonotoneX' | undefined;
+        curve: 'curveMonotoneX' | 'curveStepBefore' | undefined;
         kinds: string[] | undefined;
         relations: string[] | undefined;
         relationPairs: [string, string][] | undefined;
-        zoom: 'disabled' | 'enabled' | 'enable-on-click' | undefined;
-        path: string | undefined;
-        title: string | undefined;
+        zoom: 'disabled' | 'enable-on-click' | 'enabled' | undefined;
       };
       configInput: {
+        path?: string | undefined;
+        title?: string | undefined;
         selectedKinds?: string[] | undefined;
         selectedRelations?: string[] | undefined;
         rootEntityRefs?: string[] | undefined;
@@ -179,29 +181,27 @@ const _default: OverridableFrontendPlugin<
         unidirectional?: boolean | undefined;
         mergeRelations?: boolean | undefined;
         showArrowHeads?: boolean | undefined;
-        direction?: 'TB' | 'BT' | 'LR' | 'RL' | undefined;
+        direction?: 'BT' | 'LR' | 'RL' | 'TB' | undefined;
         showFilters?: boolean | undefined;
-        curve?: 'curveStepBefore' | 'curveMonotoneX' | undefined;
+        curve?: 'curveMonotoneX' | 'curveStepBefore' | undefined;
         kinds?: string[] | undefined;
         relations?: string[] | undefined;
         relationPairs?: [string, string][] | undefined;
-        zoom?: 'disabled' | 'enabled' | 'enable-on-click' | undefined;
-        path?: string | undefined;
-        title?: string | undefined;
+        zoom?: 'disabled' | 'enable-on-click' | 'enabled' | undefined;
       };
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
         | ExtensionDataRef<
-            RouteRef_2<AnyRouteRefParams>,
-            'core.routing.ref',
+            string,
+            'core.title',
             {
               optional: true;
             }
           >
         | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'core.title',
+            RouteRef_2<AnyRouteRefParams>,
+            'core.routing.ref',
             {
               optional: true;
             }
@@ -222,18 +222,18 @@ const _default: OverridableFrontendPlugin<
           >;
       inputs: {
         pages: ExtensionInput<
-          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
           | ConfigurableExtensionDataRef<
-              RouteRef_2<AnyRouteRefParams>,
-              'core.routing.ref',
+              string,
+              'core.title',
               {
                 optional: true;
               }
             >
+          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<
-              string,
-              'core.title',
+              RouteRef_2<AnyRouteRefParams>,
+              'core.routing.ref',
               {
                 optional: true;
               }

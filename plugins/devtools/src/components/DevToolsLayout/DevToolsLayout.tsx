@@ -45,20 +45,7 @@ export type DevToolsLayoutProps = {
   children?: ReactNode;
 };
 
-/**
- * DevTools is a compound component, which allows you to define a custom layout
- *
- * @example
- * ```jsx
- * <DevToolsLayout>
- *   <DevToolsLayout.Route path="/example" title="Example tab">
- *     <div>This is rendered under /example/anything-here route</div>
- *   </DevToolsLayout.Route>
- * </DevToolsLayout>
- * ```
- * @public
- */
-export const DevToolsLayout = ({
+const DevToolsLayoutRoot = ({
   children,
   title,
   subtitle,
@@ -82,4 +69,20 @@ export const DevToolsLayout = ({
   );
 };
 
-DevToolsLayout.Route = Route;
+/**
+ * DevTools is a compound component, which allows you to define a custom layout
+ *
+ * @example
+ * ```jsx
+ * <DevToolsLayout>
+ *   <DevToolsLayout.Route path="/example" title="Example tab">
+ *     <div>This is rendered under /example/anything-here route</div>
+ *   </DevToolsLayout.Route>
+ * </DevToolsLayout>
+ * ```
+ * @public
+ */
+export const DevToolsLayout: {
+  (props: DevToolsLayoutProps): JSX.Element;
+  Route: (props: SubRoute) => null;
+} = Object.assign(DevToolsLayoutRoot, { Route });

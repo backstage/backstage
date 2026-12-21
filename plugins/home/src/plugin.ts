@@ -23,11 +23,14 @@ import {
   storageApiRef,
 } from '@backstage/core-plugin-api';
 import { createCardExtension } from '@backstage/plugin-home-react';
+import { ReactNode } from 'react';
 import {
+  ClockConfig,
   ToolkitContentProps,
   VisitedByTypeProps,
   FeaturedDocsCardProps,
   QuickStartCardProps,
+  WelcomeTitleLanguageProps,
 } from './homePageComponents';
 import { rootRouteRef } from './routes';
 import { VisitsStorageApi, visitsApiRef } from './api';
@@ -53,7 +56,10 @@ export const homePlugin = createPlugin({
 });
 
 /** @public */
-export const HomepageCompositionRoot = homePlugin.provide(
+export const HomepageCompositionRoot: (props: {
+  title?: string;
+  children?: ReactNode;
+}) => JSX.Element = homePlugin.provide(
   createRoutableExtension({
     name: 'HomepageCompositionRoot',
     component: () =>
@@ -63,7 +69,14 @@ export const HomepageCompositionRoot = homePlugin.provide(
 );
 
 /** @public */
-export const ComponentAccordion = homePlugin.provide(
+export const ComponentAccordion: (props: {
+  title?: string;
+  expanded?: boolean;
+  Content: () => JSX.Element;
+  Actions?: () => JSX.Element;
+  Settings?: () => JSX.Element;
+  ContextProvider?: (props: any) => JSX.Element;
+}) => JSX.Element = homePlugin.provide(
   createComponentExtension({
     name: 'ComponentAccordion',
     component: {
@@ -74,7 +87,13 @@ export const ComponentAccordion = homePlugin.provide(
 );
 
 /** @public */
-export const ComponentTabs = homePlugin.provide(
+export const ComponentTabs: (props: {
+  title: string;
+  tabs: {
+    label: string;
+    Component: () => JSX.Element;
+  }[];
+}) => JSX.Element = homePlugin.provide(
   createComponentExtension({
     name: 'ComponentTabs',
     component: {
@@ -84,7 +103,11 @@ export const ComponentTabs = homePlugin.provide(
 );
 
 /** @public */
-export const ComponentTab = homePlugin.provide(
+export const ComponentTab: (props: {
+  title: string;
+  Content: () => JSX.Element;
+  ContextProvider?: (props: any) => JSX.Element;
+}) => JSX.Element = homePlugin.provide(
   createComponentExtension({
     name: 'ComponentTab',
     component: {
@@ -98,22 +121,26 @@ export const ComponentTab = homePlugin.provide(
  *
  * @public
  */
-export const WelcomeTitle = homePlugin.provide(
-  createComponentExtension({
-    name: 'WelcomeTitle',
-    component: {
-      lazy: () =>
-        import('./homePageComponents/WelcomeTitle').then(m => m.WelcomeTitle),
-    },
-  }),
-);
+export const WelcomeTitle: (props: WelcomeTitleLanguageProps) => JSX.Element =
+  homePlugin.provide(
+    createComponentExtension({
+      name: 'WelcomeTitle',
+      component: {
+        lazy: () =>
+          import('./homePageComponents/WelcomeTitle').then(m => m.WelcomeTitle),
+      },
+    }),
+  );
 
 /**
  * A component to display a company logo for the user.
  *
  * @public
  */
-export const HomePageCompanyLogo = homePlugin.provide(
+export const HomePageCompanyLogo: (props: {
+  logo?: ReactNode;
+  className?: string;
+}) => JSX.Element = homePlugin.provide(
   createComponentExtension({
     name: 'CompanyLogo',
     component: {
@@ -182,7 +209,10 @@ export const HomePageStarredEntities = homePlugin.provide(
  *
  * @public
  */
-export const HeaderWorldClock = homePlugin.provide(
+export const HeaderWorldClock: (props: {
+  clockConfigs: ClockConfig[];
+  customTimeFormat?: Intl.DateTimeFormatOptions;
+}) => JSX.Element | null = homePlugin.provide(
   createComponentExtension({
     name: 'HeaderWorldClock',
     component: {

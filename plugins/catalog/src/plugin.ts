@@ -44,6 +44,8 @@ import {
 } from '@backstage/plugin-search-react';
 import { DefaultStarredEntitiesApi } from './apis';
 import { DefaultCatalogPageProps } from './components/CatalogPage';
+import { EntityLinksCardProps } from './components/EntityLinksCard';
+import { EntityLabelsCardProps } from './components/EntityLabelsCard';
 import {
   DependencyOfComponentsCardLegacyProps,
   DependencyOfComponentsCardProps,
@@ -161,26 +163,28 @@ export const EntityAboutCard: () => JSX.Element = catalogPlugin.provide(
 );
 
 /** @public */
-export const EntityLinksCard = catalogPlugin.provide(
-  createComponentExtension({
-    name: 'EntityLinksCard',
-    component: {
-      lazy: () =>
-        import('./components/EntityLinksCard').then(m => m.EntityLinksCard),
-    },
-  }),
-);
+export const EntityLinksCard: (props: EntityLinksCardProps) => JSX.Element =
+  catalogPlugin.provide(
+    createComponentExtension({
+      name: 'EntityLinksCard',
+      component: {
+        lazy: () =>
+          import('./components/EntityLinksCard').then(m => m.EntityLinksCard),
+      },
+    }),
+  );
 
 /** @public */
-export const EntityLabelsCard = catalogPlugin.provide(
-  createComponentExtension({
-    name: 'EntityLabelsCard',
-    component: {
-      lazy: () =>
-        import('./components/EntityLabelsCard').then(m => m.EntityLabelsCard),
-    },
-  }),
-);
+export const EntityLabelsCard: (props: EntityLabelsCardProps) => JSX.Element =
+  catalogPlugin.provide(
+    createComponentExtension({
+      name: 'EntityLabelsCard',
+      component: {
+        lazy: () =>
+          import('./components/EntityLabelsCard').then(m => m.EntityLabelsCard),
+      },
+    }),
+  );
 
 /** @public */
 export const EntityHasSystemsCard: (

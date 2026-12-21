@@ -80,17 +80,7 @@ const sortEntities = (entities: Entity[], api?: EntityPresentationApi) => {
   );
 };
 
-/**
- * CatalogTable is a wrapper around the Table component that is pre-configured
- * to display catalog entities.
- *
- * @remarks
- *
- * See {@link https://backstage.io/docs/features/software-catalog/catalog-customization}
- *
- * @public
- */
-export const CatalogTable = (props: CatalogTableProps) => {
+const CatalogTableRoot = (props: CatalogTableProps) => {
   const {
     columns = defaultCatalogTableColumnsFunc,
     tableOptions,
@@ -300,8 +290,49 @@ export const CatalogTable = (props: CatalogTableProps) => {
   );
 };
 
-CatalogTable.columns = columnFactories;
-CatalogTable.defaultColumnsFunc = defaultCatalogTableColumnsFunc;
+/**
+ * CatalogTable is a wrapper around the Table component that is pre-configured
+ * to display catalog entities.
+ *
+ * @remarks
+ *
+ * See {@link https://backstage.io/docs/features/software-catalog/catalog-customization}
+ *
+ * @public
+ */
+export const CatalogTable: {
+  (props: CatalogTableProps): JSX.Element;
+  columns: Readonly<{
+    createNameColumn(options?: {
+      defaultKind?: string;
+      entityPresentationApi?: EntityPresentationApi;
+    }): TableColumn<CatalogTableRow>;
+    createSystemColumn(): TableColumn<CatalogTableRow>;
+    createOwnerColumn(): TableColumn<CatalogTableRow>;
+    createSpecTargetsColumn(): TableColumn<CatalogTableRow>;
+    createSpecTypeColumn(options?: {
+      hidden: boolean;
+    }): TableColumn<CatalogTableRow>;
+    createSpecLifecycleColumn(): TableColumn<CatalogTableRow>;
+    createMetadataDescriptionColumn(): TableColumn<CatalogTableRow>;
+    createTagsColumn(): TableColumn<CatalogTableRow>;
+    createTitleColumn(options?: {
+      hidden?: boolean;
+    }): TableColumn<CatalogTableRow>;
+    createLabelColumn(
+      key: string,
+      options?: {
+        title?: string;
+        defaultValue?: string;
+      },
+    ): TableColumn<CatalogTableRow>;
+    createNamespaceColumn(): TableColumn<CatalogTableRow>;
+  }>;
+  defaultColumnsFunc: CatalogTableColumnsFunc;
+} = Object.assign(CatalogTableRoot, {
+  columns: columnFactories,
+  defaultColumnsFunc: defaultCatalogTableColumnsFunc,
+});
 
 /**
  * A stable id lets the underlying table keep the same row elements across

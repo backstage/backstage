@@ -100,15 +100,15 @@ export interface SearchFilterResultTypeBlueprintParams {
 export const searchReactTranslationRef: TranslationRef<
   'search-react',
   {
-    readonly 'searchBar.title': 'Search';
-    readonly 'searchBar.placeholder': 'Search in {{org}}';
+    readonly noResultsDescription: 'Sorry, no results were found';
     readonly 'searchBar.clearButtonTitle': 'Clear';
+    readonly 'searchBar.placeholder': 'Search in {{org}}';
+    readonly 'searchBar.title': 'Search';
     readonly 'searchFilter.allOptionTitle': 'All';
     readonly 'searchPagination.limitLabel': 'Results per page:';
     readonly 'searchPagination.limitText': 'of {{num}}';
-    readonly noResultsDescription: 'Sorry, no results were found';
-    readonly 'searchResultGroup.linkTitle': 'See All';
     readonly 'searchResultGroup.addFilterButtonTitle': 'Add filter';
+    readonly 'searchResultGroup.linkTitle': 'See All';
     readonly 'searchResultPager.next': 'Next';
     readonly 'searchResultPager.previous': 'Previous';
   }

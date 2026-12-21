@@ -15,8 +15,8 @@ export const createGitlabGroupAccessAction: (options: {
 }) => TemplateAction<
   {
     repoUrl: string;
-    path: string | number;
     token?: string | undefined;
+    path: string | number;
     userIds?: number[] | undefined;
     groupIds?: number[] | undefined;
     action?: 'add' | 'remove' | undefined;
@@ -38,6 +38,8 @@ export const createGitlabGroupEnsureExistsAction: (options: {
 }) => TemplateAction<
   {
     repoUrl: string;
+    token?: string | undefined;
+    description?: string | undefined;
     path: (
       | string
       | {
@@ -45,8 +47,6 @@ export const createGitlabGroupEnsureExistsAction: (options: {
           slug: string;
         }
     )[];
-    token?: string | undefined;
-    description?: string | undefined;
   },
   {
     groupId?: number | undefined;
@@ -61,9 +61,9 @@ export const createGitlabIssueAction: (options: {
 }) => TemplateAction<
   {
     repoUrl: string;
-    title: string;
     token?: string | undefined;
     projectId?: string | number | undefined;
+    title: string;
     assignees?: number[] | undefined;
     confidential?: boolean | undefined;
     description?: string | undefined;
@@ -72,7 +72,7 @@ export const createGitlabIssueAction: (options: {
     discussionToResolve?: string | undefined;
     epicId?: number | undefined;
     labels?: string | undefined;
-    issueType?: 'issue' | 'task' | 'incident' | 'test_case' | undefined;
+    issueType?: 'incident' | 'issue' | 'task' | 'test_case' | undefined;
     mergeRequestToResolveDiscussionsOf?: number | undefined;
     milestoneId?: number | undefined;
     weight?: number | undefined;
@@ -92,9 +92,9 @@ export const createGitlabProjectAccessTokenAction: (options: {
 }) => TemplateAction<
   {
     projectId: string | number;
-    repoUrl: string;
     token?: string | undefined;
     name?: string | undefined;
+    repoUrl: string;
     accessLevel?: number | undefined;
     scopes?: string[] | undefined;
     expiresAt?: string | undefined;
@@ -117,19 +117,19 @@ export const createGitlabProjectDeployTokenAction: (options: {
 }) => TemplateAction<
   {
     repoUrl: string;
+    token?: string | undefined;
     projectId: string | number;
     name: string;
-    scopes: string[];
-    token?: string | undefined;
     username?: string | undefined;
+    scopes: string[];
     variableKey?: string | undefined;
     variableProtected?: boolean | undefined;
     maskedAndHidden?: boolean | undefined;
     environmentScope?: string | undefined;
   },
   {
-    user: string;
     deploy_token?: string | undefined;
+    user: string;
     variableKey?: string | undefined;
   },
   'v2'
@@ -142,11 +142,11 @@ export const createGitlabProjectVariableAction: (options: {
 }) => TemplateAction<
   {
     repoUrl: string;
+    token?: string | undefined;
     projectId: string | number;
     key: string;
     value: string;
     variableType: string;
-    token?: string | undefined;
     variableProtected?: boolean | undefined;
     masked?: boolean | undefined;
     maskedAndHidden?: boolean | undefined;
@@ -171,7 +171,7 @@ export const createGitlabRepoPushAction: (options: {
     sourcePath?: string | undefined;
     targetPath?: string | undefined;
     token?: string | undefined;
-    commitAction?: 'auto' | 'update' | 'delete' | 'create' | undefined;
+    commitAction?: 'auto' | 'create' | 'delete' | 'update' | undefined;
     allowEmpty?: boolean | undefined;
   },
   {
@@ -226,45 +226,45 @@ export function createPublishGitlabAction(options: {
     settings?:
       | {
           name?: string | undefined;
-          visibility?: 'internal' | 'private' | 'public' | undefined;
           path?: string | undefined;
-          description?: string | undefined;
-          merge_method?: 'merge' | 'rebase_merge' | 'ff' | undefined;
-          topics?: string[] | undefined;
           auto_devops_enabled?: boolean | undefined;
-          only_allow_merge_if_pipeline_succeeds?: boolean | undefined;
-          allow_merge_on_skipped_pipeline?: boolean | undefined;
+          ci_config_path?: string | undefined;
+          description?: string | undefined;
+          merge_method?: 'ff' | 'merge' | 'rebase_merge' | undefined;
+          squash_option?:
+            | 'always'
+            | 'default_off'
+            | 'default_on'
+            | 'never'
+            | undefined;
+          topics?: string[] | undefined;
+          visibility?: 'internal' | 'private' | 'public' | undefined;
           only_allow_merge_if_all_discussions_are_resolved?:
             | boolean
             | undefined;
-          squash_option?:
-            | 'always'
-            | 'never'
-            | 'default_on'
-            | 'default_off'
-            | undefined;
-          ci_config_path?: string | undefined;
+          only_allow_merge_if_pipeline_succeeds?: boolean | undefined;
+          allow_merge_on_skipped_pipeline?: boolean | undefined;
         }
       | undefined;
     branches?:
       | {
           name: string;
-          ref?: string | undefined;
-          create?: boolean | undefined;
           protect?: boolean | undefined;
+          create?: boolean | undefined;
+          ref?: string | undefined;
         }[]
       | undefined;
     projectVariables?:
       | {
           key: string;
           value: string;
-          raw?: boolean | undefined;
           description?: string | undefined;
+          variable_type?: 'env_var' | 'file' | undefined;
           protected?: boolean | undefined;
-          variable_type?: 'file' | 'env_var' | undefined;
           masked?: boolean | undefined;
-          environment_scope?: string | undefined;
           masked_and_hidden?: boolean | undefined;
+          raw?: boolean | undefined;
+          environment_scope?: string | undefined;
         }[]
       | undefined;
   },
@@ -286,13 +286,13 @@ export const createPublishGitlabMergeRequestAction: (options: {
   {
     repoUrl: string;
     title: string;
-    branchName: string;
     description?: string | undefined;
+    branchName: string;
     targetBranchName?: string | undefined;
     sourcePath?: string | undefined;
     targetPath?: string | undefined;
     token?: string | undefined;
-    commitAction?: 'auto' | 'update' | 'delete' | 'create' | 'skip' | undefined;
+    commitAction?: 'auto' | 'create' | 'delete' | 'skip' | 'update' | undefined;
     projectid?: string | undefined;
     removeSourceBranch?: boolean | undefined;
     squash?: boolean | undefined;
@@ -318,10 +318,10 @@ export const createTriggerGitlabPipelineAction: (options: {
 }) => TemplateAction<
   {
     repoUrl: string;
+    token?: string | undefined;
     projectId: number;
     tokenDescription: string;
     branch: string;
-    token?: string | undefined;
     variables?: Record<string, string> | undefined;
   },
   {
@@ -337,9 +337,9 @@ export const editGitlabIssueAction: (options: {
 }) => TemplateAction<
   {
     repoUrl: string;
+    token?: string | undefined;
     projectId: number;
     issueIid: number;
-    token?: string | undefined;
     addLabels?: string | undefined;
     assignees?: number[] | undefined;
     confidential?: boolean | undefined;
@@ -347,7 +347,7 @@ export const editGitlabIssueAction: (options: {
     discussionLocked?: boolean | undefined;
     dueDate?: string | undefined;
     epicId?: number | undefined;
-    issueType?: 'issue' | 'task' | 'incident' | 'test_case' | undefined;
+    issueType?: 'incident' | 'issue' | 'task' | 'test_case' | undefined;
     labels?: string | undefined;
     milestoneId?: number | undefined;
     removeLabels?: string | undefined;

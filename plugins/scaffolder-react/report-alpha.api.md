@@ -319,24 +319,24 @@ export type ScaffolderReactTemplateCategoryPickerClassKey = 'root' | 'label';
 export const scaffolderReactTranslationRef: TranslationRef<
   'scaffolder-react',
   {
-    readonly 'workflow.noDescription': 'No description';
+    readonly 'cardHeader.detailBtnTitle': 'Show template entity details';
     readonly 'passwordWidget.content': 'This widget is insecure. Please use [`ui:field: Secret`](https://backstage.io/docs/features/software-templates/writing-templates/#using-secrets) instead of `ui:widget: password`';
-    readonly 'scaffolderPageContextMenu.createLabel': 'Create';
-    readonly 'scaffolderPageContextMenu.moreLabel': 'more';
-    readonly 'scaffolderPageContextMenu.editorLabel': 'Manage Templates';
     readonly 'scaffolderPageContextMenu.actionsLabel': 'Installed Actions';
+    readonly 'scaffolderPageContextMenu.createLabel': 'Create';
+    readonly 'scaffolderPageContextMenu.editorLabel': 'Manage Templates';
+    readonly 'scaffolderPageContextMenu.moreLabel': 'more';
     readonly 'scaffolderPageContextMenu.tasksLabel': 'Task List';
     readonly 'scaffolderPageContextMenu.templatingExtensionsLabel': 'Templating Extensions';
     readonly 'stepper.backButtonText': 'Back';
-    readonly 'stepper.nextButtonText': 'Next';
     readonly 'stepper.createButtonText': 'Create';
+    readonly 'stepper.nextButtonText': 'Next';
     readonly 'stepper.reviewButtonText': 'Review';
     readonly 'stepper.stepIndexLabel': 'Step {{index, number}}';
-    readonly 'templateCategoryPicker.title': 'Categories';
-    readonly 'templateCard.noDescription': 'No description';
     readonly 'templateCard.chooseButtonText': 'Choose';
-    readonly 'cardHeader.detailBtnTitle': 'Show template entity details';
+    readonly 'templateCard.noDescription': 'No description';
+    readonly 'templateCategoryPicker.title': 'Categories';
     readonly 'templateOutputs.title': 'Text Output';
+    readonly 'workflow.noDescription': 'No description';
   }
 >;
 
@@ -379,14 +379,10 @@ export const scaffolderTemplateOutputsBlueprint: ExtensionBlueprint<{
   kind: 'scaffolder-template-outputs';
   params: ScaffolderTemplateOutputsBlueprintParams;
   output:
+    | ExtensionDataRef<string[], 'scaffolder.template-output-template-refs', {}>
     | ExtensionDataRef<
         ScaffolderTemplateOutputsComponent,
         'scaffolder.template-outputs-component',
-        {}
-      >
-    | ExtensionDataRef<
-        string[],
-        'scaffolder.template-output-template-refs',
         {}
       >;
   inputs: {};

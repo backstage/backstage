@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { PropsWithChildren } from 'react';
 import { scmIntegrationsApiRef } from '@backstage/integration-react';
 import {
   createScaffolderFieldExtension,
@@ -77,6 +78,7 @@ import {
   MyGroupsPicker,
   MyGroupsPickerSchema,
 } from './components/fields/MyGroupsPicker/MyGroupsPicker';
+import type { RouterProps } from './components/Router';
 import { RepoBranchPicker } from './components/fields/RepoBranchPicker/RepoBranchPicker';
 import { RepoBranchPickerSchema } from './components/fields/RepoBranchPicker/schema';
 import { formDecoratorsApiRef } from './alpha/api/ref';
@@ -220,7 +222,9 @@ export const MyGroupsPickerFieldExtension = scaffolderPlugin.provide(
  *
  * @public
  */
-export const ScaffolderPage = scaffolderPlugin.provide(
+export const ScaffolderPage: (
+  props: PropsWithChildren<RouterProps>,
+) => JSX.Element = scaffolderPlugin.provide(
   createRoutableExtension({
     name: 'ScaffolderPage',
     component: () => import('./components/Router').then(m => m.Router),

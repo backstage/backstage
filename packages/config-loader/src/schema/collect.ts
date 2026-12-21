@@ -17,7 +17,8 @@
 import fs from 'fs-extra';
 import { toError } from '@backstage/errors';
 import type * as TsJsonSchemaGenerator from 'ts-json-schema-generator';
-import type * as TypeScript from 'typescript';
+import type * as TypeScriptApi from 'typescript/sync';
+import type * as TypeScriptAst from 'typescript/ast';
 import { createHash } from 'node:crypto';
 import {
   resolve as resolvePath,
@@ -286,7 +287,8 @@ async function compileTsSchemas(
 
   // Lazy loaded, because these bring up all of TypeScript and we don't want
   // that eagerly loaded when collecting JSON schemas.
-  const ts: typeof TypeScript = require('typescript');
+  const tsApi: typeof TypeScriptApi = require('typescript/sync');
+  const tsAst: typeof TypeScriptAst = require('typescript/ast');
   const {
     AnnotatedTypeFormatter,
     AnyType,
@@ -298,57 +300,111 @@ async function compileTsSchemas(
 
   const currentDir = process.cwd();
   const rootNames = entries.map(({ path }) => resolvePath(currentDir, path));
-  const compilerOptions: TypeScript.CompilerOptions = {
+  const compilerOptions: TypeScriptApi.RawCompilerOptions = {
     incremental: false,
-    jsx: ts.JsxEmit.Preserve,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    jsx: tsApi.JsxEmit.Preserve,
+    module: tsApi.ModuleKind.ESNext,
+    moduleResolution: tsApi.ModuleResolutionKind.Bundler,
     noEmit: true,
     noResolve: false,
     skipDefaultLibCheck: true,
     skipLibCheck: false,
     strict: true,
-    target: ts.ScriptTarget.ES2022,
+    target: tsApi.ScriptTarget.ES2022,
     types: [],
   };
 
-  const program = ts.createProgram(rootNames, compilerOptions);
-  const sharedDiagnostics = [
-    ...program.getOptionsDiagnostics(),
-    ...program.getGlobalDiagnostics(),
-  ];
-  entries.forEach(({ packageName }, index) => {
-    const sourceFile = program.getSourceFile(rootNames[index]);
-    const diagnostics = [
-      ...(index === 0 ? sharedDiagnostics : []),
-      ...(sourceFile
-        ? [
-            ...program.getSyntacticDiagnostics(sourceFile),
-            ...program.getSemanticDiagnostics(sourceFile),
-          ]
-        : []),
+  // The TypeScript API runs the compiler in a separate process, which is
+  // closed together with the program once the schemas have been generated.
+  const api = new tsApi.API({ cwd: currentDir });
+  try {
+    const program = api.createProgram(rootNames, compilerOptions);
+    const sharedDiagnostics = [
+      ...program.getProgramDiagnostics(),
+      ...program.getGlobalDiagnostics(),
     ];
-    if (diagnostics.length === 0) {
-      return;
-    }
+    entries.forEach(({ packageName }, index) => {
+      const sourceFile = program.getSourceFile(rootNames[index]);
+      const diagnostics = [
+        ...(index === 0 ? sharedDiagnostics : []),
+        ...(sourceFile
+          ? [
+              ...program.getSyntacticDiagnostics(rootNames[index]),
+              ...program.getSemanticDiagnostics(rootNames[index]),
+            ]
+          : []),
+      ];
+      if (diagnostics.length === 0) {
+        return;
+      }
 
-    for (const diagnostic of diagnostics) {
-      const cause = new Error(
-        ts
-          .formatDiagnostics([diagnostic], {
-            getCanonicalFileName: fileName => fileName,
-            getCurrentDirectory: () => currentDir,
-            getNewLine: () => '\n',
-          })
-          .trimEnd(),
-      );
-      handleSchemaError(
-        options,
-        new ConfigSchemaError({ source: packageName, cause }),
-      );
-    }
-  });
+      for (const diagnostic of diagnostics) {
+        const cause = new Error(
+          tsApi
+            .formatDiagnostics([diagnostic], {
+              getCanonicalFileName: fileName => fileName,
+              getCurrentDirectory: () => currentDir,
+              getNewLine: () => '\n',
+            })
+            .trimEnd(),
+        );
+        handleSchemaError(
+          options,
+          new ConfigSchemaError({ source: packageName, cause }),
+        );
+      }
+    });
 
+    return generateTsSchemas({
+      entries,
+      rootNames,
+      program,
+      tsAst,
+      generator: {
+        AnnotatedTypeFormatter,
+        AnyType,
+        createFormatter,
+        createParser,
+        DEFAULT_CONFIG,
+        SchemaGenerator,
+      },
+      options,
+    });
+  } finally {
+    api.close();
+  }
+}
+
+function generateTsSchemas({
+  entries,
+  rootNames,
+  program,
+  tsAst,
+  generator: {
+    AnnotatedTypeFormatter,
+    AnyType,
+    createFormatter,
+    createParser,
+    DEFAULT_CONFIG,
+    SchemaGenerator,
+  },
+  options,
+}: {
+  entries: { path: string; packageName: string }[];
+  rootNames: string[];
+  program: TypeScriptApi.Program;
+  tsAst: typeof TypeScriptAst;
+  generator: Pick<
+    typeof TsJsonSchemaGenerator,
+    | 'AnnotatedTypeFormatter'
+    | 'AnyType'
+    | 'createFormatter'
+    | 'createParser'
+    | 'DEFAULT_CONFIG'
+    | 'SchemaGenerator'
+  >;
+  options?: CollectConfigSchemasOptions;
+}) {
   const generatorConfig = {
     ...DEFAULT_CONFIG,
     additionalProperties: true,
@@ -359,7 +415,7 @@ async function compileTsSchemas(
     topRef: false,
     tsProgram: program,
   };
-  const typeChecker = program.getTypeChecker();
+  const typeChecker = program.getProject().checker;
   const parser = createParser(program, generatorConfig, mutableParser => {
     if (!options?.onSchemaError) {
       return;
@@ -368,7 +424,7 @@ async function compileTsSchemas(
     // Preserve the rest of a schema by treating unresolved references as unconstrained values.
     mutableParser.addNodeParser({
       supportsNode(node) {
-        if (!ts.isTypeReferenceNode(node)) {
+        if (!tsAst.isTypeReferenceNode(node)) {
           return false;
         }
         const symbol = typeChecker.getSymbolAtLocation(node.typeName);
@@ -426,8 +482,8 @@ async function compileTsSchemas(
     }
     const configNode = sourceFile.statements.find(
       statement =>
-        (ts.isInterfaceDeclaration(statement) ||
-          ts.isTypeAliasDeclaration(statement)) &&
+        (tsAst.isInterfaceDeclaration(statement) ||
+          tsAst.isTypeAliasDeclaration(statement)) &&
         statement.name.text === 'Config',
     );
     if (!configNode) {

@@ -97,7 +97,7 @@
     "style-loader": "^3.3.1",
     "swc-loader": "^0.2.3",
     "tar": "^8.0.2",
-    "ts-checker-rspack-plugin": "^1.6.1",
+    "ts-checker-rspack-plugin": "^2.0.1",
     "ts-morph": "^24.0.0",
     "util": "^0.12.3",
     "webpack": "~5.113.0",

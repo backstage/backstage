@@ -49,8 +49,8 @@ export function createFetchCookiecutterAction(options: {
 }): TemplateAction<
   {
     url: string;
-    values: objectOutputType<{}, ZodTypeAny, 'passthrough'>;
     targetPath?: string | undefined;
+    values: objectOutputType<{}, ZodTypeAny, 'passthrough'>;
     copyWithoutRender?: string[] | undefined;
     extensions?: string[] | undefined;
     imageName?: string | undefined;

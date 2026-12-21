@@ -14,10 +14,15 @@
  * limitations under the License.
  */
 
-import { Entity } from '@backstage/catalog-model';
+import {
+  ComponentEntity,
+  Entity,
+  SystemEntity,
+} from '@backstage/catalog-model';
 import { makeStyles } from '@material-ui/core/styles';
 import { CSSProperties, ReactNode } from 'react';
 import { columnFactories } from './columns';
+import { EntityPresentationApi } from '../../apis';
 import { componentEntityColumns, systemEntityColumns } from './presets';
 import {
   InfoCardVariants,
@@ -48,13 +53,7 @@ const useStyles = makeStyles(theme => ({
   },
 }));
 
-/**
- * A general entity table component, that can be used for composing more
- * specific entity tables.
- *
- * @public
- */
-export const EntityTable = <T extends Entity>(props: EntityTableProps<T>) => {
+const EntityTableRoot = <T extends Entity>(props: EntityTableProps<T>) => {
   const {
     entities,
     title,
@@ -96,8 +95,37 @@ export const EntityTable = <T extends Entity>(props: EntityTableProps<T>) => {
   );
 };
 
-EntityTable.columns = columnFactories;
-
-EntityTable.systemEntityColumns = systemEntityColumns;
-
-EntityTable.componentEntityColumns = componentEntityColumns;
+/**
+ * A general entity table component, that can be used for composing more
+ * specific entity tables.
+ *
+ * @public
+ */
+export const EntityTable: {
+  <T extends Entity>(props: EntityTableProps<T>): JSX.Element;
+  columns: Readonly<{
+    createEntityRefColumn<T extends Entity>(options: {
+      defaultKind?: string;
+      entityPresentationApi?: EntityPresentationApi;
+    }): TableColumn<T>;
+    createEntityRelationColumn<T extends Entity>(options: {
+      title: string | JSX.Element;
+      relation: string;
+      defaultKind?: string;
+      filter?: { kind: string };
+      entityPresentationApi?: EntityPresentationApi;
+    }): TableColumn<T>;
+    createOwnerColumn<T extends Entity>(): TableColumn<T>;
+    createDomainColumn<T extends Entity>(): TableColumn<T>;
+    createSystemColumn<T extends Entity>(): TableColumn<T>;
+    createMetadataDescriptionColumn<T extends Entity>(): TableColumn<T>;
+    createSpecLifecycleColumn<T extends Entity>(): TableColumn<T>;
+    createSpecTypeColumn<T extends Entity>(): TableColumn<T>;
+  }>;
+  systemEntityColumns: TableColumn<SystemEntity>[];
+  componentEntityColumns: TableColumn<ComponentEntity>[];
+} = Object.assign(EntityTableRoot, {
+  columns: columnFactories,
+  systemEntityColumns,
+  componentEntityColumns,
+});

@@ -40,17 +40,17 @@ export function createCatalogRegisterAction(options: {
     }
   | {
       catalogInfoUrl: string;
-      optional?: boolean | undefined;
       catalogInfoPath?: string | undefined;
-    }
-  | {
-      repoContentsUrl: string;
       optional?: boolean | undefined;
     }
   | {
-      repoContentsUrl: string;
       optional?: boolean | undefined;
+      repoContentsUrl: string;
+    }
+  | {
+      repoContentsUrl: string;
       catalogInfoPath?: string | undefined;
+      optional?: boolean | undefined;
     },
   {
     [x: string]: any;
@@ -61,8 +61,8 @@ export function createCatalogRegisterAction(options: {
 // @public
 export function createCatalogWriteAction(): TemplateAction<
   {
-    entity: Record<string, any>;
     filePath?: string | undefined;
+    entity: Record<string, any>;
   },
   {
     [x: string]: any;
@@ -74,7 +74,7 @@ export function createCatalogWriteAction(): TemplateAction<
 export function createDebugLogAction(): TemplateAction<
   {
     message?: string | undefined;
-    listWorkspace?: boolean | 'with-contents' | 'with-filenames' | undefined;
+    listWorkspace?: 'with-contents' | 'with-filenames' | boolean | undefined;
   },
   {
     [x: string]: any;
@@ -256,8 +256,8 @@ export function createWorkspaceTemplateAction(options: {
   {
     sourcePath: string;
     targetPath: string;
-    copyWithoutTemplating: string[];
     values?: Record<string, any> | undefined;
+    copyWithoutTemplating: string[];
     cookiecutterCompat?: boolean | undefined;
     templateFileExtension?: string | boolean | undefined;
     replace?: boolean | undefined;

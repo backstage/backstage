@@ -24,6 +24,7 @@ import {
 import { devToolsApiRef, DevToolsClient } from './api';
 
 import { rootRouteRef } from './routes';
+import { DevToolsPageProps } from './components/DevToolsPage';
 
 /** @public */
 export const devToolsPlugin = createPlugin({
@@ -45,11 +46,12 @@ export const devToolsPlugin = createPlugin({
 });
 
 /** @public */
-export const DevToolsPage = devToolsPlugin.provide(
-  createRoutableExtension({
-    name: 'DevToolsPage',
-    component: () =>
-      import('./components/DevToolsPage').then(m => m.DevToolsPage),
-    mountPoint: rootRouteRef,
-  }),
-);
+export const DevToolsPage: (props: DevToolsPageProps) => JSX.Element =
+  devToolsPlugin.provide(
+    createRoutableExtension({
+      name: 'DevToolsPage',
+      component: () =>
+        import('./components/DevToolsPage').then(m => m.DevToolsPage),
+      mountPoint: rootRouteRef,
+    }),
+  );

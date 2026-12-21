@@ -51,7 +51,7 @@ export const Settings: (props: { icon?: IconComponent }) => JSX_2.Element;
 
 // @public (undocumented)
 export const SettingsLayout: {
-  (props: SettingsLayoutProps): JSX_2.Element;
+  (props: SettingsLayoutProps): JSX.Element;
   Route: (props: SettingsLayoutRouteProps) => null;
 };
 
@@ -104,7 +104,7 @@ export const UserSettingsMenu: () => JSX_2.Element;
 // @public (undocumented)
 export const UserSettingsPage: (props: {
   providerSettings?: JSX.Element;
-}) => JSX_2.Element;
+}) => JSX.Element;
 
 // @public (undocumented)
 export const UserSettingsPinToggle: () => JSX_2.Element;
@@ -168,60 +168,60 @@ export const UserSettingsThemeToggle: () => JSX_2.Element;
 export const userSettingsTranslationRef: TranslationRef<
   'user-settings',
   {
-    readonly 'page.title': 'Settings';
-    readonly 'featureFlags.title': 'Feature Flags';
-    readonly 'featureFlags.description': 'Please refresh the page when toggling feature flags';
-    readonly 'featureFlags.filterTitle': 'Filter';
+    readonly sidebarTitle: 'Settings';
+    readonly 'appearanceCard.title': 'Appearance';
+    readonly 'authProviders.title': 'Available Providers';
+    readonly 'authProvidersTab.title': 'Authentication Providers';
+    readonly 'defaultProviderSettings.description': 'Provides authentication towards {{provider}} APIs and identities';
+    readonly 'defaultSettingsPage.tabsTitle.authProviders': 'Authentication Providers';
+    readonly 'defaultSettingsPage.tabsTitle.featureFlags': 'Feature Flags';
+    readonly 'defaultSettingsPage.tabsTitle.general': 'General';
+    readonly 'emptyProviders.action.readMoreButtonTitle': 'Read More';
+    readonly 'emptyProviders.action.title': 'Open app-config.yaml and make the changes as highlighted below:';
+    readonly 'emptyProviders.description': 'You can add Authentication Providers to Backstage which allows you to use these providers to authenticate yourself.';
+    readonly 'emptyProviders.title': 'No Authentication Providers';
     readonly 'featureFlags.clearFilter': 'Clear filter';
-    readonly 'featureFlags.emptyFlags.title': 'No Feature Flags';
-    readonly 'featureFlags.emptyFlags.action.title': 'An example for how to add a feature flag is highlighted below:';
+    readonly 'featureFlags.description': 'Please refresh the page when toggling feature flags';
     readonly 'featureFlags.emptyFlags.action.readMoreButtonTitle': 'Read More';
+    readonly 'featureFlags.emptyFlags.action.title': 'An example for how to add a feature flag is highlighted below:';
     readonly 'featureFlags.emptyFlags.description': 'Feature Flags make it possible for plugins to register features in Backstage for users to opt into. You can use this to split out logic in your code for manual A/B testing, etc.';
-    readonly 'featureFlags.flagItem.title.disable': 'Disable';
-    readonly 'featureFlags.flagItem.title.enable': 'Enable';
+    readonly 'featureFlags.emptyFlags.title': 'No Feature Flags';
+    readonly 'featureFlags.filterTitle': 'Filter';
     readonly 'featureFlags.flagItem.subtitle.registeredInApplication': 'Registered in the application';
     readonly 'featureFlags.flagItem.subtitle.registeredInPlugin': 'Registered in {{pluginId}} plugin';
+    readonly 'featureFlags.flagItem.title.disable': 'Disable';
+    readonly 'featureFlags.flagItem.title.enable': 'Enable';
+    readonly 'featureFlags.title': 'Feature Flags';
+    readonly 'featureFlagsTab.title': 'Feature Flags';
+    readonly 'generalTab.title': 'General';
+    readonly 'identityCard.noIdentityTitle': 'No Backstage Identity';
+    readonly 'identityCard.ownershipEntities': 'Ownership Entities';
+    readonly 'identityCard.title': 'Backstage Identity';
+    readonly 'identityCard.userEntity': 'User Entity';
+    readonly 'languageToggle.description': 'Change the language';
     readonly 'languageToggle.select': 'Select language {{language}}';
     readonly 'languageToggle.title': 'Language';
-    readonly 'languageToggle.description': 'Change the language';
-    readonly 'themeToggle.select': 'Select {{theme}}';
-    readonly 'themeToggle.title': 'Theme';
+    readonly 'page.title': 'Settings';
+    readonly 'pinToggle.ariaLabelTitle': 'Pin Sidebar Switch';
+    readonly 'pinToggle.description': 'Prevent the sidebar from collapsing';
+    readonly 'pinToggle.switchTitles.pin': 'Pin Sidebar';
+    readonly 'pinToggle.switchTitles.unpin': 'Unpin Sidebar';
+    readonly 'pinToggle.title': 'Pin Sidebar';
+    readonly 'profileCard.title': 'Profile';
+    readonly 'providerSettingsItem.buttonTitle.signIn': 'Sign in';
+    readonly 'providerSettingsItem.buttonTitle.signOut': 'Sign out';
+    readonly 'providerSettingsItem.title.signIn': 'Sign in to {{title}}';
+    readonly 'providerSettingsItem.title.signOut': 'Sign out from {{title}}';
+    readonly 'settingsLayout.title': 'Settings';
+    readonly 'signOutMenu.moreIconTitle': 'more';
+    readonly 'signOutMenu.title': 'Sign Out';
     readonly 'themeToggle.description': 'Change the theme mode';
     readonly 'themeToggle.names.auto': 'Auto';
     readonly 'themeToggle.names.dark': 'Dark';
     readonly 'themeToggle.names.light': 'Light';
+    readonly 'themeToggle.select': 'Select {{theme}}';
     readonly 'themeToggle.selectAuto': 'Select Auto Theme';
-    readonly 'signOutMenu.title': 'Sign Out';
-    readonly 'signOutMenu.moreIconTitle': 'more';
-    readonly 'pinToggle.title': 'Pin Sidebar';
-    readonly 'pinToggle.description': 'Prevent the sidebar from collapsing';
-    readonly 'pinToggle.ariaLabelTitle': 'Pin Sidebar Switch';
-    readonly 'pinToggle.switchTitles.unpin': 'Unpin Sidebar';
-    readonly 'pinToggle.switchTitles.pin': 'Pin Sidebar';
-    readonly 'identityCard.title': 'Backstage Identity';
-    readonly 'identityCard.noIdentityTitle': 'No Backstage Identity';
-    readonly 'identityCard.userEntity': 'User Entity';
-    readonly 'identityCard.ownershipEntities': 'Ownership Entities';
-    readonly 'defaultProviderSettings.description': 'Provides authentication towards {{provider}} APIs and identities';
-    readonly 'emptyProviders.title': 'No Authentication Providers';
-    readonly 'emptyProviders.action.title': 'Open app-config.yaml and make the changes as highlighted below:';
-    readonly 'emptyProviders.action.readMoreButtonTitle': 'Read More';
-    readonly 'emptyProviders.description': 'You can add Authentication Providers to Backstage which allows you to use these providers to authenticate yourself.';
-    readonly 'providerSettingsItem.title.signOut': 'Sign out from {{title}}';
-    readonly 'providerSettingsItem.title.signIn': 'Sign in to {{title}}';
-    readonly 'providerSettingsItem.buttonTitle.signOut': 'Sign out';
-    readonly 'providerSettingsItem.buttonTitle.signIn': 'Sign in';
-    readonly 'authProviders.title': 'Available Providers';
-    readonly 'defaultSettingsPage.tabsTitle.featureFlags': 'Feature Flags';
-    readonly 'defaultSettingsPage.tabsTitle.authProviders': 'Authentication Providers';
-    readonly 'defaultSettingsPage.tabsTitle.general': 'General';
-    readonly 'generalTab.title': 'General';
-    readonly 'authProvidersTab.title': 'Authentication Providers';
-    readonly 'featureFlagsTab.title': 'Feature Flags';
-    readonly 'settingsLayout.title': 'Settings';
-    readonly sidebarTitle: 'Settings';
-    readonly 'profileCard.title': 'Profile';
-    readonly 'appearanceCard.title': 'Appearance';
+    readonly 'themeToggle.title': 'Theme';
   }
 >;
 

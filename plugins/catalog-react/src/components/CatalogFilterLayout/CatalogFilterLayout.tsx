@@ -88,8 +88,7 @@ export const Content = (props: { children: ReactNode }) => {
   );
 };
 
-/** @public */
-export const CatalogFilterLayout = (props: { children: ReactNode }) => {
+const CatalogFilterLayoutRoot = (props: { children: ReactNode }) => {
   return (
     <Grid container style={{ position: 'relative' }}>
       {props.children}
@@ -97,5 +96,15 @@ export const CatalogFilterLayout = (props: { children: ReactNode }) => {
   );
 };
 
-CatalogFilterLayout.Filters = Filters;
-CatalogFilterLayout.Content = Content;
+/** @public */
+export const CatalogFilterLayout: {
+  (props: { children: ReactNode }): JSX.Element;
+  Filters: (props: {
+    children: ReactNode;
+    options?: {
+      drawerBreakpoint?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
+      drawerAnchor?: 'left' | 'right' | 'top' | 'bottom';
+    };
+  }) => JSX.Element;
+  Content: (props: { children: ReactNode }) => JSX.Element;
+} = Object.assign(CatalogFilterLayoutRoot, { Filters, Content });

@@ -147,6 +147,8 @@ const _default: OverridableFrontendPlugin<
     }>;
     'page:home': OverridableExtensionDefinition<{
       config: {
+        path: string | undefined;
+        title: string | undefined;
         defaultConfig:
           | {
               component: string;
@@ -159,10 +161,10 @@ const _default: OverridableFrontendPlugin<
               resizable?: boolean | undefined;
             }[]
           | undefined;
-        path: string | undefined;
-        title: string | undefined;
       };
       configInput: {
+        path?: string | undefined;
+        title?: string | undefined;
         defaultConfig?:
           | {
               component: string;
@@ -175,22 +177,20 @@ const _default: OverridableFrontendPlugin<
               resizable?: boolean | undefined;
             }[]
           | undefined;
-        path?: string | undefined;
-        title?: string | undefined;
       };
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
         | ExtensionDataRef<
-            RouteRef<AnyRouteRefParams>,
-            'core.routing.ref',
+            string,
+            'core.title',
             {
               optional: true;
             }
           >
         | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'core.title',
+            RouteRef<AnyRouteRefParams>,
+            'core.routing.ref',
             {
               optional: true;
             }
@@ -211,18 +211,18 @@ const _default: OverridableFrontendPlugin<
           >;
       inputs: {
         pages: ExtensionInput<
-          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
           | ConfigurableExtensionDataRef<
-              RouteRef<AnyRouteRefParams>,
-              'core.routing.ref',
+              string,
+              'core.title',
               {
                 optional: true;
               }
             >
+          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<
-              string,
-              'core.title',
+              RouteRef<AnyRouteRefParams>,
+              'core.routing.ref',
               {
                 optional: true;
               }
@@ -291,37 +291,37 @@ export default _default;
 export const homeTranslationRef: TranslationRef<
   'home',
   {
-    readonly 'page.title': 'Home';
-    readonly 'starredEntities.noStarredEntitiesMessage': 'Click the star beside an entity name to add it to this list!';
-    readonly 'addWidgetDialog.title': 'Add new widget to dashboard';
     readonly 'addWidgetDialog.noAvailableWidgets': 'All available widgets have been added to the dashboard.';
+    readonly 'addWidgetDialog.title': 'Add new widget to dashboard';
+    readonly 'customHomepage.noWidgets': "No widgets added. Start by clicking the 'Add widget' button.";
+    readonly 'customHomepageButtons.addWidget': 'Add widget';
     readonly 'customHomepageButtons.cancel': 'Cancel';
     readonly 'customHomepageButtons.clearAll': 'Clear all';
     readonly 'customHomepageButtons.edit': 'Edit';
     readonly 'customHomepageButtons.restoreDefaults': 'Restore defaults';
-    readonly 'customHomepageButtons.addWidget': 'Add widget';
     readonly 'customHomepageButtons.save': 'Save';
-    readonly 'customHomepage.noWidgets': "No widgets added. Start by clicking the 'Add widget' button.";
-    readonly 'widgetSettingsOverlay.cancelButtonTitle': 'Cancel';
-    readonly 'widgetSettingsOverlay.editSettingsTooltip': 'Edit settings';
-    readonly 'widgetSettingsOverlay.editSettingsTooptip': 'Edit settings';
-    readonly 'widgetSettingsOverlay.deleteWidgetTooltip': 'Delete widget';
-    readonly 'widgetSettingsOverlay.submitButtonTitle': 'Submit';
-    readonly 'starredEntityListItem.removeFavoriteEntityTitle': 'Remove entity from favorites';
-    readonly 'visitList.disabled.title': 'Visit tracking is not enabled.';
-    readonly 'visitList.disabled.description': 'Enable visit tracking in your app-config.yaml to see your most visited and recently visited pages here.';
-    readonly 'visitList.empty.title': 'There are no visits to show yet.';
-    readonly 'visitList.empty.description': 'Once you start using Backstage, your visits will appear here as a quick link to carry on where you left off.';
-    readonly 'visitList.few.title': 'The more pages you visit, the more pages will appear here.';
-    readonly 'quickStart.title': 'Onboarding';
-    readonly 'quickStart.description': 'Get started with Backstage';
-    readonly 'quickStart.learnMoreLinkTitle': 'Learn more';
-    readonly 'visitedByType.action.viewMore': 'View more';
-    readonly 'visitedByType.action.viewLess': 'View less';
-    readonly 'featuredDocsCard.empty.title': 'No documents to show';
     readonly 'featuredDocsCard.empty.description': 'Create your own document. Check out our Getting Started Information';
     readonly 'featuredDocsCard.empty.learnMoreLinkTitle': 'DOCS';
+    readonly 'featuredDocsCard.empty.title': 'No documents to show';
     readonly 'featuredDocsCard.learnMoreTitle': 'LEARN MORE';
+    readonly 'page.title': 'Home';
+    readonly 'quickStart.description': 'Get started with Backstage';
+    readonly 'quickStart.learnMoreLinkTitle': 'Learn more';
+    readonly 'quickStart.title': 'Onboarding';
+    readonly 'starredEntities.noStarredEntitiesMessage': 'Click the star beside an entity name to add it to this list!';
+    readonly 'starredEntityListItem.removeFavoriteEntityTitle': 'Remove entity from favorites';
+    readonly 'visitList.disabled.description': 'Enable visit tracking in your app-config.yaml to see your most visited and recently visited pages here.';
+    readonly 'visitList.disabled.title': 'Visit tracking is not enabled.';
+    readonly 'visitList.empty.description': 'Once you start using Backstage, your visits will appear here as a quick link to carry on where you left off.';
+    readonly 'visitList.empty.title': 'There are no visits to show yet.';
+    readonly 'visitList.few.title': 'The more pages you visit, the more pages will appear here.';
+    readonly 'visitedByType.action.viewLess': 'View less';
+    readonly 'visitedByType.action.viewMore': 'View more';
+    readonly 'widgetSettingsOverlay.cancelButtonTitle': 'Cancel';
+    readonly 'widgetSettingsOverlay.deleteWidgetTooltip': 'Delete widget';
+    readonly 'widgetSettingsOverlay.editSettingsTooltip': 'Edit settings';
+    readonly 'widgetSettingsOverlay.editSettingsTooptip': 'Edit settings';
+    readonly 'widgetSettingsOverlay.submitButtonTitle': 'Submit';
   }
 >;
 

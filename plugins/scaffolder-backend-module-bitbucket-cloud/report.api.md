@@ -24,8 +24,22 @@ export const createBitbucketPipelinesRunAction: (options: {
       | {
           target?:
             | {
+                ref_type?: string | undefined;
                 type?: string | undefined;
+                ref_name?: string | undefined;
                 source?: string | undefined;
+                destination?: string | undefined;
+                destination_commit?:
+                  | {
+                      hash: string;
+                    }
+                  | undefined;
+                commit?:
+                  | {
+                      type: string;
+                      hash: string;
+                    }
+                  | undefined;
                 selector?:
                   | {
                       type: string;
@@ -35,20 +49,6 @@ export const createBitbucketPipelinesRunAction: (options: {
                 pull_request?:
                   | {
                       id: string;
-                    }
-                  | undefined;
-                commit?:
-                  | {
-                      type: string;
-                      hash: string;
-                    }
-                  | undefined;
-                ref_name?: string | undefined;
-                destination?: string | undefined;
-                ref_type?: string | undefined;
-                destination_commit?:
-                  | {
-                      hash: string;
                     }
                   | undefined;
               }
@@ -105,9 +105,9 @@ export function createPublishBitbucketCloudPullRequestAction(options: {
   {
     repoUrl: string;
     title: string;
-    sourceBranch: string;
     description?: string | undefined;
     targetBranch?: string | undefined;
+    sourceBranch: string;
     token?: string | undefined;
     gitAuthorName?: string | undefined;
     gitAuthorEmail?: string | undefined;

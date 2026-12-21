@@ -12,12 +12,12 @@ export function createSendNotificationAction(options: {
   notifications: NotificationService;
 }): TemplateAction<
   {
-    recipients: 'entity' | 'broadcast';
-    title: string;
+    recipients: 'broadcast' | 'entity';
     entityRefs?: string[] | undefined;
+    title: string;
     info?: string | undefined;
     link?: string | undefined;
-    severity?: 'normal' | 'high' | 'low' | 'critical' | undefined;
+    severity?: 'critical' | 'high' | 'low' | 'normal' | undefined;
     scope?: string | undefined;
     topic?: string | undefined;
     optional?: boolean | undefined;

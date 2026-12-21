@@ -99,7 +99,7 @@ export const scaffolderTaskConditions: Conditions<{
 // @alpha
 export const scaffolderTemplateConditions: Conditions<{
   hasTag: PermissionRule<
-    TemplateParametersV1beta3 | TemplateEntityStepV1beta3,
+    TemplateEntityStepV1beta3 | TemplateParametersV1beta3,
     {},
     'scaffolder-template',
     {

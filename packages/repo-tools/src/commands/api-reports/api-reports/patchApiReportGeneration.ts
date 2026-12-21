@@ -16,9 +16,12 @@
 
 import { ExtractorMessage } from '@microsoft/api-extractor';
 import { AstDeclaration } from '@microsoft/api-extractor/lib/analyzer/AstDeclaration';
-import { Program } from 'typescript';
+import type { Collector } from '@microsoft/api-extractor/lib/collector/Collector';
 import { tryRunPrettier } from '../common';
 import { targetPaths } from '@backstage/cli-common';
+
+// The TypeScript program created by API Extractor, which bundles its own TypeScript version
+type Program = Collector['program'];
 
 let applied = false;
 

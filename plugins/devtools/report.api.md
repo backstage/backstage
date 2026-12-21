@@ -18,7 +18,7 @@ export const ConfigContent: () => JSX_2.Element;
 
 // @public
 export const DevToolsLayout: {
-  (input: DevToolsLayoutProps): JSX_2.Element;
+  (props: DevToolsLayoutProps): JSX.Element;
   Route: (props: SubRoute) => null;
 };
 
@@ -30,7 +30,7 @@ export type DevToolsLayoutProps = {
 };
 
 // @public (undocumented)
-export const DevToolsPage: (input: DevToolsPageProps) => JSX_2.Element;
+export const DevToolsPage: (props: DevToolsPageProps) => JSX.Element;
 
 // @public (undocumented)
 export interface DevToolsPageContent {
@@ -60,9 +60,9 @@ export const devToolsPlugin: BackstagePlugin<
 export const devToolsTranslationRef: TranslationRef<
   'devtools',
   {
-    readonly 'page.title': 'DevTools';
-    readonly 'infoTab.title': 'Info';
     readonly 'configTab.title': 'Config';
+    readonly 'infoTab.title': 'Info';
+    readonly 'page.title': 'DevTools';
     readonly 'scheduledTasksTab.title': 'Scheduled Tasks';
   }
 >;

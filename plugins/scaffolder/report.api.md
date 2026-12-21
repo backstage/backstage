@@ -50,6 +50,7 @@ import { TemplateListPageProps } from '@backstage/plugin-scaffolder/alpha';
 import { TemplateParameterSchema as TemplateParameterSchema_2 } from '@backstage/plugin-scaffolder-common';
 import { TemplateWizardPageProps } from '@backstage/plugin-scaffolder/alpha';
 import { TranslationRef } from '@backstage/frontend-plugin-api';
+import { useTemplateSecrets as useTemplateSecrets_2 } from '@backstage/plugin-scaffolder-react';
 import { z } from 'zod/v3';
 
 // @public @deprecated (undocumented)
@@ -75,10 +76,10 @@ export const EntityNamePickerFieldExtension: FieldExtensionComponent_2<
 export const EntityPickerFieldExtension: FieldExtensionComponent_2<
   string,
   {
-    autoSelect?: boolean | undefined;
-    defaultKind?: string | undefined;
-    defaultNamespace?: string | false | undefined;
     allowedKinds?: string[] | undefined;
+    defaultKind?: string | undefined;
+    allowArbitraryValues?: boolean | undefined;
+    defaultNamespace?: string | false | undefined;
     catalogFilter?:
       | Record<
           string,
@@ -87,7 +88,7 @@ export const EntityPickerFieldExtension: FieldExtensionComponent_2<
           | {
               exists?: boolean | undefined;
             }
-        >
+        >[]
       | Record<
           string,
           | string
@@ -95,9 +96,9 @@ export const EntityPickerFieldExtension: FieldExtensionComponent_2<
           | {
               exists?: boolean | undefined;
             }
-        >[]
+        >
       | undefined;
-    allowArbitraryValues?: boolean | undefined;
+    autoSelect?: boolean | undefined;
   }
 >;
 
@@ -105,10 +106,10 @@ export const EntityPickerFieldExtension: FieldExtensionComponent_2<
 export const EntityPickerFieldSchema: FieldSchema_2<
   string,
   {
-    autoSelect?: boolean | undefined;
-    defaultKind?: string | undefined;
-    defaultNamespace?: string | false | undefined;
     allowedKinds?: string[] | undefined;
+    defaultKind?: string | undefined;
+    allowArbitraryValues?: boolean | undefined;
+    defaultNamespace?: string | false | undefined;
     catalogFilter?:
       | Record<
           string,
@@ -117,7 +118,7 @@ export const EntityPickerFieldSchema: FieldSchema_2<
           | {
               exists?: boolean | undefined;
             }
-        >
+        >[]
       | Record<
           string,
           | string
@@ -125,9 +126,9 @@ export const EntityPickerFieldSchema: FieldSchema_2<
           | {
               exists?: boolean | undefined;
             }
-        >[]
+        >
       | undefined;
-    allowArbitraryValues?: boolean | undefined;
+    autoSelect?: boolean | undefined;
   }
 >;
 
@@ -140,9 +141,9 @@ export type EntityPickerUiOptions = NonNullable<
 export const EntityTagsPickerFieldExtension: FieldExtensionComponent_2<
   string[],
   {
-    helperText?: string | undefined;
-    showCounts?: boolean | undefined;
     kinds?: string[] | undefined;
+    showCounts?: boolean | undefined;
+    helperText?: string | undefined;
   }
 >;
 
@@ -150,9 +151,9 @@ export const EntityTagsPickerFieldExtension: FieldExtensionComponent_2<
 export const EntityTagsPickerFieldSchema: FieldSchema_2<
   string[],
   {
-    helperText?: string | undefined;
-    showCounts?: boolean | undefined;
     kinds?: string[] | undefined;
+    showCounts?: boolean | undefined;
+    helperText?: string | undefined;
   }
 >;
 
@@ -208,6 +209,7 @@ export const MultiEntityPickerFieldExtension: FieldExtensionComponent_2<
   string[],
   {
     defaultKind?: string | undefined;
+    allowArbitraryValues?: boolean | undefined;
     defaultNamespace?: string | false | undefined;
     catalogFilter?:
       | Record<
@@ -217,7 +219,7 @@ export const MultiEntityPickerFieldExtension: FieldExtensionComponent_2<
           | {
               exists?: boolean | undefined;
             }
-        >
+        >[]
       | Record<
           string,
           | string
@@ -225,9 +227,8 @@ export const MultiEntityPickerFieldExtension: FieldExtensionComponent_2<
           | {
               exists?: boolean | undefined;
             }
-        >[]
+        >
       | undefined;
-    allowArbitraryValues?: boolean | undefined;
   }
 >;
 
@@ -252,10 +253,10 @@ export type MyGroupsPickerUiOptions = NonNullable<
 export const OwnedEntityPickerFieldExtension: FieldExtensionComponent_2<
   string,
   {
-    autoSelect?: boolean | undefined;
-    defaultKind?: string | undefined;
-    defaultNamespace?: string | false | undefined;
     allowedKinds?: string[] | undefined;
+    defaultKind?: string | undefined;
+    allowArbitraryValues?: boolean | undefined;
+    defaultNamespace?: string | false | undefined;
     catalogFilter?:
       | Record<
           string,
@@ -264,7 +265,7 @@ export const OwnedEntityPickerFieldExtension: FieldExtensionComponent_2<
           | {
               exists?: boolean | undefined;
             }
-        >
+        >[]
       | Record<
           string,
           | string
@@ -272,9 +273,9 @@ export const OwnedEntityPickerFieldExtension: FieldExtensionComponent_2<
           | {
               exists?: boolean | undefined;
             }
-        >[]
+        >
       | undefined;
-    allowArbitraryValues?: boolean | undefined;
+    autoSelect?: boolean | undefined;
   }
 >;
 
@@ -282,10 +283,10 @@ export const OwnedEntityPickerFieldExtension: FieldExtensionComponent_2<
 export const OwnedEntityPickerFieldSchema: FieldSchema_2<
   string,
   {
-    autoSelect?: boolean | undefined;
-    defaultKind?: string | undefined;
-    defaultNamespace?: string | false | undefined;
     allowedKinds?: string[] | undefined;
+    defaultKind?: string | undefined;
+    allowArbitraryValues?: boolean | undefined;
+    defaultNamespace?: string | false | undefined;
     catalogFilter?:
       | Record<
           string,
@@ -294,7 +295,7 @@ export const OwnedEntityPickerFieldSchema: FieldSchema_2<
           | {
               exists?: boolean | undefined;
             }
-        >
+        >[]
       | Record<
           string,
           | string
@@ -302,9 +303,9 @@ export const OwnedEntityPickerFieldSchema: FieldSchema_2<
           | {
               exists?: boolean | undefined;
             }
-        >[]
+        >
       | undefined;
-    allowArbitraryValues?: boolean | undefined;
+    autoSelect?: boolean | undefined;
   }
 >;
 
@@ -317,8 +318,9 @@ export type OwnedEntityPickerUiOptions = NonNullable<
 export const OwnerPickerFieldExtension: FieldExtensionComponent_2<
   string,
   {
-    defaultNamespace?: string | false | undefined;
     allowedKinds?: string[] | undefined;
+    allowArbitraryValues?: boolean | undefined;
+    defaultNamespace?: string | false | undefined;
     catalogFilter?:
       | Record<
           string,
@@ -327,7 +329,7 @@ export const OwnerPickerFieldExtension: FieldExtensionComponent_2<
           | {
               exists?: boolean | undefined;
             }
-        >
+        >[]
       | Record<
           string,
           | string
@@ -335,9 +337,8 @@ export const OwnerPickerFieldExtension: FieldExtensionComponent_2<
           | {
               exists?: boolean | undefined;
             }
-        >[]
+        >
       | undefined;
-    allowArbitraryValues?: boolean | undefined;
   }
 >;
 
@@ -345,8 +346,9 @@ export const OwnerPickerFieldExtension: FieldExtensionComponent_2<
 export const OwnerPickerFieldSchema: FieldSchema_2<
   string,
   {
-    defaultNamespace?: string | false | undefined;
     allowedKinds?: string[] | undefined;
+    allowArbitraryValues?: boolean | undefined;
+    defaultNamespace?: string | false | undefined;
     catalogFilter?:
       | Record<
           string,
@@ -355,7 +357,7 @@ export const OwnerPickerFieldSchema: FieldSchema_2<
           | {
               exists?: boolean | undefined;
             }
-        >
+        >[]
       | Record<
           string,
           | string
@@ -363,9 +365,8 @@ export const OwnerPickerFieldSchema: FieldSchema_2<
           | {
               exists?: boolean | undefined;
             }
-        >[]
+        >
       | undefined;
-    allowArbitraryValues?: boolean | undefined;
   }
 >;
 
@@ -383,12 +384,12 @@ export const RepoBranchPickerFieldExtension: FieldExtensionComponent_2<
           secretsKey: string;
           additionalScopes?:
             | {
-                azure?: string[] | undefined;
+                gitea?: string[] | undefined;
+                gerrit?: string[] | undefined;
                 github?: string[] | undefined;
                 gitlab?: string[] | undefined;
                 bitbucket?: string[] | undefined;
-                gerrit?: string[] | undefined;
-                gitea?: string[] | undefined;
+                azure?: string[] | undefined;
               }
             | undefined;
         }
@@ -401,22 +402,22 @@ export const RepoOwnerPickerFieldExtension: FieldExtensionComponent_2<
   string,
   {
     host?: string | undefined;
+    excludedOwners?: string[] | undefined;
     requestUserCredentials?:
       | {
           secretsKey: string;
           additionalScopes?:
             | {
-                azure?: string[] | undefined;
+                gitea?: string[] | undefined;
+                gerrit?: string[] | undefined;
                 github?: string[] | undefined;
                 gitlab?: string[] | undefined;
                 bitbucket?: string[] | undefined;
-                gerrit?: string[] | undefined;
-                gitea?: string[] | undefined;
+                azure?: string[] | undefined;
               }
             | undefined;
         }
       | undefined;
-    excludedOwners?: string[] | undefined;
   }
 >;
 
@@ -433,27 +434,27 @@ export const repoPickerValidation: (
 export const RepoUrlPickerFieldExtension: FieldExtensionComponent_2<
   string,
   {
-    ownerLabel?: string | undefined;
+    allowedHosts?: string[] | undefined;
     allowedOrganizations?: string[] | undefined;
-    ownerDescription?: string | undefined;
     allowedOwners?: string[] | undefined;
     allowedProjects?: string[] | undefined;
-    disableRepoAutocomplete?: boolean | undefined;
     allowedRepos?: string[] | undefined;
+    ownerLabel?: string | undefined;
+    ownerDescription?: string | undefined;
     repoLabel?: string | undefined;
     repoDescription?: string | undefined;
-    allowedHosts?: string[] | undefined;
+    disableRepoAutocomplete?: boolean | undefined;
     requestUserCredentials?:
       | {
           secretsKey: string;
           additionalScopes?:
             | {
-                azure?: string[] | undefined;
+                gitea?: string[] | undefined;
+                gerrit?: string[] | undefined;
                 github?: string[] | undefined;
                 gitlab?: string[] | undefined;
                 bitbucket?: string[] | undefined;
-                gerrit?: string[] | undefined;
-                gitea?: string[] | undefined;
+                azure?: string[] | undefined;
               }
             | undefined;
         }
@@ -465,27 +466,27 @@ export const RepoUrlPickerFieldExtension: FieldExtensionComponent_2<
 export const RepoUrlPickerFieldSchema: FieldSchema_2<
   string,
   {
-    ownerLabel?: string | undefined;
+    allowedHosts?: string[] | undefined;
     allowedOrganizations?: string[] | undefined;
-    ownerDescription?: string | undefined;
     allowedOwners?: string[] | undefined;
     allowedProjects?: string[] | undefined;
-    disableRepoAutocomplete?: boolean | undefined;
     allowedRepos?: string[] | undefined;
+    ownerLabel?: string | undefined;
+    ownerDescription?: string | undefined;
     repoLabel?: string | undefined;
     repoDescription?: string | undefined;
-    allowedHosts?: string[] | undefined;
+    disableRepoAutocomplete?: boolean | undefined;
     requestUserCredentials?:
       | {
           secretsKey: string;
           additionalScopes?:
             | {
-                azure?: string[] | undefined;
+                gitea?: string[] | undefined;
+                gerrit?: string[] | undefined;
                 github?: string[] | undefined;
                 gitlab?: string[] | undefined;
                 bitbucket?: string[] | undefined;
-                gerrit?: string[] | undefined;
-                gitea?: string[] | undefined;
+                azure?: string[] | undefined;
               }
             | undefined;
         }
@@ -576,7 +577,7 @@ export type ScaffolderOutputlink = ScaffolderOutputLink;
 // @public
 export const ScaffolderPage: (
   props: PropsWithChildren<RouterProps>,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export const scaffolderPlugin: BackstagePlugin<
@@ -598,8 +599,8 @@ export const scaffolderPlugin: BackstagePlugin<
     registerComponent: ExternalRouteRef<undefined, true>;
     viewTechDoc: ExternalRouteRef<
       {
-        name: string;
         kind: string;
+        name: string;
         namespace: string;
       },
       true
@@ -629,203 +630,203 @@ export type ScaffolderTaskStatus = ScaffolderTaskStatus_2;
 export const scaffolderTranslationRef: TranslationRef<
   'scaffolder',
   {
-    readonly 'page.title': 'Create';
-    readonly 'fields.entityNamePicker.title': 'Name';
-    readonly 'fields.entityNamePicker.description': 'Unique name of the component';
-    readonly 'fields.entityPicker.title': 'Entity';
-    readonly 'fields.entityPicker.description': 'An entity from the catalog';
-    readonly 'fields.entityTagsPicker.title': 'Tags';
-    readonly 'fields.entityTagsPicker.description': "Add any relevant tags, hit 'Enter' to add new tags. Valid format: [a-z0-9+#] separated by [-], at most 63 characters";
-    readonly 'fields.multiEntityPicker.title': 'Entity';
-    readonly 'fields.multiEntityPicker.description': 'An entity from the catalog';
-    readonly 'fields.myGroupsPicker.title': 'Entity';
-    readonly 'fields.myGroupsPicker.description': 'An entity from the catalog';
-    readonly 'fields.ownedEntityPicker.title': 'Entity';
-    readonly 'fields.ownedEntityPicker.description': 'An entity from the catalog';
-    readonly 'fields.ownerPicker.title': 'Owner';
-    readonly 'fields.ownerPicker.description': 'The owner of the component';
-    readonly 'fields.azureRepoPicker.organization.title': 'Organization';
-    readonly 'fields.azureRepoPicker.organization.description': 'The Organization that this repo will belong to';
-    readonly 'fields.azureRepoPicker.project.title': 'Project';
-    readonly 'fields.azureRepoPicker.project.description': 'The Project that this repo will belong to';
-    readonly 'fields.bitbucketRepoPicker.project.title': 'Allowed Projects';
-    readonly 'fields.bitbucketRepoPicker.project.description': 'The Project that this repo will belong to';
-    readonly 'fields.bitbucketRepoPicker.project.inputTitle': 'Projects';
-    readonly 'fields.bitbucketRepoPicker.workspaces.title': 'Allowed Workspaces';
-    readonly 'fields.bitbucketRepoPicker.workspaces.description': 'The Workspace that this repo will belong to';
-    readonly 'fields.bitbucketRepoPicker.workspaces.inputTitle': 'Workspaces';
-    readonly 'fields.gerritRepoPicker.parent.title': 'Parent';
-    readonly 'fields.gerritRepoPicker.parent.description': 'The project parent that the repo will belong to';
-    readonly 'fields.gerritRepoPicker.owner.title': 'Owner';
-    readonly 'fields.gerritRepoPicker.owner.description': 'The owner of the project (optional)';
-    readonly 'fields.giteaRepoPicker.owner.title': 'Owner Available';
-    readonly 'fields.giteaRepoPicker.owner.description': 'Gitea namespace where this repository will belong to. It can be the name of organization, group, subgroup, user, or the project.';
-    readonly 'fields.giteaRepoPicker.owner.inputTitle': 'Owner';
-    readonly 'fields.githubRepoPicker.owner.title': 'Owner Available';
-    readonly 'fields.githubRepoPicker.owner.description': 'The organization, user or project that this repo will belong to';
-    readonly 'fields.githubRepoPicker.owner.inputTitle': 'Owner';
-    readonly 'fields.gitlabRepoPicker.owner.title': 'Owner Available';
-    readonly 'fields.gitlabRepoPicker.owner.description': 'GitLab namespace where this repository will belong to. It can be the name of organization, group, subgroup, user, or the project.';
-    readonly 'fields.gitlabRepoPicker.owner.inputTitle': 'Owner';
-    readonly 'fields.repoUrlPicker.host.title': 'Host';
-    readonly 'fields.repoUrlPicker.host.description': 'The host where the repository will be created';
-    readonly 'fields.repoUrlPicker.repository.title': 'Repositories Available';
-    readonly 'fields.repoUrlPicker.repository.description': 'The name of the repository';
-    readonly 'fields.repoUrlPicker.repository.inputTitle': 'Repository';
-    readonly 'fields.repoOwnerPicker.title': 'Owner';
-    readonly 'fields.repoOwnerPicker.description': 'The owner of the repository';
     readonly 'aboutCard.launchTemplate': 'Launch Template';
-    readonly 'templatesTab.title': 'Templates';
-    readonly 'tasksTab.title': 'Tasks';
-    readonly 'actionsTab.title': 'Actions';
-    readonly 'editorTab.title': 'Template Editor';
-    readonly 'templatingExtensionsTab.title': 'Templating Extensions';
-    readonly 'actionsPage.content.emptyState.title': 'No information to display';
-    readonly 'actionsPage.content.emptyState.description': 'There are no actions installed or there was an issue communicating with backend.';
-    readonly 'actionsPage.content.searchFieldPlaceholder': 'Search for an action';
-    readonly 'actionsPage.title': 'Installed actions';
+    readonly 'actionsPage.action.examples': 'Examples';
     readonly 'actionsPage.action.input': 'Input';
     readonly 'actionsPage.action.output': 'Output';
-    readonly 'actionsPage.action.examples': 'Examples';
-    readonly 'actionsPage.subtitle': 'This is the collection of all installed actions';
+    readonly 'actionsPage.content.emptyState.description': 'There are no actions installed or there was an issue communicating with backend.';
+    readonly 'actionsPage.content.emptyState.title': 'No information to display';
+    readonly 'actionsPage.content.searchFieldPlaceholder': 'Search for an action';
     readonly 'actionsPage.pageTitle': 'Create a New Component';
-    readonly 'listTaskPage.content.emptyState.title': 'No information to display';
+    readonly 'actionsPage.subtitle': 'This is the collection of all installed actions';
+    readonly 'actionsPage.title': 'Installed actions';
+    readonly 'actionsTab.title': 'Actions';
+    readonly 'editorTab.title': 'Template Editor';
+    readonly 'featuredTemplatesWidget.emptyBrowseAllButtonTitle': 'Browse all templates';
+    readonly 'featuredTemplatesWidget.emptyMessage': 'There are currently no templates to show.';
+    readonly 'featuredTemplatesWidget.errorMessage': 'Could not load templates.';
+    readonly 'featuredTemplatesWidget.errorRetryButtonTitle': 'Retry';
+    readonly 'featuredTemplatesWidget.scrollNextButtonTitle': 'Next templates';
+    readonly 'featuredTemplatesWidget.scrollPreviousButtonTitle': 'Previous templates';
+    readonly 'fields.azureRepoPicker.organization.description': 'The Organization that this repo will belong to';
+    readonly 'fields.azureRepoPicker.organization.title': 'Organization';
+    readonly 'fields.azureRepoPicker.project.description': 'The Project that this repo will belong to';
+    readonly 'fields.azureRepoPicker.project.title': 'Project';
+    readonly 'fields.bitbucketRepoPicker.project.description': 'The Project that this repo will belong to';
+    readonly 'fields.bitbucketRepoPicker.project.inputTitle': 'Projects';
+    readonly 'fields.bitbucketRepoPicker.project.title': 'Allowed Projects';
+    readonly 'fields.bitbucketRepoPicker.workspaces.description': 'The Workspace that this repo will belong to';
+    readonly 'fields.bitbucketRepoPicker.workspaces.inputTitle': 'Workspaces';
+    readonly 'fields.bitbucketRepoPicker.workspaces.title': 'Allowed Workspaces';
+    readonly 'fields.entityNamePicker.description': 'Unique name of the component';
+    readonly 'fields.entityNamePicker.title': 'Name';
+    readonly 'fields.entityPicker.description': 'An entity from the catalog';
+    readonly 'fields.entityPicker.title': 'Entity';
+    readonly 'fields.entityTagsPicker.description': "Add any relevant tags, hit 'Enter' to add new tags. Valid format: [a-z0-9+#] separated by [-], at most 63 characters";
+    readonly 'fields.entityTagsPicker.title': 'Tags';
+    readonly 'fields.gerritRepoPicker.owner.description': 'The owner of the project (optional)';
+    readonly 'fields.gerritRepoPicker.owner.title': 'Owner';
+    readonly 'fields.gerritRepoPicker.parent.description': 'The project parent that the repo will belong to';
+    readonly 'fields.gerritRepoPicker.parent.title': 'Parent';
+    readonly 'fields.giteaRepoPicker.owner.description': 'Gitea namespace where this repository will belong to. It can be the name of organization, group, subgroup, user, or the project.';
+    readonly 'fields.giteaRepoPicker.owner.inputTitle': 'Owner';
+    readonly 'fields.giteaRepoPicker.owner.title': 'Owner Available';
+    readonly 'fields.githubRepoPicker.owner.description': 'The organization, user or project that this repo will belong to';
+    readonly 'fields.githubRepoPicker.owner.inputTitle': 'Owner';
+    readonly 'fields.githubRepoPicker.owner.title': 'Owner Available';
+    readonly 'fields.gitlabRepoPicker.owner.description': 'GitLab namespace where this repository will belong to. It can be the name of organization, group, subgroup, user, or the project.';
+    readonly 'fields.gitlabRepoPicker.owner.inputTitle': 'Owner';
+    readonly 'fields.gitlabRepoPicker.owner.title': 'Owner Available';
+    readonly 'fields.multiEntityPicker.description': 'An entity from the catalog';
+    readonly 'fields.multiEntityPicker.title': 'Entity';
+    readonly 'fields.myGroupsPicker.description': 'An entity from the catalog';
+    readonly 'fields.myGroupsPicker.title': 'Entity';
+    readonly 'fields.ownedEntityPicker.description': 'An entity from the catalog';
+    readonly 'fields.ownedEntityPicker.title': 'Entity';
+    readonly 'fields.ownerPicker.description': 'The owner of the component';
+    readonly 'fields.ownerPicker.title': 'Owner';
+    readonly 'fields.repoOwnerPicker.description': 'The owner of the repository';
+    readonly 'fields.repoOwnerPicker.title': 'Owner';
+    readonly 'fields.repoUrlPicker.host.description': 'The host where the repository will be created';
+    readonly 'fields.repoUrlPicker.host.title': 'Host';
+    readonly 'fields.repoUrlPicker.repository.description': 'The name of the repository';
+    readonly 'fields.repoUrlPicker.repository.inputTitle': 'Repository';
+    readonly 'fields.repoUrlPicker.repository.title': 'Repositories Available';
     readonly 'listTaskPage.content.emptyState.description': 'There are no tasks or there was an issue communicating with backend.';
-    readonly 'listTaskPage.content.tableCell.template': 'Template';
-    readonly 'listTaskPage.content.tableCell.status': 'Status';
-    readonly 'listTaskPage.content.tableCell.owner': 'Owner';
+    readonly 'listTaskPage.content.emptyState.title': 'No information to display';
     readonly 'listTaskPage.content.tableCell.created': 'Created';
+    readonly 'listTaskPage.content.tableCell.owner': 'Owner';
+    readonly 'listTaskPage.content.tableCell.status': 'Status';
     readonly 'listTaskPage.content.tableCell.taskID': 'Task ID';
+    readonly 'listTaskPage.content.tableCell.template': 'Template';
     readonly 'listTaskPage.content.tableTitle': 'Tasks';
-    readonly 'listTaskPage.title': 'List template tasks';
-    readonly 'listTaskPage.subtitle': 'All tasks that have been started';
     readonly 'listTaskPage.pageTitle': 'Templates Tasks';
-    readonly 'ownerListPicker.title': 'Task Owner';
-    readonly 'ownerListPicker.options.all': 'All';
-    readonly 'ownerListPicker.options.owned': 'Owned';
-    readonly 'ongoingTask.title': 'Run of';
+    readonly 'listTaskPage.subtitle': 'All tasks that have been started';
+    readonly 'listTaskPage.title': 'List template tasks';
+    readonly 'ongoingTask.cancelButtonTitle': 'Cancel';
     readonly 'ongoingTask.contextMenu.cancel': 'Cancel';
-    readonly 'ongoingTask.contextMenu.retry': 'Retry';
-    readonly 'ongoingTask.contextMenu.startOver': 'Start Over';
-    readonly 'ongoingTask.contextMenu.moreOptions': 'More options';
-    readonly 'ongoingTask.contextMenu.hideLogs': 'Hide Logs';
-    readonly 'ongoingTask.contextMenu.showLogs': 'Show Logs';
     readonly 'ongoingTask.contextMenu.hideButtonBar': 'Hide Button Bar';
+    readonly 'ongoingTask.contextMenu.hideLogs': 'Hide Logs';
+    readonly 'ongoingTask.contextMenu.moreOptions': 'More options';
+    readonly 'ongoingTask.contextMenu.retry': 'Retry';
     readonly 'ongoingTask.contextMenu.showButtonBar': 'Show Button Bar';
-    readonly 'ongoingTask.subtitle': 'Task {{taskId}}';
+    readonly 'ongoingTask.contextMenu.showLogs': 'Show Logs';
+    readonly 'ongoingTask.contextMenu.startOver': 'Start Over';
+    readonly 'ongoingTask.hideLogsButtonTitle': 'Hide Logs';
     readonly 'ongoingTask.pageTitle.hasTemplateName': 'Run of {{templateName}}';
     readonly 'ongoingTask.pageTitle.noTemplateName': 'Scaffolder Run';
-    readonly 'ongoingTask.cancelButtonTitle': 'Cancel';
     readonly 'ongoingTask.retryButtonTitle': 'Retry';
-    readonly 'ongoingTask.startOverButtonTitle': 'Start Over';
-    readonly 'ongoingTask.hideLogsButtonTitle': 'Hide Logs';
     readonly 'ongoingTask.showLogsButtonTitle': 'Show Logs';
-    readonly 'templateEditorForm.stepper.emptyText': 'There are no spec parameters in the template to preview.';
-    readonly 'renderSchema.undefined': 'No schema defined';
+    readonly 'ongoingTask.startOverButtonTitle': 'Start Over';
+    readonly 'ongoingTask.subtitle': 'Task {{taskId}}';
+    readonly 'ongoingTask.title': 'Run of';
+    readonly 'ownerListPicker.options.all': 'All';
+    readonly 'ownerListPicker.options.owned': 'Owned';
+    readonly 'ownerListPicker.title': 'Task Owner';
+    readonly 'page.title': 'Create';
+    readonly 'renderSchema.tableCell.description': 'Description';
     readonly 'renderSchema.tableCell.name': 'Name';
+    readonly 'renderSchema.tableCell.title': 'Title';
     readonly 'renderSchema.tableCell.type': 'Type';
     readonly 'renderSchema.tableCell.value': 'Value';
-    readonly 'renderSchema.tableCell.title': 'Title';
-    readonly 'renderSchema.tableCell.description': 'Description';
-    readonly 'templatingExtensions.content.values.title': 'Values';
-    readonly 'templatingExtensions.content.values.notAvailable': 'There are no global template values defined.';
-    readonly 'templatingExtensions.content.emptyState.title': 'No information to display';
-    readonly 'templatingExtensions.content.emptyState.description': 'There are no templating extensions available or there was an issue communicating with the backend.';
-    readonly 'templatingExtensions.content.filters.title': 'Filters';
-    readonly 'templatingExtensions.content.filters.schema.input': 'Input';
-    readonly 'templatingExtensions.content.filters.schema.output': 'Output';
-    readonly 'templatingExtensions.content.filters.schema.arguments': 'Arguments';
-    readonly 'templatingExtensions.content.filters.examples': 'Examples';
-    readonly 'templatingExtensions.content.filters.notAvailable': 'There are no template filters defined.';
-    readonly 'templatingExtensions.content.filters.metadataAbsent': 'Filter metadata unavailable';
-    readonly 'templatingExtensions.content.functions.title': 'Functions';
-    readonly 'templatingExtensions.content.functions.schema.output': 'Output';
-    readonly 'templatingExtensions.content.functions.schema.arguments': 'Arguments';
-    readonly 'templatingExtensions.content.functions.examples': 'Examples';
-    readonly 'templatingExtensions.content.functions.notAvailable': 'There are no global template functions defined.';
-    readonly 'templatingExtensions.content.functions.metadataAbsent': 'Function metadata unavailable';
-    readonly 'templatingExtensions.content.searchFieldPlaceholder': 'Search for an extension';
-    readonly 'templatingExtensions.title': 'Templating Extensions';
-    readonly 'templatingExtensions.subtitle': 'This is the collection of available templating extensions';
-    readonly 'templatingExtensions.pageTitle': 'Templating Extensions';
-    readonly 'templateTypePicker.title': 'Categories';
-    readonly 'templateIntroPage.title': 'Manage Templates';
-    readonly 'templateIntroPage.subtitle': 'Edit, preview, and try out templates, forms, and custom fields';
-    readonly 'templateFormPage.title': 'Template Editor';
-    readonly 'templateFormPage.subtitle': 'Edit, preview, and try out templates forms';
-    readonly 'templateCustomFieldPage.title': 'Custom Field Explorer';
+    readonly 'renderSchema.undefined': 'No schema defined';
+    readonly 'tasksTab.title': 'Tasks';
     readonly 'templateCustomFieldPage.subtitle': 'Edit, preview, and try out custom fields';
-    readonly 'templateEditorPage.title': 'Template Editor';
-    readonly 'templateEditorPage.subtitle': 'Edit, preview, and try out templates and template forms';
+    readonly 'templateCustomFieldPage.title': 'Custom Field Explorer';
+    readonly 'templateEditorForm.stepper.emptyText': 'There are no spec parameters in the template to preview.';
+    readonly 'templateEditorPage.breadcrumbs.customFields': 'Custom Fields';
     readonly 'templateEditorPage.breadcrumbs.editTemplate': 'Edit Template';
     readonly 'templateEditorPage.breadcrumbs.templateForm': 'Template Form';
-    readonly 'templateEditorPage.breadcrumbs.customFields': 'Custom Fields';
+    readonly 'templateEditorPage.customFieldExplorer.fieldForm.applyButtonTitle': 'Apply';
+    readonly 'templateEditorPage.customFieldExplorer.fieldForm.title': 'Field Options';
+    readonly 'templateEditorPage.customFieldExplorer.fieldPreview.title': 'Field Preview';
+    readonly 'templateEditorPage.customFieldExplorer.preview.title': 'Template Spec';
+    readonly 'templateEditorPage.customFieldExplorer.selectFieldLabel': 'Choose Custom Field Extension';
     readonly 'templateEditorPage.dryRunResults.title': 'Dry-run results';
-    readonly 'templateEditorPage.dryRunResultsList.title': 'Result {{resultId}}';
     readonly 'templateEditorPage.dryRunResultsList.deleteButtonTitle': 'Delete result';
     readonly 'templateEditorPage.dryRunResultsList.downloadButtonTitle': 'Download as .zip';
-    readonly 'templateEditorPage.dryRunResultsView.tab.output': 'Output';
-    readonly 'templateEditorPage.dryRunResultsView.tab.log': 'Log';
+    readonly 'templateEditorPage.dryRunResultsList.title': 'Result {{resultId}}';
     readonly 'templateEditorPage.dryRunResultsView.tab.files': 'Files';
+    readonly 'templateEditorPage.dryRunResultsView.tab.log': 'Log';
+    readonly 'templateEditorPage.dryRunResultsView.tab.output': 'Output';
+    readonly 'templateEditorPage.subtitle': 'Edit, preview, and try out templates and template forms';
     readonly 'templateEditorPage.taskStatusStepper.skippedStepTitle': 'Skipped';
-    readonly 'templateEditorPage.customFieldExplorer.preview.title': 'Template Spec';
-    readonly 'templateEditorPage.customFieldExplorer.fieldForm.title': 'Field Options';
-    readonly 'templateEditorPage.customFieldExplorer.fieldForm.applyButtonTitle': 'Apply';
-    readonly 'templateEditorPage.customFieldExplorer.selectFieldLabel': 'Choose Custom Field Extension';
-    readonly 'templateEditorPage.customFieldExplorer.fieldPreview.title': 'Field Preview';
     readonly 'templateEditorPage.templateEditorBrowser.closeConfirmMessage': 'Are you sure? Unsaved changes will be lost';
-    readonly 'templateEditorPage.templateEditorBrowser.saveIconTooltip': 'Save all files';
-    readonly 'templateEditorPage.templateEditorBrowser.reloadIconTooltip': 'Reload directory';
     readonly 'templateEditorPage.templateEditorBrowser.closeIconTooltip': 'Close directory';
-    readonly 'templateEditorPage.templateEditorIntro.title': 'Get started by choosing one of the options below';
-    readonly 'templateEditorPage.templateEditorIntro.loadLocal.title': 'Load Template Directory';
-    readonly 'templateEditorPage.templateEditorIntro.loadLocal.description': 'Load a local template directory, allowing you to both edit and try executing your own template.';
-    readonly 'templateEditorPage.templateEditorIntro.loadLocal.unsupportedTooltip': 'Only supported in some Chromium-based browsers with the page loaded over HTTPS';
-    readonly 'templateEditorPage.templateEditorIntro.createLocal.title': 'Create New Template';
+    readonly 'templateEditorPage.templateEditorBrowser.reloadIconTooltip': 'Reload directory';
+    readonly 'templateEditorPage.templateEditorBrowser.saveIconTooltip': 'Save all files';
     readonly 'templateEditorPage.templateEditorIntro.createLocal.description': 'Create a local template directory, allowing you to both edit and try executing your own template.';
+    readonly 'templateEditorPage.templateEditorIntro.createLocal.title': 'Create New Template';
     readonly 'templateEditorPage.templateEditorIntro.createLocal.unsupportedTooltip': 'Only supported in some Chromium-based browsers with the page loaded over HTTPS';
-    readonly 'templateEditorPage.templateEditorIntro.formEditor.title': 'Template Form Playground';
-    readonly 'templateEditorPage.templateEditorIntro.formEditor.description': 'Preview and edit a template form, either using a sample template or by loading a template from the catalog.';
-    readonly 'templateEditorPage.templateEditorIntro.fieldExplorer.title': 'Custom Field Explorer';
     readonly 'templateEditorPage.templateEditorIntro.fieldExplorer.description': 'View and play around with available installed custom field extensions.';
-    readonly 'templateEditorPage.templateEditorTextArea.saveIconTooltip': 'Save file';
-    readonly 'templateEditorPage.templateEditorTextArea.refreshIconTooltip': 'Reload file';
+    readonly 'templateEditorPage.templateEditorIntro.fieldExplorer.title': 'Custom Field Explorer';
+    readonly 'templateEditorPage.templateEditorIntro.formEditor.description': 'Preview and edit a template form, either using a sample template or by loading a template from the catalog.';
+    readonly 'templateEditorPage.templateEditorIntro.formEditor.title': 'Template Form Playground';
+    readonly 'templateEditorPage.templateEditorIntro.loadLocal.description': 'Load a local template directory, allowing you to both edit and try executing your own template.';
+    readonly 'templateEditorPage.templateEditorIntro.loadLocal.title': 'Load Template Directory';
+    readonly 'templateEditorPage.templateEditorIntro.loadLocal.unsupportedTooltip': 'Only supported in some Chromium-based browsers with the page loaded over HTTPS';
+    readonly 'templateEditorPage.templateEditorIntro.title': 'Get started by choosing one of the options below';
     readonly 'templateEditorPage.templateEditorTextArea.emptyStateParagraph': 'Please select an action on the file menu.';
+    readonly 'templateEditorPage.templateEditorTextArea.refreshIconTooltip': 'Reload file';
+    readonly 'templateEditorPage.templateEditorTextArea.saveIconTooltip': 'Save file';
     readonly 'templateEditorPage.templateFormPreviewer.title': 'Load Existing Template';
-    readonly 'templateListPage.title': 'Create a new component';
-    readonly 'templateListPage.subtitle': 'Create new software components using standard templates in your organization';
-    readonly 'templateListPage.pageTitle': 'Create a new component';
-    readonly 'templateListPage.templateGroups.defaultTitle': 'Templates';
-    readonly 'templateListPage.templateGroups.otherTitle': 'Other Templates';
-    readonly 'templateListPage.contentHeader.supportButtonTitle': 'Create new software components using standard templates. Different templates create different kinds of components (services, websites, documentation, ...).';
-    readonly 'templateListPage.contentHeader.registerExistingButtonTitle': 'Register Existing Component';
-    readonly 'templateListPage.additionalLinksForEntity.viewTechDocsTitle': 'View TechDocs';
-    readonly 'templateWizardPage.title': 'Create a new component';
-    readonly 'templateWizardPage.subtitle': 'Create new software components using standard templates in your organization';
-    readonly 'templateWizardPage.pageTitle': 'Create a new component';
-    readonly 'templateWizardPage.templateWithTitle': 'Create new {{templateTitle}}';
-    readonly 'templateWizardPage.breadcrumbFallbackTitle': 'Template';
-    readonly 'templateWizardPage.pageContextMenu.editConfigurationTitle': 'Edit Configuration';
+    readonly 'templateEditorPage.title': 'Template Editor';
+    readonly 'templateEditorToolbar.addToCatalogButton': 'Publish';
+    readonly 'templateEditorToolbar.addToCatalogDialogActions.documentationButton': 'Go to the documentation';
+    readonly 'templateEditorToolbar.addToCatalogDialogActions.documentationUrl': 'https://backstage.io/docs/features/software-templates/adding-templates/';
+    readonly 'templateEditorToolbar.addToCatalogDialogContent.stepsIntroduction': 'Follow the instructions below to create or update a template:';
+    readonly 'templateEditorToolbar.addToCatalogDialogContent.stepsListItems': 'Save the template files in a local directory\nCreate a pull request to a new or existing git repository\nIf the template already exists, the changes will be reflected in the software catalog once the pull request gets merged\nBut if you are creating a new template, follow the documentation linked below to register the new template repository in software catalog';
+    readonly 'templateEditorToolbar.addToCatalogDialogTitle': 'Publish changes';
     readonly 'templateEditorToolbar.customFieldExplorerTooltip': 'Custom Fields Explorer';
     readonly 'templateEditorToolbar.installedActionsDocumentationTooltip': 'Installed Actions Documentation';
     readonly 'templateEditorToolbar.templatingExtensionsDocumentationTooltip': 'Templating Extensions Documentation';
-    readonly 'templateEditorToolbar.addToCatalogButton': 'Publish';
-    readonly 'templateEditorToolbar.addToCatalogDialogTitle': 'Publish changes';
-    readonly 'templateEditorToolbar.addToCatalogDialogContent.stepsIntroduction': 'Follow the instructions below to create or update a template:';
-    readonly 'templateEditorToolbar.addToCatalogDialogContent.stepsListItems': 'Save the template files in a local directory\nCreate a pull request to a new or existing git repository\nIf the template already exists, the changes will be reflected in the software catalog once the pull request gets merged\nBut if you are creating a new template, follow the documentation linked below to register the new template repository in software catalog';
-    readonly 'templateEditorToolbar.addToCatalogDialogActions.documentationUrl': 'https://backstage.io/docs/features/software-templates/adding-templates/';
-    readonly 'templateEditorToolbar.addToCatalogDialogActions.documentationButton': 'Go to the documentation';
     readonly 'templateEditorToolbarFileMenu.button': 'File';
-    readonly 'templateEditorToolbarFileMenu.options.openDirectory': 'Open template directory';
-    readonly 'templateEditorToolbarFileMenu.options.createDirectory': 'Create template directory';
     readonly 'templateEditorToolbarFileMenu.options.closeEditor': 'Close template editor';
+    readonly 'templateEditorToolbarFileMenu.options.createDirectory': 'Create template directory';
+    readonly 'templateEditorToolbarFileMenu.options.openDirectory': 'Open template directory';
     readonly 'templateEditorToolbarTemplatesMenu.button': 'Templates';
-    readonly 'featuredTemplatesWidget.errorMessage': 'Could not load templates.';
-    readonly 'featuredTemplatesWidget.emptyMessage': 'There are currently no templates to show.';
-    readonly 'featuredTemplatesWidget.scrollPreviousButtonTitle': 'Previous templates';
-    readonly 'featuredTemplatesWidget.scrollNextButtonTitle': 'Next templates';
-    readonly 'featuredTemplatesWidget.errorRetryButtonTitle': 'Retry';
-    readonly 'featuredTemplatesWidget.emptyBrowseAllButtonTitle': 'Browse all templates';
+    readonly 'templateFormPage.subtitle': 'Edit, preview, and try out templates forms';
+    readonly 'templateFormPage.title': 'Template Editor';
+    readonly 'templateIntroPage.subtitle': 'Edit, preview, and try out templates, forms, and custom fields';
+    readonly 'templateIntroPage.title': 'Manage Templates';
+    readonly 'templateListPage.additionalLinksForEntity.viewTechDocsTitle': 'View TechDocs';
+    readonly 'templateListPage.contentHeader.registerExistingButtonTitle': 'Register Existing Component';
+    readonly 'templateListPage.contentHeader.supportButtonTitle': 'Create new software components using standard templates. Different templates create different kinds of components (services, websites, documentation, ...).';
+    readonly 'templateListPage.pageTitle': 'Create a new component';
+    readonly 'templateListPage.subtitle': 'Create new software components using standard templates in your organization';
+    readonly 'templateListPage.templateGroups.defaultTitle': 'Templates';
+    readonly 'templateListPage.templateGroups.otherTitle': 'Other Templates';
+    readonly 'templateListPage.title': 'Create a new component';
+    readonly 'templateTypePicker.title': 'Categories';
+    readonly 'templateWizardPage.breadcrumbFallbackTitle': 'Template';
+    readonly 'templateWizardPage.pageContextMenu.editConfigurationTitle': 'Edit Configuration';
+    readonly 'templateWizardPage.pageTitle': 'Create a new component';
+    readonly 'templateWizardPage.subtitle': 'Create new software components using standard templates in your organization';
+    readonly 'templateWizardPage.templateWithTitle': 'Create new {{templateTitle}}';
+    readonly 'templateWizardPage.title': 'Create a new component';
+    readonly 'templatesTab.title': 'Templates';
+    readonly 'templatingExtensions.content.emptyState.description': 'There are no templating extensions available or there was an issue communicating with the backend.';
+    readonly 'templatingExtensions.content.emptyState.title': 'No information to display';
+    readonly 'templatingExtensions.content.filters.examples': 'Examples';
+    readonly 'templatingExtensions.content.filters.metadataAbsent': 'Filter metadata unavailable';
+    readonly 'templatingExtensions.content.filters.notAvailable': 'There are no template filters defined.';
+    readonly 'templatingExtensions.content.filters.schema.arguments': 'Arguments';
+    readonly 'templatingExtensions.content.filters.schema.input': 'Input';
+    readonly 'templatingExtensions.content.filters.schema.output': 'Output';
+    readonly 'templatingExtensions.content.filters.title': 'Filters';
+    readonly 'templatingExtensions.content.functions.examples': 'Examples';
+    readonly 'templatingExtensions.content.functions.metadataAbsent': 'Function metadata unavailable';
+    readonly 'templatingExtensions.content.functions.notAvailable': 'There are no global template functions defined.';
+    readonly 'templatingExtensions.content.functions.schema.arguments': 'Arguments';
+    readonly 'templatingExtensions.content.functions.schema.output': 'Output';
+    readonly 'templatingExtensions.content.functions.title': 'Functions';
+    readonly 'templatingExtensions.content.searchFieldPlaceholder': 'Search for an extension';
+    readonly 'templatingExtensions.content.values.notAvailable': 'There are no global template values defined.';
+    readonly 'templatingExtensions.content.values.title': 'Values';
+    readonly 'templatingExtensions.pageTitle': 'Templating Extensions';
+    readonly 'templatingExtensions.subtitle': 'This is the collection of available templating extensions';
+    readonly 'templatingExtensions.title': 'Templating Extensions';
+    readonly 'templatingExtensionsTab.title': 'Templating Extensions';
   }
 >;
 
@@ -851,5 +852,5 @@ export type TemplateParameterSchema = TemplateParameterSchema_2;
 export const TemplateTypePicker: () => JSX_2.Element | null;
 
 // @public @deprecated (undocumented)
-export const useTemplateSecrets: () => ScaffolderUseTemplateSecrets_2;
+export const useTemplateSecrets: typeof useTemplateSecrets_2;
 ```

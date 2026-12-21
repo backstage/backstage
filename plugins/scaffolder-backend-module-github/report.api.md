@@ -70,16 +70,16 @@ export function createGithubBranchProtectionAction(options: {
     dismissStaleReviews?: boolean | undefined;
     bypassPullRequestAllowances?:
       | {
-          users?: string[] | undefined;
           apps?: string[] | undefined;
+          users?: string[] | undefined;
           teams?: string[] | undefined;
         }
       | undefined;
     restrictions?:
       | {
+          apps?: string[] | undefined;
           users: string[];
           teams: string[];
-          apps?: string[] | undefined;
         }
       | undefined;
     requiredStatusCheckContexts?: string[] | undefined;
@@ -240,7 +240,6 @@ export function createGithubRepoCreateAction(options: {
   requireScmUserCredentials?: boolean;
 }): TemplateAction<
   {
-    repoUrl: string;
     access?: string | undefined;
     allowAutoMerge?: boolean | undefined;
     allowMergeCommit?: boolean | undefined;
@@ -251,12 +250,12 @@ export function createGithubRepoCreateAction(options: {
     collaborators?:
       | (
           | {
-              user: string;
               access: string;
+              user: string;
             }
           | {
-              team: string;
               access: string;
+              team: string;
             }
         )[]
       | undefined;
@@ -273,15 +272,16 @@ export function createGithubRepoCreateAction(options: {
           includeClaimKeys?: string[] | undefined;
         }
       | undefined;
+    repoUrl: string;
     repoVariables?: Record<string, string> | undefined;
     repoVisibility?: 'internal' | 'private' | 'public' | undefined;
     secrets?: Record<string, string> | undefined;
     squashMergeCommitMessage?:
-      | 'PR_BODY'
-      | 'COMMIT_MESSAGES'
       | 'BLANK'
+      | 'COMMIT_MESSAGES'
+      | 'PR_BODY'
       | undefined;
-    squashMergeCommitTitle?: 'PR_TITLE' | 'COMMIT_OR_PR_TITLE' | undefined;
+    squashMergeCommitTitle?: 'COMMIT_OR_PR_TITLE' | 'PR_TITLE' | undefined;
     subscribe?: boolean | undefined;
     token?: string | undefined;
     topics?: string[] | undefined;
@@ -308,17 +308,17 @@ export function createGithubRepoPushAction(options: {
     requiredStatusCheckContexts?: string[] | undefined;
     bypassPullRequestAllowances?:
       | {
-          users?: string[] | undefined;
           apps?: string[] | undefined;
+          users?: string[] | undefined;
           teams?: string[] | undefined;
         }
       | undefined;
     requiredApprovingReviewCount?: number | undefined;
     restrictions?:
       | {
+          apps?: string[] | undefined;
           users: string[];
           teams: string[];
-          apps?: string[] | undefined;
         }
       | undefined;
     requireBranchesToBeUpToDate?: boolean | undefined;
@@ -352,7 +352,7 @@ export function createGithubRepoRulesetsCreateAction(options: {
   {
     repoUrl: string;
     name: string;
-    target: 'tag' | 'branch';
+    target: 'branch' | 'tag';
     enforcement: 'active' | 'disabled' | 'evaluate';
     conditions?:
       | {
@@ -372,9 +372,9 @@ export function createGithubRepoRulesetsCreateAction(options: {
       | undefined;
     bypassActors?:
       | {
-          actor_type: string;
           actor_id?: number | null | undefined;
-          bypass_mode?: 'always' | 'pull_request' | 'exempt' | undefined;
+          actor_type: string;
+          bypass_mode?: 'always' | 'exempt' | 'pull_request' | undefined;
         }[]
       | undefined;
     token?: string | undefined;
@@ -422,17 +422,17 @@ export function createPublishGithubAction(options: {
     access?: string | undefined;
     bypassPullRequestAllowances?:
       | {
-          users?: string[] | undefined;
           apps?: string[] | undefined;
+          users?: string[] | undefined;
           teams?: string[] | undefined;
         }
       | undefined;
     requiredApprovingReviewCount?: number | undefined;
     restrictions?:
       | {
+          apps?: string[] | undefined;
           users: string[];
           teams: string[];
-          apps?: string[] | undefined;
         }
       | undefined;
     requireCodeOwnerReviews?: boolean | undefined;
@@ -451,11 +451,11 @@ export function createPublishGithubAction(options: {
     gitAuthorEmail?: string | undefined;
     allowMergeCommit?: boolean | undefined;
     allowSquashMerge?: boolean | undefined;
-    squashMergeCommitTitle?: 'PR_TITLE' | 'COMMIT_OR_PR_TITLE' | undefined;
+    squashMergeCommitTitle?: 'COMMIT_OR_PR_TITLE' | 'PR_TITLE' | undefined;
     squashMergeCommitMessage?:
-      | 'PR_BODY'
-      | 'COMMIT_MESSAGES'
       | 'BLANK'
+      | 'COMMIT_MESSAGES'
+      | 'PR_BODY'
       | undefined;
     allowRebaseMerge?: boolean | undefined;
     allowAutoMerge?: boolean | undefined;
@@ -464,12 +464,12 @@ export function createPublishGithubAction(options: {
     collaborators?:
       | (
           | {
-              user: string;
               access: string;
+              user: string;
             }
           | {
-              team: string;
               access: string;
+              team: string;
             }
         )[]
       | undefined;
@@ -506,10 +506,10 @@ export const createPublishGithubPullRequestAction: (
   {
     repoUrl: string;
     branchName: string;
-    title: string;
-    description: string;
     filesToDelete?: string[] | undefined;
     targetBranchName?: string | undefined;
+    title: string;
+    description: string;
     draft?: boolean | undefined;
     sourcePath?: string | undefined;
     targetPath?: string | undefined;

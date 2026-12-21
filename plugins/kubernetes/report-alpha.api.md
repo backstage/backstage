@@ -105,7 +105,23 @@ const _default: OverridableFrontendPlugin<
         icon?: string | undefined;
       };
       output:
+        | ExtensionDataRef<
+            string,
+            'catalog.entity-content-group',
+            {
+              optional: true;
+            }
+          >
+        | ExtensionDataRef<string, 'catalog.entity-content-title', {}>
+        | ExtensionDataRef<
+            string,
+            'catalog.entity-filter-expression',
+            {
+              optional: true;
+            }
+          >
         | ExtensionDataRef<string, 'core.routing.path', {}>
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             RouteRef_2<AnyRouteRefParams>,
             'core.routing.ref',
@@ -113,7 +129,6 @@ const _default: OverridableFrontendPlugin<
               optional: true;
             }
           >
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             TranslationRefTuple<undefined>,
             'core.titleTranslation',
@@ -124,21 +139,6 @@ const _default: OverridableFrontendPlugin<
         | ExtensionDataRef<
             (entity: Entity) => boolean,
             'catalog.entity-filter-function',
-            {
-              optional: true;
-            }
-          >
-        | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
-            {
-              optional: true;
-            }
-          >
-        | ExtensionDataRef<string, 'catalog.entity-content-title', {}>
-        | ExtensionDataRef<
-            string,
-            'catalog.entity-content-group',
             {
               optional: true;
             }
@@ -173,11 +173,11 @@ export const kubernetesTranslationRef: TranslationRef<
   'kubernetes',
   {
     readonly 'entityContent.title': 'Kubernetes';
-    readonly 'kubernetesContentPage.title': 'Your Clusters';
-    readonly 'kubernetesContentPage.emptyState.title': 'No Kubernetes resources';
     readonly 'kubernetesContentPage.emptyState.description': 'No resources on any known clusters for {{entityName}}';
+    readonly 'kubernetesContentPage.emptyState.title': 'No Kubernetes resources';
     readonly 'kubernetesContentPage.permissionAlert.message': "To view Kubernetes objects, contact your portal administrator to give you the 'kubernetes.clusters.read' and 'kubernetes.resources.read' permission.";
     readonly 'kubernetesContentPage.permissionAlert.title': 'Permission required';
+    readonly 'kubernetesContentPage.title': 'Your Clusters';
   }
 >;
 

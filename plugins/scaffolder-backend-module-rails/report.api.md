@@ -44,45 +44,45 @@ export function createFetchRailsAction(options: {
 }): TemplateAction<
   {
     url: string;
+    targetPath?: string | undefined;
     values: {
       railsArguments?:
         | {
-            template?: string | undefined;
-            api?: boolean | undefined;
-            force?: boolean | undefined;
-            database?:
-              | 'sqlite3'
-              | 'mysql'
-              | 'postgresql'
-              | 'oracle'
-              | 'sqlserver'
-              | 'jdbcmysql'
-              | 'jdbcsqlite3'
-              | 'jdbcpostgresql'
-              | 'jdbc'
-              | undefined;
             minimal?: boolean | undefined;
-            railsVersion?: 'edge' | 'master' | 'dev' | 'fromImage' | undefined;
-            skipActionCable?: boolean | undefined;
-            skipActionMailbox?: boolean | undefined;
-            skipActionMailer?: boolean | undefined;
-            skipActionText?: boolean | undefined;
-            skipActiveStorage?: boolean | undefined;
             skipBundle?: boolean | undefined;
-            skipTest?: boolean | undefined;
             skipWebpackInstall?: boolean | undefined;
+            skipTest?: boolean | undefined;
+            skipActionCable?: boolean | undefined;
+            skipActionMailer?: boolean | undefined;
+            skipActionMailbox?: boolean | undefined;
+            skipActiveStorage?: boolean | undefined;
+            skipActionText?: boolean | undefined;
             skipActiveRecord?: boolean | undefined;
+            force?: boolean | undefined;
+            api?: boolean | undefined;
+            template?: string | undefined;
             webpacker?:
-              | 'react'
               | 'angular'
-              | 'vue'
               | 'elm'
+              | 'react'
               | 'stimulus'
+              | 'vue'
               | undefined;
+            database?:
+              | 'jdbc'
+              | 'jdbcmysql'
+              | 'jdbcpostgresql'
+              | 'jdbcsqlite3'
+              | 'mysql'
+              | 'oracle'
+              | 'postgresql'
+              | 'sqlite3'
+              | 'sqlserver'
+              | undefined;
+            railsVersion?: 'dev' | 'edge' | 'fromImage' | 'master' | undefined;
           }
         | undefined;
     };
-    targetPath?: string | undefined;
     imageName?: string | undefined;
   },
   {

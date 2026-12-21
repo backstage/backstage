@@ -129,6 +129,7 @@
     "@backstage/repo-tools": "workspace:*",
     "@changesets/cli": "^2.14.0",
     "@jest/environment-jsdom-abstract": "^30.5.0",
+    "@microsoft/tsdoc": "~0.16.0",
     "@octokit/rest": "^20.1.2",
     "@playwright/test": "^1.32.3",
     "@storybook/addon-a11y": "^10.4.0",
@@ -172,7 +173,7 @@
     "storybook": "^10.4.0",
     "ts-morph": "^24.0.0",
     "typedoc": "^0.28.0",
-    "typescript": "~5.9.0",
+    "typescript": "~7.1.2",
     "vite": "^7.1.5",
     "zod": "^3.25.76 || ^4.0.0"
   },

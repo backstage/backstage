@@ -58,10 +58,7 @@ export type SearchTypeProps = {
   defaultValue?: string[] | string | null;
 };
 
-/**
- * @public
- */
-const SearchType = (props: SearchTypeProps) => {
+const SearchTypeRoot = (props: SearchTypeProps) => {
   const { className, defaultValue, name, values = [] } = props;
   const classes = useStyles();
   const { types, setTypes } = useSearch();
@@ -123,22 +120,28 @@ const SearchType = (props: SearchTypeProps) => {
 };
 
 /**
- * A control surface for the search query's "types" property, displayed as a
- * single-select collapsible accordion suitable for use in faceted search UIs.
  * @public
  */
-SearchType.Accordion = (props: SearchTypeAccordionProps) => {
-  return <SearchTypeAccordion {...props} />;
-};
-
-/**
- * A control surface for the search query's "types" property, displayed as a
- * tabs suitable for use in faceted search UIs.
- * @public
- */
-SearchType.Tabs = (props: SearchTypeTabsProps) => {
-  return <SearchTypeTabs {...props} />;
-};
+const SearchType: {
+  (props: SearchTypeProps): JSX.Element;
+  /**
+   * A control surface for the search query's "types" property, displayed as a
+   * single-select collapsible accordion suitable for use in faceted search UIs.
+   */
+  Accordion(props: SearchTypeAccordionProps): JSX.Element;
+  /**
+   * A control surface for the search query's "types" property, displayed as a
+   * tabs suitable for use in faceted search UIs.
+   */
+  Tabs(props: SearchTypeTabsProps): JSX.Element;
+} = Object.assign(SearchTypeRoot, {
+  Accordion: (props: SearchTypeAccordionProps) => {
+    return <SearchTypeAccordion {...props} />;
+  },
+  Tabs: (props: SearchTypeTabsProps) => {
+    return <SearchTypeTabs {...props} />;
+  },
+});
 
 export { SearchType };
 export type { SearchTypeAccordionProps, SearchTypeTabsProps };

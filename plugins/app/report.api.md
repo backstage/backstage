@@ -31,178 +31,6 @@ const appPlugin: OverridableFrontendPlugin<
   {},
   {},
   {
-    app: OverridableExtensionDefinition<{
-      config: {};
-      configInput: {};
-      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
-      inputs: {
-        root: ExtensionInput<
-          ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>,
-          {
-            singleton: true;
-            optional: false;
-            internal: false;
-          }
-        >;
-      };
-      params: never;
-      kind: undefined;
-      name: undefined;
-    }>;
-    'app/layout': OverridableExtensionDefinition<{
-      config: {};
-      configInput: {};
-      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
-      inputs: {
-        nav: ExtensionInput<
-          ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>,
-          {
-            singleton: true;
-            optional: false;
-            internal: false;
-          }
-        >;
-        content: ExtensionInput<
-          ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>,
-          {
-            singleton: true;
-            optional: false;
-            internal: false;
-          }
-        >;
-      };
-      params: never;
-      kind: undefined;
-      name: 'layout';
-    }>;
-    'app/nav': OverridableExtensionDefinition<{
-      config: {};
-      configInput: {};
-      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
-      inputs: {
-        items: ExtensionInput<
-          ConfigurableExtensionDataRef<
-            {
-              title: string;
-              icon: IconComponent;
-              routeRef: RouteRef<undefined>;
-            },
-            'core.nav-item.target',
-            {}
-          >,
-          {
-            singleton: false;
-            optional: false;
-            internal: false;
-          }
-        >;
-        content: ExtensionInput<
-          ConfigurableExtensionDataRef<
-            NavContentComponent,
-            'core.nav-content.component',
-            {}
-          >,
-          {
-            singleton: true;
-            optional: true;
-            internal: true;
-          }
-        >;
-      };
-      params: never;
-      kind: undefined;
-      name: 'nav';
-    }>;
-    'app/root': OverridableExtensionDefinition<{
-      config: {};
-      configInput: {};
-      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
-      inputs: {
-        signInPage: ExtensionInput<
-          ConfigurableExtensionDataRef<
-            ComponentType<SignInPageProps>,
-            'core.sign-in-page.component',
-            {}
-          >,
-          {
-            singleton: true;
-            optional: true;
-            internal: true;
-          }
-        >;
-        children: ExtensionInput<
-          ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>,
-          {
-            singleton: true;
-            optional: true;
-            internal: false;
-          }
-        >;
-        elements: ExtensionInput<
-          ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>,
-          {
-            singleton: false;
-            optional: false;
-            internal: false;
-          }
-        >;
-        wrappers: ExtensionInput<
-          ConfigurableExtensionDataRef<
-            (props: { children: ReactNode }) => JSX.Element | null,
-            'app.root.wrapper',
-            {}
-          >,
-          {
-            singleton: false;
-            optional: false;
-            internal: true;
-          }
-        >;
-      };
-      params: never;
-      kind: undefined;
-      name: 'root';
-    }>;
-    'app/routes': OverridableExtensionDefinition<{
-      config: {
-        redirects:
-          | {
-              from: string;
-              to: string;
-            }[]
-          | undefined;
-      };
-      configInput: {
-        redirects?:
-          | {
-              from: string;
-              to: string;
-            }[]
-          | undefined;
-      };
-      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
-      inputs: {
-        routes: ExtensionInput<
-          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
-          | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
-          | ConfigurableExtensionDataRef<
-              RouteRef<AnyRouteRefParams>,
-              'core.routing.ref',
-              {
-                optional: true;
-              }
-            >,
-          {
-            singleton: false;
-            optional: false;
-            internal: false;
-          }
-        >;
-      };
-      params: never;
-      kind: undefined;
-      name: 'routes';
-    }>;
     'api:app/alert': OverridableExtensionDefinition<{
       kind: 'api';
       name: 'alert';
@@ -788,14 +616,14 @@ const appPlugin: OverridableFrontendPlugin<
       inputs: {
         translations: ExtensionInput<
           ConfigurableExtensionDataRef<
-            | TranslationResource<string>
             | TranslationMessages<
                 string,
                 {
                   [x: string]: string;
                 },
                 boolean
-              >,
+              >
+            | TranslationResource<string>,
             'core.translation.translation',
             {}
           >,
@@ -830,6 +658,24 @@ const appPlugin: OverridableFrontendPlugin<
       >(
         params: ApiFactory<TApi, TImpl, TDeps>,
       ) => ExtensionBlueprintParams<ApiFactory>;
+    }>;
+    app: OverridableExtensionDefinition<{
+      config: {};
+      configInput: {};
+      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
+      inputs: {
+        root: ExtensionInput<
+          ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>,
+          {
+            singleton: true;
+            optional: false;
+            internal: false;
+          }
+        >;
+      };
+      params: never;
+      kind: undefined;
+      name: undefined;
     }>;
     'app-root-element:app/alert-display': OverridableExtensionDefinition<{
       config: {
@@ -867,6 +713,160 @@ const appPlugin: OverridableFrontendPlugin<
       params: {
         element: JSX.Element;
       };
+    }>;
+    'app/layout': OverridableExtensionDefinition<{
+      config: {};
+      configInput: {};
+      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
+      inputs: {
+        nav: ExtensionInput<
+          ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>,
+          {
+            singleton: true;
+            optional: false;
+            internal: false;
+          }
+        >;
+        content: ExtensionInput<
+          ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>,
+          {
+            singleton: true;
+            optional: false;
+            internal: false;
+          }
+        >;
+      };
+      params: never;
+      kind: undefined;
+      name: 'layout';
+    }>;
+    'app/nav': OverridableExtensionDefinition<{
+      config: {};
+      configInput: {};
+      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
+      inputs: {
+        items: ExtensionInput<
+          ConfigurableExtensionDataRef<
+            {
+              title: string;
+              icon: IconComponent;
+              routeRef: RouteRef<undefined>;
+            },
+            'core.nav-item.target',
+            {}
+          >,
+          {
+            singleton: false;
+            optional: false;
+            internal: false;
+          }
+        >;
+        content: ExtensionInput<
+          ConfigurableExtensionDataRef<
+            NavContentComponent,
+            'core.nav-content.component',
+            {}
+          >,
+          {
+            singleton: true;
+            optional: true;
+            internal: true;
+          }
+        >;
+      };
+      params: never;
+      kind: undefined;
+      name: 'nav';
+    }>;
+    'app/root': OverridableExtensionDefinition<{
+      config: {};
+      configInput: {};
+      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
+      inputs: {
+        signInPage: ExtensionInput<
+          ConfigurableExtensionDataRef<
+            ComponentType<SignInPageProps>,
+            'core.sign-in-page.component',
+            {}
+          >,
+          {
+            singleton: true;
+            optional: true;
+            internal: true;
+          }
+        >;
+        children: ExtensionInput<
+          ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>,
+          {
+            singleton: true;
+            optional: true;
+            internal: false;
+          }
+        >;
+        elements: ExtensionInput<
+          ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>,
+          {
+            singleton: false;
+            optional: false;
+            internal: false;
+          }
+        >;
+        wrappers: ExtensionInput<
+          ConfigurableExtensionDataRef<
+            (props: { children: ReactNode }) => JSX.Element | null,
+            'app.root.wrapper',
+            {}
+          >,
+          {
+            singleton: false;
+            optional: false;
+            internal: true;
+          }
+        >;
+      };
+      params: never;
+      kind: undefined;
+      name: 'root';
+    }>;
+    'app/routes': OverridableExtensionDefinition<{
+      config: {
+        redirects:
+          | {
+              from: string;
+              to: string;
+            }[]
+          | undefined;
+      };
+      configInput: {
+        redirects?:
+          | {
+              from: string;
+              to: string;
+            }[]
+          | undefined;
+      };
+      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
+      inputs: {
+        routes: ExtensionInput<
+          | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
+          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
+          | ConfigurableExtensionDataRef<
+              RouteRef<AnyRouteRefParams>,
+              'core.routing.ref',
+              {
+                optional: true;
+              }
+            >,
+          {
+            singleton: false;
+            optional: false;
+            internal: false;
+          }
+        >;
+      };
+      params: never;
+      kind: undefined;
+      name: 'routes';
     }>;
     'component:app/core-error-display': OverridableExtensionDefinition<{
       kind: 'component';

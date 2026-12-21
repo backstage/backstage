@@ -19,13 +19,22 @@ import {
 } from '@backstage/core-plugin-api';
 import { catalogGraphPlugin } from './plugin';
 import { catalogGraphRouteRef } from './routes';
+import { ReactNode } from 'react';
+import { EntityRelationsGraphProps } from './components/EntityRelationsGraph';
+import { Direction } from './lib/types';
 
 /**
  * A card that displays the directly related entities to the current entity.
  *
  * @public
  */
-export const EntityCatalogGraphCard = catalogGraphPlugin.provide(
+export const EntityCatalogGraphCard: (
+  props: Partial<EntityRelationsGraphProps> & {
+    height?: number;
+    title?: string;
+    action?: ReactNode;
+  },
+) => JSX.Element = catalogGraphPlugin.provide(
   createComponentExtension({
     name: 'EntityCatalogGraphCard',
     component: {
@@ -41,7 +50,21 @@ export const EntityCatalogGraphCard = catalogGraphPlugin.provide(
  *
  * @public
  */
-export const CatalogGraphPage = catalogGraphPlugin.provide(
+export const CatalogGraphPage: (
+  props: {
+    initialState?: {
+      selectedRelations?: string[];
+      selectedKinds?: string[];
+      rootEntityRefs?: string[];
+      maxDepth?: number;
+      unidirectional?: boolean;
+      mergeRelations?: boolean;
+      direction?: Direction;
+      showFilters?: boolean;
+      curve?: 'curveStepBefore' | 'curveMonotoneX';
+    };
+  } & Partial<EntityRelationsGraphProps>,
+) => JSX.Element = catalogGraphPlugin.provide(
   createRoutableExtension({
     name: 'CatalogGraphPage',
     component: () =>

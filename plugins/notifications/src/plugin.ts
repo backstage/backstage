@@ -24,6 +24,7 @@ import {
 import { rootRouteRef } from './routes';
 import { notificationsApiRef } from './api/NotificationsApi';
 import { NotificationsClient } from './api';
+import { NotificationsPageProps } from './components';
 
 /** @public */
 export const notificationsPlugin = createPlugin({
@@ -42,7 +43,9 @@ export const notificationsPlugin = createPlugin({
 });
 
 /** @public */
-export const NotificationsPage = notificationsPlugin.provide(
+export const NotificationsPage: (
+  props?: NotificationsPageProps,
+) => JSX.Element = notificationsPlugin.provide(
   createRoutableExtension({
     name: 'NotificationsPage',
     component: () =>

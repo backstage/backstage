@@ -153,8 +153,8 @@ export const connectionTypes: {
       url: string;
     };
     configSchema: {
-      region: string;
       baseUrl: string;
+      region: string;
     };
     auth: readonly (
       | {
@@ -344,8 +344,8 @@ export const connectionTypes: {
       url: string;
     };
     configSchema: {
-      gitilesBaseUrl: string;
       baseUrl: string;
+      gitilesBaseUrl: string;
       cloneUrl?: string | undefined;
     };
     auth: readonly (
@@ -517,8 +517,8 @@ export const connectionTypes: {
     };
     configSchema: {
       deployment: 'cloud' | 'datacenter';
-      baseUrl: string;
       apiBaseUrl?: string | undefined;
+      baseUrl: string;
     };
     auth: readonly (
       | {
@@ -542,8 +542,8 @@ export const connectionTypes: {
       url: string;
     };
     configSchema: {
-      apiBaseUrl: string;
       baseUrl: string;
+      apiBaseUrl: string;
     };
     auth: readonly {
       method: 'token';

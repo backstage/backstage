@@ -56,28 +56,28 @@ const _default: OverridableFrontendPlugin<
     }>;
     'page:search': OverridableExtensionDefinition<{
       config: {
-        noTrack: boolean;
         path: string | undefined;
         title: string | undefined;
+        noTrack: boolean;
       };
       configInput: {
-        noTrack?: boolean | undefined;
         path?: string | undefined;
         title?: string | undefined;
+        noTrack?: boolean | undefined;
       };
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
         | ExtensionDataRef<
-            RouteRef<AnyRouteRefParams>,
-            'core.routing.ref',
+            string,
+            'core.title',
             {
               optional: true;
             }
           >
         | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'core.title',
+            RouteRef<AnyRouteRefParams>,
+            'core.routing.ref',
             {
               optional: true;
             }
@@ -98,18 +98,18 @@ const _default: OverridableFrontendPlugin<
           >;
       inputs: {
         pages: ExtensionInput<
-          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
           | ConfigurableExtensionDataRef<
-              RouteRef<AnyRouteRefParams>,
-              'core.routing.ref',
+              string,
+              'core.title',
               {
                 optional: true;
               }
             >
+          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<
-              string,
-              'core.title',
+              RouteRef<AnyRouteRefParams>,
+              'core.routing.ref',
               {
                 optional: true;
               }
@@ -216,28 +216,28 @@ export const searchApi: OverridableExtensionDefinition<{
 // @alpha (undocumented)
 export const searchPage: OverridableExtensionDefinition<{
   config: {
-    noTrack: boolean;
     path: string | undefined;
     title: string | undefined;
+    noTrack: boolean;
   };
   configInput: {
-    noTrack?: boolean | undefined;
     path?: string | undefined;
     title?: string | undefined;
+    noTrack?: boolean | undefined;
   };
   output:
     | ExtensionDataRef<string, 'core.routing.path', {}>
     | ExtensionDataRef<
-        RouteRef<AnyRouteRefParams>,
-        'core.routing.ref',
+        string,
+        'core.title',
         {
           optional: true;
         }
       >
     | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
     | ExtensionDataRef<
-        string,
-        'core.title',
+        RouteRef<AnyRouteRefParams>,
+        'core.routing.ref',
         {
           optional: true;
         }
@@ -258,18 +258,18 @@ export const searchPage: OverridableExtensionDefinition<{
       >;
   inputs: {
     pages: ExtensionInput<
-      | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
       | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
       | ConfigurableExtensionDataRef<
-          RouteRef<AnyRouteRefParams>,
-          'core.routing.ref',
+          string,
+          'core.title',
           {
             optional: true;
           }
         >
+      | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
       | ConfigurableExtensionDataRef<
-          string,
-          'core.title',
+          RouteRef<AnyRouteRefParams>,
+          'core.routing.ref',
           {
             optional: true;
           }
@@ -359,11 +359,11 @@ export const searchTranslationRef: TranslationRef<
   {
     readonly 'page.title': 'Search';
     readonly 'searchModal.viewFullResults': 'View Full Results';
-    readonly 'searchType.tabs.allTitle': 'All';
-    readonly 'searchType.allResults': 'All Results';
+    readonly 'searchType.accordion.allTitle': 'All';
     readonly 'searchType.accordion.collapse': 'Collapse';
     readonly 'searchType.accordion.numberOfResults': '{{number}} results';
-    readonly 'searchType.accordion.allTitle': 'All';
+    readonly 'searchType.allResults': 'All Results';
+    readonly 'searchType.tabs.allTitle': 'All';
     readonly 'sidebarSearchModal.title': 'Search';
   }
 >;
