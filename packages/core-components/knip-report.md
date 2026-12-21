@@ -1,5 +1,11 @@
 # Knip report
 
+## Unused dependencies (1)
+
+| Name   | Location          | Severity |
+| :----- | :---------------- | :------- |
+| parse5 | package.json:80:6 | error    |
+
 ## Unlisted dependencies (3)
 
 | Name              | Location                                                      | Severity |
