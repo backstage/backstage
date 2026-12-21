@@ -16,7 +16,9 @@
 import { default as authPlugin } from './plugin';
 
 describe('auth', () => {
-  it('should export plugin', () => {
-    expect(authPlugin).toBeDefined();
+  it('keeps auto logout disabled by default', () => {
+    expect(
+      authPlugin.getExtension('app-root-element:auth/auto-logout'),
+    ).toMatchObject({ disabled: true });
   });
 });

@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 import {
+  AppRootElementBlueprint,
   createFrontendPlugin,
   PageBlueprint,
 } from '@backstage/frontend-plugin-api';
+import { AutoLogout } from '@backstage/plugin-auth-react';
 import { rootRouteRef } from './routes';
 
 export const AuthPage = PageBlueprint.make({
@@ -27,9 +29,15 @@ export const AuthPage = PageBlueprint.make({
   },
 });
 
+const autoLogout = AppRootElementBlueprint.make({
+  name: 'auto-logout',
+  disabled: true,
+  params: { element: <AutoLogout /> },
+});
+
 export default createFrontendPlugin({
   pluginId: 'auth',
-  extensions: [AuthPage],
+  extensions: [AuthPage, autoLogout],
   routes: {
     root: rootRouteRef,
   },

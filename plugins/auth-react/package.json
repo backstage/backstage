@@ -42,11 +42,15 @@
     "@backstage/core-components": "workspace:^",
     "@backstage/core-plugin-api": "workspace:^",
     "@backstage/errors": "workspace:^",
+    "@backstage/frontend-plugin-api": "workspace:^",
     "@backstage/ui": "workspace:^",
-    "@react-hookz/web": "^24.0.0"
+    "@react-hookz/web": "^24.0.0",
+    "react-aria-components": "~1.22.0",
+    "react-idle-timer": "5.7.3"
   },
   "devDependencies": {
     "@backstage/cli": "workspace:^",
+    "@backstage/frontend-test-utils": "workspace:^",
     "@backstage/test-utils": "workspace:^",
     "@testing-library/dom": "^10.0.0",
     "@testing-library/jest-dom": "^6.0.0",

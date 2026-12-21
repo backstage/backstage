@@ -21,6 +21,17 @@ const _default: OverridableFrontendPlugin<
   },
   {},
   {
+    'app-root-element:auth/auto-logout': OverridableExtensionDefinition<{
+      kind: 'app-root-element';
+      name: 'auto-logout';
+      config: {};
+      configInput: {};
+      output: ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>;
+      inputs: {};
+      params: {
+        element: JSX.Element;
+      };
+    }>;
     'page:auth': OverridableExtensionDefinition<{
       kind: 'page';
       name: undefined;

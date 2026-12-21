@@ -38,7 +38,10 @@ import { DefaultTimestampStore, TimestampStore } from './timestampStore';
 
 type AutoLogoutTrackableEvent = EventsType;
 
-/** @public */
+/**
+ * @public
+ * @deprecated In the new frontend system, use `AutoLogoutProps` from `@backstage/plugin-auth-react`.
+ */
 export type AutoLogoutProps = {
   /**
    * Enable/disable the AutoLogoutMechanism.
@@ -48,7 +51,7 @@ export type AutoLogoutProps = {
   /**
    * The amount of time (in minutes) of inactivity
    * after which the user is automatically logged out.
-   * defaults to 60 minutes.
+   * defaults to 0.5 minutes (30 seconds).
    */
   idleTimeoutMinutes?: number;
   /**
@@ -228,6 +231,8 @@ const parseConfig = (
  * After a certain amount of inactivity/idle time, the user session is invalidated and they are required to sign in again.
  *
  * @public
+ * @deprecated In the new frontend system, enable the auth plugin's
+ * `app-root-element:auth/auto-logout` extension or import `AutoLogout` from `@backstage/plugin-auth-react`.
  */
 export const AutoLogout = (props: AutoLogoutProps): JSX.Element | null => {
   const identityApi = useApi(identityApiRef);
