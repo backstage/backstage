@@ -394,26 +394,36 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
         typeof options.analyzeLockfile !== 'object' ||
         options.analyzeLockfile.includeDevDependencies !== false;
 
-      // Lists the external packages that a local package resolves to in a
-      // lockfile, directly or transitively, as `name@version#checksum`. Local
-      // packages that it depends on are followed as well.
-      const resolveDependencies = (lockfile: Lockfile, rootName: string) => {
-        const resolved = new Set<string>();
-        const seen = new Set<string>();
-        const queue = lockfile
-          .resolve(rootName)
-          .map(entry => ({ name: rootName, entry }));
+      // Builds the dependency graph of a lockfile once, starting from the
+      // local packages. Each entry gets a signature of its own resolved
+      // version and the entries it depends on.
+      const buildGraph = (lockfile: Lockfile) => {
+        const entries = new Map<
+          string,
+          { name: string; id: string; signature: string; deps: string[] }
+        >();
+        // Identifies an external entry by what it resolves to, not by its
+        // lockfile key: yarn classic renames a key when a new range dedupes
+        // onto it. Local entries (workspace: and link:) keep their key.
+        const idOf = (
+          name: string,
+          entry: { key: string; version: string; checksum?: string },
+        ) =>
+          this.has(name)
+            ? entry.key
+            : `${name}@${entry.version}#${entry.checksum}`;
+        const queue = Array.from(this.keys()).flatMap(name =>
+          lockfile.resolve(name).map(entry => ({ name, entry })),
+        );
         for (let item = queue.pop(); item; item = queue.pop()) {
           const { name, entry } = item;
-          if (seen.has(entry.key)) {
+          if (entries.has(entry.key)) {
             continue;
           }
-          seen.add(entry.key);
-
           const local = this.get(name)?.packageJson;
-          if (!local) {
-            resolved.add(`${name}@${entry.version}#${entry.checksum}`);
-          }
+          const deps = new Array<string>();
+          const depIds = new Array<string>();
+          const unresolved = new Array<string>();
           for (const [dep, range] of Object.entries(entry.dependencies)) {
             if (
               local &&
@@ -427,26 +437,70 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
             }
             const matches = lockfile.resolve(dep, range);
             if (matches.length === 0) {
-              resolved.add(`${dep}@${range}#unresolved`);
+              unresolved.push(`${dep}@${range}`);
             }
-            queue.push(...matches.map(match => ({ name: dep, entry: match })));
+            for (const match of matches) {
+              deps.push(match.key);
+              depIds.push(idOf(dep, match));
+              queue.push({ name: dep, entry: match });
+            }
           }
+          const signature = [
+            `${entry.version}#${entry.checksum}`,
+            ...depIds.sort(),
+            ...unresolved.sort(),
+          ].join(' ');
+          entries.set(entry.key, {
+            name,
+            id: idOf(name, entry),
+            signature,
+            deps,
+          });
         }
-        return resolved;
+        const signatures = new Map(
+          Array.from(entries.values(), e => [e.id, e.signature]),
+        );
+        return { entries, signatures };
       };
 
-      // A local package has changed if the set of external package versions
-      // that it resolves to differs between the two lockfiles.
-      for (const node of this.values()) {
-        if (result.includes(node)) {
-          continue;
+      // An entry is dirty if the other lockfile lacks it, or resolves it to a
+      // different version or different dependencies. A local package has
+      // changed if it reaches a dirty entry in either lockfile. Every entry is
+      // visited once per lockfile, however many local packages share it.
+      const thisGraph = buildGraph(thisLockfile);
+      const otherGraph = buildGraph(otherLockfile);
+      const changedNames = new Set<string>();
+      for (const [graph, other] of [
+        [thisGraph, otherGraph],
+        [otherGraph, thisGraph],
+      ]) {
+        const dependents = new Map<string, string[]>();
+        for (const [key, { deps }] of graph.entries) {
+          for (const dep of deps) {
+            const list = dependents.get(dep);
+            if (list) {
+              list.push(key);
+            } else {
+              dependents.set(dep, [key]);
+            }
+          }
         }
-        const before = resolveDependencies(otherLockfile, node.name);
-        const after = resolveDependencies(thisLockfile, node.name);
-        if (
-          before.size !== after.size ||
-          Array.from(after).some(dep => !before.has(dep))
-        ) {
+        const reached = new Set<string>();
+        const queue = Array.from(graph.entries)
+          .filter(([, e]) => other.signatures.get(e.id) !== e.signature)
+          .map(([key]) => key);
+        for (let key = queue.pop(); key; key = queue.pop()) {
+          if (reached.has(key)) {
+            continue;
+          }
+          reached.add(key);
+          changedNames.add(graph.entries.get(key)!.name);
+          queue.push(...(dependents.get(key) ?? []));
+        }
+      }
+
+      for (const node of this.values()) {
+        if (!result.includes(node) && changedNames.has(node.name)) {
           result.push(node);
         }
       }
