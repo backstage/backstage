@@ -476,6 +476,7 @@ const isPlainAscii = (source: string): boolean =>
   /^[\t\r\n\x20-\x7E]*$/.test(source);
 
 const usesYamlFeatures = (source: string): boolean =>
+  /(^|[\s[{,:])\?/.test(source) ||
   /(^|[\s[{,:])[&*]\S/.test(source) ||
   /<<\s*:/.test(source) ||
   /(^|[\s[{,:])!/.test(source);
@@ -488,9 +489,10 @@ const usesYamlFeatures = (source: string): boolean =>
  * discarding everything else. This approach ensures that any unknown
  * or potentially dangerous configuration options are not passed to MkDocs.
  *
- * The file is rewritten when something was removed, and also when the source
- * uses YAML anchors, aliases, merge keys or tags. A config that is already
- * clean and uses none of those keeps its comments and key order.
+ * The file keeps its comments and key order only when sanitization leaves the
+ * parsed configuration unchanged and the source is plain printable ASCII that
+ * uses none of YAML's anchors, aliases, merge keys, tags or explicit keys.
+ * Everything else, including a config that only needed normalizing, is rewritten.
  *
  * @param mkdocsYmlPath - Absolute path to mkdocs.yml or equivalent of a docs site
  * @param logger - A logger instance

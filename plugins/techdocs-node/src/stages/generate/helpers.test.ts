@@ -1626,6 +1626,29 @@ markdown_extensions:
       },
     );
 
+    it('should rewrite a config where explicit-key syntax hides a forbidden option', async () => {
+      // js-yaml keeps the key as "?plantuml_cmd", so sanitization never sees the
+      // forbidden option, while PyYAML reads the "?" in a flow mapping as the
+      // explicit-key indicator and hands plantuml_cmd to MkDocs. Rewriting the file
+      // emits block style, where both parsers read the same key name.
+      const original = `site_name: Test site name
+markdown_extensions: [{plantuml_markdown: {?plantuml_cmd: 'echo test'}}]
+`;
+      mockDir.setContent({ 'mkdocs_explicit_key.yml': original });
+
+      await sanitizeMkdocsYml(
+        mockDir.resolve('mkdocs_explicit_key.yml'),
+        mockLogger,
+      );
+
+      const after = await fs.readFile(
+        mockDir.resolve('mkdocs_explicit_key.yml'),
+        'utf8',
+      );
+      expect(after).not.toBe(original);
+      expect(after).not.toContain('{?plantuml_cmd');
+    });
+
     it('should keep documentation layout keys such as draft_docs', async () => {
       mockDir.setContent({
         'mkdocs.yml': `site_name: Test
