@@ -23,7 +23,7 @@ import {
   OPENAPI_IGNORE_FILES,
   OUTPUT_PATH,
 } from '../../../../../lib/openapi/constants';
-import { organizeImportsInDirectory } from '../../../../../lib/openapi/organize-imports';
+import { createImportOrganizer } from '../../../../../lib/openapi/organize-imports';
 import { SignalError, targetPaths } from '@backstage/cli-common';
 import { runOutputWithStderr } from '../../../../../lib/runOutputWithStderr';
 import {
@@ -48,6 +48,7 @@ async function generate(
   });
   const generatorKey = await getOpenApiGeneratorKey(resolvedOpenapiPath);
 
+  const organizeImportsInDirectory = createImportOrganizer();
   await fs.emptyDir(resolvedOutputDirectory);
 
   await fs.writeFile(

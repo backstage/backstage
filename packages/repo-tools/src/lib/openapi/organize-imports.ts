@@ -66,25 +66,20 @@ function organizeFileImports(ts: TypeScriptModule, filePath: string): void {
 }
 
 /**
- * Merges duplicate imports and removes unused ones in every TypeScript file in
- * a directory, including files in nested directories such as `apis/`.
- *
- * @param directory - Absolute path to the directory to process
+ * Load the project's TypeScript before generation clears the output directory.
  */
-export function organizeImportsInDirectory(directory: string): void {
-  organizeImportsWith(
-    requireProjectTool('typescript').require<TypeScriptModule>('typescript'),
-    directory,
-  );
-}
+export function createImportOrganizer() {
+  const ts =
+    requireProjectTool('typescript').require<TypeScriptModule>('typescript');
 
-function organizeImportsWith(ts: TypeScriptModule, directory: string): void {
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    const entryPath = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      organizeImportsWith(ts, entryPath);
-    } else if (entry.name.endsWith('.ts')) {
-      organizeFileImports(ts, entryPath);
+  return function organizeImportsInDirectory(directory: string): void {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const entryPath = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        organizeImportsInDirectory(entryPath);
+      } else if (entry.name.endsWith('.ts')) {
+        organizeFileImports(ts, entryPath);
+      }
     }
-  }
+  };
 }

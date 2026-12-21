@@ -26,7 +26,7 @@ import {
   OUTPUT_PATH,
   TS_SCHEMA_PATH,
 } from '../../../../../lib/openapi/constants';
-import { organizeImportsInDirectory } from '../../../../../lib/openapi/organize-imports';
+import { createImportOrganizer } from '../../../../../lib/openapi/organize-imports';
 import { SignalError, targetPaths } from '@backstage/cli-common';
 import { runOutputWithStderr } from '../../../../../lib/runOutputWithStderr';
 import {
@@ -93,6 +93,7 @@ async function generate(
   const resolvedOpenapiPath = await getPathToCurrentOpenApiSpec();
   const resolvedOutputDirectory = await getRelativePathToFile(OUTPUT_PATH);
 
+  const organizeImportsInDirectory = createImportOrganizer();
   await fs.emptyDir(resolvedOutputDirectory);
 
   await fs.writeFile(
