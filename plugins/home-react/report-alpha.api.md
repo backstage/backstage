@@ -150,9 +150,9 @@ export const homePageWidgetDataRef: ConfigurableExtensionDataRef<
 export const homeReactTranslationRef: TranslationRef<
   'home-react',
   {
-    readonly 'settingsModal.title': 'Settings';
-    readonly 'settingsModal.closeButtonTitle': 'Close';
     readonly 'cardExtension.settingsButtonTitle': 'Settings';
+    readonly 'settingsModal.closeButtonTitle': 'Close';
+    readonly 'settingsModal.title': 'Settings';
   }
 >;
 

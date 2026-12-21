@@ -53,10 +53,7 @@ export type SettingsLayoutProps = {
   children?: ReactNode;
 };
 
-/**
- * @public
- */
-export const SettingsLayout = (props: SettingsLayoutProps) => {
+const SettingsLayoutRoot = (props: SettingsLayoutProps) => {
   const { title, children } = props;
   const { isMobile } = useSidebarPinState();
   const { t } = useTranslationRef(userSettingsTranslationRef);
@@ -80,6 +77,12 @@ export const SettingsLayout = (props: SettingsLayoutProps) => {
   );
 };
 
-attachComponentData(SettingsLayout, LAYOUT_DATA_KEY, true);
+attachComponentData(SettingsLayoutRoot, LAYOUT_DATA_KEY, true);
 
-SettingsLayout.Route = Route;
+/**
+ * @public
+ */
+export const SettingsLayout: {
+  (props: SettingsLayoutProps): JSX.Element;
+  Route: (props: SettingsLayoutRouteProps) => null;
+} = Object.assign(SettingsLayoutRoot, { Route });

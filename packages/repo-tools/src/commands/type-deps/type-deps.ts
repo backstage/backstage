@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import {
+  dirname,
   isAbsolute,
   relative as relativePath,
   resolve as resolvePath,
@@ -27,7 +28,9 @@ import {
 import chalk from 'chalk';
 import { getPackages, Package } from '@manypkg/get-packages';
 import { getPackageExportDetails } from '../../lib/getPackageExportDetails';
-import * as ts from 'typescript';
+import * as tsAst from 'typescript/ast';
+import { API, ModuleResolutionKind } from 'typescript/sync';
+import type { ModuleResolver } from 'typescript/sync';
 
 export default async () => {
   const { packages, root } = await getPackages(resolvePath('.'));
@@ -35,33 +38,19 @@ export default async () => {
   let hadErrors = false;
   let checkedCount = 0;
 
-  for (const pkg of packages) {
-    if (!shouldCheckTypes(pkg)) {
-      continue;
-    }
-    checkedCount += 1;
-    const { errors } = await checkTypes(pkg, root.dir);
-    if (errors.length) {
+  // The TypeScript API runs the compiler in a separate process
+  const api = new API();
+  const resolver = api.createModuleResolver({
+    moduleResolution: ModuleResolutionKind.Bundler,
+  });
+  const ctx: TypeScriptContext = { api, resolver };
+
+  try {
+    checkedCount = await checkAllPackages(packages, root.dir, ctx, () => {
       hadErrors = true;
-      console.error(
-        `Incorrect type dependencies in ${chalk.yellow(pkg.packageJson.name)}:`,
-      );
-      for (const error of errors) {
-        if (error.name === 'WrongDepError') {
-          console.error(
-            `  Move from ${chalk.red(error.from)} to ${chalk.green(
-              error.to,
-            )}: ${chalk.cyan(error.dep)}`,
-          );
-        } else if (error.name === 'MissingDepError') {
-          console.error(
-            `  Missing a type dependency: ${chalk.cyan(error.dep)}`,
-          );
-        } else {
-          console.error(`  Unknown error, ${chalk.red(error)}`);
-        }
-      }
-    }
+    });
+  } finally {
+    api.close();
   }
 
   if (checkedCount === 0) {
@@ -84,15 +73,57 @@ export default async () => {
   }
 };
 
+type TypeScriptContext = {
+  api: API;
+  resolver: ModuleResolver;
+};
+
+async function checkAllPackages(
+  packages: Package[],
+  rootDir: string,
+  ctx: TypeScriptContext,
+  onError: () => void,
+) {
+  let checkedCount = 0;
+
+  for (const pkg of packages) {
+    if (!shouldCheckTypes(pkg)) {
+      continue;
+    }
+    checkedCount += 1;
+    const { errors } = await checkTypes(pkg, rootDir, ctx);
+    if (errors.length) {
+      onError();
+      console.error(
+        `Incorrect type dependencies in ${chalk.yellow(pkg.packageJson.name)}:`,
+      );
+      for (const error of errors) {
+        if (error.name === 'WrongDepError') {
+          console.error(
+            `  Move from ${chalk.red(error.from)} to ${chalk.green(
+              error.to,
+            )}: ${chalk.cyan(error.dep)}`,
+          );
+        } else if (error.name === 'MissingDepError') {
+          console.error(
+            `  Missing a type dependency: ${chalk.cyan(error.dep)}`,
+          );
+        } else {
+          console.error(`  Unknown error, ${chalk.red(error)}`);
+        }
+      }
+    }
+  }
+
+  return checkedCount;
+}
+
 type PackageJsonWithTypes = {
   packageJson: {
     types?: string;
   };
 };
 
-const moduleResolutionOptions = {
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-};
 function shouldCheckTypes(pkg: Package & PackageJsonWithTypes) {
   return (
     !pkg.packageJson.private &&
@@ -106,7 +137,7 @@ function shouldCheckTypes(pkg: Package & PackageJsonWithTypes) {
  * re-exports, collecting the external module specifiers referenced by each
  * file encountered.
  */
-function collectDeclDeps(entryPath: string): string[] {
+function collectDeclDeps(entryPath: string, ctx: TypeScriptContext): string[] {
   const visited = new Set<string>();
   const deps: string[] = [];
 
@@ -127,7 +158,7 @@ function collectDeclDeps(entryPath: string): string[] {
     }
 
     const src = fs.readFileSync(actualPath, 'utf8');
-    const specifiers = parseModuleSpecifiers(actualPath, src);
+    const specifiers = parseModuleSpecifiers(actualPath, src, ctx);
     deps.push(...findAllDeps(src, specifiers));
 
     // Follow relative imports and re-exports into chunk files, letting
@@ -137,11 +168,9 @@ function collectDeclDeps(entryPath: string): string[] {
       if (!ref.startsWith('.')) {
         continue;
       }
-      const resolution = ts.resolveModuleName(
+      const resolution = ctx.resolver.resolveModuleName(
         ref,
-        actualPath,
-        moduleResolutionOptions,
-        ts.sys,
+        dirname(actualPath),
       );
       visit(
         resolution.resolvedModule?.resolvedFileName ??
@@ -163,39 +192,42 @@ function collectDeclDeps(entryPath: string): string[] {
  * `declare module '*.svg'`, or types provided for an untyped library)
  * supply types rather than consume them.
  */
-function parseModuleSpecifiers(filePath: string, src: string): string[] {
-  const sourceFile = ts.createSourceFile(
-    filePath,
-    src,
-    ts.ScriptTarget.Latest,
-    true,
-  );
+function parseModuleSpecifiers(
+  filePath: string,
+  src: string,
+  ctx: TypeScriptContext,
+): string[] {
+  const retained = ctx.api.createSourceFile(filePath, src);
   const specifiers: string[] = [];
 
-  const visit = (node: ts.Node): void => {
+  const visit = (node: tsAst.Node): void => {
     if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      (tsAst.isImportDeclaration(node) || tsAst.isExportDeclaration(node)) &&
       node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier)
+      tsAst.isStringLiteral(node.moduleSpecifier)
     ) {
       specifiers.push(node.moduleSpecifier.text);
     } else if (
-      ts.isImportEqualsDeclaration(node) &&
-      ts.isExternalModuleReference(node.moduleReference) &&
-      ts.isStringLiteral(node.moduleReference.expression)
+      tsAst.isImportEqualsDeclaration(node) &&
+      tsAst.isExternalModuleReference(node.moduleReference) &&
+      tsAst.isStringLiteral(node.moduleReference.expression)
     ) {
       specifiers.push(node.moduleReference.expression.text);
     } else if (
-      ts.isImportTypeNode(node) &&
-      ts.isLiteralTypeNode(node.argument) &&
-      ts.isStringLiteral(node.argument.literal)
+      tsAst.isImportTypeNode(node) &&
+      tsAst.isLiteralTypeNode(node.argument) &&
+      tsAst.isStringLiteral(node.argument.literal)
     ) {
       specifiers.push(node.argument.literal.text);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
 
-  visit(sourceFile);
+  try {
+    visit(retained.sourceFile);
+  } finally {
+    retained.dispose();
+  }
   return specifiers;
 }
 
@@ -229,11 +261,11 @@ function findAllDeps(declSrc: string, specifiers: string[]) {
  * Scan index.d.ts for imports and return errors for any dependency that's
  * missing or incorrect in package.json
  */
-function checkTypes(pkg: Package, root: string) {
+function checkTypes(pkg: Package, root: string, ctx: TypeScriptContext) {
   const realRoot = fs.realpathSync(root);
   const allDeps = getPackageExportDetails(pkg.packageJson).flatMap(exp => {
     const entryPath = resolvePath(pkg.dir, 'dist', exp.distPath);
-    return collectDeclDeps(entryPath);
+    return collectDeclDeps(entryPath, ctx);
   });
   const deps = Array.from(new Set(allDeps));
 
@@ -244,7 +276,7 @@ function checkTypes(pkg: Package, root: string) {
       dep = dep.slice(0, -2);
     }
     try {
-      const typeDep = findTypesPackage(dep, pkg, realRoot);
+      const typeDep = findTypesPackage(dep, pkg, realRoot, ctx);
       if (typeDep) {
         typeDeps.push(typeDep);
       }
@@ -264,7 +296,12 @@ function checkTypes(pkg: Package, root: string) {
  * e.g. ESM-only packages, TypeScript itself is asked to resolve the types as
  * a last resort before the dependency is reported as missing.
  */
-function findTypesPackage(dep: string, pkg: Package, realRoot: string) {
+function findTypesPackage(
+  dep: string,
+  pkg: Package,
+  realRoot: string,
+  ctx: TypeScriptContext,
+) {
   try {
     require.resolve(`@types/${dep}/package.json`, { paths: [pkg.dir] });
     return `@types/${dep}`;
@@ -286,7 +323,7 @@ function findTypesPackage(dep: string, pkg: Package, realRoot: string) {
           // ESM-only packages may expose no "require" or "default" export
           // condition, so require.resolve fails even though the dependency
           // is installed and its types work.
-          if (resolvesTypesWithinRepo(dep, pkg, realRoot)) {
+          if (resolvesTypesWithinRepo(dep, pkg, realRoot, ctx)) {
             return undefined;
           }
           // Some type-only modules ship a bare .d.ts file next to the
@@ -316,13 +353,9 @@ function resolvesTypesWithinRepo(
   dep: string,
   pkg: Package,
   realRoot: string,
+  ctx: TypeScriptContext,
 ): boolean {
-  const resolution = ts.resolveModuleName(
-    dep,
-    resolvePath(pkg.dir, 'index.d.ts'),
-    moduleResolutionOptions,
-    ts.sys,
-  );
+  const resolution = ctx.resolver.resolveModuleName(dep, pkg.dir);
   const resolvedFile = resolution.resolvedModule?.resolvedFileName;
   if (!resolvedFile || !/\.(d\.)?[cm]?ts$/.test(resolvedFile)) {
     return false;

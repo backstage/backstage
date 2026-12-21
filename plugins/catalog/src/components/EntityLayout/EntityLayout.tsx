@@ -224,24 +224,7 @@ const useStyles = makeStyles(theme => ({
   },
 }));
 
-/**
- * EntityLayout is a compound component, which allows you to define a layout for
- * entities using a sub-navigation mechanism.
- *
- * Consists of two parts: EntityLayout and EntityLayout.Route
- *
- * @example
- * ```jsx
- * <EntityLayout>
- *   <EntityLayout.Route path="/example" title="Example tab">
- *     <div>This is rendered under /example/anything-here route</div>
- *   </EntityLayout.Route>
- * </EntityLayout>
- * ```
- *
- * @public
- */
-export const EntityLayout = (props: EntityLayoutProps) => {
+const EntityLayoutRoot = (props: EntityLayoutProps) => {
   const {
     UNSTABLE_extraContextMenuItems,
     UNSTABLE_contextMenuOptions,
@@ -438,4 +421,24 @@ export const EntityLayout = (props: EntityLayoutProps) => {
   );
 };
 
-EntityLayout.Route = Route;
+/**
+ * EntityLayout is a compound component, which allows you to define a layout for
+ * entities using a sub-navigation mechanism.
+ *
+ * Consists of two parts: EntityLayout and EntityLayout.Route
+ *
+ * @example
+ * ```jsx
+ * <EntityLayout>
+ *   <EntityLayout.Route path="/example" title="Example tab">
+ *     <div>This is rendered under /example/anything-here route</div>
+ *   </EntityLayout.Route>
+ * </EntityLayout>
+ * ```
+ *
+ * @public
+ */
+export const EntityLayout: {
+  (props: EntityLayoutProps): JSX.Element;
+  Route: (props: EntityLayoutRouteProps) => null;
+} = Object.assign(EntityLayoutRoot, { Route });

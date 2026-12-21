@@ -116,15 +116,15 @@ export type CatalogAutocompleteProps<
 
 // @public (undocumented)
 export const CatalogFilterLayout: {
-  (props: { children: ReactNode }): JSX_2.Element;
+  (props: { children: ReactNode }): JSX.Element;
   Filters: (props: {
     children: ReactNode;
     options?: {
       drawerBreakpoint?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
       drawerAnchor?: 'left' | 'right' | 'top' | 'bottom';
     };
-  }) => JSX_2.Element;
-  Content: (props: { children: ReactNode }) => JSX_2.Element;
+  }) => JSX.Element;
+  Content: (props: { children: ReactNode }) => JSX.Element;
 };
 
 // @public (undocumented)
@@ -169,96 +169,96 @@ export type CatalogReactEntityTagPickerClassKey = 'input';
 export const catalogReactTranslationRef: TranslationRef<
   'catalog-react',
   {
-    readonly 'catalogFilter.title': 'Filters';
     readonly 'catalogFilter.buttonTitle': 'Filters';
-    readonly 'entityKindPicker.title': 'Kind';
+    readonly 'catalogFilter.title': 'Filters';
     readonly 'entityKindPicker.errorMessage': 'Failed to load entity kinds';
+    readonly 'entityKindPicker.title': 'Kind';
     readonly 'entityLifecyclePicker.title': 'Lifecycle';
     readonly 'entityNamespacePicker.title': 'Namespace';
     readonly 'entityOwnerPicker.title': 'Owner';
-    readonly 'entityProcessingStatusPicker.title': 'Processing Status';
-    readonly 'entityTagPicker.title': 'Tags';
-    readonly 'entityPeekAheadPopover.title': 'Drill into the entity to see all of the tags.';
-    readonly 'entityPeekAheadPopover.entityCardActionsTitle': 'Show details';
-    readonly 'entityPeekAheadPopover.emailCardAction.title': 'Email {{email}}';
     readonly 'entityPeekAheadPopover.emailCardAction.ariaLabel': 'Email';
+    readonly 'entityPeekAheadPopover.emailCardAction.title': 'Email {{email}}';
+    readonly 'entityPeekAheadPopover.entityCardActionsTitle': 'Show details';
+    readonly 'entityPeekAheadPopover.title': 'Drill into the entity to see all of the tags.';
+    readonly 'entityProcessingStatusPicker.title': 'Processing Status';
+    readonly 'entityRelationCard.emptyHelpLinkTitle': 'Learn how to change this.';
     readonly 'entitySearchBar.placeholder': 'Search';
-    readonly 'entityTypePicker.title': 'Type';
+    readonly 'entityTableColumnTitle.description': 'Description';
+    readonly 'entityTableColumnTitle.domain': 'Domain';
+    readonly 'entityTableColumnTitle.label': 'Label';
+    readonly 'entityTableColumnTitle.lifecycle': 'Lifecycle';
+    readonly 'entityTableColumnTitle.name': 'Name';
+    readonly 'entityTableColumnTitle.namespace': 'Namespace';
+    readonly 'entityTableColumnTitle.owner': 'Owner';
+    readonly 'entityTableColumnTitle.system': 'System';
+    readonly 'entityTableColumnTitle.tags': 'Tags';
+    readonly 'entityTableColumnTitle.targets': 'Targets';
+    readonly 'entityTableColumnTitle.title': 'Title';
+    readonly 'entityTableColumnTitle.type': 'Type';
+    readonly 'entityTagPicker.title': 'Tags';
     readonly 'entityTypePicker.errorMessage': 'Failed to load entity types';
     readonly 'entityTypePicker.optionAllTitle': 'all';
+    readonly 'entityTypePicker.title': 'Type';
     readonly 'favoriteEntity.addToFavorites': 'Add to favorites';
     readonly 'favoriteEntity.removeFromFavorites': 'Remove from favorites';
-    readonly 'inspectEntityDialog.title': 'Entity Inspector';
-    readonly 'inspectEntityDialog.closeButtonTitle': 'Close';
-    readonly 'inspectEntityDialog.tabsAriaLabel': 'Inspector options';
-    readonly 'inspectEntityDialog.ancestryPage.title': 'Ancestry';
     readonly 'inspectEntityDialog.ancestryPage.description': 'This is the ancestry of entities above the current one - as in, the chain(s) of entities down to the current one, where {{processorsLink}} child entities that ultimately led to the current one existing. Note that this is a completely different mechanism from relations.';
     readonly 'inspectEntityDialog.ancestryPage.processorsLink': 'processors emitted';
-    readonly 'inspectEntityDialog.colocatedPage.title': 'Colocated';
-    readonly 'inspectEntityDialog.colocatedPage.description': 'These are the entities that are colocated with this entity - as in, they originated from the same data source (e.g. came from the same YAML file), or from the same origin (e.g. the originally registered URL).';
-    readonly 'inspectEntityDialog.colocatedPage.alertNoLocation': 'Entity had no location information.';
+    readonly 'inspectEntityDialog.ancestryPage.title': 'Ancestry';
+    readonly 'inspectEntityDialog.closeButtonTitle': 'Close';
     readonly 'inspectEntityDialog.colocatedPage.alertNoEntity': 'There were no other entities on this location.';
+    readonly 'inspectEntityDialog.colocatedPage.alertNoLocation': 'Entity had no location information.';
+    readonly 'inspectEntityDialog.colocatedPage.description': 'These are the entities that are colocated with this entity - as in, they originated from the same data source (e.g. came from the same YAML file), or from the same origin (e.g. the originally registered URL).';
+    readonly 'inspectEntityDialog.colocatedPage.entityListAriaLabel': 'Colocated entities';
     readonly 'inspectEntityDialog.colocatedPage.locationHeader': 'At the same location';
     readonly 'inspectEntityDialog.colocatedPage.originHeader': 'At the same origin';
-    readonly 'inspectEntityDialog.colocatedPage.entityListAriaLabel': 'Colocated entities';
-    readonly 'inspectEntityDialog.jsonPage.title': 'Entity as JSON';
+    readonly 'inspectEntityDialog.colocatedPage.title': 'Colocated';
     readonly 'inspectEntityDialog.jsonPage.description': 'This is the raw entity data as received from the catalog, on JSON form.';
-    readonly 'inspectEntityDialog.overviewPage.title': 'Overview';
-    readonly 'inspectEntityDialog.overviewPage.metadata.title': 'Metadata';
-    readonly 'inspectEntityDialog.overviewPage.labels': 'Labels';
-    readonly 'inspectEntityDialog.overviewPage.status.title': 'Status';
-    readonly 'inspectEntityDialog.overviewPage.identity.title': 'Identity';
-    readonly 'inspectEntityDialog.overviewPage.tags': 'Tags';
+    readonly 'inspectEntityDialog.jsonPage.title': 'Entity as JSON';
     readonly 'inspectEntityDialog.overviewPage.annotations': 'Annotations';
-    readonly 'inspectEntityDialog.overviewPage.relation.title': 'Relations';
-    readonly 'inspectEntityDialog.overviewPage.copyAriaLabel': 'Copy {{label}}';
     readonly 'inspectEntityDialog.overviewPage.copiedStatus': 'Copied';
+    readonly 'inspectEntityDialog.overviewPage.copyAriaLabel': 'Copy {{label}}';
     readonly 'inspectEntityDialog.overviewPage.helpLinkAriaLabel': 'Learn more';
-    readonly 'inspectEntityDialog.yamlPage.title': 'Entity as YAML';
-    readonly 'inspectEntityDialog.yamlPage.description': 'This is the raw entity data as received from the catalog, on YAML form.';
-    readonly 'inspectEntityDialog.tabNames.json': 'Raw JSON';
-    readonly 'inspectEntityDialog.tabNames.yaml': 'Raw YAML';
-    readonly 'inspectEntityDialog.tabNames.overview': 'Overview';
+    readonly 'inspectEntityDialog.overviewPage.identity.title': 'Identity';
+    readonly 'inspectEntityDialog.overviewPage.labels': 'Labels';
+    readonly 'inspectEntityDialog.overviewPage.metadata.title': 'Metadata';
+    readonly 'inspectEntityDialog.overviewPage.relation.title': 'Relations';
+    readonly 'inspectEntityDialog.overviewPage.status.title': 'Status';
+    readonly 'inspectEntityDialog.overviewPage.tags': 'Tags';
+    readonly 'inspectEntityDialog.overviewPage.title': 'Overview';
     readonly 'inspectEntityDialog.tabNames.ancestry': 'Ancestry';
     readonly 'inspectEntityDialog.tabNames.colocated': 'Colocated';
-    readonly 'unregisterEntityDialog.title': 'Are you sure you want to unregister this entity?';
-    readonly 'unregisterEntityDialog.cancelButtonTitle': 'Cancel';
-    readonly 'unregisterEntityDialog.deleteButtonTitle': 'Delete Entity';
-    readonly 'unregisterEntityDialog.deleteEntitySuccessMessage': 'Removed entity {{entityName}}';
-    readonly 'unregisterEntityDialog.onlyDeleteStateTitle': 'This entity does not seem to originate from a registered location. You therefore only have the option to delete it outright from the catalog.';
-    readonly 'unregisterEntityDialog.errorStateTitle': 'Internal error: Unknown state';
-    readonly 'unregisterEntityDialog.bootstrapState.title': 'You cannot unregister this entity, since it originates from a protected Backstage configuration (location "{{location}}"). If you believe this is in error, please contact the {{appTitle}} integrator.';
-    readonly 'unregisterEntityDialog.bootstrapState.advancedDescription': 'You have the option to delete the entity itself from the catalog. Note that this should only be done if you know that the catalog file has been deleted at, or moved from, its origin location. If that is not the case, the entity will reappear shortly as the next refresh round is performed by the catalog.';
-    readonly 'unregisterEntityDialog.bootstrapState.advancedOptions': 'Advanced Options';
-    readonly 'unregisterEntityDialog.unregisterState.title': 'This action will unregister the following entities:';
-    readonly 'unregisterEntityDialog.unregisterState.description': 'To undo, just re-register the entity in {{appTitle}}.';
-    readonly 'unregisterEntityDialog.unregisterState.subTitle': 'Located at the following location:';
-    readonly 'unregisterEntityDialog.unregisterState.advancedDescription': 'You also have the option to delete the entity itself from the catalog. Note that this should only be done if you know that the catalog file has been deleted at, or moved from, its origin location. If that is not the case, the entity will reappear shortly as the next refresh round is performed by the catalog.';
-    readonly 'unregisterEntityDialog.unregisterState.advancedOptions': 'Advanced Options';
-    readonly 'unregisterEntityDialog.unregisterState.unregisterButtonTitle': 'Unregister Location';
-    readonly 'userListPicker.defaultOrgName': 'Company';
-    readonly 'userListPicker.orgFilterAllLabel': 'All';
-    readonly 'userListPicker.personalFilter.title': 'Personal';
-    readonly 'userListPicker.personalFilter.ownedLabel': 'Owned';
-    readonly 'userListPicker.personalFilter.starredLabel': 'Starred';
-    readonly 'entityTableColumnTitle.name': 'Name';
-    readonly 'entityTableColumnTitle.type': 'Type';
-    readonly 'entityTableColumnTitle.label': 'Label';
-    readonly 'entityTableColumnTitle.title': 'Title';
-    readonly 'entityTableColumnTitle.description': 'Description';
-    readonly 'entityTableColumnTitle.system': 'System';
-    readonly 'entityTableColumnTitle.namespace': 'Namespace';
-    readonly 'entityTableColumnTitle.tags': 'Tags';
-    readonly 'entityTableColumnTitle.domain': 'Domain';
-    readonly 'entityTableColumnTitle.owner': 'Owner';
-    readonly 'entityTableColumnTitle.targets': 'Targets';
-    readonly 'entityTableColumnTitle.lifecycle': 'Lifecycle';
-    readonly 'entityRelationCard.emptyHelpLinkTitle': 'Learn how to change this.';
-    readonly 'missingAnnotationEmptyState.title': 'Missing Annotation';
-    readonly 'missingAnnotationEmptyState.readMore': 'Read more';
+    readonly 'inspectEntityDialog.tabNames.json': 'Raw JSON';
+    readonly 'inspectEntityDialog.tabNames.overview': 'Overview';
+    readonly 'inspectEntityDialog.tabNames.yaml': 'Raw YAML';
+    readonly 'inspectEntityDialog.tabsAriaLabel': 'Inspector options';
+    readonly 'inspectEntityDialog.title': 'Entity Inspector';
+    readonly 'inspectEntityDialog.yamlPage.description': 'This is the raw entity data as received from the catalog, on YAML form.';
+    readonly 'inspectEntityDialog.yamlPage.title': 'Entity as YAML';
     readonly 'missingAnnotationEmptyState.annotationYaml': 'Add the annotation to your {{entityKind}} YAML as shown in the highlighted example below:';
     readonly 'missingAnnotationEmptyState.generateDescription_one': 'The annotation {{annotations}} is missing. You need to add the annotation to your {{entityKind}} if you want to enable this tool.';
     readonly 'missingAnnotationEmptyState.generateDescription_other': 'The annotations {{annotations}} are missing. You need to add the annotations to your {{entityKind}} if you want to enable this tool.';
+    readonly 'missingAnnotationEmptyState.readMore': 'Read more';
+    readonly 'missingAnnotationEmptyState.title': 'Missing Annotation';
+    readonly 'unregisterEntityDialog.bootstrapState.advancedDescription': 'You have the option to delete the entity itself from the catalog. Note that this should only be done if you know that the catalog file has been deleted at, or moved from, its origin location. If that is not the case, the entity will reappear shortly as the next refresh round is performed by the catalog.';
+    readonly 'unregisterEntityDialog.bootstrapState.advancedOptions': 'Advanced Options';
+    readonly 'unregisterEntityDialog.bootstrapState.title': 'You cannot unregister this entity, since it originates from a protected Backstage configuration (location "{{location}}"). If you believe this is in error, please contact the {{appTitle}} integrator.';
+    readonly 'unregisterEntityDialog.cancelButtonTitle': 'Cancel';
+    readonly 'unregisterEntityDialog.deleteButtonTitle': 'Delete Entity';
+    readonly 'unregisterEntityDialog.deleteEntitySuccessMessage': 'Removed entity {{entityName}}';
+    readonly 'unregisterEntityDialog.errorStateTitle': 'Internal error: Unknown state';
+    readonly 'unregisterEntityDialog.onlyDeleteStateTitle': 'This entity does not seem to originate from a registered location. You therefore only have the option to delete it outright from the catalog.';
+    readonly 'unregisterEntityDialog.title': 'Are you sure you want to unregister this entity?';
+    readonly 'unregisterEntityDialog.unregisterState.advancedDescription': 'You also have the option to delete the entity itself from the catalog. Note that this should only be done if you know that the catalog file has been deleted at, or moved from, its origin location. If that is not the case, the entity will reappear shortly as the next refresh round is performed by the catalog.';
+    readonly 'unregisterEntityDialog.unregisterState.advancedOptions': 'Advanced Options';
+    readonly 'unregisterEntityDialog.unregisterState.description': 'To undo, just re-register the entity in {{appTitle}}.';
+    readonly 'unregisterEntityDialog.unregisterState.subTitle': 'Located at the following location:';
+    readonly 'unregisterEntityDialog.unregisterState.title': 'This action will unregister the following entities:';
+    readonly 'unregisterEntityDialog.unregisterState.unregisterButtonTitle': 'Unregister Location';
+    readonly 'userListPicker.defaultOrgName': 'Company';
+    readonly 'userListPicker.orgFilterAllLabel': 'All';
+    readonly 'userListPicker.personalFilter.ownedLabel': 'Owned';
+    readonly 'userListPicker.personalFilter.starredLabel': 'Starred';
+    readonly 'userListPicker.personalFilter.title': 'Personal';
   }
 >;
 
@@ -770,8 +770,8 @@ export type EntityRouteParamsOptions = {
 
 // @public
 export const entityRouteRef: RouteRef<{
-  name: string;
   kind: string;
+  name: string;
   namespace: string;
 }>;
 
@@ -786,7 +786,7 @@ export type EntitySourceLocation = {
 
 // @public
 export const EntityTable: {
-  <T extends Entity>(props: EntityTableProps<T>): JSX_2.Element;
+  <T extends Entity>(props: EntityTableProps<T>): JSX.Element;
   columns: Readonly<{
     createEntityRefColumn<T extends Entity>(options: {
       defaultKind?: string;

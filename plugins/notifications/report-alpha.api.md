@@ -65,16 +65,16 @@ const _default: OverridableFrontendPlugin<
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
         | ExtensionDataRef<
-            RouteRef_2<AnyRouteRefParams>,
-            'core.routing.ref',
+            string,
+            'core.title',
             {
               optional: true;
             }
           >
         | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'core.title',
+            RouteRef_2<AnyRouteRefParams>,
+            'core.routing.ref',
             {
               optional: true;
             }
@@ -95,18 +95,18 @@ const _default: OverridableFrontendPlugin<
           >;
       inputs: {
         pages: ExtensionInput<
-          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
           | ConfigurableExtensionDataRef<
-              RouteRef_2<AnyRouteRefParams>,
-              'core.routing.ref',
+              string,
+              'core.title',
               {
                 optional: true;
               }
             >
+          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<
-              string,
-              'core.title',
+              RouteRef_2<AnyRouteRefParams>,
+              'core.routing.ref',
               {
                 optional: true;
               }
@@ -149,72 +149,72 @@ export default _default;
 export const notificationsTranslationRef: TranslationRef<
   'plugin.notifications',
   {
-    readonly 'table.errors.markAllReadFailed': 'Failed to mark all notifications as read';
-    readonly 'table.pagination.labelDisplayedRows': '{from}-{to} of {count}';
-    readonly 'table.pagination.firstTooltip': 'First Page';
-    readonly 'table.pagination.labelRowsSelect': 'rows';
-    readonly 'table.pagination.lastTooltip': 'Last Page';
-    readonly 'table.pagination.nextTooltip': 'Next Page';
-    readonly 'table.pagination.previousTooltip': 'Previous Page';
-    readonly 'table.emptyMessage': 'No records to display';
+    readonly 'filters.createdAfter.anyTime': 'Any time';
+    readonly 'filters.createdAfter.label': 'Sent out';
+    readonly 'filters.createdAfter.last24h': 'Last 24h';
+    readonly 'filters.createdAfter.lastWeek': 'Last week';
+    readonly 'filters.createdAfter.placeholder': 'Notifications since';
+    readonly 'filters.severity.critical': 'Critical';
+    readonly 'filters.severity.high': 'High';
+    readonly 'filters.severity.label': 'Min severity';
+    readonly 'filters.severity.low': 'Low';
+    readonly 'filters.severity.normal': 'Normal';
+    readonly 'filters.sortBy.label': 'Sort by';
+    readonly 'filters.sortBy.newest': 'Newest on top';
+    readonly 'filters.sortBy.oldest': 'Oldest on top';
+    readonly 'filters.sortBy.origin': 'Origin';
+    readonly 'filters.sortBy.placeholder': 'Field to sort by';
+    readonly 'filters.sortBy.topic': 'Topic';
+    readonly 'filters.title': 'Filters';
+    readonly 'filters.topic.anyTopic': 'Any topic';
+    readonly 'filters.topic.label': 'Topic';
+    readonly 'filters.view.all': 'All';
+    readonly 'filters.view.label': 'View';
+    readonly 'filters.view.read': 'Read notifications';
+    readonly 'filters.view.saved': 'Saved';
+    readonly 'filters.view.unread': 'Unread notifications';
+    readonly 'notificationsPage.tableTitle.all_one': 'All notifications ({{count}})';
+    readonly 'notificationsPage.tableTitle.all_other': 'All notifications ({{count}})';
+    readonly 'notificationsPage.tableTitle.read_one': 'Read notifications ({{count}})';
+    readonly 'notificationsPage.tableTitle.read_other': 'Read notifications ({{count}})';
+    readonly 'notificationsPage.tableTitle.saved_one': 'Saved notifications ({{count}})';
+    readonly 'notificationsPage.tableTitle.saved_other': 'Saved notifications ({{count}})';
+    readonly 'notificationsPage.tableTitle.unread_one': 'Unread notifications ({{count}})';
+    readonly 'notificationsPage.tableTitle.unread_other': 'Unread notifications ({{count}})';
+    readonly 'notificationsPage.title': 'Notifications';
+    readonly 'settings.errorTitle': 'Failed to load settings';
+    readonly 'settings.errors.useNotificationFormat': 'useNotificationFormat must be used within a NotificationFormatProvider';
+    readonly 'settings.noSettingsAvailable': 'No notification settings available, check back later';
+    readonly 'settings.table.origin': 'Origin';
+    readonly 'settings.table.topic': 'Topic';
+    readonly 'settings.title': 'Notification settings';
+    readonly 'sidebar.errors.fetchNotificationFailed': 'Failed to fetch notification';
+    readonly 'sidebar.errors.markAsReadFailed': 'Failed to mark notification as read';
+    readonly 'sidebar.title': 'Notifications';
     readonly 'table.bulkActions.markAllRead': 'Mark all read';
     readonly 'table.bulkActions.markSelectedAsRead': 'Mark selected as read';
     readonly 'table.bulkActions.returnSelectedAmongUnread': 'Return selected among unread';
     readonly 'table.bulkActions.saveSelectedForLater': 'Save selected for later';
     readonly 'table.bulkActions.undoSaveForSelected': 'Undo save for selected';
     readonly 'table.confirmDialog.cancel': 'Cancel';
-    readonly 'table.confirmDialog.title': 'Are you sure?';
-    readonly 'table.confirmDialog.markAllReadDescription': 'Mark all notifications as read.';
     readonly 'table.confirmDialog.markAllReadConfirmation': 'Mark All';
-    readonly 'filters.view.all': 'All';
-    readonly 'filters.view.label': 'View';
-    readonly 'filters.view.read': 'Read notifications';
-    readonly 'filters.view.saved': 'Saved';
-    readonly 'filters.view.unread': 'Unread notifications';
-    readonly 'filters.title': 'Filters';
-    readonly 'filters.severity.normal': 'Normal';
-    readonly 'filters.severity.high': 'High';
-    readonly 'filters.severity.low': 'Low';
-    readonly 'filters.severity.label': 'Min severity';
-    readonly 'filters.severity.critical': 'Critical';
-    readonly 'filters.topic.label': 'Topic';
-    readonly 'filters.topic.anyTopic': 'Any topic';
-    readonly 'filters.createdAfter.label': 'Sent out';
-    readonly 'filters.createdAfter.placeholder': 'Notifications since';
-    readonly 'filters.createdAfter.last24h': 'Last 24h';
-    readonly 'filters.createdAfter.lastWeek': 'Last week';
-    readonly 'filters.createdAfter.anyTime': 'Any time';
-    readonly 'filters.sortBy.origin': 'Origin';
-    readonly 'filters.sortBy.label': 'Sort by';
-    readonly 'filters.sortBy.placeholder': 'Field to sort by';
-    readonly 'filters.sortBy.newest': 'Newest on top';
-    readonly 'filters.sortBy.oldest': 'Oldest on top';
-    readonly 'filters.sortBy.topic': 'Topic';
-    readonly 'settings.table.origin': 'Origin';
-    readonly 'settings.table.topic': 'Topic';
-    readonly 'settings.title': 'Notification settings';
-    readonly 'settings.errors.useNotificationFormat': 'useNotificationFormat must be used within a NotificationFormatProvider';
-    readonly 'settings.errorTitle': 'Failed to load settings';
-    readonly 'settings.noSettingsAvailable': 'No notification settings available, check back later';
-    readonly 'sidebar.title': 'Notifications';
-    readonly 'sidebar.errors.markAsReadFailed': 'Failed to mark notification as read';
-    readonly 'sidebar.errors.fetchNotificationFailed': 'Failed to fetch notification';
-    readonly 'notificationsPage.title': 'Notifications';
-    readonly 'notificationsPage.tableTitle.all_one': 'All notifications ({{count}})';
-    readonly 'notificationsPage.tableTitle.all_other': 'All notifications ({{count}})';
-    readonly 'notificationsPage.tableTitle.saved_one': 'Saved notifications ({{count}})';
-    readonly 'notificationsPage.tableTitle.saved_other': 'Saved notifications ({{count}})';
-    readonly 'notificationsPage.tableTitle.unread_one': 'Unread notifications ({{count}})';
-    readonly 'notificationsPage.tableTitle.unread_other': 'Unread notifications ({{count}})';
-    readonly 'notificationsPage.tableTitle.read_one': 'Read notifications ({{count}})';
-    readonly 'notificationsPage.tableTitle.read_other': 'Read notifications ({{count}})';
+    readonly 'table.confirmDialog.markAllReadDescription': 'Mark all notifications as read.';
+    readonly 'table.confirmDialog.title': 'Are you sure?';
+    readonly 'table.emptyMessage': 'No records to display';
+    readonly 'table.errors.markAllReadFailed': 'Failed to mark all notifications as read';
+    readonly 'table.pagination.firstTooltip': 'First Page';
+    readonly 'table.pagination.labelDisplayedRows': '{from}-{to} of {count}';
+    readonly 'table.pagination.labelRowsSelect': 'rows';
+    readonly 'table.pagination.lastTooltip': 'Last Page';
+    readonly 'table.pagination.nextTooltip': 'Next Page';
+    readonly 'table.pagination.previousTooltip': 'Previous Page';
+    readonly 'unreadCard.columnActions': 'Actions';
+    readonly 'unreadCard.columnNotification': 'Notification';
     readonly 'unreadCard.emptyState': 'All caught up!';
+    readonly 'unreadCard.resultsCount': '{{displayed}} results out of {{total}}';
     readonly 'unreadCard.title_one': 'Last unread notifications ({{count}})';
     readonly 'unreadCard.title_other': 'Last unread notifications ({{count}})';
     readonly 'unreadCard.viewAll': 'View All';
-    readonly 'unreadCard.columnNotification': 'Notification';
-    readonly 'unreadCard.columnActions': 'Actions';
-    readonly 'unreadCard.resultsCount': '{{displayed}} results out of {{total}}';
   }
 >;
 

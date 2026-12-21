@@ -26,6 +26,7 @@ import {
   fetchApiRef,
 } from '@backstage/core-plugin-api';
 import { SidebarSearchModalProps } from './components/SidebarSearchModal';
+import { HomePageSearchBarProps } from './components/HomePageComponent';
 
 export const rootRouteRef = createRouteRef({
   id: 'search',
@@ -53,7 +54,7 @@ export const searchPlugin = createPlugin({
 /**
  * @public
  */
-export const SearchPage = searchPlugin.provide(
+export const SearchPage = searchPlugin.provide<() => JSX.Element>(
   createRoutableExtension({
     name: 'SearchPage',
     component: () => import('./components/SearchPage').then(m => m.SearchPage),
@@ -81,7 +82,9 @@ export const SidebarSearchModal = searchPlugin.provide<
 /**
  * @public
  */
-export const HomePageSearchBar = searchPlugin.provide(
+export const HomePageSearchBar = searchPlugin.provide<
+  (props: HomePageSearchBarProps) => JSX.Element
+>(
   createComponentExtension({
     name: 'HomePageSearchBar',
     component: {

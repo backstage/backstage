@@ -29,36 +29,36 @@ import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 export const apiDocsTranslationRef: TranslationRef<
   'api-docs',
   {
-    readonly 'page.title': 'APIs';
+    readonly apisCardHelpLinkTitle: 'Learn how to change this.';
     readonly 'apiDefinitionCard.error.title': 'Could not fetch the API';
     readonly 'apiDefinitionCard.rawButtonTitle': 'Raw';
     readonly 'apiDefinitionDialog.closeButtonTitle': 'Close';
-    readonly 'apiDefinitionDialog.tabsAriaLabel': 'API definition options';
     readonly 'apiDefinitionDialog.rawButtonTitle': 'Raw';
+    readonly 'apiDefinitionDialog.tabsAriaLabel': 'API definition options';
     readonly 'apiDefinitionDialog.toggleButtonAriaLabel': 'Toggle API Definition Dialog';
-    readonly 'defaultApiExplorerPage.title': 'APIs';
-    readonly 'defaultApiExplorerPage.subtitle': '{{orgName}} API Explorer';
-    readonly 'defaultApiExplorerPage.pageTitleOverride': 'APIs';
-    readonly 'defaultApiExplorerPage.createButtonTitle': 'Register Existing API';
-    readonly 'defaultApiExplorerPage.supportButtonTitle': 'All your APIs';
+    readonly 'apiEntityColumns.apiDefinitionTitle': 'API Definition';
+    readonly 'apiEntityColumns.typeTitle': 'Type';
+    readonly 'consumedApisCard.emptyContent.title': 'This {{entity}} does not consume any APIs.';
     readonly 'consumedApisCard.error.title': 'Could not load APIs';
     readonly 'consumedApisCard.title': 'Consumed APIs';
-    readonly 'consumedApisCard.emptyContent.title': 'This {{entity}} does not consume any APIs.';
-    readonly 'hasApisCard.error.title': 'Could not load APIs';
-    readonly 'hasApisCard.title': 'APIs';
-    readonly 'hasApisCard.emptyContent.title': 'This {{entity}} does not contain any APIs.';
-    readonly 'providedApisCard.error.title': 'Could not load APIs';
-    readonly 'providedApisCard.title': 'Provided APIs';
-    readonly 'providedApisCard.emptyContent.title': 'This {{entity}} does not provide any APIs.';
-    readonly 'apiEntityColumns.typeTitle': 'Type';
-    readonly 'apiEntityColumns.apiDefinitionTitle': 'API Definition';
+    readonly 'consumingComponentsCard.emptyContent.title': 'No component consumes this API.';
     readonly 'consumingComponentsCard.error.title': 'Could not load components';
     readonly 'consumingComponentsCard.title': 'Consumers';
-    readonly 'consumingComponentsCard.emptyContent.title': 'No component consumes this API.';
+    readonly 'defaultApiExplorerPage.createButtonTitle': 'Register Existing API';
+    readonly 'defaultApiExplorerPage.pageTitleOverride': 'APIs';
+    readonly 'defaultApiExplorerPage.subtitle': '{{orgName}} API Explorer';
+    readonly 'defaultApiExplorerPage.supportButtonTitle': 'All your APIs';
+    readonly 'defaultApiExplorerPage.title': 'APIs';
+    readonly 'hasApisCard.emptyContent.title': 'This {{entity}} does not contain any APIs.';
+    readonly 'hasApisCard.error.title': 'Could not load APIs';
+    readonly 'hasApisCard.title': 'APIs';
+    readonly 'page.title': 'APIs';
+    readonly 'providedApisCard.emptyContent.title': 'This {{entity}} does not provide any APIs.';
+    readonly 'providedApisCard.error.title': 'Could not load APIs';
+    readonly 'providedApisCard.title': 'Provided APIs';
+    readonly 'providingComponentsCard.emptyContent.title': 'No component provides this API.';
     readonly 'providingComponentsCard.error.title': 'Could not load components';
     readonly 'providingComponentsCard.title': 'Providers';
-    readonly 'providingComponentsCard.emptyContent.title': 'No component provides this API.';
-    readonly apisCardHelpLinkTitle: 'Learn how to change this.';
   }
 >;
 
@@ -98,17 +98,17 @@ const _default: OverridableFrontendPlugin<
         type?: 'content' | 'info' | undefined;
       };
       output:
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -139,17 +139,17 @@ const _default: OverridableFrontendPlugin<
         type?: 'content' | 'info' | undefined;
       };
       output:
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -180,17 +180,17 @@ const _default: OverridableFrontendPlugin<
         type?: 'content' | 'info' | undefined;
       };
       output:
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -221,17 +221,17 @@ const _default: OverridableFrontendPlugin<
         type?: 'content' | 'info' | undefined;
       };
       output:
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -262,17 +262,17 @@ const _default: OverridableFrontendPlugin<
         type?: 'content' | 'info' | undefined;
       };
       output:
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -303,17 +303,17 @@ const _default: OverridableFrontendPlugin<
         type?: 'content' | 'info' | undefined;
       };
       output:
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -350,7 +350,23 @@ const _default: OverridableFrontendPlugin<
         icon?: string | undefined;
       };
       output:
+        | ExtensionDataRef<
+            string,
+            'catalog.entity-content-group',
+            {
+              optional: true;
+            }
+          >
+        | ExtensionDataRef<string, 'catalog.entity-content-title', {}>
+        | ExtensionDataRef<
+            string,
+            'catalog.entity-filter-expression',
+            {
+              optional: true;
+            }
+          >
         | ExtensionDataRef<string, 'core.routing.path', {}>
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             RouteRef_2<AnyRouteRefParams>,
             'core.routing.ref',
@@ -358,7 +374,6 @@ const _default: OverridableFrontendPlugin<
               optional: true;
             }
           >
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             TranslationRefTuple<undefined>,
             'core.titleTranslation',
@@ -369,21 +384,6 @@ const _default: OverridableFrontendPlugin<
         | ExtensionDataRef<
             (entity: Entity) => boolean,
             'catalog.entity-filter-function',
-            {
-              optional: true;
-            }
-          >
-        | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
-            {
-              optional: true;
-            }
-          >
-        | ExtensionDataRef<string, 'catalog.entity-content-title', {}>
-        | ExtensionDataRef<
-            string,
-            'catalog.entity-content-group',
             {
               optional: true;
             }
@@ -427,7 +427,23 @@ const _default: OverridableFrontendPlugin<
         icon?: string | undefined;
       };
       output:
+        | ExtensionDataRef<
+            string,
+            'catalog.entity-content-group',
+            {
+              optional: true;
+            }
+          >
+        | ExtensionDataRef<string, 'catalog.entity-content-title', {}>
+        | ExtensionDataRef<
+            string,
+            'catalog.entity-filter-expression',
+            {
+              optional: true;
+            }
+          >
         | ExtensionDataRef<string, 'core.routing.path', {}>
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             RouteRef_2<AnyRouteRefParams>,
             'core.routing.ref',
@@ -435,7 +451,6 @@ const _default: OverridableFrontendPlugin<
               optional: true;
             }
           >
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             TranslationRefTuple<undefined>,
             'core.titleTranslation',
@@ -446,21 +461,6 @@ const _default: OverridableFrontendPlugin<
         | ExtensionDataRef<
             (entity: Entity) => boolean,
             'catalog.entity-filter-function',
-            {
-              optional: true;
-            }
-          >
-        | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
-            {
-              optional: true;
-            }
-          >
-        | ExtensionDataRef<string, 'catalog.entity-content-title', {}>
-        | ExtensionDataRef<
-            string,
-            'catalog.entity-content-group',
             {
               optional: true;
             }
@@ -488,28 +488,28 @@ const _default: OverridableFrontendPlugin<
     }>;
     'page:api-docs': OverridableExtensionDefinition<{
       config: {
-        initiallySelectedFilter: 'all' | 'owned' | 'starred' | undefined;
         path: string | undefined;
         title: string | undefined;
+        initiallySelectedFilter: 'all' | 'owned' | 'starred' | undefined;
       };
       configInput: {
-        initiallySelectedFilter?: 'all' | 'owned' | 'starred' | undefined;
         path?: string | undefined;
         title?: string | undefined;
+        initiallySelectedFilter?: 'all' | 'owned' | 'starred' | undefined;
       };
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
         | ExtensionDataRef<
-            RouteRef_2<AnyRouteRefParams>,
-            'core.routing.ref',
+            string,
+            'core.title',
             {
               optional: true;
             }
           >
         | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'core.title',
+            RouteRef_2<AnyRouteRefParams>,
+            'core.routing.ref',
             {
               optional: true;
             }
@@ -530,18 +530,18 @@ const _default: OverridableFrontendPlugin<
           >;
       inputs: {
         pages: ExtensionInput<
-          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
           | ConfigurableExtensionDataRef<
-              RouteRef_2<AnyRouteRefParams>,
-              'core.routing.ref',
+              string,
+              'core.title',
               {
                 optional: true;
               }
             >
+          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<
-              string,
-              'core.title',
+              RouteRef_2<AnyRouteRefParams>,
+              'core.routing.ref',
               {
                 optional: true;
               }

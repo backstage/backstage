@@ -69,8 +69,7 @@ export interface EntitySwitchProps {
   renderMultipleMatches?: 'first' | 'all';
 }
 
-/** @public */
-export const EntitySwitch = (props: EntitySwitchProps) => {
+const EntitySwitchRoot = (props: EntitySwitchProps) => {
   const { entity, loading } = useAsyncEntity();
   const apis = useApiHolder();
 
@@ -229,4 +228,8 @@ function useShallowStableArray<T>(array: T[]): T[] {
   return ref.current;
 }
 
-EntitySwitch.Case = EntitySwitchCaseComponent;
+/** @public */
+export const EntitySwitch: {
+  (props: EntitySwitchProps): JSX.Element;
+  Case: (props: EntitySwitchCaseProps) => null;
+} = Object.assign(EntitySwitchRoot, { Case: EntitySwitchCaseComponent });

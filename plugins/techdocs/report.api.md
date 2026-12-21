@@ -202,10 +202,10 @@ export type EntityListDocsTableProps = {
 
 // @public
 export const EntityTechdocsContent: (
-  input: PropsWithChildren<{
+  props: PropsWithChildren<{
     withSearch?: boolean;
   }>,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export const InfoCardGrid: (props: InfoCardGridProps) => JSX_2.Element | null;
@@ -332,7 +332,7 @@ export class TechDocsClient implements TechDocsApi_2 {
 // @public
 export const TechDocsCustomHome: (
   props: TechDocsCustomHomeProps,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export type TechDocsCustomHomeProps = {
@@ -345,9 +345,7 @@ export type TechDocsCustomHomeProps = {
 export type TechDocsEntityMetadata = TechDocsEntityMetadata_2;
 
 // @public
-export const TechDocsIndexPage: (
-  props: TechDocsIndexPageProps,
-) => JSX_2.Element;
+export const TechDocsIndexPage: (props: TechDocsIndexPageProps) => JSX.Element;
 
 // @public
 export type TechDocsIndexPageProps = {
@@ -365,7 +363,7 @@ export type TechDocsIndexPageProps = {
 export type TechDocsMetadata = TechDocsMetadata_2;
 
 // @public
-export const TechdocsPage: () => JSX_2.Element;
+export const TechdocsPage: () => JSX.Element;
 
 // @public
 export const TechDocsPageWrapper: (
@@ -388,8 +386,8 @@ const techdocsPlugin: BackstagePlugin<
   {
     root: RouteRef<undefined>;
     docRoot: RouteRef<{
-      name: string;
       kind: string;
+      name: string;
       namespace: string;
     }>;
     entityContent: RouteRef<undefined>;
@@ -413,7 +411,7 @@ export type TechDocsReaderLayoutProps = {
 // @public
 export const TechDocsReaderPage: (
   props: TechDocsReaderPageProps,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export const TechDocsReaderPageContent: (
@@ -566,45 +564,45 @@ export class TechDocsStorageClient implements TechDocsStorageApi_2 {
 export const techdocsTranslationRef: TranslationRef<
   'techdocs',
   {
-    readonly 'search.placeholder': 'Search {{entityTitle}} docs';
-    readonly 'search.noResults': 'No results found';
+    readonly 'aboutCard.viewTechdocs': 'View TechDocs';
+    readonly 'buildLogs.closeDrawer': 'Close the drawer';
+    readonly 'buildLogs.showBuildLogs': 'Show Build Logs';
+    readonly 'buildLogs.title': 'Build Details';
+    readonly 'buildLogs.waitingForLogs': 'Waiting for logs...';
+    readonly 'entityContent.title': 'TechDocs';
     readonly 'error.couldNotLoad': 'Could not load available documentation.';
-    readonly 'page.title': 'Docs';
+    readonly 'home.supportButton': 'Discover documentation in your ecosystem.';
     readonly 'nav.title': 'Docs';
-    readonly 'table.columns.type': 'Type';
+    readonly 'page.title': 'Docs';
+    readonly 'pageWrapper.subtitle': 'Documentation available in {{orgName}}';
+    readonly 'pageWrapper.title': 'Documentation';
+    readonly 'reader.settings': 'Settings';
+    readonly 'readerPageHeader.lifecycle': 'Lifecycle';
+    readonly 'readerPageHeader.owner': 'Owner';
+    readonly 'readerPageHeader.source': 'Source';
+    readonly 'redirectNotification.redirectNow': 'Redirect now';
+    readonly 'search.noResults': 'No results found';
+    readonly 'search.placeholder': 'Search {{entityTitle}} docs';
+    readonly 'stateIndicator.contentStaleError.message': 'Building a newer version of this documentation failed.';
+    readonly 'stateIndicator.contentStaleReady.message': 'A newer version of this documentation is now available, please refresh to view.';
+    readonly 'stateIndicator.contentStaleReady.refreshButton': 'Refresh';
+    readonly 'stateIndicator.contentStaleRefreshing.message': 'A newer version of this documentation is being prepared and will be available shortly.';
+    readonly 'stateIndicator.initialBuild.message': 'Documentation is accessed for the first time and is being prepared. The subsequent loads are much faster.';
+    readonly 'table.actions.addToFavorites': 'Add to favorites';
+    readonly 'table.actions.copyDocsUrl': 'Click to copy documentation link to clipboard';
+    readonly 'table.actions.removeFromFavorites': 'Remove from favorites';
+    readonly 'table.body.emptyDataSourceMessage': 'No records to display';
     readonly 'table.columns.document': 'Document';
     readonly 'table.columns.kind': 'Kind';
     readonly 'table.columns.owner': 'Owner';
-    readonly 'table.body.emptyDataSourceMessage': 'No records to display';
-    readonly 'table.header.actions': 'Actions';
-    readonly 'table.title.all': 'All';
-    readonly 'table.toolbar.searchPlaceholder': 'Filter';
-    readonly 'table.actions.addToFavorites': 'Add to favorites';
-    readonly 'table.actions.removeFromFavorites': 'Remove from favorites';
-    readonly 'table.actions.copyDocsUrl': 'Click to copy documentation link to clipboard';
-    readonly 'table.pagination.labelRowsSelect': 'rows';
-    readonly 'table.emptyState.title': 'No documents to show';
+    readonly 'table.columns.type': 'Type';
     readonly 'table.emptyState.description': 'Create your own document. Check out our Getting Started Information';
     readonly 'table.emptyState.docsButton': 'DOCS';
-    readonly 'home.supportButton': 'Discover documentation in your ecosystem.';
-    readonly 'aboutCard.viewTechdocs': 'View TechDocs';
-    readonly 'buildLogs.title': 'Build Details';
-    readonly 'buildLogs.closeDrawer': 'Close the drawer';
-    readonly 'buildLogs.showBuildLogs': 'Show Build Logs';
-    readonly 'buildLogs.waitingForLogs': 'Waiting for logs...';
-    readonly 'stateIndicator.initialBuild.message': 'Documentation is accessed for the first time and is being prepared. The subsequent loads are much faster.';
-    readonly 'stateIndicator.contentStaleRefreshing.message': 'A newer version of this documentation is being prepared and will be available shortly.';
-    readonly 'stateIndicator.contentStaleReady.message': 'A newer version of this documentation is now available, please refresh to view.';
-    readonly 'stateIndicator.contentStaleReady.refreshButton': 'Refresh';
-    readonly 'stateIndicator.contentStaleError.message': 'Building a newer version of this documentation failed.';
-    readonly 'redirectNotification.redirectNow': 'Redirect now';
-    readonly 'readerPageHeader.source': 'Source';
-    readonly 'readerPageHeader.owner': 'Owner';
-    readonly 'readerPageHeader.lifecycle': 'Lifecycle';
-    readonly 'pageWrapper.title': 'Documentation';
-    readonly 'pageWrapper.subtitle': 'Documentation available in {{orgName}}';
-    readonly 'entityContent.title': 'TechDocs';
-    readonly 'reader.settings': 'Settings';
+    readonly 'table.emptyState.title': 'No documents to show';
+    readonly 'table.header.actions': 'Actions';
+    readonly 'table.pagination.labelRowsSelect': 'rows';
+    readonly 'table.title.all': 'All';
+    readonly 'table.toolbar.searchPlaceholder': 'Filter';
   }
 >;
 ```

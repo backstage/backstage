@@ -217,33 +217,42 @@ export const SelectFilter = (props: SearchFilterComponentProps) => {
   );
 };
 
-/**
- * @public
- */
-const SearchFilter = (props: SearchFilterWrapperProps) => {
+const SearchFilterRoot = (props: SearchFilterWrapperProps) => {
   const { component: Element, ...elementProps } = props;
   return <Element {...elementProps} />;
 };
 
-SearchFilter.Checkbox = (
-  props: Omit<SearchFilterWrapperProps, 'component'> &
-    SearchFilterComponentProps,
-) => <SearchFilter {...props} component={CheckboxFilter} />;
-
-SearchFilter.Select = (
-  props: Omit<SearchFilterWrapperProps, 'component'> &
-    SearchFilterComponentProps,
-) => <SearchFilter {...props} component={SelectFilter} />;
-
 /**
- * A control surface for a given filter field name, rendered as an autocomplete
- * textfield. A hard-coded list of values may be provided, or an async function
- * which returns values may be provided instead.
- *
  * @public
  */
-SearchFilter.Autocomplete = (props: SearchAutocompleteFilterProps) => (
-  <SearchFilter {...props} component={AutocompleteFilter} />
-);
+const SearchFilter: {
+  (props: SearchFilterWrapperProps): JSX.Element;
+  Checkbox(
+    props: Omit<SearchFilterWrapperProps, 'component'> &
+      SearchFilterComponentProps,
+  ): JSX.Element;
+  Select(
+    props: Omit<SearchFilterWrapperProps, 'component'> &
+      SearchFilterComponentProps,
+  ): JSX.Element;
+  /**
+   * A control surface for a given filter field name, rendered as an autocomplete
+   * textfield. A hard-coded list of values may be provided, or an async function
+   * which returns values may be provided instead.
+   */
+  Autocomplete(props: SearchAutocompleteFilterProps): JSX.Element;
+} = Object.assign(SearchFilterRoot, {
+  Checkbox: (
+    props: Omit<SearchFilterWrapperProps, 'component'> &
+      SearchFilterComponentProps,
+  ) => <SearchFilterRoot {...props} component={CheckboxFilter} />,
+  Select: (
+    props: Omit<SearchFilterWrapperProps, 'component'> &
+      SearchFilterComponentProps,
+  ) => <SearchFilterRoot {...props} component={SelectFilter} />,
+  Autocomplete: (props: SearchAutocompleteFilterProps) => (
+    <SearchFilterRoot {...props} component={AutocompleteFilter} />
+  ),
+});
 
 export { SearchFilter };

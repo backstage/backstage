@@ -13,9 +13,7 @@ import { SearchResultSet } from '@backstage/plugin-search-common';
 import { TranslationRef } from '@backstage/frontend-plugin-api';
 
 // @public (undocumented)
-export const HomePageSearchBar: (
-  props: HomePageSearchBarProps,
-) => JSX_2.Element;
+export const HomePageSearchBar: (props: HomePageSearchBarProps) => JSX.Element;
 
 // @public
 export type HomePageSearchBarProps = Partial<
@@ -67,7 +65,7 @@ export type SearchModalValue = {
 };
 
 // @public (undocumented)
-export const SearchPage: () => JSX_2.Element;
+export const SearchPage: () => JSX.Element;
 
 // @public (undocumented)
 const searchPlugin: BackstagePlugin<
@@ -85,20 +83,20 @@ export const searchTranslationRef: TranslationRef<
   {
     readonly 'page.title': 'Search';
     readonly 'searchModal.viewFullResults': 'View Full Results';
-    readonly 'searchType.tabs.allTitle': 'All';
-    readonly 'searchType.allResults': 'All Results';
+    readonly 'searchType.accordion.allTitle': 'All';
     readonly 'searchType.accordion.collapse': 'Collapse';
     readonly 'searchType.accordion.numberOfResults': '{{number}} results';
-    readonly 'searchType.accordion.allTitle': 'All';
+    readonly 'searchType.allResults': 'All Results';
+    readonly 'searchType.tabs.allTitle': 'All';
     readonly 'sidebarSearchModal.title': 'Search';
   }
 >;
 
 // @public (undocumented)
 export const SearchType: {
-  (props: SearchTypeProps): JSX_2.Element;
-  Accordion(props: SearchTypeAccordionProps): JSX_2.Element;
-  Tabs(props: SearchTypeTabsProps): JSX_2.Element;
+  (props: SearchTypeProps): JSX.Element;
+  Accordion(props: SearchTypeAccordionProps): JSX.Element;
+  Tabs(props: SearchTypeTabsProps): JSX.Element;
 };
 
 // @public (undocumented)

@@ -32,17 +32,17 @@ const _default: OverridableFrontendPlugin<
         type?: 'content' | 'info' | undefined;
       };
       output:
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -63,29 +63,29 @@ const _default: OverridableFrontendPlugin<
     }>;
     'entity-card:org/members-list': OverridableExtensionDefinition<{
       config: {
-        initialRelationAggregation: 'direct' | 'aggregated' | undefined;
-        showAggregateMembersToggle: boolean | undefined;
         filter: string | FilterPredicate | undefined;
         type: 'content' | 'info' | undefined;
+        initialRelationAggregation: 'aggregated' | 'direct' | undefined;
+        showAggregateMembersToggle: boolean | undefined;
       };
       configInput: {
-        initialRelationAggregation?: 'direct' | 'aggregated' | undefined;
-        showAggregateMembersToggle?: boolean | undefined;
         filter?: string | FilterPredicate | undefined;
         type?: 'content' | 'info' | undefined;
+        initialRelationAggregation?: 'aggregated' | 'direct' | undefined;
+        showAggregateMembersToggle?: boolean | undefined;
       };
       output:
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -108,31 +108,31 @@ const _default: OverridableFrontendPlugin<
     }>;
     'entity-card:org/ownership': OverridableExtensionDefinition<{
       config: {
-        initialRelationAggregation: 'direct' | 'aggregated' | undefined;
-        showAggregateMembersToggle: boolean | undefined;
-        ownedKinds: string[] | undefined;
         filter: string | FilterPredicate | undefined;
         type: 'content' | 'info' | undefined;
+        initialRelationAggregation: 'aggregated' | 'direct' | undefined;
+        showAggregateMembersToggle: boolean | undefined;
+        ownedKinds: string[] | undefined;
       };
       configInput: {
-        initialRelationAggregation?: 'direct' | 'aggregated' | undefined;
-        showAggregateMembersToggle?: boolean | undefined;
-        ownedKinds?: string[] | undefined;
         filter?: string | FilterPredicate | undefined;
         type?: 'content' | 'info' | undefined;
+        initialRelationAggregation?: 'aggregated' | 'direct' | undefined;
+        showAggregateMembersToggle?: boolean | undefined;
+        ownedKinds?: string[] | undefined;
       };
       output:
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -155,29 +155,29 @@ const _default: OverridableFrontendPlugin<
     }>;
     'entity-card:org/user-profile': OverridableExtensionDefinition<{
       config: {
-        maxRelations: number | undefined;
-        hideIcons: boolean;
         filter: string | FilterPredicate | undefined;
         type: 'content' | 'info' | undefined;
+        maxRelations: number | undefined;
+        hideIcons: boolean;
       };
       configInput: {
-        maxRelations?: number | undefined;
-        hideIcons?: boolean | undefined;
         filter?: string | FilterPredicate | undefined;
         type?: 'content' | 'info' | undefined;
+        maxRelations?: number | undefined;
+        hideIcons?: boolean | undefined;
       };
       output:
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -206,28 +206,28 @@ export default _default;
 export const orgTranslationRef: TranslationRef<
   'org',
   {
-    readonly 'groupProfileCard.groupNotFound': 'Group not found';
     readonly 'groupProfileCard.editIconButtonTitle': 'Edit Metadata';
-    readonly 'groupProfileCard.refreshIconButtonTitle': 'Schedule entity refresh';
-    readonly 'groupProfileCard.refreshIconButtonAriaLabel': 'Refresh';
+    readonly 'groupProfileCard.groupNotFound': 'Group not found';
+    readonly 'groupProfileCard.listItemTitle.childGroups': 'Child Groups';
     readonly 'groupProfileCard.listItemTitle.email': 'Email';
     readonly 'groupProfileCard.listItemTitle.entityRef': 'Entity Ref';
     readonly 'groupProfileCard.listItemTitle.parentGroup': 'Parent Group';
-    readonly 'groupProfileCard.listItemTitle.childGroups': 'Child Groups';
-    readonly 'membersListCard.title': '{{groupName}} members';
+    readonly 'groupProfileCard.refreshIconButtonAriaLabel': 'Refresh';
+    readonly 'groupProfileCard.refreshIconButtonTitle': 'Schedule entity refresh';
+    readonly 'membersListCard.aggregateMembersToggle.label': 'Include subgroups';
     readonly 'membersListCard.cardLabel': 'User page for {{memberName}}';
     readonly 'membersListCard.noMembersDescription': 'This group has no members.';
     readonly 'membersListCard.noSearchResult': 'Found no members matching "{{searchTerm}}".';
-    readonly 'membersListCard.aggregateMembersToggle.label': 'Include subgroups';
-    readonly 'ownershipCard.title': 'Ownership';
+    readonly 'membersListCard.title': '{{groupName}} members';
     readonly 'ownershipCard.aggregateRelationsToggle.label': 'Include indirect ownership';
+    readonly 'ownershipCard.title': 'Ownership';
+    readonly 'userProfileCard.allGroupDialog.closeButtonTitle': 'Close';
+    readonly 'userProfileCard.allGroupDialog.title': "All {{name}}'s groups:";
     readonly 'userProfileCard.editIconButtonTitle': 'Edit Metadata';
     readonly 'userProfileCard.listItemTitle.email': 'Email';
     readonly 'userProfileCard.listItemTitle.memberOf': 'Member of';
-    readonly 'userProfileCard.userNotFound': 'User not found';
     readonly 'userProfileCard.moreGroupButtonTitle': '...More ({{number}})';
-    readonly 'userProfileCard.allGroupDialog.title': "All {{name}}'s groups:";
-    readonly 'userProfileCard.allGroupDialog.closeButtonTitle': 'Close';
+    readonly 'userProfileCard.userNotFound': 'User not found';
   }
 >;
 

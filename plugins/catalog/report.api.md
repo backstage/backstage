@@ -157,8 +157,8 @@ export const catalogPlugin: BackstagePlugin<
   {
     catalogIndex: RouteRef<undefined>;
     catalogEntity: RouteRef<{
-      name: string;
       kind: string;
+      name: string;
       namespace: string;
     }>;
   },
@@ -166,8 +166,8 @@ export const catalogPlugin: BackstagePlugin<
     createComponent: ExternalRouteRef<undefined, true>;
     viewTechDoc: ExternalRouteRef<
       {
-        name: string;
         kind: string;
+        name: string;
         namespace: string;
       },
       true
@@ -210,7 +210,7 @@ export interface CatalogSearchResultListItemProps {
 
 // @public
 export const CatalogTable: {
-  (props: CatalogTableProps): JSX_2.Element;
+  (props: CatalogTableProps): JSX.Element;
   columns: Readonly<{
     createNameColumn(options?: {
       defaultKind?: string;
@@ -282,111 +282,111 @@ export type CatalogTableToolbarClassKey = 'root' | 'text';
 export const catalogTranslationRef: TranslationRef<
   'catalog',
   {
-    readonly 'page.title': 'Catalog';
-    readonly 'deleteEntity.description': 'This entity is not referenced by any location and is therefore not receiving updates.';
-    readonly 'deleteEntity.cancelButtonTitle': 'Cancel';
-    readonly 'deleteEntity.deleteButtonTitle': 'Delete';
-    readonly 'deleteEntity.dialogTitle': 'Are you sure you want to delete this entity?';
-    readonly 'deleteEntity.actionButtonTitle': 'Delete entity';
-    readonly 'aboutCard.unknown': 'unknown';
-    readonly 'aboutCard.title': 'About';
-    readonly 'aboutCard.viewTechdocs': 'View TechDocs';
-    readonly 'aboutCard.refreshButtonTitle': 'Schedule entity refresh';
-    readonly 'aboutCard.editButtonTitle': 'Edit Metadata';
-    readonly 'aboutCard.editButtonAriaLabel': 'Edit';
+    readonly entityProcessingErrorsDescription: 'The error below originates from';
+    readonly entityRelationWarningDescription: "This entity has relations to other entities, which can't be found in the catalog.\n Entities not found are: ";
     readonly 'aboutCard.createSimilarButtonTitle': 'Create something similar';
-    readonly 'aboutCard.refreshScheduledMessage': 'Refresh scheduled';
-    readonly 'aboutCard.refreshButtonAriaLabel': 'Refresh';
-    readonly 'aboutCard.launchTemplate': 'Launch Template';
-    readonly 'aboutCard.viewSource': 'View Source';
-    readonly 'aboutCard.descriptionField.value': 'No description';
     readonly 'aboutCard.descriptionField.label': 'Description';
-    readonly 'aboutCard.ownerField.value': 'No Owner';
-    readonly 'aboutCard.ownerField.label': 'Owner';
-    readonly 'aboutCard.domainField.value': 'No Domain';
+    readonly 'aboutCard.descriptionField.value': 'No description';
     readonly 'aboutCard.domainField.label': 'Domain';
-    readonly 'aboutCard.systemField.value': 'No System';
-    readonly 'aboutCard.systemField.label': 'System';
-    readonly 'aboutCard.parentComponentField.value': 'No Parent Component';
-    readonly 'aboutCard.parentComponentField.label': 'Parent Component';
+    readonly 'aboutCard.domainField.value': 'No Domain';
+    readonly 'aboutCard.editButtonAriaLabel': 'Edit';
+    readonly 'aboutCard.editButtonTitle': 'Edit Metadata';
     readonly 'aboutCard.kindField.label': 'Kind';
-    readonly 'aboutCard.typeField.label': 'Type';
+    readonly 'aboutCard.launchTemplate': 'Launch Template';
     readonly 'aboutCard.lifecycleField.label': 'Lifecycle';
-    readonly 'aboutCard.tagsField.value': 'No Tags';
+    readonly 'aboutCard.ownerField.label': 'Owner';
+    readonly 'aboutCard.ownerField.value': 'No Owner';
+    readonly 'aboutCard.parentComponentField.label': 'Parent Component';
+    readonly 'aboutCard.parentComponentField.value': 'No Parent Component';
+    readonly 'aboutCard.refreshButtonAriaLabel': 'Refresh';
+    readonly 'aboutCard.refreshButtonTitle': 'Schedule entity refresh';
+    readonly 'aboutCard.refreshScheduledMessage': 'Refresh scheduled';
+    readonly 'aboutCard.systemField.label': 'System';
+    readonly 'aboutCard.systemField.value': 'No System';
     readonly 'aboutCard.tagsField.label': 'Tags';
+    readonly 'aboutCard.tagsField.value': 'No Tags';
     readonly 'aboutCard.targetsField.label': 'Targets';
-    readonly 'indexPage.title': '{{orgName}} Catalog';
-    readonly 'indexPage.createButtonTitle': 'Create';
-    readonly 'indexPage.supportButtonContent': 'All your software catalog entities';
-    readonly 'entityPage.notFoundMessage': 'There is no {{kind}} with the requested {{link}}.';
-    readonly 'entityPage.notFoundLinkText': 'kind, namespace, and name';
-    readonly 'searchResultItem.type': 'Type';
-    readonly 'searchResultItem.kind': 'Kind';
-    readonly 'searchResultItem.owner': 'Owner';
-    readonly 'searchResultItem.lifecycle': 'Lifecycle';
+    readonly 'aboutCard.title': 'About';
+    readonly 'aboutCard.typeField.label': 'Type';
+    readonly 'aboutCard.unknown': 'unknown';
+    readonly 'aboutCard.viewSource': 'View Source';
+    readonly 'aboutCard.viewTechdocs': 'View TechDocs';
+    readonly 'catalogExportButton.cancelButtonTitle': 'Cancel';
+    readonly 'catalogExportButton.columnsLabel': 'Columns';
+    readonly 'catalogExportButton.confirmButtonTitle': 'Confirm';
+    readonly 'catalogExportButton.dialogTitle': 'Export catalog selection';
+    readonly 'catalogExportButton.errorMessage': 'Failed to export catalog: {{errorMessage}}';
+    readonly 'catalogExportButton.exportingButtonTitle': 'Exporting…';
+    readonly 'catalogExportButton.formatLabel': 'Format';
+    readonly 'catalogExportButton.successMessage': 'Catalog exported successfully';
+    readonly 'catalogExportButton.triggerButtonTitle': 'Export selection';
     readonly 'catalogTable.allFilters': 'All';
-    readonly 'catalogTable.warningPanelTitle': 'Could not fetch catalog entities.';
-    readonly 'catalogTable.viewActionTitle': 'View';
     readonly 'catalogTable.editActionTitle': 'Edit';
     readonly 'catalogTable.starActionTitle': 'Add to favorites';
     readonly 'catalogTable.unStarActionTitle': 'Remove from favorites';
-    readonly 'dependencyOfComponentsCard.title': 'Dependency of components';
+    readonly 'catalogTable.viewActionTitle': 'View';
+    readonly 'catalogTable.warningPanelTitle': 'Could not fetch catalog entities.';
+    readonly 'deleteEntity.actionButtonTitle': 'Delete entity';
+    readonly 'deleteEntity.cancelButtonTitle': 'Cancel';
+    readonly 'deleteEntity.deleteButtonTitle': 'Delete';
+    readonly 'deleteEntity.description': 'This entity is not referenced by any location and is therefore not receiving updates.';
+    readonly 'deleteEntity.dialogTitle': 'Are you sure you want to delete this entity?';
     readonly 'dependencyOfComponentsCard.emptyMessage': 'No component depends on this component.';
-    readonly 'dependsOnComponentsCard.title': 'Depends on components';
+    readonly 'dependencyOfComponentsCard.title': 'Dependency of components';
     readonly 'dependsOnComponentsCard.emptyMessage': 'No component is a dependency of this component.';
-    readonly 'dependsOnResourcesCard.title': 'Depends on resources';
+    readonly 'dependsOnComponentsCard.title': 'Depends on components';
     readonly 'dependsOnResourcesCard.emptyMessage': 'No resource is a dependency of this component.';
+    readonly 'dependsOnResourcesCard.title': 'Depends on resources';
     readonly 'entityContextMenu.copiedMessage': 'Copied!';
-    readonly 'entityContextMenu.moreButtonTitle': 'More';
-    readonly 'entityContextMenu.inspectMenuTitle': 'Inspect entity';
     readonly 'entityContextMenu.copyURLMenuTitle': 'Copy entity URL';
-    readonly 'entityContextMenu.unregisterMenuTitle': 'Unregister entity';
+    readonly 'entityContextMenu.inspectMenuTitle': 'Inspect entity';
     readonly 'entityContextMenu.moreButtonAriaLabel': 'More actions';
-    readonly 'entityLabelsCard.title': 'Labels';
-    readonly 'entityLabelsCard.readMoreButtonTitle': 'Read more';
+    readonly 'entityContextMenu.moreButtonTitle': 'More';
+    readonly 'entityContextMenu.unregisterMenuTitle': 'Unregister entity';
+    readonly 'entityLabels.domainLabel': 'Domain';
+    readonly 'entityLabels.lifecycleLabel': 'Lifecycle';
+    readonly 'entityLabels.ownerLabel': 'Owner';
+    readonly 'entityLabels.partOfLabel': 'Part of';
+    readonly 'entityLabels.systemLabel': 'System';
+    readonly 'entityLabels.warningPanelTitle': 'Entity not found';
     readonly 'entityLabelsCard.columnKeyLabel': 'Label';
     readonly 'entityLabelsCard.columnValueLabel': 'Value';
     readonly 'entityLabelsCard.emptyDescription': 'No labels defined for this entity. You can add labels to your entity YAML as shown in the highlighted example below:';
-    readonly 'entityLabels.ownerLabel': 'Owner';
-    readonly 'entityLabels.warningPanelTitle': 'Entity not found';
-    readonly 'entityLabels.lifecycleLabel': 'Lifecycle';
-    readonly 'entityLabels.systemLabel': 'System';
-    readonly 'entityLabels.domainLabel': 'Domain';
-    readonly 'entityLabels.partOfLabel': 'Part of';
-    readonly 'entityLinksCard.title': 'Links';
-    readonly 'entityLinksCard.readMoreButtonTitle': 'Read more';
+    readonly 'entityLabelsCard.readMoreButtonTitle': 'Read more';
+    readonly 'entityLabelsCard.title': 'Labels';
     readonly 'entityLinksCard.emptyDescription': 'No links defined for this entity. You can add links to your entity YAML as shown in the highlighted example below:';
-    readonly 'entityNotFound.title': 'Entity was not found';
+    readonly 'entityLinksCard.readMoreButtonTitle': 'Read more';
+    readonly 'entityLinksCard.title': 'Links';
     readonly 'entityNotFound.description': 'Want to help us build this? Check out our Getting Started documentation.';
     readonly 'entityNotFound.docButtonTitle': 'DOCS';
+    readonly 'entityNotFound.title': 'Entity was not found';
+    readonly 'entityPage.notFoundLinkText': 'kind, namespace, and name';
+    readonly 'entityPage.notFoundMessage': 'There is no {{kind}} with the requested {{link}}.';
     readonly 'entityTabs.tabsAriaLabel': 'Tabs';
-    readonly 'catalogExportButton.errorMessage': 'Failed to export catalog: {{errorMessage}}';
-    readonly 'catalogExportButton.cancelButtonTitle': 'Cancel';
-    readonly 'catalogExportButton.dialogTitle': 'Export catalog selection';
-    readonly 'catalogExportButton.triggerButtonTitle': 'Export selection';
-    readonly 'catalogExportButton.formatLabel': 'Format';
-    readonly 'catalogExportButton.columnsLabel': 'Columns';
-    readonly 'catalogExportButton.confirmButtonTitle': 'Confirm';
-    readonly 'catalogExportButton.exportingButtonTitle': 'Exporting…';
-    readonly 'catalogExportButton.successMessage': 'Catalog exported successfully';
-    readonly entityProcessingErrorsDescription: 'The error below originates from';
-    readonly entityRelationWarningDescription: "This entity has relations to other entities, which can't be found in the catalog.\n Entities not found are: ";
-    readonly 'hasComponentsCard.title': 'Has components';
     readonly 'hasComponentsCard.emptyMessage': 'No component is part of this system.';
-    readonly 'hasResourcesCard.title': 'Has resources';
+    readonly 'hasComponentsCard.title': 'Has components';
     readonly 'hasResourcesCard.emptyMessage': 'No resource is part of this system.';
-    readonly 'hasSubcomponentsCard.title': 'Has subcomponents';
+    readonly 'hasResourcesCard.title': 'Has resources';
     readonly 'hasSubcomponentsCard.emptyMessage': 'No subcomponent is part of this component.';
-    readonly 'hasSubdomainsCard.title': 'Has subdomains';
+    readonly 'hasSubcomponentsCard.title': 'Has subcomponents';
     readonly 'hasSubdomainsCard.emptyMessage': 'No subdomain is part of this domain.';
-    readonly 'hasSystemsCard.title': 'Has systems';
+    readonly 'hasSubdomainsCard.title': 'Has subdomains';
     readonly 'hasSystemsCard.emptyMessage': 'No system is part of this domain.';
+    readonly 'hasSystemsCard.title': 'Has systems';
+    readonly 'indexPage.createButtonTitle': 'Create';
+    readonly 'indexPage.supportButtonContent': 'All your software catalog entities';
+    readonly 'indexPage.title': '{{orgName}} Catalog';
+    readonly 'page.title': 'Catalog';
     readonly 'relatedEntitiesCard.emptyHelpLinkTitle': 'Learn how to change this.';
-    readonly 'systemDiagramCard.title': 'System Diagram';
+    readonly 'searchResultItem.kind': 'Kind';
+    readonly 'searchResultItem.lifecycle': 'Lifecycle';
+    readonly 'searchResultItem.owner': 'Owner';
+    readonly 'searchResultItem.type': 'Type';
     readonly 'systemDiagramCard.description': 'Use pinch & zoom to move around the diagram.';
-    readonly 'systemDiagramCard.edgeLabels.partOf': 'part of';
     readonly 'systemDiagramCard.edgeLabels.dependsOn': 'depends on';
+    readonly 'systemDiagramCard.edgeLabels.partOf': 'part of';
     readonly 'systemDiagramCard.edgeLabels.provides': 'provides';
+    readonly 'systemDiagramCard.title': 'System Diagram';
   }
 >;
 
@@ -577,7 +577,7 @@ export const EntityHasSystemsCard: (
 ) => JSX.Element;
 
 // @public (undocumented)
-export const EntityLabelsCard: (props: EntityLabelsCardProps) => JSX_2.Element;
+export const EntityLabelsCard: (props: EntityLabelsCardProps) => JSX.Element;
 
 // @public (undocumented)
 export interface EntityLabelsCardProps {
@@ -590,7 +590,7 @@ export type EntityLabelsEmptyStateClassKey = 'code';
 
 // @public
 export const EntityLayout: {
-  (props: EntityLayoutProps): JSX_2.Element;
+  (props: EntityLayoutProps): JSX.Element;
   Route: (props: EntityLayoutRouteProps) => null;
 };
 
@@ -626,7 +626,7 @@ export type EntityLayoutRouteProps = {
 };
 
 // @public (undocumented)
-export const EntityLinksCard: (props: EntityLinksCardProps) => JSX_2.Element;
+export const EntityLinksCard: (props: EntityLinksCardProps) => JSX.Element;
 
 // @public (undocumented)
 export interface EntityLinksCardProps {
@@ -660,7 +660,7 @@ export function EntityRelationWarning(): JSX_2.Element | null;
 // @public (undocumented)
 export const EntitySwitch: {
   (props: EntitySwitchProps): JSX.Element;
-  Case: (_props: EntitySwitchCaseProps) => null;
+  Case: (props: EntitySwitchCaseProps) => null;
 };
 
 // @public (undocumented)

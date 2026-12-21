@@ -67,36 +67,36 @@ export { apiDocsPlugin as plugin };
 export const apiDocsTranslationRef: TranslationRef<
   'api-docs',
   {
-    readonly 'page.title': 'APIs';
+    readonly apisCardHelpLinkTitle: 'Learn how to change this.';
     readonly 'apiDefinitionCard.error.title': 'Could not fetch the API';
     readonly 'apiDefinitionCard.rawButtonTitle': 'Raw';
     readonly 'apiDefinitionDialog.closeButtonTitle': 'Close';
-    readonly 'apiDefinitionDialog.tabsAriaLabel': 'API definition options';
     readonly 'apiDefinitionDialog.rawButtonTitle': 'Raw';
+    readonly 'apiDefinitionDialog.tabsAriaLabel': 'API definition options';
     readonly 'apiDefinitionDialog.toggleButtonAriaLabel': 'Toggle API Definition Dialog';
-    readonly 'defaultApiExplorerPage.title': 'APIs';
-    readonly 'defaultApiExplorerPage.subtitle': '{{orgName}} API Explorer';
-    readonly 'defaultApiExplorerPage.pageTitleOverride': 'APIs';
-    readonly 'defaultApiExplorerPage.createButtonTitle': 'Register Existing API';
-    readonly 'defaultApiExplorerPage.supportButtonTitle': 'All your APIs';
+    readonly 'apiEntityColumns.apiDefinitionTitle': 'API Definition';
+    readonly 'apiEntityColumns.typeTitle': 'Type';
+    readonly 'consumedApisCard.emptyContent.title': 'This {{entity}} does not consume any APIs.';
     readonly 'consumedApisCard.error.title': 'Could not load APIs';
     readonly 'consumedApisCard.title': 'Consumed APIs';
-    readonly 'consumedApisCard.emptyContent.title': 'This {{entity}} does not consume any APIs.';
-    readonly 'hasApisCard.error.title': 'Could not load APIs';
-    readonly 'hasApisCard.title': 'APIs';
-    readonly 'hasApisCard.emptyContent.title': 'This {{entity}} does not contain any APIs.';
-    readonly 'providedApisCard.error.title': 'Could not load APIs';
-    readonly 'providedApisCard.title': 'Provided APIs';
-    readonly 'providedApisCard.emptyContent.title': 'This {{entity}} does not provide any APIs.';
-    readonly 'apiEntityColumns.typeTitle': 'Type';
-    readonly 'apiEntityColumns.apiDefinitionTitle': 'API Definition';
+    readonly 'consumingComponentsCard.emptyContent.title': 'No component consumes this API.';
     readonly 'consumingComponentsCard.error.title': 'Could not load components';
     readonly 'consumingComponentsCard.title': 'Consumers';
-    readonly 'consumingComponentsCard.emptyContent.title': 'No component consumes this API.';
+    readonly 'defaultApiExplorerPage.createButtonTitle': 'Register Existing API';
+    readonly 'defaultApiExplorerPage.pageTitleOverride': 'APIs';
+    readonly 'defaultApiExplorerPage.subtitle': '{{orgName}} API Explorer';
+    readonly 'defaultApiExplorerPage.supportButtonTitle': 'All your APIs';
+    readonly 'defaultApiExplorerPage.title': 'APIs';
+    readonly 'hasApisCard.emptyContent.title': 'This {{entity}} does not contain any APIs.';
+    readonly 'hasApisCard.error.title': 'Could not load APIs';
+    readonly 'hasApisCard.title': 'APIs';
+    readonly 'page.title': 'APIs';
+    readonly 'providedApisCard.emptyContent.title': 'This {{entity}} does not provide any APIs.';
+    readonly 'providedApisCard.error.title': 'Could not load APIs';
+    readonly 'providedApisCard.title': 'Provided APIs';
+    readonly 'providingComponentsCard.emptyContent.title': 'No component provides this API.';
     readonly 'providingComponentsCard.error.title': 'Could not load components';
     readonly 'providingComponentsCard.title': 'Providers';
-    readonly 'providingComponentsCard.emptyContent.title': 'No component provides this API.';
-    readonly apisCardHelpLinkTitle: 'Learn how to change this.';
   }
 >;
 
@@ -106,9 +106,7 @@ export const ApiExplorerIndexPage: (
 ) => JSX_2.Element;
 
 // @public (undocumented)
-export const ApiExplorerPage: (
-  props: DefaultApiExplorerPageProps,
-) => JSX_2.Element;
+export const ApiExplorerPage: ApiExplorerIndexPage;
 
 // @public (undocumented)
 export const ApiTypeTitle: (props: { apiEntity: ApiEntity }) => JSX_2.Element;
@@ -200,32 +198,22 @@ export type DefaultApiExplorerPageProps = {
 export function defaultDefinitionWidgets(): ApiDefinitionWidget[];
 
 // @public (undocumented)
-export const EntityApiDefinitionCard: () => JSX_2.Element;
+export const EntityApiDefinitionCard: ApiDefinitionCard;
 
 // @public (undocumented)
-export const EntityConsumedApisCard: (
-  props: ConsumedApisCardProps | ConsumedApisCardLegacyProps,
-) => JSX_2.Element;
+export const EntityConsumedApisCard: ConsumedApisCard;
 
 // @public (undocumented)
-export const EntityConsumingComponentsCard: (
-  props: ConsumingComponentsCardProps | ConsumingComponentsCardLegacyProps,
-) => JSX_2.Element;
+export const EntityConsumingComponentsCard: ConsumingComponentsCard;
 
 // @public (undocumented)
-export const EntityHasApisCard: (
-  props: HasApisCardProps | HasApisCardLegacyProps,
-) => JSX_2.Element;
+export const EntityHasApisCard: HasApisCard;
 
 // @public (undocumented)
-export const EntityProvidedApisCard: (
-  props: ProvidedApisCardProps | ProvidedApisCardLegacyProps,
-) => JSX_2.Element;
+export const EntityProvidedApisCard: ProvidedApisCard;
 
 // @public (undocumented)
-export const EntityProvidingComponentsCard: (
-  props: ProvidingComponentsCardProps | ProvidingComponentsCardLegacyProps,
-) => JSX_2.Element;
+export const EntityProvidingComponentsCard: ProvidingComponentsCard;
 
 // @public (undocumented)
 export const GraphQlDefinitionWidget: (

@@ -22,8 +22,8 @@ import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 export const catalogUnprocessedEntitiesTranslationRef: TranslationRef<
   'catalog-unprocessed-entities',
   {
-    readonly 'page.title': 'Unprocessed Entities';
     readonly 'devToolsTab.title': 'Unprocessed Entities';
+    readonly 'page.title': 'Unprocessed Entities';
   }
 >;
 
@@ -63,16 +63,16 @@ const _default: OverridableFrontendPlugin<
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
         | ExtensionDataRef<
-            RouteRef_2<AnyRouteRefParams>,
-            'core.routing.ref',
+            string,
+            'core.title',
             {
               optional: true;
             }
           >
         | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'core.title',
+            RouteRef_2<AnyRouteRefParams>,
+            'core.routing.ref',
             {
               optional: true;
             }
@@ -93,18 +93,18 @@ const _default: OverridableFrontendPlugin<
           >;
       inputs: {
         pages: ExtensionInput<
-          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
           | ConfigurableExtensionDataRef<
-              RouteRef_2<AnyRouteRefParams>,
-              'core.routing.ref',
+              string,
+              'core.title',
               {
                 optional: true;
               }
             >
+          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<
-              string,
-              'core.title',
+              RouteRef_2<AnyRouteRefParams>,
+              'core.routing.ref',
               {
                 optional: true;
               }
@@ -152,6 +152,8 @@ const _default: OverridableFrontendPlugin<
       };
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
+        | ExtensionDataRef<string, 'core.title', {}>
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             RouteRef_2<AnyRouteRefParams>,
             'core.routing.ref',
@@ -159,8 +161,6 @@ const _default: OverridableFrontendPlugin<
               optional: true;
             }
           >
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
-        | ExtensionDataRef<string, 'core.title', {}>
         | ExtensionDataRef<
             TranslationRefTuple<undefined>,
             'core.titleTranslation',

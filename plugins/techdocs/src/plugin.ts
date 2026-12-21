@@ -37,6 +37,10 @@ import {
   SearchResultListItemExtensionProps,
 } from '@backstage/plugin-search-react';
 import { TechDocsSearchResultListItemProps } from './search/components/TechDocsSearchResultListItem';
+import { PropsWithChildren } from 'react';
+import { TechDocsIndexPageProps } from './home/components';
+import { TechDocsCustomHomeProps } from './home/components/TechDocsCustomHome';
+import { TechDocsReaderPageProps } from './reader/components/TechDocsReaderPage/TechDocsReaderPage';
 
 /**
  * The Backstage plugin that renders technical documentation for your components
@@ -87,7 +91,7 @@ export const techdocsPlugin = createPlugin({
  *
  * @public
  */
-export const TechdocsPage = techdocsPlugin.provide(
+export const TechdocsPage: () => JSX.Element = techdocsPlugin.provide(
   createRoutableExtension({
     name: 'TechdocsPage',
     component: () => import('./Router').then(m => m.Router),
@@ -100,7 +104,11 @@ export const TechdocsPage = techdocsPlugin.provide(
  *
  * @public
  */
-export const EntityTechdocsContent = techdocsPlugin.provide(
+export const EntityTechdocsContent: (
+  props: PropsWithChildren<{
+    withSearch?: boolean;
+  }>,
+) => JSX.Element = techdocsPlugin.provide(
   createRoutableExtension({
     name: 'EntityTechdocsContent',
     component: () => import('./Router').then(m => m.LegacyEmbeddedDocsRouter),
@@ -113,7 +121,9 @@ export const EntityTechdocsContent = techdocsPlugin.provide(
  *
  * @public
  */
-export const TechDocsCustomHome = techdocsPlugin.provide(
+export const TechDocsCustomHome: (
+  props: TechDocsCustomHomeProps,
+) => JSX.Element = techdocsPlugin.provide(
   createRoutableExtension({
     name: 'TechDocsCustomHome',
     component: () =>
@@ -129,23 +139,26 @@ export const TechDocsCustomHome = techdocsPlugin.provide(
  *
  * @public
  */
-export const TechDocsIndexPage = techdocsPlugin.provide(
-  createRoutableExtension({
-    name: 'TechDocsIndexPage',
-    component: () =>
-      import('./home/components/TechDocsIndexPage').then(
-        m => m.TechDocsIndexPage,
-      ),
-    mountPoint: rootRouteRef,
-  }),
-);
+export const TechDocsIndexPage: (props: TechDocsIndexPageProps) => JSX.Element =
+  techdocsPlugin.provide(
+    createRoutableExtension({
+      name: 'TechDocsIndexPage',
+      component: () =>
+        import('./home/components/TechDocsIndexPage').then(
+          m => m.TechDocsIndexPage,
+        ),
+      mountPoint: rootRouteRef,
+    }),
+  );
 
 /**
  * Component responsible for composing a TechDocs reader page experience
  *
  * @public
  */
-export const TechDocsReaderPage = techdocsPlugin.provide(
+export const TechDocsReaderPage: (
+  props: TechDocsReaderPageProps,
+) => JSX.Element = techdocsPlugin.provide(
   createRoutableExtension({
     name: 'TechDocsReaderPage',
     component: () =>

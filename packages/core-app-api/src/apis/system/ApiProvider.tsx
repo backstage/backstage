@@ -34,13 +34,7 @@ export type ApiProviderProps = {
 
 const ApiContext = createVersionedContext<{ 1: ApiHolder }>('api-context');
 
-/**
- * Provides an {@link @backstage/core-plugin-api#ApiHolder} for consumption in
- * the React tree.
- *
- * @public
- */
-export const ApiProvider = (props: PropsWithChildren<ApiProviderProps>) => {
+const ApiProviderRoot = (props: PropsWithChildren<ApiProviderProps>) => {
   const { apis, children } = props;
   const parentHolder = useContext(ApiContext)?.atVersion(1);
   const holder = parentHolder ? new ApiAggregator(apis, parentHolder) : apis;
@@ -53,7 +47,27 @@ export const ApiProvider = (props: PropsWithChildren<ApiProviderProps>) => {
   );
 };
 
-ApiProvider.propTypes = {
-  apis: PropTypes.shape({ get: PropTypes.func.isRequired }).isRequired,
-  children: PropTypes.node,
-};
+/**
+ * Provides an {@link @backstage/core-plugin-api#ApiHolder} for consumption in
+ * the React tree.
+ *
+ * @public
+ */
+export const ApiProvider: {
+  (props: PropsWithChildren<ApiProviderProps>): JSX.Element;
+  propTypes: {
+    apis: PropTypes.Validator<
+      NonNullable<
+        PropTypes.InferProps<{
+          get: PropTypes.Validator<(...args: any[]) => any>;
+        }>
+      >
+    >;
+    children: PropTypes.Requireable<PropTypes.ReactNodeLike>;
+  };
+} = Object.assign(ApiProviderRoot, {
+  propTypes: {
+    apis: PropTypes.shape({ get: PropTypes.func.isRequired }).isRequired,
+    children: PropTypes.node,
+  },
+});

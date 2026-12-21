@@ -1848,16 +1848,16 @@ export const PageBlueprint: ExtensionBlueprint_2<{
   output:
     | ExtensionDataRef_2<string, 'core.routing.path', {}>
     | ExtensionDataRef_2<
-        RouteRef<AnyRouteRefParams_2>,
-        'core.routing.ref',
+        string,
+        'core.title',
         {
           optional: true;
         }
       >
     | ExtensionDataRef_2<JSX_2.Element, 'core.reactElement', {}>
     | ExtensionDataRef_2<
-        string,
-        'core.title',
+        RouteRef<AnyRouteRefParams_2>,
+        'core.routing.ref',
         {
           optional: true;
         }
@@ -1878,18 +1878,18 @@ export const PageBlueprint: ExtensionBlueprint_2<{
       >;
   inputs: {
     pages: ExtensionInput_2<
-      | ConfigurableExtensionDataRef_2<JSX_2.Element, 'core.reactElement', {}>
       | ConfigurableExtensionDataRef_2<string, 'core.routing.path', {}>
       | ConfigurableExtensionDataRef_2<
-          RouteRef<AnyRouteRefParams_2>,
-          'core.routing.ref',
+          string,
+          'core.title',
           {
             optional: true;
           }
         >
+      | ConfigurableExtensionDataRef_2<JSX_2.Element, 'core.reactElement', {}>
       | ConfigurableExtensionDataRef_2<
-          string,
-          'core.title',
+          RouteRef<AnyRouteRefParams_2>,
+          'core.routing.ref',
           {
             optional: true;
           }
@@ -2209,6 +2209,8 @@ export const SubPageBlueprint: ExtensionBlueprint_2<{
   };
   output:
     | ExtensionDataRef_2<string, 'core.routing.path', {}>
+    | ExtensionDataRef_2<string, 'core.title', {}>
+    | ExtensionDataRef_2<JSX_2, 'core.reactElement', {}>
     | ExtensionDataRef_2<
         RouteRef<AnyRouteRefParams_2>,
         'core.routing.ref',
@@ -2216,8 +2218,6 @@ export const SubPageBlueprint: ExtensionBlueprint_2<{
           optional: true;
         }
       >
-    | ExtensionDataRef_2<JSX_2, 'core.reactElement', {}>
-    | ExtensionDataRef_2<string, 'core.title', {}>
     | ExtensionDataRef_2<
         TranslationRefTuple<undefined>,
         'core.titleTranslation',

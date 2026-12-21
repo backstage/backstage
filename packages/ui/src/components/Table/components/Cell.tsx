@@ -19,18 +19,21 @@ import type { CellProps } from '../types';
 import { useDefinition } from '../../../hooks/useDefinition';
 import { CellDefinition } from '../definition';
 
+const CellRoot = (props: CellProps) => {
+  const { ownProps, restProps } = useDefinition(CellDefinition, props);
+
+  return <ReactAriaCell className={ownProps.classes.root} {...restProps} />;
+};
+
 /**
  * A low-level table cell primitive for building custom cell content.
  * For standard use cases, prefer `CellText` or `CellProfile`.
  *
  * @public
  */
-const Cell = (props: CellProps) => {
-  const { ownProps, restProps } = useDefinition(CellDefinition, props);
-
-  return <ReactAriaCell className={ownProps.classes.root} {...restProps} />;
-};
-
-Cell.displayName = 'Cell';
+const Cell: {
+  (props: CellProps): JSX.Element;
+  displayName: string;
+} = Object.assign(CellRoot, { displayName: 'Cell' });
 
 export { Cell };

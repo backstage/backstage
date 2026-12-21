@@ -34,8 +34,8 @@ const _default: OverridableFrontendPlugin<
   {
     root: RouteRef<undefined>;
     docRoot: RouteRef<{
-      name: string;
       kind: string;
+      name: string;
       namespace: string;
     }>;
     entityContent: RouteRef<undefined>;
@@ -126,23 +126,39 @@ const _default: OverridableFrontendPlugin<
     }>;
     'entity-content:techdocs': OverridableExtensionDefinition<{
       config: {
-        withoutFeedbackLink: boolean;
         path: string | undefined;
         title: string | undefined;
         filter: string | FilterPredicate | undefined;
         group: string | false | undefined;
         icon: string | undefined;
+        withoutFeedbackLink: boolean;
       };
       configInput: {
-        withoutFeedbackLink?: boolean | undefined;
         path?: string | undefined;
         title?: string | undefined;
         filter?: string | FilterPredicate | undefined;
         group?: string | false | undefined;
         icon?: string | undefined;
+        withoutFeedbackLink?: boolean | undefined;
       };
       output:
+        | ExtensionDataRef<
+            string,
+            'catalog.entity-content-group',
+            {
+              optional: true;
+            }
+          >
+        | ExtensionDataRef<string, 'catalog.entity-content-title', {}>
+        | ExtensionDataRef<
+            string,
+            'catalog.entity-filter-expression',
+            {
+              optional: true;
+            }
+          >
         | ExtensionDataRef<string, 'core.routing.path', {}>
+        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             RouteRef_2<AnyRouteRefParams>,
             'core.routing.ref',
@@ -150,7 +166,6 @@ const _default: OverridableFrontendPlugin<
               optional: true;
             }
           >
-        | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
             TranslationRefTuple<undefined>,
             'core.titleTranslation',
@@ -161,21 +176,6 @@ const _default: OverridableFrontendPlugin<
         | ExtensionDataRef<
             (entity: Entity) => boolean,
             'catalog.entity-filter-function',
-            {
-              optional: true;
-            }
-          >
-        | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
-            {
-              optional: true;
-            }
-          >
-        | ExtensionDataRef<string, 'catalog.entity-content-title', {}>
-        | ExtensionDataRef<
-            string,
-            'catalog.entity-content-group',
             {
               optional: true;
             }
@@ -245,15 +245,15 @@ const _default: OverridableFrontendPlugin<
       };
       output:
         | ExtensionDataRef<
-            (entity: Entity) => boolean,
-            'catalog.entity-filter-function',
+            string,
+            'catalog.entity-filter-expression',
             {
               optional: true;
             }
           >
         | ExtensionDataRef<
-            string,
-            'catalog.entity-filter-expression',
+            (entity: Entity) => boolean,
+            'catalog.entity-filter-function',
             {
               optional: true;
             }
@@ -271,28 +271,28 @@ const _default: OverridableFrontendPlugin<
     }>;
     'page:techdocs': OverridableExtensionDefinition<{
       config: {
-        initialFilter: 'all' | 'owned' | 'starred';
         path: string | undefined;
         title: string | undefined;
+        initialFilter: 'all' | 'owned' | 'starred';
       };
       configInput: {
-        initialFilter?: 'all' | 'owned' | 'starred' | undefined;
         path?: string | undefined;
         title?: string | undefined;
+        initialFilter?: 'all' | 'owned' | 'starred' | undefined;
       };
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
         | ExtensionDataRef<
-            RouteRef_2<AnyRouteRefParams>,
-            'core.routing.ref',
+            string,
+            'core.title',
             {
               optional: true;
             }
           >
         | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'core.title',
+            RouteRef_2<AnyRouteRefParams>,
+            'core.routing.ref',
             {
               optional: true;
             }
@@ -313,18 +313,18 @@ const _default: OverridableFrontendPlugin<
           >;
       inputs: {
         pages: ExtensionInput<
-          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
           | ConfigurableExtensionDataRef<
-              RouteRef_2<AnyRouteRefParams>,
-              'core.routing.ref',
+              string,
+              'core.title',
               {
                 optional: true;
               }
             >
+          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<
-              string,
-              'core.title',
+              RouteRef_2<AnyRouteRefParams>,
+              'core.routing.ref',
               {
                 optional: true;
               }
@@ -363,32 +363,32 @@ const _default: OverridableFrontendPlugin<
     }>;
     'page:techdocs/reader': OverridableExtensionDefinition<{
       config: {
+        path: string | undefined;
+        title: string | undefined;
         withoutSearch: boolean;
         withoutHeader: boolean;
         withoutFeedbackLink: boolean;
-        path: string | undefined;
-        title: string | undefined;
       };
       configInput: {
+        path?: string | undefined;
+        title?: string | undefined;
         withoutSearch?: boolean | undefined;
         withoutHeader?: boolean | undefined;
         withoutFeedbackLink?: boolean | undefined;
-        path?: string | undefined;
-        title?: string | undefined;
       };
       output:
         | ExtensionDataRef<string, 'core.routing.path', {}>
         | ExtensionDataRef<
-            RouteRef_2<AnyRouteRefParams>,
-            'core.routing.ref',
+            string,
+            'core.title',
             {
               optional: true;
             }
           >
         | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
         | ExtensionDataRef<
-            string,
-            'core.title',
+            RouteRef_2<AnyRouteRefParams>,
+            'core.routing.ref',
             {
               optional: true;
             }
@@ -409,18 +409,18 @@ const _default: OverridableFrontendPlugin<
           >;
       inputs: {
         pages: ExtensionInput<
-          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<string, 'core.routing.path', {}>
           | ConfigurableExtensionDataRef<
-              RouteRef_2<AnyRouteRefParams>,
-              'core.routing.ref',
+              string,
+              'core.title',
               {
                 optional: true;
               }
             >
+          | ConfigurableExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
           | ConfigurableExtensionDataRef<
-              string,
-              'core.title',
+              RouteRef_2<AnyRouteRefParams>,
+              'core.routing.ref',
               {
                 optional: true;
               }
@@ -499,18 +499,18 @@ const _default: OverridableFrontendPlugin<
     }>;
     'search-result-list-item:techdocs': OverridableExtensionDefinition<{
       config: {
+        noTrack: boolean;
         title: string | undefined;
         lineClamp: number;
         asLink: boolean;
         asListItem: boolean;
-        noTrack: boolean;
       };
       configInput: {
+        noTrack?: boolean | undefined;
         title?: string | undefined;
         lineClamp?: number | undefined;
         asLink?: boolean | undefined;
         asListItem?: boolean | undefined;
-        noTrack?: boolean | undefined;
       };
       output: ExtensionDataRef<
         {
@@ -533,18 +533,18 @@ export default _default;
 // @alpha (undocumented)
 export const techDocsSearchResultListItemExtension: OverridableExtensionDefinition<{
   config: {
+    noTrack: boolean;
     title: string | undefined;
     lineClamp: number;
     asLink: boolean;
     asListItem: boolean;
-    noTrack: boolean;
   };
   configInput: {
+    noTrack?: boolean | undefined;
     title?: string | undefined;
     lineClamp?: number | undefined;
     asLink?: boolean | undefined;
     asListItem?: boolean | undefined;
-    noTrack?: boolean | undefined;
   };
   output: ExtensionDataRef<
     {
@@ -565,45 +565,45 @@ export const techDocsSearchResultListItemExtension: OverridableExtensionDefiniti
 export const techdocsTranslationRef: TranslationRef<
   'techdocs',
   {
-    readonly 'search.placeholder': 'Search {{entityTitle}} docs';
-    readonly 'search.noResults': 'No results found';
+    readonly 'aboutCard.viewTechdocs': 'View TechDocs';
+    readonly 'buildLogs.closeDrawer': 'Close the drawer';
+    readonly 'buildLogs.showBuildLogs': 'Show Build Logs';
+    readonly 'buildLogs.title': 'Build Details';
+    readonly 'buildLogs.waitingForLogs': 'Waiting for logs...';
+    readonly 'entityContent.title': 'TechDocs';
     readonly 'error.couldNotLoad': 'Could not load available documentation.';
-    readonly 'page.title': 'Docs';
+    readonly 'home.supportButton': 'Discover documentation in your ecosystem.';
     readonly 'nav.title': 'Docs';
-    readonly 'table.columns.type': 'Type';
+    readonly 'page.title': 'Docs';
+    readonly 'pageWrapper.subtitle': 'Documentation available in {{orgName}}';
+    readonly 'pageWrapper.title': 'Documentation';
+    readonly 'reader.settings': 'Settings';
+    readonly 'readerPageHeader.lifecycle': 'Lifecycle';
+    readonly 'readerPageHeader.owner': 'Owner';
+    readonly 'readerPageHeader.source': 'Source';
+    readonly 'redirectNotification.redirectNow': 'Redirect now';
+    readonly 'search.noResults': 'No results found';
+    readonly 'search.placeholder': 'Search {{entityTitle}} docs';
+    readonly 'stateIndicator.contentStaleError.message': 'Building a newer version of this documentation failed.';
+    readonly 'stateIndicator.contentStaleReady.message': 'A newer version of this documentation is now available, please refresh to view.';
+    readonly 'stateIndicator.contentStaleReady.refreshButton': 'Refresh';
+    readonly 'stateIndicator.contentStaleRefreshing.message': 'A newer version of this documentation is being prepared and will be available shortly.';
+    readonly 'stateIndicator.initialBuild.message': 'Documentation is accessed for the first time and is being prepared. The subsequent loads are much faster.';
+    readonly 'table.actions.addToFavorites': 'Add to favorites';
+    readonly 'table.actions.copyDocsUrl': 'Click to copy documentation link to clipboard';
+    readonly 'table.actions.removeFromFavorites': 'Remove from favorites';
+    readonly 'table.body.emptyDataSourceMessage': 'No records to display';
     readonly 'table.columns.document': 'Document';
     readonly 'table.columns.kind': 'Kind';
     readonly 'table.columns.owner': 'Owner';
-    readonly 'table.body.emptyDataSourceMessage': 'No records to display';
-    readonly 'table.header.actions': 'Actions';
-    readonly 'table.title.all': 'All';
-    readonly 'table.toolbar.searchPlaceholder': 'Filter';
-    readonly 'table.actions.addToFavorites': 'Add to favorites';
-    readonly 'table.actions.removeFromFavorites': 'Remove from favorites';
-    readonly 'table.actions.copyDocsUrl': 'Click to copy documentation link to clipboard';
-    readonly 'table.pagination.labelRowsSelect': 'rows';
-    readonly 'table.emptyState.title': 'No documents to show';
+    readonly 'table.columns.type': 'Type';
     readonly 'table.emptyState.description': 'Create your own document. Check out our Getting Started Information';
     readonly 'table.emptyState.docsButton': 'DOCS';
-    readonly 'home.supportButton': 'Discover documentation in your ecosystem.';
-    readonly 'aboutCard.viewTechdocs': 'View TechDocs';
-    readonly 'buildLogs.title': 'Build Details';
-    readonly 'buildLogs.closeDrawer': 'Close the drawer';
-    readonly 'buildLogs.showBuildLogs': 'Show Build Logs';
-    readonly 'buildLogs.waitingForLogs': 'Waiting for logs...';
-    readonly 'stateIndicator.initialBuild.message': 'Documentation is accessed for the first time and is being prepared. The subsequent loads are much faster.';
-    readonly 'stateIndicator.contentStaleRefreshing.message': 'A newer version of this documentation is being prepared and will be available shortly.';
-    readonly 'stateIndicator.contentStaleReady.message': 'A newer version of this documentation is now available, please refresh to view.';
-    readonly 'stateIndicator.contentStaleReady.refreshButton': 'Refresh';
-    readonly 'stateIndicator.contentStaleError.message': 'Building a newer version of this documentation failed.';
-    readonly 'redirectNotification.redirectNow': 'Redirect now';
-    readonly 'readerPageHeader.source': 'Source';
-    readonly 'readerPageHeader.owner': 'Owner';
-    readonly 'readerPageHeader.lifecycle': 'Lifecycle';
-    readonly 'pageWrapper.title': 'Documentation';
-    readonly 'pageWrapper.subtitle': 'Documentation available in {{orgName}}';
-    readonly 'entityContent.title': 'TechDocs';
-    readonly 'reader.settings': 'Settings';
+    readonly 'table.emptyState.title': 'No documents to show';
+    readonly 'table.header.actions': 'Actions';
+    readonly 'table.pagination.labelRowsSelect': 'rows';
+    readonly 'table.title.all': 'All';
+    readonly 'table.toolbar.searchPlaceholder': 'Filter';
   }
 >;
 

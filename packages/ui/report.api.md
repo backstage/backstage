@@ -155,7 +155,7 @@ export const AccordionPanelDefinition: {
     readonly root: 'bui-AccordionPanel';
   };
   readonly propDefs: {
-    readonly className: {};
+    className: {};
   };
 };
 
@@ -192,10 +192,10 @@ export const AccordionTriggerDefinition: {
     readonly icon: 'bui-AccordionTriggerIcon';
   };
   readonly propDefs: {
-    readonly className: {};
-    readonly title: {};
-    readonly subtitle: {};
-    readonly children: {};
+    className: {};
+    title: {};
+    subtitle: {};
+    children: {};
   };
 };
 
@@ -715,8 +715,8 @@ export const CardBodyDefinition: {
     readonly root: 'bui-CardBody';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
+    children: {};
+    className: {};
   };
 };
 
@@ -751,15 +751,15 @@ export const CardDefinition: {
     readonly trigger: 'bui-CardTrigger';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
-    readonly onPress: {};
-    readonly href: {};
-    readonly label: {};
-    readonly target: {};
-    readonly rel: {};
-    readonly download: {};
-    readonly style: {};
+    children: {};
+    className: {};
+    onPress: {};
+    href: {};
+    label: {};
+    target: {};
+    rel: {};
+    download: {};
+    style: {};
   };
   readonly utilityProps: readonly ['grow', 'shrink', 'basis'];
 };
@@ -778,8 +778,8 @@ export const CardFooterDefinition: {
     readonly root: 'bui-CardFooter';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
+    children: {};
+    className: {};
   };
 };
 
@@ -808,8 +808,8 @@ export const CardHeaderDefinition: {
     readonly root: 'bui-CardHeader';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
+    children: {};
+    className: {};
   };
 };
 
@@ -866,7 +866,7 @@ export type CardStaticVariant = {
 
 // @public
 export const Cell: {
-  (props: CellProps): JSX_2.Element;
+  (props: CellProps): JSX.Element;
   displayName: string;
 };
 
@@ -900,7 +900,7 @@ export interface CellProps
 
 // @public
 export const CellText: {
-  (props: CellTextProps): JSX_2.Element;
+  (props: CellTextProps): JSX.Element;
   displayName: string;
 };
 
@@ -934,8 +934,8 @@ export const CheckboxDefinition: {
     readonly indicator: 'bui-CheckboxIndicator';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
+    children: {};
+    className: {};
   };
 };
 
@@ -954,13 +954,13 @@ export const CheckboxGroupDefinition: {
     readonly content: 'bui-CheckboxGroupContent';
   };
   readonly propDefs: {
-    readonly className: {};
-    readonly children: {};
-    readonly label: {};
-    readonly secondaryLabel: {};
-    readonly description: {};
-    readonly isRequired: {};
-    readonly orientation: {};
+    className: {};
+    children: {};
+    label: {};
+    secondaryLabel: {};
+    description: {};
+    isRequired: {};
+    orientation: {};
   };
 };
 
@@ -1228,8 +1228,8 @@ export const ComboboxInputDefinition: {
   };
   readonly bg: 'consumer';
   readonly propDefs: {
-    readonly icon: {};
-    readonly placeholder: {};
+    icon: {};
+    placeholder: {};
   };
 };
 
@@ -1249,10 +1249,10 @@ export const ComboboxItemDefinition: {
     readonly content: 'bui-ComboboxItemContent';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly textValue: {};
-    readonly showSelectionIndicator: {};
-    readonly className: {};
+    children: {};
+    textValue: {};
+    showSelectionIndicator: {};
+    className: {};
   };
 };
 
@@ -1280,10 +1280,10 @@ export const ComboboxItemProfileDefinition: {
     readonly name: 'bui-ComboboxItemTitle';
   };
   readonly propDefs: {
-    readonly name: {};
-    readonly src: {};
-    readonly textValue: {};
-    readonly className: {};
+    name: {};
+    src: {};
+    textValue: {};
+    className: {};
   };
 };
 
@@ -1363,11 +1363,11 @@ export const ComboboxItemTextDefinition: {
     readonly description: 'bui-ComboboxItemDescription';
   };
   readonly propDefs: {
-    readonly title: {};
-    readonly description: {};
-    readonly leadingIcon: {};
-    readonly textValue: {};
-    readonly className: {};
+    title: {};
+    description: {};
+    leadingIcon: {};
+    textValue: {};
+    className: {};
   };
 };
 
@@ -1415,14 +1415,14 @@ export const ComboboxListBoxDefinition: {
     readonly loadingRow: 'bui-ComboboxLoadingRow';
   };
   readonly propDefs: {
-    readonly options: {};
-    readonly items: {};
-    readonly children: {};
-    readonly hiddenKey: {};
-    readonly dependencies: {};
-    readonly loading: {};
-    readonly isStale: {};
-    readonly getItemTextValue: {};
+    options: {};
+    items: {};
+    children: {};
+    hiddenKey: {};
+    dependencies: {};
+    loading: {};
+    isStale: {};
+    getItemTextValue: {};
   };
 };
 
@@ -1638,9 +1638,9 @@ export const ContainerDefinition: {
     readonly root: 'bui-Container';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
-    readonly style: {};
+    children: {};
+    className: {};
+    style: {};
   };
   readonly utilityProps: readonly [
     'my',
@@ -1837,8 +1837,8 @@ export const DialogBodyDefinition: {
     readonly root: 'bui-DialogBody';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
+    children: {};
+    className: {};
   };
 };
 
@@ -1865,11 +1865,11 @@ export const DialogDefinition: {
     readonly content: 'bui-DialogContent';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
-    readonly width: {};
-    readonly height: {};
-    readonly style: {};
+    children: {};
+    className: {};
+    width: {};
+    height: {};
+    style: {};
   };
 };
 
@@ -1887,8 +1887,8 @@ export const DialogFooterDefinition: {
     readonly root: 'bui-DialogFooter';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
+    children: {};
+    className: {};
   };
 };
 
@@ -1918,8 +1918,8 @@ export const DialogHeaderDefinition: {
     readonly title: 'bui-DialogHeaderTitle';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
+    children: {};
+    className: {};
   };
 };
 
@@ -1974,14 +1974,14 @@ export const FieldLabelDefinition: {
     readonly description: 'bui-FieldDescription';
   };
   readonly propDefs: {
-    readonly label: {};
-    readonly secondaryLabel: {};
-    readonly description: {};
-    readonly htmlFor: {};
-    readonly id: {};
-    readonly descriptionId: {};
-    readonly descriptionSlot: {};
-    readonly className: {};
+    label: {};
+    secondaryLabel: {};
+    description: {};
+    htmlFor: {};
+    id: {};
+    descriptionId: {};
+    descriptionSlot: {};
+    className: {};
   };
 };
 
@@ -2110,7 +2110,7 @@ export const FullPageDefinition: {
     readonly root: 'bui-FullPage';
   };
   readonly propDefs: {
-    readonly className: {};
+    className: {};
   };
 };
 
@@ -2280,16 +2280,16 @@ export const HeaderDefinition: {
     readonly metaItem: 'bui-HeaderMetaItem';
   };
   readonly propDefs: {
-    readonly title: {};
-    readonly customActions: {};
-    readonly tabs: {};
-    readonly activeTabId: {};
-    readonly breadcrumbs: {};
-    readonly description: {};
-    readonly tags: {};
-    readonly metadata: {};
-    readonly className: {};
-    readonly sticky: {};
+    title: {};
+    customActions: {};
+    tabs: {};
+    activeTabId: {};
+    breadcrumbs: {};
+    description: {};
+    tags: {};
+    metadata: {};
+    className: {};
+    sticky: {};
   };
 };
 
@@ -2343,10 +2343,10 @@ export const HeaderNavDefinition: {
     readonly hovered: 'bui-HeaderNavHovered';
   };
   readonly propDefs: {
-    readonly tabs: {};
-    readonly activeTabId: {};
-    readonly children: {};
-    readonly className: {};
+    tabs: {};
+    activeTabId: {};
+    children: {};
+    className: {};
   };
 };
 
@@ -2359,7 +2359,7 @@ export const HeaderNavGroupDefinition: {
     readonly root: 'bui-HeaderNavGroup';
   };
   readonly propDefs: {
-    readonly className: {};
+    className: {};
   };
 };
 
@@ -2373,14 +2373,14 @@ export const HeaderNavItemDefinition: {
   };
   readonly analytics: true;
   readonly propDefs: {
-    readonly noTrack: {};
-    readonly id: {};
-    readonly label: {};
-    readonly href: {};
-    readonly active: {};
-    readonly registerRef: {};
-    readonly onHighlight: {};
-    readonly className: {};
+    noTrack: {};
+    id: {};
+    label: {};
+    href: {};
+    active: {};
+    registerRef: {};
+    onHighlight: {};
+    className: {};
   };
 };
 
@@ -2429,7 +2429,7 @@ export interface HeaderOwnProps {
 }
 
 // @public @deprecated (undocumented)
-export const HeaderPage: (props: HeaderProps) => JSX_2.Element;
+export const HeaderPage: typeof Header;
 
 // @public @deprecated (undocumented)
 export type HeaderPageBreadcrumb = HeaderBreadcrumb;
@@ -2464,16 +2464,16 @@ export const HeaderPageDefinition: {
     readonly metaItem: 'bui-HeaderMetaItem';
   };
   readonly propDefs: {
-    readonly title: {};
-    readonly customActions: {};
-    readonly tabs: {};
-    readonly activeTabId: {};
-    readonly breadcrumbs: {};
-    readonly description: {};
-    readonly tags: {};
-    readonly metadata: {};
-    readonly className: {};
-    readonly sticky: {};
+    title: {};
+    customActions: {};
+    tabs: {};
+    activeTabId: {};
+    breadcrumbs: {};
+    description: {};
+    tags: {};
+    metadata: {};
+    className: {};
+    sticky: {};
   };
 };
 
@@ -2614,10 +2614,10 @@ export const ListDefinition: {
     readonly root: 'bui-List';
   };
   readonly propDefs: {
-    readonly items: {};
-    readonly children: {};
-    readonly renderEmptyState: {};
-    readonly className: {};
+    items: {};
+    children: {};
+    renderEmptyState: {};
+    className: {};
   };
 };
 
@@ -2652,12 +2652,12 @@ export const ListRowDefinition: {
     readonly actions: 'bui-ListRowActions';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly description: {};
-    readonly icon: {};
-    readonly menuItems: {};
-    readonly customActions: {};
-    readonly className: {};
+    children: {};
+    description: {};
+    icon: {};
+    menuItems: {};
+    customActions: {};
+    className: {};
   };
 };
 
@@ -3088,14 +3088,14 @@ export const PluginHeaderDefinition: {
     readonly tabs: 'bui-PluginHeaderTabsWrapper';
   };
   readonly propDefs: {
-    readonly icon: {};
-    readonly title: {};
-    readonly titleLink: {};
-    readonly breadcrumbs: {};
-    readonly customActions: {};
-    readonly tabs: {};
-    readonly onTabSelectionChange: {};
-    readonly className: {};
+    icon: {};
+    title: {};
+    titleLink: {};
+    breadcrumbs: {};
+    customActions: {};
+    tabs: {};
+    onTabSelectionChange: {};
+    className: {};
   };
 };
 
@@ -3138,9 +3138,9 @@ export const PopoverDefinition: {
     readonly content: 'bui-PopoverContent';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly hideArrow: {};
-    readonly className: {};
+    children: {};
+    hideArrow: {};
+    className: {};
   };
 };
 
@@ -3199,7 +3199,7 @@ export const RadioDefinition: {
     readonly root: 'bui-Radio';
   };
   readonly propDefs: {
-    readonly className: {};
+    className: {};
   };
 };
 
@@ -3218,12 +3218,12 @@ export const RadioGroupDefinition: {
     readonly content: 'bui-RadioGroupContent';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
-    readonly label: {};
-    readonly secondaryLabel: {};
-    readonly description: {};
-    readonly isRequired: {};
+    children: {};
+    className: {};
+    label: {};
+    secondaryLabel: {};
+    description: {};
+    isRequired: {};
   };
 };
 
@@ -3546,15 +3546,15 @@ export const SelectContentDefinition: {
     readonly searchClear: 'bui-SelectSearchClear';
   };
   readonly propDefs: {
-    readonly search: {};
-    readonly options: {};
-    readonly items: {};
-    readonly children: {};
-    readonly dependencies: {};
-    readonly loading: {};
-    readonly isStale: {};
-    readonly visibleIds: {};
-    readonly retainedOptions: {};
+    search: {};
+    options: {};
+    items: {};
+    children: {};
+    dependencies: {};
+    loading: {};
+    isStale: {};
+    visibleIds: {};
+    retainedOptions: {};
   };
 };
 
@@ -3607,9 +3607,9 @@ export const SelectItemDefinition: {
     readonly content: 'bui-SelectItemContent';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly showSelectionIndicator: {};
-    readonly className: {};
+    children: {};
+    showSelectionIndicator: {};
+    className: {};
   };
 };
 
@@ -3637,9 +3637,9 @@ export const SelectItemProfileDefinition: {
     readonly name: 'bui-SelectItemTitle';
   };
   readonly propDefs: {
-    readonly name: {};
-    readonly src: {};
-    readonly className: {};
+    name: {};
+    src: {};
+    className: {};
   };
 };
 
@@ -3707,10 +3707,10 @@ export const SelectItemTextDefinition: {
     readonly description: 'bui-SelectItemDescription';
   };
   readonly propDefs: {
-    readonly title: {};
-    readonly description: {};
-    readonly leadingIcon: {};
-    readonly className: {};
+    title: {};
+    description: {};
+    leadingIcon: {};
+    className: {};
   };
 };
 
@@ -3745,13 +3745,13 @@ export const SelectListBoxDefinition: {
     readonly loadingRow: 'bui-SelectLoadingRow';
   };
   readonly propDefs: {
-    readonly options: {};
-    readonly items: {};
-    readonly children: {};
-    readonly dependencies: {};
-    readonly loading: {};
-    readonly isStale: {};
-    readonly retainedOptions: {};
+    options: {};
+    items: {};
+    children: {};
+    dependencies: {};
+    loading: {};
+    isStale: {};
+    retainedOptions: {};
   };
 };
 
@@ -3916,7 +3916,7 @@ export const SelectTriggerDefinition: {
   };
   readonly bg: 'consumer';
   readonly propDefs: {
-    readonly icon: {};
+    icon: {};
   };
 };
 
@@ -4022,11 +4022,11 @@ export const SliderDefinition: {
     readonly output: 'bui-SliderOutput';
   };
   readonly propDefs: {
-    readonly className: {};
-    readonly label: {};
-    readonly secondaryLabel: {};
-    readonly description: {};
-    readonly isRequired: {};
+    className: {};
+    label: {};
+    secondaryLabel: {};
+    description: {};
+    isRequired: {};
   };
 };
 
@@ -4107,8 +4107,8 @@ export const SwitchDefinition: {
   };
   readonly bg: 'consumer';
   readonly propDefs: {
-    readonly label: {};
-    readonly className: {};
+    label: {};
+    className: {};
   };
 };
 
@@ -4209,7 +4209,7 @@ export const TablePaginationDefinition: {
   readonly propDefs: {
     readonly pageSize: {};
     readonly pageSizeOptions: {
-      readonly default: PageSizeOption[];
+      default: PageSizeOption[];
     };
     readonly offset: {};
     readonly totalCount: {};
@@ -4379,8 +4379,8 @@ export const TabsDefinition: {
     readonly root: 'bui-Tabs';
   };
   readonly propDefs: {
-    readonly className: {};
-    readonly children: {};
+    className: {};
+    children: {};
   };
 };
 
@@ -4415,10 +4415,10 @@ export const TagGroupDefinition: {
     readonly list: 'bui-TagList';
   };
   readonly propDefs: {
-    readonly items: {};
-    readonly children: {};
-    readonly renderEmptyState: {};
-    readonly className: {};
+    items: {};
+    children: {};
+    renderEmptyState: {};
+    className: {};
   };
 };
 
@@ -4682,8 +4682,8 @@ export const ToggleButtonGroupDefinition: {
     readonly root: 'bui-ToggleButtonGroup';
   };
   readonly propDefs: {
-    readonly className: {};
-    readonly children: {};
+    className: {};
+    children: {};
   };
 };
 
@@ -4728,8 +4728,8 @@ export const TooltipDefinition: {
     readonly arrow: 'bui-TooltipArrow';
   };
   readonly propDefs: {
-    readonly children: {};
-    readonly className: {};
+    children: {};
+    className: {};
   };
 };
 
@@ -4893,7 +4893,7 @@ export const VisuallyHiddenDefinition: {
     readonly root: 'bui-VisuallyHidden';
   };
   readonly propDefs: {
-    readonly className: {};
+    className: {};
   };
 };
 
