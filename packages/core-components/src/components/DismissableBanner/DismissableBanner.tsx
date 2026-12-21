@@ -105,6 +105,7 @@ export type Props = {
  * `customActions`. To preserve existing dismissals, use the Storage API
  * to read and update the `dismissedBanners` array in the `notifications`
  * bucket. Keep the same banner ID and render only after storage has loaded.
+ * See https://ui.backstage.io/components/alert
  */
 export const DismissableBanner = (props: Props) => {
   const { variant, message, id, fixed = false } = props;
