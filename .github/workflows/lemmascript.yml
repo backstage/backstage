@@ -77,13 +77,38 @@ jobs:
   verify-lean:
     needs: changes
     if: needs.changes.outputs.run == 'true'
-    uses: midspiral/LemmaScript/.github/workflows/verify.yml@c1e81164d2233379e67e2ba4d910b7a801cfbf8c
-    with:
-      backend: lean
-      typecheck: false
-      ls-ref: v0.6.24
-      setup: |
-        git clone --branch lemma https://github.com/namin/loom.git ../loom
-        git -C ../loom checkout 2f18de6c83130b8fd309d9fc390a627743fd92e0
-        git clone --branch lemma2 https://github.com/namin/velvet.git ../velvet
-        git -C ../velvet checkout 449872393731a9877eafbcfaa92bf5d4dd9f3371
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Clone LemmaScript
+        run: git clone --branch v0.6.24 https://github.com/midspiral/LemmaScript.git ../LemmaScript
+      - name: Install LemmaScript tools
+        run: cd ../LemmaScript/tools && npm ci
+      - name: Clone Loom
+        run: |
+          git clone --branch lemma https://github.com/namin/loom.git ../loom
+          git -C ../loom checkout 2f18de6c83130b8fd309d9fc390a627743fd92e0
+      - name: Clone Velvet
+        run: |
+          git clone --branch lemma2 https://github.com/namin/velvet.git ../velvet
+          git -C ../velvet checkout 449872393731a9877eafbcfaa92bf5d4dd9f3371
+      - name: Setup Lean
+        uses: leanprover/lean-action@v1.8.0
+        with:
+          use-github-cache: 'true'
+          lake-package-directory: '.'
+          build-args: ''
+      - name: Regenerate and verify
+        run: ../LemmaScript/tools/check.sh lean
+      - name: Check generated files are up to date
+        run: |
+          git diff --exit-code -- '*.def.lean' '*.types.lean'
+          untracked=$(git ls-files --others --exclude-standard -- '*.def.lean' '*.types.lean')
+          if [ -n "$untracked" ]; then
+            echo "ERROR: Untracked generated files:"
+            echo "$untracked"
+            exit 1
+          fi

@@ -94,6 +94,8 @@ workflows:
         - 'step-security/harden-runner@v2'
     '.github/workflows/lemmascript.yml':
         - 'actions/checkout@v7'
+        - 'actions/setup-node@v7'
+        - 'leanprover/lean-action@v1.8.0'
     '.github/workflows/mui-migration-tracker.yml':
         - 'actions/checkout@v7'
         - 'actions/github-script@v9'
@@ -271,6 +273,11 @@ dependencies:
         commit: 'sha1-55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
         owner_id: 44036562
         repo_id: 215566462
+    'actions/cache@caa296126883cff596d87d8935842f9db880ef25':
+        ref: 'v5.1.0'
+        commit: 'sha1-caa296126883cff596d87d8935842f9db880ef25'
+        owner_id: 44036562
+        repo_id: 215566462
     'actions/cache@v6':
         ref: 'v6'
         commit: 'sha1-55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
@@ -393,6 +400,13 @@ dependencies:
         commit: 'sha1-fa24774553152dd7873cd16ebd8d959b010c5445'
         owner_id: 10888441
         repo_id: 173468816
+    'leanprover/lean-action@v1.8.0':
+        ref: 'v1.8.0'
+        commit: 'sha1-841eaf6e2f0625d0822542fb7d8c2ebde453927c'
+        owner_id: 7233018
+        repo_id: 795738301
+        uses:
+            - 'actions/cache@caa296126883cff596d87d8935842f9db880ef25'
     'microsoft/setup-msbuild@v3':
         ref: 'v3'
         commit: 'sha1-30375c66a4eea26614e0d39710365f22f8b0af57'
