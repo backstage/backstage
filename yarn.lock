@@ -2923,7 +2923,7 @@ __metadata:
     linkifyjs: "npm:4.4.0"
     lodash: "npm:^4.17.21"
     msw: "npm:^3.0.4"
-    parse5: "npm:^6.0.0"
+    parse5: "npm:^8.0.0"
     qs: "npm:^6.15.2"
     rc-progress: "npm:3.5.1"
     react: "npm:^18.0.2"
