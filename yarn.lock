@@ -2874,7 +2874,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage/core-components@workspace:packages/core-components"
   dependencies:
-    "@backstage/app-defaults": "workspace:^"
     "@backstage/cli": "workspace:^"
     "@backstage/config": "workspace:^"
     "@backstage/core-app-api": "workspace:^"
@@ -2895,24 +2894,18 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.0.0"
     "@testing-library/react": "npm:^16.0.0"
     "@testing-library/user-event": "npm:^14.0.0"
-    "@types/ansi-regex": "npm:^5.0.0"
-    "@types/classnames": "npm:^2.2.9"
     "@types/d3-selection": "npm:^3.0.1"
     "@types/d3-shape": "npm:^3.0.1"
     "@types/d3-zoom": "npm:^3.0.1"
-    "@types/fscreen": "npm:^1"
-    "@types/google-protobuf": "npm:^3.7.2"
     "@types/react": "npm:^18.0.0"
     "@types/react-helmet": "npm:^6.1.0"
     "@types/react-sparklines": "npm:^1.7.0"
     "@types/react-syntax-highlighter": "npm:^15.0.0"
-    "@types/react-virtualized-auto-sizer": "npm:^1.0.1"
     "@types/react-window": "npm:^1.8.5"
     "@types/zen-observable": "npm:^0.8.0"
     ansi-regex: "npm:^6.0.1"
     classnames: "npm:^2.2.6"
     copy-to-clipboard: "npm:^3.3.1"
-    cross-fetch: "npm:^4.0.0"
     csstype: "npm:^3.0.2"
     d3-selection: "npm:^3.0.0"
     d3-shape: "npm:^3.0.0"
@@ -18897,15 +18890,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/ansi-regex@npm:^5.0.0":
-  version: 5.0.4
-  resolution: "@types/ansi-regex@npm:5.0.4"
-  dependencies:
-    ansi-regex: "npm:*"
-  checksum: 10/0860a94fbed9c56d53c92e16bcd16d8452952cff369c879d4da1dfe330c07d6971fef8b2fda628be8ce5dd542726bd55960cfdc0221595882d0c0c21346effa2
-  languageName: node
-  linkType: hard
-
 "@types/archiver@npm:^7.0.0":
   version: 7.0.0
   resolution: "@types/archiver@npm:7.0.0"
@@ -19055,15 +19039,6 @@ __metadata:
   dependencies:
     "@types/deep-eql": "npm:*"
   checksum: 10/de425e7b02cc1233a93923866e019dffbafa892774813940b780ebb1ac9f8a8c57b7438c78686bf4e5db05cd3fc8a970fedf6b83638543995ecca88ef2060668
-  languageName: node
-  linkType: hard
-
-"@types/classnames@npm:^2.2.9":
-  version: 2.3.0
-  resolution: "@types/classnames@npm:2.3.0"
-  dependencies:
-    classnames: "npm:*"
-  checksum: 10/e1bd6de60fc5e4ead601838078b10f378d6a66ad21112922856de59a1f450b1361f597aa3ca34f2cc33bc030f950112872fddfde43c5189bec89737a8b237f24
   languageName: node
   linkType: hard
 
@@ -19396,24 +19371,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/fscreen@npm:^1":
-  version: 1.0.4
-  resolution: "@types/fscreen@npm:1.0.4"
-  checksum: 10/78459a457ce7a6b7d72a5f17fdb54bbeb93c58ab77fd2858aac610fed2435bc4be9e5d2fb9883b6669b7f3a1204115cc2be59a027ab937ee8b5186225d2ea53d
-  languageName: node
-  linkType: hard
-
 "@types/git-url-parse@npm:^9.0.0":
   version: 9.0.3
   resolution: "@types/git-url-parse@npm:9.0.3"
   checksum: 10/ae5389bf4339e0e863d84e92cd8af137ea485ea7141a25998300ae38ba471617af004791f4c6f86431eb5fb0c70ad4dda3558ca9b0a020a3897058e95a91515e
-  languageName: node
-  linkType: hard
-
-"@types/google-protobuf@npm:^3.7.2":
-  version: 3.15.12
-  resolution: "@types/google-protobuf@npm:3.15.12"
-  checksum: 10/a5c5f09a3fc4bc6a9339df29f4a32daf77c37f2bce6e8aa7b949fae19829a87c351786b7401eb45ea643dfa98d5155ffd9dd637c3ec61f69a30979bd67f6954e
   languageName: node
   linkType: hard
 
@@ -20158,15 +20119,6 @@ __metadata:
   dependencies:
     "@types/react": "npm:*"
   checksum: 10/b429f3bd54d9aea6c0395943ce2dda6b76fb458e902365bd91fd99bf72064fb5d59e2b74e78d10f2871908501d350da63e230d81bda2b616c967cab8dc51bd16
-  languageName: node
-  linkType: hard
-
-"@types/react-virtualized-auto-sizer@npm:^1.0.1":
-  version: 1.0.4
-  resolution: "@types/react-virtualized-auto-sizer@npm:1.0.4"
-  dependencies:
-    "@types/react": "npm:*"
-  checksum: 10/e0d41ac6cf0f48dfef45c0cd70146578f42ad83dad90911aa0dfe72b0e1ea62ca9ff56d4f43f322ec6dae2e7cb4d025aefe0e85241f7782c249aeface1050512
   languageName: node
   linkType: hard
 
@@ -22395,13 +22347,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ansi-regex@npm:*, ansi-regex@npm:^6.0.1, ansi-regex@npm:^6.2.2, ansi-regex@npm:^6.4.0":
-  version: 6.6.0
-  resolution: "ansi-regex@npm:6.6.0"
-  checksum: 10/101ea2a09dd4ab8a2329764a727280c76f38211c95156abd902a15de0a06939d02ca03075c873ff823459ff083a46e4a3c5aba66c7a4394eddfdddfc933e6fdc
-  languageName: node
-  linkType: hard
-
 "ansi-regex@npm:^4.1.0":
   version: 4.1.1
   resolution: "ansi-regex@npm:4.1.1"
@@ -22413,6 +22358,13 @@ __metadata:
   version: 5.0.1
   resolution: "ansi-regex@npm:5.0.1"
   checksum: 10/2aa4bb54caf2d622f1afdad09441695af2a83aa3fe8b8afa581d205e57ed4261c183c4d3877cee25794443fde5876417d859c108078ab788d6af7e4fe52eb66b
+  languageName: node
+  linkType: hard
+
+"ansi-regex@npm:^6.0.1, ansi-regex@npm:^6.2.2, ansi-regex@npm:^6.4.0":
+  version: 6.6.0
+  resolution: "ansi-regex@npm:6.6.0"
+  checksum: 10/101ea2a09dd4ab8a2329764a727280c76f38211c95156abd902a15de0a06939d02ca03075c873ff823459ff083a46e4a3c5aba66c7a4394eddfdddfc933e6fdc
   languageName: node
   linkType: hard
 
@@ -24313,7 +24265,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"classnames@npm:*, classnames@npm:^2.2.6, classnames@npm:^2.3.1, classnames@npm:^2.5.1":
+"classnames@npm:^2.2.6, classnames@npm:^2.3.1, classnames@npm:^2.5.1":
   version: 2.5.1
   resolution: "classnames@npm:2.5.1"
   checksum: 10/58eb394e8817021b153bb6e7d782cfb667e4ab390cb2e9dac2fc7c6b979d1cc2b2a733093955fc5c94aa79ef5c8c89f11ab77780894509be6afbb91dddd79d15
