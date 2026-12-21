@@ -2425,6 +2425,38 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@backstage/cli-module-report-api@workspace:^, @backstage/cli-module-report-api@workspace:packages/cli-module-report-api":
+  version: 0.0.0-use.local
+  resolution: "@backstage/cli-module-report-api@workspace:packages/cli-module-report-api"
+  dependencies:
+    "@backstage/backend-test-utils": "workspace:^"
+    "@backstage/cli": "workspace:^"
+    "@backstage/cli-common": "workspace:^"
+    "@backstage/cli-node": "workspace:^"
+    "@backstage/types": "workspace:^"
+    "@electric-sql/pglite": "npm:^0.5.8"
+    "@microsoft/api-documenter": "npm:^7.28.1"
+    "@microsoft/api-extractor": "npm:^7.57.3"
+    "@microsoft/api-extractor-model": "npm:7.32.2"
+    "@microsoft/tsdoc": "npm:~0.16.0"
+    "@microsoft/tsdoc-config": "npm:~0.18.0"
+    "@types/node": "npm:^24.0.0"
+    "@types/semver": "npm:^7"
+    cleye: "npm:^2.6.0"
+    diff: "npm:^9.0.0"
+    fs-extra: "npm:^11.2.0"
+    just-diff: "npm:^6.0.2"
+    knex: "npm:^3.0.0"
+    knex-pglite: "npm:^0.14.0"
+    lodash: "npm:^4.17.21"
+    minimatch: "npm:^11.0.1"
+    p-limit: "npm:^3.0.2"
+    semver: "npm:^7.5.3"
+  bin:
+    cli-module-report-api: bin/backstage-cli-module-report-api
+  languageName: unknown
+  linkType: soft
+
 "@backstage/cli-module-scaffolder@workspace:^, @backstage/cli-module-scaffolder@workspace:packages/cli-module-scaffolder":
   version: 0.0.0-use.local
   resolution: "@backstage/cli-module-scaffolder@workspace:packages/cli-module-scaffolder"
@@ -7410,6 +7442,7 @@ __metadata:
   resolution: "@backstage/repo-tools-defaults@workspace:packages/repo-tools-defaults"
   dependencies:
     "@backstage/cli": "workspace:^"
+    "@backstage/cli-module-report-api": "workspace:^"
     "@backstage/cli-node": "workspace:^"
   languageName: unknown
   linkType: soft
@@ -7430,15 +7463,8 @@ __metadata:
     "@backstage/errors": "workspace:^"
     "@backstage/repo-tools-defaults": "workspace:^"
     "@backstage/types": "workspace:^"
-    "@electric-sql/pglite": "npm:^0.5.8"
     "@manypkg/get-packages": "npm:^1.1.3"
-    "@microsoft/api-documenter": "npm:^7.28.1"
-    "@microsoft/api-extractor": "npm:^7.57.3"
-    "@microsoft/api-extractor-model": "npm:7.32.2"
-    "@microsoft/tsdoc": "npm:~0.16.0"
-    "@microsoft/tsdoc-config": "npm:~0.18.0"
     "@openapitools/openapi-generator-cli": "npm:^2.41.0"
-    "@prettier/sync": "npm:^0.6.1"
     "@stoplight/spectral-core": "npm:^1.18.0"
     "@stoplight/spectral-formatters": "npm:^1.1.0"
     "@stoplight/spectral-functions": "npm:^1.7.2"
@@ -7461,9 +7487,6 @@ __metadata:
     globby: "npm:^11.0.0"
     is-glob: "npm:^4.0.3"
     js-yaml: "npm:^5.0.0"
-    just-diff: "npm:^6.0.2"
-    knex: "npm:^3.0.0"
-    knex-pglite: "npm:^0.14.0"
     knip: "npm:^5.42.0"
     lodash: "npm:^4.17.21"
     minimatch: "npm:^11.0.1"
@@ -7476,12 +7499,9 @@ __metadata:
     yaml-diff-patch: "npm:^2.0.0"
     zod: "npm:^3.25.76 || ^4.0.0"
   peerDependencies:
-    prettier: ^2.8.1 || ^3.8.1
     typedoc: ^0.28.0
     typescript: "> 3.0.0"
   peerDependenciesMeta:
-    prettier:
-      optional: true
     typedoc:
       optional: true
   bin:
@@ -14719,17 +14739,6 @@ __metadata:
   version: 2.11.8
   resolution: "@popperjs/core@npm:2.11.8"
   checksum: 10/ddd16090cde777aaf102940f05d0274602079a95ad9805bd20bc55dcc7c3a2ba1b99dd5c73e5cc2753c3d31250ca52a67d58059459d7d27debb983a9f552936c
-  languageName: node
-  linkType: hard
-
-"@prettier/sync@npm:^0.6.1":
-  version: 0.6.1
-  resolution: "@prettier/sync@npm:0.6.1"
-  dependencies:
-    make-synchronized: "npm:^0.8.0"
-  peerDependencies:
-    prettier: "*"
-  checksum: 10/2c53cd4ee718e2ebd2fb31aa5ec4773f743b9c29fcc6db6794dc3553bc87aa8fe7db47b51add6809cab655520b7550329d1cce2ca837f6f4643991eff44abad1
   languageName: node
   linkType: hard
 
@@ -34312,13 +34321,6 @@ __metadata:
     proc-log: "npm:^6.0.0"
     ssri: "npm:^13.0.0"
   checksum: 10/01bc13d8e851212d55bbf0510dd5f94b9f239f253dfbd84275e23d1798ba7323a08b3c16031b83676fe75381ad5c70d17542c7b6828c98ee6e0d3eacdaf83ebb
-  languageName: node
-  linkType: hard
-
-"make-synchronized@npm:^0.8.0":
-  version: 0.8.0
-  resolution: "make-synchronized@npm:0.8.0"
-  checksum: 10/e744bafcd61ee1ecabe6fb2c295ecb4b06a7bfe4e844222b80b7a5ae80a4d27ba657abc4892d1c702fa2f6ae568d8505e801c1498fe1379dd824ded5483d978c
   languageName: node
   linkType: hard
 

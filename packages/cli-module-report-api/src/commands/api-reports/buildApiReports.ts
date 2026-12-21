@@ -14,18 +14,17 @@
  * limitations under the License.
  */
 
-import { OptionValues } from 'commander';
 import { categorizePackageDirs } from './categorizePackageDirs';
 import { targetPaths } from '@backstage/cli-common';
 import { resolvePackagePaths } from '../../lib/paths';
-import { runSqlExtraction } from './sql-reports';
-import { runCliExtraction } from './cli-reports';
+import { runSqlExtraction } from '../../lib/sql-reports';
+import { runCliExtraction } from '../../lib/cli-reports';
 import {
   runApiExtraction,
   buildDocs,
   createTemporaryTsConfig,
   generateTypeDeclarations,
-} from './api-reports/index';
+} from '../../lib/api-reports';
 
 type Options = {
   ci?: boolean;
@@ -35,7 +34,10 @@ type Options = {
   allowAllWarnings?: boolean;
   omitMessages?: string;
   validateReleaseTags?: boolean;
-} & OptionValues;
+  sqlReports?: boolean;
+  include?: string[];
+  exclude?: string[];
+};
 
 export async function buildApiReports(paths: string[] = [], opts: Options) {
   const tmpDir = targetPaths.resolveRoot('./node_modules/.cache/api-extractor');
