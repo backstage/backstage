@@ -25,7 +25,7 @@ import type {
   ActionsService,
   ActionsServiceAction,
 } from '@backstage/backend-plugin-api/alpha';
-import { InputError } from '@backstage/errors';
+import { InputError, toError } from '@backstage/errors';
 import { z } from 'zod/v3';
 
 type Action = ActionsRegistryActionOptions<any>;
@@ -115,6 +115,7 @@ async function parse(
   key: keyof ActionsRegistryStandardSchemas,
   value: unknown,
   message: string,
+  logger: LoggerService,
 ) {
   if (!(schema instanceof StandardActionSchemaAdapter)) {
     const result = schema?.[key]?.(z).safeParse(value);
@@ -135,30 +136,26 @@ async function parse(
   let result;
   try {
     result = await validator['~standard'].validate(value);
-  } catch {
-    // Validator exceptions can include submitted values.
-    if (key === 'secrets') {
-      throw new InputError(message);
+  } catch (error) {
+    // Exceptions from secret and output validators can contain sensitive data.
+    if (key === 'input') {
+      logger.error(message, toError(error));
     }
     throw new Error(message);
   }
   if (result.issues) {
-    const properties = schema.jsonSchema.input.properties;
-    if (key === 'input' && properties) {
-      // Dynamic path segments can contain submitted values too.
-      const fields = new Set<string>();
-      for (const issue of result.issues) {
-        const first = issue.path?.[0];
-        const field = typeof first === 'object' ? first.key : first;
-        if (typeof field === 'string' && Object.hasOwn(properties, field)) {
-          fields.add(field);
-        }
-      }
-      if (fields.size) {
-        throw new InputError(`${message} (fields: ${[...fields].join(', ')})`);
-      }
+    if (key !== 'input') {
+      throw new InputError(message);
     }
-    throw new InputError(message);
+    const details = result.issues.map(issue => {
+      const path = issue.path
+        ?.map(segment =>
+          String(typeof segment === 'object' ? segment.key : segment),
+        )
+        .join('.');
+      return path ? `${path}: ${issue.message}` : issue.message;
+    });
+    throw new InputError(`${message}: ${details.join(', ')}`);
   }
   if (
     key === 'output' &&
@@ -187,6 +184,7 @@ export async function invokeAction(
     'input',
     opts.input,
     `Invalid input to action "${id}"`,
+    logger,
   );
 
   if (action.schema?.secrets && !opts.secrets) {
@@ -203,6 +201,7 @@ export async function invokeAction(
     'secrets',
     opts.secrets,
     `Invalid secrets for action "${id}"`,
+    logger,
   );
   const result = await action.action({ input, secrets, credentials, logger });
   const output = await parse(
@@ -210,6 +209,7 @@ export async function invokeAction(
     'output',
     result?.output,
     `Invalid output from action "${id}"`,
+    logger,
   );
   return { output } as Awaited<ReturnType<ActionsService['invoke']>>;
 }

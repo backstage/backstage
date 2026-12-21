@@ -228,6 +228,9 @@ describe('actionsRegistryServiceFactory', () => {
   });
 
   it('lists wire schemas and validates Standard Schema actions in both directions', async () => {
+    const secretError = new Error('Secret validator failed: secret-text');
+    const logger = mockServices.logger.mock();
+    logger.child.mockReturnValue(logger);
     const plugin = createBackendPlugin({
       pluginId: 'my-plugin',
       register(reg) {
@@ -246,8 +249,8 @@ describe('actionsRegistryServiceFactory', () => {
                     if (Number.isNaN(Number(amount))) {
                       ctx.addIssue({
                         code: 'custom',
-                        path: [amount],
-                        message: amount,
+                        path: [],
+                        message: 'Enter a number',
                       });
                     } else if (!Number.isFinite(Number(amount))) {
                       throw new Error(`Out of range: ${amount}`);
@@ -260,7 +263,12 @@ describe('actionsRegistryServiceFactory', () => {
                       .string()
                       .regex(/^\d+$/, 'Invalid offset: secret-text'),
                   })
-                  .transform(value => Number(value.offset)),
+                  .transform(({ offset }) => {
+                    if (!Number.isFinite(Number(offset))) {
+                      throw secretError;
+                    }
+                    return Number(offset);
+                  }),
                 output: z4
                   .object({ sum: z4.number().positive() })
                   .transform(async value => ({ total: String(value.sum) }))
@@ -282,7 +290,7 @@ describe('actionsRegistryServiceFactory', () => {
       },
     });
     const { server } = await startTestBackend({
-      features: [plugin, ...defaultServices],
+      features: [plugin, logger.factory, ...defaultServices],
     });
     const path = '/api/my-plugin/.backstage/actions';
     const { body } = await request(server)
@@ -319,28 +327,39 @@ describe('actionsRegistryServiceFactory', () => {
       'Invalid secrets for action "my-plugin:sum"',
     );
     expect(invalid.text).not.toContain('secret-text');
+    const failedSecret = await request(server)
+      .post(invoke)
+      .send({ input, secrets: { offset: '9'.repeat(310) } })
+      .expect(500);
+    expect(failedSecret.text).not.toContain('secret-text');
+    expect(logger.error).not.toHaveBeenCalledWith(
+      expect.anything(),
+      secretError,
+    );
     await request(server).post(invoke).send({ input }).expect(400);
     const invalidInput = await request(server)
       .post(invoke)
       .send({ input: { amount: 3 }, secrets })
       .expect(400);
     expect(invalidInput.body.error.message).toBe(
-      'Invalid input to action "my-plugin:sum" (fields: amount)',
+      'Invalid input to action "my-plugin:sum": amount: Expected an amount as text',
     );
-    expect(invalidInput.text).not.toContain('Expected an amount as text');
-    const invalidPath = await request(server)
+    const invalidNumber = await request(server)
       .post(invoke)
-      .send({ input: { amount: 'private-value' }, secrets })
+      .send({ input: { amount: 'abc' }, secrets })
       .expect(400);
-    expect(invalidPath.text).not.toContain('private-value');
-    expect(invalidPath.body.error.message).toBe(
-      'Invalid input to action "my-plugin:sum"',
+    expect(invalidNumber.body.error.message).toBe(
+      'Invalid input to action "my-plugin:sum": Enter a number',
     );
     const failedTransform = await request(server)
       .post(invoke)
       .send({ input: { amount: '1e999' }, secrets })
       .expect(500);
     expect(failedTransform.text).not.toContain('1e999');
+    expect(logger.error).toHaveBeenCalledWith(
+      'Invalid input to action "my-plugin:sum"',
+      new Error('Out of range: 1e999'),
+    );
     const invalidOutput = await request(server)
       .post(invoke)
       .send({ input: { amount: '-5' }, secrets })
