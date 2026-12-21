@@ -64,6 +64,7 @@ export const useAnalyticsContext = (): AnalyticsContextValue => {
  * an event is the combination of all contexts in the parent tree.
  *
  * @public
+ * @deprecated Use `AnalyticsContext` from `@backstage/frontend-plugin-api` instead.
  */
 export const AnalyticsContext = (options: {
   attributes: Partial<AnalyticsContextValue>;

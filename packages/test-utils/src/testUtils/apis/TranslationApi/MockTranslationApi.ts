@@ -33,7 +33,7 @@ const DEFAULT_LANGUAGE = 'en';
 
 /**
  * @alpha
- * @deprecated Use `mockApis` from `@backstage/test-utils` instead
+ * @deprecated Use `mockApis.translation` from `@backstage/frontend-test-utils` instead.
  */
 export class MockTranslationApi implements TranslationApi {
   static create() {

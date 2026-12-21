@@ -4,7 +4,7 @@ title: Configuring App with plugins (Old Frontend System)
 description: Documentation on How Configuring App with plugins
 ---
 
-::::info
+::::caution[Deprecated frontend system]
 This documentation is for Backstage apps that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current guide](./configure-app-with-plugins.md) instead.

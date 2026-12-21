@@ -16,10 +16,10 @@ import { ReactNode } from 'react';
 import { SignInProviderConfig } from '@backstage/core-components';
 import { TranslationResource } from '@backstage/core-plugin-api/alpha';
 
-// @public
+// @public @deprecated
 export function createDevApp(): DevAppBuilder;
 
-// @public
+// @public @deprecated
 export class DevAppBuilder {
   addPage(opts: DevAppPageOptions): DevAppBuilder;
   addRootChild(node: ReactNode): DevAppBuilder;
@@ -41,7 +41,7 @@ export class DevAppBuilder {
   setDefaultLanguage(language: string): this;
 }
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type DevAppPageOptions = {
   path?: string;
   element: JSX.Element;
@@ -50,17 +50,17 @@ export type DevAppPageOptions = {
   icon?: IconComponent;
 };
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export const EntityGridItem: (
   props: Omit<GridProps, 'item' | 'container'> & {
     entity: Entity;
   },
 ) => JSX.Element;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export const SidebarLanguageSwitcher: () => JSX_2.Element | null;
 
-// @public
+// @public @deprecated
 export const SidebarSignOutButton: (props: {
   icon?: IconComponent;
   text?: string;

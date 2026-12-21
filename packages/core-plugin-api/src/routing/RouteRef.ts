@@ -86,6 +86,7 @@ export class RouteRefImpl<Params extends AnyParams>
  *
  * @param config - Description of the route reference to be created.
  * @public
+ * @deprecated Use `createRouteRef` from `@backstage/frontend-plugin-api` instead.
  */
 export function createRouteRef<
   // Params is the type that we care about and the one to be embedded in the route ref.

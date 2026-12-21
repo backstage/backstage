@@ -4,7 +4,7 @@ title: Backstage homepage - Setup and Customization (Old Frontend System)
 description: Documentation on setting up and customizing Backstage homepage
 ---
 
-::::info
+::::caution[Deprecated frontend system]
 This documentation is for Backstage apps that still use the old frontend
 system. If your app uses the new frontend system, read the
 [current homepage guide](./homepage.md) instead.

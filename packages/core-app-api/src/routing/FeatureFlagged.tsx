@@ -25,6 +25,7 @@ import { ReactNode } from 'react';
  * Props for the {@link FeatureFlagged} component.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type FeatureFlaggedProps = { children: ReactNode } & (
   | { with: string }
@@ -36,6 +37,7 @@ export type FeatureFlaggedProps = { children: ReactNode } & (
  * feature flag.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export const FeatureFlagged = (props: FeatureFlaggedProps) => {
   const { children } = props;

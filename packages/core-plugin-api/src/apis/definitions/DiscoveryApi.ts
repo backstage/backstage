@@ -14,7 +14,17 @@
  * limitations under the License.
  */
 
-export {
-  type DiscoveryApi,
-  discoveryApiRef,
-} from '@backstage/frontend-plugin-api';
+import * as frontend from '@backstage/frontend-plugin-api';
+
+/**
+ * @public
+ * @deprecated Use `DiscoveryApi` from `@backstage/frontend-plugin-api` instead.
+ */
+export type DiscoveryApi = frontend.DiscoveryApi;
+
+/**
+ * @public
+ * @deprecated Use `coreApis.discovery` from `@backstage/frontend-plugin-api` instead.
+ */
+export const discoveryApiRef: typeof frontend.discoveryApiRef =
+  frontend.discoveryApiRef;

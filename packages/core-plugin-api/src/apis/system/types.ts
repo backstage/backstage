@@ -14,11 +14,47 @@
  * limitations under the License.
  */
 
-export type {
-  ApiRef,
-  AnyApiRef,
-  TypesToApiRefs,
-  ApiHolder,
-  ApiFactory,
-  AnyApiFactory,
-} from '@backstage/frontend-plugin-api';
+import type * as frontend from '@backstage/frontend-plugin-api';
+
+/**
+ * @public
+ * @deprecated Use `ApiRef` from `@backstage/frontend-plugin-api` instead.
+ */
+export type ApiRef<T = unknown, TId extends string = string> = frontend.ApiRef<
+  T,
+  TId
+>;
+
+/**
+ * @public
+ * @deprecated Use `ApiRef` from `@backstage/frontend-plugin-api` instead.
+ */
+export type AnyApiRef = frontend.AnyApiRef;
+
+/**
+ * @public
+ * @deprecated Use `TypesToApiRefs` from `@backstage/frontend-plugin-api` instead.
+ */
+export type TypesToApiRefs<T> = frontend.TypesToApiRefs<T>;
+
+/**
+ * @public
+ * @deprecated Use `ApiHolder` from `@backstage/frontend-plugin-api` instead.
+ */
+export type ApiHolder = frontend.ApiHolder;
+
+/**
+ * @public
+ * @deprecated Use `ApiFactory` from `@backstage/frontend-plugin-api` instead.
+ */
+export type ApiFactory<
+  Api = unknown,
+  Impl extends Api = Api,
+  Deps extends Record<string, unknown> = Record<string, unknown>,
+> = frontend.ApiFactory<Api, Impl, Deps>;
+
+/**
+ * @public
+ * @deprecated Use `ApiFactory` from `@backstage/frontend-plugin-api` instead.
+ */
+export type AnyApiFactory = frontend.AnyApiFactory;

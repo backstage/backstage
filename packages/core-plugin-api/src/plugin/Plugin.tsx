@@ -68,6 +68,7 @@ export class PluginImpl<
  *
  * @param config - Plugin configuration.
  * @public
+ * @deprecated Use `createFrontendPlugin` from `@backstage/frontend-plugin-api` instead.
  */
 export function createPlugin<
   Routes extends AnyRoutes = {},

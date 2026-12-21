@@ -18,6 +18,7 @@
  * Options used to open a login popup.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type OpenLoginPopupOptions = {
   /**
@@ -64,6 +65,7 @@ type AuthResult =
  * The returned promise resolves to the response of the message that was posted from the auth popup.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export function openLoginPopup(
   options: OpenLoginPopupOptions,

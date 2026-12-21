@@ -21,7 +21,7 @@ import {
   gitlabAuthApiRef,
   microsoftAuthApiRef,
   OAuthApi,
-} from '@backstage/core-plugin-api';
+} from '@backstage/frontend-plugin-api';
 import {
   ScmAuthApi,
   scmAuthApiRef,

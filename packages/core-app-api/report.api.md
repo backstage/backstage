@@ -27,11 +27,13 @@ import { bitbucketServerAuthApiRef } from '@backstage/core-plugin-api';
 import { ComponentType } from 'react';
 import { Config } from '@backstage/config';
 import { ConfigApi } from '@backstage/core-plugin-api';
-import { ConfigReader } from '@backstage/config';
+import { ConfigReader as ConfigReader_2 } from '@backstage/config';
 import { DiscoveryApi } from '@backstage/core-plugin-api';
 import { ErrorApi } from '@backstage/core-plugin-api';
 import { ErrorApiError } from '@backstage/core-plugin-api';
+import { ErrorApiError as ErrorApiError_2 } from '@backstage/frontend-plugin-api';
 import { ErrorApiErrorContext } from '@backstage/core-plugin-api';
+import { ErrorApiErrorContext as ErrorApiErrorContext_2 } from '@backstage/frontend-plugin-api';
 import { ExternalRouteRef } from '@backstage/core-plugin-api';
 import { FeatureFlag } from '@backstage/core-plugin-api';
 import { FeatureFlagsApi } from '@backstage/core-plugin-api';
@@ -78,7 +80,7 @@ export class AlertApiForwarder implements AlertApi {
   post(alert: AlertMessage): void;
 }
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type ApiFactoryHolder = {
   get<T>(api: ApiRef<T>):
     | ApiFactory<
@@ -91,7 +93,7 @@ export type ApiFactoryHolder = {
     | undefined;
 };
 
-// @public
+// @public @deprecated
 export class ApiFactoryRegistry implements ApiFactoryHolder {
   // (undocumented)
   get<T>(api: ApiRef<T>):
@@ -114,10 +116,10 @@ export class ApiFactoryRegistry implements ApiFactoryHolder {
   >(scope: ApiFactoryScope, factory: ApiFactory<Api, Impl, Deps>): boolean;
 }
 
-// @public
+// @public @deprecated
 export type ApiFactoryScope = 'default' | 'app' | 'static';
 
-// @public
+// @public @deprecated
 export const ApiProvider: {
   (props: PropsWithChildren<ApiProviderProps>): JSX_2.Element;
   propTypes: {
@@ -132,13 +134,13 @@ export const ApiProvider: {
   };
 };
 
-// @public
+// @public @deprecated
 export type ApiProviderProps = {
   apis: ApiHolder;
   children: ReactNode;
 };
 
-// @public
+// @public @deprecated
 export class ApiResolver implements ApiHolder {
   constructor(factories: ApiFactoryHolder);
   // (undocumented)
@@ -149,7 +151,7 @@ export class ApiResolver implements ApiHolder {
   ): void;
 }
 
-// @public
+// @public @deprecated
 export type AppComponents = {
   NotFoundErrorPage: ComponentType<PropsWithChildren<{}>>;
   BootErrorPage: ComponentType<BootErrorPageProps>;
@@ -164,10 +166,10 @@ export type AppComponents = {
   SignInPage?: ComponentType<SignInPageProps>;
 };
 
-// @public
+// @public @deprecated
 export type AppConfigLoader = () => Promise<AppConfig[]>;
 
-// @public
+// @public @deprecated
 export type AppContext = {
   getPlugins(): BackstagePlugin[];
   getSystemIcon(key: string): IconComponent | undefined;
@@ -175,7 +177,7 @@ export type AppContext = {
   getComponents(): AppComponents;
 };
 
-// @public
+// @public @deprecated
 export type AppIcons = {
   'kind:api': IconComponent;
   'kind:component': IconComponent;
@@ -204,7 +206,7 @@ export type AppIcons = {
   unstarred: IconComponent;
 };
 
-// @public
+// @public @deprecated
 export type AppOptions = {
   apis?: Iterable<AnyApiFactory>;
   defaultApis?: Iterable<AnyApiFactory>;
@@ -247,7 +249,7 @@ export type AppOptions = {
   };
 };
 
-// @public
+// @public @deprecated
 export type AppRouteBinder = <
   ExternalRoutes extends {
     [name: string]: ExternalRouteRef;
@@ -260,16 +262,16 @@ export type AppRouteBinder = <
   >,
 ) => void;
 
-// @public
+// @public @deprecated
 export function AppRouter(props: AppRouterProps): JSX_2.Element;
 
-// @public
+// @public @deprecated
 export interface AppRouterProps {
   // (undocumented)
   children?: ReactNode;
 }
 
-// @public
+// @public @deprecated
 export class AppThemeSelector implements AppThemeApi {
   constructor(themes: AppTheme[]);
   // (undocumented)
@@ -285,13 +287,13 @@ export class AppThemeSelector implements AppThemeApi {
   setActiveThemeId(themeId?: string): void;
 }
 
-// @public
+// @public @deprecated
 export class AtlassianAuth {
   // (undocumented)
   static create(options: OAuthApiCreateOptions): typeof atlassianAuthApiRef.T;
 }
 
-// @public
+// @public @deprecated
 export type AuthApiCreateOptions = {
   discoveryApi: DiscoveryApi;
   environment?: string;
@@ -299,7 +301,7 @@ export type AuthApiCreateOptions = {
   configApi?: ConfigApi;
 };
 
-// @public
+// @public @deprecated
 export type AuthConnector<AuthSession> = {
   createSession(
     options: AuthConnectorCreateSessionOptions,
@@ -310,18 +312,18 @@ export type AuthConnector<AuthSession> = {
   removeSession(): Promise<void>;
 };
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type AuthConnectorCreateSessionOptions = {
   scopes: Set<string>;
   instantPopup?: boolean;
 };
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type AuthConnectorRefreshSessionOptions = {
   scopes: Set<string>;
 };
 
-// @public
+// @public @deprecated
 export type BackstageApp = {
   getPlugins(): BackstagePlugin[];
   getSystemIcon(key: string): IconComponent | undefined;
@@ -330,13 +332,13 @@ export type BackstageApp = {
   getRouter(): ComponentType<PropsWithChildren<{}>>;
 };
 
-// @public
+// @public @deprecated
 export class BitbucketAuth {
   // (undocumented)
   static create(options: OAuthApiCreateOptions): typeof bitbucketAuthApiRef.T;
 }
 
-// @public
+// @public @deprecated
 export class BitbucketServerAuth {
   // (undocumented)
   static create(
@@ -344,7 +346,7 @@ export class BitbucketServerAuth {
   ): typeof bitbucketServerAuthApiRef.T;
 }
 
-// @public
+// @public @deprecated
 export type BitbucketServerSession = {
   providerInfo: {
     accessToken: string;
@@ -355,7 +357,7 @@ export type BitbucketServerSession = {
   backstageIdentity: BackstageIdentityResponse;
 };
 
-// @public
+// @public @deprecated
 export type BitbucketSession = {
   providerInfo: {
     accessToken: string;
@@ -366,39 +368,43 @@ export type BitbucketSession = {
   backstageIdentity: BackstageIdentityResponse;
 };
 
-// @public
+// @public @deprecated
 export type BootErrorPageProps = PropsWithChildren<{
   step: 'load-config' | 'load-chunk';
   error: Error;
 }>;
 
-export { ConfigReader };
+// @public @deprecated (undocumented)
+export type ConfigReader = ConfigReader_2;
 
-// @public
+// @public @deprecated (undocumented)
+export const ConfigReader: typeof ConfigReader_2;
+
+// @public @deprecated
 export function createFetchApi(options: {
   baseImplementation?: typeof fetch | undefined;
   middleware?: FetchMiddleware | FetchMiddleware[] | undefined;
 }): FetchApi;
 
-// @public
+// @public @deprecated
 export function createSpecializedApp(options: AppOptions): BackstageApp;
 
-// @public
+// @public @deprecated
 export const defaultConfigLoader: AppConfigLoader;
 
-// @public
+// @public @deprecated
 export class ErrorAlerter implements ErrorApi {
   constructor(alertApi: AlertApi, errorApi: ErrorApi);
   // (undocumented)
   error$(): Observable<{
-    error: ErrorApiError;
-    context?: ErrorApiErrorContext;
+    error: ErrorApiError_2;
+    context?: ErrorApiErrorContext_2;
   }>;
   // (undocumented)
   post(error: ErrorApiError, context?: ErrorApiErrorContext): void;
 }
 
-// @public
+// @public @deprecated
 export class ErrorApiForwarder implements ErrorApi {
   // (undocumented)
   error$(): Observable<{
@@ -409,17 +415,17 @@ export class ErrorApiForwarder implements ErrorApi {
   post(error: ErrorApiError, context?: ErrorApiErrorContext): void;
 }
 
-// @public
+// @public @deprecated
 export type ErrorBoundaryFallbackProps = PropsWithChildren<{
   plugin?: BackstagePlugin;
   error: Error;
   resetError: () => void;
 }>;
 
-// @public
+// @public @deprecated
 export const FeatureFlagged: (props: FeatureFlaggedProps) => JSX_2.Element;
 
-// @public
+// @public @deprecated
 export type FeatureFlaggedProps = {
   children: ReactNode;
 } & (
@@ -431,12 +437,12 @@ export type FeatureFlaggedProps = {
     }
 );
 
-// @public
+// @public @deprecated
 export interface FetchMiddleware {
   apply(next: typeof fetch): typeof fetch;
 }
 
-// @public
+// @public @deprecated
 export class FetchMiddlewares {
   static clarifyFailures(): FetchMiddleware;
   static injectIdentityAuth(options: {
@@ -454,15 +460,15 @@ export class FetchMiddlewares {
   }): FetchMiddleware;
 }
 
-// @public
+// @public @deprecated
 export const FlatRoutes: (props: FlatRoutesProps) => JSX.Element | null;
 
-// @public
+// @public @deprecated
 export type FlatRoutesProps = {
   children: ReactNode;
 };
 
-// @public
+// @public @deprecated
 export class FrontendHostDiscovery implements DiscoveryApi {
   static fromConfig(
     config: Config,
@@ -474,25 +480,25 @@ export class FrontendHostDiscovery implements DiscoveryApi {
   getBaseUrl(pluginId: string): Promise<string>;
 }
 
-// @public
+// @public @deprecated
 export class GithubAuth {
   // (undocumented)
   static create(options: OAuthApiCreateOptions): typeof githubAuthApiRef.T;
 }
 
-// @public
+// @public @deprecated
 export class GitlabAuth {
   // (undocumented)
   static create(options: OAuthApiCreateOptions): typeof gitlabAuthApiRef.T;
 }
 
-// @public
+// @public @deprecated
 export class GoogleAuth {
   // (undocumented)
   static create(options: OAuthApiCreateOptions): typeof googleAuthApiRef.T;
 }
 
-// @public
+// @public @deprecated
 export class LocalStorageFeatureFlags implements FeatureFlagsApi {
   // (undocumented)
   getRegisteredFlags(): FeatureFlag[];
@@ -504,7 +510,7 @@ export class LocalStorageFeatureFlags implements FeatureFlagsApi {
   save(options: FeatureFlagsSaveOptions): void;
 }
 
-// @public
+// @public @deprecated
 export class MicrosoftAuth {
   // (undocumented)
   static create(options: OAuth2CreateOptions): typeof microsoftAuthApiRef.T;
@@ -529,19 +535,19 @@ export class MicrosoftAuth {
   signOut(): Promise<void>;
 }
 
-// @public
+// @public @deprecated
 export class MultipleAnalyticsApi implements AnalyticsApi {
   captureEvent(event: AnalyticsEvent): void;
   static fromApis(actualApis: AnalyticsApi[]): MultipleAnalyticsApi;
 }
 
-// @public
+// @public @deprecated
 export class NoOpAnalyticsApi implements AnalyticsApi {
   // (undocumented)
   captureEvent(_event: AnalyticsEvent): void;
 }
 
-// @public
+// @public @deprecated
 export class OAuth2
   implements
     OAuthApi,
@@ -566,7 +572,7 @@ export class OAuth2
   // (undocumented)
   getIdToken(options?: AuthRequestOptions): Promise<string>;
   // (undocumented)
-  getProfile(options?: AuthRequestOptions): Promise<ProfileInfo | undefined>;
+  getProfile(options?: AuthRequestOptions): Promise<ProfileInfo_2 | undefined>;
   // (undocumented)
   static normalizeScopes(
     scopes?: string | string[],
@@ -582,20 +588,20 @@ export class OAuth2
   signOut(): Promise<void>;
 }
 
-// @public
+// @public @deprecated
 export type OAuth2CreateOptions = OAuthApiCreateOptions & {
   scopeTransform?: (scopes: string[]) => string[];
   popupOptions?: PopupOptions;
 };
 
-// @public
+// @public @deprecated
 export type OAuth2CreateOptionsWithAuthConnector = {
   scopeTransform?: (scopes: string[]) => string[];
   defaultScopes?: string[];
   authConnector: AuthConnector<OAuth2Session>;
 };
 
-// @public
+// @public @deprecated
 export type OAuth2Session = {
   providerInfo: {
     idToken: string;
@@ -607,13 +613,13 @@ export type OAuth2Session = {
   backstageIdentity?: BackstageIdentityResponse;
 };
 
-// @public
+// @public @deprecated
 export type OAuthApiCreateOptions = AuthApiCreateOptions & {
   oauthRequestApi: OAuthRequestApi;
   defaultScopes?: string[];
 };
 
-// @public
+// @public @deprecated
 export class OAuthRequestManager implements OAuthRequestApi {
   // (undocumented)
   authRequest$(): Observable<PendingOAuthRequest[]>;
@@ -621,13 +627,13 @@ export class OAuthRequestManager implements OAuthRequestApi {
   createAuthRequester<T>(options: OAuthRequesterOptions<T>): OAuthRequester<T>;
 }
 
-// @public
+// @public @deprecated
 export class OktaAuth {
   // (undocumented)
   static create(options: OAuthApiCreateOptions): typeof oktaAuthApiRef.T;
 }
 
-// @public
+// @public @deprecated
 export class OneLoginAuth {
   // (undocumented)
   static create(
@@ -635,7 +641,7 @@ export class OneLoginAuth {
   ): typeof oneloginAuthApiRef.T;
 }
 
-// @public
+// @public @deprecated
 export type OneLoginAuthCreateOptions = {
   configApi?: ConfigApi;
   discoveryApi: DiscoveryApi;
@@ -644,12 +650,12 @@ export type OneLoginAuthCreateOptions = {
   provider?: AuthProviderInfo;
 };
 
-// @public
+// @public @deprecated
 export function openLoginPopup(
   options: OpenLoginPopupOptions,
 ): Promise<unknown>;
 
-// @public
+// @public @deprecated
 export type OpenLoginPopupOptions = {
   url: string;
   name: string;
@@ -657,13 +663,13 @@ export type OpenLoginPopupOptions = {
   height?: number;
 };
 
-// @public
+// @public @deprecated
 export class OpenShiftAuth {
   // (undocumented)
   static create(options: OAuthApiCreateOptions): typeof openshiftAuthApiRef.T;
 }
 
-// @public
+// @public @deprecated
 export type PopupOptions = {
   size?:
     | {
@@ -678,7 +684,7 @@ export type PopupOptions = {
       };
 };
 
-// @public
+// @public @deprecated
 export class SamlAuth
   implements ProfileInfoApi, BackstageIdentityApi, SessionApi
 {
@@ -689,7 +695,7 @@ export class SamlAuth
     options?: AuthRequestOptions,
   ): Promise<BackstageIdentityResponse | undefined>;
   // (undocumented)
-  getProfile(options?: AuthRequestOptions): Promise<ProfileInfo | undefined>;
+  getProfile(options?: AuthRequestOptions): Promise<ProfileInfo_2 | undefined>;
   // (undocumented)
   sessionState$(): Observable<SessionState>;
   // (undocumented)
@@ -698,30 +704,30 @@ export class SamlAuth
   signOut(): Promise<void>;
 }
 
-// @public
+// @public @deprecated
 export type SignInPageProps = PropsWithChildren<{
   onSignInSuccess(identityApi: IdentityApi): void;
 }>;
 
-// @public
+// @public @deprecated
 export class UnhandledErrorForwarder {
   static forward(errorApi: ErrorApi, errorContext: ErrorApiErrorContext): void;
 }
 
-// @public
+// @public @deprecated
 export class UrlPatternDiscovery implements DiscoveryApi {
   static compile(pattern: string): UrlPatternDiscovery;
   // (undocumented)
   getBaseUrl(pluginId: string): Promise<string>;
 }
 
-// @public
+// @public @deprecated
 export class VMwareCloudAuth {
   // (undocumented)
   static create(options: OAuthApiCreateOptions): typeof vmwareCloudAuthApiRef.T;
 }
 
-// @public
+// @public @deprecated
 export class WebStorage implements StorageApi {
   constructor(namespace: string, errorApi: ErrorApi);
   // (undocumented)

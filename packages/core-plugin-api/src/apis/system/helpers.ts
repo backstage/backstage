@@ -14,4 +14,11 @@
  * limitations under the License.
  */
 
-export { createApiFactory } from '@backstage/frontend-plugin-api';
+import * as frontend from '@backstage/frontend-plugin-api';
+
+/**
+ * @public
+ * @deprecated Use `createApiFactory` from `@backstage/frontend-plugin-api` instead.
+ */
+export const createApiFactory: typeof frontend.createApiFactory =
+  frontend.createApiFactory;

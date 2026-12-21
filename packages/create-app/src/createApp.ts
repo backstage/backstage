@@ -138,6 +138,14 @@ export default async (opts: OptionValues): Promise<void> => {
     },
   ]);
 
+  if (opts.legacy && !opts.templatePath) {
+    Task.log(
+      chalk.yellow(
+        'The old frontend system is deprecated. Omit --legacy to create an app with the new frontend system.',
+      ),
+    );
+  }
+
   // Pick the built-in template based on the --legacy flag
   /* eslint-disable-next-line no-restricted-syntax */
   const ownPaths = findOwnPaths(__dirname);

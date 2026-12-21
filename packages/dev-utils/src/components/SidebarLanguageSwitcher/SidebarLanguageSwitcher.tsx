@@ -24,7 +24,10 @@ import { SidebarItem } from '@backstage/core-components';
 import Menu from '@material-ui/core/Menu';
 import MenuItem from '@material-ui/core/MenuItem';
 
-/** @public */
+/**
+ * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
+ */
 export const SidebarLanguageSwitcher = () => {
   const languageApi = useApi(appLanguageApiRef);
 

@@ -14,9 +14,25 @@
  * limitations under the License.
  */
 
+import * as frontend from '@backstage/frontend-plugin-api';
+import {
+  FeatureFlagState,
+  SessionState,
+  configApiRef,
+  githubAuthApiRef,
+} from '../definitions';
 import { createApiRef } from './ApiRef';
 
 describe('ApiRef', () => {
+  it('shares API refs and state values with the new frontend system', () => {
+    const signedIn: SessionState.SignedIn = frontend.SessionState.SignedIn;
+    const active: FeatureFlagState.Active = frontend.FeatureFlagState.Active;
+    expect(SessionState.SignedIn).toBe(signedIn);
+    expect(FeatureFlagState.Active).toBe(active);
+    expect(configApiRef).toBe(frontend.coreApis.config);
+    expect(githubAuthApiRef).toBe(frontend.githubAuthApiRef);
+  });
+
   it('should be created', () => {
     const ref = createApiRef({ id: 'abc' });
     expect(ref.$$type).toBe('@backstage/ApiRef');
@@ -27,7 +43,8 @@ describe('ApiRef', () => {
 
   it('should not accept pluginId in the core createApiRef config', () => {
     // @ts-expect-error pluginId is not supported in core-plugin-api
-    createApiRef<string>({ id: 'abc', pluginId: 'test' });
+    const ref = createApiRef<string>({ id: 'abc', pluginId: 'test' });
+    expect(ref.id).toBe('abc');
   });
 
   it('should validate each API ID component using the plugin ID format', () => {

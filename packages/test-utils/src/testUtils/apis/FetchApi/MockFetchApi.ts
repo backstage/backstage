@@ -30,6 +30,7 @@ import crossFetch, { Response } from 'cross-fetch';
  * The options given when constructing a {@link MockFetchApi}.
  *
  * @public
+ * @deprecated Use `mockApis` from `@backstage/frontend-test-utils` instead.
  */
 export interface MockFetchApiOptions {
   /**
@@ -91,6 +92,7 @@ export interface MockFetchApiOptions {
  * A test helper implementation of {@link @backstage/core-plugin-api#FetchApi}.
  *
  * @public
+ * @deprecated Use `mockApis` from `@backstage/frontend-test-utils` instead.
  */
 export class MockFetchApi implements FetchApi {
   private readonly implementation: FetchApi;

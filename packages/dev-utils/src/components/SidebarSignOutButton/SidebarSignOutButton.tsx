@@ -26,6 +26,7 @@ import {
  * Button for sidebar that signs out user
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export const SidebarSignOutButton = (props: {
   icon?: IconComponent;

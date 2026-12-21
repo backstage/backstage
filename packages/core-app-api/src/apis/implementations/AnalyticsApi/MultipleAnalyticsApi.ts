@@ -34,6 +34,7 @@ import { AnalyticsApi, AnalyticsEvent } from '@backstage/core-plugin-api';
  *     ]),
  * });
  * ```
+ * @deprecated Use `MultipleAnalyticsApi` from `@backstage/core-compat-api` instead.
  */
 export class MultipleAnalyticsApi implements AnalyticsApi {
   private constructor(private readonly actualApis: AnalyticsApi[]) {}

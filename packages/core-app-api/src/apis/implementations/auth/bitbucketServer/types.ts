@@ -23,6 +23,7 @@ import {
  * Session information for Bitbucket Server auth.
  *
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type BitbucketServerSession = {
   providerInfo: {

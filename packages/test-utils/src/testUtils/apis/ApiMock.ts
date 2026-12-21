@@ -22,6 +22,7 @@ import { ApiFactory } from '@backstage/core-plugin-api';
  * that same mock.
  *
  * @public
+ * @deprecated Use `ApiMock` from `@backstage/frontend-test-utils` instead.
  */
 export type ApiMock<TApi> = {
   factory: ApiFactory<TApi, TApi, {}>;

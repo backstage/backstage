@@ -24,6 +24,7 @@ import {
 /**
  * Create options for OAuth APIs.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type OAuthApiCreateOptions = AuthApiCreateOptions & {
   oauthRequestApi: OAuthRequestApi;
@@ -33,6 +34,7 @@ export type OAuthApiCreateOptions = AuthApiCreateOptions & {
 /**
  * Generic create options for auth APIs.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-apps/migrating | the migration guide}.
  */
 export type AuthApiCreateOptions = {
   discoveryApi: DiscoveryApi;

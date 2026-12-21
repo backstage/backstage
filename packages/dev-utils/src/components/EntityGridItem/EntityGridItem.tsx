@@ -33,7 +33,10 @@ const useStyles = makeStyles<Theme, { entity: Entity }>(theme => ({
   }),
 }));
 
-/** @public */
+/**
+ * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
+ */
 export const EntityGridItem = (
   props: Omit<GridProps, 'item' | 'container'> & { entity: Entity },
 ): JSX.Element => {

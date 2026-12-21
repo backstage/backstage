@@ -20,6 +20,25 @@ import { PropsWithChildren } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { createApp } from './createApp';
 
+it('warns once when creating legacy apps in development', () => {
+  const env = jest.replaceProperty(process, 'env', {
+    ...process.env,
+    NODE_ENV: 'development',
+  });
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    createApp();
+    createApp();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('old Backstage frontend system is deprecated'),
+    );
+  } finally {
+    warn.mockRestore();
+    env.restore();
+  }
+});
+
 describe('Optional ThemeProvider', () => {
   it('should render app with user-provided ThemeProvider', async () => {
     const components = {

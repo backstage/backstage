@@ -19,70 +19,55 @@
 /**
  * Severity levels of {@link CollectedLogs}
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type LogFuncs = 'log' | 'warn' | 'error';
 /**
- * AsyncLogCollector type used in {@link (withLogCollector:1)} callback function.
+ * AsyncLogCollector type used in {@link withLogCollector} callback function.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type AsyncLogCollector = () => Promise<void>;
 /**
- * SyncLogCollector type used in {@link (withLogCollector:2)} callback function.
+ * SyncLogCollector type used in {@link withLogCollector} callback function.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type SyncLogCollector = () => void;
 /**
- * Union type used in {@link (withLogCollector:3)} callback function.
+ * Union type used in {@link withLogCollector} callback function.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type LogCollector = AsyncLogCollector | SyncLogCollector;
 /**
  * Map of severity level and corresponding log lines.
  * @public
+ * @deprecated The old frontend system is deprecated. See {@link https://backstage.io/docs/frontend-system/building-plugins/migrating | the migration guide}.
  */
 export type CollectedLogs<T extends LogFuncs> = { [key in T]: string[] };
 
 const allCategories = ['log', 'warn', 'error'];
 
 /**
- * Asynchronous log collector with that collects all categories
+ * Collects console output during a synchronous or asynchronous callback.
  * @public
+ * @deprecated Use `withLogCollector` from `@backstage/frontend-test-utils` instead.
  */
-export function withLogCollector(
-  callback: AsyncLogCollector,
-): Promise<CollectedLogs<LogFuncs>>;
+export const withLogCollector = withLogCollectorImpl as {
+  (callback: AsyncLogCollector): Promise<CollectedLogs<LogFuncs>>;
+  (callback: SyncLogCollector): CollectedLogs<LogFuncs>;
+  <T extends LogFuncs>(
+    logsToCollect: T[],
+    callback: AsyncLogCollector,
+  ): Promise<CollectedLogs<T>>;
+  <T extends LogFuncs>(
+    logsToCollect: T[],
+    callback: SyncLogCollector,
+  ): CollectedLogs<T>;
+};
 
-/**
- * Synchronous log collector with that collects all categories
- * @public
- */
-export function withLogCollector(
-  callback: SyncLogCollector,
-): CollectedLogs<LogFuncs>;
-
-/**
- * Asynchronous log collector with that only collects selected categories
- * @public
- */
-export function withLogCollector<T extends LogFuncs>(
-  logsToCollect: T[],
-  callback: AsyncLogCollector,
-): Promise<CollectedLogs<T>>;
-
-/**
- * Synchronous log collector with that only collects selected categories
- * @public
- */
-export function withLogCollector<T extends LogFuncs>(
-  logsToCollect: T[],
-  callback: SyncLogCollector,
-): CollectedLogs<T>;
-
-/**
- * Log collector that collect logs either from a sync or async collector.
- * @public
- */
-export function withLogCollector(
+function withLogCollectorImpl(
   logsToCollect: LogFuncs[] | LogCollector,
   callback?: LogCollector,
 ): CollectedLogs<LogFuncs> | Promise<CollectedLogs<LogFuncs>> {
