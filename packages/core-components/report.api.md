@@ -159,7 +159,7 @@ export const Button: (props: LinkButtonProps) => JSX.Element;
 // @public @deprecated (undocumented)
 export type ButtonProps = LinkButtonProps;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type CardActionsTopRightClassKey = 'root';
 
 // Warning: (ae-forgotten-export) The symbol "CardTabProps" needs to be exported by the entry point index.d.ts
@@ -747,10 +747,10 @@ export type IdentityProviders = ('guest' | 'custom' | SignInProviderConfig)[];
 
 // Warning: (ae-forgotten-export) The symbol "Props_14" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public @deprecated
 export function InfoCard(props: Props_14): JSX.Element;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type InfoCardClassKey =
   | 'noPadding'
   | 'header'
@@ -760,7 +760,7 @@ export type InfoCardClassKey =
   | 'headerAction'
   | 'headerContent';
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type InfoCardVariants = 'flex' | 'fullHeight' | 'gridItem';
 
 // Warning: (ae-forgotten-export) The symbol "ItemCardProps" needs to be exported by the entry point index.d.ts
