@@ -46,6 +46,19 @@ export type BackstageUserPrincipal = {
    * facilitated the authentication.
    */
   actor?: BackstageServicePrincipal;
+
+  /**
+   * The ID of the OAuth client that the user's token was issued to.
+   *
+   * @remarks
+   *
+   * This field is present when the token was issued to an OAuth client, for
+   * example an MCP client that the user approved. Requests that a backend
+   * service makes on behalf of the user only keep it if the auth backend has
+   * `auth.experimentalUserIdentityProofClientId` enabled, so a missing value
+   * does not by itself mean that the user signed in interactively.
+   */
+  clientId?: string;
 };
 
 /**

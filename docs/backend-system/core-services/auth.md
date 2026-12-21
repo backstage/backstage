@@ -114,6 +114,13 @@ if (auth.isPrincipal(credentials, 'user')) {
 }
 ```
 
+A user principal also has a `clientId` when the user's token was issued to an
+OAuth client, for example an MCP client that the user approved. On-behalf-of
+requests between backend plugins only keep it if
+[forwarding of the client ID](../../auth/service-to-service-auth.md#client-id-claims)
+is enabled, so a missing `clientId` doesn't by itself mean that the user signed
+in interactively.
+
 ## Configuring the service
 
 :::note

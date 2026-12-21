@@ -100,7 +100,11 @@ export class UserTokenHandler {
       throw new AuthenticationError('No user sub found in token');
     }
 
-    return { userEntityRef };
+    // Only present on tokens that were issued to an OAuth client
+    const clientId =
+      typeof payload.client_id === 'string' ? payload.client_id : undefined;
+
+    return { userEntityRef, clientId };
   }
 
   async #getTokenVerificationOptions(
