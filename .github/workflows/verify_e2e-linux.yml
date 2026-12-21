@@ -97,18 +97,29 @@ jobs:
         with:
           cache-prefix: ${{ runner.os }}-v${{ matrix.label }}
 
-      - name: Cache TypeScript build info
-        # Speeds up `yarn tsc` by reusing the incremental build info; a stale
-        # cache is discarded by tsc, and the emitted .d.ts files are not part
-        # of the cache because later steps rebuild what they need.
-        uses: actions/cache@v6
+      - name: restore TypeScript build output
+        # Restores the whole `dist-types` tree rather than just the build
+        # info file. Plain `tsc --incremental` trusts the build info and
+        # skips emitting declarations for unchanged files even when the
+        # output files are missing, so a build-info-only cache would leave
+        # the later `repo build` step without declaration files.
+        uses: actions/cache/restore@v6
         with:
-          path: dist-types/tsconfig.tsbuildinfo
-          key: ${{ runner.os }}-tsbuildinfo-${{ matrix.label }}-${{ hashFiles('yarn.lock') }}
+          path: dist-types
+          key: ${{ runner.os }}-v${{ matrix.label }}-dist-types-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-tsbuildinfo-${{ matrix.label }}-
+            ${{ runner.os }}-v${{ matrix.label }}-dist-types-
 
       - run: yarn tsc
+
+      - name: save TypeScript build output
+        # Only master writes the cache; pull requests restore the latest
+        # master state and `yarn tsc` brings it up to date for their changes.
+        uses: actions/cache/save@v6
+        if: github.ref == 'refs/heads/master'
+        with:
+          path: dist-types
+          key: ${{ runner.os }}-v${{ matrix.label }}-dist-types-${{ github.run_id }}
 
       - run: yarn backstage-cli repo build
 
