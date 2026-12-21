@@ -34,6 +34,7 @@ export namespace mockCredentials {
       actor?: {
         subject: string;
       };
+      clientId?: string;
     },
   ): import('@backstage/backend-plugin-api').BackstageCredentials<
     import('@backstage/backend-plugin-api').BackstageUserPrincipal
@@ -45,6 +46,7 @@ export namespace mockCredentials {
         actor?: {
           subject: string;
         };
+        clientId?: string;
       },
     ): string;
     function header(userEntityRef?: string): string;
@@ -57,7 +59,12 @@ export namespace mockCredentials {
     import('@backstage/backend-plugin-api').BackstageUserPrincipal
   >;
   namespace limitedUser {
-    function token(userEntityRef?: string): string;
+    function token(
+      userEntityRef?: string,
+      options?: {
+        clientId?: string;
+      },
+    ): string;
     function cookie(userEntityRef?: string): string;
     function invalidToken(): string;
     function invalidCookie(): string;

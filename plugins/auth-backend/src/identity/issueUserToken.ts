@@ -39,6 +39,7 @@ export async function issueUserToken({
   omitClaimsFromToken,
   params,
   includeIssuerInProof,
+  includeClientIdInProof,
   claimsProviders = [],
 }: {
   issuer: string;
@@ -48,6 +49,7 @@ export async function issueUserToken({
   omitClaimsFromToken?: string[];
   params: TokenParams & { claims: { ent: string[] } };
   includeIssuerInProof?: boolean;
+  includeClientIdInProof?: boolean;
   claimsProviders?: UserTokenClaimsProvider[];
 }): Promise<BackstageSignInResult> {
   const { sub, ent, ...additionalClaims } = params.claims;
@@ -103,9 +105,17 @@ export async function issueUserToken({
       alg: key.alg,
       kid: key.kid,
     },
-    payload: includeIssuerInProof
-      ? { sub, iat, exp, iss: issuer, ...providedClaims }
-      : { sub, iat, exp, ...providedClaims },
+    payload: {
+      sub,
+      iat,
+      exp,
+      ...(includeIssuerInProof && { iss: issuer }),
+      ...(includeClientIdInProof &&
+        typeof additionalClaims.client_id === 'string' && {
+          client_id: additionalClaims.client_id,
+        }),
+      ...providedClaims,
+    },
     key: signingKey,
   });
 
@@ -186,6 +196,11 @@ interface BackstageUserIdentityProofPayload {
    * The issuer of the token, only included if enabled through `auth.experimentalUserIdentityProofIssuer`
    */
   iss?: string;
+
+  /**
+   * The OAuth client that the token was issued to, only included if enabled through `auth.experimentalUserIdentityProofClientId`
+   */
+  client_id?: string;
 
   /**
    * Additional claims from the user token claims providers

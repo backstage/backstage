@@ -113,6 +113,31 @@ auth:
 This option is temporary. When it's removed, limited user tokens will always
 include an issuer claim.
 
+### Client ID Claims
+
+User tokens that were issued to an OAuth client, such as an MCP client, have a
+`client_id` claim. The backend that receives such a token sees it as `clientId`
+on the [user principal](../backend-system/core-services/auth.md), but by default
+it isn't part of the limited user token, so it doesn't reach backends further
+along an on-behalf-of request.
+
+`auth.experimentalUserIdentityProofClientId` adds the client ID to the limited
+user tokens. Only the auth backend reads this setting. Before you enable it,
+upgrade every backend in your deployment to a version of
+`@backstage/backend-defaults` that supports it. Otherwise, on-behalf-of requests
+for these tokens from backends running older versions will fail.
+
+```yaml
+auth:
+  experimentalUserIdentityProofClientId: true
+```
+
+User tokens issued before the option was enabled still produce limited user
+tokens without a client ID until they expire, which takes an hour by default.
+
+This option is temporary. When it's removed, limited user tokens will always
+include the client ID.
+
 ### Strict Issuer Validation
 
 `backend.auth.strictIssuerValidation` makes backends reject user and plugin

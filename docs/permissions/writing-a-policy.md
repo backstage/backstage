@@ -201,3 +201,83 @@ In this example, we use [`isResourcePermission`](https://backstage.io/api/stable
 Some catalog permissions do not have the `'catalog-entity'` resource type, such as [`catalogEntityCreatePermission`](https://github.com/backstage/backstage/blob/1e5e9fb9de9856a49e60fc70c38a4e4e94c69570/plugins/catalog-common/src/permissions.ts#L49). In those cases, a definitive decision is required because conditions can't be applied to an entity that does not exist yet.
 
 :::
+
+## Requests made through an OAuth client
+
+A user can approve an OAuth client, such as an [MCP client](../ai/mcp-actions.md#client-id-metadata-documents) used by an AI agent, to act for them. These requests carry the user's identity and are by default allowed everything that the user is allowed.
+
+For such requests, the user principal holds the ID of the client in `clientId`. Permission checks usually reach the permission backend through another plugin, so you need to enable [forwarding of the client ID](../auth/service-to-service-auth.md#client-id-claims) before your policy can rely on it.
+
+The following policy only lets a trusted client make changes. It uses `AuthService` to narrow the credentials to a user principal:
+
+```ts
+import { AuthService } from '@backstage/backend-plugin-api';
+import {
+  AuthorizeResult,
+  PolicyDecision,
+} from '@backstage/plugin-permission-common';
+import {
+  PermissionPolicy,
+  PolicyQuery,
+  PolicyQueryUser,
+} from '@backstage/plugin-permission-node';
+
+const trustedClients = ['https://my-custom-client.example.com/client.json'];
+
+export class CustomPolicy implements PermissionPolicy {
+  constructor(private readonly auth: AuthService) {}
+
+  async handle(
+    request: PolicyQuery,
+    user?: PolicyQueryUser,
+  ): Promise<PolicyDecision> {
+    const clientId =
+      user && this.auth.isPrincipal(user.credentials, 'user')
+        ? user.credentials.principal.clientId
+        : undefined;
+    const isRead = request.permission.attributes.action === 'read';
+
+    if (clientId && !isRead && !trustedClients.includes(clientId)) {
+      return { result: AuthorizeResult.DENY };
+    }
+
+    // The rules that apply to everyone, including the user's own session
+    return { result: AuthorizeResult.ALLOW };
+  }
+}
+```
+
+Pass the service to the policy in the module that registers it:
+
+```ts
+import {
+  coreServices,
+  createBackendModule,
+} from '@backstage/backend-plugin-api';
+import { policyExtensionPoint } from '@backstage/plugin-permission-node/alpha';
+import { CustomPolicy } from './policy/CustomPolicy';
+
+export default createBackendModule({
+  pluginId: 'permission',
+  moduleId: 'custom',
+  register(reg) {
+    reg.registerInit({
+      deps: {
+        policy: policyExtensionPoint,
+        auth: coreServices.auth,
+      },
+      async init({ policy, auth }) {
+        policy.setPolicy(new CustomPolicy(auth));
+      },
+    });
+  },
+});
+```
+
+:::warning
+
+A missing `clientId` doesn't prove that the request comes from the user's own session. Without forwarding enabled, or with a token that was issued before you enabled it, a request from an OAuth client looks the same as one from the user, and this policy allows it. Don't rely on the policy to restrict clients until every backend is upgraded, forwarding is enabled, and older tokens have expired.
+
+:::
+
+In tests, `mockCredentials.user('user:default/mock', { clientId })` from `@backstage/backend-test-utils` creates credentials for such a request.

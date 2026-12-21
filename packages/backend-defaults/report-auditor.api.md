@@ -16,6 +16,7 @@ export type AuditorEvent = {
 // @public
 export type AuditorEventActorDetails = {
   actorId?: string;
+  clientId?: string;
   ip?: string;
   hostname?: string;
   userAgent?: string;

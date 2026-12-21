@@ -104,6 +104,10 @@ type Options = {
    */
   includeIssuerInProof?: boolean;
   /**
+   * Whether to include the OAuth client ID in the signed user identity proof, see `auth.experimentalUserIdentityProofClientId`
+   */
+  includeClientIdInProof?: boolean;
+  /**
    * Providers of additional claims to include in issued user tokens
    */
   claimsProviders?: UserTokenClaimsProvider[];
@@ -131,6 +135,7 @@ export class TokenFactory implements TokenIssuer {
   private readonly algorithm: string;
   private readonly omitClaimsFromToken?: string[];
   private readonly includeIssuerInProof?: boolean;
+  private readonly includeClientIdInProof?: boolean;
   private readonly claimsProviders?: UserTokenClaimsProvider[];
 
   private keyExpiry?: Date;
@@ -144,6 +149,7 @@ export class TokenFactory implements TokenIssuer {
     this.algorithm = options.algorithm ?? 'ES256';
     this.omitClaimsFromToken = options.omitClaimsFromToken;
     this.includeIssuerInProof = options.includeIssuerInProof;
+    this.includeClientIdInProof = options.includeClientIdInProof;
     this.claimsProviders = options.claimsProviders;
   }
 
@@ -160,6 +166,7 @@ export class TokenFactory implements TokenIssuer {
       omitClaimsFromToken: this.omitClaimsFromToken,
       params,
       includeIssuerInProof: this.includeIssuerInProof,
+      includeClientIdInProof: this.includeClientIdInProof,
       claimsProviders: this.claimsProviders,
     });
   }

@@ -35,6 +35,22 @@ export interface Config {
     experimentalUserIdentityProofIssuer?: boolean;
 
     /**
+     * Include the ID of the OAuth client in the user identity proof embedded
+     * in user tokens that were issued to one, which carries over to the
+     * limited user tokens that backends send along with on-behalf-of
+     * requests. Defaults to `false`.
+     *
+     * Only enable this once every backend in the deployment has been
+     * upgraded to a version that supports it, otherwise on-behalf-of
+     * requests for these tokens from backends running older versions will
+     * fail.
+     *
+     * This flag is temporary and will be removed in a future release, at
+     * which point the user identity proof will always include the client ID.
+     */
+    experimentalUserIdentityProofClientId?: boolean;
+
+    /**
      * The 'environment' attribute
      * @visibility frontend
      */
