@@ -9,6 +9,7 @@ export type ActionsRegistryActionContext<
 > = {
   input: InferSchemaOutput<TSchema['input']>;
   secrets: InferSchemaOutput<TSchema['secrets']>;
+  signal: AbortSignal;
   logger: import('@backstage/backend-plugin-api').LoggerService;
   credentials: import('@backstage/backend-plugin-api').BackstageCredentials;
 };
@@ -92,6 +93,7 @@ export interface ActionsService {
     id: string;
     input?: import('@backstage/types').JsonObject;
     secrets?: import('@backstage/types').JsonObject;
+    signal?: AbortSignal;
     credentials: import('@backstage/backend-plugin-api').BackstageCredentials;
   }): Promise<{
     output: import('@backstage/types').JsonValue;

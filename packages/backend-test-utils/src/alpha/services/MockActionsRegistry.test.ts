@@ -51,6 +51,43 @@ describe('MockActionsRegistry', () => {
     expect(action).not.toHaveBeenCalled();
   });
 
+  it.each(['handler', 'output validation'])(
+    'rejects the invocation when cancelled during %s',
+    async phase => {
+      const registry = actionsRegistryServiceMock();
+      const controller = new AbortController();
+      const reason = new Error('Task cancelled');
+      const output = z4.object({});
+      const validate = jest
+        .spyOn(output['~standard'], 'validate')
+        .mockImplementation(async () => {
+          controller.abort(reason);
+          return { value: {} };
+        });
+      registry.register({
+        name: 'cancel',
+        title: 'Cancel',
+        description: 'Cancel during execution',
+        schema: { input: z4.object({}), output },
+        async action() {
+          if (phase === 'handler') {
+            controller.abort(reason);
+          }
+          return { output: {} };
+        },
+      });
+
+      await expect(
+        registry.invoke({
+          id: 'test:cancel',
+          input: {},
+          signal: controller.signal,
+        }),
+      ).rejects.toBe(reason);
+      expect(validate).toHaveBeenCalledTimes(phase === 'handler' ? 0 : 1);
+    },
+  );
+
   it('should be able to register and invoke actions', async () => {
     const registry = actionsRegistryServiceMock();
 

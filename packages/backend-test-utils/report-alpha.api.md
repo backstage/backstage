@@ -79,6 +79,7 @@ export class MockActionsRegistry
     id: string;
     input?: import('@backstage/types').JsonObject;
     secrets?: import('@backstage/types').JsonObject;
+    signal?: AbortSignal;
     credentials?: import('@backstage/backend-plugin-api').BackstageCredentials;
   }): Promise<{
     output: import('@backstage/types').JsonValue;
