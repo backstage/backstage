@@ -40,27 +40,28 @@ describe('parseAllowedLinkHosts', () => {
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
-  it('should normalize URL-like entries to hostnames and warns', () => {
+  it('should ignore URL-like entries with a bare-hostname warning', () => {
     expect(
       parseAllowedLinkHosts(
         [
           'https://Example.COM/path',
           'docs.example.com:443',
           'http://localhost:7007/',
+          'example.com',
         ],
         logger,
       ),
-    ).toEqual(['example.com', 'docs.example.com', 'localhost']);
+    ).toEqual(['example.com']);
 
     expect(logger.warn).toHaveBeenCalledTimes(3);
     expect(logger.warn).toHaveBeenCalledWith(
-      "notifications.allowedLinkHosts entry 'https://Example.COM/path' normalized to hostname 'example.com' (use bare hostnames only)",
+      "Ignoring notifications.allowedLinkHosts entry 'https://Example.COM/path': use bare hostnames only",
     );
     expect(logger.warn).toHaveBeenCalledWith(
-      "notifications.allowedLinkHosts entry 'docs.example.com:443' normalized to hostname 'docs.example.com' (use bare hostnames only)",
+      "Ignoring notifications.allowedLinkHosts entry 'docs.example.com:443': use bare hostnames only",
     );
     expect(logger.warn).toHaveBeenCalledWith(
-      "notifications.allowedLinkHosts entry 'http://localhost:7007/' normalized to hostname 'localhost' (use bare hostnames only)",
+      "Ignoring notifications.allowedLinkHosts entry 'http://localhost:7007/': use bare hostnames only",
     );
   });
 
@@ -89,19 +90,35 @@ describe('parseAllowedLinkHosts', () => {
     );
   });
 
-  it('should ignore wildcard host entries with a warning', () => {
+  it('should ignore wildcard and invalid LDH hostname entries with a warning', () => {
     expect(
       parseAllowedLinkHosts(
-        ['*.example.com', 'example.com', '*.localhost'],
+        [
+          '*.example.com',
+          'example.com',
+          '*.localhost',
+          '_underscore.example.com',
+          '-bad.example.com',
+          'bad-.example.com',
+        ],
         logger,
       ),
     ).toEqual(['example.com']);
 
     expect(logger.warn).toHaveBeenCalledWith(
-      "Ignoring notifications.allowedLinkHosts entry '*.example.com': wildcards are not supported",
+      "Ignoring invalid notifications.allowedLinkHosts entry '*.example.com'",
     );
     expect(logger.warn).toHaveBeenCalledWith(
-      "Ignoring notifications.allowedLinkHosts entry '*.localhost': wildcards are not supported",
+      "Ignoring invalid notifications.allowedLinkHosts entry '*.localhost'",
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Ignoring invalid notifications.allowedLinkHosts entry '_underscore.example.com'",
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Ignoring invalid notifications.allowedLinkHosts entry '-bad.example.com'",
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Ignoring invalid notifications.allowedLinkHosts entry 'bad-.example.com'",
     );
   });
 });

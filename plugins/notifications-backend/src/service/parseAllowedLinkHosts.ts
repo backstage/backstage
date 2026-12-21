@@ -15,6 +15,16 @@
  */
 import { LoggerService } from '@backstage/backend-plugin-api';
 
+/**
+ * LDH hostname per RFC 952 / RFC 1123:
+ * - one or more labels separated by `.`
+ * - each label: letters/digits only at the ends; hyphens allowed in the middle
+ * - each label 1–63 chars; whole name 1–253 chars
+ * - case-insensitive; no underscores or other punctuation
+ */
+const LDH_HOSTNAME =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/i;
+
 export function parseAllowedLinkHosts(
   allowedLinkHosts: string[] | undefined,
   logger: LoggerService,
@@ -37,50 +47,41 @@ export function parseAllowedLinkHosts(
       return [];
     }
 
-    if (trimmedEntry.includes('*')) {
-      logger.warn(
-        `Ignoring notifications.allowedLinkHosts entry '${entry}': wildcards are not supported`,
-      );
-      return [];
-    }
-
-    const hostname = getHostname(trimmedEntry, logger);
+    const hostname = getHostname(trimmedEntry);
 
     if (hostname === undefined) {
-      return [];
-    }
-
-    if (!hostname) {
       logger.warn(
         `Ignoring invalid notifications.allowedLinkHosts entry '${entry}'`,
       );
       return [];
     }
 
-    if (
-      trimmedEntry.includes('://') ||
-      trimmedEntry.includes('/') ||
-      /:\d+/.test(trimmedEntry)
-    ) {
+    if (trimmedEntry.toLowerCase() !== hostname) {
       logger.warn(
-        `notifications.allowedLinkHosts entry '${entry}' normalized to hostname '${hostname}' (use bare hostnames only)`,
+        `Ignoring notifications.allowedLinkHosts entry '${entry}': use bare hostnames only`,
       );
+      return [];
+    }
+
+    if (!LDH_HOSTNAME.test(hostname)) {
+      logger.warn(
+        `Ignoring invalid notifications.allowedLinkHosts entry '${entry}'`,
+      );
+      return [];
     }
 
     return [hostname];
   });
 }
 
-function getHostname(entry: string, logger: LoggerService): string | undefined {
+function getHostname(entry: string): string | undefined {
   try {
-    return new URL(
+    const hostname = new URL(
       entry.includes('://') ? entry : `http://${entry}`,
     ).hostname.toLowerCase();
-  } catch {
-    logger.warn(
-      `Ignoring invalid notifications.allowedLinkHosts entry '${entry}'`,
-    );
 
+    return hostname || undefined;
+  } catch {
     return undefined;
   }
 }

@@ -74,7 +74,8 @@ export interface Config {
     /**
      * Restricts external absolute notification links to these hostnames
      * (case-insensitive exact match; no wildcards or implied subdomains).
-     * Use bare ASCII/punycode hostnames, not URLs; scheme and port are ignored.
+     * Use bare ASCII/punycode hostnames only; URL-like entries with a scheme,
+     * port, or path are rejected.
      * When set, links must be absolute `http(s)` URLs or a single-slash relative
      * path. Same-origin (`app.baseUrl`) and safe relative links are always
      * allowed. When unset, any resolvable http(s) link is accepted. An empty
