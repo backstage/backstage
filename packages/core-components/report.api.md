@@ -698,12 +698,12 @@ export function HelpIcon(props: IconComponentProps): JSX_2.Element;
 
 // Warning: (ae-forgotten-export) The symbol "Props_6" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public @deprecated
 export function HorizontalScrollGrid(
   props: PropsWithChildren<Props_6>,
 ): JSX_2.Element;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type HorizontalScrollGridClassKey =
   | 'root'
   | 'container'
@@ -941,14 +941,10 @@ export type MobileSidebarProps = {
   children?: ReactNode;
 };
 
-// Warning: (ae-missing-release-tag) "OAuthRequestDialog" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export function OAuthRequestDialog(_props: {}): JSX_2.Element;
 
-// Warning: (ae-missing-release-tag) "OAuthRequestDialogClassKey" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type OAuthRequestDialogClassKey =
   | 'dialog'
   | 'title'

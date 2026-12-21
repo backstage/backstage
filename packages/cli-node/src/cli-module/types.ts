@@ -265,7 +265,7 @@ export interface CliRepoRunOptions {
   /**
    * Files outside of the packages that affect the result of the command, for
    * example a shared test setup file referenced from the root Jest options.
-   * Paths are resolved against the repository root.
+   * Paths are resolved against the root of the Backstage installation.
    *
    * The files are part of the `--success-cache` keys of every package, and
    * changing them triggers a re-run of every package in `--watch` mode.

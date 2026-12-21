@@ -15,12 +15,19 @@
  */
 
 import path from 'node:path';
-import { getPackages, Package } from '@manypkg/get-packages';
-import { targetPaths } from '@backstage/cli-common';
+import { Package } from '@manypkg/get-packages';
+import { isChildPath, targetPaths } from '@backstage/cli-common';
 import { PackageRole } from '../roles';
 import { GitUtils } from '../git';
-import { Lockfile } from './Lockfile';
+import { readFilesAtRef } from '../git/GitUtils';
+import { detectPackageManager, PackageManagerLockfile } from '../pacman';
+import { listWorkspacePackages } from './listWorkspacePackages';
 import { JsonValue } from '@backstage/types';
+
+// The lockfiles of the package managers that the CLI knows about. The package
+// manager is only detected when one of them has changed, since it is only
+// needed to diff the lockfile.
+const LOCKFILE_NAMES = ['yarn.lock', 'pnpm-lock.yaml'];
 
 /**
  * A list of the feature types we want to extract from the project
@@ -191,11 +198,30 @@ export type PackageGraphNode = {
 export class PackageGraph extends Map<string, PackageGraphNode> {
   /**
    * Lists all local packages in a monorepo.
+   *
+   * @remarks
+   *
+   * The packages are those of the Backstage installation. When the
+   * installation is the root of the workspace, these are all the workspace
+   * packages. For an installation in a subdirectory of a pnpm workspace, they
+   * are the workspace packages inside that directory, apart from the package
+   * of the installation itself.
+   *
+   * The packages of a pnpm workspace are read from its `pnpm-workspace.yaml`
+   * file, also when the root `package.json` has a `workspaces` field.
    */
   static async listTargetPackages(): Promise<BackstagePackage[]> {
-    const { packages } = await getPackages(targetPaths.dir);
+    const { workspaceRootDir, installationRootDir } = targetPaths;
+    const packages = await listWorkspacePackages(workspaceRootDir);
+    if (installationRootDir === workspaceRootDir) {
+      return packages as BackstagePackage[];
+    }
 
-    return packages as BackstagePackage[];
+    return packages.filter(
+      pkg =>
+        pkg.dir !== installationRootDir &&
+        isChildPath(installationRootDir, pkg.dir),
+    ) as BackstagePackage[];
   }
 
   /**
@@ -337,7 +363,7 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
       Array.from(this.values()).map(pkg => [
         // relative from root, convert to posix, and add a / at the end
         path
-          .relative(targetPaths.rootDir, pkg.dir)
+          .relative(targetPaths.workspaceRootDir, pkg.dir)
           .split(path.sep)
           .join(path.posix.sep) + path.posix.sep,
         pkg,
@@ -373,88 +399,86 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
       }
     }
 
-    if (changedFiles.includes('yarn.lock') && options.analyzeLockfile) {
-      // Load the lockfile in the working tree and the one at the ref and diff them
-      let thisLockfile: Lockfile;
-      let otherLockfile: Lockfile;
+    const changedLockfiles = changedFiles.filter(file =>
+      LOCKFILE_NAMES.includes(file),
+    );
+    if (changedLockfiles.length > 0 && options.analyzeLockfile) {
+      // Load the lockfile in the working tree and the one at the ref and diff
+      // them. Anything that prevents an accurate diff means that we can't tell
+      // which packages are affected, so we assume that all of them are.
+      let thisLockfile: PackageManagerLockfile;
+      let otherLockfile: PackageManagerLockfile;
       try {
-        thisLockfile = await Lockfile.load(
-          targetPaths.resolveRoot('yarn.lock'),
-        );
-        otherLockfile = Lockfile.parse(
-          await GitUtils.readFileAtRef('yarn.lock', options.ref),
+        const packageManager = await detectPackageManager();
+        const lockfileName = packageManager.lockfileName();
+        const otherName = changedLockfiles.find(name => name !== lockfileName);
+        if (otherName) {
+          // Expected when switching package managers, so not a failure
+          console.warn(
+            `${otherName} changed, but this project uses ${packageManager.name()}, assuming all packages have changed`,
+          );
+          return Array.from(this.values());
+        }
+        thisLockfile = await packageManager.loadLockfile();
+        otherLockfile = await packageManager.parseLockfile(
+          await GitUtils.readFileAtRef(lockfileName, options.ref),
+          {
+            // Workspace packages must be named from the same ref as the lockfile
+            readWorkspacePackageJsons: async dirs => {
+              const files = await readFilesAtRef(
+                dirs.map(dir => path.posix.join(dir, 'package.json')),
+                options.ref,
+              );
+              return files.map(file => {
+                try {
+                  return file === undefined ? undefined : JSON.parse(file);
+                } catch {
+                  return undefined;
+                }
+              });
+            },
+          },
         );
       } catch (error) {
         console.warn(
-          `Failed to read lockfiles, assuming all packages have changed, ${error}`,
+          `Failed to diff lockfiles, assuming all packages have changed, ${error}`,
         );
         return Array.from(this.values());
       }
+
       const includeDevDependencies =
         typeof options.analyzeLockfile !== 'object' ||
         options.analyzeLockfile.includeDevDependencies !== false;
 
-      // Builds the dependency graph of a lockfile once, starting from the
-      // local packages. Each entry gets a signature of its own resolved
-      // version and the entries it depends on.
-      const buildGraph = (lockfile: Lockfile) => {
+      // Builds the dependency graph of a lockfile once, from the local
+      // packages. Each package gets a signature of what it resolves to and
+      // what its dependencies resolve to.
+      const buildGraph = (lockfile: PackageManagerLockfile) => {
+        const packages = lockfile.getResolvedPackages(this.keys());
         const entries = new Map<
           string,
           { name: string; id: string; signature: string; deps: string[] }
         >();
-        // Identifies an external entry by what it resolves to, not by its
-        // lockfile key: yarn classic renames a key when a new range dedupes
-        // onto it. Local entries (workspace: and link:) keep their key.
-        const idOf = (
-          name: string,
-          entry: { key: string; version: string; checksum?: string },
-        ) =>
-          this.has(name)
-            ? entry.key
-            : `${name}@${entry.version}#${entry.checksum}`;
-        const queue = Array.from(this.keys()).flatMap(name =>
-          lockfile.resolve(name).map(entry => ({ name, entry })),
-        );
-        for (let item = queue.pop(); item; item = queue.pop()) {
-          const { name, entry } = item;
-          if (entries.has(entry.key)) {
-            continue;
-          }
-          const local = this.get(name)?.packageJson;
-          const deps = new Array<string>();
-          const depIds = new Array<string>();
-          const unresolved = new Array<string>();
-          for (const [dep, range] of Object.entries(entry.dependencies)) {
-            if (
-              local &&
-              !includeDevDependencies &&
-              local.devDependencies?.[dep] &&
-              !local.dependencies?.[dep] &&
-              !local.optionalDependencies?.[dep] &&
-              !local.peerDependencies?.[dep]
-            ) {
-              continue;
-            }
-            const matches = lockfile.resolve(dep, range);
-            if (matches.length === 0) {
-              unresolved.push(`${dep}@${range}`);
-            }
-            for (const match of matches) {
-              deps.push(match.key);
-              depIds.push(idOf(dep, match));
-              queue.push({ name: dep, entry: match });
-            }
-          }
-          const signature = [
-            `${entry.version}#${entry.checksum}`,
-            ...depIds.sort(),
-            ...unresolved.sort(),
-          ].join(' ');
-          entries.set(entry.key, {
-            name,
-            id: idOf(name, entry),
-            signature,
-            deps,
+        for (const [key, pkg] of packages) {
+          const local = this.get(pkg.name)?.packageJson;
+          const dependencies = pkg.dependencies.filter(
+            dep =>
+              !local ||
+              includeDevDependencies ||
+              !local.devDependencies?.[dep.name] ||
+              Boolean(
+                local.dependencies?.[dep.name] ||
+                  local.optionalDependencies?.[dep.name] ||
+                  local.peerDependencies?.[dep.name],
+              ),
+          );
+          entries.set(key, {
+            name: pkg.name,
+            id: pkg.id,
+            signature: [pkg.id, ...dependencies.map(d => d.id).sort()].join(
+              ' ',
+            ),
+            deps: dependencies.flatMap(d => (d.key ? [d.key] : [])),
           });
         }
         const signatures = new Map(
@@ -463,12 +487,21 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
         return { entries, signatures };
       };
 
-      // An entry is dirty if the other lockfile lacks it, or resolves it to a
-      // different version or different dependencies. A local package has
-      // changed if it reaches a dirty entry in either lockfile. Every entry is
-      // visited once per lockfile, however many local packages share it.
-      const thisGraph = buildGraph(thisLockfile);
-      const otherGraph = buildGraph(otherLockfile);
+      // A package is dirty if the other lockfile lacks it, or resolves it or
+      // its dependencies differently. A local package has changed if it
+      // reaches a dirty package in either lockfile. Each lockfile is walked
+      // once, however many local packages share parts of it.
+      let thisGraph: ReturnType<typeof buildGraph>;
+      let otherGraph: ReturnType<typeof buildGraph>;
+      try {
+        thisGraph = buildGraph(thisLockfile);
+        otherGraph = buildGraph(otherLockfile);
+      } catch (error) {
+        console.warn(
+          `Failed to diff lockfiles, assuming all packages have changed, ${error}`,
+        );
+        return Array.from(this.values());
+      }
       const changedNames = new Set<string>();
       for (const [graph, other] of [
         [thisGraph, otherGraph],

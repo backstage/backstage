@@ -18,6 +18,7 @@ import { parseSyml, stringifySyml } from '@yarnpkg/parsers';
 import { stringify as legacyStringifyLockfile } from '@yarnpkg/lockfile';
 import crypto from 'node:crypto';
 import fs from 'fs-extra';
+import type { ResolvedLockfilePackage } from '../PackageManagerLockfile';
 
 const ENTRY_PATTERN = /^((?:@[^/]+\/)?[^@/]+)@(.+)$/;
 
@@ -43,7 +44,7 @@ type LockfileData = {
 };
 
 /**
- * A single entry in a {@link Lockfile}.
+ * A single entry in a {@link YarnLockfile}.
  *
  * @public
  */
@@ -54,7 +55,7 @@ export type LockfileQueryEntry = {
 };
 
 /**
- * An entry for a single difference between two {@link Lockfile}s.
+ * An entry for a single difference between two lockfiles.
  *
  * @public
  */
@@ -64,7 +65,7 @@ export type LockfileDiffEntry = {
 };
 
 /**
- * Represents the difference between two {@link Lockfile}s.
+ * Represents the difference between two lockfiles.
  *
  * @public
  */
@@ -88,25 +89,24 @@ const SPECIAL_OBJECT_KEYS = [
 ];
 
 /**
- * Represents a package manager lockfile.
+ * Represents a Yarn `yarn.lock` lockfile, in either the classic or the modern
+ * format.
  *
  * @public
  */
-export class Lockfile {
+export class YarnLockfile {
   /**
-   * Load a {@link Lockfile} from a file path.
+   * Load a {@link YarnLockfile} from a file path.
    */
-  static async load(path: string): Promise<Lockfile> {
+  static async load(path: string): Promise<YarnLockfile> {
     const lockfileContents = await fs.readFile(path, 'utf8');
-    return Lockfile.parse(lockfileContents);
+    return YarnLockfile.parse(lockfileContents);
   }
 
   /**
-   * Parse lockfile contents into a {@link Lockfile}.
-   *
-   * @public
+   * Parse lockfile contents into a {@link YarnLockfile}.
    */
-  static parse(content: string): Lockfile {
+  static parse(content: string): YarnLockfile {
     const legacy = LEGACY_REGEX.test(content);
 
     let data: LockfileData;
@@ -142,7 +142,7 @@ export class Lockfile {
       }
     }
 
-    return new Lockfile(packages, data, legacy);
+    return new YarnLockfile(packages, data, legacy);
   }
 
   private readonly packages: Map<string, LockfileQueryEntry[]>;
@@ -159,12 +159,12 @@ export class Lockfile {
     this.legacy = legacy;
   }
 
-  /** Returns the name of all packages available in the lockfile */
+  /** Get the entries for a single package in the lockfile */
   get(name: string): LockfileQueryEntry[] | undefined {
     return this.packages.get(name);
   }
 
-  /** Get the entries for a single package in the lockfile */
+  /** Returns the names of all packages available in the lockfile */
   keys(): IterableIterator<string> {
     return this.packages.keys();
   }
@@ -200,6 +200,55 @@ export class Lockfile {
         dependencies: data?.dependencies ?? {},
       };
     });
+  }
+
+  /**
+   * Returns every package that the given packages resolve to, directly or
+   * transitively, including the given packages themselves.
+   *
+   * @internal
+   */
+  getResolvedPackages(
+    names: Iterable<string>,
+  ): Map<string, ResolvedLockfilePackage> {
+    // Workspace entries are identified by their key. Other entries are
+    // identified by what they resolve to, since yarn classic renames a key
+    // when a new range dedupes onto it.
+    const idOf = (
+      name: string,
+      entry: { key: string; version: string; checksum?: string },
+    ) =>
+      entry.version === '0.0.0-use.local'
+        ? entry.key
+        : `${name}@${entry.version}#${entry.checksum}`;
+
+    const result = new Map<string, ResolvedLockfilePackage>();
+    const queue = Array.from(names).flatMap(name =>
+      this.resolve(name).map(entry => ({ name, entry })),
+    );
+    for (let item = queue.pop(); item; item = queue.pop()) {
+      const { name, entry } = item;
+      if (result.has(entry.key)) {
+        continue;
+      }
+      const dependencies: ResolvedLockfilePackage['dependencies'] = [];
+      for (const [dep, range] of Object.entries(entry.dependencies)) {
+        const matches = this.resolve(dep, range);
+        if (matches.length === 0) {
+          dependencies.push({ name: dep, id: `${dep}@${range}#unresolved` });
+        }
+        for (const match of matches) {
+          dependencies.push({
+            name: dep,
+            key: match.key,
+            id: idOf(dep, match),
+          });
+          queue.push({ name: dep, entry: match });
+        }
+      }
+      result.set(entry.key, { name, id: idOf(name, entry), dependencies });
+    }
+    return result;
   }
 
   /**
@@ -239,7 +288,13 @@ export class Lockfile {
    * Diff with another lockfile, returning entries that have been
    * added, changed, and removed compared to the other lockfile.
    */
-  diff(otherLockfile: Lockfile): LockfileDiff {
+  diff(otherLockfile: YarnLockfile): LockfileDiff {
+    // Callers that go through the package manager API only see the lockfile
+    // interface, so make sure that the other lockfile has the same internals.
+    if (!(otherLockfile instanceof YarnLockfile)) {
+      throw new Error('A yarn.lock file can only be diffed with another one');
+    }
+
     const diff = {
       added: new Array<{ name: string; range: string }>(),
       changed: new Array<{ name: string; range: string }>(),
@@ -353,3 +408,20 @@ export class Lockfile {
     return hash.digest('hex');
   }
 }
+
+/**
+ * The old name of {@link YarnLockfile}.
+ *
+ * @public
+ * @deprecated Use {@link YarnLockfile} instead.
+ */
+export const Lockfile = YarnLockfile;
+
+/**
+ * The old name of {@link YarnLockfile}.
+ *
+ * @public
+ * @deprecated Use {@link YarnLockfile} instead.
+ */
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export type Lockfile = YarnLockfile;

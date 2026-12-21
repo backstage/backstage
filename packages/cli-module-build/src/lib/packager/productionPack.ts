@@ -154,7 +154,7 @@ function isWebPackage(pkg: BackstagePackageJson): boolean {
 }
 
 async function readRootEngines(): Promise<Record<string, string> | undefined> {
-  const rootPkgPath = targetPaths.resolveRoot(PKG_PATH);
+  const rootPkgPath = targetPaths.resolveInstallationRoot(PKG_PATH);
   if (!(await fs.pathExists(rootPkgPath))) {
     return undefined;
   }

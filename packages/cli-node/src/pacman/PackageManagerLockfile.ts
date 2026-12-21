@@ -14,43 +14,51 @@
  * limitations under the License.
  */
 
+import type { LockfileDiff } from '@backstage/cli-node';
+
 /**
- * An entry for a single package in a {@link Lockfile}.
+ * An entry for a single package in a {@link PackageManagerLockfile}.
  *
- * @public
+ * @alpha
  */
 export type LockfileEntry = {
   range: string;
   version: string;
+  /**
+   * Set for a package that only other packages depend on, which pnpm lists
+   * under the version that it resolved to. Its range is then that version, or
+   * the source of a package from git or a tarball, not a range that a
+   * `package.json` declares.
+   */
+  transitive?: boolean;
 };
 
 /**
- * An entry for a single difference between two {@link Lockfile}s.
+ * A package that a lockfile resolves to, with the packages that it depends on.
  *
- * @public
+ * @alpha
  */
-export type LockfileDiffEntry = {
+export type ResolvedLockfilePackage = {
   name: string;
-  range: string;
-};
-
-/**
- * Represents the difference between two {@link Lockfile}s.
- *
- * @public
- */
-export type LockfileDiff = {
-  added: LockfileDiffEntry[];
-  changed: LockfileDiffEntry[];
-  removed: LockfileDiffEntry[];
+  /**
+   * Stays the same across lockfiles as long as the package resolves to the
+   * same contents. Workspace packages are identified by their location.
+   */
+  id: string;
+  /**
+   * The packages that this one depends on, by their key in the map returned
+   * from `getResolvedPackages`. A dependency without a key could not be
+   * resolved, and its `id` describes what was asked for.
+   */
+  dependencies: Array<{ name: string; key?: string; id: string }>;
 };
 
 /**
  * Represents the lockfile for a package manager.
  *
- * @public
+ * @alpha
  */
-export interface Lockfile {
+export interface PackageManagerLockfile {
   /** Get the entries for a single package in the lockfile */
   get(name: string): LockfileEntry[] | undefined;
 
@@ -67,11 +75,23 @@ export interface Lockfile {
   /**
    * Diff with another lockfile, returning entries that have been
    * added, changed, and removed compared to the other lockfile.
+   *
+   * @remarks
+   *
+   * Both lockfiles must come from the same package manager.
    */
-  diff(otherLockfile: Lockfile): LockfileDiff;
+  diff(otherLockfile: PackageManagerLockfile): LockfileDiff;
 
   /**
    * Generates a sha1 hex hash of the dependency graph for a package.
    */
   getDependencyTreeHash(startName: string): string;
+
+  /**
+   * Returns every package that the given packages resolve to, directly or
+   * transitively, including the given packages themselves.
+   */
+  getResolvedPackages(
+    names: Iterable<string>,
+  ): Map<string, ResolvedLockfilePackage>;
 }

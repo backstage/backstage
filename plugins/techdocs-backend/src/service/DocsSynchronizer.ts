@@ -48,7 +48,7 @@ export type DocsSynchronizerSyncOpts = {
 export class DocsSynchronizer {
   private readonly publisher: PublisherBase;
   private readonly logger: LoggerService;
-  private readonly buildLogTransport?: winston.transport;
+  private readonly buildLogger?: winston.Logger;
   private readonly config: Config;
   private readonly scmIntegrations: ScmIntegrationRegistry;
   private readonly cache: TechDocsCache | undefined;
@@ -71,7 +71,18 @@ export class DocsSynchronizer {
   }) {
     this.config = config;
     this.logger = logger;
-    this.buildLogTransport = buildLogTransport;
+    if (buildLogTransport) {
+      // Owns the shared transport for the lifetime of the synchronizer, and
+      // each build forwards to it. Adding the transport to every build logger
+      // instead would leave it holding on to all of them, and removing it
+      // would close it when its first logger lets go.
+      this.buildLogger = winston.createLogger({
+        level: process.env.LOG_LEVEL || 'info',
+        // Keep the message as formatted by the build logger
+        format: winston.format(info => info)(),
+        transports: [buildLogTransport],
+      });
+    }
     this.publisher = publisher;
     this.scmIntegrations = scmIntegrations;
     this.cache = cache;
@@ -91,6 +102,12 @@ export class DocsSynchronizer {
     preparers: PreparerBuilder;
     generators: GeneratorBuilder;
   }) {
+    // check if the last update check was too recent
+    if (!shouldCheckForUpdate(entity.metadata.uid!)) {
+      finish({ updated: false });
+      return;
+    }
+
     // create a new logger to log data to the caller
     const taskLogger = winston.createLogger({
       level: process.env.LOG_LEVEL || 'info',
@@ -109,14 +126,15 @@ export class DocsSynchronizer {
     });
 
     taskLogger.add(new winston.transports.Stream({ stream: logStream }));
-    if (this.buildLogTransport) {
-      taskLogger.add(this.buildLogTransport);
-    }
-
-    // check if the last update check was too recent
-    if (!shouldCheckForUpdate(entity.metadata.uid!)) {
-      finish({ updated: false });
-      return;
+    if (this.buildLogger) {
+      taskLogger.add(
+        new winston.transports.Stream({
+          stream: this.buildLogger,
+          // Let the build log transport apply its own level, as it would if it
+          // were added to the build logger directly
+          level: 'silly',
+        }),
+      );
     }
 
     let foundDocs = false;
@@ -141,10 +159,14 @@ export class DocsSynchronizer {
       }, 10000);
       // The shared limiter would otherwise start queued builds in the async
       // context of whichever caller freed up the slot.
-      const updated = await this.buildLimiter(
-        AsyncLocalStorage.bind(() => docsBuilder.build()),
-      );
-      clearInterval(interval);
+      let updated: boolean;
+      try {
+        updated = await this.buildLimiter(
+          AsyncLocalStorage.bind(() => docsBuilder.build()),
+        );
+      } finally {
+        clearInterval(interval);
+      }
 
       if (!updated) {
         finish({ updated: false });
