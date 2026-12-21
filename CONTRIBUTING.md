@@ -192,7 +192,7 @@ yarn tsc:full # Run full type checking, for example without skipLibCheck, use in
 
 yarn build:backend # Build the backend package, depends on tsc
 yarn build:all # Build published versions of packages, depends on tsc
-yarn build:api-reports # Build API Reports used for documentation
+yarn build:api-reports # Update API reports for review
 
 yarn lint # Lint packages that have changed since later commit on origin/master
 yarn lint:all # Lint all packages
@@ -387,16 +387,22 @@ Or from the Settings UI look for the "Git: Always Sign Off" setting and check th
 
 ## API Reports
 
-Backstage uses [API Extractor](https://api-extractor.com/) and TSDoc comments to generate API Reports in Markdown format. What this means is that if you are making changes to the API or adding a new plugin then you will need either generate a new API Report or update an existing API Report. If you don't do this the CI build will fail when you create your Pull Request.
+When you change a public API or add a plugin, update the API reports and commit the resulting Markdown files. CI checks that the reports are up to date.
 
-There are two ways you can do this:
+Run `yarn install` first, then choose one of these commands from the repository root.
 
-1. You can run `yarn build:api-reports` from the root of the project and it will go through all of the existing API Reports and update them or create new ones as needed. This may take a while but is generally the best method if you are new to this.
-2. You can run `yarn build:api-reports plugins/<your-plugin-with-changes>` from the root and it will update the existing API Report or create a new one.
+```sh
+# Update TypeScript, CLI and SQL reports for the whole repository
+yarn build:api-reports
 
-> Note: the above commands assume you've run `yarn install` beforehand or recently.
+# Update reports for one package
+yarn build:api-reports plugins/catalog
 
-Each plugin/package has its own API Report which means you might see more than one file updated or created depending on your changes. These changes will then need to be committed as well.
+# Check reports without writing changes
+yarn build:api-reports --ci
+```
+
+The [API report generator](packages/cli-module-report-api/README.md) reads source files directly. You can update reports without running `yarn tsc` first.
 
 ## Submitting a Pull Request
 

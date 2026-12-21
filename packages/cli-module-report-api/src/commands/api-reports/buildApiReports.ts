@@ -15,24 +15,16 @@
  */
 
 import { categorizePackageDirs } from './categorizePackageDirs';
-import { targetPaths } from '@backstage/cli-common';
+
 import { resolvePackagePaths } from '../../lib/paths';
 import { runSqlExtraction } from '../../lib/sql-reports';
 import { runCliExtraction } from '../../lib/cli-reports';
-import {
-  runApiExtraction,
-  buildDocs,
-  createTemporaryTsConfig,
-  generateTypeDeclarations,
-} from '../../lib/api-reports';
+import { runApiExtraction } from '../../lib/api-reports';
 
 type Options = {
   ci?: boolean;
-  docs?: boolean;
-  tsc?: boolean;
   allowWarnings?: string;
   allowAllWarnings?: boolean;
-  omitMessages?: string;
   validateReleaseTags?: boolean;
   sqlReports?: boolean;
   include?: string[];
@@ -40,14 +32,9 @@ type Options = {
 };
 
 export async function buildApiReports(paths: string[] = [], opts: Options) {
-  const tmpDir = targetPaths.resolveRoot('./node_modules/.cache/api-extractor');
-
   const isCiBuild = opts.ci;
-  const isDocsBuild = opts.docs;
-  const runTsc = opts.tsc;
   const allowWarnings = parseArrayOption(opts.allowWarnings);
   const allowAllWarnings = opts.allowAllWarnings;
-  const omitMessages = parseArrayOption(opts.omitMessages);
 
   const isAllPackages = !paths?.length;
 
@@ -57,7 +44,7 @@ export async function buildApiReports(paths: string[] = [], opts: Options) {
     exclude: opts.exclude,
   });
 
-  if (isAllPackages && !isCiBuild && !isDocsBuild) {
+  if (isAllPackages && !isCiBuild) {
     console.log('');
     console.log(
       'TIP: You can generate api-reports for select packages by passing package paths:',
@@ -69,18 +56,6 @@ export async function buildApiReports(paths: string[] = [], opts: Options) {
     console.log('');
   }
 
-  let temporaryTsConfigPath: string | undefined;
-  if (!isAllPackages) {
-    temporaryTsConfigPath = await createTemporaryTsConfig(selectedPackageDirs);
-  }
-  const tsconfigFilePath =
-    temporaryTsConfigPath ?? targetPaths.resolveRoot('tsconfig.json');
-
-  if (runTsc) {
-    console.log('# Compiling TypeScript');
-    await generateTypeDeclarations(tsconfigFilePath);
-  }
-
   const { tsPackageDirs, cliPackageDirs, sqlPackageDirs } =
     await categorizePackageDirs(selectedPackageDirs);
 
@@ -88,11 +63,8 @@ export async function buildApiReports(paths: string[] = [], opts: Options) {
     console.log('# Generating package API reports');
     await runApiExtraction({
       packageDirs: tsPackageDirs,
-      outputDir: tmpDir,
       isLocalBuild: !isCiBuild,
-      tsconfigFilePath,
       allowWarnings: allowAllWarnings || allowWarnings,
-      omitMessages: Array.isArray(omitMessages) ? omitMessages : [],
       validateReleaseTags: opts.validateReleaseTags,
     });
   }
@@ -110,14 +82,6 @@ export async function buildApiReports(paths: string[] = [], opts: Options) {
     await runSqlExtraction({
       packageDirs: sqlPackageDirs,
       isLocalBuild: !isCiBuild,
-    });
-  }
-
-  if (isDocsBuild) {
-    console.log('# Generating package documentation');
-    await buildDocs({
-      inputDir: tmpDir,
-      outputDir: targetPaths.resolveRoot('docs/reference'),
     });
   }
 }
