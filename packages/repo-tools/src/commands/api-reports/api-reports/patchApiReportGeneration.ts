@@ -16,7 +16,7 @@
 
 import { ExtractorMessage } from '@microsoft/api-extractor';
 import { AstDeclaration } from '@microsoft/api-extractor/lib/analyzer/AstDeclaration';
-import { Program } from 'typescript';
+import type { Program } from 'typescript';
 import { tryRunPrettier } from '../common';
 import { targetPaths } from '@backstage/cli-common';
 
@@ -162,7 +162,7 @@ export function patchApiReportGeneration() {
         parser: 'markdown',
         // We need a real-looking filepath for proper config resolution, not just a directory
         // Ideally, the real filepath would be better, but it would require too much patching, for very little gain.
-        filepath: `${targetPaths.rootDir}/report.api.md`,
+        filepath: `${targetPaths.installationRootDir}/report.api.md`,
       });
     };
 }

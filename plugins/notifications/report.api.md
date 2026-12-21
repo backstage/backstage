@@ -134,9 +134,7 @@ export type NotificationSnackbarProperties = {
 };
 
 // @public (undocumented)
-export const NotificationsPage: (
-  props?: NotificationsPageProps,
-) => JSX_2.Element;
+export const NotificationsPage: (props?: NotificationsPageProps) => JSX.Element;
 
 // @public (undocumented)
 export type NotificationsPageProps = {

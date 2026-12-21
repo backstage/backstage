@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { detectProjectWorkspace } from '@backstage/cli-common/alpha';
 import { ForwardedError } from '@backstage/errors';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path/posix';
@@ -37,7 +38,17 @@ export async function resolveLinkedWorkspace(
       );
     });
 
-  if (!pkgJson.workspaces) {
+  // The rule that the lookup of the workspace root uses, so that a
+  // pnpm-workspace.yaml file in a Yarn project isn't read. A workspaces field
+  // is enough for a workspace, also next to a file that can't be parsed.
+  const workspace = detectProjectWorkspace(dir, pkgJson);
+  if (workspace?.parseError !== undefined && !pkgJson.workspaces) {
+    throw new ForwardedError(
+      'Failed to read pnpm-workspace.yaml in linked workspace',
+      workspace.parseError,
+    );
+  }
+  if (!workspace) {
     throw new Error(
       `Invalid workspace link, directory is not a workspace: ${dir}`,
     );

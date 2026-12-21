@@ -111,263 +111,272 @@ const sortEntities = (entities: Entity[], api?: EntityPresentationApi) => {
  *
  * @public
  */
-export const CatalogTable = (props: CatalogTableProps) => {
-  const {
-    columns = defaultCatalogTableColumnsFunc,
-    tableOptions,
-    subtitle,
-    emptyContent,
-  } = props;
-  const { isStarredEntity, toggleStarredEntity } = useStarredEntities();
-  const apis = useApiHolder();
-  const entityPresentationApi = apis.get(entityPresentationApiRef);
-  const entityListContext = useEntityList();
+export const CatalogTable = Object.assign(
+  (props: CatalogTableProps) => {
+    const {
+      columns = defaultCatalogTableColumnsFunc,
+      tableOptions,
+      subtitle,
+      emptyContent,
+    } = props;
+    const { isStarredEntity, toggleStarredEntity } = useStarredEntities();
+    const apis = useApiHolder();
+    const entityPresentationApi = apis.get(entityPresentationApiRef);
+    const entityListContext = useEntityList();
 
-  const {
-    loading,
-    error,
-    entities,
-    filters,
-    pageInfo,
-    totalItems,
-    totalItemsLoading,
-    paginationMode,
-  } = entityListContext;
+    const {
+      loading,
+      error,
+      entities,
+      filters,
+      pageInfo,
+      totalItems,
+      totalItemsLoading,
+      paginationMode,
+    } = entityListContext;
 
-  // Track whether we've ever received data. The full-table spinner should
-  // only show on the truly initial load — not when a filter change
-  // empties the client-side entity list before the backend responds.
-  const hasHadData = useRef(false);
-  if (entities.length > 0) {
-    hasHadData.current = true;
-  }
-  const isLoading = loading && !hasHadData.current;
-
-  const tableColumns = useMemo(
-    () =>
-      typeof columns === 'function' ? columns(entityListContext) : columns,
-    [columns, entityListContext],
-  );
-  const { t } = useTranslationRef(catalogTranslationRef);
-  const languageApi = apis.get(appLanguageApiRef);
-  const [language, setLanguage] = useState(
-    () => languageApi?.getLanguage().language ?? 'en',
-  );
-
-  useEffect(() => {
-    if (!languageApi) {
-      return undefined;
+    // Track whether we've ever received data. The full-table spinner should
+    // only show on the truly initial load — not when a filter change
+    // empties the client-side entity list before the backend responds.
+    const hasHadData = useRef(false);
+    if (entities.length > 0) {
+      hasHadData.current = true;
     }
-    setLanguage(languageApi.getLanguage().language);
-    const subscription = languageApi
-      .language$()
-      .subscribe(({ language: nextLanguage }) => {
-        setLanguage(nextLanguage);
-      });
-    return () => subscription.unsubscribe();
-  }, [languageApi]);
+    const isLoading = loading && !hasHadData.current;
 
-  if (error) {
-    return (
-      <div>
-        <WarningPanel
-          severity="error"
-          title={t('catalogTable.warningPanelTitle')}
-        >
-          <CodeSnippet language="text" text={error.toString()} />
-        </WarningPanel>
-      </div>
+    const tableColumns = useMemo(
+      () =>
+        typeof columns === 'function' ? columns(entityListContext) : columns,
+      [columns, entityListContext],
     );
-  }
+    const { t } = useTranslationRef(catalogTranslationRef);
+    const languageApi = apis.get(appLanguageApiRef);
+    const [language, setLanguage] = useState(
+      () => languageApi?.getLanguage().language ?? 'en',
+    );
 
-  const defaultActions: TableProps<CatalogTableRow>['actions'] = [
-    ({ entity }) => {
-      const url = entity.metadata.annotations?.[ANNOTATION_VIEW_URL];
-      const title = t('catalogTable.viewActionTitle');
+    useEffect(() => {
+      if (!languageApi) {
+        return undefined;
+      }
+      setLanguage(languageApi.getLanguage().language);
+      const subscription = languageApi
+        .language$()
+        .subscribe(({ language: nextLanguage }) => {
+          setLanguage(nextLanguage);
+        });
+      return () => subscription.unsubscribe();
+    }, [languageApi]);
 
-      return {
-        icon: () => (
-          <>
-            <Typography variant="srOnly">{title}</Typography>
-            <OpenInNew fontSize="small" />
-          </>
-        ),
-        tooltip: title,
-        disabled: !url,
-        onClick: () => {
-          if (!url) return;
-          window.open(url, '_blank');
-        },
-      };
-    },
-    ({ entity }) => {
-      const url = entity.metadata.annotations?.[ANNOTATION_EDIT_URL];
-      const title = t('catalogTable.editActionTitle');
+    if (error) {
+      return (
+        <div>
+          <WarningPanel
+            severity="error"
+            title={t('catalogTable.warningPanelTitle')}
+          >
+            <CodeSnippet language="text" text={error.toString()} />
+          </WarningPanel>
+        </div>
+      );
+    }
 
-      return {
-        icon: () => (
-          <>
-            <Typography variant="srOnly">{title}</Typography>
-            <Edit fontSize="small" />
-          </>
-        ),
-        tooltip: title,
-        disabled: !url,
-        onClick: () => {
-          if (!url) return;
-          window.open(url, '_blank');
-        },
-      };
-    },
-    ({ entity }) => {
-      const isStarred = isStarredEntity(entity);
-      const title = isStarred
-        ? t('catalogTable.unStarActionTitle')
-        : t('catalogTable.starActionTitle');
+    const defaultActions: TableProps<CatalogTableRow>['actions'] = [
+      ({ entity }) => {
+        const url = entity.metadata.annotations?.[ANNOTATION_VIEW_URL];
+        const title = t('catalogTable.viewActionTitle');
 
-      return {
-        cellStyle: { paddingLeft: '1em' },
-        icon: () => <FavoriteToggleIcon isFavorite={isStarred} />,
-        tooltip: title,
-        onClick: () => toggleStarredEntity(entity),
-      };
-    },
-  ];
+        return {
+          icon: () => (
+            <>
+              <Typography variant="srOnly">{title}</Typography>
+              <OpenInNew fontSize="small" />
+            </>
+          ),
+          tooltip: title,
+          disabled: !url,
+          onClick: () => {
+            if (!url) return;
+            window.open(url, '_blank');
+          },
+        };
+      },
+      ({ entity }) => {
+        const url = entity.metadata.annotations?.[ANNOTATION_EDIT_URL];
+        const title = t('catalogTable.editActionTitle');
 
-  // Derive the title's kind label from the displayed entities so the
-  // title stays consistent with the rows during filter transitions.
-  // Use the filter's label when it matches (it has proper casing),
-  // otherwise fall back to the entity's kind field directly.
-  const displayedKind = entities[0]?.kind ?? filters.kind?.value;
-  const displayedKindLabel =
-    displayedKind?.toLowerCase() === filters.kind?.value?.toLowerCase()
-      ? filters.kind?.label || ''
-      : displayedKind || '';
-  const currentType = filters.type?.value || '';
-  // Show the count as long as we have one. Hide it only when new rows
-  // have arrived but the count hasn't caught up yet — at that point
-  // the old count would be wrong for the new data.
-  const countIsStale = !loading && totalItemsLoading;
-  const hasCount = typeof totalItems === 'number' && !countIsStale;
-  const somethingIsLoading = loading || totalItemsLoading;
-  // TODO(timbonicus): remove the title from the CatalogTable once using EntitySearchBar
-  const normalizedKind = displayedKind?.toLowerCase();
-  const baseKindLabel =
-    normalizedKind && normalizedKind in BUILTIN_KIND_TRANSLATION_KEYS
-      ? t(
-          BUILTIN_KIND_TRANSLATION_KEYS[
-            normalizedKind as keyof typeof BUILTIN_KIND_TRANSLATION_KEYS
-          ],
-        )
-      : displayedKindLabel;
-  // pluralize is English-only; non-English locales rely on i18n plural forms.
-  const isEnglish = language === 'en' || language.startsWith('en-');
-  const resolvedKindLabel =
-    isEnglish && baseKindLabel ? pluralize(baseKindLabel) : baseKindLabel;
-  const kindsLabel = [currentType, resolvedKindLabel].filter(Boolean).join(' ');
-  const userFilter = filters.user?.value;
-  const filterKey = !userFilter ? 'all' : userFilter;
-  let defaultTitle: string;
-  if (filterKey in TITLE_TRANSLATION_KEYS) {
-    const titleKey =
-      TITLE_TRANSLATION_KEYS[filterKey as keyof typeof TITLE_TRANSLATION_KEYS];
-    const translatedTitle = t(titleKey, {
-      kind: kindsLabel,
-      count: hasCount ? totalItems : 0,
-    });
-    defaultTitle = (
-      hasCount ? translatedTitle : translatedTitle.replace(/\s*\(\s*0\s*\)/, '')
-    )
-      .replace(/\s+/g, ' ')
-      .trim();
-  } else {
-    const customFilterTitle = [capitalize(userFilter), kindsLabel]
+        return {
+          icon: () => (
+            <>
+              <Typography variant="srOnly">{title}</Typography>
+              <Edit fontSize="small" />
+            </>
+          ),
+          tooltip: title,
+          disabled: !url,
+          onClick: () => {
+            if (!url) return;
+            window.open(url, '_blank');
+          },
+        };
+      },
+      ({ entity }) => {
+        const isStarred = isStarredEntity(entity);
+        const title = isStarred
+          ? t('catalogTable.unStarActionTitle')
+          : t('catalogTable.starActionTitle');
+
+        return {
+          cellStyle: { paddingLeft: '1em' },
+          icon: () => <FavoriteToggleIcon isFavorite={isStarred} />,
+          tooltip: title,
+          onClick: () => toggleStarredEntity(entity),
+        };
+      },
+    ];
+
+    // Derive the title's kind label from the displayed entities so the
+    // title stays consistent with the rows during filter transitions.
+    // Use the filter's label when it matches (it has proper casing),
+    // otherwise fall back to the entity's kind field directly.
+    const displayedKind = entities[0]?.kind ?? filters.kind?.value;
+    const displayedKindLabel =
+      displayedKind?.toLowerCase() === filters.kind?.value?.toLowerCase()
+        ? filters.kind?.label || ''
+        : displayedKind || '';
+    const currentType = filters.type?.value || '';
+    // Show the count as long as we have one. Hide it only when new rows
+    // have arrived but the count hasn't caught up yet — at that point
+    // the old count would be wrong for the new data.
+    const countIsStale = !loading && totalItemsLoading;
+    const hasCount = typeof totalItems === 'number' && !countIsStale;
+    const somethingIsLoading = loading || totalItemsLoading;
+    // TODO(timbonicus): remove the title from the CatalogTable once using EntitySearchBar
+    const normalizedKind = displayedKind?.toLowerCase();
+    const baseKindLabel =
+      normalizedKind && normalizedKind in BUILTIN_KIND_TRANSLATION_KEYS
+        ? t(
+            BUILTIN_KIND_TRANSLATION_KEYS[
+              normalizedKind as keyof typeof BUILTIN_KIND_TRANSLATION_KEYS
+            ],
+          )
+        : displayedKindLabel;
+    // pluralize is English-only; non-English locales rely on i18n plural forms.
+    const isEnglish = language === 'en' || language.startsWith('en-');
+    const resolvedKindLabel =
+      isEnglish && baseKindLabel ? pluralize(baseKindLabel) : baseKindLabel;
+    const kindsLabel = [currentType, resolvedKindLabel]
       .filter(Boolean)
       .join(' ');
-    defaultTitle = hasCount
-      ? `${customFilterTitle} (${totalItems})`
-      : customFilterTitle;
-  }
-  const titleBase = props.title || defaultTitle;
-  const title = props.title ? (
-    titleBase
-  ) : (
-    <span
-      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}
-    >
-      {titleBase}
-      {somethingIsLoading && !isLoading && (
-        <CircularProgress size="0.8em" data-testid="loading-indicator" />
-      )}
-    </span>
-  );
+    const userFilter = filters.user?.value;
+    const filterKey = !userFilter ? 'all' : userFilter;
+    let defaultTitle: string;
+    if (filterKey in TITLE_TRANSLATION_KEYS) {
+      const titleKey =
+        TITLE_TRANSLATION_KEYS[
+          filterKey as keyof typeof TITLE_TRANSLATION_KEYS
+        ];
+      const translatedTitle = t(titleKey, {
+        kind: kindsLabel,
+        count: hasCount ? totalItems : 0,
+      });
+      defaultTitle = (
+        hasCount
+          ? translatedTitle
+          : translatedTitle.replace(/\s*\(\s*0\s*\)/, '')
+      )
+        .replace(/\s+/g, ' ')
+        .trim();
+    } else {
+      const customFilterTitle = [capitalize(userFilter), kindsLabel]
+        .filter(Boolean)
+        .join(' ');
+      defaultTitle = hasCount
+        ? `${customFilterTitle} (${totalItems})`
+        : customFilterTitle;
+    }
+    const titleBase = props.title || defaultTitle;
+    const title = props.title ? (
+      titleBase
+    ) : (
+      <span
+        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}
+      >
+        {titleBase}
+        {somethingIsLoading && !isLoading && (
+          <CircularProgress size="0.8em" data-testid="loading-indicator" />
+        )}
+      </span>
+    );
 
-  const actions = props.actions || defaultActions;
-  const options: TableProps['options'] = {
-    actionsColumnIndex: -1,
-    loadingType: 'linear' as const,
-    showEmptyDataSourceMessage: !isLoading,
-    padding: 'dense' as const,
-    ...tableOptions,
-  };
+    const actions = props.actions || defaultActions;
+    const options: TableProps['options'] = {
+      actionsColumnIndex: -1,
+      loadingType: 'linear' as const,
+      showEmptyDataSourceMessage: !isLoading,
+      padding: 'dense' as const,
+      ...tableOptions,
+    };
 
-  if (paginationMode === 'cursor') {
+    if (paginationMode === 'cursor') {
+      return (
+        <CursorPaginatedCatalogTable
+          columns={tableColumns}
+          emptyContent={emptyContent}
+          isLoading={isLoading}
+          title={title}
+          actions={actions}
+          subtitle={subtitle}
+          options={options}
+          data={entities.map(e => toEntityRow(e, entityPresentationApi))}
+          next={pageInfo?.next}
+          prev={pageInfo?.prev}
+        />
+      );
+    } else if (paginationMode === 'offset') {
+      return (
+        <OffsetPaginatedCatalogTable
+          columns={tableColumns}
+          emptyContent={emptyContent}
+          isLoading={isLoading}
+          title={title}
+          actions={actions}
+          subtitle={subtitle}
+          options={options}
+          data={entities.map(e => toEntityRow(e, entityPresentationApi))}
+        />
+      );
+    }
+
+    const rows = sortEntities(entities, entityPresentationApi).map(e =>
+      toEntityRow(e, entityPresentationApi),
+    );
+    const pageSize = 20;
+    const showPagination = rows.length > pageSize;
+
     return (
-      <CursorPaginatedCatalogTable
-        columns={tableColumns}
-        emptyContent={emptyContent}
+      <Table<CatalogTableRow>
         isLoading={isLoading}
+        columns={tableColumns}
+        options={{
+          paging: showPagination,
+          pageSize: pageSize,
+          pageSizeOptions: [20, 50, 100],
+          ...options,
+        }}
         title={title}
+        data={rows}
         actions={actions}
         subtitle={subtitle}
-        options={options}
-        data={entities.map(e => toEntityRow(e, entityPresentationApi))}
-        next={pageInfo?.next}
-        prev={pageInfo?.prev}
-      />
-    );
-  } else if (paginationMode === 'offset') {
-    return (
-      <OffsetPaginatedCatalogTable
-        columns={tableColumns}
         emptyContent={emptyContent}
-        isLoading={isLoading}
-        title={title}
-        actions={actions}
-        subtitle={subtitle}
-        options={options}
-        data={entities.map(e => toEntityRow(e, entityPresentationApi))}
       />
     );
-  }
-
-  const rows = sortEntities(entities, entityPresentationApi).map(e =>
-    toEntityRow(e, entityPresentationApi),
-  );
-  const pageSize = 20;
-  const showPagination = rows.length > pageSize;
-
-  return (
-    <Table<CatalogTableRow>
-      isLoading={isLoading}
-      columns={tableColumns}
-      options={{
-        paging: showPagination,
-        pageSize: pageSize,
-        pageSizeOptions: [20, 50, 100],
-        ...options,
-      }}
-      title={title}
-      data={rows}
-      actions={actions}
-      subtitle={subtitle}
-      emptyContent={emptyContent}
-    />
-  );
-};
-
-CatalogTable.columns = columnFactories;
-CatalogTable.defaultColumnsFunc = defaultCatalogTableColumnsFunc;
+  },
+  {
+    columns: columnFactories,
+    defaultColumnsFunc: defaultCatalogTableColumnsFunc,
+  },
+);
 
 /**
  * A stable id lets the underlying table keep the same row elements across

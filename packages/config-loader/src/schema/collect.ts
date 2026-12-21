@@ -17,7 +17,6 @@
 import fs from 'fs-extra';
 import { toError } from '@backstage/errors';
 import type * as TsJsonSchemaGenerator from 'ts-json-schema-generator';
-import type * as TypeScript from 'typescript';
 import { createHash } from 'node:crypto';
 import {
   resolve as resolvePath,
@@ -286,7 +285,6 @@ async function compileTsSchemas(
 
   // Lazy loaded, because these bring up all of TypeScript and we don't want
   // that eagerly loaded when collecting JSON schemas.
-  const ts: typeof TypeScript = require('typescript');
   const {
     AnnotatedTypeFormatter,
     AnyType,
@@ -294,11 +292,12 @@ async function compileTsSchemas(
     createParser,
     DEFAULT_CONFIG,
     SchemaGenerator,
+    ts,
   }: typeof TsJsonSchemaGenerator = require('ts-json-schema-generator');
 
   const currentDir = process.cwd();
   const rootNames = entries.map(({ path }) => resolvePath(currentDir, path));
-  const compilerOptions: TypeScript.CompilerOptions = {
+  const compilerOptions: TsJsonSchemaGenerator.ts.CompilerOptions = {
     incremental: false,
     jsx: ts.JsxEmit.Preserve,
     module: ts.ModuleKind.ESNext,

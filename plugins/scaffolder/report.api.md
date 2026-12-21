@@ -576,7 +576,7 @@ export type ScaffolderOutputlink = ScaffolderOutputLink;
 // @public
 export const ScaffolderPage: (
   props: PropsWithChildren<RouterProps>,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export const scaffolderPlugin: BackstagePlugin<

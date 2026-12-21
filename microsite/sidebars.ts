@@ -755,6 +755,7 @@ export default {
                 'frontend-system/architecture/references',
                 'frontend-system/architecture/utility-apis',
                 'frontend-system/architecture/routes',
+                'frontend-system/architecture/app-history',
                 'frontend-system/architecture/naming-patterns',
                 'frontend-system/architecture/migrations',
               ],

@@ -4,16 +4,26 @@ on:
     branches: [master, patch/*]
 
 jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: matrix
+        uses: ./.github/actions/node-matrix
+
   build:
     runs-on: ubuntu-latest
+
+    needs: config
 
     outputs:
       needs_release: ${{ steps.release_check.outputs.needs_release }}
 
     strategy:
       fail-fast: false
-      matrix:
-        node-version: [24.x, 26.x]
+      matrix: ${{ fromJson(needs.config.outputs.matrix) }}
 
     services:
       postgres18:
@@ -70,15 +80,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: use node.js ${{ matrix.node-version }}
+      - name: use node.js ${{ matrix.label }}
         uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node-version == '26.x' && '26.13.0' || '24.22.1' }}
+          node-version-file: ${{ matrix.node-version-file }}
           registry-url: https://registry.npmjs.org/ # Needed for auth
       - name: yarn install
         uses: backstage/actions/yarn-install@v0.8.1
         with:
-          cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+          cache-prefix: ${{ runner.os }}-v${{ matrix.label }}
 
       # Only the tree of the previous commit is needed to diff package versions,
       # so keep this shallow rather than fetching its entire ancestry.
@@ -102,9 +112,9 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .cache/backstage-cli
-          key: ${{ runner.os }}-v${{ matrix.node-version }}-backstage-cli-${{ github.run_id }}
+          key: ${{ runner.os }}-v${{ matrix.label }}-backstage-cli-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-v${{ matrix.node-version }}-backstage-cli-
+            ${{ runner.os }}-v${{ matrix.label }}-backstage-cli-
 
       - name: lint
         run: yarn backstage-cli repo run lint --success-cache --success-cache-dir .cache/backstage-cli
@@ -168,10 +178,6 @@ jobs:
     if: needs.build.outputs.needs_release == 'true'
 
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [24.x]
 
     steps:
       - name: Harden Runner

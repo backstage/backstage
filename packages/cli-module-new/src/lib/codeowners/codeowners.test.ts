@@ -84,7 +84,7 @@ describe('codeowners', () => {
     it('converts absolute paths to repo-relative paths', async () => {
       const file = mockDir.resolve('.github/CODEOWNERS');
       await addCodeownersEntry(
-        targetPaths.resolveRoot('packages', 'zz-lib'),
+        targetPaths.resolveWorkspaceRoot('packages', 'zz-lib'),
         '@org/new-team @someone',
         file,
       );

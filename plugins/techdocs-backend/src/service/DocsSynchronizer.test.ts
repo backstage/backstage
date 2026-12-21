@@ -438,21 +438,52 @@ describe('DocsSynchronizer', () => {
       });
     });
 
-    it("adds the build log transport to the logger's list of transports", async () => {
-      let logger: winston.Logger;
-      MockedDocsBuilder.prototype.build.mockImplementation(async () => {
-        logger = MockedDocsBuilder.mock.calls[0][0].logger;
-        expect(logger.transports).toContain(mockBuildLogTransport);
+    it('sends build logs to the build log transport across builds', async () => {
+      (shouldCheckForUpdate as jest.Mock).mockReturnValue(true);
+      publisher.hasDocsBeenGenerated.mockResolvedValue(true);
 
-        return true;
+      const received: string[] = [];
+      const stream = new PassThrough({ objectMode: true });
+      stream.on('data', info => received.push(info.message));
+      const transport = new winston.transports.Stream({
+        stream,
+        level: 'debug',
+      });
+      const close = jest.fn();
+      transport.close = close;
+
+      const synchronizer = new DocsSynchronizer({
+        publisher,
+        config: new ConfigReader({}),
+        logger: mockServices.logger.mock(),
+        buildLogTransport: transport,
+        scmIntegrations: ScmIntegrations.fromConfig(new ConfigReader({})),
+        cache,
       });
 
-      await docsSynchronizer.doSync({
-        responseHandler: mockResponseHandler,
-        entity,
-        preparers,
-        generators,
-      });
+      for (const build of ['first', 'second']) {
+        MockedDocsBuilder.prototype.build.mockImplementationOnce(async () => {
+          const { logger } = MockedDocsBuilder.mock.lastCall![0];
+          logger.info(`${build} build log`);
+          logger.debug(`${build} build debug log`);
+          return true;
+        });
+        await synchronizer.doSync({
+          responseHandler: mockResponseHandler,
+          entity,
+          preparers,
+          generators,
+        });
+      }
+
+      await new Promise(resolve => process.nextTick(resolve));
+      expect(received).toEqual([
+        'first build log',
+        'first build debug log',
+        'second build log',
+        'second build debug log',
+      ]);
+      expect(close).not.toHaveBeenCalled();
     });
   });
 });

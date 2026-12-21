@@ -13,9 +13,7 @@ import { SearchResultSet } from '@backstage/plugin-search-common';
 import { TranslationRef } from '@backstage/frontend-plugin-api';
 
 // @public (undocumented)
-export const HomePageSearchBar: (
-  props: HomePageSearchBarProps,
-) => JSX_2.Element;
+export const HomePageSearchBar: (props: HomePageSearchBarProps) => JSX.Element;
 
 // @public
 export type HomePageSearchBarProps = Partial<
@@ -67,7 +65,7 @@ export type SearchModalValue = {
 };
 
 // @public (undocumented)
-export const SearchPage: () => JSX_2.Element;
+export const SearchPage: () => JSX.Element;
 
 // @public (undocumented)
 const searchPlugin: BackstagePlugin<
@@ -95,10 +93,9 @@ export const searchTranslationRef: TranslationRef<
 >;
 
 // @public (undocumented)
-export const SearchType: {
-  (props: SearchTypeProps): JSX_2.Element;
-  Accordion(props: SearchTypeAccordionProps): JSX_2.Element;
-  Tabs(props: SearchTypeTabsProps): JSX_2.Element;
+export const SearchType: ((props: SearchTypeProps) => JSX_2.Element) & {
+  Accordion: (props: SearchTypeAccordionProps) => JSX_2.Element;
+  Tabs: (props: SearchTypeTabsProps) => JSX_2.Element;
 };
 
 // @public (undocumented)

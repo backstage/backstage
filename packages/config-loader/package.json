@@ -49,7 +49,6 @@
     "lodash": "^4.17.21",
     "minimist": "^1.2.5",
     "ts-json-schema-generator": "^2.9.0",
-    "typescript": "^5.9.3",
     "yaml": "^2.0.0"
   },
   "devDependencies": {

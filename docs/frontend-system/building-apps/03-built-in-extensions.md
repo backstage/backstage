@@ -106,8 +106,8 @@ This is the extension that creates the app root element, so it renders root leve
 The app root takes no router input. The app owns browser history and exposes it
 as `AppHistoryApi`. Existing pages retain implicit React Router v6 routing while
 they migrate. Development warnings identify use of this fallback. A page can render a [page router](../building-plugins/10-page-routers.md)
-adapter inside its lazily loaded component. See
-[Scoped plugin routing](../architecture/36-routes.md#scoped-plugin-routing).
+inside its lazily loaded component. See
+[App history and framework routing](../architecture/37-app-history.md).
 :::
 
 #### Default app root elements extensions
@@ -138,7 +138,9 @@ The built-in "alert display" extension displays messages retrieved via [AlertApi
 
 ##### OAuth Request Dialog
 
-An app root element extension that renders the oauth request dialog, it is based on the [oauthRequestApi](https://backstage.io/api/stable/types/_backstage_core-plugin-api.index.OAuthRequestApi.html).
+This extension listens for requests from the [OAuth Request API](https://backstage.io/api/stable/types/_backstage_core-plugin-api.index.OAuthRequestApi.html) and opens the login prompt through the Dialog API.
+
+If you use the default Dialog API, keep `app-root-element:app/dialog-display` enabled. It displays only the most recently opened dialog. When that dialog closes, the previous one becomes visible again.
 
 |       kind       | namespace |         name         |                     id                      |
 | :--------------: | :-------: | :------------------: | :-----------------------------------------: |
@@ -189,7 +191,7 @@ Be careful when overriding this extension, as to do so correctly you must consid
   paths. It does not render page content, so replacing it does not let you
   change the router library used by a page or sub-page. A page picks its own
   routing library by rendering a
-  [page router](../building-plugins/10-page-routers.md) adapter inside its
+  [page router](../building-plugins/10-page-routers.md) inside its
   `loader` — there is no extension input to attach one to;
 - Don't remove configs or inputs, just extend these things yourself with optional new options, otherwise it will cause breaking changes for extensions like `PageBlueprint` that depend on this type of inputs;
 - Remember to use the route refs for getting paths dynamically, otherwise if an adopter modifies a path through configuration, the route is not going to point to the configured path;
