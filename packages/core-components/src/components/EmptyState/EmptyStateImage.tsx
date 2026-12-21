@@ -27,6 +27,7 @@ type Props = {
 /**
  * @public
  * @deprecated Use the CSS classes of `EmptyState` from `@backstage/ui` instead.
+ * See https://ui.backstage.io/components/empty-state
  */
 export type EmptyStateImageClassKey = 'generalImg';
 

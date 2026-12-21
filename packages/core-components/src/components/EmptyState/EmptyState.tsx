@@ -22,6 +22,7 @@ import { EmptyStateImage } from './EmptyStateImage';
 /**
  * @public
  * @deprecated Use the CSS classes of `EmptyState` from `@backstage/ui` instead.
+ * See https://ui.backstage.io/components/empty-state
  */
 export type EmptyStateClassKey = 'root' | 'action' | 'imageContainer';
 
@@ -55,6 +56,7 @@ type Props = {
  * @deprecated Use `EmptyState` from `@backstage/ui` instead. Keep `title`,
  * `description` and `action`. Replace `missing` with an optional decorative
  * `icon` element, such as `icon={<RiSearchLine />}`.
+ * See https://ui.backstage.io/components/empty-state
  */
 export function EmptyState(props: Props) {
   const { title, description, missing, action } = props;
