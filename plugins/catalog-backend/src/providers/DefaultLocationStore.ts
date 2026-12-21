@@ -18,7 +18,7 @@ import { Location } from '@backstage/catalog-client';
 import { isDatabaseConflictError } from '@backstage/backend-plugin-api';
 import { ConflictError, InputError, NotFoundError } from '@backstage/errors';
 import { Knex } from 'knex';
-import { createHash, randomUUID as uuid } from 'node:crypto';
+import { randomUUID as uuid } from 'node:crypto';
 import {
   DbFinalEntitiesRow,
   DbLocationsRow,
@@ -369,7 +369,9 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
 
   /**
    * Narrows a query to the locations with the given type and targets. Outside
-   * of SQLite, the generated hash lets the unique index find them.
+   * of SQLite, the generated hash lets the unique index find them. The
+   * database hashes the given targets too, so that both sides agree on the
+   * encoding.
    */
   #whereTargets<T extends {}>(
     query: Knex.QueryBuilder<DbLocationsRow, T>,
@@ -380,9 +382,9 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
     if (this.db.client.config.client.includes('sqlite')) {
       return narrowed;
     }
-    return narrowed.whereIn(
-      'target_hash',
-      targets.map(target => createHash('md5').update(target).digest('hex')),
+    return narrowed.whereRaw(
+      `target_hash IN (${targets.map(() => 'md5(?)').join(', ')})`,
+      targets,
     );
   }
 
