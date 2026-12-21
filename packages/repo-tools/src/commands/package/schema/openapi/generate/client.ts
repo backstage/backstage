@@ -24,9 +24,8 @@ import {
   OUTPUT_PATH,
 } from '../../../../../lib/openapi/constants';
 import { organizeImportsInDirectory } from '../../../../../lib/openapi/organize-imports';
-import { targetPaths } from '@backstage/cli-common';
+import { SignalError, targetPaths } from '@backstage/cli-common';
 import { runOutputWithStderr } from '../../../../../lib/runOutputWithStderr';
-import { SignalTerminatedError } from '../../../../../lib/waitForExitOrSignal';
 import {
   getOpenApiGeneratorKey,
   getPathToCurrentOpenApiSpec,
@@ -40,7 +39,7 @@ async function generate(
   abortSignal?: AbortController,
 ) {
   const resolvedOpenapiPath = await getPathToCurrentOpenApiSpec();
-  const resolvedOutputDirectory = targetPaths.resolveRoot(
+  const resolvedOutputDirectory = targetPaths.resolveInstallationRoot(
     outputDirectory,
     OUTPUT_PATH,
   );
@@ -59,7 +58,7 @@ async function generate(
   await runOutputWithStderr(
     [
       'node',
-      resolvePackagePath('@openapitools/openapi-generator-cli', 'main.js'),
+      require.resolve('@openapitools/openapi-generator-cli/main.js'),
       'generate',
       '-i',
       resolvedOpenapiPath,
@@ -69,7 +68,7 @@ async function generate(
       'typescript',
       '-c',
       resolvePackagePath(
-        '@backstage/repo-tools',
+        import.meta.url,
         'templates/typescript-backstage-client.yaml',
       ),
       '--generator-key',
@@ -80,7 +79,7 @@ async function generate(
     ],
     {
       signal: abortSignal?.signal,
-      cwd: resolvePackagePath('@backstage/repo-tools'),
+      cwd: resolvePackagePath(import.meta.url),
     },
   );
 
@@ -138,7 +137,7 @@ export async function command(
       return;
     }
     // An interrupted run must stop the command, even in watch mode.
-    if (err instanceof SignalTerminatedError) {
+    if (err instanceof SignalError) {
       throw err;
     }
     if (isWatch) {

@@ -19,16 +19,15 @@ import { DEFAULT_BASE_REF } from '../../../../lib/openapi/constants';
 import { getPathToCurrentOpenApiSpec } from '../../../../lib/openapi/helpers';
 import { ensureOasdiffInstalled } from '../../../util';
 import { OptionValues } from 'commander';
-import { targetPaths } from '@backstage/cli-common';
+import { SignalError, targetPaths } from '@backstage/cli-common';
 import { runOutputWithStderr } from '../../../../lib/runOutputWithStderr';
-import { SignalTerminatedError } from '../../../../lib/waitForExitOrSignal';
 
 async function check(opts: OptionValues) {
   await ensureOasdiffInstalled();
 
   const resolvedOpenapiPath = await getPathToCurrentOpenApiSpec();
   const relativeSpecPath = relativePath(
-    targetPaths.rootDir,
+    targetPaths.installationRootDir,
     resolvedOpenapiPath,
   )
     .split(sep)
@@ -42,7 +41,13 @@ async function check(opts: OptionValues) {
     );
   }
 
-  const baseSpec = `${baseRef}:${relativeSpecPath}`;
+  // Paths at a git ref are relative to the root of the repository, so they
+  // get the path of the installation inside the repository in front
+  const gitPrefix = await runOutputWithStderr(
+    ['git', 'rev-parse', '--show-prefix'],
+    { cwd: targetPaths.installationRootDir, env: { FORCE_COLOR: undefined } },
+  );
+  const baseSpec = `${baseRef}:${gitPrefix}${relativeSpecPath}`;
   const subcommand = opts.json ? 'changelog' : 'breaking';
   const formatArgs = opts.json ? ['--format', 'json'] : [];
   const failArgs = !opts.ignore && !opts.json ? ['--fail-on', 'ERR'] : [];
@@ -59,10 +64,10 @@ async function check(opts: OptionValues) {
         ...formatArgs,
         ...failArgs,
       ],
-      { cwd: targetPaths.rootDir, env: { FORCE_COLOR: undefined } },
+      { cwd: targetPaths.installationRootDir, env: { FORCE_COLOR: undefined } },
     );
   } catch (err) {
-    if (err instanceof SignalTerminatedError) {
+    if (err instanceof SignalError) {
       throw err;
     }
     output = (err as { stdout?: string }).stdout ?? '';

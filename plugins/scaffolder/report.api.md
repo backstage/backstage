@@ -576,7 +576,7 @@ export type ScaffolderOutputlink = ScaffolderOutputLink;
 // @public
 export const ScaffolderPage: (
   props: PropsWithChildren<RouterProps>,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export const scaffolderPlugin: BackstagePlugin<
@@ -629,6 +629,7 @@ export type ScaffolderTaskStatus = ScaffolderTaskStatus_2;
 export const scaffolderTranslationRef: TranslationRef<
   'scaffolder',
   {
+    readonly 'page.title': 'Create';
     readonly 'fields.entityNamePicker.title': 'Name';
     readonly 'fields.entityNamePicker.description': 'Unique name of the component';
     readonly 'fields.entityPicker.title': 'Entity';
@@ -674,6 +675,11 @@ export const scaffolderTranslationRef: TranslationRef<
     readonly 'fields.repoOwnerPicker.title': 'Owner';
     readonly 'fields.repoOwnerPicker.description': 'The owner of the repository';
     readonly 'aboutCard.launchTemplate': 'Launch Template';
+    readonly 'templatesTab.title': 'Templates';
+    readonly 'tasksTab.title': 'Tasks';
+    readonly 'actionsTab.title': 'Actions';
+    readonly 'editorTab.title': 'Template Editor';
+    readonly 'templatingExtensionsTab.title': 'Templating Extensions';
     readonly 'actionsPage.content.emptyState.title': 'No information to display';
     readonly 'actionsPage.content.emptyState.description': 'There are no actions installed or there was an issue communicating with backend.';
     readonly 'actionsPage.content.searchFieldPlaceholder': 'Search for an action';
@@ -751,6 +757,9 @@ export const scaffolderTranslationRef: TranslationRef<
     readonly 'templateCustomFieldPage.subtitle': 'Edit, preview, and try out custom fields';
     readonly 'templateEditorPage.title': 'Template Editor';
     readonly 'templateEditorPage.subtitle': 'Edit, preview, and try out templates and template forms';
+    readonly 'templateEditorPage.breadcrumbs.editTemplate': 'Edit Template';
+    readonly 'templateEditorPage.breadcrumbs.templateForm': 'Template Form';
+    readonly 'templateEditorPage.breadcrumbs.customFields': 'Custom Fields';
     readonly 'templateEditorPage.dryRunResults.title': 'Dry-run results';
     readonly 'templateEditorPage.dryRunResultsList.title': 'Result {{resultId}}';
     readonly 'templateEditorPage.dryRunResultsList.deleteButtonTitle': 'Delete result';
@@ -795,6 +804,7 @@ export const scaffolderTranslationRef: TranslationRef<
     readonly 'templateWizardPage.subtitle': 'Create new software components using standard templates in your organization';
     readonly 'templateWizardPage.pageTitle': 'Create a new component';
     readonly 'templateWizardPage.templateWithTitle': 'Create new {{templateTitle}}';
+    readonly 'templateWizardPage.breadcrumbFallbackTitle': 'Template';
     readonly 'templateWizardPage.pageContextMenu.editConfigurationTitle': 'Edit Configuration';
     readonly 'templateEditorToolbar.customFieldExplorerTooltip': 'Custom Fields Explorer';
     readonly 'templateEditorToolbar.installedActionsDocumentationTooltip': 'Installed Actions Documentation';

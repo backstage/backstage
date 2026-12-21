@@ -418,7 +418,10 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
     const sortField = cursor.orderFields.at(0);
     const sortKey = sortField?.field.toLowerCase();
 
-    const normalizedFullTextFilterTerm = cursor.fullTextFilter?.term?.trim();
+    const escapedFullTextTerm = cursor.fullTextFilter?.term
+      ?.trim()
+      .toLowerCase()
+      .replace(/[%_\\]/g, c => `\\${c}`);
     const textFilterFields = cursor.fullTextFilter?.fields ?? [
       sortKey || 'metadata.uid',
     ];
@@ -464,17 +467,18 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
         applyFilter(combinedFilter);
       }
 
-      if (normalizedFullTextFilterTerm) {
+      if (escapedFullTextTerm) {
+        const match = this.database.raw('search.value like ? escape ?', [
+          `%${escapedFullTextTerm}%`,
+          '\\',
+        ]);
         if (
           options?.searchInScope &&
           sortField &&
           textFilterFields.length === 1 &&
           textFilterFields[0] === sortKey
         ) {
-          q.andWhereRaw(
-            'search.value like ?',
-            `%${normalizedFullTextFilterTerm.toLowerCase()}%`,
-          );
+          q.andWhere(match);
         } else {
           const matchQuery = this.database<DbSearchRow>('search')
             .select('search.entity_id')
@@ -482,12 +486,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
               'search.key',
               textFilterFields.map(field => field.toLowerCase()),
             )
-            .andWhere(function keyFilter() {
-              this.andWhereRaw(
-                'search.value like ?',
-                `%${normalizedFullTextFilterTerm.toLowerCase()}%`,
-              );
-            });
+            .andWhere(match);
           q.andWhere('final_entities.entity_id', 'in', matchQuery);
         }
       }
@@ -800,6 +799,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
   async entityAncestry(rootRef: string): Promise<EntityAncestryResponse> {
     const [rootRow] = await this.database<DbFinalEntitiesRow>('final_entities')
       .where('final_entities.entity_ref', '=', rootRef)
+      .whereNotNull('final_entities.final_entity')
       .select({
         entityJson: 'final_entities.final_entity',
       });
@@ -829,6 +829,7 @@ export class DefaultEntitiesCatalog implements EntitiesCatalog {
             'final_entities.entity_ref',
         })
         .where('refresh_state_references.target_entity_ref', '=', currentRef)
+        .whereNotNull('final_entities.final_entity')
         .select({
           parentEntityRef: 'final_entities.entity_ref',
           parentEntityJson: 'final_entities.final_entity',

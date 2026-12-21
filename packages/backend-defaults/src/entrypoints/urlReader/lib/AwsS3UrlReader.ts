@@ -44,7 +44,6 @@ import {
   GetObjectCommand,
   GetObjectCommandInput,
 } from '@aws-sdk/client-s3';
-import { AbortController } from '@aws-sdk/abort-controller';
 import { ReadUrlResponseFactory } from './ReadUrlResponseFactory';
 import { Readable } from 'node:stream';
 import { relative } from 'node:path/posix';

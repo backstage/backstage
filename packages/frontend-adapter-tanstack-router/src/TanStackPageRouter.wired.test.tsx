@@ -22,7 +22,7 @@ import {
   coreApis,
 } from '@backstage/frontend-plugin-api';
 import { useBlocker, useNavigate, useSearch } from '@tanstack/react-router';
-import { TanStackPageRouter } from './TanStackPageRouter';
+import { TestPageRouter } from './__testUtils__/TestPageRouter';
 
 /**
  * Wired-path coverage for the TanStack page adapter: single-page (opaque
@@ -36,16 +36,16 @@ import { TanStackPageRouter } from './TanStackPageRouter';
  * Every case declares the adapter the only way there is to declare one: by
  * rendering it inside the lazily loaded component whose content wants it.
  */
-describe('TanStackPageRouter wired path', () => {
+describe('createTanStackPageRouter wired path', () => {
   it('should render single-page content under a TanStack root route', async () => {
     const toolsPage = PageBlueprint.make({
       name: 'tools-ts',
       params: {
         path: '/tools-ts',
         loader: async () => (
-          <TanStackPageRouter>
+          <TestPageRouter>
             <div data-testid="tools-page">Tools</div>
-          </TanStackPageRouter>
+          </TestPageRouter>
         ),
       },
     });
@@ -88,9 +88,9 @@ describe('TanStackPageRouter wired path', () => {
       params: {
         path: '/leave-ts',
         loader: async () => (
-          <TanStackPageRouter>
+          <TestPageRouter>
             <LeavePage />
-          </TanStackPageRouter>
+          </TestPageRouter>
         ),
       },
     });
@@ -138,9 +138,9 @@ describe('TanStackPageRouter wired path', () => {
         path: 'overview',
         title: 'Overview',
         loader: async () => (
-          <TanStackPageRouter>
+          <TestPageRouter>
             <div data-testid="overview-page">Overview</div>
-          </TanStackPageRouter>
+          </TestPageRouter>
         ),
       },
     });
@@ -151,9 +151,9 @@ describe('TanStackPageRouter wired path', () => {
         path: 'settings',
         title: 'Settings',
         loader: async () => (
-          <TanStackPageRouter>
+          <TestPageRouter>
             <div data-testid="settings-page">Settings</div>
-          </TanStackPageRouter>
+          </TestPageRouter>
         ),
       },
     });

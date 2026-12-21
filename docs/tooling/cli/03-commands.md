@@ -108,6 +108,15 @@ help [command]                                 display help for command
 | `config:check`  | Validate that configuration loads and matches schema |
 | `config:schema` | Print the configuration schema                       |
 
+### [AI Module](./module-ai.md)
+
+| Command            | Description                                                                     |
+| ------------------ | ------------------------------------------------------------------------------- |
+| `ai resolve`       | Show which catalog AI skills apply to this repository and why                   |
+| `ai skills sync`   | Install the catalog AI skills that apply to this repository using skills.sh     |
+| `ai skills status` | Show which of the catalog AI skills that apply to this repository are installed |
+| `ai hooks install` | Install an agent session start hook that keeps catalog AI skills in sync        |
+
 ### [GitHub Module](./module-github.md)
 
 | Command             | Description                                  |
@@ -122,10 +131,11 @@ help [command]                                 display help for command
 
 ### [Lint Module](./module-lint.md)
 
-| Command        | Description                      |
-| -------------- | -------------------------------- |
-| `package lint` | Lint a package                   |
-| `repo lint`    | Lint all packages in the project |
+| Command         | Description                                                        |
+| --------------- | ------------------------------------------------------------------ |
+| `package lint`  | Lint a package                                                     |
+| `repo lint`     | Lint all packages in the project                                   |
+| `repo run lint` | (experimental) Lint each package that lints with the Backstage CLI |
 
 ### [Maintenance Module](./module-maintenance.md)
 
@@ -143,7 +153,7 @@ help [command]                                 display help for command
 | `migrate package-roles`        | Add package role field to packages                     |
 | `migrate package-scripts`      | Set package scripts according to each package role     |
 | `migrate package-exports`      | Synchronize package subpath export definitions         |
-| `migrate package-lint-configs` | Migrate to @backstage/cli/config/eslint-factory        |
+| `migrate package-lint-configs` | Migrate to @backstage/cli-module-eslint/config/factory |
 | `migrate react-router-deps`    | Migrate react-router dependencies to peer dependencies |
 
 ### [New Module](./module-new.md)
@@ -154,10 +164,11 @@ help [command]                                 display help for command
 
 ### [Test Module](./module-test.md)
 
-| Command        | Description                    |
-| -------------- | ------------------------------ |
-| `repo test`    | Run tests across the project   |
-| `package test` | Run tests for a single package |
+| Command         | Description                                             |
+| --------------- | ------------------------------------------------------- |
+| `repo test`     | Run tests across the project                            |
+| `repo run test` | Run the tests of each package separately (experimental) |
+| `package test`  | Run tests for a single package                          |
 
 ### [Translations Module](./module-translations.md)
 

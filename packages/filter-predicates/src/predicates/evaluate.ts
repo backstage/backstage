@@ -24,6 +24,29 @@ import {
 import { getJsonValueAtPath } from './getJsonValueAtPath';
 
 /**
+ * Options for evaluating filter predicates.
+ *
+ * @public
+ */
+export interface EvaluateFilterPredicateOptions {
+  /**
+   * How to compare strings. The default, `ignore`, compares strings without
+   * regard to letter case. Use `strict` to require an exact match, for example
+   * when matching identifiers that are case sensitive.
+   *
+   * This applies to plain values as well as the `$in` and `$hasPrefix`
+   * matchers.
+   */
+  case?: 'ignore' | 'strict';
+  /**
+   * How to compare values of different types. The default, `string`, compares
+   * a number with any other value by their string forms, so that `2` matches
+   * `"2"`. Use `strict` to only match values of the same type.
+   */
+  coercion?: 'string' | 'strict';
+}
+
+/**
  * Evaluate a filter predicate against a value.
  *
  * @public
@@ -31,13 +54,14 @@ import { getJsonValueAtPath } from './getJsonValueAtPath';
 export function evaluateFilterPredicate(
   predicate: AnyFilterPredicate,
   value: unknown,
+  options?: EvaluateFilterPredicateOptions,
 ): boolean {
   if (
     typeof predicate !== 'object' ||
     predicate === null ||
     Array.isArray(predicate)
   ) {
-    return valuesAreEqual(value, predicate);
+    return valuesAreEqual(value, predicate, options);
   }
 
   if ('$all' in predicate) {
@@ -46,7 +70,9 @@ export function evaluateFilterPredicate(
         'Operator $all must be the only key in the predicate, wrap in $all to combine with other conditions',
       );
     }
-    return predicate.$all.every(f => evaluateFilterPredicate(f, value));
+    return predicate.$all.every(f =>
+      evaluateFilterPredicate(f, value, options),
+    );
   }
   if ('$any' in predicate) {
     if (Object.keys(predicate).length !== 1) {
@@ -54,7 +80,7 @@ export function evaluateFilterPredicate(
         'Operator $any must be the only key in the predicate, wrap in $all to combine with other conditions',
       );
     }
-    return predicate.$any.some(f => evaluateFilterPredicate(f, value));
+    return predicate.$any.some(f => evaluateFilterPredicate(f, value, options));
   }
   if ('$not' in predicate) {
     if (Object.keys(predicate).length !== 1) {
@@ -62,7 +88,7 @@ export function evaluateFilterPredicate(
         'Operator $not must be the only key in the predicate, wrap in $all to combine with other conditions',
       );
     }
-    return !evaluateFilterPredicate(predicate.$not, value);
+    return !evaluateFilterPredicate(predicate.$not, value, options);
   }
 
   for (const filterKey in predicate) {
@@ -76,6 +102,7 @@ export function evaluateFilterPredicate(
       !evaluateFilterPredicateValue(
         predicate[filterKey],
         getJsonValueAtPath(value as JsonValue, filterKey),
+        options,
       )
     ) {
       return false;
@@ -92,8 +119,9 @@ export function evaluateFilterPredicate(
  */
 export function filterPredicateToFilterFunction<T = unknown>(
   predicate: FilterPredicate,
+  options?: EvaluateFilterPredicateOptions,
 ): (value: T) => boolean {
-  return value => evaluateFilterPredicate(predicate, value);
+  return value => evaluateFilterPredicate(predicate, value, options);
 }
 
 /**
@@ -104,19 +132,22 @@ export function filterPredicateToFilterFunction<T = unknown>(
 function evaluateFilterPredicateValue(
   filter: FilterPredicateValue,
   value: unknown,
+  options?: EvaluateFilterPredicateOptions,
 ): boolean {
   if (typeof filter !== 'object' || filter === null || Array.isArray(filter)) {
-    return valuesAreEqual(value, filter);
+    return valuesAreEqual(value, filter, options);
   }
 
   if ('$contains' in filter) {
     if (!Array.isArray(value)) {
       return false;
     }
-    return value.some(v => evaluateFilterPredicate(filter.$contains, v));
+    return value.some(v =>
+      evaluateFilterPredicate(filter.$contains, v, options),
+    );
   }
   if ('$in' in filter) {
-    return filter.$in.some(search => valuesAreEqual(value, search));
+    return filter.$in.some(search => valuesAreEqual(value, search, options));
   }
   if ('$exists' in filter) {
     if (filter.$exists === true) {
@@ -128,13 +159,20 @@ function evaluateFilterPredicateValue(
     if (typeof value !== 'string') {
       return false;
     }
+    if (options?.case === 'strict') {
+      return value.startsWith(filter.$hasPrefix);
+    }
     return value.toUpperCase().startsWith(filter.$hasPrefix.toUpperCase());
   }
 
   return false;
 }
 
-function valuesAreEqual(a: unknown, b: unknown): boolean {
+function valuesAreEqual(
+  a: unknown,
+  b: unknown,
+  options?: EvaluateFilterPredicateOptions,
+): boolean {
   if (a === null || b === null) {
     return false;
   }
@@ -142,13 +180,22 @@ function valuesAreEqual(a: unknown, b: unknown): boolean {
     return true;
   }
   if (typeof a === 'string' && typeof b === 'string') {
+    if (options?.case === 'strict') {
+      return false;
+    }
     return a.toUpperCase() === b.toUpperCase();
   }
   if (typeof a === 'number' || typeof b === 'number') {
+    if (options?.coercion === 'strict') {
+      return false;
+    }
     return String(a) === String(b);
   }
   if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((v, i) => valuesAreEqual(v, b[i]));
+    return (
+      a.length === b.length &&
+      a.every((v, i) => valuesAreEqual(v, b[i], options))
+    );
   }
   return false;
 }

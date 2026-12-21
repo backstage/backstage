@@ -19,7 +19,7 @@ import { testPageRouter } from '../../frontend-test-utils/src/__testUtils__/test
 import { useState } from 'react';
 import '@testing-library/jest-dom';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
-import { TanStackPageRouter } from './TanStackPageRouter';
+import { TestPageRouter } from './__testUtils__/TestPageRouter';
 
 /**
  * Page router adapter conformance.
@@ -56,6 +56,6 @@ function SubPageProbe(props: { name: string }) {
 
 testPageRouter({
   name: 'TanStack Router',
-  PageRouter: TanStackPageRouter,
+  PageRouter: TestPageRouter,
   SubPageProbe,
 });

@@ -341,7 +341,7 @@ describe('DefaultAuthConnector', () => {
 
     expect(popupSpy).toHaveBeenCalledTimes(1);
     expect(popupSpy).toHaveBeenCalledWith({
-      name: 'My Provider Login',
+      name: '_blank',
       url: 'http://my-host/api/auth/my-provider/start?scope=&origin=http%3A%2F%2Flocalhost&flow=popup&env=production',
       width: 450,
       height: 730,
@@ -376,7 +376,7 @@ describe('DefaultAuthConnector', () => {
 
     expect(popupSpy).toHaveBeenCalledWith({
       height: 1000,
-      name: 'My Provider Login',
+      name: '_blank',
       url: 'http://my-host/api/auth/my-provider/start?scope=&origin=http%3A%2F%2Flocalhost&flow=popup&env=production',
       width: 1000,
     });
@@ -406,7 +406,7 @@ describe('DefaultAuthConnector', () => {
     await expect(sessionPromise).resolves.toBe('my-session');
 
     expect(popupSpy).toHaveBeenCalledWith({
-      name: 'My Provider Login',
+      name: '_blank',
       url: 'http://my-host/api/auth/my-provider/start?scope=&origin=http%3A%2F%2Flocalhost&flow=popup&env=production',
       width: 500,
       height: 1000,

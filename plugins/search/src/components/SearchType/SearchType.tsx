@@ -61,84 +61,86 @@ export type SearchTypeProps = {
 /**
  * @public
  */
-const SearchType = (props: SearchTypeProps) => {
-  const { className, defaultValue, name, values = [] } = props;
-  const classes = useStyles();
-  const { types, setTypes } = useSearch();
-  const { t } = useTranslationRef(searchTranslationRef);
+const SearchType = Object.assign(
+  (props: SearchTypeProps) => {
+    const { className, defaultValue, name, values = [] } = props;
+    const classes = useStyles();
+    const { types, setTypes } = useSearch();
+    const { t } = useTranslationRef(searchTranslationRef);
 
-  useEffectOnce(() => {
-    if (!types.length) {
-      if (defaultValue && Array.isArray(defaultValue)) {
-        setTypes(defaultValue);
-      } else if (defaultValue) {
-        setTypes([defaultValue]);
+    useEffectOnce(() => {
+      if (!types.length) {
+        if (defaultValue && Array.isArray(defaultValue)) {
+          setTypes(defaultValue);
+        } else if (defaultValue) {
+          setTypes([defaultValue]);
+        }
       }
-    }
-  });
+    });
 
-  const handleChange = (e: ChangeEvent<{ value: unknown }>) => {
-    const value = e.target.value as string[];
-    setTypes(value as string[]);
-  };
+    const handleChange = (e: ChangeEvent<{ value: unknown }>) => {
+      const value = e.target.value as string[];
+      setTypes(value as string[]);
+    };
 
-  return (
-    <FormControl
-      className={className}
-      variant="filled"
-      fullWidth
-      data-testid="search-typefilter-next"
-    >
-      <InputLabel className={classes.label} margin="dense">
-        {name}
-      </InputLabel>
-      <Select
-        multiple
-        variant="outlined"
-        value={types}
-        onChange={handleChange}
-        placeholder={t('searchType.allResults')}
-        renderValue={selected => (
-          <div className={classes.chips}>
-            {(selected as string[]).map(value => (
-              <Chip
-                key={value}
-                label={value}
-                className={classes.chip}
-                size="small"
-              />
-            ))}
-          </div>
-        )}
+    return (
+      <FormControl
+        className={className}
+        variant="filled"
+        fullWidth
+        data-testid="search-typefilter-next"
       >
-        {values.map((value: string) => (
-          <MenuItem key={value} value={value}>
-            <Checkbox checked={types.indexOf(value) > -1} />
-            <ListItemText primary={value} />
-          </MenuItem>
-        ))}
-      </Select>
-    </FormControl>
-  );
-};
-
-/**
- * A control surface for the search query's "types" property, displayed as a
- * single-select collapsible accordion suitable for use in faceted search UIs.
- * @public
- */
-SearchType.Accordion = (props: SearchTypeAccordionProps) => {
-  return <SearchTypeAccordion {...props} />;
-};
-
-/**
- * A control surface for the search query's "types" property, displayed as a
- * tabs suitable for use in faceted search UIs.
- * @public
- */
-SearchType.Tabs = (props: SearchTypeTabsProps) => {
-  return <SearchTypeTabs {...props} />;
-};
+        <InputLabel className={classes.label} margin="dense">
+          {name}
+        </InputLabel>
+        <Select
+          multiple
+          variant="outlined"
+          value={types}
+          onChange={handleChange}
+          placeholder={t('searchType.allResults')}
+          renderValue={selected => (
+            <div className={classes.chips}>
+              {(selected as string[]).map(value => (
+                <Chip
+                  key={value}
+                  label={value}
+                  className={classes.chip}
+                  size="small"
+                />
+              ))}
+            </div>
+          )}
+        >
+          {values.map((value: string) => (
+            <MenuItem key={value} value={value}>
+              <Checkbox checked={types.indexOf(value) > -1} />
+              <ListItemText primary={value} />
+            </MenuItem>
+          ))}
+        </Select>
+      </FormControl>
+    );
+  },
+  {
+    /**
+     * A control surface for the search query's "types" property, displayed as a
+     * single-select collapsible accordion suitable for use in faceted search UIs.
+     * @public
+     */
+    Accordion: (props: SearchTypeAccordionProps) => {
+      return <SearchTypeAccordion {...props} />;
+    },
+    /**
+     * A control surface for the search query's "types" property, displayed as a
+     * tabs suitable for use in faceted search UIs.
+     * @public
+     */
+    Tabs: (props: SearchTypeTabsProps) => {
+      return <SearchTypeTabs {...props} />;
+    },
+  },
+);
 
 export { SearchType };
 export type { SearchTypeAccordionProps, SearchTypeTabsProps };

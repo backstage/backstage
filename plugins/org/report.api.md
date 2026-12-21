@@ -41,7 +41,7 @@ export interface DefaultUserAvatarProps {
 // @public (undocumented)
 export const EntityGroupProfileCard: (props: {
   showLinks?: boolean;
-}) => JSX_2.Element;
+}) => JSX.Element;
 
 // @public (undocumented)
 export const EntityMembersListCard: (props: {
@@ -51,7 +51,7 @@ export const EntityMembersListCard: (props: {
   relationType?: string;
   relationsType?: EntityRelationAggregation;
   relationAggregation?: EntityRelationAggregation;
-}) => JSX_2.Element;
+}) => JSX.Element;
 
 // @public (undocumented)
 export const EntityOwnershipCard: (props: {
@@ -60,7 +60,7 @@ export const EntityOwnershipCard: (props: {
   relationsType?: EntityRelationAggregation;
   relationAggregation?: EntityRelationAggregation;
   entityLimit?: number;
-}) => JSX_2.Element;
+}) => JSX.Element;
 
 // @public (undocumented)
 export type EntityRelationAggregation = 'direct' | 'aggregated';
@@ -70,7 +70,7 @@ export const EntityUserProfileCard: (props: {
   showLinks?: boolean;
   maxRelations?: number;
   hideIcons?: boolean;
-}) => JSX_2.Element;
+}) => JSX.Element;
 
 // @public (undocumented)
 export const GroupProfileCard: (props: {

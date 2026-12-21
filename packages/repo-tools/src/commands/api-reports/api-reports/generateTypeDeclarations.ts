@@ -30,7 +30,7 @@ import { waitForExitOrSignal } from '../../../lib/waitForExitOrSignal';
  * @returns {Promise<void>} A promise that resolves when the declaration files have been generated.
  */
 export async function generateTypeDeclarations(tsconfigFilePath: string) {
-  await fs.remove(targetPaths.resolveRoot('dist-types'));
+  await fs.remove(targetPaths.resolveInstallationRoot('dist-types'));
   try {
     await waitForExitOrSignal(
       run(
@@ -45,7 +45,7 @@ export async function generateTypeDeclarations(tsconfigFilePath: string) {
           'false',
         ],
         {
-          cwd: targetPaths.rootDir,
+          cwd: targetPaths.installationRootDir,
         },
       ),
     );
