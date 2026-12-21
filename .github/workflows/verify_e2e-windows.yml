@@ -109,23 +109,41 @@ jobs:
         # skips emitting declarations for unchanged files even when the
         # output files are missing, so a build-info-only cache would leave
         # the later `repo build` step without declaration files.
+        # Remove these cache steps once the repo moves to TypeScript 7,
+        # where a cold check is expected to be as fast as this warm path.
         uses: actions/cache/restore@v6
         with:
           path: dist-types
-          key: ${{ runner.os }}-v${{ matrix.label }}-dist-types-${{ github.run_id }}
+          key: ${{ runner.os }}-dist-types-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            ${{ runner.os }}-v${{ matrix.label }}-dist-types-
+            ${{ runner.os }}-dist-types-
+
+      - name: prune declarations for removed sources
+        # tsc never removes outputs for deleted or renamed sources, so a
+        # restored tree can contain stale declarations after a file move;
+        # drop any whose source no longer exists before building.
+        shell: bash
+        run: |
+          [ -d dist-types ] || exit 0
+          find dist-types -type f -name '*.d.ts' -print0 | while IFS= read -r -d '' f; do
+            base="${f#dist-types/}"; base="${base%.d.ts}"
+            if [[ ! -e "$base" && ! -e "$base.ts" && ! -e "$base.tsx" ]]; then
+              rm "$f"
+            fi
+          done
 
       - run: yarn tsc
 
       - name: save TypeScript build output
         # Only master writes the cache; pull requests restore the latest
         # master state and `yarn tsc` brings it up to date for their changes.
+        # Only the primary Node version saves: tsc's output does not depend
+        # on the Node version, so the other matrix entries share one cache.
         uses: actions/cache/save@v6
-        if: github.ref == 'refs/heads/master'
+        if: matrix.primary && github.ref == 'refs/heads/master'
         with:
           path: dist-types
-          key: ${{ runner.os }}-v${{ matrix.label }}-dist-types-${{ github.run_id }}
+          key: ${{ runner.os }}-dist-types-${{ github.run_id }}-${{ github.run_attempt }}
 
       - run: yarn backstage-cli repo build
       # PostgreSQL refuses to start under the hosted runner's administrator account.
