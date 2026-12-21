@@ -72,6 +72,8 @@ const CellText = (props: CellTextProps) => {
   );
 };
 
-CellText.displayName = 'CellText';
+Object.assign(CellText, {
+  displayName: 'CellText',
+});
 
 export { CellText };

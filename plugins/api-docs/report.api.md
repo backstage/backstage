@@ -108,7 +108,7 @@ export const ApiExplorerIndexPage: (
 // @public (undocumented)
 export const ApiExplorerPage: (
   props: DefaultApiExplorerPageProps,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public (undocumented)
 export const ApiTypeTitle: (props: { apiEntity: ApiEntity }) => JSX_2.Element;
@@ -200,32 +200,32 @@ export type DefaultApiExplorerPageProps = {
 export function defaultDefinitionWidgets(): ApiDefinitionWidget[];
 
 // @public (undocumented)
-export const EntityApiDefinitionCard: () => JSX_2.Element;
+export const EntityApiDefinitionCard: () => JSX.Element;
 
 // @public (undocumented)
 export const EntityConsumedApisCard: (
   props: ConsumedApisCardProps | ConsumedApisCardLegacyProps,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public (undocumented)
 export const EntityConsumingComponentsCard: (
   props: ConsumingComponentsCardProps | ConsumingComponentsCardLegacyProps,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public (undocumented)
 export const EntityHasApisCard: (
   props: HasApisCardProps | HasApisCardLegacyProps,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public (undocumented)
 export const EntityProvidedApisCard: (
   props: ProvidedApisCardProps | ProvidedApisCardLegacyProps,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public (undocumented)
 export const EntityProvidingComponentsCard: (
   props: ProvidingComponentsCardProps | ProvidingComponentsCardLegacyProps,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public (undocumented)
 export const GraphQlDefinitionWidget: (

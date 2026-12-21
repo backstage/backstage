@@ -58,28 +58,27 @@ export type DevToolsLayoutProps = {
  * ```
  * @public
  */
-export const DevToolsLayout = ({
-  children,
-  title,
-  subtitle,
-}: DevToolsLayoutProps) => {
-  const routes = useElementFilter(children, elements =>
-    elements
-      .selectByComponentData({
-        key: dataKey,
-        withStrictError:
-          'Child of DevToolsLayout must be an DevToolsLayout.Route',
-      })
-      .getElements<SubRoute>()
-      .map(child => child.props),
-  );
+export const DevToolsLayout = Object.assign(
+  ({ children, title, subtitle }: DevToolsLayoutProps) => {
+    const routes = useElementFilter(children, elements =>
+      elements
+        .selectByComponentData({
+          key: dataKey,
+          withStrictError:
+            'Child of DevToolsLayout must be an DevToolsLayout.Route',
+        })
+        .getElements<SubRoute>()
+        .map(child => child.props),
+    );
 
-  return (
-    <Page themeId="home">
-      <Header title={title ?? 'Backstage DevTools'} subtitle={subtitle} />
-      <RoutedTabs routes={routes} />
-    </Page>
-  );
-};
-
-DevToolsLayout.Route = Route;
+    return (
+      <Page themeId="home">
+        <Header title={title ?? 'Backstage DevTools'} subtitle={subtitle} />
+        <RoutedTabs routes={routes} />
+      </Page>
+    );
+  },
+  {
+    Route: Route,
+  },
+);

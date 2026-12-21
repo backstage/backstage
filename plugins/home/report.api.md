@@ -55,7 +55,7 @@ export const ComponentAccordion: (props: {
   Actions?: () => JSX.Element;
   Settings?: () => JSX.Element;
   ContextProvider?: (props: any) => JSX.Element;
-}) => JSX_2.Element;
+}) => JSX.Element;
 
 // @public @deprecated (undocumented)
 export type ComponentParts = ComponentParts_2;
@@ -68,7 +68,7 @@ export const ComponentTab: (props: {
   title: string;
   Content: () => JSX.Element;
   ContextProvider?: (props: any) => JSX.Element;
-}) => JSX_2.Element;
+}) => JSX.Element;
 
 // @public (undocumented)
 export const ComponentTabs: (props: {
@@ -77,7 +77,7 @@ export const ComponentTabs: (props: {
     label: string;
     Component: () => JSX.Element;
   }[];
-}) => JSX_2.Element;
+}) => JSX.Element;
 
 // @public @deprecated (undocumented)
 export const createCardExtension: typeof createCardExtension_2;
@@ -129,19 +129,19 @@ export type GetLabelFunction = (visit: Visit) => string;
 export const HeaderWorldClock: (props: {
   clockConfigs: ClockConfig[];
   customTimeFormat?: Intl.DateTimeFormatOptions;
-}) => JSX_2.Element | null;
+}) => JSX.Element | null;
 
 // @public
 export const HomePageCompanyLogo: (props: {
   logo?: ReactNode;
   className?: string;
-}) => JSX_2.Element;
+}) => JSX.Element;
 
 // @public (undocumented)
 export const HomepageCompositionRoot: (props: {
   title?: string;
   children?: ReactNode;
-}) => JSX_2.Element;
+}) => JSX.Element;
 
 // @public (undocumented)
 export const HomePageRandomJoke: (
@@ -423,7 +423,7 @@ export type VisitsWebStorageApiOptions = {
 };
 
 // @public
-export const WelcomeTitle: (input: WelcomeTitleLanguageProps) => JSX_2.Element;
+export const WelcomeTitle: (props: WelcomeTitleLanguageProps) => JSX.Element;
 
 // @public (undocumented)
 export type WelcomeTitleLanguageProps = {

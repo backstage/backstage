@@ -90,218 +90,221 @@ const sortEntities = (entities: Entity[], api?: EntityPresentationApi) => {
  *
  * @public
  */
-export const CatalogTable = (props: CatalogTableProps) => {
-  const {
-    columns = defaultCatalogTableColumnsFunc,
-    tableOptions,
-    subtitle,
-    emptyContent,
-  } = props;
-  const { isStarredEntity, toggleStarredEntity } = useStarredEntities();
-  const apis = useApiHolder();
-  const entityPresentationApi = apis.get(entityPresentationApiRef);
-  const entityListContext = useEntityList();
+export const CatalogTable = Object.assign(
+  (props: CatalogTableProps) => {
+    const {
+      columns = defaultCatalogTableColumnsFunc,
+      tableOptions,
+      subtitle,
+      emptyContent,
+    } = props;
+    const { isStarredEntity, toggleStarredEntity } = useStarredEntities();
+    const apis = useApiHolder();
+    const entityPresentationApi = apis.get(entityPresentationApiRef);
+    const entityListContext = useEntityList();
 
-  const {
-    loading,
-    error,
-    entities,
-    filters,
-    pageInfo,
-    totalItems,
-    totalItemsLoading,
-    paginationMode,
-  } = entityListContext;
+    const {
+      loading,
+      error,
+      entities,
+      filters,
+      pageInfo,
+      totalItems,
+      totalItemsLoading,
+      paginationMode,
+    } = entityListContext;
 
-  // Track whether we've ever received data. The full-table spinner should
-  // only show on the truly initial load — not when a filter change
-  // empties the client-side entity list before the backend responds.
-  const hasHadData = useRef(false);
-  if (entities.length > 0) {
-    hasHadData.current = true;
-  }
-  const isLoading = loading && !hasHadData.current;
+    // Track whether we've ever received data. The full-table spinner should
+    // only show on the truly initial load — not when a filter change
+    // empties the client-side entity list before the backend responds.
+    const hasHadData = useRef(false);
+    if (entities.length > 0) {
+      hasHadData.current = true;
+    }
+    const isLoading = loading && !hasHadData.current;
 
-  const tableColumns = useMemo(
-    () =>
-      typeof columns === 'function' ? columns(entityListContext) : columns,
-    [columns, entityListContext],
-  );
-  const { t } = useTranslationRef(catalogTranslationRef);
-
-  if (error) {
-    return (
-      <div>
-        <WarningPanel
-          severity="error"
-          title={t('catalogTable.warningPanelTitle')}
-        >
-          <CodeSnippet language="text" text={error.toString()} />
-        </WarningPanel>
-      </div>
+    const tableColumns = useMemo(
+      () =>
+        typeof columns === 'function' ? columns(entityListContext) : columns,
+      [columns, entityListContext],
     );
-  }
+    const { t } = useTranslationRef(catalogTranslationRef);
 
-  const defaultActions: TableProps<CatalogTableRow>['actions'] = [
-    ({ entity }) => {
-      const url = entity.metadata.annotations?.[ANNOTATION_VIEW_URL];
-      const title = t('catalogTable.viewActionTitle');
+    if (error) {
+      return (
+        <div>
+          <WarningPanel
+            severity="error"
+            title={t('catalogTable.warningPanelTitle')}
+          >
+            <CodeSnippet language="text" text={error.toString()} />
+          </WarningPanel>
+        </div>
+      );
+    }
 
-      return {
-        icon: () => (
-          <>
-            <Typography variant="srOnly">{title}</Typography>
-            <OpenInNew fontSize="small" />
-          </>
-        ),
-        tooltip: title,
-        disabled: !url,
-        onClick: () => {
-          if (!url) return;
-          window.open(url, '_blank');
-        },
-      };
-    },
-    ({ entity }) => {
-      const url = entity.metadata.annotations?.[ANNOTATION_EDIT_URL];
-      const title = t('catalogTable.editActionTitle');
+    const defaultActions: TableProps<CatalogTableRow>['actions'] = [
+      ({ entity }) => {
+        const url = entity.metadata.annotations?.[ANNOTATION_VIEW_URL];
+        const title = t('catalogTable.viewActionTitle');
 
-      return {
-        icon: () => (
-          <>
-            <Typography variant="srOnly">{title}</Typography>
-            <Edit fontSize="small" />
-          </>
-        ),
-        tooltip: title,
-        disabled: !url,
-        onClick: () => {
-          if (!url) return;
-          window.open(url, '_blank');
-        },
-      };
-    },
-    ({ entity }) => {
-      const isStarred = isStarredEntity(entity);
-      const title = isStarred
-        ? t('catalogTable.unStarActionTitle')
-        : t('catalogTable.starActionTitle');
+        return {
+          icon: () => (
+            <>
+              <Typography variant="srOnly">{title}</Typography>
+              <OpenInNew fontSize="small" />
+            </>
+          ),
+          tooltip: title,
+          disabled: !url,
+          onClick: () => {
+            if (!url) return;
+            window.open(url, '_blank');
+          },
+        };
+      },
+      ({ entity }) => {
+        const url = entity.metadata.annotations?.[ANNOTATION_EDIT_URL];
+        const title = t('catalogTable.editActionTitle');
 
-      return {
-        cellStyle: { paddingLeft: '1em' },
-        icon: () => <FavoriteToggleIcon isFavorite={isStarred} />,
-        tooltip: title,
-        onClick: () => toggleStarredEntity(entity),
-      };
-    },
-  ];
+        return {
+          icon: () => (
+            <>
+              <Typography variant="srOnly">{title}</Typography>
+              <Edit fontSize="small" />
+            </>
+          ),
+          tooltip: title,
+          disabled: !url,
+          onClick: () => {
+            if (!url) return;
+            window.open(url, '_blank');
+          },
+        };
+      },
+      ({ entity }) => {
+        const isStarred = isStarredEntity(entity);
+        const title = isStarred
+          ? t('catalogTable.unStarActionTitle')
+          : t('catalogTable.starActionTitle');
 
-  // Derive the title's kind label from the displayed entities so the
-  // title stays consistent with the rows during filter transitions.
-  // Use the filter's label when it matches (it has proper casing),
-  // otherwise fall back to the entity's kind field directly.
-  const displayedKind = entities[0]?.kind ?? filters.kind?.value;
-  const displayedKindLabel =
-    displayedKind?.toLowerCase() === filters.kind?.value?.toLowerCase()
-      ? filters.kind?.label || ''
-      : displayedKind || '';
-  const currentType = filters.type?.value || '';
-  // Show the count as long as we have one. Hide it only when new rows
-  // have arrived but the count hasn't caught up yet — at that point
-  // the old count would be wrong for the new data.
-  const countIsStale = !loading && totalItemsLoading;
-  const currentCount =
-    typeof totalItems === 'number' && !countIsStale ? ` (${totalItems})` : '';
-  const somethingIsLoading = loading || totalItemsLoading;
-  // TODO(timbonicus): remove the title from the CatalogTable once using EntitySearchBar
-  const titlePreamble = capitalize(
-    filters.user?.value ?? t('catalogTable.allFilters'),
-  );
-  const titleBase =
-    props.title ||
-    [titlePreamble, currentType, pluralize(displayedKindLabel)]
-      .filter(s => s)
-      .join(' ');
-  const title = props.title ? (
-    titleBase
-  ) : (
-    <span
-      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}
-    >
-      {titleBase}
-      {currentCount}
-      {somethingIsLoading && !isLoading && (
-        <CircularProgress size="0.8em" data-testid="loading-indicator" />
-      )}
-    </span>
-  );
+        return {
+          cellStyle: { paddingLeft: '1em' },
+          icon: () => <FavoriteToggleIcon isFavorite={isStarred} />,
+          tooltip: title,
+          onClick: () => toggleStarredEntity(entity),
+        };
+      },
+    ];
 
-  const actions = props.actions || defaultActions;
-  const options: TableProps['options'] = {
-    actionsColumnIndex: -1,
-    loadingType: 'linear' as const,
-    showEmptyDataSourceMessage: !isLoading,
-    padding: 'dense' as const,
-    ...tableOptions,
-  };
+    // Derive the title's kind label from the displayed entities so the
+    // title stays consistent with the rows during filter transitions.
+    // Use the filter's label when it matches (it has proper casing),
+    // otherwise fall back to the entity's kind field directly.
+    const displayedKind = entities[0]?.kind ?? filters.kind?.value;
+    const displayedKindLabel =
+      displayedKind?.toLowerCase() === filters.kind?.value?.toLowerCase()
+        ? filters.kind?.label || ''
+        : displayedKind || '';
+    const currentType = filters.type?.value || '';
+    // Show the count as long as we have one. Hide it only when new rows
+    // have arrived but the count hasn't caught up yet — at that point
+    // the old count would be wrong for the new data.
+    const countIsStale = !loading && totalItemsLoading;
+    const currentCount =
+      typeof totalItems === 'number' && !countIsStale ? ` (${totalItems})` : '';
+    const somethingIsLoading = loading || totalItemsLoading;
+    // TODO(timbonicus): remove the title from the CatalogTable once using EntitySearchBar
+    const titlePreamble = capitalize(
+      filters.user?.value ?? t('catalogTable.allFilters'),
+    );
+    const titleBase =
+      props.title ||
+      [titlePreamble, currentType, pluralize(displayedKindLabel)]
+        .filter(s => s)
+        .join(' ');
+    const title = props.title ? (
+      titleBase
+    ) : (
+      <span
+        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}
+      >
+        {titleBase}
+        {currentCount}
+        {somethingIsLoading && !isLoading && (
+          <CircularProgress size="0.8em" data-testid="loading-indicator" />
+        )}
+      </span>
+    );
 
-  if (paginationMode === 'cursor') {
+    const actions = props.actions || defaultActions;
+    const options: TableProps['options'] = {
+      actionsColumnIndex: -1,
+      loadingType: 'linear' as const,
+      showEmptyDataSourceMessage: !isLoading,
+      padding: 'dense' as const,
+      ...tableOptions,
+    };
+
+    if (paginationMode === 'cursor') {
+      return (
+        <CursorPaginatedCatalogTable
+          columns={tableColumns}
+          emptyContent={emptyContent}
+          isLoading={isLoading}
+          title={title}
+          actions={actions}
+          subtitle={subtitle}
+          options={options}
+          data={entities.map(e => toEntityRow(e, entityPresentationApi))}
+          next={pageInfo?.next}
+          prev={pageInfo?.prev}
+        />
+      );
+    } else if (paginationMode === 'offset') {
+      return (
+        <OffsetPaginatedCatalogTable
+          columns={tableColumns}
+          emptyContent={emptyContent}
+          isLoading={isLoading}
+          title={title}
+          actions={actions}
+          subtitle={subtitle}
+          options={options}
+          data={entities.map(e => toEntityRow(e, entityPresentationApi))}
+        />
+      );
+    }
+
+    const rows = sortEntities(entities, entityPresentationApi).map(e =>
+      toEntityRow(e, entityPresentationApi),
+    );
+    const pageSize = 20;
+    const showPagination = rows.length > pageSize;
+
     return (
-      <CursorPaginatedCatalogTable
-        columns={tableColumns}
-        emptyContent={emptyContent}
+      <Table<CatalogTableRow>
         isLoading={isLoading}
+        columns={tableColumns}
+        options={{
+          paging: showPagination,
+          pageSize: pageSize,
+          pageSizeOptions: [20, 50, 100],
+          ...options,
+        }}
         title={title}
+        data={rows}
         actions={actions}
         subtitle={subtitle}
-        options={options}
-        data={entities.map(e => toEntityRow(e, entityPresentationApi))}
-        next={pageInfo?.next}
-        prev={pageInfo?.prev}
-      />
-    );
-  } else if (paginationMode === 'offset') {
-    return (
-      <OffsetPaginatedCatalogTable
-        columns={tableColumns}
         emptyContent={emptyContent}
-        isLoading={isLoading}
-        title={title}
-        actions={actions}
-        subtitle={subtitle}
-        options={options}
-        data={entities.map(e => toEntityRow(e, entityPresentationApi))}
       />
     );
-  }
-
-  const rows = sortEntities(entities, entityPresentationApi).map(e =>
-    toEntityRow(e, entityPresentationApi),
-  );
-  const pageSize = 20;
-  const showPagination = rows.length > pageSize;
-
-  return (
-    <Table<CatalogTableRow>
-      isLoading={isLoading}
-      columns={tableColumns}
-      options={{
-        paging: showPagination,
-        pageSize: pageSize,
-        pageSizeOptions: [20, 50, 100],
-        ...options,
-      }}
-      title={title}
-      data={rows}
-      actions={actions}
-      subtitle={subtitle}
-      emptyContent={emptyContent}
-    />
-  );
-};
-
-CatalogTable.columns = columnFactories;
-CatalogTable.defaultColumnsFunc = defaultCatalogTableColumnsFunc;
+  },
+  {
+    columns: columnFactories,
+    defaultColumnsFunc: defaultCatalogTableColumnsFunc,
+  },
+);
 
 /**
  * A stable id lets the underlying table keep the same row elements across

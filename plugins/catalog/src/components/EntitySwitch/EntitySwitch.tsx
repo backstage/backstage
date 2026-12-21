@@ -36,7 +36,9 @@ export interface EntitySwitchCaseProps {
   children: ReactNode;
 }
 
-const EntitySwitchCaseComponent = (_props: EntitySwitchCaseProps) => null;
+const EntitySwitchCaseComponent: (props: EntitySwitchCaseProps) => null = (
+  _props: EntitySwitchCaseProps,
+) => null;
 
 attachComponentData(EntitySwitchCaseComponent, ENTITY_SWITCH_KEY, true);
 
@@ -70,64 +72,71 @@ export interface EntitySwitchProps {
 }
 
 /** @public */
-export const EntitySwitch = (props: EntitySwitchProps) => {
-  const { entity, loading } = useAsyncEntity();
-  const apis = useApiHolder();
+export const EntitySwitch = Object.assign(
+  (props: EntitySwitchProps) => {
+    const { entity, loading } = useAsyncEntity();
+    const apis = useApiHolder();
 
-  const cases = useElementFilter(props.children, collection =>
-    collection
-      .selectByComponentData({
-        key: ENTITY_SWITCH_KEY,
-        withStrictError: 'Child of EntitySwitch is not an EntitySwitch.Case',
-      })
-      .getElements()
-      .map((element: ReactElement) => element.props as EntitySwitchCase),
-  );
-
-  // The children are new elements on every parent render, so the conditions
-  // are only evaluated again when their actual inputs change.
-  const conditions = useShallowStableArray(cases.map(c => c.if));
-  const outcomes = useMemo((): CaseOutcome[] | undefined => {
-    if (loading && !entity) {
-      return undefined;
-    }
-    return conditions.map(condition => {
-      if (!entity) {
-        return condition === undefined;
-      }
-      return condition && evaluateCondition(condition, entity, apis);
-    });
-  }, [conditions, entity, loading, apis]);
-
-  // Once the render is committed, React keeps the memoized outcomes
-  useEffect(() => {
-    if (entity) {
-      conditions.forEach(c => c && uncommittedOutcomes.get(c)?.delete(entity));
-    }
-  }, [conditions, entity, outcomes]);
-
-  if (!outcomes) {
-    return <></>;
-  }
-
-  if (outcomes.some(isPromiseLike)) {
-    return (
-      <AsyncEntitySwitch
-        // Reset any previously resolved matches when switching entity
-        key={entity ? stringifyEntityRef(entity) : undefined}
-        cases={cases}
-        outcomes={outcomes}
-        renderMultipleMatches={props.renderMultipleMatches}
-      />
+    const cases = useElementFilter(props.children, collection =>
+      collection
+        .selectByComponentData({
+          key: ENTITY_SWITCH_KEY,
+          withStrictError: 'Child of EntitySwitch is not an EntitySwitch.Case',
+        })
+        .getElements()
+        .map((element: ReactElement) => element.props as EntitySwitchCase),
     );
-  }
 
-  return selectChildren(
-    cases,
-    outcomes as CaseMatch[],
-    props.renderMultipleMatches,
-  );
-};
+    // The children are new elements on every parent render, so the conditions
+    // are only evaluated again when their actual inputs change.
+    const conditions = useShallowStableArray(cases.map(c => c.if));
+    const outcomes = useMemo((): CaseOutcome[] | undefined => {
+      if (loading && !entity) {
+        return undefined;
+      }
+      return conditions.map(condition => {
+        if (!entity) {
+          return condition === undefined;
+        }
+        return condition && evaluateCondition(condition, entity, apis);
+      });
+    }, [conditions, entity, loading, apis]);
+
+    // Once the render is committed, React keeps the memoized outcomes
+    useEffect(() => {
+      if (entity) {
+        conditions.forEach(
+          c => c && uncommittedOutcomes.get(c)?.delete(entity),
+        );
+      }
+    }, [conditions, entity, outcomes]);
+
+    if (!outcomes) {
+      return <></>;
+    }
+
+    if (outcomes.some(isPromiseLike)) {
+      return (
+        <AsyncEntitySwitch
+          // Reset any previously resolved matches when switching entity
+          key={entity ? stringifyEntityRef(entity) : undefined}
+          cases={cases}
+          outcomes={outcomes}
+          renderMultipleMatches={props.renderMultipleMatches}
+        />
+      );
+    }
+
+    return selectChildren(
+      cases,
+      outcomes as CaseMatch[],
+      props.renderMultipleMatches,
+    );
+  },
+  {
+    Case: EntitySwitchCaseComponent,
+  },
+);
 
 function AsyncEntitySwitch({
   cases,
@@ -228,5 +237,3 @@ function useShallowStableArray<T>(array: T[]): T[] {
   }
   return ref.current;
 }
-
-EntitySwitch.Case = EntitySwitchCaseComponent;

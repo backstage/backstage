@@ -202,10 +202,10 @@ export type EntityListDocsTableProps = {
 
 // @public
 export const EntityTechdocsContent: (
-  input: PropsWithChildren<{
+  props: PropsWithChildren<{
     withSearch?: boolean;
   }>,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export const InfoCardGrid: (props: InfoCardGridProps) => JSX_2.Element | null;
@@ -332,7 +332,7 @@ export class TechDocsClient implements TechDocsApi_2 {
 // @public
 export const TechDocsCustomHome: (
   props: TechDocsCustomHomeProps,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export type TechDocsCustomHomeProps = {
@@ -345,9 +345,7 @@ export type TechDocsCustomHomeProps = {
 export type TechDocsEntityMetadata = TechDocsEntityMetadata_2;
 
 // @public
-export const TechDocsIndexPage: (
-  props: TechDocsIndexPageProps,
-) => JSX_2.Element;
+export const TechDocsIndexPage: (props: TechDocsIndexPageProps) => JSX.Element;
 
 // @public
 export type TechDocsIndexPageProps = {
@@ -365,7 +363,7 @@ export type TechDocsIndexPageProps = {
 export type TechDocsMetadata = TechDocsMetadata_2;
 
 // @public
-export const TechdocsPage: () => JSX_2.Element;
+export const TechdocsPage: () => JSX.Element;
 
 // @public
 export const TechDocsPageWrapper: (
@@ -413,7 +411,7 @@ export type TechDocsReaderLayoutProps = {
 // @public
 export const TechDocsReaderPage: (
   props: TechDocsReaderPageProps,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export const TechDocsReaderPageContent: (

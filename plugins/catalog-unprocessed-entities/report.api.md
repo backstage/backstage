@@ -38,7 +38,7 @@ export type CatalogUnprocessedEntitiesApiResponse =
   CatalogUnprocessedEntitiesApiResponse_2;
 
 // @public
-export const CatalogUnprocessedEntitiesPage: () => JSX_2.Element;
+export const CatalogUnprocessedEntitiesPage: () => JSX.Element;
 
 // @public
 export const catalogUnprocessedEntitiesPlugin: BackstagePlugin<

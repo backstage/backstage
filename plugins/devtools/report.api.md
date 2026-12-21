@@ -17,8 +17,7 @@ import { TranslationRef } from '@backstage/frontend-plugin-api';
 export const ConfigContent: () => JSX_2.Element;
 
 // @public
-export const DevToolsLayout: {
-  (input: DevToolsLayoutProps): JSX_2.Element;
+export const DevToolsLayout: ((input: DevToolsLayoutProps) => JSX_2.Element) & {
   Route: (props: SubRoute) => null;
 };
 
@@ -30,7 +29,7 @@ export type DevToolsLayoutProps = {
 };
 
 // @public (undocumented)
-export const DevToolsPage: (input: DevToolsPageProps) => JSX_2.Element;
+export const DevToolsPage: (props: DevToolsPageProps) => JSX.Element;
 
 // @public (undocumented)
 export interface DevToolsPageContent {

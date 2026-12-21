@@ -50,8 +50,7 @@ export const Router: (props: {
 export const Settings: (props: { icon?: IconComponent }) => JSX_2.Element;
 
 // @public (undocumented)
-export const SettingsLayout: {
-  (props: SettingsLayoutProps): JSX_2.Element;
+export const SettingsLayout: ((props: SettingsLayoutProps) => JSX_2.Element) & {
   Route: (props: SettingsLayoutRouteProps) => null;
 };
 
@@ -104,7 +103,7 @@ export const UserSettingsMenu: () => JSX_2.Element;
 // @public (undocumented)
 export const UserSettingsPage: (props: {
   providerSettings?: JSX.Element;
-}) => JSX_2.Element;
+}) => JSX.Element;
 
 // @public (undocumented)
 export const UserSettingsPinToggle: () => JSX_2.Element;
