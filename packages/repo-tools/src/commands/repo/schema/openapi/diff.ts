@@ -16,8 +16,8 @@
 import { PackageGraph } from '@backstage/cli-node';
 import { resolvePackagePath } from '@backstage/backend-plugin-api';
 import { OptionValues } from 'commander';
-import { exec } from '../../../../lib/exec';
-import { targetPaths } from '@backstage/cli-common';
+import { SignalError, targetPaths } from '@backstage/cli-common';
+import { runOutputWithStderr } from '../../../../lib/runOutputWithStderr';
 import {
   DEFAULT_BASE_REF,
   YAML_SCHEMA_PATH,
@@ -33,6 +33,9 @@ import {
 } from 'node:path';
 import { pathExists } from 'fs-extra';
 
+// Output is parsed or printed as-is, so don't let run() force colors
+const noColor = { env: { FORCE_COLOR: undefined } };
+
 export async function command(opts: OptionValues) {
   await ensureOasdiffInstalled();
 
@@ -40,15 +43,14 @@ export async function command(opts: OptionValues) {
 
   let since = '';
   if (opts.since) {
-    const { stdout: sinceRaw } = await exec('git', ['rev-parse', opts.since]);
-    since = sinceRaw.toString().trim();
-    // Lists the changed files relative to the installation root
-    const { stdout: changedFilesRaw } = await exec(
-      'git',
-      ['diff', '--name-only', '--relative', since],
-      { cwd: targetPaths.installationRootDir },
+    since = await runOutputWithStderr(
+      ['git', 'rev-parse', opts.since],
+      noColor,
     );
-    const changedFiles = changedFilesRaw.toString().trim();
+    const changedFiles = await runOutputWithStderr(
+      ['git', 'diff', '--name-only', '--relative', since],
+      { cwd: targetPaths.installationRootDir, ...noColor },
+    );
 
     const changedOpenApiSpecs = changedFiles
       .split('\n')
@@ -73,17 +75,12 @@ export async function command(opts: OptionValues) {
     return;
   }
 
-  // Paths at git refs are relative to the root of the repository, so they
-  // get the path of the installation inside the repository in front
-  const { stdout: gitPrefixRaw } = await exec(
-    'git',
-    ['rev-parse', '--show-prefix'],
-    { cwd: targetPaths.installationRootDir },
+  // Git refs use paths relative to the repository, even for nested installations.
+  const gitPrefix = await runOutputWithStderr(
+    ['git', 'rev-parse', '--show-prefix'],
+    { cwd: targetPaths.installationRootDir, ...noColor },
   );
-  const gitPrefix = gitPrefixRaw.toString().trim();
-
-  const { stdout: currentSha } = await exec('git', ['rev-parse', 'HEAD']);
-  const sha = currentSha.toString().trim();
+  const sha = await runOutputWithStderr(['git', 'rev-parse', 'HEAD'], noColor);
 
   console.log(`### Summary for commit (${sha})\n`);
 
@@ -109,9 +106,9 @@ export async function command(opts: OptionValues) {
     const baseSpec = `${baseRef}:${gitPrefix}${relativeSpecPath}`;
 
     try {
-      const { stdout } = await exec(
-        'oasdiff',
+      const output = await runOutputWithStderr(
         [
+          'oasdiff',
           'changelog',
           baseSpec,
           relativeSpecPath,
@@ -120,15 +117,18 @@ export async function command(opts: OptionValues) {
           '--template',
           templatePath,
         ],
-        { cwd: targetPaths.installationRootDir },
+        { cwd: targetPaths.installationRootDir, ...noColor },
       );
-      const output = stdout.toString().trim();
       if (output) {
         console.log(`## ${pkgName}\n`);
         console.log(output);
         console.log();
       }
     } catch (err) {
+      // An interrupted run must stop the command, not move on to the next package.
+      if (err instanceof SignalError) {
+        throw err;
+      }
       hasFailures = true;
       console.log(`## ${pkgName}\n`);
       console.error(
