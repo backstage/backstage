@@ -43,11 +43,11 @@ export function PodErrorAlert(props: {
 }) {
   const { t } = useTranslationRef(kubernetesReactTranslationRef);
   const { visible, dismiss } = useBannerDismissal(props.id);
-  const label = t('podErrorAlert.dismiss');
   if (!visible) {
     return null;
   }
 
+  const label = t('podErrorAlert.dismiss');
   return (
     <Alert
       role="alert"
