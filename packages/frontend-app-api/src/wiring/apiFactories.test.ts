@@ -19,6 +19,7 @@ import {
   createFrontendModule,
   featureFlagsApiRef,
   createApiRef,
+  createTranslationRef,
   type FeatureFlagsApi,
 } from '@backstage/frontend-plugin-api';
 import {
@@ -182,6 +183,59 @@ describe('registerFeatureFlagDeclarationsInHolder', () => {
     });
     expect(errors[0].message).toContain("Module for plugin 'my-plugin'");
     expect(errors[0].message).toContain("'mod/invalid'");
+  });
+
+  it('should register plain and translated descriptions', () => {
+    const featureFlagsApi = createValidatingMockFeatureFlagsApi();
+    const collector = createErrorCollector();
+    const translationRef = createTranslationRef({
+      id: 'test',
+      messages: { flags: { translated: 'Translated description' } },
+    });
+    const descriptionTranslation = translationRef('flags.translated');
+
+    registerFeatureFlagDeclarationsInHolder(
+      {
+        get: ref =>
+          (ref.id === featureFlagsApiRef.id
+            ? featureFlagsApi
+            : undefined) as any,
+      },
+      [
+        createFrontendPlugin({
+          pluginId: 'test',
+          featureFlags: [
+            { name: 'no-description' },
+            { name: 'plain-description', description: 'Plain description' },
+          ],
+          extensions: [],
+        }),
+        createFrontendModule({
+          pluginId: 'test',
+          featureFlags: [
+            { name: 'translated-description', description: descriptionTranslation },
+          ],
+          extensions: [],
+        }),
+      ],
+      collector,
+    );
+
+    expect(featureFlagsApi.flags).toEqual([
+      { name: 'no-description', description: undefined, pluginId: 'test' },
+      {
+        name: 'plain-description',
+        description: 'Plain description',
+        pluginId: 'test',
+      },
+      {
+        name: 'translated-description',
+        description: 'Translated description',
+        descriptionTranslation,
+        pluginId: 'test',
+      },
+    ]);
+    expect(collector.collectErrors()).toBeUndefined();
   });
 
   it('should isolate non-validation errors thrown by registerFlag', () => {

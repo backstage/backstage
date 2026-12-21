@@ -19,6 +19,7 @@ import {
   AnyApiFactory,
   ApiHolder,
   AppNode,
+  FeatureFlagConfig,
   FrontendFeature,
   featureFlagsApiRef,
 } from '@backstage/frontend-plugin-api';
@@ -29,6 +30,8 @@ import {
   isInternalFrontendModule,
   toInternalFrontendModule,
 } from '../../../frontend-plugin-api/src/wiring/createFrontendModule';
+// eslint-disable-next-line @backstage/no-relative-monorepo-imports
+import { toInternalTranslationRef } from '../../../frontend-plugin-api/src/translation/TranslationRef';
 import { ErrorCollector } from './createErrorCollector';
 import {
   FrontendApiRegistry,
@@ -184,7 +187,7 @@ function registerFeatureFlagDeclarations(
 ) {
   for (const feature of features) {
     let pluginId: string | undefined;
-    let flags: Array<{ name: string; description?: string }> | undefined;
+    let flags: FeatureFlagConfig[] | undefined;
     let source: string | undefined;
 
     if (OpaqueFrontendPlugin.isType(feature)) {
@@ -201,11 +204,26 @@ function registerFeatureFlagDeclarations(
     if (pluginId && flags && source) {
       for (const flag of flags) {
         try {
-          featureFlagApi.registerFlag({
-            name: flag.name,
-            description: flag.description,
-            pluginId,
-          });
+          if (typeof flag.description === 'object') {
+            const { ref, key } = flag.description;
+            // The default message is registered as the plain description, so
+            // that consumers that do not resolve translations still have
+            // something meaningful to show.
+            featureFlagApi.registerFlag({
+              name: flag.name,
+              description: toInternalTranslationRef(ref).getDefaultMessages()[
+                key
+              ],
+              descriptionTranslation: flag.description,
+              pluginId,
+            });
+          } else {
+            featureFlagApi.registerFlag({
+              name: flag.name,
+              description: flag.description,
+              pluginId,
+            });
+          }
         } catch (error) {
           collector.report({
             code: 'FEATURE_FLAG_INVALID',

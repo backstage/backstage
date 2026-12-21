@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useRef, useCallback, useState } from 'react';
+import { useRef, useCallback, useMemo, useState } from 'react';
 import List from '@material-ui/core/List';
 import TextField from '@material-ui/core/TextField';
 import IconButton from '@material-ui/core/IconButton';
@@ -31,7 +31,13 @@ import {
 } from '@backstage/core-plugin-api';
 import { InfoCard } from '@backstage/core-components';
 import ClearIcon from '@material-ui/icons/Clear';
-import { useTranslationRef } from '@backstage/frontend-plugin-api';
+import {
+  appLanguageApiRef,
+  errorApiRef,
+  translationApiRef,
+  useTranslationRef,
+} from '@backstage/frontend-plugin-api';
+import { useTranslatedTitles } from '@internal/frontend';
 import { userSettingsTranslationRef } from '../../translation';
 
 export const sortFlags = (
@@ -63,6 +69,17 @@ export const UserSettingsFeatureFlags = () => {
   const [filterInput, setFilterInput] = useState<string>('');
   const { t } = useTranslationRef(userSettingsTranslationRef);
 
+  const descriptionSelections = useMemo(
+    () => featureFlags.map(flag => flag.descriptionTranslation),
+    [featureFlags],
+  );
+  const translatedDescriptions = useTranslatedTitles({
+    translationApi: useApi(translationApiRef),
+    languageApi: useApi(appLanguageApiRef),
+    errorApi: useApi(errorApiRef),
+    selections: descriptionSelections,
+  });
+
   const toggleFlag = useCallback(
     (flagName: string) => {
       const newState = featureFlagsApi.isActive(flagName)
@@ -91,10 +108,16 @@ export const UserSettingsFeatureFlags = () => {
     inputRef?.current?.focus();
   };
 
-  const filteredFeatureFlags = featureFlags.filter(featureFlag => {
-    const featureFlagName = featureFlag.name.toLowerCase();
-    return featureFlagName.includes(filterInput.toLowerCase());
-  });
+  const filteredFeatureFlags = featureFlags
+    .map((featureFlag, index) => ({
+      ...featureFlag,
+      // Falls back to the plain description until the translation is loaded
+      description: translatedDescriptions?.[index] ?? featureFlag.description,
+    }))
+    .filter(featureFlag => {
+      const featureFlagName = featureFlag.name.toLowerCase();
+      return featureFlagName.includes(filterInput.toLowerCase());
+    });
 
   const Header = () => (
     <Grid container style={{ justifyContent: 'space-between' }}>

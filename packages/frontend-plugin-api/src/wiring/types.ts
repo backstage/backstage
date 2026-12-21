@@ -18,6 +18,7 @@ import { ExtensionDefinition } from './createExtension';
 import { ExtensionDataRef, ExtensionDataValue } from './createExtensionDataRef';
 import { FrontendModule } from './createFrontendModule';
 import { FrontendPlugin } from './createFrontendPlugin';
+import type { TranslationRefTuple } from '../translation/TranslationRef';
 
 /**
  * Feature flag configuration.
@@ -27,8 +28,11 @@ import { FrontendPlugin } from './createFrontendPlugin';
 export type FeatureFlagConfig = {
   /** Feature flag name */
   name: string;
-  /** Feature flag description */
-  description?: string;
+  /**
+   * Feature flag description, either as plain text or as a message reference
+   * that is resolved using the translation API.
+   */
+  description?: string | TranslationRefTuple<undefined>;
 };
 
 /** @public */
