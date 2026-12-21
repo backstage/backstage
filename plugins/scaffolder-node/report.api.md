@@ -140,91 +140,23 @@ export function createBranch(options: {
 
 // @public
 export function createTemplateAction<
-  TInputSchema extends
-    | {
-        [key in string]: (
-          zImpl: typeof import('zod/v3').z,
-        ) => import('zod/v3').z.ZodType;
-      }
-    | ((zImpl: typeof import('zod/v3').z) => import('zod/v3').z.ZodType),
-  TOutputSchema extends
-    | {
-        [key in string]: (
-          zImpl: typeof import('zod/v3').z,
-        ) => import('zod/v3').z.ZodType;
-      }
-    | ((zImpl: typeof import('zod/v3').z) => import('zod/v3').z.ZodType),
+  TInputSchema extends TemplateActionSchema,
+  TOutputSchema extends TInputSchema extends import('@standard-schema/spec').StandardSchemaV1
+    ? NonNullable<TemplateActionStandardSchemas['output']>
+    : Exclude<
+        TemplateActionSchema,
+        import('@standard-schema/spec').StandardSchemaV1
+      >,
 >(
   action: TemplateActionOptions<
-    TInputSchema extends {
-      [key in string]: (
-        zImpl: typeof import('zod/v3').z,
-      ) => import('zod/v3').z.ZodType;
-    }
-      ? {
-          [key in keyof TInputSchema]: import('zod/v3').z.infer<
-            ReturnType<TInputSchema[key]>
-          >;
-        }
-      : TInputSchema extends (
-          zImpl: typeof import('zod/v3').z,
-        ) => import('zod/v3').z.ZodType
-      ? import('zod/v3').z.infer<ReturnType<TInputSchema>>
-      : never,
-    TOutputSchema extends {
-      [key in string]: (
-        zImpl: typeof import('zod/v3').z,
-      ) => import('zod/v3').z.ZodType;
-    }
-      ? {
-          [key in keyof TOutputSchema]: import('zod/v3').z.infer<
-            ReturnType<TOutputSchema[key]>
-          >;
-        }
-      : TOutputSchema extends (
-          zImpl: typeof import('zod/v3').z,
-        ) => import('zod/v3').z.ZodType
-      ? import('zod/v3').z.infer<ReturnType<TOutputSchema>>
-      : never,
+    InferOutput<TInputSchema>,
+    InferInput<TOutputSchema>,
     TInputSchema,
-    TOutputSchema,
-    'v2'
+    TOutputSchema
   >,
 ): TemplateAction<
-  FlattenOptionalProperties<
-    TInputSchema extends {
-      [key in string]: (
-        zImpl: typeof import('zod/v3').z,
-      ) => import('zod/v3').z.ZodType;
-    }
-      ? {
-          [key in keyof TInputSchema]: import('zod/v3').z.output<
-            ReturnType<TInputSchema[key]>
-          >;
-        }
-      : TInputSchema extends (
-          zImpl: typeof import('zod/v3').z,
-        ) => import('zod/v3').z.ZodType
-      ? import('zod/v3').z.output<ReturnType<TInputSchema>>
-      : never
-  >,
-  FlattenOptionalProperties<
-    TOutputSchema extends {
-      [key in string]: (
-        zImpl: typeof import('zod/v3').z,
-      ) => import('zod/v3').z.ZodType;
-    }
-      ? {
-          [key in keyof TOutputSchema]: import('zod/v3').z.output<
-            ReturnType<TOutputSchema[key]>
-          >;
-        }
-      : TOutputSchema extends (
-          zImpl: typeof import('zod/v3').z,
-        ) => import('zod/v3').z.ZodType
-      ? import('zod/v3').z.output<ReturnType<TOutputSchema>>
-      : never
-  >,
+  FlattenOptionalProperties<InferInput<TInputSchema>>,
+  FlattenOptionalProperties<InferOutput<TOutputSchema>>,
   'v2'
 >;
 
@@ -643,28 +575,14 @@ export type TemplateAction<
 export type TemplateActionOptions<
   TActionInput extends import('@backstage/types').JsonObject = {},
   TActionOutput extends import('@backstage/types').JsonObject = {},
-  TInputSchema extends
-    | {
-        [key in string]: (
-          zImpl: typeof import('zod/v3').z,
-        ) => import('zod/v3').z.ZodType;
-      }
-    | ((zImpl: typeof import('zod/v3').z) => import('zod/v3').z.ZodType) = {
-    [key in string]: (
-      zImpl: typeof import('zod/v3').z,
-    ) => import('zod/v3').z.ZodType;
-  },
-  TOutputSchema extends
-    | {
-        [key in string]: (
-          zImpl: typeof import('zod/v3').z,
-        ) => import('zod/v3').z.ZodType;
-      }
-    | ((zImpl: typeof import('zod/v3').z) => import('zod/v3').z.ZodType) = {
-    [key in string]: (
-      zImpl: typeof import('zod/v3').z,
-    ) => import('zod/v3').z.ZodType;
-  },
+  TInputSchema extends TemplateActionSchema = Record<
+    string,
+    (zImpl: typeof import('zod/v3').z) => import('zod/v3').z.ZodType
+  >,
+  TOutputSchema extends TemplateActionSchema = Record<
+    string,
+    (zImpl: typeof import('zod/v3').z) => import('zod/v3').z.ZodType
+  >,
   TSchemaType extends 'v2' = 'v2',
 > = {
   id: string;
@@ -672,12 +590,42 @@ export type TemplateActionOptions<
   examples?: TemplateExample[];
   supportsDryRun?: boolean;
   schema?: {
-    input?: TInputSchema;
     output?: TOutputSchema;
-  };
+  } & ([TOutputSchema] extends [
+    import('@standard-schema/spec').StandardSchemaV1,
+  ]
+    ? {
+        input: TInputSchema;
+      }
+    : {
+        input?: TInputSchema;
+      });
   handler: (
     ctx: ActionContext<TActionInput, TActionOutput, TSchemaType>,
   ) => Promise<void>;
+};
+
+// @public
+export type TemplateActionSchema =
+  | TemplateActionStandardSchemas['input']
+  | Record<
+      string,
+      (zImpl: typeof import('zod/v3').z) => import('zod/v3').z.ZodType
+    >
+  | ((zImpl: typeof import('zod/v3').z) => import('zod/v3').z.ZodType);
+
+// @public
+export type TemplateActionStandardSchemas = {
+  input: import('@standard-schema/spec').StandardSchemaV1<
+    import('@backstage/types').JsonObject,
+    import('@backstage/types').JsonObject
+  > &
+    import('@standard-schema/spec').StandardJSONSchemaV1;
+  output?: import('@standard-schema/spec').StandardSchemaV1<
+    import('@backstage/types').JsonObject,
+    import('@backstage/types').JsonObject
+  > &
+    import('@standard-schema/spec').StandardJSONSchemaV1;
 };
 
 // @public
@@ -698,6 +646,25 @@ export type TemplateGlobal =
       ...args: import('@backstage/types').JsonValue[]
     ) => import('@backstage/types').JsonValue | undefined)
   | import('@backstage/types').JsonValue;
+
+// Not exported
+type InferOutput<T> = T extends import('@standard-schema/spec').StandardSchemaV1
+  ? import('@standard-schema/spec').StandardSchemaV1.InferOutput<T>
+  : T extends Record<
+      string,
+      (zImpl: typeof import('zod/v3').z) => import('zod/v3').z.ZodType
+    >
+  ? {
+      [K in keyof T]: import('zod/v3').z.output<ReturnType<T[K]>>;
+    }
+  : T extends (zImpl: typeof import('zod/v3').z) => import('zod/v3').z.ZodType
+  ? import('zod/v3').z.output<ReturnType<T>>
+  : never;
+
+// Not exported
+type InferInput<T> = T extends import('@standard-schema/spec').StandardSchemaV1
+  ? import('@standard-schema/spec').StandardSchemaV1.InferInput<T>
+  : InferOutput<T>;
 
 // Not exported
 type FlattenOptionalProperties<
