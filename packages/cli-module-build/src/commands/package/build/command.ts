@@ -157,6 +157,7 @@ export default async ({ args, info }: CliCommandContext) => {
   return buildPackage({
     outputs,
     packageJson,
+    role: resolvedRole,
     minify: Boolean(minify),
     workspacePackages: await PackageGraph.listTargetPackages(),
   });

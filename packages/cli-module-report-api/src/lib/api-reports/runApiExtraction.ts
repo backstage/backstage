@@ -160,7 +160,7 @@ async function findPackageEntryPoints(packageDirs: string[]): Promise<
   return Promise.all(
     packageDirs.map(async packageDir => {
       const pkg = await fs.readJson(
-        targetPaths.resolveRoot(packageDir, 'package.json'),
+        targetPaths.resolveInstallationRoot(packageDir, 'package.json'),
       );
 
       return getPackageExportDetails(pkg).map(details => {
@@ -203,7 +203,11 @@ export async function runApiExtraction({
   // inspected.
   const allDistTypesEntryPointPaths = allEntryPoints.map(
     ({ packageDir, distTypesPath }) => {
-      return targetPaths.resolveRoot('./dist-types', packageDir, distTypesPath);
+      return targetPaths.resolveInstallationRoot(
+        './dist-types',
+        packageDir,
+        distTypesPath,
+      );
     },
   );
 
@@ -228,8 +232,11 @@ export async function runApiExtraction({
       ? allowWarnings.some(aw => aw === packageDir || minimatch(packageDir, aw))
       : allowWarnings;
 
-    const projectFolder = targetPaths.resolveRoot(packageDir);
-    const packageFolder = targetPaths.resolveRoot('./dist-types', packageDir);
+    const projectFolder = targetPaths.resolveInstallationRoot(packageDir);
+    const packageFolder = targetPaths.resolveInstallationRoot(
+      './dist-types',
+      packageDir,
+    );
 
     const remainingReportFiles = new Set(
       fs.readdirSync(projectFolder).filter(
@@ -453,7 +460,7 @@ async function updateApiReports(
       continue;
     }
 
-    const shortPath = relativePath(targetPaths.rootDir, reportPath);
+    const shortPath = relativePath(targetPaths.installationRootDir, reportPath);
     if (!isLocalBuild) {
       outdatedReports.push(report);
     } else if (existing === undefined) {
@@ -471,7 +478,7 @@ async function updateApiReports(
     logApiReportInstructions();
     for (const { path: reportPath, existing, formatted } of outdatedReports) {
       logReportDiff(
-        relativePath(targetPaths.rootDir, reportPath),
+        relativePath(targetPaths.installationRootDir, reportPath),
         existing,
         formatted,
       );
@@ -480,7 +487,7 @@ async function updateApiReports(
 
     throw new Error(
       `The API Report(s) ${outdatedReports
-        .map(({ path }) => relativePath(targetPaths.rootDir, path))
+        .map(({ path }) => relativePath(targetPaths.installationRootDir, path))
         .join(', ')} are out of date`,
     );
   }

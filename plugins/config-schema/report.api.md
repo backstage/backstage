@@ -5,7 +5,6 @@
 ```ts
 import { ApiRef } from '@backstage/frontend-plugin-api';
 import { BackstagePlugin } from '@backstage/core-plugin-api';
-import { JSX as JSX_2 } from 'react/jsx-runtime';
 import { Observable } from '@backstage/types';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { Schema } from 'jsonschema';
@@ -20,7 +19,7 @@ export interface ConfigSchemaApi {
 export const configSchemaApiRef: ApiRef<ConfigSchemaApi>;
 
 // @public (undocumented)
-export const ConfigSchemaPage: () => JSX_2.Element;
+export const ConfigSchemaPage: () => JSX.Element;
 
 // @public (undocumented)
 export const configSchemaPlugin: BackstagePlugin<

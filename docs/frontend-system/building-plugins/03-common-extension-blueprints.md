@@ -69,13 +69,15 @@ Your custom component receives a `navItems` prop—a collection with `take(id)` 
 
 App root wrapper extensions install React components that wrap the entire app root. Use them for global providers, such as a query client, that every plugin in the app needs. They are the replacement for providers that used to be bundled into a custom root router component.
 
-## Extension blueprints in `@backstage/plugin-catalog-react/alpha`
+## Catalog extension blueprints
 
 These are the [extension blueprints](../architecture/23-extension-blueprints.md) provided by the Catalog plugin.
 
 ### EntityCard - [Example](https://github.com/backstage/backstage/blob/75e79518eafc6e6eb55585f166667418419662de/plugins/org/src/alpha.tsx#L27-L36)
 
 Creates entity cards to be displayed on the entity pages of the catalog plugin. Exported as `EntityCardBlueprint`.
+
+Use `content` for cards in the main column and `info` for cards in the side column. The default layout displays legacy `summary` cards alongside content cards in input order without logging a warning.
 
 Avoid using `convertLegacyEntityCardExtension` from `@backstage/core-compat-api` to convert legacy entity card extensions to the new system. Instead, use the `EntityCardBlueprint` directly. The legacy converter is only intended to help adapt 3rd party plugins that you don't control, and doesn't produce as good results as using the blueprint directly.
 
@@ -114,9 +116,9 @@ Avoid using `convertLegacyEntityContentExtension` from `@backstage/core-compat-a
 
 ### EntityContextMenuItem - [Example](https://github.com/backstage/backstage/blob/5d0d2c547c7a67a60c4097334bd2c2ca11fbd6b3/plugins/catalog/src/alpha/contextMenuItems.tsx#L54-L151)
 
-Creates menu items inside the entity context menu. Exported as `EntityContextMenuItemBlueprint`.
-
-See the [API reference](https://backstage.io/api/stable/variables/_backstage_plugin-catalog-react.plugins_catalog-react_src_alpha.EntityContextMenuItemBlueprint.html).
+Creates menu items inside the entity context menu. Import
+`EntityContextMenuItemBlueprint` from `@backstage/plugin-catalog-react`.
+The `useProps` hook returns the item's link or action.
 
 ## Extension blueprints in `@backstage/plugin-search-react/alpha`
 

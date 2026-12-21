@@ -59,6 +59,81 @@ describe('BitbucketServerIntegration', () => {
     );
   });
 
+  it('resolves url against a repository root without /browse/', () => {
+    const integration = new BitbucketServerIntegration({
+      host: 'h.com',
+    } as any);
+    const repo = 'https://h.com/projects/my-project/repos/my-repo';
+
+    expect(integration.resolveUrl({ url: './README.md', base: repo })).toBe(
+      `${repo}/browse/README.md`,
+    );
+    expect(
+      integration.resolveUrl({ url: 'docs/index.md', base: `${repo}/` }),
+    ).toBe(`${repo}/browse/docs/index.md`);
+    expect(integration.resolveUrl({ url: '/docs', base: `${repo}/` })).toBe(
+      `${repo}/browse/docs`,
+    );
+    expect(
+      integration.resolveUrl({
+        url: './README.md',
+        base: `${repo}?at=refs%2Fheads%2Fmain`,
+      }),
+    ).toBe(`${repo}/browse/README.md?at=refs%2Fheads%2Fmain`);
+    expect(
+      integration.resolveUrl({
+        url: './README.md',
+        base: `${repo}/`,
+        lineNumber: 14,
+      }),
+    ).toBe(`${repo}/browse/README.md#14`);
+    expect(
+      integration.resolveUrl({
+        url: './README.md',
+        base: 'https://h.com/users/jdoe/repos/my-repo/',
+      }),
+    ).toBe('https://h.com/users/jdoe/repos/my-repo/browse/README.md');
+    expect(
+      integration.resolveUrl({
+        url: './README.md',
+        base: 'https://h.com/bitbucket/projects/my-project/repos/my-repo',
+      }),
+    ).toBe(
+      'https://h.com/bitbucket/projects/my-project/repos/my-repo/browse/README.md',
+    );
+
+    // The repository link returned by Bitbucket Server ends in /browse
+    expect(
+      integration.resolveUrl({ url: 'docs/adrs', base: `${repo}/browse` }),
+    ).toBe(`${repo}/browse/docs/adrs`);
+    expect(
+      integration.resolveUrl({
+        url: './README.md',
+        base: `${repo}/browse?at=refs%2Fheads%2Fmain`,
+      }),
+    ).toBe(`${repo}/browse/README.md?at=refs%2Fheads%2Fmain`);
+
+    // URLs that already point at repository content are left as they are
+    expect(
+      integration.resolveUrl({
+        url: '../README.md',
+        base: `${repo}/browse/projects/a/repos/b/`,
+      }),
+    ).toBe(`${repo}/browse/projects/a/repos/README.md`);
+    expect(
+      integration.resolveUrl({
+        url: './README.md',
+        base: `${repo}/raw/docs/index.md`,
+      }),
+    ).toBe(`${repo}/raw/docs/README.md`);
+    expect(
+      integration.resolveUrl({
+        url: 'https://h.com/projects/other/repos/other-repo',
+        base: repo,
+      }),
+    ).toBe('https://h.com/projects/other/repos/other-repo');
+  });
+
   it('resolves url with line number', () => {
     const integration = new BitbucketServerIntegration({
       host: 'h.com',

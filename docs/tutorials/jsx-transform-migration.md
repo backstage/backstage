@@ -45,7 +45,7 @@ To ensure compatibility when using `@backstage/cli`, you must update your `tscon
 
 Update the `compilerOptions.jsx` setting in `tsconfig.json` to `react-jsx`. This file is typically located in the root directory.
 
-```json filename="tsconfig.json"
+```json title="tsconfig.json"
 {
   "extends": "@backstage/cli/config/tsconfig.json",
   ...

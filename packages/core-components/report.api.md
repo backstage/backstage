@@ -49,7 +49,7 @@ import { SignInPageProps } from '@backstage/core-plugin-api';
 import { SparklinesLineProps } from 'react-sparklines';
 import { SparklinesProps } from 'react-sparklines';
 import { StyledComponentProps } from '@material-ui/core/styles/withStyles';
-import { StyleRules } from '@material-ui/styles';
+import { StyleRules } from '@material-ui/core/styles';
 import { StyleRules as StyleRules_2 } from '@material-ui/core/styles/withStyles';
 import { SVGProps } from 'react';
 import { TabProps } from '@material-ui/core/Tab';
@@ -698,12 +698,12 @@ export function HelpIcon(props: IconComponentProps): JSX_2.Element;
 
 // Warning: (ae-forgotten-export) The symbol "Props_6" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public @deprecated
 export function HorizontalScrollGrid(
   props: PropsWithChildren<Props_6>,
 ): JSX_2.Element;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type HorizontalScrollGridClassKey =
   | 'root'
   | 'container'
@@ -941,14 +941,10 @@ export type MobileSidebarProps = {
   children?: ReactNode;
 };
 
-// Warning: (ae-missing-release-tag) "OAuthRequestDialog" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export function OAuthRequestDialog(_props: {}): JSX_2.Element;
 
-// Warning: (ae-missing-release-tag) "OAuthRequestDialogClassKey" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
-//
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type OAuthRequestDialogClassKey =
   | 'dialog'
   | 'title'

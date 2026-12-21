@@ -18,7 +18,7 @@ var path = require('node:path');
 
 module.exports = {
   root: true,
-  plugins: ['@spotify', 'notice', 'react', 'testing-library', '@backstage', 'node-import'],
+  plugins: ['notice', 'react', 'testing-library', '@backstage', 'node-import'],
   rules: {
     'node-import/prefer-node-protocol': 1,
     '@backstage/no-mixed-plugin-imports': [

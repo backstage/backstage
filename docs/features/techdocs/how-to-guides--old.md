@@ -923,7 +923,7 @@ If you generate the HTML files in CI using `@techdocs/cli`, you need to install 
 
 Create a new Docker image that extends [spotify/techdocs](https://github.com/backstage/techdocs-container), roughly:
 
-```Dockerfile
+```dockerfile
 FROM spotify/techdocs:<version>
 
 pip install <the_plugin_you_want>

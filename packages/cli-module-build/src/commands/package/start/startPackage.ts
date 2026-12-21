@@ -37,6 +37,7 @@ export function resolveEntryPath(
 
 export async function startPackage(options: {
   role: PackageRole;
+  signal?: AbortSignal;
   entrypoint?: string;
   targetDir: string;
   configPaths: string[];

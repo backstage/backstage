@@ -10,7 +10,7 @@ description: Troubleshooting for Kubernetes
 This can be debugged by checking whether your Kubernetes cluster are connected
 to Backstage as follows:
 
-```curl
+```bash
 curl --location --request POST '{{backstage-backend-url}}:{{backstage-backend-port}}/api/kubernetes/services/:service-entity-name' \
 --header 'Content-Type: application/json' \
 --data-raw '{

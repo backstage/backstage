@@ -27,6 +27,40 @@ describe('projectTools', () => {
     jest.restoreAllMocks();
   });
 
+  it('prefers installation tools and falls back to hoisted tools', () => {
+    mockDir.setContent({
+      'node_modules/typedoc/package.json': JSON.stringify({
+        version: '0.28.1',
+      }),
+      'apps/backstage/node_modules/typedoc/package.json': JSON.stringify({
+        version: '0.28.2',
+        bin: { typedoc: './bin/typedoc' },
+      }),
+      'node_modules/typescript/package.json': JSON.stringify({
+        version: '5.9.3',
+      }),
+    });
+    const installationRootDir = mockDir.resolve('apps/backstage');
+    const paths = overrideTargetPaths({
+      dir: installationRootDir,
+      installationRootDir,
+      workspaceRootDir: mockDir.path,
+    });
+    try {
+      expect(requireProjectTool('typedoc').binPath('typedoc')).toBe(
+        joinPath(
+          realpathSync(installationRootDir),
+          'node_modules/typedoc/bin/typedoc',
+        ),
+      );
+      expect(requireProjectTool('typescript').packageDir).toBe(
+        joinPath(realpathSync(mockDir.path), 'node_modules/typescript'),
+      );
+    } finally {
+      paths.restore();
+    }
+  });
+
   it('resolves tools from the project root and reports missing ones', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     mockDir.setContent({

@@ -57,14 +57,17 @@ export async function runSqlExtraction(options: SqlExtractionOptions) {
   const reports = new Array<SqlReport>();
 
   for (const packageDir of options.packageDirs) {
-    const migrationDir = targetPaths.resolveRoot(packageDir, 'migrations');
+    const migrationDir = targetPaths.resolveInstallationRoot(
+      packageDir,
+      'migrations',
+    );
     if (!(await fs.pathExists(migrationDir))) {
       console.log(`No SQL migrations found in ${packageDir}`);
       continue;
     }
 
     const { name: pkgName } = await readJson(
-      targetPaths.resolveRoot(packageDir, 'package.json'),
+      targetPaths.resolveInstallationRoot(packageDir, 'package.json'),
     );
 
     const migrationFiles = await fs.readdir(migrationDir, {
@@ -143,7 +146,7 @@ async function updateSqlReports(
     logApiReportInstructions();
     for (const { path, existing, formatted } of outdatedReports) {
       logReportDiff(
-        relativePath(targetPaths.rootDir, path),
+        relativePath(targetPaths.installationRootDir, path),
         existing,
         formatted,
       );
@@ -164,7 +167,7 @@ async function runSingleSqlExtraction(
   pkgName: string,
   knex: Knex,
 ): Promise<SqlReport> {
-  const migrationDir = targetPaths.resolveRoot(
+  const migrationDir = targetPaths.resolveInstallationRoot(
     targetDir,
     'migrations',
     migrationTarget,
@@ -221,7 +224,7 @@ async function runSingleSqlExtraction(
       break;
     }
   }
-  const reportPath = targetPaths.resolveRoot(
+  const reportPath = targetPaths.resolveInstallationRoot(
     targetDir,
     `report${migrationTarget === '.' ? '' : `-${migrationTarget}`}.sql.md`,
   );

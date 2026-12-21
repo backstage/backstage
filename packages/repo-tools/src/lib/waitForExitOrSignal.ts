@@ -17,20 +17,8 @@
 import { RunChildProcess } from '@backstage/cli-common';
 
 /**
- * Thrown when a child process was terminated by a signal rather than exiting
- * on its own.
- */
-export class SignalTerminatedError extends Error {
-  constructor(readonly signal: string) {
-    super(`Process was terminated by signal ${signal}`);
-    this.name = 'SignalTerminatedError';
-  }
-}
-
-/**
- * Like `child.waitForExit()`, but also rejects if the child was terminated by
- * a signal, which waitForExit treats as a successful exit. It also waits for the
- * child's stdio streams to close before settling.
+ * Like child.waitForExit(), but waits for the child's output streams to close
+ * before resolving or propagating an exit code or signal error.
  */
 export async function waitForExitOrSignal(
   child: RunChildProcess,
@@ -45,8 +33,5 @@ export async function waitForExitOrSignal(
     await child.waitForExit();
   } finally {
     await closed;
-  }
-  if (child.signalCode) {
-    throw new SignalTerminatedError(child.signalCode);
   }
 }

@@ -24,8 +24,11 @@ import {
   lowerCaseEntityTripletInStoragePath,
   normalizeExternalStorageRootPath,
   isValidContentPath,
+  validateNoExternalSymlinks,
 } from './helpers';
 import { createMockDirectory } from '@backstage/backend-test-utils';
+import fs from 'fs-extra';
+import path from 'node:path';
 
 describe('getHeadersForFileExtension', () => {
   const correctMapOfExtensions = [
@@ -53,6 +56,90 @@ describe('getHeadersForFileExtension', () => {
       expect(headers['Content-Type'].toLowerCase()).toBe(expectedContentType);
     },
   );
+});
+
+describe('validateNoExternalSymlinks', () => {
+  const outputDir = createMockDirectory();
+  const outsideDir = createMockDirectory();
+
+  beforeEach(() => {
+    outputDir.setContent({
+      'index.html': 'docs',
+      assets: { 'main.css': 'css' },
+    });
+    outsideDir.setContent({ 'secret.txt': 'secret' });
+  });
+
+  it('accepts output without symlinks', async () => {
+    await expect(
+      validateNoExternalSymlinks(outputDir.path, outputDir.path),
+    ).resolves.toBeUndefined();
+  });
+
+  it('accepts symlinks to files and directories inside the output', async () => {
+    await fs.symlink(
+      outputDir.resolve('index.html'),
+      outputDir.resolve('linked.html'),
+    );
+    await fs.symlink('assets', outputDir.resolve('linked-assets'));
+
+    await expect(
+      validateNoExternalSymlinks(outputDir.path, outputDir.path),
+    ).resolves.toBeUndefined();
+  });
+
+  it('rejects an absolute symlink to a file outside the output', async () => {
+    await fs.symlink(
+      outsideDir.resolve('secret.txt'),
+      outputDir.resolve('leaked.txt'),
+    );
+
+    await expect(
+      validateNoExternalSymlinks(outputDir.path, outputDir.path),
+    ).rejects.toThrow('points outside the output directory');
+  });
+
+  it('rejects a relative symlink that escapes the output', async () => {
+    const target = path.relative(
+      outputDir.resolve('assets'),
+      outsideDir.resolve('secret.txt'),
+    );
+    await fs.symlink(target, outputDir.resolve('assets', 'leaked.txt'));
+
+    await expect(
+      validateNoExternalSymlinks(outputDir.path, outputDir.path),
+    ).rejects.toThrow('points outside the output directory');
+  });
+
+  it('rejects a symlink to a directory outside the output', async () => {
+    await fs.symlink(outsideDir.path, outputDir.resolve('assets', 'outside'));
+
+    await expect(
+      validateNoExternalSymlinks(outputDir.path, outputDir.path),
+    ).rejects.toThrow('points outside the output directory');
+  });
+
+  it('rejects an internal symlink that chains to one outside the output', async () => {
+    await fs.symlink(
+      outsideDir.resolve('secret.txt'),
+      outputDir.resolve('assets', 'hop.txt'),
+    );
+    await fs.symlink(
+      outputDir.resolve('assets', 'hop.txt'),
+      outputDir.resolve('leaked.txt'),
+    );
+
+    await expect(
+      validateNoExternalSymlinks(outputDir.path, outputDir.path),
+    ).rejects.toThrow('points outside the output directory');
+  });
+
+  it('ignores a missing output directory', async () => {
+    const missing = outputDir.resolve('does-not-exist');
+    await expect(
+      validateNoExternalSymlinks(missing, missing),
+    ).resolves.toBeUndefined();
+  });
 });
 
 describe('getFileTreeRecursively', () => {
