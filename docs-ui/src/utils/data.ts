@@ -140,6 +140,11 @@ export const components: Page[] = [
     slug: 'slider',
   },
   {
+    title: 'Status',
+    slug: 'status',
+    status: 'new',
+  },
+  {
     title: 'Switch',
     slug: 'switch',
   },

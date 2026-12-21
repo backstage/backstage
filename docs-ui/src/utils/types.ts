@@ -68,6 +68,7 @@ export type Component =
   | 'separator'
   | 'skeleton'
   | 'slider'
+  | 'status'
   | 'submenu-trigger'
   | 'switch'
   | 'tab'

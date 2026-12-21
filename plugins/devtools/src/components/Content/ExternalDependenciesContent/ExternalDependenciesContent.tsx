@@ -14,14 +14,10 @@
  * limitations under the License.
  */
 
-import {
-  StatusError,
-  StatusOK,
-  StatusWarning,
-} from '@backstage/core-components';
 import { ExternalDependency } from '@backstage/plugin-devtools-common';
 
 import {
+  Status,
   Table,
   useTable,
   CellText,
@@ -37,12 +33,12 @@ type ExternalDependencyRow = ExternalDependency & { id: string };
 const getStatusIcon = (result: Partial<ExternalDependency> | undefined) => {
   switch (result?.status) {
     case 'Healthy':
-      return <StatusOK />;
+      return <Status status="success" aria-hidden />;
     case 'Unhealthy':
-      return <StatusError />;
+      return <Status status="danger" aria-hidden />;
     case undefined:
     default:
-      return <StatusWarning />;
+      return <Status status="warning" aria-hidden />;
   }
 };
 

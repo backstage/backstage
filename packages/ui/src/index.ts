@@ -66,6 +66,7 @@ export * from './components/List';
 export * from './components/Select';
 export * from './components/Separator';
 export * from './components/Skeleton';
+export * from './components/Status';
 export * from './components/Switch';
 export * from './components/ToggleButton';
 export * from './components/ToggleButtonGroup';

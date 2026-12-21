@@ -85,6 +85,7 @@ export {
 export { SeparatorDefinition } from './components/Separator/definition';
 export { SkeletonDefinition } from './components/Skeleton/definition';
 export { SliderDefinition } from './components/Slider/definition';
+export { StatusDefinition } from './components/Status/definition';
 export { SwitchDefinition } from './components/Switch/definition';
 export { ToggleButtonDefinition } from './components/ToggleButton/definition';
 export { ToggleButtonGroupDefinition } from './components/ToggleButtonGroup/definition';

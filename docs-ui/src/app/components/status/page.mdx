@@ -1,0 +1,43 @@
+import { PropsTable } from '@/components/PropsTable';
+import { Snippet } from '@/components/Snippet';
+import { CodeBlock } from '@/components/CodeBlock';
+import { Default, IconOnly } from './components';
+import { statusPropDefs } from './props-definition';
+import { usage, preview, iconOnly } from './snippets';
+import { PageTitle } from '@/components/PageTitle';
+import { Theming } from '@/components/Theming';
+import { StatusDefinition } from '../../../utils/definitions';
+import { ChangelogComponent } from '@/components/ChangelogComponent';
+
+<PageTitle
+  title="Status"
+  description="Show the state of a task or resource with an inline icon and label."
+/>
+
+<Snippet align="center" py={4} preview={<Default />} code={preview} />
+
+## Usage
+
+<CodeBlock code={usage} />
+
+Choose a label that explains the state in context. The icon scales with the
+surrounding text. The running icon spins unless the user prefers reduced motion.
+
+## API reference
+
+### Status
+
+<PropsTable data={statusPropDefs} />
+
+## Examples
+
+### Icon only
+
+Provide a localized `aria-label` for a standalone icon. If adjacent text already
+describes the state, set `aria-hidden` on the icon instead.
+
+<Snippet align="center" py={4} open preview={<IconOnly />} code={iconOnly} />
+
+<Theming definition={StatusDefinition} />
+
+<ChangelogComponent component={['status']} />

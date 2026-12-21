@@ -4085,6 +4085,42 @@ export type Space =
 // @public (undocumented)
 export interface SpaceProps extends MarginProps, PaddingProps {}
 
+// @public
+export const Status: ForwardRefExoticComponent<
+  StatusProps & RefAttributes<HTMLSpanElement>
+>;
+
+// @public
+export const StatusDefinition: {
+  readonly styles: {
+    readonly [key: string]: string;
+  };
+  readonly classNames: {
+    readonly root: 'bui-Status';
+    readonly icon: 'bui-StatusIcon';
+  };
+  readonly bg: 'consumer';
+  readonly propDefs: {
+    readonly status: {
+      readonly dataAttribute: true;
+    };
+    readonly children: {};
+    readonly className: {};
+  };
+};
+
+// @public
+export type StatusOwnProps = {
+  status: 'success' | 'warning' | 'danger' | 'pending' | 'running' | 'aborted';
+  children?: React.ReactNode;
+  className?: string;
+};
+
+// @public
+export interface StatusProps
+  extends StatusOwnProps,
+    Omit<React.HTMLAttributes<HTMLSpanElement>, keyof StatusOwnProps> {}
+
 // @public (undocumented)
 export const SubmenuTrigger: (props: SubmenuTriggerProps) => JSX_2.Element;
 
