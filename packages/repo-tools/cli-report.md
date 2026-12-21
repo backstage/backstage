@@ -32,15 +32,12 @@ Usage: backstage-repo-tools api-reports [flags...] [paths...]
 Options:
   --allow-all-warnings
   --ci
-  --docs
   --exclude <string>
   --include <string>
   --sql-reports
-  --tsc
   --validate-release-tags
   -a, --allow-warnings <string>
   -h, --help
-  -o, --omit-messages <string>
 ```
 
 ### `backstage-repo-tools generate-catalog-info`
