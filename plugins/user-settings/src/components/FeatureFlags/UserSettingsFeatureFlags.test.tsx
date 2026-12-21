@@ -58,7 +58,9 @@ describe('UserSettingsFeatureFlags', () => {
       </TestApiProvider>,
     );
 
-    expect(await screen.findByText('Translated description')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Translated description'),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Untranslated fallback')).not.toBeInTheDocument();
     expect(screen.getByText('translated-description')).toBeInTheDocument();
 

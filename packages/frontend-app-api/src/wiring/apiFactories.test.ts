@@ -213,7 +213,10 @@ describe('registerFeatureFlagDeclarationsInHolder', () => {
         createFrontendModule({
           pluginId: 'test',
           featureFlags: [
-            { name: 'translated-description', description: descriptionTranslation },
+            {
+              name: 'translated-description',
+              description: descriptionTranslation,
+            },
           ],
           extensions: [],
         }),

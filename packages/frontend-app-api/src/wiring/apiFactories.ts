@@ -211,9 +211,8 @@ function registerFeatureFlagDeclarations(
             // something meaningful to show.
             featureFlagApi.registerFlag({
               name: flag.name,
-              description: toInternalTranslationRef(ref).getDefaultMessages()[
-                key
-              ],
+              description:
+                toInternalTranslationRef(ref).getDefaultMessages()[key],
               descriptionTranslation: flag.description,
               pluginId,
             });
