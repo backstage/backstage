@@ -92,6 +92,8 @@ workflows:
         - 'redhat-plumbers-in-action/advanced-issue-labeler@v3.2.4'
         - 'stefanbuck/github-issue-parser@v3'
         - 'step-security/harden-runner@v2'
+    '.github/workflows/lemmascript.yml':
+        - 'actions/checkout@v7'
     '.github/workflows/mui-migration-tracker.yml':
         - 'actions/checkout@v7'
         - 'actions/github-script@v9'
