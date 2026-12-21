@@ -53,9 +53,10 @@ type Props = {
  * Various placeholder views for empty state pages
  *
  * @public
- * @deprecated Use `EmptyState` from `@backstage/ui-dx` instead. Keep `title`,
- * `description` and `action`. Replace `missing` with an optional decorative
- * `icon` element, such as `icon={<RiSearchLine />}`.
+ * @deprecated Use `EmptyState` from `@backstage/ui-dx` instead. Its compact
+ * layout replaces the full-page illustration with an optional decorative icon.
+ * Keep `title`, `description` and `action`. Remove `missing` and optionally
+ * pass an icon such as `icon={<RiSearchLine />}`.
  * See https://ui.backstage.io/components/empty-state
  */
 export function EmptyState(props: Props) {

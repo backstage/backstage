@@ -26,7 +26,7 @@
     display: flex;
     align-items: flex-start;
     padding: var(--bui-space-6);
-    gap: 0.875rem;
+    gap: var(--bui-space-3);
   }
 
   .bui-EmptyStateIcon {
@@ -46,28 +46,25 @@
   }
 
   .bui-EmptyStateContent {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bui-space-1);
     min-width: 0;
     overflow-wrap: anywhere;
   }
 
-  .bui-EmptyStateContent .bui-EmptyStateDescription[data-variant] {
+  .bui-EmptyStateDescription {
     max-width: 72ch;
-    margin-top: 0.3125rem;
-    line-height: 1.55;
     text-wrap: pretty;
   }
 
   .bui-EmptyStateAction {
-    margin-top: 0.8125rem;
+    margin-top: var(--bui-space-2);
   }
 
   @container (max-width: 570px) {
     .bui-EmptyStateLayout {
-      padding: 1.125rem;
-    }
-
-    .bui-EmptyStateContent .bui-EmptyStateTitle[data-variant] {
-      font-size: var(--bui-font-size-5);
+      padding: var(--bui-space-4);
     }
   }
 }

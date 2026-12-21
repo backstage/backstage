@@ -23,6 +23,16 @@ If content will appear automatically, explain when to expect it in the descripti
 The title renders as a level-two heading. The icon is decorative, so include
 any information it conveys in the title or description.
 
+## Migrating from `@backstage/core-components`
+
+The compact layout fits inside a card or panel. If your page relies on the
+full-page illustration from the legacy `EmptyState`, render it separately
+alongside the new component.
+
+Import `EmptyState` from `@backstage/ui-dx` and keep `title`, `description` and
+`action`. Remove `missing`. To show a small decorative icon beside the title,
+pass it as the `icon` prop.
+
 ## API reference
 
 <PropsTable data={emptyStatePropDefs} />
