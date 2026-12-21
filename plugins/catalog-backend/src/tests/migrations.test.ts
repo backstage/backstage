@@ -2056,9 +2056,9 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     await migrateUntilBefore(knex, '20261221000000_locations_unique_target.js');
 
     const target = 'https://example.com/a/catalog-info.yaml';
-    const location = (id: string, t: string) => ({
+    const location = (id: string, t: string, type = 'url') => ({
       id,
-      type: 'url',
+      type,
       target: t,
       location_entity_ref: 'location:default/generated-a',
     });
@@ -2066,22 +2066,26 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       location('aaaaaaaa-0000-0000-0000-000000000002', target),
       location('aaaaaaaa-0000-0000-0000-000000000001', target),
       location('aaaaaaaa-0000-0000-0000-000000000003', target.toUpperCase()),
+      location('aaaaaaaa-0000-0000-0000-000000000005', target, 'URL'),
     ]);
 
     await migrateUpOnce(knex);
 
-    // Duplicates keep the lowest ID, and targets are compared exactly
+    // Duplicates keep the lowest ID, and types and targets are compared
+    // exactly
     expect(
       await knex('locations')
-        .where('type', 'url')
+        .whereNot('type', 'bootstrap')
         .orderBy('id')
-        .select('id', 'target'),
+        .select('id', 'type', 'target'),
     ).toEqual([
-      { id: 'aaaaaaaa-0000-0000-0000-000000000001', target },
+      { id: 'aaaaaaaa-0000-0000-0000-000000000001', type: 'url', target },
       {
         id: 'aaaaaaaa-0000-0000-0000-000000000003',
+        type: 'url',
         target: target.toUpperCase(),
       },
+      { id: 'aaaaaaaa-0000-0000-0000-000000000005', type: 'URL', target },
     ]);
     const hashes = databaseId.startsWith('SQLITE')
       ? []

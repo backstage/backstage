@@ -20,6 +20,7 @@ import {
   stringifyEntityRef,
 } from '@backstage/catalog-model';
 import { ConflictError } from '@backstage/errors';
+import { Knex } from 'knex';
 import { randomUUID as uuid } from 'node:crypto';
 import { applyDatabaseMigrations } from '../database/migrations';
 import {
@@ -721,6 +722,90 @@ describe.each(databases.eachSupportedId())(
             count: 1,
             action: 'create',
           });
+        });
+      });
+
+      it('creates the rest when a moved-to target is registered concurrently', async () => {
+        const knex = await databases.init(databaseId);
+        await applyDatabaseMigrations(knex);
+        const base = 'https://github.com/backstage/demo/blob/master';
+        const [fromA, fromB, toA, toB] = ['a', 'b', 'c', 'd'].map(
+          folder => `${base}/${folder}/catalog-info.yaml`,
+        );
+
+        // Registers toA from elsewhere right before the bulk insert
+        let raced = false;
+        const racingKnex = new Proxy(knex, {
+          apply(target, thisArg, args) {
+            const query: Knex.QueryBuilder = Reflect.apply(
+              target,
+              thisArg,
+              args,
+            );
+            if (args[0] === 'locations') {
+              const insert = query.insert.bind(query);
+              Object.assign(query, {
+                insert: async (rows: DbLocationsRow | DbLocationsRow[]) => {
+                  if (Array.isArray(rows) && !raced) {
+                    raced = true;
+                    await knex<DbLocationsRow>('locations').insert({
+                      id: uuid(),
+                      type: 'url',
+                      target: toA,
+                      location_entity_ref: 'location:default/competing',
+                    });
+                  }
+                  return insert(rows);
+                },
+              });
+            }
+            return query;
+          },
+        });
+        const connection = { applyMutation: jest.fn(), refresh: jest.fn() };
+        const store = new DefaultLocationStore(racingKnex, mockScmEvents, {
+          refresh: true,
+          unregister: true,
+          move: true,
+        });
+        await store.connect(connection);
+        await store.createLocation({ type: 'url', target: fromA });
+        await store.createLocation({ type: 'url', target: fromB });
+        connection.applyMutation.mockClear();
+
+        await subscriber!.onEvents([
+          { type: 'location.moved', fromUrl: fromA, toUrl: toA },
+          { type: 'location.moved', fromUrl: fromB, toUrl: toB },
+        ]);
+
+        expect(raced).toBe(true);
+        await expect(
+          knex<DbLocationsRow>('locations')
+            .where('type', 'url')
+            .orderBy('target', 'asc')
+            .select('target', 'location_entity_ref'),
+        ).resolves.toEqual([
+          { target: toA, location_entity_ref: 'location:default/competing' },
+          {
+            target: toB,
+            location_entity_ref: computeLocationEntityRef('url', toB),
+          },
+        ]);
+        expect(connection.applyMutation).toHaveBeenLastCalledWith({
+          type: 'delta',
+          added: [
+            {
+              entity: expect.objectContaining({
+                spec: { type: 'url', target: toB },
+              }),
+              locationKey: `url:${toB}`,
+            },
+          ],
+          removed: [],
+        });
+        expect(mockScmEvents.markEventActionTaken).toHaveBeenCalledWith({
+          count: 1,
+          action: 'create',
         });
       });
 

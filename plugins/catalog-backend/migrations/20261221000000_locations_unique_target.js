@@ -19,21 +19,11 @@
 const INDEX_NAME = 'locations_type_target_uniq';
 
 /**
- * Makes each location type and target unique.
- *
- * Targets are text, which Postgres and MySQL can't put in a unique index in
- * full, so they get a hash column that the database maintains itself. Since
- * it's generated, instances that run older code during a rollout keep working
- * and are still held to the constraint. SQLite has no such limit, and no md5
- * function, so it indexes the target directly.
- *
- * Duplicates that were registered concurrently before this keep the row with
- * the lowest ID. Their entity refs were all derived from the type and target,
- * so the Location entity stays the same.
+ * Removes all but the row with the lowest ID for each type and target.
  *
  * @param {import('knex').Knex} knex
  */
-exports.up = async function up(knex) {
+async function removeDuplicates(knex) {
   const rows = await knex('locations')
     .select('id', 'type', 'target')
     .orderBy('id', 'asc');
@@ -52,9 +42,33 @@ exports.up = async function up(knex) {
       .whereIn('id', duplicateIds.slice(i, i + 100))
       .delete();
   }
+}
 
+/**
+ * Makes each location type and target unique.
+ *
+ * Targets are text, which Postgres and MySQL can't put in a unique index in
+ * full, so they get a hash column that the database maintains itself. Since
+ * it's generated, instances that run older code during a rollout keep working
+ * and are still held to the constraint. SQLite has no such limit, and no md5
+ * function, so it indexes the target directly. MySQL compares types
+ * case-insensitively by default, so the type column is made exact there, like
+ * on the other databases.
+ *
+ * Duplicates that were registered concurrently before this keep the row with
+ * the lowest ID. Their entity refs were all derived from the type and target,
+ * so the Location entity stays the same. Postgres runs this in a transaction
+ * that blocks writes to locations until the index exists. MySQL commits each
+ * schema change, so it instead removes duplicates again and retries if older
+ * instances register one in between, and skips the steps that already ran.
+ *
+ * @param {import('knex').Knex} knex
+ */
+exports.up = async function up(knex) {
   const client = knex.client.config.client;
+
   if (client.includes('pg')) {
+    await knex.raw('LOCK TABLE locations IN SHARE ROW EXCLUSIVE MODE');
     await knex.raw(
       'ALTER TABLE locations ADD COLUMN target_hash text GENERATED ALWAYS AS (md5(target)) STORED',
     );
@@ -63,16 +77,33 @@ exports.up = async function up(knex) {
     );
   } else if (client.includes('mysql')) {
     await knex.raw(
-      `ALTER TABLE locations ADD COLUMN target_hash char(32) GENERATED ALWAYS AS (md5(target)) STORED COMMENT 'The md5 hex digest of the target, for uniqueness'`,
+      'ALTER TABLE locations MODIFY type varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL',
     );
+    if (!(await knex.schema.hasColumn('locations', 'target_hash'))) {
+      await knex.raw(
+        `ALTER TABLE locations ADD COLUMN target_hash char(32) GENERATED ALWAYS AS (md5(target)) STORED COMMENT 'The md5 hex digest of the target, for uniqueness'`,
+      );
+    }
   }
 
-  await knex.schema.alterTable('locations', table => {
-    table.unique(
-      client.includes('sqlite') ? ['type', 'target'] : ['type', 'target_hash'],
-      { indexName: INDEX_NAME },
-    );
-  });
+  for (let attempt = 1; ; attempt++) {
+    await removeDuplicates(knex);
+    try {
+      await knex.schema.alterTable('locations', table => {
+        table.unique(
+          client.includes('sqlite')
+            ? ['type', 'target']
+            : ['type', 'target_hash'],
+          { indexName: INDEX_NAME },
+        );
+      });
+      return;
+    } catch (error) {
+      if (attempt >= 3 || error?.code !== 'ER_DUP_ENTRY') {
+        throw error;
+      }
+    }
+  }
 };
 
 /** @param {import('knex').Knex} knex */
@@ -84,5 +115,8 @@ exports.down = async function down(knex) {
     await knex.schema.alterTable('locations', table => {
       table.dropColumn('target_hash');
     });
+  }
+  if (knex.client.config.client.includes('mysql')) {
+    await knex.raw('ALTER TABLE locations MODIFY type varchar(255) NOT NULL');
   }
 };
