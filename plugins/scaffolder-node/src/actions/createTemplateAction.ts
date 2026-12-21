@@ -110,7 +110,7 @@ type InferInput<T> = T extends StandardSchemaV1
 export function createTemplateAction<
   TInputSchema extends TemplateActionSchema,
   TOutputSchema extends TInputSchema extends StandardSchemaV1
-    ? TemplateActionStandardSchemas['input']
+    ? NonNullable<TemplateActionStandardSchemas['output']>
     : Exclude<TemplateActionSchema, StandardSchemaV1>,
 >(
   action: TemplateActionOptions<
@@ -221,7 +221,7 @@ async function validate(
     result = await schema['~standard'].validate(value);
   } catch {
     // A validator can include a template secret in its error.
-    throw new InputError(message);
+    throw new Error(`Failed to validate ${direction} for action "${id}"`);
   }
   if (result.issues && inputProperties && typeof inputProperties === 'object') {
     // Issue messages and dynamic path keys can contain template secrets.

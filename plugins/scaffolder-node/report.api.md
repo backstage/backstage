@@ -174,7 +174,7 @@ export function createBranch(options: {
 export function createTemplateAction<
   TInputSchema extends TemplateActionSchema,
   TOutputSchema extends TInputSchema extends StandardSchemaV1
-    ? TemplateActionStandardSchemas['input']
+    ? NonNullable<TemplateActionStandardSchemas['output']>
     : Exclude<TemplateActionSchema, StandardSchemaV1>,
 >(
   action: TemplateActionOptions<

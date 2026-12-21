@@ -151,7 +151,9 @@ describe('createTemplateAction', () => {
       { path: ['secret'], message: 'secret' },
       { path: ['constructor'], message: 'secret' },
     ];
-    jest.spyOn(input['~standard'], 'validate').mockReturnValue({ issues });
+    const validate = jest
+      .spyOn(input['~standard'], 'validate')
+      .mockReturnValue({ issues });
     const action = createTemplateAction({
       id: 'private',
       schema: { input },
@@ -169,12 +171,17 @@ describe('createTemplateAction', () => {
       { path: ['token', 'secret'], message: 'secret' },
       { path: ['token'], message: 'secret' },
     );
-    jest.spyOn(input['~standard'], 'validate').mockReturnValue({
+    validate.mockReturnValue({
       issues: [...issues, { path: [{ key: 'name' }], message: 'secret' }],
     });
     await expect(action.handler(context)).rejects.toThrow(
       /^Invalid input to action "private" \(fields: token, name\)$/,
     );
+    validate.mockRejectedValueOnce(new Error('secret'));
+    await expect(action.handler(context)).rejects.toMatchObject({
+      name: 'Error',
+      message: 'Failed to validate input for action "private"',
+    });
     expect(handler).not.toHaveBeenCalled();
   });
 
