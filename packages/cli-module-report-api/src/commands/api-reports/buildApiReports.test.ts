@@ -21,18 +21,13 @@ import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { categorizePackageDirs } from './categorizePackageDirs';
 
 import { buildApiReports } from './buildApiReports';
-import { generateTypeDeclarations } from '../../lib/api-reports';
 import { PackageGraph } from '@backstage/cli-node';
 import { runCliExtraction } from '../../lib/cli-reports';
-import { runApiExtraction, buildDocs } from '../../lib/api-reports';
+import { runApiExtraction } from '../../lib/api-reports';
 
 // create mocks for the dependencies of the `buildApiReports` function
 jest.mock('../../lib/api-reports', () => ({
-  generateTypeDeclarations: jest.fn(),
-  createTemporaryTsConfig: jest.fn(),
   runApiExtraction: jest.fn(),
-  runCliExtraction: jest.fn(),
-  buildDocs: jest.fn(),
 }));
 jest.mock('../../lib/cli-reports', () => ({
   runCliExtraction: jest.fn(),
@@ -127,7 +122,6 @@ describe('buildApiReports', () => {
       normalize('plugins/plugin-c'),
     ]);
 
-    expect(generateTypeDeclarations).not.toHaveBeenCalled();
     expect(runApiExtraction).toHaveBeenCalledWith({
       packageDirs: [
         normalize('packages/package-a'),
@@ -136,11 +130,8 @@ describe('buildApiReports', () => {
         normalize('plugins/plugin-b'),
         normalize('plugins/plugin-c'),
       ],
-      tsconfigFilePath: mockDir.resolve('tsconfig.json'),
       allowWarnings: [],
-      omitMessages: [],
       isLocalBuild: true,
-      outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
     });
     expect(runCliExtraction).toHaveBeenCalledWith({
       packageDirs: [
@@ -152,8 +143,6 @@ describe('buildApiReports', () => {
       ],
       isLocalBuild: true,
     });
-
-    expect(buildDocs).not.toHaveBeenCalled();
   });
 
   describe('paths', () => {
@@ -169,18 +158,13 @@ describe('buildApiReports', () => {
 
       expect(runApiExtraction).toHaveBeenCalledWith({
         packageDirs: [normalize('packages/package-a')],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
         allowWarnings: [],
-        omitMessages: [],
         isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
         packageDirs: [normalize('packages/package-a')],
         isLocalBuild: true,
       });
-
-      expect(buildDocs).not.toHaveBeenCalled();
     });
     it('should generate API reports for multiple specific packages', async () => {
       const paths = ['packages/package-a', 'packages/package-b'];
@@ -198,11 +182,8 @@ describe('buildApiReports', () => {
           normalize('packages/package-a'),
           normalize('packages/package-b'),
         ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
         allowWarnings: [],
-        omitMessages: [],
         isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
         packageDirs: [
@@ -211,8 +192,6 @@ describe('buildApiReports', () => {
         ],
         isLocalBuild: true,
       });
-
-      expect(buildDocs).not.toHaveBeenCalled();
     });
     it('should generate API reports for all packages matching the glob pattern', async () => {
       const paths = ['packages/*'];
@@ -230,11 +209,8 @@ describe('buildApiReports', () => {
           normalize('packages/package-a'),
           normalize('packages/package-b'),
         ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
         allowWarnings: [],
-        omitMessages: [],
         isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
         packageDirs: [
@@ -243,8 +219,6 @@ describe('buildApiReports', () => {
         ],
         isLocalBuild: true,
       });
-
-      expect(buildDocs).not.toHaveBeenCalled();
     });
 
     it('should generate API reports for all packages matching multiple glob patterns', async () => {
@@ -265,11 +239,8 @@ describe('buildApiReports', () => {
           normalize('packages/package-b'),
           normalize('plugins/plugin-a'),
         ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
         allowWarnings: [],
-        omitMessages: [],
         isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
         packageDirs: [
@@ -279,8 +250,6 @@ describe('buildApiReports', () => {
         ],
         isLocalBuild: true,
       });
-
-      expect(buildDocs).not.toHaveBeenCalled();
     });
 
     it('should generate API reports for specific packages and glob pattern', async () => {
@@ -303,11 +272,8 @@ describe('buildApiReports', () => {
           normalize('plugins/plugin-b'),
           normalize('plugins/plugin-c'),
         ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
         allowWarnings: [],
-        omitMessages: [],
         isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
         packageDirs: [
@@ -318,8 +284,6 @@ describe('buildApiReports', () => {
         ],
         isLocalBuild: true,
       });
-
-      expect(buildDocs).not.toHaveBeenCalled();
     });
     it('should throw an error if a path does not exist', async () => {
       const paths = ['packages/package-a', 'packages/package-c'];
@@ -327,16 +291,6 @@ describe('buildApiReports', () => {
 
       await expect(buildApiReports(paths, opts)).rejects.toThrow(
         'Invalid paths provided: packages/package-c',
-      );
-    });
-    it('should throw an error if an option is malformed', async () => {
-      const paths = ['ae-undocumented'];
-      const opts = {
-        omitMessages: 'ae-wrong-input-file-type,',
-      };
-
-      await expect(buildApiReports(paths, opts)).rejects.toThrow(
-        'Invalid paths provided: ae-undocumented',
       );
     });
   });
@@ -354,11 +308,8 @@ describe('buildApiReports', () => {
           normalize('packages/package-a'),
           normalize('packages/package-b'),
         ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
         allowWarnings: ['packages/package-a'],
-        omitMessages: [],
         isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
       });
     });
 
@@ -375,11 +326,8 @@ describe('buildApiReports', () => {
           normalize('packages/package-a'),
           normalize('packages/package-b'),
         ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
         allowWarnings: ['packages/package-a', 'packages/package-b'],
-        omitMessages: [],
         isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
       });
     });
 
@@ -396,11 +344,8 @@ describe('buildApiReports', () => {
           normalize('packages/package-a'),
           normalize('packages/package-b'),
         ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
         allowWarnings: ['packages/package-a', 'packages/package-b'],
-        omitMessages: [],
         isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
       });
     });
   });
@@ -418,75 +363,8 @@ describe('buildApiReports', () => {
           normalize('packages/package-a'),
           normalize('packages/package-b'),
         ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
         allowWarnings: true,
-        omitMessages: [],
         isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
-      });
-    });
-  });
-  describe('omitMessages', () => {
-    it('should accept single message value', async () => {
-      const opts = {
-        omitMessages: 'ae-missing-release-tag',
-      };
-      const paths = ['packages/*'];
-
-      await buildApiReports(paths, opts);
-
-      expect(runApiExtraction).toHaveBeenCalledWith({
-        packageDirs: [
-          normalize('packages/package-a'),
-          normalize('packages/package-b'),
-        ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
-        allowWarnings: [],
-        omitMessages: ['ae-missing-release-tag'],
-        isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
-      });
-    });
-
-    it('should accept multiple message values as comma separated string', async () => {
-      const opts = {
-        omitMessages: 'ae-missing-release-tag,ae-missing-annotations',
-      };
-      const paths = ['packages/*'];
-
-      await buildApiReports(paths, opts);
-
-      expect(runApiExtraction).toHaveBeenCalledWith({
-        packageDirs: [
-          normalize('packages/package-a'),
-          normalize('packages/package-b'),
-        ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
-        allowWarnings: [],
-        omitMessages: ['ae-missing-release-tag', 'ae-missing-annotations'],
-        isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
-      });
-    });
-
-    it('should accept multiple message values as comma separated string with spaces', async () => {
-      const opts = {
-        omitMessages: 'ae-missing-release-tag, ae-missing-annotations',
-      };
-      const paths = ['packages/*'];
-
-      await buildApiReports(paths, opts);
-
-      expect(runApiExtraction).toHaveBeenCalledWith({
-        packageDirs: [
-          normalize('packages/package-a'),
-          normalize('packages/package-b'),
-        ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
-        allowWarnings: [],
-        omitMessages: ['ae-missing-release-tag', 'ae-missing-annotations'],
-        isLocalBuild: true,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
       });
     });
   });
@@ -504,11 +382,8 @@ describe('buildApiReports', () => {
           normalize('packages/package-a'),
           normalize('packages/package-b'),
         ],
-        tsconfigFilePath: mockDir.resolve('tsconfig.json'),
         allowWarnings: [],
-        omitMessages: [],
         isLocalBuild: false,
-        outputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
       });
       expect(runCliExtraction).toHaveBeenCalledWith({
         packageDirs: [
@@ -517,33 +392,6 @@ describe('buildApiReports', () => {
         ],
         isLocalBuild: false,
       });
-    });
-  });
-  describe('docs', () => {
-    it('should run typedoc if docs option is passed', async () => {
-      const opts = {
-        docs: true,
-      };
-      const paths = ['packages/*'];
-
-      await buildApiReports(paths, opts);
-
-      expect(buildDocs).toHaveBeenCalledWith({
-        inputDir: mockDir.resolve('node_modules/.cache/api-extractor'),
-        outputDir: mockDir.resolve('docs/reference'),
-      });
-    });
-  });
-  describe('tsc', () => {
-    it('should run tsc if tsc option is passed', async () => {
-      const opts = {
-        tsc: true,
-      };
-      const paths = ['packages/*'];
-
-      await buildApiReports(paths, opts);
-
-      expect(generateTypeDeclarations).toHaveBeenCalled();
     });
   });
 });
