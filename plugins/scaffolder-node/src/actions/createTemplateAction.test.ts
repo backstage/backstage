@@ -105,6 +105,27 @@ describe('createTemplateAction', () => {
     );
   });
 
+  it('skips the handler when cancelled during input validation', async () => {
+    const controller = new AbortController();
+    const reason = new Error('Task cancelled');
+    const handler = jest.fn();
+    const action = createTemplateAction({
+      id: 'publish',
+      schema: { input: z4.object({}).transform(async value => value) },
+      handler,
+    });
+
+    const result = action.handler({
+      ...createContext(),
+      input: {},
+      output: jest.fn(),
+      signal: controller.signal,
+    });
+    controller.abort(reason);
+    await expect(result).rejects.toBe(reason);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it('discards buffered output when the handler throws', async () => {
     const action = createTemplateAction({
       id: 'publish',

@@ -143,6 +143,7 @@ export function createTemplateAction(
           ctx.input,
           inputSchema.properties,
         );
+        ctx.signal?.throwIfAborted();
         if (!output) {
           await action.handler({ ...ctx, input: parsed });
           return;
