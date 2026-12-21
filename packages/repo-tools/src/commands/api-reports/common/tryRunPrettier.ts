@@ -52,7 +52,7 @@ export async function tryRunPrettierAsync(
     // Filepath for proper config resolution
     const filepath =
       extraConfig.filepath ??
-      `${targetPaths.rootDir}/should-not-be-ignored.any`;
+      `${targetPaths.installationRootDir}/should-not-be-ignored.any`;
     const config =
       (await prettier.resolveConfig(filepath, { editorconfig: true })) ?? {};
     const formattedContent = prettier.format(content, {
@@ -85,7 +85,7 @@ export function createPrettierSyncFormatter(
       // We need a filepath for proper config resolution, not just a directory
       const filepath =
         extraConfig.filepath ??
-        `${targetPaths.rootDir}/should-not-be-ignored.any`;
+        `${targetPaths.installationRootDir}/should-not-be-ignored.any`;
       const resolveConfig =
         // @ts-expect-error: v2 requires .sync, @prettier/sync v3 does not
         prettierSync.resolveConfig?.sync ?? prettierSync.resolveConfig;
@@ -112,7 +112,7 @@ const prettierSyncCache = new Map<string, PrettierSync | undefined>();
  * @returns The prettier instance, either v2 or v3 via @prettier/sync.
  */
 function loadPrettierSync(): PrettierSync | undefined {
-  const rootDir = targetPaths.rootDir;
+  const rootDir = targetPaths.installationRootDir;
   if (prettierSyncCache.has(rootDir)) {
     return prettierSyncCache.get(rootDir);
   }

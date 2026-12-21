@@ -30,6 +30,7 @@ import {
 import { MockEntityListContextProvider } from '@backstage/plugin-catalog-react/testUtils';
 import { renderInTestApp, TestApiRegistry } from '@backstage/test-utils';
 import { act, fireEvent, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { CatalogTable } from './CatalogTable';
 import { CatalogTableColumnsFunc } from './types';
 
@@ -442,5 +443,47 @@ describe('CatalogTable component', () => {
 
     const labelCellValue = screen.getByText('generic');
     expect(labelCellValue).toBeInTheDocument();
+  });
+
+  it('should keep the same row elements when re-rendered with the same entities', async () => {
+    const Harness = () => {
+      const [rows, setRows] = useState(entities);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() =>
+              setRows(rows.map(e => ({ ...e, metadata: { ...e.metadata } })))
+            }
+          >
+            Reload entities
+          </button>
+          <MockEntityListContextProvider value={{ entities: rows }}>
+            <CatalogTable />
+          </MockEntityListContextProvider>
+        </>
+      );
+    };
+
+    await renderInTestApp(
+      <ApiProvider apis={mockApis}>
+        <Harness />
+      </ApiProvider>,
+      {
+        mountedRoutes: {
+          '/catalog/:namespace/:kind/:name': entityRouteRef,
+        },
+      },
+    );
+
+    const rowBefore = screen.getByText('component1').closest('tr');
+    expect(rowBefore).not.toBeNull();
+
+    await act(async () => {
+      fireEvent.click(screen.getByText('Reload entities'));
+    });
+
+    const rowAfter = screen.getByText('component1').closest('tr');
+    expect(rowAfter).toBe(rowBefore);
   });
 });

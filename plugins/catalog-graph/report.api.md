@@ -13,7 +13,7 @@ import { JsonObject } from '@backstage/types';
 import { JSX as JSX_2 } from 'react/jsx-runtime';
 import { MouseEvent as MouseEvent_2 } from 'react';
 import { MouseEventHandler } from 'react';
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { TranslationRef } from '@backstage/frontend-plugin-api';
 
@@ -48,7 +48,7 @@ export const CatalogGraphPage: (
       curve?: 'curveStepBefore' | 'curveMonotoneX';
     };
   } & Partial<EntityRelationsGraphProps>,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export const catalogGraphPlugin: BackstagePlugin<
@@ -77,8 +77,14 @@ export const catalogGraphTranslationRef: TranslationRef<
     readonly 'catalogGraphCard.title': 'Relations';
     readonly 'catalogGraphCard.deepLinkTitle': 'View graph';
     readonly 'catalogGraphPage.title': 'Catalog Graph';
+    readonly 'catalogGraphPage.breadcrumbTitle': 'Relations';
     readonly 'catalogGraphPage.filterToggleButtonTitle': 'Filters';
     readonly 'catalogGraphPage.supportButtonDescription': 'Start tracking your component in by adding it to the software catalog.';
+    readonly 'catalogGraphPage.additionalRootEntities': '(+{{count}})';
+    readonly 'catalogGraphPage.entityNotFoundTitle': 'Entity not found';
+    readonly 'catalogGraphPage.entityNotFoundDescription': "{{refs}} can't be found in the catalog or you don't have access to it.";
+    readonly 'catalogGraphPage.noRootEntityTitle': 'No entity selected';
+    readonly 'catalogGraphPage.noRootEntityDescription': 'Open the graph from an entity page to see its relations.';
     readonly 'catalogGraphPage.simplifiedSwitchLabel': 'Simplified';
     readonly 'catalogGraphPage.mergeRelationsSwitchLabel': 'Merge relations';
     readonly 'catalogGraphPage.zoomOutDescription': 'Use pinch & zoom to move around the diagram. Click to change active node, shift click to navigate to entity.';
@@ -170,7 +176,7 @@ export const EntityCatalogGraphCard: (
     title?: string;
     action?: ReactNode;
   },
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export type EntityEdge = DependencyGraphTypes.DependencyEdge<EntityEdgeData>;

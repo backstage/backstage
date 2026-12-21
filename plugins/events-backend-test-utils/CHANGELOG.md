@@ -1,5 +1,13 @@
 # @backstage/plugin-events-backend-test-utils
 
+## 0.1.62
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/plugin-events-node@0.5.1
+
 ## 0.1.62-next.0
 
 ### Patch Changes

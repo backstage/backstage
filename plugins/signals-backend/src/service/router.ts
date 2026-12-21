@@ -21,7 +21,6 @@ import {
   HttpRouterService,
   LifecycleService,
   LoggerService,
-  RootInstanceMetadataService,
   UserInfoService,
 } from '@backstage/backend-plugin-api';
 import { IncomingMessage } from 'node:http';
@@ -36,14 +35,15 @@ export interface RouterOptions {
   httpRouter: HttpRouterService;
   config: Config;
   lifecycle: LifecycleService;
-  instanceMetadata: RootInstanceMetadataService;
   userInfo: UserInfoService;
   auth: AuthService;
 }
 
-export function createRouter(options: RouterOptions): express.Router {
+export async function createRouter(
+  options: RouterOptions,
+): Promise<express.Router> {
   const { logger, httpRouter, auth, userInfo, lifecycle } = options;
-  const manager = SignalManager.create(options);
+  const manager = await SignalManager.create(options);
   const authenticatedProtocols = new WeakMap<IncomingMessage, string>();
   const server = new WebSocketServer({
     noServer: true,

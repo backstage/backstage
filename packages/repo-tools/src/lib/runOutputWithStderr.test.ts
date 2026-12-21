@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { SignalError } from '@backstage/cli-common';
 import { runOutputWithStderr } from './runOutputWithStderr';
 
 describe('runOutputWithStderr', () => {
@@ -36,7 +37,7 @@ describe('runOutputWithStderr', () => {
         '-e',
         'process.kill(process.pid, "SIGKILL")',
       ]),
-    ).rejects.toThrow(/terminated by signal SIGKILL/);
+    ).rejects.toThrow(SignalError);
   });
 
   it('captures output written after the child has exited', async () => {

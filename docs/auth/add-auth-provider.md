@@ -173,6 +173,14 @@ export const authModuleFoobarProvider = createBackendModule({
 });
 ```
 
+For a provider-specific resolver with configurable options, create a factory
+with `createSignInResolverFactory` and add it to `signInResolverFactories`.
+The `optionsSchema` must support synchronous
+[Standard Schema](https://standardschema.dev/) validation and draft-07 Standard
+JSON Schema conversion. With Zod, use `zod@^4.2.0` and import `z` from `zod`.
+Use an optional schema if adopters can select the resolver in `app-config.yaml`
+without supplying any options.
+
 Now let's implement the actual authenticator for our provider using `Strategy` from a passport package.
 The authenticator is responsible for creating the passport strategy and handling the authentication flow using secrets from the config file.
 

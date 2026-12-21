@@ -29,6 +29,10 @@ import {
   PluginTokenHandler,
 } from './plugin/PluginTokenHandler';
 import { createPluginKeySource } from './plugin/keys/createPluginKeySource';
+import {
+  assertPluginTokenAlgorithm,
+  ensurePluginTokenAlgorithmRuntimeSupport,
+} from './plugin/pluginTokenAlgorithms';
 import { UserTokenHandler } from './user/UserTokenHandler';
 
 /**
@@ -83,6 +87,16 @@ export const authServiceFactory = createServiceFactory({
         'backend.auth.dangerouslyDisableDefaultAuthPolicy',
       ) ?? false;
 
+    const strictIssuerValidation =
+      config.getOptionalBoolean('backend.auth.strictIssuerValidation') ?? false;
+
+    const algorithm = assertPluginTokenAlgorithm(
+      config.getOptionalString('backend.auth.pluginTokenAlgorithm'),
+    );
+    if (algorithm) {
+      await ensurePluginTokenAlgorithmRuntimeSupport(algorithm);
+    }
+
     const keyDuration = { hours: 1 };
 
     const keySource = await createPluginKeySource({
@@ -90,11 +104,13 @@ export const authServiceFactory = createServiceFactory({
       database,
       logger,
       keyDuration,
+      algorithm,
     });
 
     const userTokens = UserTokenHandler.create({
       discovery,
       logger,
+      strictIssuerValidation,
     });
 
     const pluginTokens = pluginTokenHandlerDecorator(
@@ -104,6 +120,8 @@ export const authServiceFactory = createServiceFactory({
         keySource,
         keyDuration,
         discovery,
+        algorithm,
+        strictIssuerValidation,
       }),
     );
 

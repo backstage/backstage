@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { matchPath, useRouteMatches } from '@internal/frontend';
+import { matchPath } from '@internal/frontend';
 import {
   ExtensionBoundary,
   type AppNode,
@@ -22,54 +22,14 @@ import {
 } from '@backstage/frontend-plugin-api';
 
 import type { ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { mockApis, TestApiProvider } from '@backstage/frontend-test-utils';
-import { useRouter } from '@tanstack/react-router';
-import {
-  TanStackPageRouter,
-  createTanStackPageRouter,
-} from './TanStackPageRouter';
+import { createTanStackPageRouter } from './TanStackPageRouter';
+import { TestPageRouter } from './__testUtils__/TestPageRouter';
 
 const mockRouteNode = {
   spec: { id: 'test', plugin: { pluginId: 'test' } },
 } as AppNode;
-
-/**
- * The adapter rendered where there is no page: the old frontend system, and
- * any plain `render()` unit test.
- *
- * Many plugins ship for both frontend systems out of one package, and the
- * component that wraps itself in this adapter for the new system is very often
- * the same component the old system renders. Under the old system there is no
- * route resolution mock above it, no framework route matching, and no framework
- * APIs registered at all. The wrap the ecosystem is being asked to add
- * therefore has to be invisible there — nothing scoped, nothing added, and in
- * particular nothing demanded of the surrounding app.
- *
- * Scoping needs two things: a page mount saying which part of the URL belongs
- * to the page, and the app history the page's history is projected from. The
- * cases below are every way of having fewer than both, because an adapter that
- * insists on one of them before checking for the other turns the wrap into a
- * crash rather than a no-op, in exactly the apps that have neither.
- */
-
-function TanStackProbe() {
-  // `warn: false` because "there is no router here" is the answer this probe
-  // exists to record, not a problem to report — and because this hook hands
-  // back `undefined` rather than throwing, so the absence has to be read from
-  // the return value.
-  const hasTanStackRouter = Boolean(useRouter({ warn: false }));
-  const mount = useRouteMatches().at(-1);
-  return (
-    <span data-testid="probe">
-      {JSON.stringify({ hasTanStackRouter, mount: mount ?? null })}
-    </span>
-  );
-}
-
-function readProbe() {
-  return JSON.parse(screen.getByTestId('probe').textContent!);
-}
 
 function renderWithContext(
   children: ReactNode,
@@ -118,7 +78,7 @@ function renderWithContext(
   );
 }
 
-describe('TanStackPageRouter outside a page', () => {
+describe('createTanStackPageRouter outside a page', () => {
   it.each([
     // A dual-mode package's own unit tests, and an old frontend system app.
     ['with neither a mount nor an app history', {}],
@@ -127,72 +87,25 @@ describe('TanStackPageRouter outside a page', () => {
     // The symmetric half: something published a mount, but the framework is
     // not the routing authority here and there is no location to project.
     ['with a mount but no app history', { mount: true }],
-  ])('should be invisible %s', (_name, options) => {
-    const { container } = renderWithContext(
-      <TanStackPageRouter>
-        <TanStackProbe />
-      </TanStackPageRouter>,
-      options,
-    );
-
-    // No page to scope to, so no TanStack router was built — the content is
-    // left exactly as the surrounding app rendered it.
-    expect(readProbe().hasTanStackRouter).toBe(false);
-    // Nothing wrapped around the children either: the adapter is a fragment
-    // here, so it cannot disturb layout or styling in a dual-mode package.
-    expect(container.childElementCount).toBe(1);
-    expect(container.firstElementChild).toBe(screen.getByTestId('probe'));
-  });
-
-  it('should demand nothing of the surrounding app', () => {
-    // No API provider, no page mount, no router of any kind: the shape a
-    // plugin's own unit tests have. Reaching for a framework API here — the
-    // app history in particular — makes the wrap a crash rather than a no-op,
-    // in every test the ecosystem already has.
-    expect(() =>
-      render(
-        <TanStackPageRouter>
-          <span data-testid="plain">Plain content</span>
-        </TanStackPageRouter>,
-      ),
-    ).not.toThrow();
-
-    expect(screen.getByTestId('plain')).toHaveTextContent('Plain content');
-  });
-
-  it('should never build the plugin-owned router without something to scope it to', () => {
-    // `createTanStackPageRouter` is the same passthrough with a route tree the
-    // plugin supplies. The factory needs the page history to build against, so
-    // it must not be reached at all when there is none.
+  ])('renders nothing %s', (_name, options) => {
     const createRouter = jest.fn();
-    const PageRouter = createTanStackPageRouter({ createRouter } as any);
+    const PageRouter = createTanStackPageRouter({ createRouter });
+    const { container } = renderWithContext(<PageRouter />, options);
 
-    renderWithContext(
-      <PageRouter>
-        <span data-testid="plain">Plain content</span>
-      </PageRouter>,
-      { mount: true },
-    );
-
-    expect(screen.getByTestId('plain')).toHaveTextContent('Plain content');
     expect(createRouter).not.toHaveBeenCalled();
+    expect(container).toBeEmptyDOMElement();
   });
 
-  it('should still scope the page when it has both a mount and an app history', async () => {
-    // The other side of the same switch: passing through when something is
-    // missing must not turn into passing through when nothing is.
-    renderWithContext(
-      <TanStackPageRouter>
-        <TanStackProbe />
-      </TanStackPageRouter>,
-      { mount: true, appHistory: true },
-    );
+  it('renders nothing without an app provider', () => {
+    const { container } = render(<TestPageRouter />);
+    expect(container).toBeEmptyDOMElement();
+  });
 
-    await waitFor(() => {
-      expect(readProbe()).toMatchObject({
-        hasTanStackRouter: true,
-        mount: { basePath: '/old/alpha', routePattern: '/old/:id' },
-      });
+  it('renders the route tree with both a mount and an app history', async () => {
+    renderWithContext(<TestPageRouter>Page content</TestPageRouter>, {
+      mount: true,
+      appHistory: true,
     });
+    expect(await screen.findByText('Page content')).toBeInTheDocument();
   });
 });

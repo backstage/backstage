@@ -1,5 +1,20 @@
 # @backstage/plugin-scaffolder-common
 
+## 2.4.1
+
+### Patch Changes
+
+- 74d84a6: The Template entity validator is now created on first use, so importing this package no longer validates any schemas, and it works under a Content Security Policy without `'unsafe-eval'`. Validation error messages are worded differently than before.
+- e68118c: The generated OpenAPI request methods now accept an optional `AbortSignal` in their request options.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- 4595cd3: Improved the performance of resolving which parameter steps are visible in templates with many `when` conditions.
+- Updated dependencies
+  - @backstage/integration@2.4.0
+  - @backstage/catalog-model@1.10.4
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+  - @backstage/plugin-permission-common@0.9.14
+
 ## 2.4.1-next.1
 
 ### Patch Changes

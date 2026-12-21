@@ -1,6 +1,6 @@
 ---
 id: config-first
-sidebar_label: 005 - Configuration management
+sidebar_label: Configuration management
 title: Config-first development
 description: Managing Backstage configuration across environments
 ---

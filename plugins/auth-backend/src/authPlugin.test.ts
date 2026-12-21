@@ -14,19 +14,30 @@
  * limitations under the License.
  */
 
+import { createBackendModule } from '@backstage/backend-plugin-api';
 import {
   mockCredentials,
   mockServices,
   startTestBackend,
   TestDatabases,
 } from '@backstage/backend-test-utils';
+import { RELATION_MEMBER_OF } from '@backstage/catalog-model';
+import { authOwnershipResolutionExtensionPoint } from '@backstage/plugin-auth-node';
 import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
 import request from 'supertest';
+import { createHash, randomBytes } from 'node:crypto';
+import { createLocalJWKSet, jwtVerify } from 'jose';
 import { authPlugin } from './authPlugin';
+import { AuthDatabase } from './database/AuthDatabase';
 import authModuleGuestProvider from '@backstage/plugin-auth-backend-module-guest-provider';
+import { httpAuthServiceFactory } from '@backstage/backend-defaults/httpAuth';
 import { authServiceFactory } from '@backstage/backend-defaults/auth';
 
 describe('authPlugin', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('should provide an OpenID configuration', async () => {
     const { server } = await startTestBackend({
       features: [
@@ -71,6 +82,93 @@ describe('authPlugin', () => {
       userEntityRef: 'user:default/tester',
       ownershipEntityRefs: ['group:default/testers', 'group:default/testers2'],
     };
+
+    it('issues an ID token for the registered OpenID client', async () => {
+      const clientId = 'portal-client';
+      const redirectUri = 'https://example.com/callback';
+      const nonce = randomBytes(32).toString('base64url');
+      const verifier = randomBytes(32).toString('base64url');
+      const { server } = await startTestBackend({
+        features: [
+          authPlugin,
+          authModuleGuestProvider,
+          authServiceFactory,
+          httpAuthServiceFactory,
+          mockServices.rootConfig.factory({
+            data: {
+              app: { baseUrl: 'http://localhost' },
+              auth: {
+                ...mockProvidersConfig,
+                staticClients: [{ clientId, redirectUris: [redirectUri] }],
+              },
+            },
+          }),
+        ],
+      });
+      const api = request(server);
+      const { body: metadata } = await api
+        .get('/api/auth/.well-known/openid-configuration')
+        .expect(200);
+      const authorization = await api
+        .get(new URL(metadata.authorization_endpoint).pathname)
+        .query({
+          client_id: clientId,
+          redirect_uri: redirectUri,
+          response_type: 'code',
+          scope: 'openid',
+          nonce,
+          code_challenge: createHash('sha256')
+            .update(verifier)
+            .digest('base64url'),
+          code_challenge_method: 'S256',
+        })
+        .expect(302);
+      const sessionId = new URL(authorization.header.location).pathname
+        .split('/')
+        .pop();
+      const guest = await api.post('/api/auth/guest/refresh').expect(200);
+      const approval = await api
+        .post(`/api/auth/v1/sessions/${sessionId}/approve`)
+        .auth(guest.body.backstageIdentity.token, { type: 'bearer' })
+        .expect(200);
+      const { body: tokens } = await api
+        .post(new URL(metadata.token_endpoint).pathname)
+        .type('form')
+        .send({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          redirect_uri: redirectUri,
+          code_verifier: verifier,
+          code: new URL(approval.body.redirectUrl).searchParams.get('code'),
+        })
+        .expect(200);
+
+      const jwks = await api
+        .get(new URL(metadata.jwks_uri).pathname)
+        .expect(200);
+      const { payload } = await jwtVerify(
+        tokens.id_token,
+        createLocalJWKSet(jwks.body),
+        {
+          issuer: metadata.issuer,
+          audience: clientId,
+          algorithms: ['ES256'],
+          requiredClaims: ['iat', 'exp'],
+        },
+      );
+      expect(payload).toMatchObject({
+        sub: expectedIdentity.userEntityRef,
+        nonce,
+      });
+      await api
+        .get(new URL(metadata.userinfo_endpoint).pathname)
+        .auth(tokens.access_token, { type: 'bearer' })
+        .expect(200);
+      await api
+        .get(new URL(metadata.userinfo_endpoint).pathname)
+        .auth(tokens.id_token, { type: 'bearer' })
+        .expect(401);
+    });
 
     it('should return tokens with all identity claims by default', async () => {
       const { server } = await startTestBackend({
@@ -166,6 +264,160 @@ describe('authPlugin', () => {
         claims: {
           sub: expectedIdentity.userEntityRef,
           ent: expectedIdentity.ownershipEntityRefs,
+        },
+      });
+    });
+
+    it('should re-resolve ownership claims and update userinfo when refreshing an OAuth token', async () => {
+      const runMigrationsSpy = jest.spyOn(AuthDatabase, 'runMigrations');
+      let currentGroups = ['group:default/initial-group'];
+      const catalogMock = catalogServiceMock.mock({
+        getEntityByRef: jest.fn().mockImplementation(async () => ({
+          apiVersion: 'backstage.io/v1alpha1',
+          kind: 'User',
+          metadata: { name: 'tester', namespace: 'default' },
+          spec: {},
+          relations: currentGroups.map(targetRef => ({
+            type: RELATION_MEMBER_OF,
+            targetRef,
+          })),
+        })),
+      });
+
+      const customOwnershipModule = createBackendModule({
+        pluginId: 'auth',
+        moduleId: 'custom-ownership',
+        register(reg) {
+          reg.registerInit({
+            deps: { ownership: authOwnershipResolutionExtensionPoint },
+            async init({ ownership }) {
+              ownership.setAuthOwnershipResolver({
+                async resolveOwnershipEntityRefs(entity) {
+                  const groups =
+                    entity.relations
+                      ?.filter(r => r.type === RELATION_MEMBER_OF)
+                      .map(r => r.targetRef) ?? [];
+                  return {
+                    ownershipEntityRefs: [
+                      `user:default/${entity.metadata.name}`,
+                      ...groups,
+                    ],
+                  };
+                },
+              });
+            },
+          });
+        },
+      });
+
+      const { server } = await startTestBackend({
+        features: [
+          authPlugin,
+          authModuleGuestProvider,
+          customOwnershipModule,
+          authServiceFactory,
+          catalogMock.factory,
+          mockServices.rootConfig.factory({
+            data: {
+              app: {
+                baseUrl: 'http://localhost:3000',
+              },
+              auth: {
+                ...mockProvidersConfig,
+                staticClients: [
+                  {
+                    clientId: 'mcp-client',
+                    redirectUris: ['http://localhost:8080/callback'],
+                  },
+                ],
+                experimentalRefreshToken: {
+                  enabled: true,
+                },
+              },
+            },
+          }),
+        ],
+      });
+
+      expect(runMigrationsSpy).toHaveBeenCalledTimes(1);
+      runMigrationsSpy.mockRestore();
+
+      // 1. Initial interactive login populates user_info with initial ownershipEntityRefs
+      const signInRes = await request(server)
+        .post('/api/auth/guest/refresh')
+        .expect(200);
+      const interactiveToken = signInRes.body.backstageIdentity.token;
+
+      const initialUserInfoRes = await request(server)
+        .get('/api/auth/v1/userinfo')
+        .set('Authorization', `Bearer ${interactiveToken}`)
+        .expect(200);
+      expect(initialUserInfoRes.body).toMatchObject({
+        claims: {
+          sub: 'user:default/tester',
+          ent: ['user:default/tester', 'group:default/initial-group'],
+        },
+      });
+
+      // 2. Complete authorization_code flow with offline_access for configured static client
+      const verifier = randomBytes(32).toString('base64url');
+      const authRes = await request(server)
+        .get('/api/auth/v1/authorize')
+        .query({
+          client_id: 'mcp-client',
+          redirect_uri: 'http://localhost:8080/callback',
+          response_type: 'code',
+          scope: 'openid offline_access',
+          code_challenge: createHash('sha256')
+            .update(verifier)
+            .digest('base64url'),
+          code_challenge_method: 'S256',
+        })
+        .expect(302);
+
+      const sessionId = authRes.header.location.split('/').pop()!;
+      const approveRes = await request(server)
+        .post(`/api/auth/v1/sessions/${sessionId}/approve`)
+        .set(
+          'Authorization',
+          mockCredentials.user.header('user:default/tester'),
+        )
+        .expect(200);
+
+      const code = new URL(approveRes.body.redirectUrl).searchParams.get(
+        'code',
+      )!;
+      const tokenRes = await request(server)
+        .post('/api/auth/v1/token')
+        .send({
+          grant_type: 'authorization_code',
+          client_id: 'mcp-client',
+          code,
+          redirect_uri: 'http://localhost:8080/callback',
+          code_verifier: verifier,
+        })
+        .expect(200);
+
+      // 3. Refresh the OAuth token after catalog group membership changed
+      currentGroups = ['group:default/updated-group'];
+      const refreshedTokenRes = await request(server)
+        .post('/api/auth/v1/token')
+        .send({
+          grant_type: 'refresh_token',
+          refresh_token: tokenRes.body.refresh_token,
+        })
+        .expect(200);
+
+      // 4. Verify /v1/userinfo returns the newly resolved ownership claims
+      const userInfoRes = await request(server)
+        .get('/api/auth/v1/userinfo')
+        .set('Authorization', `Bearer ${refreshedTokenRes.body.access_token}`)
+        .expect(200);
+
+      expect(userInfoRes.body).toMatchObject({
+        claims: {
+          sub: 'user:default/tester',
+          ent: ['user:default/tester', 'group:default/updated-group'],
         },
       });
     });

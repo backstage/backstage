@@ -63,6 +63,7 @@ export class BitbucketCloudClient {
       maxResults?: number;
     },
   ): AsyncGenerator<CodeSearch.ResultPage, void>;
+  withSignal(signal: AbortSignal | undefined): BitbucketCloudClient;
 }
 
 // @public

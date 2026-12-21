@@ -40,16 +40,26 @@ describe('EntitySearchBar', () => {
     const searchInput = screen.getByDisplayValue('hello');
     expect(searchInput).toBeInTheDocument();
 
+    // The initial value is applied after the debounce delay, so wait for that
+    // to happen before changing it, rather than racing against it
+    await waitFor(() =>
+      expect(updateFilters).toHaveBeenLastCalledWith({
+        text: new EntityTextFilter('hello'),
+      }),
+    );
+
     fireEvent.change(searchInput, { target: { value: 'world' } });
-    await waitFor(() => expect(updateFilters.mock.calls.length).toBe(1));
-    expect(updateFilters).toHaveBeenCalledWith({
-      text: new EntityTextFilter('world'),
-    });
+    await waitFor(() =>
+      expect(updateFilters).toHaveBeenLastCalledWith({
+        text: new EntityTextFilter('world'),
+      }),
+    );
 
     fireEvent.change(searchInput, { target: { value: '' } });
-    await waitFor(() => expect(updateFilters.mock.calls.length).toBe(2));
-    expect(updateFilters).toHaveBeenCalledWith({
-      text: undefined,
-    });
+    await waitFor(() =>
+      expect(updateFilters).toHaveBeenLastCalledWith({
+        text: undefined,
+      }),
+    );
   });
 });

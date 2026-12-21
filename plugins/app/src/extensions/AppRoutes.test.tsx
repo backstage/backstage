@@ -15,6 +15,7 @@
  */
 
 import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import {
   PageBlueprint,
@@ -512,6 +513,9 @@ describe('AppRoutes', () => {
     expect(await screen.findByText(/PAGE NOT FOUND/i)).toBeInTheDocument();
     expect(screen.queryByTestId('home-page')).not.toBeInTheDocument();
     expect(screen.queryByTestId('catalog-page')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Contact support' }),
+    ).toHaveAttribute('href', 'https://github.com/backstage/backstage/issues');
   });
 
   it('should render the not-found fallback when no route matches', async () => {
@@ -525,13 +529,24 @@ describe('AppRoutes', () => {
 
     renderTestApp({
       extensions: [catalogPage],
-      initialRouteEntries: ['/unknown'],
+      initialRouteEntries: ['/catalog', '/unknown'],
+      config: {
+        ...DEFAULT_CONFIG,
+        app: {
+          ...DEFAULT_CONFIG.app,
+          support: { url: 'https://support.example.com/', items: [] },
+        },
+      },
     });
 
-    await waitFor(() => {
-      expect(screen.queryByTestId('catalog-page')).not.toBeInTheDocument();
-      expect(screen.getByText(/PAGE NOT FOUND/i)).toBeInTheDocument();
-    });
+    expect(
+      await screen.findByRole('heading', { name: 'Page not found' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Contact support' }),
+    ).toHaveAttribute('href', 'https://support.example.com/');
+    await userEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(await screen.findByTestId('catalog-page')).toBeInTheDocument();
   });
 
   it('should prefer a more specific entity route over the catalog index route', async () => {

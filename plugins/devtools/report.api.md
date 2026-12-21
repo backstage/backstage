@@ -11,13 +11,13 @@ import { ReactNode } from 'react';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { TabProps } from '@material-ui/core/Tab';
 import { TaskApiTasksResponse } from '@backstage/plugin-devtools-common/alpha';
+import { TranslationRef } from '@backstage/frontend-plugin-api';
 
 // @public (undocumented)
 export const ConfigContent: () => JSX_2.Element;
 
 // @public
-export const DevToolsLayout: {
-  (input: DevToolsLayoutProps): JSX_2.Element;
+export const DevToolsLayout: ((input: DevToolsLayoutProps) => JSX_2.Element) & {
   Route: (props: SubRoute) => null;
 };
 
@@ -29,7 +29,7 @@ export type DevToolsLayoutProps = {
 };
 
 // @public (undocumented)
-export const DevToolsPage: (input: DevToolsPageProps) => JSX_2.Element;
+export const DevToolsPage: (props: DevToolsPageProps) => JSX.Element;
 
 // @public (undocumented)
 export interface DevToolsPageContent {
@@ -53,6 +53,17 @@ export const devToolsPlugin: BackstagePlugin<
     root: RouteRef<undefined>;
   },
   {}
+>;
+
+// @public
+export const devToolsTranslationRef: TranslationRef<
+  'devtools',
+  {
+    readonly 'page.title': 'DevTools';
+    readonly 'infoTab.title': 'Info';
+    readonly 'configTab.title': 'Config';
+    readonly 'scheduledTasksTab.title': 'Scheduled Tasks';
+  }
 >;
 
 // @public (undocumented)

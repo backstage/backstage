@@ -373,8 +373,8 @@ export function createGithubRepoRulesetsCreateAction(options: {
     bypassActors?:
       | {
           actor_type: string;
-          bypass_mode?: 'always' | 'pull_request' | 'exempt' | undefined;
           actor_id?: number | null | undefined;
+          bypass_mode?: 'always' | 'pull_request' | 'exempt' | undefined;
         }[]
       | undefined;
     token?: string | undefined;

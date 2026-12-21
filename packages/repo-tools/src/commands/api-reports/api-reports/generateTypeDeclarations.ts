@@ -35,7 +35,7 @@ export async function generateTypeDeclarations(tsconfigFilePath: string) {
   // The compiler itself runs through `yarn tsc` so that a root `tsc` script,
   // for example one that raises the memory limit, is still respected.
   requireProjectTool('typescript');
-  await fs.remove(targetPaths.resolveRoot('dist-types'));
+  await fs.remove(targetPaths.resolveInstallationRoot('dist-types'));
   try {
     await waitForExitOrSignal(
       run(
@@ -50,7 +50,7 @@ export async function generateTypeDeclarations(tsconfigFilePath: string) {
           'false',
         ],
         {
-          cwd: targetPaths.rootDir,
+          cwd: targetPaths.installationRootDir,
         },
       ),
     );
