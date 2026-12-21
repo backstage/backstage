@@ -18,7 +18,11 @@
 
 @layer components {
   .bui-EmptyState {
+    display: flex;
+    flex-direction: column;
     width: 100%;
+    height: 100%;
+    min-height: 0;
     container-type: inline-size;
   }
 
@@ -65,6 +69,46 @@
   @container (max-width: 570px) {
     .bui-EmptyStateLayout {
       padding: var(--bui-space-4);
+    }
+  }
+
+  @container (min-width: 48rem) {
+    .bui-EmptyStateLayout {
+      /* Let the icon wrap beside the text when the panel is shallow. */
+      flex-flow: column wrap;
+      min-height: 0;
+      align-items: center;
+      align-content: center;
+      justify-content: safe center;
+      margin-block: auto;
+      padding: var(--bui-space-4) var(--bui-space-7);
+      text-align: center;
+    }
+
+    .bui-EmptyStateIcon {
+      width: 3.25rem;
+      height: 3.25rem;
+      border-radius: var(--bui-radius-full);
+
+      svg {
+        width: 1.75rem;
+        height: 1.75rem;
+      }
+    }
+
+    .bui-EmptyStateContent {
+      flex: none;
+      align-items: center;
+      max-width: calc(100% - 3.25rem - var(--bui-space-3));
+    }
+
+    .bui-EmptyStateDescription {
+      max-width: 48ch;
+      text-wrap: balance;
+    }
+
+    .bui-EmptyStateAction {
+      margin-top: var(--bui-space-4);
     }
   }
 }

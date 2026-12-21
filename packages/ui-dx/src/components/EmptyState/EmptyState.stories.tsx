@@ -17,7 +17,7 @@
 // eslint-disable-next-line @backstage/no-relative-monorepo-imports
 import preview from '../../../../../.storybook/preview';
 import { RiSearchLine } from '@remixicon/react';
-import { Button } from '@backstage/ui';
+import { Box, Button, Card } from '@backstage/ui';
 import { EmptyState } from './EmptyState';
 
 const meta = preview.meta({
@@ -37,6 +37,38 @@ export const Default = meta.story({
       </Button>
     ),
   },
+});
+
+export const InCard = Default.extend({
+  decorators: [
+    Story => (
+      <Box maxWidth="24rem">
+        <Card>
+          <Story />
+        </Card>
+      </Box>
+    ),
+  ],
+});
+
+export const InPage = Default.extend({
+  decorators: [
+    Story => (
+      <Box height="30rem" bg="neutral">
+        <Story />
+      </Box>
+    ),
+  ],
+});
+
+export const InShallowPanel = Default.extend({
+  decorators: [
+    Story => (
+      <Box height="10rem" bg="neutral">
+        <Story />
+      </Box>
+    ),
+  ],
 });
 
 export const WithoutAction = meta.story({

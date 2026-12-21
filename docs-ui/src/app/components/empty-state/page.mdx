@@ -23,15 +23,20 @@ If content will appear automatically, explain when to expect it in the descripti
 The title renders as a level-two heading. The icon is decorative, so include
 any information it conveys in the title or description.
 
+The layout adapts to the width of the container. In narrow panels the icon
+sits beside the text. At 48rem or wider, the content is centered with the
+icon above it. If the panel is too shallow to stack the icon and text,
+they wrap side by side.
+
+Give the parent a height to center the content vertically in a wide panel.
+Otherwise, the component grows with its content.
+
 ## Migrating from `@backstage/core-components`
 
-The compact layout fits inside a card or panel. If your page relies on the
-full-page illustration from the legacy `EmptyState`, render it separately
-alongside the new component.
-
 Import `EmptyState` from `@backstage/ui-dx` and keep `title`, `description` and
-`action`. Remove `missing`. To show a small decorative icon beside the title,
-pass it as the `icon` prop.
+`action`. Remove `missing` and use the optional `icon` prop for a decorative
+icon. If your page relies on a full-page illustration, render it separately
+alongside the new component.
 
 ## API reference
 
