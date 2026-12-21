@@ -1,0 +1,1 @@
+import{$ as f,a as $}from"./utils-EfuOING2.js";import{$ as c}from"./Hidden-eHX5Bj47.js";import{R as o,r as l}from"./iframe-BtvOo3VJ.js";const m=l.createContext({}),d=c(function(e,a){[e,a]=f(e,a,m);let{elementType:t="label",...r}=e,b=$[t];return o.createElement(b,{className:"react-aria-Label",...r,ref:a})});export{m as $,d as a};
