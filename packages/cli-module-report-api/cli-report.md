@@ -24,13 +24,10 @@ Usage: @backstage/cli-module-report-api api-reports [flags...] [paths...]
 Options:
   --allow-all-warnings
   --ci
-  --docs
   --exclude <string>
   --include <string>
   --sql-reports
-  --tsc
   --validate-release-tags
   -a, --allow-warnings <string>
   -h, --help
-  -o, --omit-messages <string>
 ```
