@@ -21,6 +21,13 @@ import LinearProgress, {
 import { useTheme } from '@material-ui/core/styles';
 import { PropsWithChildren, useEffect, useState } from 'react';
 
+/**
+ * @public
+ * @deprecated In the new frontend system, use `Progress` from
+ * `@backstage/frontend-plugin-api` for indeterminate loading. For
+ * determinate progress, use a native `<progress>` element with `value`
+ * and `max`.
+ */
 export function Progress(props: PropsWithChildren<LinearProgressProps>) {
   const { 'aria-label': ariaLabel, ...progressProps } = props;
   const theme = useTheme();
