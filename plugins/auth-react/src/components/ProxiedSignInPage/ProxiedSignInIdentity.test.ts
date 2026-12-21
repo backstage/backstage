@@ -24,8 +24,11 @@ import {
 } from './ProxiedSignInIdentity';
 
 const validBackstageTokenExpClaim = 1641216199;
-const validBackstageToken =
-  'eyJhbGciOiJFUzI1NiIsImtpZCI6ImMxNTMzNDRiLWZjYzktNGIwOS1iN2ZhLTU3ZmM5MDhjMjBiNiJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjcwMDcvYXBpL2F1dGgiLCJzdWIiOiJmcmViZW4iLCJhdWQiOiJiYWNrc3RhZ2UiLCJpYXQiOjE2NDEyMTI1OTksImV4cCI6MTY0MTIxNjE5OSwiZW50IjpbInVzZXI6ZGVmYXVsdC9mcmViZW4iXX0.4nOTmPHPwhzaKTzikgUsHcszfcP-JamcojMnRfyfsKhyHCCEywe6uLFlvvmK5NbaX5Z7IIji-kg7bxKU58kwoQ';
+function makeTokenWithExpiry(exp: number) {
+  return `header.${window.btoa(JSON.stringify({ exp }))}.signature`;
+}
+
+const validBackstageToken = makeTokenWithExpiry(validBackstageTokenExpClaim);
 
 describe('ProxiedSignInIdentity', () => {
   describe('tokenToExpiry', () => {
@@ -100,22 +103,7 @@ describe('ProxiedSignInIdentity', () => {
             picture: 'p',
           },
           backstageIdentity: {
-            token: [
-              'eyJhbGciOiJFUzI1NiIsImtpZCI6ImMxNTMzNDRiLWZjYzktNGIwOS1iN2ZhLTU3ZmM5MDhjMjBiNiJ9',
-              window
-                .btoa(
-                  JSON.stringify({
-                    iss: 'http://localhost:7007/api/auth',
-                    sub: 'user:default/freben',
-                    aud: 'backstage',
-                    iat,
-                    exp,
-                    ent: ['group:default/my-team'],
-                  }),
-                )
-                .replace(/=/g, ''),
-              '4nOTmPHPwhzaKTzikgUsHcszfcP-JamcojMnRfyfsKhyHCCEywe6uLFlvvmK5NbaX5Z7IIji-kg7bxKU58kwoQ',
-            ].join('.'),
+            token: makeTokenWithExpiry(exp),
             identity: {
               type: 'user',
               userEntityRef: 'k:ns/ue',
