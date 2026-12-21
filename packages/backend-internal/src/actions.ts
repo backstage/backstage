@@ -204,11 +204,13 @@ export async function invokeAction(
     logger,
     signal,
   });
+  signal.throwIfAborted();
   const output = await parse(
     action.schema,
     'output',
     result?.output,
     `Invalid output from action "${id}"`,
   );
+  signal.throwIfAborted();
   return { output } as Awaited<ReturnType<ActionsService['invoke']>>;
 }
