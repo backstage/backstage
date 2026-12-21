@@ -26,55 +26,54 @@ import { CellTextDefinition } from '../definition';
  *
  * @public
  */
-const CellText = Object.assign(
-  (props: CellTextProps) => {
-    const { ownProps, restProps } = useDefinition(CellTextDefinition, props);
-    const { classes, title, description, color, leadingIcon, href } = ownProps;
+const CellText = (props: CellTextProps) => {
+  const { ownProps, restProps } = useDefinition(CellTextDefinition, props);
+  const { classes, title, description, color, leadingIcon, href } = ownProps;
 
-    return (
-      <ReactAriaCell className={classes.root} {...restProps}>
-        <div className={classes.cellContentWrapper}>
-          {leadingIcon && <div className={classes.cellIcon}>{leadingIcon}</div>}
-          <div className={classes.cellContent}>
-            {href ? (
-              <Link
-                href={href}
-                variant="body-medium"
-                color={color}
-                truncate
-                title={title}
-              >
-                {title}
-              </Link>
-            ) : (
-              <Text
-                as="p"
-                variant="body-medium"
-                color={color}
-                truncate
-                title={title}
-              >
-                {title}
-              </Text>
-            )}
-            {description && (
-              <Text
-                variant="body-medium"
-                color="secondary"
-                truncate
-                title={description}
-              >
-                {description}
-              </Text>
-            )}
-          </div>
+  return (
+    <ReactAriaCell className={classes.root} {...restProps}>
+      <div className={classes.cellContentWrapper}>
+        {leadingIcon && <div className={classes.cellIcon}>{leadingIcon}</div>}
+        <div className={classes.cellContent}>
+          {href ? (
+            <Link
+              href={href}
+              variant="body-medium"
+              color={color}
+              truncate
+              title={title}
+            >
+              {title}
+            </Link>
+          ) : (
+            <Text
+              as="p"
+              variant="body-medium"
+              color={color}
+              truncate
+              title={title}
+            >
+              {title}
+            </Text>
+          )}
+          {description && (
+            <Text
+              variant="body-medium"
+              color="secondary"
+              truncate
+              title={description}
+            >
+              {description}
+            </Text>
+          )}
         </div>
-      </ReactAriaCell>
-    );
-  },
-  {
-    displayName: 'CellText',
-  },
-);
+      </div>
+    </ReactAriaCell>
+  );
+};
+
+Object.assign(CellText, {
+  displayName: 'CellText',
+});
 
 export { CellText };

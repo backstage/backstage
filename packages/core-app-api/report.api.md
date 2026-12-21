@@ -59,7 +59,6 @@ import { ProfileInfo } from '@backstage/core-plugin-api';
 import { ProfileInfo as ProfileInfo_2 } from '@backstage/frontend-plugin-api';
 import { ProfileInfoApi } from '@backstage/core-plugin-api';
 import { PropsWithChildren } from 'react';
-import PropTypes from 'prop-types';
 import { ReactNode } from 'react';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { SessionApi } from '@backstage/core-plugin-api';
@@ -118,20 +117,9 @@ export class ApiFactoryRegistry implements ApiFactoryHolder {
 export type ApiFactoryScope = 'default' | 'app' | 'static';
 
 // @public
-export const ApiProvider: ((
+export const ApiProvider: (
   props: PropsWithChildren<ApiProviderProps>,
-) => JSX_2.Element) & {
-  propTypes: {
-    apis: PropTypes.Validator<
-      NonNullable<
-        PropTypes.InferProps<{
-          get: PropTypes.Validator<(...args: any[]) => any>;
-        }>
-      >
-    >;
-    children: PropTypes.Requireable<PropTypes.ReactNodeLike>;
-  };
-};
+) => JSX_2.Element;
 
 // @public
 export type ApiProviderProps = {
