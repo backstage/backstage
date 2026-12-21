@@ -52023,7 +52023,9 @@ The built-in "alert display" extension displays messages retrieved via [AlertApi
 
 ###### OAuth Request Dialog
 
-An app root element extension that renders the oauth request dialog, it is based on the [oauthRequestApi](https://backstage.io/api/stable/types/_backstage_core-plugin-api.index.OAuthRequestApi.html).
+This extension listens for requests from the [OAuth Request API](https://backstage.io/api/stable/types/_backstage_core-plugin-api.index.OAuthRequestApi.html) and opens the login prompt through the Dialog API.
+
+If you use the default Dialog API, keep `app-root-element:app/dialog-display` enabled. It displays only the most recently opened dialog. When that dialog closes, the previous one becomes visible again.
 
 |       kind       | namespace |         name         |                     id                      |
 | :--------------: | :-------: | :------------------: | :-----------------------------------------: |
