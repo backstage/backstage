@@ -1,5 +1,13 @@
 # @internal/plugin-todo-list-backend
 
+## 1.0.57
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/errors@1.4.1
+
 ## 1.0.57-next.0
 
 ### Patch Changes

@@ -24,13 +24,27 @@ import type {
 
 const reportedErrors = new WeakSet<Error>();
 
+// Blueprints attach the override to the selection so each extension can
+// configure its own title even when multiple extensions share a message.
+export type TitleSelection = TranslationRefTuple<undefined> & {
+  readonly configuredTitle?: string;
+};
+
+function sameSelection(a?: TitleSelection, b?: TitleSelection) {
+  return (
+    a?.ref === b?.ref &&
+    a?.key === b?.key &&
+    a?.configuredTitle === b?.configuredTitle
+  );
+}
+
 interface RetainedTranslations {
   translationApi: TranslationApi;
   languageApi: AppLanguageApi;
   language: string;
   refs: ReadonlySet<TranslationRef>;
   values: readonly {
-    selection: TranslationRefTuple<undefined>;
+    selection: TitleSelection;
     value: string;
   }[];
 }
@@ -41,7 +55,7 @@ export function createTranslatedMessagesSource(
     translationApi: TranslationApi;
     languageApi: AppLanguageApi;
     errorApi: ErrorApi;
-    selections: readonly (TranslationRefTuple<undefined> | undefined)[];
+    selections: readonly (TitleSelection | undefined)[];
   },
   previousState?: RetainedTranslations,
 ) {
@@ -58,10 +72,8 @@ export function createTranslatedMessagesSource(
       ? retainedState
       : undefined;
   const read = () => {
-    const retained =
-      failure?.language === languageApi.getLanguage().language
-        ? failure
-        : undefined;
+    const language = languageApi.getLanguage().language;
+    const retained = failure?.language === language ? failure : undefined;
     const translations = new Map(
       refs.map(ref => [ref, api.getTranslation<Record<string, string>>(ref)]),
     );
@@ -71,15 +83,19 @@ export function createTranslatedMessagesSource(
     ) {
       return undefined;
     }
-    return selections.map(selection =>
-      selection
-        ? retained?.values.find(
-            value =>
-              value.selection.ref === selection.ref &&
-              value.selection.key === selection.key,
-          )?.value ?? translations.get(selection.ref)!.t(selection.key)
-        : undefined,
-    );
+    return selections.map(selection => {
+      if (!selection) {
+        return undefined;
+      }
+      if (language === 'en' && selection.configuredTitle !== undefined) {
+        return selection.configuredTitle;
+      }
+      return (
+        retained?.values.find(value =>
+          sameSelection(value.selection, selection),
+        )?.value ?? translations.get(selection.ref)!.t(selection.key)
+      );
+    });
   };
   let snapshot = read();
   const retainedValues = () =>
@@ -104,10 +120,8 @@ export function createTranslatedMessagesSource(
         languageApi === next.languageApi &&
         errorApi === next.errorApi &&
         selections.length === next.selections.length &&
-        selections.every(
-          (selection, index) =>
-            selection?.ref === next.selections[index]?.ref &&
-            selection?.key === next.selections[index]?.key,
+        selections.every((selection, index) =>
+          sameSelection(selection, next.selections[index]),
         )
       );
     },
@@ -186,8 +200,8 @@ export function createTranslatedMessagesSource(
             reconnect = false;
             subscriptions.forEach(subscription => subscription.unsubscribe());
             subscriptions = subscribe();
-            update();
           }
+          update();
         });
       update();
       return () => {

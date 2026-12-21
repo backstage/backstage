@@ -488,5 +488,110 @@ describe('publish:bitbucketServer:pull-request', () => {
       ).toBe('workspace content');
       expect(commitAndPushBranch).toHaveBeenCalled();
     });
+
+    it.each([
+      [
+        'https://api.bitbucket.com:8443/bitbucket/rest/api/1.0',
+        'git.bitbucket.com:7990',
+        'https://git.bitbucket.com:7990/bitbucket/scm/project/repo.git',
+      ],
+      [
+        'https://hosted.bitbucket.com/bitbucket/rest/api/1.0/',
+        'hosted.bitbucket.com',
+        'https://hosted.bitbucket.com/bitbucket/scm/project/repo.git',
+      ],
+      [
+        'https://hosted.bitbucket.com/bitbucket/rest/api/latest',
+        'hosted.bitbucket.com',
+        'https://hosted.bitbucket.com/bitbucket/scm/project/repo.git',
+      ],
+      [
+        'http://hosted.bitbucket.com:7990/bitbucket/rest/api/2.0/',
+        'hosted.bitbucket.com:7990',
+        'http://hosted.bitbucket.com:7990/bitbucket/scm/project/repo.git',
+      ],
+      [
+        'https://hosted.bitbucket.com/rest/api/1.0',
+        'hosted.bitbucket.com',
+        'https://hosted.bitbucket.com/scm/project/repo.git',
+      ],
+      [
+        'http://hosted.bitbucket.com:7990/rest/api/latest/',
+        'hosted.bitbucket.com:7990',
+        'http://hosted.bitbucket.com:7990/scm/project/repo.git',
+      ],
+      [
+        'https://api.bitbucket.com/proxy/bitbucket-api',
+        'git.bitbucket.com',
+        'https://git.bitbucket.com/scm/project/repo.git',
+      ],
+      [
+        'https://hosted.bitbucket.com/bitbucket/rest/api/1.0/proxy',
+        'hosted.bitbucket.com',
+        'https://hosted.bitbucket.com/scm/project/repo.git',
+      ],
+    ])(
+      'builds the git remote URL for %s',
+      async (apiBaseUrl, host, remoteUrl) => {
+        const urlConfig = new ConfigReader({
+          integrations: {
+            bitbucketServer: [{ host, token: 'thing', apiBaseUrl }],
+          },
+        });
+        const urlIntegrations = ScmIntegrations.fromConfig(urlConfig);
+        const urlAction = createPublishBitbucketServerPullRequestAction({
+          integrations: urlIntegrations,
+          config: urlConfig,
+        });
+        const normalizedApiBaseUrl =
+          urlIntegrations.bitbucketServer.byHost(host)!.config.apiBaseUrl;
+        mockDir.setContent({
+          [workspacePath]: { nested: { 'file.txt': 'workspace content' } },
+          [tempDir]: {},
+        });
+        jest.mocked(cloneRepo).mockResolvedValue(undefined);
+        jest.mocked(addFiles).mockResolvedValue(undefined);
+        jest.mocked(commitAndPushBranch).mockResolvedValue({
+          commitHash: '220f19cc36b551763d157f1b5e4a4b446165dbd6',
+        });
+        server.use(
+          http.get(
+            `${normalizedApiBaseUrl}/projects/project/repos/repo/branches`,
+            ({ request }) => {
+              const sourceBranch = new URL(request.url).searchParams.get(
+                'filterText',
+              );
+              return HttpResponse.json({
+                ...responseOfBranches,
+                values:
+                  sourceBranch === 'new-branch'
+                    ? []
+                    : responseOfBranches.values,
+              });
+            },
+          ),
+          http.post(
+            `${normalizedApiBaseUrl}/projects/project/repos/repo/branches`,
+            () => HttpResponse.json(responseOfBranches.values[1]),
+          ),
+          http.post(
+            `${normalizedApiBaseUrl}/projects/project/repos/repo/pull-requests`,
+            () => HttpResponse.json(responseOfPullRequests, { status: 201 }),
+          ),
+        );
+
+        const context = createContext();
+        context.input.repoUrl = `${host}?project=project&repo=repo`;
+
+        await urlAction.handler(context);
+
+        expect(cloneRepo).toHaveBeenCalledWith(
+          expect.objectContaining({
+            url: remoteUrl,
+          }),
+        );
+        expect(commitAndPushBranch).toHaveBeenCalled();
+      },
+    );
   });
 });

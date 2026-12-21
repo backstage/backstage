@@ -1,5 +1,29 @@
 # @backstage/frontend-dynamic-feature-loader
 
+## 0.1.19
+
+### Patch Changes
+
+- e68118c: The generated OpenAPI request methods now accept an optional `AbortSignal` in their request options.
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.1.0
+  - @backstage/module-federation-common@0.1.8
+  - @backstage/config@1.3.12
+
+## 0.1.19-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/module-federation-common@0.1.8-next.0
+
+## 0.1.19-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/frontend-plugin-api@1.1.0-next.0
+
 ## 0.1.18
 
 ### Patch Changes

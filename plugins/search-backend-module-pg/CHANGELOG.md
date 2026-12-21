@@ -1,5 +1,17 @@
 # @backstage/plugin-search-backend-module-pg
 
+## 0.5.62
+
+### Patch Changes
+
+- 9ca2bb9: Removed the runtime dependency on `lodash`, which was only used in tests.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/plugin-search-backend-node@1.4.11
+  - @backstage/config@1.3.12
+  - @backstage/plugin-search-common@1.2.28
+
 ## 0.5.62-next.0
 
 ### Patch Changes

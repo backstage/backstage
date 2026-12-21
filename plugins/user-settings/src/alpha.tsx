@@ -35,7 +35,7 @@ const userSettingsPage = PageBlueprint.make({
   params: {
     path: '/settings',
     routeRef: settingsRouteRef,
-    title: 'Settings',
+    title: _userSettingsTranslationRef('page.title'),
     icon: <SettingsIcon fontSize="inherit" />,
   },
 });
@@ -44,7 +44,7 @@ const generalSettingsPage = SubPageBlueprint.make({
   name: 'general',
   params: {
     path: 'general',
-    title: 'General',
+    title: _userSettingsTranslationRef('generalTab.title'),
     loader: async () => {
       const [m, { Content }] = await Promise.all([
         import('./components/General'),
@@ -70,7 +70,7 @@ const authProvidersSettingsPage = SubPageBlueprint.makeWithOverrides({
   factory(originalFactory, { inputs }) {
     return originalFactory({
       path: 'auth-providers',
-      title: 'Authentication Providers',
+      title: _userSettingsTranslationRef('authProvidersTab.title'),
       loader: async () => {
         const [m, { Content }] = await Promise.all([
           import('./components/AuthProviders'),
@@ -94,7 +94,7 @@ const featureFlagsSettingsPage = SubPageBlueprint.make({
   name: 'feature-flags',
   params: {
     path: 'feature-flags',
-    title: 'Feature Flags',
+    title: _userSettingsTranslationRef('featureFlagsTab.title'),
     loader: async () => {
       const [m, { Content }] = await Promise.all([
         import('./components/FeatureFlags'),

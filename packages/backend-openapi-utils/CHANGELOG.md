@@ -1,5 +1,26 @@
 # @backstage/backend-openapi-utils
 
+## 0.8.0
+
+### Minor Changes
+
+- 2f5ae92: **BREAKING**: The `@backstage/backend-openapi-utils/testUtils` entry point has been removed, together with the `mockttp` and `get-port` dependencies that came with it. Install `@backstage/backend-openapi-test-utils` as a development dependency and import `wrapServer` from there instead. Its usage is unchanged.
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/errors@1.4.1
+
+## 0.7.5-next.1
+
+### Patch Changes
+
+- aeee239: Updated dependency `mockttp` to `^4.7.0`. This removes `@graphql-tools/utils` 8.x from the dependency tree, which is affected by CVE-2026-104852.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1-next.2
+
 ## 0.7.5-next.0
 
 ### Patch Changes

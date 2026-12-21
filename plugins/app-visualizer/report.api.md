@@ -12,7 +12,19 @@ import { JSX as JSX_2 } from 'react';
 import { OverridableExtensionDefinition } from '@backstage/frontend-plugin-api';
 import { OverridableFrontendPlugin } from '@backstage/frontend-plugin-api';
 import { RouteRef } from '@backstage/frontend-plugin-api';
+import { TranslationRef } from '@backstage/frontend-plugin-api';
 import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
+
+// @public
+export const appVisualizerTranslationRef: TranslationRef<
+  'app-visualizer',
+  {
+    readonly 'page.title': 'Visualizer';
+    readonly 'treeTab.title': 'Tree';
+    readonly 'detailedTab.title': 'Detailed';
+    readonly 'textTab.title': 'Text';
+  }
+>;
 
 // @public (undocumented)
 const visualizerPlugin: OverridableFrontendPlugin<

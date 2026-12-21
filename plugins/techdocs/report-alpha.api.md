@@ -21,7 +21,7 @@ import { OverridableFrontendPlugin } from '@backstage/frontend-plugin-api';
 import { ReactElement } from 'react';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { RouteRef as RouteRef_2 } from '@backstage/frontend-plugin-api';
-import { SearchFilterResultTypeBlueprintParams } from '@backstage/plugin-search-react/alpha';
+import { SearchFilterResultTypeBlueprintParams } from '@backstage/plugin-search-react';
 import { SearchResultItemExtensionComponent } from '@backstage/plugin-search-react/alpha';
 import { SearchResultItemExtensionPredicate } from '@backstage/plugin-search-react/alpha';
 import { SearchResultListItemBlueprintParams } from '@backstage/plugin-search-react/alpha';
@@ -561,13 +561,14 @@ export const techDocsSearchResultListItemExtension: OverridableExtensionDefiniti
   params: SearchResultListItemBlueprintParams;
 }>;
 
-// @alpha (undocumented)
+// @alpha @deprecated (undocumented)
 export const techdocsTranslationRef: TranslationRef<
   'techdocs',
   {
     readonly 'search.placeholder': 'Search {{entityTitle}} docs';
     readonly 'search.noResults': 'No results found';
     readonly 'error.couldNotLoad': 'Could not load available documentation.';
+    readonly 'page.title': 'Docs';
     readonly 'nav.title': 'Docs';
     readonly 'table.columns.type': 'Type';
     readonly 'table.columns.document': 'Document';

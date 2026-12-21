@@ -38,10 +38,13 @@ function useTableProps<T extends TableItem>(
 > {
   const {
     showPageSizeOptions = true,
+    showFirstLastButtons = false,
     pageSizeOptions,
     onPageSizeChange: onPageSizeChangeCallback,
+    onFirstPage: onFirstPageCallback,
     onNextPage: onNextPageCallback,
     onPreviousPage: onPreviousPageCallback,
+    onLastPage: onLastPageCallback,
     getLabel,
     showPaginationLabel,
   } = paginationOptions;
@@ -66,6 +69,12 @@ function useTableProps<T extends TableItem>(
       totalCount: paginationResult.totalCount,
       hasNextPage: paginationResult.hasNextPage,
       hasPreviousPage: paginationResult.hasPreviousPage,
+      onFirstPage: paginationResult.onFirstPage
+        ? () => {
+            paginationResult.onFirstPage?.();
+            onFirstPageCallback?.();
+          }
+        : undefined,
       onNextPage: () => {
         paginationResult.onNextPage();
         onNextPageCallback?.();
@@ -74,10 +83,17 @@ function useTableProps<T extends TableItem>(
         paginationResult.onPreviousPage();
         onPreviousPageCallback?.();
       },
+      onLastPage: paginationResult.onLastPage
+        ? () => {
+            paginationResult.onLastPage?.();
+            onLastPageCallback?.();
+          }
+        : undefined,
       onPageSizeChange: (size: number) => {
         paginationResult.onPageSizeChange(size);
         onPageSizeChangeCallback?.(size);
       },
+      showFirstLastButtons,
       showPageSizeOptions,
       getLabel,
       showPaginationLabel,
@@ -90,12 +106,17 @@ function useTableProps<T extends TableItem>(
     paginationResult.totalCount,
     paginationResult.hasNextPage,
     paginationResult.hasPreviousPage,
+    paginationResult.onFirstPage,
     paginationResult.onNextPage,
     paginationResult.onPreviousPage,
+    paginationResult.onLastPage,
     paginationResult.onPageSizeChange,
+    onFirstPageCallback,
     onNextPageCallback,
     onPreviousPageCallback,
+    onLastPageCallback,
     onPageSizeChangeCallback,
+    showFirstLastButtons,
     showPageSizeOptions,
     getLabel,
     showPaginationLabel,
@@ -125,6 +146,8 @@ function useTableProps<T extends TableItem>(
 /**
  * A hook that manages table data fetching, pagination, sorting, search, and filtering.
  * Supports three modes: `complete` for client-side data, `offset` for server-side offset pagination, and `cursor` for server-side cursor pagination.
+ * Set `paginationOptions.showFirstLastButtons` to true to enable first and last page controls in paged complete and offset modes.
+ * Cursor mode provides only previous and next controls because the last cursor is not known.
  *
  * @public
  */

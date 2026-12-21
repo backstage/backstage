@@ -27,6 +27,7 @@ import {
 import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
 import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
 import { DispatchStrategy } from '../auth';
+import { ANNOTATION_LOCATION } from '@backstage/catalog-model';
 
 describe('getCombinedClusterSupplier', () => {
   it('should retrieve cluster details from config', async () => {
@@ -158,6 +159,8 @@ describe('getCombinedClusterSupplier', () => {
                 [ANNOTATION_KUBERNETES_API_SERVER]: 'https://93.184.216.34',
                 [ANNOTATION_KUBERNETES_API_SERVER_CA]: 'mock',
                 [ANNOTATION_KUBERNETES_AUTH_PROVIDER]: 'mock',
+                // GKE-ingested clusters are trusted without configuration.
+                [ANNOTATION_LOCATION]: 'gcp-gke:europe-west1',
               },
             },
             spec: {

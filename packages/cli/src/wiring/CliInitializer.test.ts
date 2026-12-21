@@ -405,6 +405,31 @@ describe('CliInitializer', () => {
     expect(process.exit).toHaveBeenCalledWith(0);
   });
 
+  it('should let an installed module win regardless of add order', async () => {
+    const calls: string[] = [];
+    const createModule = (name: string) =>
+      createCliModule({
+        packageJson: { name },
+        init: async reg =>
+          reg.addCommand({
+            path: ['test'],
+            description: name,
+            execute: async () => {
+              calls.push(name);
+            },
+          }),
+      });
+
+    process.argv = ['node', 'cli', 'test'];
+    const initializer = new CliInitializer();
+    initializer.add([createModule('@backstage/default')]);
+    initializer.add(createModule('@backstage/installed'));
+    await initializer.run();
+
+    expect(calls).toEqual(['@backstage/installed']);
+    expect(process.exit).toHaveBeenCalledWith(0);
+  });
+
   it('should keep the non-overlapping commands of an array-sourced module', async () => {
     const calls: string[] = [];
     const individualModule = createCliModule({
@@ -574,5 +599,65 @@ describe('CliInitializer', () => {
     await expect(initializer.run()).rejects.toThrow(
       'Command "shared" from "@backstage/array-b" conflicts with an existing command from "@backstage/array-a"',
     );
+  });
+
+  it('should keep a bundled module that only registers run targets, and drop its targets when no command backs them', async () => {
+    const writes = new Array<string>();
+    jest.spyOn(process.stdout, 'write').mockImplementation(((
+      chunk: unknown,
+      cb?: () => void,
+    ) => {
+      writes.push(String(chunk));
+      cb?.();
+      return true;
+    }) as never);
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+
+    const targetOnlyModule = createCliModule({
+      packageJson: { name: '@backstage/lint' },
+      init: async reg =>
+        reg.addRunTarget({
+          name: 'lint',
+          description: 'Lint all packages',
+          packageCommand: ['package', 'lint'],
+          flags: { fix: { type: Boolean } },
+        }),
+    });
+    const commandModule = createCliModule({
+      packageJson: { name: '@backstage/eslint' },
+      init: async reg =>
+        reg.addPackageCommand({
+          path: ['lint'],
+          description: 'Lint a package',
+          execute: async () => {},
+        }),
+    });
+
+    // The bundled target-only module survives, because an installed module
+    // provides the command that its target runs
+    process.argv = ['node', 'cli', 'repo', 'run', '--help'];
+    const initializer = new CliInitializer();
+    initializer.add([targetOnlyModule]);
+    initializer.add(commandModule);
+    await initializer.run();
+    expect(writes.join('')).toContain('lint  Lint all packages');
+
+    // Nothing registers `package lint` here, so the target is dropped with it
+    writes.length = 0;
+    const orphan = new CliInitializer();
+    orphan.add([targetOnlyModule]);
+    orphan.add(
+      createCliModule({
+        packageJson: { name: '@backstage/other' },
+        init: async reg =>
+          reg.addCommand({
+            path: ['repo', 'build'],
+            description: 'Build',
+            execute: async () => {},
+          }),
+      }),
+    );
+    await orphan.run();
+    expect(writes.join('')).not.toContain('lint');
   });
 });

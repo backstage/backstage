@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
+import fs from 'fs-extra';
 import { minimatch } from 'minimatch';
-import { getPackages } from '@manypkg/get-packages';
-import { detectYarnVersion } from './yarn';
-import { runOutput } from '@backstage/cli-common';
-import { NotFoundError } from '@backstage/errors';
+import { resolve as resolvePath } from 'node:path';
+import { targetPaths } from '@backstage/cli-common';
+import { BackstagePackageJson, PackageGraph } from '@backstage/cli-node';
 
 const DEP_TYPES = [
   'dependencies',
@@ -27,83 +27,50 @@ const DEP_TYPES = [
   'optionalDependencies',
 ] as const;
 
-// Package data as returned by `yarn info`
-export type YarnInfoInspectData = {
-  name: string;
-  'dist-tags': Record<string, string>;
-  versions: string[];
-  time: { [version: string]: string };
-};
-
-// Possible `yarn info` output
-type YarnInfo = {
-  type: 'inspect';
-  data: YarnInfoInspectData | { type: string; data: unknown };
-};
-
 type PkgVersionInfo = {
   range: string;
   name: string;
   location: string;
 };
 
-export async function fetchPackageInfo(
-  name: string,
-): Promise<YarnInfoInspectData> {
-  const yarnVersion = await detectYarnVersion();
-
-  const cmd = yarnVersion === 'classic' ? ['info'] : ['npm', 'info'];
-  try {
-    const output = await runOutput(['yarn', ...cmd, '--json', name]);
-
-    if (!output) {
-      throw new NotFoundError(
-        `No package information found for package ${name}`,
-      );
-    }
-
-    if (yarnVersion === 'berry') {
-      return JSON.parse(output) as YarnInfoInspectData;
-    }
-
-    const info = JSON.parse(output) as YarnInfo;
-    if (info.type !== 'inspect') {
-      throw new Error(`Received unknown yarn info for ${name}, ${output}`);
-    }
-
-    return info.data as YarnInfoInspectData;
-  } catch (error) {
-    if (yarnVersion === 'classic') {
-      throw error;
-    }
-
-    if (
-      error instanceof Error &&
-      'stdout' in error &&
-      typeof error.stdout === 'string' &&
-      error.stdout.includes('Response Code: 404')
-    ) {
-      throw new NotFoundError(
-        `No package information found for package ${name}`,
-      );
-    }
-
-    throw error;
-  }
-}
-
-/** Map all dependencies in the repo as dependency => dependents */
+/**
+ * Map all dependencies of the Backstage installation as dependency =>
+ * dependents. The dependents are the workspace packages of the installation
+ * and the package in its root, which in a larger pnpm workspace leaves out
+ * the packages of other projects.
+ */
 export async function mapDependencies(
-  targetDir: string,
   pattern: string,
 ): Promise<Map<string, PkgVersionInfo[]>> {
-  const { packages, root } = await getPackages(targetDir);
+  const { installationRootDir } = targetPaths;
 
-  // Include root package.json too
-  packages.push(root);
+  // PackageGraph reads the packages of a pnpm workspace from
+  // pnpm-workspace.yaml, also when the root package.json still has a
+  // workspaces field from before a migration
+  const packages = new Map<
+    string,
+    { dir: string; packageJson: BackstagePackageJson }
+  >();
+  for (const pkg of await PackageGraph.listTargetPackages()) {
+    packages.set(pkg.dir, pkg);
+  }
+
+  // Include the package.json in the root of the installation too, if it has one
+  if (!packages.has(installationRootDir)) {
+    const rootPackageJsonPath = resolvePath(
+      installationRootDir,
+      'package.json',
+    );
+    if (await fs.pathExists(rootPackageJsonPath)) {
+      packages.set(installationRootDir, {
+        dir: installationRootDir,
+        packageJson: await fs.readJson(rootPackageJsonPath),
+      });
+    }
+  }
 
   const dependencyMap = new Map<string, PkgVersionInfo[]>();
-  for (const pkg of packages) {
+  for (const pkg of packages.values()) {
     const deps = DEP_TYPES.flatMap(
       t => Object.entries(pkg.packageJson[t] ?? {}) as [string, string][],
     );
