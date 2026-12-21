@@ -66,7 +66,7 @@ export type ProxiedSignInPageProps = SignInPageProps & {
  *
  * @public
  */
-export const ProxiedSignInPage = (props: ProxiedSignInPageProps) => {
+export function ProxiedSignInPage(props: ProxiedSignInPageProps) {
   const discoveryApi = useApi(coreApis.discovery);
   const { t } = useTranslationRef(coreComponentsTranslationRef);
 
@@ -125,4 +125,4 @@ export const ProxiedSignInPage = (props: ProxiedSignInPageProps) => {
   }
 
   return null;
-};
+}

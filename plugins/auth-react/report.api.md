@@ -23,9 +23,9 @@ export type CookieAuthRefreshProviderProps = {
 };
 
 // @public
-export const ProxiedSignInPage: (
+export function ProxiedSignInPage(
   props: ProxiedSignInPageProps,
-) => JSX_2.Element | null;
+): JSX_2.Element | null;
 
 // @public
 export type ProxiedSignInPageProps = SignInPageProps & {
