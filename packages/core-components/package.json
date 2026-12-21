@@ -80,7 +80,6 @@
     "linkify-react": "4.4.0",
     "linkifyjs": "4.4.0",
     "lodash": "^4.17.21",
-    "parse5": "^8.0.0",
     "qs": "^6.15.2",
     "rc-progress": "3.5.1",
     "react-full-screen": "^1.1.1",
