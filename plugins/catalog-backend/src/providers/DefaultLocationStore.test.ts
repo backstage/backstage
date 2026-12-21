@@ -19,6 +19,7 @@ import {
   ANNOTATION_ORIGIN_LOCATION,
   stringifyEntityRef,
 } from '@backstage/catalog-model';
+import { ConflictError } from '@backstage/errors';
 import { randomUUID as uuid } from 'node:crypto';
 import { applyDatabaseMigrations } from '../database/migrations';
 import {
@@ -121,6 +122,44 @@ describe.each(databases.eachSupportedId())(
         await expect(() => store.createLocation(spec)).rejects.toThrow(
           new RegExp(`Location ${spec.type}:${spec.target} already exists`),
         );
+      });
+
+      it('keeps one row per target under concurrent registrations', async () => {
+        const { store, knex } = await createLocationStore();
+        const target =
+          'https://github.com/backstage/demo/blob/master/catalog-info.yml';
+        const spec = { type: 'url', target };
+
+        const rejecting = await Promise.allSettled(
+          Array.from({ length: 5 }, () => store.createLocation(spec)),
+        );
+        expect(rejecting.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+        expect(
+          rejecting.flatMap(r => (r.status === 'rejected' ? [r.reason] : [])),
+        ).toEqual(
+          Array(4).fill(
+            new ConflictError(`Location url:${target} already exists`),
+          ),
+        );
+
+        const refreshing = await Promise.all(
+          Array.from({ length: 5 }, () =>
+            store.createLocation(spec, { onConflict: 'refresh' }),
+          ),
+        );
+        const ids = await knex<DbLocationsRow>('locations')
+          .where({ type: 'url' })
+          .pluck('id');
+        expect(ids).toHaveLength(1);
+        expect(refreshing.map(l => l.id)).toEqual(Array(5).fill(ids[0]));
+
+        // Targets are matched exactly, including on MySQL
+        const upper = await store.createLocation({
+          type: 'url',
+          target: target.toUpperCase(),
+        });
+        expect(upper.id).not.toBe(ids[0]);
+        expect(await store.listLocations()).toHaveLength(2);
       });
 
       it('calls apply mutation when adding a new location', async () => {
@@ -453,6 +492,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -515,6 +555,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -568,6 +609,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -635,6 +677,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -710,6 +753,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -757,6 +801,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -819,6 +864,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -872,6 +918,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([
@@ -938,6 +985,7 @@ describe.each(databases.eachSupportedId())(
         await waitFor(async () => {
           await expect(
             knex<DbLocationsRow>('locations')
+              .select('id', 'type', 'target', 'location_entity_ref')
               .where('type', 'url')
               .orderBy('target', 'asc'),
           ).resolves.toEqual([

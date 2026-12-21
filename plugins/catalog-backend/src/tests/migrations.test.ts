@@ -2051,6 +2051,66 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     );
   });
 
+  it('20261221000000_locations_unique_target.js', async () => {
+    const knex = await databases.init(databaseId);
+    await migrateUntilBefore(knex, '20261221000000_locations_unique_target.js');
+
+    const target = 'https://example.com/a/catalog-info.yaml';
+    const location = (id: string, t: string) => ({
+      id,
+      type: 'url',
+      target: t,
+      location_entity_ref: 'location:default/generated-a',
+    });
+    await knex('locations').insert([
+      location('aaaaaaaa-0000-0000-0000-000000000002', target),
+      location('aaaaaaaa-0000-0000-0000-000000000001', target),
+      location('aaaaaaaa-0000-0000-0000-000000000003', target.toUpperCase()),
+    ]);
+
+    await migrateUpOnce(knex);
+
+    // Duplicates keep the lowest ID, and targets are compared exactly
+    expect(
+      await knex('locations')
+        .where('type', 'url')
+        .orderBy('id')
+        .select('id', 'target'),
+    ).toEqual([
+      { id: 'aaaaaaaa-0000-0000-0000-000000000001', target },
+      {
+        id: 'aaaaaaaa-0000-0000-0000-000000000003',
+        target: target.toUpperCase(),
+      },
+    ]);
+    const hashes = databaseId.startsWith('SQLITE')
+      ? []
+      : await knex('locations')
+          .where('id', 'aaaaaaaa-0000-0000-0000-000000000001')
+          .pluck('target_hash');
+    expect(hashes).toEqual(
+      databaseId.startsWith('SQLITE')
+        ? []
+        : [createHash('md5').update(target).digest('hex')],
+    );
+
+    // Older code that doesn't know about the hash is still held to it
+    await expect(
+      knex('locations').insert(
+        location('aaaaaaaa-0000-0000-0000-000000000004', target),
+      ),
+    ).rejects.toThrow();
+    await knex('locations')
+      .where('id', 'aaaaaaaa-0000-0000-0000-000000000003')
+      .update({ target: 'https://example.com/b/catalog-info.yaml' });
+
+    await migrateDownOnce(knex);
+    expect(await knex.schema.hasColumn('locations', 'target_hash')).toBe(false);
+    await knex('locations').insert(
+      location('aaaaaaaa-0000-0000-0000-000000000004', target),
+    );
+  });
+
   it('20261007000000_stitch_failure_count.js', async () => {
     const knex = await databases.init(databaseId);
     await migrateUntilBefore(knex, '20261007000000_stitch_failure_count.js');

@@ -15,9 +15,10 @@
  */
 
 import { Location } from '@backstage/catalog-client';
+import { isDatabaseConflictError } from '@backstage/backend-plugin-api';
 import { ConflictError, InputError, NotFoundError } from '@backstage/errors';
 import { Knex } from 'knex';
-import { randomUUID as uuid } from 'node:crypto';
+import { createHash, randomUUID as uuid } from 'node:crypto';
 import {
   DbFinalEntitiesRow,
   DbLocationsRow,
@@ -78,37 +79,34 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       onConflict?: 'refresh' | 'reject';
     },
   ): Promise<Location> {
-    let existed = false;
+    const inner: DbLocationsRow = {
+      id: uuid(),
+      type: input.type,
+      target: input.target,
+      location_entity_ref: computeLocationEntityRef(input.type, input.target),
+    };
 
-    const location = await this.db.transaction(async tx => {
-      // Attempt to find a previous location matching the input
-      const previousLocations = await this.locations(tx);
-      // TODO: when location id's are a compilation of input target we can remove this full
-      // lookup of locations first and just grab the by that instead.
-      const previousLocation = previousLocations.find(
-        l => input.type === l.type && input.target === l.target,
+    // The unique index on type and target makes concurrent registrations of
+    // the same target agree on a single row
+    await this.#insertLocation(inner);
+    const [location] = await this.#whereTargets(
+      this.db<DbLocationsRow>('locations'),
+      input.type,
+      [input.target],
+    ).select();
+    if (!location) {
+      // Deleted again right after a conflicting insert
+      throw new ConflictError(
+        `Location ${input.type}:${input.target} was concurrently modified`,
       );
-      if (previousLocation) {
-        if (options?.onConflict === 'refresh') {
-          existed = true;
-          return previousLocation;
-        }
-        throw new ConflictError(
-          `Location ${input.type}:${input.target} already exists`,
-        );
-      }
+    }
 
-      const inner: DbLocationsRow = {
-        id: uuid(),
-        type: input.type,
-        target: input.target,
-        location_entity_ref: computeLocationEntityRef(input.type, input.target),
-      };
-
-      await tx<DbLocationsRow>('locations').insert(inner);
-
-      return inner;
-    });
+    const existed = location.id !== inner.id;
+    if (existed && options?.onConflict !== 'refresh') {
+      throw new ConflictError(
+        `Location ${input.type}:${input.target} already exists`,
+      );
+    }
 
     // Always upsert the entity, even if the location already existed, to
     // recover from cases where the entity was inadvertently deleted.
@@ -211,50 +209,17 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       throw new Error('location store is not initialized');
     }
 
-    // MySQL doesn't support UPDATE ... RETURNING. MySQL also reports 0 affected
-    // rows when the new values are identical to the old ones, so we can't rely
-    // on the row count to detect existence. Instead we SELECT to check existence
-    // first and then UPDATE inside a transaction.
+    // The unique index on type and target rejects moving onto another location
     let row: DbLocationsRow | undefined;
-    if (this.db.client.config.client.includes('mysql')) {
-      await this.db.transaction(async tx => {
-        [row] = await tx<DbLocationsRow>('locations').where({ id }).select();
-        if (!row) {
-          return;
-        }
-
-        const [conflict] = await tx<DbLocationsRow>('locations')
-          .where({ type: location.type, target: location.target })
-          .whereNot({ id })
-          .select();
-        if (conflict) {
-          throw new ConflictError(
-            `Location ${location.type}:${location.target} already exists`,
-          );
-        }
-
-        await tx<DbLocationsRow>('locations')
-          .where({ id })
-          .update({ type: location.type, target: location.target });
-        row = { ...row, type: location.type, target: location.target };
-      });
-    } else {
-      await this.db.transaction(async tx => {
-        const [conflict] = await tx<DbLocationsRow>('locations')
-          .where({ type: location.type, target: location.target })
-          .whereNot({ id })
-          .select();
-        if (conflict) {
-          throw new ConflictError(
-            `Location ${location.type}:${location.target} already exists`,
-          );
-        }
-
-        [row] = await tx<DbLocationsRow>('locations')
-          .where({ id })
-          .update({ type: location.type, target: location.target })
-          .returning('*');
-      });
+    try {
+      row = await this.#updateLocationRow(id, location);
+    } catch (error) {
+      if (isDatabaseConflictError(error)) {
+        throw new ConflictError(
+          `Location ${location.type}:${location.target} already exists`,
+        );
+      }
+      throw error;
     }
 
     if (!row) {
@@ -278,6 +243,36 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       target: row.target,
       entityRef: row.location_entity_ref,
     };
+  }
+
+  async #updateLocationRow(
+    id: string,
+    location: LocationInput,
+  ): Promise<DbLocationsRow | undefined> {
+    // MySQL doesn't support UPDATE ... RETURNING. MySQL also reports 0 affected
+    // rows when the new values are identical to the old ones, so we can't rely
+    // on the row count to detect existence. Instead we SELECT to check existence
+    // first and then UPDATE inside a transaction.
+    let row: DbLocationsRow | undefined;
+    if (this.db.client.config.client.includes('mysql')) {
+      await this.db.transaction(async tx => {
+        [row] = await tx<DbLocationsRow>('locations').where({ id }).select();
+        if (!row) {
+          return;
+        }
+
+        await tx<DbLocationsRow>('locations')
+          .where({ id })
+          .update({ type: location.type, target: location.target });
+        row = { ...row, type: location.type, target: location.target };
+      });
+    } else {
+      [row] = await this.db<DbLocationsRow>('locations')
+        .where({ id })
+        .update({ type: location.type, target: location.target })
+        .returning('*');
+    }
+    return row;
   }
 
   async deleteLocation(id: string): Promise<void> {
@@ -336,10 +331,11 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
     }
 
     const { type, target } = parseLocationRef(searchRow.original_value);
-    const [locationRow] = await this.db<DbLocationsRow>('locations')
-      .where({ type, target })
-      .select()
-      .limit(1);
+    const [locationRow] = await this.#whereTargets(
+      this.db<DbLocationsRow>('locations'),
+      type,
+      [target],
+    ).select();
 
     if (!locationRow) {
       throw new NotFoundError(
@@ -353,6 +349,41 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
       target: locationRow.target,
       entityRef: locationRow.location_entity_ref,
     };
+  }
+
+  /**
+   * Inserts a location, returning false if one with the same type and target
+   * already exists.
+   */
+  async #insertLocation(row: DbLocationsRow): Promise<boolean> {
+    try {
+      await this.db<DbLocationsRow>('locations').insert(row);
+      return true;
+    } catch (error) {
+      if (isDatabaseConflictError(error)) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Narrows a query to the locations with the given type and targets. Outside
+   * of SQLite, the generated hash lets the unique index find them.
+   */
+  #whereTargets<T extends {}>(
+    query: Knex.QueryBuilder<DbLocationsRow, T>,
+    type: string,
+    targets: string[],
+  ): Knex.QueryBuilder<DbLocationsRow, T> {
+    const narrowed = query.where('type', '=', type).whereIn('target', targets);
+    if (this.db.client.config.client.includes('sqlite')) {
+      return narrowed;
+    }
+    return narrowed.whereIn(
+      'target_hash',
+      targets.map(target => createHash('md5').update(target).digest('hex')),
+    );
   }
 
   private get connection(): EntityProviderConnection {
@@ -418,10 +449,11 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
 
     const trackedFromUrls = new Set<string>();
     if (movedFromUrls.size > 0) {
-      const existing = await this.db<DbLocationsRow>('locations')
-        .where('type', '=', 'url')
-        .whereIn('target', Array.from(movedFromUrls))
-        .select('target');
+      const existing = await this.#whereTargets(
+        this.db<DbLocationsRow>('locations'),
+        'url',
+        Array.from(movedFromUrls),
+      ).select('target');
       for (const row of existing) {
         trackedFromUrls.add(row.target);
       }
@@ -499,24 +531,41 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
     let count = 0;
 
     for (const batch of chunk(Array.from(urls), 100)) {
-      const existingUrls = await this.db<DbLocationsRow>('locations')
-        .where('type', '=', 'url')
-        .whereIn('target', batch)
-        .select()
-        .then(rows => new Set(rows.map(row => row.target)));
+      const candidates = batch.map(url => ({
+        id: uuid(),
+        type: 'url',
+        target: url,
+        location_entity_ref: computeLocationEntityRef('url', url),
+      }));
 
-      const newLocations = batch
-        .filter(url => !existingUrls.has(url))
-        .map(url => ({
-          id: uuid(),
-          type: 'url',
-          target: url,
-          location_entity_ref: computeLocationEntityRef('url', url),
-        }));
+      const existing = new Set(
+        await this.#whereTargets(
+          this.db<DbLocationsRow>('locations'),
+          'url',
+          batch,
+        ).pluck('target'),
+      );
+      let newLocations = candidates.filter(c => !existing.has(c.target));
+      if (!newLocations.length) {
+        continue;
+      }
+      try {
+        await this.db<DbLocationsRow>('locations').insert(newLocations);
+      } catch (error) {
+        if (!isDatabaseConflictError(error)) {
+          throw error;
+        }
+        // Some were inserted concurrently, so the rest go one by one
+        const inserted = [];
+        for (const location of newLocations) {
+          if (await this.#insertLocation(location)) {
+            inserted.push(location);
+          }
+        }
+        newLocations = inserted;
+      }
 
       if (newLocations.length) {
-        await this.db<DbLocationsRow>('locations').insert(newLocations);
-
         await this.connection.applyMutation({
           type: 'delta',
           added: newLocations.map(location => {
@@ -540,10 +589,11 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
     let count = 0;
 
     for (const batch of chunk(Array.from(urls), 100)) {
-      const rows = await this.db<DbLocationsRow>('locations')
-        .where('type', '=', 'url')
-        .whereIn('target', batch)
-        .select();
+      const rows = await this.#whereTargets(
+        this.db<DbLocationsRow>('locations'),
+        'url',
+        batch,
+      ).select();
 
       if (rows.length) {
         await this.db<DbLocationsRow>('locations')
