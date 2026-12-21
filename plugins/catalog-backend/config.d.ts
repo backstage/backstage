@@ -228,8 +228,9 @@ export interface Config {
      * can still delay processing of other entities.
      *
      * The duration must be greater than zero and no longer than 2147483647
-     * milliseconds (roughly 24.8 days). When unset, processing has no deadline
-     * and behaves as before.
+     * milliseconds (roughly 24.8 days). When unset, processing has no deadline:
+     * entities are processed without a timeout and processors are not sent a
+     * timeout cancellation signal.
      *
      * Example:
      *

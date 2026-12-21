@@ -121,7 +121,8 @@ export class PlaceholderProcessor implements CatalogProcessor {
         // that it applies to every read that a resolver makes
         assertSameRepository(url, location.target, this.options.integrations);
         // Pass the cancellation signal on to the reader when one is available.
-        // Readers that do not support cancellation keep working as before.
+        // Readers that do not support cancellation ignore the signal and
+        // simply run to completion.
         const response = signal
           ? await this.options.reader.readUrl(url, { signal })
           : await this.options.reader.readUrl(url);

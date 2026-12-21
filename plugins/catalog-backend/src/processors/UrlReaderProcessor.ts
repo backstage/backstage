@@ -147,9 +147,18 @@ export class UrlReaderProcessor implements CatalogProcessor {
 
     const output = response.files.map(async file => ({
       url: file.url,
-      // The shared limiter would otherwise start queued reads in the async
-      // context of whichever caller freed up the slot.
-      data: await this.#limiter(AsyncLocalStorage.bind(file.content)),
+      // The limiter is shared across reads, so a file may only start
+      // loading long after its search returned. Check the signal at that
+      // point, immediately before doing the actual content work, rather
+      // than consuming a limiter slot for timed-out processing. Binding
+      // to the caller's async context keeps queued reads in that context
+      // instead of whichever caller freed up the slot.
+      data: await this.#limiter(
+        AsyncLocalStorage.bind(() => {
+          signal?.throwIfAborted();
+          return file.content();
+        }),
+      ),
     }));
 
     return { response: await Promise.all(output), etag: response.etag };
