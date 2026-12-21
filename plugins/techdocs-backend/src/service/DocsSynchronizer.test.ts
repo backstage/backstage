@@ -21,6 +21,7 @@ import {
   PreparerBuilder,
   PublisherBase,
 } from '@backstage/plugin-techdocs-node';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { PassThrough } from 'node:stream';
 import * as winston from 'winston';
 import { TechDocsCache } from '../cache';
@@ -34,7 +35,8 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
 jest.mock('../DocsBuilder');
-jest.useFakeTimers();
+// msw 3 answers requests through process.nextTick, so leave that real
+jest.useFakeTimers({ doNotFake: ['nextTick'] });
 
 const MockedDocsBuilder = DocsBuilder as jest.MockedClass<typeof DocsBuilder>;
 
@@ -197,6 +199,51 @@ describe('DocsSynchronizer', () => {
       expect(DocsBuilder.prototype.build).toHaveBeenCalledTimes(10);
     });
 
+    it('should run queued builds in the async context of their own caller', async () => {
+      const asyncStorage = new AsyncLocalStorage<string>();
+      const releases: Array<() => void> = [];
+      const seenStores: Array<string | undefined> = [];
+      let onEleventhBuild: () => void = () => {};
+      const eleventhBuild = new Promise<void>(resolve => {
+        onEleventhBuild = resolve;
+      });
+      MockedDocsBuilder.prototype.build.mockImplementation(() => {
+        seenStores.push(asyncStorage.getStore());
+        if (seenStores.length === 11) {
+          onEleventhBuild();
+        }
+        return new Promise<boolean>(resolve =>
+          releases.push(() => resolve(false)),
+        );
+      });
+      (shouldCheckForUpdate as jest.Mock).mockReturnValue(true);
+      const entity = {
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: 'Component',
+        metadata: { uid: '0', name: 'test', namespace: 'default' },
+      };
+      const sync = () =>
+        docsSynchronizer.doSync({
+          responseHandler: mockResponseHandler,
+          entity,
+          preparers,
+          generators,
+        });
+
+      // Fill all 10 build slots from one caller, then queue one from another
+      for (let i = 0; i < 10; i++) {
+        asyncStorage.run('first', sync);
+      }
+      asyncStorage.run('second', sync);
+      await new Promise<void>(resolve => resolve());
+      expect(seenStores).toEqual(Array(10).fill('first'));
+
+      // Freeing a slot from the first caller starts the queued build
+      releases[0]();
+      await eleventhBuild;
+      expect(seenStores).toEqual([...Array(10).fill('first'), 'second']);
+    });
+
     it('should not check for an update too often', async () => {
       (shouldCheckForUpdate as jest.Mock).mockReturnValue(false);
 
@@ -350,6 +397,14 @@ describe('DocsSynchronizer', () => {
         cache,
       });
 
+      // The legacy config keeps the raw kind casing in the triplet paths
+      worker.use(
+        http.get(
+          'http://backstage.local/api/techdocs/static/docs/default/Component/test/techdocs_metadata.json',
+          () => HttpResponse.json({ build_timestamp: 123 }),
+        ),
+      );
+
       await docsSynchronizerWithLegacy.doCacheSync({
         responseHandler: mockResponseHandler,
         discovery,
@@ -383,21 +438,52 @@ describe('DocsSynchronizer', () => {
       });
     });
 
-    it("adds the build log transport to the logger's list of transports", async () => {
-      let logger: winston.Logger;
-      MockedDocsBuilder.prototype.build.mockImplementation(async () => {
-        logger = MockedDocsBuilder.mock.calls[0][0].logger;
-        expect(logger.transports).toContain(mockBuildLogTransport);
+    it('sends build logs to the build log transport across builds', async () => {
+      (shouldCheckForUpdate as jest.Mock).mockReturnValue(true);
+      publisher.hasDocsBeenGenerated.mockResolvedValue(true);
 
-        return true;
+      const received: string[] = [];
+      const stream = new PassThrough({ objectMode: true });
+      stream.on('data', info => received.push(info.message));
+      const transport = new winston.transports.Stream({
+        stream,
+        level: 'debug',
+      });
+      const close = jest.fn();
+      transport.close = close;
+
+      const synchronizer = new DocsSynchronizer({
+        publisher,
+        config: new ConfigReader({}),
+        logger: mockServices.logger.mock(),
+        buildLogTransport: transport,
+        scmIntegrations: ScmIntegrations.fromConfig(new ConfigReader({})),
+        cache,
       });
 
-      await docsSynchronizer.doSync({
-        responseHandler: mockResponseHandler,
-        entity,
-        preparers,
-        generators,
-      });
+      for (const build of ['first', 'second']) {
+        MockedDocsBuilder.prototype.build.mockImplementationOnce(async () => {
+          const { logger } = MockedDocsBuilder.mock.lastCall![0];
+          logger.info(`${build} build log`);
+          logger.debug(`${build} build debug log`);
+          return true;
+        });
+        await synchronizer.doSync({
+          responseHandler: mockResponseHandler,
+          entity,
+          preparers,
+          generators,
+        });
+      }
+
+      await new Promise(resolve => process.nextTick(resolve));
+      expect(received).toEqual([
+        'first build log',
+        'first build debug log',
+        'second build log',
+        'second build debug log',
+      ]);
+      expect(close).not.toHaveBeenCalled();
     });
   });
 });

@@ -170,7 +170,7 @@ on extension overrides and the different override patterns available, see the
 ## How to customize the TechDocs reader page?
 
 The TechDocs reader page can be configured through `app-config.yaml`. For
-example, you can disable the in-context search or the header:
+example, you can disable the in-context search, the header, or the feedback link:
 
 ```yaml title="app-config.yaml"
 app:
@@ -188,84 +188,26 @@ app:
           withoutHeader: true
 ```
 
+```yaml title="app-config.yaml"
+app:
+  extensions:
+    - page:techdocs/reader:
+        config:
+          withoutFeedbackLink: true
+```
+
+The `withoutFeedbackLink` option is also available on the entity content page:
+
+```yaml title="app-config.yaml"
+app:
+  extensions:
+    - entity-content:techdocs:
+        config:
+          withoutFeedbackLink: true
+```
+
 For more advanced customization of the reader page, you can override the page
 extension. See the [extension overrides](../../frontend-system/architecture/25-extension-overrides.md) documentation for details.
-
-## How to migrate from TechDocs Alpha to Beta
-
-> This guide only applies to the "recommended" TechDocs deployment method (where
-> an external storage provider and external CI/CD is used). If you use the
-> "basic" or "out-of-the-box" setup, you can stop here! No action needed.
-
-For the purposes of this guide, TechDocs Beta version is defined as:
-
-- **TechDocs Plugin**: At least `v0.11.0`
-- **TechDocs Backend Plugin**: At least `v0.10.0`
-- **TechDocs CLI**: At least `v0.7.0`
-
-The beta version of TechDocs made a breaking change to the way TechDocs content
-was accessed and stored, allowing pages to be accessed with case-insensitive
-entity triplet paths (e.g. `/docs/namespace/kind/name` whereas in prior
-versions, they could only be accessed at `/docs/namespace/Kind/name`). In order
-to enable this change, documentation has to be stored in an external storage
-provider using an object key whose entity triplet is lower-cased.
-
-New installations of TechDocs since the beta version will work fine with no
-action, but for those who were running TechDocs prior to this version, a
-migration will need to be performed so that all existing content in your storage
-bucket matches this lower-case entity triplet expectation.
-
-1. **Ensure you have the right permissions on your storage provider**: In order
-   to migrate files in your storage provider, the `techdocs-cli` needs to be
-   able to read/copy/rename/move/delete files. The exact instructions vary by
-   storage provider, but check the [using cloud storage][using-cloud-storage]
-   page for details.
-
-2. **Run a non-destructive migration of files**: Ensure you have the latest
-   version of `techdocs-cli` installed. Then run the following command, using
-   the details relevant for your provider / configuration. This will copy all
-   files from, e.g. `namespace/Kind/name/index.html` to
-   `namespace/kind/name/index.html`, without removing the original files.
-
-```sh
-techdocs-cli migrate --publisher-type <awsS3|googleGcs|azureBlobStorage> --storage-name <bucket/container name> --verbose
-```
-
-3. **Deploy the updated versions of the TechDocs plugins**: Once the migration
-   above has been run, you can deploy the beta versions of the TechDocs backend
-   and frontend plugins to your Backstage instance.
-
-4. **Verify that your TechDocs sites are still loading/accessible**: Try
-   accessing a TechDocs site using different entity-triplet case variants, e.g.
-   `/docs/namespace/KIND/name` or `/docs/namespace/kind/name`. Your TechDocs
-   site should load regardless of the URL path casing you use.
-
-5. **Clean up the old objects from storage**: Once you've verified that your
-   TechDocs site is accessible, you can clean up your storage bucket by
-   re-running the `migrate` command on the TechDocs CLI, but with an additional
-   `removeOriginal` flag passed:
-
-```sh
-techdocs-cli migrate --publisher-type <awsS3|googleGcs|azureBlobStorage> --storage-name <bucket/container name> --removeOriginal --verbose
-```
-
-6. **Update your CI/CD pipelines to use the beta version of the TechDocs CLI**:
-   Finally, you can update all of your CI/CD pipelines to use at least v0.x.y of
-   the TechDocs CLI, ensuring that all sites are published to the new,
-   lower-cased entity triplet paths going forward.
-
-If you encounter problems running this migration, please [report the
-issue][beta-migrate-bug]. You can temporarily revert to pre-beta storage
-expectations with a configuration change:
-
-```yaml
-techdocs:
-  legacyUseCaseSensitiveTripletPaths: true
-```
-
-[beta-migrate-bug]:
-https://github.com/backstage/backstage/issues/new?assignees=&labels=bug&template=bug_template.md&title=[TechDocs]%20Unable%20to%20run%20beta%20migration
-[using-cloud-storage]: ./using-cloud-storage.md
 
 ## How to implement your own TechDocs APIs
 
@@ -629,6 +571,13 @@ To use `markdown-inline-mermaid` to generate your Mermaid diagrams in TechDocs y
      - markdown_inline_mermaid
    ```
 
+   `markdown_inline_mermaid` is not part of the default set of permitted
+   markdown extensions, so it also needs to be allowed using
+   `dangerouslyAllowAdditionalExtensions`, or
+   `--dangerouslyAllowAdditionalExtensions` when running
+   `techdocs-cli generate`. See
+   [the configuration reference](./configuration.md) for details.
+
 3. With this in place you can now add Mermaid diagrams in your Markdown files like this:
 
    ````md
@@ -764,7 +713,7 @@ If you generate the HTML files in CI using `@techdocs/cli`, you need to install 
 
 Create a new Docker image that extends [spotify/techdocs](https://github.com/backstage/techdocs-container), roughly:
 
-```Dockerfile
+```dockerfile
 FROM spotify/techdocs:<version>
 
 pip install <the_plugin_you_want>
@@ -865,3 +814,146 @@ downloaded:
 ```markdown
 [Link text](https://example.com/foo.jpg){: download="foo.jpg" }
 ```
+
+## How to restrict access to TechDocs using permissions
+
+By default, TechDocs serves documentation to anyone who can view the entity in the catalog. However, you may want to restrict documentation further — for example, to protect sensitive security runbooks or internal architecture documents from people who can otherwise see the entity.
+
+TechDocs supports the Backstage permission framework through the `techdocs.entity.read` permission. This is an **opt-in** behavior that you enable with an experimental flag, described below.
+
+TechDocs does not enforce any access rules of its own beyond this check — **you decide in your own permission policy what stays open to everyone and what gets locked down**. The sections below show a suggested convention, using a well-known annotation to activate restriction for specific entities, but you are free to base your policy on any entity property (owner, tags, labels, kind, and so on).
+
+This is an all-or-nothing gate per entity. Restricting individual pages within a single documentation site is not supported.
+
+### Understanding how TechDocs permissions work
+
+Which permissions gate documentation depends on whether you have opted in:
+
+- **Without the flag (default)**: documentation is gated by the catalog's `catalog.entity.read` permission. Anyone who can see the entity in the catalog can read its documentation.
+
+- **With the flag enabled**: documentation requires **both** `catalog.entity.read` and `techdocs.entity.read`. A user who can view an entity in the catalog can still be denied its documentation, but a user who cannot view the entity never gets its documentation, whatever your policy returns for `techdocs.entity.read`.
+
+This feature restricts documentation further for users who can see the entity, not the other way around.
+
+:::danger
+
+If your permission policy does not handle `techdocs.entity.read` and falls through to a default `ALLOW`, the flag has no effect on documentation pages and they remain readable by everyone who can see the entity. Write and test your policy before enabling the flag.
+
+:::
+
+:::danger[Documentation must be served through the TechDocs backend]
+
+These checks run in the TechDocs backend, so they only apply to documentation that is fetched through it. Setting `techdocs.storageUrl` to the TechDocs backend endpoint is fine, since those requests are still checked. Pointing it at a location that clients can reach directly, such as a storage bucket or a CDN in front of one, means the frontend fetches documentation from there and no permission check happens at all.
+
+In that case, make sure the storage location enforces equivalent access control of its own. The same applies to any pre-signed or public object storage URLs you hand out.
+
+:::
+
+### Enable permissions
+
+Enable and configure the permission framework first, as described in the
+[permissions documentation](../../permissions/writing-a-policy.md). Without it
+the TechDocs flag has no effect, and the backend logs a warning on startup and
+keeps relying on `catalog.entity.read` to control access:
+
+```yaml
+techdocs:
+  experimentalTechdocsPermissions: true
+```
+
+The flag is experimental and defaults to `false` so that existing deployments are unaffected. It gives you time to upgrade your packages and update your permission policy before switching over. Once adoption is widespread this behavior will become the default, at which point the flag will be removed.
+
+### Restrict only specific documentation
+
+You usually don't want to lock down _all_ documentation — only a subset, such as
+security runbooks or sensitive architecture documents. TechDocs exports a
+well-known annotation, `backstage.io/techdocs-visibility`, that entity owners can
+add to mark their documentation as restricted:
+
+```yaml title="catalog-info.yaml"
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: incident-response-runbook
+  annotations:
+    backstage.io/techdocs-visibility: restricted
+spec:
+  type: documentation
+  owner: security-team
+```
+
+Your permission policy can then read this annotation and restrict access to
+entity owners only, while leaving all other documentation open by default:
+
+```typescript
+import { TECHDOCS_VISIBILITY_ANNOTATION } from '@backstage/plugin-techdocs-common';
+import { techdocsEntityReadPermission } from '@backstage/plugin-techdocs-common/alpha';
+import {
+  AuthorizeResult,
+  PolicyDecision,
+  isPermission,
+} from '@backstage/plugin-permission-common';
+import {
+  catalogConditions,
+  createCatalogConditionalDecision,
+} from '@backstage/plugin-catalog-backend/alpha';
+import {
+  PermissionPolicy,
+  PolicyQuery,
+  PolicyQueryUser,
+} from '@backstage/plugin-permission-node';
+
+class MyPermissionPolicy implements PermissionPolicy {
+  async handle(
+    request: PolicyQuery,
+    user?: PolicyQueryUser,
+  ): Promise<PolicyDecision> {
+    if (isPermission(request.permission, techdocsEntityReadPermission)) {
+      return createCatalogConditionalDecision(request.permission, {
+        anyOf: [
+          // Documentation without the annotation stays open to everyone.
+          {
+            not: catalogConditions.hasAnnotation({
+              annotation: TECHDOCS_VISIBILITY_ANNOTATION,
+              value: 'restricted',
+            }),
+          },
+          // Restricted documentation is only readable by entity owners.
+          catalogConditions.isEntityOwner({
+            claims: user?.info.ownershipEntityRefs ?? [],
+          }),
+        ],
+      });
+    }
+
+    return { result: AuthorizeResult.ALLOW };
+  }
+}
+```
+
+With this policy, documentation stays open by default, and only entities marked
+with `backstage.io/techdocs-visibility: restricted` are limited to their owners.
+The annotation is only a signal — the permission policy is what enforces access,
+so you remain free to define what "restricted" means for your organization.
+
+### Search results
+
+The TechDocs search collator follows the same flag. With it enabled, indexed
+documentation is filtered against `techdocs.entity.read` rather than
+`catalog.entity.read`, so hiding an entity's documentation also removes it from
+search results and keeps titles and content snippets from leaking.
+
+Unlike documentation pages, search results are only checked against
+`techdocs.entity.read`. If you hide entities with `catalog.entity.read`, make
+sure your policy also denies `techdocs.entity.read` for them.
+
+Both permissions use the `catalog-entity` resource type and documents are
+filtered at query time, so there is no need to rebuild the search index when you
+switch the flag.
+
+### Performance
+
+Loading a single documentation page triggers many asset requests. To avoid
+authorizing each of them, both entity lookups and `techdocs.entity.read`
+decisions are cached for each user and entity for a few seconds, so a change to
+your permission policy can take up to that long to apply.

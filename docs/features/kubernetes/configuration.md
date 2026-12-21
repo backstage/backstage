@@ -212,10 +212,36 @@ the [`config`](#config) cluster locator. Accordingly, the catalog cluster
 locator does not support the [`serviceAccount`](#clustersauthprovider) auth
 strategy, and ignores catalog entities that attempt to use it.
 
-Catalog-sourced cluster API server URLs must use HTTPS and must not target
+The catalog cluster locator only uses clusters from trusted catalog locations,
+based on the `backstage.io/managed-by-location` annotation that the catalog
+sets on every entity.
+
+Clusters ingested by the
+[`GkeEntityProvider`](https://backstage.io/api/stable/classes/_backstage_plugin-catalog-backend-module-gcp.index.GkeEntityProvider.html)
+or the
+[`AwsEKSClusterProcessor`](https://backstage.io/api/stable/classes/_backstage_plugin-catalog-backend-module-aws.index.AwsEKSClusterProcessor.html)
+are always trusted. For clusters you describe in your own catalog files, list
+the locations those files are read from in `trustedLocations`. Clusters from
+your own entity providers or processors need their locations listed too. Each
+entry matches a location exactly, or as a prefix when it ends in `/*` or is a
+whole location type such as `my-provider:*`. Clusters from any other location
+are ignored, and the warning names the location:
+
+```yaml
+kubernetes:
+  clusterLocatorMethods:
+    - type: catalog
+      trustedLocations:
+        - 'url:https://github.com/my-org/infra-catalog/*'
+```
+
+Only list locations whose contents you control. Anyone who can change files at
+a trusted location can point a cluster at any API server.
+
+Catalog-sourced cluster API server URLs must also use HTTPS and must not target
 private, link-local, loopback, or cloud metadata addresses. Entities that fail
 these checks are ignored and a warning is logged. For local development (for
-example minikube on `127.0.0.1`), operators may list trusted hostnames in
+example minikube on `127.0.0.1`), operators may list trusted hosts in
 `dangerouslyAllowClusterUrls` on the catalog cluster locator method so those
 hosts may use HTTP or non-public addresses. `dangerouslyAllowSkipTLSVerify`
 enables the skip-TLS annotation:
@@ -365,6 +391,20 @@ If a cluster has `authProvider: serviceAccount` and the `serviceAccountToken`
 field is omitted, Backstage will ignore the configured URL and certificate data,
 instead attempting to access the Kubernetes API via an in-cluster client as in
 [this example](https://github.com/kubernetes-client/javascript/blob/master/examples/in-cluster.js).
+
+##### `clusters.\*.assumeRole` (optional)
+
+The IAM role ARN to assume when using the `aws` auth provider. Each cluster can
+use a different role. This is equivalent to setting
+`kubernetes.io/aws-assume-role` in the cluster's `authMetadata`. If both are set,
+the `authMetadata` value takes precedence.
+
+##### `clusters.\*.externalId` (optional)
+
+The external ID to supply when assuming the IAM role, if required by its trust
+policy. This value is treated as a secret and is equivalent to setting
+`kubernetes.io/aws-external-id` in the cluster's `authMetadata`. If both are set,
+the `authMetadata` value takes precedence.
 
 ##### `clusters.\*.oidcTokenProvider` (optional)
 
@@ -665,6 +705,7 @@ Kubernetes resources.
 **Notes:**
 
 - The optional `kubernetes.customResources` property is overridden by `customResources` at the [clusters level](#clusterscustomresources-optional).
+- If a resource type returns a `404` from the cluster (for example, a CRD that is not installed on that cluster), it is silently skipped and its absence is logged at debug level. Other resource types are still fetched normally.
 
 Defaults to empty array. Example:
 

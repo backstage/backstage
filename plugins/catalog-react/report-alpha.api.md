@@ -24,6 +24,7 @@ import { ResourcePermission } from '@backstage/plugin-permission-common';
 import { RouteRef } from '@backstage/frontend-plugin-api';
 import { TableItem } from '@backstage/ui';
 import { TranslationRef } from '@backstage/frontend-plugin-api';
+import { TranslationRefTuple } from '@backstage/frontend-plugin-api';
 
 // @alpha
 export const CatalogFilterBlueprint: ExtensionBlueprint<{
@@ -52,11 +53,9 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'entityProcessingStatusPicker.title': 'Processing Status';
     readonly 'entityTagPicker.title': 'Tags';
     readonly 'entityPeekAheadPopover.title': 'Drill into the entity to see all of the tags.';
-    readonly 'entityPeekAheadPopover.entityCardActionsAriaLabel': 'Show';
     readonly 'entityPeekAheadPopover.entityCardActionsTitle': 'Show details';
     readonly 'entityPeekAheadPopover.emailCardAction.title': 'Email {{email}}';
     readonly 'entityPeekAheadPopover.emailCardAction.ariaLabel': 'Email';
-    readonly 'entityPeekAheadPopover.emailCardAction.subTitle': 'mailto {{email}}';
     readonly 'entitySearchBar.placeholder': 'Search';
     readonly 'entityTypePicker.title': 'Type';
     readonly 'entityTypePicker.errorMessage': 'Failed to load entity types';
@@ -126,8 +125,8 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'entityTableColumnTitle.tags': 'Tags';
     readonly 'entityTableColumnTitle.domain': 'Domain';
     readonly 'entityTableColumnTitle.owner': 'Owner';
-    readonly 'entityTableColumnTitle.lifecycle': 'Lifecycle';
     readonly 'entityTableColumnTitle.targets': 'Targets';
+    readonly 'entityTableColumnTitle.lifecycle': 'Lifecycle';
     readonly 'entityRelationCard.emptyHelpLinkTitle': 'Learn how to change this.';
     readonly 'missingAnnotationEmptyState.title': 'Missing Annotation';
     readonly 'missingAnnotationEmptyState.readMore': 'Read more';
@@ -222,11 +221,11 @@ export const EntityCardBlueprint: ExtensionBlueprint<{
       >;
   inputs: {};
   config: {
-    filter: FilterPredicate | undefined;
+    filter: string | FilterPredicate | undefined;
     type: 'content' | 'info' | undefined;
   };
   configInput: {
-    filter?: FilterPredicate | undefined;
+    filter?: string | FilterPredicate | undefined;
     type?: 'content' | 'info' | undefined;
   };
   dataRefs: {
@@ -284,7 +283,7 @@ export const EntityContentBlueprint: ExtensionBlueprint<{
     defaultPath?: [Error: `Use the 'path' param instead`];
     path: string;
     defaultTitle?: [Error: `Use the 'title' param instead`];
-    title: string;
+    title: string | TranslationRefTuple<undefined>;
     defaultGroup?: [Error: `Use the 'group' param instead`];
     group?: keyof typeof defaultEntityContentGroups | (string & {});
     icon?: string | ReactElement;
@@ -302,6 +301,13 @@ export const EntityContentBlueprint: ExtensionBlueprint<{
         }
       >
     | ExtensionDataRef<JSX_2.Element, 'core.reactElement', {}>
+    | ExtensionDataRef<
+        TranslationRefTuple<undefined>,
+        'core.titleTranslation',
+        {
+          optional: true;
+        }
+      >
     | ExtensionDataRef<
         (entity: Entity) => boolean,
         'catalog.entity-filter-function',
@@ -335,14 +341,14 @@ export const EntityContentBlueprint: ExtensionBlueprint<{
   config: {
     path: string | undefined;
     title: string | undefined;
-    filter: FilterPredicate | undefined;
+    filter: string | FilterPredicate | undefined;
     group: string | false | undefined;
     icon: string | undefined;
   };
   configInput: {
     path?: string | undefined;
     title?: string | undefined;
-    filter?: FilterPredicate | undefined;
+    filter?: string | FilterPredicate | undefined;
     group?: string | false | undefined;
     icon?: string | undefined;
   };
@@ -350,6 +356,11 @@ export const EntityContentBlueprint: ExtensionBlueprint<{
     title: ConfigurableExtensionDataRef<
       string,
       'catalog.entity-content-title',
+      {}
+    >;
+    titleTranslation: ConfigurableExtensionDataRef<
+      TranslationRefTuple<undefined>,
+      'core.titleTranslation',
       {}
     >;
     filterFunction: ConfigurableExtensionDataRef<
@@ -416,11 +427,11 @@ export const EntityContentLayoutBlueprint: ExtensionBlueprint<{
   inputs: {};
   config: {
     type: string | undefined;
-    filter: FilterPredicate | undefined;
+    filter: string | FilterPredicate | undefined;
   };
   configInput: {
     type?: string | undefined;
-    filter?: FilterPredicate | undefined;
+    filter?: string | FilterPredicate | undefined;
   };
   dataRefs: {
     filterFunction: ConfigurableExtensionDataRef<
@@ -450,22 +461,22 @@ export interface EntityContentLayoutProps {
   }>;
 }
 
-// @alpha (undocumented)
+// @public
 export const EntityContextMenuItemBlueprint: ExtensionBlueprint<{
   kind: 'entity-context-menu-item';
   params: EntityContextMenuItemParams;
   output:
+    | ExtensionDataRef<
+        EntityContextMenuItemData,
+        'catalog.entity-context-menu-item-data',
+        {}
+      >
     | ExtensionDataRef<
         (entity: Entity) => boolean,
         'catalog.entity-filter-function',
         {
           optional: true;
         }
-      >
-    | ExtensionDataRef<
-        EntityContextMenuItemData,
-        'catalog.entity-context-menu-item-data',
-        {}
       >;
   inputs: {};
   config: {
@@ -488,18 +499,32 @@ export const EntityContextMenuItemBlueprint: ExtensionBlueprint<{
   };
 }>;
 
-// @alpha (undocumented)
+// @public
 export type EntityContextMenuItemData = {
   icon: IconElement;
-  useProps: UseProps;
+  useProps: EntityContextMenuItemUseProps;
 };
 
-// @alpha (undocumented)
+// @public
 export type EntityContextMenuItemParams = {
-  useProps: UseProps;
+  useProps: EntityContextMenuItemUseProps;
   icon: IconElement;
   filter?: FilterPredicate | ((entity: Entity) => boolean);
 };
+
+// @public
+export type EntityContextMenuItemUseProps = () =>
+  | {
+      title: ReactNode;
+      href: string;
+      onClick?: () => void | Promise<void>;
+      disabled?: boolean;
+    }
+  | {
+      title: ReactNode;
+      onClick: () => void | Promise<void>;
+      disabled?: boolean;
+    };
 
 // @public (undocumented)
 export function EntityDataTable(props: EntityDataTableProps): JSX_3.Element;
@@ -787,19 +812,8 @@ export function useEntityPermission(
   error?: Error;
 };
 
-// @alpha (undocumented)
-export type UseProps = () =>
-  | {
-      title: ReactNode;
-      href: string;
-      onClick?: () => void | Promise<void>;
-      disabled?: boolean;
-    }
-  | {
-      title: ReactNode;
-      onClick: () => void | Promise<void>;
-      disabled?: boolean;
-    };
+// @alpha @deprecated (undocumented)
+export type UseProps = EntityContextMenuItemUseProps;
 
 // (No @packageDocumentation comment for this package)
 ```

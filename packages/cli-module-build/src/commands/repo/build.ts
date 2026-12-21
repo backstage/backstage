@@ -20,15 +20,10 @@ import { relative as relativePath } from 'node:path';
 import { buildPackages, getOutputsForRole } from '../../lib/builder';
 import { targetPaths } from '@backstage/cli-common';
 
-import {
-  BackstagePackage,
-  PackageGraph,
-  PackageRoles,
-  runConcurrentTasks,
-} from '@backstage/cli-node';
+import { PackageGraph, runConcurrentTasks } from '@backstage/cli-node';
 import { buildFrontend } from '../../lib/buildFrontend';
 import { buildBackend } from '../../lib/buildBackend';
-import { createScriptOptionsParser } from '../../lib/optionsParser';
+import { readBuildOptions } from '../../lib/role';
 import type { CliCommandContext } from '@backstage/cli-node';
 
 export default async ({ args, info }: CliCommandContext) => {
@@ -79,32 +74,38 @@ export default async ({ args, info }: CliCommandContext) => {
     packages = Array.from(withDevDependents).map(name => graph.get(name)!);
   }
 
-  const apps = new Array<BackstagePackage>();
-  const backends = new Array<BackstagePackage>();
-
-  const parseBuildScript = createScriptOptionsParser(['package', 'build'], {
-    role: { type: 'string' },
-    minify: { type: 'boolean' },
-    'skip-build-dependencies': { type: 'boolean' },
-    stats: { type: 'boolean' },
-    config: { type: 'string', multiple: true },
-    'module-federation': { type: 'boolean' },
-  });
+  const apps = new Array<Parameters<typeof buildFrontend>[0]>();
+  const backends = new Array<Parameters<typeof buildBackend>[0]>();
 
   const options = packages.flatMap(pkg => {
-    const role =
-      pkg.packageJson.backstage?.role ??
-      PackageRoles.detectRoleFromPackage(pkg.packageJson);
+    const buildOptions = readBuildOptions(pkg.packageJson);
+    if (!buildOptions) {
+      console.warn(
+        `Ignored ${pkg.packageJson.name} because it does not have a matching build script`,
+      );
+      return [];
+    }
+
+    const { role } = buildOptions;
     if (!role) {
       console.warn(`Ignored ${pkg.packageJson.name} because it has no role`);
       return [];
     }
 
     if (role === 'frontend') {
-      apps.push(pkg);
+      apps.push({
+        targetDir: pkg.dir,
+        configPaths: buildOptions.config,
+        writeStats: buildOptions.stats,
+        webpack,
+      });
       return [];
     } else if (role === 'backend') {
-      backends.push(pkg);
+      backends.push({
+        targetDir: pkg.dir,
+        skipBuildDependencies: true,
+        minify: minify ?? buildOptions.minify,
+      });
       return [];
     }
 
@@ -114,21 +115,16 @@ export default async ({ args, info }: CliCommandContext) => {
       return [];
     }
 
-    const buildOptions = parseBuildScript(pkg.packageJson.scripts?.build);
-    if (!buildOptions) {
-      console.warn(
-        `Ignored ${pkg.packageJson.name} because it does not have a matching build script`,
-      );
-      return [];
-    }
-
     return {
       targetDir: pkg.dir,
       packageJson: pkg.packageJson,
+      role,
       outputs,
-      logPrefix: `${chalk.cyan(relativePath(targetPaths.rootDir, pkg.dir))}: `,
+      logPrefix: `${chalk.cyan(
+        relativePath(targetPaths.installationRootDir, pkg.dir),
+      )}: `,
       workspacePackages: packages,
-      minify: minify ?? Boolean(buildOptions.minify),
+      minify: minify ?? buildOptions.minify,
     };
   });
 
@@ -140,44 +136,14 @@ export default async ({ args, info }: CliCommandContext) => {
     await runConcurrentTasks({
       items: apps,
       concurrencyFactor: 1 / 2,
-      worker: async pkg => {
-        const buildOptions = parseBuildScript(pkg.packageJson.scripts?.build);
-        if (!buildOptions) {
-          console.warn(
-            `Ignored ${pkg.packageJson.name} because it does not have a matching build script`,
-          );
-          return;
-        }
-        const configPaths = buildOptions.config;
-        await buildFrontend({
-          targetDir: pkg.dir,
-          configPaths: Array.isArray(configPaths)
-            ? (configPaths as string[])
-            : [],
-          writeStats: Boolean(buildOptions.stats),
-          webpack,
-        });
-      },
+      worker: buildFrontend,
     });
 
     console.log('Building backends');
     await runConcurrentTasks({
       items: backends,
       concurrencyFactor: 1 / 2,
-      worker: async pkg => {
-        const buildOptions = parseBuildScript(pkg.packageJson.scripts?.build);
-        if (!buildOptions) {
-          console.warn(
-            `Ignored ${pkg.packageJson.name} because it does not have a matching build script`,
-          );
-          return;
-        }
-        await buildBackend({
-          targetDir: pkg.dir,
-          skipBuildDependencies: true,
-          minify: minify ?? Boolean(buildOptions.minify),
-        });
-      },
+      worker: buildBackend,
     });
   }
 };

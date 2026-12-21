@@ -103,6 +103,23 @@ describe('DialogDisplay', () => {
       expect(result).toBe('test2');
     });
 
+    it('preserves focus on JSX updates but isolates distinct dialogs', async () => {
+      await withDialogApi(async api => {
+        const first = await act(() => api.open(<input aria-label="Name" />));
+        const input = screen.getByRole('textbox');
+        await userEvent.type(input, 'first');
+        await act(() => first.update(<input aria-label="Updated name" />));
+        expect(
+          screen.getByRole('textbox', { name: 'Updated name' }),
+        ).toHaveFocus();
+        expect(input).toHaveValue('first');
+        const second = await act(() => api.open(<input aria-label="Name" />));
+        expect(screen.getByRole('textbox')).toHaveValue('');
+        await act(() => second.close());
+        await act(() => first.close());
+      });
+    });
+
     it('should allow a stack of dialogs, rendering only the most recent', async () => {
       const result = await withDialogApi(async dialogApi => {
         const dialog1 = await act(() =>
@@ -152,132 +169,6 @@ describe('DialogDisplay', () => {
       });
 
       expect(result).toBe('from-component');
-    });
-  });
-
-  describe('deprecated show', () => {
-    function AutoDialog({
-      dialog,
-      result,
-    }: {
-      dialog: DialogApiDialog<string | undefined>;
-      result?: string;
-    }) {
-      useEffect(() => {
-        if (result) {
-          dialog.close(result);
-        }
-      }, [dialog, result]);
-      return <div />;
-    }
-
-    it('should render a simple dialog', async () => {
-      const result = await withDialogApi(async dialogApi => {
-        const dialog = await act(() => dialogApi.show<string>(<div>Test</div>));
-        dialog.close('test');
-        return dialog.result();
-      });
-      expect(result).toBe('test');
-    });
-
-    it('should allow dialog to be updated', async () => {
-      const result = await withDialogApi(async dialogApi => {
-        const dialog = await act(() => dialogApi.show(AutoDialog));
-
-        setTimeout(async () => {
-          await act(async () => {
-            dialog.update(props => <AutoDialog {...props} result="test2" />);
-          });
-        }, 100);
-
-        return dialog.result();
-      });
-
-      expect(result).toBe('test2');
-    });
-
-    it('should allow dialog to be closed by pressing escape', async () => {
-      const result = await withDialogApi(async dialogApi => {
-        const dialog = await act(() => dialogApi.show(AutoDialog));
-
-        setTimeout(async () => {
-          await userEvent.keyboard('{Escape}');
-        }, 100);
-
-        return dialog.result();
-      });
-
-      expect(result).toBe(undefined);
-    });
-
-    it('should allow a stack of dialogs', async () => {
-      const result = await withDialogApi(async dialogApi => {
-        const dialog1 = await act(() => dialogApi.show(AutoDialog));
-        const dialog2 = await act(() => dialogApi.show(AutoDialog));
-        const dialog3 = await act(() => dialogApi.show(AutoDialog));
-
-        setTimeout(async () => {
-          await act(async () => {
-            dialog3.close('test3');
-            dialog1.close('test1');
-            dialog2.close('test2');
-          });
-        }, 100);
-
-        return Promise.all([
-          dialog1.result(),
-          dialog2.result(),
-          dialog3.result(),
-        ]);
-      });
-
-      expect(result).toEqual(['test1', 'test2', 'test3']);
-    });
-
-    it('should only cancel one dialog at a time', async () => {
-      const result = await withDialogApi(async dialogApi => {
-        const dialog1 = await act(() => dialogApi.show(AutoDialog));
-        const dialog2 = await act(() => dialogApi.show(AutoDialog));
-        const dialog3 = await act(() => dialogApi.show(AutoDialog));
-
-        setTimeout(async () => {
-          await userEvent.keyboard('{Escape}');
-
-          await act(async () => {
-            dialog1.close('test1');
-            dialog2.close('test2');
-            dialog3.close('test3');
-          });
-        }, 100);
-
-        return Promise.all([
-          dialog1.result(),
-          dialog2.result(),
-          dialog3.result(),
-        ]);
-      });
-
-      expect(result).toEqual(['test1', 'test2', undefined]);
-    });
-
-    it('should not allow modal dialog to be closed by pressing escape', async () => {
-      const result = await withDialogApi(async dialogApi => {
-        const dialog = await act(() => dialogApi.showModal(AutoDialog));
-
-        setTimeout(async () => {
-          await userEvent.keyboard('{Escape}');
-
-          setTimeout(async () => {
-            await act(async () => {
-              dialog.close('test');
-            });
-          }, 100);
-        }, 100);
-
-        return dialog.result();
-      });
-
-      expect(result).toBe('test');
     });
   });
 });

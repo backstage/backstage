@@ -24,8 +24,8 @@ import {
   TEMPLATE_FILE_NAME,
 } from '../types';
 import { parse as parseYaml } from 'yaml';
-import { z } from 'zod/v3';
-import { fromZodError } from 'zod-validation-error/v3';
+import { z } from 'zod';
+import { fromZodError } from 'zod-validation-error';
 import { ForwardedError } from '@backstage/errors';
 
 type FrontendSystem = 'new' | 'legacy' | 'unknown';
@@ -144,7 +144,7 @@ export async function loadPortableTemplateConfig(
 ): Promise<PortableTemplateConfig> {
   const { overrides = {} } = options;
   const pkgPath =
-    options.packagePath ?? targetPaths.resolveRoot('package.json');
+    options.packagePath ?? targetPaths.resolveInstallationRoot('package.json');
   const pkgJson = await fs.readJson(pkgPath);
 
   const parsed = pkgJsonWithNewConfigSchema.safeParse(pkgJson);

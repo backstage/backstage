@@ -15,7 +15,11 @@
  */
 
 import { packageVersions, createPackageVersionProvider } from './version';
-import { Lockfile } from '@backstage/cli-node';
+import { YarnLockfile } from '@backstage/cli-node';
+import type {
+  LockfileEntry,
+  PackageManagerLockfile,
+} from '@backstage/cli-node/alpha';
 import corePluginApiPkg from '@backstage/core-plugin-api/package.json';
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import fs from 'node:fs';
@@ -85,18 +89,22 @@ describe('createPackageVersionProvider', () => {
     });
 
     const lockfilePath = mockDir.resolve('yarn.lock');
-    const lockfile = await Lockfile.load(lockfilePath);
+    const lockfile = await YarnLockfile.load(lockfilePath);
     const provider = createPackageVersionProvider(lockfile);
 
     expect(provider('a', '0.1.5')).toBe('^0.1.0');
     expect(provider('b', '1.0.0')).toBe('*');
-    expect(provider('c', '0.1.0')).toBe('^0.1.0');
+    // For 0.x the hint is a minimum within its minor, so newer compatible
+    // ranges are preferred but breaking 0.x minors are not
+    expect(provider('c', '0.1.0')).toBe('^0.1.4');
     expect(provider('c', '0.1.6')).toBe('^0.1.4');
-    expect(provider('c', '0.2.0')).toBe('^0.2.0');
+    expect(provider('c', '0.2.0')).toBe('^0.2.4');
     expect(provider('c', '0.2.6')).toBe('^0.2.4');
     expect(provider('c', '0.3.0-rc1')).toBe('0.3.0-rc1');
-    expect(provider('c', '0.3.0')).toBe('^0.3.0');
+    expect(provider('c', '0.3.0')).toBe('^0.3.4');
     expect(provider('c', '0.3.6')).toBe('^0.3.4');
+    // Nothing new enough in the lockfile
+    expect(provider('c', '0.4.0')).toBe('^0.4.0');
 
     // No special handling for @types packages.
     expect(provider('@types/t', '1.4.2')).toBe('^1.2.3');
@@ -115,6 +123,107 @@ describe('createPackageVersionProvider', () => {
     expect(provider('unknown-package')).toBeUndefined();
   });
 
+  it('should prefer newer existing ranges over the version hint', async () => {
+    mockDir.setContent({
+      'yarn.lock': `${HEADER}
+"@testing-library/react@^16.3.0":
+  version "16.3.0"
+
+"@testing-library/react@^12.1.3":
+  version "12.1.5"
+
+"d@^2.0.0-next.1":
+  version "2.0.0-next.3"
+
+"d@^1.2.0":
+  version "1.2.3"
+
+"react@^18.0.2", "react@^16.13.1 || ^17.0.0 || ^18.0.0":
+  version "18.3.1"
+
+"e@file:../e":
+  version "1.5.0"
+
+"f@^16.0.0":
+  version "17.6.0"
+`,
+    });
+
+    const lockfile = await YarnLockfile.load(mockDir.resolve('yarn.lock'));
+    const provider = createPackageVersionProvider(lockfile);
+
+    // Newer majors are not picked up
+    expect(provider('@testing-library/react', '14.0.0')).toBe('^14.0.0');
+    expect(provider('@testing-library/react', '12.0.0')).toBe('^12.1.3');
+    // Newer versions within the same major are
+    expect(provider('@testing-library/react', '16.0.0')).toBe('^16.3.0');
+    expect(provider('@testing-library/react', '12.1.4')).toBe('^12.1.3');
+    expect(provider('@testing-library/react', '17.0.0')).toBe('^17.0.0');
+    // Prerelease lockfile versions are not reused for stable hints, and
+    // prerelease hints keep the existing matching behaviour
+    expect(provider('d', '1.0.0')).toBe('^1.2.0');
+    expect(provider('d', '2.0.0-next.0')).toBe('2.0.0-next.0');
+    // Range hints keep the existing matching behaviour
+    expect(provider('react', '^16.13.1 || ^17.0.0 || ^18.0.0')).toBe(
+      '^16.13.1 || ^17.0.0 || ^18.0.0',
+    );
+    expect(provider('react', '17.0.0')).toBe('^16.13.1 || ^17.0.0 || ^18.0.0');
+    // Non-semver ranges are ignored
+    expect(provider('e', '1.0.0')).toBe('^1.0.0');
+    // Ranges whose resolved version is outside the range (e.g. forced by
+    // Yarn resolutions) are not reused
+    expect(provider('f', '17.2.4')).toBe('^17.2.4');
+  });
+
+  it('should widen the exact ranges of transitive packages, which pnpm lists under their version', async () => {
+    const entries: Record<string, LockfileEntry[]> = {
+      '@backstage/errors': [
+        { range: '1.0.0', version: '1.0.0', transitive: true },
+      ],
+      express: [
+        { range: '4.21.2', version: '4.21.2', transitive: true },
+        { range: '^4.17.1', version: '4.21.2' },
+      ],
+      zod: [{ range: '3.25.76', version: '3.25.76', transitive: true }],
+      '@material-ui/lab': [
+        {
+          range: '4.0.0-alpha.61',
+          version: '4.0.0-alpha.61',
+          transitive: true,
+        },
+      ],
+      '@backstage/plugin-catalog-node': [
+        {
+          range: packageVersions['@backstage/plugin-catalog-node'],
+          version: packageVersions['@backstage/plugin-catalog-node'],
+          transitive: true,
+        },
+      ],
+      // A version that a package.json pins on purpose
+      react: [{ range: '18.2.0', version: '18.2.0' }],
+    };
+    const lockfile = {
+      get: (name: string) => entries[name],
+    } as unknown as PackageManagerLockfile;
+
+    // The range keeps the installed version, rather than the one of the CLI
+    const provider = createPackageVersionProvider(lockfile);
+    expect(provider('@backstage/errors', '1.0.0')).toBe('^1.0.0');
+    expect(provider('express', '4.17.1')).toBe('^4.17.1');
+    expect(provider('zod', '3.25.76')).toBe('^3.25.76');
+    expect(provider('zod', '3.20.0')).toBe('^3.25.76');
+    // A prerelease hint stays pinned, while the version of the CLI is widened
+    // even when it is a prerelease, like it is without a lockfile entry
+    expect(provider('@material-ui/lab', '4.0.0-alpha.61')).toBe(
+      '4.0.0-alpha.61',
+    );
+    expect(provider('@backstage/plugin-catalog-node')).toBe(
+      `^${packageVersions['@backstage/plugin-catalog-node']}`,
+    );
+    // An exact range that a package.json declares stays exact
+    expect(provider('react', '18.2.0')).toBe('18.2.0');
+  });
+
   describe('with backstage protocol options', () => {
     it('should return backstage:^ for @backstage packages when preferBackstageProtocol is true', async () => {
       mockDir.setContent({
@@ -125,7 +234,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await Lockfile.load(lockfilePath);
+      const lockfile = await YarnLockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: true,
       });
@@ -149,7 +258,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await Lockfile.load(lockfilePath);
+      const lockfile = await YarnLockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: true,
       });
@@ -174,7 +283,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await Lockfile.load(lockfilePath);
+      const lockfile = await YarnLockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: true,
       });
@@ -195,7 +304,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await Lockfile.load(lockfilePath);
+      const lockfile = await YarnLockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile, {
         preferBackstageProtocol: false,
       });
@@ -214,7 +323,7 @@ describe('createPackageVersionProvider', () => {
       });
 
       const lockfilePath = mockDir.resolve('yarn.lock');
-      const lockfile = await Lockfile.load(lockfilePath);
+      const lockfile = await YarnLockfile.load(lockfilePath);
       const provider = createPackageVersionProvider(lockfile);
 
       expect(provider('@backstage/core-plugin-api')).toBe('*');

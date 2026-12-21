@@ -11,13 +11,23 @@ permissions:
   contents: read
 
 jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: matrix
+        uses: ./.github/actions/node-matrix
+
   build:
     runs-on: windows-2025
 
+    needs: config
+
     strategy:
       fail-fast: false
-      matrix:
-        node-version: [22.x, 24.x]
+      matrix: ${{ fromJson(needs.config.outputs.matrix) }}
 
     env:
       CI: true
@@ -29,16 +39,16 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@b09bb98e06d4d774595224525879c09bc6e98c40 # v2.20.1
+        uses: step-security/harden-runner@v2
         with:
           egress-policy: audit
 
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@v7
 
-      - name: use node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - name: use node.js ${{ matrix.label }}
+        uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version-file: ${{ matrix.node-version-file }}
           registry-url: https://registry.npmjs.org/ # Needed for auth
 
       # Windows file operation slowness means there's no point caching this
@@ -46,13 +56,10 @@ jobs:
         run: yarn install --immutable
 
       - name: lint
-        run: yarn backstage-cli repo lint --success-cache
+        run: yarn backstage-cli repo run lint --success-cache
 
       - name: type checking and declarations
         run: yarn tsc:full
-
-      - name: verify type dependencies
-        run: yarn lint:type-deps
 
       - name: test
         run: yarn backstage-cli repo test --maxWorkers=3 --workerIdleMemoryLimit=1300M --success-cache

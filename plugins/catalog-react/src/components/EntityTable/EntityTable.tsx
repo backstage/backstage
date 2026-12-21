@@ -54,50 +54,51 @@ const useStyles = makeStyles(theme => ({
  *
  * @public
  */
-export const EntityTable = <T extends Entity>(props: EntityTableProps<T>) => {
-  const {
-    entities,
-    title,
-    emptyContent,
-    variant = 'gridItem',
-    columns,
-    tableOptions = {},
-  } = props;
+export const EntityTable = Object.assign(
+  <T extends Entity>(props: EntityTableProps<T>) => {
+    const {
+      entities,
+      title,
+      emptyContent,
+      variant = 'gridItem',
+      columns,
+      tableOptions = {},
+    } = props;
 
-  const classes = useStyles();
-  const tableStyle: CSSProperties = {
-    minWidth: '0',
-    width: '100%',
-  };
+    const classes = useStyles();
+    const tableStyle: CSSProperties = {
+      minWidth: '0',
+      width: '100%',
+    };
 
-  if (variant === 'gridItem') {
-    tableStyle.height = 'calc(100% - 10px)';
-  }
+    if (variant === 'gridItem') {
+      tableStyle.height = 'calc(100% - 10px)';
+    }
 
-  return (
-    <Table<T>
-      columns={columns}
-      title={title}
-      style={tableStyle}
-      emptyContent={
-        emptyContent && <div className={classes.empty}>{emptyContent}</div>
-      }
-      options={{
-        // TODO: Toolbar padding if off compared to other cards, should be: padding: 16px 24px;
-        search: false,
-        paging: false,
-        actionsColumnIndex: -1,
-        padding: 'dense',
-        draggable: false,
-        ...tableOptions,
-      }}
-      data={entities}
-    />
-  );
-};
-
-EntityTable.columns = columnFactories;
-
-EntityTable.systemEntityColumns = systemEntityColumns;
-
-EntityTable.componentEntityColumns = componentEntityColumns;
+    return (
+      <Table<T>
+        columns={columns}
+        title={title}
+        style={tableStyle}
+        emptyContent={
+          emptyContent && <div className={classes.empty}>{emptyContent}</div>
+        }
+        options={{
+          // TODO: Toolbar padding if off compared to other cards, should be: padding: 16px 24px;
+          search: false,
+          paging: false,
+          actionsColumnIndex: -1,
+          padding: 'dense',
+          draggable: false,
+          ...tableOptions,
+        }}
+        data={entities}
+      />
+    );
+  },
+  {
+    columns: columnFactories,
+    systemEntityColumns: systemEntityColumns,
+    componentEntityColumns: componentEntityColumns,
+  },
+);

@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { render } from '@testing-library/react';
-import validator from '@rjsf/validator-ajv8';
+import { render, waitFor } from '@testing-library/react';
+import { validator } from '@internal/rjsf-validator';
 import { Form } from '../../Form';
 
 
@@ -54,7 +54,7 @@ describe('BUI FieldTemplate', () => {
     expect(getByText(/Required/)).toBeInTheDocument();
   });
 
-  it('should render the description as markdown', () => {
+  it('should render the description as markdown', async () => {
     const { container } = render(
         <Form
           EXPERIMENTAL_theme="bui"
@@ -72,8 +72,11 @@ describe('BUI FieldTemplate', () => {
         />,
     );
 
+    // MarkdownContent loads its renderer on first render.
+    await waitFor(() =>
+      expect(container.querySelector('strong')).toBeInTheDocument(),
+    );
     const strong = container.querySelector('strong');
-    expect(strong).toBeInTheDocument();
     expect(strong?.textContent).toBe('full');
   });
 
@@ -117,8 +120,26 @@ describe('BUI FieldTemplate', () => {
 
     // The error shows up both in the top-level ErrorListTemplate and inline via FieldErrorTemplate
     const errorMessages = getAllByText(
-      /must NOT have fewer than 3 characters/i,
+      /String is too short/i,
     );
     expect(errorMessages.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('should render a description defined on the root schema', () => {
+    const { getByText } = render(
+      <Form
+        EXPERIMENTAL_theme="bui"
+        validator={validator}
+        schema={{
+          type: 'object',
+          description: 'Step level description',
+          properties: {
+            name: { type: 'string', title: 'Full Name' },
+          },
+        }}
+      />,
+    );
+
+    expect(getByText('Step level description')).toBeInTheDocument();
   });
 });

@@ -19,6 +19,8 @@ export type {
   ActionsRegistryActionOptions,
   ActionsRegistryActionContext,
   ActionsRegistryActionExample,
+  ActionsRegistrySchemas,
+  ActionsRegistryStandardSchemas,
 } from './ActionsRegistryService';
 
 export type { ActionsService, ActionsServiceAction } from './ActionsService';
@@ -61,6 +63,8 @@ export {
   actionsServiceRef,
   metricsServiceRef,
   tracingServiceRef,
+  connectionsServiceRef,
 } from './refs';
 
 export type { ConnectionRegistration } from '../wiring/types';
+export { declareConnection } from './declareConnection';

@@ -16,7 +16,7 @@
 
 import { ChildProcess, SpawnOptions } from 'node:child_process';
 import spawn from 'cross-spawn';
-import { ExitCodeError } from './errors';
+import { ExitCodeError, SignalError } from './errors';
 import { toError } from '@backstage/errors';
 
 /**
@@ -49,10 +49,11 @@ export interface RunChildProcess extends ChildProcess {
    *
    * @remarks
    *
-   * Resolves when the process exits successfully (exit code 0) or is terminated by a signal.
+   * Resolves when the process exits successfully (exit code 0).
    * If the process exits with a non-zero exit code, the promise is rejected with an {@link ExitCodeError}.
+   * If the process is terminated by a signal, the promise is rejected with a {@link SignalError}.
    *
-   * @returns A promise that resolves when the process exits successfully or is terminated by a signal, or rejects on error.
+   * @returns A promise that resolves when the process exits successfully, or rejects on error or when the process is terminated by a signal.
    */
   waitForExit(): Promise<void>;
 }
@@ -121,9 +122,11 @@ export function run(args: string[], options: RunOptions = {}): RunChildProcess {
         reject(error);
       }
 
-      function onExit(code: number | null) {
+      function onExit(code: number | null, signal: NodeJS.Signals | null) {
         cleanup();
-        if (code) {
+        if (signal) {
+          reject(new SignalError(signal, commandName));
+        } else if (code) {
           reject(new ExitCodeError(code, commandName));
         } else {
           resolve();

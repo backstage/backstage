@@ -21,6 +21,7 @@ import {
 } from '@backstage/backend-test-utils';
 import { httpRouterServiceFactory } from '../../../entrypoints/httpRouter';
 import request from 'supertest';
+import { z as z4 } from 'zod/v4';
 import { actionsRegistryServiceFactory } from './actionsRegistryServiceFactory';
 import { InputError, NotFoundError } from '@backstage/errors';
 import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
@@ -224,6 +225,104 @@ describe('actionsRegistryServiceFactory', () => {
 
       expect(true).toBe(true);
     });
+  });
+
+  it('lists wire schemas and validates Standard Schema actions in both directions', async () => {
+    const plugin = createBackendPlugin({
+      pluginId: 'my-plugin',
+      register(reg) {
+        reg.registerInit({
+          deps: { actionsRegistry: actionsRegistryServiceRef },
+          async init({ actionsRegistry }) {
+            actionsRegistry.register({
+              name: 'sum',
+              title: 'Sum',
+              description: 'Add a secret offset',
+              attributes: { readOnly: true },
+              schema: {
+                input: z4
+                  .object({ amount: z4.string('Expected an amount as text') })
+                  .transform(async value => Number(value.amount)),
+                secrets: z4
+                  .object({
+                    offset: z4
+                      .string()
+                      .regex(/^\d+$/, 'Invalid offset: secret-text'),
+                  })
+                  .transform(value => Number(value.offset)),
+                output: z4
+                  .object({ sum: z4.number().positive() })
+                  .transform(async value => ({ total: String(value.sum) }))
+                  .pipe(z4.object({ total: z4.string() })),
+              },
+              examples: [
+                {
+                  title: 'Sum',
+                  input: { amount: '3' },
+                  output: { total: '5' },
+                },
+              ],
+              action: async ({ input, secrets }) => ({
+                output: { sum: input + secrets },
+              }),
+            });
+          },
+        });
+      },
+    });
+    const { server } = await startTestBackend({
+      features: [plugin, ...defaultServices],
+    });
+    const path = '/api/my-plugin/.backstage/actions';
+    const { body } = await request(server)
+      .get(`${path}/v1/actions`)
+      .expect(200);
+    expect(body.actions).toMatchObject([
+      {
+        id: 'my-plugin:sum',
+        attributes: { readOnly: true, destructive: false },
+        examples: [{ input: { amount: '3' }, output: { total: '5' } }],
+        schema: {
+          input: {
+            $schema: 'http://json-schema.org/draft-07/schema#',
+            properties: { amount: { type: 'string' } },
+          },
+          secrets: { properties: { offset: { type: 'string' } } },
+          output: { properties: { total: { type: 'string' } } },
+        },
+      },
+    ]);
+
+    const invoke = `${path}/v2/actions/my-plugin:sum/invoke`;
+    const input = { amount: '3' };
+    const secrets = { offset: '2' };
+    await request(server)
+      .post(invoke)
+      .send({ input, secrets })
+      .expect(200, { output: { total: '5' } });
+    const invalid = await request(server)
+      .post(invoke)
+      .send({ input, secrets: { offset: 'secret-text' } })
+      .expect(400);
+    expect(invalid.body.error.message).toBe(
+      'Invalid secrets for action "my-plugin:sum"',
+    );
+    expect(invalid.text).not.toContain('secret-text');
+    await request(server).post(invoke).send({ input }).expect(400);
+    const invalidInput = await request(server)
+      .post(invoke)
+      .send({ input: { amount: 3 }, secrets })
+      .expect(400);
+    expect(invalidInput.body.error.message).toContain(
+      'Expected an amount as text',
+    );
+    const invalidOutput = await request(server)
+      .post(invoke)
+      .send({ input: { amount: '-5' }, secrets })
+      .expect(400);
+    expect(invalidOutput.body.error.message).toBe(
+      'Invalid output from action "my-plugin:sum"',
+    );
   });
 
   describe('/.backstage/actions/v1/actions', () => {
@@ -534,7 +633,6 @@ describe('actionsRegistryServiceFactory', () => {
                   // @ts-expect-error - z.string is not a valid schema
                   output: z => z.string(),
                 },
-                // @ts-expect-error - output is not a valid, needs to be an object
                 action: async () => ({ output: 'ok' }),
               });
             },
@@ -646,6 +744,124 @@ describe('actionsRegistryServiceFactory', () => {
 
       expect(status).toBe(200);
       expect(body.actions[0].schema.secrets).toBeUndefined();
+    });
+  });
+
+  describe('/.backstage/actions/v1/status', () => {
+    function createPlugin(
+      pluginId: string,
+      options: {
+        registerAction: boolean;
+        visibilityPermission?: ReturnType<typeof createPermission>;
+      },
+    ) {
+      return createBackendPlugin({
+        pluginId,
+        register(reg) {
+          reg.registerInit({
+            deps: {
+              actionsRegistry: actionsRegistryServiceRef,
+            },
+            async init({ actionsRegistry }) {
+              if (options.registerAction) {
+                actionsRegistry.register({
+                  name: 'test',
+                  title: 'Test',
+                  description: 'Test',
+                  visibilityPermission: options.visibilityPermission,
+                  schema: {
+                    input: z => z.object({}),
+                    output: z => z.object({}),
+                  },
+                  action: async () => ({ output: {} }),
+                });
+              }
+            },
+          });
+        },
+      });
+    }
+
+    it('reports actions independently of action configuration and visibility permissions', async () => {
+      const visibilityPermission = createPermission({
+        name: 'test.action.use',
+        attributes: {},
+      });
+      const permissionsMock = mockServices.permissions.mock({
+        authorize: async () => [{ result: AuthorizeResult.DENY }],
+      });
+      const pluginSubject = createPlugin('my-plugin', {
+        registerAction: true,
+        visibilityPermission,
+      });
+
+      const { server } = await startTestBackend({
+        features: [
+          pluginSubject,
+          actionsRegistryServiceFactory,
+          httpRouterServiceFactory,
+          mockServices.httpAuth.factory({
+            defaultCredentials: mockCredentials.service('test-service'),
+          }),
+          mockServices.rootConfig.factory({
+            data: {
+              backend: {
+                actions: {
+                  pluginSources: ['other-plugin'],
+                  filter: { exclude: [{ id: 'my-plugin:*' }] },
+                },
+              },
+            },
+          }),
+          permissionsMock.factory,
+        ],
+      });
+
+      await request(server)
+        .get('/api/my-plugin/.backstage/actions/v1/actions')
+        .expect(200, { actions: [] });
+      await request(server)
+        .get('/api/my-plugin/.backstage/actions/v1/status')
+        .expect(200, { hasActions: true });
+      expect(permissionsMock.authorize).not.toHaveBeenCalled();
+    });
+
+    it('reports no actions when none are registered', async () => {
+      const emptyPlugin = createPlugin('empty-plugin', {
+        registerAction: false,
+      });
+
+      const { server } = await startTestBackend({
+        features: [emptyPlugin, ...defaultServices],
+      });
+
+      await request(server)
+        .get('/api/empty-plugin/.backstage/actions/v1/status')
+        .expect(200, { hasActions: false });
+    });
+
+    it('rejects user principals', async () => {
+      const pluginSubject = createPlugin('my-plugin', {
+        registerAction: false,
+      });
+
+      const { server } = await startTestBackend({
+        features: [
+          pluginSubject,
+          actionsRegistryServiceFactory,
+          httpRouterServiceFactory,
+          mockServices.httpAuth.factory({
+            defaultCredentials: mockCredentials.user(),
+          }),
+        ],
+      });
+
+      const response = await request(server).get(
+        '/api/my-plugin/.backstage/actions/v1/status',
+      );
+
+      expect(response.status).toBe(403);
+      expect(response.body.error.name).toBe('NotAllowedError');
     });
   });
 
@@ -1117,7 +1333,7 @@ describe('actionsRegistryServiceFactory', () => {
       attributes: {},
     });
 
-    it('should filter out actions with denied permissions when listing', async () => {
+    it('should hide actions with denied permissions', async () => {
       const pluginSubject = createBackendPlugin({
         pluginId: 'my-plugin',
         register(reg) {
@@ -1134,6 +1350,17 @@ describe('actionsRegistryServiceFactory', () => {
                   input: z => z.object({}),
                   output: z => z.object({}),
                 },
+                action: async () => ({ output: {} }),
+              });
+              actionsRegistry.register({
+                name: 'standard-action',
+                title: 'Standard Action',
+                description: 'Permission required',
+                visibilityPermission: createPermission({
+                  name: 'test.standard.use',
+                  attributes: {},
+                }),
+                schema: { input: z4.object({}), output: z4.object({}) },
                 action: async () => ({ output: {} }),
               });
               actionsRegistry.register({
@@ -1173,6 +1400,12 @@ describe('actionsRegistryServiceFactory', () => {
       expect(status).toBe(200);
       expect(body.actions).toHaveLength(1);
       expect(body.actions[0].name).toBe('public-action');
+      await request(server)
+        .post(
+          '/api/my-plugin/.backstage/actions/v2/actions/my-plugin:standard-action/invoke',
+        )
+        .send({ input: {} })
+        .expect(404);
     });
 
     it('should include actions with allowed permissions when listing', async () => {

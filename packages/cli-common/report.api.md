@@ -77,11 +77,22 @@ export function runOutput(
 ): Promise<string>;
 
 // @public
+export class SignalError extends CustomErrorBase {
+  constructor(signal: NodeJS.Signals | string, command?: string);
+  readonly signal: NodeJS.Signals | string;
+}
+
+// @public
 export type TargetPaths = {
   dir: string;
   rootDir: string;
+  workspaceRootDir: string;
+  installationRootDir: string;
+  backstageJsonPath: string;
   resolve: ResolveFunc;
   resolveRoot: ResolveFunc;
+  resolveWorkspaceRoot: ResolveFunc;
+  resolveInstallationRoot: ResolveFunc;
 };
 
 // @public

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-const { pathToFileURL } = require('node:url');
 const { transformSync } = require('@swc/core');
 const { addHook } = require('pirates');
 const { Module } = require('node:module');
@@ -61,7 +60,7 @@ addHook(
         ignoreDynamic: true,
       },
       jsc: {
-        target: 'es2023',
+        target: 'es2024',
         parser: {
           syntax: 'typescript',
         },
@@ -84,4 +83,4 @@ addHook(
 // Register module hooks, used by "type": "module" in package.json, .mjs and
 // .mts files, as well as dynamic import(...)s, although dynamic imports will be
 // handled be the CommonJS hooks in this file if what it points to is CommonJS.
-Module.register('./nodeTransformHooks.mjs', pathToFileURL(__filename));
+Module.registerHooks(require('./nodeTransformHooks.mjs').syncHooks);

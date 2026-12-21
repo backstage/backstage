@@ -33,15 +33,18 @@ import CreateComponentIcon from '@material-ui/icons/AddCircleOutline';
 import {
   FormFieldBlueprint,
   formFieldsApiRef,
+  ScaffolderTemplateFilterBlueprint,
   scaffolderTemplateOutputsComponentRef,
   scaffolderTemplateOutputTemplateRefsRef,
 } from '@backstage/plugin-scaffolder-react/alpha';
 import { scmIntegrationsApiRef } from '@backstage/integration-react';
+import { HomePageWidgetBlueprint } from '@backstage/plugin-home-react/alpha';
 import {
   scaffolderApiRef,
   TemplateGroupFilter,
 } from '@backstage/plugin-scaffolder-react';
 import { ScaffolderClient } from '../api';
+import { scaffolderTranslationRef } from '../translation';
 
 export const scaffolderPage = PageBlueprint.makeWithOverrides({
   inputs: {
@@ -53,7 +56,7 @@ export const scaffolderPage = PageBlueprint.makeWithOverrides({
     return originalFactory({
       routeRef: rootRouteRef,
       path: '/create',
-      title: 'Create',
+      title: scaffolderTranslationRef('page.title'),
       icon: <CreateComponentIcon fontSize="inherit" />,
     });
   },
@@ -61,6 +64,12 @@ export const scaffolderPage = PageBlueprint.makeWithOverrides({
 
 export const scaffolderTemplatesSubPage = SubPageBlueprint.makeWithOverrides({
   name: 'templates',
+  inputs: {
+    templateFilter: createExtensionInput(
+      [ScaffolderTemplateFilterBlueprint.dataRefs.useTemplateFilter],
+      { singleton: true, optional: true },
+    ),
+  },
   configSchema: {
     enableBackstageUi: z.boolean().optional().default(false),
     groups: z
@@ -73,7 +82,7 @@ export const scaffolderTemplatesSubPage = SubPageBlueprint.makeWithOverrides({
       .optional(),
     templateFilter: createZodV4FilterPredicateSchema().optional(),
   },
-  factory(originalFactory, { apis, config }) {
+  factory(originalFactory, { apis, config, inputs }) {
     const formFieldsApi = apis.get(formFieldsApiRef);
 
     const groups: TemplateGroupFilter[] | undefined = config.groups?.map(
@@ -86,10 +95,13 @@ export const scaffolderTemplatesSubPage = SubPageBlueprint.makeWithOverrides({
       config.templateFilter === undefined
         ? undefined
         : filterPredicateToFilterFunction(config.templateFilter);
+    const useTemplateFilter = inputs.templateFilter?.get(
+      ScaffolderTemplateFilterBlueprint.dataRefs.useTemplateFilter,
+    );
 
     return originalFactory({
       path: 'templates',
-      title: 'Templates',
+      title: scaffolderTranslationRef('templatesTab.title'),
       loader: async () => {
         const formFields = (await formFieldsApi?.loadFormFields()) ?? [];
 
@@ -98,6 +110,7 @@ export const scaffolderTemplatesSubPage = SubPageBlueprint.makeWithOverrides({
             formFields={formFields}
             groups={groups}
             templateFilter={templateFilter}
+            useTemplateFilter={useTemplateFilter}
             formProps={{
               EXPERIMENTAL_theme: config.enableBackstageUi ? 'bui' : 'mui',
             }}
@@ -122,7 +135,7 @@ export const scaffolderTasksSubPage = SubPageBlueprint.makeWithOverrides({
   factory(originalFactory, { inputs }) {
     return originalFactory({
       path: 'tasks',
-      title: 'Tasks',
+      title: scaffolderTranslationRef('tasksTab.title'),
       loader: async () => {
         const templateOutputsComponents = inputs.templateOutputsComponents?.map(
           input => ({
@@ -144,7 +157,7 @@ export const scaffolderActionsSubPage = SubPageBlueprint.make({
   name: 'actions',
   params: {
     path: 'actions',
-    title: 'Actions',
+    title: scaffolderTranslationRef('actionsTab.title'),
     loader: () =>
       Promise.all([
         import('../components/ActionsPage'),
@@ -161,7 +174,7 @@ export const scaffolderEditorSubPage = SubPageBlueprint.make({
   name: 'editor',
   params: {
     path: 'edit',
-    title: 'Template Editor',
+    title: scaffolderTranslationRef('editorTab.title'),
     loader: () =>
       import('./components/EditorSubPage').then(m => <m.EditorSubPage />),
   },
@@ -171,7 +184,7 @@ export const scaffolderTemplatingExtensionsSubPage = SubPageBlueprint.make({
   name: 'templating-extensions',
   params: {
     path: 'templating-extensions',
-    title: 'Templating Extensions',
+    title: scaffolderTranslationRef('templatingExtensionsTab.title'),
     loader: () =>
       Promise.all([
         import('../components/TemplatingExtensionsPage'),
@@ -279,3 +292,27 @@ export const scaffolderApi = ApiBlueprint.make({
         }),
     }),
 });
+
+export const scaffolderFeaturedTemplatesWidget =
+  HomePageWidgetBlueprint.makeWithOverrides({
+    name: 'featured-templates',
+    configSchema: {
+      title: z.string().default('Featured Templates'),
+      tag: z.string().default('featured'),
+    },
+    factory(originalFactory, { config }) {
+      return originalFactory({
+        name: 'HomePageFeaturedTemplates',
+        title: config.title,
+        components: () =>
+          import('./components/HomePageFeaturedTemplates').then(m => ({
+            Content: m.HomePageFeaturedTemplates,
+          })),
+        componentProps: { tag: config.tag },
+        layout: {
+          width: { defaultColumns: 6, minColumns: 2 },
+          height: { defaultRows: 6, minRows: 5 },
+        },
+      });
+    },
+  });

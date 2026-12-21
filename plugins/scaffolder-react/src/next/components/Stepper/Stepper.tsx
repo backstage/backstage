@@ -22,6 +22,7 @@ import {
   ReviewStepProps,
   TemplateParameterSchema,
 } from '@backstage/plugin-scaffolder-react';
+import { resolveParameterSteps } from '@backstage/plugin-scaffolder-common/alpha';
 import { JsonValue } from '@backstage/types';
 import { Button } from '@backstage/ui';
 import LinearProgress from '@material-ui/core/LinearProgress';
@@ -31,8 +32,7 @@ import MuiStepper from '@material-ui/core/Stepper';
 import { makeStyles } from '@material-ui/core/styles';
 import { type IChangeEvent } from '@rjsf/core';
 import { ErrorSchema } from '@rjsf/utils';
-import { customizeValidator } from '@rjsf/validator-ajv8';
-import ajvErrors from 'ajv-errors';
+import { customizeValidator } from '@internal/rjsf-validator';
 import { merge } from 'lodash';
 import {
   ComponentType,
@@ -56,10 +56,9 @@ import {
 } from './createAsyncValidators';
 import { ErrorListTemplate } from './ErrorListTemplate';
 import * as FieldOverrides from './FieldOverrides';
-import { hasErrors } from './utils';
+import { hasErrors, mergeOmittedStepFormData } from './utils';
 
-const validator = customizeValidator();
-ajvErrors(validator.ajv);
+const validator = customizeValidator({ errorMessage: true });
 
 /** @alpha */
 export type BackstageTemplateStepperClassKey =
@@ -128,11 +127,42 @@ export const Stepper = (stepperProps: StepperProps) => {
   const analytics = useAnalytics();
   const { presentation, steps } = useTemplateSchema(props.manifest);
   const apiHolder = useApiHolder();
-  const [activeStep, setActiveStep] = useState(0);
+  // Index into `steps` rather than `visibleSteps`, so that the active step
+  // stays the same when other steps are shown or hidden.
+  const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [isValidating, setIsValidating] = useState(false);
+  const isValidatingRef = useRef(false);
   const [initialState] = useFormDataFromQuery(props.initialState);
   const [stepsState, setStepsState] =
     useState<Record<string, JsonValue>>(initialState);
+
+  const { visibleSteps, filteredFormState } = useMemo(() => {
+    const resolved = resolveParameterSteps(
+      stepsState,
+      steps.map(step => ({ schema: step.mergedSchema, when: step.when })),
+    );
+    return {
+      visibleSteps: steps.filter((_, index) => resolved.visible[index]),
+      filteredFormState: resolved.values,
+    };
+  }, [steps, stepsState]);
+
+  // If the active step is hidden, move on to the next visible step.
+  const nextVisibleStep = visibleSteps.findIndex(
+    step => steps.indexOf(step) >= activeStepIndex,
+  );
+  const activeStep =
+    nextVisibleStep === -1 ? visibleSteps.length : nextVisibleStep;
+
+  const setActiveStep = useCallback(
+    (step: number) =>
+      setActiveStepIndex(
+        step < visibleSteps.length
+          ? steps.indexOf(visibleSteps[step])
+          : steps.length,
+      ),
+    [steps, visibleSteps],
+  );
 
   const [errors, setErrors] = useState<undefined | FormValidation>();
   const styles = useStyles();
@@ -163,62 +193,126 @@ export const Stepper = (stepperProps: StepperProps) => {
   }, [props.extensions]);
 
   const validation = useMemo(() => {
-    return createAsyncValidators(steps[activeStep]?.mergedSchema, validators, {
-      apiHolder,
-    });
-  }, [steps, activeStep, validators, apiHolder]);
+    return createAsyncValidators(
+      visibleSteps[activeStep]?.mergedSchema,
+      validators,
+      { apiHolder },
+    );
+  }, [visibleSteps, activeStep, validators, apiHolder]);
 
   const handleBack = useCallback(() => {
-    setActiveStep(prevActiveStep => prevActiveStep - 1);
-  }, [setActiveStep]);
+    if (isValidatingRef.current) {
+      return;
+    }
+    setActiveStep(activeStep - 1);
+  }, [activeStep, setActiveStep]);
 
-  const currentStep = useTransformSchemaToProps(steps[activeStep], { layouts });
+  const currentStep = useTransformSchemaToProps(visibleSteps[activeStep], {
+    layouts,
+  });
 
   const {
     formContext: propFormContext,
     uiSchema: propUiSchema,
-    liveOmit: _shouldLiveOmit,
-    omitExtraData: _shouldOmitExtraData,
     ...restFormProps
   } = props.formProps ?? {};
 
+  const shouldOmitExtraData = Boolean(props.formProps?.omitExtraData);
+  const shouldLiveOmit = Boolean(props.formProps?.liveOmit);
+
+  const otherStepSchemas = useMemo(
+    () =>
+      visibleSteps
+        .filter((_, index) => index !== activeStep)
+        .map(step => step.schema),
+    [visibleSteps, activeStep],
+  );
+
+  const mergeStepFormData = useCallback(
+    (
+      current: Record<string, JsonValue>,
+      next: Record<string, JsonValue> = {},
+      omit: boolean,
+    ) =>
+      omit
+        ? mergeOmittedStepFormData(
+            current,
+            next,
+            currentStep?.schema,
+            otherStepSchemas,
+          )
+        : { ...current, ...next },
+    [currentStep?.schema, otherStepSchemas],
+  );
+
   const handleChange = useCallback(
     (e: IChangeEvent) => {
-      setStepsState(current => {
-        return { ...current, ...e.formData };
-      });
+      if (isValidatingRef.current) {
+        return;
+      }
+      setStepsState(current =>
+        mergeStepFormData(
+          current,
+          e.formData,
+          shouldOmitExtraData && shouldLiveOmit,
+        ),
+      );
     },
-    [setStepsState],
+    [mergeStepFormData, shouldOmitExtraData, shouldLiveOmit],
   );
 
   const handleNext = useCallback(
     async ({ formData = {} }: { formData?: Record<string, JsonValue> }) => {
-      // The validation should never throw, as the validators are wrapped in a try/catch.
-      // This makes it fine to set and unset state without try/catch.
+      if (isValidatingRef.current) {
+        return;
+      }
+      isValidatingRef.current = true;
       setErrors(undefined);
       setIsValidating(true);
 
-      const returnedValidation = await validation(formData);
-
-      setStepsState(current => ({
-        ...current,
-        ...formData,
-      }));
-
-      setIsValidating(false);
+      const merged = mergeStepFormData(
+        stepsState,
+        formData,
+        shouldOmitExtraData,
+      );
+      let returnedValidation: FormValidation;
+      // Always release the validation lock, even if validation unexpectedly throws.
+      try {
+        returnedValidation = await validation(merged);
+        setStepsState(merged);
+      } finally {
+        isValidatingRef.current = false;
+        setIsValidating(false);
+      }
 
       if (hasErrors(returnedValidation)) {
         setErrors(returnedValidation);
       } else {
         setErrors(undefined);
-        setActiveStep(prevActiveStep => {
-          const stepNum = prevActiveStep + 1;
-          analytics.captureEvent('click', `Next Step (${stepNum})`);
-          return stepNum;
-        });
+        const stepNum = activeStep + 1;
+        analytics.captureEvent('click', `Next Step (${stepNum})`);
+        // Move to the next step that is visible with the submitted values.
+        const current = steps.indexOf(visibleSteps[activeStep]);
+        const { visible } = resolveParameterSteps(
+          merged,
+          steps.map(step => ({ schema: step.mergedSchema, when: step.when })),
+        );
+        const next = visible.findIndex(
+          (isVisible, index) => isVisible && index > current,
+        );
+        setActiveStepIndex(next === -1 ? steps.length : next);
       }
     },
-    [validation, analytics],
+    [
+      validation,
+      mergeStepFormData,
+      stepsState,
+      shouldOmitExtraData,
+      analytics,
+      activeStep,
+      steps,
+      visibleSteps,
+    ],
   );
 
   useEffect(() => {
@@ -251,11 +345,11 @@ export const Stepper = (stepperProps: StepperProps) => {
     setIsCreating(true);
     analytics.captureEvent('click', `${createLabel}`);
     try {
-      await onCreate(stepsState);
+      await onCreate(filteredFormState);
     } finally {
       setIsCreating(false);
     }
-  }, [analytics, createLabel, onCreate, stepsState]);
+  }, [analytics, createLabel, filteredFormState, onCreate]);
 
   return (
     <>
@@ -266,15 +360,17 @@ export const Stepper = (stepperProps: StepperProps) => {
         variant="elevation"
         style={{ overflowX: 'auto' }}
       >
-        {steps.map((step, index) => {
-          const isAllowedLabelClick = activeStep > index;
+        {visibleSteps.map((step, index) => {
+          const isAllowedLabelClick = activeStep > index && !isValidating;
           return (
-            <MuiStep key={index}>
+            <MuiStep key={steps.indexOf(step)}>
               <MuiStepLabel
                 aria-label={t('stepper.stepIndexLabel', { index: index + 1 })}
                 style={{ cursor: isAllowedLabelClick ? 'pointer' : 'default' }}
                 onClick={() => {
-                  if (isAllowedLabelClick) setActiveStep(index);
+                  if (isAllowedLabelClick && !isValidatingRef.current) {
+                    setActiveStep(index);
+                  }
                 }}
               >
                 {step.title}
@@ -288,9 +384,9 @@ export const Stepper = (stepperProps: StepperProps) => {
       </MuiStepper>
       <div className={styles.formWrapper} ref={formWrapperRef}>
         {/* eslint-disable-next-line no-nested-ternary */}
-        {activeStep < steps.length ? (
+        {activeStep < visibleSteps.length ? (
           <Form
-            key={activeStep}
+            key={steps.indexOf(visibleSteps[activeStep])}
             validator={validator}
             extraErrors={errors as unknown as ErrorSchema}
             formData={stepsState}
@@ -307,6 +403,7 @@ export const Stepper = (stepperProps: StepperProps) => {
               allOf: 'populateDefaults',
             }}
             {...restFormProps}
+            disabled={isValidating}
           >
             <div className={styles.footer}>
               <Button
@@ -318,7 +415,7 @@ export const Stepper = (stepperProps: StepperProps) => {
                 {backLabel}
               </Button>
               <Button variant="primary" type="submit" isDisabled={isValidating}>
-                {activeStep === steps.length - 1
+                {activeStep === visibleSteps.length - 1
                   ? reviewLabel
                   : t('stepper.nextButtonText')}
               </Button>
@@ -328,15 +425,22 @@ export const Stepper = (stepperProps: StepperProps) => {
         ReviewStepComponent ? (
           <ReviewStepComponent
             disableButtons={isValidating}
-            formData={stepsState}
+            formData={filteredFormState}
+            schemaFormState={stepsState}
             handleBack={handleBack}
             handleReset={() => {}}
-            steps={steps}
+            steps={visibleSteps}
+            allSteps={steps}
             handleCreate={handleCreate}
           />
         ) : (
           <>
-            <ReviewStateComponent formState={stepsState} schemas={steps} />
+            <ReviewStateComponent
+              formState={filteredFormState}
+              schemaFormState={stepsState}
+              schemas={visibleSteps}
+              maskSchemas={steps}
+            />
             <div className={styles.footer}>
               <Button
                 variant="tertiary"

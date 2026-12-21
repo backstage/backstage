@@ -21,9 +21,46 @@ import {
   BackstageServicePrincipal,
   BackstageUserPrincipal,
 } from '@backstage/backend-plugin-api';
+import { isError } from '@backstage/errors';
+import { JsonObject } from '@backstage/types';
+import { errors } from 'jose';
 import { InternalBackstageCredentials } from './types';
 import { AccessRestrictionsMap } from './external/types';
 import { createHash } from 'node:crypto';
+
+const JOSE_ERROR_CODES = new Set<string>(
+  Object.values(errors).map(errorClass => errorClass.code),
+);
+
+export function getTokenVerificationErrorLogMetadata(
+  error: unknown,
+  options?: { expectedIssuer?: string | string[] },
+): JsonObject {
+  if (!isError(error)) {
+    return { name: 'Error' };
+  }
+
+  const { code, name } = error;
+  if (typeof code !== 'string' || !JOSE_ERROR_CODES.has(code)) {
+    return { name };
+  }
+
+  // JOSE errors can carry the decoded token payload, including in their cause.
+  const metadata: JsonObject = { code };
+  if (code === errors.JWTClaimValidationFailed.code) {
+    const { claim, reason } = error;
+    if (typeof claim === 'string') {
+      metadata.claim = claim;
+    }
+    if (typeof reason === 'string') {
+      metadata.reason = reason;
+    }
+    if (claim === 'iss' && options?.expectedIssuer) {
+      metadata.expectedIssuer = options.expectedIssuer;
+    }
+  }
+  return metadata;
+}
 
 export function createCredentialsWithServicePrincipal(
   sub: string,

@@ -7,6 +7,8 @@ on:
     branches: [master]
     paths-ignore:
       - 'lighthouserc.js'
+      - '.node-version'
+      - '.node-version-next'
       - '.github/workflows/verify_accessibility.yml'
       - 'plugins/catalog/src/**'
       - 'plugins/catalog-react/src/**'
@@ -26,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@b09bb98e06d4d774595224525879c09bc6e98c40 # v2.20.1
+        uses: step-security/harden-runner@v2
         with:
           egress-policy: audit
 

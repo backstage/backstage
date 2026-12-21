@@ -4,88 +4,75 @@
 
 ```ts
 import { AnyZodObject } from 'zod/v3';
+import type { BackendModuleRegistrationPoints } from '@backstage/backend-plugin-api';
+import type { BackendPluginRegistrationPoints } from '@backstage/backend-plugin-api';
 import { BackstageCredentials } from '@backstage/backend-plugin-api';
 import { BasicPermission } from '@backstage/plugin-permission-common';
+import { ConnectionsService } from '@backstage/connections';
 import { JsonObject } from '@backstage/types';
 import type { JSONSchema7 } from 'json-schema';
 import { JsonValue } from '@backstage/types';
 import { LoggerService } from '@backstage/backend-plugin-api';
 import type { Request as Request_2 } from 'express';
 import { ServiceRef } from '@backstage/backend-plugin-api';
+import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
+import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { z } from 'zod/v3';
 
 // @alpha (undocumented)
 export type ActionsRegistryActionContext<
-  TInputSchema extends AnyZodObject,
-  TSecretsSchema extends AnyZodObject | undefined = undefined,
+  TSchema extends ActionsRegistrySchemas,
 > = {
-  input: z.infer<TInputSchema>;
-  secrets: TSecretsSchema extends AnyZodObject
-    ? z.infer<TSecretsSchema>
-    : undefined;
+  input: InferSchemaOutput<TSchema['input']>;
+  secrets: InferSchemaOutput<TSchema['secrets']>;
   logger: LoggerService;
   credentials: BackstageCredentials;
 };
 
 // @alpha
 export type ActionsRegistryActionExample<
-  TInputSchema extends AnyZodObject,
-  TOutputSchema extends AnyZodObject,
+  TSchema extends ActionsRegistrySchemas,
 > = {
   title: string;
   description?: string;
-  input: z.infer<TInputSchema>;
-  output?: z.infer<TOutputSchema>;
+  input: InferSchemaInput<TSchema['input']>;
+  output?: InferSchemaOutput<TSchema['output']>;
 };
 
-// @alpha (undocumented)
+// @alpha
 export type ActionsRegistryActionOptions<
-  TInputSchema extends AnyZodObject,
-  TOutputSchema extends AnyZodObject,
-  TSecretsSchema extends AnyZodObject | undefined = undefined,
+  TSchema extends ActionsRegistrySchemas,
 > = {
   name: string;
   title: string;
   description: string;
-  schema: {
-    input: (zod: typeof z) => TInputSchema;
-    output: (zod: typeof z) => TOutputSchema;
-    secrets?: (
-      zod: typeof z,
-    ) => TSecretsSchema extends AnyZodObject ? TSecretsSchema : never;
-  };
-  examples?: Array<ActionsRegistryActionExample<TInputSchema, TOutputSchema>>;
+  schema: TSchema;
+  examples?: Array<ActionsRegistryActionExample<TSchema>>;
   visibilityPermission?: BasicPermission;
   attributes?: {
     destructive?: boolean;
     idempotent?: boolean;
     readOnly?: boolean;
   };
-  action: (
-    context: ActionsRegistryActionContext<TInputSchema, TSecretsSchema>,
-  ) => Promise<
-    z.infer<TOutputSchema> extends void
-      ? void
-      : {
-          output: z.infer<TOutputSchema>;
-        }
-  >;
+  action: (context: ActionsRegistryActionContext<TSchema>) => Promise<{
+    output: InferSchemaInput<TSchema['output']>;
+  }>;
 };
+
+// @alpha
+export type ActionsRegistrySchemas =
+  | ActionsRegistryStandardSchemas
+  | {
+      input: (zod: typeof z) => AnyZodObject;
+      output: (zod: typeof z) => AnyZodObject;
+      secrets?: (zod: typeof z) => AnyZodObject;
+    };
 
 // @alpha (undocumented)
 export interface ActionsRegistryService {
-  // (undocumented)
-  register<
-    TInputSchema extends AnyZodObject,
-    TOutputSchema extends AnyZodObject,
-    TSecretsSchema extends AnyZodObject | undefined = undefined,
-  >(
-    options: ActionsRegistryActionOptions<
-      TInputSchema,
-      TOutputSchema,
-      TSecretsSchema
-    >,
-  ): void;
+  register: <TSchema extends ActionsRegistrySchemas>(
+    options: ActionsRegistryActionOptions<TSchema>,
+  ) => void;
 }
 
 // @alpha
@@ -94,6 +81,14 @@ export const actionsRegistryServiceRef: ServiceRef<
   'plugin',
   'singleton'
 >;
+
+// @alpha
+export type ActionsRegistryStandardSchemas = {
+  input: StandardSchemaV1<object, unknown> & StandardJSONSchemaV1;
+  output: StandardSchemaV1<unknown, Record<string, unknown>> &
+    StandardJSONSchemaV1;
+  secrets?: StandardSchemaV1<object, unknown> & StandardJSONSchemaV1;
+};
 
 // @alpha (undocumented)
 export interface ActionsService {
@@ -150,6 +145,19 @@ export interface ConnectionRegistration {
   required?: boolean;
   type: string;
 }
+
+// @alpha
+export const connectionsServiceRef: ServiceRef<
+  ConnectionsService,
+  'plugin',
+  'singleton'
+>;
+
+// @alpha
+export function declareConnection(
+  reg: BackendPluginRegistrationPoints | BackendModuleRegistrationPoints,
+  registration: ConnectionRegistration,
+): void;
 
 // @alpha
 export interface MetricAdvice {

@@ -12,11 +12,16 @@ import { CatalogApi } from '@backstage/catalog-client';
 import { ComponentEntity } from '@backstage/catalog-model';
 import { ComponentProps } from 'react';
 import { CompoundEntityRef } from '@backstage/catalog-model';
+import { ConfigurableExtensionDataRef } from '@backstage/frontend-plugin-api';
 import { Context } from 'react';
 import { Entity } from '@backstage/catalog-model';
 import { EntityOrderQuery } from '@backstage/catalog-client';
+import { ExtensionBlueprint } from '@backstage/frontend-plugin-api';
+import { ExtensionDataRef } from '@backstage/frontend-plugin-api';
+import { FilterPredicate } from '@backstage/filter-predicates';
 import IconButton from '@material-ui/core/IconButton';
 import { IconComponent } from '@backstage/core-plugin-api';
+import { IconElement } from '@backstage/frontend-plugin-api';
 import { InfoCardVariants } from '@backstage/core-components';
 import { JSX as JSX_2 } from 'react/jsx-runtime';
 import { LinkProps } from '@backstage/core-components';
@@ -111,15 +116,15 @@ export type CatalogAutocompleteProps<
 
 // @public (undocumented)
 export const CatalogFilterLayout: {
-  (props: { children: ReactNode }): JSX_2.Element;
+  (props: { children: ReactNode }): JSX.Element;
   Filters: (props: {
     children: ReactNode;
     options?: {
       drawerBreakpoint?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
       drawerAnchor?: 'left' | 'right' | 'top' | 'bottom';
     };
-  }) => JSX_2.Element;
-  Content: (props: { children: ReactNode }) => JSX_2.Element;
+  }) => JSX.Element;
+  Content: (props: { children: ReactNode }) => JSX.Element;
 };
 
 // @public (undocumented)
@@ -174,11 +179,9 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'entityProcessingStatusPicker.title': 'Processing Status';
     readonly 'entityTagPicker.title': 'Tags';
     readonly 'entityPeekAheadPopover.title': 'Drill into the entity to see all of the tags.';
-    readonly 'entityPeekAheadPopover.entityCardActionsAriaLabel': 'Show';
     readonly 'entityPeekAheadPopover.entityCardActionsTitle': 'Show details';
     readonly 'entityPeekAheadPopover.emailCardAction.title': 'Email {{email}}';
     readonly 'entityPeekAheadPopover.emailCardAction.ariaLabel': 'Email';
-    readonly 'entityPeekAheadPopover.emailCardAction.subTitle': 'mailto {{email}}';
     readonly 'entitySearchBar.placeholder': 'Search';
     readonly 'entityTypePicker.title': 'Type';
     readonly 'entityTypePicker.errorMessage': 'Failed to load entity types';
@@ -248,8 +251,8 @@ export const catalogReactTranslationRef: TranslationRef<
     readonly 'entityTableColumnTitle.tags': 'Tags';
     readonly 'entityTableColumnTitle.domain': 'Domain';
     readonly 'entityTableColumnTitle.owner': 'Owner';
-    readonly 'entityTableColumnTitle.lifecycle': 'Lifecycle';
     readonly 'entityTableColumnTitle.targets': 'Targets';
+    readonly 'entityTableColumnTitle.lifecycle': 'Lifecycle';
     readonly 'entityRelationCard.emptyHelpLinkTitle': 'Learn how to change this.';
     readonly 'missingAnnotationEmptyState.title': 'Missing Annotation';
     readonly 'missingAnnotationEmptyState.readMore': 'Read more';
@@ -355,6 +358,71 @@ export type EntityAutocompletePickerProps<
 };
 
 // @public
+export const EntityContextMenuItemBlueprint: ExtensionBlueprint<{
+  kind: 'entity-context-menu-item';
+  params: EntityContextMenuItemParams;
+  output:
+    | ExtensionDataRef<
+        EntityContextMenuItemData,
+        'catalog.entity-context-menu-item-data',
+        {}
+      >
+    | ExtensionDataRef<
+        (entity: Entity) => boolean,
+        'catalog.entity-filter-function',
+        {
+          optional: true;
+        }
+      >;
+  inputs: {};
+  config: {
+    filter: FilterPredicate | undefined;
+  };
+  configInput: {
+    filter?: FilterPredicate | undefined;
+  };
+  dataRefs: {
+    data: ConfigurableExtensionDataRef<
+      EntityContextMenuItemData,
+      'catalog.entity-context-menu-item-data',
+      {}
+    >;
+    filterFunction: ConfigurableExtensionDataRef<
+      (entity: Entity) => boolean,
+      'catalog.entity-filter-function',
+      {}
+    >;
+  };
+}>;
+
+// @public
+export type EntityContextMenuItemData = {
+  icon: IconElement;
+  useProps: EntityContextMenuItemUseProps;
+};
+
+// @public
+export type EntityContextMenuItemParams = {
+  useProps: EntityContextMenuItemUseProps;
+  icon: IconElement;
+  filter?: FilterPredicate | ((entity: Entity) => boolean);
+};
+
+// @public
+export type EntityContextMenuItemUseProps = () =>
+  | {
+      title: ReactNode;
+      href: string;
+      onClick?: () => void | Promise<void>;
+      disabled?: boolean;
+    }
+  | {
+      title: ReactNode;
+      onClick: () => void | Promise<void>;
+      disabled?: boolean;
+    };
+
+// @public
 export const EntityDisplayName: (props: EntityDisplayNameProps) => JSX.Element;
 
 // @public
@@ -381,6 +449,7 @@ export type EntityFilter = {
     string,
     string | symbol | (string | symbol)[]
   >;
+  getCatalogQuery?: () => FilterPredicate | undefined;
   filterEntity?: (entity: Entity) => boolean;
   toQueryValue?: () => string | string[];
 };
@@ -405,8 +474,10 @@ export interface EntityInfoCardProps {
 // @public
 export class EntityKindFilter implements EntityFilter {
   constructor(value: string, label: string);
-  // (undocumented)
+  // @deprecated (undocumented)
   getCatalogFilters(): Record<string, string | string[]>;
+  // (undocumented)
+  getCatalogQuery(): FilterPredicate;
   // (undocumented)
   readonly label: string;
   // (undocumented)
@@ -434,8 +505,10 @@ export class EntityLifecycleFilter implements EntityFilter {
   constructor(values: string[]);
   // (undocumented)
   filterEntity(entity: Entity): boolean;
-  // (undocumented)
+  // @deprecated (undocumented)
   getCatalogFilters(): Record<string, string | string[]>;
+  // (undocumented)
+  getCatalogQuery(): FilterPredicate;
   // (undocumented)
   toQueryValue(): string[];
   // (undocumented)
@@ -517,8 +590,10 @@ export class EntityNamespaceFilter implements EntityFilter {
   constructor(values: string[]);
   // (undocumented)
   filterEntity(entity: Entity): boolean;
-  // (undocumented)
+  // @deprecated (undocumented)
   getCatalogFilters(): Record<string, string | string[]>;
+  // (undocumented)
+  getCatalogQuery(): FilterPredicate;
   // (undocumented)
   toQueryValue(): string[];
   // (undocumented)
@@ -552,8 +627,10 @@ export class EntityOrphanFilter implements EntityFilter {
   constructor(value: boolean);
   // (undocumented)
   filterEntity(entity: Entity): boolean;
-  // (undocumented)
+  // @deprecated (undocumented)
   getCatalogFilters(): Record<string, string | string[]>;
+  // (undocumented)
+  getCatalogQuery(): FilterPredicate | undefined;
   // (undocumented)
   readonly value: boolean;
 }
@@ -563,8 +640,10 @@ export class EntityOwnerFilter implements EntityFilter {
   constructor(values: string[]);
   // (undocumented)
   filterEntity(entity: Entity): boolean;
-  // (undocumented)
+  // @deprecated (undocumented)
   getCatalogFilters(): Record<string, string | string[]>;
+  // (undocumented)
+  getCatalogQuery(): FilterPredicate;
   toQueryValue(): string[];
   // (undocumented)
   readonly values: string[];
@@ -706,8 +785,9 @@ export type EntitySourceLocation = {
 };
 
 // @public
-export const EntityTable: {
-  <T extends Entity>(props: EntityTableProps<T>): JSX_2.Element;
+export const EntityTable: (<T extends Entity>(
+  props: EntityTableProps<T>,
+) => JSX_2.Element) & {
   columns: Readonly<{
     createEntityRefColumn<T extends Entity>(options: {
       defaultKind?: string;
@@ -754,8 +834,10 @@ export class EntityTagFilter implements EntityFilter {
   constructor(values: string[]);
   // (undocumented)
   filterEntity(entity: Entity): boolean;
-  // (undocumented)
+  // @deprecated (undocumented)
   getCatalogFilters(): Record<string, string | string[]>;
+  // (undocumented)
+  getCatalogQuery(): FilterPredicate | undefined;
   // (undocumented)
   toQueryValue(): string[];
   // (undocumented)
@@ -791,8 +873,10 @@ export class EntityTextFilter implements EntityFilter {
 // @public
 export class EntityTypeFilter implements EntityFilter {
   constructor(value: string | string[]);
-  // (undocumented)
+  // @deprecated (undocumented)
   getCatalogFilters(): Record<string, string | string[]>;
+  // (undocumented)
+  getCatalogQuery(): FilterPredicate | undefined;
   // (undocumented)
   getTypes(): string[];
   // (undocumented)
@@ -820,8 +904,10 @@ export class EntityUserFilter implements EntityFilter {
   static all(): EntityUserFilter;
   // (undocumented)
   filterEntity(entity: Entity): boolean;
-  // (undocumented)
+  // @deprecated (undocumented)
   getCatalogFilters(): Record<string, string[]>;
+  // (undocumented)
+  getCatalogQuery(): FilterPredicate | undefined;
   // (undocumented)
   static owned(ownershipEntityRefs: string[]): EntityUserFilter;
   // (undocumented)

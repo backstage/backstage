@@ -27,6 +27,7 @@ import {
   mockCredentials,
 } from '@backstage/backend-test-utils';
 import request from 'supertest';
+import express from 'express';
 import crypto from 'node:crypto';
 import type { JsonObject } from '@backstage/types';
 import { OidcRouter } from './OidcRouter';
@@ -37,6 +38,8 @@ import { OidcService } from '../service/OidcService';
 import { TokenIssuer } from '../identity/types';
 import { OfflineAccessService } from './OfflineAccessService';
 import { CimdClientInfo, validateCimdUrl } from './CimdClient';
+import { RELATION_MEMBER_OF } from '@backstage/catalog-model';
+import { AuthOwnershipResolver } from '@backstage/plugin-auth-node';
 import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
 
 jest.mock('./CimdClient', () => {
@@ -54,6 +57,11 @@ const mockFetchCimdMetadata =
     typeof CimdClient.fetchCimdMetadata
   >;
 
+const TEST_CODE_CHALLENGE = crypto
+  .createHash('sha256')
+  .update('test-code-verifier')
+  .digest('base64url');
+
 jest.setTimeout(60_000);
 
 describe('OidcRouter', () => {
@@ -65,11 +73,29 @@ describe('OidcRouter', () => {
     mockFetchCimdMetadata.mockReset();
   });
 
+  function createCimdClient(options: {
+    clientName: string;
+    redirectUris: string[];
+    responseTypes?: string[];
+    grantTypes?: string[];
+    scope?: string;
+  }) {
+    const client = {
+      clientId: `https://example.com/${crypto.randomUUID()}.json`,
+      responseTypes: ['code'],
+      grantTypes: ['authorization_code'],
+      ...options,
+    };
+    mockFetchCimdMetadata.mockResolvedValue(client);
+    return client;
+  }
+
   async function createRouter(
     databaseId: TestDatabaseId,
     authConfig: JsonObject = {
-      experimentalDynamicClientRegistration: {
+      clientIdMetadataDocuments: {
         enabled: true,
+        allowedClientIdPatterns: ['https://example.com/*'],
         allowedRedirectUriPatterns: ['*'],
       },
     },
@@ -77,10 +103,7 @@ describe('OidcRouter', () => {
     const knex = await databases.init(databaseId);
 
     await knex.migrate.latest({
-      directory: resolvePackagePath(
-        '@backstage/plugin-auth-backend',
-        'migrations',
-      ),
+      directory: resolvePackagePath(import.meta.url, 'migrations'),
     });
 
     const authDatabase = AuthDatabase.create({
@@ -96,6 +119,7 @@ describe('OidcRouter', () => {
     });
 
     const mockTokenIssuer = {
+      issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
       issueToken: jest.fn(),
       listPublicKeys: jest.fn(),
     } as unknown as jest.Mocked<TokenIssuer>;
@@ -112,7 +136,9 @@ describe('OidcRouter', () => {
     const oidcService = OidcService.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       userInfo: userInfoDatabase,
       oidc: oidcDatabase,
       config: mockConfig,
@@ -122,7 +148,9 @@ describe('OidcRouter', () => {
     const oidcRouter = OidcRouter.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       appUrl: 'http://localhost:3000',
       logger: mockLogger,
       userInfo: userInfoDatabase,
@@ -149,14 +177,12 @@ describe('OidcRouter', () => {
     databaseId: TestDatabaseId,
     refreshTokenConfig?: Record<string, unknown>,
     extraAuthConfig?: Record<string, unknown>,
+    ownershipResolver?: AuthOwnershipResolver,
   ) {
     const knex = await databases.init(databaseId);
 
     await knex.migrate.latest({
-      directory: resolvePackagePath(
-        '@backstage/plugin-auth-backend',
-        'migrations',
-      ),
+      directory: resolvePackagePath(import.meta.url, 'migrations'),
     });
 
     const authDatabase = AuthDatabase.create({
@@ -172,6 +198,7 @@ describe('OidcRouter', () => {
     });
 
     const mockTokenIssuer = {
+      issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
       issueToken: jest.fn(),
       listPublicKeys: jest.fn(),
     } as unknown as jest.Mocked<TokenIssuer>;
@@ -188,8 +215,9 @@ describe('OidcRouter', () => {
     const mockConfig = mockServices.rootConfig({
       data: {
         auth: {
-          experimentalDynamicClientRegistration: {
+          clientIdMetadataDocuments: {
             enabled: true,
+            allowedClientIdPatterns: ['https://example.com/*'],
             allowedRedirectUriPatterns: ['*'],
           },
           experimentalRefreshToken: {
@@ -201,34 +229,41 @@ describe('OidcRouter', () => {
       },
     });
 
+    const mockLogger = mockServices.logger.mock();
     const mockLifecycle = mockServices.lifecycle.mock();
 
     const offlineAccess = await OfflineAccessService.create({
       config: mockConfig,
       database: { getClient: async () => knex },
-      logger: mockServices.logger.mock(),
+      logger: mockLogger,
       lifecycle: mockLifecycle,
       catalog: mockCatalog,
       auth: mockAuth,
+      userInfo: userInfoDatabase,
+      ownershipResolver,
     });
 
     const oidcService = OidcService.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       userInfo: userInfoDatabase,
       oidc: oidcDatabase,
       config: mockConfig,
-      logger: mockServices.logger.mock(),
+      logger: mockLogger,
       offlineAccess,
     });
 
     const oidcRouter = OidcRouter.create({
       auth: mockAuth,
       tokenIssuer: mockTokenIssuer,
-      baseUrl: 'http://localhost:7000',
+      discovery: mockServices.discovery.mock({
+        getExternalBaseUrl: async () => 'http://localhost:7000',
+      }),
       appUrl: 'http://localhost:3000',
-      logger: mockServices.logger.mock(),
+      logger: mockLogger,
       userInfo: userInfoDatabase,
       oidc: oidcDatabase,
       httpAuth: mockHttpAuth,
@@ -241,42 +276,360 @@ describe('OidcRouter', () => {
       mocks: {
         httpAuth: mockHttpAuth,
         auth: mockAuth,
+        knex,
         oidc: oidcDatabase,
         userInfo: userInfoDatabase,
         service: oidcService,
         tokenIssuer: mockTokenIssuer,
         catalog: mockCatalog,
+        offlineAccess,
+        logger: mockLogger,
       },
     };
   }
 
   describe.each(databases.eachSupportedId())('%p', databaseId => {
-    describe('deprecation warnings', () => {
-      it('should warn when DCR is enabled', async () => {
-        const {
-          router,
-          mocks: { logger },
-        } = await createRouter(databaseId);
-
-        router.getRouter();
-
-        expect(logger.warn).toHaveBeenCalledWith(
-          "DEPRECATION WARNING: The 'auth.experimentalDynamicClientRegistration' configuration is deprecated. Migrate to Client ID Metadata Documents (CIMD) using 'auth.clientIdMetadataDocuments'.",
-        );
+    it('should decode form-encoded Basic client credentials', async () => {
+      const clientId = 'integration +/=';
+      const codeVerifier = 'static-client-code-verifier-for-pkce';
+      const codeChallenge = crypto
+        .createHash('sha256')
+        .update(codeVerifier)
+        .digest('base64url');
+      const clientSecret = 'secret +/:=%';
+      const redirectUri = 'https://integration.example.com/callback';
+      const { router, mocks } = await createRouterWithOfflineAccess(
+        databaseId,
+        undefined,
+        {
+          staticClients: [
+            { clientId, clientSecret, redirectUris: [redirectUri] },
+          ],
+        },
+      );
+      mocks.tokenIssuer.issueToken.mockResolvedValue({ token: 'access-token' });
+      const session = await mocks.service.createAuthorizationSession({
+        clientId,
+        redirectUri,
+        responseType: 'code',
+        codeChallenge,
+        codeChallengeMethod: 'S256',
       });
-
-      it('should not warn when only CIMD is enabled', async () => {
-        const {
-          router,
-          mocks: { logger },
-        } = await createRouter(databaseId, {
-          experimentalClientIdMetadataDocuments: { enabled: true },
+      const { redirectUrl } = await mocks.service.approveAuthorizationSession({
+        sessionId: session.id,
+        userEntityRef: MOCK_USER_ENTITY_REF,
+      });
+      const encode = (value: string) =>
+        new URLSearchParams({ value }).toString().slice('value='.length);
+      const basic = Buffer.from(
+        `${encode(clientId)}:${encode(clientSecret)}`,
+      ).toString('base64');
+      const app = express().use(router.getRouter());
+      const exchange = (verifier?: string) =>
+        request(app)
+          .post('/v1/token')
+          .set('Authorization', `Basic ${basic}`)
+          .send({
+            grant_type: 'authorization_code',
+            code: new URL(redirectUrl).searchParams.get('code'),
+            redirect_uri: redirectUri,
+            code_verifier: verifier,
+          });
+      const tokenRequest = {
+        grant_type: 'authorization_code',
+        code: new URL(redirectUrl).searchParams.get('code'),
+        redirect_uri: redirectUri,
+        code_verifier: codeVerifier,
+      };
+      for (const credentials of [
+        {},
+        { client_id: clientId },
+        { client_id: clientId, client_secret: 'wrong-secret' },
+      ]) {
+        const rejected = await request(app)
+          .post('/v1/token')
+          .send({ ...tokenRequest, ...credentials });
+        expect(rejected.status).toBe(401);
+        expect(rejected.body.error).toBe('invalid_client');
+      }
+      for (const secret of ['', 'wrong-secret']) {
+        const rejected = await request(app)
+          .post('/v1/token')
+          .set(
+            'Authorization',
+            `Basic ${Buffer.from(
+              `${encode(clientId)}:${encode(secret)}`,
+            ).toString('base64')}`,
+          )
+          .send(tokenRequest);
+        expect(rejected.status).toBe(401);
+        expect(rejected.body.error).toBe('invalid_client');
+        expect(rejected.header['www-authenticate']).toBe('Basic realm="auth"');
+      }
+      expect((await exchange()).status).toBe(400);
+      expect((await exchange('wrong-verifier')).status).toBe(400);
+      await mocks
+        .knex('oauth_authorization_sessions')
+        .where('id', session.id)
+        .update({
+          code_challenge: codeVerifier,
+          code_challenge_method: 'plain',
         });
+      expect((await exchange(codeVerifier)).status).toBe(400);
+      await mocks
+        .knex('oauth_authorization_sessions')
+        .where('id', session.id)
+        .update({
+          code_challenge: '',
+          code_challenge_method: 'S256',
+        });
+      expect((await exchange(codeVerifier)).status).toBe(400);
+      expect(mocks.tokenIssuer.issueToken).not.toHaveBeenCalled();
+      await mocks
+        .knex('oauth_authorization_sessions')
+        .where('id', session.id)
+        .update({
+          code_challenge: codeChallenge,
+        });
+      const response = await exchange(codeVerifier);
+      expect(response.status).toBe(200);
+      expect(response.body.access_token).toBe('access-token');
+      expect(mocks.logger.warn).not.toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Authorization-code exchange without client_id',
+        ),
+      );
+    });
 
-        router.getRouter();
+    it.each(['static', 'CIMD'])(
+      'should accept an empty Basic secret for a public %s client',
+      async kind => {
+        const redirectUri = 'https://example.com/callback';
+        const cimdClient = createCimdClient({
+          clientName: 'Public Client',
+          redirectUris: [redirectUri],
+        });
+        const clientId =
+          kind === 'CIMD' ? cimdClient.clientId : 'public-client';
+        const { router, mocks } = await createRouter(databaseId, {
+          staticClients: [
+            { clientId: 'public-client', redirectUris: [redirectUri] },
+          ],
+          clientIdMetadataDocuments: {
+            enabled: true,
+            allowedClientIdPatterns: ['https://example.com/*'],
+            allowedRedirectUriPatterns: ['*'],
+          },
+        });
+        expect(
+          (await mocks.service.getConfiguration())
+            .token_endpoint_auth_methods_supported,
+        ).toEqual(['none']);
+        mocks.tokenIssuer.issueToken.mockResolvedValue({
+          token: 'public-access-token',
+        });
+        const session = await mocks.service.createAuthorizationSession({
+          clientId,
+          redirectUri,
+          responseType: 'code',
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
+        });
+        const { redirectUrl } = await mocks.service.approveAuthorizationSession(
+          { sessionId: session.id, userEntityRef: MOCK_USER_ENTITY_REF },
+        );
+        const response = await request(express().use(router.getRouter()))
+          .post('/v1/token')
+          .set(
+            'Authorization',
+            `Basic ${Buffer.from(`${encodeURIComponent(clientId)}:`).toString(
+              'base64',
+            )}`,
+          )
+          .send({
+            grant_type: 'authorization_code',
+            code: new URL(redirectUrl).searchParams.get('code'),
+            redirect_uri: redirectUri,
+            code_verifier: 'test-code-verifier',
+          });
+        expect(response.status).toBe(200);
+        expect(response.body.access_token).toBe('public-access-token');
+        expect(mocks.logger.warn).not.toHaveBeenCalledWith(
+          expect.stringContaining(
+            'Authorization-code exchange without client_id',
+          ),
+        );
+      },
+    );
 
-        expect(logger.warn).not.toHaveBeenCalled();
+    it('should reject concurrent replay of the same authorization code on /v1/token', async () => {
+      const redirectUri = 'https://example.com/callback';
+      const clientId = 'public-client';
+      const { router, mocks } = await createRouter(databaseId, {
+        staticClients: [{ clientId, redirectUris: [redirectUri] }],
       });
+      mocks.tokenIssuer.issueToken.mockResolvedValue({
+        token: 'public-access-token',
+      });
+      const session = await mocks.service.createAuthorizationSession({
+        clientId,
+        redirectUri,
+        responseType: 'code',
+        codeChallenge: TEST_CODE_CHALLENGE,
+        codeChallengeMethod: 'S256',
+      });
+      const { redirectUrl } = await mocks.service.approveAuthorizationSession({
+        sessionId: session.id,
+        userEntityRef: MOCK_USER_ENTITY_REF,
+      });
+      const code = new URL(redirectUrl).searchParams.get('code')!;
+      const app = express().use(router.getRouter());
+
+      const responses = await Promise.all([
+        request(app).post('/v1/token').send({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+          code_verifier: 'test-code-verifier',
+          client_id: clientId,
+        }),
+        request(app).post('/v1/token').send({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+          code_verifier: 'test-code-verifier',
+          client_id: clientId,
+        }),
+      ]);
+
+      const okResponses = responses.filter(r => r.status === 200);
+      const rejectedResponses = responses.filter(r => r.status === 400);
+      expect(okResponses).toHaveLength(1);
+      expect(okResponses[0].body.access_token).toBe('public-access-token');
+      expect(rejectedResponses).toHaveLength(1);
+      expect(rejectedResponses[0].body.error).toBe('invalid_grant');
+      expect(mocks.tokenIssuer.issueToken).toHaveBeenCalledTimes(1);
+    });
+
+    it('should reject outstanding codes and refresh tokens after removing a configured client', async () => {
+      const clientId = 'removed-client';
+      const codeVerifier = 'static-client-code-verifier-for-pkce';
+      const codeChallenge = crypto
+        .createHash('sha256')
+        .update(codeVerifier)
+        .digest('base64url');
+      const clientSecret = 'client-secret';
+      const redirectUri = 'https://integration.example.com/callback';
+      const { router, mocks } = await createRouterWithOfflineAccess(
+        databaseId,
+        undefined,
+        {
+          staticClients: [
+            { clientId, clientSecret, redirectUris: [redirectUri] },
+          ],
+        },
+      );
+      mocks.tokenIssuer.issueToken.mockResolvedValue({ token: 'access-token' });
+      const codes: string[] = [];
+      for (let i = 0; i < 2; i++) {
+        const session = await mocks.service.createAuthorizationSession({
+          clientId,
+          redirectUri,
+          responseType: 'code',
+          codeChallenge,
+          codeChallengeMethod: 'S256',
+          scope: 'openid offline_access',
+        });
+        const { redirectUrl } = await mocks.service.approveAuthorizationSession(
+          {
+            sessionId: session.id,
+            userEntityRef: MOCK_USER_ENTITY_REF,
+          },
+        );
+        codes.push(new URL(redirectUrl).searchParams.get('code')!);
+      }
+      const app = express().use(router.getRouter());
+      const issued = await request(app).post('/v1/token').send({
+        grant_type: 'authorization_code',
+        code: codes[0],
+        redirect_uri: redirectUri,
+        code_verifier: codeVerifier,
+        client_id: clientId,
+        client_secret: clientSecret,
+      });
+      expect(issued.status).toBe(200);
+      expect(issued.body.refresh_token).toEqual(expect.any(String));
+      const refreshRequest = {
+        grant_type: 'refresh_token',
+        refresh_token: issued.body.refresh_token,
+      };
+      expect(
+        (await request(app).post('/v1/token').send(refreshRequest)).status,
+      ).toBe(401);
+      expect(
+        (
+          await request(app)
+            .post('/v1/token')
+            .send({ ...refreshRequest, client_id: clientId })
+        ).status,
+      ).toBe(401);
+      const authenticatedRefresh = await request(app)
+        .post('/v1/token')
+        .send({
+          ...refreshRequest,
+          client_id: clientId,
+          client_secret: clientSecret,
+        });
+      expect(authenticatedRefresh.status).toBe(200);
+      refreshRequest.refresh_token = authenticatedRefresh.body.refresh_token;
+      const restarted = OidcRouter.create({
+        auth: mocks.auth,
+        httpAuth: mocks.httpAuth,
+        oidc: mocks.oidc,
+        userInfo: mocks.userInfo,
+        tokenIssuer: mocks.tokenIssuer,
+        offlineAccess: mocks.offlineAccess,
+        logger: mockServices.logger.mock(),
+        discovery: mockServices.discovery.mock({
+          getExternalBaseUrl: async () => 'http://localhost:7000',
+        }),
+        appUrl: 'http://localhost:3000',
+        config: mockServices.rootConfig({
+          data: {
+            auth: {
+              staticClients: [
+                {
+                  clientId: 'remaining-client',
+                  clientSecret: 'another-secret',
+                  redirectUris: [redirectUri],
+                },
+              ],
+            },
+          },
+        }),
+      });
+      const restartedApp = express().use(restarted.getRouter());
+      mocks.tokenIssuer.issueToken.mockClear();
+      const refresh = await request(restartedApp)
+        .post('/v1/token')
+        .send(refreshRequest);
+      expect(refresh.status).toBe(400);
+      expect(refresh.body.error).toBe('invalid_grant');
+      expect(
+        (
+          await request(restartedApp)
+            .post('/v1/token')
+            .send({ ...refreshRequest, client_id: clientId })
+        ).status,
+      ).toBe(400);
+      const code = await request(restartedApp).post('/v1/token').send({
+        grant_type: 'authorization_code',
+        code: codes[1],
+        redirect_uri: redirectUri,
+      });
+      expect(code.status).toBe(400);
+      expect(code.body.error).toBe('invalid_grant');
+      expect(mocks.tokenIssuer.issueToken).not.toHaveBeenCalled();
     });
 
     describe('/v1/userinfo', () => {
@@ -390,105 +743,10 @@ describe('OidcRouter', () => {
     });
 
     describe('auth flow', () => {
-      it('should register a client', async () => {
+      it('should create an authorization session via authorization endpoint', async () => {
         const { router } = await createRouter(databaseId);
 
-        const { server } = await startTestBackend({
-          features: [
-            createBackendPlugin({
-              pluginId: 'auth',
-              register(reg) {
-                reg.registerInit({
-                  deps: { httpRouter: coreServices.httpRouter },
-                  async init({ httpRouter }) {
-                    httpRouter.use(router.getRouter());
-                    httpRouter.addAuthPolicy({
-                      path: '/',
-                      allow: 'unauthenticated',
-                    });
-                  },
-                });
-              },
-            }),
-          ],
-        });
-
-        const response = await request(server)
-          .post('/api/auth/v1/register')
-          .send({
-            client_name: 'Test Client',
-            redirect_uris: ['https://example.com/callback'],
-            response_types: ['code'],
-            grant_types: ['authorization_code'],
-            scope: 'openid',
-          })
-          .expect(201);
-
-        expect(response.body).toEqual({
-          client_id: expect.any(String),
-          client_secret: expect.any(String),
-          redirect_uris: ['https://example.com/callback'],
-        });
-      });
-
-      it('should reject redirect_uri allowlist matches across URL components', async () => {
-        const { router } = await createRouter(databaseId, {
-          experimentalDynamicClientRegistration: {
-            enabled: true,
-            allowedRedirectUriPatterns: ['https://*.spotify.com/*'],
-          },
-        });
-
-        const { server } = await startTestBackend({
-          features: [
-            createBackendPlugin({
-              pluginId: 'auth',
-              register(reg) {
-                reg.registerInit({
-                  deps: { httpRouter: coreServices.httpRouter },
-                  async init({ httpRouter }) {
-                    httpRouter.use(router.getRouter());
-                    httpRouter.addAuthPolicy({
-                      path: '/',
-                      allow: 'unauthenticated',
-                    });
-                  },
-                });
-              },
-            }),
-          ],
-        });
-
-        await request(server)
-          .post('/api/auth/v1/register')
-          .send({
-            client_name: 'Test Client',
-            redirect_uris: ['https://app.spotify.com/oauth/cb'],
-            response_types: ['code'],
-            grant_types: ['authorization_code'],
-            scope: 'openid',
-          })
-          .expect(201);
-
-        await request(server)
-          .post('/api/auth/v1/register')
-          .send({
-            client_name: 'Other Client',
-            redirect_uris: ['https://example.org/.spotify.com/cb'],
-            response_types: ['code'],
-            grant_types: ['authorization_code'],
-            scope: 'openid',
-          })
-          .expect(400);
-      });
-
-      it('should create an authorization session via authorization endpoint', async () => {
-        const {
-          mocks: { service },
-          router,
-        } = await createRouter(databaseId);
-
-        const client = await service.registerClient({
+        const client = createCimdClient({
           clientName: 'Test Client',
           redirectUris: ['https://example.com/callback'],
           responseTypes: ['code'],
@@ -522,6 +780,8 @@ describe('OidcRouter', () => {
             client_id: client.clientId,
             redirect_uri: 'https://example.com/callback',
             response_type: 'code',
+            code_challenge: TEST_CODE_CHALLENGE,
+            code_challenge_method: 'S256',
             scope: 'openid',
             state: 'test-state',
           })
@@ -538,7 +798,7 @@ describe('OidcRouter', () => {
           router,
         } = await createRouter(databaseId);
 
-        const client = await service.registerClient({
+        const client = createCimdClient({
           clientName: 'Test Client',
           redirectUris: ['https://example.com/callback'],
           responseTypes: ['code'],
@@ -547,6 +807,8 @@ describe('OidcRouter', () => {
         });
 
         const authSession = await service.createAuthorizationSession({
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
           clientId: client.clientId,
           redirectUri: 'https://example.com/callback',
           responseType: 'code',
@@ -593,7 +855,7 @@ describe('OidcRouter', () => {
           router,
         } = await createRouter(databaseId);
 
-        const client = await service.registerClient({
+        const client = createCimdClient({
           clientName: 'Test Client',
           redirectUris: ['https://example.com/callback'],
           responseTypes: ['code'],
@@ -602,6 +864,8 @@ describe('OidcRouter', () => {
         });
 
         const authSession = await service.createAuthorizationSession({
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
           clientId: client.clientId,
           redirectUri: 'https://example.com/callback',
           responseType: 'code',
@@ -653,7 +917,7 @@ describe('OidcRouter', () => {
           router,
         } = await createRouter(databaseId);
 
-        const client = await service.registerClient({
+        const client = createCimdClient({
           clientName: 'Test Client',
           redirectUris: ['https://example.com/callback'],
           responseTypes: ['code'],
@@ -662,6 +926,8 @@ describe('OidcRouter', () => {
         });
 
         const authSession = await service.createAuthorizationSession({
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
           clientId: client.clientId,
           redirectUri: 'https://example.com/callback',
           responseType: 'code',
@@ -713,7 +979,7 @@ describe('OidcRouter', () => {
     describe('token exchange', () => {
       it('should exchange authorization code for tokens', async () => {
         const {
-          mocks: { auth, service, tokenIssuer, httpAuth },
+          mocks: { auth, service, tokenIssuer, httpAuth, logger },
           router,
         } = await createRouter(databaseId);
 
@@ -727,7 +993,7 @@ describe('OidcRouter', () => {
           token: 'mock-access-token',
         });
 
-        const client = await service.registerClient({
+        const client = createCimdClient({
           clientName: 'Test Client',
           redirectUris: ['https://example.com/callback'],
           responseTypes: ['code'],
@@ -736,6 +1002,8 @@ describe('OidcRouter', () => {
         });
 
         const authSession = await service.createAuthorizationSession({
+          codeChallenge: TEST_CODE_CHALLENGE,
+          codeChallengeMethod: 'S256',
           clientId: client.clientId,
           redirectUri: 'https://example.com/callback',
           responseType: 'code',
@@ -773,28 +1041,98 @@ describe('OidcRouter', () => {
 
         expect(authorizationCode).toBeDefined();
 
+        const tokenRequest = {
+          grant_type: 'authorization_code',
+          code: authorizationCode,
+          redirect_uri: 'https://example.com/callback',
+          code_verifier: 'test-code-verifier',
+          client_id: client.clientId,
+        };
+        for (const clientId of [
+          'https://example.com/other-client.json',
+          'legacy-client-id',
+        ]) {
+          const response = await request(server)
+            .post('/api/auth/v1/token')
+            .send({ ...tokenRequest, client_id: clientId })
+            .expect(400);
+          expect(response.body).toEqual({
+            error: 'invalid_grant',
+            error_description: 'Client ID mismatch',
+          });
+        }
+        for (const invalidParams of [
+          { code_verifier: undefined },
+          { code_verifier: 'wrong-verifier' },
+          { redirect_uri: 'https://example.com/other-callback' },
+        ]) {
+          const response = await request(server)
+            .post('/api/auth/v1/token')
+            .send({ ...tokenRequest, ...invalidParams })
+            .expect(400);
+          expect(response.body.error).toBe('invalid_grant');
+        }
+        expect(tokenIssuer.issueToken).not.toHaveBeenCalled();
+
         const tokenResponse = await request(server)
           .post('/api/auth/v1/token')
-          .send({
-            grant_type: 'authorization_code',
-            code: authorizationCode,
-            redirect_uri: 'https://example.com/callback',
-          })
+          .send(tokenRequest)
           .expect(200);
 
         expect(tokenResponse.body).toEqual({
           access_token: 'mock-access-token',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
           claims: {
             sub: MOCK_USER_ENTITY_REF,
+            client_id: client.clientId,
           },
         });
+        const replayResponse = await request(server)
+          .post('/api/auth/v1/token')
+          .send(tokenRequest)
+          .expect(400);
+        expect(replayResponse.body.error).toBe('invalid_grant');
+        expect(tokenIssuer.issueToken).toHaveBeenCalledTimes(1);
+        expect(logger.warn).not.toHaveBeenCalled();
+
+        for (const clientId of [undefined, '']) {
+          const legacySession = await service.createAuthorizationSession({
+            clientId: client.clientId,
+            redirectUri: tokenRequest.redirect_uri,
+            responseType: 'code',
+            codeChallenge: crypto
+              .createHash('sha256')
+              .update(tokenRequest.code_verifier)
+              .digest('base64url'),
+            codeChallengeMethod: 'S256',
+          });
+          const { redirectUrl: legacyRedirectUrl } =
+            await service.approveAuthorizationSession({
+              sessionId: legacySession.id,
+              userEntityRef: MOCK_USER_ENTITY_REF,
+            });
+          const legacyTokenResponse = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              ...tokenRequest,
+              client_id: clientId,
+              code: new URL(legacyRedirectUrl).searchParams.get('code'),
+            })
+            .expect(200);
+          expect(legacyTokenResponse.body.access_token).toBe(
+            'mock-access-token',
+          );
+        }
+        expect(logger.warn).toHaveBeenCalledTimes(2);
+        expect(logger.warn).toHaveBeenCalledWith(
+          'Authorization-code exchange without client_id is deprecated and will be rejected in a future release. Update the client to include client_id.',
+        );
       });
 
       it('should exchange authorization code for tokens with PKCE', async () => {
@@ -813,7 +1151,7 @@ describe('OidcRouter', () => {
 
         auth.isPrincipal.mockReturnValueOnce(true);
 
-        const client = await service.registerClient({
+        const client = createCimdClient({
           clientName: 'Test Client',
           redirectUris: ['https://example.com/callback'],
           responseTypes: ['code'],
@@ -823,7 +1161,10 @@ describe('OidcRouter', () => {
 
         const codeVerifier =
           'test-code-verifier-123456789012345678901234567890123456789012345';
-        const codeChallenge = codeVerifier;
+        const codeChallenge = crypto
+          .createHash('sha256')
+          .update(codeVerifier)
+          .digest('base64url');
 
         const authSession = await service.createAuthorizationSession({
           clientId: client.clientId,
@@ -832,7 +1173,7 @@ describe('OidcRouter', () => {
           scope: 'openid',
           state: 'test-state',
           codeChallenge,
-          codeChallengeMethod: 'plain',
+          codeChallengeMethod: 'S256',
         });
 
         const { server } = await startTestBackend({
@@ -869,6 +1210,7 @@ describe('OidcRouter', () => {
           .post('/api/auth/v1/token')
           .send({
             grant_type: 'authorization_code',
+            client_id: client.clientId,
             code: authorizationCode,
             redirect_uri: 'https://example.com/callback',
             code_verifier: codeVerifier,
@@ -879,13 +1221,14 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token-pkce',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token-pkce',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
           claims: {
             sub: 'user:default/test-user-pkce',
+            client_id: client.clientId,
           },
         });
       });
@@ -917,6 +1260,8 @@ describe('OidcRouter', () => {
           .post('/api/auth/v1/token')
           .send({
             grant_type: 'authorization_code',
+            client_id: 'https://example.com/client.json',
+            code_verifier: 'test-code-verifier',
             code: 'invalid-code',
             redirect_uri: 'https://example.com/callback',
           })
@@ -944,7 +1289,7 @@ describe('OidcRouter', () => {
 
         auth.isPrincipal.mockReturnValueOnce(true);
 
-        const client = await service.registerClient({
+        const client = createCimdClient({
           clientName: 'Test Client',
           redirectUris: ['https://example.com/callback'],
           responseTypes: ['code'],
@@ -1003,6 +1348,7 @@ describe('OidcRouter', () => {
           .post('/api/auth/v1/token')
           .send({
             grant_type: 'authorization_code',
+            client_id: client.clientId,
             code: authorizationCode,
             redirect_uri: 'https://example.com/callback',
             code_verifier: codeVerifier,
@@ -1013,13 +1359,14 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token-s256',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token-s256',
+          id_token: 'mock-id-token',
           scope: 'openid',
         });
 
         expect(tokenIssuer.issueToken).toHaveBeenCalledWith({
           claims: {
             sub: 'user:default/test-user-s256',
+            client_id: client.clientId,
           },
         });
       });
@@ -1028,10 +1375,13 @@ describe('OidcRouter', () => {
     async function doAuthFlowWithOfflineAccess(
       databaseId_: TestDatabaseId,
       refreshTokenConfig?: Record<string, unknown>,
+      ownershipResolver?: AuthOwnershipResolver,
     ) {
       const result = await createRouterWithOfflineAccess(
         databaseId_,
         refreshTokenConfig,
+        undefined,
+        ownershipResolver,
       );
       const {
         mocks: { auth, service, tokenIssuer, httpAuth },
@@ -1047,7 +1397,7 @@ describe('OidcRouter', () => {
       );
       auth.isPrincipal.mockReturnValueOnce(true);
 
-      const client = await service.registerClient({
+      const client = createCimdClient({
         clientName: 'Test Client',
         redirectUris: ['https://example.com/callback'],
         responseTypes: ['code'],
@@ -1056,6 +1406,8 @@ describe('OidcRouter', () => {
       });
 
       const authSession = await service.createAuthorizationSession({
+        codeChallenge: TEST_CODE_CHALLENGE,
+        codeChallengeMethod: 'S256',
         clientId: client.clientId,
         redirectUri: 'https://example.com/callback',
         responseType: 'code',
@@ -1094,6 +1446,8 @@ describe('OidcRouter', () => {
         .post('/api/auth/v1/token')
         .send({
           grant_type: 'authorization_code',
+          client_id: client.clientId,
+          code_verifier: 'test-code-verifier',
           code: authorizationCode,
           redirect_uri: 'https://example.com/callback',
         })
@@ -1110,14 +1464,14 @@ describe('OidcRouter', () => {
           access_token: 'mock-access-token',
           token_type: 'Bearer',
           expires_in: 3600,
-          id_token: 'mock-access-token',
+          id_token: 'mock-id-token',
           scope: 'openid offline_access',
           refresh_token: expect.any(String),
         });
       });
 
       it('should refresh a token without client credentials', async () => {
-        const { server, tokenResponse, mocks } =
+        const { server, tokenResponse, mocks, client } =
           await doAuthFlowWithOfflineAccess(databaseId);
 
         mocks.tokenIssuer.issueToken.mockResolvedValue({
@@ -1132,6 +1486,13 @@ describe('OidcRouter', () => {
           })
           .expect(200);
 
+        expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+          claims: {
+            sub: MOCK_USER_ENTITY_REF,
+            ent: [MOCK_USER_ENTITY_REF],
+            client_id: client.clientId,
+          },
+        });
         expect(refreshResponse.body).toEqual({
           access_token: 'mock-refreshed-token',
           token_type: 'Bearer',
@@ -1145,50 +1506,18 @@ describe('OidcRouter', () => {
         );
       });
 
-      it('should refresh a token with valid client credentials', async () => {
-        const { server, tokenResponse, client, mocks } =
-          await doAuthFlowWithOfflineAccess(databaseId);
-
-        mocks.tokenIssuer.issueToken.mockResolvedValue({
-          token: 'mock-refreshed-token',
-        });
-
-        const basicAuth = Buffer.from(
-          `${client.clientId}:${client.clientSecret}`,
-        ).toString('base64');
-
-        const refreshResponse = await request(server)
-          .post('/api/auth/v1/token')
-          .set('Authorization', `Basic ${basicAuth}`)
-          .send({
-            grant_type: 'refresh_token',
-            refresh_token: tokenResponse.body.refresh_token,
-          })
-          .expect(200);
-
-        expect(refreshResponse.body).toEqual({
-          access_token: 'mock-refreshed-token',
-          token_type: 'Bearer',
-          expires_in: 3600,
-          refresh_token: expect.any(String),
-        });
-      });
-
-      it('should reject refresh with invalid client credentials', async () => {
+      it('should reject refresh for a different public client', async () => {
         const { server, tokenResponse } = await doAuthFlowWithOfflineAccess(
           databaseId,
         );
-
-        const badAuth = Buffer.from('bad-client:bad-secret').toString('base64');
-
         await request(server)
           .post('/api/auth/v1/token')
-          .set('Authorization', `Basic ${badAuth}`)
           .send({
             grant_type: 'refresh_token',
+            client_id: 'https://example.com/other-client.json',
             refresh_token: tokenResponse.body.refresh_token,
           })
-          .expect(401);
+          .expect(400);
       });
 
       it('should reject refresh with an invalid refresh token', async () => {
@@ -1360,6 +1689,202 @@ describe('OidcRouter', () => {
           );
           expect(mocks.catalog.getEntityByRef).not.toHaveBeenCalled();
         });
+
+        it('should re-resolve ownership entity refs from the catalog and update user info on refresh while preserving custom claims', async () => {
+          const { server, tokenResponse, mocks, client } =
+            await doAuthFlowWithOfflineAccess(databaseId);
+
+          // Simulate initial interactive sign-in where user belonged to team-alpha and had a custom claim
+          await mocks.userInfo.addUserInfo({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF, 'group:default/team-alpha'],
+              customClaim: 'preserved-value',
+            },
+          });
+
+          // User is removed from team-alpha and added to team-beta in the catalog
+          mocks.catalog.getEntityByRef.mockResolvedValueOnce({
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'User',
+            metadata: { name: 'test-user', namespace: 'default' },
+            spec: {},
+            relations: [
+              {
+                type: RELATION_MEMBER_OF,
+                targetRef: 'group:default/team-beta',
+              },
+            ],
+          });
+          mocks.tokenIssuer.issueToken.mockResolvedValue({
+            token: 'mock-refreshed-token-1',
+          });
+
+          const firstRefresh = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: tokenResponse.body.refresh_token,
+            })
+            .expect(200);
+
+          expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF, 'group:default/team-beta'],
+              client_id: client.clientId,
+            },
+          });
+          await expect(
+            mocks.userInfo.getUserInfo(MOCK_USER_ENTITY_REF),
+          ).resolves.toEqual({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF, 'group:default/team-beta'],
+              customClaim: 'preserved-value',
+            },
+          });
+
+          // User is subsequently removed from all groups in the catalog
+          mocks.catalog.getEntityByRef.mockResolvedValueOnce({
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'User',
+            metadata: { name: 'test-user', namespace: 'default' },
+            spec: {},
+            relations: [],
+          });
+          mocks.tokenIssuer.issueToken.mockResolvedValue({
+            token: 'mock-refreshed-token-2',
+          });
+
+          const secondRefresh = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: firstRefresh.body.refresh_token,
+            })
+            .expect(200);
+
+          expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF],
+              client_id: client.clientId,
+            },
+          });
+          await expect(
+            mocks.userInfo.getUserInfo(MOCK_USER_ENTITY_REF),
+          ).resolves.toEqual({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF],
+              customClaim: 'preserved-value',
+            },
+          });
+
+          // Simulate transient user_info write error before token rotation; refresh should be rejected without rotating token
+          jest
+            .spyOn(mocks.userInfo, 'addUserInfo')
+            .mockRejectedValueOnce(new Error('Database write failed'));
+          mocks.tokenIssuer.issueToken.mockResolvedValue({
+            token: 'mock-refreshed-token-3',
+          });
+
+          const failedThirdRefresh = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: secondRefresh.body.refresh_token,
+            })
+            .expect(400);
+
+          expect(failedThirdRefresh.body.error).toBe('invalid_grant');
+
+          // Retrying with the same refresh token succeeds once DB write recovers
+          const thirdRefresh = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: secondRefresh.body.refresh_token,
+            })
+            .expect(200);
+
+          expect(thirdRefresh.body.access_token).toBe('mock-refreshed-token-3');
+          expect(thirdRefresh.body.refresh_token).toBeDefined();
+        });
+
+        it('should use custom ownershipResolver when refreshing tokens and preserve token on resolver failure', async () => {
+          const resolveOwnershipEntityRefs = jest
+            .fn()
+            .mockRejectedValueOnce(new Error('Transient resolver failure'))
+            .mockResolvedValue({
+              ownershipEntityRefs: [
+                MOCK_USER_ENTITY_REF,
+                'Group:Default/Custom-Parent-Group',
+                'group:default/custom-parent-group',
+              ],
+            });
+          const customOwnershipResolver: AuthOwnershipResolver = {
+            resolveOwnershipEntityRefs,
+          };
+
+          const { server, tokenResponse, mocks, client } =
+            await doAuthFlowWithOfflineAccess(
+              databaseId,
+              undefined,
+              customOwnershipResolver,
+            );
+
+          const userEntity = {
+            apiVersion: 'backstage.io/v1alpha1',
+            kind: 'User',
+            metadata: { name: 'test-user', namespace: 'default' },
+            spec: {},
+          };
+          mocks.catalog.getEntityByRef.mockResolvedValue(userEntity);
+          mocks.tokenIssuer.issueToken.mockResolvedValue({
+            token: 'mock-refreshed-token',
+          });
+
+          // First attempt fails before rotation because customOwnershipResolver throws
+          const failedRefresh = await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: tokenResponse.body.refresh_token,
+            })
+            .expect(400);
+
+          expect(failedRefresh.body.error).toBe('invalid_grant');
+
+          // Retrying with the exact same refresh token succeeds once the resolver recovers
+          await request(server)
+            .post('/api/auth/v1/token')
+            .send({
+              grant_type: 'refresh_token',
+              refresh_token: tokenResponse.body.refresh_token,
+            })
+            .expect(200);
+
+          expect(
+            customOwnershipResolver.resolveOwnershipEntityRefs,
+          ).toHaveBeenCalledWith(userEntity);
+          expect(mocks.tokenIssuer.issueToken).toHaveBeenLastCalledWith({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF, 'group:default/custom-parent-group'],
+              client_id: client.clientId,
+            },
+          });
+          await expect(
+            mocks.userInfo.getUserInfo(MOCK_USER_ENTITY_REF),
+          ).resolves.toEqual({
+            claims: {
+              sub: MOCK_USER_ENTITY_REF,
+              ent: [MOCK_USER_ENTITY_REF, 'group:default/custom-parent-group'],
+            },
+          });
+        });
       });
     });
 
@@ -1377,12 +1902,10 @@ describe('OidcRouter', () => {
           scope: 'openid offline_access',
         });
 
-        // Only CIMD enabled, NOT DCR
         const result = await createRouterWithOfflineAccess(
           databaseId_,
           undefined,
           {
-            experimentalDynamicClientRegistration: { enabled: false },
             clientIdMetadataDocuments: {
               enabled: true,
               allowedClientIdPatterns: ['https://example.com/*'],
@@ -1451,6 +1974,7 @@ describe('OidcRouter', () => {
           .post('/api/auth/v1/token')
           .send({
             grant_type: 'authorization_code',
+            client_id: cimdClientId,
             code: authorizationCode,
             redirect_uri: 'http://localhost:8080/callback',
             code_verifier: codeVerifier,
@@ -1460,7 +1984,7 @@ describe('OidcRouter', () => {
         return { server, tokenResponse, cimdClientId, ...result };
       }
 
-      it('should revoke a refresh token for a DCR client with valid client credentials', async () => {
+      it('should revoke a refresh token for a public client', async () => {
         const { server, tokenResponse, client } =
           await doAuthFlowWithOfflineAccess(databaseId);
 
@@ -1469,7 +1993,6 @@ describe('OidcRouter', () => {
           .send({
             token: tokenResponse.body.refresh_token,
             client_id: client.clientId,
-            client_secret: client.clientSecret,
           })
           .expect(200);
 
@@ -1494,48 +2017,6 @@ describe('OidcRouter', () => {
           .send({
             token: 'not-a-valid-token',
             client_id: client.clientId,
-            client_secret: client.clientSecret,
-          })
-          .expect(200);
-      });
-
-      it('should reject revocation with missing or invalid DCR client credentials', async () => {
-        const { server, tokenResponse, client, mocks } =
-          await doAuthFlowWithOfflineAccess(databaseId);
-
-        // No client identification at all
-        await request(server)
-          .post('/api/auth/v1/revoke')
-          .send({ token: tokenResponse.body.refresh_token })
-          .expect(401);
-
-        // DCR clients are confidential and must provide their secret
-        await request(server)
-          .post('/api/auth/v1/revoke')
-          .send({
-            token: tokenResponse.body.refresh_token,
-            client_id: client.clientId,
-          })
-          .expect(401);
-
-        await request(server)
-          .post('/api/auth/v1/revoke')
-          .send({
-            token: tokenResponse.body.refresh_token,
-            client_id: client.clientId,
-            client_secret: 'wrong-secret',
-          })
-          .expect(401);
-
-        // The refresh token was not revoked by the failed attempts
-        mocks.tokenIssuer.issueToken.mockResolvedValue({
-          token: 'mock-refreshed-token',
-        });
-        await request(server)
-          .post('/api/auth/v1/token')
-          .send({
-            grant_type: 'refresh_token',
-            refresh_token: tokenResponse.body.refresh_token,
           })
           .expect(200);
       });
@@ -1601,7 +2082,9 @@ describe('OidcRouter', () => {
 
     describe('CIMD metadata endpoint', () => {
       it('should return 404 when CIMD is not enabled', async () => {
-        const { router } = await createRouter(databaseId);
+        const { router } = await createRouter(databaseId, {
+          experimentalDynamicClientRegistration: { enabled: true },
+        });
 
         const { server } = await startTestBackend({
           features: [
@@ -1631,16 +2114,19 @@ describe('OidcRouter', () => {
           error: 'not_found',
           error_description: 'Client ID metadata documents not enabled',
         });
+        await request(server)
+          .post('/api/auth/v1/register')
+          .send({})
+          .expect(404);
+        await request(server).get('/api/auth/v1/authorize').expect(404);
+        await request(server).post('/api/auth/v1/token').send({}).expect(404);
       });
 
       it('should return CIMD document when enabled', async () => {
         const knex = await databases.init(databaseId);
 
         await knex.migrate.latest({
-          directory: resolvePackagePath(
-            '@backstage/plugin-auth-backend',
-            'migrations',
-          ),
+          directory: resolvePackagePath(import.meta.url, 'migrations'),
         });
 
         const authDatabase = AuthDatabase.create({
@@ -1656,6 +2142,7 @@ describe('OidcRouter', () => {
         });
 
         const mockTokenIssuer = {
+          issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
           issueToken: jest.fn(),
           listPublicKeys: jest.fn(),
         } as unknown as jest.Mocked<TokenIssuer>;
@@ -1663,7 +2150,9 @@ describe('OidcRouter', () => {
         const oidcRouter = OidcRouter.create({
           auth: mockServices.auth.mock(),
           tokenIssuer: mockTokenIssuer,
-          baseUrl: 'http://localhost:7007/api/auth',
+          discovery: mockServices.discovery.mock({
+            getExternalBaseUrl: async () => 'http://localhost:7007/api/auth',
+          }),
           appUrl: 'http://localhost:3000',
           logger: mockServices.logger.mock(),
           userInfo: userInfoDatabase,
@@ -1720,7 +2209,7 @@ describe('OidcRouter', () => {
     });
 
     describe('CIMD authorization', () => {
-      it('should enable authorization routes when only CIMD is enabled (not DCR)', async () => {
+      it('should enable authorization routes when CIMD is enabled', async () => {
         const cimdClientId = 'https://example.com/oauth-client';
         const cimdMetadata: CimdClientInfo = {
           clientId: cimdClientId,
@@ -1737,10 +2226,7 @@ describe('OidcRouter', () => {
         const knex = await databases.init(databaseId);
 
         await knex.migrate.latest({
-          directory: resolvePackagePath(
-            '@backstage/plugin-auth-backend',
-            'migrations',
-          ),
+          directory: resolvePackagePath(import.meta.url, 'migrations'),
         });
 
         const authDatabase = AuthDatabase.create({
@@ -1756,13 +2242,13 @@ describe('OidcRouter', () => {
         });
 
         const mockTokenIssuer = {
+          issueIdToken: jest.fn().mockResolvedValue('mock-id-token'),
           issueToken: jest.fn(),
           listPublicKeys: jest.fn(),
         } as unknown as jest.Mocked<TokenIssuer>;
 
         const mockAuth = mockServices.auth.mock();
         const mockHttpAuth = mockServices.httpAuth.mock();
-        // Only CIMD enabled, NOT DCR
         const mockConfig = mockServices.rootConfig({
           data: {
             auth: {
@@ -1771,7 +2257,6 @@ describe('OidcRouter', () => {
                 allowedClientIdPatterns: ['*'],
                 allowedRedirectUriPatterns: ['*'],
               },
-              // DCR is NOT enabled
             },
           },
         });
@@ -1779,7 +2264,9 @@ describe('OidcRouter', () => {
         const oidcRouter = OidcRouter.create({
           auth: mockAuth,
           tokenIssuer: mockTokenIssuer,
-          baseUrl: 'http://localhost:7007/api/auth',
+          discovery: mockServices.discovery.mock({
+            getExternalBaseUrl: async () => 'http://localhost:7007/api/auth',
+          }),
           appUrl: 'http://localhost:3000',
           logger: mockServices.logger.mock(),
           userInfo: userInfoDatabase,
@@ -1839,7 +2326,7 @@ describe('OidcRouter', () => {
         expect(location.origin).toBe('http://localhost:3000');
         expect(location.pathname).toMatch(/^\/oauth2\/authorize\/[a-f0-9-]+$/);
 
-        // /v1/register should NOT be available (DCR disabled)
+        // Dynamic client registration is no longer supported
         await request(server)
           .post('/api/auth/v1/register')
           .send({

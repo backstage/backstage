@@ -1,17 +1,20 @@
 # Knip report
 
-## Unused dependencies (3)
+## Unused dependencies (7)
 
 | Name                         | Location          | Severity |
 | :--------------------------- | :---------------- | :------- |
-| @backstage/filter-predicates | package.json:56:6 | error    |
-| @backstage/version-bridge    | package.json:64:6 | error    |
-| @material-ui/lab             | package.json:67:6 | error    |
+| @backstage/filter-predicates | package.json:58:6 | error    |
+| @backstage/config            | package.json:54:6 | error    |
+| @backstage/errors            | package.json:57:6 | error    |
+| @remix-run/router            | package.json:71:6 | error    |
+| @material-ui/lab             | package.json:69:6 | error    |
+| prop-types                   | package.json:75:6 | error    |
+| i18next                      | package.json:73:6 | error    |
 
-## Unused devDependencies (2)
+## Unused devDependencies (1)
 
 | Name                 | Location          | Severity |
 | :------------------- | :---------------- | :------- |
-| @backstage/dev-utils | package.json:79:6 | error    |
-| msw                  | package.json:87:6 | error    |
+| @backstage/dev-utils | package.json:85:6 | error    |
 

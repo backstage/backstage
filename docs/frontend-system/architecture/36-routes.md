@@ -11,15 +11,25 @@ Each Backstage plugin is an isolated piece of functionality that doesn't typical
 
 The Backstage routing system makes it possible to implement navigation across plugin boundaries, without each individual plugin knowing the concrete path or location of other plugins in the routing hierarchy, or even its own. This is achieved through the concept of route references, which are opaque reference values that can be shared and used to create concrete links to different parts of an app. The route ref paths can be configured both at plugin level (by plugin developers) and at the app level (by integrators). It is up to plugin developers to create route references for any page content in their plugin that they want it to be possible to link to or from.
 
-## Route References
+How a route reference becomes a concrete URL:
 
-Plugin developers create a `RouteRef` to expose a path in Backstage's routing system. You will see below how routes are defined programmatically, but before diving into code, let us explain how to configure them at the app level. In spite of the fact that plugin developers choose a default route path for the routes their plugin provides, paths are configurable, so app integrators can set a custom path to a route whenever they like to (more information in the following sections).
+```mermaid
+flowchart LR
+  A["Plugin page"] -->|"useRouteRef"| B["ExternalRouteRef"]
+  B -->|"bound at app startup"| C["Target RouteRef"]
+  C -->|"mount path resolved at runtime"| D["Concrete URL"]
+  D --> A
+```
 
-There are three types of route references: regular route, sub route, and external route, and we will cover both the concept and code definition for each.
+## Route references
 
-### Creating a Route Reference
+Plugin developers create a `RouteRef` to expose a path in Backstage's routing system. You will see below how routes are defined programmatically, but before diving into code, let us explain how to configure them at the app level. Although plugin developers choose a default route path for the routes their plugin provides, paths are configurable, so app integrators can set a custom path to a route whenever they like.
 
-Route references, also known as "absolute" or "regular" routes, are created as follows:
+There are three types of route references: regular, sub-, and external routes. The following sections cover the concept and code definition for each.
+
+### Creating a route reference
+
+Route references, also known as _absolute_ or _regular_ routes, are created as follows:
 
 ```tsx title="plugins/catalog/src/routes.ts"
 import { createRouteRef } from '@backstage/frontend-plugin-api';
@@ -32,23 +42,25 @@ Note that you often want to create the route references themselves in a differen
 
 Route refs do not have any behavior themselves. They are an opaque value that represents route targets in an app, which are bound to specific paths at runtime. Their role is to provide a level of indirection to help link together different pages that otherwise wouldn't know how to route to each other.
 
-### Providing Route References to Plugins
+### Providing route references to plugins
 
 The code snippet in the previous section does not indicate which plugin the route belongs to. To do so, you have to use it in the creation of any kind of routable extension, such as a page extension:
 
 ```tsx title="plugins/catalog/src/plugin.tsx"
 import {
   createFrontendPlugin,
-  createPageExtension,
+  PageBlueprint,
 } from '@backstage/frontend-plugin-api';
 import { indexRouteRef } from './routes';
 
-const catalogIndexPage = createPageExtension({
+const catalogIndexPage = PageBlueprint.make({
   // The `name` option is omitted because this is an index page
-  path: '/entities',
-  // highlight-next-line
-  routeRef: indexRouteRef,
-  loader: () => import('./components').then(m => <m.IndexPage />),
+  params: {
+    path: '/entities',
+    // highlight-next-line
+    routeRef: indexRouteRef,
+    loader: () => import('./components').then(m => <m.IndexPage />),
+  },
 });
 
 export default createFrontendPlugin({
@@ -64,9 +76,9 @@ export default createFrontendPlugin({
 
 In the example above we associated the `indexRouteRef` with the `catalogIndexPage` extension and provided both the route ref and page via the Catalog plugin. So, when this plugin is installed in the app, the index page will become associated with the newly created `RouteRef`, making it possible to use the route ref to navigate the page extension.
 
-It may seem unclear why we configure the `routes` option when creating a plugin as the route has already been passed to the extension. We do that to make it possible for other plugins to route to our page, which is explained in detail in the [binding routes](#binding-external-route-references) section.
+It may seem unclear why the `routes` option is needed when the route has already been passed to the extension. The option makes it possible for other plugins to route to our page, which is explained in detail in the [binding routes](#binding-external-route-references) section.
 
-### Defining References with Path Parameters
+### Defining references with path parameters
 
 Route references optionally accept a `params` option, which will require the listed parameter names to be present in the route path. Here is how you create a reference for a route that requires a `kind`, `namespace` and `name` parameters, like in this path `/entities/:kind/:namespace/:name`:
 
@@ -80,7 +92,7 @@ export const detailsRouteRef = createRouteRef({
 });
 ```
 
-### Using a Route Reference
+### Using a route reference
 
 Route references can be used to link to page in the same plugin, or to pages in different plugins. In this section we will cover the first scenario. If you are interested in linking to a page of a different plugin, please go to the [external routes](#external-route-references) section below.
 
@@ -117,7 +129,7 @@ export const IndexPage = () => {
 
 We use the `useRouteRef` hook to create a link generator function that returns the details page path. First we need to check whether the route is available, the link generator function will be `undefined` if it isn't. We then call the link generator, passing it an object with the kind, namespace, and name. These parameters are used to construct a concrete path to the "Foo" details page.
 
-Let's see how the details page can get the parameters from the URL:
+The details page can get the parameters from the URL like this:
 
 ```tsx title="plugins/catalog/src/components/DetailsPage.tsx"
 import { useRouteRefParams } from '@backstage/frontend-plugin-api';
@@ -145,7 +157,7 @@ In the code above, we are using the `useRouteRefParams` hook to retrieve the ent
 
 Since we are linking to pages of the same package, we are using a route ref directly. However, in the following sections, you will see how to link to pages of different plugins.
 
-## External Route References
+## External route references
 
 External routes are made for linking to a page of an external plugin.
 For this section example, let's assume that we want to link from the Catalog entities list page to the Scaffolder create component page.
@@ -182,22 +194,24 @@ export const IndexPage = () => {
 };
 ```
 
-Given the above binding, using `useRouteRef(createComponentExternalRouteRef)` within the Catalog plugin will let us create a link to whatever path the Scaffolder create component page is mounted at. Note that there is no direct dependency between the Catalog plugin and Scaffolder, that is, we are not importing the `createComponentExternalRouteRef` from the Scaffolder package.
+With this binding in place, `useRouteRef(createComponentExternalRouteRef)` within the Catalog plugin creates a link to whatever path the Scaffolder create component page is mounted at. Note that there is no direct dependency between the Catalog plugin and Scaffolder, that is, we are not importing the `createComponentExternalRouteRef` from the Scaffolder package.
 
-Now the only thing left is to provide the page and external route via a plugin:
+Finally, provide the page and external route via the plugin:
 
 ```tsx title="plugins/catalog/src/plugin.tsx"
 import {
   createFrontendPlugin,
-  createPageExtension,
+  PageBlueprint,
   useRouteRef,
 } from '@backstage/frontend-plugin-api';
 import { indexRouteRef, createComponentExternalRouteRef } from './routes';
 
-const catalogIndexPage = createPageExtension({
-  path: '/entities',
-  routeRef: indexRouteRef,
-  loader: () => import('./components').then(m => <m.IndexPage />),
+const catalogIndexPage = PageBlueprint.make({
+  params: {
+    path: '/entities',
+    routeRef: indexRouteRef,
+    loader: () => import('./components').then(m => <m.IndexPage />),
+  },
 });
 
 export default createFrontendPlugin({
@@ -227,7 +241,7 @@ export const entityDetailsExternalRouteRef = createExternalRouteRef({
 
 Now let's move on and configure the app to resolve these external routes, so that the Scaffolder links to the Catalog entity page, and the Catalog links to the Scaffolder page.
 
-### Binding External Route References
+### Binding external route references
 
 The association of external routes is controlled by the app. Each `ExternalRouteRef` of a plugin should be bound to an actual `RouteRef`, usually from another plugin. The binding process happens once at app startup, and is then used through the lifetime of the app to help resolve concrete route paths.
 
@@ -246,6 +260,8 @@ app:
       # explicitly disable the default route binding from the scaffolder to the catalog import page
       scaffolder.registerComponent: false
 ```
+
+Setting a binding to `false` disables the external route, including its default target. Links using that route will be unavailable.
 
 We also have the ability to express this in code as an option to `createApp`, but you of course only need to use one of these two methods:
 
@@ -273,9 +289,9 @@ export default app.createRoot();
 
 Note that we are not importing and using the `RouteRef`s directly in the app, and instead rely on the plugin instance to access routes of the plugins. This provides better namespacing and discoverability of routes, as well as reduce the number of separate exports from each plugin package.
 
-Another thing to note is that this indirection in the routing is particularly useful for open source plugins that need to provide flexibility in how they are integrated. For plugins that you build internally for your own Backstage application, you can choose to use direct imports or even concrete route path strings directly. Although there can be some benefits to using the full routing system even in internal plugins: it can help you structure your routes, and as you will see further down it also helps you manage route parameters.
+This indirection is particularly useful for open source plugins that need to provide flexibility in how they are integrated. For plugins that you build internally for your own Backstage application, you can choose to use direct imports or even concrete route path strings directly. Although there can be some benefits to using the full routing system even in internal plugins: it can help you structure your routes, and as you will see further down it also helps you manage route parameters.
 
-### Default Targets for External Route References
+### Default targets for external route references
 
 It is possible to define a default target for an external route reference, potentially removing the need to bind the route in the app. This reduces the need for configuration when installing new plugins through providing a sensible default. It is of course still possible to override the route binding in the app, as long as the external route ref is exported via the `externalRoutes` property of the plugin instance.
 
@@ -290,9 +306,9 @@ export const createComponentExternalRouteRef = createExternalRouteRef({
 });
 ```
 
-## Sub Route References
+## Sub-route references
 
-The last kind of route ref that can be created is a `SubRouteRef`, which can be used to create a route ref with a fixed path relative to an absolute `RouteRef` or another `SubRouteRef`. They are useful if you have a page that internally is mounted at a sub route of a page extension component, and you want other plugins to be able to route to that page. And they can be a useful utility to handle routing within a plugin itself as well.
+The last kind of route ref that can be created is a `SubRouteRef`, which can be used to create a route ref with a fixed path relative to an absolute `RouteRef` or another `SubRouteRef`. They are useful if you have a page that internally is mounted at a sub-route of a page extension component, and you want other plugins to be able to route to that page. And they can be a useful utility to handle routing within a plugin itself as well.
 
 For example:
 
@@ -311,7 +327,7 @@ export const detailsSubRouteRef = createSubRouteRef({
 // highlight-end
 ```
 
-There are substantial differences between creating subroutes and regular or external routes because subroutes are associated with regular routes, and the sub route path must be specified. The path string must include the parameters if this sub route has them:
+There are substantial differences between creating sub-routes and regular or external routes because sub-routes are associated with regular routes, and the sub-route path must be specified. The path string must include the parameters if this sub-route has them:
 
 ```tsx title ="plugins/catalog/src/routes.ts"
 // Omitting rest of the previous example file
@@ -342,15 +358,28 @@ The nested route inherits all parameters from its ancestors, so
 `useRouteRef(revisionAttachmentsSubRouteRef)` requires both `name` and
 `revision`. Parameter names must be unique across the entire parent chain.
 
-Using subroutes in a page extension is as simple as this:
+Sub-route refs are framework routing, so `useRouteRef` and `useRouteRefParams`
+resolve them in any page. Registering the sub-route as an actual React Router
+`<Route>`, as the example below does, is a separate decision: it needs React
+Router context, provided by a
+[page router](../building-plugins/10-page-routers.md). Existing v6 pages retain
+implicit compatibility; an explicit page router in the lazy page component
+migrates away from that fallback.
 
 ```tsx title="plugins/catalog/src/components/IndexPage.tsx"
+import { ReactRouterV6PageRouter } from '@backstage/frontend-adapter-react-router-v6';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { useRouteRef } from '@backstage/frontend-plugin-api';
 import { indexRouteRef, detailsSubRouteRef } from '../routes';
 import { DetailsPage } from './DetailsPage';
 
-export const IndexPage = () => {
+export const IndexPage = () => (
+  <ReactRouterV6PageRouter>
+    <IndexPageContent />
+  </ReactRouterV6PageRouter>
+);
+
+const IndexPageContent = () => {
   const { pathname } = useLocation();
 
   // highlight-start
@@ -361,11 +390,11 @@ export const IndexPage = () => {
   return (
     <div>
       <h1>Index Page</h1>
-      {/* Linking to the details sub route */}
+      {/* Linking to the details sub-route */}
       {/* highlight-start */}
       {pathname === getIndexPath?.() ? (
         <a
-          {/* Setting the details sub route params */}
+          {/* Setting the details sub-route params */}
           href={getDetailsPath?.({
             kind: 'component',
             namespace: 'default',
@@ -379,7 +408,7 @@ export const IndexPage = () => {
         {/* highlight-next-line */}
         <a href={getIndexPath?.()}>Hide details</a>
       )}
-      {/* Registering the details sub route */}
+      {/* Registering the details sub-route */}
       <Routes>
         {/* highlight-next-line */}
         <Route path={detailsSubRouteRef.path} element={<DetailsPage />} />
@@ -389,14 +418,18 @@ export const IndexPage = () => {
 };
 ```
 
-This is how you can get the parameters of a sub route URL:
+This is how you can get the parameters of a sub-route URL. Read them from the
+route ref rather than from React Router: `useRouteRefParams` answers from the
+framework, so it works whether or not the page declared a page router, and it
+is typed by the sub-route's own path.
 
 ```tsx title="plugins/catalog/src/components/DetailsPage.tsx"
-import { useParams } from 'react-router-dom';
+import { useRouteRefParams } from '@backstage/frontend-plugin-api';
+import { detailsSubRouteRef } from '../routes';
 
 export const DetailsPage = () => {
   // highlight-next-line
-  const params = useParams();
+  const params = useRouteRefParams(detailsSubRouteRef);
   return (
     <div>
       <h1>Details Sub Page</h1>
@@ -412,19 +445,25 @@ export const DetailsPage = () => {
 };
 ```
 
-Finally, see how a plugin can provide subroutes:
+Finally, see how a plugin can provide sub-routes. Because `IndexPage` builds a
+React Router `<Routes>` tree, the page declares a React Router page router by
+rendering one inside its lazily loaded component:
 
 ```tsx title="plugins/catalog/src/plugin.tsx"
 import {
   createFrontendPlugin,
-  createPageExtension,
+  PageBlueprint,
 } from '@backstage/frontend-plugin-api';
 import { indexRouteRef, detailsSubRouteRef } from './routes';
 
-const catalogIndexPage = createPageExtension({
-  path: '/entities',
-  routeRef: indexRouteRef,
-  loader: () => import('./components').then(m => <m.IndexPage />),
+const catalogIndexPage = PageBlueprint.make({
+  params: {
+    path: '/entities',
+    routeRef: indexRouteRef,
+    // highlight-start
+    loader: () => import('./components').then(m => <m.IndexPage />),
+    // highlight-end
+  },
 });
 
 export default createFrontendPlugin({
@@ -438,9 +477,11 @@ export default createFrontendPlugin({
 });
 ```
 
-## Route Aliases - Overriding Routed Extensions in Modules
+The page router is imported by `IndexPage`, so it loads with the page component. The blueprint only loads that component.
 
-It is possible to [override extensions of a plugin using a module](./25-extension-overrides.md#creating-a-frontend-module). In some cases the extension you're overriding may require a route reference. You could import the plugin instance and access the it via the `routes` property, but this creates a direct dependency on the plugin and risks leading to package duplication issues that would also break the route reference.
+## Route aliases — overriding routed extensions in modules
+
+It is possible to [override extensions of a plugin using a module](./25-extension-overrides.md#creating-a-frontend-module). In some cases the extension you're overriding may require a route reference. You could import the plugin instance and access it via the `routes` property, but this creates a direct dependency on the plugin and risks leading to package duplication issues that would also break the route reference.
 
 Instead of accessing the route reference directly, you can create a new route reference that acts as an alias for the original one from the plugin. For example, you can override the catalog index page with a custom one like this:
 
@@ -452,7 +493,7 @@ export default createFrontendModule({
   extensions: [
     PageBlueprint.make({
       params: {
-        defaultPath: '/catalog',
+        path: '/catalog',
         routeRef: indexRouteRef,
         loader: () =>
           import('./CustomCatalogIndexPage').then(m => (
@@ -476,3 +517,20 @@ function MyInvalidComponent() {
   // ...
 }
 ```
+
+## Framework routing
+
+Route refs are resolved by the framework's own routing, which works on every
+page, with or without a routing library. Most pages need no routing library at
+all.
+
+Pages that do want their routing library's own APIs render a page router
+inside their own content.
+
+For the framework's routing semantics — app history and snapshots, framework
+navigation hooks, page mounting and errors, and redirect rules — see
+[App History and Framework Routing](./37-app-history.md). For choosing and
+declaring a page router, see
+[Choose a Router for a Page](../building-plugins/10-page-routers.md). For
+testing navigation in plugins, see
+[Testing](../building-plugins/02-testing.md#navigation-and-app-history).

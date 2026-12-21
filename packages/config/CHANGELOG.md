@@ -1,5 +1,44 @@
 # @backstage/config
 
+## 1.3.12
+
+### Patch Changes
+
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- Updated dependencies
+  - @backstage/errors@1.4.1
+  - @backstage/types@1.2.3
+
+## 1.3.11
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/errors@1.4.0
+
+## 1.3.11-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/errors@1.4.0-next.0
+
+## 1.3.10
+
+### Patch Changes
+
+- e156078: Reading a number from a configuration value that is an empty or whitespace-only string now fails with a clear conversion error, instead of silently returning `0`. Numeric strings, including ones with surrounding whitespace such as `'  42  '`, continue to be parsed as expected.
+- Updated dependencies
+  - @backstage/errors@1.3.2
+
+## 1.3.10-next.0
+
+### Patch Changes
+
+- e156078: Reading a number from a configuration value that is an empty or whitespace-only string now fails with a clear conversion error, instead of silently returning `0`. Numeric strings, including ones with surrounding whitespace such as `'  42  '`, continue to be parsed as expected.
+- Updated dependencies
+  - @backstage/errors@1.3.2-next.0
+
 ## 1.3.9
 
 ### Patch Changes

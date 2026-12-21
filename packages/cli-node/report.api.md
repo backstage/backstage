@@ -5,6 +5,7 @@
 ```ts
 import { JsonValue } from '@backstage/types';
 import { Package } from '@manypkg/get-packages';
+import { ParseArgsConfig } from 'node:util';
 
 // @public
 export type BackstagePackage = {
@@ -132,6 +133,47 @@ export interface CliModule {
 }
 
 // @public
+export interface CliPackageCommand extends Omit<CliCommand, 'path'> {
+  if?: (context: CliPackageContext) => boolean | Promise<boolean>;
+  path: string[];
+  repoRun?: CliRepoRunOptions;
+}
+
+// @public
+export interface CliPackageContext {
+  dir: string;
+  packageJson: BackstagePackageJson;
+}
+
+// @public
+export interface CliRepoRunOptions {
+  description?: string;
+  env?: string[];
+  flags?: Record<string, CliRunTargetFlag>;
+  packageArgs?: string[];
+  sharedFiles?: string[];
+  workerArgs?: (workers: number) => string[];
+  workerFlags?: string[];
+}
+
+// @public
+export interface CliRunTargetFlag {
+  description?: string;
+  type:
+    | StringConstructor
+    | NumberConstructor
+    | BooleanConstructor
+    | Array<StringConstructor | NumberConstructor>;
+}
+
+// @public
+export interface CliRunTargetRegistration extends CliRepoRunOptions {
+  description: string;
+  name: string;
+  packageCommand: string[];
+}
+
+// @public
 export type ConcurrentTasksOptions<TItem> = {
   concurrencyFactor?: number;
   items: Iterable<TItem>;
@@ -145,8 +187,20 @@ export function createCliModule(options: {
   };
   init: (registry: {
     addCommand: (command: CliCommand) => void;
-  }) => Promise<void>;
+    addPackageCommand: (command: CliPackageCommand) => void;
+    addRunTarget: (target: CliRunTargetRegistration) => void;
+  }) => void | Promise<void>;
 }): CliModule;
+
+// @public
+export function createScriptOptionsParser(
+  commandPath: string[] | string,
+  options: ParseArgsConfig['options'],
+): (scriptStr?: string) =>
+  | {
+      [longOption: string]: string | boolean | undefined;
+    }
+  | undefined;
 
 // @public
 export class GitUtils {
@@ -160,17 +214,11 @@ export function hasBackstageYarnPlugin(workspaceDir?: string): Promise<boolean>;
 // @public
 export function isMonoRepo(): Promise<boolean>;
 
-// @public
-export class Lockfile {
-  createSimplifiedDependencyGraph(): Map<string, Set<string>>;
-  diff(otherLockfile: Lockfile): LockfileDiff;
-  get(name: string): LockfileQueryEntry[] | undefined;
-  getDependencyTreeHash(startName: string): string;
-  keys(): IterableIterator<string>;
-  static load(path: string): Promise<Lockfile>;
-  static parse(content: string): Lockfile;
-  toString(): string;
-}
+// @public @deprecated
+export const Lockfile: typeof YarnLockfile;
+
+// @public @deprecated
+export type Lockfile = YarnLockfile;
 
 // @public
 export type LockfileDiff = {
@@ -198,6 +246,7 @@ export const packageFeatureType: readonly [
   '@backstage/BackstagePlugin',
   '@backstage/FrontendPlugin',
   '@backstage/FrontendModule',
+  '@backstage/FrontendFeatureLoader',
 ];
 
 // @public
@@ -269,6 +318,16 @@ export class PackageRoles {
 }
 
 // @public
+export function parseCommaSeparatedList(
+  value: string | undefined,
+): string[] | undefined;
+
+// @public
+export function parseKeyValuePairs(
+  pairs: string[] | undefined,
+): Record<string, unknown> | undefined;
+
+// @public
 export function runCli(options: {
   modules: ReadonlyArray<CliModule>;
   name: string;
@@ -315,4 +374,16 @@ export type WorkerQueueThreadsOptions<TItem, TResult, TContext> = {
     | Promise<(item: TItem) => Promise<TResult>>;
   context?: TContext;
 };
+
+// @public
+export class YarnLockfile {
+  createSimplifiedDependencyGraph(): Map<string, Set<string>>;
+  diff(otherLockfile: YarnLockfile): LockfileDiff;
+  get(name: string): LockfileQueryEntry[] | undefined;
+  getDependencyTreeHash(startName: string): string;
+  keys(): IterableIterator<string>;
+  static load(path: string): Promise<YarnLockfile>;
+  static parse(content: string): YarnLockfile;
+  toString(): string;
+}
 ```

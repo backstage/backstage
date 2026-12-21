@@ -17,8 +17,11 @@
 import { Config } from '@backstage/config';
 import { HumanDuration, durationToMilliseconds } from '@backstage/types';
 import { promises as fs } from 'node:fs';
-import { JWK, exportJWK, importPKCS8, importSPKI } from 'jose';
-import { KeyLike } from 'jose';
+import { CryptoKey, JWK, exportJWK, importPKCS8, importSPKI } from 'jose';
+import {
+  assertPluginTokenAlgorithm,
+  PluginTokenAlgorithm,
+} from '../pluginTokenAlgorithms';
 import { KeyPayload } from './types';
 import { PluginKeySource } from './types';
 
@@ -32,10 +35,10 @@ export type StaticKeyConfig = {
   publicKeyFile: string;
   privateKeyFile?: string;
   keyId: string;
-  algorithm: string;
+  algorithm: PluginTokenAlgorithm;
 };
 
-const DEFAULT_ALGORITHM = 'ES256';
+const DEFAULT_ALGORITHM: PluginTokenAlgorithm = 'ES256';
 
 const SECONDS_IN_MS = 1000;
 
@@ -86,7 +89,11 @@ export class StaticConfigPluginKeySource implements PluginKeySource {
           publicKeyFile: c.getString('publicKeyFile'),
           privateKeyFile: c.getOptionalString('privateKeyFile'),
           keyId: c.getString('keyId'),
-          algorithm: c.getOptionalString('algorithm') ?? DEFAULT_ALGORITHM,
+          algorithm:
+            assertPluginTokenAlgorithm(
+              c.getOptionalString('algorithm'),
+              'backend.auth.pluginKeyStore.static.keys.algorithm',
+            ) ?? DEFAULT_ALGORITHM,
         };
 
         return staticKeyConfig;
@@ -143,7 +150,7 @@ export class StaticConfigPluginKeySource implements PluginKeySource {
   private static async loadPublicKeyFromFile(
     path: string,
     keyId: string,
-    algorithm: string,
+    algorithm: PluginTokenAlgorithm,
   ): Promise<JWK> {
     return this.loadKeyFromFile(path, keyId, algorithm, importSPKI);
   }
@@ -151,7 +158,7 @@ export class StaticConfigPluginKeySource implements PluginKeySource {
   private static async loadPrivateKeyFromFile(
     path: string,
     keyId: string,
-    algorithm: string,
+    algorithm: PluginTokenAlgorithm,
   ): Promise<JWK> {
     return this.loadKeyFromFile(path, keyId, algorithm, importPKCS8);
   }
@@ -159,11 +166,15 @@ export class StaticConfigPluginKeySource implements PluginKeySource {
   private static async loadKeyFromFile(
     path: string,
     keyId: string,
-    algorithm: string,
-    importer: (content: string, algorithm: string) => Promise<KeyLike>,
+    algorithm: PluginTokenAlgorithm,
+    importer: (
+      content: string,
+      algorithm: string,
+      options?: { extractable?: boolean },
+    ) => Promise<CryptoKey>,
   ): Promise<JWK> {
     const content = await fs.readFile(path, { encoding: 'utf8', flag: 'r' });
-    const key = await importer(content, algorithm);
+    const key = await importer(content, algorithm, { extractable: true });
     const jwk = await exportJWK(key);
     jwk.kid = keyId;
     jwk.alg = algorithm;

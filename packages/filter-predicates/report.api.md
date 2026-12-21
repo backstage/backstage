@@ -9,6 +9,20 @@ import { z } from 'zod/v4';
 import * as zodV3 from 'zod/v3';
 
 // @public
+export type AnyFilterPredicate =
+  | FilterPredicate
+  | FilterPredicatePrimitive
+  | {
+      $all: AnyFilterPredicate[];
+    }
+  | {
+      $any: AnyFilterPredicate[];
+    }
+  | {
+      $not: AnyFilterPredicate;
+    };
+
+// @public
 export function createZodV3FilterPredicateSchema(
   z: typeof zodV3.z,
 ): zodV3.ZodType<FilterPredicate>;
@@ -21,14 +35,20 @@ export function createZodV4FilterPredicateSchema(): z.ZodType<
 
 // @public
 export function evaluateFilterPredicate(
-  predicate: FilterPredicate,
+  predicate: AnyFilterPredicate,
   value: unknown,
+  options?: EvaluateFilterPredicateOptions,
 ): boolean;
+
+// @public
+export interface EvaluateFilterPredicateOptions {
+  case?: 'ignore' | 'strict';
+  coercion?: 'string' | 'strict';
+}
 
 // @public
 export type FilterPredicate =
   | FilterPredicateExpression
-  | FilterPredicatePrimitive
   | {
       $all: FilterPredicate[];
     }
@@ -53,6 +73,7 @@ export type FilterPredicatePrimitive = string | number | boolean;
 // @public
 export function filterPredicateToFilterFunction<T = unknown>(
   predicate: FilterPredicate,
+  options?: EvaluateFilterPredicateOptions,
 ): (value: T) => boolean;
 
 // @public
@@ -65,7 +86,7 @@ export type FilterPredicateValue =
       $in: FilterPredicatePrimitive[];
     }
   | {
-      $contains: FilterPredicate;
+      $contains: AnyFilterPredicate;
     }
   | {
       $hasPrefix: string;

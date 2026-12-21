@@ -96,6 +96,7 @@ export class LdapClient {
   getRootDSE(): Promise<Entry | undefined>;
   getVendor(): Promise<LdapVendor>;
   search(dn: string, options: SearchOptions): Promise<SearchResult>;
+  unbind(): Promise<void>;
 }
 
 // @public
@@ -119,7 +120,10 @@ export class LdapOrgEntityProvider implements EntityProvider {
     options: LdapOrgEntityProviderLegacyOptions,
   ): LdapOrgEntityProvider;
   getProviderName(): string;
-  read(options?: { logger?: LoggerService }): Promise<void>;
+  read(options?: {
+    logger?: LoggerService;
+    signal?: AbortSignal;
+  }): Promise<void>;
 }
 
 // @public @deprecated
@@ -192,6 +196,7 @@ export type LdapProviderConfig = {
   users: UserConfig[];
   groups: GroupConfig[];
   schedule?: SchedulerServiceTaskScheduleDefinition;
+  disableParallelReads?: boolean;
   vendor?: VendorConfig;
 };
 
@@ -220,6 +225,7 @@ export function readLdapOrg(
   groupConfig: GroupConfig[],
   vendorConfig: VendorConfig | undefined,
   options: {
+    groupClient?: LdapClient;
     groupTransformer?: GroupTransformer;
     userTransformer?: UserTransformer;
     logger: LoggerService;

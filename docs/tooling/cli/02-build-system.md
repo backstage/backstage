@@ -137,8 +137,8 @@ If you want to supply more advanced options you can invoke `eslint` directly
 instead.
 
 In addition to the `lint` command, the Backstage CLI also includes a set of base
-ESLint configurations, one for frontend and one for backend packages. These lint
-configurations in turn build on top of the lint rules from
+ESLint configurations, one for frontend and one for backend packages. Their base
+rules are derived from the configurations in
 [@spotify/web-scripts](https://github.com/spotify/web-scripts).
 
 In a standard Backstage setup, each individual package has its own lint
@@ -149,18 +149,23 @@ that is determined based on the package role, but it can be customized to fit th
 A minimal `.eslintrc.js` configuration now looks like this:
 
 ```js
-module.exports = require('@backstage/cli/config/eslint-factory')(__dirname);
+module.exports = require('@backstage/cli-module-eslint/config/factory')(
+  __dirname,
+);
 ```
 
 But you can provide custom overrides for each package using the optional second argument:
 
 ```js
-module.exports = require('@backstage/cli/config/eslint-factory')(__dirname, {
-  ignorePatterns: ['templates/'],
-  rules: {
-    'jest/expect-expect': 'off',
+module.exports = require('@backstage/cli-module-eslint/config/factory')(
+  __dirname,
+  {
+    ignorePatterns: ['templates/'],
+    rules: {
+      'jest/expect-expect': 'off',
+    },
   },
-});
+);
 ```
 
 The configuration factory also provides utilities for extending the configuration in ways that are otherwise very cumbersome to do with plain ESLint, particularly for rules like `no-restricted-syntax`. These are the extra keys that are available:
@@ -176,6 +181,114 @@ The configuration factory also provides utilities for extending the configuratio
 | `restrictedSyntax`         | Additional patterns to add to `no-restricted-syntax`               |
 | `restrictedSrcSyntax`      | Additional patterns to add to `no-restricted-syntax` in src files  |
 | `restrictedTestSyntax`     | Additional patterns to add to `no-restricted-syntax` in test files |
+
+### Oxlint (experimental)
+
+The `@backstage/cli-module-oxlint` package adds Oxlint commands to the Backstage
+CLI. Oxlint is a Rust-based linter. The module requires Node.js ^24.15 or
+^26.13.
+
+By default, `backstage-cli package lint` and `backstage-cli repo lint` use
+ESLint. Adding `@backstage/cli-module-oxlint` to the project root does not
+replace package lint wholesale: `package lint` is toggled per package, so a
+package with an Oxlint config (such as `.oxlintrc.js`, discovered from the
+package directory upward) lints with Oxlint, while packages without one keep
+using the bundled ESLint lint. The same toggle applies to `backstage-cli repo
+run lint`, which runs each selected package's `backstage-cli package lint` in
+a separate process; every package is linted by the engine its own
+configuration selects. Existing ESLint configuration and
+source suppressions are not migrated. Keep `.eslintrc.js` files and `.eslintignore` while migrating; run
+Oxlint against selected packages before changing the project's default lint
+workflow.
+
+#### Configure Oxlint
+
+Add a CommonJS `.oxlintrc.js` file beside each package's `package.json`:
+
+```javascript title=".oxlintrc.js"
+module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
+  ignorePatterns: ['templates/**'],
+  rules: { 'no-console': 'off' },
+});
+```
+
+The `/factory` entry point reads `backstage.role` from the package
+manifest and returns native Oxlint configuration. It exports the same callable as
+`createPackageConfig`, plus named `createConfig` and `createConfigForRole`
+methods. Use `createConfig` for a workspace root without a package role and
+`createConfigForRole` when the role is supplied directly. Place each config in
+the directory passed to the factory so Oxlint resolves its role and file scopes
+from the intended package.
+
+The default `backstage` preset enables a selected set of native correctness and
+Backstage rules. Frontend roles load React and JSX accessibility plugins at
+the top level of the package config; backend and CLI roles load Node rules at
+the top level. The factory deliberately does not enable a test framework such
+as Jest or Vitest; consumers opt in with an override. TypeScript files
+under `src/**/generated/` also require a blank line after imports, and `--fix`
+removes their unused imports, which code generators such as
+`backstage-repo-tools package schema openapi generate` rely on. Like ESLint,
+unused arguments and `_` prefixed variables are allowed in these files. Each
+check follows the package's top-level setting for its rule and stays off when
+the package turns that rule off. When the package doesn't set
+`no-unused-vars`, it uses the severity of the `correctness` category. They apply
+after package `overrides`, so set them in top-level `rules`. Pass native
+Oxlint options such as `plugins`, `rules`,
+`overrides`, `ignorePatterns`, `categories`, and `options` to customize the
+config. Unknown preset names are rejected, and `preset` is not passed to
+Oxlint. This factory is not an ESLint configuration translator and does not
+load arbitrary `.eslintrc` files. Keep repository-specific rules and
+exceptions in repository configuration.
+
+Use the `strict` preset to make enabled rules and file-scoped overrides errors,
+enable type-aware linting and type checking (through `oxlint-tsgolint`), and
+report unused disable
+directives as errors:
+
+```javascript
+module.exports = require('@backstage/cli-module-oxlint/factory')(__dirname, {
+  preset: 'strict',
+});
+```
+
+#### Fixes and reports
+
+Oxlint applies fixes in one pass; overlapping or
+sequential fixes may need another pass. Always run plain lint after `--fix`,
+since a fix pass can exit successfully while exposing new violations. The CLI
+does not loop automatically.
+
+The Backstage rules are consumed from `@backstage/eslint-plugin` as an Oxlint
+JavaScript plugin, so rules, fixes, and diagnostics behave as they do under
+ESLint; ESLint itself is never loaded. The plugin host is in alpha, so rule
+behavior may drift from ESLint until both sides stabilize.
+
+The factory also loads `eslint-plugin-notice` as the `notice` plugin, off by
+default. Enable the Apache 2.0 copyright header check in each package's
+`.oxlintrc.js` with `notice/notice`, for example with
+`{ mustMatch: 'Copyright \\d{4} The Backstage Authors', templateFile: 'scripts/templates/copyright-header.txt', onNonMatchingHeader: 'replace' }`;
+with `--fix` the rule inserts the header from the template.
+
+`package lint` accepts `--fix` and `--max-warnings`. Reports stream straight
+from Oxlint in its
+default format; `repo run lint` reports each package's findings in its own
+process rather than a merged repository-wide report. The success cache for
+repository linting is provided by
+`repo run lint`, which skips packages that passed before and have not
+changed, including files that changed in other packages that affect them.
+
+### Staged linting in the Backstage repository
+
+The repository's pre-commit hook groups staged source files by the package
+that owns them and runs `backstage-cli package lint --fix` for each group,
+with the selected filenames. The hook requires the repository's own
+`@backstage/cli` to be installed. Engine selection comes from each package's
+Oxlint configuration through the CLI's per-package toggle, not from a
+package-to-engine list in lint-staged.
+
+Only the selected files are passed to the linter; other package files are not
+autofixed. Prettier runs after lint fixes, and lint-staged handles partially
+staged files.
 
 ## Type Checking
 
@@ -254,8 +367,14 @@ outputs to the `dist` folder in the package, and in addition copy any asset
 files like stylesheets or images. For more details on what syntax and file
 formats are supported by the build process, see the [loaders section](#loaders).
 
-When building CommonJS or ESM output, the build commands will always use
-`src/index.ts` as the entrypoint. All non-relative modules imports are considered
+For CommonJS and ESM builds, the CLI uses the entry points in the `exports`
+map in `package.json`. If you omit `exports`, library and plugin builds use
+`module`, then `main`, and finally `src/index.ts`. Specify the full source
+filename with a `.js`, `.jsx`, `.ts`, or `.tsx` extension. For example,
+`"main": "src/plugin.tsx"` still produces root outputs named `index`. Backend
+applications and CLI packages use `src/index.ts` when they have no exports map.
+
+All non-relative module imports are considered
 external, meaning the Rollup build will only compile the source code of the package
 itself. All import statements of external dependencies, even within the same
 [monorepo](../../references/glossary.md#monorepo), will stay intact.
@@ -345,9 +464,7 @@ intended to be served at, as well as `config` which is your regular frontend
 scoped configuration from `@backstage/config`.
 
 The Webpack configuration also includes a custom plugin for resolving packages
-correctly from linked in packages, the `ModuleScopePlugin` from
-[`react-dev-utils`](https://www.npmjs.com/package/react-dev-utils) which makes
-sure that imports don't reach outside the package, a few fallbacks for some
+correctly from linked in packages, a few fallbacks for some
 Node.js modules like `'buffer'` and `'events'`, a plugin that writes the
 frontend configuration to the bundle as `process.env.APP_CONFIG`, and lastly minification handled by
 [esbuild](https://esbuild.github.io/) using the
@@ -389,9 +506,23 @@ Node.js process directly, with on-the-fly transpilation from TypeScript to
 JavaScript. The transpilation is done with a custom transform based on
 [SWC](https://swc.rs/).
 
-During development the backend Node.js process will restart whenever there is a
-change to the source code. This means that any in-memory data will be lost. In
-order to store data between restarts, the backend process has an IPC channel
+During development, changing a source file or pressing Enter in the terminal
+gracefully restarts the backend. Ctrl-C exits immediately with embedded PostgreSQL or SQLite.
+With an external database, including one configured for an individual plugin,
+Ctrl-C waits for backend shutdown hooks to finish. If a custom database service
+connects to external PostgreSQL, set `backend.database.client` to `pg` in your
+development config so the CLI waits for those hooks.
+
+Embedded PostgreSQL stops in the background and removes its temporary directory
+once shutdown finishes.
+
+On native Windows, the backend shares the terminal with the CLI. Ctrl-C also
+reaches console programs started by plugins. If the backend crashes or is
+forcibly stopped, those programs can keep running and may need to be stopped
+manually.
+
+Restarting the backend clears its in-memory data. To store data between
+restarts, the backend process has an IPC channel
 available to store and restore data from the parent CLI process. The primary
 purpose of this, which is already built-in, is to restore the contents of
 databases when using SQLite for development. You can also use it for your own
@@ -436,7 +567,7 @@ the `bundle.tar.gz` archive on top of it, the backend will be ready to run.
 The following is an example of a `Dockerfile` that can be used to package the
 output of building a package with role `'backend'` into an image:
 
-```Dockerfile
+```dockerfile
 FROM node:24-trixie-slim
 WORKDIR /app
 
@@ -465,6 +596,13 @@ of course support for TypeScript and JSX, but also React hot reloads or refresh,
 and hoisting of Jest mocks. The Backstage CLI also only targets up to date and
 modern browsers, so we actually want to keep the transpilation process as
 lightweight as possible, and leave most syntax intact.
+
+Package builds, app bundles, and the backend development server compile code
+for ES2024, which Node.js 22 and later support. The `lib` setting in
+`@backstage/cli/config/tsconfig.json` also allows code to use ES2024 built-in
+APIs like `Object.groupBy` and `Promise.withResolvers`. Since Backstage doesn't
+include polyfills, frontend code that uses these APIs needs at least Chrome or
+Edge 119, Firefox 121, or Safari 17.4.
 
 Apart from these requirements, the deciding factor for which transpiler to use
 is their speed. The build process keeps the integration with the transpilers
@@ -531,12 +669,12 @@ of all supported file extensions:
 
 ## ECMAScript Modules
 
-The Backstage tooling supports [ECMAScript modules (ESM)](https://nodejs.org/docs/latest-v22.x/api/esm.html) in Node.js packages. This includes support for all the script module file extensions listed above during local development, in built packages, in tests, and during type checking. [Dynamic imports](https://nodejs.org/docs/latest-v22.x/api/esm.html#import-expressions) can be used to load ESM-only packages from CommonJS and vice versa. There are however a couple of limitations to be aware of:
+The Backstage tooling supports [ECMAScript modules (ESM)](https://nodejs.org/docs/latest-v24.x/api/esm.html) in Node.js packages. This includes support for all the script module file extensions listed above during local development, in built packages, in tests, and during type checking. [Dynamic imports](https://nodejs.org/docs/latest-v24.x/api/esm.html#import-expressions) can be used to load ESM-only packages from CommonJS and vice versa. There are however a couple of limitations to be aware of:
 
 - To enable support for native ESM in tests, you need to run the tests with the `--experimental-vm-modules` flag enabled, typically via `NODE_OPTIONS='--experimental-vm-modules'`.
 - Declaring a package as `"type": "module"` in `package.json` is supported, but in tests it will cause all local transitive dependencies to also be treated as ESM, regardless of whether they declare `"type": "module"` or not.
 - When running tests with coverage enabled the default `babel` coverage provider can mess with the hoisting of named exports. This can be worked around by using the `v8` provider instead by setting `"coverageProvider": "v8"` in the Jest configuration, although note that the `v8` provider is a fair bit slower than the `babel` one.
-- Node.js has an [ESM interoperability layer with CommonJS](https://nodejs.org/docs/latest-v22.x/api/esm.html#interoperability-with-commonjs) that allows for imports from ESM to identify named exports in CommonJS packages. This interoperability layer is **only** enabled when importing packages with a `.cts` or `.cjs` extension. This is because the interoperability layer is not fully compatible with the NPM ecosystem, and would break package if it was enabled for `.js` files.
+- Node.js has an [ESM interoperability layer with CommonJS](https://nodejs.org/docs/latest-v24.x/api/esm.html#interoperability-with-commonjs) that allows for imports from ESM to identify named exports in CommonJS packages. This interoperability layer is **only** enabled when importing packages with a `.cts` or `.cjs` extension. This is because the interoperability layer is not fully compatible with the NPM ecosystem, and would break package if it was enabled for `.js` files.
 - Dynamic imports of CommonJS packages will vary in shape depending on the runtime, i.e. test vs local development, etc. It is therefore recommended to avoid dynamic imports of CommonJS packages and instead use `require`, or to use the explicit CommonJS extensions as mentioned above. If you do need to dynamically import CommonJS packages, avoid using `default` exports, as the shape of them vary across different environments and you would otherwise need to manually unwrap the import based on the shape of the module object.
 
 ## Jest Configuration
@@ -644,7 +782,7 @@ With that in mind, here are some IDEs configurations to run backstage components
 1. Install the [Jest extension](https://marketplace.visualstudio.com/items?itemName=Orta.vscode-jest) for VS Code.
 2. Update `settings.json` in the `.vscode` folder with:
 
-```jsonc
+```json
 {
   "jest.jestCommandLine": "yarn test",
   // In a large repo like the Backstage main repo you likely want to disable
@@ -657,7 +795,7 @@ With that in mind, here are some IDEs configurations to run backstage components
 3. Add a launch configuration for VS Code in `launch.json` in the `.vscode` folder.
    A complete configuration for debugging may look like this:
 
-```jsonc
+```json
 {
   "type": "node",
   "name": "vscode-jest-tests.v2",
@@ -692,7 +830,7 @@ In order to publish a package, you first need to build it, which will
 populate the `dist` folder. Because the Backstage build system is optimized for
 local development along with our particular TypeScript and bundling setup, it is
 not possible to publish the package immediately at this point. This is because
-the entry points of the package will still be pointing to `src/index.ts`, but we
+the entry points of the package will still point to source files, but we
 want them to point to `dist/` in the published package.
 
 In order to work around this, the Backstage CLI provides `prepack` and

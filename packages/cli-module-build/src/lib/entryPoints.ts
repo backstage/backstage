@@ -15,7 +15,8 @@
  */
 
 import { extname } from 'node:path';
-import { BackstagePackageJson } from '@backstage/cli-node';
+import { BackstagePackageJson, PackageRole } from '@backstage/cli-node';
+import { readBuildOptions } from './role';
 
 export interface EntryPoint {
   mount: string;
@@ -24,16 +25,8 @@ export interface EntryPoint {
   ext: string;
 }
 
-// Unless explicitly specified in exports, the index entrypoint is always
-// assumed to be at src/index.ts for backwards compatibility.
-const defaultIndex = {
-  mount: '.',
-  path: 'src/index.ts',
-  name: 'index',
-  ext: '.ts',
-};
-
-const SCRIPT_EXTS = ['.js', '.jsx', '.ts', '.tsx'];
+export const SCRIPT_EXTS = ['.js', '.jsx', '.ts', '.tsx'];
+const defaultIndex = parseEntryPoint('.', 'src/index.ts');
 
 function parseEntryPoint(mount: string, path: string): EntryPoint {
   const ext = extname(path);
@@ -54,17 +47,15 @@ function parseEntryPoint(mount: string, path: string): EntryPoint {
   return { mount, path, name, ext };
 }
 
-export function readEntryPoints(pkg: BackstagePackageJson): Array<EntryPoint> {
+export function readEntryPoints(
+  pkg: BackstagePackageJson,
+  roleOverride?: PackageRole,
+): Array<EntryPoint> {
   const exp = pkg.exports;
   if (typeof exp === 'string') {
     return [defaultIndex];
   } else if (exp && typeof exp === 'object' && !Array.isArray(exp)) {
-    const entryPoints = new Array<{
-      mount: string;
-      path: string;
-      name: string;
-      ext: string;
-    }>();
+    const entryPoints = new Array<EntryPoint>();
 
     for (const mount of Object.keys(exp)) {
       const path = exp[mount];
@@ -85,5 +76,27 @@ export function readEntryPoints(pkg: BackstagePackageJson): Array<EntryPoint> {
     return entryPoints;
   }
 
-  return [defaultIndex];
+  const entry = pkg.module || pkg.main;
+  if (!entry) {
+    return [defaultIndex];
+  }
+
+  // Backend and CLI manifests can point to runtime files in dist.
+  const role =
+    roleOverride ?? readBuildOptions(pkg)?.role ?? pkg.backstage?.role;
+  if (role === 'backend' || role === 'cli') {
+    return [defaultIndex];
+  }
+
+  const root = parseEntryPoint('.', entry);
+  if (!SCRIPT_EXTS.includes(root.ext) || entry.endsWith('.d.ts')) {
+    const field = pkg.module ? 'module' : 'main';
+    throw new Error(
+      `Invalid ${field} entry '${entry}' in ${pkg.name}. ` +
+        `Specify a source file with an explicit extension (${SCRIPT_EXTS.join(
+          ', ',
+        )}).`,
+    );
+  }
+  return [root];
 }

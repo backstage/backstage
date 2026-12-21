@@ -225,6 +225,7 @@ describe('GithubMultiOrgEntityProvider', () => {
         headers: { token: 'blah' },
         baseUrl: undefined,
         logger,
+        signal: undefined,
       });
 
       expect(entityProviderConnection.applyMutation).toHaveBeenCalledWith({
@@ -1179,6 +1180,54 @@ describe('GithubMultiOrgEntityProvider', () => {
       await expect(entityProvider.read()).rejects.toThrow('Network Error');
 
       expect(entityProviderConnection.applyMutation).not.toHaveBeenCalled();
+    });
+
+    it('should not call applyMutation if the scheduled task is aborted', async () => {
+      let taskFn: ((signal: AbortSignal) => void | Promise<void>) | undefined;
+      entityProvider = GithubMultiOrgEntityProvider.fromConfig(
+        new ConfigReader({
+          integrations: { github: [{ host: 'github.com', token: 'blah' }] },
+        }),
+        {
+          id: 'my-id',
+          githubCredentialsProvider: {
+            getCredentials: mockGetCredentials,
+          },
+          githubUrl: 'https://github.com',
+          logger,
+          orgs: ['orgA', 'orgB'],
+          schedule: {
+            run: async task => {
+              taskFn = task.fn;
+            },
+          },
+        },
+      );
+      await entityProvider.connect(entityProviderConnection);
+
+      const controller = new AbortController();
+      mockClient.mockImplementation(() => {
+        controller.abort();
+        return Promise.resolve({
+          organization: {
+            membersWithRole: { pageInfo: { hasNextPage: false }, nodes: [] },
+            teams: { pageInfo: { hasNextPage: false }, nodes: [] },
+          },
+        });
+      });
+
+      await expect(taskFn!(AbortSignal.abort())).rejects.toThrow('aborted');
+      expect(mockGetCredentials).not.toHaveBeenCalled();
+
+      await expect(taskFn!(controller.signal)).rejects.toThrow('aborted');
+      expect(mockClient).toHaveBeenCalledTimes(1);
+      expect(createGraphqlClient).toHaveBeenCalledWith(
+        expect.objectContaining({ signal: controller.signal }),
+      );
+      expect(entityProviderConnection.applyMutation).not.toHaveBeenCalled();
+
+      await taskFn!(new AbortController().signal);
+      expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(1);
     });
   });
 

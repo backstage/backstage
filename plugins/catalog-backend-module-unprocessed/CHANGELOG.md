@@ -1,5 +1,115 @@
 # @backstage/plugin-catalog-backend-module-unprocessed
 
+## 0.6.19
+
+### Patch Changes
+
+- bc0e08e: Pending and failed entities are now listed correctly when an entity has been deleted and created again.
+- 0de89aa: Declared the peer dependencies that their dependencies require, so these packages work with package managers that don't hoist dependencies, such as pnpm.
+- fe8fa4c: Published packages that run on Node.js now declare the Node.js versions they support in the `engines` field of their `package.json`. Package managers can use it to warn about installs on unsupported Node.js versions, or to reject them when engine checks are strict.
+- a8a15b3: Moved setup, configuration, and usage documentation to backstage.io and trimmed package README.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1
+  - @backstage/catalog-model@1.10.4
+  - @backstage/errors@1.4.1
+  - @backstage/plugin-auth-node@0.8.0
+  - @backstage/plugin-catalog-node@4.0.0
+  - @backstage/plugin-catalog-unprocessed-entities-common@0.0.20
+  - @backstage/plugin-permission-common@0.9.14
+
+## 0.6.19-next.1
+
+### Patch Changes
+
+- bc0e08e: Pending and failed entities are now listed correctly when an entity has been deleted and created again.
+- 0de89aa: Declared the peer dependencies that their dependencies require, so these packages work with package managers that don't hoist dependencies, such as pnpm.
+- Updated dependencies
+  - @backstage/plugin-auth-node@0.8.0-next.1
+  - @backstage/backend-plugin-api@1.12.1-next.2
+  - @backstage/plugin-catalog-node@4.0.0-next.1
+
+## 0.6.19-next.0
+
+### Patch Changes
+
+- a8a15b3: Moved setup, configuration, and usage documentation to backstage.io and trimmed package README.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.1-next.0
+  - @backstage/plugin-auth-node@0.7.9-next.0
+  - @backstage/plugin-catalog-node@3.0.1-next.0
+
+## 0.6.18
+
+### Patch Changes
+
+- af39b90: Fixed pending entities being returned without their entity ID and entity ref.
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.0
+  - @backstage/errors@1.4.0
+  - @backstage/plugin-auth-node@0.7.8
+  - @backstage/catalog-model@1.10.3
+  - @backstage/plugin-catalog-node@3.0.0
+  - @backstage/plugin-catalog-unprocessed-entities-common@0.0.19
+  - @backstage/plugin-permission-common@0.9.13
+
+## 0.6.18-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.12.0-next.1
+  - @backstage/errors@1.4.0-next.0
+  - @backstage/plugin-auth-node@0.7.8-next.2
+  - @backstage/plugin-catalog-node@3.0.0-next.2
+  - @backstage/catalog-model@1.10.3-next.0
+  - @backstage/plugin-catalog-unprocessed-entities-common@0.0.19-next.0
+  - @backstage/plugin-permission-common@0.9.13-next.0
+
+## 0.6.18-next.0
+
+### Patch Changes
+
+- af39b90: Fixed pending entities being returned without their entity ID and entity ref.
+- Updated dependencies
+  - @backstage/plugin-auth-node@0.7.8-next.0
+  - @backstage/backend-plugin-api@1.11.1-next.0
+  - @backstage/plugin-catalog-node@2.2.7-next.0
+
+## 0.6.17
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.11.0
+  - @backstage/errors@1.3.2
+  - @backstage/plugin-auth-node@0.7.7
+  - @backstage/catalog-model@1.10.2
+  - @backstage/plugin-catalog-node@2.2.6
+  - @backstage/plugin-catalog-unprocessed-entities-common@0.0.18
+  - @backstage/plugin-permission-common@0.9.12
+
+## 0.6.17-next.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.11.0-next.1
+  - @backstage/plugin-auth-node@0.7.7-next.1
+  - @backstage/plugin-catalog-node@2.2.6-next.1
+
+## 0.6.17-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @backstage/errors@1.3.2-next.0
+  - @backstage/backend-plugin-api@1.10.2-next.0
+  - @backstage/plugin-auth-node@0.7.7-next.0
+  - @backstage/plugin-permission-common@0.9.12-next.0
+  - @backstage/catalog-model@1.10.2-next.0
+  - @backstage/plugin-catalog-node@2.2.6-next.0
+  - @backstage/plugin-catalog-unprocessed-entities-common@0.0.18-next.0
+
 ## 0.6.16
 
 ### Patch Changes

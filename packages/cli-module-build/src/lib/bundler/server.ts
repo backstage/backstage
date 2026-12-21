@@ -19,7 +19,7 @@ import chalk from 'chalk';
 import fs from 'fs-extra';
 import { resolve as resolvePath } from 'node:path';
 import openBrowser from 'react-dev-utils/openBrowser';
-import { rspack } from '@rspack/core';
+import { lazyCompilationMiddleware, rspack } from '@rspack/core';
 import { RspackDevServer } from '@rspack/dev-server';
 
 import { targetPaths } from '@backstage/cli-common';
@@ -28,10 +28,13 @@ import { loadCliConfig } from '../config';
 import { createConfig, resolveBaseUrl, resolveEndpoint } from './config';
 import { createDetectedModulesEntryPoint } from './packageDetection';
 import { resolveBundlingPaths, resolveOptionalBundlingPaths } from './paths';
+import { translateLegacyProxyOptions } from './proxy';
 import { ServeOptions } from './types';
 import { createRuntimeSharedDependenciesEntryPoint } from './moduleFederation';
 
 export async function serveBundle(options: ServeOptions) {
+  const { signal } = options;
+  signal?.throwIfAborted();
   const paths = resolveBundlingPaths(options);
   const targetPkg = await fs.readJson(paths.targetPackageJson);
 
@@ -116,6 +119,7 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
     options.moduleFederationRemote,
   );
 
+  signal?.throwIfAborted();
   const detectedModulesEntryPoint = await createDetectedModulesEntryPoint({
     config: fullConfig,
     targetPath: paths.targetPath,
@@ -175,12 +179,25 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
       ),
     );
   }
-  const compiler = publicPaths
-    ? bundler([config, await createConfig(publicPaths, commonConfigOptions)])
+  const publicConfig =
+    publicPaths && (await createConfig(publicPaths, commonConfigOptions));
+  signal?.throwIfAborted();
+  const compiler = publicConfig
+    ? bundler([config, publicConfig])
     : bundler(config);
+
+  let stopping: Promise<void> | undefined;
+  const stop = () => (stopping ??= devServer!.stop());
+  const stopIfListening = () => {
+    if (devServer?.server?.listening) {
+      // The waiter below also observes stop failures.
+      stop().catch(() => {});
+    }
+  };
 
   devServer = new DevServer(
     {
+      setupExitSignals: !options.signal,
       hot: !process.env.CI,
       devMiddleware: {
         publicPath: config.output?.publicPath as string,
@@ -202,6 +219,9 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
             // The index needs to be rewritten relative to the new public path, including subroutes.
             index: `${config.output?.publicPath}index.html`,
           },
+      // Without a certificate and key, the dev server generates a self-signed
+      // certificate with `selfsigned`, an optional peer dependency of
+      // @rspack/dev-server, which is why it's a direct dependency.
       server:
         url.protocol === 'https:'
           ? {
@@ -216,7 +236,41 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
           : {},
       host,
       port,
-      proxy: targetPkg.proxy,
+      // Without this middleware the `lazyCompilation` option does nothing. It
+      // goes right before the dev middleware: after the host header checks,
+      // and before the proxy entries, which could otherwise forward its
+      // trigger requests.
+      setupMiddlewares: (middlewares, server) => {
+        signal?.throwIfAborted();
+        if (signal) {
+          server.server?.once('listening', () => {
+            if (signal.aborted) setImmediate(stopIfListening);
+          });
+        }
+        if (webpack || !config.lazyCompilation) {
+          return middlewares;
+        }
+        const devMiddlewareIndex = middlewares.findIndex(
+          middleware =>
+            typeof middleware === 'object' &&
+            middleware.name === '@rspack/dev-middleware',
+        );
+        if (devMiddlewareIndex === -1) {
+          throw new Error(
+            'Failed to set up lazy compilation, as the dev server has no @rspack/dev-middleware middleware to add it before. Unset EXPERIMENTAL_LAZY_COMPILATION to start without lazy compilation.',
+          );
+        }
+        return [
+          ...middlewares.slice(0, devMiddlewareIndex),
+          lazyCompilationMiddleware(compiler),
+          ...middlewares.slice(devMiddlewareIndex),
+        ];
+      },
+      // The legacy WebPack dev server runs the `http-proxy-middleware` major
+      // that accepts the old option names, so it needs no translation.
+      proxy: webpack
+        ? targetPkg.proxy
+        : translateLegacyProxyOptions(targetPkg.proxy),
       // When the dev server is behind a proxy, the host and public hostname differ
       allowedHosts: [url.hostname],
       client: {
@@ -232,29 +286,37 @@ DEPRECATION WARNING: React Router Beta is deprecated and support for it will be 
     compiler,
   );
 
-  await new Promise<void>(async (resolve, reject) => {
-    if (devServer) {
-      devServer.startCallback((err?: Error) => {
-        if (err) {
-          reject(err);
-          return;
-        }
-        resolve();
-      });
-    } else {
-      resolve();
+  signal?.addEventListener('abort', stopIfListening, { once: true });
+  try {
+    await devServer.start();
+  } catch (error) {
+    signal?.removeEventListener('abort', stopIfListening);
+    if (signal?.aborted) {
+      await stop();
+      await new Promise<void>((resolve, reject) =>
+        compiler.close(err => (err ? reject(err) : resolve())),
+      );
     }
-  });
+    throw error;
+  }
 
-  if (!options.skipOpenBrowser) {
+  if (!options.skipOpenBrowser && !signal?.aborted) {
     openBrowser(url.href);
   }
 
   const waitForExit = async () => {
-    for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-      process.on(signal, () => {
+    if (signal) {
+      if (!signal.aborted) {
+        await new Promise<void>(resolve =>
+          signal.addEventListener('abort', () => resolve(), { once: true }),
+        );
+      }
+      return stop();
+    }
+
+    for (const event of ['SIGINT', 'SIGTERM'] as const) {
+      process.on(event, () => {
         devServer?.stop();
-        // exit instead of resolve. The process is shutting down and resolving a promise here logs an error
         process.exit();
       });
     }
@@ -270,7 +332,7 @@ function checkReactVersion() {
   try {
     // Make sure we're looking at the root of the target repo
     const reactPkgPath = require.resolve('react/package.json', {
-      paths: [targetPaths.rootDir],
+      paths: [targetPaths.workspaceRootDir],
     });
     const reactPkg = require(reactPkgPath);
     if (reactPkg.version.startsWith('16.')) {

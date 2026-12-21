@@ -26,22 +26,26 @@ import {
 } from '@backstage/backend-plugin-api';
 import PromiseRouter from 'express-promise-router';
 import { Router, json } from 'express';
-import { z, AnyZodObject } from 'zod/v3';
 import zodToJsonSchema from 'zod-to-json-schema';
+import {
+  getActionJsonSchema,
+  invokeAction,
+  prepareAction,
+} from '@internal/backend';
 import type {
   ActionsRegistryActionOptions,
   ActionsRegistryService,
+  ActionsRegistrySchemas,
   ActionsServiceAction,
 } from '@backstage/backend-plugin-api/alpha';
-import { InputError, NotAllowedError, NotFoundError } from '@backstage/errors';
+import { NotAllowedError, NotFoundError } from '@backstage/errors';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import { filterActions } from './actionFilters';
 
-type ActionEntry = [string, ActionsRegistryActionOptions<any, any, any>];
+type ActionEntry = [string, ActionsRegistryActionOptions<any>];
 
 export class DefaultActionsRegistryService implements ActionsRegistryService {
-  private actions: Map<string, ActionsRegistryActionOptions<any, any, any>> =
-    new Map();
+  private actions: Map<string, ActionsRegistryActionOptions<any>> = new Map();
 
   private readonly logger: LoggerService;
   private readonly httpAuth: HttpAuthService;
@@ -121,18 +125,16 @@ export class DefaultActionsRegistryService implements ActionsRegistryService {
           pluginId: this.metadata.getId(),
           attributes: this.toActionAttributes(action),
           examples: action.examples,
-          schema: {
-            input: action.schema?.input
-              ? zodToJsonSchema(action.schema.input(z))
-              : zodToJsonSchema(z.object({})),
-            output: action.schema?.output
-              ? zodToJsonSchema(action.schema.output(z))
-              : zodToJsonSchema(z.object({})),
-            ...(action.schema?.secrets && {
-              secrets: zodToJsonSchema(action.schema.secrets(z)),
-            }),
-          },
+          schema: getActionJsonSchema(action.schema, zodToJsonSchema),
         })),
+      });
+    });
+
+    router.get('/.backstage/actions/v1/status', async (req, res) => {
+      await this.httpAuth.credentials(req, { allow: ['service'] });
+
+      return res.json({
+        hasActions: this.actions.size > 0,
       });
     });
 
@@ -171,62 +173,14 @@ export class DefaultActionsRegistryService implements ActionsRegistryService {
           }
         }
 
-        const rawInput = opts.wrapped ? req.body.input : req.body;
-        const rawSecrets = opts.wrapped ? req.body.secrets : undefined;
-
-        const input = action.schema?.input
-          ? action.schema.input(z).safeParse(rawInput)
-          : ({ success: true, data: undefined } as const);
-
-        if (!input.success) {
-          throw new InputError(
-            `Invalid input to action "${req.params.actionId}"`,
-            input.error,
-          );
-        }
-
-        if (action.schema?.secrets && !rawSecrets) {
-          throw new InputError(
-            `Action "${req.params.actionId}" requires secrets but none were provided`,
-          );
-        }
-
-        if (!action.schema?.secrets && rawSecrets) {
-          throw new InputError(
-            `Action "${req.params.actionId}" does not accept secrets`,
-          );
-        }
-
-        const secrets = action.schema?.secrets
-          ? action.schema.secrets(z).safeParse(rawSecrets)
-          : ({ success: true, data: undefined } as const);
-
-        if (!secrets.success) {
-          throw new InputError(
-            `Invalid secrets for action "${req.params.actionId}"`,
-            secrets.error,
-          );
-        }
-
-        const result = await action.action({
-          input: input.data,
-          secrets: secrets.data,
+        const result = await invokeAction(action, {
+          id: req.params.actionId,
+          input: opts.wrapped ? req.body.input : req.body,
+          secrets: opts.wrapped ? req.body.secrets : undefined,
           credentials,
           logger: this.logger,
         });
-
-        const output = action.schema?.output
-          ? action.schema.output(z).safeParse(result?.output)
-          : ({ success: true, data: result?.output } as const);
-
-        if (!output.success) {
-          throw new InputError(
-            `Invalid output from action "${req.params.actionId}"`,
-            output.error,
-          );
-        }
-
-        res.json({ output: output.data });
+        res.json(result);
       };
 
     // Deprecated: remove v1 invoke route once all callers have migrated to v2
@@ -243,17 +197,10 @@ export class DefaultActionsRegistryService implements ActionsRegistryService {
     return router;
   }
 
-  register<
-    TInputSchema extends AnyZodObject,
-    TOutputSchema extends AnyZodObject,
-    TSecretsSchema extends AnyZodObject | undefined = undefined,
-  >(
-    options: ActionsRegistryActionOptions<
-      TInputSchema,
-      TOutputSchema,
-      TSecretsSchema
-    >,
+  register<TSchema extends ActionsRegistrySchemas>(
+    registration: ActionsRegistryActionOptions<TSchema>,
   ): void {
+    const options = prepareAction(registration);
     const id = `${this.metadata.getId()}:${options.name}`;
 
     if (this.actions.has(id)) {

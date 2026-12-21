@@ -36,6 +36,7 @@ import {
   getCloudPathForLocalPath,
   getStaleFiles,
   normalizeExternalStorageRootPath,
+  validateNoExternalSymlinks,
 } from './helpers';
 import { MigrateWriteStream } from './migrations';
 import {
@@ -195,6 +196,10 @@ export class GoogleGCSPublish implements PublisherBase {
     // Then, merge new files into the same folder
     let absoluteFilesToUpload;
     try {
+      // Symlinks are followed when files are listed and read for upload, so
+      // reject any that resolve outside the generated directory first.
+      await validateNoExternalSymlinks(directory, directory);
+
       // Remove the absolute path prefix of the source directory
       // Path of all files to upload, relative to the root of the source directory
       // e.g. ['index.html', 'sub-page/index.html', 'assets/images/favicon.png']
@@ -320,11 +325,21 @@ export class GoogleGCSPublish implements PublisherBase {
       const fileExtension = path.extname(filePath);
       const responseHeaders = getHeadersForFileExtension(fileExtension);
 
-      // Pipe file chunks directly from storage to client.
-      this.storageClient
+      const body = this.storageClient
         .bucket(this.bucketName)
         .file(filePath)
-        .createReadStream()
+        .createReadStream();
+
+      // If the client disconnects before the file is fully sent, the piped
+      // body is left paused and keeps its connection to GCS open.
+      res.on('close', () => {
+        if (!body.readableEnded) {
+          body.destroy();
+        }
+      });
+
+      // Pipe file chunks directly from storage to client.
+      body
         .on('pipe', () => {
           res.writeHead(200, responseHeaders);
         })

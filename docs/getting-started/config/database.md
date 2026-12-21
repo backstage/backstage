@@ -12,6 +12,18 @@ This guide walks through how to set up a PostgreSQL database to host your Backst
 
 By the end of this tutorial, you will have a working PostgreSQL database hooked up to your Backstage install.
 
+## Temporary PostgreSQL for local development
+
+Run `yarn start` as a non-root user (on Windows, use a non-elevated terminal).
+The generated app starts PostgreSQL for you. Backend reloads keep your data,
+and each new `yarn start` session starts with an empty database.
+
+The embedded server requires a native binary for your operating system and CPU,
+its system libraries, and an installation that allows optional dependencies and
+the binary package's `postinstall` script. To keep data between sessions, deploy
+the app, or develop on a system that cannot run the binary, configure a
+PostgreSQL server using the steps below.
+
 ## Prerequisites
 
 This guide assumes a basic understanding of working on a Linux based operating system and have some experience with the terminal, specifically, these commands: `apt-get`, `psql`, `yarn`.
@@ -70,14 +82,14 @@ to install and configure the client.
 
 ## 2. Configuring Backstage `pg` Client
 
-Use your favorite editor to open `app-config.yaml` and add your PostgreSQL configuration in the root directory of your Backstage app using the credentials from the previous steps.
+In the root of your Backstage app, edit `app-config.yaml` to connect to the
+PostgreSQL server.
 
 ```yaml title="app-config.yaml"
 backend:
   database:
     # highlight-remove-start
-    client: better-sqlite3
-    connection: ':memory:'
+    client: embedded-postgres
     # highlight-remove-end
     # highlight-add-start
     # config options: https://node-postgres.com/apis/client
@@ -110,7 +122,7 @@ If you opt for the second option of replacing the entire string, take care to no
 
 ## Passwordless PostgreSQL in the Cloud
 
-If you want to host your PostgreSQL server in the cloud with passwordless authentication, you can use Azure Database for PostgreSQL with Microsoft Entra authentication or Google Cloud SQL for PostgreSQL with Cloud IAM.
+If you want to host your PostgreSQL server in the cloud with passwordless authentication, you can use Azure Database for PostgreSQL with Microsoft Entra authentication, Google Cloud SQL for PostgreSQL with Cloud IAM, or Amazon RDS for PostgreSQL with AWS IAM authentication.
 
 ### Azure with Entra authentication
 
@@ -181,6 +193,46 @@ backend:
       # highlight-add-start
       type: cloudsql
       instance: my-project:region:my-instance
+      # highlight-add-end
+      host: ${POSTGRES_HOST}
+      port: ${POSTGRES_PORT}
+      user: ${POSTGRES_USER}
+      # highlight-remove-start
+      password: ${POSTGRES_PASSWORD}
+      # highlight-remove-end
+```
+
+### AWS with RDS IAM authentication
+
+Remove `password` from the connection configuration and set `type` to `rds`. The connector generates short-lived IAM authentication tokens (via the [`@aws-sdk/rds-signer`](https://www.npmjs.com/package/@aws-sdk/rds-signer) package) instead of using a static password. It renews cached authentication settings for new connections one minute before either the token's 15-minute lifetime or the signing credentials expire.
+
+#### Prerequisites
+
+This assumes your RDS instance and IAM are already set up for IAM database authentication. See the AWS documentation for that infrastructure:
+
+- [Enable IAM database authentication](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.Enabling.html)
+- [Create a database account that uses IAM authentication](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.DBAccounts.html) (the DB user needs the `rds_iam` role)
+- [Grant `rds-db:connect` to the IAM identity](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.IAMPolicy.html) the backend runs as (e.g. an EKS IRSA role, EC2 instance role, or local profile)
+- The [Amazon RDS certificate bundle](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html#UsingWithRDS.SSL.CertificatesAllRegions) (IAM authentication requires SSL/TLS), available to the backend, see [Configuration](#configuration) below
+
+#### Configuration
+
+Set `user` to the database user that has the `rds_iam` role, and `region` to the AWS region of the instance. IAM authentication also [requires an SSL/TLS connection](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html).
+
+To verify the server identity, set `ssl.ca` to the Amazon RDS certificate bundle for your setup, either the global bundle or the [bundle for your region](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html#UsingWithRDS.SSL.CertificatesAllRegions). You can either paste the certificate contents inline, or bake the `.pem` into your container image and reference it with `$file` (recommended, as the bundle is large). If you only need encryption without server verification (less secure), set `ssl: { rejectUnauthorized: false }` instead.
+
+```yaml title="app-config.yaml"
+backend:
+  database:
+    client: pg
+    connection:
+      # highlight-add-start
+      type: rds
+      region: us-east-1
+      ssl:
+        # path to the RDS certificate bundle baked into your container image
+        ca:
+          $file: /path/to/rds-bundle.pem
       # highlight-add-end
       host: ${POSTGRES_HOST}
       port: ${POSTGRES_PORT}

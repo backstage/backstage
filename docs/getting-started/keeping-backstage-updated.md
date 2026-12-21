@@ -77,6 +77,13 @@ for any applicable updates when upgrading packages. As an alternative, the
 a consolidated view of all the changes between two versions of Backstage. You
 can find the current version of your Backstage installation in `backstage.json`.
 
+## Applying automated codemods
+
+After package bumps and create-app / Upgrade Helper diffs, run _versioned_
+Codemod Registry recipes for that release. For larger work such as Material-UI
+to Backstage UI, use a _misc_ recipe when you are ready. Commands and details
+are in [Codemods](../tooling/codemods.md).
+
 ## Managing package versions with the Backstage yarn plugin
 
 The Backstage yarn plugin makes it easier to manage Backstage package versions,
@@ -138,16 +145,31 @@ encountered, Yarn creates a `node_modules` folder within a particular package.
 This can lead to multiple versions of the same package being installed and used
 in the same app.
 
-All Backstage core packages are implemented in such as way that package
-duplication is **not** a problem. For example, duplicate installations of
+Backstage core packages are designed to tolerate duplicate installations of
 packages like `@backstage/core-plugin-api`, `@backstage/core-components`,
-`@backstage/plugin-catalog-react`, and `@backstage/backend-plugin-api` are all
-acceptable.
+`@backstage/plugin-catalog-react`, and `@backstage/backend-plugin-api`. However,
+multiple versions can increase bundle size and installation time, and may leave
+older transitive dependencies in the lockfile.
 
-While package duplication might be acceptable in many cases, you might want to
-deduplicate packages for the purpose of optimizing bundle size and installation
-speed. We recommend using deduplication utilities such as `yarn dedupe` to trim
-down the number of duplicate packages.
+### Deduplicate with `yarn dedupe`
+
+After upgrading Backstage packages, use `yarn why` to inspect which dependencies
+require a particular package:
+
+```bash
+yarn why @backstage/plugin-techdocs-node
+```
+
+Run `yarn dedupe` to consolidate compatible dependency resolutions:
+
+```bash
+yarn dedupe
+```
+
+Yarn cannot deduplicate versions when their dependency ranges are incompatible.
+If multiple versions remain, review the dependency ranges and upgrade the
+packages that require older versions. Review the resulting lockfile changes and
+run your application's build and tests before committing them.
 
 ## Proxy
 

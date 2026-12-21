@@ -22,7 +22,11 @@ import { SchemaInfo } from './types';
 import { getPgSchemaInfo } from './getPgSchemaInfo';
 import { generateSqlReport } from './generateSqlReport';
 import type { Knex } from 'knex';
-import { logApiReportInstructions, tryRunPrettierAsync } from '../common';
+import {
+  logApiReportInstructions,
+  logReportDiff,
+  tryRunPrettierAsync,
+} from '../common';
 
 interface SqlExtractionOptions {
   packageDirs: string[];
@@ -43,14 +47,17 @@ export async function runSqlExtraction(options: SqlExtractionOptions) {
   let dbIndex = 1;
 
   for (const packageDir of options.packageDirs) {
-    const migrationDir = targetPaths.resolveRoot(packageDir, 'migrations');
+    const migrationDir = targetPaths.resolveInstallationRoot(
+      packageDir,
+      'migrations',
+    );
     if (!(await fs.pathExists(migrationDir))) {
       console.log(`No SQL migrations found in ${packageDir}`);
       continue;
     }
 
     const { name: pkgName } = await readJson(
-      targetPaths.resolveRoot(packageDir, 'package.json'),
+      targetPaths.resolveInstallationRoot(packageDir, 'package.json'),
     );
 
     const migrationFiles = await fs.readdir(migrationDir, {
@@ -95,7 +102,7 @@ async function runSingleSqlExtraction(
   knex: Knex,
   options: SqlExtractionOptions,
 ) {
-  const migrationDir = targetPaths.resolveRoot(
+  const migrationDir = targetPaths.resolveInstallationRoot(
     targetDir,
     'migrations',
     migrationTarget,
@@ -152,7 +159,7 @@ async function runSingleSqlExtraction(
       break;
     }
   }
-  const reportPath = targetPaths.resolveRoot(
+  const reportPath = targetPaths.resolveInstallationRoot(
     targetDir,
     `report${migrationTarget === '.' ? '' : `-${migrationTarget}`}.sql.md`,
   );
@@ -178,20 +185,13 @@ async function runSingleSqlExtraction(
     } else {
       logApiReportInstructions();
 
-      if (existingReport) {
-        console.log('');
-        console.log(
-          `The conflicting file is ${relativePath(
-            targetPaths.rootDir,
-            reportPath,
-          )}, expecting the following content:`,
-        );
-        console.log('');
+      logReportDiff(
+        relativePath(targetPaths.installationRootDir, reportPath),
+        existingReport,
+        report,
+      );
 
-        console.log(report);
-
-        logApiReportInstructions();
-      }
+      logApiReportInstructions();
       throw new Error(`Report ${reportPath} is out of date`);
     }
   }

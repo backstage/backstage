@@ -20,6 +20,9 @@ import { createTranslationRef } from '@backstage/core-plugin-api/alpha';
 export const catalogTranslationRef = createTranslationRef({
   id: 'catalog',
   messages: {
+    page: {
+      title: 'Catalog',
+    },
     indexPage: {
       title: `{{orgName}} Catalog`,
       createButtonTitle: 'Create',

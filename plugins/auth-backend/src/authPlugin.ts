@@ -24,9 +24,15 @@ import {
   AuthProviderFactory,
   authProvidersExtensionPoint,
 } from '@backstage/plugin-auth-node';
+import {
+  UserTokenClaimsProvider,
+  userTokenClaimsExtensionPoint,
+} from '@backstage/plugin-auth-node/alpha';
 import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { createAuthActions } from './actions';
+import { AuthDatabase } from './database/AuthDatabase';
+import { UserInfoDatabase } from './database/UserInfoDatabase';
 import { createRouter } from './service/router';
 import { OfflineAccessService } from './service/OfflineAccessService';
 
@@ -40,6 +46,7 @@ export const authPlugin = createBackendPlugin({
   register(reg) {
     const providers = new Map<string, AuthProviderFactory>();
     let ownershipResolver: AuthOwnershipResolver | undefined = undefined;
+    const userTokenClaimsProviders = new Array<UserTokenClaimsProvider>();
 
     reg.registerExtensionPoint(authProvidersExtensionPoint, {
       registerProvider({ providerId, factory }) {
@@ -61,6 +68,12 @@ export const authPlugin = createBackendPlugin({
       },
     });
 
+    reg.registerExtensionPoint(userTokenClaimsExtensionPoint, {
+      addUserTokenClaimsProvider(provider) {
+        userTokenClaimsProviders.push(provider);
+      },
+    });
+
     reg.registerInit({
       deps: {
         httpRouter: coreServices.httpRouter,
@@ -70,6 +83,7 @@ export const authPlugin = createBackendPlugin({
         discovery: coreServices.discovery,
         auth: coreServices.auth,
         httpAuth: coreServices.httpAuth,
+        auditor: coreServices.auditor,
         lifecycle: coreServices.lifecycle,
         catalog: catalogServiceRef,
         actionsRegistry: actionsRegistryServiceRef,
@@ -83,11 +97,17 @@ export const authPlugin = createBackendPlugin({
         discovery,
         auth,
         httpAuth,
+        auditor,
         lifecycle,
         catalog,
         actionsRegistry,
         userInfo,
       }) {
+        const authDb = AuthDatabase.create(database);
+        const userInfoDb = await UserInfoDatabase.create({
+          database: authDb,
+        });
+
         const refreshTokensEnabled = config.getOptionalBoolean(
           'auth.experimentalRefreshToken.enabled',
         );
@@ -100,20 +120,25 @@ export const authPlugin = createBackendPlugin({
               lifecycle,
               catalog,
               auth,
+              userInfo: userInfoDb,
+              ownershipResolver,
             })
           : undefined;
 
         const router = await createRouter({
           logger,
           config,
-          database,
+          database: authDb,
           discovery,
           auth,
           catalog,
           providerFactories: Object.fromEntries(providers),
           ownershipResolver,
           httpAuth,
+          auditor,
+          userInfo: userInfoDb,
           offlineAccess,
+          userTokenClaimsProviders,
         });
         httpRouter.addAuthPolicy({
           path: '/',
