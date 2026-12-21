@@ -2739,7 +2739,6 @@ __metadata:
     minimist: "npm:^1.2.5"
     msw: "npm:^3.0.4"
     ts-json-schema-generator: "npm:^2.9.0"
-    typescript: "npm:^5.9.3"
     yaml: "npm:^2.0.0"
     zen-observable: "npm:^0.10.0"
   languageName: unknown
