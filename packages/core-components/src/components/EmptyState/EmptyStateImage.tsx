@@ -24,7 +24,10 @@ type Props = {
   missing: 'field' | 'info' | 'content' | 'data';
 };
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use the CSS classes of `EmptyState` from `@backstage/ui` instead.
+ */
 export type EmptyStateImageClassKey = 'generalImg';
 
 const useStyles = makeStyles(

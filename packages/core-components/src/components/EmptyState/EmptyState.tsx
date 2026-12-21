@@ -19,7 +19,10 @@ import { makeStyles } from '@material-ui/core/styles';
 import Typography from '@material-ui/core/Typography';
 import { EmptyStateImage } from './EmptyStateImage';
 
-/** @public */
+/**
+ * @public
+ * @deprecated Use the CSS classes of `EmptyState` from `@backstage/ui` instead.
+ */
 export type EmptyStateClassKey = 'root' | 'action' | 'imageContainer';
 
 const useStyles = makeStyles(
@@ -49,7 +52,9 @@ type Props = {
  * Various placeholder views for empty state pages
  *
  * @public
- *
+ * @deprecated Use `EmptyState` from `@backstage/ui` instead. Keep `title`,
+ * `description` and `action`. Replace `missing` with an optional decorative
+ * `icon` element, such as `icon={<RiSearchLine />}`.
  */
 export function EmptyState(props: Props) {
   const { title, description, missing, action } = props;

@@ -1958,6 +1958,55 @@ export interface DialogTriggerProps extends DialogTriggerProps_2 {}
 export type Display = 'none' | 'flex' | 'block' | 'inline';
 
 // @public
+export const EmptyState: ForwardRefExoticComponent<
+  EmptyStateProps & RefAttributes<HTMLDivElement>
+>;
+
+// @public
+export const EmptyStateDefinition: {
+  readonly styles: {
+    readonly [key: string]: string;
+  };
+  readonly classNames: {
+    readonly root: 'bui-EmptyState';
+    readonly layout: 'bui-EmptyStateLayout';
+    readonly icon: 'bui-EmptyStateIcon';
+    readonly content: 'bui-EmptyStateContent';
+    readonly title: 'bui-EmptyStateTitle';
+    readonly description: 'bui-EmptyStateDescription';
+    readonly action: 'bui-EmptyStateAction';
+  };
+  readonly propDefs: {
+    readonly title: {};
+    readonly description: {};
+    readonly icon: {};
+    readonly action: {};
+    readonly className: {};
+    readonly style: {};
+  };
+  readonly utilityProps: readonly ['m', 'mb', 'ml', 'mr', 'mt', 'mx', 'my'];
+};
+
+// @public (undocumented)
+export type EmptyStateOwnProps = {
+  title: string;
+  description?: ReactNode;
+  icon?: ReactElement;
+  action?: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+};
+
+// @public
+export interface EmptyStateProps
+  extends MarginProps,
+    EmptyStateOwnProps,
+    Omit<
+      React.ComponentPropsWithoutRef<'div'>,
+      keyof EmptyStateOwnProps | keyof MarginProps | 'children'
+    > {}
+
+// @public
 export const FieldLabel: ForwardRefExoticComponent<
   FieldLabelProps & RefAttributes<HTMLDivElement>
 >;

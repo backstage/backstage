@@ -71,6 +71,11 @@ export const components: Page[] = [
     slug: 'dialog',
   },
   {
+    title: 'EmptyState',
+    slug: 'empty-state',
+    status: 'new',
+  },
+  {
     title: 'Flex',
     slug: 'flex',
   },

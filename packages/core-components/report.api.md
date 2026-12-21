@@ -498,13 +498,13 @@ export function EmailIcon(props: IconComponentProps): JSX_2.Element;
 
 // Warning: (ae-forgotten-export) The symbol "Props_2" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public @deprecated
 export function EmptyState(props: Props_2): JSX_2.Element;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type EmptyStateClassKey = 'root' | 'action' | 'imageContainer';
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type EmptyStateImageClassKey = 'generalImg';
 
 // Warning: (ae-forgotten-export) The symbol "State" needs to be exported by the entry point index.d.ts

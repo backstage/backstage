@@ -1,0 +1,33 @@
+import { PropsTable } from '@/components/PropsTable';
+import { Snippet } from '@/components/Snippet';
+import { PageTitle } from '@/components/PageTitle';
+import { Theming } from '@/components/Theming';
+import { ChangelogComponent } from '@/components/ChangelogComponent';
+import { EmptyStateDefinition } from '../../../utils/definitions';
+import { emptyStatePropDefs } from './props-definition';
+import { defaultSnippet } from './snippets';
+import { Default } from './components';
+
+<PageTitle
+  title="EmptyState"
+  description="Explain why a view has no content and give people a way to get started."
+/>
+
+<Snippet preview={<Default />} code={defaultSnippet} />
+
+## Usage
+
+Use a short title that names what's missing. Add an action when the reader can
+resolve the empty state, such as clearing filters or registering a component.
+If content will appear automatically, explain when to expect it in the description.
+
+The title renders as a level-two heading. The icon is decorative, so include
+any information it conveys in the title or description.
+
+## API reference
+
+<PropsTable data={emptyStatePropDefs} />
+
+<Theming definition={EmptyStateDefinition} />
+
+<ChangelogComponent component="empty-state" />
