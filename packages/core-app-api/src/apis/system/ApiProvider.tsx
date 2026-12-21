@@ -40,20 +40,23 @@ const ApiContext = createVersionedContext<{ 1: ApiHolder }>('api-context');
  *
  * @public
  */
-export const ApiProvider = (props: PropsWithChildren<ApiProviderProps>) => {
-  const { apis, children } = props;
-  const parentHolder = useContext(ApiContext)?.atVersion(1);
-  const holder = parentHolder ? new ApiAggregator(apis, parentHolder) : apis;
+export const ApiProvider = Object.assign(
+  (props: PropsWithChildren<ApiProviderProps>) => {
+    const { apis, children } = props;
+    const parentHolder = useContext(ApiContext)?.atVersion(1);
+    const holder = parentHolder ? new ApiAggregator(apis, parentHolder) : apis;
 
-  return (
-    <ApiContext.Provider
-      value={createVersionedValueMap({ 1: holder })}
-      children={children}
-    />
-  );
-};
-
-ApiProvider.propTypes = {
-  apis: PropTypes.shape({ get: PropTypes.func.isRequired }).isRequired,
-  children: PropTypes.node,
-};
+    return (
+      <ApiContext.Provider
+        value={createVersionedValueMap({ 1: holder })}
+        children={children}
+      />
+    );
+  },
+  {
+    propTypes: {
+      apis: PropTypes.shape({ get: PropTypes.func.isRequired }).isRequired,
+      children: PropTypes.node,
+    },
+  },
+);

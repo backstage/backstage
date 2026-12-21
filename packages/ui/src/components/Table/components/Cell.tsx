@@ -25,12 +25,15 @@ import { CellDefinition } from '../definition';
  *
  * @public
  */
-const Cell = (props: CellProps) => {
-  const { ownProps, restProps } = useDefinition(CellDefinition, props);
+const Cell = Object.assign(
+  (props: CellProps) => {
+    const { ownProps, restProps } = useDefinition(CellDefinition, props);
 
-  return <ReactAriaCell className={ownProps.classes.root} {...restProps} />;
-};
-
-Cell.displayName = 'Cell';
+    return <ReactAriaCell className={ownProps.classes.root} {...restProps} />;
+  },
+  {
+    displayName: 'Cell',
+  },
+);
 
 export { Cell };

@@ -13,7 +13,7 @@ import { JsonObject } from '@backstage/types';
 import { JSX as JSX_2 } from 'react/jsx-runtime';
 import { MouseEvent as MouseEvent_2 } from 'react';
 import { MouseEventHandler } from 'react';
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { RouteRef } from '@backstage/core-plugin-api';
 import { TranslationRef } from '@backstage/frontend-plugin-api';
 
@@ -48,7 +48,7 @@ export const CatalogGraphPage: (
       curve?: 'curveStepBefore' | 'curveMonotoneX';
     };
   } & Partial<EntityRelationsGraphProps>,
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export const catalogGraphPlugin: BackstagePlugin<
@@ -176,7 +176,7 @@ export const EntityCatalogGraphCard: (
     title?: string;
     action?: ReactNode;
   },
-) => JSX_2.Element;
+) => JSX.Element;
 
 // @public
 export type EntityEdge = DependencyGraphTypes.DependencyEdge<EntityEdgeData>;

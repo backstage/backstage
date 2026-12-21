@@ -221,17 +221,18 @@ export type SearchContextValue = {
 } & SearchContextState;
 
 // @public (undocumented)
-export const SearchFilter: {
-  (props: SearchFilterWrapperProps): JSX_2.Element;
-  Checkbox(
+export const SearchFilter: ((
+  props: SearchFilterWrapperProps,
+) => JSX_2.Element) & {
+  Checkbox: (
     props: Omit<SearchFilterWrapperProps, 'component'> &
       SearchFilterComponentProps,
-  ): JSX_2.Element;
-  Select(
+  ) => JSX_2.Element;
+  Select: (
     props: Omit<SearchFilterWrapperProps, 'component'> &
       SearchFilterComponentProps,
-  ): JSX_2.Element;
-  Autocomplete(props: SearchAutocompleteFilterProps): JSX_2.Element;
+  ) => JSX_2.Element;
+  Autocomplete: (props: SearchAutocompleteFilterProps) => JSX_2.Element;
 };
 
 // @public (undocumented)

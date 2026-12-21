@@ -116,15 +116,15 @@ export type CatalogAutocompleteProps<
 
 // @public (undocumented)
 export const CatalogFilterLayout: {
-  (props: { children: ReactNode }): JSX_2.Element;
+  (props: { children: ReactNode }): JSX.Element;
   Filters: (props: {
     children: ReactNode;
     options?: {
       drawerBreakpoint?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
       drawerAnchor?: 'left' | 'right' | 'top' | 'bottom';
     };
-  }) => JSX_2.Element;
-  Content: (props: { children: ReactNode }) => JSX_2.Element;
+  }) => JSX.Element;
+  Content: (props: { children: ReactNode }) => JSX.Element;
 };
 
 // @public (undocumented)
@@ -785,8 +785,9 @@ export type EntitySourceLocation = {
 };
 
 // @public
-export const EntityTable: {
-  <T extends Entity>(props: EntityTableProps<T>): JSX_2.Element;
+export const EntityTable: (<T extends Entity>(
+  props: EntityTableProps<T>,
+) => JSX_2.Element) & {
   columns: Readonly<{
     createEntityRefColumn<T extends Entity>(options: {
       defaultKind?: string;

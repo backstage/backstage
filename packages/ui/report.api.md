@@ -865,8 +865,7 @@ export type CardStaticVariant = {
 };
 
 // @public
-export const Cell: {
-  (props: CellProps): JSX_2.Element;
+export const Cell: ((props: CellProps) => JSX_2.Element) & {
   displayName: string;
 };
 
@@ -899,8 +898,7 @@ export interface CellProps
     Omit<CellProps_2, keyof CellOwnProps> {}
 
 // @public
-export const CellText: {
-  (props: CellTextProps): JSX_2.Element;
+export const CellText: ((props: CellTextProps) => JSX_2.Element) & {
   displayName: string;
 };
 

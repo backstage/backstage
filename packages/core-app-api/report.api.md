@@ -118,8 +118,9 @@ export class ApiFactoryRegistry implements ApiFactoryHolder {
 export type ApiFactoryScope = 'default' | 'app' | 'static';
 
 // @public
-export const ApiProvider: {
-  (props: PropsWithChildren<ApiProviderProps>): JSX_2.Element;
+export const ApiProvider: ((
+  props: PropsWithChildren<ApiProviderProps>,
+) => JSX_2.Element) & {
   propTypes: {
     apis: PropTypes.Validator<
       NonNullable<
