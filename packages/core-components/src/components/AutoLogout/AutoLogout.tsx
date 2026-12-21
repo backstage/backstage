@@ -40,7 +40,8 @@ type AutoLogoutTrackableEvent = EventsType;
 
 /**
  * @public
- * @deprecated In the new frontend system, use `AutoLogoutProps` from `@backstage/plugin-auth-react`.
+ * @deprecated In the new frontend system, configure the auth plugin's
+ * `app-root-element:auth/auto-logout` extension.
  */
 export type AutoLogoutProps = {
   /**
@@ -232,7 +233,7 @@ const parseConfig = (
  *
  * @public
  * @deprecated In the new frontend system, enable the auth plugin's
- * `app-root-element:auth/auto-logout` extension or import `AutoLogout` from `@backstage/plugin-auth-react`.
+ * `app-root-element:auth/auto-logout` extension.
  */
 export const AutoLogout = (props: AutoLogoutProps): JSX.Element | null => {
   const identityApi = useApi(identityApiRef);

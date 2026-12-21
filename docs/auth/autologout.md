@@ -22,20 +22,33 @@ In the new frontend system, install `@backstage/plugin-auth` in your app and ena
 ```yaml title="app-config.yaml"
 app:
   extensions:
-    - app-root-element:auth/auto-logout: true
-
-auth:
-  autologout:
-    idleTimeoutMinutes: 30
+    - app-root-element:auth/auto-logout:
+        disabled: false
+        config:
+          idleTimeoutMinutes: 30
+          promptBeforeIdleSeconds: 60
 ```
 
-Set the timeout to suit your app. Without an explicit timeout, users are signed out after 30 seconds of inactivity.
+This example signs users out after 30 minutes of inactivity and warns them one minute before logout. Without an explicit timeout, users are signed out after 30 seconds.
 
-If you already render `AutoLogout` in your app root, remove it when you enable the extension to avoid running two idle timers. Move any props to `auth.autologout`.
+## Extension configuration
 
-### Old frontend system
+| Setting                   | Description                                                                                                                                 | Default |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `idleTimeoutMinutes`      | Minutes of inactivity before signing out. The minimum is `0.5` (30 seconds).                                                                | `0.5`   |
+| `promptBeforeIdleSeconds` | Seconds before logout to show the warning. Set to `0` to skip it. The value must be non-negative and less than the idle timeout in seconds. | `10`    |
+| `useWorkerTimers`         | Use web workers to keep timers running in background tabs. Set to `false` if your browser has trouble running workers.                      | `true`  |
+| `logoutIfDisconnected`    | Check for inactivity when a user returns after closing all Backstage tabs.                                                                  | `true`  |
 
-In the old frontend system, render `AutoLogout` inside your app root in `App.tsx`.
+### Migrating from the old frontend system
+
+Remove `<AutoLogout />` from your app root when enabling the extension to avoid running two idle timers. Move the four settings above from `auth.autologout` or component props into the extension's `config`. If both specify a value, use the value from `auth.autologout` to preserve the old behavior. The extension ignores `auth.autologout`.
+
+Use `disabled: false` for a previously enabled component. If you had `enabled: false`, leave the extension disabled. There is no `enabled` setting under `config`.
+
+## Old frontend system
+
+In the old frontend system, render `AutoLogout` inside your app root in `App.tsx`. The component accepts the same four settings as props and an optional `enabled` prop that defaults to `true`. Values in `auth.autologout` take precedence over props.
 
 ```tsx
 import { AutoLogout } from '@backstage/core-components';
@@ -49,15 +62,3 @@ export default app.createRoot(
   </>,
 );
 ```
-
-## Configuration
-
-Settings in `auth.autologout` take precedence over props passed to `AutoLogout`. The `enabled` setting controls an installed component or enabled extension. It does not activate the extension on its own.
-
-| Configuration Key                         | Component Property        | Description                                                                                                                                                                                                                       | Allowed Values   | Default Value               |
-| ----------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | --------------------------- |
-| `auth.autologout.enabled`                 | `enabled`                 | Enable/disable the Auto Logout feature.                                                                                                                                                                                           | `true`/`false`   | Default is enabled (`true`) |
-| `auth.autologout.idleTimeoutMinutes`      | `idleTimeoutMinutes`      | Sets the idle time (in minutes) after which the user will be logged out.                                                                                                                                                          | `>= 0.5` minutes | `0.5`                       |
-| `auth.autologout.promptBeforeIdleSeconds` | `promptBeforeIdleSeconds` | Determines the time (in seconds) prior to idle state when a prompt will appear. A value of 0 disables the prompt. This must be less than the idle timeout converted to seconds.                                                   | `>= 0` seconds   | `10`                        |
-| `auth.autologout.useWorkerTimers`         | `useWorkerTimers`         | Use web worker timers instead of main thread timers. This can be beneficial if the browser is terminating timers in inactive tabs, like those used by auto logout. In case of browser incompatibility, try setting this to false. | `true`/`false`   | `true`                      |
-| `auth.autologout.logoutIfDisconnected`    | `logoutIfDisconnected`    | Check for inactivity when a user returns after closing all Backstage tabs. If the time since their last activity exceeds `idleTimeoutMinutes`, sign them out on return.                                                           | `true`/`false`   | `true`                      |

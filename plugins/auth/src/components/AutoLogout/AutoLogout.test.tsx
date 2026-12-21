@@ -14,15 +14,31 @@
  * limitations under the License.
  */
 
-import { coreApis } from '@backstage/frontend-plugin-api';
+import { coreApis, IdentityApi } from '@backstage/frontend-plugin-api';
 import { renderInTestApp } from '@backstage/frontend-test-utils';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useIdleTimer } from 'react-idle-timer';
-import { AutoLogout } from './AutoLogout';
+import authPlugin from '../../plugin';
 
 jest.mock('react-idle-timer', () => ({ useIdleTimer: jest.fn() }));
 
 const lastSeenKey = '@backstage/autologout:lastSeenOnline';
+
+function renderAutoLogout(identity: Partial<IdentityApi>, config = {}) {
+  return renderInTestApp(<></>, {
+    features: [authPlugin],
+    apis: [[coreApis.identity, identity]],
+    config: {
+      app: {
+        extensions: [
+          { 'app-root-element:auth/auto-logout': { disabled: false, config } },
+        ],
+      },
+      // Legacy configuration should never affect the extension.
+      auth: { autologout: { enabled: false, idleTimeoutMinutes: 60 } },
+    },
+  });
+}
 
 afterEach(() => {
   jest.useRealTimers();
@@ -40,13 +56,9 @@ it('uses the configured timeout, allows staying signed in and signs out on idle'
     getCredentials: async () => ({ token: 'test-token' }),
     signOut,
   };
-  renderInTestApp(<AutoLogout idleTimeoutMinutes={2} />, {
-    apis: [[coreApis.identity, identity]],
-    config: {
-      auth: {
-        autologout: { idleTimeoutMinutes: 5, promptBeforeIdleSeconds: 1 },
-      },
-    },
+  renderAutoLogout(identity, {
+    idleTimeoutMinutes: 5,
+    promptBeforeIdleSeconds: 1,
   });
   await waitFor(() => expect(timer).toHaveBeenCalled());
   expect(timer).toHaveBeenCalledWith(
@@ -84,7 +96,7 @@ it('signs out users returning after the default timeout before starting a timer'
     signOut,
   };
   localStorage.setItem(lastSeenKey, new Date(Date.now() - 31_000).toJSON());
-  renderInTestApp(<AutoLogout />, { apis: [[coreApis.identity, identity]] });
+  renderAutoLogout(identity);
   await waitFor(() =>
     expect(signOut).toHaveBeenCalledWith({ preserveLocation: true }),
   );
@@ -99,12 +111,10 @@ it('can disable both the prompt and disconnected logout', async () => {
     signOut,
   };
   localStorage.setItem(lastSeenKey, new Date(0).toJSON());
-  renderInTestApp(
-    <AutoLogout logoutIfDisconnected={false} promptBeforeIdleSeconds={0} />,
-    {
-      apis: [[coreApis.identity, identity]],
-    },
-  );
+  renderAutoLogout(identity, {
+    logoutIfDisconnected: false,
+    promptBeforeIdleSeconds: 0,
+  });
   await waitFor(() =>
     expect(useIdleTimer).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -119,26 +129,17 @@ it('can disable both the prompt and disconnected logout', async () => {
   expect(signOut).not.toHaveBeenCalled();
 });
 
-it.each([
-  { enabled: false, token: 'test-token' },
-  { enabled: true, token: undefined },
-])(
-  'skips idle and disconnected logout with enabled=$enabled and token=$token',
-  async ({ enabled, token }) => {
-    const identity = {
-      getCredentials: async () => ({ token }),
-      signOut: jest.fn(),
-    };
-    localStorage.setItem(lastSeenKey, new Date(0).toJSON());
-    renderInTestApp(<AutoLogout enabled />, {
-      apis: [[coreApis.identity, identity]],
-      config: { auth: { autologout: { enabled } } },
-    });
-    await waitFor(() => expect(localStorage.getItem(lastSeenKey)).toBeNull());
-    expect(useIdleTimer).not.toHaveBeenCalled();
-    expect(identity.signOut).not.toHaveBeenCalled();
-  },
-);
+it('skips idle and disconnected logout without a token', async () => {
+  const identity = {
+    getCredentials: async () => ({}),
+    signOut: jest.fn(),
+  };
+  localStorage.setItem(lastSeenKey, new Date(0).toJSON());
+  renderAutoLogout(identity);
+  await waitFor(() => expect(localStorage.getItem(lastSeenKey)).toBeNull());
+  expect(useIdleTimer).not.toHaveBeenCalled();
+  expect(identity.signOut).not.toHaveBeenCalled();
+});
 
 it('still signs out on idle when storage is blocked', async () => {
   const identity = {
@@ -154,7 +155,7 @@ it('still signs out on idle when storage is blocked', async () => {
   jest.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
   jest.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
   jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(blocked);
-  renderInTestApp(<AutoLogout />, { apis: [[coreApis.identity, identity]] });
+  renderAutoLogout(identity);
   await waitFor(() => expect(useIdleTimer).toHaveBeenCalled());
   const { onAction, onIdle } = (useIdleTimer as jest.Mock).mock.calls[0][0];
   act(() => {
@@ -175,7 +176,7 @@ it('keeps the timestamp until a failed session check succeeds', async () => {
       .mockResolvedValue({ token: 'test-token' }),
     signOut: jest.fn(),
   };
-  renderInTestApp(<AutoLogout />, { apis: [[coreApis.identity, identity]] });
+  renderAutoLogout(identity);
 
   await act(async () => {
     await jest.advanceTimersByTimeAsync(1000);
@@ -196,9 +197,7 @@ it('keeps the timestamp until a failed session check succeeds', async () => {
 it('cancels the next session check on unmount', async () => {
   jest.useFakeTimers();
   const getCredentials = jest.fn().mockRejectedValue(new Error('Offline'));
-  const { unmount } = renderInTestApp(<AutoLogout />, {
-    apis: [[coreApis.identity, { getCredentials }]],
-  });
+  const { unmount } = renderAutoLogout({ getCredentials });
   await act(async () => {
     await jest.advanceTimersByTimeAsync(1000);
   });
@@ -206,4 +205,16 @@ it('cancels the next session check on unmount', async () => {
   unmount();
   await jest.advanceTimersByTimeAsync(10_000);
   expect(getCredentials).toHaveBeenCalledTimes(1);
+});
+
+it('rejects invalid idle and prompt timeouts', () => {
+  expect(() => renderAutoLogout({}, { idleTimeoutMinutes: 0.1 })).toThrow(
+    /idleTimeoutMinutes/,
+  );
+  expect(() => renderAutoLogout({}, { promptBeforeIdleSeconds: -1 })).toThrow(
+    /promptBeforeIdleSeconds/,
+  );
+  expect(() => renderAutoLogout({}, { promptBeforeIdleSeconds: 30 })).toThrow(
+    /promptBeforeIdleSeconds must be less/,
+  );
 });

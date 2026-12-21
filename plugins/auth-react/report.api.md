@@ -7,18 +7,6 @@ import { JSX as JSX_2 } from 'react/jsx-runtime';
 import { ReactNode } from 'react';
 
 // @public
-export const AutoLogout: (props: AutoLogoutProps) => JSX.Element | null;
-
-// @public
-export type AutoLogoutProps = {
-  enabled?: boolean;
-  idleTimeoutMinutes?: number;
-  promptBeforeIdleSeconds?: number;
-  useWorkerTimers?: boolean;
-  logoutIfDisconnected?: boolean;
-};
-
-// @public
 export function CookieAuthRedirect(): JSX_2.Element | null;
 
 // @public

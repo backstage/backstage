@@ -19,4 +19,3 @@
 
 export * from './CookieAuthRedirect';
 export * from './CookieAuthRefreshProvider';
-export { AutoLogout, type AutoLogoutProps } from './AutoLogout/AutoLogout';

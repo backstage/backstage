@@ -29,8 +29,8 @@ import {
 import { Heading } from 'react-aria-components';
 import styles from './StillTherePrompt.module.css';
 
-const authReactTranslationRef = createTranslationRef({
-  id: 'auth-react',
+const authTranslationRef = createTranslationRef({
+  id: 'auth',
   messages: {
     autoLogout: {
       stillTherePrompt: {
@@ -51,7 +51,7 @@ export function StillTherePrompt(props: {
   onStaySignedIn: () => void;
 }) {
   const { open, remainingSeconds, onStaySignedIn } = props;
-  const { t } = useTranslationRef(authReactTranslationRef);
+  const { t } = useTranslationRef(authTranslationRef);
 
   return (
     <Dialog

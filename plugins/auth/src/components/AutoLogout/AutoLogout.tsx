@@ -56,66 +56,24 @@ function clearActivity() {
   withStorage(storage => storage.removeItem(lastSeenKey));
 }
 
-/**
- * Props for {@link AutoLogout}.
- * @public
- */
-export type AutoLogoutProps = {
-  /** Whether to track inactivity. Defaults to true. */
-  enabled?: boolean;
-  /** Inactivity timeout in minutes. Defaults to 0.5 (30 seconds). */
-  idleTimeoutMinutes?: number;
-  /**
-   * Seconds before logout to show the warning. Defaults to 10.
-   * Set to zero to skip the prompt.
-   */
-  promptBeforeIdleSeconds?: number;
-  /** Use web worker timers for background tabs. Defaults to true. */
-  useWorkerTimers?: boolean;
-  /**
-   * Sign out users who return after the timeout with all tabs closed.
-   * Defaults to true.
-   */
-  logoutIfDisconnected?: boolean;
-};
-
-/**
- * Signs out inactive users after a configurable timeout. Settings in
- * `auth.autologout` take precedence over the component props.
- *
- * @public
- */
-export const AutoLogout = (props: AutoLogoutProps): JSX.Element | null => {
-  const config = useApi(coreApis.config).getOptionalConfig('auth.autologout');
+export function AutoLogout(props: {
+  idleTimeoutMinutes: number;
+  promptBeforeIdleSeconds: number;
+  useWorkerTimers: boolean;
+  logoutIfDisconnected: boolean;
+}) {
+  const {
+    idleTimeoutMinutes,
+    promptBeforeIdleSeconds,
+    useWorkerTimers,
+    logoutIfDisconnected,
+  } = props;
   const identity = useApi(coreApis.identity);
-  const enabled =
-    config?.getOptionalBoolean('enabled') ?? props.enabled ?? true;
-  const idleTimeoutMinutes =
-    config?.getOptionalNumber('idleTimeoutMinutes') ??
-    props.idleTimeoutMinutes ??
-    0.5;
-  const promptBeforeIdleSeconds =
-    config?.getOptionalNumber('promptBeforeIdleSeconds') ??
-    props.promptBeforeIdleSeconds ??
-    10;
-  const useWorkerTimers =
-    config?.getOptionalBoolean('useWorkerTimers') ??
-    props.useWorkerTimers ??
-    true;
-  const logoutIfDisconnected =
-    config?.getOptionalBoolean('logoutIfDisconnected') ??
-    props.logoutIfDisconnected ??
-    true;
   const [signedIn, setSignedIn] = useState(false);
   const timeout = idleTimeoutMinutes * 60_000;
   const promptBeforeIdle = promptBeforeIdleSeconds * 1000;
 
   useEffect(() => {
-    if (!enabled) {
-      clearActivity();
-      return undefined;
-    }
-
     let cancelled = false;
     let retry: ReturnType<typeof setTimeout>;
     async function checkSession() {
@@ -151,18 +109,9 @@ export const AutoLogout = (props: AutoLogoutProps): JSX.Element | null => {
       cancelled = true;
       clearTimeout(retry);
     };
-  }, [enabled, identity, logoutIfDisconnected, timeout]);
+  }, [identity, logoutIfDisconnected, timeout]);
 
-  if (idleTimeoutMinutes < 0.5) {
-    throw new Error('idleTimeoutMinutes must be at least 0.5 minutes');
-  }
-  if (promptBeforeIdle < 0 || promptBeforeIdle >= timeout) {
-    throw new Error(
-      'promptBeforeIdleSeconds must be non-negative and shorter than the idle timeout',
-    );
-  }
-
-  if (!enabled || !signedIn) {
+  if (!signedIn) {
     return null;
   }
 
@@ -174,7 +123,7 @@ export const AutoLogout = (props: AutoLogoutProps): JSX.Element | null => {
       logoutIfDisconnected={logoutIfDisconnected}
     />
   );
-};
+}
 
 function IdleTimer(props: {
   timeout: number;
