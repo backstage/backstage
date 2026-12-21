@@ -1,0 +1,89 @@
+name: LemmaScript
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lemmascript-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            range="origin/${BASE_REF}...HEAD"
+          elif [[ "$BEFORE" =~ ^0+$ ]]; then
+            range="HEAD~1..HEAD"
+          else
+            range="${BEFORE}..HEAD"
+          fi
+          changed="$(git diff --name-only "$range")"
+
+          run=false
+          while IFS= read -r file; do
+            case "$file" in
+              LemmaScript-files.txt|lakefile.lean|lake-manifest.json|lean-toolchain|package.json|yarn.lock|.github/workflows/lemmascript.yml)
+                run=true
+                break
+                ;;
+            esac
+          done <<< "$changed"
+
+          if [[ "$run" == false ]]; then
+            while read -r source _; do
+              [[ -z "$source" ]] && continue
+              base="${source%.*}"
+              for file in \
+                "$source" \
+                "$base.types.lean" \
+                "$base.def.lean" \
+                "$base.spec.lean" \
+                "$base.proof.lean"
+              do
+                if grep -Fxq "$file" <<< "$changed"; then
+                  run=true
+                  break 2
+                fi
+              done
+            done < LemmaScript-files.txt
+          fi
+
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  verify-lean:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    uses: midspiral/LemmaScript/.github/workflows/verify.yml@c1e81164d2233379e67e2ba4d910b7a801cfbf8c
+    with:
+      backend: lean
+      typecheck: false
+      ls-ref: v0.6.24
+      setup: |
+        git clone --branch lemma https://github.com/namin/loom.git ../loom
+        git -C ../loom checkout 2f18de6c83130b8fd309d9fc390a627743fd92e0
+        git clone --branch lemma2 https://github.com/namin/velvet.git ../velvet
+        git -C ../velvet checkout 449872393731a9877eafbcfaa92bf5d4dd9f3371

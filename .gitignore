@@ -191,3 +191,7 @@ dist-storybook/
 # Personal allow patterns etc
 .claude/settings.local.json
 .claude/worktrees/
+
+# LemmaScript / Lean build artifacts
+.lake/
+.lemmascript/

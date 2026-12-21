@@ -40,6 +40,27 @@ describe('isEntityOwner', () => {
       ).toBe(true);
     });
 
+    it('matches relation type and claims case-insensitively', () => {
+      const component: Entity = {
+        apiVersion: 'a',
+        kind: 'b',
+        metadata: {
+          name: 'some-component',
+        },
+        relations: [
+          {
+            type: 'OwnedBy',
+            targetRef: 'user:default/spiderman',
+          },
+        ],
+      };
+      expect(
+        isEntityOwner.apply(component, {
+          claims: ['User:Default/Spiderman'],
+        }),
+      ).toBe(true);
+    });
+
     it('returns false when entity is not owned by the given user', () => {
       const component: Entity = {
         apiVersion: 'a',
