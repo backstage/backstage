@@ -16,16 +16,19 @@
 
 import fs from 'node:fs';
 import { join } from 'node:path';
-import ts from 'typescript';
+import type * as TypeScript from 'typescript';
+import { requireProjectTool } from '../projectTools';
+
+type TypeScriptModule = typeof TypeScript;
 
 /**
  * Merges duplicate imports and removes unused ones in a single file, using
  * the same logic as the "Organize Imports" action of the TypeScript language
  * service.
  */
-function organizeFileImports(filePath: string): void {
+function organizeFileImports(ts: TypeScriptModule, filePath: string): void {
   const content = fs.readFileSync(filePath, 'utf8');
-  const host: ts.LanguageServiceHost = {
+  const host: TypeScript.LanguageServiceHost = {
     getCompilationSettings: () => ({}),
     getScriptFileNames: () => [filePath],
     getScriptVersion: () => '0',
@@ -63,18 +66,20 @@ function organizeFileImports(filePath: string): void {
 }
 
 /**
- * Merges duplicate imports and removes unused ones in every TypeScript file in
- * a directory, including files in nested directories such as `apis/`.
- *
- * @param directory - Absolute path to the directory to process
+ * Load the project's TypeScript before generation clears the output directory.
  */
-export function organizeImportsInDirectory(directory: string): void {
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    const entryPath = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      organizeImportsInDirectory(entryPath);
-    } else if (entry.name.endsWith('.ts')) {
-      organizeFileImports(entryPath);
+export function createImportOrganizer() {
+  const ts =
+    requireProjectTool('typescript').require<TypeScriptModule>('typescript');
+
+  return function organizeImportsInDirectory(directory: string): void {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const entryPath = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        organizeImportsInDirectory(entryPath);
+      } else if (entry.name.endsWith('.ts')) {
+        organizeFileImports(ts, entryPath);
+      }
     }
-  }
+  };
 }
