@@ -286,7 +286,14 @@ export async function generateTypeScriptReport(
         scope.lines.push(renderExternal(member.name, imported, typeOnly));
         continue;
       }
-      const local = include(actual, true, `${name}_${member.name}`);
+      const preferred = `${name}_${member.name}`;
+      let local = names.get(actual.id);
+      if (!local && actual.declarations[0]?.kind === ts.SyntaxKind.SourceFile) {
+        // Register each namespace before descending so cyclic exports reuse it.
+        local = allocate(preferred);
+        await includeNamespace(actual, local, false);
+      }
+      local ??= include(actual, true, preferred);
       items.push(`${typeOnly ? 'type ' : ''}${alias(local, member.name)}`);
     }
     if (items.length) scope.lines.push(`export { ${items.join(', ')} };`);

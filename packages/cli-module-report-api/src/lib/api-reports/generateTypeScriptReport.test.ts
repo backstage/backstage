@@ -151,7 +151,11 @@ describe('generateTypeScriptReport', () => {
           ],
           [
             resolve(dir, 'values.d.ts'),
-            "export class Value {} export type { Model } from './models'; export { FromBarrel } from './external';",
+            "export * as Nested from './nested'; export class Value {} export type { Model } from './models'; export { FromBarrel } from './external';",
+          ],
+          [
+            resolve(dir, 'nested.d.ts'),
+            "export * as Parent from './values'; export const count: 7;",
           ],
           [resolve(dir, 'local.d.ts'), 'export const item: 42;'],
           [resolve(dir, 'other.d.ts'), 'export function read(): string;'],
@@ -176,6 +180,9 @@ describe('generateTypeScriptReport', () => {
         expect(text).toContain('export type { Models }');
         expect(text).not.toContain('export namespace Models');
         expect(text).toContain('export namespace Values');
+        expect(text).toContain('Values_Nested as Nested');
+        expect(text).toContain('Values_Nested_count: 7');
+        expect(text).toContain('Values as Parent');
         expect(text).not.toContain('export class Model');
         expect(text).toContain('export type { Model }');
         expect(text).toContain('export class Shared');
