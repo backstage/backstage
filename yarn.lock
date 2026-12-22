@@ -2534,7 +2534,6 @@ __metadata:
     "@backstage/cli-common": "workspace:^"
     "@backstage/cli-node": "workspace:^"
     "@backstage/types": "workspace:^"
-    "@electric-sql/pglite": "npm:^0.6.0"
     "@microsoft/api-documenter": "npm:^7.28.1"
     "@microsoft/api-extractor": "npm:^7.57.3"
     "@microsoft/api-extractor-model": "npm:7.32.2"
@@ -2547,11 +2546,17 @@ __metadata:
     fs-extra: "npm:^11.2.0"
     just-diff: "npm:^6.0.2"
     knex: "npm:^3.0.0"
-    knex-pglite: "npm:^0.14.0"
     lodash: "npm:^4.17.21"
     minimatch: "npm:^11.0.1"
     p-limit: "npm:^3.0.2"
+    pg: "npm:^8.11.3"
+    portfinder: "npm:^1.0.32"
     semver: "npm:^7.5.3"
+  peerDependencies:
+    embedded-postgres: "*"
+  peerDependenciesMeta:
+    embedded-postgres:
+      optional: true
   bin:
     cli-module-report-api: bin/backstage-cli-module-report-api
   languageName: unknown
@@ -8285,13 +8290,6 @@ __metadata:
     tslib: "npm:^2.8.1"
     undici: "npm:^6.21.1"
   checksum: 10/8825fd85273b95fffa06698ea722ebc6727368a258e6fa5b845beacadf91550f14d2125f00761f9c86ca54a8db28da09f765b4357ed82b5ef368a76dbfaf9f5b
-  languageName: node
-  linkType: hard
-
-"@electric-sql/pglite@npm:^0.6.0":
-  version: 0.6.3
-  resolution: "@electric-sql/pglite@npm:0.6.3"
-  checksum: 10/2a4b9fc4f1b67ef57f3c52a8e00f62bc9d3b13e35abb763b468397fd86b23b116c0ee4647c1787485022bf67d30202ee28e709c56136ea1453b1da2ebc5317d5
   languageName: node
   linkType: hard
 
@@ -33496,16 +33494,6 @@ __metadata:
   version: 4.1.5
   resolution: "kleur@npm:4.1.5"
   checksum: 10/44d84cc4eedd4311099402ef6d4acd9b2d16e08e499d6ef3bb92389bd4692d7ef09e35248c26e27f98acac532122acb12a1bfee645994ae3af4f0a37996da7df
-  languageName: node
-  linkType: hard
-
-"knex-pglite@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "knex-pglite@npm:0.14.0"
-  peerDependencies:
-    "@electric-sql/pglite": 0.x
-    knex: 3.x
-  checksum: 10/7b8a291437f13c7a649b5f98e594f8c51ff3158cf3b4a05692c2db6eefab25809d272a4096c2fd03ecf970e50e555274d91ea696db272aff8855b9aeb3791b5e
   languageName: node
   linkType: hard
 

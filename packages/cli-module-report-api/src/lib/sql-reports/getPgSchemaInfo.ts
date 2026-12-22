@@ -16,6 +16,7 @@
 
 import type { Knex } from 'knex';
 import {
+  SchemaColumnInfo,
   SchemaFunctionInfo,
   SchemaIndexInfo,
   SchemaInfo,
@@ -44,72 +45,77 @@ export async function getPgSchemaInfo(knex: Knex): Promise<SchemaInfo> {
       AND table_name NOT LIKE 'knex_migrations%'
   `);
 
+  // Read each kind of metadata once per migration, regardless of table count.
+  const { rows: columns } = await knex.raw<{
+    rows: (SchemaColumnInfo & { tableName: string })[];
+  }>(`
+    SELECT
+      table_name AS "tableName",
+      column_name AS name,
+      data_type AS type,
+      character_maximum_length AS "maxLength",
+      is_nullable = 'YES' AS nullable,
+      column_default AS "defaultValue"
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+    ORDER BY table_name, ordinal_position
+  `);
+
+  const { rows: indices } = await knex.raw<{
+    rows: (SchemaIndexInfo & { tableName: string })[];
+  }>(`
+    SELECT
+      table_class.relname AS "tableName",
+      index_class.relname as name,
+      idx.indisunique as unique,
+      idx.indisprimary as primary,
+      json_agg(attribute.attname ORDER BY keys.rn) as columns
+    FROM pg_index idx
+    JOIN pg_class table_class ON table_class.oid = idx.indrelid
+    JOIN pg_class index_class ON index_class.oid = idx.indexrelid
+    CROSS JOIN UNNEST(idx.indkey) WITH ORDINALITY keys(id, rn)
+    JOIN pg_attribute attribute
+      ON attribute.attnum = keys.id AND attribute.attrelid = table_class.oid
+    WHERE table_class.relkind = 'r'
+      AND table_class.relnamespace = 'public'::regnamespace
+    GROUP BY table_class.relname, index_class.relname, idx.indexrelid
+  `);
+
+  // Exclude triggers that PostgreSQL creates for constraints.
+  const { rows: triggers } = await knex.raw<{
+    rows: (SchemaTriggerInfo & { tableName: string })[];
+  }>(`
+    SELECT
+      table_class.relname AS "tableName",
+      trigger.tgname as name,
+      pg_get_triggerdef(trigger.oid) as definition
+    FROM pg_trigger trigger
+    INNER JOIN pg_class table_class ON table_class.oid = trigger.tgrelid
+    WHERE NOT trigger.tgisinternal
+      AND table_class.relnamespace = 'public'::regnamespace
+  `);
+
+  function byName<T extends { tableName: string; name: string }>(
+    rows: T[],
+    table: string,
+  ) {
+    return Object.fromEntries(
+      rows
+        .filter(row => row.tableName === table)
+        .map(({ tableName, ...item }) => [item.name, item] as const),
+    );
+  }
+
   const tables = Object.fromEntries(
-    await Promise.all(
-      tableNames.map(async ({ name }) => {
-        const columns = await knex.table(name).columnInfo();
-        const { rows: indices } = await knex.raw<{
-          rows: SchemaIndexInfo[];
-        }>(
-          `
-          SELECT
-            index_class.relname as name,
-            index.indisunique as unique,
-            index.indisprimary as primary,
-            json_agg(attribute.attname ORDER BY keys.rn) as columns
-          FROM
-            pg_class table_class,
-            pg_class index_class,
-            pg_index index,
-            UNNEST(index.indkey) WITH ORDINALITY keys(id, rn)
-          INNER JOIN pg_attribute attribute
-            ON attribute.attnum = keys.id
-          WHERE
-            table_class.oid = index.indrelid
-            AND table_class.relkind = 'r'
-            AND table_class.relname = ?
-            AND index_class.oid = index.indexrelid
-            AND attribute.attrelid = table_class.oid
-          GROUP BY index_class.relname, index.indexrelid
-        `,
-          [name],
-        );
-        // Triggers that foreign keys and other constraints create internally
-        // are left out, since the columns and indices already describe them
-        const { rows: triggers } = await knex.raw<{
-          rows: SchemaTriggerInfo[];
-        }>(
-          `
-          SELECT
-            trigger.tgname as name,
-            pg_get_triggerdef(trigger.oid) as definition
-          FROM pg_trigger trigger
-          INNER JOIN pg_class table_class
-            ON table_class.oid = trigger.tgrelid
-          INNER JOIN pg_namespace namespace
-            ON namespace.oid = table_class.relnamespace
-          WHERE
-            NOT trigger.tgisinternal
-            AND namespace.nspname = 'public'
-            AND table_class.relname = ?
-        `,
-          [name],
-        );
-        return [
-          name,
-          {
-            name,
-            columns,
-            indices: Object.fromEntries(
-              indices.map(index => [index.name, index]),
-            ),
-            triggers: Object.fromEntries(
-              triggers.map(trigger => [trigger.name, trigger]),
-            ),
-          },
-        ];
-      }),
-    ),
+    tableNames.map(({ name }) => [
+      name,
+      {
+        name,
+        columns: byName(columns, name),
+        indices: byName(indices, name),
+        triggers: byName(triggers, name),
+      },
+    ]),
   );
 
   const { rows: sequences } = await knex.raw<{
