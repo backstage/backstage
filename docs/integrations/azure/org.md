@@ -154,6 +154,8 @@ microsoftGraphOrg:
       includeSubGroups: true
 ```
 
+Each group is imported once, even if it belongs to multiple groups or also matches the configured query. For groups that match the query, the query result determines their properties and whether a custom transformer excludes them.
+
 In addition to these groups, one additional group will be created for your organization.
 All imported groups will be a child of this group.
 
