@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { once } from 'node:events';
+import { Worker } from 'node:worker_threads';
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import { collectModulePages } from './moduleHelp';
 import pLimit from 'p-limit';
@@ -59,6 +61,29 @@ describe('CLI help discovery', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('does not restart discovery when a module imports the reporter', async () => {
+    // The published worker can load the reporter's workspace source while
+    // inspecting its help. Importing that second copy must not exit the worker.
+    const worker = new Worker(
+      `
+        require(${JSON.stringify(require.resolve('./moduleHelp'))});
+        setImmediate(() => require('node:worker_threads').parentPort.postMessage('ready'));
+      `,
+      {
+        eval: true,
+        execArgv: [
+          '-r',
+          require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
+        ],
+        workerData: { type: 'backstage.cli.help', version: 1, modules: [] },
+      },
+    );
+    const messages: unknown[] = [];
+    worker.on('message', message => messages.push(message));
+    await once(worker, 'exit');
+    expect(messages).toEqual(['ready']);
   });
 
   it('shares one thread across packages and isolates the reporter', async () => {

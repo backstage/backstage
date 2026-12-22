@@ -39,10 +39,11 @@ export async function collectModulePages(
   }
   const { FORCE_COLOR: _, ...env } = process.env;
   const worker = new Worker(__filename, {
-    execArgv: [
-      '-r',
-      require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
-    ],
+    // The published worker is plain CommonJS. Preloading the TypeScript
+    // transform there would turn cli-node's optional SWC peer into a requirement.
+    execArgv: __filename.endsWith('.ts')
+      ? ['-r', require.resolve('@backstage/cli-node/config/nodeTransform.cjs')]
+      : [],
     workerData: { ...protocol, modules },
     env: { ...env, NO_COLOR: '1' },
   });
@@ -77,7 +78,10 @@ async function runWorker(modules: ModuleInput[]) {
   }
 }
 
+// A worker can encounter another copy of this file while loading the
+// reporter's own help. Only the worker entry point should start discovery.
 if (
+  require.main === module &&
   parentPort &&
   workerData?.type === protocol.type &&
   workerData.version === protocol.version
@@ -126,6 +130,11 @@ async function collectModuleHelp(dir: string, bin: string) {
   const load = createRequire(resolve(dir, 'package.json'));
   const packageJson = load('./package.json');
   const { name, version } = packageJson;
+  // A published reporter can still be inspecting a workspace module from
+  // source. Resolve its transform from the module, just like its bin wrapper.
+  if (!__filename.endsWith('.ts') && /\.[cm]?ts$/.test(load.resolve('.'))) {
+    load('@backstage/cli-node/config/nodeTransform.cjs');
+  }
   const cliModule = load('.').default;
   if (!OpaqueCliModule.isType(cliModule)) return undefined;
   const { commands } = OpaqueCliModule.toInternal(cliModule);
