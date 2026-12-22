@@ -24,6 +24,7 @@ import {
   registerMswTestHooks,
 } from '@backstage/backend-test-utils';
 import { ConfigReader } from '@backstage/config';
+import { getGitLabFileFetchUrl } from '@backstage/integration';
 import { EntityProviderConnection } from '@backstage/plugin-catalog-node';
 import { DefaultEventsService } from '@backstage/plugin-events-node';
 import { http, HttpResponse } from 'msw';
@@ -467,6 +468,42 @@ describe('GitlabDiscoveryEntityProvider - refresh', () => {
       );
     },
   );
+
+  it('should encode discovered file paths without losing reserved characters', async () => {
+    const filePath = 'team#1/100% ready?/catalog-info.yaml';
+    server.use(
+      http.get('https://example.com/api/v4/projects/1/repository/tree', () =>
+        HttpResponse.json([
+          { id: '1', name: 'catalog-info.yaml', path: filePath, type: 'blob' },
+        ]),
+      ),
+    );
+    const applyMutation = jest.fn();
+    const provider = GitlabDiscoveryEntityProvider.fromConfig(
+      new ConfigReader(mock.config_single_integration_wildcard_entity_filename),
+      { logger, schedule: new PersistingTaskRunner() },
+    )[0];
+    await provider.connect({ applyMutation, refresh: jest.fn() });
+    await provider.refresh(logger);
+
+    const targets = applyMutation.mock.calls[0][0].entities.map(
+      (entity: any) => entity.entity.spec.target,
+    );
+    const target =
+      'https://example.com/group1/test-repo1/-/blob/main/team%231/100%25%20ready%3F/catalog-info.yaml';
+    expect(targets).toContain(target);
+    await expect(
+      getGitLabFileFetchUrl(target, {
+        host: 'example.com',
+        apiBaseUrl: 'https://example.com/api/v4',
+        baseUrl: 'https://example.com',
+      }),
+    ).resolves.toBe(
+      `https://example.com/api/v4/projects/group1%2Ftest-repo1/repository/files/${encodeURIComponent(
+        filePath,
+      )}/raw?ref=main`,
+    );
+  });
 
   it('should filter fork projects', async () => {
     const config = new ConfigReader(mock.config_single_integration_skip_forks);
@@ -924,7 +961,12 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
     expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(0);
   });
 
-  it('should match entityFilename containing a directory in push events', async () => {
+  const pathCases = [
+    ['team one/catalog-info.yaml', 'team one/catalog-info.yaml'],
+    ['team one/catalog-info.y?(a)ml', 'team%20one/catalog-info.yaml'],
+  ];
+
+  it.each(pathCases)('uses push URLs for %s', async (pattern, targetPath) => {
     const config = new ConfigReader({
       ...mock.config_single_integration,
       catalog: {
@@ -933,7 +975,7 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
             'test-id': {
               ...(mock.config_single_integration as any).catalog.providers
                 .gitlab['test-id'],
-              entityFilename: '.backstage/catalog-info.yaml',
+              entityFilename: pattern,
             },
           },
         },
@@ -941,8 +983,18 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
     });
     server.use(
       http.head(
-        'https://example.com/api/v4/projects/1/repository/files/.backstage%2Fcatalog-info.yaml',
+        'https://example.com/api/v4/projects/1/repository/files/team%20one%2Fcatalog-info.yaml',
         () => new HttpResponse(null, { status: 200 }),
+      ),
+      http.get('https://example.com/api/v4/projects/1/repository/tree', () =>
+        HttpResponse.json([
+          {
+            id: '1',
+            name: 'catalog-info.yaml',
+            path: 'team one/catalog-info.yaml',
+            type: 'blob',
+          },
+        ]),
       ),
     );
     const schedule = new PersistingTaskRunner();
@@ -975,13 +1027,13 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
           {
             ...commit,
             added: [
-              '.backstage/catalog-info.yaml',
+              'team one/catalog-info.yaml',
               'catalog-info.yaml',
-              'services/a/.backstage/catalog-info.yaml',
+              'services/a/team one/catalog-info.yaml',
             ],
             modified: [
-              '.backstage/catalog-info.yaml',
-              'services/a/.backstage/catalog-info.yaml',
+              'team one/catalog-info.yaml',
+              'services/a/team one/catalog-info.yaml',
             ],
             removed: [],
           },
@@ -995,12 +1047,12 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
     expect(mutation.removed).toEqual([]);
     expect(mutation.added).toHaveLength(1);
     expect(mutation.added[0].entity.spec.target).toBe(
-      `${url}/-/blob/main/.backstage/catalog-info.yaml`,
+      `${url}/-/blob/main/${targetPath}`,
     );
     expect(entityProviderConnection.refresh).toHaveBeenCalledWith({
       keys: [
-        `url:${url}/-/tree/main/.backstage/catalog-info.yaml`,
-        `url:${url}/-/blob/main/.backstage/catalog-info.yaml`,
+        `url:${url}/-/tree/main/${targetPath}`,
+        `url:${url}/-/blob/main/${targetPath}`,
       ],
     });
   });

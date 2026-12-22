@@ -465,9 +465,27 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
   ): LocationSpec {
     return {
       type: 'url',
-      target: `${projectURL}/-/blob/${branch}/${catalogFile}`,
+      target: this.createProjectFileUrl(
+        projectURL,
+        branch,
+        catalogFile,
+        'blob',
+      ),
       presence: 'optional',
     };
+  }
+
+  private createProjectFileUrl(
+    projectUrl: string,
+    branch: string,
+    filePath: string,
+    view: 'blob' | 'tree',
+  ): string {
+    // Keep existing location identities for exact filenames and search results.
+    const targetPath = this.catalogFileMatcher.hasMagic()
+      ? filePath.split('/').map(encodeURIComponent).join('/')
+      : filePath;
+    return `${projectUrl}/-/${view}/${branch}/${targetPath}`;
   }
 
   private createLocationSpec(projectMatch: MatchedProjectFile): LocationSpec {
@@ -570,11 +588,21 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
         keys: [
           ...modified.map(
             filePath =>
-              `url:${project.web_url}/-/tree/${targetBranch}/${filePath}`,
+              `url:${this.createProjectFileUrl(
+                project.web_url,
+                targetBranch,
+                filePath,
+                'tree',
+              )}`,
           ),
           ...modified.map(
             filePath =>
-              `url:${project.web_url}/-/blob/${targetBranch}/${filePath}`,
+              `url:${this.createProjectFileUrl(
+                project.web_url,
+                targetBranch,
+                filePath,
+                'blob',
+              )}`,
           ),
         ],
       });
@@ -666,13 +694,9 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     const matchingFiles = addedFiles.filter(file => this.filePathMatches(file));
 
     // Create a location spec for each matching file
-    const locationSpecs: LocationSpec[] = matchingFiles.map(file => ({
-      type: 'url',
-      target: `${project.web_url}/-/blob/${projectBranch}/${file}`,
-      presence: 'optional',
-    }));
-
-    return locationSpecs;
+    return matchingFiles.map(file =>
+      this.createLocationSpecFromParams(project.web_url, projectBranch, file),
+    );
   }
 
   /**
