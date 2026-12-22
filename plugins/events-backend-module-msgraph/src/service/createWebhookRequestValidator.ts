@@ -112,9 +112,7 @@ export function createWebhookRequestValidator(
       request.body === null ||
       !('value' in request.body)
     ) {
-      logger.warn(
-        `Received invalid webhook request: ${JSON.stringify(request.body)}`,
-      );
+      logger.warn('Received invalid webhook request');
 
       context.reject();
       return;
@@ -123,11 +121,7 @@ export function createWebhookRequestValidator(
     const { value } = request.body as ChangeNotificationCollection;
 
     if (!Array.isArray(value)) {
-      logger.warn(
-        `Received invalid notification collection: ${JSON.stringify(
-          request.body,
-        )}`,
-      );
+      logger.warn('Received invalid notification collection');
 
       context.reject();
       return;
