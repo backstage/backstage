@@ -188,9 +188,9 @@ export class MicrosoftGraphSubscriptionManager {
       try {
         await scheduler.triggerTask(TASK_ID);
       } catch (error) {
-        if (error instanceof ConflictError) {
+        if (ConflictError.is(error)) {
           // the task is already running - do nothing
-        } else if (error instanceof NotFoundError) {
+        } else if (NotFoundError.is(error)) {
           // the task does not exist
           this.logger.error(
             `Task ${TASK_ID} not found when trying to trigger it`,
