@@ -283,7 +283,7 @@ backslashes, whitespace or control characters, slash-prefixed absolute URLs
 (`/https://...`), and relative links whose first path segment contains a colon
 (`/http:...`, `/javascript:...`, and similar) are rejected with HTTP 400.
 Links that resolve to the same origin as `app.baseUrl` (matching scheme, host,
-and port) are always allowed. Absolute links must not include userinfo such as
+and port) are always allowed. Absolute links must not include `userinfo` such as
 `user@host` or `user:pass@host`. Matching is host-only: allowing `example.com`
 also allows `http://example.com:6666`. Subdomains are not implied — allowing
 `example.com` does not allow `test.example.com`. Wildcards such as
