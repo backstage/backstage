@@ -456,8 +456,8 @@ export class MicrosoftGraphClient {
     // Find the biggest picture that is smaller than the max size
     for (const p of photos) {
       if (
-        !selectedPhoto ||
-        (p.height! >= selectedPhoto.height! && p.height! <= maxSize)
+        p.height! <= maxSize &&
+        (!selectedPhoto || p.height! >= selectedPhoto.height!)
       ) {
         selectedPhoto = p;
       }
