@@ -2055,7 +2055,16 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
     const knex = await databases.init(databaseId);
     await migrateUntilBefore(knex, '20261221000000_locations_unique_target.js');
 
+    const isMysql = databaseId.startsWith('MYSQL');
+    if (isMysql) {
+      // The hash must not depend on the column's character set
+      await knex.raw(
+        'ALTER TABLE locations MODIFY target text CHARACTER SET latin1 NOT NULL',
+      );
+    }
+
     const target = 'https://example.com/a/catalog-info.yaml';
+    const accented = 'https://example.com/café/catalog-info.yaml';
     const location = (id: string, t: string, type = 'url') => ({
       id,
       type,
@@ -2067,9 +2076,18 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
       location('aaaaaaaa-0000-0000-0000-000000000001', target),
       location('aaaaaaaa-0000-0000-0000-000000000003', target.toUpperCase()),
       location('aaaaaaaa-0000-0000-0000-000000000005', target, 'URL'),
+      location('aaaaaaaa-0000-0000-0000-000000000006', accented),
     ]);
 
     await migrateUpOnce(knex);
+    if (isMysql) {
+      // A restart after a partial run on MySQL skips the steps that ran
+      await jest
+        .requireActual<{ up(knex: Knex): Promise<void> }>(
+          '../../migrations/20261221000000_locations_unique_target',
+        )
+        .up(knex);
+    }
 
     // Duplicates keep the lowest ID, and types and targets are compared
     // exactly
@@ -2086,16 +2104,37 @@ describe.each(databases.eachSupportedId())('migrations, %p', databaseId => {
         target: target.toUpperCase(),
       },
       { id: 'aaaaaaaa-0000-0000-0000-000000000005', type: 'URL', target },
+      {
+        id: 'aaaaaaaa-0000-0000-0000-000000000006',
+        type: 'url',
+        target: accented,
+      },
     ]);
+
+    // The hash is over UTF-8, and lookups hash their input the same way
+    const md5 = (t: string) => createHash('md5').update(t).digest('hex');
+    const lookupHash = isMysql ? 'md5(CONVERT(? USING utf8mb4))' : 'md5(?)';
     const hashes = databaseId.startsWith('SQLITE')
       ? []
       : await knex('locations')
-          .where('id', 'aaaaaaaa-0000-0000-0000-000000000001')
+          .whereIn('id', [
+            'aaaaaaaa-0000-0000-0000-000000000001',
+            'aaaaaaaa-0000-0000-0000-000000000006',
+          ])
+          .orderBy('id')
           .pluck('target_hash');
-    expect(hashes).toEqual(
+    const found = databaseId.startsWith('SQLITE')
+      ? []
+      : await knex('locations')
+          .whereRaw(`target_hash = ${lookupHash}`, [accented])
+          .pluck('id');
+    expect({ hashes, found }).toEqual(
       databaseId.startsWith('SQLITE')
-        ? []
-        : [createHash('md5').update(target).digest('hex')],
+        ? { hashes: [], found: [] }
+        : {
+            hashes: [md5(target), md5(accented)],
+            found: ['aaaaaaaa-0000-0000-0000-000000000006'],
+          },
     );
 
     // Older code that doesn't know about the hash is still held to it

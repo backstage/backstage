@@ -370,8 +370,8 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
   /**
    * Narrows a query to the locations with the given type and targets. Outside
    * of SQLite, the generated hash lets the unique index find them. The
-   * database hashes the given targets too, so that both sides agree on the
-   * encoding.
+   * database hashes the given targets too, the same way as the generated
+   * column, so that both sides agree on the encoding.
    */
   #whereTargets<T extends {}>(
     query: Knex.QueryBuilder<DbLocationsRow, T>,
@@ -379,11 +379,16 @@ export class DefaultLocationStore implements LocationStore, EntityProvider {
     targets: string[],
   ): Knex.QueryBuilder<DbLocationsRow, T> {
     const narrowed = query.where('type', '=', type).whereIn('target', targets);
-    if (this.db.client.config.client.includes('sqlite')) {
+    const client = this.db.client.config.client;
+    if (client.includes('sqlite')) {
       return narrowed;
     }
+    // Must match the generated column expression in the migration
+    const hash = client.includes('mysql')
+      ? 'md5(CONVERT(? USING utf8mb4))'
+      : 'md5(?)';
     return narrowed.whereRaw(
-      `target_hash IN (${targets.map(() => 'md5(?)').join(', ')})`,
+      `target_hash IN (${targets.map(() => hash).join(', ')})`,
       targets,
     );
   }

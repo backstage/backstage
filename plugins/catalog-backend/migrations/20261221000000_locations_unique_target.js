@@ -37,10 +37,25 @@ async function removeDuplicates(knex) {
       seen.add(key);
     }
   }
+  const isMysql = knex.client.config.client.includes('mysql');
   for (let i = 0; i < duplicateIds.length; i += 100) {
-    await knex('locations')
-      .whereIn('id', duplicateIds.slice(i, i + 100))
-      .delete();
+    const ids = duplicateIds.slice(i, i + 100);
+    if (isMysql) {
+      // Older instances can still change rows here, so only delete a row
+      // that still has a lower ID duplicate at the time of the delete.
+      await knex.raw(
+        `DELETE d FROM locations d
+         JOIN locations k
+           ON k.type = d.type
+          AND k.target_hash = d.target_hash
+          AND k.target = d.target
+          AND k.id < d.id
+         WHERE d.id IN (${ids.map(() => '?').join(', ')})`,
+        ids,
+      );
+    } else {
+      await knex('locations').whereIn('id', ids).delete();
+    }
   }
 }
 
@@ -53,7 +68,8 @@ async function removeDuplicates(knex) {
  * and are still held to the constraint. SQLite has no such limit, and no md5
  * function, so it indexes the target directly. MySQL compares types
  * case-insensitively by default, so the type column is made exact there, like
- * on the other databases.
+ * on the other databases, and the hash is taken over the target as UTF-8
+whatever the column's character set.
  *
  * Duplicates that were registered concurrently before this keep the row with
  * the lowest ID. Their entity refs were all derived from the type and target,
@@ -81,8 +97,18 @@ exports.up = async function up(knex) {
     );
     if (!(await knex.schema.hasColumn('locations', 'target_hash'))) {
       await knex.raw(
-        `ALTER TABLE locations ADD COLUMN target_hash char(32) GENERATED ALWAYS AS (md5(target)) STORED COMMENT 'The md5 hex digest of the target, for uniqueness'`,
+        `ALTER TABLE locations ADD COLUMN target_hash char(32) GENERATED ALWAYS AS (md5(CONVERT(target USING utf8mb4))) STORED COMMENT 'The md5 hex digest of the target, for uniqueness'`,
       );
+    }
+  }
+
+  if (client.includes('mysql')) {
+    const [indexes] = await knex.raw(
+      'SHOW INDEX FROM locations WHERE Key_name = ?',
+      [INDEX_NAME],
+    );
+    if (indexes.length > 0) {
+      return;
     }
   }
 
