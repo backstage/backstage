@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import pLimit from 'p-limit';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 import { createMockDirectory } from '@backstage/backend-test-utils';
@@ -106,8 +107,15 @@ describe('CLI help discovery', () => {
         });
       `,
     };
-    dir.setContent({ a: fixture, b: fixture });
-    const inputs = ['a', 'b'].map(name => ({
+    dir.setContent({
+      a: fixture,
+      unsupported: {
+        'package.json': JSON.stringify(pkg),
+        'index.js': 'exports.default = {};',
+      },
+      b: fixture,
+    });
+    const inputs = ['a', 'unsupported', 'b'].map(name => ({
       dir: dir.resolve(name),
       bin: 'cli.js',
     }));
@@ -117,7 +125,8 @@ describe('CLI help discovery', () => {
         cache.get(path)?.find(page => page.path[0] === 'check')?.usage,
     );
     expect(ids[0]).toMatch(new RegExp(`^${process.pid}:[1-9][0-9]*$`));
-    expect(ids[1]).toBe(ids[0]);
+    expect(cache.has(dir.resolve('unsupported'))).toBe(false);
+    expect(ids[2]).toBe(ids[0]);
   });
 
   it('matches binary help for nested commands and package-specific variants', async () => {
@@ -183,7 +192,7 @@ describe('CLI help discovery', () => {
     const cache = await collectModulePages(input);
     const pages = cache.get(dir.path);
     const run = createBinRunner(dir.path, 'cli.js');
-    expect(pages).toEqual(await exploreCliHelpPages(args => run(...args)));
+    expect(pages).toEqual(await exploreCliHelpPages(run, pLimit(2)));
     expect(pages?.map(page => page.usage)).toEqual([
       'example [flags...]',
       'example package [flags...]',
@@ -196,15 +205,5 @@ describe('CLI help discovery', () => {
 
     process.env.BACKSTAGE_CLI_REPORTS_GENERIC = '1';
     expect((await collectModulePages(input)).size).toBe(0);
-  });
-
-  it('leaves unsupported module exports to the binary', async () => {
-    dir.setContent({
-      'package.json': JSON.stringify(pkg),
-      'index.js': 'exports.default = {};',
-      'cli.js': "console.log('Usage: generic');",
-    });
-    const cache = await collectModulePages([{ dir: dir.path, bin: 'cli.js' }]);
-    expect(cache.size).toBe(0);
   });
 });

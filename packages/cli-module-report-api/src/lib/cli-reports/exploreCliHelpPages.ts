@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import type pLimit from 'p-limit';
 import type { CliHelpPage } from './types';
 
 export function parseHelpPage(helpPageContent: string) {
@@ -81,27 +82,37 @@ export function parseHelpPage(helpPageContent: string) {
 }
 
 export async function exploreCliHelpPages(
-  run: (args: string[]) => Promise<string>,
-  options: { serial?: boolean } = {},
+  run: (...args: string[]) => Promise<string>,
+  limit?: ReturnType<typeof pLimit>,
 ): Promise<CliHelpPage[]> {
   const helpPages = new Array<CliHelpPage>();
-  async function visit(path: string[]) {
-    const parsed = parseHelpPage(await run([...path, '--help']));
-    helpPages.push({ path, ...parsed });
-    const children = parsed.commands
-      .map(command => command.split(/[|\s]/)[0])
-      .filter(command => command !== 'help')
-      .map(command => [...path, command]);
 
-    if (options.serial) {
-      for (const child of children) await visit(child);
+  async function exploreHelpPage(...path: string[]) {
+    const content = limit
+      ? await limit(() => run(...path, '--help'))
+      : await run(...path, '--help');
+    const parsed = parseHelpPage(content);
+    helpPages.push({ path, ...parsed });
+
+    const commands = parsed.commands
+      .map(command => command.split(/[|\s]/)[0])
+      .filter(command => command !== 'help');
+
+    if (limit) {
+      await Promise.all(
+        commands.map(command => exploreHelpPage(...path, command)),
+      );
     } else {
-      await Promise.all(children.map(visit));
+      // The worker shares process.argv and stdio across calls to runCli.
+      for (const command of commands) {
+        await exploreHelpPage(...path, command);
+      }
     }
   }
 
-  await visit([]);
-  return helpPages.sort((a, b) =>
-    a.path.join(' ').localeCompare(b.path.join(' ')),
-  );
+  await exploreHelpPage();
+
+  helpPages.sort((a, b) => a.path.join(' ').localeCompare(b.path.join(' ')));
+
+  return helpPages;
 }

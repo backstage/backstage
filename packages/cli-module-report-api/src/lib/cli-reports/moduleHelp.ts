@@ -104,22 +104,21 @@ async function capture(render: () => Promise<void>) {
   let failed = false;
   process.exitCode = 0;
   const chunks: Buffer[] = [];
-  const output = new Writable({
-    write(chunk, _encoding, callback) {
-      if (!exited) chunks.push(chunk);
-      callback();
-    },
-  });
-  process.stdout.write = output.write.bind(output);
   // runCli may catch our exit signal and print it as an error. Only
   // consider output and the exit code up to the first exit attempt.
-  const errors = new Writable({
-    write(chunk, _encoding, callback) {
-      if (!exited && chunk.length) failed = true;
-      callback();
-    },
+  function intercept(onData: (chunk: Buffer) => void) {
+    const stream = new Writable({
+      write(chunk, _encoding, callback) {
+        if (!exited && chunk.length) onData(chunk);
+        callback();
+      },
+    });
+    return stream.write.bind(stream);
+  }
+  process.stdout.write = intercept(chunk => chunks.push(chunk));
+  process.stderr.write = intercept(() => {
+    failed = true;
   });
-  process.stderr.write = errors.write.bind(errors);
   process.exit = ((code?: number | string | null) => {
     if (!exited && Number(code ?? process.exitCode ?? 0) !== 0) failed = true;
     exited = true;
@@ -150,11 +149,8 @@ async function collectModuleHelp(dir: string, bin: string) {
     load('@backstage/cli-node/config/nodeTransform.cjs');
   }
   const modules = [load('.').default];
-  return exploreCliHelpPages(
-    args => {
-      process.argv = [...argv, ...args];
-      return capture(() => runCli({ modules, name, version }));
-    },
-    { serial: true },
-  );
+  return exploreCliHelpPages((...args) => {
+    process.argv = [...argv, ...args];
+    return capture(() => runCli({ modules, name, version }));
+  });
 }

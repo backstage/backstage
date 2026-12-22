@@ -44,11 +44,6 @@ export async function runCliExtraction({
   // multiple help-page invocations in parallel without exhausting resources.
   const limit = pLimit(os.cpus().length);
 
-  function exploreBinary(dir: string, bin: string) {
-    const run = createBinRunner(dir, bin);
-    return exploreCliHelpPages(args => limit(() => run(...args)));
-  }
-
   const packages = await Promise.all(
     packageDirs.map(async packageDir => {
       console.log(`## Processing ${packageDir}`);
@@ -84,11 +79,13 @@ export async function runCliExtraction({
           pkgJson.backstage?.role === 'cli-module'
             ? (await modulePages).get(fullDir)
             : undefined;
-        const helpPages = pages ?? (await exploreBinary(fullDir, pkgJson.bin));
+        const run = createBinRunner(fullDir, pkgJson.bin);
+        const helpPages = pages ?? (await exploreCliHelpPages(run, limit));
         models.push({ name: basename(pkgJson.bin), helpPages });
       } else {
         for (const [name, path] of Object.entries<string>(pkgJson.bin)) {
-          const helpPages = await exploreBinary(fullDir, path);
+          const run = createBinRunner(fullDir, path);
+          const helpPages = await exploreCliHelpPages(run, limit);
           models.push({ name, helpPages });
         }
       }
