@@ -36,10 +36,11 @@ describe('generateTypeScriptReport', () => {
             `
             import { Options as External } from 'external';
             import type Default from 'library';
+            import legacy = require('legacy');
             import * as lib from 'library';
             import * as local from './local';
             /** @ignore */
-            interface Helper { value: External; child?: Helper; run: typeof lib.run; result: Default; nested: local.Nested }
+            interface Helper { config: legacy.Config; value: External; child?: Helper; run: typeof lib.run; result: Default; nested: local.Nested }
             interface Options { data: Helper }
             /** @public */
             export declare function make(options: Options): string;
@@ -83,6 +84,7 @@ describe('generateTypeScriptReport', () => {
         expect(text).toContain('interface Options_2');
         expect(text).toContain('child?: Helper');
         expect(text).toContain("value: import('external').Options");
+        expect(text).toContain("config: import('legacy').Config");
         expect(text).toContain('data: Helper');
         expect(text).toContain('private constructor();');
         expect(text).toContain("run: typeof import('library').run");

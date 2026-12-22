@@ -26,7 +26,9 @@ export const Accordion: import('react').ForwardRefExoticComponent<
 
 // @public
 export const AccordionDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Accordion';
   };
@@ -48,7 +50,9 @@ export const AccordionGroup: import('react').ForwardRefExoticComponent<
 
 // @public
 export const AccordionGroupDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-AccordionGroup';
   };
@@ -88,7 +92,9 @@ export const AccordionPanel: import('react').ForwardRefExoticComponent<
 
 // @public
 export const AccordionPanelDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-AccordionPanel';
   };
@@ -125,7 +131,9 @@ export const AccordionTrigger: import('react').ForwardRefExoticComponent<
 
 // @public
 export const AccordionTriggerDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-AccordionTrigger';
     readonly button: 'bui-AccordionTriggerButton';
@@ -164,7 +172,9 @@ export const Alert: import('react').ForwardRefExoticComponent<
 
 // @public
 export const AlertDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Alert';
     readonly contentWrapper: 'bui-AlertContentWrapper';
@@ -252,7 +262,9 @@ export const Avatar: import('react').ForwardRefExoticComponent<
 
 // @public
 export const AvatarDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-AvatarRoot';
     readonly image: 'bui-AvatarImage';
@@ -293,7 +305,9 @@ export const Badge: import('react').ForwardRefExoticComponent<
 
 // @public
 export const BadgeDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Badge';
     readonly icon: 'bui-BadgeIcon';
@@ -361,7 +375,9 @@ export const Box: import('react').ForwardRefExoticComponent<
 
 // @public
 export const BoxDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Box';
   };
@@ -472,7 +488,9 @@ export const Button: import('react').ForwardRefExoticComponent<
 
 // @public
 export const ButtonDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Button';
     readonly content: 'bui-ButtonContent';
@@ -511,7 +529,9 @@ export const ButtonIcon: import('react').ForwardRefExoticComponent<
 
 // @public
 export const ButtonIconDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-ButtonIcon';
     readonly content: 'bui-ButtonIconContent';
@@ -564,7 +584,9 @@ export const ButtonLink: import('react').ForwardRefExoticComponent<
 
 // @public
 export const ButtonLinkDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-ButtonLink';
     readonly content: 'bui-ButtonLinkContent';
@@ -650,7 +672,9 @@ export const CardBody: import('react').ForwardRefExoticComponent<
 
 // @public
 export const CardBodyDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-CardBody';
   };
@@ -683,7 +707,9 @@ export type CardButtonVariant = {
 
 // @public
 export const CardDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Card';
     readonly trigger: 'bui-CardTrigger';
@@ -709,7 +735,9 @@ export const CardFooter: import('react').ForwardRefExoticComponent<
 
 // @public
 export const CardFooterDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-CardFooter';
   };
@@ -737,7 +765,9 @@ export const CardHeader: import('react').ForwardRefExoticComponent<
 
 // @public
 export const CardHeaderDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-CardHeader';
   };
@@ -863,7 +893,9 @@ export const Checkbox: import('react').ForwardRefExoticComponent<
 
 // @public
 export const CheckboxDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Checkbox';
     readonly indicator: 'bui-CheckboxIndicator';
@@ -881,7 +913,9 @@ export const CheckboxGroup: import('react').ForwardRefExoticComponent<
 
 // @public
 export const CheckboxGroupDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-CheckboxGroup';
     readonly content: 'bui-CheckboxGroupContent';
@@ -1117,7 +1151,9 @@ export type ComboboxCommonProps<
 
 // @public
 export const ComboboxDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Combobox';
     readonly popover: 'bui-ComboboxPopover';
@@ -1145,7 +1181,9 @@ export const ComboboxDefinition: {
 
 // @public
 export const ComboboxInputDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-ComboboxInput';
     readonly icon: 'bui-ComboboxInputIcon';
@@ -1166,7 +1204,9 @@ export function ComboboxItem<T extends object = object>(
 
 // @public
 export const ComboboxItemDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-ComboboxItem';
     readonly indicator: 'bui-ComboboxItemIndicator';
@@ -1199,7 +1239,9 @@ export function ComboboxItemProfile<T extends object = object>(
 
 // @public
 export const ComboboxItemProfileDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-ComboboxItemProfile';
     readonly avatar: 'bui-ComboboxItemAvatar';
@@ -1278,7 +1320,9 @@ export function ComboboxItemText<T extends object = object>(
 
 // @public
 export const ComboboxItemTextDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-ComboboxItemText';
     readonly leadingIcon: 'bui-ComboboxItemTextLeadingIcon';
@@ -1329,7 +1373,9 @@ export type ComboboxKeySelectionProps<
 
 // @public
 export const ComboboxListBoxDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-ComboboxList';
     readonly noResults: 'bui-ComboboxNoResults';
@@ -1350,7 +1396,9 @@ export const ComboboxListBoxDefinition: {
 
 // @public
 export const ComboboxListBoxItemDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-ComboboxItem';
     readonly indicator: 'bui-ComboboxItemIndicator';
@@ -1448,7 +1496,9 @@ export type ComboboxSearch<T> =
 
 // @public
 export const ComboboxSectionDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-ComboboxSection';
     readonly header: 'bui-ComboboxSectionHeader';
@@ -1555,7 +1605,9 @@ export type ContainerBg =
 
 // @public
 export const ContainerDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Container';
   };
@@ -1619,7 +1671,9 @@ export const DatePicker: import('react').ForwardRefExoticComponent<
 
 // @public
 export const DatePickerCalendarDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-DatePickerCalendar';
     readonly header: 'bui-DatePickerCalendarHeader';
@@ -1636,7 +1690,9 @@ export const DatePickerCalendarDefinition: {
 
 // @public
 export const DatePickerDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-DatePicker';
   };
@@ -1654,7 +1710,9 @@ export const DatePickerDefinition: {
 
 // @public
 export const DatePickerGroupDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-DatePickerGroup';
     readonly dateInput: 'bui-DatePickerDateInput';
@@ -1691,7 +1749,9 @@ export const DateRangePicker: import('react').ForwardRefExoticComponent<
 
 // @public
 export const DateRangePickerDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-DateRangePicker';
   };
@@ -1738,7 +1798,9 @@ export const DialogBody: import('react').ForwardRefExoticComponent<
 
 // @public
 export const DialogBodyDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-DialogBody';
   };
@@ -1761,7 +1823,9 @@ export interface DialogBodyProps
 
 // @public
 export const DialogDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-DialogOverlay';
     readonly container: 'bui-Dialog';
@@ -1784,7 +1848,9 @@ export const DialogFooter: import('react').ForwardRefExoticComponent<
 
 // @public
 export const DialogFooterDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-DialogFooter';
   };
@@ -1812,7 +1878,9 @@ export const DialogHeader: import('react').ForwardRefExoticComponent<
 
 // @public
 export const DialogHeaderDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-DialogHeader';
     readonly title: 'bui-DialogHeaderTitle';
@@ -1873,7 +1941,9 @@ export const FieldLabel: import('react').ForwardRefExoticComponent<
 
 // @public
 export const FieldLabelDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-FieldLabelWrapper';
     readonly label: 'bui-FieldLabel';
@@ -1922,7 +1992,9 @@ export const Flex: import('react').ForwardRefExoticComponent<
 
 // @public
 export const FlexDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Flex';
   };
@@ -2000,7 +2072,9 @@ export const FullPage: import('react').ForwardRefExoticComponent<
 
 // @public
 export const FullPageDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-FullPage';
   };
@@ -2038,7 +2112,9 @@ export const Grid: {
 
 // @public
 export const GridDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Grid';
   };
@@ -2076,7 +2152,9 @@ export const GridDefinition: {
 
 // @public
 export const GridItemDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-GridItem';
   };
@@ -2141,7 +2219,9 @@ export interface HeaderBreadcrumb {
 
 // @public
 export const HeaderDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly bg: 'consumer';
   readonly classNames: {
     readonly headerTop: 'bui-HeaderTop';
@@ -2216,7 +2296,9 @@ export const HeaderMetadataUsers: ({
 
 // @public
 export const HeaderNavDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-HeaderNav';
     readonly list: 'bui-HeaderNavList';
@@ -2233,7 +2315,9 @@ export const HeaderNavDefinition: {
 
 // @public
 export const HeaderNavGroupDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-HeaderNavGroup';
   };
@@ -2244,7 +2328,9 @@ export const HeaderNavGroupDefinition: {
 
 // @public
 export const HeaderNavItemDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-HeaderNavItem';
   };
@@ -2301,7 +2387,9 @@ export type HeaderPageBreadcrumb = HeaderBreadcrumb;
 
 // @public @deprecated
 export const HeaderPageDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly bg: 'consumer';
   readonly classNames: {
     readonly headerTop: 'bui-HeaderTop';
@@ -2400,7 +2488,9 @@ export const Link: import('react').ForwardRefExoticComponent<
 
 // @public
 export const LinkDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Link';
   };
@@ -2464,7 +2554,9 @@ export const List: <T extends object>(
 
 // @public
 export const ListDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-List';
   };
@@ -2499,7 +2591,9 @@ export const ListRow: (
 
 // @public
 export const ListRowDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly bg: 'consumer';
   readonly classNames: {
     readonly root: 'bui-ListRow';
@@ -2604,7 +2698,9 @@ export interface MenuAutocompleteProps<T>
 
 // @public
 export const MenuDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-MenuPopover';
     readonly inner: 'bui-MenuInner';
@@ -2768,7 +2864,9 @@ export const NumberField: import('react').ForwardRefExoticComponent<
 
 // @public
 export const NumberFieldDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-NumberField';
     readonly inputWrapper: 'bui-InputWrapper';
@@ -2886,7 +2984,9 @@ export const PasswordField: import('react').ForwardRefExoticComponent<
 
 // @public
 export const PasswordFieldDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-PasswordField';
     readonly inputWrapper: 'bui-PasswordFieldInputWrapper';
@@ -2941,7 +3041,9 @@ export interface PluginHeaderBreadcrumbEntry {
 
 // @public
 export const PluginHeaderDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-PluginHeader';
     readonly toolbar: 'bui-PluginHeaderToolbar';
@@ -2987,7 +3089,9 @@ export const Popover: import('react').ForwardRefExoticComponent<
 
 // @public
 export const PopoverDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Popover';
     readonly arrow: 'bui-PopoverArrow';
@@ -3038,7 +3142,9 @@ export const Radio: import('react').ForwardRefExoticComponent<
 
 // @public
 export const RadioDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Radio';
   };
@@ -3054,7 +3160,9 @@ export const RadioGroup: import('react').ForwardRefExoticComponent<
 
 // @public
 export const RadioGroupDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-RadioGroup';
     readonly content: 'bui-RadioGroupContent';
@@ -3143,7 +3251,9 @@ export function SearchAutocomplete(
 
 // @public
 export const SearchAutocompleteDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly bg: 'consumer';
   readonly classNames: {
     readonly root: 'bui-SearchAutocomplete';
@@ -3226,7 +3336,9 @@ export const SearchField: import('react').ForwardRefExoticComponent<
 
 // @public
 export const SearchFieldDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-SearchField';
     readonly clear: 'bui-SearchFieldClear';
@@ -3380,7 +3492,9 @@ export type SelectCommonProps<
 
 // @public
 export const SelectContentDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-SelectContent';
     readonly searchWrapper: 'bui-SelectSearchWrapper';
@@ -3403,7 +3517,9 @@ export const SelectContentDefinition: {
 
 // @public
 export const SelectDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Select';
     readonly popover: 'bui-SelectPopover';
@@ -3437,7 +3553,9 @@ export function SelectItem<T extends object = object>(
 
 // @public
 export const SelectItemDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-SelectItem';
     readonly indicator: 'bui-SelectItemIndicator';
@@ -3468,7 +3586,9 @@ export function SelectItemProfile<T extends object = object>(
 
 // @public
 export const SelectItemProfileDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-SelectItemProfile';
     readonly content: 'bui-SelectItemContent';
@@ -3534,7 +3654,9 @@ export function SelectItemText<T extends object = object>(
 
 // @public
 export const SelectItemTextDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-SelectItemText';
     readonly content: 'bui-SelectItemContent';
@@ -3572,7 +3694,9 @@ export type SelectItemTextProps<T extends object = object> =
 
 // @public
 export const SelectListBoxDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-SelectList';
     readonly noResults: 'bui-SelectNoResults';
@@ -3592,7 +3716,9 @@ export const SelectListBoxDefinition: {
 
 // @public
 export const SelectListBoxItemDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly label: 'bui-SelectItemLabel';
   };
@@ -3697,7 +3823,9 @@ export type SelectSearch<T> =
 
 // @public
 export const SelectSectionDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-SelectSection';
     readonly header: 'bui-SelectSectionHeader';
@@ -3741,7 +3869,9 @@ export type SelectStaticSearch =
 
 // @public
 export const SelectTriggerDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-SelectTrigger';
     readonly chevron: 'bui-SelectTriggerChevron';
@@ -3760,7 +3890,9 @@ export const Separator: import('react').ForwardRefExoticComponent<
 
 // @public
 export const SeparatorDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Separator';
   };
@@ -3798,7 +3930,9 @@ export const Skeleton: (
 
 // @public
 export const SkeletonDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Skeleton';
   };
@@ -3847,7 +3981,9 @@ export const Slider: (<T extends number | number[]>(
 
 // @public
 export const SliderDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Slider';
     readonly header: 'bui-SliderHeader';
@@ -3930,7 +4066,9 @@ export const Switch: import('react').ForwardRefExoticComponent<
 
 // @public
 export const SwitchDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Switch';
     readonly indicator: 'bui-SwitchIndicator';
@@ -4003,7 +4141,9 @@ export function TableBodySkeleton<
 
 // @public
 export const TableDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Table';
   };
@@ -4051,7 +4191,9 @@ export function TablePagination(
 
 // @public
 export const TablePaginationDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-TablePagination';
     readonly left: 'bui-TablePaginationLeft';
@@ -4225,7 +4367,9 @@ export const Tabs: (
 
 // @public
 export const TabsDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Tabs';
   };
@@ -4258,7 +4402,9 @@ export const TagGroup: <T extends object>(
 
 // @public
 export const TagGroupDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-TagGroup';
     readonly list: 'bui-TagList';
@@ -4324,7 +4470,9 @@ export const TextAreaField: import('react').ForwardRefExoticComponent<
 
 // @public
 export const TextAreaFieldDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-TextAreaField';
     readonly textArea: 'bui-TextArea';
@@ -4373,7 +4521,9 @@ export type TextColorStatus = 'danger' | 'warning' | 'success' | 'info';
 
 // @public
 export const TextDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-Text';
   };
@@ -4407,7 +4557,9 @@ export const TextField: import('react').ForwardRefExoticComponent<
 
 // @public
 export const TextFieldDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-TextField';
     readonly inputWrapper: 'bui-InputWrapper';
@@ -4504,7 +4656,9 @@ export const ToggleButton: import('react').ForwardRefExoticComponent<
 
 // @public
 export const ToggleButtonDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-ToggleButton';
     readonly content: 'bui-ToggleButtonContent';
@@ -4528,7 +4682,9 @@ export const ToggleButtonGroup: import('react').ForwardRefExoticComponent<
 
 // @public
 export const ToggleButtonGroupDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-ToggleButtonGroup';
   };
@@ -4576,7 +4732,9 @@ export const Tooltip: import('react').ForwardRefExoticComponent<
 
 // @public
 export const TooltipDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly tooltip: 'bui-Tooltip';
     readonly content: 'bui-TooltipContent';
@@ -4734,7 +4892,9 @@ export const VisuallyHidden: (
 
 // @public
 export const VisuallyHiddenDefinition: {
-  readonly styles: any;
+  readonly styles: {
+    readonly [key: string]: string;
+  };
   readonly classNames: {
     readonly root: 'bui-VisuallyHidden';
   };

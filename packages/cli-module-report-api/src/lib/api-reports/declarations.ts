@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { createRequire } from 'node:module';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { API, formatDiagnostics, type Program } from 'typescript/async';
 import { createFileSystemLayer } from 'typescript/fs';
@@ -42,11 +43,27 @@ export async function createDeclarations(
   let fileSystem;
   const origins = new Map<string, DeclarationOrigin>();
 
+  // Apps normally import the ambient asset declarations, but their entry
+  // points aren't part of the package API graph.
+  const ambient: string[] = config.fileNames.filter(f =>
+    /\.d\.[cm]?ts$/.test(f),
+  );
+  try {
+    const projectRequire = createRequire(resolve(root, 'package.json'));
+    ambient.push(
+      projectRequire.resolve('@backstage/cli/asset-types/asset-types.d.ts'),
+    );
+  } catch (error) {
+    if (
+      error.code !== 'MODULE_NOT_FOUND' &&
+      error.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED'
+    ) {
+      throw error;
+    }
+  }
+
   const program = await api.createProgram(
-    [
-      ...workspace.flatMap(p => p.entries.map(e => e.source)),
-      ...config.fileNames.filter(f => /\.d\.[cm]?ts$/.test(f)),
-    ],
+    [...workspace.flatMap(p => p.entries.map(e => e.source)), ...ambient],
     {
       ...config.options,
       rootDir: root,
