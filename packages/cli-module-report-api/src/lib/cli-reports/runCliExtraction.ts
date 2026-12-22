@@ -94,19 +94,111 @@ export function parseHelpPage(helpPageContent: string) {
   };
 }
 
+type ModuleCache = Map<string, Promise<Map<string, string> | undefined>>;
+
+function isStringArray(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every(part => typeof part === 'string' && part.length > 0)
+  );
+}
+
+function readDiscovery(message: unknown) {
+  if (
+    !message ||
+    typeof message !== 'object' ||
+    !('type' in message) ||
+    message.type !== 'backstage.cli.discovery' ||
+    !('version' in message) ||
+    message.version !== 1 ||
+    !('name' in message) ||
+    typeof message.name !== 'string' ||
+    !('commands' in message) ||
+    !Array.isArray(message.commands)
+  ) {
+    return undefined;
+  }
+
+  const groups = new Map<string, string[]>();
+  const owners = new Map<string, string>();
+  for (const entry of message.commands) {
+    if (!isStringArray(entry?.path) || !entry.path.length) return undefined;
+    const key = JSON.stringify(entry.path);
+    if (groups.has(key) || owners.has(key)) return undefined;
+    if (isStringArray(entry.children) && entry.module === undefined) {
+      groups.set(key, entry.children);
+    } else if (
+      typeof entry.module === 'string' &&
+      entry.children === undefined
+    ) {
+      owners.set(key, entry.module);
+    } else {
+      return undefined;
+    }
+  }
+  return { name: message.name, groups, owners };
+}
+
 export async function exploreCliHelpPages(
   cwd: string,
   bin: string,
   limit: ReturnType<typeof pLimit>,
   cache?: Map<string, string>,
+  modules?: ModuleCache,
 ): Promise<CliHelpPage[]> {
   const run = createBinRunner(cwd, bin);
   const helpPages = new Array<CliHelpPage>();
+  let discovery: ReturnType<typeof readDiscovery>;
+  const rootHelp = cache?.get('[]');
+  const root = parseHelpPage(rootHelp ?? (await readRootHelp()));
+
+  async function readRootHelp() {
+    if (modules && !process.env.BACKSTAGE_CLI_REPORTS_GENERIC) {
+      // The ordinary root help doubles as a probe. Generic binaries only
+      // need a second call if they fail with an IPC channel attached.
+      const probe = createBinRunner(cwd, bin, message => {
+        discovery ??= readDiscovery(message);
+      });
+      const output = await limit(() => probe('--help')).catch(() => undefined);
+      if (output?.trim()) return output;
+      discovery = undefined;
+    }
+    return limit(() => run('--help'));
+  }
+
+  async function readPage(path: string[]) {
+    if (!path.length) return root;
+    const key = JSON.stringify(path);
+    const content = cache?.get(key);
+    if (content) return parseHelpPage(content);
+
+    if (discovery && root.usage === `${discovery.name} [flags...]`) {
+      const { name, groups, owners } = discovery;
+      // runCli uses the same flags and usage format at every group level.
+      const children = groups.get(key);
+      if (children) {
+        return {
+          ...root,
+          usage: [name, ...path, '[flags...]'].join(' '),
+          commands: children.sort(),
+        };
+      }
+      const owner = owners.get(key);
+      const help = owner && (await modules?.get(owner))?.get(key);
+      if (owner && help) {
+        const page = parseHelpPage(help);
+        // Some parsers (e.g. Jest) build usage from the binary's argv.
+        const usage = [owner, ...path].join(' ');
+        if (page.usage === usage || page.usage?.startsWith(`${usage} `)) {
+          return { ...page, usage: name + page.usage.slice(owner.length) };
+        }
+      }
+    }
+    return parseHelpPage(await limit(() => run(...path, '--help')));
+  }
+
   async function exploreHelpPage(...path: string[]) {
-    const content =
-      cache?.get(JSON.stringify(path)) ??
-      (await limit(() => run(...path, '--help')));
-    const parsed = parseHelpPage(content);
+    const parsed = await readPage(path);
     helpPages.push({ path, ...parsed });
 
     await Promise.all(
@@ -148,13 +240,19 @@ export async function runCliExtraction({
       return { packageDir, fullDir, pkgJson };
     }),
   );
-  const modulePages = collectModulePages(
-    packages.flatMap(({ fullDir, pkgJson }) =>
-      pkgJson.backstage?.role === 'cli-module' &&
-      typeof pkgJson.bin === 'string'
-        ? [{ dir: fullDir, bin: pkgJson.bin }]
-        : [],
-    ),
+  const inputs = packages.flatMap(({ fullDir, pkgJson }) =>
+    pkgJson.backstage?.role === 'cli-module' && typeof pkgJson.bin === 'string'
+      ? [{ dir: fullDir, bin: pkgJson.bin, name: pkgJson.name }]
+      : [],
+  );
+  // Start the standalone modules and binary probes concurrently. Only wait
+  // for the worker when the command actually comes from a selected module.
+  const modulePages = collectModulePages(inputs);
+  const byName: ModuleCache = new Map(
+    inputs.map(({ name, dir }) => [
+      name,
+      modulePages.then(pages => pages.get(dir)),
+    ]),
   );
 
   await Promise.all(
@@ -174,14 +272,19 @@ export async function runCliExtraction({
           fullDir,
           pkgJson.bin,
           limit,
-          pkgJson.backstage?.role === 'cli-module'
-            ? (await modulePages).get(fullDir)
-            : undefined,
+          await byName.get(pkgJson.name),
+          byName,
         );
         models.push({ name: basename(pkgJson.bin), helpPages });
       } else {
         for (const [name, path] of Object.entries<string>(pkgJson.bin)) {
-          const helpPages = await exploreCliHelpPages(fullDir, path, limit);
+          const helpPages = await exploreCliHelpPages(
+            fullDir,
+            path,
+            limit,
+            undefined,
+            byName,
+          );
           models.push({ name, helpPages });
         }
       }

@@ -351,6 +351,46 @@ async function runCommandLevel(options: {
   );
 }
 
+// Only a single unconditional implementation can be reused across CLIs.
+// Leave variant selection to the normal command dispatch in the target CLI.
+function describeCommands(
+  nodes: ReadonlyArray<CommandNode>,
+  path: string[] = [],
+) {
+  const commands: Array<{
+    path: string[];
+    module?: string;
+    children?: string[];
+  }> = [];
+  for (const node of nodes) {
+    if (isCommandNodeHidden(node)) continue;
+    const next = [...path, getNodeName(node)];
+    if (OpaqueCommandTreeNode.isType(node)) {
+      const { children } = OpaqueCommandTreeNode.toInternal(node);
+      const names = children
+        .filter(child => !isCommandNodeHidden(child))
+        .map(getNodeName);
+      if (!children.some(child => getNodeName(child) === 'help')) {
+        names.push('help');
+      }
+      commands.push(
+        { path: next, children: names },
+        ...describeCommands(children, next),
+      );
+    } else {
+      const { variants } = OpaqueCommandLeafNode.toInternal(node);
+      const [variant] = variants;
+      if (variants.length === 1 && !variant.if && variant.module) {
+        commands.push({
+          path: next,
+          module: OpaqueCliModule.toInternal(variant.module).packageName,
+        });
+      }
+    }
+  }
+  return commands;
+}
+
 function handleUnhandledRejection(rejection: unknown): void {
   exitWithError(new ForwardedError('Unhandled rejection', rejection));
 }
@@ -505,6 +545,22 @@ export async function runCli(options: {
   }
 
   const args = process.argv.slice(2);
+  // Report the effective composition after overrides. Keep rendering normal
+  // help so a caller that doesn't understand this version can still use it.
+  if (
+    process.send &&
+    process.env.BACKSTAGE_CLI_DISCOVERY === '1' &&
+    args.length === 1 &&
+    args[0] === '--help'
+  ) {
+    const commands = describeCommands(graph.roots);
+    await new Promise<void>((resolve, reject) => {
+      process.send!(
+        { type: 'backstage.cli.discovery', version: 1, name, commands },
+        (error: Error | null) => (error ? reject(error) : resolve()),
+      );
+    });
+  }
   if (version && hasVersionFlag(args)) {
     console.log(version);
     process.exit(0);
