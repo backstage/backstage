@@ -24,107 +24,12 @@ import fs from 'fs-extra';
 import pLimit from 'p-limit';
 import { collectModulePages } from './moduleHelp';
 import { createBinRunner } from '../util';
-import { CliHelpPage, CliModel } from './types';
+import { exploreCliHelpPages } from './exploreCliHelpPages';
+import { CliModel } from './types';
 import { targetPaths } from '@backstage/cli-common';
 import { generateCliReport } from './generateCliReport';
 import { logApiReportInstructions } from '../logApiReportInstructions';
 import { logReportDiff } from '../logReportDiff';
-
-export function parseHelpPage(helpPageContent: string) {
-  let usage: string | undefined;
-
-  // Commander format: "Usage: backstage-cli ..."
-  const commanderUsage = helpPageContent.match(/^\s*Usage: (.*)$/im);
-  if (commanderUsage) {
-    usage = commanderUsage[1];
-  }
-
-  const lines = helpPageContent.split(/\r?\n/);
-
-  let options = new Array<string>();
-  const commands = new Array<string>();
-  let commandArguments = new Array<string>();
-
-  while (lines.length > 0) {
-    while (lines.length > 0 && !lines[0].endsWith(':')) {
-      lines.shift();
-    }
-    if (lines.length > 0) {
-      // Start of a new section, e.g. "Options:" or "FLAGS:"
-      const sectionName = lines.shift()?.toLowerCase();
-      // Take lines until we hit the next section or the end
-      const sectionEndIndex = lines.findIndex(
-        line => line && !line.match(/^\s/),
-      );
-      const sectionLines = lines.slice(0, sectionEndIndex);
-      lines.splice(0, sectionLines.length);
-
-      // Trim away documentation
-      const sectionItems = sectionLines
-        .map(line => line.match(/^\s{1,8}(.*?)\s\s+/)?.[1])
-        .filter(Boolean) as string[];
-
-      if (sectionName === 'options:' || sectionName === 'flags:') {
-        options = sectionItems;
-      } else if (sectionName === 'commands:' || sectionName === 'groups:') {
-        commands.push(...sectionItems);
-      } else if (sectionName === 'arguments:') {
-        commandArguments = sectionItems;
-      } else if (sectionName === 'usage:') {
-        // cleye format: usage line is inside the USAGE: section
-        const usageLine = sectionLines.find(l => l.trim().length > 0)?.trim();
-        if (usageLine) {
-          usage = usageLine;
-        }
-      } else {
-        throw new Error(`Unknown CLI section: ${sectionName}`);
-      }
-    }
-  }
-
-  options.sort();
-  commands.sort();
-  commandArguments.sort();
-
-  return {
-    usage,
-    options,
-    commands,
-    commandArguments,
-  };
-}
-
-export async function exploreCliHelpPages(
-  cwd: string,
-  bin: string,
-  limit: ReturnType<typeof pLimit>,
-  cache?: Map<string, string>,
-): Promise<CliHelpPage[]> {
-  const run = createBinRunner(cwd, bin);
-  const helpPages = new Array<CliHelpPage>();
-  async function exploreHelpPage(...path: string[]) {
-    const content =
-      cache?.get(JSON.stringify(path)) ??
-      (await limit(() => run(...path, '--help')));
-    const parsed = parseHelpPage(content);
-    helpPages.push({ path, ...parsed });
-
-    await Promise.all(
-      parsed.commands.map(async fullCommand => {
-        const command = fullCommand.split(/[|\s]/)[0];
-        if (command !== 'help') {
-          await exploreHelpPage(...path, command);
-        }
-      }),
-    );
-  }
-
-  await exploreHelpPage();
-
-  helpPages.sort((a, b) => a.path.join(' ').localeCompare(b.path.join(' ')));
-
-  return helpPages;
-}
 
 interface CliExtractionOptions {
   packageDirs: string[];
@@ -138,6 +43,11 @@ export async function runCliExtraction({
   // Share a single concurrency limiter across all packages so that we run
   // multiple help-page invocations in parallel without exhausting resources.
   const limit = pLimit(os.cpus().length);
+
+  function exploreBinary(dir: string, bin: string) {
+    const run = createBinRunner(dir, bin);
+    return exploreCliHelpPages(args => limit(() => run(...args)));
+  }
 
   const packages = await Promise.all(
     packageDirs.map(async packageDir => {
@@ -170,18 +80,15 @@ export async function runCliExtraction({
 
       const models = new Array<CliModel>();
       if (typeof pkgJson.bin === 'string') {
-        const helpPages = await exploreCliHelpPages(
-          fullDir,
-          pkgJson.bin,
-          limit,
+        const pages =
           pkgJson.backstage?.role === 'cli-module'
             ? (await modulePages).get(fullDir)
-            : undefined,
-        );
+            : undefined;
+        const helpPages = pages ?? (await exploreBinary(fullDir, pkgJson.bin));
         models.push({ name: basename(pkgJson.bin), helpPages });
       } else {
         for (const [name, path] of Object.entries<string>(pkgJson.bin)) {
-          const helpPages = await exploreCliHelpPages(fullDir, path, limit);
+          const helpPages = await exploreBinary(fullDir, path);
           models.push({ name, helpPages });
         }
       }

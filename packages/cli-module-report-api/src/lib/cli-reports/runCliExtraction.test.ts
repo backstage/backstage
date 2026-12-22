@@ -18,8 +18,8 @@ import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 import { createMockDirectory } from '@backstage/backend-test-utils';
 import { collectModulePages } from './moduleHelp';
-import pLimit from 'p-limit';
-import { exploreCliHelpPages, parseHelpPage } from './runCliExtraction';
+import { createBinRunner } from '../util';
+import { exploreCliHelpPages, parseHelpPage } from './exploreCliHelpPages';
 
 it('includes groups and commands when extracting help pages', () => {
   expect(
@@ -99,7 +99,7 @@ describe('CLI help discovery', () => {
             reg.addCommand({
               path: ['check'], description: 'Check',
               execute() {
-                console.log(process.pid + ':' + threadId);
+                console.log('Usage: ' + process.pid + ':' + threadId);
               },
             });
           },
@@ -112,15 +112,19 @@ describe('CLI help discovery', () => {
       bin: 'cli.js',
     }));
     const cache = await collectModulePages(inputs);
-    const ids = inputs.map(({ dir: path }) =>
-      cache.get(path)?.get('["check"]')?.trim(),
+    const ids = inputs.map(
+      ({ dir: path }) =>
+        cache.get(path)?.find(page => page.path[0] === 'check')?.usage,
     );
     expect(ids[0]).toMatch(new RegExp(`^${process.pid}:[1-9][0-9]*$`));
     expect(ids[1]).toBe(ids[0]);
   });
 
-  it('loads the default export and leaves variants to the binary', async () => {
+  it('matches binary help for nested commands and package-specific variants', async () => {
     const cliNode = JSON.stringify(require.resolve('@backstage/cli-node'));
+    const transform = JSON.stringify(
+      require.resolve('@backstage/cli-node/config/nodeTransform.cjs'),
+    );
     dir.setContent({
       'package.json': JSON.stringify(pkg),
       'index.js': `
@@ -131,8 +135,14 @@ describe('CLI help discovery', () => {
             reg.addCommand({
               path: ['repo', 'check'],
               description: 'Check the repo',
-              execute({ info }) {
-                console.log('Usage: ' + info.usage);
+              execute({ info, args }) {
+                if (args[0] === 'detail') {
+                  console.log('Usage: ' + info.usage + ' detail');
+                } else {
+                  console.log('Usage: ' + info.usage);
+                  console.log('Commands:');
+                  console.log('  detail  Show details');
+                }
                 process.exit(0);
               },
             });
@@ -144,39 +154,51 @@ describe('CLI help discovery', () => {
                 console.log('Usage: ' + process.argv.slice(2).join(' '));
               } }) },
             });
-            for (const condition of [undefined, () => true]) {
-              reg.addPackageCommand({
-                path: ['lint'], description: 'Lint', if: condition,
-                execute() { throw new Error('Must use the binary'); },
-              });
-            }
+            reg.addPackageCommand({
+              path: ['lint'], description: 'Lint',
+              execute() { console.log('Usage: fallback'); },
+            });
+            reg.addPackageCommand({
+              path: ['lint'], description: 'Lint',
+              if: ({ packageJson }) => packageJson.name === 'example',
+              execute({ args }) { console.log('Usage: selected ' + args.join(' ')); },
+            });
+            reg.addCommand({
+              path: ['hidden'], description: 'Hidden', experimental: true,
+              execute() { throw new Error('Not listed in help'); },
+            });
           },
         });
       `,
-      'cli.js': `console.log('Usage: binary ' + process.argv.slice(2).join(' '));`,
+      'cli.js': `
+        require(${transform});
+        require(${cliNode}).runCli({
+          modules: [require('.').default],
+          name: 'example',
+          version: '1.0.0',
+        });
+      `,
     });
     const input = [{ dir: dir.path, bin: 'cli.js' }];
     const cache = await collectModulePages(input);
-    const pages = await exploreCliHelpPages(
-      dir.path,
-      'cli.js',
-      pLimit(2),
-      cache.get(dir.path),
-    );
-    expect(pages.map(page => page.usage)).toEqual([
+    const pages = cache.get(dir.path);
+    const run = createBinRunner(dir.path, 'cli.js');
+    expect(pages).toEqual(await exploreCliHelpPages(args => run(...args)));
+    expect(pages?.map(page => page.usage)).toEqual([
       'example [flags...]',
       'example package [flags...]',
-      'binary package lint --help',
+      'selected --help',
       'package test --help',
       'example repo [flags...]',
       'example repo check',
+      'example repo check detail',
     ]);
 
     process.env.BACKSTAGE_CLI_REPORTS_GENERIC = '1';
     expect((await collectModulePages(input)).size).toBe(0);
   });
 
-  it('uses the binary for generic CLIs and unsupported module exports', async () => {
+  it('leaves unsupported module exports to the binary', async () => {
     dir.setContent({
       'package.json': JSON.stringify(pkg),
       'index.js': 'exports.default = {};',
@@ -184,8 +206,5 @@ describe('CLI help discovery', () => {
     });
     const cache = await collectModulePages([{ dir: dir.path, bin: 'cli.js' }]);
     expect(cache.size).toBe(0);
-    await expect(
-      exploreCliHelpPages(dir.path, 'cli.js', pLimit(2), cache.get(dir.path)),
-    ).resolves.toEqual([expect.objectContaining({ usage: 'generic' })]);
   });
 });

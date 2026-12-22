@@ -17,15 +17,14 @@
 import { parentPort, Worker, workerData } from 'node:worker_threads';
 import { createRequire } from 'node:module';
 import { Writable } from 'node:stream';
-import { stripVTControlCharacters, types } from 'node:util';
+import { stripVTControlCharacters } from 'node:util';
 import { resolve } from 'node:path';
-import { runCli, type CliCommandContext } from '@backstage/cli-node';
-import { OpaqueCliModule, unwrapCliCommand } from '@internal/cli';
-
-type Handler = (ctx: CliCommandContext) => Promise<void>;
+import { runCli } from '@backstage/cli-node';
+import { exploreCliHelpPages } from './exploreCliHelpPages';
+import type { CliHelpPage } from './types';
 
 type ModuleInput = { dir: string; bin: string };
-type ModulePages = Map<string, Map<string, string>>;
+type ModulePages = Map<string, CliHelpPage[]>;
 
 const protocol = { type: 'backstage.cli.help', version: 1 };
 
@@ -53,7 +52,7 @@ export async function collectModulePages(
       if (
         message?.type === protocol.type &&
         message.version === protocol.version &&
-        types.isMap(message.pages)
+        Array.isArray(message.pages)
       ) {
         result.set(message.dir, message.pages);
       }
@@ -66,13 +65,18 @@ export async function collectModulePages(
 }
 
 async function runWorker(modules: ModuleInput[]) {
+  const cwd = process.cwd;
   for (const { dir, bin } of modules) {
     try {
+      // Workers cannot chdir. runCli uses process.cwd() to select package
+      // command variants, so give it the same context as the binary.
+      process.cwd = () => dir;
       const pages = await collectModuleHelp(dir, bin);
-      if (pages) parentPort!.postMessage({ ...protocol, dir, pages });
+      parentPort!.postMessage({ ...protocol, dir, pages });
     } catch {
       // Unsupported modules fall back to their binary.
     } finally {
+      process.cwd = cwd;
       process.exitCode = 0;
     }
   }
@@ -94,92 +98,63 @@ if (
 async function capture(render: () => Promise<void>) {
   const exit = process.exit;
   const write = process.stdout.write;
+  const writeError = process.stderr.write;
   const done = new Error('Help displayed');
+  let exited = false;
+  let failed = false;
+  process.exitCode = 0;
   const chunks: Buffer[] = [];
   const output = new Writable({
     write(chunk, _encoding, callback) {
-      chunks.push(chunk);
+      if (!exited) chunks.push(chunk);
       callback();
     },
   });
   process.stdout.write = output.write.bind(output);
+  // runCli may catch our exit signal and print it as an error. Only
+  // consider output and the exit code up to the first exit attempt.
+  const errors = new Writable({
+    write(chunk, _encoding, callback) {
+      if (!exited && chunk.length) failed = true;
+      callback();
+    },
+  });
+  process.stderr.write = errors.write.bind(errors);
   process.exit = ((code?: number | string | null) => {
-    if (Number(code ?? 0) === 0) throw done;
-    throw new Error(`Help exited with code ${code}`);
+    if (!exited && Number(code ?? process.exitCode ?? 0) !== 0) failed = true;
+    exited = true;
+    throw done;
   }) as typeof process.exit;
   try {
     await render();
   } catch (error) {
     if (error !== done) throw error;
   } finally {
+    process.stderr.write = writeError;
     process.stdout.write = write;
     process.exit = exit;
   }
-  return stripVTControlCharacters(Buffer.concat(chunks).toString());
-}
-
-// Dynamic imports of transpiled CommonJS handlers may wrap the default twice.
-function unwrapHandler(value: Handler | { default: Handler }) {
-  return typeof value === 'function' ? value : value.default;
+  const help = stripVTControlCharacters(Buffer.concat(chunks).toString());
+  if (failed || !help.trim()) throw new Error('Failed to collect CLI help');
+  return help;
 }
 
 async function collectModuleHelp(dir: string, bin: string) {
-  const pages = new Map<string, string>();
   const argv = [process.execPath, resolve(dir, bin)];
   process.argv = [...argv, '--help'];
   const load = createRequire(resolve(dir, 'package.json'));
-  const packageJson = load('./package.json');
-  const { name, version } = packageJson;
+  const { name, version } = load('./package.json');
   // A published reporter can still be inspecting a workspace module from
   // source. Resolve its transform from the module, just like its bin wrapper.
   if (!__filename.endsWith('.ts') && /\.[cm]?ts$/.test(load.resolve('.'))) {
     load('@backstage/cli-node/config/nodeTransform.cjs');
   }
-  const cliModule = load('.').default;
-  if (!OpaqueCliModule.isType(cliModule)) return undefined;
-  const { commands } = OpaqueCliModule.toInternal(cliModule);
-  const groups = new Map<string, string[]>([['', []]]);
-  const entries = (await commands).map(unwrapCliCommand);
-  // Leave selection between multiple implementations to the real binary.
-  const paths = new Set<string>();
-  const variants = new Set<string>();
-  for (const { command } of entries) {
-    const key = command.path.join(' ');
-    if (paths.has(key)) variants.add(key);
-    paths.add(key);
-  }
-  for (const { command, if: condition } of entries) {
-    const { path, execute } = command;
-    if (command.deprecated || command.experimental || path.includes('help')) {
-      continue;
-    }
-    for (let i = 1; i < path.length; i++) {
-      const group = path.slice(0, i);
-      groups.set(group.join(' '), group);
-    }
-    if (variants.has(path.join(' '))) continue;
-    if (condition && !(await condition({ dir, packageJson }))) continue;
-    process.argv = [...argv, ...path, '--help'];
-    const help = await capture(async () => {
-      const handler = unwrapHandler(
-        typeof execute === 'function'
-          ? execute
-          : (await execute.loader()).default,
-      );
-      await handler({
-        args: ['--help'],
-        info: { name: path.join(' '), usage: [name, ...path].join(' ') },
-      });
-    });
-    if (help.trim()) pages.set(JSON.stringify(path), help);
-  }
-  // With no further arguments runCli renders the group's own help.
-  for (const path of groups.values()) {
-    process.argv = [...argv, ...path];
-    const help = await capture(() =>
-      runCli({ modules: [cliModule], name, version }),
-    );
-    if (help.trim()) pages.set(JSON.stringify(path), help);
-  }
-  return pages;
+  const modules = [load('.').default];
+  return exploreCliHelpPages(
+    args => {
+      process.argv = [...argv, ...args];
+      return capture(() => runCli({ modules, name, version }));
+    },
+    { serial: true },
+  );
 }
