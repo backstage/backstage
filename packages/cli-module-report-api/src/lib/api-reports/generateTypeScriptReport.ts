@@ -79,7 +79,10 @@ export async function generateTypeScriptReport(
   const symbols = moduleSymbol
     ? await checker.getExportsOfModule(moduleSymbol)
     : [];
-  const localRoot = `${program.getCanonicalFileName(dir)}/`;
+  const canonical = (path: string) =>
+    program.getCanonicalFileName(path.replaceAll('\\', '/'));
+  const localRoot = `${canonical(dir)}/`;
+  const localPath = (path: string) => canonical(path).startsWith(localRoot);
   const warnings = new Set<string>();
   const names = new Map<number, string>();
   // Reserve public names before allocating names for local helpers.
@@ -118,58 +121,85 @@ export async function generateTypeScriptReport(
     declarations.set(symbol.id, { symbol, name, exported });
     return name;
   }
-  // The checker flattens wildcard exports. Follow just the local wildcard
-  // edges to recover the original package specifiers and type-only boundaries.
-  const stars = new Map<string, boolean>();
-  const externalMembers = new Set<number>();
-  const visitedBarrels = new Set<string>();
-  async function collectStars(barrel: ts.SourceFile, typesOnly: boolean) {
-    const key = `${barrel.fileName}:${typesOnly}`;
-    if (visitedBarrels.has(key)) return;
-    visitedBarrels.add(key);
-    for (const stmt of barrel.statements) {
-      if (
-        !ts.isExportDeclaration(stmt) ||
-        stmt.exportClause ||
-        !stmt.moduleSpecifier ||
-        !ts.isStringLiteral(stmt.moduleSpecifier)
-      )
-        continue;
-      const spec = stmt.moduleSpecifier;
-      const typeOnly = typesOnly || stmt.isTypeOnly;
-      const module = await checker.getSymbolAtLocation(spec);
-      if (spec.text.startsWith('.')) {
-        const child = await module?.declarations[0]?.resolve();
+  // getExportsOfModule flattens wildcards. Track their origins by symbol,
+  // so an explicit export of the same name still takes precedence.
+  type StarMember = { typeOnly: boolean; from?: string };
+  async function collectStars(root: ts.SourceFile) {
+    const stars = new Map<string, boolean>();
+    const members = new Map<number, StarMember>();
+    const valueNames = new Set<string>();
+    const visited = new Set<string>();
+    async function visit(barrel: ts.SourceFile, typesOnly: boolean) {
+      const key = `${barrel.fileName}:${typesOnly}`;
+      if (visited.has(key)) return;
+      visited.add(key);
+      for (const stmt of barrel.statements) {
         if (
-          child &&
-          ts.isSourceFile(child) &&
-          program.getCanonicalFileName(child.fileName).startsWith(localRoot)
+          !ts.isExportDeclaration(stmt) ||
+          stmt.exportClause ||
+          !stmt.moduleSpecifier ||
+          !ts.isStringLiteral(stmt.moduleSpecifier)
         ) {
-          await collectStars(child, typeOnly);
+          continue;
         }
-      } else {
-        stars.set(spec.text, typeOnly && stars.get(spec.text) !== false);
-        if (module) {
-          for (const member of await checker.getExportsOfModule(module)) {
-            externalMembers.add(member.id);
+        const spec = stmt.moduleSpecifier;
+        const typeOnly = typesOnly || stmt.isTypeOnly;
+        const mod = await checker.getSymbolAtLocation(spec);
+        const from = spec.text.startsWith('.') ? undefined : spec.text;
+        if (from) {
+          stars.set(from, typeOnly && stars.get(from) !== false);
+        } else {
+          const child = await mod?.declarations[0]?.resolve();
+          if (!child || !ts.isSourceFile(child) || !localPath(child.fileName)) {
+            continue;
+          }
+          await visit(child, typeOnly);
+        }
+        if (!mod) continue;
+        for (const member of await checker.getExportsOfModule(mod)) {
+          // A nested wildcard is handled on its own edge, where we still
+          // know whether it was type-only and which package it came from.
+          if (
+            !from &&
+            member.declarations[0]?.path !== mod.declarations[0]?.path
+          ) {
+            continue;
+          }
+          if (!typeOnly) {
+            valueNames.add(member.name);
+          }
+          if (!members.has(member.id) || !typeOnly) {
+            members.set(member.id, { typeOnly, from });
           }
         }
       }
     }
+    await visit(root, false);
+    return {
+      member(symbol: ApiSymbol) {
+        const star = members.get(symbol.id);
+        // A value re-export under the same name can use a different alias ID.
+        if (star?.typeOnly && valueNames.has(symbol.name)) {
+          return { ...star, typeOnly: false };
+        }
+        return star;
+      },
+      lines: Array.from(
+        stars,
+        ([from, typeOnly]) =>
+          `export${typeOnly ? ' type' : ''} * from ${JSON.stringify(from)};`,
+      ),
+    };
   }
-  await collectStars(source, false);
-  for (const [from, typeOnly] of stars) {
-    lines.push(
-      `export${typeOnly ? ' type' : ''} * from ${JSON.stringify(from)};`,
-    );
-  }
+  const stars = await collectStars(source);
+  lines.push(...stars.lines);
   const sorted = symbols
-    .filter(s => !externalMembers.has(s.id))
+    .filter(s => !stars.member(s)?.from)
     .sort((a, b) => a.name.localeCompare(b.name, 'en'));
   // Follow local barrels one hop at a time, stopping at the package boundary.
-  async function resolveAlias(symbol: ApiSymbol) {
+  async function resolveAlias(symbol: ApiSymbol, starTypeOnly = false) {
+    let typeOnly = starTypeOnly;
     let target = symbol;
-    let typeOnly = false;
     const visited = new Set<number>();
     while (target.flags & SymbolFlags.Alias) {
       if (visited.has(target.id)) {
@@ -188,32 +218,87 @@ export async function generateTypeScriptReport(
       if (!next || next === target) {
         break;
       }
+      // A named alias may reach a dependency via a local wildcard barrel.
+      if (
+        decl &&
+        next.declarations[0] &&
+        !localPath(next.declarations[0].path)
+      ) {
+        const stmt = statement(decl);
+        if (
+          (ts.isExportDeclaration(stmt) || ts.isImportDeclaration(stmt)) &&
+          stmt.moduleSpecifier
+        ) {
+          const mod = await checker.getSymbolAtLocation(stmt.moduleSpecifier);
+          const barrel = await mod?.declarations[0]?.resolve();
+          if (barrel && ts.isSourceFile(barrel)) {
+            const star = (await collectStars(barrel)).member(next);
+            if (star?.from) {
+              return {
+                symbol,
+                target,
+                typeOnly: typeOnly || star.typeOnly,
+                imported: { from: star.from, name: next.name },
+              };
+            }
+          }
+        }
+      }
       target = next;
     }
     return { symbol, target, typeOnly, imported: undefined };
   }
+  function renderExternal(
+    name: string,
+    imported: { name: string; from: string },
+    typeOnly: boolean,
+  ) {
+    const specifier =
+      imported.name === '*'
+        ? `* as ${name}`
+        : `{ ${alias(imported.name, name)} }`;
+    return `export${typeOnly ? ' type' : ''} ${specifier} from ${JSON.stringify(
+      imported.from,
+    )};`;
+  }
+
   async function includeNamespace(
     target: ApiSymbol,
     name: string,
     exported: boolean,
   ) {
     names.set(target.id, name);
+    const fileNode = await target.declarations[0].resolve();
+    if (!fileNode || !ts.isSourceFile(fileNode)) {
+      throw new Error(`Missing namespace ${name}`);
+    }
+    const scope = await collectStars(fileNode);
     const items = [];
     for (const member of await checker.getExportsOfModule(target)) {
-      const actual =
-        member.flags & SymbolFlags.Alias
-          ? await checker.getAliasedSymbol(member)
-          : member;
+      const star = scope.member(member);
+      if (star?.from) continue;
+      const {
+        target: actual,
+        imported,
+        typeOnly,
+      } = await resolveAlias(member, star?.typeOnly);
+      if (imported) {
+        scope.lines.push(renderExternal(member.name, imported, typeOnly));
+        continue;
+      }
       const local = include(actual, true, `${name}_${member.name}`);
-      items.push(alias(local, member.name));
+      items.push(`${typeOnly ? 'type ' : ''}${alias(local, member.name)}`);
     }
+    if (items.length) scope.lines.push(`export { ${items.join(', ')} };`);
     lines.push(
       `${
         exported ? 'export' : 'declare'
-      } namespace ${name} { export { ${items.join(', ')} }; }`,
+      } namespace ${name} { ${scope.lines.join('\n')} }`,
     );
   }
-  const exports = await Promise.all(sorted.map(resolveAlias));
+  const exports = await Promise.all(
+    sorted.map(symbol => resolveAlias(symbol, stars.member(symbol)?.typeOnly)),
+  );
   for (const { symbol, target, typeOnly } of exports) {
     if (symbol.name === target.name && symbol.name !== 'default') {
       // A type-only class re-export must not expose the constructor as a value.
@@ -226,16 +311,10 @@ export async function generateTypeScriptReport(
   for (const { symbol, target, imported, typeOnly } of exports) {
     const keyword = typeOnly ? 'export type' : 'export';
     if (imported) {
-      const specifier =
-        imported.name === '*'
-          ? `* as ${symbol.name}`
-          : `{ ${alias(imported.name, symbol.name)} }`;
-      lines.push(
-        `${keyword} ${specifier} from ${JSON.stringify(imported.from)};`,
-      );
+      lines.push(renderExternal(symbol.name, imported, typeOnly));
       continue;
     }
-    if (!target.declarations.some(d => d.path.startsWith(localRoot))) {
+    if (!target.declarations.some(d => localPath(d.path))) {
       throw new Error(`Unresolved export ${symbol.name} in ${file}`);
     }
     if (target.declarations[0]?.kind === ts.SyntaxKind.SourceFile) {
@@ -330,7 +409,10 @@ export async function generateTypeScriptReport(
           replacement += `.${imported.name}`;
         }
       } else {
-        if (!resolved.declarations[0]?.path.startsWith(localRoot)) {
+        if (
+          !resolved.declarations[0] ||
+          !localPath(resolved.declarations[0].path)
+        ) {
           continue;
         }
         const local = await resolved.declarations[0].resolve();

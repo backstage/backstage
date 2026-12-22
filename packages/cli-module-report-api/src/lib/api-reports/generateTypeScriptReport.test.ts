@@ -116,6 +116,10 @@ describe('generateTypeScriptReport', () => {
             export type * from 'types';
             export * from './barrel';
             export interface Override { local: true }
+            export type * from './models';
+            export { Shared } from './models';
+            export * from './also';
+            export { FromBarrel as PublicName } from './external';
             export type * as Models from './models';
             export * as Values from './values';
             import * as local from './local';
@@ -135,8 +139,20 @@ describe('generateTypeScriptReport', () => {
             resolve(dir, '../node_modules/library/index.d.ts'),
             'export interface Override { external: true } export const x: number;',
           ],
-          [resolve(dir, 'models.d.ts'), 'export class Model {}'],
-          [resolve(dir, 'values.d.ts'), 'export class Value {}'],
+          [
+            resolve(dir, 'models.d.ts'),
+            'export class Model {} export class Shared {} export class Both {}',
+          ],
+          [resolve(dir, 'also.d.ts'), "export { Both } from './models';"],
+          [resolve(dir, 'external.d.ts'), "export * from 'dependency';"],
+          [
+            resolve(dir, '../node_modules/dependency/index.d.ts'),
+            'export interface FromBarrel { hidden: true }',
+          ],
+          [
+            resolve(dir, 'values.d.ts'),
+            "export class Value {} export type { Model } from './models'; export { FromBarrel } from './external';",
+          ],
           [resolve(dir, 'local.d.ts'), 'export const item: 42;'],
           [resolve(dir, 'other.d.ts'), 'export function read(): string;'],
         ]),
@@ -148,7 +164,8 @@ describe('generateTypeScriptReport', () => {
         const { text } = await generateTypeScriptReport(
           snapshot.operation.createdPrograms[0],
           file,
-          dir,
+          // Windows callers pass a native path while TS uses forward slashes.
+          dir.replaceAll('/', '\\'),
           'example',
           'index',
         );
@@ -159,6 +176,16 @@ describe('generateTypeScriptReport', () => {
         expect(text).toContain('export type { Models }');
         expect(text).not.toContain('export namespace Models');
         expect(text).toContain('export namespace Values');
+        expect(text).not.toContain('export class Model');
+        expect(text).toContain('export type { Model }');
+        expect(text).toContain('export class Shared');
+        expect(text).toContain('export class Both');
+        expect(text).toContain(
+          "export { FromBarrel as PublicName } from 'dependency'",
+        );
+        expect(text).toContain("export { FromBarrel } from 'dependency'");
+        expect(text).toContain('type Model');
+        expect(text).not.toContain('hidden: true');
         expect(text).toContain('namespace local');
         expect(text).toContain('local_item: 42');
         expect(text).toContain('typeof other');
