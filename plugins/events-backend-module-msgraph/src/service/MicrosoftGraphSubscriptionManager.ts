@@ -427,7 +427,6 @@ export class MicrosoftGraphSubscriptionManager {
       const msgraphSubscription = await subscriptionsCache.find({
         resource,
         changeType: SUBSCRIPTION_CHANGE_TYPE,
-        url: this.getNotificationUrl(),
       });
 
       if (msgraphSubscription) {

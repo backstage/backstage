@@ -77,7 +77,6 @@ export class ActiveSubscriptionsCache {
 
   async find(filter: {
     resource: string;
-    url: string;
     changeType: string;
   }): Promise<Subscription | undefined> {
     if (!this.cache) {
@@ -101,11 +100,11 @@ export class ActiveSubscriptionsCache {
       return changeTypes.every(ct => subChangeTypes.includes(ct));
     };
 
+    // Graph rejects duplicate resource/changeType subscriptions regardless of
+    // notification URL, so leave URL validation to the subscription manager.
     return subscriptions.find(
       sub =>
-        sub.resource === filter.resource &&
-        sub.notificationUrl === filter.url &&
-        changeTypesMatch(sub.changeType),
+        sub.resource === filter.resource && changeTypesMatch(sub.changeType),
     );
   }
 }

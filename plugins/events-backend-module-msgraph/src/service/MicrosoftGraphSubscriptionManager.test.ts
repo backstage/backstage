@@ -21,9 +21,9 @@ import type {
   MicrosoftGraphSubscriptionsDatabaseClient,
   MicrosoftGraphSubscriptionsDatabaseOperations,
 } from '../database/databaseClient';
-import type {
+import {
   ActiveSubscriptionsCache,
-  MicrosoftGraphClient,
+  type MicrosoftGraphClient,
 } from './MicrosoftGraphClient';
 import { MicrosoftGraphSubscriptionManager } from './MicrosoftGraphSubscriptionManager';
 import { hashValidationToken } from './validationToken';
@@ -61,6 +61,7 @@ describe('MicrosoftGraphSubscriptionManager', () => {
     } as unknown as ActiveSubscriptionsCache;
     msGraphClient = {
       getSubscription: jest.fn(),
+      listSubscriptions: jest.fn(),
       createSubscription: jest.fn(),
       deleteSubscription: jest.fn(),
       renewSubscription: jest.fn(),
@@ -465,7 +466,6 @@ describe('MicrosoftGraphSubscriptionManager', () => {
       expect(subscriptionsCache.find).toHaveBeenCalledWith({
         resource: 'users',
         changeType: 'updated,deleted',
-        url: 'https://example.com/notifications',
       });
       expect(databaseClient.insert).toHaveBeenCalledTimes(1);
       const [record] = databaseClient.insert.mock.calls[0];
@@ -485,6 +485,53 @@ describe('MicrosoftGraphSubscriptionManager', () => {
       expect(msGraphClient.createSubscription).not.toHaveBeenCalled();
       expect(msGraphClient.deleteSubscription).not.toHaveBeenCalled();
       expect(msGraphClient.renewSubscription).not.toHaveBeenCalled();
+    });
+
+    it('replaces a Graph subscription with an old notification URL when the database record is missing', async () => {
+      databaseClient.findByResource.mockResolvedValue(undefined);
+      const expirationDateTime = DateTime.now().plus({ minutes: 45 }).toISO();
+      const graphSubscription = {
+        id: 'old-subscription',
+        resource: 'users',
+        notificationUrl: 'https://old.example.com/notifications',
+        changeType: 'updated,deleted',
+        clientState: 'existing-client-state',
+        expirationDateTime,
+      };
+      msGraphClient.listSubscriptions.mockResolvedValue([graphSubscription]);
+      msGraphClient.getSubscription.mockResolvedValue(graphSubscription);
+      msGraphClient.createSubscription.mockResolvedValue({
+        id: 'replacement-subscription',
+        expirationDateTime,
+      });
+
+      await target.ensureActiveResourceSubscription(
+        'users',
+        new ActiveSubscriptionsCache(msGraphClient),
+      );
+
+      expect(msGraphClient.deleteSubscription).toHaveBeenCalledWith(
+        'old-subscription',
+      );
+      expect(
+        msGraphClient.deleteSubscription.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        msGraphClient.createSubscription.mock.invocationCallOrder[0],
+      );
+      expect(msGraphClient.createSubscription).toHaveBeenCalledWith(
+        expect.objectContaining({
+          resource: 'users',
+          changeType: 'updated,deleted',
+          notificationUrl: 'https://example.com/notifications',
+        }),
+      );
+      expect(databaseClient.insert).toHaveBeenCalledTimes(1);
+      expect(databaseClient.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'replacement-subscription',
+          resource: 'users',
+        }),
+      );
     });
 
     it('replaces a valid Graph subscription without a client state', async () => {

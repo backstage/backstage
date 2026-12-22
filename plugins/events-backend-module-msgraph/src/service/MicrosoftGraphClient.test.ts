@@ -222,12 +222,10 @@ describe('MicrosoftGraphClient', () => {
       const [first, second] = await Promise.all([
         cache.find({
           resource: 'users',
-          url: 'https://example.com/notifications',
           changeType: 'updated,deleted',
         }),
         cache.find({
           resource: 'users',
-          url: 'https://example.com/notifications',
           changeType: 'updated',
         }),
       ]);
@@ -237,21 +235,19 @@ describe('MicrosoftGraphClient', () => {
       await expect(
         cache.find({
           resource: 'expired',
-          url: 'https://example.com/notifications',
           changeType: 'updated,deleted',
         }),
       ).resolves.toBeUndefined();
       await expect(
         cache.find({
           resource: 'missing-id',
-          url: 'https://example.com/notifications',
           changeType: 'updated,deleted',
         }),
       ).resolves.toBeUndefined();
       expect(client.listSubscriptions).toHaveBeenCalledTimes(1);
     });
 
-    it('does not match subscriptions with a different resource, URL, or change type', async () => {
+    it('does not match subscriptions with a different resource or change type', async () => {
       jest.spyOn(client, 'listSubscriptions').mockResolvedValue([
         {
           id: 'subid',
@@ -266,21 +262,12 @@ describe('MicrosoftGraphClient', () => {
       await expect(
         cache.find({
           resource: 'groups',
-          url: 'https://example.com/notifications',
           changeType: 'updated',
         }),
       ).resolves.toBeUndefined();
       await expect(
         cache.find({
           resource: 'users',
-          url: 'https://other.example.com/notifications',
-          changeType: 'updated',
-        }),
-      ).resolves.toBeUndefined();
-      await expect(
-        cache.find({
-          resource: 'users',
-          url: 'https://example.com/notifications',
           changeType: 'deleted',
         }),
       ).resolves.toBeUndefined();
