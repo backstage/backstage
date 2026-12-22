@@ -56,7 +56,7 @@ import pThrottle from 'p-throttle';
 import { parseEntityRef } from '@backstage/catalog-model';
 import { DefaultNotificationRecipientResolver } from './DefaultNotificationRecipientResolver.ts';
 import { parseAllowedLinkHosts } from './parseAllowedLinkHosts.ts';
-import { validateNotificationLink } from './validateNotificationLink.ts';
+import { NotificationLinkValidator } from './NotificationLinkValidator.ts';
 
 /** @internal */
 export interface RouterOptions {
@@ -390,6 +390,11 @@ export async function createRouter(
     return result;
   };
 
+  const linkValidator = new NotificationLinkValidator(
+    frontendBaseUrl,
+    allowedLinkHosts,
+  );
+
   const processOptions = async (
     opts: NotificationSendOptions,
     origin: string,
@@ -406,6 +411,8 @@ export async function createRouter(
           `Error while processing notification options with ${processor.getName()}: ${e}`,
         );
       }
+      // Allowlist after each processor so a rewrite cannot be emitted by a later one.
+      linkValidator.validateAllowedLinkHosts(ret.payload?.link);
     }
     return ret;
   };
@@ -426,6 +433,8 @@ export async function createRouter(
           `Error while pre processing notification with ${processor.getName()}: ${e}`,
         );
       }
+      // Allowlist after each processor so a rewrite cannot be emitted by a later one.
+      linkValidator.validateAllowedLinkHosts(ret.payload.link);
     }
     return ret;
   };
@@ -447,21 +456,6 @@ export async function createRouter(
           `Error while post processing notification with ${processor.getName()}: ${e}`,
         );
       }
-    }
-  };
-
-  const assertValidLink = (link: string | undefined) => {
-    if (!link) {
-      return;
-    }
-    try {
-      validateNotificationLink({
-        link,
-        frontendBaseUrl,
-        allowedLinkHosts,
-      });
-    } catch (e) {
-      throw new InputError('Invalid link provided', e);
     }
   };
 
@@ -644,11 +638,7 @@ export async function createRouter(
       broadcastNotification,
       opts,
     );
-    // Only re-check after preProcess when the allowlist is configured, so the
-    // unset default keeps master behavior for processor-rewritten links.
-    if (allowedLinkHosts !== undefined) {
-      assertValidLink(notification.payload.link);
-    }
+
     let existingNotification;
     if (scope) {
       existingNotification = await store.getExistingScopeBroadcast({
@@ -695,11 +685,6 @@ export async function createRouter(
       user,
     };
     const notification = await preProcessNotification(userNotification, opts);
-    // Only re-check after preProcess when the allowlist is configured, so the
-    // unset default keeps master behavior for processor-rewritten links.
-    if (allowedLinkHosts !== undefined) {
-      assertValidLink(notification.payload.link);
-    }
 
     const enabled = await isNotificationsEnabled({
       user,
@@ -795,15 +780,15 @@ export async function createRouter(
 
     try {
       const origin = credentials.principal.subject;
-      assertValidLink(req.body?.payload?.link);
+
+      // Allowlist-only check on the raw link before processors can rewrite it.
+      linkValidator.validateAllowedLinkHosts(req.body?.payload?.link);
 
       const opts = await processOptions(req.body, origin);
       const { recipients, payload } = opts;
       const { title, link } = payload;
       const notifications: Notification[] = [];
       let auditMeta: JsonObject;
-
-      assertValidLink(link);
 
       if (!recipients || !title) {
         const missing = [
@@ -815,6 +800,9 @@ export async function createRouter(
         )}`;
         throw new InputError(err);
       }
+
+      // Validate HTTP(S) protocol after required fields.
+      linkValidator.validateHttpProtocol(link);
 
       const baseNotification = {
         payload: {

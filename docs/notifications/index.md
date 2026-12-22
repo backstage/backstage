@@ -283,7 +283,8 @@ backslashes, whitespace or control characters, slash-prefixed absolute URLs
 (`/https://...`), and relative links whose first path segment contains a colon
 (`/http:...`, `/javascript:...`, and similar) are rejected with HTTP 400.
 Links that resolve to the same origin as `app.baseUrl` (matching scheme, host,
-and port) are always allowed. Matching is host-only: allowing `example.com`
+and port) are always allowed. Absolute links must not include userinfo such as
+`user@host` or `user:pass@host`. Matching is host-only: allowing `example.com`
 also allows `http://example.com:6666`. Subdomains are not implied — allowing
 `example.com` does not allow `test.example.com`. Wildcards such as
 `*.example.com` are not supported; those entries are ignored with a warning.
@@ -302,14 +303,14 @@ notifications:
 
 Validation runs at create time for service principals that call
 `POST /notifications` (for example a scaffolder `notification:send` step).
-When `allowedLinkHosts` is set, the same allowlist checks run again after
-notification processors may change the link through `processOptions` or
-`preProcess`. When the option is unset, processor-rewritten links are not
-re-checked beyond the existing `http`/`https` validation after
-`processOptions`, matching prior behavior. Blocked links return HTTP 400 and
-fail the template run. Existing stored notifications are not re-checked. Only
-the notification `link` field is validated; URLs inside `description` are not
-covered.
+When `allowedLinkHosts` is set, the same allowlist checks run after each
+`processOptions` or `preProcess` processor that may change the link, so a
+rewrite is rejected before a later processor can use it. When the option is
+unset, processor-rewritten links are not re-checked beyond the existing
+`http`/`https` validation after `processOptions`, matching prior behavior.
+Blocked links return HTTP 400 and fail the template run. Existing stored
+notifications are not re-checked. Only the notification `link` field is
+validated; URLs inside `description` are not covered.
 
 ## Scaffolder Action
 
