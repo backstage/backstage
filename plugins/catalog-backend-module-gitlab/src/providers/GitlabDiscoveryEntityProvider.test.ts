@@ -1042,7 +1042,7 @@ describe('GitlabDiscoveryEntityProvider - events', () => {
 
     await events.publish(featureBranchEvent);
 
-    expect(getProjectById).not.toHaveBeenCalled();
+    expect(getProjectById).toHaveBeenCalledTimes(1);
     expect(listProjectTree).not.toHaveBeenCalled();
     expect(entityProviderConnection.applyMutation).toHaveBeenCalledTimes(0);
     expect(entityProviderConnection.refresh).toHaveBeenCalledTimes(0);

@@ -499,18 +499,6 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
       `Received push event for ${event.project.path_with_namespace}`,
     );
 
-    const targetBranch =
-      this.config.branch ??
-      event.project.default_branch ??
-      this.config.fallbackBranch;
-
-    if (targetBranch && event.ref !== `refs/heads/${targetBranch}`) {
-      this.logger.debug(
-        `Skipping push event for ${event.project.path_with_namespace} targeting ${event.ref}`,
-      );
-      return;
-    }
-
     const project = await this.gitLabClient.getProjectById(event.project_id);
 
     if (!project) {
@@ -518,16 +506,6 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
         `Ignoring push event for ${event.project.path_with_namespace}`,
       );
 
-      return;
-    }
-
-    const projectCatalogFiles = await this.getProjectCatalogFiles(
-      project,
-      this.gitLabClient,
-    );
-
-    if (projectCatalogFiles.length === 0) {
-      this.logger.debug(`Skipping event ${event.project.path_with_namespace}`);
       return;
     }
 
@@ -551,6 +529,20 @@ export class GitlabDiscoveryEntityProvider implements EntityProvider {
     const added = this.getFilesMatchingConfig(event, 'added');
     const removed = this.getFilesMatchingConfig(event, 'removed');
     const modified = this.getFilesMatchingConfig(event, 'modified');
+
+    if (added.length === 0 && removed.length === 0 && modified.length === 0) {
+      return;
+    }
+
+    const projectCatalogFiles = await this.getProjectCatalogFiles(
+      project,
+      this.gitLabClient,
+    );
+
+    if (projectCatalogFiles.length === 0) {
+      this.logger.debug(`Skipping event ${event.project.path_with_namespace}`);
+      return;
+    }
 
     // Modified files will be scheduled to a refresh
     const addedEntities = this.createLocationSpecCommittedFiles(project, added);
