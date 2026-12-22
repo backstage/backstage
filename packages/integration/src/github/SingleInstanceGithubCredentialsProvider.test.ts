@@ -1113,7 +1113,7 @@ describe('SingleInstanceGithubCredentialsProvider tests', () => {
         2,
       );
 
-      // Within the throttle window, subsequent misses do not re-fetch.
+      // Within the throttle window, subsequent misses for the same owner do not re-fetch.
       jest.setSystemTime(new Date('2024-01-01T12:00:30Z'));
       await expect(
         github.getCredentials({
@@ -1121,6 +1121,13 @@ describe('SingleInstanceGithubCredentialsProvider tests', () => {
         }),
       ).rejects.toThrow(
         'The Backstage GitHub application used in the backstage organization does not have access to a repository with the name missing-repo',
+      );
+      await expect(
+        github.getCredentials({
+          url: 'https://github.com/backstage/another-missing-repo',
+        }),
+      ).rejects.toThrow(
+        'The Backstage GitHub application used in the backstage organization does not have access to a repository with the name another-missing-repo',
       );
       expect(octokit.apps.createInstallationAccessToken).toHaveBeenCalledTimes(
         2,

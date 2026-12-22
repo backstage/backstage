@@ -42,17 +42,11 @@ type InstallationTokenData = {
 // inaccessible repos while letting newly created repos work immediately.
 const REPO_ACCESS_REFRESH_THROTTLE_SECONDS = 60;
 
-function isDeferredRepoRefreshError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { deferredRepoRefresh?: unknown }).deferredRepoRefresh === true
-  );
-}
+class DeferredRepoRefreshError extends Error {}
 
 class Cache {
   private readonly tokenCache = new Map<string, InstallationTokenData>();
-  private readonly repoRefreshAttempts = new Map<string, DateTime>();
+  private readonly ownerRefreshAttempts = new Map<string, DateTime>();
   private readonly pendingFetches = new Map<
     string,
     Promise<InstallationTokenData>
@@ -85,12 +79,12 @@ class Cache {
         }
         if (
           !this.appliesToRepo(existingInstallationData, repo) &&
-          this.canRefreshForRepo(owner, repo)
+          this.canRefreshForOwner(ownerKey)
         ) {
           if (options?.refreshOnRepoMiss === false) {
             throw this.createRepoAccessError(owner, repo, true);
           }
-          this.recordRepoRefreshAttempt(owner, repo);
+          this.ownerRefreshAttempts.set(ownerKey, DateTime.local());
           existingInstallationData = await this.fetchAndCache(owner, supplier);
         }
       }
@@ -108,13 +102,10 @@ class Cache {
     repo: string | undefined,
     deferredRepoRefresh: boolean,
   ): Error {
-    const error = new Error(
-      `The Backstage GitHub application used in the ${owner} organization does not have access to a repository with the name ${repo}`,
-    );
-    if (deferredRepoRefresh) {
-      (error as { deferredRepoRefresh?: boolean }).deferredRepoRefresh = true;
-    }
-    return error;
+    const message = `The Backstage GitHub application used in the ${owner} organization does not have access to a repository with the name ${repo}`;
+    return deferredRepoRefresh
+      ? new DeferredRepoRefreshError(message)
+      : new Error(message);
   }
 
   private async fetchAndCache(
@@ -142,34 +133,13 @@ class Cache {
     return await pending;
   }
 
-  private repoRefreshKey(owner: string, repo: string): string {
-    return `${owner.toLowerCase()}/${repo.toLowerCase()}`;
-  }
-
-  private canRefreshForRepo(owner: string, repo: string): boolean {
-    const lastAttempt = this.repoRefreshAttempts.get(
-      this.repoRefreshKey(owner, repo),
-    );
+  private canRefreshForOwner(ownerKey: string): boolean {
+    const lastAttempt = this.ownerRefreshAttempts.get(ownerKey);
     if (!lastAttempt) {
       return true;
     }
     const age = DateTime.local().diff(lastAttempt).as('seconds');
     return age >= REPO_ACCESS_REFRESH_THROTTLE_SECONDS;
-  }
-
-  private recordRepoRefreshAttempt(owner: string, repo: string): void {
-    const now = DateTime.local();
-    if (this.repoRefreshAttempts.size >= 1000) {
-      for (const [key, timestamp] of this.repoRefreshAttempts) {
-        if (
-          now.diff(timestamp).as('seconds') >=
-          REPO_ACCESS_REFRESH_THROTTLE_SECONDS
-        ) {
-          this.repoRefreshAttempts.delete(key);
-        }
-      }
-    }
-    this.repoRefreshAttempts.set(this.repoRefreshKey(owner, repo), now);
   }
 
   private isExpired = (date: DateTime) => DateTime.local() > date;
@@ -507,6 +477,9 @@ export class GithubAppCredentialsMux {
       return undefined;
     }
 
+    // Two-pass lookup: check cached credentials across all apps first so a
+    // lookup satisfied by one app's cache doesn't trigger allowlist refreshes
+    // on the others; only run deferred refreshes in a second pass if none match.
     const deferRepoRefresh = this.apps.length > 1 && Boolean(repo);
     const results = await Promise.all(
       this.apps.map(app =>
@@ -528,7 +501,7 @@ export class GithubAppCredentialsMux {
     if (!result && deferRepoRefresh) {
       const refreshedResults = await Promise.all(
         results.map(resultItem =>
-          isDeferredRepoRefreshError(resultItem.error)
+          resultItem.error instanceof DeferredRepoRefreshError
             ? resultItem.app
                 .getInstallationCredentials(owner, repo, {
                   refreshOnRepoMiss: true,
