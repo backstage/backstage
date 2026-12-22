@@ -114,7 +114,6 @@ export interface CliCommand {
         }>;
       };
   experimental?: boolean;
-  isolatedHelp?: boolean;
   path: string[];
 }
 

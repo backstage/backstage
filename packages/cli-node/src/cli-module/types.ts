@@ -102,11 +102,6 @@ export interface CliCommand {
    */
   experimental?: boolean;
   /**
-   * Run this command's help in a separate process when generating CLI reports.
-   * Use this for commands that forward to another CLI or change global state.
-   */
-  isolatedHelp?: boolean;
-  /**
    * The command implementation, either as a direct function or as a loader
    * that returns the implementation as a default export. The loader form
    * is useful for deferring heavy imports until the command is invoked.

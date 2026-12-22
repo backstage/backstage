@@ -27,6 +27,35 @@ function includesAnyOf(hayStack: string[], ...needles: string[]) {
 }
 
 export default async ({ args }: CliCommandContext) => {
+  // Because of the ongoing migration to v30 of jest, jest is no longer hard-depended to allow
+  // opt-in migration. Users instead need to add jest as a devDependency themselves and specify
+  // the version they want. This prints a helpful error message if jest is not found, i.e. they
+  // forgot/didn't know they had to add jest themselves.
+  try {
+    require.resolve('jest');
+  } catch {
+    console.error(
+      [
+        'No Jest installation found in this project.',
+        '',
+        'To support opt-in migration to Jest v30, the Backstage CLI now expects Jest to be installed as a devDependency.',
+        'See the migration guide in the changelog for version options and their consequences.',
+      ].join('\n'),
+    );
+    process.exit(1);
+  }
+
+  // Jest 30 exposes its argument parser. Let it print help without starting
+  // the test runner or changing the environment for subsequent commands.
+  if (args.length === 1 && args[0] === '--help') {
+    // eslint-disable-next-line @backstage/no-undeclared-imports
+    const { buildArgv } = require('jest');
+    if (buildArgv) {
+      await buildArgv(args);
+      return;
+    }
+  }
+
   // Only include our config if caller isn't passing their own config
   if (!includesAnyOf(args, '-c', '--config')) {
     /* eslint-disable-next-line no-restricted-syntax */
@@ -68,24 +97,6 @@ export default async ({ args }: CliCommandContext) => {
   // https://stackoverflow.com/questions/56261381/how-do-i-set-a-timezone-in-my-jest-config
   if (!process.env.TZ) {
     process.env.TZ = 'UTC';
-  }
-
-  // Because of the ongoing migration to v30 of jest, jest is no longer hard-depended to allow
-  // opt-in migration. Users instead need to add jest as a devDependency themselves and specify
-  // the version they want. This prints a helpful error message if jest is not found, i.e. they
-  // forgot/didn't know they had to add jest themselves.
-  try {
-    require.resolve('jest');
-  } catch {
-    console.error(
-      [
-        'No Jest installation found in this project.',
-        '',
-        'To support opt-in migration to Jest v30, the Backstage CLI now expects Jest to be installed as a devDependency.',
-        'See the migration guide in the changelog for version options and their consequences.',
-      ].join('\n'),
-    );
-    process.exit(1);
   }
 
   // eslint-disable-next-line @backstage/no-undeclared-imports

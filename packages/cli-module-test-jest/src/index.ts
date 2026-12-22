@@ -23,7 +23,6 @@ export default createCliModule({
       path: ['repo', 'test'],
       description:
         'Run tests, forwarding args to Jest, defaulting to watch mode',
-      isolatedHelp: true,
       execute: { loader: () => import('./commands/repo/test') },
     });
 
@@ -31,7 +30,6 @@ export default createCliModule({
       path: ['test'],
       description:
         'Run tests, forwarding args to Jest, defaulting to watch mode',
-      isolatedHelp: true,
       execute: { loader: () => import('./commands/package/test') },
       repoRun: {
         description: 'Run the tests of each package',

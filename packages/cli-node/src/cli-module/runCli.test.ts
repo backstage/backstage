@@ -40,7 +40,7 @@ describe('runCli', () => {
     jest.restoreAllMocks();
   });
 
-  it('batches help pages except for commands requiring isolation', async () => {
+  it('continues batching help pages after a command exits', async () => {
     const argv = ['node', 'cli', '--help'];
     process.argv = argv;
     const writes: string[] = [];
@@ -53,7 +53,7 @@ describe('runCli', () => {
       return true;
     }) as never);
     jest.spyOn(console, 'log').mockImplementation(() => {});
-    const isolated = jest.fn();
+    const next = jest.fn();
     const commands = createCliModule({
       packageJson: { name: '@example/commands' },
       init: async reg => {
@@ -69,18 +69,17 @@ describe('runCli', () => {
         reg.addCommand({
           path: ['repo', 'test'],
           description: 'Test the repo',
-          isolatedHelp: true,
-          execute: isolated,
+          execute: next,
         });
       },
     });
     process.env.BACKSTAGE_CLI_HELP_PAGES = '1';
     await runCli({ modules: [commands], name: 'example-cli' });
     expect(process.argv).toBe(argv);
-    expect(isolated).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
     const output = writes.join('');
     expect(output).toContain('BACKSTAGE_HELP_V1 ["repo","check"]');
-    expect(output).not.toContain('BACKSTAGE_HELP_V1 ["repo","test"]');
+    expect(output).toContain('BACKSTAGE_HELP_V1 ["repo","test"]');
     expect(output).toContain('BACKSTAGE_HELP_END');
   });
 

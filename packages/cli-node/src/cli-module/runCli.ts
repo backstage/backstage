@@ -399,7 +399,6 @@ async function printHelpPages(
           OpaqueCommandLeafNode.toInternal(child).variants,
           () => findCliPackageContext(process.cwd()),
         );
-        if (selected.isolatedHelp) continue;
         await print(next, () =>
           executeCommand(selected, ['--help'], programName),
         );
