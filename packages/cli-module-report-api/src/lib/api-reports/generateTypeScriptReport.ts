@@ -37,6 +37,15 @@ function alias(local: string, name: string) {
 
 function external(node: ts.Node) {
   const stmt = statement(node);
+  if (
+    ts.isImportEqualsDeclaration(stmt) &&
+    ts.isExternalModuleReference(stmt.moduleReference)
+  ) {
+    const spec = stmt.moduleReference.expression;
+    if (ts.isStringLiteral(spec) && !spec.text.startsWith('.')) {
+      return { from: spec.text, name: '*' };
+    }
+  }
   if (!ts.isImportDeclaration(stmt) && !ts.isExportDeclaration(stmt)) {
     return undefined;
   }
