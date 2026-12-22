@@ -1,5 +1,19 @@
 # @backstage/plugin-techdocs
 
+## 1.20.2-next.0
+
+### Patch Changes
+
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- af08e22: In the new frontend system, page titles and sub-page tab titles can now be translated through the plugin's translation ref. Titles set in app configuration still take precedence in the default language.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+  - @backstage/plugin-catalog-react@4.1.1-next.0
+  - @backstage/plugin-search-react@1.13.1-next.0
+  - @backstage/plugin-auth-react@0.1.35-next.0
+  - @backstage/plugin-techdocs-react@1.5.2-next.0
+
 ## 1.20.1
 
 ### Patch Changes

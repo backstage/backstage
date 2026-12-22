@@ -1,6 +1,6 @@
 {
   "name": "@backstage/cli-module-report-api",
-  "version": "0.0.0",
+  "version": "0.0.1-next.0",
   "description": "CLI module for generating Backstage API, CLI and SQL reports",
   "backstage": {
     "role": "cli-module"

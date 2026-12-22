@@ -1,5 +1,13 @@
 # @backstage/plugin-mui-to-bui
 
+## 0.2.15-next.0
+
+### Patch Changes
+
+- 078968f: Declared the types of exported components explicitly, so that their published type declarations stay the same across TypeScript versions, including TypeScript 7. This has no effect on how the components are used.
+- Updated dependencies
+  - @backstage/ui@0.20.2-next.0
+
 ## 0.2.14
 
 ### Patch Changes

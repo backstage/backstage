@@ -1,5 +1,15 @@
 # @backstage/plugin-signals-backend
 
+## 0.3.23-next.0
+
+### Patch Changes
+
+- d908992: Signals now requests fan-out from the events service. If you provide a custom events service, support `instances: 'all'` so clients connected to any backend instance receive signals.
+- Updated dependencies
+  - @backstage/plugin-events-node@0.5.2-next.0
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-signals-node@0.2.9-next.0
+
 ## 0.3.22
 
 ### Patch Changes

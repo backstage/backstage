@@ -1,5 +1,16 @@
 # @backstage/plugin-events-node
 
+## 0.5.2-next.0
+
+### Patch Changes
+
+- d908992: Set `instances: 'all'` when subscribing to deliver each event to every active instance of the subscriber. By default, instances with the same subscriber ID continue to share the work.
+
+  **BREAKING PRODUCERS**: If you provide a custom `EventsService`, make sure it delivers each event to every subscribed instance when `instances: 'all'` is set. The Signals backend relies on this behavior to reach clients connected to different instances.
+
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+
 ## 0.5.1
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @backstage/plugin-app
 
+## 0.6.3-next.0
+
+### Patch Changes
+
+- d0f35db: Fixed a bug where the first `dialog.update()` call on a dialog opened with JSX could reset form values and keyboard focus.
+- 6681a4c: The default 404 page now uses Backstage UI. Users can go back to the previous page or follow the support link configured in `app.support.url`.
+
+  To customize the page text, use the `notFound.*` keys in the `app` translation namespace. Overrides for `errorPage.*` in `core-components` no longer apply to this page.
+
+- 155f36a: The OAuth login dialog now uses Backstage UI and the Dialog API. Only the most recent dialog in the stack is rendered. The login dialog retains pending sign-ins and errors while another dialog is open, and disables login buttons during sign-in. After rejecting all requests, you can start a new login even if the previous sign-in popup is still open.
+- e0e958c: Updated dependency `react-aria-components` to `~1.22.0`.
+- Updated dependencies
+  - @backstage/core-components@0.18.18-next.0
+  - @backstage/ui@0.20.2-next.0
+
 ## 0.6.2
 
 ### Patch Changes

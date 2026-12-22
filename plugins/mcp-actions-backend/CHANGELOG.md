@@ -1,5 +1,14 @@
 # @backstage/plugin-mcp-actions-backend
 
+## 0.2.6-next.0
+
+### Patch Changes
+
+- 1499958: Authentication and permission failures on the MCP endpoints now return `401` and `403` responses instead of `500`
+- Updated dependencies
+  - @backstage/backend-plugin-api@1.13.0-next.0
+  - @backstage/plugin-catalog-node@5.0.0-next.0
+
 ## 0.2.5
 
 ### Patch Changes

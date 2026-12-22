@@ -1,0 +1,10 @@
+# @backstage/repo-tools-defaults
+
+## 0.0.1-next.0
+
+### Patch Changes
+
+- 2114da9: Added the default set of CLI modules for the `backstage-repo-tools` CLI.
+- Updated dependencies
+  - @backstage/cli-module-report-api@0.0.1-next.0
+  - @backstage/cli-node@0.5.0-next.0
