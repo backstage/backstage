@@ -53,7 +53,7 @@ it('selects by installed version across workspaces, including prereleases and al
         name: 'backend',
         version: '1.0.0',
         devDependencies: {
-          'pg-latest': 'npm:embedded-postgres@*',
+          'pg-latest': 'npm:embedded-postgres',
           'embedded-postgres-16': 'npm:embedded-postgres@16',
         },
       },

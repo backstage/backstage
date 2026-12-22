@@ -39,7 +39,7 @@ export async function resolveEmbeddedPostgres() {
     for (const [name, spec] of Object.entries(dependencies)) {
       if (
         !/^embedded-postgres(?:-\d+)?$/.test(name) &&
-        !String(spec).startsWith('npm:embedded-postgres@')
+        !/^npm:embedded-postgres(?:@|$)/.test(String(spec))
       ) {
         continue;
       }
