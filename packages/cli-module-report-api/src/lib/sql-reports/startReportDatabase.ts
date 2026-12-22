@@ -18,10 +18,25 @@ import {
   findUnprivilegedUser,
   startEmbeddedPostgres,
 } from '@internal/embedded-postgres';
+import { targetPaths } from '@backstage/cli-common';
+import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { getPortPromise } from 'portfinder';
 
-export async function startReportDatabase(modulePath: string) {
+export async function startReportDatabase() {
+  const projectRequire = createRequire(
+    targetPaths.resolveInstallationRoot('package.json'),
+  );
+  let modulePath: string;
+  try {
+    modulePath = projectRequire.resolve('embedded-postgres');
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    throw new Error(
+      'SQL reports require embedded-postgres. Install it as a dev dependency at the project root or omit --sql-reports.',
+    );
+  }
+
   const isRoot = process.getuid?.() === 0;
   const runAs = isRoot ? await findUnprivilegedUser() : undefined;
   if (isRoot && !runAs) {

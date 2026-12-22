@@ -18,6 +18,9 @@ import {
   findUnprivilegedUser,
   startEmbeddedPostgres,
 } from '@internal/embedded-postgres';
+import { realpathSync } from 'node:fs';
+import { createMockDirectory } from '@backstage/backend-test-utils';
+import { overrideTargetPaths } from '@backstage/cli-common/testUtils';
 import { getPortPromise } from 'portfinder';
 import { startReportDatabase } from './startReportDatabase';
 
@@ -27,15 +30,45 @@ jest.mock('@internal/embedded-postgres', () => ({
 }));
 jest.mock('portfinder', () => ({ getPortPromise: jest.fn() }));
 
+const project = createMockDirectory();
+const aliasOnly = createMockDirectory();
+
+beforeEach(() => {
+  overrideTargetPaths(project.path);
+  project.setContent({
+    'package.json': '{}',
+    'node_modules/embedded-postgres/package.json': JSON.stringify({
+      name: 'embedded-postgres',
+      main: 'index.js',
+    }),
+    'node_modules/embedded-postgres/index.js': '',
+    'node_modules/embedded-postgres-19/index.js': '',
+  });
+});
+
 afterEach(() => {
   jest.restoreAllMocks();
   jest.resetAllMocks();
 });
 
+it('does not substitute a versioned alias when embedded-postgres is missing', async () => {
+  overrideTargetPaths(aliasOnly.path);
+  aliasOnly.setContent({
+    'package.json': JSON.stringify({
+      devDependencies: { 'embedded-postgres-19': 'npm:embedded-postgres@19' },
+    }),
+    'node_modules/embedded-postgres-19/index.js': '',
+  });
+  await expect(startReportDatabase()).rejects.toThrow(
+    'SQL reports require embedded-postgres',
+  );
+  expect(startEmbeddedPostgres).not.toHaveBeenCalled();
+});
+
 it('drops root privileges and retries a port collision once', async () => {
   jest.replaceProperty(globalThis, 'process', { ...process, getuid: () => 0 });
   const start = jest.mocked(startEmbeddedPostgres);
-  await expect(startReportDatabase('pg')).rejects.toThrow('cannot run as root');
+  await expect(startReportDatabase()).rejects.toThrow('cannot run as root');
   expect(start).not.toHaveBeenCalled();
 
   jest
@@ -48,10 +81,13 @@ it('drops root privileges and retries a port collision once', async () => {
   start.mockRejectedValue(
     Object.assign(new Error('port in use'), { collision: true }),
   );
-  await expect(startReportDatabase('pg')).rejects.toThrow('port in use');
+  await expect(startReportDatabase()).rejects.toThrow('port in use');
   expect(start).toHaveBeenCalledTimes(2);
   expect(start).toHaveBeenLastCalledWith(
     expect.objectContaining({
+      modulePath: realpathSync(
+        project.resolve('node_modules/embedded-postgres/index.js'),
+      ),
       uid: 999,
       gid: 998,
       connection: expect.objectContaining({ port: 8001 }),
@@ -67,7 +103,7 @@ it('propagates other startup errors without retrying', async () => {
   jest
     .mocked(startEmbeddedPostgres)
     .mockRejectedValue(new Error('initdb failed'));
-  await expect(startReportDatabase('pg')).rejects.toThrow('initdb failed');
+  await expect(startReportDatabase()).rejects.toThrow('initdb failed');
   expect(startEmbeddedPostgres).toHaveBeenCalledTimes(1);
   expect(findUnprivilegedUser).not.toHaveBeenCalled();
 });

@@ -19,7 +19,6 @@ import { relative as relativePath } from 'node:path';
 import { targetPaths } from '@backstage/cli-common';
 import { diff as justDiff } from 'just-diff';
 import { SchemaInfo } from './types';
-import { resolveEmbeddedPostgres } from './resolveEmbeddedPostgres';
 import { getPgSchemaInfo } from './getPgSchemaInfo';
 import { generateSqlReport } from './generateSqlReport';
 import createKnex, { type Knex } from 'knex';
@@ -52,9 +51,7 @@ interface Target {
 }
 
 async function extractReports(targets: Target[]): Promise<SqlReport[]> {
-  const { modulePath, version } = await resolveEmbeddedPostgres();
-  console.log(`Using embedded-postgres@${version} for SQL reports`);
-  const { server, connection } = await startReportDatabase(modulePath);
+  const { server, connection } = await startReportDatabase();
   const admin = createKnex({
     client: 'pg',
     connection: { ...connection, database: 'postgres' },
