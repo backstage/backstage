@@ -43,17 +43,16 @@ describe('runCli', () => {
   it('continues batching help pages after a command exits', async () => {
     const argv = ['node', 'cli', '--help'];
     process.argv = argv;
-    const writes: string[] = [];
-    jest.spyOn(process.stdout, 'write').mockImplementation(((
-      chunk: string,
-      callback?: () => void,
-    ) => {
-      writes.push(chunk);
-      callback?.();
+    const write = process.stdout.write;
+    const messages: unknown[] = [];
+    const send = process.send;
+    process.send = (message, callback) => {
+      messages.push(message);
+      if (typeof callback === 'function') callback(null);
       return true;
-    }) as never);
+    };
     jest.spyOn(console, 'log').mockImplementation(() => {});
-    const next = jest.fn();
+
     const commands = createCliModule({
       packageJson: { name: '@example/commands' },
       init: async reg => {
@@ -63,24 +62,37 @@ describe('runCli', () => {
           execute: async ({ args }) => {
             expect(args).toEqual(['--help']);
             expect(process.argv.slice(2)).toEqual(['repo', 'check', '--help']);
+            process.stdout.write('Check ');
+            process.stdout.write(Buffer.from('✓'));
             process.exit(0);
           },
         });
         reg.addCommand({
           path: ['repo', 'test'],
           description: 'Test the repo',
-          execute: next,
+          execute: async () => {
+            process.stdout.write('Test');
+          },
         });
       },
     });
-    process.env.BACKSTAGE_CLI_HELP_PAGES = '1';
-    await runCli({ modules: [commands], name: 'example-cli' });
+    process.env.BACKSTAGE_CLI_HELP_IPC = '1';
+    try {
+      await runCli({ modules: [commands], name: 'example-cli' });
+    } finally {
+      process.send = send;
+      delete process.env.BACKSTAGE_CLI_HELP_IPC;
+    }
     expect(process.argv).toBe(argv);
-    expect(next).toHaveBeenCalledTimes(1);
-    const output = writes.join('');
-    expect(output).toContain('BACKSTAGE_HELP_V1 ["repo","check"]');
-    expect(output).toContain('BACKSTAGE_HELP_V1 ["repo","test"]');
-    expect(output).toContain('BACKSTAGE_HELP_END');
+    expect(process.stdout.write).toBe(write);
+    const header = { type: 'backstage.cli.help', version: 1 };
+    expect(messages).toEqual([
+      { ...header, kind: 'page', path: [], help: expect.any(String) },
+      { ...header, kind: 'page', path: ['repo'], help: expect.any(String) },
+      { ...header, kind: 'page', path: ['repo', 'check'], help: 'Check ✓' },
+      { ...header, kind: 'page', path: ['repo', 'test'], help: 'Test' },
+      { ...header, kind: 'done' },
+    ]);
   });
 
   it('runs commands from a collection of modules', async () => {

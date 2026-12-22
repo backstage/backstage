@@ -19,6 +19,7 @@ import {
   resolve as resolvePath,
   relative as relativePath,
 } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import os from 'node:os';
 import fs from 'fs-extra';
 import pLimit from 'p-limit';
@@ -93,37 +94,63 @@ export function parseHelpPage(helpPageContent: string) {
   };
 }
 
-async function exploreCliHelpPages(
+async function probeHelpPages(cwd: string, bin: string) {
+  const messages: Record<string, unknown>[] = [];
+  const probe = createBinRunner(cwd, bin, {
+    env: { BACKSTAGE_CLI_HELP_IPC: '1' },
+    onMessage(message) {
+      if (
+        message &&
+        typeof message === 'object' &&
+        'type' in message &&
+        message.type === 'backstage.cli.help'
+      ) {
+        messages.push(message);
+      }
+    },
+  });
+  const output = await probe('--help').catch(() => undefined);
+  if (output === undefined) return undefined;
+
+  // Generic CLIs return the ordinary root help. Reuse it for discovery.
+  const done = messages.pop();
+  if (!done) return output.trim() ? new Map([['[]', output]]) : undefined;
+  if (done.version !== 1 || done.kind !== 'done') return undefined;
+
+  // Discard the whole batch if any page uses an unsupported format.
+  const pages = new Map<string, string>();
+  for (const { version, kind, path, help } of messages) {
+    if (
+      version !== 1 ||
+      kind !== 'page' ||
+      !Array.isArray(path) ||
+      !path.every(part => typeof part === 'string') ||
+      typeof help !== 'string'
+    ) {
+      return undefined;
+    }
+    const content = stripVTControlCharacters(help);
+    if (content.trim()) {
+      pages.set(JSON.stringify(path), content);
+    }
+  }
+  return pages.has('[]') ? pages : undefined;
+}
+
+export async function exploreCliHelpPages(
   cwd: string,
   bin: string,
   limit: ReturnType<typeof pLimit>,
 ): Promise<CliHelpPage[]> {
   const run = createBinRunner(cwd, bin);
   const helpPages = new Array<CliHelpPage>();
-  const cache = new Map<string, string>();
-  if (!process.env.BACKSTAGE_CLI_REPORTS_GENERIC) {
-    const probe = createBinRunner(cwd, bin, { BACKSTAGE_CLI_HELP_PAGES: '1' });
-    const output = await limit(() => probe('--help')).catch(() => undefined);
-    const prefix = '\x1eBACKSTAGE_HELP_V1 ';
-    const end = '\x1eBACKSTAGE_HELP_END\n';
-    if (output?.startsWith(prefix)) {
-      if (output.endsWith(end)) {
-        for (const page of output
-          .slice(prefix.length, -end.length)
-          .split(prefix)) {
-          const newline = page.indexOf('\n');
-          cache.set(page.slice(0, newline), page.slice(newline + 1));
-        }
-      }
-    } else if (output !== undefined) {
-      // Generic CLIs return the ordinary root help. Reuse it for discovery.
-      cache.set('[]', output);
-    }
-  }
+  const cache = process.env.BACKSTAGE_CLI_REPORTS_GENERIC
+    ? undefined
+    : await limit(() => probeHelpPages(cwd, bin));
 
   async function exploreHelpPage(...path: string[]) {
     const content =
-      cache.get(JSON.stringify(path)) ??
+      cache?.get(JSON.stringify(path)) ??
       (await limit(() => run(...path, '--help')));
     const parsed = parseHelpPage(content);
     helpPages.push({ path, ...parsed });

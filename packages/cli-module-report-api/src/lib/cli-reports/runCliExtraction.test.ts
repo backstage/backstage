@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
-import { parseHelpPage } from './runCliExtraction';
+import { createMockDirectory } from '@backstage/backend-test-utils';
+import pLimit from 'p-limit';
+import { exploreCliHelpPages, parseHelpPage } from './runCliExtraction';
 
 it('includes groups and commands when extracting help pages', () => {
   expect(
@@ -40,5 +42,65 @@ FLAGS:
     commands: ['help', 'info', 'package', 'repo'],
     options: ['-h, --help'],
     commandArguments: [],
+  });
+});
+
+describe('CLI help discovery', () => {
+  const dir = createMockDirectory();
+
+  async function explore(messages: unknown[]) {
+    const payload = JSON.stringify(messages);
+    dir.setContent({
+      'cli.js': `
+        if (process.send && process.env.BACKSTAGE_CLI_HELP_IPC === '1') {
+          for (const message of ${payload}) process.send(message);
+          console.log('Usage: stdout');
+        } else {
+          console.log('Usage: generic ' + process.argv.slice(2).join(' '));
+        }
+      `,
+    });
+    const pages = await exploreCliHelpPages(
+      dir.path,
+      dir.resolve('cli.js'),
+      pLimit(2),
+    );
+    return pages.map(page => page.usage);
+  }
+
+  const header = { type: 'backstage.cli.help', version: 1 };
+  const root = {
+    ...header,
+    kind: 'page',
+    path: [],
+    help: 'Usage: example\nCommands:\n  check  Check\n  test  Test\n',
+  };
+  const done = { ...header, kind: 'done' };
+
+  it('uses root stdout when the CLI does not implement the protocol', async () => {
+    await expect(explore([])).resolves.toEqual(['stdout']);
+  });
+
+  it('ignores unrelated output and fills missing pages using --help', async () => {
+    await expect(
+      explore([
+        { type: 'other' },
+        root,
+        { ...root, path: ['check'], help: 'Usage: \x1b[1mcheck\x1b[0m' },
+        done,
+      ]),
+    ).resolves.toEqual(['example', 'check', 'generic test --help']);
+  });
+
+  it.each([
+    { reason: 'incomplete', messages: [root] },
+    {
+      reason: 'unsupported completion',
+      messages: [root, { ...done, version: 2 }],
+    },
+    { reason: 'unsupported', messages: [{ ...root, version: 2 }, done] },
+    { reason: 'malformed', messages: [root, { ...root, path: [42] }, done] },
+  ])('retries ordinary help for an $reason batch', async ({ messages }) => {
+    await expect(explore(messages)).resolves.toEqual(['generic --help']);
   });
 });

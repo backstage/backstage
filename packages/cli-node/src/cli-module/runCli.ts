@@ -23,6 +23,7 @@ import {
 } from '@internal/cli';
 import type { CommandNode } from '@internal/cli';
 import { ForwardedError, isError, stringifyError } from '@backstage/errors';
+import { Writable } from 'node:stream';
 import chalk from 'chalk';
 import { cli, command } from 'cleye';
 import type { Renderers } from 'cleye';
@@ -353,17 +354,36 @@ async function runCommandLevel(options: {
 
 // Only used in a dedicated --help subprocess started by the report generator.
 // Reuse the initialized command graph, but run each parser with its real argv.
-async function printHelpPages(
+async function sendHelpPages(
   nodes: ReadonlyArray<CommandNode>,
   programName: string,
   version?: string,
 ) {
+  function send(
+    message: { kind: 'page'; path: string[]; help: string } | { kind: 'done' },
+  ) {
+    return new Promise<void>((resolve, reject) => {
+      process.send!(
+        { type: 'backstage.cli.help', version: 1, ...message },
+        (error: Error | null) => (error ? reject(error) : resolve()),
+      );
+    });
+  }
+
   const exitProcess = process.exit;
   const argv = process.argv;
   const done = new Error('Help displayed');
   async function print(path: string[], render: () => Promise<void>) {
     process.argv = [...argv.slice(0, 2), ...path, '--help'];
-    process.stdout.write(`\x1eBACKSTAGE_HELP_V1 ${JSON.stringify(path)}\n`);
+    const write = process.stdout.write;
+    const chunks: Buffer[] = [];
+    const output = new Writable({
+      write(chunk, _encoding, callback) {
+        chunks.push(chunk);
+        callback();
+      },
+    });
+    process.stdout.write = output.write.bind(output);
     // Both Commander and cleye normally exit immediately after printing help.
     process.exit = ((code?: number | string | null) => {
       if (Number(code ?? 0) === 0) throw done;
@@ -374,9 +394,11 @@ async function printHelpPages(
     } catch (error) {
       if (error !== done) throw error;
     } finally {
+      process.stdout.write = write;
       process.exit = exitProcess;
       process.argv = argv;
     }
+    await send({ kind: 'page', path, help: Buffer.concat(chunks).toString() });
   }
 
   async function visit(children: ReadonlyArray<CommandNode>, path: string[]) {
@@ -406,7 +428,7 @@ async function printHelpPages(
     }
   }
   await visit(nodes, []);
-  process.stdout.write('\x1eBACKSTAGE_HELP_END\n');
+  await send({ kind: 'done' });
   await flushStdio();
   exitProcess(0);
 }
@@ -566,12 +588,13 @@ export async function runCli(options: {
 
   const args = process.argv.slice(2);
   if (
-    process.env.BACKSTAGE_CLI_HELP_PAGES === '1' &&
+    process.send &&
+    process.env.BACKSTAGE_CLI_HELP_IPC === '1' &&
     args.length === 1 &&
     args[0] === '--help'
   ) {
-    delete process.env.BACKSTAGE_CLI_HELP_PAGES;
-    await printHelpPages(graph.roots, name, version);
+    delete process.env.BACKSTAGE_CLI_HELP_IPC;
+    await sendHelpPages(graph.roots, name, version);
     return;
   }
   if (version && hasVersionFlag(args)) {

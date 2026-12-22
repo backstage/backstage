@@ -19,9 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { openSync, closeSync, readFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-// Matches ANSI SGR escape sequences (e.g. bold, color, reset)
-const ansiPattern = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*m`, 'g');
+import { stripVTControlCharacters } from 'node:util';
 
 /**
  * Redirect stdout to a temp file so that output is captured reliably even when
@@ -33,7 +31,10 @@ const ansiPattern = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*m`, 'g');
 export function createBinRunner(
   cwd: string,
   path: string,
-  envOverrides: Record<string, string> = {},
+  options: {
+    env?: Record<string, string>;
+    onMessage?: (message: unknown) => void;
+  } = {},
 ) {
   return (...command: string[]) => {
     return new Promise<string>((resolve, reject) => {
@@ -46,9 +47,14 @@ export function createBinRunner(
       const { FORCE_COLOR: _, ...env } = process.env;
       const child = spawn('node', args, {
         cwd,
-        env: { ...env, ...envOverrides, NO_COLOR: '1' },
-        stdio: ['ignore', outFd, 'pipe'],
+        env: { ...env, ...options.env, NO_COLOR: '1' },
+        stdio: options.onMessage
+          ? ['ignore', outFd, 'pipe', 'ipc']
+          : ['ignore', outFd, 'pipe'],
       });
+      if (options.onMessage) {
+        child.on('message', options.onMessage);
+      }
 
       // The fd is duplicated by the OS for the child process, so we can
       // close our copy immediately after spawn.
@@ -68,7 +74,9 @@ export function createBinRunner(
 
       child.on('close', (code, signal) => {
         try {
-          const stdout = readFileSync(outPath, 'utf8').replace(ansiPattern, '');
+          const stdout = stripVTControlCharacters(
+            readFileSync(outPath, 'utf8'),
+          );
           const stderr = Buffer.concat(stderrChunks).toString();
 
           if (signal) {
