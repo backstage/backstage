@@ -145,6 +145,19 @@ describe('validateNotificationLink', () => {
       });
     });
 
+    it('should accept same-origin absolute links even when the app host is not on the allowlist', () => {
+      expectValid({
+        link: 'http://localhost:3000/catalog',
+        frontendBaseUrl: httpBase,
+        allowedLinkHosts: ['example.com'],
+      });
+      expectValid({
+        link: 'https://backstage.example/catalog',
+        frontendBaseUrl: httpsBase,
+        allowedLinkHosts: ['example.com'],
+      });
+    });
+
     it('should reject hosts that are not on the allowlist', () => {
       expectInvalid({
         link: 'https://evil.example/path',

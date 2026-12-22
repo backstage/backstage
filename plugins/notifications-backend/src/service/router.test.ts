@@ -532,6 +532,43 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
         expect(sameOrigin.status).toEqual(200);
       });
 
+      it('should accept same-origin absolute links when the app host is not on the allowlist', async () => {
+        const appWithoutAppHost = await createAppWithConfig({
+          app: { baseUrl: 'http://localhost' },
+          notifications: {
+            allowedLinkHosts: ['example.com'],
+          },
+        });
+
+        const sameOrigin = await postNotification(appWithoutAppHost, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'same origin without app host listed',
+            link: 'http://localhost/catalog',
+          },
+        });
+        expect(sameOrigin.status).toEqual(200);
+        expect(sameOrigin.body[0].payload.link).toEqual(
+          'http://localhost/catalog',
+        );
+      });
+
+      it('should not validate URLs inside the description', async () => {
+        const response = await postNotification(appWithAllowlist, {
+          recipients: { type: 'broadcast' },
+          payload: {
+            title: 'description only',
+            description: 'See https://evil.example/phishing',
+            link: '/catalog',
+          },
+        });
+        expect(response.status).toEqual(200);
+        expect(response.body[0].payload.link).toEqual('/catalog');
+        expect(response.body[0].payload.description).toEqual(
+          'See https://evil.example/phishing',
+        );
+      });
+
       it('should reject hosts that are not on the allowlist', async () => {
         const denied = await postNotification(appWithAllowlist, {
           recipients: { type: 'broadcast' },
@@ -541,6 +578,7 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
           },
         });
         expect(denied.status).toEqual(400);
+        expect(denied.body.error.message).toMatch(/^Invalid link provided/);
 
         const subdomain = await postNotification(appWithAllowlist, {
           recipients: { type: 'broadcast' },
@@ -550,6 +588,7 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
           },
         });
         expect(subdomain.status).toEqual(400);
+        expect(subdomain.body.error.message).toMatch(/^Invalid link provided/);
 
         const trailingDot = await postNotification(appWithAllowlist, {
           recipients: { type: 'broadcast' },
@@ -559,6 +598,9 @@ describe.each(databases.eachSupportedId())('createRouter (%s)', databaseId => {
           },
         });
         expect(trailingDot.status).toEqual(400);
+        expect(trailingDot.body.error.message).toMatch(
+          /^Invalid link provided/,
+        );
 
         const client = await database.getClient();
         const broadcasts = await client('broadcast').whereIn('title', [
