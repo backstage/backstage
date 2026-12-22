@@ -476,7 +476,7 @@ describe('SearchResultGroup', () => {
     });
   });
 
-  it('does not render no results state before an initial query is entered in SearchContextProvider', async () => {
+  it('keeps the group heading and link before a query without showing the empty state', async () => {
     await renderInTestApp(
       <TestApiProvider
         apis={[
@@ -493,6 +493,11 @@ describe('SearchResultGroup', () => {
       </TestApiProvider>,
     );
 
+    expect(screen.getByText('Documentation')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See All' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/search'),
+    );
     expect(query).not.toHaveBeenCalled();
     expect(
       screen.queryByRole('heading', { name: 'Sorry, no results were found' }),
