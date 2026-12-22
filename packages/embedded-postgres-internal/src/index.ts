@@ -20,3 +20,4 @@ export type {
   EmbeddedPostgresOptions,
   EmbeddedPostgresResponse,
 } from './types';
+export { findUnprivilegedUser } from './unprivilegedUser';

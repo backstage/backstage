@@ -23,9 +23,7 @@ import { resolveEmbeddedPostgres } from './resolveEmbeddedPostgres';
 import { getPgSchemaInfo } from './getPgSchemaInfo';
 import { generateSqlReport } from './generateSqlReport';
 import createKnex, { type Knex } from 'knex';
-import { startEmbeddedPostgres } from '@internal/embedded-postgres';
-import { randomUUID } from 'node:crypto';
-import { getPortPromise } from 'portfinder';
+import { startReportDatabase } from './startReportDatabase';
 import pLimit from 'p-limit';
 import {
   FormattedReport,
@@ -56,30 +54,7 @@ interface Target {
 async function extractReports(targets: Target[]): Promise<SqlReport[]> {
   const { modulePath, version } = await resolveEmbeddedPostgres();
   console.log(`Using embedded-postgres@${version} for SQL reports`);
-  const connection = {
-    host: '127.0.0.1',
-    user: 'postgres',
-    password: randomUUID(),
-    port: await getPortPromise({ host: '127.0.0.1' }),
-  };
-  const server = await startEmbeddedPostgres({
-    modulePath,
-    connection: {
-      ...connection,
-      flags: {
-        initdb: ['--no-sync'],
-        postgres: [
-          '-F',
-          '-h',
-          connection.host,
-          '-c',
-          'jit=off',
-          '-c',
-          'synchronous_commit=off',
-        ],
-      },
-    },
-  });
+  const { server, connection } = await startReportDatabase(modulePath);
   const admin = createKnex({
     client: 'pg',
     connection: { ...connection, database: 'postgres' },

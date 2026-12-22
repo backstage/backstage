@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
-import { startEmbeddedPostgres as launchEmbeddedPostgres } from '@internal/embedded-postgres';
+import {
+  startEmbeddedPostgres as launchEmbeddedPostgres,
+  findUnprivilegedUser,
+} from '@internal/embedded-postgres';
 import { ForwardedError } from '@backstage/errors';
 import { randomBytes, randomUUID as uuid } from 'node:crypto';
 import getPort from 'get-port';
@@ -23,7 +26,6 @@ import { parse as parsePgConnectionString } from 'pg-connection-string';
 import { waitForReady } from '../util/waitForReady';
 import { Engine, TEST_POOL_CONFIG, TestDatabaseProperties } from './types';
 import { dropDatabases } from './dropDatabases';
-import { findUnprivilegedUser } from './unprivilegedUser';
 
 const postgresConnectionFlags = ['-c', 'max_connections=1000'];
 
