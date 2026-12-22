@@ -351,6 +351,67 @@ async function runCommandLevel(options: {
   );
 }
 
+// Only used in a dedicated --help subprocess started by the report generator.
+// Reuse the initialized command graph, but run each parser with its real argv.
+async function printHelpPages(
+  nodes: ReadonlyArray<CommandNode>,
+  programName: string,
+  version?: string,
+) {
+  const exitProcess = process.exit;
+  const argv = process.argv;
+  const done = new Error('Help displayed');
+  async function print(path: string[], render: () => Promise<void>) {
+    process.argv = [...argv.slice(0, 2), ...path, '--help'];
+    process.stdout.write(`\x1eBACKSTAGE_HELP_V1 ${JSON.stringify(path)}\n`);
+    // Both Commander and cleye normally exit immediately after printing help.
+    process.exit = ((code?: number | string | null) => {
+      if (Number(code ?? 0) === 0) throw done;
+      return exitProcess(code);
+    }) as typeof process.exit;
+    try {
+      await render();
+    } catch (error) {
+      if (error !== done) throw error;
+    } finally {
+      process.exit = exitProcess;
+      process.argv = argv;
+    }
+  }
+
+  async function visit(children: ReadonlyArray<CommandNode>, path: string[]) {
+    await print(path, () =>
+      runCommandLevel({
+        nodes: children,
+        argv: ['--help'],
+        programName,
+        commandPath: path,
+        version,
+      }),
+    );
+    for (const child of children) {
+      if (isCommandNodeHidden(child) || getNodeName(child) === 'help') continue;
+      const next = [...path, getNodeName(child)];
+      if (OpaqueCommandTreeNode.isType(child)) {
+        await visit(OpaqueCommandTreeNode.toInternal(child).children, next);
+      } else {
+        const selected = await resolveCommandVariant(
+          OpaqueCommandLeafNode.toInternal(child).variants,
+          () => findCliPackageContext(process.cwd()),
+        );
+        if (selected.isolatedHelp) continue;
+        await print(next, () =>
+          executeCommand(selected, ['--help'], programName),
+        );
+      }
+    }
+  }
+  await visit(nodes, []);
+  process.stdout.write('\x1eBACKSTAGE_HELP_END\n');
+  await flushStdio();
+  exitProcess(0);
+}
+
 function handleUnhandledRejection(rejection: unknown): void {
   exitWithError(new ForwardedError('Unhandled rejection', rejection));
 }
@@ -505,6 +566,15 @@ export async function runCli(options: {
   }
 
   const args = process.argv.slice(2);
+  if (
+    process.env.BACKSTAGE_CLI_HELP_PAGES === '1' &&
+    args.length === 1 &&
+    args[0] === '--help'
+  ) {
+    delete process.env.BACKSTAGE_CLI_HELP_PAGES;
+    await printHelpPages(graph.roots, name, version);
+    return;
+  }
   if (version && hasVersionFlag(args)) {
     console.log(version);
     process.exit(0);

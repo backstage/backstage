@@ -30,7 +30,11 @@ const ansiPattern = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*m`, 'g');
  * Uses async spawn so that multiple invocations can run concurrently when
  * combined with a concurrency limiter.
  */
-export function createBinRunner(cwd: string, path: string) {
+export function createBinRunner(
+  cwd: string,
+  path: string,
+  envOverrides: Record<string, string> = {},
+) {
   return (...command: string[]) => {
     return new Promise<string>((resolve, reject) => {
       const args = path ? [path, ...command] : command;
@@ -42,7 +46,7 @@ export function createBinRunner(cwd: string, path: string) {
       const { FORCE_COLOR: _, ...env } = process.env;
       const child = spawn('node', args, {
         cwd,
-        env: { ...env, NO_COLOR: '1' },
+        env: { ...env, ...envOverrides, NO_COLOR: '1' },
         stdio: ['ignore', outFd, 'pipe'],
       });
 

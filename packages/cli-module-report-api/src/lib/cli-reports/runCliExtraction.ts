@@ -94,13 +94,37 @@ export function parseHelpPage(helpPageContent: string) {
 }
 
 async function exploreCliHelpPages(
-  run: (...args: string[]) => Promise<string>,
+  cwd: string,
+  bin: string,
   limit: ReturnType<typeof pLimit>,
 ): Promise<CliHelpPage[]> {
+  const run = createBinRunner(cwd, bin);
   const helpPages = new Array<CliHelpPage>();
+  const cache = new Map<string, string>();
+  if (!process.env.BACKSTAGE_CLI_REPORTS_GENERIC) {
+    const probe = createBinRunner(cwd, bin, { BACKSTAGE_CLI_HELP_PAGES: '1' });
+    const output = await limit(() => probe('--help')).catch(() => undefined);
+    const prefix = '\x1eBACKSTAGE_HELP_V1 ';
+    const end = '\x1eBACKSTAGE_HELP_END\n';
+    if (output?.startsWith(prefix)) {
+      if (output.endsWith(end)) {
+        for (const page of output
+          .slice(prefix.length, -end.length)
+          .split(prefix)) {
+          const newline = page.indexOf('\n');
+          cache.set(page.slice(0, newline), page.slice(newline + 1));
+        }
+      }
+    } else if (output !== undefined) {
+      // Generic CLIs return the ordinary root help. Reuse it for discovery.
+      cache.set('[]', output);
+    }
+  }
 
   async function exploreHelpPage(...path: string[]) {
-    const content = await limit(() => run(...path, '--help'));
+    const content =
+      cache.get(JSON.stringify(path)) ??
+      (await limit(() => run(...path, '--help')));
     const parsed = parseHelpPage(content);
     helpPages.push({ path, ...parsed });
 
@@ -151,13 +175,15 @@ export async function runCliExtraction({
 
       const models = new Array<CliModel>();
       if (typeof pkgJson.bin === 'string') {
-        const run = createBinRunner(fullDir, pkgJson.bin);
-        const helpPages = await exploreCliHelpPages(run, limit);
+        const helpPages = await exploreCliHelpPages(
+          fullDir,
+          pkgJson.bin,
+          limit,
+        );
         models.push({ name: basename(pkgJson.bin), helpPages });
       } else {
         for (const [name, path] of Object.entries<string>(pkgJson.bin)) {
-          const run = createBinRunner(fullDir, path);
-          const helpPages = await exploreCliHelpPages(run, limit);
+          const helpPages = await exploreCliHelpPages(fullDir, path, limit);
           models.push({ name, helpPages });
         }
       }
